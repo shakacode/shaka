@@ -18,7 +18,7 @@ Once per chat, run the saved helper's `update-check`; relay its guidance for `av
 
 With no task or with `doctor` alone, follow the [guided start](references/guided-start.md)
 and stop after its welcome or diagnostic. With `help`, `help <topic>`, or a question about
-how to use Shaka, follow [interactive help](references/help.md) and stop after answering.
+Shaka itself (not a code task), follow [interactive help](references/help.md) and stop after answering.
 For a requested `retrospective` of coding sessions, PR timings, or review findings across
 merged PRs, follow the [retrospective procedure](references/retrospective.md) and stop at its findings.
 For a request to review documentation together, one topic at a time, follow the
