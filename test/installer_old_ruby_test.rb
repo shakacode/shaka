@@ -33,7 +33,7 @@ class InstallerOldRubyTest < Minitest::Test
     command = refusal('--repo=https://person:s3cret@example.com/a.git', '--status')
     assert_equal ADD_ARGUMENTS, @advice
     assert_equal [@installer], Shellwords.split(command).drop(1)
-    command = refusal('--repository', 'https://example.com/a.git?token=s3cret')
+    command = refusal('--repository', 'data:text/plain,token=s3cret')
     assert_equal ADD_ARGUMENTS, @advice
     assert_equal [@installer], Shellwords.split(command).drop(1)
   end
@@ -51,6 +51,17 @@ class InstallerOldRubyTest < Minitest::Test
     command = refusal('--status', platform: 'x64-mingw-ucrt')
     assert_equal ADD_ARGUMENTS, @advice
     assert_equal "/path/to/ruby-3.4/bin/ruby '#{@installer}'", command
+  end
+
+  # Git Bash and PowerShell escape an apostrophe differently, so no quoting suits both.
+  def test_a_windows_path_with_an_apostrophe_is_named_in_prose
+    prepare(@installer)
+    checkout = File.join(@directory, "O'Brien $team")
+    File.symlink(File.join(@directory, 'source'), checkout)
+    installer = File.join(checkout, 'bin', 'install')
+    output, status = Open3.capture2e(environment(platform: 'x64-mingw-ucrt'), installer, '--status')
+    refute_predicate status, :success?, output
+    assert_includes output, "then run the installer at #{installer} with it and your original arguments."
   end
 
   def test_the_gem_installer_prints_its_own_rerun

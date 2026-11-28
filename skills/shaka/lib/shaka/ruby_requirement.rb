@@ -48,21 +48,25 @@ module Shaka
       require 'shellwords'
       start = "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then rerun the installer " \
               "with it, replacing #{RUBY} with that Ruby's path"
-      return "#{start}: #{Shellwords.join([RUBY, installer, *ARGV])}" if echo?(installer)
+      return "#{start}: #{Shellwords.join([RUBY, installer, *ARGV])}" if !WINDOWS && ARGV.all? { |word| plain?(word) }
 
-      # PowerShell and Git Bash both read single quotes literally, but escape an apostrophe
-      # differently, so a path holding one gets double quotes.
-      shown = installer.include?("'") ? %("#{installer}") : "'#{installer}'" if WINDOWS
-      added = ARGV.empty? ? '' : ' and adding your original arguments'
-      "#{start}#{added}: #{RUBY} #{shown || Shellwords.escape(installer)}"
+      start += ' and adding your original arguments' unless ARGV.empty?
+      WINDOWS ? windows_rerun(installer, start) : "#{start}: #{RUBY} #{Shellwords.escape(installer)}"
     end
 
-    # Arguments are repeated only where a POSIX command carries them exactly. Refusals are pasted
-    # into PRs, so a URL, whose userinfo or query can hold a secret, or anything with an @ is left
+    # PowerShell and Git Bash read single quotes alike only when the path holds no apostrophe.
+    def self.windows_rerun(installer, start)
+      return "#{start}: #{RUBY} '#{installer}'" if installer.valid_encoding? && !installer.include?("'")
+
+      "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then run the installer at " \
+        "#{installer} with it and your original arguments."
+    end
+
+    # Arguments are repeated only when each is plain option, path, or name text. Refusals are
+    # pasted into PRs, and a URL, which needs a colon, can carry a secret, so anything else is left
     # for the reader to add. Leaving one out only costs retyping.
-    def self.echo?(installer)
-      !WINDOWS && [installer, *ARGV].all?(&:valid_encoding?) &&
-        ARGV.none? { |word| word.include?('@') || word.include?('://') }
+    def self.plain?(word)
+      word.valid_encoding? && word =~ %r{\A[\w./ ,=+~-]*\z}
     end
 
     def self.installed?
