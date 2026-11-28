@@ -50,16 +50,19 @@ module Shaka
               "with it, replacing #{RUBY} with that Ruby's path"
       return "#{start}: #{Shellwords.join([RUBY, installer, *ARGV])}" if echo?(installer)
 
-      # PowerShell and Git Bash both take single quotes literally; PowerShell doubles an apostrophe.
-      shown = WINDOWS ? "'#{installer.gsub("'", "''")}'" : Shellwords.escape(installer)
-      "#{start} and adding your original arguments: #{RUBY} #{shown}"
+      # PowerShell and Git Bash both read single quotes literally, but escape an apostrophe
+      # differently, so a path holding one gets double quotes.
+      shown = installer.include?("'") ? %("#{installer}") : "'#{installer}'" if WINDOWS
+      added = ARGV.empty? ? '' : ' and adding your original arguments'
+      "#{start}#{added}: #{RUBY} #{shown || Shellwords.escape(installer)}"
     end
 
     # Arguments are repeated only where a POSIX command carries them exactly. Refusals are pasted
-    # into PRs, so an argument with an @, as a URL's credentials need, is left for the reader to
-    # add. Leaving one out only costs retyping.
+    # into PRs, so a URL, whose userinfo or query can hold a secret, or anything with an @ is left
+    # for the reader to add. Leaving one out only costs retyping.
     def self.echo?(installer)
-      !WINDOWS && [installer, *ARGV].all?(&:valid_encoding?) && ARGV.none? { |word| word.include?('@') }
+      !WINDOWS && [installer, *ARGV].all?(&:valid_encoding?) &&
+        ARGV.none? { |word| word.include?('@') || word.include?('://') }
     end
 
     def self.installed?

@@ -33,6 +33,9 @@ class InstallerOldRubyTest < Minitest::Test
     command = refusal('--repo=https://person:s3cret@example.com/a.git', '--status')
     assert_equal ADD_ARGUMENTS, @advice
     assert_equal [@installer], Shellwords.split(command).drop(1)
+    command = refusal('--repository', 'https://example.com/a.git?token=s3cret')
+    assert_equal ADD_ARGUMENTS, @advice
+    assert_equal [@installer], Shellwords.split(command).drop(1)
   end
 
   # Before this change the refusal never read the arguments; one Ruby cannot match must not hide it.
