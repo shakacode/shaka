@@ -19,6 +19,7 @@ class InstallerOldRubyTest < Minitest::Test
     arguments = ['--status', '--directory', File.join(@directory, 'my project')]
     command = refusal(*arguments)
     assert_equal [@installer, *arguments], Shellwords.split(command).drop(1)
+    assert_empty @advice
 
     output, status = Open3.capture2e(environment, 'sh', '-c',
                                      command.sub(PLACEHOLDER, "#{Shellwords.escape(RbConfig.ruby)} "))
@@ -34,6 +35,7 @@ class InstallerOldRubyTest < Minitest::Test
     command = refusal('--repository', 'https://person:s3cret@example.com/a.git',
                       '--repo=https://person:s3cret@example.com/b.git', '--directory', directory)
     refute_includes command, 's3cret'
+    assert_equal ' and CREDENTIALS with the repository credentials', @advice
     assert_equal [@installer, '--repository', 'https://CREDENTIALS@example.com/a.git',
                   '--repo=https://CREDENTIALS@example.com/b.git', '--directory', directory],
                  Shellwords.split(command).drop(1)
@@ -54,7 +56,7 @@ class InstallerOldRubyTest < Minitest::Test
     refute_predicate status, :success?, output
     assert_includes output, 'Shaka needs Ruby 3.4 or newer; this Ruby is 3.3.7.'
     refute_includes output, 'SHAKA_RUBY'
-    command = output.strip.split("that Ruby's path: ", 2).last
+    @advice, command = output.strip.split(/(?<=that Ruby's path)([^:]*): /, 2).values_at(1, 2)
     assert_match PLACEHOLDER, command, output
     command
   end

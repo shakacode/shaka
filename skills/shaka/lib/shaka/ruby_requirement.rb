@@ -41,13 +41,15 @@ module Shaka
 
     def self.rerun(installer)
       require 'shellwords'
-      command = [RUBY, installer, *arguments].map { |word| Shellwords.escape(word) }.join(' ')
+      words = arguments
+      command = [RUBY, installer, *words].map { |word| Shellwords.escape(word) }.join(' ')
+      hidden = words == ARGV ? '' : ' and CREDENTIALS with the repository credentials'
       "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then rerun the installer " \
-        "with it, replacing #{RUBY} with that Ruby's path: #{command}"
+        "with it, replacing #{RUBY} with that Ruby's path#{hidden}: #{command}"
     end
 
     # Any argument or option value that starts with a URL is masked, so an abbreviated option
-    # such as --repo is covered too. A path never starts with a URL scheme, so it stays exact.
+    # such as --repo is covered too. An absolute path never starts with a URL scheme.
     def self.arguments
       ARGV.map do |word|
         option, value = word.split('=', 2) if word.start_with?('--')
