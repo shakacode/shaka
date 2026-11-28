@@ -15,27 +15,37 @@ class InstallerOldRubyTest < Minitest::Test
   def teardown = (super if @directory)
 
   def test_following_the_printed_command_with_ruby_3_4_reaches_the_installer
-    replace_fixture_with_full_skill
-    File.chmod(0o755, @installer)
     # The space shows the printed command quotes each argument.
-    output, status = Open3.capture2e(environment, @installer, '--status', '--directory',
-                                     File.join(@directory, 'my project'))
-    refute_predicate status, :success?, output
-    assert_includes output, 'Shaka needs Ruby 3.4 or newer; this Ruby is 3.3.7.'
-    refute_includes output, 'SHAKA_RUBY'
+    arguments = ['--status', '--directory', File.join(@directory, 'my project')]
+    command = refusal(*arguments)
+    assert_equal [@installer, *arguments], Shellwords.split(command).drop(1)
 
-    output, status = Open3.capture2e(environment, 'sh', '-c', rerun(output))
+    output, status = Open3.capture2e(environment, 'sh', '-c',
+                                     command.sub(PLACEHOLDER, "#{Shellwords.escape(RbConfig.ruby)} "))
     assert_predicate status, :success?, output
     assert_includes output, 'Shaka install state:'
   end
 
+  # Refusals are pasted into PRs, as Install::Refusal.url explains.
+  def test_the_printed_command_hides_url_credentials
+    command = refusal('--repository', 'https://person:s3cret@example.com/shaka.git')
+    refute_includes command, 's3cret'
+    assert_includes command, 'https://CREDENTIALS@example.com/shaka.git'
+  end
+
   private
 
-  # The printed command with its placeholder replaced by this Ruby, while the old one stays first on PATH.
-  def rerun(refusal)
-    command = refusal.strip.split("that Ruby's path: ", 2).last
-    assert_match PLACEHOLDER, command, refusal
-    command.sub(PLACEHOLDER, "#{Shellwords.escape(RbConfig.ruby)} ")
+  # Runs bin/install through its shebang on the old Ruby and returns the printed command.
+  def refusal(*)
+    replace_fixture_with_full_skill
+    File.chmod(0o755, @installer)
+    output, status = Open3.capture2e(environment, @installer, *)
+    refute_predicate status, :success?, output
+    assert_includes output, 'Shaka needs Ruby 3.4 or newer; this Ruby is 3.3.7.'
+    refute_includes output, 'SHAKA_RUBY'
+    command = output.strip.split("that Ruby's path: ", 2).last
+    assert_match PLACEHOLDER, command, output
+    command
   end
 
   def environment

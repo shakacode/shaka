@@ -28,19 +28,29 @@ module Shaka
       exit 1
     end
 
-    # bin/install starts with `#!/usr/bin/env ruby`, so PATH chose this Ruby and SHAKA_RUBY,
-    # which only the helper's launcher reads, cannot help. The caller's path is as invoked,
-    # because bin/install tells a checkout from its links by that path.
+    # The installers start with `#!/usr/bin/env ruby`, so PATH chose this Ruby and SHAKA_RUBY,
+    # which only the helper's launcher reads, cannot help. The path stays as invoked, because
+    # bin/install tells a checkout from its links by that path.
     def self.installer_path
-      line = caller.find { |entry| entry =~ %r{(\A|/)bin/install:\d+:} }
-      line && File.expand_path(line[/\A(.*?):\d+:/, 1])
+      invoked = File.realpath($PROGRAM_NAME)
+      installers = ['bin/install', 'exe/shaka-install'].map { |path| File.join(PACKAGE, path) }
+      File.expand_path($PROGRAM_NAME) if installers.include?(invoked)
+    rescue SystemCallError
+      nil
     end
 
     def self.rerun(installer)
       require 'shellwords'
-      command = [RUBY, installer, *ARGV].map { |word| Shellwords.escape(word) }.join(' ')
+      command = [RUBY, installer, *ARGV].map { |word| Shellwords.escape(hide_credentials(word)) }.join(' ')
       "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then rerun the installer " \
         "with it, replacing #{RUBY} with that Ruby's path: #{command}"
+    end
+
+    # Matches Install::Refusal.url, which old Ruby cannot parse: refusals are pasted into PRs,
+    # so a URL's credentials become a visible placeholder.
+    def self.hide_credentials(word)
+      word.sub(%r{(https?://)[^/]*@}i, '\\1CREDENTIALS@')
+          .sub(%r{([a-z][a-z0-9+.-]*://)[^/@]*:[^/]*@}i, '\\1CREDENTIALS@')
     end
 
     def self.installed?
