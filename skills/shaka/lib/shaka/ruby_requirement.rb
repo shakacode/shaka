@@ -50,7 +50,8 @@ module Shaka
               "with it, replacing #{RUBY} with that Ruby's path"
       return "#{start}: #{Shellwords.join([RUBY, installer, *ARGV])}" if echo?(installer)
 
-      shown = WINDOWS ? %("#{installer}") : Shellwords.escape(installer)
+      # PowerShell and Git Bash both take single quotes literally; PowerShell doubles an apostrophe.
+      shown = WINDOWS ? "'#{installer.gsub("'", "''")}'" : Shellwords.escape(installer)
       "#{start} and adding your original arguments: #{RUBY} #{shown}"
     end
 

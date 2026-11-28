@@ -42,11 +42,12 @@ class InstallerOldRubyTest < Minitest::Test
     assert_equal [@installer], Shellwords.split(command).drop(1)
   end
 
-  # PowerShell runs the installer through `ruby` and cannot read POSIX escapes.
-  def test_windows_gets_the_installer_path_in_double_quotes
+  # PowerShell runs the installer through `ruby`, cannot read POSIX escapes, and expands $ in
+  # double quotes.
+  def test_windows_gets_the_installer_path_in_single_quotes
     command = refusal('--status', platform: 'x64-mingw-ucrt')
     assert_equal ADD_ARGUMENTS, @advice
-    assert_equal %(/path/to/ruby-3.4/bin/ruby "#{@installer}"), command
+    assert_equal "/path/to/ruby-3.4/bin/ruby '#{@installer}'", command
   end
 
   def test_the_gem_installer_prints_its_own_rerun
