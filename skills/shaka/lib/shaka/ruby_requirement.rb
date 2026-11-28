@@ -35,11 +35,15 @@ module Shaka
 
     # The installers start with `#!/usr/bin/env ruby`, so PATH chose this Ruby and SHAKA_RUBY,
     # which only the helper's launcher reads, cannot help. The path stays as invoked, because
-    # bin/install tells a checkout from its links by that path.
+    # bin/install tells a checkout from its links by that path, unless collapsing `..` after a
+    # symlink would name another file.
     def self.installer_path
       invoked = File.realpath($PROGRAM_NAME)
       installers = ['bin/install', 'exe/shaka-install'].map { |path| File.join(PACKAGE, path) }
-      File.expand_path($PROGRAM_NAME) if installers.include?(invoked)
+      return unless installers.include?(invoked)
+
+      shown = File.expand_path($PROGRAM_NAME)
+      File.exist?(shown) && File.realpath(shown) == invoked ? shown : invoked
     rescue SystemCallError
       nil
     end
@@ -54,9 +58,10 @@ module Shaka
       WINDOWS ? windows_rerun(installer, start) : "#{start}: #{RUBY} #{Shellwords.escape(installer)}"
     end
 
-    # PowerShell and Git Bash read single quotes alike only when the path holds no apostrophe.
+    # PowerShell and Git Bash read single quotes alike only for plain path text: PowerShell also
+    # ends a quote at typographic apostrophes.
     def self.windows_rerun(installer, start)
-      return "#{start}: #{RUBY} '#{installer}'" if installer.valid_encoding? && !installer.include?("'")
+      return "#{start}: #{RUBY} '#{installer}'" if installer.valid_encoding? && installer =~ %r{\A[\w.\\/: ()-]*\z}
 
       "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then run the installer at " \
         "#{installer} with it and your original arguments."

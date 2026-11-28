@@ -56,12 +56,22 @@ class InstallerOldRubyTest < Minitest::Test
   # Git Bash and PowerShell escape an apostrophe differently, so no quoting suits both.
   def test_a_windows_path_with_an_apostrophe_is_named_in_prose
     prepare(@installer)
-    checkout = File.join(@directory, "O'Brien $team")
+    # PowerShell also ends a single-quoted string at a typographic apostrophe.
+    checkout = File.join(@directory, "O’Brien's $team")
     File.symlink(File.join(@directory, 'source'), checkout)
     installer = File.join(checkout, 'bin', 'install')
     output, status = Open3.capture2e(environment(platform: 'x64-mingw-ucrt'), installer, '--status')
     refute_predicate status, :success?, output
     assert_includes output, "then run the installer at #{installer} with it and your original arguments."
+  end
+
+  # Collapsing `..` after a symlink would name a different file, so the resolved path is printed.
+  def test_a_symlink_followed_by_dot_dot_prints_the_installer_it_reached
+    prepare(@installer)
+    File.symlink(File.join(@directory, 'source', 'skills'), File.join(@directory, 'alias'))
+    output, status = Open3.capture2e(environment, File.join(@directory, 'alias', '..', 'bin', 'install'), '--status')
+    refute_predicate status, :success?, output
+    assert_includes output, "that Ruby's path: /path/to/ruby-3.4/bin/ruby #{File.realpath(@installer)} --status"
   end
 
   def test_the_gem_installer_prints_its_own_rerun
