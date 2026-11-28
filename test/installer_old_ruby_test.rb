@@ -27,25 +27,43 @@ class InstallerOldRubyTest < Minitest::Test
   end
 
   # Refusals are pasted into PRs, as Install::Refusal.url explains.
-  def test_the_printed_command_hides_url_credentials
-    command = refusal('--repository', 'https://person:s3cret@example.com/shaka.git')
+  # Only the repository's credentials are hidden; a path that looks like a URL stays exact.
+  def test_the_printed_command_hides_repository_credentials
+    directory = File.join(@directory, 'https://team@host', 'project')
+    command = refusal('--repository', 'https://person:s3cret@example.com/a.git',
+                      '--repository=https://person:s3cret@example.com/b.git', '--directory', directory)
     refute_includes command, 's3cret'
-    assert_includes command, 'https://CREDENTIALS@example.com/shaka.git'
+    assert_equal [@installer, '--repository', 'https://CREDENTIALS@example.com/a.git',
+                  '--repository=https://CREDENTIALS@example.com/b.git', '--directory', directory],
+                 Shellwords.split(command).drop(1)
+  end
+
+  def test_the_gem_installer_prints_its_own_rerun
+    executable = File.join(@directory, 'source', 'exe', 'shaka-install')
+    command = refusal('--status', installer: executable)
+    assert_equal [executable, '--status'], Shellwords.split(command).drop(1)
   end
 
   private
 
-  # Runs bin/install through its shebang on the old Ruby and returns the printed command.
-  def refusal(*)
-    replace_fixture_with_full_skill
-    File.chmod(0o755, @installer)
-    output, status = Open3.capture2e(environment, @installer, *)
+  # Runs an installer through its shebang on the old Ruby and returns the printed command.
+  def refusal(*, installer: @installer)
+    prepare(installer)
+    output, status = Open3.capture2e(environment, installer, *)
     refute_predicate status, :success?, output
     assert_includes output, 'Shaka needs Ruby 3.4 or newer; this Ruby is 3.3.7.'
     refute_includes output, 'SHAKA_RUBY'
     command = output.strip.split("that Ruby's path: ", 2).last
     assert_match PLACEHOLDER, command, output
     command
+  end
+
+  # A copied package whose skill sits beside its installers, as in a checkout.
+  def prepare(installer)
+    replace_fixture_with_full_skill
+    FileUtils.mkdir_p(File.dirname(installer))
+    FileUtils.cp(File.expand_path('../exe/shaka-install', __dir__), installer) unless installer == @installer
+    File.chmod(0o755, installer)
   end
 
   def environment

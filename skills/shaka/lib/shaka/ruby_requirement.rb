@@ -41,16 +41,28 @@ module Shaka
 
     def self.rerun(installer)
       require 'shellwords'
-      command = [RUBY, installer, *ARGV].map { |word| Shellwords.escape(hide_credentials(word)) }.join(' ')
+      command = [RUBY, installer, *arguments].map { |word| Shellwords.escape(word) }.join(' ')
       "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then rerun the installer " \
         "with it, replacing #{RUBY} with that Ruby's path: #{command}"
     end
 
-    # Matches Install::Refusal.url, which old Ruby cannot parse: refusals are pasted into PRs,
-    # so a URL's credentials become a visible placeholder.
-    def self.hide_credentials(word)
-      word.sub(%r{(https?://)[^/]*@}i, '\\1CREDENTIALS@')
-          .sub(%r{([a-z][a-z0-9+.-]*://)[^/@]*:[^/]*@}i, '\\1CREDENTIALS@')
+    def self.arguments
+      ARGV.each_with_index.map do |word, index|
+        if index.positive? && ARGV[index - 1] == '--repository'
+          hide_credentials(word)
+        elsif word.start_with?('--repository=')
+          "--repository=#{hide_credentials(word.sub('--repository=', ''))}"
+        else
+          word
+        end
+      end
+    end
+
+    # Install::Refusal.url, which old Ruby cannot parse: refusals are pasted into PRs, so a
+    # repository URL's credentials become a visible placeholder. Other arguments stay exact.
+    def self.hide_credentials(url)
+      url.sub(%r{\A(https?://)[^/]*@}i, '\\1CREDENTIALS@')
+         .sub(%r{\A([a-z][a-z0-9+.-]*://)[^/@]*:[^/]*@}i, '\\1CREDENTIALS@')
     end
 
     def self.installed?
