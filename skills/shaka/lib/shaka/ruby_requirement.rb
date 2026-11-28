@@ -15,12 +15,32 @@ module Shaka
     PACKAGE = File.expand_path('../../../..', __dir__)
     RECORDS = ['.shaka-install.json', '.git/shaka-install.json'].freeze
 
+    # Stands for the Ruby the person installs; nothing here can know where it will live.
+    RUBY = '/path/to/ruby-3.4/bin/ruby'
+
     def self.check!(version = RUBY_VERSION)
       return if (version.split('.').map(&:to_i) <=> MINIMUM.split('.').map(&:to_i)) >= 0
 
+      installer = installer_path
+      advice = installer ? rerun(installer) : remedy
       # Kernel#warn is silent under -W0, and this message is the only guidance an old Ruby gets.
-      $stderr.write "Shaka needs Ruby #{MINIMUM} or newer; this Ruby is #{version}. #{remedy}\n"
+      $stderr.write "Shaka needs Ruby #{MINIMUM} or newer; this Ruby is #{version}. #{advice}\n"
       exit 1
+    end
+
+    # bin/install starts with `#!/usr/bin/env ruby`, so PATH chose this Ruby and SHAKA_RUBY,
+    # which only the helper's launcher reads, cannot help. The caller's path is as invoked,
+    # because bin/install tells a checkout from its links by that path.
+    def self.installer_path
+      line = caller.find { |entry| entry =~ %r{(\A|/)bin/install:\d+:} }
+      line && File.expand_path(line[/\A(.*?):\d+:/, 1])
+    end
+
+    def self.rerun(installer)
+      require 'shellwords'
+      command = [RUBY, installer, *ARGV].map { |word| Shellwords.escape(word) }.join(' ')
+      "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then rerun the installer " \
+        "with it, replacing #{RUBY} with that Ruby's path: #{command}"
     end
 
     def self.installed?
