@@ -27,14 +27,15 @@ class InstallerOldRubyTest < Minitest::Test
   end
 
   # Refusals are pasted into PRs, as Install::Refusal.url explains.
-  # Only the repository's credentials are hidden; a path that looks like a URL stays exact.
+  # The installer accepts abbreviated options, so every spelling is masked; a path that
+  # contains a URL stays exact.
   def test_the_printed_command_hides_repository_credentials
     directory = File.join(@directory, 'https://team@host', 'project')
     command = refusal('--repository', 'https://person:s3cret@example.com/a.git',
-                      '--repository=https://person:s3cret@example.com/b.git', '--directory', directory)
+                      '--repo=https://person:s3cret@example.com/b.git', '--directory', directory)
     refute_includes command, 's3cret'
     assert_equal [@installer, '--repository', 'https://CREDENTIALS@example.com/a.git',
-                  '--repository=https://CREDENTIALS@example.com/b.git', '--directory', directory],
+                  '--repo=https://CREDENTIALS@example.com/b.git', '--directory', directory],
                  Shellwords.split(command).drop(1)
   end
 

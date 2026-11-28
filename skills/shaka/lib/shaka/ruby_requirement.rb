@@ -46,20 +46,17 @@ module Shaka
         "with it, replacing #{RUBY} with that Ruby's path: #{command}"
     end
 
+    # Any argument or option value that starts with a URL is masked, so an abbreviated option
+    # such as --repo is covered too. A path never starts with a URL scheme, so it stays exact.
     def self.arguments
-      ARGV.each_with_index.map do |word, index|
-        if index.positive? && ARGV[index - 1] == '--repository'
-          hide_credentials(word)
-        elsif word.start_with?('--repository=')
-          "--repository=#{hide_credentials(word.sub('--repository=', ''))}"
-        else
-          word
-        end
+      ARGV.map do |word|
+        option, value = word.split('=', 2) if word.start_with?('--')
+        value ? "#{option}=#{hide_credentials(value)}" : hide_credentials(word)
       end
     end
 
     # Install::Refusal.url, which old Ruby cannot parse: refusals are pasted into PRs, so a
-    # repository URL's credentials become a visible placeholder. Other arguments stay exact.
+    # URL's credentials become a visible placeholder.
     def self.hide_credentials(url)
       url.sub(%r{\A(https?://)[^/]*@}i, '\\1CREDENTIALS@')
          .sub(%r{\A([a-z][a-z0-9+.-]*://)[^/@]*:[^/]*@}i, '\\1CREDENTIALS@')
