@@ -17,12 +17,17 @@ module Shaka
 
     # Stands for the Ruby the person installs; nothing here can know where it will live.
     RUBY = '/path/to/ruby-3.4/bin/ruby'
+    WINDOWS = RUBY_PLATFORM =~ /mswin|mingw/
 
     def self.check!(version = RUBY_VERSION)
       return if (version.split('.').map(&:to_i) <=> MINIMUM.split('.').map(&:to_i)) >= 0
 
-      installer = installer_path
-      advice = installer ? rerun(installer) : remedy
+      advice = begin
+        installer = installer_path
+        installer ? rerun(installer) : remedy
+      rescue StandardError
+        "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then rerun with it."
+      end
       # Kernel#warn is silent under -W0, and this message is the only guidance an old Ruby gets.
       $stderr.write "Shaka needs Ruby #{MINIMUM} or newer; this Ruby is #{version}. #{advice}\n"
       exit 1
@@ -41,27 +46,19 @@ module Shaka
 
     def self.rerun(installer)
       require 'shellwords'
-      words = arguments
-      command = [RUBY, installer, *words].map { |word| Shellwords.escape(word) }.join(' ')
-      hidden = words == ARGV ? '' : ' and CREDENTIALS with the repository credentials'
-      "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then rerun the installer " \
-        "with it, replacing #{RUBY} with that Ruby's path#{hidden}: #{command}"
+      start = "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then rerun the installer " \
+              "with it, replacing #{RUBY} with that Ruby's path"
+      return "#{start}: #{Shellwords.join([RUBY, installer, *ARGV])}" if echo?(installer)
+
+      shown = WINDOWS ? %("#{installer}") : Shellwords.escape(installer)
+      "#{start} and adding your original arguments: #{RUBY} #{shown}"
     end
 
-    # Any argument or option value that starts with a URL is masked, so an abbreviated option
-    # such as --repo is covered too. An absolute path never starts with a URL scheme.
-    def self.arguments
-      ARGV.map do |word|
-        option, value = word.split('=', 2) if word.start_with?('--')
-        value ? "#{option}=#{hide_credentials(value)}" : hide_credentials(word)
-      end
-    end
-
-    # Install::Refusal.url, which old Ruby cannot parse: refusals are pasted into PRs, so a
-    # URL's credentials become a visible placeholder.
-    def self.hide_credentials(url)
-      url.sub(%r{\A(https?://)[^/]*@}i, '\\1CREDENTIALS@')
-         .sub(%r{\A([a-z][a-z0-9+.-]*://)[^/@]*:[^/]*@}i, '\\1CREDENTIALS@')
+    # Arguments are repeated only where a POSIX command carries them exactly. Refusals are pasted
+    # into PRs, so an argument with an @, as a URL's credentials need, is left for the reader to
+    # add. Leaving one out only costs retyping.
+    def self.echo?(installer)
+      !WINDOWS && [installer, *ARGV].all?(&:valid_encoding?) && ARGV.none? { |word| word.include?('@') }
     end
 
     def self.installed?

@@ -9,6 +9,7 @@ class InstallerOldRubyTest < Minitest::Test
   include InstallTestSupport
 
   PLACEHOLDER = %r{\A/path/to/ruby-3\.4/bin/ruby }
+  ADD_ARGUMENTS = ' and adding your original arguments'
 
   # Windows CreateProcess cannot start a script through its shebang.
   def setup = WINDOWS ? skip('Windows cannot start bin/install through its shebang') : super
@@ -18,8 +19,8 @@ class InstallerOldRubyTest < Minitest::Test
     # The space shows the printed command quotes each argument.
     arguments = ['--status', '--directory', File.join(@directory, 'my project')]
     command = refusal(*arguments)
-    assert_equal [@installer, *arguments], Shellwords.split(command).drop(1)
     assert_empty @advice
+    assert_equal [@installer, *arguments], Shellwords.split(command).drop(1)
 
     output, status = Open3.capture2e(environment, 'sh', '-c',
                                      command.sub(PLACEHOLDER, "#{Shellwords.escape(RbConfig.ruby)} "))
@@ -27,18 +28,25 @@ class InstallerOldRubyTest < Minitest::Test
     assert_includes output, 'Shaka install state:'
   end
 
-  # Refusals are pasted into PRs, as Install::Refusal.url explains.
-  # The installer accepts abbreviated options, so every spelling is masked; a path that
-  # contains a URL stays exact.
-  def test_the_printed_command_hides_repository_credentials
-    directory = File.join(@directory, 'https://team@host', 'project')
-    command = refusal('--repository', 'https://person:s3cret@example.com/a.git',
-                      '--repo=https://person:s3cret@example.com/b.git', '--directory', directory)
-    refute_includes command, 's3cret'
-    assert_equal ' and CREDENTIALS with the repository credentials', @advice
-    assert_equal [@installer, '--repository', 'https://CREDENTIALS@example.com/a.git',
-                  '--repo=https://CREDENTIALS@example.com/b.git', '--directory', directory],
-                 Shellwords.split(command).drop(1)
+  # Refusals are pasted into PRs, so an argument that could hold URL credentials is not repeated.
+  def test_arguments_that_could_hold_credentials_are_left_to_the_reader
+    command = refusal('--repo=https://person:s3cret@example.com/a.git', '--status')
+    assert_equal ADD_ARGUMENTS, @advice
+    assert_equal [@installer], Shellwords.split(command).drop(1)
+  end
+
+  # Before this change the refusal never read the arguments; one Ruby cannot match must not hide it.
+  def test_an_argument_that_is_not_utf8_still_gets_the_refusal
+    command = refusal('--directory', "#{@directory}/caf\xE9".b, locale: 'en_US.UTF-8')
+    assert_equal ADD_ARGUMENTS, @advice
+    assert_equal [@installer], Shellwords.split(command).drop(1)
+  end
+
+  # PowerShell runs the installer through `ruby` and cannot read POSIX escapes.
+  def test_windows_gets_the_installer_path_in_double_quotes
+    command = refusal('--status', platform: 'x64-mingw-ucrt')
+    assert_equal ADD_ARGUMENTS, @advice
+    assert_equal %(/path/to/ruby-3.4/bin/ruby "#{@installer}"), command
   end
 
   def test_the_gem_installer_prints_its_own_rerun
@@ -50,12 +58,13 @@ class InstallerOldRubyTest < Minitest::Test
   private
 
   # Runs an installer through its shebang on the old Ruby and returns the printed command.
-  def refusal(*, installer: @installer)
+  def refusal(*, installer: @installer, platform: nil, locale: nil)
     prepare(installer)
-    output, status = Open3.capture2e(environment, installer, *)
+    output, status = Open3.capture2e(environment(platform:, locale:), installer, *)
     refute_predicate status, :success?, output
     assert_includes output, 'Shaka needs Ruby 3.4 or newer; this Ruby is 3.3.7.'
     refute_includes output, 'SHAKA_RUBY'
+    refute_includes output, 's3cret'
     @advice, command = output.strip.split(/(?<=that Ruby's path)([^:]*): /, 2).values_at(1, 2)
     assert_match PLACEHOLDER, command, output
     command
@@ -69,14 +78,16 @@ class InstallerOldRubyTest < Minitest::Test
     File.chmod(0o755, installer)
   end
 
-  def environment
-    { 'HOME' => @home, 'PATH' => "#{File.dirname(old_ruby)}#{File::PATH_SEPARATOR}#{ENV.fetch('PATH')}" }
+  def environment(platform: nil, locale: nil)
+    path = "#{File.dirname(old_ruby(platform))}#{File::PATH_SEPARATOR}#{ENV.fetch('PATH')}"
+    { 'HOME' => @home, 'PATH' => path, 'LC_ALL' => locale }.compact
   end
 
-  # A `ruby` that reports 3.3.7.
-  def old_ruby
+  # A `ruby` that reports 3.3.7, and optionally another platform.
+  def old_ruby(platform)
     shim = File.join(@directory, 'old_ruby_version.rb')
-    File.write(shim, "Object.send(:remove_const, :RUBY_VERSION)\nRUBY_VERSION = '3.3.7'\n")
+    platform_line = "Object.send(:remove_const, :RUBY_PLATFORM)\nRUBY_PLATFORM = '#{platform}'\n" if platform
+    File.write(shim, "Object.send(:remove_const, :RUBY_VERSION)\nRUBY_VERSION = '3.3.7'\n#{platform_line}")
     path = File.join(@directory, 'old-ruby', 'ruby')
     FileUtils.mkdir_p(File.dirname(path))
     File.write(path, "#!/bin/sh\nexec #{Shellwords.escape(RbConfig.ruby)} -W0 -r #{Shellwords.escape(shim)} \"$@\"\n")
