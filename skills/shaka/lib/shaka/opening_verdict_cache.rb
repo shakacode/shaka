@@ -20,8 +20,9 @@ module Shaka
     end
 
     def read
-      text = File.read(@path).strip
-      return { 'status' => 'passed' } if text == 'passed'
+      text = File.read(@path, encoding: 'UTF-8')
+      return unless text.valid_encoding?
+      return { 'status' => 'passed' } if text.strip == 'passed'
 
       verdict = JSON.parse(text)
       verdict.slice('status', 'reason', 'terms_only').merge('prompt' => @prompt) if valid_flag?(verdict)
@@ -47,7 +48,7 @@ module Shaka
 
     def valid_flag?(verdict)
       verdict.is_a?(Hash) && verdict['status'] == 'flagged' &&
-        verdict['reason'].is_a?(String) && !verdict['reason'].empty? &&
+        verdict['reason'].is_a?(String) && !verdict['reason'].empty? && verdict['reason'].valid_encoding? &&
         [true, false].include?(verdict['terms_only'])
     end
   end

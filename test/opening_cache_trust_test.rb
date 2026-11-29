@@ -42,6 +42,18 @@ class OpeningCacheTrustTest < Minitest::Test
     end
   end
 
+  def test_a_cached_flag_with_invalid_unicode_is_checked_again
+    with_claude(parse('shaka merge', false)) do |root, _trace|
+      opening = '`shaka merge` checks the head.'
+      first = check(opening, root:)
+      entry = Dir[File.join(File.dirname(root), 'cache', '*')].fetch(0)
+      ['\uDC00', "\xff".b].each do |reason|
+        File.binwrite(entry, %({"status":"flagged","reason":"#{reason}","terms_only":false}))
+        assert_equal first.fetch('reason'), check(opening, root:).fetch('reason')
+      end
+    end
+  end
+
   private
 
   def run_check(root)
