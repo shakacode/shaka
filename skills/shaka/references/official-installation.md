@@ -143,9 +143,10 @@ absolute path to Ruby 3.4 or later.
 - **Switching from an existing installation:**
   1. Follow [Before take-over](#before-take-over) and prepare a fresh `DIR` above
      (do not reuse an earlier preview checkout).
-  2. Inside a project that uses Shaka (including any switch prompt, repository
-     cutover, or settings migration), confirm `DIR`'s target helper passes the
-     applicable check under
+  2. For any project that uses Shaka (resolve the affected project from the
+     current workspace, or ask the user when switching from outside a project as
+     part of a cutover or prompt that asks to verify project settings), confirm
+     `DIR`'s target helper passes the applicable check under
      [Project settings check criteria](migration.md#project-settings-check-criteria).
   3. Run `bin/install --take-over --directory DIR --release VERSION` (add
      `--skills-dir SKILLS_DIR` when replacing a custom-only install, and
@@ -153,7 +154,7 @@ absolute path to Ruby 3.4 or later.
      installation's recorded URL). Prefer the currently registered installer's
      `bin/install` when its `--help` lists `--release`; otherwise (typical pilot
      cutover) run `DIR/bin/install` from that fresh checkout.
-  4. Inside a project that uses Shaka, confirm the newly active installation
+  4. For every project checked in step 2, confirm the newly active installation
      passes that same check before resuming any held work.
 
 The installer selects `refs/tags/vVERSION`, checks the declared version, and records

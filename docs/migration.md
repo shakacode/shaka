@@ -67,9 +67,11 @@ separate checkout to check the settings and confirm the command wrapper files ar
 executable. The preview leaves wrapper execution to your normal task checks. If
 an individual setup fails, keep the current installation while you review the
 reported errors. When every project passes, update affected installations (for
-official releases, switch with the tested-release switch prompt under
+official pinned releases, switch with the tested-release switch prompt under
 [keep a tested release](manual-installation.md#keep-a-tested-release); for
-forks, update from your fork via
+official branch installations staying on a branch, use
+[Update a branch installation](#update-a-branch-installation); for forks, update
+from your fork via
 [keep your fork current](fork-and-hack.md#keep-your-fork-current)).
 
 <details>
@@ -109,7 +111,9 @@ still in use would reject the merged contract (renamed keys, dropped
 command-path mappings, or other validation failures). When the answer is yes or
 unknown, ask it to finish running affected tasks and hold new ones before
 merging, then update affected installations once the merged commit passes (for
-official releases, switch with the tested-release switch prompt under
+official pinned releases, switch with the tested-release switch prompt under
 [keep a tested release](manual-installation.md#keep-a-tested-release); for
-forks, update from your fork via
+official branch installations staying on a branch, use
+[Update a branch installation](#update-a-branch-installation); for forks, update
+from your fork via
 [keep your fork current](fork-and-hack.md#keep-your-fork-current)).
