@@ -55,22 +55,32 @@ decision; they do not settle every product choice or prove every claim.
 
 ## Walk through the code together
 
-Ask for an interactive tour when you want to understand a PR before deciding:
+Ask for an interactive walkthrough when you want to understand a PR before deciding —
+use `tour` as a shorter way to start one:
 
 ```text
-/shaka Walk me through https://github.com/OWNER/REPO/pull/123 one concept at a time
+/shaka tour https://github.com/OWNER/REPO/pull/123
 ```
 
-In Codex, use `$shaka` instead of `/shaka`.
+In Codex, use `$shaka` instead of `/shaka`. In a chat that already owns a PR, or on a
+branch with one open PR, you can just say `tour` (or `/shaka tour`).
 
-The agent starts with a short agenda, explains one concept, and pauses for your
-questions. Say `next` to continue, or ask to change the depth, revisit a concept,
-or skip ahead. Larger PRs get a lightweight coverage map that connects concepts
-to changed files and tracks what has been covered.
+The agent starts with a short numbered agenda, explains one concept at a time, and pauses for your
+questions. You can use short replies (case-insensitive) as you go:
 
-The tour follows a specific revision and refreshes when the comparison changes.
+- `n` — move to the next concept (`next`)
+- `p` — move to the previous concept in the agenda (`previous`, or `b` for `back`)
+- `2`, `3`, … — jump to a numbered concept from the agenda
+- `s` — skip the next concept and move to the one after it, or finish with a summary if none remain (`skip`)
+- `q` — end the walkthrough early and summarize what was covered (`quit`)
+
+You can also ask questions or ask to go deeper, stay brief, or reorder at any pause.
+Larger PRs get a lightweight coverage map that connects concepts to changed files and
+tracks what has been covered.
+
+The walkthrough follows a specific revision and refreshes when the comparison changes.
 It complements a published Code Walkthrough and its selective notes on the diff.
-Finishing the tour does not approve or authorize merging the PR.
+Finishing or quitting the walkthrough does not approve or authorize merging the PR.
 
 <a id="use-the-prepared-merge-message"></a>
 <a id="approval-and-attention-labels"></a>

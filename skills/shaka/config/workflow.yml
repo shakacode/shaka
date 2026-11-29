@@ -1011,9 +1011,10 @@ phases:
         work or blocker. After the report, list again every `before merge` or `after merge` step
         besides merging that is still open, with who does it, so a merged PR does not leave one
         behind; say `none` when the description recorded none. When the PR has no walkthrough, offer
-        one in a line: a tour in this chat, one concept at a time, through the
-        [interactive walkthrough](<{{package_root}}/skills/shaka/references/interactive-walkthrough.md>),
-        or, while the PR is open, a walkthrough published on it. The offer leaves no chat decision pending.
+        one in a line: reply `tour` for an
+        [interactive walkthrough](<{{package_root}}/skills/shaka/references/interactive-walkthrough.md>)
+        in this chat, one concept at a time, or, while the PR is open, ask for a walkthrough
+        published on it. The offer leaves no chat decision pending.
         A walkthrough published after the ready checkpoint needs that checkpoint published again.
       - Omit both archive messages for machine-only output, task transfers, blockers, pending
         chat decisions, or unfinished work besides merging.
