@@ -92,6 +92,7 @@ module Shaka
     def load_with_subagents(file, turns, all_turns)
       parent = AntigravityTranscript.new(file)
       @gaps.concat(parent.gaps)
+      @source_kind = parent.gaps.empty? ? :transcript : :unavailable
       sources = [parent.source]
       selected = selected_subagents(parent, sources, turns, all_turns)
       collect_subagents(file, parent, sources, selected)
@@ -114,24 +115,35 @@ module Shaka
       return @gaps << SUBAGENT_GAP unless brain
 
       state = parent.conversation ? { parent.conversation => :visiting } : {}
-      selected.each { |turn, ref| visit_subagent(brain, ref, turn, sources, state) }
+      stack = selected.reverse_each.map { |turn, ref| [:enter, ref, turn] }
+      traverse_stack(brain:, sources:, stack:, state:)
     end
 
-    def visit_subagent(brain, ref, turn, sources, state)
-      return @gaps << SUBAGENT_GAP if ref == :invalid || state[ref] == :visiting
-      return if state[ref] == :visited
+    def traverse_stack(context)
+      until context[:stack].empty?
+        action, ref, turn = context[:stack].pop
+        next context[:state][ref] = :visited if action == :exit
 
-      state[ref] = :visiting
-      expand_child(brain, ref, turn, sources, state)
-      state[ref] = :visited
+        enter_subagent(ref, turn, context)
+      end
     end
 
-    def expand_child(brain, ref, turn, sources, state)
-      child = load_child(brain, ref, turn)
+    def enter_subagent(ref, turn, context)
+      status = context[:state][ref]
+      return @gaps << SUBAGENT_GAP if ref == :invalid || status == :visiting
+      return if status == :visited
+
+      context[:state][ref] = :visiting
+      context[:stack] << [:exit, ref, turn]
+      enqueue_child(ref, turn, context)
+    end
+
+    def enqueue_child(ref, turn, context)
+      child = load_child(context[:brain], ref, turn)
       return @gaps << SUBAGENT_GAP unless child
 
-      sources << child.source
-      child.subagents.each { |child_turn, nested_ref| visit_subagent(brain, nested_ref, child_turn, sources, state) }
+      context[:sources] << child.source
+      child.subagents.reverse_each { |child_turn, nested_ref| context[:stack] << [:enter, nested_ref, child_turn] }
     end
 
     def parent_brain(file, parent)

@@ -449,7 +449,10 @@ class AntigravityPrintUsageTest < Minitest::Test
   def test_unmarked_raw_print_json_is_refused_without_misreporting_scope
     Dir.mktmpdir do |dir|
       raw = write_print_json(dir, 'raw.json', print_payload.except(:shaka_usage_scope))
-      [explicit(raw), explicit(raw, '--all-turns')].each do |output|
+      default_report = explicit(raw)
+      assert_includes default_report, 'Scope: unavailable Antigravity source.'
+      refute_includes default_report, 'including its subagents'
+      [default_report, explicit(raw, '--all-turns')].each do |output|
         assert_includes output, 'Responses: UNKNOWN'
         assert_includes output, 'Unreadable or unidentifiable records'
       end
@@ -648,7 +651,29 @@ class AntigravitySubagentGraphTest < Minitest::Test
     end
   end
 
+  def test_deep_acyclic_subagent_chain_traverses_iteratively_without_stack_overflow
+    Dir.mktmpdir do |home|
+      output = explicit(write_chain(home, 20))
+      assert_includes output, '21 responses'
+      assert_metric output, 'Input', 2100
+      refute_includes output, 'Gaps:'
+    end
+  end
+
   private
+
+  def write_chain(home, depth)
+    ids = (1..depth).map { |i| format('00000000-0000-4000-8000-%012x', i + 100) }
+    ids.each_with_index { |id, idx| write_transcript(home, chain_steps(ids[idx + 1]), conversation: id) }
+    write_transcript(home, [prompt(0, '10'), response(1, '11', 100, tool_calls: [subagent_call]),
+                            subagent_created(2, '12', ids.first)])
+  end
+
+  def chain_steps(next_id)
+    return child_transcript('12', 100) unless next_id
+
+    [*child_transcript('12', 100, tool_calls: [subagent_call]), subagent_created(2, '12', next_id)]
+  end
 
   def write_nested_cycle(home)
     write_transcript(home, [*child_transcript('13', 400, tool_calls: [subagent_call]),

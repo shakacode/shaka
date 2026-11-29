@@ -158,6 +158,8 @@ module Shaka
            'are UNKNOWN. The model is the configured ID; its last segment is the effort when it names a level.'
     LATEST_SCOPE = 'latest user turn of the conversation, including its subagents; earlier turns excluded'
     PRINT_SCOPE = 'independent Antigravity CLI call'
+    UNAVAILABLE_SCOPE = 'unavailable Antigravity source'
+    SCOPES = { transcript: LATEST_SCOPE, print: PRINT_SCOPE, unavailable: UNAVAILABLE_SCOPE }.freeze
     # Step numbers repeat across conversations, and copies of one conversation overlap.
     ONE_TRANSCRIPT = 'Antigravity usage reads one transcript per run; report each conversation separately.'
     INCLUSIVE_INPUT = false
@@ -171,21 +173,21 @@ module Shaka
       @responses = {}
       @versions = []
       @gaps = []
-      @print_source = false
+      @source_kind = :unavailable
       raise Error, ONE_TRANSCRIPT if files.size > 1
 
       sources = files.empty? ? [[unreadable, nil]] : load_sources(files.first, turns, all_turns)
       count_selected(sources, turns, all_turns)
     end
 
-    def latest_scope = @print_source ? PRINT_SCOPE : LATEST_SCOPE
+    def latest_scope = SCOPES.fetch(@source_kind, UNAVAILABLE_SCOPE)
 
     private
 
     def load_sources(file, turns, all_turns)
       printed = print_result(file)
       if printed
-        @print_source = true
+        @source_kind = :print
         return [printed]
       end
 
