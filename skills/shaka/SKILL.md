@@ -5,7 +5,7 @@ description: Deliver a task through verified GitHub PRs, or help get started and
 
 # Shaka
 
-Own one task through its requested PR outcome. `$shaka` (`/shaka` in Claude Code, OpenCode,
+Own one task through its requested PR outcome. `$shaka` (`/shaka` in Antigravity, Claude Code, OpenCode,
 Cursor, and GitHub Copilot) alone offers a guided start. Work solo unless delegation is authorized and useful; reuse
 relevant evidence.
 

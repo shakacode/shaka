@@ -40,6 +40,27 @@ module CompanionSkillsSupport
     update('.claude/settings.json', 'enabledPlugins') { |all| all.merge(key => enabled) }
   end
 
+  def antigravity_plugin(name, skills: [], disabled: nil, enabled: nil, manifest: true)
+    base = File.join('.gemini/config/plugins', name)
+    FileUtils.mkdir_p(File.join(@home, base))
+    skills.each { |skill_name| skill(File.join(base, 'skills', skill_name)) }
+    if manifest
+      data = { 'name' => name }
+      data['disabled'] = disabled unless disabled.nil?
+      write(File.join(base, 'plugin.json'), JSON.generate(data))
+    end
+    return if enabled.nil?
+
+    update('.gemini/config/config.json', 'plugins') { |all| all.merge(name => { 'enabled' => enabled }) }
+  end
+
+  def broken_link(relative)
+    link = File.join(@home, relative)
+    FileUtils.mkdir_p(File.dirname(link))
+    File.symlink(File.join(@home, 'missing'), link)
+    link
+  end
+
   def update(relative, field)
     path = File.join(@home, relative)
     data = File.file?(path) ? JSON.parse(File.read(path)) : {}

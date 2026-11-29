@@ -60,10 +60,31 @@ Shaka installs as a skill through `bin/install` rather than an Antigravity
 verification checks. Use `shaka work --host antigravity` to start `agy` with
 `--sandbox` after checking that the repository does not overlap the trusted Shaka
 checkout; Antigravity still governs workspace trust, effective sandbox rules, and
-repository instructions once trusted. Token usage is read from Antigravity
-transcripts, and local reviews can run through `agy` (`google/gemini`), another
-configured reviewer such as Claude or Codex, or a fresh chat fallback when none
-is available.
+repository instructions once trusted. Antigravity has no shipped Shaka
+control-tower skills or automatic chat-rename command yet; Shaka suggests a
+title so you can rename the chat yourself.
+
+The Antigravity desktop app and the `agy` CLI differ in what Shaka can use:
+
+- **Antigravity desktop app:** Exposes `ANTIGRAVITY_CONVERSATION_ID`, so Shaka
+  can record a valid local `conversation://<id>` chat locator in
+  **WIP Details → Chat link** and as a copyable block at the top of the Shaka
+  details fold unless you ask your agent to keep it off the PR (see
+  [WIP details privacy](settings.md#wipinclude_checkout_path); `wip.include_checkout_path`
+  only redacts the workspace path). It also provides a built-in `browser`
+  subagent for interactive UI verification and screenshots. Background terminal
+  command exit wakes have been observed while a desktop chat stays open, but
+  live comment-triggered wake after an Ask handoff is not yet verified.
+- **`agy` CLI:** Runs interactive terminal sessions or non-interactive print
+  mode (`agy -p`). Shaka uses print mode for its `google` / `gemini` local
+  reviewer adapter when configured in [reviewer settings](settings.md#reviewlocal_review_agents);
+  interactive `agy` sessions have not been verified end to end for desktop
+  conversation locators or the built-in `browser` subagent.
+
+Shaka reads Antigravity token usage from session transcripts and `agy` review
+output; see [usage and cost](reference/usage-and-cost.md) for pricing and
+unreported fields, and [reviewer settings](settings.md#reviewlocal_review_agents)
+for how Shaka selects local reviewers and handles provider coverage or fallback.
 
 ## GitHub Copilot
 

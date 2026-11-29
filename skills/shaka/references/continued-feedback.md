@@ -18,6 +18,11 @@ In Codex, follow the [native wake boundary](codex-wake.md) before claiming autom
 intake. Registration evidence and an observed later turn are separate facts. Native
 heartbeats may read GitHub directly; do not start a duplicate shell watcher.
 
+In Antigravity, do not claim automatic intake for `agy` CLI terminal sessions,
+closed or archived chats, or after a monitor times out. Desktop background
+command exit wakes have been observed, but comment-triggered Ask-handoff
+resumption is not yet verified, so use the manual fallback until observed.
+
 Check that the coding tool can resume this chat when the monitor finishes,
 including after CI is complete and while awaiting merge approval. A terminal
 running the command, or a tool that resumes only on CI completion, is not enough.
