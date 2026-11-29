@@ -94,9 +94,10 @@ module InstructionTokens
     end
 
     def self.agy_done_responses(stream)
-      agy_steps(stream).grep(Hash)
-                       .select { |step| step['step_type'] == 'agent_response' && step['state'] == 'DONE' }
-                       .map { |step| step['step_index'] }.uniq
+      indices = agy_steps(stream).grep(Hash)
+                                 .select { |step| step['step_type'] == 'agent_response' && step['state'] == 'DONE' }
+                                 .map { |step| step['step_index'] }
+      indices.all? { |index| index.is_a?(Integer) && !index.negative? } ? indices.uniq : []
     end
 
     def self.agy_success?(data)

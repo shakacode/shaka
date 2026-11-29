@@ -234,6 +234,26 @@ class InstructionTokensCliDetailsTest < Minitest::Test
     assert_equal(['agy reported no input token count'] * 4, reasons)
   end
 
+  def test_agy_rejects_unindexed_done_responses
+    unindexed = { 'event' => 'step_update', 'step_update' => { 'state' => 'DONE', 'step_type' => 'agent_response' } }
+    result = { 'event' => 'result', 'result' => { 'status' => 'SUCCESS', 'num_turns' => 1,
+                                                  'usage' => { 'input_tokens' => 50, 'cache_read_tokens' => 10 } } }
+    reasons = [[unindexed, result], [unindexed, unindexed, result]].map do |lines|
+      payload = lines.map { |line| JSON.generate(line) }.join("\n")
+      InstructionTokens.compare(before: nil, after: 'a', runner: ->(*) { [payload, OK] }).last['reason']
+    end
+
+    assert_equal(['agy reported no input token count'] * 2, reasons)
+  end
+
+  def test_agy_deduplicates_repeated_done_updates_for_one_valid_step_index
+    duplicate = { 'event' => 'step_update', 'step_update' => { 'step_index' => 1, 'state' => 'DONE',
+                                                               'step_type' => 'agent_response' } }
+    runner = ->(_args, input) { [agy_output(60 + input.split.size, extra_steps: [duplicate]), OK] }
+
+    assert_equal 2, InstructionTokens.compare(before: nil, after: 'one two', runner:).last['after']
+  end
+
   def test_agy_handles_omitted_cache_read_tokens
     runner = lambda do |arguments, input|
       next counting_runner.call(arguments, input) unless arguments.first == 'agy'
