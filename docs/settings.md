@@ -1544,9 +1544,10 @@ the schema default.
   as a copyable **Chat link** block. When a PR has no supported chat link — as in
   Antigravity or Cursor — and **Chat name** is known, a copyable **Chat name**
   block leads the fold instead so you can paste it into your app's chat search
-  (such as `Cmd+K`); a title containing an HTML comment (`<!--`) or conflicting
-  with code-fence delimiters (starting with three tildes, or containing both
-  triple backticks and triple tildes) stays in WIP Details only.
+  (such as `Cmd+K`); a title containing an HTML comment (`<!--`, aside from Shaka
+  markers that publication refuses) or conflicting with code-fence delimiters
+  (starting with three tildes, or containing both triple backticks and triple
+  tildes) stays in WIP Details only.
 
 Owner, revision, state, and next action also stay visible. When settings were
 not read or could not load, the description withholds the checkout path, says
