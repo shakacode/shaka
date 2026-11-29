@@ -11,6 +11,8 @@ require_relative 'usage_record_carry'
 module Shaka
   # Frames and safely decompresses the compact v2 usage-journal comment payload.
   module UsageJournalPayload
+    class OversizedError < Error; end
+
     PREFIX = '<!-- shaka:usage-journal-data:v2 '
     LINE = %r{^<!-- shaka:usage-journal-data:v2 ([A-Za-z0-9+/=]+) -->$}
     BASE64 = %r{\A(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?\z}
@@ -20,7 +22,8 @@ module Shaka
 
     def pack(data)
       json = JSON.generate(data)
-      raise Error, 'Usage record exceeds the comment limit; narrow the selected source.' if json.bytesize > MAX_INFLATED
+      raise OversizedError, 'Usage record exceeds the comment limit; narrow the selected source.' if
+        json.bytesize > MAX_INFLATED
 
       encoded = [Zlib::Deflate.deflate(json)].pack('m0')
       "#{PREFIX}#{encoded} -->"

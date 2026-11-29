@@ -215,9 +215,7 @@ module Shaka
     # Oversized uncompressed payloads cannot pack into one comment; report them above MAX_BODY so chunking splits them.
     def measured_length(records)
       body_length(records)
-    rescue Error => e
-      raise unless e.message.include?('comment limit')
-
+    rescue UsageJournalPayload::OversizedError
       MAX_BODY + 1
     end
 
