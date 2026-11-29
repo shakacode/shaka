@@ -9,15 +9,18 @@ module InstructionTokens
   #
   # The startup text is agent instructions, so a CLI might act on them. A tool call adds model requests
   # to the reported usage, so a run that uses one counts nothing: for Codex, a tool item or a second
-  # answer. Claude runs with no tools and skips user config. Antigravity runs in an empty directory with
-  # slash commands disabled, --sandbox, cleared ANTIGRAVITY_CONVERSATION_ID, and shell, write, read, MCP,
-  # and URL tools denied, though ambient user hooks or config are not disabled. Codex has no switch that
-  # removes them all; it runs without its shell, connected apps, web search, and image viewing but keeps
-  # others, such as sub-agents, so give these CLIs only text you trust.
+  # answer; for Antigravity, any non-response step or a second agent_response step in stream-json
+  # (since num_turns counts user turns, not model requests). Claude runs with no tools and skips user
+  # config. Antigravity runs in an empty directory with slash commands disabled, --sandbox, cleared
+  # ANTIGRAVITY_CONVERSATION_ID, and shell, write, read, MCP, and URL tools denied, though ambient
+  # user hooks or config are not disabled. Codex has no switch that removes them all; it runs without
+  # its shell, connected apps, web search, and image viewing but keeps others, such as sub-agents, so
+  # give these CLIs only text you trust.
   module Clis
     Cli = Data.define(:arguments, :input_tokens, :used_tool)
     CODEX_ANSWERS = %w[agent_message reasoning].freeze # Any other Codex item is a tool call.
     CODEX_TOOLS_OFF = (%w[--disable shell_tool --disable unified_exec] + Shaka::CodexExec::TOOL_RESTRICTIONS).freeze
+    AGY_STEPS = %w[user_input agent_response].freeze
     AGY_SETTINGS = JSON.generate(
       'toolPermission' => 'request-review',
       'permissions' => { 'deny' => (Shaka::LocalReviewGemini::DENY_PERMISSIONS + ['read_file(*)']).freeze }
@@ -53,22 +56,46 @@ module InstructionTokens
       ),
       'agy' => Cli.new(
         arguments: lambda do |model, effort|
-          ['agy', '--input-format', 'text', '--output-format', 'json', '--disable-slash-commands',
+          ['agy', '--input-format', 'text', '--output-format', 'stream-json', '--disable-slash-commands',
            '--sandbox', '--settings', AGY_SETTINGS, '--model', model, '--effort', effort]
         end,
         # Antigravity excludes cache reads from input_tokens, like Claude.
         input_tokens: ->(stdout) { agy_input_tokens(stdout) },
-        used_tool: ->(stdout) { (turns = JSON.parse(stdout)['num_turns']).is_a?(Integer) && turns > 1 }
+        used_tool: ->(stdout) { agy_used_tool?(stdout) }
       )
     }.freeze
 
     def self.agy_input_tokens(stdout)
-      data = JSON.parse(stdout)
-      return unless agy_success?(data)
+      stream = events(stdout)
+      result = agy_result(stream)
+      return unless agy_success?(result) && agy_done_responses(stream).one?
 
-      usage = data.fetch('usage')
+      agy_usage_tokens(result.fetch('usage'))
+    end
+
+    def self.agy_usage_tokens(usage)
       parts = [usage.fetch('input_tokens'), usage.fetch('cache_read_tokens', 0)]
       parts.sum if parts.all? { |value| value.is_a?(Integer) && !value.negative? }
+    end
+
+    def self.agy_used_tool?(stdout)
+      stream = events(stdout)
+      turns = agy_result(stream)&.fetch('num_turns', nil)
+      agy_steps(stream).any? { |step| !AGY_STEPS.include?(step['step_type']) } ||
+        agy_done_responses(stream).size > 1 || (turns.is_a?(Integer) && turns > 1)
+    end
+
+    def self.agy_result(stream)
+      stream.find { |event| event['event'] == 'result' }&.fetch('result', nil)
+    end
+
+    def self.agy_steps(stream)
+      stream.filter_map { |event| event['step_update'] if event['event'] == 'step_update' }
+    end
+
+    def self.agy_done_responses(stream)
+      agy_steps(stream).select { |step| step['step_type'] == 'agent_response' && step['state'] == 'DONE' }
+                       .map { |step| step['step_index'] }.uniq
     end
 
     def self.agy_success?(data)
@@ -79,6 +106,7 @@ module InstructionTokens
     def self.events(stdout)
       stdout.lines.filter_map { |line| JSON.parse(line, allow_duplicate_key: true) if line.start_with?('{') }
     end
-    private_class_method :agy_input_tokens, :agy_success?, :events
+    private_class_method :agy_input_tokens, :agy_usage_tokens, :agy_used_tool?, :agy_result, :agy_steps,
+                         :agy_done_responses, :agy_success?, :events
   end
 end

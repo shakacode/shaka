@@ -40,13 +40,20 @@ module InstructionTokensFakes
       .map { |event| JSON.generate(event) }.join("\n")
   end
 
-  def agy_output(tokens, status: 'SUCCESS', num_turns: 1, error: nil, cached: 10)
-    payload = { 'conversation_id' => '11111111-1111-4111-8111-111111111111', 'status' => status,
-                'response' => 'ok', 'num_turns' => num_turns,
-                'usage' => { 'input_tokens' => tokens - cached, 'cache_read_tokens' => cached,
-                             'output_tokens' => 2 } }
-    payload['error'] = error if error
-    JSON.generate(payload)
+  def agy_output(tokens, **options)
+    cached = options.fetch(:cached, 10)
+    usage = cached ? { 'input_tokens' => tokens - cached, 'cache_read_tokens' => cached } : { 'input_tokens' => tokens }
+    result = { 'status' => options.fetch(:status, 'SUCCESS'), 'num_turns' => options.fetch(:num_turns, 1),
+               'usage' => usage.merge('output_tokens' => 2), 'error' => options[:error] }.compact
+    agy_events(result, options.fetch(:extra_steps, [])).map { |event| JSON.generate(event) }.join("\n")
+  end
+
+  def agy_events(result, extra_steps)
+    [{ 'event' => 'step_update', 'step_update' => { 'step_index' => 0, 'state' => 'DONE',
+                                                    'step_type' => 'user_input' } },
+     { 'event' => 'step_update', 'step_update' => { 'step_index' => 1, 'state' => 'DONE',
+                                                    'step_type' => 'agent_response' } },
+     *extra_steps, { 'event' => 'result', 'result' => result }]
   end
 
   def values(rows, *keys) = rows.map { |row| row.values_at(*keys) }
@@ -176,7 +183,7 @@ class InstructionTokensCliDetailsTest < Minitest::Test
     pairs = arguments.each_cons(2).to_a
 
     assert_includes pairs, ['--input-format', 'text']
-    assert_includes pairs, ['--output-format', 'json']
+    assert_includes pairs, ['--output-format', 'stream-json']
     assert_includes arguments, '--sandbox'
     assert_includes arguments, '--disable-slash-commands'
   end
@@ -190,10 +197,22 @@ class InstructionTokensCliDetailsTest < Minitest::Test
     %w[command(*) write_file(*) read_file(*) mcp(*) read_url(*)].each { |rule| assert_includes denied, rule }
   end
 
+  def test_agy_rejects_denied_tool_step_or_second_response_even_with_one_user_turn
+    tool = { 'event' => 'step_update', 'step_update' => { 'step_index' => 2, 'state' => 'ERROR',
+                                                          'step_type' => 'tool', 'tool_name' => 'run_command' } }
+    second = { 'event' => 'step_update', 'step_update' => { 'step_index' => 3, 'state' => 'DONE',
+                                                            'step_type' => 'agent_response' } }
+    reasons = [[tool], [second]].map do |extra_steps|
+      payload = agy_output(99, num_turns: 1, extra_steps:)
+      InstructionTokens.compare(before: nil, after: 'Run pwd.', runner: ->(*) { [payload, OK] }).last['reason']
+    end
+
+    assert_equal(["agy used a tool, so its count is not the text's alone"] * 2, reasons)
+  end
+
   def test_agy_rejects_error_status_and_negative_usage
-    payloads = [agy_output(99, status: 'ERROR'), agy_output(99, error: 'quota exceeded'),
-                JSON.generate('status' => 'SUCCESS', 'num_turns' => 1,
-                              'usage' => { 'input_tokens' => 50, 'cache_read_tokens' => -1 })]
+    negative = agy_output(49, cached: -1)
+    payloads = [agy_output(99, status: 'ERROR'), agy_output(99, error: 'quota exceeded'), negative]
     reasons = payloads.map do |payload|
       InstructionTokens.compare(before: nil, after: 'a', runner: ->(*) { [payload, OK] }).last['reason']
     end
@@ -201,11 +220,11 @@ class InstructionTokensCliDetailsTest < Minitest::Test
     assert_equal(['agy reported no input token count'] * 3, reasons)
   end
 
-  def test_agy_rejects_unconfirmed_turn_counts
-    usage = { 'input_tokens' => 50, 'cache_read_tokens' => 10 }
-    payloads = [{ 'status' => 'SUCCESS', 'usage' => usage },
-                { 'status' => 'SUCCESS', 'num_turns' => nil, 'usage' => usage },
-                { 'status' => 'SUCCESS', 'num_turns' => 0, 'usage' => usage }].map { |p| JSON.generate(p) }
+  def test_agy_rejects_unconfirmed_turn_counts_or_missing_response_step
+    missing_response = JSON.generate('event' => 'result',
+                                     'result' => { 'status' => 'SUCCESS', 'num_turns' => 1,
+                                                   'usage' => { 'input_tokens' => 50, 'cache_read_tokens' => 10 } })
+    payloads = [agy_output(99, num_turns: nil), agy_output(99, num_turns: 0), missing_response]
     reasons = payloads.map do |payload|
       InstructionTokens.compare(before: nil, after: 'a', runner: ->(*) { [payload, OK] }).last['reason']
     end
@@ -217,8 +236,7 @@ class InstructionTokensCliDetailsTest < Minitest::Test
     runner = lambda do |arguments, input|
       next counting_runner.call(arguments, input) unless arguments.first == 'agy'
 
-      tokens = 60 + input.split.size
-      [JSON.generate('status' => 'SUCCESS', 'num_turns' => 1, 'usage' => { 'input_tokens' => tokens }), OK]
+      [agy_output(60 + input.split.size, cached: nil), OK]
     end
     row = InstructionTokens.compare(before: nil, after: 'one two', runner:).last
 

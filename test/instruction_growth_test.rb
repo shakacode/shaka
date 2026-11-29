@@ -174,22 +174,33 @@ class InstructionGrowthTokensTest < Minitest::Test
   end
 
   def test_command_line_flag_counts_agy_end_to_end_and_clears_conversation_id
-    output, status = run_growth_with_agy_stub
-    assert_predicate status, :success?
-    agy = JSON.parse(output).dig('startup_tokens', 'clis').find { |row| row['cli'] == 'agy' }
-    assert_equal [0, 'gemini-4-neon'], agy.values_at('delta', 'model')
-    assert_operator agy['after'], :>, 0
+    agy = run_growth_with_agy_stub.dig('startup_tokens', 'clis').find { |row| row['cli'] == 'agy' }
+    assert_equal ['gemini-4-neon', 2], agy.values_at('model', 'delta')
+    assert_equal agy['after'] - agy['before'], agy['delta']
   end
 
   private
 
   def run_growth_with_agy_stub
-    command = File.expand_path('../bin/report-instruction-growth', __dir__)
+    with_repository do |root|
+      grow_workflow(root)
+      with_stub_agy_env do
+        require_relative '../lib/instruction_tokens'
+        InstructionGrowth.new(root:, base: 'HEAD', tokens: InstructionTokens.method(:compare)).report
+      end
+    end
+  end
+
+  def with_stub_agy_env
     Dir.mktmpdir do |bindir|
       File.symlink(TEST_GIT, File.join(bindir, File.basename(TEST_GIT)))
       write_agy_stub(bindir)
-      env = { 'PATH' => bindir, 'ANTIGRAVITY_CONVERSATION_ID' => '11111111-1111-4111-8111-111111111111' }
-      Open3.capture2(env, RbConfig.ruby, command, '--tokens', 'HEAD')
+      saved = ENV.to_h.slice('PATH', 'ANTIGRAVITY_CONVERSATION_ID')
+      ENV.update('PATH' => bindir, 'ANTIGRAVITY_CONVERSATION_ID' => '11111111-1111-4111-8111-111111111111')
+      yield
+    ensure
+      ENV['PATH'] = saved['PATH']
+      ENV['ANTIGRAVITY_CONVERSATION_ID'] = saved['ANTIGRAVITY_CONVERSATION_ID']
     end
   end
 
@@ -200,7 +211,9 @@ class InstructionGrowthTokensTest < Minitest::Test
       require 'json'
       abort 'parent conversation id leaked' if ENV['ANTIGRAVITY_CONVERSATION_ID']
       tokens = 60 + STDIN.read.split.size
-      puts JSON.generate(status: 'SUCCESS', num_turns: 1, usage: { input_tokens: tokens - 10, cache_read_tokens: 10 })
+      puts JSON.generate(event: 'step_update', step_update: { step_index: 1, state: 'DONE', step_type: 'agent_response' })
+      puts JSON.generate(event: 'result', result: { status: 'SUCCESS', num_turns: 1,
+                                                    usage: { input_tokens: tokens - 10, cache_read_tokens: 10 } })
     RUBY
     File.chmod(0o755, stub)
   end
