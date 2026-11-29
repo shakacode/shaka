@@ -70,7 +70,7 @@ questions. You can use short replies (case-insensitive) as you go:
 - `n` — move to the next concept (`next`)
 - `p` — revisit the previous concept (`previous`, or `b` for `back`)
 - `2`, `3`, … — jump to a numbered concept from the agenda
-- `s` — skip the next concept (`skip`)
+- `s` — skip the next concept and move to the one after it (`skip`)
 - `q` — end the tour early and summarize what was covered (`quit`)
 
 You can also ask questions or ask to go deeper, stay brief, or reorder at any pause.

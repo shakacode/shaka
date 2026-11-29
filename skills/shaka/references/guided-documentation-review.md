@@ -41,8 +41,8 @@ supporting pages.
 ## Open with the map and one topic
 
 The first response gives the pinned revisions, the audience, a numbered list
-of topics, the quick replies (`n` next, `p` previous, topic number, `s` skip, `q` quit),
-and at most the first topic. Say that each topic ends with a pause.
+of topics, the quick replies below, and at most the first topic. Say that each
+topic ends with a pause.
 
 ## Present one topic per response
 
@@ -77,8 +77,10 @@ Ask for questions or `n` (`next`), then stop. Never put a second topic in the sa
 
 Answer a question about any presented topic without advancing. Advance one topic on
 `n`, “next”, “continue”, or an equivalent instruction; a question is not one. Treat
-single-letter shortcuts case-insensitively: `p` (or `b`) revisits the previous topic,
-a bare topic number jumps to that topic, `s` skips the next topic, and `q` ends the
+a case-insensitive shortcut as navigation only when it is the whole message (ask if
+a bare letter or number could be answering a question): `p` (or `b`) revisits the
+previous topic, a bare topic number jumps to that topic without marking bypassed
+topics covered, `s` skips the next topic and advances past it, and `q` ends the
 review. Honor longer requests to reorder, revisit, skip, change depth, or end.
 
 Carry accepted wording and decisions into later topics. Keep them distinct from
