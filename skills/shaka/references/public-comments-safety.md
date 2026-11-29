@@ -62,7 +62,7 @@ the read; it never silently trusts an author.
 | Applicable teams | More than 20 stops before team API calls. |
 | Team roster | At most 1,000 members and 11 page requests per team. Listed matches receive a final active-membership check. |
 | Direct membership | Up to 32 login/team pairs use direct checks; all paths together permit at most 100 checks, including roster matches and oversized-roster fallback. |
-| Public interactions | At most 1,000 per comment type and 1,000 native review threads. Larger discussions stop before returning a partial packet. |
+| Public interactions | At most 1,000 per REST comment type. Open PR reads also allow at most 1,000 native review threads. Exceeding a limit stops the read without returning a packet. |
 
 For a direct membership check, a 404 means nonmembership only after a one-page
 roster confirms token access to the team. Otherwise the author has unavailable
