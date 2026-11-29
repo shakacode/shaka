@@ -122,8 +122,8 @@ components separated by `·`. `description` also reads the calling session befor
 renders the note. It compares the machine alias, the coding host, and a Codex thread
 id with the supplied Owner and Chat link. `UNKNOWN` is refused when that value was
 available and the content did not mark it withheld. While the owner tag matches the
-previous note's, a field that note published cannot become `UNKNOWN` unless withheld
-or retired (such as a legacy `conversation://` link);
+previous note's, a field that note published cannot become `UNKNOWN` unless withheld,
+unsupported for the host, or retired (such as a legacy `conversation://` link);
 a new tag starts a takeover without that carry-over. Unavailable,
 withheld, and invalid are different outcomes. Diagnostics omit withheld, invalid, and
 machine-name values. The note carries the outcome for each field. `handoff` reads

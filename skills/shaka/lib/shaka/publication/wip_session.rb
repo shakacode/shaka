@@ -186,7 +186,7 @@ module Shaka
 
     def earlier?(field)
       value = field == 'thread' ? @previous['thread'] : previous_part(field)
-      return false if field == 'thread' && self.class.legacy_antigravity_link?(value)
+      return false if field == 'thread' && (host_label == 'Antigravity' || self.class.legacy_antigravity_link?(value))
 
       value.is_a?(String) && !value.empty? && value != 'UNKNOWN'
     end

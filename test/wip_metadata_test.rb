@@ -252,18 +252,22 @@ class AntigravityWipMetadataTest < Minitest::Test
     end
   end
 
-  def test_same_owner_refresh_drops_legacy_antigravity_link_to_unknown
-    previous = wrapped(render(AG_WIP, environment: ag_env)
-      .sub('| Chat link | UNKNOWN |', "| Chat link | conversation://#{UUID} |")
+  def test_same_owner_refresh_drops_legacy_or_foreign_antigravity_link_to_unknown
+    ["conversation://#{UUID}", "codex://threads/#{UUID}"].each do |prior|
+      republished = render(AG_WIP, environment: ag_env, previous: prior_antigravity_body(prior))
+      assert_includes republished, '| Chat link | UNKNOWN |'
+      assert_includes republished, "**Chat name on `m5`:**\n\n```text\n#{AG_WIP['task']}\n```"
+      assert_includes republished, 'thread unavailable'
+      refute_includes republished, prior
+      assert_nil Shaka::Handoff::WipNote.problem(wrapped(republished))
+    end
+  end
+
+  def prior_antigravity_body(prior)
+    wrapped(render(AG_WIP, environment: ag_env)
+      .sub('| Chat link | UNKNOWN |', "| Chat link | #{prior} |")
       .sub('thread unavailable', 'thread available')
       .sub('"thread":"unavailable"', '"thread":"available"'))
-
-    republished = render(AG_WIP, environment: ag_env, previous:)
-    assert_includes republished, '| Chat link | UNKNOWN |'
-    assert_includes republished, "**Chat name on `m5`:**\n\n```text\n#{AG_WIP['task']}\n```"
-    assert_includes republished, 'thread unavailable'
-    refute_includes republished, 'conversation://'
-    assert_nil Shaka::Handoff::WipNote.problem(wrapped(republished))
   end
 
   def test_uncollected_or_mismatched_antigravity_host_is_refused_without_echoing_id
