@@ -68,7 +68,7 @@ module InstructionTokens
     def self.agy_input_tokens(stdout)
       stream = events(stdout)
       result = agy_result(stream)
-      return unless agy_success?(result) && agy_steps(stream).all?(Hash) && agy_done_responses(stream).one?
+      return unless agy_success?(result) && agy_single_done_response?(agy_steps(stream))
 
       agy_usage_tokens(result.fetch('usage'))
     end
@@ -80,9 +80,10 @@ module InstructionTokens
 
     def self.agy_used_tool?(stdout)
       stream = events(stdout)
+      steps = agy_steps(stream)
       turns = agy_result(stream)&.fetch('num_turns', nil)
-      agy_steps(stream).any? { |step| step.is_a?(Hash) && !AGY_STEPS.include?(step['step_type']) } ||
-        agy_done_responses(stream).size > 1 || (turns.is_a?(Integer) && turns > 1)
+      steps.any? { |step| step.is_a?(Hash) && !AGY_STEPS.include?(step['step_type']) } ||
+        agy_response_indices(steps).size > 1 || (turns.is_a?(Integer) && turns > 1)
     end
 
     def self.agy_result(stream)
@@ -93,10 +94,13 @@ module InstructionTokens
       stream.select { |event| event['event'] == 'step_update' }.map { |event| event['step_update'] }
     end
 
-    def self.agy_done_responses(stream)
-      indices = agy_steps(stream).grep(Hash)
-                                 .select { |step| step['step_type'] == 'agent_response' && step['state'] == 'DONE' }
-                                 .map { |step| step['step_index'] }
+    def self.agy_single_done_response?(steps)
+      steps.all?(Hash) && agy_response_indices(steps).one? &&
+        steps.any? { |step| step['step_type'] == 'agent_response' && step['state'] == 'DONE' }
+    end
+
+    def self.agy_response_indices(steps)
+      indices = steps.grep(Hash).select { |step| step['step_type'] == 'agent_response' }.map { |s| s['step_index'] }
       indices.all? { |index| index.is_a?(Integer) && !index.negative? } ? indices.uniq : []
     end
 
@@ -112,6 +116,6 @@ module InstructionTokens
       end
     end
     private_class_method :agy_input_tokens, :agy_usage_tokens, :agy_used_tool?, :agy_result, :agy_steps,
-                         :agy_done_responses, :agy_success?, :events
+                         :agy_single_done_response?, :agy_response_indices, :agy_success?, :events
   end
 end

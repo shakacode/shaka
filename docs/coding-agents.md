@@ -57,11 +57,12 @@ expansions disable Antigravity's prefix-based **Always Allow** matching.
 
 Shaka installs as a skill through `bin/install` rather than an Antigravity
 `plugin.json` bundle so it keeps its dedicated checkout, pinned Ruby record, and
-verification checks. Run `shaka work --host antigravity "Fix the bug"` (or pass
-an issue URL) to start `agy` with `--sandbox` after checking that the repository
-does not overlap the trusted Shaka checkout; Antigravity still asks whether to
-trust a fresh workspace and governs effective sandbox rules and repository
-instructions once trusted. Antigravity has no shipped Shaka
+verification checks. Run
+`~/.agents/skills/shaka/scripts/shaka work --host antigravity "Fix the bug"`
+(or pass an issue URL) to start `agy` with `--sandbox` after checking that the
+repository does not overlap the trusted Shaka checkout; Antigravity still asks
+whether to trust a fresh workspace and governs effective sandbox rules and
+repository instructions once trusted. Antigravity has no shipped Shaka
 control-tower skills or automatic chat-rename command yet; Shaka suggests a
 title so you can rename the chat yourself.
 

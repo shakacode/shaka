@@ -198,16 +198,15 @@ class InstructionTokensCliDetailsTest < Minitest::Test
   end
 
   def test_agy_rejects_denied_tool_step_or_second_response_even_with_one_user_turn
-    tool = { 'event' => 'step_update', 'step_update' => { 'step_index' => 2, 'state' => 'ERROR',
-                                                          'step_type' => 'tool', 'tool_name' => 'run_command' } }
-    second = { 'event' => 'step_update', 'step_update' => { 'step_index' => 3, 'state' => 'DONE',
-                                                            'step_type' => 'agent_response' } }
-    reasons = [[tool], [second]].map do |extra_steps|
-      payload = agy_output(99, num_turns: 1, extra_steps:)
+    extras = [{ 'step_index' => 2, 'state' => 'ERROR', 'step_type' => 'tool', 'tool_name' => 'run_command' },
+              { 'step_index' => 3, 'state' => 'DONE', 'step_type' => 'agent_response' },
+              { 'step_index' => 2, 'state' => 'ERROR', 'step_type' => 'agent_response' }]
+    reasons = extras.map do |step|
+      payload = agy_output(99, num_turns: 1, extra_steps: [{ 'event' => 'step_update', 'step_update' => step }])
       InstructionTokens.compare(before: nil, after: 'Run pwd.', runner: ->(*) { [payload, OK] }).last['reason']
     end
 
-    assert_equal(["agy used a tool, so its count is not the text's alone"] * 2, reasons)
+    assert_equal(["agy used a tool, so its count is not the text's alone"] * 3, reasons)
   end
 
   def test_agy_rejects_indented_denied_tool_step
