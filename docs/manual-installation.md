@@ -134,7 +134,7 @@ After a compatibility check, switch with the verified checkout you checked
 commit from that preview):
 
 ```text
-Install Shaka 1.0.0 from the verified checkout DIR at commit SHA using the official Shaka 1.0.0 release procedure, keep my current version available for rollback, and verify this project's merged default-branch settings with the new installation
+Install Shaka 1.0.0 from the verified checkout DIR at commit SHA using the official Shaka 1.0.0 release procedure, keep my current version available for rollback, and verify this project's settings with the new installation
 ```
 
 ## Verify and update

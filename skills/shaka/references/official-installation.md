@@ -149,16 +149,18 @@ absolute path to Ruby 3.4 or later.
   `git -C DIR rev-parse HEAD` still matches both the recorded commit and the
   official remote tag's commit (preferring `refs/tags/vVERSION^{}` over
   `refs/tags/vVERSION` from `git ls-remote`) and that
-  `git -C DIR status --porcelain --untracked-files=all` is empty, then run
+  `git -C DIR status --porcelain --untracked-files=all --ignored` is empty, then run
   `bin/install --take-over --directory DIR --release VERSION` (add
   `--skills-dir SKILLS_DIR` when replacing a custom-only install, and
   `--repository URL` when the destination origin differs from the previous
   installation's recorded URL). Prefer the currently registered installer's
   `bin/install` when that checkout accepts `--release`; otherwise (typical pilot
   cutover) run `DIR/bin/install` after the outside cleanliness check above. When
-  switching after a repository settings migration or cutover, finish with the
-  active-installation recovery check in
-  [Coordinate incompatible settings changes](migration.md#coordinate-incompatible-settings-changes).
+  switching as part of a repository cutover or settings migration, confirm the
+  applicable team or individual check under
+  [Preview a project against a target release](migration.md#preview-a-project-against-a-target-release)
+  passes with the target helper before running `--take-over`, and again with the
+  newly active installation afterward (before resuming any held work).
 
 The installer selects `refs/tags/vVERSION`, checks the declared version, and records
 its commit in a detached checkout. `--branch` and `--release` are mutually exclusive.
