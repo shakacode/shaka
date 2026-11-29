@@ -22,7 +22,6 @@ module Shaka
                           skills/shaka/scripts/shaka.rb skills/shaka/config/defaults.yml
                           skills/shaka/config/opening-prompt.md skills/shaka/config/workflow.yml].freeze
       SAFE_TREES = %w[skills/shaka/config skills/shaka/scripts skills/shaka/lib].freeze
-      DOT_ENTRY = %r{(?:\A|/)\.{1,2}\z}
       EXPECTED_HOOKS = {
         AntigravityPlugin::HOOK_GROUP => {
           'SessionStart' => [{ 'type' => 'command', 'command' => AntigravityPlugin::HOOK_COMMAND }]
@@ -82,11 +81,16 @@ module Shaka
 
       def verify_tree_safety!
         (%w[skills skills/shaka] + REQUIRED_FILES).each { |rel| check_entry_safety!(File.join(@root, rel)) }
-        SAFE_TREES.each do |tree|
-          base = File.join(@root, tree)
-          check_entry_safety!(base)
-          Dir.glob('**/*', File::FNM_DOTMATCH, base:).grep_v(DOT_ENTRY).sort
-             .each { |rel| check_entry_safety!(File.join(base, rel)) }
+        SAFE_TREES.each { |tree| check_tree_safety!(File.join(@root, tree)) }
+      end
+
+      # Uses Dir.children rather than Dir.glob so unreadable subdirectories fail with EACCES instead of being skipped.
+      def check_tree_safety!(base)
+        check_entry_safety!(base)
+        Dir.children(base).sort.each do |name|
+          child = File.join(base, name)
+          entry = check_entry_safety!(child)
+          check_tree_safety!(child) if entry.directory?
         end
       end
 
@@ -95,8 +99,10 @@ module Shaka
         raise ArgumentError, "Antigravity plugin contains a symbolic link: #{full}" if entry.symlink?
         raise ArgumentError, "Antigravity plugin entry is not a regular file or directory: #{full}" unless
           entry.file? || entry.directory?
+        raise ArgumentError, "Antigravity plugin file is not readable: #{full}" if entry.file? && !File.readable?(full)
 
         verify_entry_owner_and_mode!(full, entry)
+        entry
       end
 
       def verify_entry_owner_and_mode!(full, entry)

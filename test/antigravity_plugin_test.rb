@@ -68,16 +68,38 @@ module AntigravityPluginTestSupport
     File.write(File.join(bad_bin, 'ruby'), "#!/bin/sh\nexit 99\n")
     File.chmod(0o755, File.join(bad_bin, 'ruby'))
     env = plugin_env(@home, shaka_ruby: nil).merge('PATH' => "#{bad_bin}:#{ENV.fetch('PATH', '')}")
+    assert_legacy_missing_ruby_refuses(legacy, env)
     out, status = Open3.capture2e(env, File.join(legacy, 'skills/shaka/scripts/shaka'), 'install', '--status', '--json')
     assert_predicate status, :success?, out
     JSON.parse(out)
   end
 
+  def assert_legacy_missing_ruby_refuses(legacy, env)
+    ruby_file = File.join(legacy, '.git/shaka-ruby')
+    saved = File.read(ruby_file)
+    File.write(ruby_file, "/nonexistent/legacy-ruby\n")
+    out, status = Open3.capture2e(env, File.join(legacy, 'skills/shaka/scripts/shaka'), 'install', '--status')
+    refute_predicate status, :success?
+    assert_includes out, 'installation Ruby is unavailable'
+  ensure
+    File.write(ruby_file, saved) if saved
+  end
+
   def install_real_launcher(root)
+    FileUtils.cp(File.join(REPO_ROOT, 'plugin.json'), root)
     FileUtils.cp(File.join(REPO_ROOT, 'skills/shaka/scripts/shaka'), File.join(root, 'skills/shaka/scripts/shaka'))
     entry = "require_relative '../lib/shaka/install/command'\n" \
             "exit Shaka::Install::Command.new(File.expand_path('../../..', __dir__)).run(ARGV.drop(1))\n"
     File.write(File.join(root, 'skills/shaka/scripts/shaka.rb'), entry)
+  end
+
+  def assert_unreadable_runtime_subtree_fails(plugin, home)
+    subtree = File.join(plugin, 'skills/shaka/lib/shaka')
+    File.chmod(0o000, subtree)
+    assert_raises(Errno::EACCES) { Shaka::Install::AntigravityPluginVerification.verify!(plugin, home:) }
+    assert_equal 'B12', Shaka::Install::Status.new(source: plugin, home:).call['state']
+  ensure
+    File.chmod(0o755, subtree) if subtree && File.exist?(subtree)
   end
 end
 
@@ -118,17 +140,17 @@ class AntigravityPluginManifestTest < Minitest::Test
     end
   end
 
-  # Runs with SHAKA_RUBY unset and a stale .git/shaka-ruby to prove the shell launcher ignores copied records.
+  # Runs with SHAKA_RUBY unset and an executable marker in copied .git/shaka-ruby to prove the launcher ignores it.
   def test_launcher_ignores_copied_git_ruby_without_shaka_ruby_env
     with_temp_home do |home|
       plugin = copy_real_plugin(home)
-      seed_copied_git_records(plugin)
+      marker = seed_copied_git_records(plugin, home)
       out, status = run_plugin_helper(home, plugin, 'install', '--verify', shaka_ruby: nil)
       assert_predicate status, :success?, out
-      assert_includes out, 'Verified Antigravity plugin:'
-      update_out, update_status = run_plugin_helper(home, plugin, 'install', '--update', shaka_ruby: nil)
-      refute_predicate update_status, :success?
-      assert_includes update_out, 'agy plugin update shaka'
+      refute_path_exists marker
+      assert_equal 'A10', Shaka::Install::Status.new(source: REPO_ROOT, home:).call['state']
+      out, status = run_plugin_helper(home, plugin, 'install', '--update', shaka_ruby: nil)
+      assert_equal [false, true], [status.success?, out.include?('agy plugin update shaka')]
     end
   end
 
@@ -154,10 +176,16 @@ class AntigravityPluginManifestTest < Minitest::Test
     File.write(full, backup) if backup
   end
 
-  def seed_copied_git_records(plugin)
+  def seed_copied_git_records(plugin, home)
+    marker = File.join(home, 'copied-ruby-ran')
+    fake_ruby = File.join(home, 'fake-copied-ruby')
+    File.write(fake_ruby, "#!/bin/sh\ntouch '#{marker}'\nexit 88\n")
+    File.chmod(0o755, fake_ruby)
     FileUtils.mkdir_p(File.join(plugin, '.git'))
-    File.write(File.join(plugin, '.git/shaka-install.json'), '{"directory":"/old"}')
-    File.write(File.join(plugin, '.git/shaka-ruby'), "/nonexistent/ruby\n")
+    # Directory-only record must not misclassify a native plugin as a legacy checkout.
+    File.write(File.join(plugin, '.git/shaka-install.json'), JSON.generate('directory' => File.realpath(plugin)))
+    File.write(File.join(plugin, '.git/shaka-ruby'), "#{fake_ruby}\n")
+    marker
   end
 end
 
@@ -217,6 +245,7 @@ class AntigravityPluginSafetyTest < Minitest::Test
     File.chmod(0o644, helper)
     assert_includes assert_raises(ArgumentError) { verify_plugin(plugin, home) }.message, 'not executable'
     File.chmod(0o755, helper)
+    assert_unreadable_runtime_subtree_fails(plugin, home)
   end
 
   def assert_extra_hooks_rejected(plugin, home)
@@ -315,8 +344,16 @@ class AntigravityPluginCoexistenceTest < Minitest::Test
     assert_predicate status, :success?, out
     assert_includes out, '(disabled)'
     assert_equal %w[ok healthy], [status_report(plugin)['severity'], companion_status]
+    assert_missing_manifest_unknown_enablement(plugin)
+  end
+
+  def assert_missing_manifest_unknown_enablement(plugin)
+    File.unlink(File.join(@home, '.gemini/config/config.json'))
     File.unlink(File.join(plugin, 'plugin.json'))
-    assert_equal 'B12', status_report(File.join(@home, '.local/share/shaka/source'))['state']
+    damaged = status_report(File.join(@home, '.local/share/shaka/source'))
+    assert_equal 'B12', damaged['state']
+    assert_includes Shaka::Install::StatusText.render(damaged), 'enablement unknown'
+    refute_includes Shaka::Install::AntigravityPlugin.coexistence_note(home: @home), 'loads Shaka twice'
   end
 
   def test_duplicate_in_antigravity_skills_dir_and_legacy_checkout_under_plugins

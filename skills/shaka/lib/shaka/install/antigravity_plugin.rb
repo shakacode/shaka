@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require_relative 'checkout'
 require_relative 'locations'
 require_relative 'settings_location'
 
@@ -14,16 +15,22 @@ module Shaka
 
       def state(home:, manifest: nil)
         override = config_override(home:)
-        unless override.nil?
-          return { 'enabled' => override, 'disabled_by' => (override ? nil : 'config'), 'error' => nil }
-        end
+        return result(override, override ? nil : 'config') unless override.nil?
 
-        manifest ||= safe_manifest(AntigravityPlugin.path(home:))
-        disabled = manifest && manifest['disabled'] == true
-        { 'enabled' => !disabled, 'disabled_by' => (disabled ? 'manifest' : nil), 'error' => nil }
+        manifest_state(manifest || safe_manifest(AntigravityPlugin.path(home:)))
       rescue JSON::ParserError, SystemCallError, ArgumentError => e
-        msg = e.message.lines.first.to_s.strip
-        { 'enabled' => nil, 'disabled_by' => nil, 'error' => "Antigravity plugin config could not be read: #{msg}" }
+        result(nil, nil, "Antigravity plugin config could not be read: #{e.message.lines.first.to_s.strip}")
+      end
+
+      def manifest_state(manifest)
+        return result(nil) unless manifest
+
+        disabled = manifest['disabled'] == true
+        result(!disabled, disabled ? 'manifest' : nil)
+      end
+
+      def result(enabled, disabled_by = nil, error = nil)
+        { 'enabled' => enabled, 'disabled_by' => disabled_by, 'error' => error }
       end
 
       def config_override(home:)
@@ -70,7 +77,8 @@ module Shaka
         nil
       end
 
-      private_class_method :config_override, :read_regular_json, :parse_config, :parse_plugin_entry, :safe_manifest
+      private_class_method :manifest_state, :result, :config_override, :read_regular_json, :parse_config,
+                           :parse_plugin_entry, :safe_manifest
     end
 
     # Identifies and inspects a native Antigravity plugin installation under ~/.gemini/config/plugins/shaka.
@@ -142,7 +150,7 @@ module Shaka
         return false unless File.file?(record_path) && !File.symlink?(record_path)
 
         record = JSON.parse(File.read(record_path, encoding: 'UTF-8'))
-        record.is_a?(Hash) && record['directory'] == real_target
+        Checkout.new(real_target).valid_record?(record)
       rescue JSON::ParserError, SystemCallError
         false
       end
@@ -175,10 +183,16 @@ module Shaka
 
         state = config_state(home:)
         return unknown_coexistence(state['error']) if state['error']
+        return missing_manifest_coexistence if state['enabled'].nil?
         return enabled_coexistence if state['enabled']
 
         "Note: native Antigravity plugin is installed at ~/#{RELATIVE} (disabled). " \
           'Run `agy plugin uninstall shaka` if you no longer need it.'
+      end
+
+      def missing_manifest_coexistence
+        "Note: ~/#{RELATIVE} exists, but its plugin manifest is missing or invalid; " \
+          'run `shaka install --status` to inspect it.'
       end
 
       def enabled_coexistence
@@ -192,7 +206,7 @@ module Shaka
       end
 
       private_class_method :parse_manifest, :legacy_record_paths, :checkout_record_for?,
-                           :enabled_coexistence, :unknown_coexistence
+                           :missing_manifest_coexistence, :enabled_coexistence, :unknown_coexistence
     end
   end
 end

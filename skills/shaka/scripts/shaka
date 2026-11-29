@@ -1,8 +1,8 @@
 #!/bin/sh
 # Starts the Shaka helper with Shaka's own Ruby, whatever Ruby the current project selects.
 # SHAKA_RUBY wins. An installed checkout or PR trial then uses the Ruby that ran bin/install,
-# recorded beside the packages. A native Antigravity plugin falls back to `ruby` from PATH when
-# no executable recorded Ruby is present. A source checkout uses `ruby` from PATH. The helper needs only Ruby's
+# recorded beside the packages. A native Antigravity plugin ignores copied .git records and uses
+# SHAKA_RUBY or `ruby` from PATH. A source checkout uses `ruby` from PATH. The helper needs only Ruby's
 # standard library, so Ruby starts without RUBYOPT or installed gems, which keeps a project's
 # Bundler setup and gem paths out. The environment is otherwise unchanged, because `shaka work`
 # hands it to the coding agent, whose project commands still need those settings.
@@ -29,35 +29,43 @@ scripts=$(CDPATH='' cd -- "$scripts" && pwd)
 
 ruby=${SHAKA_RUBY:-}
 package=$(CDPATH='' cd -P -- "$scripts/../../.." && pwd -P)
-# Native Antigravity plugins live under ~/.gemini/config/plugins/shaka and manage Ruby via SHAKA_RUBY or PATH,
-# so any .git installation record copied into a plugin bundle is ignored.
+# Native Antigravity plugins live under ~/.gemini/config/plugins/shaka and manage Ruby via SHAKA_RUBY
+# or PATH, so any copied .git installation record is ignored unless it is a legacy checkout for this
+# exact directory (which keeps its recorded Ruby until migrated via --take-over).
 antigravity_plugin=false
 if [ -n "${HOME:-}" ] && [ ! -L "$HOME/.gemini" ] && [ ! -L "$HOME/.gemini/config" ] && \
    [ ! -L "$HOME/.gemini/config/plugins" ] && [ -d "$HOME/.gemini/config/plugins/shaka" ] && \
    [ ! -L "$HOME/.gemini/config/plugins/shaka" ]; then
   plugin_root=$(CDPATH='' cd -P -- "$HOME/.gemini/config/plugins/shaka" 2>/dev/null && pwd -P)
-  [ "$package" = "$plugin_root" ] && antigravity_plugin=true
+  if [ "$package" = "$plugin_root" ]; then
+    legacy_checkout=false
+    if [ -f "$package/.git/shaka-install.json" ] && [ ! -L "$package/.git/shaka-install.json" ]; then
+      has_schema=false has_dir=false has_targets=false
+      while IFS= read -r line || [ -n "$line" ]; do
+        case $line in *'"schema_version"'*) has_schema=true ;; esac
+        case $line in *'"directory"'*"\"$package\""*) has_dir=true ;; esac
+        case $line in *'"targets"'*) has_targets=true ;; esac
+      done < "$package/.git/shaka-install.json"
+      [ "$has_schema" = true ] && [ "$has_dir" = true ] && [ "$has_targets" = true ] && legacy_checkout=true
+    fi
+    [ "$legacy_checkout" = false ] && antigravity_plugin=true
+  fi
 fi
-# Dedicated checkouts keep their Ruby record outside tracked files. A native Antigravity plugin
-# falls back to PATH if a copied .git/shaka-ruby is absent or not executable on this machine.
-if [ -z "$ruby" ] && [ -f "$package/.git/shaka-install.json" ]; then
+# Dedicated checkouts keep their Ruby record outside tracked files.
+if [ -z "$ruby" ] && [ "$antigravity_plugin" != true ] && [ -f "$package/.git/shaka-install.json" ]; then
   if [ -f "$package/.git/shaka-ruby" ]; then
     IFS= read -r ruby < "$package/.git/shaka-ruby" || true
   fi
   if [ ! -x "$ruby" ]; then
-    if [ "$antigravity_plugin" = true ]; then
-      ruby=
-    else
-      # Quote the command with builtins only, escaping any apostrophe in the path.
-      rest="$package/bin/install" command=
-      while case $rest in *\'*) true ;; *) false ;; esac; do
-        command="$command${rest%%\'*}'\\''"
-        rest=${rest#*\'}
-      done
-      printf "%s %s\n" "Shaka's installation Ruby is unavailable. Found: ${ruby:-no Ruby}, recorded in $package/.git/shaka-ruby." \
-        "If a terminal sandbox blocks Rubies under \$HOME, retry outside the sandbox or allow the Ruby path. Otherwise reinstall with Ruby 3.4 or newer; it keeps the registered skills. Next: '$command$rest'" >&2
-      exit 1
-    fi
+    # Quote the command with builtins only, escaping any apostrophe in the path.
+    rest="$package/bin/install" command=
+    while case $rest in *\'*) true ;; *) false ;; esac; do
+      command="$command${rest%%\'*}'\\''"
+      rest=${rest#*\'}
+    done
+    printf "%s %s\n" "Shaka's installation Ruby is unavailable. Found: ${ruby:-no Ruby}, recorded in $package/.git/shaka-ruby." \
+      "If a terminal sandbox blocks Rubies under \$HOME, retry outside the sandbox or allow the Ruby path. Otherwise reinstall with Ruby 3.4 or newer; it keeps the registered skills. Next: '$command$rest'" >&2
+    exit 1
   fi
 fi
 
