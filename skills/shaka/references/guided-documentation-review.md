@@ -6,7 +6,7 @@ When the user asks for a complete or noninteractive review, run the `workflow` c
 and follow its review-only path.
 
 The request authorizes reading and conversation. Do not edit files, commit, publish
-comments, file issues, or merge. “Continue” and accepted wording authorize none of
+comments, file issues, or merge. “Continue”, `n`, `q`, and accepted wording authorize none of
 these. Edits or an issue the user separately requests start as a Shaka task from the
 skill entry point.
 
@@ -24,8 +24,8 @@ missing choice would change the review.
 | Merged PR | Its recorded base, head, and merge commit. Review the change it made, not today's default branch. |
 | Path | The file as it is in the checkout. Name its commit and whether the file has uncommitted changes. |
 
-When an open PR's head moves during the review, say so and pin again before the next
-topic.
+When an open PR's head or comparison base changes during the review, say so,
+pin again, and confirm any numbered jump whose topic changed before continuing.
 
 ## Build the map
 
@@ -40,8 +40,9 @@ supporting pages.
 
 ## Open with the map and one topic
 
-The first response gives the pinned revisions, the audience, a one-line ordered list
-of topics, and at most the first topic. Say that each topic ends with a pause.
+The first response gives the pinned revisions, the audience, a numbered list
+of topics, the quick replies below, and at most the first topic. Say that each
+topic ends with a pause.
 
 ## Present one topic per response
 
@@ -70,13 +71,17 @@ Apply the [writing guidance](writing.md) and
 [documentation verification](documentation-verification.md); this review is an
 author-side reading, not fresh-reader evidence.
 
-Ask for questions, then stop. Never put a second topic in the same response.
+Ask for questions or `n` (`next`), then stop. Never put a second topic in the same response.
 
 ## Answer, then continue
 
 Answer a question about any presented topic without advancing. Advance one topic on
-“continue”, “next”, or an equivalent instruction; a question is not one. Honor a
-request to reorder, revisit, skip, change depth, or end.
+`n`, “next”, “continue”, or an equivalent instruction; a question is not one. Treat
+a case-insensitive shortcut as navigation only when it is the whole message (ask if
+a bare letter or number could be answering a question): `p` (or `b`) moves to the
+previous topic in the list, a bare topic number jumps to that topic without marking bypassed
+topics covered, `s` skips the next topic and advances past it (or closes if none
+remain), and `q` ends the review. Honor longer requests to reorder, revisit, skip, change depth, or end.
 
 Carry accepted wording and decisions into later topics. Keep them distinct from
 suggestions the user has not accepted.
