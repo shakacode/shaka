@@ -123,6 +123,11 @@ class DoctorAntigravityPluginsFaultsTest < Minitest::Test
     assert_includes report, '[HEALTHY] Companion skills — no duplicate names or broken links in 0 skill folder(s)'
   end
 
+  def test_regular_file_at_antigravity_config_dir_is_reported_degraded
+    write('.gemini/config', 'not a directory')
+    assert_includes report, '[DEGRADED] Companion skills — Antigravity plugin skills not read: Not a directory'
+  end
+
   def test_unexpected_antigravity_config_shapes_are_not_called_healthy
     antigravity_plugin('pack', skills: %w[review])
     write('.gemini/config/config.json', JSON.generate('plugins' => []))

@@ -34,7 +34,7 @@ module Shaka
       def path_present?(path)
         File.lstat(path)
         true
-      rescue Errno::ENOENT, Errno::ENOTDIR
+      rescue Errno::ENOENT
         false
       end
 
