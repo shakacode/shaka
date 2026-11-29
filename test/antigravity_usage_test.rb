@@ -308,6 +308,15 @@ class AntigravityTurnSelectionTest < Minitest::Test
       assert_metric output, 'USD estimate', '$0.000804'
     end
   end
+
+  def test_app_data_directory_with_newline_still_reads_parent_usage
+    Dir.mktmpdir do |root|
+      nested = File.join(root, "line1\nline2")
+      output = explicit(write_transcript(nested, two_turns))
+      assert_includes output, '2 responses'
+      assert_metric output, 'Input', 300
+    end
+  end
 end
 
 class AntigravityUnreadableUsageTest < Minitest::Test
@@ -538,6 +547,18 @@ class AntigravitySubagentUsageTest < Minitest::Test
     end
   end
 
+  def test_creation_object_with_braces_in_quoted_metadata_loads_child
+    Dir.mktmpdir do |home|
+      payload = JSON.pretty_generate(conversationId: SUBAGENT_ONE, workspaceUris: ['file:///tmp/dir{1}/app'])
+      created = step(2, 'GENERIC', '12', content: "Created the following subagent:\n#{payload}\nDone.")
+      write_transcript(home, child_transcript('13', 400), conversation: SUBAGENT_ONE)
+      output = explicit(write_transcript(home, [prompt(0, '10'), response(1, '11', 300, tool_calls: [subagent_call]),
+                                                created]))
+      assert_includes output, '2 responses'
+      assert_metric output, 'Input', 700
+    end
+  end
+
   private
 
   def write_single_turn_with_child(home)
@@ -591,8 +612,20 @@ class AntigravitySubagentSafetyTest < Minitest::Test
       output = explicit(write_nested_cycle(home))
       assert_includes output, '3 responses'
       assert_metric output, 'Input', 1200
-      refute_includes output, 'Gaps:'
+      assert_includes output, 'Gaps: Unreadable or missing subagent transcript.'
       refute_match(REDACTED_OUTPUT, without_usage_identity(output))
+    end
+  end
+
+  def test_repeated_non_cyclic_subagent_reference_counts_once_without_a_gap
+    Dir.mktmpdir do |home|
+      parent = [prompt(0, '10'), response(1, '11', 300, tool_calls: [subagent_call, subagent_call]),
+                subagent_created(2, '12', SUBAGENT_ONE), subagent_created(3, '12', SUBAGENT_ONE)]
+      write_transcript(home, child_transcript('13', 400), conversation: SUBAGENT_ONE)
+      output = explicit(write_transcript(home, parent))
+      assert_includes output, '2 responses'
+      assert_metric output, 'Input', 700
+      refute_includes output, 'Gaps:'
     end
   end
 

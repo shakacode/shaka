@@ -15,7 +15,7 @@ module Shaka
     IDENTITY = /\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/
     # The transcript names no conversation, so a response is identified by the directory
     # Antigravity keeps it in. A copy saved elsewhere has no identity to deduplicate by.
-    LAYOUT = %r{\A(.*)/brain/([^/]+)/\.system_generated/logs/[^/]+\z}
+    LAYOUT = %r{\A(.*)/brain/([^/]+)/\.system_generated/logs/[^/]+\z}m
     COUNTERS = { 'input_tokens' => 'input_tokens', 'cached_input_tokens' => 'cache_read_tokens',
                  'output_tokens' => 'output_tokens' }.freeze
     MODEL = /\A[A-Za-z0-9][A-Za-z0-9._:-]{0,79}\z/

@@ -298,7 +298,7 @@ model. The reader takes one parent transcript per run and refuses a second `--fi
 because step numbers repeat across conversations. For selected turns, it follows `invoke_subagent` tool results (including nested subagents)
 to read child transcripts at `brain/CONVERSATION_ID/.system_generated/logs/transcript.jsonl`
 inside the same `brain` directory without retaining prose. Child responses count without a
-`USER_INPUT` step; missing, empty, unreadable, symlinked, or non-regular child transcripts
+`USER_INPUT` step; missing, empty, unreadable, cyclic, symlinked, or non-regular child transcripts
 report a gap, and `--since-time` fails when any turn has one rather than undercounting.
 Passing a standalone subagent transcript directly still has no `USER_INPUT` step and reports
 no responses.
