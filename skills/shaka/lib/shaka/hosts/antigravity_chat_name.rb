@@ -23,8 +23,13 @@ module Shaka
         csrf = environment['ANTIGRAVITY_CSRF_TOKEN'].to_s
         conversation = environment['ANTIGRAVITY_CONVERSATION_ID'].to_s.strip
         raise Failure, 'missing_env' if address.empty? || csrf.empty? || conversation.empty?
+        raise Failure, 'invalid_env' unless valid_header_value?(csrf)
 
         new(parse_loopback(address), csrf, conversation)
+      end
+
+      def self.valid_header_value?(value)
+        value.valid_encoding? && !value.include?("\r") && !value.include?("\n")
       end
 
       def self.parse_loopback(address)
@@ -60,6 +65,13 @@ module Shaka
         post('UpdateConversation', 'conversationId' => @conversation_id, 'annotations' => annotations)
       end
 
+      def build_http(ip_address)
+        http = Net::HTTP.new(ip_address, @uri.port, nil)
+        http.open_timeout = TIMEOUT_SECONDS
+        http.read_timeout = TIMEOUT_SECONDS
+        http
+      end
+
       private
 
       def post(method_name, payload)
@@ -68,7 +80,8 @@ module Shaka
 
         parse_json(response.body)
       rescue Timeout::Error, SocketError, SystemCallError, IOError, Net::ProtocolError,
-             Net::HTTPExceptions, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, JSON::GeneratorError
+             Net::HTTPExceptions, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError,
+             JSON::GeneratorError, ArgumentError
         raise Failure, 'request_failed'
       end
 
@@ -81,10 +94,17 @@ module Shaka
       end
 
       def transmit(request)
-        http = Net::HTTP.new(@uri.hostname, @uri.port, nil)
-        http.open_timeout = TIMEOUT_SECONDS
-        http.read_timeout = TIMEOUT_SECONDS
-        http.request(request)
+        targets = numeric_loopback_targets
+        targets.each_with_index do |ip_address, index|
+          return build_http(ip_address).request(request)
+        rescue Errno::ECONNREFUSED
+          raise if index == targets.length - 1
+        end
+      end
+
+      def numeric_loopback_targets
+        host = @uri.hostname.downcase
+        host == 'localhost' ? %w[127.0.0.1 ::1] : [host]
       end
 
       def parse_json(body)

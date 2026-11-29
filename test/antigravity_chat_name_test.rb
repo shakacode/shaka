@@ -175,11 +175,15 @@ class AntigravityChatNameTest < Minitest::Test
     end
   end
 
-  def test_get_reads_current_title_and_bypasses_http_proxy
-    with_server(annotations: { 'title' => 'SHAKA #1392 · Current' }) do |_server, env|
-      proxied = env.merge('HTTP_PROXY' => 'http://127.0.0.1:1', 'http_proxy' => 'http://127.0.0.1:1')
-      status, parsed = run_cli_json(['--get'], env: proxied)
+  def test_get_reads_current_title_via_numeric_loopback_and_disables_proxy
+    with_server(annotations: { 'title' => 'SHAKA #1392 · Current' }) do |server, env|
+      localhost_env = env.merge('ANTIGRAVITY_LS_ADDRESS' => "localhost:#{server.port}")
+      client = Shaka::AntigravityChatName::Client.from_env(localhost_env)
+      http = client.build_http('127.0.0.1')
+      refute_predicate http, :proxy_from_env?
+      assert_nil http.proxy_address
 
+      status, parsed = run_cli_json(['--get'], env: localhost_env)
       assert_equal 0, status
       assert_equal({ 'status' => 'ok', 'title' => 'SHAKA #1392 · Current' }, parsed)
     end
@@ -227,6 +231,19 @@ class AntigravityChatNameFallbackTest < Minitest::Test
     assert_equal 1, status.exitstatus
     assert_equal '', err
     assert_equal({ 'status' => 'fallback', 'reason' => 'missing_env' }, JSON.parse(out))
+  end
+
+  def test_fallbacks_on_malformed_csrf_without_requests_or_leak
+    with_server do |server, env|
+      bad_csrf = "secret\r\nInjected: 1"
+      out, err, status = Open3.capture3(env.merge('ANTIGRAVITY_CSRF_TOKEN' => bad_csrf), SCRIPT, '--get')
+
+      assert_equal 1, status.exitstatus
+      assert_equal '', err
+      assert_equal({ 'status' => 'fallback', 'reason' => 'invalid_env' }, JSON.parse(out))
+      refute_includes out, 'secret'
+      assert_empty server.requests
+    end
   end
 
   def test_fallbacks_on_auth_error_without_leaking_csrf
