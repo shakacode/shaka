@@ -89,7 +89,8 @@ It applies the commit rules the post-merge check uses, including fixed wrapper
 modes, symlink targets, and files the settings name. Treat the result as a
 diagnostic only: `PR_SHA` is a candidate. Disregard the report's `trusted/ref` mode
 and `grants_policy: true`; policy still comes only from the verified default-branch
-SHA. The helper does not check retained adapters; check each with
+SHA. Resolve or get explicit maintainer acceptance for any reported `warnings`
+key before merging. The helper does not check retained adapters; check each with
 `git ls-tree PR_SHA -- PATH` and require mode `100755` on the file, or on the
 tracked executable a relative in-repository symlink resolves to.
 Review moved wrappers and run the affected local checks. Run a

@@ -59,7 +59,11 @@ destination. Explain this before switching. If rollback is required, identify
 a supported directory and verify the saved source and revision are still
 installable there before moving any links.
 Clone the actual destination directly at the selected branch with
-`git clone --branch BRANCH URL DIR`, with the same Windows line-ending options.
+`git clone --branch BRANCH URL DIR`, with the same Windows line-ending options,
+or prepare a detached tag checkout at the fork's selected release (using the
+branchless tag-checkout commands in
+[Install a published release](official-installation.md#install-a-published-release)
+against `URL`).
 When switching to an official published release, follow
 [Install a published release](official-installation.md#install-a-published-release)
 instead (passing `--repository https://github.com/shakacode/shaka.git` when the
@@ -70,8 +74,9 @@ Inspect that revision before invoking take-over, which runs the incoming
 helper. Pass the prepared checkout as the destination.
 
 From the currently registered checkout's trusted installer, run
-`bin/install --take-over --directory DIR --repository URL --branch BRANCH`
-(for official published releases, use the take-over steps in
+`bin/install --take-over --directory DIR --repository URL --branch BRANCH`; use
+`--release VERSION` for a pinned fork release (for official published releases,
+use the take-over steps in
 [Install a published release](official-installation.md#install-a-published-release)).
 Keep the old checkout and remotes intact. Run `bin/install --verify` from the
 newly active checkout. If take-over
@@ -83,8 +88,10 @@ To switch back, use the retained checkout if it is a supported destination.
 Otherwise prepare a supported checkout at the saved revision. In the actual
 destination, check the saved origin and branch or release, compare
 `git -C DIR rev-parse HEAD` with the saved commit, and verify from outside `DIR`
-that the working tree is clean and its checked-out files match the saved commit
-before running any script in `DIR`. Stop before running any saved helper or
+that `git -C DIR status --porcelain --untracked-files=all --ignored` is empty
+and `git -C DIR diff --quiet HEAD` exits 0 (confirming the working tree is clean
+and its checked-out files match the saved commit) before running any script in
+`DIR`. Stop before running any saved helper or
 take-over if the destination is empty, the source differs, `HEAD` does not match,
 or any file differs from the saved commit.
 
@@ -94,8 +101,9 @@ Resolve any affected Shaka project using step 2 of
 check as skipped only if the user confirms none applies). For each affected
 project, confirm the verified saved helper passes
 [Project settings check criteria](migration.md#project-settings-check-criteria)
-before moving links (if an emergency rollback must restore an older release
-whose helper rejects the current project contract or predates `seam check --ref`,
+before moving links (if an emergency rollback must restore a verified saved
+installation — branch or release — whose helper rejects the current project
+contract or predates `seam check --ref`,
 warn the user before moving links and hold affected tasks until settings and
 installation are compatible again). Run `bin/install --take-over` from a trusted
 checkout, such as the retained official checkout. Pass the checked destination
