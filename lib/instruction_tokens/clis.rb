@@ -106,7 +106,10 @@ module InstructionTokens
 
     # Codex repeats the id key in some tool items, such as web searches.
     def self.events(stdout)
-      stdout.lines.filter_map { |line| JSON.parse(line, allow_duplicate_key: true) if line.start_with?('{') }
+      stdout.lines.filter_map do |line|
+        stripped = line.lstrip
+        JSON.parse(stripped, allow_duplicate_key: true) if stripped.start_with?('{')
+      end
     end
     private_class_method :agy_input_tokens, :agy_usage_tokens, :agy_used_tool?, :agy_result, :agy_steps,
                          :agy_done_responses, :agy_success?, :events

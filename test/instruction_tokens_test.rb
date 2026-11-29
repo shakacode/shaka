@@ -210,6 +210,15 @@ class InstructionTokensCliDetailsTest < Minitest::Test
     assert_equal(["agy used a tool, so its count is not the text's alone"] * 2, reasons)
   end
 
+  def test_agy_rejects_indented_denied_tool_step
+    tool = { 'event' => 'step_update', 'step_update' => { 'step_index' => 2, 'state' => 'ERROR',
+                                                          'step_type' => 'tool', 'tool_name' => 'run_command' } }
+    payload = [agy_output(99, num_turns: 1), "  #{JSON.generate(tool)}"].join("\n")
+    reason = InstructionTokens.compare(before: nil, after: 'Run pwd.', runner: ->(*) { [payload, OK] }).last['reason']
+
+    assert_equal "agy used a tool, so its count is not the text's alone", reason
+  end
+
   def test_agy_rejects_error_status_and_negative_usage
     negative = agy_output(49, cached: -1)
     payloads = [agy_output(99, status: 'ERROR'), agy_output(99, error: 'quota exceeded'), negative]
