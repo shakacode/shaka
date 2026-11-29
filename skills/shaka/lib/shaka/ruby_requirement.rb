@@ -15,12 +15,63 @@ module Shaka
     PACKAGE = File.expand_path('../../../..', __dir__)
     RECORDS = ['.shaka-install.json', '.git/shaka-install.json'].freeze
 
+    # Stands for the Ruby the person installs; nothing here can know where it will live.
+    RUBY = '/path/to/ruby-3.4/bin/ruby'
+    WINDOWS = RUBY_PLATFORM =~ /mswin|mingw/
+
     def self.check!(version = RUBY_VERSION)
       return if (version.split('.').map(&:to_i) <=> MINIMUM.split('.').map(&:to_i)) >= 0
 
+      advice = begin
+        installer = installer_path
+        installer ? rerun(installer) : remedy
+      rescue StandardError
+        "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then rerun with it."
+      end
       # Kernel#warn is silent under -W0, and this message is the only guidance an old Ruby gets.
-      $stderr.write "Shaka needs Ruby #{MINIMUM} or newer; this Ruby is #{version}. #{remedy}\n"
+      $stderr.write "Shaka needs Ruby #{MINIMUM} or newer; this Ruby is #{version}. #{advice}\n"
       exit 1
+    end
+
+    # The installers start with `#!/usr/bin/env ruby`, so PATH chose this Ruby and SHAKA_RUBY,
+    # which only the helper's launcher reads, cannot help. The path stays as invoked, because
+    # bin/install tells a checkout from its links by that path, unless collapsing `..` after a
+    # symlink would name another file.
+    def self.installer_path
+      invoked = File.realpath($PROGRAM_NAME)
+      installers = ['bin/install', 'exe/shaka-install'].map { |path| File.join(PACKAGE, path) }
+      return unless installers.include?(invoked)
+
+      shown = File.expand_path($PROGRAM_NAME)
+      File.exist?(shown) && File.realpath(shown) == invoked ? shown : invoked
+    rescue SystemCallError
+      nil
+    end
+
+    def self.rerun(installer)
+      require 'shellwords'
+      start = "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then rerun the installer " \
+              "with it, replacing #{RUBY} with that Ruby's path"
+      return "#{start}: #{Shellwords.join([RUBY, installer, *ARGV])}" if !WINDOWS && ARGV.all? { |word| plain?(word) }
+
+      start += ' and adding your original arguments' unless ARGV.empty?
+      WINDOWS ? windows_rerun(installer, start) : "#{start}: #{RUBY} #{Shellwords.escape(installer)}"
+    end
+
+    # PowerShell and Git Bash read single quotes alike only for plain path text: PowerShell also
+    # ends a quote at typographic apostrophes.
+    def self.windows_rerun(installer, start)
+      return "#{start}: #{RUBY} '#{installer}'" if installer.valid_encoding? && installer =~ %r{\A[\w.\\/: ()-]*\z}
+
+      "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then run the installer at " \
+        "#{installer} with it and your original arguments."
+    end
+
+    # Arguments are repeated only when each is plain option, path, or name text. Refusals are
+    # pasted into PRs, and a URL, which needs a colon, can carry a secret, so anything else is left
+    # for the reader to add. Leaving one out only costs retyping.
+    def self.plain?(word)
+      word.valid_encoding? && word =~ %r{\A[\w./ ,=+~-]*\z}
     end
 
     def self.installed?
