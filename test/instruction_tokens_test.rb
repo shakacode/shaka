@@ -192,7 +192,20 @@ class InstructionTokensCliDetailsTest < Minitest::Test
 
   def test_agy_rejects_error_status_and_negative_usage
     payloads = [agy_output(99, status: 'ERROR'), agy_output(99, error: 'quota exceeded'),
-                JSON.generate('status' => 'SUCCESS', 'usage' => { 'input_tokens' => 50, 'cache_read_tokens' => -1 })]
+                JSON.generate('status' => 'SUCCESS', 'num_turns' => 1,
+                              'usage' => { 'input_tokens' => 50, 'cache_read_tokens' => -1 })]
+    reasons = payloads.map do |payload|
+      InstructionTokens.compare(before: nil, after: 'a', runner: ->(*) { [payload, OK] }).last['reason']
+    end
+
+    assert_equal(['agy reported no input token count'] * 3, reasons)
+  end
+
+  def test_agy_rejects_unconfirmed_turn_counts
+    usage = { 'input_tokens' => 50, 'cache_read_tokens' => 10 }
+    payloads = [{ 'status' => 'SUCCESS', 'usage' => usage },
+                { 'status' => 'SUCCESS', 'num_turns' => nil, 'usage' => usage },
+                { 'status' => 'SUCCESS', 'num_turns' => 0, 'usage' => usage }].map { |p| JSON.generate(p) }
     reasons = payloads.map do |payload|
       InstructionTokens.compare(before: nil, after: 'a', runner: ->(*) { [payload, OK] }).last['reason']
     end

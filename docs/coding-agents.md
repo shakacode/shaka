@@ -57,11 +57,13 @@ expansions disable Antigravity's prefix-based **Always Allow** matching.
 
 Shaka installs as a skill through `bin/install` rather than an Antigravity
 `plugin.json` bundle so it keeps its dedicated checkout, pinned Ruby record, and
-verification checks. Use `shaka work --host antigravity` to start `agy` in a
-sandboxed session against a repository while keeping the trusted Shaka checkout
-outside writable paths. Token usage is read from Antigravity transcripts, and
-local reviews can run through `agy` (`google/gemini`), another configured
-reviewer such as Claude or Codex, or a fresh chat fallback when none is available.
+verification checks. Use `shaka work --host antigravity` to start `agy` with
+`--sandbox` after checking that the repository does not overlap the trusted Shaka
+checkout; Antigravity still governs workspace trust, effective sandbox rules, and
+repository instructions once trusted. Token usage is read from Antigravity
+transcripts, and local reviews can run through `agy` (`google/gemini`), another
+configured reviewer such as Claude or Codex, or a fresh chat fallback when none
+is available.
 
 ## GitHub Copilot
 

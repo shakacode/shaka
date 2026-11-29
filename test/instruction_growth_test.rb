@@ -172,4 +172,36 @@ class InstructionGrowthTokensTest < Minitest::Test
     reasons = JSON.parse(output).dig('startup_tokens', 'clis').map { |row| row['reason'] }
     assert_equal ['claude is not installed', 'codex is not installed', 'agy is not installed'], reasons
   end
+
+  def test_command_line_flag_counts_agy_end_to_end_and_clears_conversation_id
+    output, status = run_growth_with_agy_stub
+    assert_predicate status, :success?
+    agy = JSON.parse(output).dig('startup_tokens', 'clis').find { |row| row['cli'] == 'agy' }
+    assert_equal [0, 'gemini-4-neon'], agy.values_at('delta', 'model')
+    assert_operator agy['after'], :>, 0
+  end
+
+  private
+
+  def run_growth_with_agy_stub
+    command = File.expand_path('../bin/report-instruction-growth', __dir__)
+    Dir.mktmpdir do |bindir|
+      File.symlink(TEST_GIT, File.join(bindir, File.basename(TEST_GIT)))
+      write_agy_stub(bindir)
+      env = { 'PATH' => bindir, 'ANTIGRAVITY_CONVERSATION_ID' => '11111111-1111-4111-8111-111111111111' }
+      Open3.capture2(env, RbConfig.ruby, command, '--tokens', 'HEAD')
+    end
+  end
+
+  def write_agy_stub(bindir)
+    stub = File.join(bindir, 'agy')
+    File.write(stub, <<~RUBY)
+      #!#{RbConfig.ruby}
+      require 'json'
+      abort 'parent conversation id leaked' if ENV['ANTIGRAVITY_CONVERSATION_ID']
+      tokens = 60 + STDIN.read.split.size
+      puts JSON.generate(status: 'SUCCESS', num_turns: 1, usage: { input_tokens: tokens - 10, cache_read_tokens: 10 })
+    RUBY
+    File.chmod(0o755, stub)
+  end
 end

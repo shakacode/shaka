@@ -31,9 +31,9 @@ module Shaka
     HELPER_ENV = { 'SHAKA_RUBY' => File.realpath(RbConfig.ruby) }.freeze
     # Codex runs from its own scratch session; OpenCode and Antigravity run from the target checkout
     # itself, so only Codex can be told to leave its session root alone.
-    TARGET_RULE = 'Keep the trusted workflow outside writable paths.'
-    SESSION_RULE = { 'codex' => "Keep this host session root unchanged and #{TARGET_RULE.downcase}",
-                     'opencode' => TARGET_RULE, 'antigravity' => TARGET_RULE }.freeze
+    TARGET_RULE = 'the trusted workflow outside writable paths.'
+    SESSION_RULE = { 'codex' => "Keep this host session root unchanged and #{TARGET_RULE}",
+                     'opencode' => "Keep #{TARGET_RULE}", 'antigravity' => "Keep #{TARGET_RULE}" }.freeze
 
     def self.run(arguments)
       options = options(arguments)

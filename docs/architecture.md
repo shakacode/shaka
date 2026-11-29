@@ -57,8 +57,9 @@ working copy and from its merge base. The difference is what that text costs. Li
 any session in those tools, this sends the text to Anthropic, OpenAI, and Google.
 
 Count only text you trust, such as your own branch or `main`. Codex keeps some
-tools during the count, so instructions in someone else's branch could make it
-act before the report marks the count `UNKNOWN`.
+tools and Antigravity keeps ambient user configuration during the count, so
+instructions in someone else's branch could trigger side effects before the report
+marks the count `UNKNOWN`.
 
 A count uses part of your plan's quota, so run it now and then, such as before
 a release, rather than on every change. Claude's counts vary by about 50 tokens

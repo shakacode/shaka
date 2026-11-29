@@ -9,10 +9,11 @@ module InstructionTokens
   #
   # The startup text is agent instructions, so a CLI might act on them. A tool call adds model requests
   # to the reported usage, so a run that uses one counts nothing: for Codex, a tool item or a second
-  # answer. Claude runs with no tools. Antigravity runs with slash commands disabled and shell, write,
-  # read, MCP, and URL tools denied. Codex has no switch that removes them all; it runs without its
-  # shell, connected apps, web search, and image viewing but keeps others, such as sub-agents, so give
-  # it only text you trust. As for Shaka's local reviewers, no rules, skills, hooks, or MCP servers load.
+  # answer. Claude runs with no tools and skips user config. Antigravity runs in an empty directory with
+  # slash commands disabled, --sandbox, cleared ANTIGRAVITY_CONVERSATION_ID, and shell, write, read, MCP,
+  # and URL tools denied, though ambient user hooks or config are not disabled. Codex has no switch that
+  # removes them all; it runs without its shell, connected apps, web search, and image viewing but keeps
+  # others, such as sub-agents, so give these CLIs only text you trust.
   module Clis
     Cli = Data.define(:arguments, :input_tokens, :used_tool)
     CODEX_ANSWERS = %w[agent_message reasoning].freeze # Any other Codex item is a tool call.
@@ -57,7 +58,7 @@ module InstructionTokens
         end,
         # Antigravity excludes cache reads from input_tokens, like Claude.
         input_tokens: ->(stdout) { agy_input_tokens(stdout) },
-        used_tool: ->(stdout) { JSON.parse(stdout).fetch('num_turns', 1) > 1 }
+        used_tool: ->(stdout) { (turns = JSON.parse(stdout)['num_turns']).is_a?(Integer) && turns > 1 }
       )
     }.freeze
 
@@ -71,7 +72,7 @@ module InstructionTokens
     end
 
     def self.agy_success?(data)
-      data.is_a?(Hash) && data['status'] == 'SUCCESS' && data['error'].to_s.strip.empty?
+      data.is_a?(Hash) && data['status'] == 'SUCCESS' && data['num_turns'] == 1 && data['error'].to_s.strip.empty?
     end
 
     # Codex repeats the id key in some tool items, such as web searches.

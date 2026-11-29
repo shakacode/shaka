@@ -45,6 +45,10 @@ repository once, and tasks read only its time zone and `wip.include_checkout_pat
 
 Omitted optional values use Shaka's defaults, all listed in
 [Shaka's defaults file](https://github.com/shakacode/shaka/blob/main/skills/shaka/config/defaults.yml).
+Internal runtime defaults under `runtime` in that file, including the `claude`, `codex`,
+and `agy` models for `bin/report-instruction-growth --tokens`
+([instruction token counts](architecture.md#put-repeatable-checks-in-code)), are not
+repository settings and cannot be set in `.agents/shaka/config.yml`.
 An explicit task choice takes
 precedence where an option supports it, such as choosing Ask for one task.
 Each option below describes any such override. Individual settings govern
