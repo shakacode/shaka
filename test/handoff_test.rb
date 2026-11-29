@@ -22,6 +22,14 @@ class HandoffTest < Minitest::Test
     assert(result.fetch('notes').any? { |note| note.include?('`merge` refuses it until a person removes the label') })
   end
 
+  def test_qa_wait_names_all_pending_approval_labels
+    result = handoff(labels: ['awaiting-qa'], required_labels: %w[qa-approved design-approved])
+
+    assert_equal %w[qa-approved design-approved], result.fetch('requiredLabelsPending')
+    assert_includes result.fetch('status'), 'waiting for required labels: qa-approved, design-approved'
+    assert_empty result.fetch('owed')
+  end
+
   def test_an_open_pr_without_an_attention_label_owes_one
     result = handoff(labels: ['bug'])
 

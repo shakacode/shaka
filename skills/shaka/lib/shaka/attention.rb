@@ -7,13 +7,14 @@ module Shaka
   # Labels a pull request with the one decision it waits on, so GitHub's PR list shows it.
   class Attention
     LABELS = { 'answer' => 'awaiting-answer', 'merge' => 'awaiting-merge-approval',
-               'resume' => 'awaiting-resume' }.freeze
+               'qa' => 'awaiting-qa', 'resume' => 'awaiting-resume' }.freeze
     STATES = [*LABELS.keys, 'none'].freeze
     COLORS = { 'awaiting-answer' => 'F9A03F', 'awaiting-merge-approval' => '8250DF',
-               'awaiting-resume' => '1D76DB' }.freeze
+               'awaiting-qa' => 'FBCA04', 'awaiting-resume' => '1D76DB' }.freeze
     DESCRIPTIONS = {
       'awaiting-answer' => 'Decisions for the maintainer are waiting for your answer',
       'awaiting-merge-approval' => 'Ready under Ask: merge this commit or approve it so the agent merges',
+      'awaiting-qa' => 'Waiting for required approval labels on the current PR head',
       'awaiting-resume' => 'Paused with nothing to wake the agent; resume from WIP Details'
     }.freeze
     NOT_FOUND = 404
@@ -34,7 +35,7 @@ module Shaka
       { 'state' => state, 'labels' => [wanted].compact }
     end
 
-    # Drops awaiting-answer and leaves awaiting-merge-approval and awaiting-resume in place.
+    # Drops only awaiting-answer, preserving any other attention label.
     def release_answer
       name = LABELS.fetch('answer')
       current = current_labels

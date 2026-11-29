@@ -4,8 +4,7 @@ require_relative '../attention'
 require_relative '../merge_hold'
 
 module Shaka
-  # Reports a maintainer's hold label beside the attention label. The maintainer owns the hold,
-  # so nothing is owed for it.
+  # Reports the pull request's attention label alongside any label-based merge gates.
   module HandoffHold
     # The trusted MergeHold; unset applies the shipped hold labels.
     attr_writer :hold
@@ -13,10 +12,59 @@ module Shaka
     private
 
     # Reads the PR's labels once for both the attention label and the hold.
-    def read_labels
+    def read_labels(snapshot)
       attention = Attention.new(@github)
       @names = attention.all
       @labels = attention.current(@names)
+      @qa_pending = @required_labels&.pending(snapshot) || []
+    end
+
+    def qa_details(snapshot)
+      return {} unless snapshot['state'] == 'OPEN' && @qa_pending.any?
+
+      { 'requiredLabelsPending' => @qa_pending }
+    end
+
+    def ready_attention_fact(snapshot)
+      checks = snapshot['requiredChecks']
+      return qa_wait_fact if @qa_pending.any? && (merge_requested? || (!snapshot['isDraft'] && passing?(checks)))
+
+      label_fact(checks)
+    end
+
+    def qa_wait_fact
+      waiting = "waiting for required labels: #{@qa_pending.join(', ')}"
+      return waiting if @labels.one? && qa_requested?
+
+      owe(waiting, 'Use `attention --state qa` once other gates pass to mark the required approvals pending.')
+    end
+
+    def qa_requested? = @labels.first.casecmp?(Attention::LABELS.fetch('qa'))
+
+    # One label names the decision the PR waits on.
+    def label_fact(checks)
+      return woken_fact if @woken_by && !held?(checks)
+      return owe('no awaiting label', 'Set the attention label for what the PR waits on.') if @labels.empty?
+      return owe(@labels.join('+'), "Keep exactly one attention label; found #{list}.") if @labels.length > 1
+
+      if merge_requested? && !passing?(checks)
+        @owed << 'awaiting-merge-approval is set while required checks are not all passing.'
+      end
+      report_stale_qa_wait
+      @labels.first
+    end
+
+    def report_stale_qa_wait
+      return unless qa_requested? && @qa_pending.empty?
+
+      @owed << 'Required approvals are satisfied. Clear awaiting-qa and continue the normal Ask or Auto handoff.'
+    end
+
+    # A wake source replaces the label because the agent acts next.
+    def woken_fact
+      return "woken by #{@woken_by}" if @labels.empty?
+
+      owe(@labels.join('+'), "Remove #{list}; #{@woken_by} wakes the agent, not a person.")
     end
 
     def hold_fact

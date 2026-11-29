@@ -22,6 +22,7 @@ require_relative '../lib/shaka/publication/timeline_steps'
 require_relative '../lib/shaka/usage/agent_time_session'
 require_relative '../lib/shaka/attention'
 require_relative '../lib/shaka/merge_handoff'
+require_relative '../lib/shaka/merge_required_labels'
 require_relative '../lib/shaka/post_implementation/stale'
 require_relative '../lib/shaka/pr_watch/command'
 require_relative '../lib/shaka/pr_watch/stats_command'
@@ -138,13 +139,14 @@ def merge_policy(options)
   ref = options[:ref]
   seam, source, kind = Shaka::Configuration.resolve_source(root:, ref:)
   hold = merge_hold(seam, kind)
-  return [nil, hold] if kind == 'private/local'
+  labels = seam&.merge&.fetch('required_labels')
+  return [nil, hold, labels] if kind == 'private/local'
 
   if options[:auto] && source[:first_setup]
     raise Shaka::Error, 'The first setup settings preview uses Ask. Use the Ask handoff to obtain a merge decision.'
   end
 
-  [seam, hold]
+  [seam, hold, labels]
 end
 
 def merge_hold(seam, kind)
@@ -411,7 +413,7 @@ parser = OptionParser.new do |flags|
   trust_flags(flags, options)
   opening_flags(flags, options)
   flags.on('--issue', 'Read issue comments instead of PR comments') { options[:issue_only] = true }
-  flags.on('--state STATE', Shaka::Attention::STATES, 'Decision the PR awaits: answer, merge, resume, none') do |value|
+  flags.on('--state STATE', Shaka::Attention::STATES, "PR attention: #{Shaka::Attention::STATES.join(', ')}") do |value|
     options[:state] = value
   end
   help_flag(flags, invoked.first)
@@ -429,8 +431,9 @@ begin
     options.fetch(:head)
     require_merge_ref!(options)
   end
-  if options[:review_waiver] && !(command == 'merge' || (command == 'attention' && options[:state] == 'merge'))
-    raise OptionParser::InvalidArgument, '--review-waiver is only for merge and attention --state merge'
+  attention_handoff = command == 'attention' && %w[merge qa].include?(options[:state])
+  if options[:review_waiver] && !(command == 'merge' || attention_handoff)
+    raise OptionParser::InvalidArgument, '--review-waiver is only for merge and attention --state merge or qa'
   end
   if options[:empty_checks_confirmed_head] && command != 'merge'
     raise OptionParser::InvalidArgument, '--empty-checks-confirmed-head is only for merge'
@@ -461,6 +464,9 @@ begin
   if command == 'handoff' && options[:ref].to_s.strip.empty?
     raise Shaka::Error, 'handoff requires --ref so seam-required checks come from a trusted commit.'
   end
+  if command == 'attention' && options[:state] == 'qa' && options[:ref].to_s.strip.empty?
+    raise Shaka::Error, 'attention --state qa requires --ref to read the required labels.'
+  end
   if command == 'start' && options[:ref].to_s.strip.empty?
     raise Shaka::Error, 'start requires --ref so the checkout-path setting comes from a trusted commit.'
   end
@@ -490,8 +496,10 @@ begin
     seam, _source, kind = Shaka::Configuration.resolve_source(root: options[:root] || Dir.pwd, ref: options[:ref])
     hold = merge_hold(seam, kind)
   elsif command == 'merge'
-    seam, hold = merge_policy(options)
+    seam, hold, required_label_names = merge_policy(options)
   end
+  required_label_names ||= seam&.merge&.fetch('required_labels')
+  required_labels = Shaka::MergeRequiredLabels.new(github, required_label_names) if required_label_names&.any?
   seam_required_checks = seam.merge['required_checks'] if seam&.sha
   if command == 'merge' && !options[:squash_message]
     raise Shaka::Error, 'merge requires --squash-message with the commit title and body.'
@@ -587,14 +595,16 @@ begin
              merge.walkthrough_due = Shaka::WalkthroughDue.new(github, publish: walkthrough_publish)
              merge.risk_gate = auto_merge_gate(seam, review.fetch(:checkpoint), options[:confirmed_head])
              merge.hold = hold
+             merge.required_labels = required_labels
              merge.label_approval = options[:label_approval] && Shaka::MergeApprovalLabel.new(github)
              merge.call(head:, base: options.fetch(:base), walkthrough: options[:walkthrough],
                         limits: merge_limits(options, seam), squash_message:)
            when 'attention'
              state = options.fetch(:state)
-             if state == 'merge'
+             if attention_handoff
                review = merge_wait.merge(waiver: options[:review_waiver])
-               Shaka::MergeHandoff.new(github, seam_required_checks:, review:).call
+               Shaka::MergeHandoff.new(github, seam_required_checks:, review:, required_labels:)
+                                  .call(qa_only: state == 'qa', head: options[:head])
              else
                # Leaving the merge wait means the PR changes; a checkpoint for an older head must not look ready.
                labels = Shaka::Attention.new(github).call(state:)
@@ -608,6 +618,7 @@ begin
                                         walkthrough_publish:)
                            .tap do |handoff|
                              handoff.hold = hold
+                             handoff.required_labels = required_labels
                              handoff.usage_gap = options[:usage_gap]
                            end
                            .call(head: options[:head], woken_by: options[:woken_by])

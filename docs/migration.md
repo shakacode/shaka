@@ -40,6 +40,13 @@ will name the affected settings and show how to check the proposed changes befor
 switching. Before switching, your agent can check your settings and wrapper paths
 with the target release.
 
+## Adopt required approval labels
+
+Existing settings keep their behavior. To adopt [required approval labels](settings.md#mergerequired_labels),
+update the Shaka installations that read your team's settings before adding `merge.required_labels`.
+If QA previously removed a hold label, retire that practice when you enable the new setting.
+Keep `hold_labels` for separate maintainer holds.
+
 ## Update a branch installation
 
 Shaka instructs your agent to check for updates and tell you when one is available.

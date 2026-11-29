@@ -665,7 +665,7 @@ phases:
         resolve OWNER/REPO NUMBER --thread THREAD_ID
         walkthrough OWNER/REPO NUMBER --head SHA --content-file PATH --root DIR --ref SHA
           [--opening-reviewer PROVIDER/FAMILY] [--opening-model MODEL] [--opening-effort LEVEL]
-        attention OWNER/REPO NUMBER --state answer|merge|resume|none [--root DIR --ref SHA] [--review-waiver REASON]
+        attention OWNER/REPO NUMBER --state answer|merge|qa|resume|none [--head SHA] [--root DIR --ref SHA] [--review-waiver REASON]
         handoff OWNER/REPO NUMBER [--head SHA] [--woken-by WHAT] [--codex-wake PATH] [--usage-gap REASON] --root DIR --ref SHA
         squash-message OWNER/REPO NUMBER --head SHA --content-file PATH --root DIR --ref SHA
         merge OWNER/REPO NUMBER --head SHA --base BRANCH [--walkthrough REVIEW_ID] --root DIR
@@ -678,7 +678,7 @@ phases:
         Its `requiredChecksSource` is `github`, `seam` when GitHub enforces no required checks
         and the trusted `merge.required_checks` gates the PR instead, or `github+seam` when that
         list adds checks to GitHub's. Where GitHub refuses
-        GraphQL, `pr` and `attention --state merge` read over REST, set `readOver` to `rest`, and list
+        GraphQL, `pr` and the QA and merge attention commands read over REST, set `readOver` to `rest`, and list
         the fields they could not read in `unknownFields`; report each of those as unknown in the handoff.
         `post-implementation publish --squash-message`, `squash-message`, and
         `merge --squash-message` read the same JSON: `title`, the PR title,
@@ -852,6 +852,11 @@ phases:
   - id: finish
     title: Finish
     body: |-
+      - After required checks and reviews pass, when `merge.required_labels` is configured,
+        read `handoff` for the current head. If it reports `requiredLabelsPending`, run
+        `attention --state qa --head SHA` with the trusted settings. If either handoff or
+        merge attention reports pending labels, name them in WIP Details and hand off for QA.
+        After approval, refresh the head and continue under the existing Ask or Auto authority.
       - Before calling implementation merge-ready, perform
         [checkpoint evaluation](<{{package_root}}/skills/shaka/references/post-implementation-validation.md>):
         Use `post-implementation run` with this PR's description content file, adding

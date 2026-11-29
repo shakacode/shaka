@@ -123,7 +123,7 @@ module Shaka
       @review = with_default_review_wait(PostImplementationSchema.fold(@data))
       merge = @data.fetch('merge')
       @merge = { 'auto_merge_max_risk' => Defaults.fetch('merge', 'auto_merge_max_risk'),
-                 'hold_labels' => MergeHold::DEFAULT }
+                 'hold_labels' => MergeHold::DEFAULT, 'required_labels' => Defaults.fetch('merge', 'required_labels') }
                .merge(merge, 'limits' => MergeLimits.new(merge.fetch('limits', {})).to_h)
       @wip = WipSchema.resolve(@data.fetch('wip', {}))
       @walkthrough = WalkthroughSchema.resolve(@data.fetch('walkthrough', {}))

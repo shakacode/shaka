@@ -297,6 +297,32 @@ The hold governs only Shaka. GitHub does not know about it, so it does not stop 
 clicking merge, and it does not take a PR out of a merge queue it has already joined. While
 `preference` is `ask`, the ready checkpoint's Auto merge preview names a hold label the PR carries.
 
+## `merge.required_labels`
+
+**Optional. Default: `[]`.** Require a write-access collaborator to apply every listed label
+after GitHub records the current PR head on its branch.
+
+```yaml
+merge:
+  preference: ask
+  required_labels: [qa-approved]
+```
+
+Shaka labels a PR that is waiting for these approvals `awaiting-qa` and names the outstanding
+labels. A collaborator removes and reapplies an older approval after a new push. Use a label
+name with any capitalization. Hold labels and Shaka's status and merge-consent labels cannot
+be required approvals.
+
+A [hold label](#mergehold_labels) blocks while present. A required label blocks until Shaka
+can verify a current approval. Under Ask, the maintainer still merges on GitHub, approves in
+chat, or uses [`merge-approved`](#mergepreference) to choose Auto.
+
+Shaka checks GitHub's recorded branch activity and label events. It needs read access to
+the head repository. If GitHub reports the push and label in the same second, apply the label
+again. If GitHub cannot return activity for the current head, Shaka waits for that evidence.
+The gate applies before Shaka submits a merge or queues the PR. GitHub's own merge control and
+existing queue entries follow GitHub's rules.
+
 ## `review.startup_check`
 
 **Optional. Default: true.** Before implementation, Shaka resolves consent and sends

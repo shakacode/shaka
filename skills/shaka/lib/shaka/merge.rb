@@ -22,7 +22,7 @@ module Shaka
     # MergeRiskGate that sends PRs above merge.auto_merge_max_risk back to the user, the MergeHold
     # that stops a merge, whether the agent merges under Auto, where every head check must pass
     # and the merge is labeled, and the MergeBaseFailures Auto may merge past.
-    attr_writer :empty_checks_confirmed_head, :risk_gate, :hold, :auto, :base_failures
+    attr_writer :empty_checks_confirmed_head, :risk_gate, :hold, :required_labels, :auto, :base_failures
     # The WalkthroughDue that says whether this PR owes a walkthrough when none is named.
     attr_writer :walkthrough_due
     # The MergeApprovalLabel that stands for the Auto choice under Ask, or nil when the user chose.
@@ -64,8 +64,6 @@ module Shaka
       @github.snapshot.tap { |fresh| @label_approval.present!(fresh) }
     end
 
-    def approval_evidence = @approval ? { 'merge_approval' => @approval } : {}
-
     def submit(initial, current, head)
       return reconcile_queued_replay(initial, current, head) if initial['isInMergeQueue']
 
@@ -77,7 +75,8 @@ module Shaka
       # Base failures let Auto accept UNSTABLE, which no longer shows a check that failed since the
       # first read, and the label lookup takes time, so in either case every check is read again last.
       verify_gate if @auto && (@base_failures || @label_approval)
-      @submission.call(current, head).merge(approval_evidence)
+      @required_labels&.verify!(current)
+      @submission.call(current, head).merge({ 'merge_approval' => @approval }.compact)
     end
 
     # The walkthrough explains the change; the attestation records that a separate review ran.

@@ -43,6 +43,7 @@ module Shaka
       merge('preference'), merge('required_checks'), merge('limits'),
       merge('auto_merge_max_risk'),
       setting('merge.hold_labels') { |context| MergeHold.from(context.config).labels },
+      merge('required_labels'),
       review('startup_check'), review('required'), review('ci_review_jobs'), review('ci_review_wait'),
       review('local_max_rounds'), review('local_review_agents'),
       *%w[local_review_count provider_coverage].map do |key|

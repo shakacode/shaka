@@ -1,0 +1,101 @@
+# frozen_string_literal: true
+
+require_relative 'cli_required_labels_fixture'
+
+class CliMergeRequiredLabelsTest < Minitest::Test
+  include CliRequiredLabelsFixture
+
+  PUSH = '2026-11-28T12:01:00Z'
+  CURRENT = '2026-11-28T12:02:00Z'
+
+  def test_missing_required_label_refuses_a_confirmed_ask_merge
+    assert_qa_blocked(qa_env(labels: 'merge-approved'))
+  end
+
+  def test_a_previous_approval_does_not_cover_a_new_push
+    assert_qa_blocked(qa_env(event('qa-writer', at: '2026-11-28T12:00:00Z')))
+  end
+
+  def test_equal_timestamps_do_not_establish_which_happened_first
+    assert_qa_blocked(qa_env(event('qa-writer', at: PUSH)))
+  end
+
+  def test_a_triage_reapplication_does_not_reuse_the_writers_approval
+    assert_qa_blocked(qa_env(event('qa-writer'), event('qa-writer', action: 'unlabeled'), event('qa-triage')))
+  end
+
+  def test_latest_removal_blocks_even_if_the_snapshot_still_carries_the_label
+    assert_qa_blocked(qa_env(event('qa-writer'), event('qa-writer', action: 'unlabeled')))
+  end
+
+  def test_an_activity_read_for_a_different_head_cannot_prove_approval
+    assert_qa_blocked(qa_env(event('qa-writer'), head: 'b' * 40))
+  end
+
+  def test_current_writer_approval_lets_an_ask_merge_proceed
+    with_gate do |root, ref, mutation|
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(event('qa-writer')))
+
+      assert_predicate status, :success?, error
+      assert_path_exists mutation
+    end
+  end
+
+  def test_ask_handoff_labels_the_qa_wait_and_then_the_merge_wait
+    with_gate do |root, ref, _mutation|
+      written = File.join(root, 'attention-label')
+      states = { 'awaiting-qa' => qa_env(labels: ''), 'awaiting-merge-approval' => qa_env(event('qa-writer')) }
+      states.each do |label, env|
+        output, error, status = attention(root, ref, 'merge', env.merge('ATTENTION_LABEL' => written))
+
+        assert_predicate status, :success?, error
+        assert_equal [label], JSON.parse(output).fetch('labels')
+        assert_includes File.read(written), label
+      end
+    end
+  end
+
+  def test_qa_handoff_works_without_choosing_ask
+    with_gate do |root, ref, _mutation|
+      written = File.join(root, 'attention-label')
+      output, error, status = attention(root, ref, 'qa', qa_env(labels: '').merge('ATTENTION_LABEL' => written))
+
+      assert_predicate status, :success?, error
+      assert_equal ['qa-approved'], JSON.parse(output)['requiredLabelsPending']
+      assert_includes File.read(written), 'awaiting-qa'
+    end
+  end
+
+  private
+
+  def attention(root, ref, state, env)
+    run_command('attention', 'owner/repo', '1', '--state', state, '--root', root, '--ref', ref, '--head', HEAD,
+                root:, env:)
+  end
+
+  def with_gate
+    with_merge_repository(merge_policy.merge('required_labels' => ['qa-approved'])) do |root, ref, mutation|
+      qa_github(root)
+      yield root, ref, mutation
+    end
+  end
+
+  def assert_qa_blocked(env)
+    with_gate do |root, ref, mutation|
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+      refute_predicate status, :success?
+      assert_match(/qa-approved/i, error)
+      refute_path_exists mutation
+    end
+  end
+
+  def qa_env(*events, labels: 'QA-Approved', head: HEAD)
+    activity = { 'ref' => 'refs/heads/qa/feature', 'after' => head, 'timestamp' => PUSH }
+    { 'PR_LABELS' => labels, 'QA_EVENTS' => JSON.generate(events), 'QA_ACTIVITY' => JSON.generate([activity]) }
+  end
+
+  def event(actor, at: CURRENT, action: 'labeled')
+    { 'event' => action, 'actor' => { 'login' => actor }, 'label' => { 'name' => 'qa-approved' }, 'created_at' => at }
+  end
+end

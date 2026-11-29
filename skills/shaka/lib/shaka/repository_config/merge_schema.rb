@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 require_relative '../error'
+require_relative '../attention'
+require_relative '../auto_merged_label'
+require_relative '../merge_approval_label'
 require_relative '../merge_limits'
 require_relative 'validation'
 
@@ -13,10 +16,11 @@ module Shaka
 
       REQUIRED_CHECKS = 'required_checks'
       HOLD_LABELS = 'hold_labels'
+      REQUIRED_LABELS = 'required_labels'
       AUTO_MERGE = 'auto_merge_max_risk'
       # High risk never merges without a person, so it is not a value.
       AUTO_MERGE_VALUES = %w[low medium].freeze
-      OPTIONAL = ['limits', AUTO_MERGE, REQUIRED_CHECKS, HOLD_LABELS].freeze
+      OPTIONAL = ['limits', AUTO_MERGE, REQUIRED_CHECKS, HOLD_LABELS, REQUIRED_LABELS].freeze
 
       def initialize(merge)
         @merge = merge
@@ -54,15 +58,30 @@ module Shaka
         { REQUIRED_CHECKS => 'check names', HOLD_LABELS => 'label names' }.each do |key, noun|
           name_list!(@merge[key], "merge.#{key}", noun) if @merge.key?(key)
         end
-        padded_hold_labels!
+        label_lists!
       end
 
-      # A GitHub label name never starts or ends with a space, so a padded entry could never hold a PR.
-      def padded_hold_labels!
-        @merge.fetch(HOLD_LABELS, []).each_with_index do |label, index|
+      def label_lists!
+        padded_labels!(HOLD_LABELS)
+        required = @merge.fetch(REQUIRED_LABELS, [])
+        return if required == []
+
+        name_list!(required, "merge.#{REQUIRED_LABELS}", 'label names')
+        padded_labels!(REQUIRED_LABELS)
+        forbidden = [MergeApprovalLabel::NAME, AutoMergedLabel::NAME, *Attention::LABELS.values,
+                     *@merge.fetch(HOLD_LABELS, MergeHold::DEFAULT)].map(&:downcase)
+        conflict = required.find { |label| forbidden.include?(label.downcase) }
+        return unless conflict
+
+        raise Error, "merge.#{REQUIRED_LABELS} cannot require the hold or Shaka-managed label #{conflict.inspect}"
+      end
+
+      # A GitHub label name never starts or ends with a space, so a padded entry could never match.
+      def padded_labels!(key)
+        @merge.fetch(key, []).each_with_index do |label, index|
           next if label == label.strip
 
-          raise Error, "merge.hold_labels[#{index}] has spaces around #{label.inspect}; " \
+          raise Error, "merge.#{key}[#{index}] has spaces around #{label.inspect}; " \
                        'remove them, because a GitHub label name never has them and this entry would never match'
         end
       end

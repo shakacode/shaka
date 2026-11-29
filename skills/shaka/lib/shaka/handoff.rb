@@ -31,6 +31,7 @@ module Shaka
 
     OWED_EXIT = 2
     SHORT = 7
+    attr_writer :required_labels
 
     # A Stop hook or script can refuse to end the turn on this status without parsing the report.
     def self.exit_status(result) = result.fetch('owed').empty? ? 0 : OWED_EXIT
@@ -57,7 +58,7 @@ module Shaka
       @owed << "PR head moved to #{live}; reread the PR before stopping." if head && head != live
       facts = pr['state'] == 'OPEN' ? open_facts(pr, live) : []
       { 'status' => ["PR ##{@github.number} #{pr['state']} head #{live[0, SHORT]}", *facts].join(' · '),
-        'owed' => @owed, 'notes' => @notes, 'head' => live, 'state' => pr['state'] }
+        'owed' => @owed, 'notes' => @notes, 'head' => live, 'state' => pr['state'] }.merge(qa_details(pr))
     end
 
     private
@@ -73,7 +74,7 @@ module Shaka
     def open_facts(snapshot, live)
       @pull = nil
       checks = snapshot['requiredChecks']
-      [attention_fact(checks, live), draft_fact(snapshot), hold_fact,
+      [attention_fact(snapshot, live), draft_fact(snapshot), hold_fact,
        checks_fact(checks, snapshot['requiredChecksUnavailable']),
        threads_fact, comment_fact(snapshot), walkthrough_fact(live), review_fact(snapshot), checkpoint_fact(live),
        *record_facts(snapshot, live)].compact
@@ -81,31 +82,14 @@ module Shaka
 
     # An unsubmitted review by this account outranks every other wait, because only its author can see it.
     # GitHub refuses only a new review beside it, so a merge wait with a current walkthrough just names it.
-    def attention_fact(checks, live)
-      read_labels
-      return label_fact(checks) unless walkthrough_reader.pending?
-      return note(label_fact(checks), PendingReview::MESSAGE) if merge_requested? && walkthrough_reader.revision == live
+    def attention_fact(snapshot, live)
+      read_labels(snapshot)
+      return ready_attention_fact(snapshot) unless walkthrough_reader.pending?
+      if merge_requested? && walkthrough_reader.revision == live
+        return note(label_fact(snapshot['requiredChecks']), PendingReview::MESSAGE)
+      end
 
       pending_review_fact
-    end
-
-    # One label names the one decision the PR waits on, so a missing label hides the PR from its searches.
-    def label_fact(checks)
-      return woken_fact if @woken_by && !held?(checks)
-      return owe('no awaiting label', 'Set the attention label for what the PR waits on.') if @labels.empty?
-      return owe(@labels.join('+'), "Keep exactly one attention label; found #{list}.") if @labels.length > 1
-
-      if merge_requested? && !passing?(checks)
-        @owed << 'awaiting-merge-approval is set while required checks are not all passing.'
-      end
-      @labels.first
-    end
-
-    # A wake source replaces the label: the agent acts next, so no person should see the PR in a queue.
-    def woken_fact
-      return "woken by #{@woken_by}" if @labels.empty?
-
-      owe(@labels.join('+'), "Remove #{list}; #{@woken_by} wakes the agent, not a person.")
     end
 
     def checks_fact(checks, unavailable)

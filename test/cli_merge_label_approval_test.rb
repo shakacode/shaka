@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-require_relative 'cli_merge_fixture'
+require_relative 'cli_required_labels_fixture'
 
 # The merge command reads the merge-approved label before Auto's gates when --label-approval chose Auto,
 # and merges under every Auto gate once a write-access account added it.
 class CliMergeLabelApprovalTest < Minitest::Test
-  include CliMergeFixture
+  include CliRequiredLabelsFixture
 
   MARK = 'shaka:post-implementation'
   # Answers the label, checkpoint, and changed-file reads; every other call falls through to the merge fake.
@@ -56,20 +56,41 @@ class CliMergeLabelApprovalTest < Minitest::Test
     end
   end
 
+  def test_merge_consent_cannot_replace_qa_and_current_qa_lets_auto_continue
+    labeled('maint', 'write', required: true) do |_output, error, status, mutation|
+      refute_predicate status, :success?
+      assert_includes error, 'qa-approved'
+      refute_path_exists mutation
+    end
+
+    labeled('maint', 'write', required: true, labels: 'merge-approved,qa-approved') do |output, error, status, mutation|
+      assert_predicate status, :success?, error
+      assert_path_exists mutation
+      assert_equal 'maint', JSON.parse(output).dig('merge_approval', 'labeled_by')
+    end
+  end
+
   private
 
   # A trusted Ask repository whose PR carries merge-approved, added by labeler with permission.
-  def labeled(labeler, permission, labels: 'merge-approved')
-    with_merge_repository(merge_policy.merge('preference' => 'ask',
-                                             'auto_merge_max_risk' => 'low')) do |root, ref, mutation|
-      fake = File.join(root, 'fake-bin', 'gh')
-      File.write(fake, File.read(fake).sub("require 'json'\n", "require 'json'\n#{LABEL_GH}"))
-      event = { 'event' => 'labeled', 'actor' => { 'login' => labeler }, 'label' => { 'name' => 'merge-approved' },
-                'created_at' => '2026-11-27T20:00:00Z' }
-      env = { 'PR_LABELS' => labels, 'LABEL_EVENTS' => JSON.generate([event]), 'LABELER' => labeler,
-              'PERMISSION' => permission, 'CHECKPOINT_COMMENTS' => JSON.generate([checkpoint]) }
+  def labeled(labeler, permission, labels: 'merge-approved', required: false)
+    policy = merge_policy.merge('preference' => 'ask', 'auto_merge_max_risk' => 'low')
+    policy['required_labels'] = ['qa-approved'] if required
+    with_merge_repository(policy) do |root, ref, mutation|
+      qa_github(root, prefix: LABEL_GH)
+      env = label_env(labeler, permission, labels)
       yield(*run_merge(root, ref, mutation, '--auto', '--label-approval', env:), mutation)
     end
+  end
+
+  def label_env(labeler, permission, labels)
+    event = { 'event' => 'labeled', 'actor' => { 'login' => labeler }, 'label' => { 'name' => 'merge-approved' },
+              'created_at' => '2026-11-27T20:00:00Z' }
+    qa = event.merge('label' => { 'name' => 'qa-approved' }, 'created_at' => '2026-11-28T12:02:00Z')
+    activity = { 'ref' => 'refs/heads/qa/feature', 'after' => HEAD, 'timestamp' => '2026-11-28T12:01:00Z' }
+    { 'PR_LABELS' => labels, 'LABEL_EVENTS' => JSON.generate([event, qa]), 'LABELER' => labeler,
+      'QA_ACTIVITY' => JSON.generate([activity]),
+      'PERMISSION' => permission, 'CHECKPOINT_COMMENTS' => JSON.generate([checkpoint]) }
   end
 
   def checkpoint

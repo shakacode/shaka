@@ -10,25 +10,40 @@ module Shaka
   # Where GitHub refuses GraphQL, it reads over REST and names the fields REST cannot read; GitHub still
   # enforces review approval and the merge queue when the maintainer clicks merge.
   class MergeHandoff
-    def initialize(github, seam_required_checks:, review:)
+    def initialize(github, seam_required_checks:, review:, required_labels: nil)
       @github = github
       @status = Status.new(github, seam_required_checks:, rest_fallback: true)
       @review = MergeWaitReview.new(github, **review)
+      @required_labels = required_labels
     end
 
-    def call
+    def call(qa_only: false, head: nil)
+      snapshot, result = review_snapshot(head)
+      pending = @required_labels&.pending(snapshot) || []
+      attention = Attention.new(@github)
+      if pending.any?
+        return attention.call(state: 'qa', expected: snapshot).merge(result, 'requiredLabelsPending' => pending)
+      end
+
+      raise Error, 'No required approval labels are pending. Continue the normal Ask or Auto handoff.' if qa_only
+
+      attention.call(state: 'merge', expected: snapshot)
+               .merge(result, 'merge_approval_label' => MergeApprovalLabel.new(@github).ensure_repository_label)
+    end
+
+    private
+
+    def review_snapshot(head)
       reviewed = @github.state_snapshot
       open!(reviewed)
+      raise Error, 'PR head changed while preparing the handoff; retry.' if head && head != reviewed['headRefOid']
+
       review = @review.check!(reviewed)
       snapshot = @status.call
       verify_same_target!(reviewed, snapshot)
       RequiredChecks.verify_passing!(snapshot['requiredChecks'])
-      Attention.new(@github).call(state: 'merge', expected: snapshot)
-               .merge('review' => review, **snapshot.slice('readOver', 'unknownFields'),
-                      'merge_approval_label' => MergeApprovalLabel.new(@github).ensure_repository_label)
+      [snapshot, { 'review' => review }.merge(snapshot.slice('readOver', 'unknownFields'))]
     end
-
-    private
 
     def verify_same_target!(reviewed, snapshot)
       open!(snapshot)
