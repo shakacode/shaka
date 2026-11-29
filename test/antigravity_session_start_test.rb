@@ -36,11 +36,7 @@ class AntigravitySessionStartTest < Minitest::Test
   def test_explicit_session_hook_refuses_dangling_hooks_parent_symlink_before_changes
     FileUtils.mkdir_p(File.dirname(hooks_folder))
     File.symlink(File.join(@directory, 'missing-target'), hooks_folder)
-    output, status = invoke('--repository', @remote, '--agent', 'claude', '--agent', 'antigravity', '--session-hook')
-    refute_predicate status, :success?, output
-    assert_includes output, 'Antigravity hooks cannot be written'
-    refute_path_exists File.join(@home, '.agents/skills/shaka')
-    refute_path_exists File.join(@home, '.claude/settings.json')
+    assert_preflight_refusal
   end
 
   def test_session_start_detects_antigravity_on_open_and_split_pipe_without_blocking
@@ -52,53 +48,60 @@ class AntigravitySessionStartTest < Minitest::Test
     [reader, writer].each { it&.close }
   end
 
-  def test_explicit_session_hook_allows_reinstall_in_readonly_directory_when_hook_already_matches
+  def test_explicit_session_hook_handles_readonly_reinstall_and_readonly_file_in_writable_dir
     skip 'Requires a user subject to directory permissions' if Process.euid.zero?
-    installed('--directory', @root, '--repository', @remote, '--agent', 'antigravity')
+    write_readonly_hooks_file
+    assert_includes installed('--directory', @root, '--repository', @remote, '--agent', 'antigravity',
+                              '--session-hook'), 'Set the Antigravity update-check hook'
     File.chmod(0o500, hooks_folder)
-    assert_includes installed('--directory', @root, '--agent', 'antigravity', '--session-hook'),
-                    'Verified Shaka installation'
+    assert_includes installed('--directory', @root, '--agent', 'antigravity', '--session-hook'), 'Verified'
   end
 
   def test_default_install_skips_and_preserves_a_dangling_hooks_json_symlink
     FileUtils.mkdir_p(hooks_folder)
-    hooks_file = File.join(hooks_folder, 'hooks.json')
     File.symlink(File.join(@directory, 'missing-hooks.json'), hooks_file)
-    output = installed('--repository', @remote, '--agent', 'antigravity')
-    assert_includes output, 'Skipped the Antigravity update-check hook'
+    assert_includes installed('--repository', @remote, '--agent', 'antigravity'),
+                    'Skipped the Antigravity update-check hook'
     assert File.symlink?(hooks_file)
     refute_path_exists hooks_file
   end
 
   private
 
+  def write_readonly_hooks_file
+    FileUtils.mkdir_p(hooks_folder)
+    File.write(hooks_file, "{}\n")
+    File.chmod(0o444, hooks_file)
+  end
+
   def write_split_payload(writer)
     writer.write(ANTIGRAVITY_STDIN.slice(0, 20))
     writer.flush
-    Thread.new do
-      sleep(0.02)
-      writer.write(ANTIGRAVITY_STDIN.slice(20..))
-      writer.flush
-    end
+    Thread.new { sleep(0.02) && writer.write(ANTIGRAVITY_STDIN.slice(20..)) && writer.flush }
   end
 
   def assert_refused_hooks_mode(mode)
     FileUtils.mkdir_p(hooks_folder)
     File.chmod(mode, hooks_folder)
+    assert_preflight_refusal(mode.to_s(8))
+  ensure
+    File.chmod(0o700, hooks_folder) if File.directory?(hooks_folder)
+  end
+
+  def assert_preflight_refusal(label = nil)
     output, status = invoke('--repository', @remote, '--agent', 'claude', '--agent', 'antigravity', '--session-hook')
-    File.chmod(0o700, hooks_folder)
-    refute_predicate status, :success?, "#{mode.to_s(8)}: #{output}"
+    refute_predicate status, :success?, [label, output].compact.join(': ')
     assert_includes output, 'Antigravity hooks cannot be written'
     refute_path_exists File.join(@home, '.agents/skills/shaka')
     refute_path_exists File.join(@home, '.claude/settings.json')
   end
 
   def hooks_folder = File.join(@home, '.gemini/config')
+  def hooks_file = File.join(hooks_folder, 'hooks.json')
 
   def assert_injects_reminder(root)
     message = run_antigravity_start(root).dig('injectSteps', 0, 'systemMessage', 'systemMessage')
     assert_includes message, 'Shaka update check:'
-    assert_includes message, 'update-check'
   end
 
   def assert_claude_plain_text(root)

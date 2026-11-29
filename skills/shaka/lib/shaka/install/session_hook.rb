@@ -82,7 +82,7 @@ module Shaka
         return if @format.owned_commands(settings, OWNED) == [@command]
 
         target = File.exist?(@path) ? File.realpath(@path) : @path
-        refuse('cannot be written') if (File.exist?(target) && !File.writable?(target)) || !writable_parent?(target)
+        refuse('cannot be written') unless writable_parent?(target)
       end
 
       def writable_parent?(target)
