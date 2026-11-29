@@ -3,23 +3,63 @@
 require 'optparse'
 require_relative '../call_log'
 require_relative '../reviewer_settings'
+require_relative 'directory'
 
 module Shaka
   # `shaka review run`. A caller waits on its JSON, so an argument it cannot parse, such as
   # `--effort medium` passed as one word, answers with a setup failure, not just a stderr line.
   module LocalReviewRunCommand
+    WINDOWS_PATH_ENV = %w[PATH CODEX_HOME TMPDIR].freeze
+
     def review_run
       parser = run_parser
       parser.parse!(@arguments)
       return 0.tap { puts parser } if @options[:help]
       raise OptionParser::InvalidArgument, "unexpected argument #{@arguments.first.inspect}" unless @arguments.empty?
 
-      present(dispatch('run'))
+      present(dispatch_run)
     rescue OptionParser::ParseError => e
       present(ReviewerSettings.attach(unparsed(e), model: @options[:model], effort: @options[:effort], notices: nil))
     end
 
     private
+
+    def dispatch_run
+      return dispatch('run') unless LocalReviewProcess.windows
+      return dispatch('run') if @options[:settings_ref] && !@options[:root]
+
+      dispatch_windows_run
+    end
+
+    # Shared settings and evidence readers also launch Git and inherit the CLI's working directory.
+    def dispatch_windows_run
+      environment = ENV.slice(*WINDOWS_PATH_ENV)
+      root = prepare_windows_paths
+      LocalReviewDirectory.with_temporary(root) do |directory|
+        @options[:git_working_directory] = directory
+        Dir.chdir(directory) { dispatch('run') }
+      end
+    rescue Shaka::Error, SystemCallError => e
+      unparsed(e)
+    ensure
+      WINDOWS_PATH_ENV.each { |key| ENV[key] = environment[key] }
+    end
+
+    def prepare_windows_paths
+      absolutize_path_options
+      root = LocalReviewDirectory.checkout(@options.fetch(:root))
+      ENV['PATH'] = LocalReviewPathGuard.safe_path(ENV.fetch('PATH', ''), candidate_root: root, drop_candidate: true)
+      ENV['CODEX_HOME'] = LocalReviewCodexHome.real_home unless ENV.fetch('CODEX_HOME', '').empty?
+      ENV['TMPDIR'] = LocalReviewDirectory.tempdir!(root)
+      root
+    end
+
+    def absolutize_path_options
+      @options[:root] ||= Dir.pwd
+      %i[root description_file ledger].each do |key|
+        @options[key] = File.absolute_path(@options[key]) if @options[key]
+      end
+    end
 
     def unparsed(error)
       { 'status' => 'not_completed', 'head' => @options[:head], 'reviewer' => @options[:reviewer],

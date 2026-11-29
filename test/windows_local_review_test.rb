@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
-require 'shaka/local_review/runner'
+require 'shaka/local_review'
 
 # Starts and watches the reviewer stand-ins these tests stop.
 module WindowsReviewProcesses
@@ -67,6 +67,17 @@ class WindowsReviewGitDirectoryTest < Minitest::Test
     ENV['TMPDIR'] = tmpdir
   end
 
+  def test_cleanup_denial_keeps_git_timeout_message
+    with_candidate(timeout: 1) do |runner, root|
+      assert_output(nil, /Could not remove the temporary review Git directory/) do
+        error = assert_raises(Shaka::Error) do
+          with_denied_git_cleanup { record_git_launch('sleep 120') { runner.send(:bounded_git, '-C', root, 'status') } }
+        end
+        assert_equal 'git timed out after 1s', error.message
+      end
+    end
+  end
+
   private
 
   def assert_neutral_git_launch(*command)
@@ -83,25 +94,128 @@ class WindowsReviewGitDirectoryTest < Minitest::Test
     end
   end
 
-  def with_candidate
+  def with_candidate(timeout: 30)
     Dir.mktmpdir('candidate checkout ') do |candidate|
       root = File.realpath(candidate)
       Dir.mkdir(File.join(root, '.git'))
-      yield Shaka::LocalReviewRunner.new(root:, timeout_seconds: 30), root
+      yield Shaka::LocalReviewRunner.new(root:, timeout_seconds: timeout), root
     end
   end
 
-  def record_git_launch
+  def record_git_launch(script = RECORD_LAUNCH)
     original = PROCESS.method(:capture)
     windows = PROCESS.windows
     PROCESS.windows = true
     PROCESS.define_singleton_method(:capture) do |arguments, **options|
-      original.call([RbConfig.ruby, '-e', RECORD_LAUNCH, '--', *arguments], **options)
+      original.call([RbConfig.ruby, '-e', script, '--', *arguments], **options)
     end
     JSON.parse(yield)
   ensure
     PROCESS.windows = windows
     PROCESS.define_singleton_method(:capture, original)
+  end
+
+  def with_denied_git_cleanup
+    original = FileUtils.method(:remove_entry)
+    retained = []
+    FileUtils.define_singleton_method(:remove_entry, deny_git_cleanup(original, retained))
+    yield
+  ensure
+    FileUtils.define_singleton_method(:remove_entry, original)
+    retained.each { |directory| original.call(directory) }
+  end
+
+  def deny_git_cleanup(original, retained)
+    lambda do |directory, *arguments|
+      if File.basename(directory).start_with?('shaka-review-git-')
+        retained << directory
+        raise Errno::EACCES, directory
+      end
+      original.call(directory, *arguments)
+    end
+  end
+end
+
+class WindowsReviewSettingsDirectoryTest < Minitest::Test
+  def setup
+    @windows = Shaka::LocalReviewProcess.windows
+    Shaka::LocalReviewProcess.windows = true
+  end
+
+  def teardown
+    Shaka::LocalReviewProcess.windows = @windows
+  end
+
+  def test_review_launched_from_checkout_keeps_settings_git_probes_outside
+    with_review_checkout do |root, head|
+      calls = probes_from_checkout(root, review_command(head, '--criteria-ref'))
+      assert_neutral_probe(calls, root, '--absolute-git-dir')
+    end
+  end
+
+  def test_settings_bound_review_starts_evidence_git_outside_the_checkout
+    with_review_checkout do |root, head|
+      calls = probes_from_checkout(root, review_command(head, '--settings-ref') + %w[--repository test/candidate])
+      assert_neutral_probe(calls, root, 'read-tree')
+    end
+  end
+
+  private
+
+  def with_review_checkout
+    Dir.mktmpdir('candidate checkout ') do |directory|
+      root = File.realpath(directory)
+      yield root, create_review_checkout(root)
+    end
+  end
+
+  def assert_neutral_probe(calls, root, option)
+    probes = calls.select { |_location, arguments| arguments.first(2) == ['-C', root] }
+    assert probes.any? { |_location, arguments| arguments.include?(option) }, "expected Git probe #{option}"
+    probes.each do |probe|
+      refute Shaka::LocalReviewExecutable.candidate_owned?(probe.first, root, windows: true),
+             'expected Git probe to start outside the checkout'
+    end
+  end
+
+  def create_review_checkout(root)
+    git(root, 'init', '--quiet')
+    git(root, '-c', 'user.name=Review Fixture', '-c', 'user.email=review@example.test',
+        'commit', '--quiet', '--allow-empty', '-m', 'Base')
+    git(root, 'rev-parse', 'HEAD').strip
+  end
+
+  def git(root, *)
+    output, error, status = Open3.capture3(TEST_GIT, '-C', root, *)
+    assert_predicate status, :success?, error
+    output
+  end
+
+  def review_command(head, reference)
+    %W[run --root . --base #{head} --head #{'a' * 40} #{reference} #{head} --reviewer openai/codex]
+  end
+
+  def probes_from_checkout(root, command)
+    original = Open3.method(:capture3)
+    calls = []
+    Open3.define_singleton_method(:capture3, git_recorder(original, calls))
+    Dir.chdir(root) do
+      capture_io { assert_equal 1, Shaka::LocalReview.run(command) }
+      assert_equal root, File.realpath(Dir.pwd)
+    end
+    calls
+  ensure
+    Open3.define_singleton_method(:capture3, original)
+  end
+
+  def git_recorder(original, calls)
+    lambda do |*arguments, **options|
+      command = arguments.first.is_a?(Hash) ? arguments.drop(1) : arguments
+      if %w[git git.exe].include?(File.basename(command.first.to_s).downcase)
+        calls << [File.realpath(options.fetch(:chdir, Dir.pwd)), command.drop(1)]
+      end
+      original.call(*arguments, **options)
+    end
   end
 end
 
