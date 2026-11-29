@@ -10,7 +10,8 @@ module Shaka
   # personal rule there can answer the review prompt instead of reviewing. The reviewer starts from
   # a temporary home that links the user's sign-in file and its lock when that file exists. Other
   # sign-in methods keep the original home. Usage gets a copy of an isolated session before cleanup.
-  # CODEX_HOME and TMPDIR are the maintainer's own settings, so they are used as given.
+  # CODEX_HOME and TMPDIR remain the maintainer's settings. The Windows review resolves
+  # them before moving away from the caller's directory.
   module LocalReviewCodexHome
     SIGN_IN = 'auth.json'
     SIGN_IN_LOCK = 'auth.lock'

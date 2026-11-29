@@ -268,6 +268,16 @@ end
 class WindowsReviewSettingsDirectoryTest < Minitest::Test
   include WindowsReviewCheckout
 
+  def test_checkout_root_preserves_realpath_resolution_through_a_directory_link
+    with_review_checkout do |root, head|
+      Dir.mktmpdir('review invocation ') do |invocation|
+        Dir.mkdir(File.join(root, 'subdirectory'))
+        link_fixture(File.join(root, 'subdirectory'), File.join(invocation, 'linked'))
+        assert_linked_checkout(invocation, root, head)
+      end
+    end
+  end
+
   def test_review_launched_from_checkout_keeps_settings_git_probes_outside
     with_review_checkout do |root, head|
       calls = probes_from_checkout(root, review_command(head, '--criteria-ref'))
@@ -283,6 +293,22 @@ class WindowsReviewSettingsDirectoryTest < Minitest::Test
   end
 
   private
+
+  def link_fixture(target, link)
+    File.symlink(target, link)
+  rescue NotImplementedError, Errno::EACCES, Errno::EPERM
+    skip 'requires directory symbolic links'
+  end
+
+  def assert_linked_checkout(invocation, root, head)
+    Dir.chdir(invocation) do
+      skip 'requires realpath to resolve the link before the parent' unless File.realpath('linked/..') == root
+
+      command = %W[run --root linked/.. --base #{head} --head #{'a' * 40} --reviewer openai/codex]
+      output, = capture_io { assert_equal 1, Shaka::LocalReview.run(command) }
+      assert_includes JSON.parse(output).fetch('reason'), "Checkout HEAD is #{head}"
+    end
+  end
 
   def assert_neutral_probe(calls, root, option)
     probes = calls.select { |_location, arguments| arguments.first(2) == ['-C', root] }

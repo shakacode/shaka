@@ -62,11 +62,16 @@ module Shaka
     end
 
     def absolutize_path_options
-      @options[:root] ||= Dir.pwd
-      %i[root description_file].each do |key|
-        @options[key] = File.absolute_path(@options[key]) if @options[key]
-      end
+      @options[:root] = File.realpath(@options.fetch(:root, Dir.pwd))
+      @options[:description_file] = description_path(@options[:description_file]) if @options[:description_file]
       @options[:ledger] = File.expand_path(@options[:ledger]) if @options[:ledger]
+    end
+
+    def description_path(path)
+      return path if File.absolute_path?(path)
+      return File.absolute_path(path) if path.start_with?('/', '\\') || path.match?(/\A[A-Za-z]:/)
+
+      File.join(Dir.pwd, path)
     end
 
     def unparsed(error)
