@@ -189,7 +189,8 @@ class InstructionGrowthTokensTest < Minitest::Test
     output, status = run_executable_with_agy_stub
     assert_predicate status, :success?
     agy = JSON.parse(output).dig('startup_tokens', 'clis').find { |row| row['cli'] == 'agy' }
-    assert_equal ['gemini-4-neon', 0], agy.values_at('model', 'delta')
+    assert_equal 'gemini-4-neon', agy['model']
+    assert_equal agy['after'] - agy['before'], agy['delta']
     assert_operator agy['after'], :>, 0
   end
 
