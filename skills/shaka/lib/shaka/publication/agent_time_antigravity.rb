@@ -36,7 +36,7 @@ module Shaka
     def replay_antigravity
       return unless @antigravity_steps
 
-      @pending_antigravity = []
+      @pending_antigravity = {}
       @antigravity_steps.sort.each { |index, step| visit_antigravity(index, step) }
     end
 
@@ -44,7 +44,7 @@ module Shaka
       @before = @since && step.at < @since
       case step.type
       when 'USER_INPUT' then antigravity_user(step)
-      when 'PLANNER_RESPONSE' then antigravity_planner(step)
+      when 'PLANNER_RESPONSE' then antigravity_planner(index, step)
       when 'GENERIC' then antigravity_generic(index, step)
       when 'CHECKPOINT' then antigravity_checkpoint(step)
       end
@@ -54,12 +54,16 @@ module Shaka
       @pending_antigravity.clear
       @open.clear
       @ended = false
-      start_turn(step.at, prompted: step.prompted) unless @before
+      return if @before || (!@turns.empty? && step.at < @turns.last.to)
+
+      start_turn(step.at, prompted: step.prompted)
     end
 
-    def antigravity_planner(step)
+    # Each tool call in a planner response at `index` maps to the GENERIC step at `index + 1 + offset`.
+    # Keying by step_index prevents a malformed or missing GENERIC line from shifting later categories.
+    def antigravity_planner(index, step)
       close_antigravity_open(step.at)
-      @pending_antigravity = step.categories.dup
+      @pending_antigravity = step.categories.each_with_index.to_h { |category, offset| [index + 1 + offset, category] }
       antigravity_planner_turn(step)
       @ended = step.categories.empty?
     end
@@ -72,7 +76,7 @@ module Shaka
     end
 
     def antigravity_generic(index, step)
-      category = @pending_antigravity.shift
+      category = @pending_antigravity.delete(index)
       return antigravity_stray_generic(step) unless category
 
       key = "ag:#{index}"

@@ -74,6 +74,30 @@ class AgentTimeAntigravityTurnsTest < Minitest::Test
     assert_equal [240_000, 120_000], entry.values_at('active_ms', 'model_ms')
     assert_equal({ 'validation' => 120_000 }, entry['tools'])
   end
+
+  def test_user_message_during_a_tool_joins_the_turn_without_overlap
+    records = [ag_user(0, '10:00:00'), ag_planner(1, '10:00:00', ag_cmd('ls')),
+               ag_generic(2, '10:00:00', '10:05:00'), ag_user(3, '10:02:00'), ag_planner(4, '10:06:00')]
+
+    entry = summarize(records)
+
+    assert_equal [360_000, 60_000, 0], entry.values_at('active_ms', 'model_ms', 'between_turns_ms')
+    assert_equal({ 'shell' => 300_000 }, entry['tools'])
+  end
+
+  # A backgrounded run_command stays RUNNING without Completed At and later wakes via SYSTEM_MESSAGE.
+  def test_background_command_counts_launch_window_not_background_wait
+    running = ag_step(2, 'GENERIC', '10:00:10', 'status' => 'RUNNING', 'content' => "Created At: #{at('10:00:10')}\n")
+    records = [ag_user(0, '10:00:00'), ag_planner(1, '10:00:00', ag_cmd('bin/validate')), running,
+               ag_planner(3, '10:00:25'), ag_step(4, 'SYSTEM_MESSAGE', '10:05:00', 'source' => 'SYSTEM'),
+               ag_planner(5, '10:05:00', ag_tool('read_file')), ag_generic(6, '10:05:05', '10:05:10'),
+               ag_planner(7, '10:05:20')]
+
+    entry = summarize(records)
+
+    assert_equal [45_000, 25_000, 0], entry.values_at('active_ms', 'model_ms', 'between_turns_ms')
+    assert_equal({ 'validation' => 15_000, 'files' => 5_000 }, entry['tools'])
+  end
 end
 
 # Clipping at task start, open calls, malformed lines, tool categorization, and session carry.
@@ -145,6 +169,24 @@ class AgentTimeAntigravityEdgeTest < Minitest::Test
     assert_equal({ 'git_github' => 60_000, 'shell' => 30_000 }, entry['tools'])
   end
 
+  def test_malformed_generic_in_a_batch_does_not_shift_later_tool_categories
+    records = [ag_user(0, '10:00:00'),
+               ag_planner(1, '10:00:00', ag_tool('ask_question'), ag_tool('read_file')),
+               '{malformed generic step 2',
+               ag_generic(3, '10:01:00', '10:02:00'),
+               ag_planner(4, '10:03:00')]
+
+    entry = summarize_raw(records)
+
+    assert_equal [180_000, 0, 120_000], entry.values_at('active_ms', 'waiting_ms', 'model_ms')
+    assert_equal({ 'files' => 60_000 }, entry['tools'])
+  end
+end
+
+# Antigravity session discovery, mixed-host disambiguation, and privacy.
+class AgentTimeAntigravitySessionTest < Minitest::Test
+  include AntigravityAgentTimeFixture
+
   REDACTED = /SENSITIVE|#{Regexp.escape(CONVERSATION)}|brain|validate/
 
   def test_session_attaches_and_carries_antigravity_without_retaining_prose_or_ids
@@ -156,11 +198,28 @@ class AgentTimeAntigravityEdgeTest < Minitest::Test
     end
   end
 
+  def test_mixed_host_markers_omit_fresh_timing_and_preserve_carried_sessions
+    Dir.mktmpdir do |home|
+      write_transcript(home, claude_records)
+      mixed = { 'CLAUDE_CODE_SESSION_ID' => SESSION, 'CLAUDE_CONFIG_DIR' => home }
+      sessions = attach_antigravity(home, extra_env: mixed)
+
+      assert_equal(['Codex'], sessions.map { |entry| entry['host'] })
+    end
+  end
+
+  def test_empty_other_host_marker_leaves_antigravity_selected
+    Dir.mktmpdir do |home|
+      sessions = attach_antigravity(home, extra_env: { 'CLAUDE_CODE_SESSION_ID' => '' })
+      assert_equal(%w[Codex Antigravity], sessions.map { |entry| entry['host'] })
+    end
+  end
+
   private
 
-  def attach_antigravity(home)
+  def attach_antigravity(home, extra_env: {})
     write_antigravity_transcript(home, antigravity_records)
-    env = { 'ANTIGRAVITY_CONVERSATION_ID' => CONVERSATION, 'ANTIGRAVITY_APP_DATA_DIR' => home }
+    env = { 'ANTIGRAVITY_CONVERSATION_ID' => CONVERSATION, 'ANTIGRAVITY_APP_DATA_DIR' => home }.merge(extra_env)
     pull = same_repository_pull(body([carried_session]))
     Shaka::AgentTime.attach(Shaka::AgentTimeSession.attach({ 'task_started_at' => START }, pull, env:),
                             pull)['agent_time']

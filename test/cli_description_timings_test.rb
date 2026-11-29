@@ -5,8 +5,8 @@ require_relative 'agent_time_fixture'
 require 'shaka/publication/timeline_steps'
 require 'shaka/publication/throughput_stats'
 
-# The published description carries the timings the helper read from the label timeline.
-class CliDescriptionTimingsTest < Minitest::Test
+# Shared helpers for CLI description timings tests.
+module CliDescriptionTimingsRun
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
   include CliDescriptionDecisionsRun
@@ -16,6 +16,45 @@ class CliDescriptionTimingsTest < Minitest::Test
   ROOT = CliDescriptionDecisionsTest::ROOT
   SUMMARY = 'Timings sit beside usage.'
   HEAD = 'a' * 40
+  CLEAR_HOSTS = Shaka::PublisherAttribution::HOST_VARIABLES.to_h { |key| [key, nil] }.freeze
+  ANTIGRAVITY_REDACTED = /SENSITIVE|#{Regexp.escape(AntigravityAgentTimeFixture::CONVERSATION)}/
+
+  def description_content
+    super.merge('task_started_at' => @task_started_at,
+                'details' => [{ 'summary' => 'Capture limits', 'body' => 'Fixture capture evidence.' }])
+  end
+
+  private
+
+  def publish_timings(env = {})
+    with_repository do |root|
+      commit(root)
+      Dir.mktmpdir do |dir|
+        _output, error, status = run_description(dir, root:, decisions: [], env: block_given? ? yield(dir) : env)
+        assert_predicate status, :success?, error
+        File.read(File.join(dir, 'published.md'))
+      end
+    end
+  end
+
+  # A Claude Code session whose transcript the description reads.
+  def session_env(dir)
+    write_transcript(dir, claude_records)
+    CLEAR_HOSTS.merge('CLAUDE_CODE_SESSION_ID' => SESSION, 'CLAUDE_CONFIG_DIR' => dir)
+  end
+
+  # An Antigravity session whose transcript the description reads.
+  def antigravity_session_env(dir)
+    write_antigravity_transcript(dir, antigravity_records)
+    CLEAR_HOSTS.merge('ANTIGRAVITY_CONVERSATION_ID' => CONVERSATION, 'ANTIGRAVITY_APP_DATA_DIR' => dir)
+  end
+
+  def fake_gh = DESCRIPTION_GH
+end
+
+# The published description carries the timings the helper read from the label timeline.
+class CliDescriptionTimingsTest < Minitest::Test
+  include CliDescriptionTimingsRun
 
   def test_description_shows_the_timings_read_from_the_label_timeline
     published = publish_timings
@@ -42,19 +81,6 @@ class CliDescriptionTimingsTest < Minitest::Test
     assert_includes publish_timings { |dir| steps_env(dir) }, '**Before first recorded validation:** 1h 5m'
   end
 
-  # The helper reads the running session's transcript and passes its totals to publication.
-  def test_description_publishes_the_running_sessions_agent_time
-    @task_started_at = '2026-10-18T07:00:00Z'
-    assert_includes publish_timings { |dir| session_env(dir) }, '**Agent time:** 10m working in 1 session'
-  end
-
-  def test_description_publishes_the_running_antigravity_sessions_agent_time
-    @task_started_at = '2026-10-18T07:00:00Z'
-    published = publish_timings { |dir| antigravity_session_env(dir) }
-    assert_includes published, '**Agent time:** 10m working in 1 session'
-    assert_equal(['Antigravity'], Shaka::AgentTime.read(published).map { |entry| entry['host'] })
-  end
-
   def test_publication_groups_metadata_but_leaves_change_evidence_and_cost_visible
     assert_metrics_layout(publish_timings)
   end
@@ -68,23 +94,7 @@ class CliDescriptionTimingsTest < Minitest::Test
     assert_nil Shaka::ThroughputStats.read(refreshed)['t0']
   end
 
-  def description_content
-    super.merge('task_started_at' => @task_started_at,
-                'details' => [{ 'summary' => 'Capture limits', 'body' => 'Fixture capture evidence.' }])
-  end
-
   private
-
-  def publish_timings(env = {})
-    with_repository do |root|
-      commit(root)
-      Dir.mktmpdir do |dir|
-        _output, error, status = run_description(dir, root:, decisions: [], env: block_given? ? yield(dir) : env)
-        assert_predicate status, :success?, error
-        File.read(File.join(dir, 'published.md'))
-      end
-    end
-  end
 
   def assert_metrics_layout(published)
     before, metrics = published.split("<details>\n<summary>🤙 Shaka details</summary>", 2)
@@ -94,20 +104,6 @@ class CliDescriptionTimingsTest < Minitest::Test
     ['Execution details', 'Skills used', 'Usage and cost', 'Timings', 'Shaka settings'].each do |title|
       assert_includes metrics, "<summary>#{title}"
     end
-  end
-
-  # A Claude Code session whose transcript the description reads.
-  def session_env(dir)
-    write_transcript(dir, claude_records)
-    { 'CLAUDE_CODE_SESSION_ID' => SESSION, 'CLAUDE_CONFIG_DIR' => dir, 'CODEX_THREAD_ID' => nil,
-      'ANTIGRAVITY_CONVERSATION_ID' => nil, 'ANTIGRAVITY_APP_DATA_DIR' => nil }
-  end
-
-  # An Antigravity session whose transcript the description reads.
-  def antigravity_session_env(dir)
-    write_antigravity_transcript(dir, antigravity_records)
-    { 'ANTIGRAVITY_CONVERSATION_ID' => CONVERSATION, 'ANTIGRAVITY_APP_DATA_DIR' => dir,
-      'CLAUDE_CODE_SESSION_ID' => nil, 'CODEX_THREAD_ID' => nil }
   end
 
   # This machine logged a review of the pull request's commit.
@@ -127,6 +123,29 @@ class CliDescriptionTimingsTest < Minitest::Test
              'duration_ms' => 805_000, 'exit' => 0, 'machine' => 'm1' }
     "<!-- shaka:begin -->\n#{Shaka::TimelineSteps.hidden([step])}\n<!-- shaka:end -->\n"
   end
+end
 
-  def fake_gh = DESCRIPTION_GH
+# The CLI reads the running session's transcript and passes its totals to publication.
+class CliDescriptionAgentTimeTest < Minitest::Test
+  include CliDescriptionTimingsRun
+
+  def test_description_publishes_the_running_sessions_agent_time
+    @task_started_at = '2026-10-18T07:00:00Z'
+    assert_includes publish_timings { |dir| session_env(dir) }, '**Agent time:** 10m working in 1 session'
+  end
+
+  def test_description_publishes_the_running_antigravity_sessions_agent_time
+    @task_started_at = '2026-10-18T07:00:00Z'
+    published = publish_timings { |dir| antigravity_session_env(dir) }
+    assert_includes published, '**Agent time:** 10m working in 1 session'
+    assert_equal(['Antigravity'], Shaka::AgentTime.read(published).map { |entry| entry['host'] })
+    refute_match ANTIGRAVITY_REDACTED, published
+  end
+
+  def test_description_omits_fresh_timing_when_host_markers_are_mixed
+    @task_started_at = '2026-10-18T07:00:00Z'
+    published = publish_timings { |dir| session_env(dir).merge(antigravity_session_env(dir).compact) }
+    assert_empty Shaka::AgentTime.read(published)
+    refute_includes published, '**Agent time:**'
+  end
 end

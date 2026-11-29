@@ -6,6 +6,7 @@ require_relative '../publication/agent_time'
 require_relative 'antigravity_usage'
 require_relative 'claude_usage'
 require_relative 'codex_usage'
+require_relative 'publisher_attribution'
 
 module Shaka
   # The agent time of the chat session running a description update, read from that session's own
@@ -14,6 +15,8 @@ module Shaka
   module AgentTimeSession
     READERS = { 'Claude Code' => ClaudeUsage, 'Codex' => CodexUsage,
                 'Antigravity' => AntigravityTranscript }.freeze
+    HOSTS = { 'CLAUDE_CODE_SESSION_ID' => 'Claude Code', 'CODEX_THREAD_ID' => 'Codex',
+              'ANTIGRAVITY_CONVERSATION_ID' => 'Antigravity' }.freeze
 
     module_function
 
@@ -25,21 +28,26 @@ module Shaka
       fresh ? timeline.merge('agent_time_current' => fresh) : timeline
     end
 
-    # Read since the task started. Without a start, the transcript may hold earlier tasks, so nothing is read.
-    # A transcript that cannot be read adds nothing, and the sessions already carried stay.
+    # Read since the task started. Without a start, or when markers for more than one host are set,
+    # nothing is read so an inherited session is never mistaken for the publisher.
     def current(since, env, pull)
       return unless since
 
-      READERS.each do |host, reader|
-        path = transcript(reader, env)
-        next unless path
+      host = selected_host(env)
+      path = transcript(READERS[host], env) if host
+      return unless path
 
-        entry = summarize(AgentTimeReader.read(path, since:))
-        return entry&.merge('id' => id(path, pull), 'host' => host)
-      end
-      nil
+      entry = summarize(AgentTimeReader.read(path, since:))
+      entry&.merge('id' => id(path, pull), 'host' => host)
     rescue SystemCallError, IOError, EncodingError, TypeError, ArgumentError
       nil
+    end
+
+    def selected_host(env)
+      active = PublisherAttribution::HOST_VARIABLES.select do |variable|
+        variable == 'PI_CODING_AGENT' ? env[variable] == 'true' : !env[variable].to_s.empty?
+      end
+      HOSTS[active.first] if active.one?
     end
 
     # The id tells sessions apart within one pull request; mixing in the pull request keeps two pull
