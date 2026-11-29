@@ -243,16 +243,17 @@ assigns or requests that task. Before creating a conversation:
 
 1. Recheck ownership in the RCT's verified repository: open PRs, remote branches,
    and active Antigravity conversations (`<shaka-dir>/scripts/antigravity-towers
-   list`). Automatic launch requires both `origin` and `gh repo view --json
-   nameWithOwner` in the verified root to match the verified `OWNER/REPOSITORY` so
-   `<shaka-dir>/scripts/shaka claim QUERY --root ROOT` (using the verified Git
-   root, adding `--branch NAME` when the tracker supplies a branch name, or using
-   `--description SLUG` for a task without a work item) checks both open PRs and
-   remote branches for that exact repository with full pagination and
-   capped-inventory refusal. If `origin` is absent or either target differs from
-   the verified `OWNER/REPOSITORY`, stop automatic launch and give the user the
-   prepared `/shaka` prompt so they can open and start the delivery chat
-   themselves. If `claim` or `list` fails, `list` does not return `complete: true`,
+   list`). Automatic launch requires `origin` and `gh repo view --json
+   nameWithOwner` in the verified root to match the verified `OWNER/REPOSITORY`,
+   and any worktree `.agents/shaka/config.yml` `branches.name` to match the
+   verified default-branch value, so `<shaka-dir>/scripts/shaka claim QUERY
+   --root ROOT` (using the verified Git root, adding `--branch NAME` when the
+   tracker supplies a branch name, or using `--description SLUG` for a task
+   without a work item) checks both open PRs and remote branches for that exact
+   repository with trusted branch naming, full pagination, and capped-inventory
+   refusal. If `origin` is absent or any of those values differs from the verified
+   default-branch settings, stop automatic launch and give the user the prepared
+   `/shaka` prompt so they can open and start the delivery chat themselves. If `claim` or `list` fails, `list` does not return `complete: true`,
    or `claim` reports REST `unknownFields`, stop and report the unverified fields
    rather than launching a conversation. If `claim` reports `collision: true`
    (including a branch-only hit with no PR yet) or an active conversation already
@@ -302,8 +303,11 @@ review events; it relays the event to the owner. Before relaying a maintainer
 decision, ask the owner for its current state, because the maintainer may already
 have answered there. When a chip session's review ledger needs a human decision
 recorded in that session, ask the maintainer to answer there instead of relaying it.
-When a delivery agent has stopped, as it does when the tower chat ends, recheck
-ownership and offer a chip that resumes its PR; that session becomes the owner.
+In Claude Code, when a delivery agent has stopped, as it does when the tower chat
+ends, recheck ownership and offer a chip that resumes its PR; that session becomes
+the owner. In Antigravity, direct the user back to the owning `conversation://<id>`
+chat so they can resume it there, and launch a replacement only after explicit
+ownership transfer.
 
 ## Scan for attention only when asked
 
