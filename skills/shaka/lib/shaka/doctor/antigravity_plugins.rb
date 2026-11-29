@@ -68,8 +68,6 @@ module Shaka
 
       def antigravity_plugin_enabled?(plugin_dir, name, config)
         override = antigravity_config_enabled(name, config)
-        return false if override == false
-
         manifest_path = File.join(plugin_dir, 'plugin.json')
         manifest = object(read_json(manifest_path, reject_dangling: true), shown(manifest_path))
         disabled = manifest.key?('disabled') ? boolean(manifest['disabled'], 'disabled') : false

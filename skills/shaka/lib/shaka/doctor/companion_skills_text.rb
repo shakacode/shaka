@@ -2,7 +2,7 @@
 
 module Shaka
   class Doctor
-    # The companion-skills report's wording. The including check supplies `shown` and `@unread`.
+    # The companion-skills report's wording. The including check supplies `@home` and `@unread`.
     module CompanionSkillsText
       private
 
@@ -36,6 +36,8 @@ module Shaka
         steps << 'Fix access to each path reported as not read, and repair any invalid plugin record.' if @unread.any?
         "#{steps.join(' ')} Doctor changes nothing."
       end
+
+      def shown(path) = path.start_with?("#{@home}/") ? "~#{path.delete_prefix(@home)}" : path
     end
   end
 end

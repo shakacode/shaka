@@ -21,6 +21,7 @@ module Shaka
       CLAUDE = Install::Locations::HOSTS.fetch('claude')
       PLUGINS = File.join('.claude', 'plugins', 'installed_plugins.json')
       SETTINGS = File.join('.claude', 'settings.json')
+      READ_FLAGS = File::RDONLY | (File.const_defined?(:NONBLOCK) ? File::NONBLOCK : 0)
 
       def initialize(home:)
         @home = home
@@ -38,9 +39,7 @@ module Shaka
 
       private
 
-      def duplicates(plugins)
-        { 'Claude Code' => claude_duplicates, 'Antigravity' => antigravity_duplicates(plugins) }
-      end
+      def duplicates(plugins) = { 'Claude Code' => claude_duplicates, 'Antigravity' => antigravity_duplicates(plugins) }
 
       # An unreadable folder is named in the report; the other folders are still checked.
       def entries(folder)
@@ -58,9 +57,7 @@ module Shaka
 
       # A skill folder can hold a SKILL.md link that points nowhere, which drops the skill just the same.
       def broken_links(folder)
-        entries(folder).flat_map do |path|
-          [path, File.join(path, 'SKILL.md')].select { |link| File.symlink?(link) && broken?(link) }
-        end
+        entries(folder).flat_map { |p| [p, File.join(p, 'SKILL.md')].select { |l| File.symlink?(l) && broken?(l) } }
       end
 
       # A target that cannot be reached is unread, not broken, so a working link is never called broken.
@@ -142,16 +139,18 @@ module Shaka
       def json(relative) = read_json(File.join(@home, relative))
 
       def read_json(path, reject_dangling: false)
-        raise TypeError, "#{shown(path)} is not a regular file" unless File.stat(path).file?
+        File.open(path, READ_FLAGS) do |io|
+          raise TypeError, "#{shown(path)} is not a regular file" unless io.stat.file?
 
-        JSON.parse(File.read(path))
+          JSON.parse(io.read)
+        end
       rescue Errno::ENOENT
         raise if reject_dangling && File.symlink?(path)
 
         {}
+      rescue JSON::ParserError
+        raise JSON::ParserError, "#{shown(path)} is not valid JSON"
       end
-
-      def shown(path) = path.start_with?("#{@home}/") ? "~#{path.delete_prefix(@home)}" : path
     end
   end
 end

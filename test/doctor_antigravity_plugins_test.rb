@@ -95,11 +95,13 @@ end
 class DoctorAntigravityPluginsFaultsTest < Minitest::Test
   include CompanionSkillsSupport
 
-  def test_malformed_antigravity_config_is_reported_when_plugins_folder_exists
+  def test_malformed_antigravity_config_is_reported_without_leaking_contents
     antigravity_plugin('pack', skills: %w[review])
-    write('.gemini/config/config.json', '{not json')
+    write('.gemini/config/config.json', '{secret_marker_123')
     text = report
-    assert_includes text, '[DEGRADED] Companion skills — Antigravity plugin skills not read'
+    assert_includes text, '[DEGRADED] Companion skills — Antigravity plugin skills not read: ' \
+                          '~/.gemini/config/config.json is not valid JSON'
+    refute_includes text, 'secret_marker_123'
     refute_includes text, '[FAILED]'
   end
 
@@ -116,13 +118,16 @@ class DoctorAntigravityPluginsFaultsTest < Minitest::Test
     assert_includes report, 'Antigravity plugin skills not read: .gemini/config/config.json is not a JSON object'
   end
 
-  def test_malformed_manifest_is_reported_even_when_config_enables_plugin
+  def test_malformed_manifest_is_reported_even_when_config_overrides_enablement
     skill('.agents/skills/review')
-    antigravity_plugin('bad', skills: %w[other], enabled: true, manifest: false)
-    write('.gemini/config/plugins/bad/plugin.json', '{not json')
+    antigravity_plugin('on', skills: %w[review], enabled: true, manifest: false)
+    antigravity_plugin('off', skills: %w[review], enabled: false, manifest: false)
+    %w[on off].each { |name| write(".gemini/config/plugins/#{name}/plugin.json", "{manifest_secret_#{name}") }
     antigravity_plugin('good', skills: %w[review])
     text = report
-    assert_includes text, 'bad plugin skills not read'
+    assert_includes text, 'on plugin skills not read: ~/.gemini/config/plugins/on/plugin.json is not valid JSON'
+    assert_includes text, 'off plugin skills not read: ~/.gemini/config/plugins/off/plugin.json is not valid JSON'
+    refute_includes text, 'manifest_secret_'
     assert_includes text, 'review (~/.agents/skills, good plugin)'
   end
 
