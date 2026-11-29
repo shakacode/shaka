@@ -11,11 +11,10 @@ class SandboxDiagnosticsTest < Minitest::Test
   OLD_RUBY = 'Object.send(:remove_const, :RUBY_VERSION); RUBY_VERSION = "3.3.7"; load ARGV.shift'
 
   def test_doctor_surfaces_sandbox_guidance_when_gh_or_git_config_hits_eperm
-    gh_error = 'failed to read configuration: open /Users/me/.config/gh/config.yml: operation not permitted'
-    git_error = "fatal: unable to access '/Users/me/.gitconfig-canonical': Operation not permitted"
-    report, blocked = doctor(responses: { version: ['', gh_error, false], view: ['', gh_error, false],
-                                          git_config: ['', git_error, false] })
+    seen_chdir = nil
+    report, blocked = doctor(runner: sandbox_runner { |chdir| seen_chdir = chdir })
     assert blocked
+    assert_equal File.expand_path('..', __dir__), seen_chdir
     assert_includes report, 'git cannot read configuration'
     assert_includes report, '~/.config/gh'
     assert_includes report, '~/.gitconfig'
@@ -42,5 +41,17 @@ class SandboxDiagnosticsTest < Minitest::Test
     output, status = Open3.capture2e(RbConfig.ruby, '-W0', '-e', OLD_RUBY, SOURCE_HELPER, '--help')
     refute_predicate status, :success?, output
     assert_includes output, 'terminal sandbox'
+  end
+
+  private
+
+  def sandbox_runner
+    gh_error = 'failed to read configuration: open /Users/me/.config/gh/config.yml: operation not permitted'
+    git_error = "fatal: unable to access '/Users/me/.gitconfig-canonical': Operation not permitted"
+    stub = stub_gh(version: ['', gh_error, false], view: ['', gh_error, false], git_config: ['', git_error, false])
+    lambda do |argv, chdir = nil|
+      yield chdir if argv == %w[git config --get user.name]
+      stub.call(argv, chdir)
+    end
   end
 end

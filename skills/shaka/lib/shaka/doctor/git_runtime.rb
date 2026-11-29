@@ -14,7 +14,10 @@ module Shaka
 
       MINIMUM = MergeTreeProof::MINIMUM_GIT.join('.')
 
-      def initialize(runner) = @runner = runner
+      def initialize(runner, root: nil)
+        @runner = runner
+        @root = root
+      end
 
       def call
         out, error, ok = @runner.call(%w[git version])
@@ -33,7 +36,8 @@ module Shaka
       private
 
       def blocked_config
-        _out, error, ok = @runner.call(%w[git config --get user.name])
+        command = %w[git config --get user.name]
+        _out, error, ok = @root ? @runner.call(command, chdir: @root) : @runner.call(command)
         error if !ok && sandbox_blocked?(error)
       end
 

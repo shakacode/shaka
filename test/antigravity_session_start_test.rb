@@ -43,14 +43,13 @@ class AntigravitySessionStartTest < Minitest::Test
     refute_path_exists File.join(@home, '.claude/settings.json')
   end
 
-  def test_session_start_detects_antigravity_on_open_pipe_without_blocking
+  def test_session_start_detects_antigravity_on_open_and_split_pipe_without_blocking
     reader, writer = IO.pipe
-    writer.write(ANTIGRAVITY_STDIN)
-    writer.flush
+    thread = write_split_payload(writer)
     assert_equal :antigravity, Shaka::UpdateCheck::Notice.detect_session_start_format(reader)
   ensure
-    reader&.close
-    writer&.close
+    thread&.join
+    [reader, writer].each { it&.close }
   end
 
   def test_explicit_session_hook_allows_reinstall_in_readonly_directory_when_hook_already_matches
@@ -72,6 +71,16 @@ class AntigravitySessionStartTest < Minitest::Test
   end
 
   private
+
+  def write_split_payload(writer)
+    writer.write(ANTIGRAVITY_STDIN.slice(0, 20))
+    writer.flush
+    Thread.new do
+      sleep(0.02)
+      writer.write(ANTIGRAVITY_STDIN.slice(20..))
+      writer.flush
+    end
+  end
 
   def assert_refused_hooks_mode(mode)
     FileUtils.mkdir_p(hooks_folder)

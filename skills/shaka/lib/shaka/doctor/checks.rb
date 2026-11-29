@@ -44,7 +44,7 @@ module Shaka
       # What a task start needs: whose settings the checkout holds, and whether the helper's own
       # prerequisites and the repository work. Reviewer and usage setup stay in the full report.
       def brief
-        [repository_seam, ruby_runtime, GitRuntime.new(method(:run)).call, github_cli,
+        [repository_seam, ruby_runtime, GitRuntime.new(method(:run), root: @root).call, github_cli,
          *RepositoryAccess.new(root: @root, run: method(:run)).call,
          MergeQueueDefaults.new(->(argv) { run(argv, chdir: @root) }).call]
       end

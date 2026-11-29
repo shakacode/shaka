@@ -12,25 +12,49 @@ module Shaka
       # The SessionStart hook's argument: report the saved answer without any network request.
       SESSION_START = '--session-start'
       GUIDANCE = "Shaka suggests updating once it is #{COMMITS} commits or a day behind.".freeze
+      STDIN_LIMIT = 65_536
+      STDIN_TIMEOUT = 0.25
 
       # Antigravity pipes a camelCase SessionStart JSON payload on stdin; Claude Code uses snake_case.
       def self.detect_session_start_format(input = $stdin)
-        raw = read_session_start_input(input)
-        return :text unless raw && !raw.empty?
+        return :text if input.nil? || (input.respond_to?(:tty?) && input.tty?)
 
-        parsed = JSON.parse(raw)
-        parsed.is_a?(Hash) && parsed['hookEventName'] == 'SessionStart' ? :antigravity : :text
-      rescue JSON::ParserError, IOError, SystemCallError
-        :text
+        payload = read_session_start_json(input)
+        payload.is_a?(Hash) && payload['hookEventName'] == 'SessionStart' ? :antigravity : :text
       end
 
-      def self.read_session_start_input(input)
-        return if input.nil? || (input.respond_to?(:tty?) && input.tty?)
-        return if input.respond_to?(:wait_readable) && !input.wait_readable(0.05)
+      def self.read_session_start_json(input)
+        raw = +''
+        deadline = monotonic_now + STDIN_TIMEOUT
+        while raw.bytesize < STDIN_LIMIT && (remaining = deadline - monotonic_now).positive?
+          chunk = read_chunk(input, remaining, STDIN_LIMIT - raw.bytesize)
+          break unless chunk
 
-        input.respond_to?(:readpartial) ? input.readpartial(65_536) : input.read(65_536)
+          parsed = parse_json(raw << chunk)
+          return parsed unless parsed.nil?
+        end
+        nil
       end
-      private_class_method :read_session_start_input
+      private_class_method :read_session_start_json
+
+      def self.monotonic_now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      private_class_method :monotonic_now
+
+      def self.read_chunk(input, timeout, limit)
+        return if input.respond_to?(:wait_readable) && !input.wait_readable(timeout)
+
+        input.respond_to?(:readpartial) ? input.readpartial(limit) : input.read(limit)
+      rescue IOError, SystemCallError
+        nil
+      end
+      private_class_method :read_chunk
+
+      def self.parse_json(text)
+        JSON.parse(text)
+      rescue JSON::ParserError
+        nil
+      end
+      private_class_method :parse_json
 
       def self.format_session_start(line, format)
         message = "Shaka update check: #{line}" if line
