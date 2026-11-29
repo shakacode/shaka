@@ -178,8 +178,9 @@ host for that session's metadata, and copy its `link` verbatim. The host session
 differs from `CLAUDE_CODE_SESSION_ID`, which identifies the usage transcript. Antigravity,
 Cursor, terminal sessions, disabled app links, and other hosts use `UNKNOWN` for Chat link
 until a supported OS locator exists; without a supported Chat link, Shaka leads Shaka details
-with a copyable Chat name block instead. A link's availability depends on the owner's machine
-being reachable.
+with a copyable Chat name block when Chat name is known and safe to fence (see
+[configuration](https://github.com/shakacode/shaka/blob/main/docs/settings.md#wipinclude_checkout_path)).
+A link's availability depends on the owner's machine being reachable.
 Never create or publish a link that shares conversation content, such as a
 share or export URL, to fill this field.
 
