@@ -136,6 +136,18 @@ end
 class InstructionGrowthTokensTest < Minitest::Test
   include InstructionGrowthRepository
 
+  AGY_STUB = <<~RUBY
+    require 'json'
+    abort 'parent conversation id leaked' if ENV['ANTIGRAVITY_CONVERSATION_ID']
+    abort 'expected neutral empty cwd' unless Dir.children(Dir.pwd).empty?
+    required = %w[--input-format text --output-format stream-json --disable-slash-commands --sandbox]
+    abort "missing flags: \#{ARGV.inspect}" unless required.all? { |flag| ARGV.include?(flag) }
+    tokens = 60 + STDIN.read.split.size
+    puts JSON.generate(event: 'step_update', step_update: { step_index: 1, state: 'DONE', step_type: 'agent_response' })
+    puts JSON.generate(event: 'result', result: { status: 'SUCCESS', num_turns: 1,
+                                                  usage: { input_tokens: tokens - 10, cache_read_tokens: 10 } })
+  RUBY
+
   def test_counts_entry_and_rendered_workflow_for_both_revisions
     with_repository do |root|
       grow_workflow(root)
@@ -173,13 +185,31 @@ class InstructionGrowthTokensTest < Minitest::Test
     assert_equal ['claude is not installed', 'codex is not installed', 'agy is not installed'], reasons
   end
 
-  def test_command_line_flag_counts_agy_end_to_end_and_clears_conversation_id
+  def test_command_line_flag_counts_agy_through_executable_and_clears_conversation_id
+    output, status = run_executable_with_agy_stub
+    assert_predicate status, :success?
+    agy = JSON.parse(output).dig('startup_tokens', 'clis').find { |row| row['cli'] == 'agy' }
+    assert_equal ['gemini-4-neon', 0], agy.values_at('model', 'delta')
+    assert_operator agy['after'], :>, 0
+  end
+
+  def test_counts_distinct_baseline_and_head_with_agy_stub
     agy = run_growth_with_agy_stub.dig('startup_tokens', 'clis').find { |row| row['cli'] == 'agy' }
     assert_equal ['gemini-4-neon', 2], agy.values_at('model', 'delta')
     assert_equal agy['after'] - agy['before'], agy['delta']
   end
 
   private
+
+  def run_executable_with_agy_stub
+    command = File.expand_path('../bin/report-instruction-growth', __dir__)
+    Dir.mktmpdir do |bindir|
+      File.symlink(TEST_GIT, File.join(bindir, File.basename(TEST_GIT)))
+      write_agy_stub(bindir)
+      env = { 'PATH' => bindir, 'ANTIGRAVITY_CONVERSATION_ID' => '11111111-1111-4111-8111-111111111111' }
+      Open3.capture2(env, RbConfig.ruby, command, '--tokens', 'HEAD')
+    end
+  end
 
   def run_growth_with_agy_stub
     with_repository do |root|
@@ -206,15 +236,7 @@ class InstructionGrowthTokensTest < Minitest::Test
 
   def write_agy_stub(bindir)
     stub = File.join(bindir, 'agy')
-    File.write(stub, <<~RUBY)
-      #!#{RbConfig.ruby}
-      require 'json'
-      abort 'parent conversation id leaked' if ENV['ANTIGRAVITY_CONVERSATION_ID']
-      tokens = 60 + STDIN.read.split.size
-      puts JSON.generate(event: 'step_update', step_update: { step_index: 1, state: 'DONE', step_type: 'agent_response' })
-      puts JSON.generate(event: 'result', result: { status: 'SUCCESS', num_turns: 1,
-                                                    usage: { input_tokens: tokens - 10, cache_read_tokens: 10 } })
-    RUBY
+    File.write(stub, "#!#{RbConfig.ruby}\n#{AGY_STUB}")
     File.chmod(0o755, stub)
   end
 end
