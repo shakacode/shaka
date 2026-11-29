@@ -209,9 +209,7 @@ class AntigravityTowersActionsTest < Minitest::Test
   end
 
   def test_list_fails_closed_when_any_entry_or_nested_ownership_field_is_malformed
-    outer_bad = { '' => { 'conversations' => [conversation(SELF_ID), { 'id' => 'bad', 'annotations' => 'oops' }] } }
-    nested_bad = { '' => { 'conversations' => [{ 'id' => 'c2', 'annotations' => { 'tags' => 'shaka-mct' } }] } }
-    [outer_bad, nested_bad].each do |pages|
+    malformed_pages.each do |pages|
       with_server(pages:) do |_server, env|
         status, parsed = run_cli(['list'], env:)
         assert_equal 1, status
@@ -221,6 +219,13 @@ class AntigravityTowersActionsTest < Minitest::Test
   end
 
   private
+
+  def malformed_pages
+    [{ '' => { 'conversations' => [conversation(SELF_ID), { 'id' => 'bad', 'annotations' => 'oops' }] } },
+     { '' => { 'conversations' => [{ 'id' => 'c2', 'annotations' => { 'tags' => 'shaka-mct' } }] } },
+     { '' => { 'conversations' => [conversation('c3', archived: true)], 'nextPageToken' => 'p2' },
+       'p2' => { 'conversations' => [conversation('c3', archived: false, ann_tags: ['shaka-mct'])] } }]
+  end
 
   def paginated_fixtures
     c1 = conversation(SELF_ID, title: 'MCT — Shaka', ann_tags: ['shaka-mct'])

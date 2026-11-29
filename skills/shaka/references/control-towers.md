@@ -242,30 +242,38 @@ Launch a tracked delivery conversation only after the user in this tower explici
 assigns or requests that task. Before creating a conversation:
 
 1. Recheck ownership: open PRs and remote branches with `<shaka-dir>/scripts/shaka
-   claim QUERY` (or `--description SLUG` for a task without an issue), and active
+   claim QUERY` (adding `--branch NAME` when the tracker supplies a branch name, or
+   using `--description SLUG` for a task without a work item), and active
    Antigravity conversations with `<shaka-dir>/scripts/antigravity-towers list`.
    If `claim` or `list` fails, `list` does not return `complete: true`, or `claim`
    reports REST `unknownFields`, stop and report the unverified fields rather than
    launching a conversation. If `claim` reports `collision: true` (including a
    branch-only hit with no PR yet) or an active conversation already owns the
-   issue, report the matching branch, PR, and `conversation://<id>` links and wait
+   task, report the matching branch, PR, and `conversation://<id>` links and wait
    for the user's decision instead of starting a second writer.
 2. Write the standalone task prompt to a temporary file with a file tool (never
-   shell-interpolating it): the `/shaka` invocation with issue or PR URL, verified
-   checkout path, isolated worktree requirement, scope limits, overlapping issues and
-   owners, and instructions to stay within the review-round budget, publish its PR,
-   stop at the merge decision, and never merge, even under Auto. Tell the user its
-   PR comes back for their merge decision. Write the concise title
-   (`<PREFIX> #<ISSUE> · <short outcome>`) to a separate temporary file.
+   shell-interpolating it): the `/shaka` invocation with the issue or PR URL (or
+   the approved task description for a sentence-only task), verified checkout path,
+   isolated worktree requirement, scope limits, overlapping work and owners, and
+   instructions to stay within the review-round budget, publish its PR, stop at the
+   merge decision, and never merge, even under Auto. Tell the user its PR comes
+   back for their merge decision. Write the concise title (`<PREFIX> #<ISSUE> ·
+   <short outcome>`, or `<PREFIX> · <short outcome>` without a work item) to a
+   separate temporary file.
 3. Unless the user sets another limit, run at most about eight active deliveries per
-   machine and queue the rest. Launch the conversation with literal absolute paths:
+   machine and queue the rest. Launch the conversation with literal absolute paths
+   (using `--tag issue-N` for a numbered work item or `--tag task-SLUG` for a
+   sentence-only task):
 
 ```text
 <shaka-dir>/scripts/antigravity-towers create --prompt-file PROMPT_FILE \
   --title-file TITLE_FILE --project-id PROJECT_ID --tag shaka --tag issue-N
 ```
 
-Pass `--model MODEL` only when the user explicitly requested a model. Report the
+Pass `--model MODEL` only when the user explicitly requested a model. If `create`
+returns an uncertain transport or parse error (`request_failed` or
+`invalid_response`), rerun `antigravity-towers list` before retrying so an accepted
+request never starts a second conversation. Report the
 created conversation's clickable `conversation://<id>` deep link, title, and live
 `run_state`. A launched delivery conversation owns its task and PR under the
 workflow's delivery-agent rule; follow progress with `antigravity-towers get --id ID`

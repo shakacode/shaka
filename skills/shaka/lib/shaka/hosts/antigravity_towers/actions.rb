@@ -9,10 +9,9 @@ module Shaka
     class Actions
       MAX_PAGES = 200
       PAGE_SIZE = 100
+      OWNERSHIP_KEYS = %w[project_id title archived tags].freeze
 
-      def initialize(client)
-        @client = client
-      end
+      def initialize(client) = (@client = client)
 
       def get(id: nil)
         target = id || @client.conversation_id
@@ -64,9 +63,8 @@ module Shaka
         loop do
           step = fetch_page(state, project_id:)
           return step if step.is_a?(Hash)
-          break if step == :done
+          return { count: state[:count], items: state[:items] } if step == :done
         end
-        { count: state[:count], items: state[:items] }
       end
 
       def fetch_page(state, project_id:)
@@ -93,13 +91,17 @@ module Shaka
       def filter_conversations(items, tag:)
         return nil unless items.all? { |raw| Format.valid_conversation_hash?(raw) }
 
-        seen = {}
-        items.filter_map do |raw|
-          next if seen[raw['id']]
+        by_id = deduplicate(items)
+        by_id&.values&.select { |entry| include_entry?(entry, tag) }
+      end
 
-          seen[raw['id']] = true
+      def deduplicate(items)
+        items.each_with_object({}) do |raw, by_id|
           entry = Format.normalize(raw)
-          entry if include_entry?(entry, tag)
+          prior = by_id[entry['id']]
+          return nil if prior && prior.slice(*OWNERSHIP_KEYS) != entry.slice(*OWNERSHIP_KEYS)
+
+          by_id[entry['id']] ||= entry
         end
       end
 

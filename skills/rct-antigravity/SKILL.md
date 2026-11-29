@@ -76,16 +76,17 @@ unverified` and report the reason. Keep both the RCT candidates (title ending in
 
 Inspect each candidate's transcript with
 `<shaka-dir>/scripts/antigravity-towers transcript --id ID`, checking
-`exists: true` and `complete: true` (this conversation on its first turn may
-have `exists: false` when no prior assistant turn exists). Ownership is an
-assistant-authored `tower setup recorded` statement naming canonical
-`OWNER/REPOSITORY`, conversation ID, Git root, and default branch; a title, tag,
-or matching `project_id` alone is not.
+`exists: true` and `complete: true`. Only this conversation on its first turn (when
+no prior assistant turn exists) may have the paired `exists: false, complete: false`
+result. Ownership is an assistant-authored `tower setup recorded` statement naming
+canonical `OWNER/REPOSITORY`, conversation ID, Git root, and default branch; a
+title, tag, or matching `project_id` alone is not.
 
 Take the first branch that matches, in this order:
 
-- If any other candidate's transcript is missing, incomplete, or unreadable (or
-  this conversation's transcript is incomplete or unreadable), stop with `RCT setup
+- If any other candidate's transcript is missing, incomplete, or unreadable, or
+  this conversation's existing transcript is incomplete or unreadable (outside the
+  first-turn `exists: false, complete: false` case above), stop with `RCT setup
   error: tower ownership is unverified`, name the affected `conversation://<id>`
   link, and let the user resolve it. Do not guess.
 - If more than one active conversation records a setup for this `OWNER/REPOSITORY`

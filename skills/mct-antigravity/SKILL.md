@@ -52,9 +52,11 @@ include `shaka-mct`. Inspect each candidate with
 `<shaka-dir>/scripts/antigravity-towers transcript --id ID`, checking
 `exists: true` and `complete: true`. Only assistant messages (`PLANNER_RESPONSE`)
 prove a role took hold; a title or tag alone is a hint. If any other candidate's
-transcript is missing, incomplete, or unreadable (or this conversation's transcript
-is unreadable or incomplete after earlier turns), stop with `MCT setup error:
-ownership could not be verified` and list the affected `conversation://<id>` link.
+transcript is missing, incomplete, or unreadable, or this conversation's existing
+transcript is incomplete or unreadable (outside its first-turn `exists: false,
+complete: false` result when no prior assistant turn exists), stop with `MCT setup
+error: ownership could not be verified` and list the affected
+`conversation://<id>` link.
 
 Take the first branch that matches, in this order:
 
