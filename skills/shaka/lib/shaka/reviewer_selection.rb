@@ -13,7 +13,7 @@ module Shaka
   # still prefers a different provider and the rest follow the maintainer's list order.
   class ReviewerSelection
     IDENTITY = %w[provider model_family].freeze
-    SUPPORTED_REVIEWERS = %w[openai/codex anthropic/claude xai/grok deepseek/openrouter].freeze
+    SUPPORTED_REVIEWERS = %w[openai/codex anthropic/claude xai/grok deepseek/openrouter google/gemini].freeze
     AVAILABLE = 'available'
     UNAVAILABLE = 'unavailable'
     NOT_SET_UP = 'not set up on this machine'

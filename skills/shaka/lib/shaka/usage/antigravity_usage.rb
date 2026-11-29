@@ -3,6 +3,7 @@
 require 'json'
 require 'pathname'
 require_relative '../error'
+require_relative 'antigravity_print_result'
 require_relative 'response_count'
 require_relative 'value_token'
 
@@ -139,6 +140,7 @@ module Shaka
   # Selects responses from Antigravity transcripts without retaining conversation content.
   class AntigravityUsage
     include ResponseCount
+    include AntigravityPrintResult
 
     HOST = 'Antigravity'
     NOTE = 'Input excludes cache reads; reasoning output is part of output. Cache writes and native total ' \
@@ -166,6 +168,9 @@ module Shaka
     private
 
     def load(file)
+      printed = print_result(file)
+      return printed if printed
+
       transcript = AntigravityTranscript.new(file)
       @gaps.concat(transcript.gaps)
       transcript.source

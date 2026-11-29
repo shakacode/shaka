@@ -287,7 +287,9 @@ directory. The reader keeps each step's index, time, model, and token counters, 
 its content. A saved copy needs `--host antigravity --file PATH` with the path still
 ending in `brain/CONVERSATION_ID/.system_generated/logs/NAME`, because that directory
 identifies its responses. A transcript with an unreadable line reports no responses,
-since the line could be a turn boundary.
+since the line could be a turn boundary. A local Gemini review artifact from
+`shaka review run` carries `shaka_usage_scope: independent_call` and its `conversation_id`
+(used as its `--turn` ID), so `--host antigravity --file PATH` accepts it from any path and includes its reasoning counter.
 
 A turn is the `step_index` of a `USER_INPUT` step, and its responses are the
 `PLANNER_RESPONSE` steps that follow. A step of another type counts when it carries a

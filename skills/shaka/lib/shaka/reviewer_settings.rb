@@ -23,15 +23,31 @@ module Shaka
       )
     }.freeze
 
-    PRICED = { 'openai/codex' => ['openai', false], 'anthropic/claude' => ['anthropic', true] }.freeze
+    GEMINI_EFFORTS = %w[low medium high xhigh max].freeze
+    PRICED = { 'openai/codex' => ['openai', false], 'anthropic/claude' => ['anthropic', true],
+               'google/gemini' => ['google', true] }.freeze
 
     def self.entry(identity)
       return LISTED[identity] unless PRICED.key?(identity)
 
       provider, closed_effort = PRICED.fetch(identity)
-      Entry.new(models: RateCard.installed.model_names(provider),
-                efforts: RepositoryConfig::PostImplementationSchema::EFFORTS.fetch(identity), closed_effort:)
+      efforts = efforts_for(identity)
+      Entry.new(models: models_for(provider, efforts), efforts:, closed_effort:)
     end
+
+    def self.efforts_for(identity)
+      identity == 'google/gemini' ? GEMINI_EFFORTS : RepositoryConfig::PostImplementationSchema::EFFORTS.fetch(identity)
+    end
+    private_class_method :efforts_for
+
+    def self.models_for(provider, efforts)
+      names = RateCard.installed.model_names(provider)
+      return names unless provider == 'google'
+
+      bare = names.reject { |name| efforts.any? { |effort| name.end_with?("-#{effort}") } }
+      names + bare.product(efforts).map { |name, effort| "#{name}-#{effort}" }
+    end
+    private_class_method :models_for
   end
 
   # Compares one configured reviewer model and effort with the catalog.

@@ -15,7 +15,8 @@ module Shaka
       SETUP = {
         'openai/codex' => ['codex', 'https://github.com/openai/codex', 'run `codex login`'],
         'anthropic/claude' => ['claude', 'https://code.claude.com/docs/en/setup', 'run `claude` and sign in'],
-        'xai/grok' => ['grok', 'https://docs.x.ai/build/overview', 'run `grok` and sign in']
+        'xai/grok' => ['grok', 'https://docs.x.ai/build/overview', 'run `grok` and sign in'],
+        'google/gemini' => ['agy', 'https://antigravity.google/docs/get-started', 'run `agy` and sign in']
       }.freeze
 
       def initialize(root:, environment:, system: nil)
