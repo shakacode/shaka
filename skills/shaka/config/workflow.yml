@@ -562,11 +562,13 @@ phases:
         Codex and Claude use CLI defaults without an opening model; Grok and OpenRouter require
         an explicit model. Without an opening effort, use low. Model and effort stay independent
         of code-review settings.
-        A `host_check` or `not_checked` result carries the prompt for a check in the current model. Preserve a
-        configured model when its CLI fails; report the reason and apply the returned prompt.
-        When a `flagged` result's `reason` concerns the first sentence, rewrite it as the `reason`
-        says, then publish again. For a listed term, judge whether a maintainer new to Shaka would
-        stumble on it: reword and publish again if so, otherwise keep it.
+        When `host_check` or `not_checked` supplies `verdict_command`, use the returned `prompt` to produce the
+        parse JSON in the current model. Save the JSON to a local file and run the returned command with that file
+        in place of `PARSE.json`. Report a configured reviewer's failure reason and keep its model setting.
+        When a `flagged` result's `reason` concerns the first sentence, rewrite it as the `reason` says, then
+        publish again. When a result lists terms, judge whether a maintainer new to Shaka would stumble on them.
+        Reword any such term and publish again. If you already judged and kept the terms in a `terms_only` flag,
+        no further change is needed.
       - Supply meaning as content JSON and let the helper render it. Self-edit those summaries before
         calling `description`, `walkthrough`, or `reply`. Do not rewrite the rendered GitHub body, and
         do not invoke a separate rewrite skill. The helper owns identity, headings,

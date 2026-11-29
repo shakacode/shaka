@@ -24,8 +24,10 @@ class CliOpeningCheckTest < Minitest::Test
     Dir.mktmpdir do |dir|
       output, error, status = run_description(dir)
       assert_predicate status, :success?, error
-      assert_equal 'host_check', JSON.parse(output).dig('opening', 'status')
-      assert_includes JSON.parse(output).dig('opening', 'reason'), '--ref'
+      opening = JSON.parse(output).fetch('opening')
+      assert_equal 'host_check', opening.fetch('status')
+      assert_includes opening.fetch('reason'), '--ref'
+      assert_equal 'shaka opening-verdict PARSE.json --with-prose', opening.fetch('verdict_command')
       assert_includes File.read(File.join(dir, 'published.md')), SUMMARY
       refute_path_exists File.join(dir, 'claude-called')
     end

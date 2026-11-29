@@ -11,6 +11,7 @@ require_relative 'evidence/command'
 require_relative 'guidance'
 require_relative 'issue_create'
 require_relative 'local_review'
+require_relative 'opening_verdict_command'
 require_relative 'post_implementation'
 require_relative 'prefix'
 require_relative 'prompt_show'
@@ -51,6 +52,7 @@ module Shaka
         Install::Command.new(File.expand_path('../../../..', __dir__), program: 'shaka install').run(arguments)
       end,
       'issue-create' => entry { |arguments| IssueCreate.run(arguments) },
+      'opening-verdict' => entry { |arguments| OpeningVerdictCommand.run(arguments) },
       'post-implementation' => entry(PostImplementation::ACTIONS) { |arguments| PostImplementation.run(arguments) },
       'prefix' => entry { |arguments| Prefix.run(arguments) },
       'prompt' => entry(PromptShow::OPERATIONS) { |arguments| PromptShow.run(arguments) },

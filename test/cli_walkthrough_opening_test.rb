@@ -33,6 +33,7 @@ class CliWalkthroughOpeningTest < Minitest::Test
       published = publish_walkthrough(PERSON_ACTS)
       assert_equal 7, published['id']
       assert_equal 'not_checked', published.dig('opening', 'status')
+      assert_equal 'shaka opening-verdict PARSE.json', published.dig('opening', 'verdict_command')
     end
   end
 
@@ -40,6 +41,7 @@ class CliWalkthroughOpeningTest < Minitest::Test
     with_trial do
       published = publish_walkthrough(PERSON_ACTS, reviewer: nil)
       assert_equal 'host_check', published.dig('opening', 'status')
+      assert_equal 'shaka opening-verdict PARSE.json', published.dig('opening', 'verdict_command')
       assert_includes published.dig('opening', 'prompt'), PERSON_ACTS
     end
   end
