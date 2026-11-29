@@ -32,7 +32,8 @@ module Shaka
 
         paths = (Install::Locations::HOSTS.values + [ANTIGRAVITY_SKILLS]).uniq.map { |rel| File.join(@home, rel) }
         plugins = antigravity_plugin_folders
-        report(paths.count { File.directory?(it) }, broken_entries(paths + plugins.map(&:last)), duplicates(plugins))
+        all_paths = paths + plugins.map(&:last)
+        report(all_paths.count { File.directory?(it) }, broken_entries(all_paths), duplicates(plugins))
       end
 
       private
@@ -138,12 +139,14 @@ module Shaka
       def object(value, label) = value.is_a?(Hash) ? value : raise(TypeError, "#{label} is not a JSON object")
 
       # Only a missing file means no plugins; a file this account cannot reach is reported.
-      def json(relative) = json_file(File.join(@home, relative))
+      def json(relative) = read_json(File.join(@home, relative))
 
-      def json_file(path)
+      def read_json(path, reject_dangling: false)
+        raise TypeError, "#{shown(path)} is not a regular file" unless File.stat(path).file?
+
         JSON.parse(File.read(path))
       rescue Errno::ENOENT
-        raise if File.symlink?(path)
+        raise if reject_dangling && File.symlink?(path)
 
         {}
       end

@@ -19,10 +19,10 @@ module Shaka
       end
 
       def antigravity_plugin_folders
-        config = antigravity_plugins_config
         plugins_root = File.join(@home, ANTIGRAVITY_PLUGINS)
         return [] unless File.exist?(plugins_root) || File.symlink?(plugins_root)
 
+        config = antigravity_plugins_config
         entries(plugins_root).filter_map { |path| antigravity_plugin_skills(path, config) }
       rescue JSON::ParserError, SystemCallError, TypeError, NoMethodError => e
         @unread << "Antigravity plugin skills not read: #{first_line(e.message)}"
@@ -30,7 +30,8 @@ module Shaka
       end
 
       def antigravity_plugins_config
-        object(object(json(ANTIGRAVITY_CONFIG), ANTIGRAVITY_CONFIG).fetch('plugins', {}), 'plugins')
+        raw = read_json(File.join(@home, ANTIGRAVITY_CONFIG), reject_dangling: true)
+        object(object(raw, ANTIGRAVITY_CONFIG).fetch('plugins', {}), 'plugins')
       end
 
       def antigravity_plugin_skills(plugin_dir, config)
@@ -58,10 +59,11 @@ module Shaka
 
       def antigravity_plugin_enabled?(plugin_dir, name, config)
         override = antigravity_config_enabled(name, config)
-        return override unless override.nil?
+        return false if override == false
 
         manifest_path = File.join(plugin_dir, 'plugin.json')
-        manifest = object(json_file(manifest_path), shown(manifest_path))
+        manifest = object(read_json(manifest_path, reject_dangling: true), shown(manifest_path))
+        return override unless override.nil?
         return !boolean(manifest['disabled'], 'disabled') if manifest.key?('disabled')
 
         true

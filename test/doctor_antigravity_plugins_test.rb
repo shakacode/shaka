@@ -74,10 +74,10 @@ class DoctorAntigravityPluginsTest < Minitest::Test
     assert_includes report, '1 skill link(s) point nowhere: ~/.gemini/config/plugins/pack/skills'
   end
 
-  def test_stray_file_in_plugins_folder_is_ignored
+  def test_stray_file_in_plugins_folder_is_ignored_and_plugin_folder_is_counted
     write('.gemini/config/plugins/README.md', 'notes')
     antigravity_plugin('pack', skills: %w[review])
-    assert_includes report, '[HEALTHY] Companion skills'
+    assert_includes report, '[HEALTHY] Companion skills — no duplicate names or broken links in 1 skill folder(s)'
   end
 
   def test_claude_and_antigravity_duplicates_are_reported_separately
@@ -95,23 +95,30 @@ end
 class DoctorAntigravityPluginsFaultsTest < Minitest::Test
   include CompanionSkillsSupport
 
-  def test_malformed_antigravity_config_is_reported_not_raised
+  def test_malformed_antigravity_config_is_reported_when_plugins_folder_exists
+    antigravity_plugin('pack', skills: %w[review])
     write('.gemini/config/config.json', '{not json')
     text = report
     assert_includes text, '[DEGRADED] Companion skills — Antigravity plugin skills not read'
     refute_includes text, '[FAILED]'
   end
 
+  def test_malformed_antigravity_config_without_plugins_folder_stays_healthy
+    write('.gemini/config/config.json', '{not json')
+    assert_includes report, '[HEALTHY] Companion skills — no duplicate names or broken links in 0 skill folder(s)'
+  end
+
   def test_unexpected_antigravity_config_shapes_are_not_called_healthy
+    antigravity_plugin('pack', skills: %w[review])
     write('.gemini/config/config.json', JSON.generate('plugins' => []))
     assert_includes report, 'Antigravity plugin skills not read: plugins is not a JSON object'
     write('.gemini/config/config.json', JSON.generate([]))
     assert_includes report, 'Antigravity plugin skills not read: .gemini/config/config.json is not a JSON object'
   end
 
-  def test_malformed_antigravity_plugin_manifest_still_checks_other_plugins
+  def test_malformed_manifest_is_reported_even_when_config_enables_plugin
     skill('.agents/skills/review')
-    antigravity_plugin('bad', skills: %w[other], manifest: false)
+    antigravity_plugin('bad', skills: %w[other], enabled: true, manifest: false)
     write('.gemini/config/plugins/bad/plugin.json', '{not json')
     antigravity_plugin('good', skills: %w[review])
     text = report
@@ -126,6 +133,22 @@ class DoctorAntigravityPluginsFaultsTest < Minitest::Test
     text = report
     assert_includes text, 'bad-manifest plugin skills not read'
     assert_includes text, '~/.gemini/config/plugins/gone-plugin not read'
+  end
+
+  def test_dangling_claude_settings_symlink_preserves_existing_healthy_behavior
+    broken_link('.claude/settings.json')
+    assert_includes report, '[HEALTHY] Companion skills'
+  end
+
+  def test_named_pipe_config_returns_degraded_without_blocking
+    skip 'FIFO unsupported on this platform' unless File.respond_to?(:mkfifo)
+
+    antigravity_plugin('pack', skills: %w[review])
+    pipe = File.join(@home, '.gemini/config/config.json')
+    File.mkfifo(pipe)
+    assert_includes report, 'Antigravity plugin skills not read: ~/.gemini/config/config.json is not a regular file'
+  rescue NotImplementedError
+    skip 'FIFO unsupported on this platform'
   end
 
   def test_invalid_antigravity_plugin_flags_still_check_other_plugins
