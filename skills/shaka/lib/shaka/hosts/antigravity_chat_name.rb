@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'rbconfig'
 require 'json'
 require 'net/http'
 require 'optparse'
@@ -66,7 +67,8 @@ module Shaka
         raise Failure, "http_#{response.code}" unless response.is_a?(Net::HTTPSuccess)
 
         parse_json(response.body)
-      rescue Timeout::Error, SocketError, SystemCallError, IOError
+      rescue Timeout::Error, SocketError, SystemCallError, IOError, Net::ProtocolError,
+             Net::HTTPExceptions, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, JSON::GeneratorError
         raise Failure, 'request_failed'
       end
 
@@ -118,7 +120,8 @@ module Shaka
       private
 
       def valid_title?(title)
-        title.is_a?(String) && !title.strip.empty? && !title.include?("\n") && !title.include?("\r")
+        title.is_a?(String) && title.valid_encoding? && !title.strip.empty? &&
+          !title.include?("\n") && !title.include?("\r")
       end
 
       def preserve?(existing, previous)
@@ -145,8 +148,8 @@ module Shaka
       end
     end
 
-    def self.run(argv, env: ENV, stdin: $stdin, stdout: $stdout)
-      result = execute(parse_options(argv), env:, stdin:)
+    def self.run(argv, env: ENV, stdout: $stdout)
+      result = execute(parse_options(argv), env:)
       stdout.puts(JSON.generate(result))
       result['status'] == 'fallback' ? 1 : 0
     rescue OptionParser::ParseError, Errno::ENOENT, Errno::EACCES, IOError
@@ -157,9 +160,18 @@ module Shaka
     def self.parse_options(argv)
       options = { mode: :rename, title_file: nil, previous_file: nil }
       remaining = option_parser(options).parse(argv)
+      validate_options(options, remaining)
+      options
+    end
+
+    def self.validate_options(options, remaining)
       raise OptionParser::ParseError, 'unexpected arguments' unless remaining.empty?
 
-      options
+      if options[:mode] == :get
+        raise OptionParser::ParseError, 'unexpected file flag' if options[:title_file] || options[:previous_file]
+      elsif options[:title_file].nil?
+        raise OptionParser::ParseError, 'missing title file'
+      end
     end
 
     def self.option_parser(options)
@@ -170,24 +182,20 @@ module Shaka
       end
     end
 
-    def self.execute(options, env:, stdin:)
+    def self.execute(options, env:)
       session = Session.new(Client.from_env(env))
       return session.read if options[:mode] == :get
 
-      title = read_text(options[:title_file], stdin)
+      title = read_file_text(options[:title_file])
       previous = options[:previous_file] ? read_file_text(options[:previous_file]) : nil
       session.rename(title, previous:)
     rescue Client::Failure => e
       { 'status' => 'fallback', 'reason' => e.message }
     end
 
-    def self.read_text(path, stdin)
-      raw = path ? read_file_text(path) : stdin.read.to_s
-      raw.sub(/\r?\n\z/, '')
-    end
-
     def self.read_file_text(path)
-      File.read(path, encoding: Encoding::UTF_8).sub(/\r?\n\z/, '')
+      raw = File.binread(path).force_encoding(Encoding::UTF_8)
+      raw.valid_encoding? ? raw.sub(/\r?\n\z/, '') : raw
     end
   end
 end

@@ -12,11 +12,12 @@ require 'shaka/hosts/antigravity_chat_name'
 class FakeConversationServer
   attr_reader :port, :requests
 
-  def initialize(annotations: {}, csrf: 'secret-token-xyz', status: 200, readback_title: nil)
+  def initialize(annotations: {}, csrf: 'secret-token-xyz', status: 200, readback_title: nil, raw_response: nil)
     @annotations = annotations.dup
     @csrf = csrf
     @status = status
     @readback_title = readback_title
+    @raw_response = raw_response
     @requests = []
     @server = TCPServer.new('127.0.0.1', 0)
     @port = @server.addr[1]
@@ -44,6 +45,8 @@ class FakeConversationServer
     return unless request
 
     @requests << request
+    return socket.write(@raw_response) if @raw_response
+
     code, body = route(request)
     write_response(socket, code, body)
   ensure
@@ -107,15 +110,29 @@ module AntigravityChatNameTestSupport
     server&.close
   end
 
-  def run_cli_json(argv, env:, input: '')
-    status, raw = run_cli(argv, env:, input:)
+  def run_cli_json(argv, env:)
+    status, raw = run_cli(argv, env:)
     [status, JSON.parse(raw)]
   end
 
-  def run_cli(argv, env:, input: '')
+  def run_cli(argv, env:)
     stdout = StringIO.new
-    status = Shaka::AntigravityChatName.run(argv, env:, stdin: StringIO.new(input), stdout:)
+    status = Shaka::AntigravityChatName.run(argv, env:, stdout:)
     [status, stdout.string]
+  end
+
+  def run_with_title_file(env, content, previous: nil)
+    Dir.mktmpdir do |dir|
+      argv = ['--title-file', write_temp_file(dir, 'title.txt', content)]
+      argv += ['--previous-file', write_temp_file(dir, 'prev.txt', previous)] if previous
+      run_cli_json(argv, env:)
+    end
+  end
+
+  def write_temp_file(dir, name, content)
+    path = File.join(dir, name)
+    File.binwrite(path, content)
+    path
   end
 end
 
@@ -125,7 +142,7 @@ class AntigravityChatNameTest < Minitest::Test
   def test_renames_untitled_conversation_and_merges_annotations_with_special_chars
     with_server(annotations: { 'pinned' => true }) do |server, env|
       title = 'SHAKA #1392 · Rename "Antigravity" \\ chats'
-      status, parsed = run_cli_json([], env:, input: "#{title}\n")
+      status, parsed = run_with_title_file(env, "#{title}\n")
 
       assert_equal 0, status
       assert_equal({ 'status' => 'renamed', 'title' => title }, parsed)
@@ -133,18 +150,20 @@ class AntigravityChatNameTest < Minitest::Test
     end
   end
 
-  def test_preserves_existing_title_without_updating_when_not_set_by_task
-    with_server(annotations: { 'title' => 'prompt' }) do |server, env|
-      status, parsed = run_cli_json([], env:, input: 'SHAKA #1392 · New title')
-
+  def test_preserves_existing_title_without_previous_or_with_mismatched_previous
+    with_server(annotations: { 'title' => 'User title' }) do |server, env|
+      status, parsed = run_with_title_file(env, 'SHAKA #1392 · New title')
       assert_equal 0, status
-      assert_equal({ 'status' => 'preserved', 'title' => 'prompt' }, parsed)
-      assert_equal 1, server.requests.length
-      assert server.requests.first[:path].end_with?('/GetConversation')
+      assert_equal({ 'status' => 'preserved', 'title' => 'User title' }, parsed)
+
+      status, parsed = run_with_title_file(env, 'SHAKA #1392 · New title', previous: 'SHAKA #1392 · Other')
+      assert_equal 0, status
+      assert_equal({ 'status' => 'preserved', 'title' => 'User title' }, parsed)
+      assert(server.requests.all? { it[:path].end_with?('/GetConversation') })
     end
   end
 
-  def test_updates_title_when_previous_file_matches_current_title
+  def test_updates_title_through_script_with_disable_gems_and_matching_previous
     with_server(annotations: { 'title' => 'SHAKA #1392 · Intake title', 'pinned' => true }) do |server, env|
       out, status = run_script_with_files(env, 'SHAKA PR #1400 · PR title', 'SHAKA #1392 · Intake title')
 
@@ -178,7 +197,8 @@ class AntigravityChatNameTest < Minitest::Test
       prev_file = File.join(dir, 'prev.txt')
       File.write(title_file, "#{title}\n")
       File.write(prev_file, "#{previous}\n")
-      out, err, status = Open3.capture3(env, 'ruby', SCRIPT, '--title-file', title_file, '--previous-file', prev_file)
+      out, err, status = Open3.capture3(env, 'ruby', '--disable-gems', '--disable-rubyopt', SCRIPT,
+                                        '--title-file', title_file, '--previous-file', prev_file)
       assert_equal '', err
       [out, status]
     end
@@ -191,32 +211,43 @@ class AntigravityChatNameFallbackTest < Minitest::Test
   NON_LOOPBACK = %w[evil.example.com:80 localhost@evil.com:80 localhost:52620/path
                     localhost [::1] http://localhost:52620].freeze
 
-  def test_fallbacks_on_missing_env_and_non_loopback_addresses
+  def test_fallbacks_on_non_loopback_addresses
     NON_LOOPBACK.each do |addr|
       env = { 'ANTIGRAVITY_LS_ADDRESS' => addr, 'ANTIGRAVITY_CSRF_TOKEN' => CSRF, 'ANTIGRAVITY_CONVERSATION_ID' => 'c' }
       status, parsed = run_cli_json(['--get'], env:)
       assert_equal 1, status
       assert_equal({ 'status' => 'fallback', 'reason' => 'non_loopback_address' }, parsed)
     end
+  end
 
-    status, parsed = run_cli_json(['--get'], env: { 'ANTIGRAVITY_CONVERSATION_ID' => 'c1' })
-    assert_equal 1, status
-    assert_equal({ 'status' => 'fallback', 'reason' => 'missing_env' }, parsed)
+  def test_fallbacks_on_missing_env_through_script
+    out, err, status = Open3.capture3({ 'ANTIGRAVITY_LS_ADDRESS' => nil, 'ANTIGRAVITY_CSRF_TOKEN' => nil },
+                                      'ruby', '--disable-gems', '--disable-rubyopt', SCRIPT, '--get')
+    assert_equal 1, status.exitstatus
+    assert_equal '', err
+    assert_equal({ 'status' => 'fallback', 'reason' => 'missing_env' }, JSON.parse(out))
   end
 
   def test_fallbacks_on_auth_error_without_leaking_csrf
     with_server(csrf: 'different-token') do |_server, env|
       status, raw = run_cli(['--get'], env:)
-
       assert_equal 1, status
       assert_equal({ 'status' => 'fallback', 'reason' => 'http_401' }, JSON.parse(raw))
       refute_includes raw, CSRF
     end
   end
 
+  def test_fallbacks_on_malformed_http_response
+    with_server(raw_response: "NOT HTTP\r\n\r\n") do |_server, env|
+      status, parsed = run_cli_json(['--get'], env:)
+      assert_equal 1, status
+      assert_equal({ 'status' => 'fallback', 'reason' => 'request_failed' }, parsed)
+    end
+  end
+
   def test_fallbacks_on_readback_mismatch
     with_server(readback_title: 'Server rewrote title') do |_server, env|
-      status, parsed = run_cli_json([], env:, input: 'SHAKA #1392 · Expected')
+      status, parsed = run_with_title_file(env, 'SHAKA #1392 · Expected')
 
       assert_equal 1, status
       assert_equal({ 'status' => 'fallback', 'reason' => 'readback_mismatch', 'title' => 'Server rewrote title' },
@@ -224,15 +255,29 @@ class AntigravityChatNameFallbackTest < Minitest::Test
     end
   end
 
-  def test_fallbacks_on_positional_arguments_and_multiline_title
-    with_server do |_server, env|
-      status, parsed = run_cli_json(['positional-title'], env:)
-      assert_equal 1, status
-      assert_equal({ 'status' => 'fallback', 'reason' => 'invalid_arguments' }, parsed)
-
-      status, parsed = run_cli_json([], env:, input: "line1\nline2")
-      assert_equal 1, status
-      assert_equal({ 'status' => 'fallback', 'reason' => 'invalid_title' }, parsed)
+  def test_rejects_double_newline_invalid_utf8_and_bad_arguments_with_zero_requests
+    with_server do |server, env|
+      assert_invalid_title(server, env, "SHAKA #1392 · Title\n\n")
+      assert_invalid_title(server, env, "SHAKA #1392 · \xFF\xFE".b)
+      assert_invalid_args(env, ['positional-title'])
+      assert_invalid_args(env, [])
+      assert_invalid_args(env, ['--title-file', '/nonexistent/path/title.txt'])
+      assert_empty server.requests
     end
+  end
+
+  private
+
+  def assert_invalid_title(server, env, content)
+    status, parsed = run_with_title_file(env, content)
+    assert_equal 1, status
+    assert_equal({ 'status' => 'fallback', 'reason' => 'invalid_title' }, parsed)
+    assert_empty server.requests
+  end
+
+  def assert_invalid_args(env, argv)
+    status, parsed = run_cli_json(argv, env:)
+    assert_equal 1, status
+    assert_equal({ 'status' => 'fallback', 'reason' => 'invalid_arguments' }, parsed)
   end
 end
