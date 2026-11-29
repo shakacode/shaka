@@ -21,31 +21,45 @@ class UsageJournalTest < Minitest::Test
   include UsageJournalFixture
 
   class GitHub
-    attr_reader :repository, :number, :comments, :writes
-    attr_accessor :stale, :fail_after, :author
+    attr_reader :repository, :number, :comments, :writes, :minimized
+    attr_accessor :stale, :fail_after, :author, :minimize_error
 
     def initialize
       @repository = 'owner/repo'
       @number = 12
       @comments = []
       @writes = []
+      @minimized = []
       @author = 'writer'
     end
 
     def api_list(_path) = @stale ? [] : @comments.dup
     def verify_rendering(_body) = ''
 
+    def graphql(_query, id:)
+      raise Shaka::Error, @minimize_error if @minimize_error
+
+      @minimized << id
+      { 'minimizeComment' => { 'minimizedComment' => { 'isMinimized' => true, 'minimizedReason' => 'resolved' } } }
+    end
+
     def api(path, method: 'GET', fields: {})
       return permission(path) if path.include?('/permission')
       return { 'head' => { 'sha' => 'a' * 40 } } if path.include?('/pulls/')
 
       raise 'usage must append; never PATCH a shared body' unless method == 'POST'
-
       raise Shaka::Error, 'temporary failure' if @fail_after && @writes.size == @fail_after
 
+      append_comment(path, fields)
+    end
+
+    def append_comment(path, fields)
       @writes << [path, fields]
-      comment = fields.transform_keys(&:to_s).merge('id' => @comments.size + 1, 'html_url' => 'https://github.com/owner/repo/pull/12#issuecomment-1',
-                                                    'user' => { 'login' => author })
+      id = @comments.size + 1
+      comment = fields.transform_keys(&:to_s).merge(
+        'id' => id, 'node_id' => "IC_#{id}", 'html_url' => "https://github.com/owner/repo/pull/12#issuecomment-#{id}",
+        'user' => { 'login' => author }
+      )
       @comments << comment
       comment
     end
@@ -280,7 +294,6 @@ class UsageJournalRoundTripTest < Minitest::Test
     journal = Shaka::UsageJournal.new(github, identity: 'id')
     pair = [record('r1'), record('r2')]
     journal.publish(pair, event: 'commit')
-    assert_includes github.writes.first[1][:body], 'usage-note-ref'
     assert_equal ['Native sample.'], notes(journal)
     assert_empty journal.publish(pair, event: 'commit')
   end
@@ -319,9 +332,7 @@ class UsageJournalRoundTripTest < Minitest::Test
   def test_a_comment_failing_the_record_shape_is_named
     github = UsageJournalTest::GitHub.new
     reader(github).publish([record('r1')], event: 'commit')
-    comment = github.comments[0]
-    comment['html_url'] = 'https://example.test/c1'
-    comment['body'] = comment['body'].sub(/<!-- usage-columns .* -->/, '<!-- usage-columns {} -->')
+    corrupt_comment(github.comments[0], 'https://example.test/c1')
     error = assert_raises(Shaka::Error) { reader(github).collect }
     assert_includes error.message, 'https://example.test/c1'
   end
@@ -373,6 +384,12 @@ class UsageJournalRoundTripTest < Minitest::Test
 
   def covers(journal)
     journal.collect['records'].to_h { |entry| [entry['responses'].first, entry['covers_task']] }
+  end
+
+  def corrupt_comment(comment, url)
+    bad = Shaka::UsageJournalPayload.pack('v' => 2, 'records' => [{ 'host' => 'codex' }])
+    comment['html_url'] = url
+    comment['body'] = comment['body'].sub(Shaka::UsageJournalPayload::LINE, bad)
   end
 end
 

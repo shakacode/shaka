@@ -45,6 +45,18 @@ class HandoffUsageTest < Minitest::Test
     assert_includes owed, 'issuecomment-901'
   end
 
+  def test_invalid_v2_base64_padding_is_owed_for_writers_and_ignored_for_outsiders
+    bad_body = "#{Shaka::UsageJournal::MARK}\n#{HandoffFixtures::AGENT_POST.lines.first.chomp}\n\n" \
+               "#{Shaka::UsageJournalPayload::PREFIX}Zh== -->"
+    trusted_bad = HandoffFixtures.comment(905, bad_body)
+    owed = handoff(usage: [trusted_bad]).fetch('owed').join
+    assert_includes owed, 'Usage snapshots are unread'
+    assert_includes owed, 'issuecomment-905'
+
+    outsider_bad = HandoffFixtures.comment(906, bad_body, author: 'outsider')
+    assert_empty handoff(usage: [HandoffFixtures.usage_snapshot(HEAD), outsider_bad]).fetch('owed')
+  end
+
   # Dropping a real writer's snapshot silently would let a stale head pass, so a failed permission read is owed.
   def test_a_failed_permission_read_is_owed
     result = handoff(usage: [HandoffFixtures.usage_snapshot(HEAD, author: 'flaky')], unverifiable: ['flaky'])

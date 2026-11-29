@@ -120,9 +120,10 @@ state “waiting for GitHub merge” and the expected SHA. A failed merge also r
 The renderer and `handoff` check that Owner is `UNKNOWN` or contains three nonempty
 components separated by `·`. `description` also reads the calling session before it
 renders the note. It compares the machine alias, the coding host, and a Codex thread
-id or Antigravity conversation id with the supplied Owner and Chat link. `UNKNOWN` is refused when that value was
+id with the supplied Owner and Chat link. `UNKNOWN` is refused when that value was
 available and the content did not mark it withheld. While the owner tag matches the
-previous note's, a field that note published cannot become `UNKNOWN` unless withheld;
+previous note's, a field that note published cannot become `UNKNOWN` unless withheld,
+unsupported in the observed host, or retired (such as a legacy `conversation://` link);
 a new tag starts a takeover without that carry-over. Unavailable,
 withheld, and invalid are different outcomes. Diagnostics omit withheld, invalid, and
 machine-name values. The note carries the outcome for each field. `handoff` reads
@@ -170,14 +171,16 @@ the local locator, or `UNKNOWN` with `wip_disclosure.thread` set to `withheld` w
 the user wants the locator off the PR.
 
 For Codex, require a lowercase UUID in `CODEX_THREAD_ID` and use `codex://threads/<thread-id>`.
-For Antigravity, require a lowercase UUID in `ANTIGRAVITY_CONVERSATION_ID` and use `conversation://<id>`.
-`description` reads either id in the calling session. A missing id is unavailable. A
+`description` reads `CODEX_THREAD_ID` in the calling session. A missing id is unavailable. A
 value that is not a lowercase UUID is invalid, so Chat link stays `UNKNOWN` and the diagnostic
 omits the raw id. For Claude Code, require `CLAUDE_CODE_HOST_SESSION_ID`, ask the
 host for that session's metadata, and copy its `link` verbatim. The host session ID
-differs from `CLAUDE_CODE_SESSION_ID`, which identifies the usage transcript. Terminal
-sessions, disabled app links, and other hosts use `UNKNOWN` until a supported locator
-exists. A link's availability depends on the owner's machine being reachable.
+differs from `CLAUDE_CODE_SESSION_ID`, which identifies the usage transcript. Antigravity,
+Cursor, terminal sessions, disabled app links, and other hosts use `UNKNOWN` for Chat link
+until a supported OS locator exists; without a supported Chat link, Shaka leads Shaka details
+with a copyable Chat name block when Chat name is known and eligible (see
+[configuration](https://github.com/shakacode/shaka/blob/main/docs/settings.md#wipinclude_checkout_path)).
+A link's availability depends on the owner's machine being reachable.
 Never create or publish a link that shares conversation content, such as a
 share or export URL, to fill this field.
 
