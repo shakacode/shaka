@@ -51,9 +51,8 @@ issue. Hosts differ in how the agent renames its own chat:
 Treat a declined rename as a user-chosen title and do not retry it. Claude desktop and Codex
 desktop ask the user to approve a rename when the user chose the current title. Pi's
 extension confirms before replacing a title it did not set, preserves declined titles, and
-updates its own titles without another confirmation. Antigravity's script does not prompt; it
-reads the current title first and returns `preserved` rather than overwriting a title it did
-not set. A `preserved` result leaves the actual name unchanged; use that name in WIP Details.
+updates its own titles without another confirmation. Antigravity's script does not prompt; a
+`preserved` result leaves the actual name unchanged, so use that name in WIP Details.
 
 For title confirmation and WIP refresh after a rename, follow the
 [WIP Details procedure](delivery.md#recover-an-unfinished-pr).

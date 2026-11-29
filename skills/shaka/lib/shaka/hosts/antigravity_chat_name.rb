@@ -147,8 +147,10 @@ module Shaka
       def self.valid_absolute_path(value)
         path = value.to_s
         return nil unless Client.valid_utf8?(path) && !path.strip.empty? && File.absolute_path?(path)
+        return nil if path.split(%r{[/\\]}).include?('..')
 
-        path
+        trimmed = path.sub(%r{[/\\]+\z}, '')
+        File.absolute_path?(trimmed) ? trimmed : nil
       end
 
       def initialize(root, check_ancestors: false)

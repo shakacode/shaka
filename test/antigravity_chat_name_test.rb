@@ -159,6 +159,12 @@ module AntigravityChatNameTestSupport
   def assert_preserved(env, title, expected)
     assert_equal [0, { 'status' => 'preserved', 'title' => expected }], run_with_title_file(env, title)
   end
+
+  def write_saved_title(base, title)
+    dir = File.join(base, 'shaka', 'antigravity-titles')
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "#{Digest::SHA256.hexdigest('conv-1392')}.txt"), "#{title}\n")
+  end
 end
 
 class AntigravityChatNameTest < Minitest::Test
@@ -552,10 +558,10 @@ class AntigravityChatNameStateTest < Minitest::Test
 
   def assert_symlinked_state_root_refused
     with_server(annotations: { 'title' => 'User title' }) do |_server, env|
-      dir = File.join(env['XDG_STATE_HOME'], 'real', 'state', 'shaka', 'antigravity-titles')
-      FileUtils.mkdir_p(dir)
-      File.write(File.join(dir, "#{Digest::SHA256.hexdigest('conv-1392')}.txt"), "User title\n")
-      File.symlink(File.join(env['XDG_STATE_HOME'], 'real'), link = File.join(env['XDG_STATE_HOME'], 'link'))
+      real = File.join(env['XDG_STATE_HOME'], 'real')
+      [real, File.join(real, 'state')].each { |base| write_saved_title(base, 'User title') }
+      File.symlink(real, link = File.join(env['XDG_STATE_HOME'], 'link'))
+      assert_preserved(env.merge('XDG_STATE_HOME' => "#{link}/"), 'SHAKA #1392 · Blocked', 'User title')
       assert_preserved(env.merge('XDG_STATE_HOME' => File.join(link, 'state')), 'SHAKA #1392 · Blocked', 'User title')
     end
   end
