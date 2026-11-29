@@ -21,10 +21,13 @@ module Shaka
     def call(qa_only: false, head: nil, settings_known: true)
       snapshot, result = review_snapshot(head)
       qa = @required_labels&.handoff(snapshot, confirm_events: !qa_only) || {}
+      if qa_only && qa.empty?
+        raise Error, 'No required approval labels are pending. Continue the normal Ask or Auto handoff.'
+      end
+
+      snapshot = passing_snapshot(snapshot) if @required_labels
       attention = Attention.new(@github, manage_qa: !@required_labels.nil?, settings_known:, hold: @hold)
       return waiting_for_qa(attention, snapshot, result, qa) unless qa.empty?
-
-      raise Error, 'No required approval labels are pending. Continue the normal Ask or Auto handoff.' if qa_only
 
       label_merge_wait(attention, snapshot, result)
     end
@@ -33,7 +36,6 @@ module Shaka
 
     def label_merge_wait(attention, snapshot, result)
       if @required_labels
-        snapshot = passing_snapshot(snapshot)
         missing = @required_labels.unapplied_labels(snapshot)
         return waiting_for_qa(attention, snapshot, result, 'requiredLabelsPending' => missing) unless missing.empty?
       end

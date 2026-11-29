@@ -211,15 +211,9 @@ class CliQaPolicyTest < Minitest::Test
     end
   end
 
-  def test_merge_attention_refreshes_checks_after_qa_verification
-    with_review_ready_qa('required_checks' => ['seam']) do |root, ref, env, written|
-      env['QA_LATE_FAILURE'] = File.join(root, 'seam-failed')
-      _, error, status = merge_attention(root, ref, env)
-
-      refute_predicate status, :success?
-      assert_includes error, 'seam'
-      refute_path_exists written
-    end
+  def test_attention_refreshes_checks_after_qa_verification
+    assert_failed_check_keeps_attention('merge', pending: false)
+    %w[qa merge].each { |state| assert_failed_check_keeps_attention(state, pending: true) }
   end
 
   def test_merge_attention_keeps_waiting_when_the_fresh_snapshot_has_lost_approval
@@ -257,6 +251,20 @@ class CliQaPolicyTest < Minitest::Test
   end
 
   private
+
+  def assert_failed_check_keeps_attention(state, pending:)
+    with_review_ready_qa('required_checks' => ['seam']) do |root, ref, env, written|
+      env.merge!(qa_env(event('qa-writer', at: PUSH), labels: 'qa-approved,awaiting-resume')) if pending
+      env['QA_LATE_FAILURE'] = File.join(root, 'failed')
+      _, error, status = run_command('attention', 'owner/repo', '1', '--state', state, '--root', root, '--ref', ref,
+                                     root:, env:)
+
+      refute_predicate status, :success?, state
+      assert_includes error, 'seam'
+      refute_path_exists written
+      refute_path_exists "#{written}-deleted"
+    end
+  end
 
   def effective_qa_labels(root, ref)
     output, error, status = run_command('configure', 'settings', '--root', root, '--ref', ref, root:)
