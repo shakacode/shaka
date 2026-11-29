@@ -135,16 +135,11 @@ module Shaka
       SUBDIR = File.join('shaka', 'antigravity-titles')
 
       def self.from_env(environment)
-        dir = state_directory(environment)
-        dir ? new(dir) : nil
-      end
-
-      def self.state_directory(environment)
         xdg = valid_absolute_path(environment['XDG_STATE_HOME'])
-        return File.join(xdg, SUBDIR) if xdg
+        return new(xdg, []) if xdg
 
         home = valid_absolute_path(environment['HOME'])
-        home ? File.join(home, '.local', 'state', SUBDIR) : nil
+        home ? new(File.join(home, '.local', 'state'), [File.join(home, '.local')]) : nil
       end
 
       def self.valid_absolute_path(value)
@@ -154,8 +149,9 @@ module Shaka
         path
       end
 
-      def initialize(directory)
-        @directory = directory
+      def initialize(root, ancestors = [])
+        @directory = File.join(root, SUBDIR)
+        @checked = [*ancestors, root, File.dirname(@directory), @directory].freeze
       end
 
       def read(conversation_id)
@@ -195,7 +191,7 @@ module Shaka
       end
 
       def symlink_in_chain?(path)
-        [File.dirname(@directory), @directory, path].any? { |entry| File.symlink?(entry) }
+        (@checked + [path]).any? { |entry| File.symlink?(entry) }
       rescue SystemCallError
         true
       end
@@ -277,8 +273,10 @@ module Shaka
       end
 
       def record_and_return(title)
-        @state_store&.write(@client.conversation_id, title)
-        { 'status' => 'renamed', 'title' => title }
+        saved = @state_store ? @state_store.write(@client.conversation_id, title) : false
+        result = { 'status' => 'renamed', 'title' => title }
+        result['state'] = 'unsaved' unless saved
+        result
       end
 
       def merged_annotations(conversation, new_title)
