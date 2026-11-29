@@ -331,18 +331,6 @@ class LocalReviewGeminiFailureTest < Minitest::Test
     end
   end
 
-  def test_opening_check_rejects_unsupported_gemini_effort_before_launch
-    with_gemini_repo do |repo|
-      trace = File.join(repo[:root], 'trace.json')
-      fake_agy(repo[:bin], repo[:head])
-      verdict = Shaka::OpeningCheck.new(summary: 'Add Gemini.', candidate_root: repo[:root],
-                                        reviewer: 'google/gemini', effort: 'turbo').call
-      assert_equal 'not_checked', verdict.fetch('status')
-      assert_includes verdict.fetch('reason'), 'not one of'
-      refute_path_exists trace
-    end
-  end
-
   private
 
   def link_basic_tools(bin)
@@ -391,6 +379,50 @@ class LocalReviewGeminiFailureTest < Minitest::Test
     assert_includes result.fetch('reason'), reason
     assert File.file?(result.fetch('diagnostic_path'))
     refute result.fetch('diagnostic_path').start_with?(root)
+  end
+end
+
+class LocalReviewGeminiOpeningCheckTest < Minitest::Test
+  include GeminiReviewCliFixture
+
+  def test_opening_check_rejects_unsupported_gemini_effort_before_launch
+    with_gemini_repo do |repo|
+      trace = File.join(repo[:root], 'trace.json')
+      write_opening_agy(repo[:bin], trace)
+      with_prepended_path(repo[:bin]) { assert_gemini_opening_efforts(repo[:root], trace) }
+    end
+  end
+
+  private
+
+  def write_opening_agy(bin, trace)
+    parse = { sentences: [{ character: 'Reviewers', reader_facing: true, character_can_act: true, action: 'get',
+                            object: 'Gemini reviews', hidden_actions: [], internal_terms: [] }] }
+    payload = { conversation_id: CONVERSATION, status: 'SUCCESS', response: JSON.generate(parse), usage: USAGE }
+    write_executable(bin, 'agy', "#!#{RbConfig.ruby}\nFile.write(#{trace.inspect}, ARGV.join(' '))\n" \
+                                 "puts #{JSON.generate(payload).inspect}\n")
+  end
+
+  def with_prepended_path(bin)
+    original = ENV.fetch('PATH', nil)
+    ENV['PATH'] = "#{bin}:#{original}"
+    yield
+  ensure
+    ENV['PATH'] = original
+  end
+
+  def assert_gemini_opening_efforts(root, trace)
+    bad = opening_check(root, 'turbo')
+    assert_equal 'not_checked', bad.fetch('status')
+    assert_includes bad.fetch('reason'), 'not one of'
+    refute_path_exists trace
+    assert_equal 'passed', opening_check(root, 'low').fetch('status')
+    assert_path_exists trace
+  end
+
+  def opening_check(root, effort)
+    Shaka::OpeningCheck.new(summary: 'Reviewers can now run Gemini locally.', candidate_root: root,
+                            reviewer: 'google/gemini', effort:, cache_dir: File.join(root, '.cache')).call
   end
 end
 

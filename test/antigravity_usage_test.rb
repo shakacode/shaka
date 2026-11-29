@@ -357,8 +357,8 @@ class AntigravityPrintUsageTest < Minitest::Test
   def test_print_json_independent_call_is_priced_with_google_rates
     Dir.mktmpdir do |dir|
       file = write_print_json(dir, 'ok.json', print_payload)
-      output = review_usage(file)
-      assert_priced_print(output)
+      assert_priced_print(review_usage(file))
+      assert_priced_print(explicit(file))
     end
   end
 
@@ -370,9 +370,20 @@ class AntigravityPrintUsageTest < Minitest::Test
     end
   end
 
+  def test_unmarked_raw_print_json_is_refused_without_misreporting_scope
+    Dir.mktmpdir do |dir|
+      raw = write_print_json(dir, 'raw.json', print_payload.except(:shaka_usage_scope))
+      [explicit(raw), explicit(raw, '--all-turns')].each do |output|
+        assert_includes output, 'Responses: UNKNOWN'
+        assert_includes output, 'Unreadable or unidentifiable records'
+      end
+    end
+  end
+
   def test_print_json_error_or_missing_conversation_id_is_unreadable
     Dir.mktmpdir do |dir|
-      [{ conversation_id: CONVERSATION, status: 'ERROR', error: 'boom', usage: { input_tokens: 10 } },
+      [{ conversation_id: CONVERSATION, status: 'ERROR', error: 'boom', shaka_usage_scope: 'independent_call',
+         usage: { input_tokens: 10 } },
        { conversation_id: '', status: 'SUCCESS', shaka_usage_scope: 'independent_call',
          usage: { input_tokens: 10 } }].each_with_index do |payload, index|
         output = explicit(write_print_json(dir, "bad-#{index}.json", payload), '--all-turns')

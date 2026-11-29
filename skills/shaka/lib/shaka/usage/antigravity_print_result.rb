@@ -37,9 +37,10 @@ module Shaka
 
     def json_object_line?(line) = line&.valid_encoding? && line.lstrip.start_with?('{')
 
+    # Only Shaka's fresh single-turn CLI launch establishes that this aggregate covers one independent call.
     def print_record?(record)
       record.is_a?(Hash) && !AntigravityTranscript.step?(record) &&
-        (record.key?('conversation_id') || record.key?('shaka_usage_scope'))
+        record['shaka_usage_scope'] == 'independent_call'
     end
 
     def print_object(record)
