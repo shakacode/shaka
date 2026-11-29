@@ -72,9 +72,15 @@ To refresh Shaka configuration for the installed version, which regenerates
    NAME --local` when the change names a prompt or instructions file. Run
    `seam check --root DIR --local`; a failure stops the change.
 4. Publish through the migration flow: `evidence guard --flow migration` before staging and
-   push, and `description --publication-flow migration`. Put the update step from the next
-   section in `steps_besides_merging`, or `none` when that section lists none.
-5. The change takes effect when its PR merges. To try it on one task first, follow
+   push, and `description --publication-flow migration`. Put the `steps_besides_merging`
+   rows from the next section in the description, or `none` when none apply. When any
+   installation in use might reject the merged contract (or compatibility is unknown), also
+   apply the `before merge` hold in
+   [Coordinate incompatible settings changes](migration.md#coordinate-incompatible-settings-changes).
+5. The change takes effect when its PR merges. After merge, confirm the active
+   helper passes
+   [Project settings check criteria](migration.md#project-settings-check-criteria)
+   for the merged commit. To try it on one task first, follow
    [settings preview](settings-preview.md).
 
 ### Say when installations must update
@@ -83,7 +89,9 @@ An installation older than a key, an option, or a nested shape refuses the whole
 file, so every task on it stops. Whether a teammate's installation is that old cannot be
 checked from the repository, so list the update on every settings PR that adds or changes
 a setting's value. A change that only removes keys, or writes no setting, such as one that
-edits only a prompt file or a comment, lists none.
+edits only a prompt file or a comment, lists none unless
+[Coordinate incompatible settings changes](migration.md#coordinate-incompatible-settings-changes)
+applies.
 
 Date each new key and each new named option, such as a new choice for a setting, by
 searching the saved helper's source for the key's heading or the option:
@@ -98,6 +106,8 @@ number, path, or text under a key the repository already sets. Say in the step t
 installations older than the date refuse the settings, so the maintainer can judge whether
 anyone needs it.
 
-List it as `after merge`: Update Shaka (`shaka install --update`), who: everyone running
-Shaka on this repository, where: each machine with an installation, verify: `shaka doctor
---brief` reports Repository seam HEALTHY. Ruby checks none of this; the agent applies it.
+List that update once as an `after merge` row using the standard row format and
+verification check in
+[Coordinate incompatible settings changes](migration.md#coordinate-incompatible-settings-changes)
+(do not add a second `after merge` row when a `before merge` hold also applies). Ruby
+checks none of this; the agent applies it.
