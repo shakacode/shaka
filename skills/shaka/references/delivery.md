@@ -170,7 +170,8 @@ the local locator, or `UNKNOWN` with `wip_disclosure.thread` set to `withheld` w
 the user wants the locator off the PR.
 
 For Codex, require a UUID in `CODEX_THREAD_ID` and use `codex://threads/<thread-id>`.
-`description` reads that id in the calling session. A missing id is unavailable. A
+For Antigravity, require a UUID in `ANTIGRAVITY_CONVERSATION_ID` and use `conversation://<id>`.
+`description` reads either id in the calling session. A missing id is unavailable. A
 value that is not a UUID is invalid, so Chat link stays `UNKNOWN` and the diagnostic
 omits the raw id. For Claude Code, require `CLAUDE_CODE_HOST_SESSION_ID`, ask the
 host for that session's metadata, and copy its `link` verbatim. The host session ID
