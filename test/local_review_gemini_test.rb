@@ -157,7 +157,7 @@ module GeminiIsolationAssertions
   def assert_gemini_isolation(invocation, repo)
     assert_gemini_flags(invocation.fetch('args'))
     assert_gemini_boundary(invocation, repo)
-    assert_gemini_permissions(invocation.dig('settings', 'permissions', 'deny'))
+    assert_gemini_permissions(invocation.fetch('settings'))
   end
 
   def assert_gemini_flags(args)
@@ -181,8 +181,12 @@ module GeminiIsolationAssertions
     refute_path_exists export
   end
 
-  def assert_gemini_permissions(deny)
-    %w[command(*) write_file(*) mcp(*)].each { |rule| assert_includes deny, rule }
+  def assert_gemini_permissions(settings)
+    assert_equal 'request-review', settings.fetch('toolPermission')
+    deny = settings.dig('permissions', 'deny')
+    %w[command(*) write_file(*) mcp(*) read_url(*) execute_url(*) download_url(*)].each do |rule|
+      assert_includes deny, rule
+    end
   end
 end
 

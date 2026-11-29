@@ -9,8 +9,9 @@ require_relative '../usage/antigravity_usage'
 module Shaka
   # Runs Antigravity CLI (`agy`) in an isolated read-only print invocation for local reviews.
   module LocalReviewGemini
-    DENY_PERMISSIONS = %w[command(*) write_file(*) mcp(*) call_mcp_tool(*) web_fetch(*) browser(*)].freeze
-    ALLOW_EXPORT_TOOLS = %w[read_file view_file grep_search find_by_name list_dir].freeze
+    DENY_PERMISSIONS = %w[command(*) write_file(*) mcp(*) call_mcp_tool(*)
+                          read_url(*) execute_url(*) download_url(*)].freeze
+    ALLOW_EXPORT_TOOLS = %w[read_file].freeze
     USAGE_FIELDS = %w[conversation_id status duration_seconds num_turns usage effort timestamp].freeze
 
     private
@@ -38,11 +39,12 @@ module Shaka
     end
 
     # Never pass --add-dir for the commit export: agy loads AGENTS.md rules from added directories.
+    # Force toolPermission to request-review so a user's always-proceed setting cannot bypass prompts.
     def gemini_settings
       permissions = { 'deny' => DENY_PERMISSIONS }
       export = @options[:commit_export]
       permissions['allow'] = ALLOW_EXPORT_TOOLS.map { |tool| "#{tool}(#{export}/**)" } if export
-      JSON.generate('permissions' => permissions)
+      JSON.generate('toolPermission' => 'request-review', 'permissions' => permissions)
     end
 
     def gemini_result(output)
