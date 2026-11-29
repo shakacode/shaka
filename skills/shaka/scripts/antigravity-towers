@@ -1,0 +1,61 @@
+#!/bin/sh
+# Runs AntigravityTowers with Shaka's recorded Ruby, without RUBYOPT or gems.
+set -eu
+
+readlink=/usr/bin/readlink
+[ -x "$readlink" ] || readlink=/bin/readlink
+script=$0
+while [ -L "$script" ]; do
+  target=$("$readlink" "$script")
+  case $target in
+    /*) script=$target ;;
+    *) script=${script%/*}/$target ;;
+  esac
+done
+case $script in
+  */*) scripts=${script%/*} ;;
+  *) scripts=. ;;
+esac
+scripts=$(CDPATH='' cd -- "$scripts" && pwd)
+
+ruby=${SHAKA_RUBY:-}
+package=$(CDPATH='' cd -P -- "$scripts/../../.." && pwd -P)
+if [ -z "$ruby" ] && [ -f "$package/.git/shaka-install.json" ]; then
+  if [ -f "$package/.git/shaka-ruby" ]; then
+    IFS= read -r ruby < "$package/.git/shaka-ruby" || true
+  fi
+  if [ ! -x "$ruby" ]; then
+    printf '{"status":"error","reason":"ruby_unavailable"}\n'
+    exit 1
+  fi
+elif [ -z "$ruby" ] && [ -f "$package/.shaka-install.json" ]; then
+  if [ -f "$package/../.shaka-ruby" ]; then
+    IFS= read -r ruby < "$package/../.shaka-ruby" || true
+  fi
+  if [ ! -x "$ruby" ]; then
+    printf '{"status":"error","reason":"ruby_unavailable"}\n'
+    exit 1
+  fi
+elif [ -n "$ruby" ] && [ ! -x "$ruby" ]; then
+  printf '{"status":"error","reason":"ruby_unavailable"}\n'
+  exit 1
+fi
+
+if [ -z "${LC_ALL:-}${LC_CTYPE:-}${LANG:-}" ]; then
+  LANG=C.UTF-8
+  if [ -d /usr/share/locale/en_US.UTF-8 ] && [ ! -d /usr/share/locale/C.UTF-8 ]; then
+    LANG=en_US.UTF-8
+  fi
+  export LANG
+fi
+
+unset RUBYLIB
+if ! "${ruby:-ruby}" --disable-gems --disable-rubyopt \
+  -e 'v = RUBY_VERSION.split(".").map(&:to_i); exit((v[0] > 3 || (v[0] == 3 && v[1] >= 4)) ? 0 : 1)' 2>/dev/null; then
+  printf '{"status":"error","reason":"ruby_unavailable"}\n'
+  exit 1
+fi
+
+exec "${ruby:-ruby}" --disable-gems --disable-rubyopt \
+  -r "$scripts/../lib/shaka/hosts/antigravity_towers.rb" \
+  -e 'exit Shaka::AntigravityTowers.run(ARGV)' -- "$@"
