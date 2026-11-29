@@ -182,8 +182,9 @@ The agent reports findings and verification gaps without changing or merging the
 Keep it simple and useful for a new reader. Go one topic at a time
 ```
 
-Discuss each topic, then say "next." The agent keeps the agreed wording and
-summarizes it at the end. Ask separately to apply the changes.
+Discuss each topic, then say `n` (or `next`) to continue; `p`, a topic number, `s`, and
+`q` work here too, as in an [interactive code tour](pr-verification.md#walk-through-the-code-together).
+The agent keeps the agreed wording and summarizes it at the end. Ask separately to apply the changes.
 
 <a id="resume-a-pr-you-already-started"></a>
 
