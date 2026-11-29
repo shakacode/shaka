@@ -54,6 +54,7 @@ class InstallAntigravityTowersTest < Minitest::Test
     output, status = invoke('--directory', bad, '--agent', 'antigravity', '--with-antigravity-towers',
                             '--no-session-hook')
     refute_predicate status, :success?
+    assert_includes output, 'Installation checkout is under'
     assert_includes output, '--with-antigravity-towers'
   end
 

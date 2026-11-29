@@ -138,3 +138,15 @@ class SkillTest < Minitest::Test
     end
   end
 end
+
+class AntigravityTowerRulesTest < Minitest::Test
+  def test_antigravity_delivery_keeps_the_never_merge_rule
+    section = File.read(SkillTest::CONTROL_TOWER_GUIDE, encoding: 'UTF-8')
+                  .split("## Start a delivery in Antigravity\n", 2).last
+                  .split(/^## /, 2).first
+
+    assert_match(/never merge,\s+even under Auto/, section)
+    assert_includes section, 'review-round budget'
+    assert_includes section, 'eight active deliveries'
+  end
+end

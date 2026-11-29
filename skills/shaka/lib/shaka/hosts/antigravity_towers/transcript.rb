@@ -26,38 +26,36 @@ module Shaka
         raise Client::Failure, 'invalid_conversation_id' unless Client.valid_id?(conversation_id)
 
         compact_path = safe_log_path(conversation_id, COMPACT)
-        return missing_result(conversation_id) unless compact_path && File.file?(compact_path)
+        return missing_result(conversation_id) unless compact_path
 
-        full_path = safe_log_path(conversation_id, FULL)
-        extract(conversation_id, compact_path, full_path)
+        extract(conversation_id, compact_path, safe_log_path(conversation_id, FULL))
       rescue SystemCallError, IOError
         { 'status' => 'error', 'reason' => 'transcript_unreadable' }
       end
 
       private
 
+      # A missing transcript cannot prove the absence of a recorded setup, so complete is false.
       def missing_result(conversation_id)
         { 'status' => 'ok', 'id' => conversation_id, 'exists' => false,
-          'complete' => true, 'unreadable_lines' => 0, 'messages' => [] }
+          'complete' => false, 'unreadable_lines' => 0, 'messages' => [] }
       end
 
       def extract(conversation_id, compact_path, full_path)
-        state = { messages: [], unreadable: 0, complete: true, full_lines: nil }
-        File.open(compact_path, 'r:UTF-8') do |file|
-          file.each_line.with_index { |line, index| process_line(line, index, full_path, state) }
-        end
+        state = { messages: [], unreadable: 0, complete: true, full_index: nil }
+        File.open(compact_path, 'r:UTF-8') { |file| file.each_line { |line| process_line(line, full_path, state) } }
         { 'status' => 'ok', 'id' => conversation_id, 'exists' => true, 'complete' => state[:complete],
           'unreadable_lines' => state[:unreadable], 'messages' => state[:messages] }
       end
 
-      def process_line(line, index, full_path, state)
+      def process_line(line, full_path, state)
         return if line.strip.empty?
 
         entry = parse_line(line)
         return mark_unreadable(state) unless entry
         return unless assistant_message?(entry)
 
-        content = resolve_content(entry, index, full_path, state)
+        content = resolve_content(entry, full_path, state)
         return unless content.is_a?(String) && !content.empty?
 
         state[:messages] << { 'step_index' => entry['step_index'], 'created_at' => entry['created_at'],
@@ -74,27 +72,39 @@ module Shaka
         fields.is_a?(Array) && fields.include?('content')
       end
 
-      def resolve_content(entry, index, full_path, state)
+      def resolve_content(entry, full_path, state)
         return entry['content'] unless truncated_content?(entry)
 
-        full_entry = read_full_entry(full_path, index, state)
-        return full_entry['content'] if full_entry && full_entry['content'].is_a?(String)
+        step = entry['step_index']
+        recovered = step.is_a?(Integer) ? full_assistant_index(full_path, state)[step] : nil
+        return recovered if recovered
 
         state[:complete] = false
-        entry['content']
-      end
-
-      def read_full_entry(full_path, index, state)
-        return nil unless full_path && File.file?(full_path)
-
-        state[:full_lines] ||= File.readlines(full_path, encoding: 'UTF-8')
-        line = state[:full_lines][index]
-        line ? parse_line(line) : nil
-      rescue SystemCallError, IOError
         nil
       end
 
+      def full_assistant_index(full_path, state) = state[:full_index] ||= load_full_index(full_path)
+
+      def load_full_index(full_path)
+        return {} unless full_path && File.file?(full_path)
+
+        File.readlines(full_path, encoding: 'UTF-8').each_with_object({}) do |line, index|
+          entry = parse_line(line)
+          index[entry['step_index']] = entry['content'] if indexable_full_entry?(entry)
+        end
+      rescue SystemCallError, IOError
+        {}
+      end
+
+      def indexable_full_entry?(entry) = entry && entry['step_index'].is_a?(Integer) && assistant_content?(entry)
+
+      def assistant_content?(entry)
+        entry['type'] == 'PLANNER_RESPONSE' && entry['source'] == 'MODEL' && entry['content'].is_a?(String)
+      end
+
       def parse_line(line)
+        return nil if line.strip.empty?
+
         parsed = JSON.parse(line)
         parsed.is_a?(Hash) ? parsed : nil
       rescue JSON::ParserError
@@ -111,10 +121,14 @@ module Shaka
         return nil unless brain
 
         candidate = File.join(brain, conversation_id, LOGS_SUBPATH, filename)
-        resolved = real_existing(candidate)
-        return nil unless resolved
+        return nil unless File.exist?(candidate) || File.symlink?(candidate)
 
-        resolved.start_with?("#{brain}/") ? resolved : nil
+        resolved = real_existing(candidate)
+        unless resolved&.start_with?("#{brain}/") && File.file?(resolved)
+          raise Client::Failure, 'invalid_transcript_path'
+        end
+
+        resolved
       end
 
       def real_existing(path)

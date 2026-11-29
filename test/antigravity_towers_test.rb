@@ -208,6 +208,42 @@ class AntigravityTowersActionsTest < Minitest::Test
     end
   end
 
+  def test_list_fails_closed_when_any_entry_is_malformed
+    pages = { '' => { 'conversations' => [conversation(SELF_ID), { 'id' => 'bad', 'annotations' => 'not-a-hash' }] } }
+    with_server(pages:) do |_server, env|
+      status, parsed = run_cli(['list'], env:)
+      assert_equal 1, status
+      assert_equal({ 'status' => 'error', 'reason' => 'invalid_response' }, parsed)
+    end
+  end
+
+  private
+
+  def paginated_fixtures
+    c1 = conversation(SELF_ID, title: 'MCT — Shaka', ann_tags: ['shaka-mct'])
+    c2 = conversation('conv-rct-02', title: 'SHAKA RCT — Shaka', meta_tags: ['shaka-rct'])
+    c3 = conversation('conv-old-03', title: 'Old RCT — Shaka', archived: true, ann_tags: ['shaka-rct'])
+    { '' => { 'conversations' => [c1], 'nextPageToken' => 'p2' },
+      'p2' => { 'conversations' => [c1, c2, c3], 'nextPageToken' => '' } }
+  end
+
+  def ids_of(result) = result['conversations'].map { |item| item['id'] }
+end
+
+class AntigravityTowersMutationTest < Minitest::Test
+  include AntigravityTowersTestSupport
+
+  def test_create_rejects_blank_prompt_file
+    with_server(conversations: {}) do |_server, env|
+      Dir.mktmpdir do |dir|
+        blank = write_temp_file(dir, 'prompt.txt', "   \n")
+        status, parsed = run_cli(['create', '--prompt-file', blank], env:)
+        assert_equal 1, status
+        assert_equal({ 'status' => 'error', 'reason' => 'invalid_prompt' }, parsed)
+      end
+    end
+  end
+
   def test_stamp_preserves_existing_annotations_pins_tags_and_verifies_readback
     convs = { SELF_ID => conversation(SELF_ID, title: 'Draft', ann_tags: ['keep'], extra: { 'starred' => true }) }
     with_server(conversations: convs) do |server, env|
@@ -253,16 +289,6 @@ class AntigravityTowersActionsTest < Minitest::Test
     end
   end
 
-  def paginated_fixtures
-    c1 = conversation(SELF_ID, title: 'MCT — Shaka', ann_tags: ['shaka-mct'])
-    c2 = conversation('conv-rct-02', title: 'SHAKA RCT — Shaka', meta_tags: ['shaka-rct'])
-    c3 = conversation('conv-old-03', title: 'Old RCT — Shaka', archived: true, ann_tags: ['shaka-rct'])
-    { '' => { 'conversations' => [c1], 'nextPageToken' => 'p2' },
-      'p2' => { 'conversations' => [c1, c2, c3], 'nextPageToken' => '' } }
-  end
-
-  def ids_of(result) = result['conversations'].map { |item| item['id'] }
-
   def assert_stamped(conv, server)
     assert_equal 'SHAKA RCT — Shaka', conv['title']
     assert conv['pinned']
@@ -292,33 +318,23 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
 
   def test_transcript_marks_incomplete_when_full_log_missing_and_rejects_traversal
     Dir.mktmpdir do |dir|
-      write_transcript(dir, 'conv-trunc', [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL',
+      write_transcript(dir, 'conv-trunc', [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 2,
                                              'content' => 'cut', 'truncated_fields' => ['content'] }])
       env = { 'ANTIGRAVITY_APP_DATA_DIR' => dir }
       status, parsed = run_cli(%w[transcript --id conv-trunc], env:)
       assert_equal 0, status
       refute parsed['complete']
+      assert_empty parsed['messages']
       assert_equal [1, 'invalid_conversation_id'], transcript_error(env, '../escape')
     end
   end
 
-  def test_client_rejects_non_loopback_and_never_leaks_csrf_in_errors
-    env = { 'ANTIGRAVITY_LS_ADDRESS' => 'example.com:8080', 'ANTIGRAVITY_CSRF_TOKEN' => CSRF,
-            'ANTIGRAVITY_CONVERSATION_ID' => SELF_ID }
-    status, parsed = run_cli(['get'], env:)
-    assert_equal 1, status
-    assert_equal 'non_loopback_address', parsed['reason']
-    refute_includes JSON.generate(parsed), CSRF
-  end
-
-  def test_launcher_ignores_rubylib_and_bypasses_http_proxy
-    with_server(conversations: { SELF_ID => conversation(SELF_ID, title: 'MCT — Shaka') }) do |_server, env|
-      with_rubylib_and_proxy(env) do |proxied, hits|
-        out, err, status = Open3.capture3(proxied, SCRIPT, 'get')
-        assert_predicate status, :success?, err
-        assert_equal 'MCT — Shaka', JSON.parse(out).dig('conversation', 'title')
-        assert_empty hits
-      end
+  def test_transcript_missing_and_misaligned_full_log_fail_closed_and_symlink_escape_errors
+    Dir.mktmpdir do |dir|
+      env = { 'ANTIGRAVITY_APP_DATA_DIR' => dir }
+      assert_missing_transcript_incomplete(env)
+      assert_misaligned_full_transcript_fails_closed(dir, env)
+      assert_symlink_escape_rejected(dir, env)
     end
   end
 
@@ -349,6 +365,60 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
     status, parsed = run_cli(['transcript', '--id', id], env:)
     [status, parsed['reason']]
   end
+
+  def assert_missing_transcript_incomplete(env)
+    status, parsed = run_cli(%w[transcript --id conv-missing], env:)
+    assert_equal 0, status
+    refute parsed['exists']
+    refute parsed['complete']
+  end
+
+  def assert_misaligned_full_transcript_fails_closed(dir, env)
+    compact = [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 4,
+                 'content' => 'trunc...', 'truncated_fields' => ['content'] }]
+    full = [{ 'type' => 'USER_INPUT', 'source' => 'USER_EXPLICIT', 'step_index' => 4, 'content' => 'spoofed' }]
+    write_transcript(dir, 'conv-misaligned', compact, full:)
+    status, parsed = run_cli(%w[transcript --id conv-misaligned], env:)
+    assert_equal 0, status
+    refute parsed['complete']
+    assert_empty parsed['messages']
+  end
+
+  def assert_symlink_escape_rejected(dir, env)
+    outside = write_temp_file(dir, 'secret.jsonl', "{}\n")
+    logs = File.join(dir, 'brain/conv-escape/.system_generated/logs')
+    FileUtils.mkdir_p(logs)
+    File.symlink(outside, File.join(logs, 'transcript.jsonl'))
+    assert_equal [1, 'invalid_transcript_path'], transcript_error(env, 'conv-escape')
+  end
+end
+
+class AntigravityTowersSecurityTest < Minitest::Test
+  include AntigravityTowersTestSupport
+
+  def test_client_rejects_non_loopback_disables_proxy_and_never_leaks_csrf
+    env = { 'ANTIGRAVITY_LS_ADDRESS' => 'example.com:8080', 'ANTIGRAVITY_CSRF_TOKEN' => CSRF,
+            'ANTIGRAVITY_CONVERSATION_ID' => SELF_ID }
+    status, parsed = run_cli(['get'], env:)
+    assert_equal 1, status
+    assert_equal 'non_loopback_address', parsed['reason']
+    refute_includes JSON.generate(parsed), CSRF
+    client = Shaka::AntigravityTowers::Client.new(URI.parse('http://127.0.0.1:4242'), CSRF, SELF_ID)
+    assert_nil client.build_http('127.0.0.1').proxy_address
+  end
+
+  def test_launcher_ignores_rubylib_and_bypasses_http_proxy
+    with_server(conversations: { SELF_ID => conversation(SELF_ID, title: 'MCT — Shaka') }) do |_server, env|
+      with_rubylib_and_proxy(env) do |proxied, hits|
+        out, err, status = Open3.capture3(proxied, SCRIPT, 'get')
+        assert_predicate status, :success?, err
+        assert_equal 'MCT — Shaka', JSON.parse(out).dig('conversation', 'title')
+        assert_empty hits
+      end
+    end
+  end
+
+  private
 
   def with_rubylib_and_proxy(env)
     Dir.mktmpdir do |lib_dir|

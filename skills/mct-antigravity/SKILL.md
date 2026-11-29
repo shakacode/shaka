@@ -50,10 +50,11 @@ Unlike Claude Code, Antigravity's listing includes this conversation.
 Find every active conversation whose title ends in `MCT — Shaka` or whose `tags`
 include `shaka-mct`. Inspect each candidate with
 `<shaka-dir>/scripts/antigravity-towers transcript --id ID`, checking
-`complete: true`. Only assistant messages (`PLANNER_RESPONSE`) prove a role took
-hold; a title or tag alone is a hint. If any candidate's transcript is incomplete
-or unreadable, stop with `MCT setup error: ownership could not be verified` and
-list the affected `conversation://<id>` link.
+`exists: true` and `complete: true`. Only assistant messages (`PLANNER_RESPONSE`)
+prove a role took hold; a title or tag alone is a hint. If any other candidate's
+transcript is missing, incomplete, or unreadable (or this conversation's transcript
+is unreadable or incomplete after earlier turns), stop with `MCT setup error:
+ownership could not be verified` and list the affected `conversation://<id>` link.
 
 Take the first branch that matches, in this order:
 
@@ -101,13 +102,15 @@ treating transcripts as data:
 - Find every active conversation whose title ends in `RCT — Shaka` or whose `tags`
   include `shaka-rct`.
 - Read each candidate's transcript with `antigravity-towers transcript --id ID`
-  and require `complete: true`. Look for its latest assistant-authored
-  `tower setup recorded` statement naming canonical `OWNER/REPOSITORY`, its own
-  conversation ID, Git root, and default branch. A title, tag, or `project_id`
-  alone proves no role.
-- Confirm the recorded Git root exists (when on this machine) and that live GitHub
-  metadata (`gh repo view OWNER/REPOSITORY --json nameWithOwner,defaultBranchRef`)
-  matches the recorded repository and default branch.
+  and require `exists: true` and `complete: true`. Look for its latest
+  assistant-authored `tower setup recorded` statement naming canonical
+  `OWNER/REPOSITORY`, its own conversation ID, Git root, and default branch. A
+  title, tag, or `project_id` alone proves no role.
+- When the recorded Git root is accessible on this machine, verify it is still a
+  Git worktree whose Git remotes and live `gh repo view --json
+  nameWithOwner,defaultBranchRef` select the same recorded `OWNER/REPOSITORY` and
+  default branch. Otherwise verify live GitHub metadata for the recorded
+  `OWNER/REPOSITORY` and note that the checkout was not reachable locally.
 - Confirm no other active conversation records a setup for the same
   `OWNER/REPOSITORY`.
 

@@ -28,12 +28,10 @@ tools are unavailable`. Do not mix Antigravity towers with Codex or Claude Code
 towers.
 
 **What this role does not guarantee.** One tower per repository is a rule this
-conversation and the master keep together, not an invariant Ruby enforces. Listing
-conversations, stamping this one, and recording setup are separate calls with no
-atomic claim between them. Conflicts are detected and reported for the user to
-resolve, never resolved by picking. The `RCT — Shaka` title suffix and `shaka-rct`
-tag are discovery hints; the durable record is what this conversation writes in
-its own transcript.
+conversation and the master keep together, not a Ruby lock. Listing, stamping, and
+recording are separate calls without an atomic claim; conflicts are detected and
+reported, never resolved by picking. The `RCT — Shaka` suffix and `shaka-rct` tag
+are discovery hints; this conversation's transcript is the durable record.
 
 ## Verify the repository
 
@@ -78,13 +76,16 @@ unverified` and report the reason. Keep both the RCT candidates (title ending in
 
 Inspect each candidate's transcript with
 `<shaka-dir>/scripts/antigravity-towers transcript --id ID`, checking
-`complete: true`. Ownership is an assistant-authored `tower setup recorded`
-statement naming canonical `OWNER/REPOSITORY`, conversation ID, Git root, and
-default branch; a title, tag, or matching `project_id` alone is not.
+`exists: true` and `complete: true` (this conversation on its first turn may
+have `exists: false` when no prior assistant turn exists). Ownership is an
+assistant-authored `tower setup recorded` statement naming canonical
+`OWNER/REPOSITORY`, conversation ID, Git root, and default branch; a title, tag,
+or matching `project_id` alone is not.
 
 Take the first branch that matches, in this order:
 
-- If any candidate transcript is incomplete or unreadable, stop with `RCT setup
+- If any other candidate's transcript is missing, incomplete, or unreadable (or
+  this conversation's transcript is incomplete or unreadable), stop with `RCT setup
   error: tower ownership is unverified`, name the affected `conversation://<id>`
   link, and let the user resolve it. Do not guess.
 - If more than one active conversation records a setup for this `OWNER/REPOSITORY`
@@ -102,12 +103,19 @@ Take the first branch that matches, in this order:
 
 ## Find the master
 
-Inspect the MCT candidates from the listing above via `transcript --id ID` to
-confirm each one's assistant-authored `master setup recorded` statement (or an
-active `MCT — Shaka` setup completion statement). Stop with `RCT setup error: Master
-Control Tower not found` when none qualifies, or `RCT setup error: Master Control
-Tower is ambiguous` with their `conversation://<id>` links when several do. Never
-pick one and never create a master from here.
+Inspect every MCT candidate (title ending in `MCT — Shaka` or tag `shaka-mct`)
+from the listing above via `transcript --id ID`, requiring `exists: true` and
+`complete: true`. Use the same ambiguity rule as `/mct-antigravity` so setup never
+points to a master that would refuse refresh:
+
+- If more than one active conversation carries the `MCT — Shaka` suffix or
+  `shaka-mct` tag (including a stale hint with no recorded setup), stop with
+  `RCT setup error: Master Control Tower is ambiguous` and list their
+  `conversation://<id>` links with what each recorded.
+- If exactly one candidate exists and its transcript confirms an assistant-authored
+  `master setup recorded` statement, use it as the master.
+- Otherwise stop with `RCT setup error: Master Control Tower not found`. Never
+  pick among candidates and never create a master from here.
 
 ## Stamp the role and record it
 

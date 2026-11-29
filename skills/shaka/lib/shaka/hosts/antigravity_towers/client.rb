@@ -84,6 +84,13 @@ module Shaka
 
       def create_conversation(payload) = post('CreateConversation', payload)
 
+      def build_http(ip_address)
+        Net::HTTP.new(ip_address, @uri.port, nil).tap do |http|
+          http.open_timeout = TIMEOUT_SECONDS
+          http.read_timeout = TIMEOUT_SECONDS
+        end
+      end
+
       private
 
       def post(method_name, payload)
@@ -110,13 +117,6 @@ module Shaka
           return build_http(ip_address).request(request)
         rescue Errno::ECONNREFUSED
           raise if index == targets.length - 1
-        end
-      end
-
-      def build_http(ip_address)
-        Net::HTTP.new(ip_address, @uri.port, nil).tap do |http|
-          http.open_timeout = TIMEOUT_SECONDS
-          http.read_timeout = TIMEOUT_SECONDS
         end
       end
 

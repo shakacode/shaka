@@ -28,6 +28,8 @@ module Shaka
         return pages if pages['status'] == 'error'
 
         conversations = filter_conversations(pages[:items], tag:)
+        return error('invalid_response') unless conversations
+
         { 'status' => 'ok', 'self_id' => @client.conversation_id, 'project_id' => @client.project_id,
           'pages_read' => pages[:count], 'complete' => true, 'conversations' => conversations }
       end
@@ -89,15 +91,19 @@ module Shaka
       end
 
       def filter_conversations(items, tag:)
+        return nil unless items.all? { |raw| Format.valid_conversation_hash?(raw) }
+
         seen = {}
         items.filter_map do |raw|
-          next unless Format.valid_conversation_hash?(raw) && !seen[raw['id']]
+          next if seen[raw['id']]
 
           seen[raw['id']] = true
           entry = Format.normalize(raw)
-          entry if !entry['archived'] && (tag.nil? || entry['tags'].include?(tag))
+          entry if include_entry?(entry, tag)
         end
       end
+
+      def include_entry?(entry, tag) = !entry['archived'] && (tag.nil? || entry['tags'].include?(tag))
 
       def verify_stamp(title:, pin:, tags:)
         readback = Format.validated(@client.get_conversation, expected_id: @client.conversation_id)

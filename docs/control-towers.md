@@ -81,7 +81,7 @@ Start that batch with Shaka and Ask. Coordinate the chats
 
 **Ask** brings each PR back to you for a merge decision. The RCT reuses existing
 chats and creates any missing ones. Each task stays with one chat through testing,
-review, and its PR. If a chat stops, ask the RCT to resume it.
+review, and its PR. In Codex and Claude Code, ask the RCT to resume a stopped chat.
 
 In Claude Code, the tower offers each task as a session you start with a click, so
 you can watch, steer, and archive it. Ask for unattended work, such as “Don't wait
@@ -91,8 +91,10 @@ own PR and stops for your merge decision, even under `auto`.
 
 In Antigravity, the tower launches each approved delivery as its own tracked
 conversation and returns a clickable `conversation://` link alongside the PR link.
-Because Antigravity towers do not post into existing sibling chats, open a delivery
-chat via its link when it needs your answer or steering.
+Each launched delivery opens its own PR and stops for your merge decision, even
+under `auto`. Because Antigravity towers do not post into existing sibling chats,
+open a delivery chat via its `conversation://` link when it stops or needs your
+answer.
 
 See [merge policies](working-with-shaka.md#choose-a-merge-policy) for Ask and `auto`.
 Setting up towers or starting a batch does not authorize a deployment.
