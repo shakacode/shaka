@@ -856,7 +856,8 @@ phases:
         read `handoff` for the current head. If it reports `requiredLabelsPending`, run
         `attention --state qa --head SHA` with the trusted settings. If either handoff or
         merge attention reports pending labels, name them in WIP Details and hand off for QA.
-        After approval, refresh the head and continue under the existing Ask or Auto authority.
+        After approval, refresh the head and clear the QA wait with `attention --state none --root DIR --ref SHA`
+        as work resumes. Continue under the existing Ask or Auto authority.
       - Before calling implementation merge-ready, perform
         [checkpoint evaluation](<{{package_root}}/skills/shaka/references/post-implementation-validation.md>):
         Use `post-implementation run` with this PR's description content file, adding

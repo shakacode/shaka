@@ -299,8 +299,9 @@ clicking merge, and it does not take a PR out of a merge queue it has already jo
 
 ## `merge.required_labels`
 
-**Optional. Default: `[]`.** Require a write-access collaborator to apply every listed label
-after GitHub records the current PR head on its branch.
+**Optional. Default: `[]`.** Require every listed label to be applied after GitHub records the
+current PR head on its branch. When Shaka checks the gate, the last account to apply each label
+must have write access.
 
 ```yaml
 merge:
@@ -311,7 +312,9 @@ merge:
 Shaka labels a PR that is waiting for these approvals `awaiting-qa` and names the outstanding
 labels. A collaborator removes and reapplies an older approval after a new push. Use a label
 name with any capitalization. Hold labels and Shaka's status and merge-consent labels cannot
-be required approvals.
+be required approvals. Enabling required labels reserves `awaiting-qa` for Shaka.
+Pass the trusted settings `--ref` to `attention` when using required labels, including
+when requesting a merge handoff.
 
 A [hold label](#mergehold_labels) blocks while present. A required label blocks until Shaka
 can verify a current approval. Under Ask, the maintainer still merges on GitHub, approves in

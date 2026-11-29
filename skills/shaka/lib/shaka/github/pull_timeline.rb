@@ -31,13 +31,13 @@ module Shaka
     MAX_PAGES = 10
 
     # Publishing decisions changes the labels just after the body is written, so the body shows that change now:
-    # an answer wait replaces every other attention label, and no decisions drop only the answer label.
+    # An answer wait replaces the other standard labels. A QA handoff owns its own wait.
     def self.with_decisions(timeline, content, now = Time.now.utc)
       decisions = content['decisions']
       return timeline unless decisions.is_a?(Array) && timeline.key?('labels')
 
       answer = Attention::LABELS.fetch('answer')
-      dropped = decisions.empty? ? [answer] : Attention::LABELS.values - [answer]
+      dropped = decisions.empty? ? [answer] : Attention::STANDARD_LABELS.values - [answer]
       events = dropped.map { |name| { 'name' => name, 'added' => false, 'at' => now } }
       events << { 'name' => answer, 'added' => true, 'at' => now } unless decisions.empty?
       timeline.merge('labels' => [*timeline['labels'], *events])

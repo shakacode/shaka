@@ -13,7 +13,7 @@ module Shaka
 
     # Reads the PR's labels once for both the attention label and the hold.
     def read_labels(snapshot)
-      attention = Attention.new(@github)
+      attention = Attention.new(@github, manage_qa: !@required_labels.nil?)
       @names = attention.all
       @labels = attention.current(@names)
       @qa_pending = @required_labels&.pending(snapshot) || []
@@ -27,7 +27,7 @@ module Shaka
 
     def ready_attention_fact(snapshot)
       checks = snapshot['requiredChecks']
-      return qa_wait_fact if @qa_pending.any? && (merge_requested? || (!snapshot['isDraft'] && passing?(checks)))
+      return qa_wait_fact if @qa_pending.any? && (merge_requested? || qa_requested?)
 
       label_fact(checks)
     end
@@ -39,7 +39,7 @@ module Shaka
       owe(waiting, 'Use `attention --state qa` once other gates pass to mark the required approvals pending.')
     end
 
-    def qa_requested? = @labels.first.casecmp?(Attention::LABELS.fetch('qa'))
+    def qa_requested? = @labels.any? { |label| label.casecmp?(Attention::QA_LABEL) }
 
     # One label names the decision the PR waits on.
     def label_fact(checks)

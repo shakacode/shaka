@@ -72,11 +72,14 @@ module Shaka
       @review_evidence.final_check(head)
       # Under Auto no person looked at the findings, so open ones stop it however late they were published.
       MergeWaitReview.new(@github).refuse_open_findings! if @auto
-      # Base failures let Auto accept UNSTABLE, which no longer shows a check that failed since the
-      # first read, and the label lookup takes time, so in either case every check is read again last.
-      verify_gate if @auto && (@base_failures || @label_approval)
-      @required_labels&.verify!(current)
+      verify_submission_gates(current)
       @submission.call(current, head).merge({ 'merge_approval' => @approval }.compact)
+    end
+
+    # A check can change during label lookup, and UNSTABLE can hide an Auto failure.
+    def verify_submission_gates(pull)
+      @required_labels&.verify!(pull)
+      verify_gate if @required_labels || (@auto && (@base_failures || @label_approval))
     end
 
     # The walkthrough explains the change; the attestation records that a separate review ran.
@@ -109,13 +112,11 @@ module Shaka
       raise Error, 'PR must be open and not a draft; mark a draft ready for review with `gh pr ready` first' unless
         pull['state'] == 'OPEN' && pull['isDraft'] == false
 
-      verify_pull_fields(pull)
+      raise Error, 'GitHub PR identity is missing' unless nonempty_string?(pull['id'])
+      raise Error, 'GitHub PR base is missing' unless nonempty_string?(pull['baseRefName'])
     end
 
-    def verify_pull_fields(pull)
-      raise Error, 'GitHub PR identity is missing' unless pull['id'].is_a?(String) && !pull['id'].empty?
-      raise Error, 'GitHub PR base is missing' unless pull['baseRefName'].is_a?(String) && !pull['baseRefName'].empty?
-    end
+    def nonempty_string?(value) = value.is_a?(String) && !value.empty?
 
     def verify_submission_mode(pull)
       queue_enabled = pull['isMergeQueueEnabled']
@@ -136,9 +137,7 @@ module Shaka
     end
 
     def verify_queue_entry_absence(pull)
-      return if pull.key?('mergeQueueEntry') && pull['mergeQueueEntry'].nil?
-
-      raise Error, 'Merge queue state is inconsistent'
+      raise Error, 'Merge queue state is inconsistent' unless pull.fetch('mergeQueueEntry', false).nil?
     end
 
     def verify_native_state(pull)

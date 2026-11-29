@@ -70,15 +70,26 @@ class CliMergeLabelApprovalTest < Minitest::Test
     end
   end
 
+  def test_a_seam_required_check_can_fail_during_qa_verification
+    labels = 'merge-approved,qa-approved'
+    labeled('maint', 'write', required: true, labels:, late_check: true) do |_, err, status, mutation|
+      refute_predicate status, :success?
+      assert_match(/seam/, err)
+      refute_path_exists mutation
+    end
+  end
+
   private
 
   # A trusted Ask repository whose PR carries merge-approved, added by labeler with permission.
-  def labeled(labeler, permission, labels: 'merge-approved', required: false)
+  def labeled(labeler, permission, labels: 'merge-approved', required: false, late_check: false)
     policy = merge_policy.merge('preference' => 'ask', 'auto_merge_max_risk' => 'low')
     policy['required_labels'] = ['qa-approved'] if required
+    policy['required_checks'] = ['seam'] if late_check
     with_merge_repository(policy) do |root, ref, mutation|
       qa_github(root, prefix: LABEL_GH)
       env = label_env(labeler, permission, labels)
+      env['QA_LATE_FAILURE'] = File.join(root, 'seam-failed') if late_check
       yield(*run_merge(root, ref, mutation, '--auto', '--label-approval', env:), mutation)
     end
   end

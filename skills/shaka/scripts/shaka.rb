@@ -607,7 +607,7 @@ begin
                                   .call(qa_only: state == 'qa', head: options[:head])
              else
                # Leaving the merge wait means the PR changes; a checkpoint for an older head must not look ready.
-               labels = Shaka::Attention.new(github).call(state:)
+               labels = Shaka::Attention.new(github, manage_qa: !required_labels.nil?).call(state:)
                labels.merge('stale_checkpoint' => Shaka::PostImplementationStale.new(github).call)
              end
            when 'squash-message'

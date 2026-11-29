@@ -38,7 +38,7 @@ class HandoffTest < Minitest::Test
   end
 
   def test_a_session_something_will_wake_needs_no_label
-    result = handoff(labels: [], woken_by: 'background watcher')
+    result = handoff(labels: [], woken_by: 'background watcher', required_labels: ['qa-approved'])
 
     assert_empty result['owed']
     assert_includes result['status'], 'woken by background watcher'

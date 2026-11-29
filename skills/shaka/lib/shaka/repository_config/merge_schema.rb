@@ -68,12 +68,20 @@ module Shaka
 
         name_list!(required, "merge.#{REQUIRED_LABELS}", 'label names')
         padded_labels!(REQUIRED_LABELS)
-        forbidden = [MergeApprovalLabel::NAME, AutoMergedLabel::NAME, *Attention::LABELS.values,
-                     *@merge.fetch(HOLD_LABELS, MergeHold::DEFAULT)].map(&:downcase)
+        forbidden = reserved_labels
         conflict = required.find { |label| forbidden.include?(label.downcase) }
         return unless conflict
 
         raise Error, "merge.#{REQUIRED_LABELS} cannot require the hold or Shaka-managed label #{conflict.inspect}"
+      end
+
+      def reserved_labels
+        hold_names = @merge.fetch(HOLD_LABELS, MergeHold::DEFAULT).map(&:downcase)
+        if hold_names.include?(Attention::QA_LABEL)
+          raise Error, "merge.#{HOLD_LABELS} conflicts with the required-label status #{Attention::QA_LABEL}"
+        end
+
+        [MergeApprovalLabel::NAME, AutoMergedLabel::NAME, *Attention::LABELS.values, *hold_names]
       end
 
       # A GitHub label name never starts or ends with a space, so a padded entry could never match.

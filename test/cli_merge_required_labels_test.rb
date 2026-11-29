@@ -32,6 +32,11 @@ class CliMergeRequiredLabelsTest < Minitest::Test
     assert_qa_blocked(qa_env(event('qa-writer'), head: 'b' * 40))
   end
 
+  def test_unbounded_label_history_cannot_prove_approval
+    env = qa_env.merge('QA_PAGED_EVENT' => JSON.generate(event('qa-writer')))
+    assert_qa_blocked(env, message: /PR event list exceeds 10 pages/)
+  end
+
   def test_current_writer_approval_lets_an_ask_merge_proceed
     with_gate do |root, ref, mutation|
       _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(event('qa-writer')))
@@ -44,14 +49,10 @@ class CliMergeRequiredLabelsTest < Minitest::Test
   def test_ask_handoff_labels_the_qa_wait_and_then_the_merge_wait
     with_gate do |root, ref, _mutation|
       written = File.join(root, 'attention-label')
-      states = { 'awaiting-qa' => qa_env(labels: ''), 'awaiting-merge-approval' => qa_env(event('qa-writer')) }
-      states.each do |label, env|
-        output, error, status = attention(root, ref, 'merge', env.merge('ATTENTION_LABEL' => written))
-
-        assert_predicate status, :success?, error
-        assert_equal [label], JSON.parse(output).fetch('labels')
-        assert_includes File.read(written), label
-      end
+      assert_attention(root, ref, written, 'awaiting-qa', qa_env(labels: ''))
+      env = qa_env(event('qa-writer'), labels: 'qa-approved,awaiting-qa')
+      assert_attention(root, ref, written, 'awaiting-merge-approval', env)
+      assert_equal 'awaiting-qa', File.read("#{written}-deleted")
     end
   end
 
@@ -68,6 +69,14 @@ class CliMergeRequiredLabelsTest < Minitest::Test
 
   private
 
+  def assert_attention(root, ref, written, label, env)
+    output, error, status = attention(root, ref, 'merge', env.merge('ATTENTION_LABEL' => written))
+
+    assert_predicate status, :success?, error
+    assert_equal [label], JSON.parse(output).fetch('labels')
+    assert_includes File.read(written), label
+  end
+
   def attention(root, ref, state, env)
     run_command('attention', 'owner/repo', '1', '--state', state, '--root', root, '--ref', ref, '--head', HEAD,
                 root:, env:)
@@ -80,12 +89,12 @@ class CliMergeRequiredLabelsTest < Minitest::Test
     end
   end
 
-  def assert_qa_blocked(env)
+  def assert_qa_blocked(env, message: /qa-approved/i)
     with_gate do |root, ref, mutation|
       _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
 
       refute_predicate status, :success?
-      assert_match(/qa-approved/i, error)
+      assert_match(message, error)
       refute_path_exists mutation
     end
   end

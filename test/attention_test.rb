@@ -78,8 +78,8 @@ class AttentionTest < Minitest::Test
   end
 
   def test_none_clears_both_labels_even_after_the_pr_closes
-    result = call('none', labels_response('awaiting-answer', 'awaiting-merge-approval', 'bug'),
-                  labels_response('awaiting-merge-approval', 'bug'), labels_response('bug'))
+    result = call('none', labels_response('awaiting-answer', 'awaiting-merge-approval', 'awaiting-qa'),
+                  labels_response('awaiting-merge-approval', 'awaiting-qa'), labels_response('awaiting-qa'))
 
     assert_equal({ 'state' => 'none', 'labels' => [] }, result)
     assert_equal(%w[GET DELETE DELETE], requests.map { |request| request[1] })
