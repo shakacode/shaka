@@ -55,8 +55,8 @@ reorder, revisit, skip, change depth, or end the tour. Update the coverage map
 as concepts are covered or skipped, including gaps a question reveals.
 
 Before answering a follow-up, advancing, or closing, refresh the PR's head and comparison base. If either
-changed, say which explanation is stale, inspect the new diff, and update the
-agenda and affected coverage before continuing.
+changed, say which explanation is stale, inspect the new diff, update the
+agenda and affected coverage, and confirm any numbered jump whose target changed before continuing.
 
 After the final concept, summarize the end-to-end behavior, remaining risks,
 evidence gaps, and any skipped concepts. State coverage honestly when the user
