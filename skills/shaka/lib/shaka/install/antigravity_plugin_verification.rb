@@ -19,14 +19,10 @@ module Shaka
       REQUIRED_DIRS = %w[skills skills/shaka skills/shaka/config skills/shaka/scripts skills/shaka/lib
                          skills/shaka/lib/shaka].freeze
       REQUIRED_FILES = %w[plugin.json hooks.json skills/shaka/SKILL.md skills/shaka/scripts/shaka
-                          skills/shaka/scripts/shaka.rb skills/shaka/config/defaults.yml
-                          skills/shaka/config/opening-prompt.md skills/shaka/config/workflow.yml].freeze
+                          skills/shaka/scripts/shaka.rb skills/shaka/lib/shaka/ruby_requirement.rb
+                          skills/shaka/config/defaults.yml skills/shaka/config/opening-prompt.md
+                          skills/shaka/config/workflow.yml].freeze
       SAFE_TREES = %w[skills/shaka/config skills/shaka/scripts skills/shaka/lib].freeze
-      EXPECTED_HOOKS = {
-        AntigravityPlugin::HOOK_GROUP => {
-          'SessionStart' => [{ 'type' => 'command', 'command' => AntigravityPlugin::HOOK_COMMAND }]
-        }
-      }.freeze
 
       def self.verify!(root, home: Dir.home) = new(root, home:).verify!
       def self.summary(home: Dir.home) = AntigravityPluginInspection.summary(home:)
@@ -39,10 +35,11 @@ module Shaka
       def verify!
         verify_location!
         verify_safe_directory_typed!(@root)
+        AntigravityPluginInspection.verify_no_install_records!(@root)
         verify_required_entries!
         verify_tree_safety!
         manifest = AntigravityPlugin.read_manifest(@root)
-        verify_hooks!
+        AntigravityPluginInspection.verify_hooks!(@root)
         verify_config!(manifest)
         manifest
       end
@@ -118,15 +115,6 @@ module Shaka
         raise e.is_a?(DirectorySafety::Unsafe) ? e : UnsafeEntry.new(e.message)
       end
 
-      def verify_hooks!
-        data = JSON.parse(File.read(File.join(@root, 'hooks.json'), encoding: 'UTF-8'))
-        return if data == EXPECTED_HOOKS
-
-        raise ArgumentError, "hooks.json must define only #{AntigravityPlugin::HOOK_GROUP}.SessionStart command"
-      rescue JSON::ParserError => e
-        raise ArgumentError, "hooks.json is not valid JSON: #{e.message.lines.first.to_s.strip}"
-      end
-
       def verify_config!(manifest)
         state = AntigravityPlugin.config_state(home: @home, manifest:)
         raise ArgumentError, state['error'] if state['error']
@@ -135,7 +123,33 @@ module Shaka
 
     # Summarizes an Antigravity plugin's offline status for install --status without raising.
     module AntigravityPluginInspection
+      FORBIDDEN_INSTALL_RECORDS = %w[.git/shaka-install.json .git/shaka-ruby .shaka-install.json].freeze
+      EXPECTED_HOOKS = {
+        AntigravityPlugin::HOOK_GROUP => {
+          'SessionStart' => [{ 'type' => 'command', 'command' => AntigravityPlugin::HOOK_COMMAND }]
+        }
+      }.freeze
+
       module_function
+
+      def verify_no_install_records!(root)
+        FORBIDDEN_INSTALL_RECORDS.each do |rel|
+          full = File.join(root, rel)
+          next unless File.exist?(full) || File.symlink?(full)
+
+          raise ArgumentError, "Antigravity plugin contains a copied checkout record (#{rel}); " \
+                               'install from a Git repository URL or clean checkout instead of an installed checkout'
+        end
+      end
+
+      def verify_hooks!(root)
+        data = JSON.parse(File.read(File.join(root, 'hooks.json'), encoding: 'UTF-8'))
+        return if data == EXPECTED_HOOKS
+
+        raise ArgumentError, "hooks.json must define only #{AntigravityPlugin::HOOK_GROUP}.SessionStart command"
+      rescue JSON::ParserError => e
+        raise ArgumentError, "hooks.json is not valid JSON: #{e.message.lines.first.to_s.strip}"
+      end
 
       def summary(home: Dir.home)
         return unless AntigravityPlugin.present?(home:)

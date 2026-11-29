@@ -76,13 +76,17 @@ does not load Shaka twice:
   between `bin/install` and the plugin never double-fires startup reminders.
 - **Switching methods:** To move from the native plugin to `bin/install`, run
   `agy plugin disable shaka` (or `agy plugin uninstall shaka`). To move from
-  `bin/install` to the native plugin on an Antigravity-only machine, first drop
-  the `~/.gemini/config/hooks.json` reminder with
-  `bin/install --agent antigravity --no-session-hook` while the checkout is
-  still linked, then remove the `~/.agents/skills/shaka` link and move aside or
-  remove the old `~/.local/share/shaka/source` checkout once active chats
-  finish. Codex also reads `~/.agents/skills/shaka`, so keep the shared
-  `bin/install` checkout instead if you still use Codex.
+  `bin/install` to the native plugin on an Antigravity-only machine, run
+  `shaka install --status` first to see the checkout directory and every linked
+  skill (including any `--with-antigravity-towers` links such as
+  `mct-antigravity` and `rct-antigravity`). Drop the `~/.gemini/config/hooks.json`
+  reminder with `bin/install --agent antigravity --no-session-hook` while the
+  checkout is still linked, remove every Shaka and tower skill link listed in
+  that inventory, and move aside or remove the old checkout directory once
+  active chats finish. Install the plugin from the GitHub URL (or a clean Git
+  checkout, not an installed Shaka checkout). Codex also reads
+  `~/.agents/skills/shaka`, so keep the shared `bin/install` checkout instead
+  if you still use Codex.
 
 Shaka has no Antigravity launcher; in the desktop app, Shaka can rename the
 current chat automatically and ships optional [control-tower](control-towers.md)

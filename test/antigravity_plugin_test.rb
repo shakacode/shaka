@@ -40,6 +40,7 @@ module AntigravityPluginTestSupport
       'hooks.json' => File.read(File.join(REPO_ROOT, 'hooks.json')),
       'skills/shaka/SKILL.md' => "# Shaka\n", 'skills/shaka/scripts/shaka' => "#!/bin/sh\n",
       'skills/shaka/scripts/shaka.rb' => "# frozen_string_literal: true\n",
+      'skills/shaka/lib/shaka/ruby_requirement.rb' => "# frozen_string_literal: true\n",
       'skills/shaka/config/defaults.yml' => "{}\n", 'skills/shaka/config/opening-prompt.md' => "ok\n",
       'skills/shaka/config/workflow.yml' => "{}\n" }
   end
@@ -94,12 +95,24 @@ module AntigravityPluginTestSupport
   end
 
   def assert_unreadable_runtime_subtree_fails(plugin, home)
-    subtree = File.join(plugin, 'skills/shaka/lib/shaka')
+    subtree = File.join(plugin, 'skills/shaka/lib/shaka/install')
+    FileUtils.mkdir_p(subtree)
     File.chmod(0o000, subtree)
     assert_raises(Errno::EACCES) { Shaka::Install::AntigravityPluginVerification.verify!(plugin, home:) }
     assert_equal 'B12', Shaka::Install::Status.new(source: plugin, home:).call['state']
   ensure
     File.chmod(0o755, subtree) if subtree && File.exist?(subtree)
+  end
+
+  def move_registered_checkout_under_plugins
+    checkout = File.join(@home, '.local/share/shaka/source')
+    assert_predicate install_default_checkout('claude')[1], :success?
+    legacy = File.join(@home, '.gemini/config/plugins/shaka')
+    FileUtils.rm_rf(legacy)
+    File.rename(checkout, legacy)
+    record = File.join(legacy, '.git/shaka-install.json')
+    File.write(record, JSON.generate(JSON.parse(File.read(record)).merge('directory' => File.realpath(legacy))))
+    legacy
   end
 end
 
@@ -140,24 +153,24 @@ class AntigravityPluginManifestTest < Minitest::Test
     end
   end
 
-  # Runs with SHAKA_RUBY unset and an executable marker in copied .git/shaka-ruby to prove the launcher ignores it.
-  def test_launcher_ignores_copied_git_ruby_without_shaka_ruby_env
+  # Runs with SHAKA_RUBY unset on a clean bundle and verifies copied/partial checkout records fail verification.
+  def test_clean_plugin_uses_path_ruby_and_rejects_copied_install_records
     with_temp_home do |home|
       plugin = copy_real_plugin(home)
-      marker = seed_copied_git_records(plugin, home)
       out, status = run_plugin_helper(home, plugin, 'install', '--verify', shaka_ruby: nil)
       assert_predicate status, :success?, out
-      refute_path_exists marker
       assert_equal 'A10', Shaka::Install::Status.new(source: REPO_ROOT, home:).call['state']
       out, status = run_plugin_helper(home, plugin, 'install', '--update', shaka_ruby: nil)
       assert_equal [false, true], [status.success?, out.include?('agy plugin update shaka')]
+      assert_copied_checkout_records_rejected(plugin, home)
     end
   end
 
-  def test_missing_required_packaged_config_fails_verify_and_status
+  def test_missing_required_packaged_files_fail_verify_and_status
     with_temp_home do |home|
       plugin = copy_real_plugin(home)
       assert_missing_file_fails(plugin, home, 'skills/shaka/config/defaults.yml', 'defaults.yml')
+      assert_missing_file_fails(plugin, home, 'skills/shaka/lib/shaka/ruby_requirement.rb', 'ruby_requirement.rb')
     end
   end
 
@@ -176,16 +189,16 @@ class AntigravityPluginManifestTest < Minitest::Test
     File.write(full, backup) if backup
   end
 
-  def seed_copied_git_records(plugin, home)
-    marker = File.join(home, 'copied-ruby-ran')
-    fake_ruby = File.join(home, 'fake-copied-ruby')
-    File.write(fake_ruby, "#!/bin/sh\ntouch '#{marker}'\nexit 88\n")
-    File.chmod(0o755, fake_ruby)
+  def assert_copied_checkout_records_rejected(plugin, home)
     FileUtils.mkdir_p(File.join(plugin, '.git'))
-    # Directory-only record must not misclassify a native plugin as a legacy checkout.
-    File.write(File.join(plugin, '.git/shaka-install.json'), JSON.generate('directory' => File.realpath(plugin)))
-    File.write(File.join(plugin, '.git/shaka-ruby'), "#{fake_ruby}\n")
-    marker
+    record = File.join(plugin, '.git/shaka-install.json')
+    [{ 'directory' => File.realpath(plugin) },
+     { 'schema_version' => 1, 'directory' => File.realpath(plugin), 'targets' => [] }].each do |payload|
+      File.write(record, JSON.generate(payload))
+      err = assert_raises(ArgumentError) { Shaka::Install::AntigravityPluginVerification.verify!(plugin, home:) }
+      assert_includes err.message, 'copied checkout record'
+      assert_equal 'B12', Shaka::Install::Status.new(source: REPO_ROOT, home:).call['state']
+    end
   end
 end
 
@@ -348,12 +361,15 @@ class AntigravityPluginCoexistenceTest < Minitest::Test
   end
 
   def assert_missing_manifest_unknown_enablement(plugin)
-    File.unlink(File.join(@home, '.gemini/config/config.json'))
     File.unlink(File.join(plugin, 'plugin.json'))
-    damaged = status_report(File.join(@home, '.local/share/shaka/source'))
-    assert_equal 'B12', damaged['state']
-    assert_includes Shaka::Install::StatusText.render(damaged), 'enablement unknown'
-    refute_includes Shaka::Install::AntigravityPlugin.coexistence_note(home: @home), 'loads Shaka twice'
+    [nil, '{"plugins":{"shaka":{"enabled":true}}}'].each do |cfg|
+      path = File.join(@home, '.gemini/config/config.json')
+      cfg ? File.write(path, cfg) : FileUtils.rm_f(path)
+      damaged = status_report(File.join(@home, '.local/share/shaka/source'))
+      assert_equal 'B12', damaged['state']
+      assert_includes Shaka::Install::StatusText.render(damaged), 'enablement unknown'
+      refute_includes Shaka::Install::AntigravityPlugin.coexistence_note(home: @home), 'loads Shaka twice'
+    end
   end
 
   def test_duplicate_in_antigravity_skills_dir_and_legacy_checkout_under_plugins
@@ -376,17 +392,6 @@ class AntigravityPluginCoexistenceTest < Minitest::Test
     post = status_report(File.join(@home, '.local/share/shaka/source'))
     assert_equal 'ok', post['severity']
     assert_nil post.dig('inventory', 'antigravity_plugin')
-  end
-
-  def move_registered_checkout_under_plugins
-    checkout = File.join(@home, '.local/share/shaka/source')
-    assert_predicate install_default_checkout('claude')[1], :success?
-    legacy = File.join(@home, '.gemini/config/plugins/shaka')
-    FileUtils.rm_rf(legacy)
-    File.rename(checkout, legacy)
-    record = File.join(legacy, '.git/shaka-install.json')
-    File.write(record, JSON.generate(JSON.parse(File.read(record)).merge('directory' => File.realpath(legacy))))
-    legacy
   end
 
   def companion_status = Shaka::Doctor::CompanionSkills.new(home: @home).call[:status]

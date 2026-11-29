@@ -15,16 +15,16 @@ module Shaka
 
       def state(home:, manifest: nil)
         override = config_override(home:)
+        manifest ||= safe_manifest(AntigravityPlugin.path(home:))
+        return result(nil) unless manifest
         return result(override, override ? nil : 'config') unless override.nil?
 
-        manifest_state(manifest || safe_manifest(AntigravityPlugin.path(home:)))
+        manifest_state(manifest)
       rescue JSON::ParserError, SystemCallError, ArgumentError => e
         result(nil, nil, "Antigravity plugin config could not be read: #{e.message.lines.first.to_s.strip}")
       end
 
       def manifest_state(manifest)
-        return result(nil) unless manifest
-
         disabled = manifest['disabled'] == true
         result(!disabled, disabled ? 'manifest' : nil)
       end
@@ -143,7 +143,8 @@ module Shaka
 
       def legacy_record_paths(target)
         git_dir = File.join(target, '.git')
-        [File.join(git_dir, Locations::RECORD), *Dir.glob(File.join(git_dir, "#{Locations::RETIRED}*.json"))]
+        retired = Dir.children(git_dir).select { |n| n.start_with?(Locations::RETIRED) && n.end_with?('.json') }.sort
+        ([Locations::RECORD] + retired).map { |name| File.join(git_dir, name) }
       end
 
       def checkout_record_for?(record_path, real_target)
