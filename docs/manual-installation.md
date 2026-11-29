@@ -129,12 +129,11 @@ If no suitable stable release is available, ask the agent to explain the officia
 installation options before choosing one. A release stays at its recorded commit.
 The installer can keep the earlier version available while it moves the skill links.
 
-After a compatibility check, switch with the verified checkout you checked
-(replace `1.0.0`, `DIR`, and `SHA` with the version, absolute path, and recorded
-commit from that preview):
+After a compatibility check, switch to that tested release and commit
+(replace `1.0.0` and `SHA` with the version and commit from your preview):
 
 ```text
-Install Shaka 1.0.0 from the verified checkout DIR at commit SHA using the official Shaka 1.0.0 release procedure, keep my current version available for rollback, and verify this project's settings with the new installation
+Switch my Shaka installation to release 1.0.0 at commit SHA using the official Shaka 1.0.0 release procedure, verify this project's settings before and after switching, and keep my current version available for rollback
 ```
 
 ## Verify and update

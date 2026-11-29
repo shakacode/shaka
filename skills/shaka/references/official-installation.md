@@ -11,11 +11,8 @@ and ignores project Ruby and Bundler settings. Never edit the dedicated checkout
 
 Route the request before cloning:
 
-- **Verified release checkout** (such as the verified-checkout switch prompt): follow
-  [Install a published release](#install-a-published-release), skipping its clone recipe
-  and running its take-over steps directly.
-- **Named release version**: follow
-  [Install a published release](#install-a-published-release) for that version.
+- **Named release version** (including a switch prompt with an expected commit `SHA`):
+  follow [Install a published release](#install-a-published-release) for that version.
 - **Named branch or unconditional source install** (where source is not merely a
   fallback if no release exists): follow the source clone below.
 - **Otherwise** (including prompts that allow source only as a fallback): check official
@@ -131,7 +128,9 @@ another POSIX shell) with the Windows `git clone` line-ending flags from
 
 Confirm `git -C DIR branch --show-current` prints nothing and
 `git -C DIR for-each-ref --format='%(refname)' refs/heads/` is empty (do not use
-`git branch --list`, which can print a detached-HEAD line). Inspect the
+`git branch --list`, which can print a detached-HEAD line). If the request names
+an expected commit `SHA` (for example, from a prior preview), confirm
+`git -C DIR rev-parse HEAD` equals `SHA` and stop if it differs. Inspect the
 checked-out files before running any script in `DIR`.
 
 On native Windows (PowerShell or cmd), start whichever `bin/install` command
@@ -143,9 +142,9 @@ absolute path to Ruby 3.4 or later.
   `--skills-dir SKILLS_DIR` for a custom skills directory).
 - **Switching from an existing installation:** follow
   [Before take-over](#before-take-over) and prepare a fresh `DIR` above (do not
-  reuse an earlier preview checkout). When switching as part of a repository
-  cutover or settings migration, first confirm the applicable team or individual
-  check under
+  reuse an earlier preview checkout). When switching inside a project that uses
+  Shaka (including any switch prompt, repository cutover, or settings
+  migration), first confirm the applicable team or individual check under
   [Preview a project against a target release](migration.md#preview-a-project-against-a-target-release)
   passes with `DIR`'s target helper. Then run
   `bin/install --take-over --directory DIR --release VERSION` (add
@@ -153,9 +152,9 @@ absolute path to Ruby 3.4 or later.
   `--repository URL` when the destination origin differs from the previous
   installation's recorded URL). Prefer the currently registered installer's
   `bin/install` when that checkout accepts `--release`; otherwise (typical pilot
-  cutover) run `DIR/bin/install` from that fresh checkout. During a cutover or
-  settings migration, re-run the applicable team or individual check with the
-  newly active installation before resuming any held work.
+  cutover) run `DIR/bin/install` from that fresh checkout. Inside a project that
+  uses Shaka, re-run that applicable team or individual check with the newly
+  active installation before resuming any held work.
 
 The installer selects `refs/tags/vVERSION`, checks the declared version, and records
 its commit in a detached checkout. `--branch` and `--release` are mutually exclusive.

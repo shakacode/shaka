@@ -26,7 +26,8 @@ installation switch below (still coordinate the pause below if any installation
 in use rejects the merged contract). For a release cutover, prepare a separate
 detached tag checkout using the clone, detach, and inspection steps under
 [Install a published release](official-installation.md#install-a-published-release)
-(stop before `bin/install`) while the previous installation stays active. Use
+(stop before `bin/install`) while the previous installation stays active, and
+report its `HEAD` commit so the user can pin it at switch time. Use
 the absolute path to that checkout's
 `skills/shaka/scripts/shaka` and set `SHAKA_RUBY` to the absolute path to Ruby
 3.4 or later for each POSIX-launcher invocation. On native Windows, invoke
@@ -130,9 +131,12 @@ Standard `steps_besides_merging` rows (used once per settings PR):
 
 Merge the PR only after the target settings, tracked wrappers, affected local
 checks, and any required pause above complete. After merge, run that `after merge`
-recovery check for `NEW_DEFAULT_SHA` in a clean checkout with no selected
-preview. During a release cutover, switch the active installation only after that
-check passes by preparing a fresh official checkout through
+recovery check for `NEW_DEFAULT_SHA`: for team settings, run `seam check` in a
+clean checkout with no selected preview; for individual-only setups, run
+`seam private check` in the local working copy holding those settings so
+untracked local settings remain intact. During a release cutover, switch the
+active installation only after that check passes by preparing a fresh official
+checkout through
 [Install a published release](official-installation.md#install-a-published-release)
 (remove any temporary preview checkout once no longer needed).
 After any installation switch (or after merge when no switch applies), confirm
