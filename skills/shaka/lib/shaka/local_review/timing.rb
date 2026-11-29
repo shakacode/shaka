@@ -8,7 +8,9 @@ module Shaka
     def run(setup_error: nil)
       @attempted = false
       @validated_timeout_seconds = nil
-      result, timing = CallLog.measure { with_requested_model(setup_error ? setup_failure(setup_error) : outcome) }
+      result, timing = CallLog.measure(**@options.fetch(:setup_timing, {})) do
+        with_requested_model(setup_error ? setup_failure(setup_error) : outcome)
+      end
       timing['timeout_seconds'] = @validated_timeout_seconds if @validated_timeout_seconds
       retain_attempt(keep_round(result.merge(timing)))
     ensure

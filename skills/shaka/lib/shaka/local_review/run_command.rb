@@ -34,6 +34,7 @@ module Shaka
     # Shared settings and evidence readers also launch Git and inherit the CLI's working directory.
     def dispatch_windows_run
       environment = ENV.slice(*WINDOWS_PATH_ENV)
+      @options[:setup_timing] = { started_at: Time.now.utc, started: Stopwatch.start }
       root = prepare_windows_paths
       LocalReviewDirectory.with_temporary(root) { |directory| dispatch_from(directory) }
     rescue Shaka::Error, SystemCallError, ArgumentError => e

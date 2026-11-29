@@ -136,7 +136,8 @@ class WindowsReviewGitDirectoryTest < Minitest::Test
   end
 end
 
-class WindowsReviewSettingsDirectoryTest < Minitest::Test
+# A real, benign Git checkout for Windows command tests, including when run on POSIX.
+module WindowsReviewCheckout
   def setup
     @windows = Shaka::LocalReviewProcess.windows
     Shaka::LocalReviewProcess.windows = true
@@ -146,30 +147,100 @@ class WindowsReviewSettingsDirectoryTest < Minitest::Test
     Shaka::LocalReviewProcess.windows = @windows
   end
 
-  def test_review_launched_from_checkout_keeps_settings_git_probes_outside
-    with_review_checkout do |root, head|
-      calls = probes_from_checkout(root, review_command(head, '--criteria-ref'))
-      assert_neutral_probe(calls, root, '--absolute-git-dir')
+  private
+
+  def with_review_checkout
+    Dir.mktmpdir('candidate checkout ') do |directory|
+      root = File.realpath(directory)
+      yield root, create_review_checkout(root)
     end
   end
 
-  def test_settings_bound_review_starts_evidence_git_outside_the_checkout
-    with_review_checkout do |root, head|
-      calls = probes_from_checkout(root, review_command(head, '--settings-ref') + %w[--repository test/candidate])
-      assert_neutral_probe(calls, root, 'read-tree')
-    end
+  def create_review_checkout(root)
+    git(root, 'init', '--quiet')
+    git(root, '-c', 'user.name=Review Fixture', '-c', 'user.email=review@example.test',
+        'commit', '--quiet', '--allow-empty', '-m', 'Base')
+    git(root, 'rev-parse', 'HEAD').strip
   end
+
+  def git(root, *)
+    output, error, status = Open3.capture3(TEST_GIT, '-C', root, *)
+    assert_predicate status, :success?, error
+    output
+  end
+end
+
+class WindowsReviewLifecycleTest < Minitest::Test
+  include WindowsReviewCheckout
 
   def test_early_setup_failure_keeps_requested_settings_and_home_relative_attempt_log
     with_review_checkout do |root, head|
       Dir.mktmpdir('review home ') do |home|
-        result = rejected_review(root, head, home)
-        assert_setup_attempt(result, File.realpath(home))
+        with_slow_preflight do
+          result = rejected_review(root, head, home)
+          assert_setup_attempt(result, File.realpath(home))
+        end
+      end
+    end
+  end
+
+  def test_completed_review_keeps_relative_paths_and_restores_the_invocation_environment
+    with_review_checkout do |root, head|
+      Dir.mktmpdir('review inputs ') do |inputs|
+        File.write(File.join(inputs, 'goal.md'), 'Benign review goal')
+        relative = "../#{File.basename(inputs)}"
+        command = completed_review_command(head, relative)
+        result = completed_review(root, command)
+        assert_equal 'completed', result.fetch('status')
+        assert_equal File.join(File.realpath(inputs), 'ledger.json.attempts.jsonl'), result.fetch('attempt_log')
       end
     end
   end
 
   private
+
+  def with_slow_preflight
+    original = Shaka::LocalReviewDirectory.method(:tempdir!)
+    Shaka::LocalReviewDirectory.define_singleton_method(:tempdir!) do |root|
+      sleep 0.15
+      original.call(root)
+    end
+    yield
+  ensure
+    Shaka::LocalReviewDirectory.define_singleton_method(:tempdir!, original)
+  end
+
+  def completed_review_command(head, relative)
+    %W[run --root . --base #{head} --head #{head} --criteria-ref #{head} --reviewer openai/codex
+       --description-file #{relative}/goal.md --ledger #{relative}/ledger.json]
+  end
+
+  def completed_review(root, command)
+    path_keys = %w[PATH TMPDIR CODEX_HOME]
+    environment = ENV.slice(*path_keys)
+    with_reviewer_stand_in do
+      Dir.chdir(root) do
+        output, = capture_io { assert_equal 0, Shaka::LocalReview.run(command) }
+        assert_equal root, File.realpath(Dir.pwd)
+        assert_equal environment, ENV.slice(*path_keys)
+        JSON.parse(output)
+      end
+    end
+  end
+
+  def with_reviewer_stand_in
+    original = Shaka::LocalReviewCli.instance_method(:run)
+    Shaka::LocalReviewCli.define_method(:run) do |prompt|
+      raise 'Relative review description was lost' unless prompt.include?('Benign review goal')
+
+      effort = @options.fetch(:effort, 'UNKNOWN')
+      File.write(@report, "REVIEWED #{@options.fetch(:head)} BY openai/codex EFFORT #{effort} FINDINGS 0\n")
+      nil
+    end
+    yield
+  ensure
+    Shaka::LocalReviewCli.define_method(:run, original)
+  end
 
   def rejected_review(root, head, home)
     environment = ENV.slice('HOME', 'TMPDIR')
@@ -189,16 +260,29 @@ class WindowsReviewSettingsDirectoryTest < Minitest::Test
     assert_equal File.join(home, 'ledger.json.attempts.jsonl'), result.fetch('attempt_log')
     attempt = JSON.parse(File.read(result.fetch('attempt_log')))
     assert_equal %w[gpt-6.2-sol medium], attempt.values_at('requested_model', 'requested_effort')
-    assert_kind_of Integer, attempt.fetch('duration_ms')
+    assert_operator attempt.fetch('duration_ms'), :>=, 150
     refute attempt.fetch('attempted')
   end
+end
 
-  def with_review_checkout
-    Dir.mktmpdir('candidate checkout ') do |directory|
-      root = File.realpath(directory)
-      yield root, create_review_checkout(root)
+class WindowsReviewSettingsDirectoryTest < Minitest::Test
+  include WindowsReviewCheckout
+
+  def test_review_launched_from_checkout_keeps_settings_git_probes_outside
+    with_review_checkout do |root, head|
+      calls = probes_from_checkout(root, review_command(head, '--criteria-ref'))
+      assert_neutral_probe(calls, root, '--absolute-git-dir')
     end
   end
+
+  def test_settings_bound_review_starts_evidence_git_outside_the_checkout
+    with_review_checkout do |root, head|
+      calls = probes_from_checkout(root, review_command(head, '--settings-ref') + %w[--repository test/candidate])
+      assert_neutral_probe(calls, root, 'read-tree')
+    end
+  end
+
+  private
 
   def assert_neutral_probe(calls, root, option)
     probes = calls.select { |_location, arguments| arguments.first(2) == ['-C', root] }
@@ -207,19 +291,6 @@ class WindowsReviewSettingsDirectoryTest < Minitest::Test
       refute Shaka::LocalReviewExecutable.candidate_owned?(probe.first, root, windows: true),
              'expected Git probe to start outside the checkout'
     end
-  end
-
-  def create_review_checkout(root)
-    git(root, 'init', '--quiet')
-    git(root, '-c', 'user.name=Review Fixture', '-c', 'user.email=review@example.test',
-        'commit', '--quiet', '--allow-empty', '-m', 'Base')
-    git(root, 'rev-parse', 'HEAD').strip
-  end
-
-  def git(root, *)
-    output, error, status = Open3.capture3(TEST_GIT, '-C', root, *)
-    assert_predicate status, :success?, error
-    output
   end
 
   def review_command(head, reference)
