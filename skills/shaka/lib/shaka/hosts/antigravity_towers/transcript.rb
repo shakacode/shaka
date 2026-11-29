@@ -92,7 +92,7 @@ module Shaka
 
       def record_full_entry(index, entry)
         step = entry['step_index']
-        return index[step] = :ambiguous if malformed_content?(entry)
+        return index[step] = :ambiguous if malformed_content?(entry) || truncated_content?(entry)
         return unless entry['content'].is_a?(String)
 
         prior = index[step]

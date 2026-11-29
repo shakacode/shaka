@@ -48,17 +48,21 @@ with `MCT setup error: ownership could not be verified` and report the reason.
 Unlike Claude Code, Antigravity's listing includes this conversation.
 
 Find every active conversation whose title ends in `MCT — Shaka` or whose `tags`
-include `shaka-mct`. Inspect each candidate with
-`<shaka-dir>/scripts/antigravity-towers transcript --id ID`, checking
-`exists: true` and `complete: true`. Only assistant messages (`PLANNER_RESPONSE`)
-prove a role took hold; a title or tag alone is a hint. If any other candidate's
-transcript is missing, incomplete, or unreadable, or this conversation's existing
-transcript is incomplete or unreadable (outside its first-turn `exists: false,
-complete: false` result when no prior assistant turn exists), stop with `MCT setup
-error: ownership could not be verified` and list the affected
-`conversation://<id>` link.
+include `shaka-mct`. Inspect `self_id` (always, even without hints) and each
+candidate with `<shaka-dir>/scripts/antigravity-towers transcript --id ID`,
+checking `exists: true` and `complete: true`. Only assistant messages
+(`PLANNER_RESPONSE`) prove a role took hold; a title or tag alone is a hint. If
+any other candidate's transcript is missing, incomplete, or unreadable, or this
+conversation's existing transcript is incomplete or unreadable (outside its
+first-turn `exists: false, complete: false` result when no prior assistant turn
+exists), stop with `MCT setup error: ownership could not be verified` and list the
+affected `conversation://<id>` link.
 
 Take the first branch that matches, in this order:
+
+- If this conversation's latest recorded setup is `tower setup recorded`, stop with
+  `MCT setup error: conversation is already a Repository Control Tower` and direct
+  the user to open a separate conversation for the Master Control Tower.
 
 - If more than one active conversation carries the `MCT — Shaka` suffix or
   `shaka-mct` tag (counting this one), stop with `MCT setup error: master control

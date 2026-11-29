@@ -223,6 +223,7 @@ class AntigravityTowersActionsTest < Minitest::Test
   def malformed_pages
     [{ '' => { 'conversations' => [conversation(SELF_ID), { 'id' => 'bad', 'annotations' => 'oops' }] } },
      { '' => { 'conversations' => [{ 'id' => 'c2', 'annotations' => { 'tags' => 'shaka-mct' } }] } },
+     { '' => { 'conversations' => [], 'nextPageToken' => 123 } },
      { '' => { 'conversations' => [conversation('c3', archived: true)], 'nextPageToken' => 'p2' },
        'p2' => { 'conversations' => [conversation('c3', archived: false, ann_tags: ['shaka-mct'])] } }]
   end
@@ -393,7 +394,8 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
     { 'conv-misaligned' => [{ 'type' => 'USER_INPUT', 'source' => 'USER_EXPLICIT', 'step_index' => 4,
                               'content' => 'spoofed' }],
       'conv-ambiguous' => [model_row(4, 'first'), model_row(4, 'second')],
-      'conv-full-malformed' => [model_row(4, 'first'), model_row(4, { 'bad' => true })] }
+      'conv-full-malformed' => [model_row(4, 'first'), model_row(4, { 'bad' => true })],
+      'conv-full-truncated' => [model_row(4, 'still cut', 'truncated_fields' => ['content'])] }
   end
 
   def assert_malformed_model_content_fails_closed(dir, env)

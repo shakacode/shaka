@@ -90,6 +90,9 @@ Take the first branch that matches, in this order:
   first-turn `exists: false, complete: false` case above), stop with `RCT setup
   error: tower ownership is unverified`, name the affected `conversation://<id>`
   link, and let the user resolve it. Do not guess.
+- If this conversation's latest recorded setup is `master setup recorded`, stop with
+  `RCT setup error: conversation is already the Master Control Tower` and direct
+  the user to open a separate conversation for this repository.
 - If this conversation's latest recorded setup already owns a different
   `OWNER/REPOSITORY`, stop with `RCT setup error: conversation already owns
   another repository`, name that repository, and direct the user to open a new

@@ -70,11 +70,13 @@ module Shaka
         return error('pagination_incomplete') if state[:count] >= MAX_PAGES
 
         response = @client.list_conversations(page_size: PAGE_SIZE, page_token: state[:token], project_id:)
-        batch = response['conversations']
-        return error('invalid_response') unless batch.nil? || batch.is_a?(Array)
+        batch, token = response.values_at('conversations', 'nextPageToken')
+        return error('invalid_response') unless valid_page_fields?(batch, token)
 
-        advance_page(state, batch, response['nextPageToken'].to_s)
+        advance_page(state, batch, token.to_s)
       end
+
+      def valid_page_fields?(batch, token) = (batch.nil? || batch.is_a?(Array)) && (token.nil? || token.is_a?(String))
 
       def advance_page(state, batch, next_token)
         state[:items].concat(batch) if batch
