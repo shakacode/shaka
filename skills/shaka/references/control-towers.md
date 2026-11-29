@@ -241,16 +241,21 @@ session, say so. Report a chip as started only after the host confirms it.
 Launch a tracked delivery conversation only after the user in this tower explicitly
 assigns or requests that task. Before creating a conversation:
 
-1. Recheck ownership: open PRs and remote branches with `<shaka-dir>/scripts/shaka
-   claim QUERY` (adding `--branch NAME` when the tracker supplies a branch name, or
-   using `--description SLUG` for a task without a work item), and active
-   Antigravity conversations with `<shaka-dir>/scripts/antigravity-towers list`.
-   If `claim` or `list` fails, `list` does not return `complete: true`, or `claim`
-   reports REST `unknownFields`, stop and report the unverified fields rather than
-   launching a conversation. If `claim` reports `collision: true` (including a
-   branch-only hit with no PR yet) or an active conversation already owns the
-   task, report the matching branch, PR, and `conversation://<id>` links and wait
-   for the user's decision instead of starting a second writer.
+1. Recheck ownership in the RCT's verified repository: open PRs and remote branches
+   with `<shaka-dir>/scripts/shaka claim QUERY --root ROOT` (using the verified Git
+   root, adding `--branch NAME` when the tracker supplies a branch name, or using
+   `--description SLUG` for a task without a work item), and active Antigravity
+   conversations with `<shaka-dir>/scripts/antigravity-towers list`. If `claim` or
+   `list` fails, `list` does not return `complete: true`, or `claim` reports REST
+   `unknownFields`, stop and report the unverified fields rather than launching a
+   conversation. If `claim` reports `collision: true` (including a branch-only hit
+   with no PR yet) or an active conversation already owns the task, report the
+   matching branch, PR, and `conversation://<id>` links and wait for the user's
+   decision instead of starting a second writer. When the user explicitly authorizes
+   taking over an existing open PR whose prior owner is gone, keep the `claim`
+   collision output as evidence and instruct the launched delivery conversation to
+   adopt that PR through Shaka's open-PR recovery procedure rather than treating
+   that same PR as a fresh collision.
 2. Write the standalone task prompt to a temporary file with a file tool (never
    shell-interpolating it): the `/shaka` invocation with the issue or PR URL (or
    the approved task description for a sentence-only task), verified checkout path,

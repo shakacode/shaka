@@ -353,12 +353,12 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
   def write_spoof_and_truncated_transcript(dir, id)
     compact = [{ 'type' => 'USER_INPUT', 'source' => 'USER_EXPLICIT', 'content' => 'tower setup recorded' },
                { 'type' => 'GENERIC', 'source' => 'MODEL', 'content' => 'tower setup recorded spoof' },
-               { 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 4,
-                 'created_at' => '2026-11-29T08:00:00Z', 'content' => 'trunc...',
-                 'truncated_fields' => ['content'] }]
-    full = [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 4,
-              'content' => 'tower setup recorded: shakacode/shaka' }]
-    write_transcript(dir, id, compact, full:)
+               model_row(4, 'trunc...', 'created_at' => '2026-11-29T08:00:00Z', 'truncated_fields' => ['content'])]
+    write_transcript(dir, id, compact, full: [model_row(4, 'tower setup recorded: shakacode/shaka')])
+  end
+
+  def model_row(step, content, extra = {})
+    { 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => step, 'content' => content }.merge(extra)
   end
 
   def write_transcript(app_data_dir, id, entries, full: nil)
@@ -377,39 +377,34 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
 
   def assert_missing_transcript_incomplete(env)
     status, parsed = run_cli(%w[transcript --id conv-missing], env:)
-    assert_equal 0, status
-    refute parsed['exists']
-    refute parsed['complete']
+    assert_equal [0, false, false], [status, parsed['exists'], parsed['complete']]
   end
 
   def assert_misaligned_full_transcript_fails_closed(dir, env)
-    compact = [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 4,
-                 'content' => 'trunc...', 'truncated_fields' => ['content'] }]
+    compact = [model_row(4, 'trunc...', 'truncated_fields' => ['content'])]
     misaligned_full_cases.each do |id, full|
       write_transcript(dir, id, compact, full:)
       status, parsed = run_cli(['transcript', '--id', id], env:)
-      assert_equal 0, status
-      refute parsed['complete'], id
-      assert_empty parsed['messages'], id
+      assert_equal [0, false, []], [status, parsed['complete'], parsed['messages']], id
     end
   end
 
   def misaligned_full_cases
     { 'conv-misaligned' => [{ 'type' => 'USER_INPUT', 'source' => 'USER_EXPLICIT', 'step_index' => 4,
                               'content' => 'spoofed' }],
-      'conv-ambiguous' => [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 4,
-                             'content' => 'first' },
-                           { 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 4,
-                             'content' => 'second' }] }
+      'conv-ambiguous' => [model_row(4, 'first'), model_row(4, 'second')],
+      'conv-full-malformed' => [model_row(4, 'first'), model_row(4, { 'bad' => true })] }
   end
 
   def assert_malformed_model_content_fails_closed(dir, env)
-    write_transcript(dir, 'conv-malformed', [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL',
-                                               'step_index' => 1, 'content' => { 'unexpected' => true } }])
-    status, parsed = run_cli(%w[transcript --id conv-malformed], env:)
-    assert_equal 0, status
-    refute parsed['complete']
-    assert_empty parsed['messages']
+    write_transcript(dir, 'conv-malformed', [model_row(1, { 'unexpected' => true })])
+    logs = File.join(dir, 'brain', 'conv-bad-utf8', '.system_generated/logs')
+    FileUtils.mkdir_p(logs)
+    File.binwrite(File.join(logs, 'transcript.jsonl'), "{\"type\":\"PLANNER_RESPONSE\",\"content\":\"\xFF\"}\n".b)
+    %w[conv-malformed conv-bad-utf8].each do |id|
+      status, parsed = run_cli(['transcript', '--id', id], env:)
+      assert_equal [0, false, 1, []], [status, parsed['complete'], parsed['unreadable_lines'], parsed['messages']], id
+    end
   end
 
   def assert_symlink_escape_rejected(dir, env)

@@ -15,9 +15,8 @@ module Shaka
       def initialize(app_data_dir:) = (@app_data_dir = app_data_dir)
 
       def self.from_env(environment)
-        configured = environment['ANTIGRAVITY_APP_DATA_DIR'].to_s.strip
-        dir = configured.empty? ? File.join(environment['HOME'] || Dir.home, '.gemini/antigravity') : configured
-        new(app_data_dir: dir)
+        dir = environment['ANTIGRAVITY_APP_DATA_DIR'].to_s.strip
+        new(app_data_dir: dir.empty? ? File.join(environment['HOME'] || Dir.home, '.gemini/antigravity') : dir)
       end
 
       def read(conversation_id)
@@ -27,7 +26,7 @@ module Shaka
         return missing_result(conversation_id) unless compact_path
 
         extract(conversation_id, compact_path, safe_log_path(conversation_id, FULL))
-      rescue SystemCallError, IOError
+      rescue SystemCallError, IOError, EncodingError
         { 'status' => 'error', 'reason' => 'transcript_unreadable' }
       end
 
@@ -47,14 +46,16 @@ module Shaka
       end
 
       def process_line(line, full_path, state)
-        return if line.strip.empty?
-
         entry = parse_line(line)
-        return mark_unreadable(state) unless entry
+        return if entry == :blank
+        return mark_unreadable(state) unless entry.is_a?(Hash)
         return unless model_planner_row?(entry)
         return mark_unreadable(state) if malformed_content?(entry)
 
-        content = resolve_content(entry, full_path, state)
+        append_message(entry, resolve_content(entry, full_path, state), state)
+      end
+
+      def append_message(entry, content, state)
         return unless content.is_a?(String) && !content.empty?
 
         state[:messages] << { 'step_index' => entry['step_index'], 'created_at' => entry['created_at'],
@@ -63,50 +64,49 @@ module Shaka
 
       def model_planner_row?(entry) = entry['type'] == 'PLANNER_RESPONSE' && entry['source'] == 'MODEL'
       def malformed_content?(entry) = !entry['content'].nil? && !entry['content'].is_a?(String)
-
       def truncated_content?(entry) = entry['truncated_fields'].then { |f| f.is_a?(Array) && f.include?('content') }
 
       def resolve_content(entry, full_path, state)
         return entry['content'] unless truncated_content?(entry)
 
         step = entry['step_index']
-        recovered = step.is_a?(Integer) ? full_assistant_index(full_path, state)[step] : nil
+        recovered = step.is_a?(Integer) ? full_index(full_path, state)[step] : nil
         return recovered if recovered.is_a?(String)
 
         state[:complete] = false
-        nil
       end
 
-      def full_assistant_index(full_path, state) = state[:full_index] ||= load_full_index(full_path)
+      def full_index(path, state) = state[:full_index] ||= path && File.file?(path) ? load_full_index(path) : {}
 
       def load_full_index(full_path)
-        return {} unless full_path && File.file?(full_path)
-
         File.readlines(full_path, encoding: 'UTF-8').each_with_object({}) do |line, index|
           entry = parse_line(line)
-          record_full_entry(index, entry) if indexable_full_entry?(entry)
+          next if entry == :blank
+          return {} unless entry.is_a?(Hash)
+
+          record_full_entry(index, entry) if entry['step_index'].is_a?(Integer) && model_planner_row?(entry)
         end
-      rescue SystemCallError, IOError
+      rescue SystemCallError, IOError, EncodingError
         {}
       end
 
       def record_full_entry(index, entry)
         step = entry['step_index']
+        return index[step] = :ambiguous if malformed_content?(entry)
+        return unless entry['content'].is_a?(String)
+
         prior = index[step]
         index[step] = prior && prior != entry['content'] ? :ambiguous : entry['content']
       end
 
-      def indexable_full_entry?(entry) = entry && entry['step_index'].is_a?(Integer) && assistant_content?(entry)
-
-      def assistant_content?(entry) = model_planner_row?(entry) && entry['content'].is_a?(String)
-
       def parse_line(line)
-        return nil if line.strip.empty?
+        return :invalid unless line.valid_encoding?
+        return :blank if line.strip.empty?
 
         parsed = JSON.parse(line)
-        parsed.is_a?(Hash) ? parsed : nil
+        parsed.is_a?(Hash) ? parsed : :invalid
       rescue JSON::ParserError
-        nil
+        :invalid
       end
 
       def mark_unreadable(state)

@@ -74,8 +74,9 @@ unverified` and report the reason. Keep both the RCT candidates (title ending in
 `RCT — Shaka` or tag `shaka-rct`) and the MCT candidates (title ending in
 `MCT — Shaka` or tag `shaka-mct`) from that single pass.
 
-Inspect each candidate's transcript with
-`<shaka-dir>/scripts/antigravity-towers transcript --id ID`, checking
+Inspect `self_id` and every candidate's transcript with
+`<shaka-dir>/scripts/antigravity-towers transcript --id ID` (always inspecting
+`self_id` even if its title suffix and `shaka-rct` tag were removed), checking
 `exists: true` and `complete: true`. Only this conversation on its first turn (when
 no prior assistant turn exists) may have the paired `exists: false, complete: false`
 result. Ownership is a conversation's latest assistant-authored `tower setup recorded`
