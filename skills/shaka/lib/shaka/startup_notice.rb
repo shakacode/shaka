@@ -35,12 +35,14 @@ module Shaka
     # Claude Code adds a SessionStart hook's plain-text output to the new chat; Antigravity reads
     # JSON injectSteps (or {} when nothing needs attention). Only the saved answer is read, so a
     # new chat never waits on the network.
-    def self.session_start(output: $stdout, home: nil, root: ROOT, now: Time.now, format: :text)
-      rendered = UpdateCheck::Notice.format_session_start(new(home: home || Dir.home, root:, now:).saved_update, format)
+    def self.session_start(output: $stdout, home: nil, root: ROOT, now: Time.now, format: :auto)
+      selected = format == :auto ? UpdateCheck::Notice.detect_session_start_format : format
+      line = new(home: home || Dir.home, root:, now:).saved_update
+      rendered = UpdateCheck::Notice.format_session_start(line, selected)
       output.puts(rendered) if rendered
       0
     rescue StandardError
-      output.puts('{}') if format == :antigravity
+      output.puts('{}') if selected == :antigravity
       0
     end
 

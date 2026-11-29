@@ -5,32 +5,32 @@ require_relative 'official_install_support'
 require 'shaka/startup_notice'
 require 'shaka/update_check/cache'
 
-# Verifies Antigravity SessionStart JSON injectSteps formatting and explicit-hook preflight checks.
+# Verifies Antigravity SessionStart stdin auto-detection, injectSteps JSON, and hook failure boundaries.
 class AntigravitySessionStartTest < Minitest::Test
   include OfficialInstallSupport
+
+  ANTIGRAVITY_STDIN = '{"hookEventName":"SessionStart","conversationId":"abc"}'
+  CLAUDE_STDIN = '{"hook_event_name":"SessionStart","session_id":"abc"}'
 
   def teardown
     File.chmod(0o700, hooks_folder) if File.directory?(hooks_folder)
     super
   end
 
-  def test_antigravity_session_start_emits_inject_steps_when_update_is_due_and_empty_json_when_current
+  def test_session_start_auto_detects_antigravity_stdin_and_keeps_claude_plain_text
     installed('--directory', @root, '--repository', @remote, '--agent', 'antigravity')
     root = File.realpath(@root)
+    assert_equal :antigravity, Shaka::UpdateCheck::Notice.detect_session_start_format(StringIO.new(ANTIGRAVITY_STDIN))
+    assert_equal :text, Shaka::UpdateCheck::Notice.detect_session_start_format(StringIO.new(CLAUDE_STDIN))
     assert_injects_reminder(root)
+    assert_claude_plain_text(root)
     record_current_check(root)
-    assert_equal({}, run_session_start(root))
+    assert_equal({}, run_antigravity_start(root))
   end
 
-  def test_explicit_session_hook_refuses_unwritable_hooks_directory_before_modifying_links_or_claude
+  def test_explicit_session_hook_refuses_unwritable_or_unsearchable_hooks_directory_before_changes
     skip 'Requires a user subject to directory permissions' if Process.euid.zero?
-    FileUtils.mkdir_p(hooks_folder)
-    File.chmod(0o500, hooks_folder)
-    output, status = invoke('--repository', @remote, '--agent', 'claude', '--agent', 'antigravity', '--session-hook')
-    refute_predicate status, :success?, output
-    assert_includes output, 'Antigravity hooks cannot be written'
-    refute_path_exists File.join(@home, '.agents/skills/shaka')
-    refute_path_exists File.join(@home, '.claude/settings.json')
+    [0o500, 0o600].each { |mode| assert_refused_hooks_mode(mode) }
   end
 
   def test_explicit_session_hook_refuses_dangling_hooks_parent_symlink_before_changes
@@ -43,18 +43,44 @@ class AntigravitySessionStartTest < Minitest::Test
     refute_path_exists File.join(@home, '.claude/settings.json')
   end
 
+  def test_default_install_skips_and_preserves_a_dangling_hooks_json_symlink
+    FileUtils.mkdir_p(hooks_folder)
+    hooks_file = File.join(hooks_folder, 'hooks.json')
+    File.symlink(File.join(@directory, 'missing-hooks.json'), hooks_file)
+    output = installed('--repository', @remote, '--agent', 'antigravity')
+    assert_includes output, 'Skipped the Antigravity update-check hook'
+    assert File.symlink?(hooks_file)
+    refute_path_exists hooks_file
+  end
+
   private
+
+  def assert_refused_hooks_mode(mode)
+    FileUtils.mkdir_p(hooks_folder)
+    File.chmod(mode, hooks_folder)
+    output, status = invoke('--repository', @remote, '--agent', 'claude', '--agent', 'antigravity', '--session-hook')
+    File.chmod(0o700, hooks_folder)
+    refute_predicate status, :success?, "#{mode.to_s(8)}: #{output}"
+    assert_includes output, 'Antigravity hooks cannot be written'
+    refute_path_exists File.join(@home, '.agents/skills/shaka')
+    refute_path_exists File.join(@home, '.claude/settings.json')
+  end
 
   def hooks_folder = File.join(@home, '.gemini/config')
 
   def assert_injects_reminder(root)
-    parsed = run_session_start(root)
-    message = parsed.dig('injectSteps', 0, 'systemMessage', 'systemMessage')
+    message = run_antigravity_start(root).dig('injectSteps', 0, 'systemMessage', 'systemMessage')
     assert_includes message, 'Shaka update check:'
     assert_includes message, 'update-check'
   end
 
-  def run_session_start(root)
+  def assert_claude_plain_text(root)
+    output = StringIO.new
+    assert_equal 0, Shaka::StartupNotice.session_start(output:, home: @home, root:, format: :text)
+    assert_match(/\AShaka update check: /, output.string)
+  end
+
+  def run_antigravity_start(root)
     output = StringIO.new
     assert_equal 0, Shaka::StartupNotice.session_start(output:, home: @home, root:, format: :antigravity)
     JSON.parse(output.string)

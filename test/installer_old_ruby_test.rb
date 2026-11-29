@@ -88,6 +88,7 @@ class InstallerOldRubyTest < Minitest::Test
     output, status = Open3.capture2e(environment(platform:, locale:), installer, *)
     refute_predicate status, :success?, output
     assert_includes output, 'Shaka needs Ruby 3.4 or newer; this Ruby is 3.3.7.'
+    assert_includes output, 'terminal sandbox'
     refute_includes output, 'SHAKA_RUBY'
     refute_includes output, 's3cret'
     @advice, command = output.strip.split(/(?<=that Ruby's path)([^:]*): /, 2).values_at(1, 2)

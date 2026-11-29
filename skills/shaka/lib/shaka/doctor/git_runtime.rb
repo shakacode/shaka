@@ -19,6 +19,9 @@ module Shaka
       def call
         out, error, ok = @runner.call(%w[git version])
         return missing(error) unless ok
+
+        config_error = blocked_config
+        return config_blocked(config_error) if config_error
         return check('Git', 'healthy', first_line(out)) if MergeTreeProof.supported_git?(out)
 
         check('Git', 'degraded',
@@ -28,6 +31,16 @@ module Shaka
       end
 
       private
+
+      def blocked_config
+        _out, error, ok = @runner.call(%w[git config --get user.name])
+        error if !ok && sandbox_blocked?(error)
+      end
+
+      def config_blocked(error)
+        check('Git', 'failed', "git cannot read configuration: #{first_line(error)}",
+              guidance: sandbox_guidance('Git', '~/.gitconfig'))
+      end
 
       def missing(error)
         guidance = if sandbox_blocked?(error)

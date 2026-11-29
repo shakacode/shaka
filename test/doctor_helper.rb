@@ -45,6 +45,7 @@ module DoctorHelper
   def stub_gh(responses)
     lambda do |argv, _chdir = nil|
       next responses.fetch(:git, [GIT, '', true]) if argv == %w[git version]
+      next responses.fetch(:git_config, ['', '', true]) if argv == %w[git config --get user.name]
       next responses.fetch(:queue, [NO_QUEUE, '', true]) if argv.take(3) == %w[gh api graphql]
 
       key = argv.include?('--version') ? :version : :view

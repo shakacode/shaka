@@ -16,8 +16,7 @@ module Shaka
       SUPPORTED = SessionHookFormat::FORMATS.keys.freeze
       # Any Shaka checkout's helper matches, so a reinstall from a moved checkout replaces the old entry.
       HELPER = %r{\A/.*/skills/shaka/scripts/shaka\z}
-      ARGUMENTS = SessionHookFormat::Claude::ARGUMENTS
-      VALID_ARGUMENTS = SessionHookFormat::FORMATS.values.map(&:arguments).freeze
+      ARGUMENTS = %w[update-check --session-start].freeze
 
       # Each supported host installation chooses again, so installing with --no-session-hook removes
       # an earlier hook. The hook runs the helper through the host's skill link, so it follows the
@@ -28,10 +27,10 @@ module Shaka
         puts change if change
       end
 
-      # Only the exact command the installer writes: a Shaka helper path followed by host hook arguments.
+      # Only the exact command the installer writes: a Shaka helper path followed by ARGUMENTS.
       def self.owned?(hook)
         words = Shellwords.split(hook['command']) if hook.is_a?(Hash) && hook['command'].is_a?(String)
-        words&.first&.match?(HELPER) && VALID_ARGUMENTS.include?(words.drop(1))
+        words&.first&.match?(HELPER) && words.drop(1) == ARGUMENTS
       rescue ArgumentError
         false
       end
@@ -59,7 +58,7 @@ module Shaka
 
       def initialize(helper, home: Dir.home, agent: 'claude')
         @format = SessionHookFormat.for(agent)
-        @command = [helper, *@format.arguments].shelljoin if helper
+        @command = [helper, *ARGUMENTS].shelljoin if helper
         @path = File.join(home, @format.path)
       end
 
@@ -75,7 +74,6 @@ module Shaka
       private
 
       def preflight!
-        refuse('cannot be written') if File.symlink?(@path) && !File.exist?(@path)
         read(strict: true)
         target = File.exist?(@path) ? File.realpath(@path) : @path
         refuse('cannot be written') if (File.exist?(target) && !File.writable?(target)) || !writable_parent?(target)
@@ -85,7 +83,7 @@ module Shaka
         parent = File.dirname(target)
         parent = File.dirname(parent) until File.exist?(parent) || File.symlink?(parent) ||
                                             parent == File.dirname(parent)
-        File.directory?(parent) && File.writable?(parent)
+        File.directory?(parent) && File.writable?(parent) && File.executable?(parent)
       end
 
       def change(settings, enabled, strict:)
@@ -101,9 +99,10 @@ module Shaka
 
       def skipped = "Skipped the #{@format.label} update-check hook: Shaka cannot read or write #{@path}"
 
-      # Settings Shaka cannot read stay untouched: they hold no hook it could remove, and only an explicit
-      # --session-hook refuses them.
+      # Settings Shaka cannot read (including dangling symlinks) stay untouched: they hold no hook it
+      # could remove, and only an explicit --session-hook refuses them.
       def read(strict:)
+        return (refuse('cannot be read') if strict) if File.symlink?(@path) && !File.exist?(@path)
         return {} unless File.exist?(@path)
 
         parse(File.read(@path), strict:)

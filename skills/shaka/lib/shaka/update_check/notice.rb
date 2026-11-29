@@ -15,10 +15,29 @@ module Shaka
       GUIDANCE = "Shaka suggests updating once it is #{COMMITS} commits or a day behind.".freeze
 
       def self.session_start_format(arguments)
-        return :text if arguments == [SESSION_START]
+        return :auto if arguments == [SESSION_START]
 
         :antigravity if arguments == ANTIGRAVITY_START
       end
+
+      # Antigravity pipes a camelCase SessionStart JSON payload on stdin; Claude Code uses snake_case.
+      def self.detect_session_start_format(input = $stdin)
+        raw = read_session_start_input(input)
+        return :text unless raw && !raw.empty?
+
+        parsed = JSON.parse(raw)
+        parsed.is_a?(Hash) && parsed['hookEventName'] == 'SessionStart' ? :antigravity : :text
+      rescue JSON::ParserError, IOError, SystemCallError
+        :text
+      end
+
+      def self.read_session_start_input(input)
+        return if input.nil? || (input.respond_to?(:tty?) && input.tty?)
+        return if input.respond_to?(:wait_readable) && !input.wait_readable(0.05)
+
+        input.read(65_536)
+      end
+      private_class_method :read_session_start_input
 
       def self.format_session_start(line, format)
         message = "Shaka update check: #{line}" if line

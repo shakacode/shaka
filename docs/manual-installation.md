@@ -197,8 +197,8 @@ To remove the startup reminder, run
 `"$shaka_source/bin/install" --directory "$shaka_source" --agent claude --no-session-hook`
 (or `--agent antigravity --no-session-hook`).
 To add the reminder back, run it with `--session-hook` in place of
-`--no-session-hook`. That flag also adds the reminder with an installer from
-before the reminder was on by default.
+`--no-session-hook`. For Claude Code, `--session-hook` also adds the reminder
+with an older installer from before the reminder was on by default.
 
 </details>
 

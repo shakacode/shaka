@@ -6,13 +6,10 @@ module Shaka
     module SessionHookFormat
       # Claude Code stores SessionStart hook groups under `hooks.SessionStart` in ~/.claude/settings.json.
       class Claude
-        ARGUMENTS = %w[update-check --session-start].freeze
-
         def path = '.claude/settings.json'
         def label = 'Claude Code'
         def subject = 'Claude Code settings'
         def shape_error = 'do not hold a JSON object with a hooks object'
-        def arguments = ARGUMENTS
 
         def valid?(settings)
           return false unless settings.is_a?(Hash)
@@ -60,13 +57,11 @@ module Shaka
       # Antigravity stores named hook groups at top level in ~/.gemini/config/hooks.json.
       class Antigravity
         GROUP = 'shaka-update-check'
-        ARGUMENTS = %w[update-check --session-start --format antigravity].freeze
 
         def path = '.gemini/config/hooks.json'
         def label = 'Antigravity'
         def subject = 'Antigravity hooks'
         def shape_error = 'do not hold a JSON object with a valid hooks map'
-        def arguments = ARGUMENTS
 
         def valid?(settings)
           return false unless settings.is_a?(Hash)
