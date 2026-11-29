@@ -130,7 +130,7 @@ class PublicationShakaDetailsTest < Minitest::Test
   end
 end
 
-class AntigravityShakaDetailsTest < Minitest::Test
+class ChatNameFallbackShakaDetailsTest < Minitest::Test
   WIP = PublicationWipDetailsTest::WIP
 
   def render(wip)
@@ -138,17 +138,100 @@ class AntigravityShakaDetailsTest < Minitest::Test
     Shaka::Publication.description(content)
   end
 
-  def test_an_antigravity_conversation_gets_the_copy_block
-    ['conversation://1b4e28ba-2fa1-11d2-883f-0016d3cca427',
-     'CONVERSATION://1b4e28ba-2fa1-11d2-883f-0016d3cca427'].each do |link|
-      assert_includes render(WIP.merge('thread' => link)), "```text\n#{link}\n```"
-    end
+  def test_antigravity_chat_name_block_names_host_and_drops_standalone_punctuation
+    fold = "<details>\n<summary>🤙 Shaka details</summary>\n\n"
+    rendered = render(WIP.merge('owner' => 'm5 · Antigravity · ag90', 'thread' => 'UNKNOWN',
+                                'task' => 'SHAKA PR #1410 · Fix links'))
+    assert_includes rendered,
+                    "#{fold}**Chat name in `Antigravity` on `m5`:**\n\n```text\nSHAKA PR #1410 Fix links\n```\n\n"
+    assert_includes rendered, '| Chat name | SHAKA PR #1410 · Fix links |'
+    refute_includes rendered, '**Chat link'
   end
 
-  def test_non_uuid_or_uppercase_antigravity_links_omit_the_copy_block
-    ['conversation://example',
-     'conversation://1B4E28BA-2FA1-11D2-883F-0016D3CCA427'].each do |link|
-      refute_includes render(WIP.merge('thread' => link)), '**Chat link'
+  def test_cursor_chat_name_block_names_host_and_preserves_exact_title
+    fold = "<details>\n<summary>🤙 Shaka details</summary>\n\n"
+    rendered = render(WIP.merge('owner' => 'm5 · Cursor · cu12', 'thread' => 'UNKNOWN',
+                                'task' => 'SHAKA #42 · Search by name'))
+    assert_includes rendered,
+                    "#{fold}**Chat name in `Cursor` on `m5`:**\n\n```text\nSHAKA #42 · Search by name\n```\n\n"
+    refute_includes rendered, '**Chat link'
+  end
+
+  def test_a_supported_chat_link_takes_precedence_over_chat_name
+    link = 'codex://threads/1b4e28ba-2fa1-11d2-883f-0016d3cca427'
+    rendered = render(WIP.merge('thread' => link, 'task' => 'SHAKA #42 · Codex chat'))
+
+    assert_includes rendered, "**Chat link on `m5`:**\n\n```text\n#{link}\n```"
+    refute_includes rendered, '**Chat name'
+  end
+
+  def test_withheld_codex_link_falls_back_to_chat_name_without_leaking_id
+    uuid = '1b4e28ba-2fa1-11d2-883f-0016d3cca427'
+    content = PublicationRegressionTest.new('render').description_content(
+      'wip' => WIP.merge('owner' => 'm5 · Codex desktop · k7q2', 'thread' => 'UNKNOWN', 'task' => 'SHAKA · Codex chat'),
+      'wip_disclosure' => { 'thread' => 'withheld' }, 'details' => []
+    )
+    rendered = Shaka::Publication.description(content, nil, nil, nil, nil,
+                                              environment: { 'CODEX_THREAD_ID' => uuid, 'SHAKA_MACHINE_ALIAS' => 'm5' })
+
+    assert_includes rendered, "**Chat name in `Codex desktop` on `m5`:**\n\n```text\nSHAKA · Codex chat\n```"
+    refute_includes rendered, '**Chat link'
+    refute_includes rendered, uuid
+  end
+
+  def test_chat_name_copy_block_keeps_raw_pipes_and_uses_tilde_fence_for_backticks
+    pipe_title = 'SHAKA #42 | Fix a | b'
+    pipe_rendered = render(WIP.merge('task' => pipe_title, 'thread' => 'UNKNOWN'))
+    assert_includes pipe_rendered, "```text\n#{pipe_title}\n```"
+    assert_includes pipe_rendered, '| Chat name | SHAKA #42 \| Fix a \| b |'
+
+    tricky = 'Fix ```\\n``` </details>'
+    tricky_rendered = render(WIP.merge('task' => tricky, 'thread' => 'UNKNOWN'))
+    assert_includes tricky_rendered, "~~~text\n#{tricky}\n~~~"
+    assert_equal Shaka::Canary::BodyCheck.issues(render(WIP)), Shaka::Canary::BodyCheck.issues(tricky_rendered)
+  end
+
+  def test_chat_name_with_inline_tildes_uses_backticks_and_conflicting_fences_omit_copy_block
+    inline_tilde = render(WIP.merge('task' => 'Fix ~~~ title', 'thread' => 'UNKNOWN'))
+    assert_includes inline_tilde, "```text\nFix ~~~ title\n```"
+
+    ['~~~ leading', 'Fix ``` and ~~~', 'Fix <!-- note --> title'].each do |ineligible|
+      rendered = render(WIP.merge('task' => ineligible, 'thread' => 'UNKNOWN'))
+      refute_includes rendered, '**Chat name'
+      assert_includes rendered, "| Chat name | #{ineligible} |"
     end
+
+    punctuation_only = render(WIP.merge('owner' => 'm5 · Antigravity · ag90', 'task' => '· — |', 'thread' => 'UNKNOWN'))
+    refute_includes punctuation_only, '**Chat name'
+    assert_includes punctuation_only, '| Chat name | · — \| |'
+  end
+
+  def test_chat_name_with_html_comment_omits_copy_block_and_cannot_shadow_markers
+    spoof = '<!-- timeline-steps {"steps":[],"dropped":9} -->'
+    rendered = render(WIP.merge('task' => spoof, 'thread' => 'UNKNOWN'))
+    refute_includes rendered, '**Chat name'
+    assert_includes rendered, "| Chat name | #{spoof} |"
+
+    body = "#{Shaka::Publishing::OPEN_MARK}\n#{rendered}\n#{Shaka::Publishing::CLOSE_MARK}"
+    assert_equal [[], 0], Shaka::TimelineSteps.read(body)
+  end
+
+  def test_unknown_or_unsafe_host_and_machine_handle_label_and_omission
+    no_owner = render(WIP.merge('owner' => 'UNKNOWN', 'thread' => 'UNKNOWN', 'task' => 'SHAKA · Local chat'))
+    assert_includes no_owner, "**Chat name:**\n\n```text\nSHAKA · Local chat\n```"
+
+    host_only = render(WIP.merge('owner' => 'UNKNOWN · Antigravity · ag90', 'thread' => 'UNKNOWN',
+                                 'task' => 'SHAKA · Local chat'))
+    assert_includes host_only, "**Chat name in `Antigravity`:**\n\n```text\nSHAKA Local chat\n```"
+
+    unsafe_host = render(WIP.merge('owner' => 'm5 · ``bad`` · ag90', 'thread' => 'UNKNOWN',
+                                   'task' => 'SHAKA · Local chat'))
+    assert_includes unsafe_host, "**Chat name on `m5`:**\n\n```text\nSHAKA · Local chat\n```"
+  end
+
+  def test_unknown_chat_name_without_chat_link_omits_copy_block
+    no_locator = render(WIP.merge('thread' => 'UNKNOWN', 'task' => 'UNKNOWN'))
+    refute_includes no_locator, '**Chat link'
+    refute_includes no_locator, '**Chat name'
   end
 end

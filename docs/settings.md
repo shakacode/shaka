@@ -1538,36 +1538,44 @@ the schema default.
 - **Workspace** is the checkout path. It can reveal local directory names. With
   `false`, the description shows `REDACTED` in its place.
 - **Chat link** is the chat locator. It stays in WIP Details whatever this
-  setting says, and reads `UNKNOWN` when the host has no supported locator. A Claude Code
-  session link (`claude://claude.ai/epitaxy/local_` and a UUID), Codex thread
-  link (`codex://threads/` and a lowercase UUID), or Antigravity conversation link
-  (`conversation://` and a lowercase UUID) also leads the Shaka details fold
-  as a copyable block; anything else appears only in WIP Details.
+  setting says, and reads `UNKNOWN` when the host has no supported OS locator. A Claude Code
+  session link (`claude://claude.ai/epitaxy/local_` and a UUID) or Codex thread
+  link (`codex://threads/` and a lowercase UUID) also leads the Shaka details fold
+  as a copyable **Chat link** block. When a PR has no supported chat link — as in
+  Antigravity or Cursor — and **Chat name** is known, a copyable **Chat name**
+  block leads the fold instead, naming the coding host and machine when known
+  (such as **Chat name in `Antigravity` on `m5`**), so you know which app to open
+  and can paste it into chat search (such as `Cmd+K`). For Antigravity, the copy
+  block drops standalone punctuation tokens such as `·` so pasting into
+  Antigravity's search matches, while WIP Details keeps the exact title. If the
+  title contains an HTML comment (`<!--`, aside from Shaka markers that
+  publication refuses), or the resulting copy text is empty or conflicts with
+  code-fence delimiters (starting with three tildes, or containing both triple
+  backticks and triple tildes), it stays in WIP Details only.
 
 Owner, revision, state, and next action also stay visible. When settings were
 not read or could not load, the description withholds the checkout path, says
 how to reload the settings, and still shows the chat locator.
 
-A supported chat locator, such as `codex://threads/...`, `claude://...`, or
-`conversation://...`, is an
+A supported chat locator, such as `codex://threads/...` or `claude://...`, is an
 identifier, not a copy of the conversation. It opens the chat only in the owner's
 own app, so a reader who sees one on a public PR cannot read the conversation with it.
 
-`codex://threads/<thread-id>` names that local Codex chat, and
-`conversation://<id>` names that local Antigravity chat. A share or export link
+`codex://threads/<thread-id>` names that local Codex chat. A share or export link
 is a different kind of URL: it publishes the conversation. Shaka does not create
 one. If sharing was denied, that denial stays in place. The local locator can still
 be published, or the field can stay `UNKNOWN` when you asked to keep the chat link
 off the PR.
 
 `description` reads the calling session's public machine alias, coding host, and
-Codex thread id or Antigravity conversation id. It refuses `UNKNOWN` when that
-value was available and was not withheld. An invalid alias, a machine's own
-name, and a thread or conversation id that is not a lowercase UUID stay
-`UNKNOWN`, and the message omits those values. The note records each
+Codex thread id. It refuses `UNKNOWN` when that value was available and was not
+withheld. An invalid alias, a machine's own name, and a thread id that is not a
+lowercase UUID stay `UNKNOWN`, and the message omits those values. The note records each
 field as available, unavailable, withheld, or invalid, so a later handoff does not
 need the original session. Links from other hosts can have different access rules. Tell
-the agent before it publishes when a chat locator should stay off the PR.
+the agent before it publishes when a chat locator should stay off the PR; withholding
+**Chat link** keeps the URL off the PR while still showing **Chat name** unless
+**Chat name** is `UNKNOWN`.
 
 This setting controls the Workspace field only. It does not remove private
 information elsewhere in a PR, and expandable sections on public PRs are public too.

@@ -15,22 +15,33 @@ module Shaka
        details_block('summary' => DETAILS, 'body' => records(usage_detail).join("\n\n"))]
     end
 
-    # The chat link leads because it is the record a returning maintainer reaches for most.
+    # The chat link (or chat name without an OS link) leads because returning maintainers reach for it first.
     def records(usage_detail)
       blocks = [*missing_values, details_block(usage_detail), *timings,
                 provenance, details_block(@settings.detail), *skills_used, *task_history, *wip]
-      [*chat_link, *blocks]
+      [*chat_locator, *blocks]
     end
 
     # GitHub drops links to app addresses such as claude:// and codex://, so the address goes in a
-    # code block, whose copy button takes it in one click. A chat opens only on the machine that holds it,
-    # so the label names that machine in a code span when the owner's alias is known.
-    def chat_link
-      address = wip_note&.chat_link
-      return [] unless address
+    # code block, whose copy button takes it in one click. Hosts without an OS-openable chat link,
+    # such as Antigravity and Cursor, fall back to a copyable chat name for quick search in the app.
+    def chat_locator
+      return [] unless wip_note
 
+      if (address = wip_note.chat_link)
+        copy_block('Chat link', address)
+      elsif (name = wip_note.chat_name)
+        copy_block('Chat name', name, host: wip_note.host)
+      else
+        []
+      end
+    end
+
+    def copy_block(label, text, host: nil)
       machine = wip_note.machine
-      ["**Chat link#{" on `#{machine}`" if machine}:**\n\n```text\n#{address}\n```"]
+      fence = text.include?('```') ? '~~~' : '```'
+      heading = [label, ("in `#{host}`" if host), ("on `#{machine}`" if machine)].compact.join(' ')
+      ["**#{heading}:**\n\n#{fence}text\n#{text}\n#{fence}"]
     end
 
     # The note is optional because it disappears once GitHub confirms the outcome.

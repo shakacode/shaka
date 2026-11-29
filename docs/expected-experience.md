@@ -31,11 +31,14 @@ to request revisions, provide missing access, or merge.
 ## Interrupted work
 
 Return to the original chat. Under **Shaka metrics** in the PR description, open
-**🤙 Shaka details** and use the copy button on the **Chat link** when one is
-shown first; otherwise read **WIP Details → Chat link**, which sits inside that fold,
-or below Shaka metrics on PRs published before it.
-GitHub does not link app addresses, so paste it into your browser's address bar on the
-machine that holds the chat. The label names it when the alias is known, such as **Chat link on `laptop`**.
+**🤙 Shaka details**. When a **Chat link** block appears first, copy it and paste
+it into your browser's address bar on the machine that holds the chat (GitHub does
+not link app addresses). When a **Chat name** block appears instead — such as in
+Antigravity, Cursor, or when a chat link is withheld — copy it into your app's chat
+search (such as `Cmd+K`). The label names the coding tool (for **Chat name**) and
+machine when known, such as **Chat link on `laptop`** or **Chat name in
+`Antigravity` on `laptop`**. Otherwise read
+**WIP Details** inside that fold, or below Shaka metrics on PRs published before it.
 If you cannot find or continue that chat, make sure the previous agent
 has stopped, then use
 [Resume unfinished work](working-with-shaka.md#resume-unfinished-work).
