@@ -6,11 +6,21 @@ module Shaka
     module CompanionSkillsText
       private
 
-      def duplicate_text(duplicates)
+      def report(count, broken, duplicates)
+        duplicate_lines = duplicates.filter_map { |agent, found| duplicate_text(agent, found) }
+        problems = [*duplicate_lines, broken_text(broken), *@unread.uniq].compact
+        if problems.empty?
+          return check(self.class::NAME, 'healthy', "no duplicate names or broken links in #{count} skill folder(s)")
+        end
+
+        check(self.class::NAME, 'degraded', problems.join('; '), guidance: guidance(duplicate_lines.any?, broken))
+      end
+
+      def duplicate_text(agent, duplicates)
         return if duplicates.empty?
 
         items = duplicates.sort.map { |name, where| "#{name} (#{where.join(', ')})" }
-        "Claude Code loads #{duplicates.length} skill name(s) twice: #{items.join(', ')}"
+        "#{agent} loads #{duplicates.length} skill name(s) twice: #{items.join(', ')}"
       end
 
       def broken_text(broken)
@@ -19,9 +29,9 @@ module Shaka
         "#{broken.length} skill link(s) point nowhere: #{broken.map { |path| shown(path) }.join(', ')}"
       end
 
-      def guidance(duplicates, broken)
+      def guidance(has_duplicates, broken)
         steps = []
-        steps << 'Keep one copy of each duplicated skill, or disable the plugin that repeats it.' if duplicates.any?
+        steps << 'Keep one copy of each duplicated skill, or disable the plugin that repeats it.' if has_duplicates
         steps << 'Repoint or remove each broken link.' if broken.any?
         steps << 'Fix access to each path reported as not read, and repair any invalid plugin record.' if @unread.any?
         "#{steps.join(' ')} Doctor changes nothing."
