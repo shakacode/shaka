@@ -33,6 +33,7 @@ module Shaka
 
     def check_thread(published)
       refuse(WipSession.share_message) if WipSession.share_link?(published)
+      refuse(WipSession.legacy_antigravity_message) if WipSession.legacy_antigravity_link?(published)
       return withheld('chat link', published) if withheld?('thread')
 
       compare_thread(published, thread_observation)
@@ -137,6 +138,7 @@ module Shaka
     }.freeze
     SHARE = %r{(?:^|[/:.?&#])(?:share|export)(?:$|[/:.?&#])}i
     OPENAI_CHAT = %r{\Ahttps?://(?:www\.)?(?:chatgpt\.com|chat\.openai\.com)(?:/|\z)}i
+    LEGACY_ANTIGRAVITY = %r{\A(?i:conversation://)}
 
     def self.share_link?(value)
       text = value.to_s
@@ -146,6 +148,12 @@ module Shaka
     def self.share_message
       'WIP chat link would publish conversation content. Use a local chat locator, ' \
         'or UNKNOWN when the user withholds it.'
+    end
+
+    def self.legacy_antigravity_link?(value) = value.to_s.match?(LEGACY_ANTIGRAVITY)
+
+    def self.legacy_antigravity_message
+      'WIP chat link uses conversation://, which does not open Antigravity outside the app. Publish UNKNOWN instead.'
     end
 
     def initialize(owner, thread, session)
@@ -172,6 +180,8 @@ module Shaka
 
     def earlier?(field)
       value = field == 'thread' ? @previous['thread'] : previous_part(field)
+      return false if field == 'thread' && self.class.legacy_antigravity_link?(value)
+
       value.is_a?(String) && !value.empty? && value != 'UNKNOWN'
     end
 

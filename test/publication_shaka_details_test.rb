@@ -141,8 +141,6 @@ class ChatNameFallbackShakaDetailsTest < Minitest::Test
   def test_hosts_without_an_os_chat_link_lead_with_a_copyable_chat_name
     fold = "<details>\n<summary>🤙 Shaka details</summary>\n\n"
     [{ 'owner' => 'm5 · Antigravity · ag90', 'thread' => 'UNKNOWN', 'task' => 'SHAKA · Fix links' },
-     { 'owner' => 'm5 · Antigravity · ag90', 'thread' => 'conversation://1b4e28ba-2fa1-11d2-883f-0016d3cca427',
-       'task' => 'SHAKA · Fix links' },
      { 'owner' => 'm5 · Cursor · cu12', 'thread' => 'UNKNOWN', 'task' => 'SHAKA #42 · Search by name' }].each do |attrs|
       rendered = render(WIP.merge(attrs))
       assert_includes rendered, "#{fold}**Chat name on `m5`:**\n\n```text\n#{attrs['task']}\n```\n\n"
@@ -158,13 +156,27 @@ class ChatNameFallbackShakaDetailsTest < Minitest::Test
     refute_includes rendered, '**Chat name'
   end
 
+  def test_withheld_codex_link_falls_back_to_chat_name_without_leaking_id
+    uuid = '1b4e28ba-2fa1-11d2-883f-0016d3cca427'
+    content = PublicationRegressionTest.new('render').description_content(
+      'wip' => WIP.merge('owner' => 'm5 · Codex desktop · k7q2', 'thread' => 'UNKNOWN', 'task' => 'SHAKA · Codex chat'),
+      'wip_disclosure' => { 'thread' => 'withheld' }, 'details' => []
+    )
+    rendered = Shaka::Publication.description(content, nil, nil, nil, nil,
+                                              environment: { 'CODEX_THREAD_ID' => uuid, 'SHAKA_MACHINE_ALIAS' => 'm5' })
+
+    assert_includes rendered, "**Chat name on `m5`:**\n\n```text\nSHAKA · Codex chat\n```"
+    refute_includes rendered, '**Chat link'
+    refute_includes rendered, uuid
+  end
+
   def test_chat_name_copy_block_keeps_raw_pipes_and_widens_fence_for_backticks
     pipe_title = 'SHAKA #42 | Fix a | b'
     pipe_rendered = render(WIP.merge('task' => pipe_title, 'thread' => 'UNKNOWN'))
     assert_includes pipe_rendered, "```text\n#{pipe_title}\n```"
     assert_includes pipe_rendered, '| Chat name | SHAKA #42 \| Fix a \| b |'
 
-    tricky = 'Fix ```code``` </details>'
+    tricky = 'Fix ```\\n``` </details>'
     tricky_rendered = render(WIP.merge('task' => tricky, 'thread' => 'UNKNOWN'))
     assert_includes tricky_rendered, "````text\n#{tricky}\n````"
     assert_equal Shaka::Canary::BodyCheck.issues(render(WIP)), Shaka::Canary::BodyCheck.issues(tricky_rendered)
