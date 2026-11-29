@@ -27,11 +27,11 @@ module Shaka
       Attention.new(github).refuse_merge_wait
     end
 
-    def self.sync(github, content)
+    def self.sync(github, content, manage_qa: false)
       decisions = list(content)
       return if decisions.nil?
 
-      attention = Attention.new(github)
+      attention = Attention.new(github, manage_qa:)
       decisions.empty? ? attention.release_answer : attention.call(state: 'answer', refuse_merge: true)
     end
 

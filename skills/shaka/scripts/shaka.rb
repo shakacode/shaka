@@ -152,6 +152,30 @@ def merge_hold(seam, kind)
   kind == 'private/local' ? Shaka::MergeHold.individual(seam) : Shaka::MergeHold.from(seam)
 end
 
+def team_required_labels(root, ref, hold: nil)
+  return [] unless ref
+
+  sha = Shaka::Configuration.resolve_commit(root:, ref:, label: 'settings ref')
+  return [] unless Shaka::Configuration::Layout.commit(root:, sha:, allow_missing: true)
+
+  labels = Shaka::Configuration.trusted(root:, ref: sha, candidate_commands: false).merge.fetch('required_labels')
+  return labels if labels.empty?
+
+  selected, _source, kind = Shaka::Configuration.resolve_source(root:, ref: sha, candidate_commands: false) unless hold
+  conflict = (hold || merge_hold(selected, kind)).label([Shaka::Attention::QA_LABEL, *labels])
+  raise Shaka::Error, "Selected hold label #{conflict.inspect} conflicts with team QA policy." if conflict
+
+  labels
+end
+
+def qa_decisions?(root, ref, content)
+  return false unless ref && content.key?('decisions')
+
+  Shaka::OpeningPublication.with_safe_path(root:, select_gh: false) do |candidate_root|
+    team_required_labels(candidate_root, ref).any?
+  end
+end
+
 # Reads effective limits through the opening check's guarded Git; unavailable settings are reported.
 def description_prose_limits(root, ref)
   return [Shaka::ProseLimits.new, {}] unless ref
@@ -497,7 +521,9 @@ begin
   elsif command == 'merge'
     seam, hold = merge_policy(options)
   end
-  required_label_names = seam.merge.fetch('required_labels') if seam&.sha
+  if %w[merge attention handoff].include?(command)
+    required_label_names = team_required_labels(options[:root] || Dir.pwd, options[:ref], hold:)
+  end
   required_labels = Shaka::MergeRequiredLabels.new(github, required_label_names) if required_label_names&.any?
   seam_required_checks = seam.merge['required_checks'] if seam&.sha
   if command == 'merge' && !options[:squash_message]
@@ -524,6 +550,7 @@ begin
              root = options[:root] || Dir.pwd
              supplied = content(options.fetch(:content_file))
              description_content = Shaka::DescriptionPreflight.new(supplied).call
+             manage_qa = qa_decisions?(root, options[:ref], description_content)
              prose, prose_note = description_prose_limits(root, options[:ref])
              notes = prose_note.merge(description_pr_evidence(root, options[:ref]))
              described = nil
@@ -546,7 +573,7 @@ begin
                  recommendation = Shaka::ProvenanceRecommendation.resolve(pull, described['provenance']).kept
                  rendered
                end
-               attention = Shaka::DecisionLabels.sync(github, carried)
+               attention = Shaka::DecisionLabels.sync(github, carried, manage_qa:)
                opening = opening_result(options.merge(root:), described['summary'],
                                         prose: Shaka::OpeningProse.call(described))
                refresh = Shaka::CursorUsageRefresh.bind(repository, number, carried['usage']) if carried.is_a?(Hash)

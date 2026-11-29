@@ -2,6 +2,7 @@
 
 require_relative 'github_helper'
 require 'shaka/attention'
+require 'shaka/decision_labels'
 
 class AttentionTest < Minitest::Test
   include GitHubHelper
@@ -119,5 +120,19 @@ class AttentionTest < Minitest::Test
 
     refute_predicate status, :success?
     assert_match(/invalid argument: --state approved/, error)
+  end
+end
+
+class QaDecisionLabelsTest < Minitest::Test
+  include GitHubHelper
+
+  def test_a_decision_replaces_a_managed_qa_wait
+    github = client(snapshot_response, response([{ 'name' => 'awaiting-qa' }]),
+                    response({ 'name' => 'awaiting-answer' }), response([]), response([]))
+
+    result = Shaka::DecisionLabels.sync(github, { 'decisions' => ['Which option?'] }, manage_qa: true)
+
+    assert_equal ['awaiting-answer'], result.fetch('labels')
+    assert(@calls.any? { |argv, _| argv.include?('repos/owner/repo/issues/42/labels/awaiting-qa') })
   end
 end

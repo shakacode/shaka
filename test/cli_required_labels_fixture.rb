@@ -6,12 +6,18 @@ require_relative 'cli_merge_fixture'
 module CliRequiredLabelsFixture
   include CliMergeFixture
 
+  PUSH = '2026-11-28T12:01:00Z'
+  CURRENT = '2026-11-28T12:02:00Z'
+
   QA_GH = <<~RUBY_SCRIPT
     require 'uri'
 
     if ARGV[0] == 'api' && ARGV[1].start_with?('repos/owner/repo/issues/1/events?')
+      new_event = ENV['QA_REAPPLIED']
       if ENV['QA_PAGED_EVENT']
         puts JSON.generate(Array.new(100, JSON.parse(ENV.fetch('QA_PAGED_EVENT'))))
+      elsif new_event && File.exist?(new_event) && ARGV[1].end_with?('page=1')
+        puts JSON.generate(JSON.parse(ENV.fetch('QA_EVENTS')) + [JSON.parse(File.read(new_event))])
       else
         puts(ARGV[1].end_with?('page=1') ? ENV.fetch('QA_EVENTS', '[]') : '[]')
       end
@@ -20,6 +26,7 @@ module CliRequiredLabelsFixture
           URI.decode_www_form(URI.parse(ARGV[1]).query).to_h['ref'] == 'refs/heads/qa/feature'
       File.write(ENV['QA_LATE_FAILURE'], 'failed') if ENV['QA_LATE_FAILURE']
       File.write(ENV['QA_LATE_HOLD'], 'held') if ENV['QA_LATE_HOLD']
+      File.write(ENV['QA_REAPPLIED'], ENV.fetch('QA_LATE_EVENT')) if ENV['QA_REAPPLIED']
       puts ENV.fetch('QA_ACTIVITY', '[]')
       exit 0
     elsif ARGV[0, 2] == ['pr', 'checks'] && ENV['QA_LATE_FAILURE']
@@ -31,6 +38,10 @@ module CliRequiredLabelsFixture
       puts JSON.generate(rows)
       exit 0
     elsif ARGV[0] == 'api' && ARGV[1] =~ %r{repos/owner/repo/collaborators/(qa-writer|qa-triage)/permission}
+      if ENV['QA_PERMISSION_DENIED']
+        warn 'gh: cannot read collaborator permissions (HTTP 403)'
+        exit 1
+      end
       login = Regexp.last_match(1)
       puts JSON.generate('user' => { 'login' => login }, 'permission' => login == 'qa-writer' ? 'write' : 'read')
       exit 0
@@ -61,5 +72,14 @@ module CliRequiredLabelsFixture
       "labels << { 'name' => 'hold' } if File.exist?(ENV.fetch('QA_LATE_HOLD', ''))\npull['labels'] ="
     end
     File.write(fake, fixture)
+  end
+
+  def qa_env(*events, labels: 'QA-Approved', head: HEAD)
+    activity = { 'ref' => 'refs/heads/qa/feature', 'after' => head, 'timestamp' => PUSH }
+    { 'PR_LABELS' => labels, 'QA_EVENTS' => JSON.generate(events), 'QA_ACTIVITY' => JSON.generate([activity]) }
+  end
+
+  def event(actor, at: CURRENT, action: 'labeled')
+    { 'event' => action, 'actor' => { 'login' => actor }, 'label' => { 'name' => 'qa-approved' }, 'created_at' => at }
   end
 end

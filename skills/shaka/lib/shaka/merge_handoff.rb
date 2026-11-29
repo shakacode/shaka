@@ -19,17 +19,23 @@ module Shaka
 
     def call(qa_only: false, head: nil)
       snapshot, result = review_snapshot(head)
-      qa = @required_labels&.handoff(snapshot) || {}
+      qa = @required_labels&.handoff(snapshot, confirm_events: !qa_only) || {}
       attention = Attention.new(@github, manage_qa: !@required_labels.nil?)
       return attention.call(state: 'qa', expected: snapshot).merge(result, qa) unless qa.empty?
 
       raise Error, 'No required approval labels are pending. Continue the normal Ask or Auto handoff.' if qa_only
 
-      attention.call(state: 'merge', expected: snapshot)
-               .merge(result, 'merge_approval_label' => MergeApprovalLabel.new(@github).ensure_repository_label)
+      label_merge_wait(attention, snapshot, result)
     end
 
     private
+
+    def label_merge_wait(attention, snapshot, result)
+      snapshot = passing_snapshot(snapshot) if @required_labels
+      attention.call(state: 'merge', expected: snapshot)
+               .merge(result, snapshot.slice('readOver', 'unknownFields'),
+                      'merge_approval_label' => MergeApprovalLabel.new(@github).ensure_repository_label)
+    end
 
     def review_snapshot(head)
       reviewed = @github.state_snapshot
@@ -37,10 +43,15 @@ module Shaka
       raise Error, 'PR head changed while preparing the handoff; retry.' if head && head != reviewed['headRefOid']
 
       review = @review.check!(reviewed)
+      snapshot = passing_snapshot(reviewed)
+      [snapshot, { 'review' => review }.merge(snapshot.slice('readOver', 'unknownFields'))]
+    end
+
+    def passing_snapshot(reviewed)
       snapshot = @status.call
       verify_same_target!(reviewed, snapshot)
       RequiredChecks.verify_passing!(snapshot['requiredChecks'])
-      [snapshot, { 'review' => review }.merge(snapshot.slice('readOver', 'unknownFields'))]
+      snapshot
     end
 
     def verify_same_target!(reviewed, snapshot)

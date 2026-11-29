@@ -957,8 +957,7 @@ phases:
         Adding and removing the label stay with the maintainer. Otherwise, if merge is the only
         remaining action, refresh the WIP Details note for this GitHub merge
         click, run `attention OWNER/REPO NUMBER --state merge --root DIR --ref SHA`.
-        A `qa` result waits for QA. Report the pending approvals or unavailable evidence and end
-        the handoff there. A `merge` result labels the PR `awaiting-merge-approval`.
+        For a `qa` result, follow the QA handoff above. A `merge` result labels the PR `awaiting-merge-approval`.
         Pass the trusted settings flags when they exist. The command refuses while the published local review reports
         open findings or nothing published covers the head; pass `--review-waiver REASON` when review
         was deliberately skipped, which excuses no published finding. Verify the checkpoint contains the current head

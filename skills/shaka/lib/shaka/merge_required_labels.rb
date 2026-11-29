@@ -8,24 +8,23 @@ module Shaka
   # A required label is an approval of the most recent update to the PR's head branch.
   class MergeRequiredLabels
     SETTING = 'required_labels'
-    DEFAULT = Defaults.fetch('merge', SETTING)
     REPOSITORY = %r{\A[\w-]+/(?!\.{1,2}\z)[\w.-]+\z}
 
-    def initialize(github, labels = DEFAULT)
+    def initialize(github, labels)
       @github = github
       @labels = labels
     end
 
     def verify_and_refresh!(pull)
-      refuse_pending!(pending(pull))
+      refuse_pending!(pending(pull, confirm_events: true))
       fresh = @github.snapshot
       verify_same_branch!(pull, fresh)
       refuse_pending!(@labels - present_labels(fresh))
       fresh
     end
 
-    def handoff(pull)
-      missing = pending(pull)
+    def handoff(pull, confirm_events: false)
+      missing = pending(pull, confirm_events:)
       missing.empty? ? {} : { 'requiredLabelsPending' => missing }
     rescue Error => e
       { 'requiredLabelsPending' => @labels, 'requiredLabelsUnavailable' => e.message }
@@ -47,13 +46,11 @@ module Shaka
                    'A person with write access adds each label after the current head was pushed.'
     end
 
-    def pending(pull)
-      return [] if @labels.empty?
-
+    def pending(pull, confirm_events: false)
       present = present_labels(pull)
       return @labels if present.empty?
 
-      approved = approved_labels(pull, present)
+      approved = approved_labels(pull, present, confirm_events:)
       @labels - approved
     rescue Error => e
       raise Error, "Cannot verify required labels (#{@labels.join(', ')}): #{e.message}"
@@ -64,13 +61,23 @@ module Shaka
       @labels.select { |label| names.include?(label.downcase) }
     end
 
-    def approved_labels(pull, present)
+    def approved_labels(pull, present, confirm_events:)
       latest = label_changes
-      pushed_at = head_updated_at(pull)
-      writers = PublicComments::Writers.new(@github)
-      present.select do |label|
-        actor = approver(latest[label.downcase], pushed_at)
-        actor && MergeApprovalLabel::WRITER_PERMISSIONS.include?(writers.permissions([actor])[actor])
+      approved = writer_approvals(present, latest, head_updated_at(pull))
+      return approved unless confirm_events && approved.size == @labels.size
+
+      current = label_changes
+      approved.select { |label| latest[label.downcase] == current[label.downcase] }
+    end
+
+    def writer_approvals(present, latest, pushed_at)
+      actors = present.to_h { |label| [label, approver(latest[label.downcase], pushed_at)] }.compact
+      permissions = PublicComments::Writers.new(@github).permissions(actors.values)
+      actors.filter_map do |label, actor|
+        permission = permissions[actor]
+        raise Error, "GitHub did not provide collaborator permission for #{actor}." if permission == 'unavailable'
+
+        label if MergeApprovalLabel::WRITER_PERMISSIONS.include?(permission)
       end
     end
 

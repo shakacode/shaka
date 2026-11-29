@@ -302,6 +302,7 @@ clicking merge, and it does not take a PR out of a merge queue it has already jo
 **Optional team setting. Default: `[]`.** Require every listed label to be applied after GitHub records the
 current PR head on its branch. When Shaka checks the gate, the last account to apply each label
 must have write access.
+The gate reads the default branch's settings, even during a settings preview.
 
 ```yaml
 merge:

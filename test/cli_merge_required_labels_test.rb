@@ -1,12 +1,10 @@
 # frozen_string_literal: true
 
 require_relative 'cli_required_labels_fixture'
+require_relative 'settings_preview_fixture'
 
 class CliMergeRequiredLabelsTest < Minitest::Test
   include CliRequiredLabelsFixture
-
-  PUSH = '2026-11-28T12:01:00Z'
-  CURRENT = '2026-11-28T12:02:00Z'
 
   def test_missing_required_label_refuses_a_confirmed_ask_merge
     assert_qa_blocked(qa_env(labels: 'merge-approved'))
@@ -119,13 +117,97 @@ class CliMergeRequiredLabelsTest < Minitest::Test
       refute_path_exists mutation
     end
   end
+end
 
-  def qa_env(*events, labels: 'QA-Approved', head: HEAD)
-    activity = { 'ref' => 'refs/heads/qa/feature', 'after' => head, 'timestamp' => PUSH }
-    { 'PR_LABELS' => labels, 'QA_EVENTS' => JSON.generate(events), 'QA_ACTIVITY' => JSON.generate([activity]) }
+class CliQaPolicyTest < Minitest::Test
+  include CliRequiredLabelsFixture
+  include SettingsPreviewFixture
+
+  def test_a_selected_settings_preview_cannot_remove_team_qa
+    with_preview_merge(trusted_qa: ['qa-approved'], preview_qa: []) do |root, ref, mutation|
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED)
+
+      refute_predicate status, :success?
+      assert_includes error, 'qa-approved'
+      refute_path_exists mutation
+    end
   end
 
-  def event(actor, at: CURRENT, action: 'labeled')
-    { 'event' => action, 'actor' => { 'login' => actor }, 'label' => { 'name' => 'qa-approved' }, 'created_at' => at }
+  def test_preview_only_qa_does_not_change_the_team_gate
+    with_preview_merge(trusted_qa: [], preview_qa: ['qa-approved']) do |root, ref, mutation|
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED)
+
+      assert_predicate status, :success?, error
+      assert_path_exists mutation
+    end
+  end
+
+  def test_selected_qa_named_hold_is_not_managed_as_a_status
+    hold = ['awaiting-qa']
+    with_preview_merge(trusted_qa: ['qa-approved'], preview_qa: [], preview_hold: hold) do |root, ref, mutation|
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED)
+
+      refute_predicate status, :success?
+      assert_includes error, 'conflicts with team QA policy'
+      refute_path_exists mutation
+    end
+  end
+
+  def test_merge_attention_refreshes_checks_after_qa_verification
+    with_review_ready_qa('required_checks' => ['seam']) do |root, ref, env, written|
+      env['QA_LATE_FAILURE'] = File.join(root, 'seam-failed')
+      _, error, status = merge_attention(root, ref, env)
+
+      refute_predicate status, :success?
+      assert_includes error, 'seam'
+      refute_path_exists written
+    end
+  end
+
+  def test_unavailable_writer_evidence_is_distinct_from_a_missing_approval
+    with_review_ready_qa do |root, ref, env, _written|
+      output, error, status = merge_attention(root, ref, env.merge('QA_PERMISSION_DENIED' => '1'))
+
+      assert_predicate status, :success?, error
+      assert_match(/permission/i, JSON.parse(output).fetch('requiredLabelsUnavailable'))
+    end
+  end
+
+  def test_an_approval_reapplied_by_an_untrusted_actor_during_verification_blocks_merge
+    with_review_ready_qa do |root, ref, env, _written|
+      mutation = File.join(root, 'mutation.json')
+      env['QA_REAPPLIED'] = File.join(root, 'qa-reapplied')
+      env['QA_LATE_EVENT'] = JSON.generate(event('qa-triage'))
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+      refute_predicate status, :success?
+      assert_includes error, 'qa-approved'
+      refute_path_exists mutation
+    end
+  end
+
+  private
+
+  def with_preview_merge(trusted_qa:, preview_qa:, preview_hold: nil)
+    with_merge_repository(merge_policy.merge('required_labels' => trusted_qa)) do |root, ref, mutation|
+      data = settings(root)
+      data['merge']['required_labels'] = preview_qa
+      data['merge']['hold_labels'] = preview_hold if preview_hold
+      select_preview(root, write_settings(root, data), default_ref: ref)
+      yield root, ref, mutation
+    end
+  end
+
+  def with_review_ready_qa(merge = {})
+    with_merge_repository(merge_policy.merge(merge, 'required_labels' => ['qa-approved'])) do |root, ref, _mutation|
+      qa_github(root)
+      written = File.join(root, 'attention-label')
+      env = qa_env(event('qa-writer')).merge('ATTENTION_LABEL' => written)
+      yield root, ref, env, written
+    end
+  end
+
+  def merge_attention(root, ref, env)
+    run_command('attention', 'owner/repo', '1', '--state', 'merge', '--root', root, '--ref', ref, root:, env:)
   end
 end
