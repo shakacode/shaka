@@ -11,16 +11,19 @@ For a pinned release, the check reports only the pinned version and
 [installing a newer release](manual-installation.md#keep-a-tested-release)
 instead.
 
-## Get a reminder when a Claude Code chat starts
+<a id="get-a-reminder-when-a-claude-code-chat-starts"></a>
 
-Installing Shaka for Claude Code turns on a startup reminder, a lighter option
+## Get a reminder when a Claude Code or Antigravity chat starts
+
+Installing Shaka for Claude Code or Antigravity turns on a startup reminder, a lighter option
 than a scheduled job. It runs no check of its own. When a new chat starts, it
 reads the last saved check result and adds its guidance when that check found
 an update or another change to act on. If no check has run in the last day, it
 reminds you to run one.
 
 The installer adds the reminder as a `SessionStart` hook in
-`~/.claude/settings.json` and prints that change. If it cannot read or write
+`~/.claude/settings.json` (Claude Code) or `~/.gemini/config/hooks.json`
+(Antigravity) and prints that change. If it cannot read or write
 that file, it leaves the file alone, finishes without the reminder, and says so.
 Updating Shaka leaves the hook as it is. If you installed Shaka before the reminder was on by default, ask
 your agent:
@@ -29,7 +32,13 @@ your agent:
 Turn on Shaka's update reminder for new Claude Code chats
 ```
 
-The agent reruns the installer for Claude Code, which adds the hook. To turn
+For Antigravity:
+
+```text
+Turn on Shaka's update reminder for new Antigravity chats
+```
+
+The agent reruns the installer for that coding agent, which adds the hook. To turn
 the reminder off or run the command yourself, see
 [verify and update](manual-installation.md#verify-and-update).
 

@@ -66,7 +66,7 @@ module Shaka
       def custom_folder(record, home)
         return [] unless record
 
-        hosts = Locations::HOSTS.values.flat_map { |directory| spellings(File.join(home, directory)) }
+        hosts = Locations::HOSTS.values.uniq.flat_map { |directory| spellings(File.join(home, directory)) }
         custom = record.fetch('targets').map { |target| target.fetch('directory') }
                        .reject { |directory| spellings(directory).intersect?(hosts) }
         custom.empty? ? [] : ['--skills-dir', custom.first]

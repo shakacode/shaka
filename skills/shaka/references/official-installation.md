@@ -68,6 +68,7 @@ This directory is the Shaka source, not configuration; each project keeps its se
 | `--agent` | Skill links | Invocation |
 | --- | --- | --- |
 | `codex` (default) | `~/.agents/skills` | `$shaka` |
+| `antigravity` | `~/.agents/skills` | `/shaka` in Antigravity or `agy` CLI |
 | `claude` | `~/.claude/skills` | `/shaka` |
 | `cursor` | `~/.cursor/skills` | `/shaka` in a new Agent chat |
 | `opencode` | `~/.config/opencode/skills` | `/shaka` in a new session |
@@ -90,9 +91,9 @@ paths you own, or select a protected location. Preserve file contents and execut
 ## Before take-over
 
 Before any take-over, record the active checkout, origin, branch or release,
-commit, linked hosts and skills directories, and any Shaka Claude Code
-`SessionStart` hook. Take-over moves every registered link of the checkout
-it replaces. If the Claude hook follows one of those links, it runs the
+commit, linked hosts and skills directories, and any Shaka Claude Code or
+Antigravity `SessionStart` hook. Take-over moves every registered link of the checkout
+it replaces. If a hook follows one of those links, it runs the
 incoming source when a chat starts. Explain which links and hooks are affected.
 If the request covers only one host and another host's link would move, get
 the user's approval for the wider change before running take-over.
@@ -170,17 +171,20 @@ The installer prints an update reminder for every host and custom skills directo
 the checkout moved; its guidance says whether `install --update` can record the move. An `unknown` result names its reason.
 For 23 hours after a GitHub comparison, `update-check` repeats that answer with its `checked_at` time while HEAD,
 the recorded revision, and the compared branch stay the same.
-`bin/install --agent claude` adds a `SessionStart` hook that reports the saved `update-check` answer when each Claude
-Code chat starts; `--no-session-hook` removes it, and `install --update` leaves it unchanged.
+`bin/install --agent claude` and `--agent antigravity` add a `SessionStart` hook that reports the saved `update-check`
+answer when each chat starts (`~/.claude/settings.json` or `~/.gemini/config/hooks.json`); `--no-session-hook` removes
+it, and `install --update` leaves it unchanged.
 For a request to update Shaka automatically or every day, say that Shaka never
 installs updates on its own, then follow [keep Shaka up to date](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md)
-to offer a scheduled `install --update`, a daily check, or this hook in Claude Code.
-Use the registered helper at the installation's actual path:
+to offer a scheduled `install --update`, a daily check, or this hook in Claude Code or Antigravity.
+Use the registered helper at its literal absolute path (see
+[Antigravity setup](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity) for Antigravity
+approval matching):
 
 ```bash
-"$HOME/.local/share/shaka/source/skills/shaka/scripts/shaka" install --verify
-"$HOME/.local/share/shaka/source/skills/shaka/scripts/shaka" update-check
-"$HOME/.local/share/shaka/source/skills/shaka/scripts/shaka" install --update
+/path/to/shaka/skills/shaka/scripts/shaka install --verify
+/path/to/shaka/skills/shaka/scripts/shaka update-check
+/path/to/shaka/skills/shaka/scripts/shaka install --update
 ```
 
 Verification checks checkout identity, cleanliness, links, and Ruby without changes.

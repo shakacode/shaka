@@ -94,12 +94,13 @@ Keep the checkout outside `~/.agents/`, which holds settings.
 
 ### Coding agent options
 
-Repeat `--agent` to install for several agents. Pi loads the shared skill linked
-for `codex`. Pass `--skills-dir DIR` in place of `--agent` for a custom skills
-directory.
+Repeat `--agent` to install for several agents. Antigravity and Pi share the
+`~/.agents/skills` directory with `codex` without duplicate links. Pass
+`--skills-dir DIR` in place of `--agent` for a custom skills directory.
 
 | Agent | `--agent` | Skills directory |
 | --- | --- | --- |
+| Antigravity | `antigravity` | `~/.agents/skills` |
 | Codex | `codex` | `~/.agents/skills` |
 | Claude Code | `claude` | `~/.claude/skills` |
 | Cursor | `cursor` | `~/.cursor/skills` |
@@ -148,8 +149,9 @@ Shaka chats before updating. Then ask the agent to update and verify the
 installation, and start a new chat. Updates can stop if the installed checkout
 has local changes or its history no longer matches the recorded branch.
 Set `SHAKA_NOTICES=off` if you want to silence Shaka's local reminders. Installing
-for Claude Code also adds a reminder at chat start: a `SessionStart` hook in your
-user settings in `~/.claude/settings.json`.
+for Claude Code or Antigravity also adds a reminder at chat start: a `SessionStart`
+hook in `~/.claude/settings.json` for Claude Code or `~/.gemini/config/hooks.json`
+for Antigravity.
 
 <details>
 <summary>Check or update from a terminal</summary>
@@ -198,8 +200,8 @@ to install a newer release.
 Before running `"$shaka_helper" install --repair`, check the status output.
 If it proposes a take-over for a split installation, the command names the
 checkout that will receive the skill links. Check which agents will switch.
-If Claude Code's startup hook follows a link that moves, new Claude chats
-will run the new checkout. Run repair if you want that move.
+If a Claude Code or Antigravity startup hook follows a link that moves, new chats
+in that tool will run the new checkout. Run repair if you want that move.
 If status gives you a decision instead of a command, leave the links in place
 and ask your agent to inspect the checkouts before you choose which to keep.
 
@@ -207,11 +209,12 @@ Repair keeps local commits on a `kept-<commit>` branch and renames unused
 records so you can inspect them later. It deletes only the temporary checkout
 left by an interrupted update. It stops when it needs a decision.
 
-To remove Claude Code's startup reminder, run
-`"$shaka_source/bin/install" --directory "$shaka_source" --agent claude --no-session-hook`.
+To remove the startup reminder, run
+`"$shaka_source/bin/install" --directory "$shaka_source" --agent claude --no-session-hook`
+(or `--agent antigravity --no-session-hook`).
 To add the reminder back, run it with `--session-hook` in place of
-`--no-session-hook`. That flag also adds the reminder with an installer from
-before the reminder was on by default.
+`--no-session-hook`. For Claude Code, `--session-hook` also adds the reminder
+with an older installer from before the reminder was on by default.
 
 </details>
 
@@ -257,7 +260,7 @@ old checkout.
 
 Run the command below from the checkout your coding agents currently use.
 It moves every skill link registered to that checkout. Check which agents
-will switch before you run it. A Claude Code startup hook that follows a
+will switch before you run it. A Claude Code or Antigravity startup hook that follows a
 moved link will run the new checkout in new chats. The old checkout keeps
 its files, branches, and worktrees.
 Choose a destination with no linked worktrees or extra branches. If the default

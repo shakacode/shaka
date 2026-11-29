@@ -65,7 +65,7 @@ module Shaka
 
       # The host folders, every folder the installation records, and a folder this run names.
       def link_folders
-        hosts = Locations::HOSTS.values.map { |folder| File.join(Dir.home, folder) }
+        hosts = Locations::HOSTS.values.uniq.map { |folder| File.join(Dir.home, folder) }
         recorded = @record ? @record.fetch('targets', []).map { |target| target['directory'] } : []
         hosts + recorded + [@skills_dir]
       end

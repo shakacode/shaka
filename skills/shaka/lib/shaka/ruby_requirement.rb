@@ -50,8 +50,9 @@ module Shaka
 
     def self.rerun(installer)
       require 'shellwords'
-      start = "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then rerun the installer " \
-              "with it, replacing #{RUBY} with that Ruby's path"
+      start = "If Ruby #{MINIMUM} is installed under $HOME, a terminal sandbox may be blocking it; " \
+              "retry outside the sandbox, or install Ruby #{MINIMUM} with a version manager such as mise or rbenv, " \
+              "then rerun the installer with it, replacing #{RUBY} with that Ruby's path"
       return "#{start}: #{Shellwords.join([RUBY, installer, *ARGV])}" if !WINDOWS && ARGV.all? { |word| plain?(word) }
 
       start += ' and adding your original arguments' unless ARGV.empty?
@@ -87,7 +88,8 @@ module Shaka
     def self.remedy
       if installed?
         return "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then rerun bin/install " \
-               "with it, or set SHAKA_RUBY to a Ruby #{MINIMUM} interpreter."
+               "with it, or set SHAKA_RUBY to a Ruby #{MINIMUM} interpreter. If Ruby #{MINIMUM} is installed " \
+               'under $HOME, a terminal sandbox may be blocking it; run outside the sandbox or allow that path.'
       end
 
       'This copy of Shaka was not set up by its installer, so it ran the first ruby on PATH, which the ' \

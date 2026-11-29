@@ -110,7 +110,7 @@ module Shaka
 
         return default_directories if @agents.empty?
 
-        @agents.uniq.map { |agent| File.join(Dir.home, host_directory(agent)) }
+        @agents.uniq.map { |agent| File.join(Dir.home, host_directory(agent)) }.uniq
       end
 
       def host_directory(agent) = HOSTS.fetch(agent) { raise ArgumentError, "Unknown coding agent: #{agent}" }

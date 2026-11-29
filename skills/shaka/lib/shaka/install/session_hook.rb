@@ -5,26 +5,31 @@ require 'json'
 require 'shellwords'
 require_relative 'official'
 require_relative 'refusal'
+require_relative 'session_hook_format'
 
 module Shaka
   module Install
-    # Adds or removes the Claude Code SessionStart hook that reports the saved update-check answer when
+    # Adds or removes a host's SessionStart hook that reports the saved update-check answer when
     # a chat starts, so it reaches the chat without relying on the agent. Other settings stay unchanged.
     class SessionHook
       SETTINGS = '.claude/settings.json'
+      SUPPORTED = SessionHookFormat::FORMATS.keys.freeze
       # Any Shaka checkout's helper matches, so a reinstall from a moved checkout replaces the old entry.
       HELPER = %r{\A/.*/skills/shaka/scripts/shaka\z}
+      ARGUMENTS = %w[update-check --session-start].freeze
 
-      # Each Claude Code installation chooses again, so installing it with --no-session-hook removes an earlier hook.
-      # The hook runs the helper through the Claude Code skill link, so it follows the link when
-      # another checkout takes the installation over.
-      def self.choose(enabled, strict: enabled, home: Dir.home)
-        helper = File.join(home, Official::HOSTS.fetch('claude'), 'shaka/scripts/shaka') if enabled
-        change = new(helper, home:).apply(enabled, strict:)
-        puts change if change
+      # Each supported host installation chooses again, so installing with --no-session-hook removes
+      # an earlier hook. The hook runs the helper through the host's skill link, so it follows the
+      # link when another checkout takes the installation over.
+      def self.helper_path(agent, home: Dir.home)
+        File.join(home, Official::HOSTS.fetch(agent), 'shaka/scripts/shaka')
       end
 
-      ARGUMENTS = %w[update-check --session-start].freeze
+      def self.choose(enabled, strict: enabled, home: Dir.home, agent: 'claude')
+        helper = helper_path(agent, home:) if enabled
+        change = new(helper, home:, agent:).apply(enabled, strict:)
+        puts change if change
+      end
 
       # Only the exact command the installer writes: a Shaka helper path followed by ARGUMENTS.
       def self.owned?(hook)
@@ -34,56 +39,76 @@ module Shaka
         false
       end
 
+      OWNED = method(:owned?)
+
       # --session-hook, the opt-in from before the hook was the default, still works: it asks for the hook and
       # refuses settings Shaka cannot read.
       def self.validate(options)
-        return if options[:session_hook].nil? || options[:agents].include?('claude')
+        return if options[:session_hook].nil? || options[:agents].intersect?(SUPPORTED)
 
-        raise ArgumentError, "--#{'no-' unless options[:session_hook]}session-hook requires --agent claude"
+        flag = "--#{'no-' unless options[:session_hook]}session-hook"
+        raise ArgumentError, "#{flag} requires --agent claude or --agent antigravity"
       end
 
-      # Sets or removes the hook once a Claude Code installation succeeds; maintenance leaves it as it is.
+      # Sets or removes the hook once a supported host installation succeeds; maintenance leaves it as it is.
       # The reminder is optional, so by default settings Shaka cannot read skip it and the installation
-      # finishes. Only an explicit --session-hook refuses them, before the installation changes anything.
+      # finishes. Only an explicit --session-hook refuses unreadable or unwritable targets before changes.
       def self.around(options, maintenance)
-        claude = !maintenance && options[:agents].include?('claude')
-        new(nil).send(:read, strict: true) if claude && options[:session_hook]
+        agents = maintenance ? [] : (options[:agents] & SUPPORTED).uniq
+        agents.each { |agent| new(helper_path(agent), agent:).send(:preflight!) } if options[:session_hook]
         yield
-        choose(options[:session_hook] != false, strict: options[:session_hook] == true) if claude
+        agents.each { |agent| choose(options[:session_hook] != false, strict: options[:session_hook] == true, agent:) }
       end
 
-      def initialize(helper, home: Dir.home)
+      def initialize(helper, home: Dir.home, agent: 'claude')
+        @format = SessionHookFormat.for(agent)
         @command = [helper, *ARGUMENTS].shelljoin if helper
-        @path = File.join(home, SETTINGS)
+        @path = File.join(home, @format.path)
       end
 
       # Returns the change made, or nil when the settings already match.
       def apply(enabled, strict: enabled)
         settings = read(strict:)
         return (skipped if enabled) unless settings
-        return if owned_commands(settings) == (enabled ? [@command] : [])
+        return if @format.owned_commands(settings, OWNED) == (enabled ? [@command] : [])
 
         change(settings, enabled, strict:)
       end
 
       private
 
+      def preflight!
+        settings = read(strict: true)
+        return if @format.owned_commands(settings, OWNED) == [@command]
+
+        target = File.exist?(@path) ? File.realpath(@path) : @path
+        refuse('cannot be written') unless writable_parent?(target)
+      end
+
+      def writable_parent?(target)
+        parent = File.dirname(target)
+        parent = File.dirname(parent) until File.exist?(parent) || File.symlink?(parent) ||
+                                            parent == File.dirname(parent)
+        File.directory?(parent) && File.writable?(parent) && File.executable?(parent)
+      end
+
       def change(settings, enabled, strict:)
-        remove_owned(settings)
-        add(settings) if enabled
+        @format.remove_owned(settings, OWNED)
+        @format.add(settings, @command) if enabled
         write(settings)
-        "#{enabled ? 'Set' : 'Removed'} the Claude Code update-check hook in #{@path}"
+        "#{enabled ? 'Set' : 'Removed'} the #{@format.label} update-check hook in #{@path}"
       rescue SystemCallError
         raise if strict || !enabled
 
         skipped
       end
 
-      def skipped = "Skipped the Claude Code update-check hook: Shaka cannot read or write #{@path}"
+      def skipped = "Skipped the #{@format.label} update-check hook: Shaka cannot read or write #{@path}"
 
-      # Settings Shaka cannot read stay untouched: they hold no hook it could remove, and only an explicit
-      # --session-hook refuses them.
+      # Settings Shaka cannot read (including dangling symlinks) stay untouched: they hold no hook it
+      # could remove, and only an explicit --session-hook refuses them.
       def read(strict:)
+        return (refuse('cannot be read') if strict) if File.symlink?(@path) && !File.exist?(@path)
         return {} unless File.exist?(@path)
 
         parse(File.read(@path), strict:)
@@ -93,54 +118,16 @@ module Shaka
 
       def parse(text, strict:)
         settings = JSON.parse(text)
-        return settings if settings.is_a?(Hash) && hooks_shape?(settings['hooks'])
+        return settings if @format.valid?(settings)
 
-        refuse('do not hold a JSON object with a hooks object') if strict
+        refuse(@format.shape_error) if strict
       rescue JSON::ParserError => e
         refuse("are not valid JSON (#{e.message.lines.first.strip})") if strict
       end
 
-      def hooks_shape?(hooks)
-        hooks.nil? || (hooks.is_a?(Hash) && (hooks['SessionStart'].nil? || hooks['SessionStart'].is_a?(Array)))
-      end
-
       def refuse(problem)
-        raise ArgumentError, Refusal.message("Claude Code settings #{problem}", @path,
+        raise ArgumentError, Refusal.message("#{@format.subject} #{problem}", @path,
                                              'fix that file, or rerun bin/install without --session-hook')
-      end
-
-      def owned_commands(settings)
-        groups(settings).flat_map { |group| group_hooks(group).select { |hook| owned?(hook) } }.map { it['command'] }
-      end
-
-      def groups(settings) = settings.dig('hooks', 'SessionStart') || []
-      def group_hooks(group) = group.is_a?(Hash) && group['hooks'].is_a?(Array) ? group['hooks'] : []
-
-      # Groups left empty by the removal are dropped, and so are emptied hook tables.
-      def remove_owned(settings)
-        return if owned_commands(settings).empty?
-
-        kept = groups(settings).filter_map do |group|
-          hooks = group_hooks(group).reject { |hook| owned?(hook) }
-          next group if hooks.size == group_hooks(group).size
-
-          group.merge('hooks' => hooks) unless hooks.empty?
-        end
-        replace_groups(settings, kept)
-      end
-
-      def owned?(hook) = self.class.owned?(hook)
-
-      def replace_groups(settings, groups)
-        hooks = settings['hooks']
-        groups.empty? ? hooks.delete('SessionStart') : hooks['SessionStart'] = groups
-        settings.delete('hooks') if hooks.empty?
-      end
-
-      def add(settings)
-        hooks = settings['hooks'] ||= {}
-        (hooks['SessionStart'] ||= []) << { 'matcher' => 'startup',
-                                            'hooks' => [{ 'type' => 'command', 'command' => @command }] }
       end
 
       # Writes beside the real file, so a settings link kept in a dotfiles repository stays a link.

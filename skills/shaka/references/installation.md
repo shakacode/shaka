@@ -232,6 +232,12 @@ description, the hook then fills that description's Cursor usage row.
 [Usage reporting](usage-reporting.md#what-the-cursor-reader-includes)
 explains what is counted.
 
+## Antigravity
+
+Select `--agent antigravity` with the [official installer](official-installation.md#install).
+For terminal sandbox setup, approval rules, and current limitations, see the
+[Antigravity guide](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity).
+
 ## GitHub Copilot
 
 Select `--agent copilot` with the [official installer](official-installation.md#install).
