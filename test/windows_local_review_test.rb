@@ -160,7 +160,38 @@ class WindowsReviewSettingsDirectoryTest < Minitest::Test
     end
   end
 
+  def test_early_setup_failure_keeps_requested_settings_and_home_relative_attempt_log
+    with_review_checkout do |root, head|
+      Dir.mktmpdir('review home ') do |home|
+        result = rejected_review(root, head, home)
+        assert_setup_attempt(result, File.realpath(home))
+      end
+    end
+  end
+
   private
+
+  def rejected_review(root, head, home)
+    environment = ENV.slice('HOME', 'TMPDIR')
+    ENV['HOME'] = home
+    ENV['TMPDIR'] = root
+    command = %W[run --root #{root} --base #{head} --head #{head} --reviewer openai/codex
+                 --ledger ~/ledger.json --model gpt-6.2-sol --effort medium]
+    output, = capture_io { assert_equal 1, Shaka::LocalReview.run(command) }
+    JSON.parse(output)
+  ensure
+    %w[HOME TMPDIR].each { |key| ENV[key] = environment[key] }
+  end
+
+  def assert_setup_attempt(result, home)
+    assert_includes result.fetch('reason'), 'inside the candidate checkout'
+    assert_equal 'retained', result.fetch('timing_retention')
+    assert_equal File.join(home, 'ledger.json.attempts.jsonl'), result.fetch('attempt_log')
+    attempt = JSON.parse(File.read(result.fetch('attempt_log')))
+    assert_equal %w[gpt-6.2-sol medium], attempt.values_at('requested_model', 'requested_effort')
+    assert_kind_of Integer, attempt.fetch('duration_ms')
+    refute attempt.fetch('attempted')
+  end
 
   def with_review_checkout
     Dir.mktmpdir('candidate checkout ') do |directory|

@@ -5,10 +5,10 @@ require_relative '../call_log'
 module Shaka
   # Retains timing without changing completion or reviewer-fallback rules.
   module LocalReviewTiming
-    def run
+    def run(setup_error: nil)
       @attempted = false
       @validated_timeout_seconds = nil
-      result, timing = CallLog.measure { with_requested_model(outcome) }
+      result, timing = CallLog.measure { with_requested_model(setup_error ? setup_failure(setup_error) : outcome) }
       timing['timeout_seconds'] = @validated_timeout_seconds if @validated_timeout_seconds
       retain_attempt(keep_round(result.merge(timing)))
     ensure

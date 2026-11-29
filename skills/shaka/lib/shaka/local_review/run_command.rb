@@ -35,14 +35,20 @@ module Shaka
     def dispatch_windows_run
       environment = ENV.slice(*WINDOWS_PATH_ENV)
       root = prepare_windows_paths
-      LocalReviewDirectory.with_temporary(root) do |directory|
-        @options[:git_working_directory] = directory
-        Dir.chdir(directory) { dispatch('run') }
-      end
-    rescue Shaka::Error, SystemCallError => e
-      unparsed(e)
+      LocalReviewDirectory.with_temporary(root) { |directory| dispatch_from(directory) }
+    rescue Shaka::Error, SystemCallError, ArgumentError => e
+      raise if @options[:git_working_directory]
+
+      LocalReviewRunner.new(@options).run(setup_error: e)
     ensure
       WINDOWS_PATH_ENV.each { |key| ENV[key] = environment[key] }
+    end
+
+    def dispatch_from(directory)
+      Dir.chdir(directory) do
+        @options[:git_working_directory] = directory
+        dispatch('run')
+      end
     end
 
     def prepare_windows_paths
@@ -56,9 +62,10 @@ module Shaka
 
     def absolutize_path_options
       @options[:root] ||= Dir.pwd
-      %i[root description_file ledger].each do |key|
+      %i[root description_file].each do |key|
         @options[key] = File.absolute_path(@options[key]) if @options[key]
       end
+      @options[:ledger] = File.expand_path(@options[:ledger]) if @options[:ledger]
     end
 
     def unparsed(error)
