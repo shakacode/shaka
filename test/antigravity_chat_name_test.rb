@@ -193,12 +193,11 @@ class AntigravityChatNameTest < Minitest::Test
 
   def run_script_with_files(env, title, previous)
     Dir.mktmpdir do |dir|
-      title_file = File.join(dir, 'title.txt')
-      prev_file = File.join(dir, 'prev.txt')
-      File.write(title_file, "#{title}\n")
-      File.write(prev_file, "#{previous}\n")
-      out, err, status = Open3.capture3(env, 'ruby', '--disable-gems', '--disable-rubyopt', SCRIPT,
-                                        '--title-file', title_file, '--previous-file', prev_file)
+      title_file = write_temp_file(dir, 'title.txt', "#{title}\n")
+      prev_file = write_temp_file(dir, 'prev.txt', "#{previous}\n")
+      isolated = env.merge('RUBYOPT' => '-rnonexistent_shaka_test_gem',
+                           'LC_ALL' => nil, 'LC_CTYPE' => nil, 'LANG' => nil)
+      out, err, status = Open3.capture3(isolated, SCRIPT, '--title-file', title_file, '--previous-file', prev_file)
       assert_equal '', err
       [out, status]
     end
@@ -221,8 +220,8 @@ class AntigravityChatNameFallbackTest < Minitest::Test
   end
 
   def test_fallbacks_on_missing_env_through_script
-    out, err, status = Open3.capture3({ 'ANTIGRAVITY_LS_ADDRESS' => nil, 'ANTIGRAVITY_CSRF_TOKEN' => nil },
-                                      'ruby', '--disable-gems', '--disable-rubyopt', SCRIPT, '--get')
+    out, err, status = Open3.capture3({ 'ANTIGRAVITY_LS_ADDRESS' => nil, 'ANTIGRAVITY_CSRF_TOKEN' => nil,
+                                        'RUBYOPT' => '-rnonexistent_shaka_test_gem' }, SCRIPT, '--get')
     assert_equal 1, status.exitstatus
     assert_equal '', err
     assert_equal({ 'status' => 'fallback', 'reason' => 'missing_env' }, JSON.parse(out))
@@ -262,6 +261,7 @@ class AntigravityChatNameFallbackTest < Minitest::Test
       assert_invalid_args(env, ['positional-title'])
       assert_invalid_args(env, [])
       assert_invalid_args(env, ['--title-file', '/nonexistent/path/title.txt'])
+      assert_invalid_args(env, ['--title-file', Dir.tmpdir])
       assert_empty server.requests
     end
   end

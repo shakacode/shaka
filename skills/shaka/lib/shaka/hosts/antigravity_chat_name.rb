@@ -152,7 +152,7 @@ module Shaka
       result = execute(parse_options(argv), env:)
       stdout.puts(JSON.generate(result))
       result['status'] == 'fallback' ? 1 : 0
-    rescue OptionParser::ParseError, Errno::ENOENT, Errno::EACCES, IOError
+    rescue OptionParser::ParseError, SystemCallError, IOError
       stdout.puts(JSON.generate('status' => 'fallback', 'reason' => 'invalid_arguments'))
       1
     end

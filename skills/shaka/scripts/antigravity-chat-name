@@ -1,6 +1,44 @@
-#!/usr/bin/env ruby
-# frozen_string_literal: true
+#!/bin/sh
+# Runs AntigravityChatName with Shaka's recorded Ruby, without RUBYOPT or gems.
+set -eu
 
-require_relative '../lib/shaka/hosts/antigravity_chat_name'
+readlink=/usr/bin/readlink
+[ -x "$readlink" ] || readlink=/bin/readlink
+script=$0
+while [ -L "$script" ]; do
+  target=$("$readlink" "$script")
+  case $target in
+    /*) script=$target ;;
+    *) script=${script%/*}/$target ;;
+  esac
+done
+case $script in
+  */*) scripts=${script%/*} ;;
+  *) scripts=. ;;
+esac
+scripts=$(CDPATH='' cd -- "$scripts" && pwd)
 
-exit Shaka::AntigravityChatName.run(ARGV)
+ruby=${SHAKA_RUBY:-}
+package=$(CDPATH='' cd -P -- "$scripts/../../.." && pwd -P)
+if [ -z "$ruby" ] && [ -f "$package/.git/shaka-install.json" ] && [ -f "$package/.git/shaka-ruby" ]; then
+  IFS= read -r ruby < "$package/.git/shaka-ruby" || true
+elif [ -z "$ruby" ] && [ -f "$package/.shaka-install.json" ] && [ -f "$package/../.shaka-ruby" ]; then
+  IFS= read -r ruby < "$package/../.shaka-ruby" || true
+fi
+if [ -n "$ruby" ] && [ ! -x "$ruby" ]; then
+  printf '{"status":"fallback","reason":"ruby_unavailable"}\n'
+  exit 1
+fi
+
+if [ -z "${LC_ALL:-}${LC_CTYPE:-}${LANG:-}" ]; then
+  LANG=C.UTF-8
+  if [ -d /usr/share/locale/en_US.UTF-8 ] && [ ! -d /usr/share/locale/C.UTF-8 ]; then
+    LANG=en_US.UTF-8
+  fi
+  export LANG
+fi
+
+exec "${ruby:-ruby}" --disable-gems --disable-rubyopt \
+  -r "$scripts/../lib/shaka/ruby_requirement.rb" \
+  -r "$scripts/../lib/shaka/hosts/antigravity_chat_name.rb" \
+  -e 'exit Shaka::AntigravityChatName.run(ARGV)' -- "$@"
