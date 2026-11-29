@@ -20,12 +20,23 @@ scripts=$(CDPATH='' cd -- "$scripts" && pwd)
 
 ruby=${SHAKA_RUBY:-}
 package=$(CDPATH='' cd -P -- "$scripts/../../.." && pwd -P)
-if [ -z "$ruby" ] && [ -f "$package/.git/shaka-install.json" ] && [ -f "$package/.git/shaka-ruby" ]; then
-  IFS= read -r ruby < "$package/.git/shaka-ruby" || true
-elif [ -z "$ruby" ] && [ -f "$package/.shaka-install.json" ] && [ -f "$package/../.shaka-ruby" ]; then
-  IFS= read -r ruby < "$package/../.shaka-ruby" || true
-fi
-if [ -n "$ruby" ] && [ ! -x "$ruby" ]; then
+if [ -z "$ruby" ] && [ -f "$package/.git/shaka-install.json" ]; then
+  if [ -f "$package/.git/shaka-ruby" ]; then
+    IFS= read -r ruby < "$package/.git/shaka-ruby" || true
+  fi
+  if [ ! -x "$ruby" ]; then
+    printf '{"status":"fallback","reason":"ruby_unavailable"}\n'
+    exit 1
+  fi
+elif [ -z "$ruby" ] && [ -f "$package/.shaka-install.json" ]; then
+  if [ -f "$package/../.shaka-ruby" ]; then
+    IFS= read -r ruby < "$package/../.shaka-ruby" || true
+  fi
+  if [ ! -x "$ruby" ]; then
+    printf '{"status":"fallback","reason":"ruby_unavailable"}\n'
+    exit 1
+  fi
+elif [ -n "$ruby" ] && [ ! -x "$ruby" ]; then
   printf '{"status":"fallback","reason":"ruby_unavailable"}\n'
   exit 1
 fi

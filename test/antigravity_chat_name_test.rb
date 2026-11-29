@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require 'fileutils'
 require 'json'
 require 'open3'
 require 'socket'
@@ -12,10 +13,10 @@ require 'shaka/hosts/antigravity_chat_name'
 class FakeConversationServer
   attr_reader :port, :requests
 
-  def initialize(annotations: {}, csrf: 'secret-token-xyz', status: 200, readback_title: nil, raw_response: nil)
+  def initialize(annotations: {}, csrf: 'secret-token-xyz', update_status: 200, readback_title: nil, raw_response: nil)
     @annotations = annotations.dup
     @csrf = csrf
-    @status = status
+    @update_status = update_status
     @readback_title = readback_title
     @raw_response = raw_response
     @requests = []
@@ -74,13 +75,14 @@ class FakeConversationServer
 
   def route(request)
     return [401, { 'code' => 'unauthenticated' }] unless request[:headers]['x-codeium-csrf-token'] == @csrf
-    return [@status, { 'code' => 'error' }] unless @status == 200
 
     dispatch(request[:path], JSON.parse(request[:body]))
   end
 
   def dispatch(path, payload)
     if path.end_with?('/UpdateConversation')
+      return [@update_status, { 'code' => 'permission_denied' }] unless @update_status == 200
+
       @annotations = payload.fetch('annotations')
       @annotations = @annotations.merge('title' => @readback_title) if @readback_title
     end
@@ -279,5 +281,89 @@ class AntigravityChatNameFallbackTest < Minitest::Test
     status, parsed = run_cli_json(argv, env:)
     assert_equal 1, status
     assert_equal({ 'status' => 'fallback', 'reason' => 'invalid_arguments' }, parsed)
+  end
+end
+
+class AntigravityChatNameLauncherTest < Minitest::Test
+  include AntigravityChatNameTestSupport
+
+  def test_installed_layouts_refuse_path_ruby_when_record_missing_or_empty
+    assert_broken_install_refuses_sentinel('.git/shaka-install.json', nil)
+    assert_broken_install_refuses_sentinel('.shaka-install.json', '../.shaka-ruby')
+  end
+
+  def test_script_bypasses_child_process_http_proxy_with_real_listener
+    with_server(annotations: { 'title' => 'SHAKA #1392 · Direct' }) do |_server, env|
+      with_proxy_spy do |proxy_port, hits|
+        proxied = env.merge('HTTP_PROXY' => "http://127.0.0.1:#{proxy_port}",
+                            'http_proxy' => "http://127.0.0.1:#{proxy_port}")
+        out, err, status = Open3.capture3(proxied, SCRIPT, '--get')
+        assert_predicate status, :success?, err
+        assert_equal({ 'status' => 'ok', 'title' => 'SHAKA #1392 · Direct' }, JSON.parse(out))
+        assert_empty hits
+      end
+    end
+  end
+
+  def test_update_refusal_after_get_returns_fallback_without_retry_or_csrf_leak
+    with_server(update_status: 403) do |server, env|
+      status, parsed = run_with_title_file(env, 'SHAKA #1392 · Blocked')
+
+      assert_equal 1, status
+      assert_equal({ 'status' => 'fallback', 'reason' => 'http_403' }, parsed)
+      assert_equal 2, server.requests.length
+      refute_includes JSON.generate(parsed), CSRF
+    end
+  end
+
+  private
+
+  def assert_broken_install_refuses_sentinel(marker, empty_record)
+    Dir.mktmpdir do |dir|
+      script, bin_dir, sentinel = prepare_broken_install(dir, marker, empty_record)
+      env = { 'SHAKA_RUBY' => nil, 'PATH' => "#{bin_dir}:#{ENV.fetch('PATH', '')}" }
+      out, err, status = Open3.capture3(env, script, '--get')
+      assert_equal 1, status.exitstatus
+      assert_equal '', err
+      assert_equal({ 'status' => 'fallback', 'reason' => 'ruby_unavailable' }, JSON.parse(out))
+      refute_path_exists sentinel
+    end
+  end
+
+  def prepare_broken_install(dir, marker, empty_record)
+    pkg = File.join(dir, 'pkg')
+    script = File.join(pkg, 'skills/shaka/scripts/antigravity-chat-name')
+    FileUtils.mkdir_p([File.dirname(script), File.dirname(File.join(pkg, marker))])
+    FileUtils.cp(SCRIPT, script)
+    File.write(File.join(pkg, marker), "{}\n")
+    File.write(File.expand_path(empty_record, pkg), "\n") if empty_record
+    bin_dir, sentinel = write_sentinel_ruby(dir)
+    [script, bin_dir, sentinel]
+  end
+
+  def write_sentinel_ruby(dir)
+    bin_dir = File.join(dir, 'bin')
+    sentinel = File.join(dir, 'sentinel-ran')
+    FileUtils.mkdir_p(bin_dir)
+    ruby = File.join(bin_dir, 'ruby')
+    File.write(ruby, "#!/bin/sh\necho ran > '#{sentinel}'\nexit 0\n")
+    File.chmod(0o755, ruby)
+    [bin_dir, sentinel]
+  end
+
+  def with_proxy_spy
+    proxy = TCPServer.new('127.0.0.1', 0)
+    hits = []
+    thread = Thread.new { accept_proxy_hits(proxy, hits) }
+    yield proxy.addr[1], hits
+  ensure
+    proxy&.close
+    thread&.join(1)
+  end
+
+  def accept_proxy_hits(proxy, hits)
+    loop { hits << proxy.accept.close }
+  rescue IOError, Errno::EBADF
+    nil
   end
 end
