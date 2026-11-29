@@ -73,7 +73,7 @@ reported errors. When every project passes, switch with the verified-checkout pr
 <summary>Ask your agent to run the checks</summary>
 
 ```text
-Prepare a branchless detached checkout of Shaka 1.0.0 using the release procedure in the official Shaka 1.0.0 tag, keep my current installation, and check this project's settings against its verified default-branch commit
+Prepare a branchless detached checkout of Shaka 1.0.0 and check this project's settings using the release and migration procedures in the official Shaka 1.0.0 tag. Keep my current installation
 ```
 
 Your agent prepares the checkout, records its commit, and runs the check that
