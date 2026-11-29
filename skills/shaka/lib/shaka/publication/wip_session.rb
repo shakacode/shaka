@@ -196,7 +196,8 @@ module Shaka
     end
 
     def retired_thread?(value)
-      antigravity_session? || antigravity_label?(previous_part('host')) || self.class.legacy_antigravity_link?(value)
+      host_label == 'Antigravity' || antigravity_label?(previous_part('host')) ||
+        self.class.legacy_antigravity_link?(value)
     end
 
     def antigravity_label?(label) = label.to_s.match?(/\AAntigravity(?:\z| )/)

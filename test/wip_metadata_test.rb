@@ -265,6 +265,15 @@ class AntigravityWipMetadataTest < Minitest::Test
     end
   end
 
+  def test_submitted_antigravity_label_cannot_drop_a_prior_codex_locator
+    previous = wrapped(render(WIP, environment: codex_env))
+    error = assert_raises(Shaka::Error) do
+      render(WIP.merge('owner' => 'm5 · Antigravity · k7q2', 'thread' => 'UNKNOWN'), previous:)
+    end
+    assert_includes error.message, 'chat link was collected earlier'
+    refute_includes error.message, UUID
+  end
+
   def prior_antigravity_body(prior)
     wrapped(render(AG_WIP, environment: ag_env)
       .sub('| Chat link | UNKNOWN |', "| Chat link | #{prior} |")
