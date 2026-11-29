@@ -68,7 +68,7 @@ module InstructionTokens
     def self.agy_input_tokens(stdout)
       stream = events(stdout)
       result = agy_result(stream)
-      return unless agy_success?(result) && agy_done_responses(stream).one?
+      return unless agy_success?(result) && agy_steps(stream).all?(Hash) && agy_done_responses(stream).one?
 
       agy_usage_tokens(result.fetch('usage'))
     end
@@ -81,7 +81,7 @@ module InstructionTokens
     def self.agy_used_tool?(stdout)
       stream = events(stdout)
       turns = agy_result(stream)&.fetch('num_turns', nil)
-      agy_steps(stream).any? { |step| !AGY_STEPS.include?(step['step_type']) } ||
+      agy_steps(stream).any? { |step| step.is_a?(Hash) && !AGY_STEPS.include?(step['step_type']) } ||
         agy_done_responses(stream).size > 1 || (turns.is_a?(Integer) && turns > 1)
     end
 
@@ -90,11 +90,12 @@ module InstructionTokens
     end
 
     def self.agy_steps(stream)
-      stream.filter_map { |event| event['step_update'] if event['event'] == 'step_update' }
+      stream.select { |event| event['event'] == 'step_update' }.map { |event| event['step_update'] }
     end
 
     def self.agy_done_responses(stream)
-      agy_steps(stream).select { |step| step['step_type'] == 'agent_response' && step['state'] == 'DONE' }
+      agy_steps(stream).grep(Hash)
+                       .select { |step| step['step_type'] == 'agent_response' && step['state'] == 'DONE' }
                        .map { |step| step['step_index'] }.uniq
     end
 

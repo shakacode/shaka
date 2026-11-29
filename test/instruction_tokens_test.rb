@@ -224,12 +224,14 @@ class InstructionTokensCliDetailsTest < Minitest::Test
     missing_response = JSON.generate('event' => 'result',
                                      'result' => { 'status' => 'SUCCESS', 'num_turns' => 1,
                                                    'usage' => { 'input_tokens' => 50, 'cache_read_tokens' => 10 } })
-    payloads = [agy_output(99, num_turns: nil), agy_output(99, num_turns: 0), missing_response]
+    malformed = agy_output(99, extra_steps: [{ 'event' => 'step_update' },
+                                             { 'event' => 'step_update', 'step_update' => nil }])
+    payloads = [agy_output(99, num_turns: nil), agy_output(99, num_turns: 0), missing_response, malformed]
     reasons = payloads.map do |payload|
       InstructionTokens.compare(before: nil, after: 'a', runner: ->(*) { [payload, OK] }).last['reason']
     end
 
-    assert_equal(['agy reported no input token count'] * 3, reasons)
+    assert_equal(['agy reported no input token count'] * 4, reasons)
   end
 
   def test_agy_handles_omitted_cache_read_tokens
