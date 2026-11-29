@@ -147,6 +147,8 @@ module Shaka
       directory = File.realpath(Dir.tmpdir)
       raise Shaka::Error, 'Temporary reviewer directory is inside the candidate checkout' if
         LocalReviewExecutable.candidate_owned?(directory, root)
+
+      directory
     end
 
     def validate_timeout!
@@ -172,13 +174,23 @@ module Shaka
 
     def capture(*arguments, stdin: nil)
       timeout = @options.fetch(:timeout_seconds)
-      stdout, stderr, status = LocalReviewProcess.capture(arguments, stdin_data: stdin, chdir: root, timeout:)
+      stdout, stderr, status = capture_review_git(arguments, stdin_data: stdin, timeout:)
       raise Shaka::Error, "#{arguments.first} timed out after #{timeout}s" unless status
       raise Shaka::Error, "#{arguments.first} output drain timed out after 2s" if
         status.is_a?(LocalReviewProcess::DrainTimeout)
       raise LocalReviewPathGuard::CommandFailed.new(arguments.first, status, stderr_line(stderr)) unless status.success?
 
       stdout
+    end
+
+    # Git selects the checkout with -C. On Windows, start the process in an empty directory
+    # outside the checkout, including during the first reads of trusted review settings.
+    def capture_review_git(arguments, stdin_data:, timeout:)
+      return LocalReviewProcess.capture(arguments, stdin_data:, chdir: root, timeout:) unless LocalReviewProcess.windows
+
+      Dir.mktmpdir('shaka-review-git-', validate_tempdir!) do |directory|
+        LocalReviewProcess.capture(arguments, stdin_data:, chdir: directory, timeout:)
+      end
     end
 
     # Keeps the command's own reason, such as Git's "fatal: bad revision", without the checkout or home path.

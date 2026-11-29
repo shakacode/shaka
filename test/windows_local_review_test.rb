@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
-require 'shaka/local_review/process'
+require 'shaka/local_review/runner'
 
 # Starts and watches the reviewer stand-ins these tests stop.
 module WindowsReviewProcesses
@@ -36,6 +36,73 @@ module WindowsReviewProcesses
   end
 
   def clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+end
+
+class WindowsReviewGitDirectoryTest < Minitest::Test
+  PROCESS = Shaka::LocalReviewProcess
+  RECORD_LAUNCH = 'require "json"; puts JSON.generate([File.realpath(Dir.pwd), Dir.children("."), ARGV])'
+
+  def test_checkout_read_starts_outside_the_checkout_with_the_same_git_arguments
+    assert_neutral_git_launch('status', '--porcelain', '--untracked-files=all') do |runner, git, args|
+      runner.send(:capture, git, *args)
+    end
+  end
+
+  def test_trusted_settings_read_uses_the_same_neutral_launch
+    assert_neutral_git_launch('rev-parse', '--verify', 'HEAD') do |runner, _git, args|
+      runner.send(:bounded_git, *args).first
+    end
+  end
+
+  def test_candidate_temporary_directory_is_refused_before_settings_probe_launch
+    tmpdir = ENV.fetch('TMPDIR', nil)
+    with_candidate do |runner, root|
+      ENV['TMPDIR'] = root
+      error = assert_raises(Shaka::Error) do
+        record_git_launch { runner.send(:bounded_git, '-C', root, 'rev-parse', '--verify', 'HEAD').first }
+      end
+      assert_includes error.message, 'inside the candidate checkout'
+    end
+  ensure
+    ENV['TMPDIR'] = tmpdir
+  end
+
+  private
+
+  def assert_neutral_git_launch(*command)
+    with_candidate do |runner, root|
+      git = runner.send(:git_executable)
+      args = ['-C', root, *command]
+      directory, entries, arguments = record_git_launch { yield runner, git, args }
+
+      assert_equal [git, *args], arguments
+      refute Shaka::LocalReviewExecutable.candidate_owned?(directory, root, windows: true),
+             'expected Git to start outside the candidate checkout'
+      assert_empty entries
+      refute_path_exists directory, 'expected the temporary launch directory to be removed'
+    end
+  end
+
+  def with_candidate
+    Dir.mktmpdir('candidate checkout ') do |candidate|
+      root = File.realpath(candidate)
+      Dir.mkdir(File.join(root, '.git'))
+      yield Shaka::LocalReviewRunner.new(root:, timeout_seconds: 30), root
+    end
+  end
+
+  def record_git_launch
+    original = PROCESS.method(:capture)
+    windows = PROCESS.windows
+    PROCESS.windows = true
+    PROCESS.define_singleton_method(:capture) do |arguments, **options|
+      original.call([RbConfig.ruby, '-e', RECORD_LAUNCH, '--', *arguments], **options)
+    end
+    JSON.parse(yield)
+  ensure
+    PROCESS.windows = windows
+    PROCESS.define_singleton_method(:capture, original)
+  end
 end
 
 # Native Windows has no process groups, so a reviewer or its Git starts in Shaka's own group and
