@@ -64,11 +64,14 @@ module Shaka
       value if id&.match?(CodexWake::THREAD)
     end
 
-    # The published chat name, or nil when it is UNKNOWN. Uses the unescaped title so copying it matches the app.
+    # The published chat name, or nil when UNKNOWN or when it contains a tilde fence delimiter.
+    # Uses the unescaped title so copying it matches the app.
     def chat_name
       detail
       value = @spec['task'].strip
-      value unless value == 'UNKNOWN'
+      return if value == 'UNKNOWN' || value.include?('~~~')
+
+      value
     end
 
     # The owner's machine alias for the chat link label, or nil when it is UNKNOWN or not a plain alias token, so

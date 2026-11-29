@@ -170,7 +170,7 @@ class ChatNameFallbackShakaDetailsTest < Minitest::Test
     refute_includes rendered, uuid
   end
 
-  def test_chat_name_copy_block_keeps_raw_pipes_and_widens_fence_for_backticks
+  def test_chat_name_copy_block_keeps_raw_pipes_and_uses_tilde_fence_for_backticks
     pipe_title = 'SHAKA #42 | Fix a | b'
     pipe_rendered = render(WIP.merge('task' => pipe_title, 'thread' => 'UNKNOWN'))
     assert_includes pipe_rendered, "```text\n#{pipe_title}\n```"
@@ -178,8 +178,14 @@ class ChatNameFallbackShakaDetailsTest < Minitest::Test
 
     tricky = 'Fix ```\\n``` </details>'
     tricky_rendered = render(WIP.merge('task' => tricky, 'thread' => 'UNKNOWN'))
-    assert_includes tricky_rendered, "````text\n#{tricky}\n````"
+    assert_includes tricky_rendered, "~~~text\n#{tricky}\n~~~"
     assert_equal Shaka::Canary::BodyCheck.issues(render(WIP)), Shaka::Canary::BodyCheck.issues(tricky_rendered)
+  end
+
+  def test_chat_name_with_tilde_fence_omits_copy_block
+    tilde_rendered = render(WIP.merge('task' => 'Fix ~~~ title', 'thread' => 'UNKNOWN'))
+    refute_includes tilde_rendered, '**Chat name'
+    assert_includes tilde_rendered, '| Chat name | Fix ~~~ title |'
   end
 
   def test_unknown_machine_or_unknown_chat_name_handles_label_and_omission

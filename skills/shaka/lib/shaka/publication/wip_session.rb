@@ -36,6 +36,8 @@ module Shaka
       refuse(WipSession.legacy_antigravity_message) if WipSession.legacy_antigravity_link?(published)
       return withheld('chat link', published) if withheld?('thread')
 
+      refuse(WipSession.unsupported_antigravity_message) if host_label == 'Antigravity' && published != 'UNKNOWN'
+
       compare_thread(published, thread_observation)
     end
 
@@ -154,6 +156,10 @@ module Shaka
 
     def self.legacy_antigravity_message
       'WIP chat link uses conversation://, which does not open Antigravity outside the app. Publish UNKNOWN instead.'
+    end
+
+    def self.unsupported_antigravity_message
+      'WIP chat link is not supported in an Antigravity session. Publish UNKNOWN instead.'
     end
 
     def initialize(owner, thread, session)

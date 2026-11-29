@@ -244,6 +244,14 @@ class AntigravityWipMetadataTest < Minitest::Test
     end
   end
 
+  def test_foreign_chat_link_in_antigravity_session_is_refused_without_echoing_id
+    ["codex://threads/#{UUID}", "claude://claude.ai/epitaxy/local_#{UUID}"].each do |foreign|
+      error = assert_raises(Shaka::Error) { render(AG_WIP.merge('thread' => foreign), environment: ag_env) }
+      assert_includes error.message, 'not supported in an Antigravity session'
+      refute_includes error.message, UUID
+    end
+  end
+
   def test_same_owner_refresh_drops_legacy_antigravity_link_to_unknown
     previous = wrapped(render(AG_WIP, environment: ag_env)
       .sub('| Chat link | UNKNOWN |', "| Chat link | conversation://#{UUID} |")

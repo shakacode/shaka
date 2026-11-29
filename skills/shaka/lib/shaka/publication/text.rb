@@ -25,25 +25,8 @@ module Shaka
     end
 
     # Fenced blocks and code spans hold intentional examples; only prose is checked.
-    FENCE_OPEN = /\A {0,3}(?:(`{3,})[^`\r\n]*|(~{3,}).*)\z/
-
     def prose(text)
-      strip_fences(text).gsub(/(`+)(?:(?!\1).)*\1(?!`)/m, '')
-    end
-
-    def strip_fences(text)
-      fence = nil
-      text.lines.filter_map do |line|
-        fence, visible = fence_line(line, fence)
-        visible
-      end.join
-    end
-
-    def fence_line(line, fence)
-      return [line.match?(/\A {0,3}#{Regexp.escape(fence[0])}{#{fence.length},}\s*\z/) ? nil : fence, nil] if fence
-
-      opening = line.chomp.match(FENCE_OPEN)
-      opening ? [opening[1] || opening[2], nil] : [nil, line]
+      text.gsub(/^~~~.*?^~~~/m, '').gsub(/```.*?```/m, '').gsub(/(`+)(?:(?!\1).)*\1(?!`)/m, '')
     end
 
     # A summary is interpolated into raw HTML, so it must not be able to close its own tag.

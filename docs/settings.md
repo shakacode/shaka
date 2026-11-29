@@ -1566,7 +1566,9 @@ withheld. An invalid alias, a machine's own name, and a thread id that is not a
 lowercase UUID stay `UNKNOWN`, and the message omits those values. The note records each
 field as available, unavailable, withheld, or invalid, so a later handoff does not
 need the original session. Links from other hosts can have different access rules. Tell
-the agent before it publishes when a chat locator should stay off the PR.
+the agent before it publishes when a chat locator should stay off the PR; withholding
+**Chat link** keeps the URL off the PR while still showing **Chat name** unless
+**Chat name** is `UNKNOWN`.
 
 This setting controls the Workspace field only. It does not remove private
 information elsewhere in a PR, and expandable sections on public PRs are public too.

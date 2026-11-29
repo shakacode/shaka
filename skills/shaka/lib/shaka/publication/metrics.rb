@@ -39,7 +39,7 @@ module Shaka
 
     def copy_block(label, text)
       machine = wip_note.machine
-      fence = '`' * [3, *text.scan(/`+/).map { it.length + 1 }].max
+      fence = text.include?('```') ? '~~~' : '```'
       ["**#{label}#{" on `#{machine}`" if machine}:**\n\n#{fence}text\n#{text}\n#{fence}"]
     end
 
