@@ -130,10 +130,11 @@ installation options before choosing one. A release stays at its recorded commit
 The installer can keep the earlier version available while it moves the skill links.
 
 After a compatibility check, switch with the verified checkout you checked
-(replace `1.0.0` and `DIR` with the version and absolute path from that preview):
+(replace `1.0.0`, `DIR`, and `SHA` with the version, absolute path, and recorded
+commit from that preview):
 
 ```text
-Install Shaka 1.0.0 from the verified checkout DIR using the release procedure in DIR.
+Install Shaka 1.0.0 from the verified checkout DIR at commit SHA using the release procedure in DIR.
 Keep my current version available for rollback
 ```
 

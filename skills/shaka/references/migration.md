@@ -3,13 +3,15 @@
 ## Preview a project against a target release
 
 To check a project's settings before switching installations, prepare the detached
-tag checkout and invoke its helper as described under
+tag checkout via
+[Install a published release](official-installation.md#install-a-published-release)
+(stopping before `bin/install`) and invoke its helper as described under
 [Migrate an older contract](#migrate-an-older-contract) below, then run:
 
 - **Team settings:** `seam check --root PROJECT --ref DEFAULT_SHA` in a clean
-  checkout at that commit, requiring `validation.mode: trusted/ref` for
-  `DEFAULT_SHA` with no `warnings` key (a selected settings preview can report
-  `preview/local`).
+  checkout at that commit, applying the `after merge` recovery check criteria
+  under [Coordinate incompatible settings changes](#coordinate-incompatible-settings-changes)
+  (a selected settings preview can report `preview/local`).
 - **Individual settings:** `seam private check --root PROJECT --ref DEFAULT_SHA`
   against the local copy holding those settings (`private/local`), treating a
   passing check as local validation for that setup.
@@ -120,22 +122,20 @@ Standard `steps_besides_merging` rows (used once per settings PR):
     alone as recovery proof).
 
 Merge the PR only after the target settings, tracked wrappers, affected local
-checks, and any required pause above complete. After merge, run that clean
-merged-SHA check in a clean checkout with no selected preview
-(`seam check --root ROOT --ref NEW_DEFAULT_SHA` -> `trusted/ref` for
-`NEW_DEFAULT_SHA`, no `warnings` key). During a release cutover, switch the
-active installation only after that clean check passes by reusing the verified
-preview checkout through
+checks, and any required pause above complete. After merge, run that `after merge`
+recovery check for `NEW_DEFAULT_SHA` in a clean checkout with no selected
+preview. During a release cutover, switch the active installation only after that
+check passes by reusing the verified preview checkout through
 [Install a published release](official-installation.md#install-a-published-release).
-Resume held work once that clean check passes for the merged default-branch SHA
-and affected installations are ready.
+Resume held work once that recovery check passes for the merged default-branch
+SHA and affected installations are ready.
 
 Keep `version: 1` for configurations supported by Shaka 1.x. Apply the
 [published compatibility policy](https://github.com/shakacode/shaka/blob/main/docs/migration.md#what-stays-compatible-in-1x)
 when planning a change to the contract.
 
-Finish by running that same clean check with the active installation against the
-merged default-branch commit. Report the installed revision, configuration
+Finish by running that same recovery check with the active installation against
+the merged default-branch commit. Report the installed revision, configuration
 changes, and any active tasks still using a previous installation.
 
 The old `swift` setting skipped CI review after a different-provider local review.

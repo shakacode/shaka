@@ -14,9 +14,7 @@ Route the request before cloning:
 - **Verified release checkout** (such as the verified-checkout switch prompt): follow
   [Install a published release](#install-a-published-release), skipping its clone recipe
   and running its take-over steps directly.
-- **Named release version**: verify that `vVERSION` is a published GitHub release
-  (not a draft or prerelease, unless the user explicitly requested a tag or
-  prerelease), then follow
+- **Named release version**: follow
   [Install a published release](#install-a-published-release) for that version.
 - **Named branch or unconditional source install** (where source is not merely a
   fallback if no release exists): follow the source clone below.
@@ -103,6 +101,11 @@ the user's approval for the wider change before running take-over.
 ## Verify and update
 
 ### Install a published release
+
+First verify that `vVERSION` is a published GitHub release (not a draft or
+prerelease, unless the user explicitly requested a tag or prerelease); this
+applies to named-release installs, compatibility previews, and reused preview
+checkouts alike.
 
 Prepare a dedicated detached tag checkout `DIR` with no local branch refs (the
 installer requires a detached HEAD and refuses extra local branches):
