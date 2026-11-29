@@ -97,18 +97,27 @@ merged contract, or compatibility is unknown:
   recovery row below.
 - This pause and recovery check are agent guidance; Ruby does not enforce them.
 
-Standard `after merge` update row (used once per settings PR whenever an update
-or compatibility hold applies):
+Standard `steps_besides_merging` rows (used once per settings PR):
 
-- **Step:** Update Shaka (branch installations: `shaka install --update`; pinned
-  releases: switch using
-  [keep a tested release](https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md#keep-a-tested-release)).
-- **Who / where:** Everyone running Shaka on this repository, on each machine
-  with an installation.
-- **Verify:** The updated helper's `seam check --root ROOT --ref MERGED_SHA`
-  reports `validation.mode: trusted/ref` for the merged default-branch SHA with
-  no `warnings` key in the JSON output (do not treat a working-tree
-  `shaka doctor --brief` alone as recovery proof).
+- **`before merge` hold** (when an installation in use would reject the merged
+  contract or compatibility is unknown):
+  - **Step:** Finish running affected tasks and hold new ones until the settings
+    PR merges and affected installations are ready.
+  - **Who / where:** Maintainer coordinating the settings PR, covering every
+    machine running an incompatible installation (or all machines when unknown).
+  - **Verify:** Maintainer confirms affected active tasks finished and no new
+    tasks will start on affected installations until recovery passes.
+- **`after merge` recovery** (whenever an update or compatibility hold applies):
+  - **Step:** Update Shaka (branch installations: `shaka install --update`;
+    pinned releases: switch using
+    [keep a tested release](https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md#keep-a-tested-release)).
+  - **Who / where:** Everyone running Shaka on this repository, on each machine
+    with an installation.
+  - **Verify:** The updated helper's `seam check --root ROOT --ref MERGED_SHA`
+    reports `validation.mode: trusted/ref` for the merged default-branch SHA
+    with no `warnings` key in the JSON output unless the maintainer explicitly
+    accepts a reported warning (do not treat a working-tree `shaka doctor --brief`
+    alone as recovery proof).
 
 Merge the PR only after the target settings, tracked wrappers, affected local
 checks, and any required pause above complete. After merge, run that clean
