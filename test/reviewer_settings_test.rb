@@ -136,3 +136,20 @@ class ReviewerSettingsTest < Minitest::Test
     assert_includes notice.fetch('summary'), 'maximum'
   end
 end
+
+class GeminiReviewerSettingsTest < Minitest::Test
+  def test_gemini_known_models_are_quiet_and_typos_warn
+    assert_empty Shaka::ReviewerSettings.notices('google/gemini', model: 'gemini-4-neon', effort: 'high')
+    assert_empty Shaka::ReviewerSettings.notices('google/gemini', model: 'gemini-4-argon-low')
+
+    typo = Shaka::ReviewerSettings.notices('google/gemini', model: 'gemini-4-noen').fetch(0)
+    assert_equal 'degraded', typo.fetch('severity')
+    assert_includes typo.fetch('summary'), 'gemini-4-neon'
+  end
+
+  def test_gemini_invalid_effort_fails
+    bad = Shaka::ReviewerSettings.notices('google/gemini', effort: 'turbo').fetch(0)
+    assert_equal 'failed', bad.fetch('severity')
+    assert_includes bad.fetch('summary'), 'not one of'
+  end
+end

@@ -83,6 +83,7 @@ runtime:
     default: 300
     anthropic/claude: 600 # Large diffs took 264-289 s in reviews that passed.
     deepseek/openrouter: 600
+    google/gemini: 600
   pr_watch: # shaka pr watch --interval, --timeout, and --settle.
     interval_seconds: 60
     timeout_seconds: 3600

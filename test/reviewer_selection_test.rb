@@ -123,4 +123,13 @@ class ReviewerSelectionTest < Minitest::Test
 
     assert_includes error.message, 'implementer identity is required'
   end
+
+  def test_supports_google_gemini_for_cross_provider_selection
+    assert_includes Shaka::ReviewerSelection::SUPPORTED_REVIEWERS, 'google/gemini'
+    roster = [{ 'provider' => 'google', 'model_family' => 'gemini' },
+              { 'provider' => 'anthropic', 'model_family' => 'claude' }]
+
+    assert_equal 'google/gemini', select(['anthropic/claude'], reviewers: roster).fetch('reviewer')
+    assert_equal 'anthropic/claude', select(['google/gemini'], reviewers: roster).fetch('reviewer')
+  end
 end

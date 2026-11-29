@@ -28,7 +28,7 @@ for spelling checks, not account availability:
 - Unknown Codex or Grok effort names produce warnings and still run. Effort
   names use lowercase, such as `medium` or `xhigh`.
 - Shaka accepts only `low`, `medium`, `high`, `xhigh`, and `max` for Claude
-  effort. Another value fails doctor and stops review before the CLI starts.
+  and Gemini effort. Another value fails doctor and stops review before the CLI starts.
 
 The spelling check recognizes a one-letter substitution or an adjacent-character
 swap in a same-length name. A digit substitution is treated as an unknown name,
@@ -117,7 +117,7 @@ Report `duration_ms` as elapsed runner setup, reviewer invocation and report val
 terminal timing from the returned `attempt_log`; failed attempts remain separate from completed
 rounds. Report `timing_retention: not_retained` as a measurement gap. Keep missing durations UNKNOWN.
 
-Claude and DeepSeek/OpenRouter reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
+Claude, Gemini, and DeepSeek/OpenRouter reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
 `--timeout-seconds 1..3600`
 sets a task-specific bound. A timeout returns `cli_failure` with a reason and requires cause
 review; it never proves the provider unavailable by itself.
@@ -263,6 +263,15 @@ If this review is a fresh Cursor chat, report it with
 command plus `--file` of its stop-hook jsonl. Pass its report to
 `shaka review check --head "$HEAD" --reviewer xai/grok --report PATH`; the result is `reported`,
 not a claim that the Grok CLI launched. Parent-agent Cursor records exclude subagents.
+
+Gemini (Antigravity CLI 1.5.20):
+
+```bash
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer google/gemini \
+  --criteria-ref "$TRUSTED" --ledger "$LEDGER"
+```
+
+The helper runs `agy --input-format text --output-format json --sandbox --disable-slash-commands --settings JSON` from its neutral directory (`local_review/gemini.rb` sets `toolPermission: request-review`, denies command, write, MCP, and URL actions, and points lookup at the commit export; `agy` 1.5.20 still permits `read_file` on other host-readable paths) and saves a scoped usage artifact for [Antigravity usage](usage-reporting.md#what-the-antigravity-reader-includes).
 
 The Codex flags were exercised on local reviews rather than read off `--help`; the model and effort flags were confirmed in Codex session logs. The
 Claude and Grok flags come from each CLI's `--help`. The helper's neutral directory prevents
