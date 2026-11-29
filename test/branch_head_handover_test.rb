@@ -10,7 +10,8 @@ class BranchHeadHandoverTest < Minitest::Test
   def test_pickup_needs_a_release_or_a_maintainer_override
     assert_raises(Shaka::Error) { pickup('newtag') }
     assert_empty @github.comments
-    assert_equal 'lost', pickup('newtag', override: true)['state'], 'a writer is not a maintainer'
+    assert_raises(Shaka::Error) { pickup('newtag', override: true) }
+    assert_empty @github.comments, 'a writer is refused before posting'
     assert_equal 'picked_up', pickup('newtag', as: 'maint', override: true)['state']
   end
 

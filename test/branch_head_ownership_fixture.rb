@@ -23,6 +23,7 @@ module BranchHeadOwnershipFixture
 
     def call(argv, _chdir = nil)
       return [JSON.generate(PULL), '', true] if argv.include?('pr')
+      return ["#{login}\n", '', true] if argv.include?('user')
 
       path = argv.find { |part| part.start_with?('repos/') }
       return role(path.split('/')[-2]) if path.end_with?('/permission')

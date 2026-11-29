@@ -26,6 +26,7 @@ module Shaka
       def release(pull, maintainer:)
         before = @ownership.state
         refuse_release(before, maintainer)
+        refuse_unless_maintainer if maintainer
         rows = ReleaseReport.new(pull, @content).rows(maintainer, @tag)
         comment = post('Released this PR for pickup.', rows, mark(before, 'release', maintainer, pull['head']))
         uncounted(comment, 'This release did not take effect.') unless took?(settled(comment), comment)
@@ -41,6 +42,7 @@ module Shaka
                        'confirms the task is abandoned.'
         end
 
+        refuse_unless_maintainer if override
         lead = override ? 'Took over this PR as a maintainer override.' : 'Picked up this PR.'
         claim(post(lead, { 'New owner' => "`#{@tag}`" }, mark(before, 'pickup', override)))
       end
@@ -61,6 +63,13 @@ module Shaka
       def uncounted(comment, note)
         @ownership.edit(comment['id'], "#{comment['body']}\n\n_#{note}_")
         raise Error, 'The release did not take effect: the PR changed hands first, or this account cannot release it.'
+      end
+
+      # A maintainer action from an account without the role would only post a comment that never counts.
+      def refuse_unless_maintainer
+        return if @ownership.maintainer?
+
+        raise Error, 'This account lacks the maintain or admin role; ask a maintainer to run this.'
       end
 
       def took?(after, comment) = after['applied'].include?(comment['id'])

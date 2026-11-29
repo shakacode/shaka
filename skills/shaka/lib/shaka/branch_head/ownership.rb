@@ -70,6 +70,9 @@ module Shaka
         nil
       end
 
+      # Whether the account gh runs as has the maintain or admin role, checked before a maintainer action posts.
+      def maintainer? = MAINTAINERS.include?(role(gh('api', 'user', '--jq', '.login').strip).last)
+
       def post(body) = write("repos/#{@repository}/issues/#{@number}/comments", 'POST', body)
 
       def edit(id, body) = write("repos/#{@repository}/issues/comments/#{id}", 'PATCH', body)
