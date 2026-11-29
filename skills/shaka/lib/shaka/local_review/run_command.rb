@@ -56,20 +56,27 @@ module Shaka
       absolutize_path_options
       root = LocalReviewDirectory.checkout(@options.fetch(:root))
       ENV['PATH'] = LocalReviewPathGuard.safe_path(ENV.fetch('PATH', ''), candidate_root: root, drop_candidate: true)
-      @options[:codex_lookup_environment] = { 'CODEX_HOME' => LocalReviewCodexHome.real_home } unless
-        ENV.fetch('CODEX_HOME', '').empty?
-      @options[:reviewer_environment] = { 'TMPDIR' => ENV.fetch('TMPDIR', nil) }
+      prepare_reviewer_environment
       ENV['TMPDIR'] = LocalReviewDirectory.tempdir!(root)
       root
     end
 
+    def prepare_reviewer_environment
+      @options[:reviewer_environment] = { 'TMPDIR' => ENV.fetch('TMPDIR', nil) }
+      home = ENV.fetch('CODEX_HOME', '')
+      return if home.empty?
+
+      @options[:codex_sign_in_environment] = { 'CODEX_HOME' => LocalReviewCodexHome.real_home }
+      @options[:codex_usage_environment] = { 'CODEX_HOME' => caller_path(home) }
+    end
+
     def absolutize_path_options
       @options[:root] = File.realpath(@options.fetch(:root, Dir.pwd))
-      @options[:description_file] = description_path(@options[:description_file]) if @options[:description_file]
+      @options[:description_file] = caller_path(@options[:description_file]) if @options[:description_file]
       @options[:ledger] = File.expand_path(@options[:ledger]) if @options[:ledger]
     end
 
-    def description_path(path)
+    def caller_path(path)
       return path if File.absolute_path?(path)
       return File.absolute_path(path) if path.start_with?('/', '\\') || path.match?(/\A[A-Za-z]:/)
 

@@ -176,8 +176,8 @@ module Shaka
       args = [executable, 'exec', '-s', 'read-only', '--ignore-rules', '--ignore-user-config',
               '-c', 'skills.include_instructions=false', *CodexExec::TOOL_RESTRICTIONS,
               '--skip-git-repo-check', '--json', '-o', @report, *codex_choices, '-']
-      lookup = @options.fetch(:codex_lookup_environment, ENV)
-      LocalReviewCodexHome.with_reviewer_home(lookup) do |home|
+      lookup = @options.fetch(:codex_usage_environment, ENV)
+      LocalReviewCodexHome.with_reviewer_home(@options.fetch(:codex_sign_in_environment, ENV)) do |home|
         result = reviewer_process(args, prompt, env: home ? { 'CODEX_HOME' => home } : {})
         @codex_session = LocalReviewCodexHome.session(result.first, home, environment: lookup) if
           result.last&.success? && @options.fetch(:capture_usage, true)
