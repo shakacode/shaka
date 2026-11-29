@@ -182,10 +182,15 @@ class ChatNameFallbackShakaDetailsTest < Minitest::Test
     assert_equal Shaka::Canary::BodyCheck.issues(render(WIP)), Shaka::Canary::BodyCheck.issues(tricky_rendered)
   end
 
-  def test_chat_name_with_tilde_fence_omits_copy_block
-    tilde_rendered = render(WIP.merge('task' => 'Fix ~~~ title', 'thread' => 'UNKNOWN'))
-    refute_includes tilde_rendered, '**Chat name'
-    assert_includes tilde_rendered, '| Chat name | Fix ~~~ title |'
+  def test_chat_name_with_inline_tildes_uses_backticks_and_conflicting_fences_omit_copy_block
+    inline_tilde = render(WIP.merge('task' => 'Fix ~~~ title', 'thread' => 'UNKNOWN'))
+    assert_includes inline_tilde, "```text\nFix ~~~ title\n```"
+
+    ['~~~ leading', 'Fix ``` and ~~~'].each do |conflicting|
+      rendered = render(WIP.merge('task' => conflicting, 'thread' => 'UNKNOWN'))
+      refute_includes rendered, '**Chat name'
+      assert_includes rendered, "| Chat name | #{conflicting} |"
+    end
   end
 
   def test_unknown_machine_or_unknown_chat_name_handles_label_and_omission
