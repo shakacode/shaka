@@ -7,7 +7,8 @@ require 'rbconfig'
 # A source checkout holding Shaka and every tower skill, installed through the trial installer.
 module CompanionTowersSupport
   SKILLS = { 'shaka' => 'shaka source', 'rct' => 'rct source', 'mct' => 'codex mct source',
-             'mct-claude' => 'mct source', 'rct-claude' => 'rct-claude source' }.freeze
+             'mct-claude' => 'mct source', 'rct-claude' => 'rct-claude source',
+             'mct-antigravity' => 'mct-antigravity source', 'rct-antigravity' => 'rct-antigravity source' }.freeze
 
   def setup
     @directory = Dir.mktmpdir('workflows-companion-towers')
@@ -59,12 +60,23 @@ module CompanionTowersSupport
   end
 
   def write_helper
-    helper = File.join(source('shaka'), 'scripts/shaka')
-    FileUtils.mkdir_p(File.dirname(helper))
-    File.write(helper, "#!/usr/bin/env ruby\n")
-    File.chmod(0o755, helper)
+    %w[scripts/shaka scripts/antigravity-towers].each do |relative|
+      helper = File.join(source('shaka'), relative)
+      FileUtils.mkdir_p(File.dirname(helper))
+      File.write(helper, "#!/usr/bin/env ruby\n")
+      File.chmod(0o755, helper)
+    end
     # Windows checks the helper by starting this entry point through Ruby instead of the launcher.
-    File.write("#{helper}.rb", '')
+    File.write("#{File.join(source('shaka'), 'scripts/shaka')}.rb", '')
+    write_tower_libs
+  end
+
+  def write_tower_libs
+    %w[.rb /actions.rb /client.rb /format.rb /transcript.rb].each do |suffix|
+      path = File.join(source('shaka'), "lib/shaka/hosts/antigravity_towers#{suffix}")
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, "# frozen_string_literal: true\n")
+    end
   end
 
   def source(name)

@@ -61,7 +61,8 @@ This directory is the Shaka source, not configuration; each project keeps its se
 
 Repeat `--agent` for several hosts, or use `--directory SOURCE --skills-dir DIR` for a custom directory.
 Add `--with-mct` for the Codex master, `--with-rct` for its repository tower,
-or `--with-claude-towers` for Claude towers. Codex flags are independent; both
+`--with-claude-towers` for Claude towers, or `--with-antigravity-towers` for
+Antigravity towers. Codex flags are independent; both
 may be selected. Default installation includes only Shaka.
 If an older installer lacks a tower flag, update Shaka first, then run
 `bin/install` to select that tower.

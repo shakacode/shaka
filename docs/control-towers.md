@@ -28,19 +28,25 @@ Install Shaka's control towers for Codex
 You can keep your current chat if the repository is saved as a Codex project on
 that computer. Setup needs exactly one matching project.
 
-In Claude Code, use `/mct-claude` and `/rct-claude` instead. Use the desktop apps
-for tower setup; see [coding agents](coding-agents.md) for other environments.
-A message from a new tower may not start the master's chat, so after `/rct-claude`
-finishes, send `/mct-claude` in the master again so it checks the new tower. The
-tower is usable before that.
+In Claude Code, use `/mct-claude` and `/rct-claude` instead. In Antigravity, ask
+your agent to install Shaka's control towers for Antigravity, then use
+`/mct-antigravity` in your master chat and `/rct-antigravity` in each repository
+chat. Use the desktop apps for tower setup; see [coding agents](coding-agents.md)
+for other environments.
 
-After the master acknowledges the repository tower, or a Claude Code tower reports
-its setup, ask the tower what needs attention. You choose which task starts; setup
-starts no backlog work or recurring scans.
+In Claude Code, a message from a new tower may not start the master's chat; in
+Antigravity, towers record their setup locally without posting into sibling chats.
+In either app, send `/mct-claude` or `/mct-antigravity` in the master again after
+setting up a repository tower so the master verifies it. The repository tower is
+usable before that.
 
-Keep each tower set in one environment: Claude and Codex cannot read each other's
-sessions. Ask the owning tower to explain its setup, ownership, or handoff before
-moving work between environments.
+After the master acknowledges a Codex tower, or a Claude Code or Antigravity tower
+reports its setup, ask the tower what needs attention. You choose which task starts;
+setup starts no backlog work or recurring scans.
+
+Keep each tower set in one environment: Codex, Claude Code, and Antigravity cannot
+read each other's sessions. Ask the owning tower to explain its setup, ownership, or
+handoff before moving work between environments.
 
 <a id="run-a-bounded-batch"></a>
 
@@ -75,13 +81,22 @@ Start that batch with Shaka and Ask. Coordinate the chats
 
 **Ask** brings each PR back to you for a merge decision. The RCT reuses existing
 chats and creates any missing ones. Each task stays with one chat through testing,
-review, and its PR. If a chat stops, ask the RCT to resume it.
+review, and its PR. In Codex and Claude Code, ask the RCT to resume a stopped chat.
 
 In Claude Code, the tower offers each task as a session you start with a click, so
 you can watch, steer, and archive it. Ask for unattended work, such as “Don't wait
 for me to click,” and it starts background agents instead. Those agents don't
 appear in your session list and stop when the tower chat ends. Each one opens its
 own PR and stops for your merge decision, even under `auto`.
+
+In Antigravity, when the checkout's `origin` remote and GitHub CLI default match
+the verified repository, the tower launches each approved delivery as its own
+tracked conversation and returns a clickable `conversation://` link alongside the
+PR link (otherwise it gives you the prepared `/shaka` prompt to start in a new
+chat). Each launched delivery works on its PR (opening a new PR or adopting an
+explicitly transferred one) and stops for your merge decision, even under `auto`.
+Because Antigravity towers do not post into existing sibling chats, open a delivery
+chat via its `conversation://` link when it stops or needs your answer.
 
 See [merge policies](working-with-shaka.md#choose-a-merge-policy) for Ask and `auto`.
 Setting up towers or starting a batch does not authorize a deployment.
