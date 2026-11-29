@@ -58,8 +58,7 @@ pull upstream by itself. Bring upstream changes in by
 ## Check your projects against 1.0
 
 ```text
-Preview this project's settings against Shaka 1.0.0 and keep my active installation
-Use the preview steps at https://shaka.shakacode.com/docs/migration#check-your-projects-against-10
+Preview this project's settings against Shaka 1.0.0 using the migration procedure in the official Shaka 1.0.0 tag and keep my active installation
 ```
 
 Name any other projects you want checked. Your agent uses the target release in a

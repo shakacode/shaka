@@ -13,10 +13,12 @@ Invoke a separate checkout's helper as described under
 [Migrate an older contract](#migrate-an-older-contract) (for an active
 installation, use its installed `shaka` helper directly):
 
-- **Team settings:** `seam check --root PROJECT --ref DEFAULT_SHA` in a clean
-  checkout with no selected preview. Require `validation.mode: trusted/ref` with
-  no `warnings` key unless the maintainer explicitly accepts it (`preview/local`
-  or working-tree `shaka doctor --brief` does not satisfy cutover or recovery).
+- **Team settings:** `seam check --root PROJECT --ref DEFAULT_SHA` using the
+  verified current default-branch commit in a clean checkout with no selected
+  preview. Require `validation.mode: trusted/ref` for that exact `DEFAULT_SHA`
+  with no `warnings` key unless the maintainer explicitly accepts it
+  (`preview/local` or working-tree `shaka doctor --brief` does not satisfy
+  cutover or recovery).
 - **Individual settings:** `seam private check --root PROJECT --ref DEFAULT_SHA`
   in the local working copy holding those settings. Require
   `validation.mode: private/local` with no unaccepted `warnings` key.
@@ -113,8 +115,11 @@ and any hold above complete. After merge, during a release cutover, confirm the
 target helper passes
 [Project settings check criteria](#project-settings-check-criteria) for
 `NEW_DEFAULT_SHA` before switching installations (removing any temporary preview
-checkout afterward). Complete the `after merge` recovery check with the active
-helper for `NEW_DEFAULT_SHA` before resuming held work.
+checkout afterward). After merge (and after any installation update or switch),
+always confirm the active helper passes
+[Project settings check criteria](#project-settings-check-criteria) for
+`NEW_DEFAULT_SHA`, completing any `after merge` recovery row before resuming
+held work.
 
 Keep `version: 1` for configurations supported by Shaka 1.x. Apply the
 [published compatibility policy](https://github.com/shakacode/shaka/blob/main/docs/migration.md#what-stays-compatible-in-1x)
