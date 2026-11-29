@@ -34,7 +34,7 @@ module Shaka
         return [graphql_permission(JSON.parse(out))] if ok
         return [rest_repository_access, graphql_refused(error)] if GraphqlRefused.refusal?(error)
 
-        [unreachable_repository(first_line(error))]
+        [unreachable_repository(first_line(error), error:)]
       rescue JSON::ParserError
         [unreachable_repository('gh returned a response that is not repository JSON')]
       end
@@ -46,7 +46,7 @@ module Shaka
       # The refusal came from github.com, so the read stays there whatever GH_HOST names.
       def rest_repository_access
         out, error, ok = @run.call(['gh', 'api', '--hostname', 'github.com', 'repos/{owner}/{repo}'], chdir: @root)
-        ok ? rest_permission(JSON.parse(out)) : unreachable_repository(first_line(error))
+        ok ? rest_permission(JSON.parse(out)) : unreachable_repository(first_line(error), error:)
       rescue JSON::ParserError
         unreachable_repository('gh returned a response that is not repository JSON')
       end
@@ -69,8 +69,8 @@ module Shaka
               guidance: GRAPHQL_GUIDANCE)
       end
 
-      def unreachable_repository(reason)
-        guidance = if sandbox_blocked?(reason)
+      def unreachable_repository(reason, error: reason)
+        guidance = if sandbox_blocked?(error)
                      sandbox_guidance('GitHub CLI', '~/.config/gh')
                    else
                      'Run doctor inside the checkout you publish from, and sign in with `gh auth login`.'

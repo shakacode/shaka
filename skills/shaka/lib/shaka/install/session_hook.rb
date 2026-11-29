@@ -16,7 +16,8 @@ module Shaka
       SUPPORTED = SessionHookFormat::FORMATS.keys.freeze
       # Any Shaka checkout's helper matches, so a reinstall from a moved checkout replaces the old entry.
       HELPER = %r{\A/.*/skills/shaka/scripts/shaka\z}
-      ARGUMENTS = %w[update-check --session-start].freeze
+      ARGUMENTS = SessionHookFormat::Claude::ARGUMENTS
+      VALID_ARGUMENTS = SessionHookFormat::FORMATS.values.map(&:arguments).freeze
 
       # Each supported host installation chooses again, so installing with --no-session-hook removes
       # an earlier hook. The hook runs the helper through the host's skill link, so it follows the
@@ -27,13 +28,15 @@ module Shaka
         puts change if change
       end
 
-      # Only the exact command the installer writes: a Shaka helper path followed by ARGUMENTS.
+      # Only the exact command the installer writes: a Shaka helper path followed by host hook arguments.
       def self.owned?(hook)
         words = Shellwords.split(hook['command']) if hook.is_a?(Hash) && hook['command'].is_a?(String)
-        words&.first&.match?(HELPER) && words.drop(1) == ARGUMENTS
+        words&.first&.match?(HELPER) && VALID_ARGUMENTS.include?(words.drop(1))
       rescue ArgumentError
         false
       end
+
+      OWNED = method(:owned?)
 
       # --session-hook, the opt-in from before the hook was the default, still works: it asks for the hook and
       # refuses settings Shaka cannot read.
@@ -46,17 +49,17 @@ module Shaka
 
       # Sets or removes the hook once a supported host installation succeeds; maintenance leaves it as it is.
       # The reminder is optional, so by default settings Shaka cannot read skip it and the installation
-      # finishes. Only an explicit --session-hook refuses them, before the installation changes anything.
+      # finishes. Only an explicit --session-hook refuses unreadable or unwritable targets before changes.
       def self.around(options, maintenance)
         agents = maintenance ? [] : (options[:agents] & SUPPORTED).uniq
-        agents.each { |agent| new(nil, agent:).send(:read, strict: true) } if options[:session_hook]
+        agents.each { |agent| new(nil, agent:).send(:preflight!) } if options[:session_hook]
         yield
         agents.each { |agent| choose(options[:session_hook] != false, strict: options[:session_hook] == true, agent:) }
       end
 
       def initialize(helper, home: Dir.home, agent: 'claude')
         @format = SessionHookFormat.for(agent)
-        @command = [helper, *ARGUMENTS].shelljoin if helper
+        @command = [helper, *@format.arguments].shelljoin if helper
         @path = File.join(home, @format.path)
       end
 
@@ -69,9 +72,19 @@ module Shaka
         change(settings, enabled, strict:)
       end
 
-      OWNED = method(:owned?)
-
       private
+
+      def preflight!
+        read(strict: true)
+        target = File.exist?(@path) ? File.realpath(@path) : @path
+        refuse('cannot be written') if (File.exist?(target) && !File.writable?(target)) || !writable_parent?(target)
+      end
+
+      def writable_parent?(target)
+        parent = File.dirname(target)
+        parent = File.dirname(parent) until File.exist?(parent) || parent == File.dirname(parent)
+        File.directory?(parent) && File.writable?(parent)
+      end
 
       def change(settings, enabled, strict:)
         @format.remove_owned(settings, OWNED)

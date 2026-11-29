@@ -17,6 +17,7 @@ class AntigravityInstallTest < Minitest::Test
   def test_install_shares_agents_skills_with_codex_without_duplicates_and_updates
     install_antigravity('--agent', 'codex')
     assert_shared_install
+    assert_equal 1, installed('--status').scan('  link ').size
     publish_updated_skill
     assert_includes installed('--update'), 'Verified Shaka installation'
     assert_equal 'updated skill', File.read(File.join(skill_link, 'SKILL.md'))
@@ -68,7 +69,8 @@ class AntigravityInstallTest < Minitest::Test
     hook('/old/skills/shaka/scripts/shaka').apply(true)
     hook('/new place/skills/shaka/scripts/shaka').apply(true)
     assert File.symlink?(hooks_path)
-    assert_equal ['/new\\ place/skills/shaka/scripts/shaka update-check --session-start'], shaka_commands
+    assert_equal ['/new\\ place/skills/shaka/scripts/shaka update-check --session-start --format antigravity'],
+                 shaka_commands
   end
 
   private
@@ -91,7 +93,10 @@ class AntigravityInstallTest < Minitest::Test
   def hooks_path = File.join(@home, '.gemini/config/hooks.json')
   def hooks = JSON.parse(File.read(hooks_path))
   def recorded_targets = JSON.parse(File.read(File.join(@root, '.git/shaka-install.json'))).fetch('targets')
-  def helper_command = "#{File.join(@home, '.agents/skills/shaka/scripts/shaka')} update-check --session-start"
+
+  def helper_command
+    "#{File.join(@home, '.agents/skills/shaka/scripts/shaka')} update-check --session-start --format antigravity"
+  end
 
   def shaka_commands
     (hooks.dig('shaka-update-check', 'SessionStart') || []).select { Shaka::Install::SessionHook.owned?(it) }

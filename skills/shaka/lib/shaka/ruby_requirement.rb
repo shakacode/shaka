@@ -50,8 +50,9 @@ module Shaka
 
     def self.rerun(installer)
       require 'shellwords'
-      start = "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then rerun the installer " \
-              "with it, replacing #{RUBY} with that Ruby's path"
+      start = "If Ruby #{MINIMUM} is installed under $HOME, a terminal sandbox may be blocking it; " \
+              "retry outside the sandbox, or install Ruby #{MINIMUM} with a version manager such as mise or rbenv, " \
+              "then rerun the installer with it, replacing #{RUBY} with that Ruby's path"
       return "#{start}: #{Shellwords.join([RUBY, installer, *ARGV])}" if !WINDOWS && ARGV.all? { |word| plain?(word) }
 
       start += ' and adding your original arguments' unless ARGV.empty?

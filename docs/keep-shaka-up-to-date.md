@@ -32,7 +32,13 @@ your agent:
 Turn on Shaka's update reminder for new Claude Code chats
 ```
 
-Or ask for Antigravity chats. The agent reruns the installer for that coding agent, which adds the hook. To turn
+For Antigravity:
+
+```text
+Turn on Shaka's update reminder for new Antigravity chats
+```
+
+The agent reruns the installer for that coding agent, which adds the hook. To turn
 the reminder off or run the command yourself, see
 [verify and update](manual-installation.md#verify-and-update).
 
