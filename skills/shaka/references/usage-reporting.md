@@ -65,7 +65,10 @@ shaka usage collect OWNER/REPO NUMBER
 ```
 
 `publish` takes the source options of `usage`; keep the task's `--since-time` or `--turn`
-selection on every publication. After a failure, rerun it. Collection ignores comments from
+selection on every publication. It skips empty snapshots that measured no responses, packs
+per-response records into a compact compressed v2 payload, and minimizes each comment it
+posts as resolved so the PR timeline stays quiet; `collect` reads both v1 and minimized v2
+comments. After a failure, rerun it. Collection ignores comments from
 accounts without write access, so `publish` fails for one. A comment `collect` names as unreadable
 stops every read until its owner repairs or deletes it.
 
