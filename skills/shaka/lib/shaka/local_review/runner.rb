@@ -38,18 +38,21 @@ module Shaka
 
   # Supplies exact-commit source lookup as data to a neutral reviewer.
   module LocalReviewSourceContext
+    COVERAGE = {
+      'deepseek/openrouter' => 'Supplied diff only; unchanged source and test execution are unavailable to ' \
+                               'this reviewer.',
+      'anthropic/claude' => 'Read-only file lookup in an export of the reviewed commit; actual inspection ' \
+                            'coverage is UNKNOWN. Git history and test execution are unavailable.',
+      'google/gemini' => 'Read-only file lookup via an export of the reviewed commit (file reads are not confined ' \
+                         'to the export); actual inspection coverage is UNKNOWN. Git history and test execution ' \
+                         'are unavailable.'
+    }.freeze
+    DEFAULT_COVERAGE = 'Read-only source lookup permitted; actual inspection coverage is UNKNOWN. ' \
+                       'Test execution is prohibited.'
+
     private
 
-    def coverage
-      return 'Supplied diff only; unchanged source and test execution are unavailable to this reviewer.' if
-        reviewer == 'deepseek/openrouter'
-      if %w[anthropic/claude google/gemini].include?(reviewer)
-        return 'Read-only file lookup in an export of the reviewed commit; actual inspection coverage is UNKNOWN. ' \
-               'Git history and test execution are unavailable.'
-      end
-
-      'Read-only source lookup permitted; actual inspection coverage is UNKNOWN. Test execution is prohibited.'
-    end
+    def coverage = COVERAGE.fetch(reviewer, DEFAULT_COVERAGE)
 
     # Where the reviewer may look, then the PR description when one was supplied.
     def source_context(marker)

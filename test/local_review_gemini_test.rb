@@ -184,7 +184,7 @@ module GeminiIsolationAssertions
   def assert_gemini_permissions(settings)
     assert_equal 'request-review', settings.fetch('toolPermission')
     deny = settings.dig('permissions', 'deny')
-    %w[command(*) write_file(*) mcp(*) read_url(*) execute_url(*) download_url(*)].each do |rule|
+    %w[command(*) write_file(*) mcp(*) call_mcp_tool(*) read_url(*) execute_url(*) download_url(*)].each do |rule|
       assert_includes deny, rule
     end
   end
@@ -284,7 +284,7 @@ class LocalReviewGeminiTest < Minitest::Test
     assert_equal 'gemini-4-neon-medium', result.fetch('model')
     assert_equal 'gemini-4-neon', result.fetch('requested_model')
     assert_equal 600, result.fetch('timeout_seconds')
-    assert_includes result.fetch('coverage'), 'export of the reviewed commit'
+    assert_match(/export of the reviewed commit.*not confined to the export/, result.fetch('coverage'))
     assert_priced_neon(result)
     assert_gemini_isolation(JSON.parse(File.read(trace)), repo)
   end
