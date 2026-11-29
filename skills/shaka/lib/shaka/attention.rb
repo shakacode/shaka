@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'error'
+require_relative 'configuration/qa_attention'
 require_relative 'public_comments/bounded_list'
 
 module Shaka
@@ -86,6 +87,7 @@ module Shaka
 
     def require_qa_settings!(current)
       return if @settings_known || current.none? { |name| name.casecmp?(QA_LABEL) }
+      return unless Configuration::QaAttention.new(@github).managed?
 
       raise Error, "Pass --ref with the trusted default-branch commit to change attention while #{QA_LABEL} is set."
     end

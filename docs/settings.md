@@ -18,8 +18,8 @@ why its prompts and reviewer count differ from the defaults.
 
 ## Which settings apply?
 
-Shaka uses one configuration source for the task. It does not combine individual
-settings with shared team settings.
+Shaka selects a configuration source for the task. The [required label gate](#mergerequired_labels)
+always uses the team's default-branch settings, including during a settings preview.
 
 | Repository setup | Settings used |
 | --- | --- |

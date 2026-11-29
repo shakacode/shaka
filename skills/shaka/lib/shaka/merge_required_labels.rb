@@ -15,8 +15,10 @@ module Shaka
       @labels = labels
     end
 
-    def verify_and_refresh!(pull)
-      refuse_pending!(pending(pull, confirm_events: true))
+    def verify_and_refresh!(pull, consent: nil)
+      missing, latest = evidence(pull, confirm_events: true)
+      refuse_pending!(missing)
+      consent&.confirm_event!(latest[MergeApprovalLabel::NAME])
       fresh = @github.snapshot
       verify_same_branch!(pull, fresh)
       refuse_pending!(unapplied_labels(fresh))
@@ -24,7 +26,7 @@ module Shaka
     end
 
     def handoff(pull, confirm_events: false)
-      missing = pending(pull, confirm_events:)
+      missing, = evidence(pull, confirm_events:)
       missing.empty? ? {} : { 'requiredLabelsPending' => missing }
     rescue Error => e
       { 'requiredLabelsPending' => @labels, 'requiredLabelsUnavailable' => e.message }
@@ -49,12 +51,12 @@ module Shaka
                    'A person with write access adds each label after the current head was pushed.'
     end
 
-    def pending(pull, confirm_events: false)
+    def evidence(pull, confirm_events:)
       present = present_labels(pull)
-      return @labels if present.empty?
+      return [@labels, {}] if present.empty?
 
-      approved = approved_labels(pull, present, confirm_events:)
-      @labels - approved
+      approved, latest = approved_labels(pull, present, confirm_events:)
+      [@labels - approved, latest]
     rescue Error => e
       raise Error, "Cannot verify required labels (#{@labels.join(', ')}): #{e.message}"
     end
@@ -67,10 +69,10 @@ module Shaka
     def approved_labels(pull, present, confirm_events:)
       latest = label_changes
       approved = writer_approvals(present, latest, head_updated_at(pull))
-      return approved unless confirm_events && approved.size == @labels.size
+      return [approved, latest] unless confirm_events && approved.size == @labels.size
 
       current = label_changes
-      approved.select { |label| latest[label.downcase] == current[label.downcase] }
+      [approved.select { |label| latest[label.downcase] == current[label.downcase] }, current]
     end
 
     def writer_approvals(present, latest, pushed_at)
@@ -92,9 +94,7 @@ module Shaka
     end
 
     def label_changes
-      list = PublicComments::BoundedList.new(@github, max_pages: 10, label: 'PR event list')
-      events = list.call("repos/#{@github.repository}/issues/#{@github.number}/events")
-      events.each_with_object({}) do |event, latest|
+      MergeApprovalLabel.label_events(@github).each_with_object({}) do |event, latest|
         next unless MergeApprovalLabel::LABEL_CHANGES.include?(event['event'])
 
         latest[label_name(event)] = event

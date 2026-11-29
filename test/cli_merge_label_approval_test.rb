@@ -11,13 +11,7 @@ class CliMergeLabelApprovalTest < Minitest::Test
   # Answers the label, checkpoint, and changed-file reads; every other call falls through to the merge fake.
   LABEL_GH = <<~RUBY_SCRIPT
     path = ARGV[1].to_s
-    if ARGV[0, 2] == ['api', 'user']
-      puts JSON.generate('login' => 'agent')
-      exit 0
-    elsif ARGV[0] == 'api' && path.start_with?('repos/owner/repo/issues/1/events?')
-      puts(path.end_with?('page=1') ? ENV.fetch('LABEL_EVENTS') : '[]')
-      exit 0
-    elsif ARGV[0] == 'api' && path == "repos/owner/repo/collaborators/\#{ENV.fetch('LABELER')}/permission"
+    if ARGV[0] == 'api' && path == "repos/owner/repo/collaborators/\#{ENV.fetch('LABELER')}/permission"
       puts JSON.generate('user' => { 'login' => ENV.fetch('LABELER') }, 'permission' => ENV.fetch('PERMISSION'))
       exit 0
     elsif ARGV[0] == 'api' && path.start_with?('repos/owner/repo/issues/1/comments?')
@@ -72,9 +66,18 @@ class CliMergeLabelApprovalTest < Minitest::Test
 
   def test_a_seam_required_check_can_fail_during_qa_verification
     labels = 'merge-approved,qa-approved'
-    labeled('maint', 'write', required: true, labels:, late_check: true) do |_, err, status, mutation|
+    labeled('maint', 'write', required: true, labels:, late: :check) do |_, err, status, mutation|
       refute_predicate status, :success?
       assert_match(/seam/, err)
+      refute_path_exists mutation
+    end
+  end
+
+  def test_reapplied_merge_consent_does_not_reuse_the_earlier_writer_during_qa
+    labels = 'merge-approved,qa-approved'
+    labeled('maint', 'write', required: true, labels:, late: :consent) do |_, error, status, mutation|
+      refute_predicate status, :success?
+      assert_includes error, 'merge-approved'
       refute_path_exists mutation
     end
   end
@@ -82,16 +85,24 @@ class CliMergeLabelApprovalTest < Minitest::Test
   private
 
   # A trusted Ask repository whose PR carries merge-approved, added by labeler with permission.
-  def labeled(labeler, permission, labels: 'merge-approved', required: false, late_check: false)
+  def labeled(labeler, permission, labels: 'merge-approved', required: false, late: nil)
     policy = merge_policy.merge('preference' => 'ask', 'auto_merge_max_risk' => 'low')
     policy['required_labels'] = ['qa-approved'] if required
-    policy['required_checks'] = ['seam'] if late_check
+    policy['required_checks'] = ['seam'] if late == :check
     with_merge_repository(policy) do |root, ref, mutation|
       qa_github(root, prefix: LABEL_GH)
       env = label_env(labeler, permission, labels)
-      env['QA_LATE_FAILURE'] = File.join(root, 'seam-failed') if late_check
+      apply_late_change(env, root, late)
       yield(*run_merge(root, ref, mutation, '--auto', '--label-approval', env:), mutation)
     end
+  end
+
+  def apply_late_change(env, root, late)
+    env['QA_LATE_FAILURE'] = File.join(root, 'seam-failed') if late == :check
+    return unless late == :consent
+
+    env['QA_REAPPLIED'] = File.join(root, 'consent-reapplied')
+    env['QA_LATE_EVENT'] = JSON.generate(event('qa-triage').merge('label' => { 'name' => 'merge-approved' }))
   end
 
   def label_env(labeler, permission, labels)
@@ -99,7 +110,7 @@ class CliMergeLabelApprovalTest < Minitest::Test
               'created_at' => '2026-11-27T20:00:00Z' }
     qa = event.merge('label' => { 'name' => 'qa-approved' }, 'created_at' => '2026-11-28T12:02:00Z')
     activity = { 'ref' => 'refs/heads/qa/feature', 'after' => HEAD, 'timestamp' => '2026-11-28T12:01:00Z' }
-    { 'PR_LABELS' => labels, 'LABEL_EVENTS' => JSON.generate([event, qa]), 'LABELER' => labeler,
+    { 'PR_LABELS' => labels, 'QA_EVENTS' => JSON.generate([event, qa]), 'LABELER' => labeler,
       'QA_ACTIVITY' => JSON.generate([activity]),
       'PERMISSION' => permission, 'CHECKPOINT_COMMENTS' => JSON.generate([checkpoint]) }
   end

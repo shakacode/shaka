@@ -935,9 +935,8 @@ phases:
       - `merge` refuses a PR over the trusted `merge.limits` for changed files, changed lines, or
         commits, or whose size GitHub does not report. It also refuses any head whose checkpoint
         rating is above the trusted `merge.auto_merge_max_risk` or that changes a high-risk file. That refusal switches
-        Auto to Ask: report the counts, rating, or file it names and hand the PR back. Label that handoff `awaiting-merge-approval` with
-        `attention --state merge`, because the user's confirmation of the head approves its
-        merge. Pass `--limits-confirmed-head SHA` only for a head the
+        Auto to Ask: report the counts, rating, or file it names and follow the Ask handoff below.
+        The user's confirmation of the head approves its merge. Pass `--limits-confirmed-head SHA` only for a head the
         user confirmed in this task after seeing the counts and any file it names; asking you to merge a named head, or an
         Ask approval of it, is that confirmation. A confirmation carries to the head a clean rebase produces, or a
         conflict resolution that changes no behavior the walkthrough, or without one the description's

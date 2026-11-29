@@ -20,6 +20,12 @@ module Shaka
     FORBIDDEN = 403
     ALREADY_EXISTS = 422
 
+    # Both approvals inspect the same bounded GitHub issue history.
+    def self.label_events(github)
+      PublicComments::BoundedList.new(github, max_pages: 10, label: 'PR event list')
+                                 .call("repos/#{github.repository}/issues/#{github.number}/events")
+    end
+
     def initialize(github)
       @github = github
     end
@@ -33,7 +39,15 @@ module Shaka
       raise refusal('GitHub lists its removal after it was added') if event['event'] == 'unlabeled'
 
       actor = writer!(Hash.try_convert(event['actor'])&.fetch('login', nil))
-      { 'label' => NAME, 'labeled_by' => actor, 'labeled_at' => added_at!(event) }
+      added_at = added_at!(event)
+      @verified_event = event
+      { 'label' => NAME, 'labeled_by' => actor, 'labeled_at' => added_at }
+    end
+
+    def confirm_event!(event)
+      return if event && event == @verified_event
+
+      raise refusal('its application changed during QA verification')
     end
 
     # Gives the repository the label beside the merge wait, so a maintainer finds it with its meaning.
@@ -69,8 +83,7 @@ module Shaka
     def latest_label_change = label_events.reverse.find { |event| change?(event) }
 
     def label_events
-      PublicComments::BoundedList.new(@github, max_pages: 10, label: 'PR event list')
-                                 .call("repos/#{@github.repository}/issues/#{@github.number}/events")
+      self.class.label_events(@github)
     rescue PublicComments::BoundedList::LimitError
       raise refusal('the PR has too many events to find who added it')
     rescue Error => e

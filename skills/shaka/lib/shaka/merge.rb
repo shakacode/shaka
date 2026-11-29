@@ -66,7 +66,7 @@ module Shaka
     def submit(initial, current, head)
       return reconcile_queued_replay(initial, current, head) if initial['isInMergeQueue']
 
-      current = @required_labels.verify_and_refresh!(current) if @required_labels
+      current = @required_labels.verify_and_refresh!(current, consent: @label_approval) if @required_labels
       verify_snapshot(current, head)
       @target.unchanged!(initial, current, @github)
       @label_approval&.present!(current)
