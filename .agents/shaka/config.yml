@@ -39,6 +39,8 @@ review:
       # replacement_prompt_file: .agents/shaka/review-prompt-claude.md # Default: review.replacement_prompt_file.
     - provider: openai
       model_family: codex
+      model: gpt-6.2-sol
+      effort: medium
     # Optional: provider_coverage never picks these, so they run only when a task names one.
     # doctor warns about their missing setup only when ~/.agents/shaka/local-reviewers.yml lists them.
     - provider: deepseek # Needs OPENROUTER_API_KEY; deadline 600 seconds by default.
@@ -51,7 +53,7 @@ review:
 checkpoint: # Defaults: the final "did we build the right thing?" check before merge.
   enabled: true # false skips the checkpoint; the PR then needs a visible opt-out note.
   reviewer: openai/codex
-  model: gpt-6.1-sol
+  model: gpt-6.2-sol # Ours. Default: gpt-6.1-sol.
   effort: medium
   # Default: added after Shaka's checkpoint prompt when it exists. Ours holds the instruction-cost
   # check (README.md); naming it here makes a missing file an error.
