@@ -110,3 +110,27 @@ class DoctorReviewersTest < Minitest::Test
       'model' => 'deepseek/deepseek-v4.1-flash', 'effort' => 'low' }
   end
 end
+
+class AntigravityDoctorReviewersTest < Minitest::Test
+  include DoctorHelper
+  include RepositoryConfigTestHelpers
+
+  def test_antigravity_accepts_a_non_google_reviewer_as_healthy
+    review = review_policy('local_review_count' => 1,
+                           'local_review_agents' => [{ 'provider' => 'openai', 'model_family' => 'codex' }])
+    with_repository('review' => review) do |root|
+      report, blocked = doctor(root:, host: 'antigravity', executable: ->(name, *) { name == 'codex' })
+      assert_includes report, '[HEALTHY] Reviewer CLIs'
+      refute blocked
+    end
+  end
+
+  def test_antigravity_warns_when_only_a_google_reviewer_is_installed
+    review = review_policy('local_review_count' => 1)
+    check = Shaka::Doctor::ReviewerClis.new(root: '.', host: 'antigravity', environment: {},
+                                            system: Shaka::Doctor::System.default)
+    warnings = check.send(:warnings, [{ installed: true, provider: 'google' }], review)
+    assert_equal ["Only the current host's provider (google) is available; no different-provider CLI was found."],
+                 warnings
+  end
+end

@@ -242,6 +242,16 @@ class AntigravityTurnSelectionTest < Minitest::Test
       assert_metric output, 'Input', 300
     end
   end
+
+  def test_a_max_effort_suffix_is_parsed_and_priced
+    Dir.mktmpdir do |home|
+      records = [prompt(0, '10'), response(1, '11', 300, model: 'gemini-4-argon-max')]
+      output = explicit(write_transcript(home, records))
+      assert_metric output, 'Configured model', 'gemini-4-argon-max'
+      assert_metric output, 'Effort', 'max'
+      assert_metric output, 'USD estimate', '$0.000804'
+    end
+  end
 end
 
 class AntigravityUnreadableUsageTest < Minitest::Test

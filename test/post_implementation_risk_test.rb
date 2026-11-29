@@ -52,6 +52,15 @@ class PostImplementationRiskTest < Minitest::Test
     assert_equal 'low', RISK.assess('low', AREAS, %w[README.md], MEDIUM)['level']
   end
 
+  def test_gemini_instruction_paths_count_as_medium_risk
+    %w[GEMINI.md docs/GEMINI.md .gemini/settings.json .gemini/skills/foo/SKILL.md].each do |path|
+      assessment = RISK.assess('low', AREAS, [path], MEDIUM)
+      assert_equal 'medium', assessment['level'], path
+      assert_equal [{ 'area' => 'agent_instructions', 'path' => path }], assessment['medium_areas_hit'], path
+    end
+    assert_equal 'low', RISK.assess('low', AREAS, %w[lib/gemini.rb], MEDIUM)['level']
+  end
+
   def test_the_rating_stands_outside_high_risk_areas
     assessment = RISK.assess('medium', AREAS, ['app/models/user.rb', 'README.md'])
     assert_equal %w[medium medium], assessment.values_at('rating', 'level')

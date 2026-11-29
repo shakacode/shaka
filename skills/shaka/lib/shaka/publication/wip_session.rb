@@ -65,12 +65,13 @@ module Shaka
 
     def available_thread(published, locator)
       if published == 'UNKNOWN'
-        refuse('WIP chat link was available in the calling Codex session but was not collected. ' \
-               'Publish the local codex://threads locator, or withhold the field.')
+        scheme = WipSession::LOCATORS.fetch(host_label).fetch(:scheme)
+        refuse("WIP chat link was available in the calling #{host_label} session but was not collected. " \
+               "Publish the local #{scheme} locator, or withhold the field.")
       end
       return 'available' if published == locator
 
-      refuse('WIP chat link does not match the collected local Codex chat locator.')
+      refuse("WIP chat link does not match the collected local #{host_label} chat locator.")
     end
 
     # A value the session cannot observe was still published, so handoff must defend it. Only the
@@ -114,7 +115,10 @@ module Shaka
 
     def alias_withheld = 'WIP machine alias names this machine and is omitted. Publish UNKNOWN.'
 
-    def thread_invalid = 'WIP chat link uses a Codex thread id that is not a UUID. Publish UNKNOWN.'
+    def thread_invalid
+      "WIP chat link uses #{WipSession::LOCATORS.fetch(host_label).fetch(:label)} that is not a lowercase UUID. " \
+        'Publish UNKNOWN.'
+    end
 
     def refuse(message) = raise Error, message
   end
@@ -125,7 +129,14 @@ module Shaka
 
     FIELDS = %w[alias host tag thread].freeze
     HOSTS = { 'CODEX_THREAD_ID' => 'Codex', 'CLAUDE_CODE_SESSION_ID' => 'Claude Code',
-              'CURSOR_CONVERSATION_ID' => 'Cursor', 'OPENCODE_SESSION_ID' => 'OpenCode' }.freeze
+              'CURSOR_CONVERSATION_ID' => 'Cursor', 'OPENCODE_SESSION_ID' => 'OpenCode',
+              'ANTIGRAVITY_CONVERSATION_ID' => 'Antigravity' }.freeze
+    LOCATORS = {
+      'Codex' => { variable: 'CODEX_THREAD_ID', prefix: 'codex://threads/', scheme: 'codex://threads',
+                   label: 'a Codex thread id' },
+      'Antigravity' => { variable: 'ANTIGRAVITY_CONVERSATION_ID', prefix: 'conversation://', scheme: 'conversation://',
+                         label: 'an Antigravity conversation id' }
+    }.freeze
     SHARE = %r{(?:^|[/:.?&#])(?:share|export)(?:$|[/:.?&#])}i
     OPENAI_CHAT = %r{\Ahttps?://(?:www\.)?(?:chatgpt\.com|chat\.openai\.com)(?:/|\z)}i
 
@@ -135,7 +146,7 @@ module Shaka
     end
 
     def self.share_message
-      'WIP chat link would publish conversation content. Use the local codex://threads locator, ' \
+      'WIP chat link would publish conversation content. Use a local chat locator, ' \
         'or UNKNOWN when the user withholds it.'
     end
 
@@ -184,11 +195,12 @@ module Shaka
     end
 
     def thread_observation
-      id = @environment['CODEX_THREAD_ID'].to_s
-      return { 'disposition' => 'unavailable' } if host_label != 'Codex' || id.empty?
+      locator = LOCATORS[host_label]
+      id = locator ? @environment[locator.fetch(:variable)].to_s : ''
+      return { 'disposition' => 'unavailable' } if id.empty?
       return { 'disposition' => 'invalid' } unless id.match?(CodexWake::THREAD)
 
-      { 'disposition' => 'available', 'value' => "codex://threads/#{id}" }
+      { 'disposition' => 'available', 'value' => "#{locator.fetch(:prefix)}#{id}" }
     end
 
     def withheld?(field) = @disclosure[field] == 'withheld'

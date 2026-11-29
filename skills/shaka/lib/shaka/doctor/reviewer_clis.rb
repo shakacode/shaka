@@ -11,7 +11,7 @@ module Shaka
     class ReviewerClis
       include Check
 
-      PROVIDERS = { 'codex' => 'openai', 'claude-code' => 'anthropic' }.freeze
+      PROVIDERS = { 'codex' => 'openai', 'claude-code' => 'anthropic', 'antigravity' => 'google' }.freeze
       GUIDE = 'https://github.com/shakacode/shaka/blob/main/docs/settings.md#add-a-second-reviewer'
 
       def initialize(root:, host:, environment:, system:, probe_reviewers: false)
