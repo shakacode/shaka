@@ -18,7 +18,7 @@ module Shaka
                              'a person must choose which to keep'
       end
 
-      def host_directories = Official::HOSTS.values.map { |path| File.join(Dir.home, path) }
+      def host_directories = Official::HOSTS.values.uniq.map { |path| File.join(Dir.home, path) }
 
       def no_owner_message(directories)
         "No other registered checkout owns the Shaka links in #{directories.join(', ')}; run --take-over " \

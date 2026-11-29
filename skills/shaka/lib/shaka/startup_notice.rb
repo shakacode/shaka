@@ -85,7 +85,7 @@ module Shaka
     end
 
     def host_links
-      Install::Locations::HOSTS.values.filter_map do |directory|
+      Install::Locations::HOSTS.values.uniq.filter_map do |directory|
         link = File.join(@home, directory, 'shaka')
         [link, File.realpath(link)] if File.symlink?(link) && File.exist?(link)
       end

@@ -30,8 +30,12 @@ module Shaka
       private
 
       def missing(error)
-        check('Git', 'failed', "git does not run: #{first_line(error)}",
-              guidance: "Install Git #{MINIMUM} or newer from https://git-scm.com/downloads.")
+        guidance = if sandbox_blocked?(error)
+                     sandbox_guidance('Git', '~/.gitconfig')
+                   else
+                     "Install Git #{MINIMUM} or newer from https://git-scm.com/downloads."
+                   end
+        check('Git', 'failed', "git does not run: #{first_line(error)}", guidance:)
       end
     end
   end

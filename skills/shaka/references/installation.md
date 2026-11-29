@@ -232,6 +232,16 @@ description, the hook then fills that description's Cursor usage row.
 [Usage reporting](usage-reporting.md#what-the-cursor-reader-includes)
 explains what is counted.
 
+## Antigravity
+
+Select `--agent antigravity` with the [official installer](official-installation.md#install).
+It links into `~/.agents/skills` (shared with Codex without duplicate links) and writes the
+`SessionStart` hook to `~/.gemini/config/hooks.json`.
+Invoke the saved helper with its literal absolute path rather than a shell variable such as `"$H"`,
+so Antigravity's prefix-based approval rules remain reusable.
+For terminal sandbox setup and current limitations, see the
+[Antigravity guide](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity).
+
 ## GitHub Copilot
 
 Select `--agent copilot` with the [official installer](official-installation.md#install).

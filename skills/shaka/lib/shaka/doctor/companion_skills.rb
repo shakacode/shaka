@@ -28,7 +28,7 @@ module Shaka
       def call
         return check(NAME, 'degraded', 'not checked: no home directory') unless @home
 
-        paths = Install::Locations::HOSTS.values.map { |relative| File.join(@home, relative) }
+        paths = Install::Locations::HOSTS.values.uniq.map { |relative| File.join(@home, relative) }
         folders = paths.select { |folder| File.directory?(folder) }
         report(folders.length, broken_entries(paths, folders), duplicate_names)
       end

@@ -70,8 +70,12 @@ module Shaka
       end
 
       def unreachable_repository(reason)
-        check('Repository access', 'failed', "no writable GitHub repository resolved here: #{reason}",
-              guidance: 'Run doctor inside the checkout you publish from, and sign in with `gh auth login`.')
+        guidance = if sandbox_blocked?(reason)
+                     sandbox_guidance('GitHub CLI', '~/.config/gh')
+                   else
+                     'Run doctor inside the checkout you publish from, and sign in with `gh auth login`.'
+                   end
+        check('Repository access', 'failed', "no writable GitHub repository resolved here: #{reason}", guidance:)
       end
 
       # Healthy has to name the repository and the permission it actually saw; a response

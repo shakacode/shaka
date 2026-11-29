@@ -87,7 +87,8 @@ module Shaka
     def self.remedy
       if installed?
         return "Install Ruby #{MINIMUM} with a version manager such as mise or rbenv, then rerun bin/install " \
-               "with it, or set SHAKA_RUBY to a Ruby #{MINIMUM} interpreter."
+               "with it, or set SHAKA_RUBY to a Ruby #{MINIMUM} interpreter. If Ruby #{MINIMUM} is installed " \
+               'under $HOME, a terminal sandbox may be blocking it; run outside the sandbox or allow that path.'
       end
 
       'This copy of Shaka was not set up by its installer, so it ran the first ruby on PATH, which the ' \

@@ -2,8 +2,8 @@
 
 **Read the guides at [shaka.shakacode.com](https://shaka.shakacode.com/)**
 
-Shaka is a free, open-source skill for AI coding agents, including Claude Code,
-Codex, Cursor, GitHub Copilot, OpenCode, and Pi.
+Shaka is a free, open-source skill for AI coding agents, including Antigravity,
+Claude Code, Codex, Cursor, GitHub Copilot, OpenCode, and Pi.
 
 Give your agent a task. You get a pull request (PR) with proof: test results and
 an independent review of substantial changes. The PR also names anything still
@@ -77,7 +77,7 @@ $shaka Fix search when the query contains an apostrophe
 Set up Shaka just for me if needed. Ask me before merging. Go
 ```
 
-Use `$shaka` in Codex and `/shaka` in Claude Code, Cursor, GitHub Copilot, or OpenCode.
+Use `$shaka` in Codex and `/shaka` in Antigravity, Claude Code, Cursor, GitHub Copilot, or OpenCode.
 For Pi, load the installed skill. See [other coding agents](docs/coding-agents.md).
 If your agent doesn't recognize `$shaka` or `/shaka` right after installing, start a new chat
 and send the task again.

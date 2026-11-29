@@ -46,13 +46,13 @@ module Shaka
       end
 
       def selections(options)
-        options.on('--agent NAME', 'codex, claude, cursor, opencode, or copilot; repeat for several') do |value|
-          @options[:agents] << value
-        end
+        agents = Official::HOSTS.keys.join(', ')
+        options.on('--agent NAME', "#{agents}; repeat for several") { |value| @options[:agents] << value }
         options.on('--with-mct') { @options[:names] << 'mct' }
         options.on('--with-rct') { @options[:names] << 'rct' }
         options.on('--with-claude-towers') { @options[:names].push('mct-claude', 'rct-claude') }
-        options.on('--[no-]session-hook', 'Show saved update checks in new Claude chats (default)') do |value|
+        options.on('--[no-]session-hook',
+                   'Show saved update checks in new Claude or Antigravity chats (default)') do |value|
           @options[:session_hook] = value
         end
       end

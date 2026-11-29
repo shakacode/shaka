@@ -2,6 +2,7 @@
 
 require_relative 'install_refusal_support'
 
+# Verifies recorded Ruby selection and refusal recovery for official installations.
 class OfficialRubyTest < Minitest::Test
   include InstallRefusalSupport
 
@@ -46,6 +47,7 @@ class OfficialRubyTest < Minitest::Test
     output, status = Open3.capture2e({ 'HOME' => @home }, @helper, 'install', '--verify')
     refute_predicate status, :success?
     assert_includes output, "/missing/ruby, recorded in #{checkout}/.git/shaka-ruby"
+    assert_includes output, 'terminal sandbox'
     run_next(output)
     output, status = Open3.capture2e({ 'HOME' => @home }, @helper, 'install', '--verify')
     assert_predicate status, :success?, output

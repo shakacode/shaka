@@ -58,15 +58,20 @@ module Shaka
         return check('Ruby', 'healthy', running) if Gem::Version.new(running) >= Gem::Version.new(RUBY)
 
         check('Ruby', 'failed', "#{running} is older than the required #{RUBY}",
-              guidance: "Rerun bin/install with Ruby #{RUBY} or newer, or set SHAKA_RUBY to one.")
+              guidance: "Rerun bin/install with Ruby #{RUBY} or newer, set SHAKA_RUBY to one, " \
+                        'or run outside a terminal sandbox that blocks version-manager Rubies under $HOME.')
       end
 
       def github_cli
         out, error, ok = run(%w[gh --version])
         return check('GitHub CLI', 'healthy', first_line(out)) if ok
 
-        check('GitHub CLI', 'failed', "gh does not run: #{first_line(error)}",
-              guidance: 'Install https://cli.github.com/, then run `gh auth login` to publish PRs.')
+        guidance = if sandbox_blocked?(error)
+                     sandbox_guidance('GitHub CLI', '~/.config/gh')
+                   else
+                     'Install https://cli.github.com/, then run `gh auth login` to publish PRs.'
+                   end
+        check('GitHub CLI', 'failed', "gh does not run: #{first_line(error)}", guidance:)
       end
 
       def reviewer_settings(seam)
