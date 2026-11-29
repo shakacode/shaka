@@ -318,6 +318,18 @@ class AntigravityChatNameLauncherTest < Minitest::Test
     assert_broken_install_refuses_sentinel('.shaka-install.json', '../.shaka-ruby')
   end
 
+  def test_uninstalled_checkout_with_older_ruby_returns_structured_fallback
+    Dir.mktmpdir do |dir|
+      old_ruby = File.join(dir, 'old-ruby')
+      File.write(old_ruby, "#!/bin/sh\nexit 1\n")
+      File.chmod(0o755, old_ruby)
+      out, err, status = Open3.capture3({ 'SHAKA_RUBY' => old_ruby }, SCRIPT, '--get')
+      assert_equal 1, status.exitstatus
+      assert_equal '', err
+      assert_equal({ 'status' => 'fallback', 'reason' => 'ruby_unavailable' }, JSON.parse(out))
+    end
+  end
+
   def test_script_ignores_rubylib_sentinel_and_bypasses_child_process_http_proxy
     with_server(annotations: { 'title' => 'SHAKA #1392 · Direct' }) do |_server, env|
       with_rubylib_and_proxy(env) do |proxied, hits|
