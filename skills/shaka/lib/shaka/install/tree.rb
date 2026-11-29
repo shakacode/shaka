@@ -22,18 +22,18 @@ module Shaka
       end
 
       # Every path on disk under the skill, including ignored files hosts can still read.
-      def listing(root, name)
+      def listing(root, name, selection: @names)
         skill = File.join(root, 'skills', name)
         raise ArgumentError, "Missing skill: #{skill}" unless File.directory?(skill) && !File.symlink?(skill)
 
-        validate_skill_entry_points(skill, name)
+        validate_skill_entry_points(skill, name, selection)
 
         Dir.glob('**/*', File::FNM_DOTMATCH, base: skill).grep_v(/\A\.{1,2}\z/).sort.map { |path| File.join(skill, path) }
       end
 
       # The package files: the listing without Git-ignored files, which the revision comparison skips.
-      def entries(root, name)
-        paths = listing(root, name)
+      def entries(root, name, selection: @names)
+        paths = listing(root, name, selection:)
         ignored = ignored_files(root, paths)
         without_ignored_only_directories(paths.reject { |path| ignored_path?(path, ignored) }, ignored)
       end
@@ -42,7 +42,7 @@ module Shaka
         digest = Digest::SHA256.new
         names.each do |name|
           digest.update(name).update("\0")
-          paths = entries(root, name)
+          paths = entries(root, name, selection: names)
           add(digest, File.join(root, 'skills', name), root, normalized: normalized)
           paths.each { |path| add(digest, path, root, normalized: normalized) }
         end
@@ -88,13 +88,14 @@ module Shaka
 
       def contains?(entries, directory) = entries.any? { |entry| entry.start_with?("#{directory}/") }
 
-      def validate_skill_entry_points(skill, name)
-        helpers = name == 'shaka' ? shaka_helpers : []
+      def validate_skill_entry_points(skill, name, selection)
+        helpers = name == 'shaka' ? shaka_helpers(selection) : []
         (['SKILL.md'] + helpers).each { |entry| require_file(File.join(skill, entry)) }
         helpers.each { |entry| require_executable(File.join(skill, entry)) }
       end
 
-      def shaka_helpers = ['scripts/shaka', *('scripts/antigravity-towers' if @names.intersect?(ANTIGRAVITY_TOWERS))]
+      def shaka_helpers(sel) = ['scripts/shaka', *('scripts/antigravity-towers' if sel.intersect?(ANTIGRAVITY_TOWERS))]
+
       def require_file(path) = (raise ArgumentError, "Missing skill entry point: #{path}" unless File.file?(path))
 
       def require_executable(helper)

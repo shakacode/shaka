@@ -337,6 +337,7 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
       env = { 'ANTIGRAVITY_APP_DATA_DIR' => dir }
       assert_missing_transcript_incomplete(env)
       assert_misaligned_full_transcript_fails_closed(dir, env)
+      assert_malformed_model_content_fails_closed(dir, env)
       assert_symlink_escape_rejected(dir, env)
     end
   end
@@ -386,6 +387,15 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
     assert_empty parsed['messages']
   end
 
+  def assert_malformed_model_content_fails_closed(dir, env)
+    write_transcript(dir, 'conv-malformed', [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL',
+                                               'step_index' => 1, 'content' => { 'unexpected' => true } }])
+    status, parsed = run_cli(%w[transcript --id conv-malformed], env:)
+    assert_equal 0, status
+    refute parsed['complete']
+    assert_empty parsed['messages']
+  end
+
   def assert_symlink_escape_rejected(dir, env)
     outside = write_temp_file(dir, 'secret.jsonl', "{}\n")
     other = write_transcript(dir, 'conv-other', [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL',
@@ -414,6 +424,8 @@ class AntigravityTowersSecurityTest < Minitest::Test
   end
 
   def test_launcher_ignores_rubylib_and_bypasses_http_proxy
+    skip 'The launcher is a POSIX shell script' if Gem.win_platform?
+
     with_server(conversations: { SELF_ID => conversation(SELF_ID, title: 'MCT — Shaka') }) do |_server, env|
       with_rubylib_and_proxy(env) do |proxied, hits|
         out, err, status = Open3.capture3(proxied, SCRIPT, 'get')

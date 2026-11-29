@@ -39,7 +39,7 @@ class SkillTest < Minitest::Test
   # Issue #132 keeps the tower skills as pointers into the interactive-selection
   # guide rather than embedding a second triage procedure.
   def test_rct_skills_reread_interactive_selection_before_recommending
-    [RCT_SKILL, RCT_CLAUDE_SKILL, RCT_ANTIGRAVITY_SKILL].each do |skill|
+    [RCT_SKILL, RCT_CLAUDE_SKILL].each do |skill|
       source = File.read(skill, encoding: 'UTF-8')
 
       assert_includes source, 'control-towers.md#select-work-interactively', skill

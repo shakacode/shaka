@@ -244,11 +244,12 @@ assigns or requests that task. Before creating a conversation:
 1. Recheck ownership: open PRs and remote branches with `<shaka-dir>/scripts/shaka
    claim QUERY` (or `--description SLUG` for a task without an issue), and active
    Antigravity conversations with `<shaka-dir>/scripts/antigravity-towers list`.
-   If `claim` or `list` fails or `list` does not return `complete: true`, stop and
-   report that ownership could not be verified rather than launching a conversation.
-   If an active conversation or PR already owns the issue, report its
-   `conversation://<id>` and PR links and wait for the user's decision instead of
-   starting a second writer.
+   If `claim` or `list` fails, `list` does not return `complete: true`, or `claim`
+   reports REST `unknownFields`, stop and report the unverified fields rather than
+   launching a conversation. If `claim` reports `collision: true` (including a
+   branch-only hit with no PR yet) or an active conversation already owns the
+   issue, report the matching branch, PR, and `conversation://<id>` links and wait
+   for the user's decision instead of starting a second writer.
 2. Write the standalone task prompt to a temporary file with a file tool (never
    shell-interpolating it): the `/shaka` invocation with issue or PR URL, verified
    checkout path, isolated worktree requirement, scope limits, overlapping issues and

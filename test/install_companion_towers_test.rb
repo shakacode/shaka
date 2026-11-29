@@ -90,4 +90,15 @@ class InstallCompanionTowersTest < Minitest::Test
     assert_includes output, 'antigravity-towers'
     %w[shaka mct-antigravity rct-antigravity].each { |name| refute_path_exists destination(name), name }
   end
+
+  def test_legacy_shaka_only_managed_package_verifies_without_antigravity_launcher
+    File.unlink(File.join(source('shaka'), 'scripts/antigravity-towers'))
+    output, status = install
+    assert_predicate status, :success?, output
+    package = File.dirname(File.readlink(destination('shaka')), 2)
+    require 'shaka/install/package'
+    require 'shaka/install/tree'
+    tree = Shaka::Install::Tree.new(Shaka::Install::Package::ALLOWED)
+    assert_equal package, Shaka::Install::Package.new(File.dirname(package), nil, [], tree).verify(package)
+  end
 end

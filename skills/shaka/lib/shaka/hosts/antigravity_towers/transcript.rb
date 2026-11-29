@@ -53,7 +53,8 @@ module Shaka
 
         entry = parse_line(line)
         return mark_unreadable(state) unless entry
-        return unless assistant_message?(entry)
+        return unless model_planner_row?(entry)
+        return mark_unreadable(state) if malformed_content?(entry)
 
         content = resolve_content(entry, full_path, state)
         return unless content.is_a?(String) && !content.empty?
@@ -62,10 +63,8 @@ module Shaka
                               'content' => content }
       end
 
-      def assistant_message?(entry)
-        entry['type'] == 'PLANNER_RESPONSE' && entry['source'] == 'MODEL' &&
-          (entry['content'].is_a?(String) || truncated_content?(entry))
-      end
+      def model_planner_row?(entry) = entry['type'] == 'PLANNER_RESPONSE' && entry['source'] == 'MODEL'
+      def malformed_content?(entry) = !entry['content'].nil? && !entry['content'].is_a?(String)
 
       def truncated_content?(entry)
         fields = entry['truncated_fields']
