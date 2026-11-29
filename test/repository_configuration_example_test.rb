@@ -28,6 +28,7 @@ class RepositoryConfigurationExampleTest < Minitest::Test
   def test_example_includes_effective_default_sections
     @defaults.except('version', 'commands', 'paths', 'review', 'merge').each do |section, defaults|
       defaults = defaults.except('time_zone') if section == 'pr_description'
+      defaults = defaults.except('model') if section == 'checkpoint'
       assert_equal defaults, example_section(section), "Update the #{section} example when defaults change"
     end
   end
@@ -42,8 +43,8 @@ class RepositoryConfigurationExampleTest < Minitest::Test
   end
 
   def test_example_post_implementation_defaults_match
-    assert_equal Shaka::Defaults.fetch('checkpoint'),
-                 @example.fetch('checkpoint').except('replacement_prompt_file')
+    assert_equal Shaka::Defaults.fetch('checkpoint').except('model'),
+                 @example.fetch('checkpoint').except('model', 'replacement_prompt_file')
   end
 
   def test_private_setup_defaults_to_a_redacted_checkout_path
@@ -53,6 +54,7 @@ class RepositoryConfigurationExampleTest < Minitest::Test
 
   def test_example_matches_packaged_defaults_without_changing_repository_choices
     Shaka::Defaults.data.except('runtime').each do |section, defaults|
+      defaults = defaults.except('model') if section == 'checkpoint' # This repository's choice.
       defaults.each do |key, value|
         next if POLICY_KEYS.include?(key) || key == 'preference'
 
@@ -91,6 +93,7 @@ class RepositoryConfigurationExampleTest < Minitest::Test
     # The opening reviewer is this repository's choice, like the code reviewers.
     when 'opening_check' then @example.fetch('pr_description').fetch(section).except('reviewer')
     when 'pr_description' then @example.fetch(section).except('opening_check', 'time_zone')
+    when 'checkpoint' then @example.fetch(section).except('model')
     else @example.fetch(section)
     end
   end
