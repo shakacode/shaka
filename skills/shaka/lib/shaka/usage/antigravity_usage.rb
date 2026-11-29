@@ -114,18 +114,18 @@ module Shaka
 
     def responses(steps)
       turn = @fixed_turn
-      pending = 0
+      slots = []
       records = steps.each_with_object({}) do |step, found|
-        turn, pending = next_turn(step, turn, pending)
+        turn, slots = next_turn(step, turn, slots)
         found[step['step_index']] = response(step, turn) if self.class.counted?(step)
       end
       [records, turn]
     end
 
-    def next_turn(step, turn, pending)
-      return [@fixed_turn || step['step_index'].to_s, 0] if self.class.user_input?(step)
+    def next_turn(step, turn, slots)
+      return [@fixed_turn || step['step_index'].to_s, []] if self.class.user_input?(step)
 
-      AntigravitySubagents.track(step, turn, pending, @subagents)
+      AntigravitySubagents.track(step, turn, slots, @subagents)
     end
 
     def response(record, turn)

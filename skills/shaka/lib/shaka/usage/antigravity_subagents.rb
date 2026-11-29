@@ -8,33 +8,34 @@ module Shaka
   module AntigravitySubagents
     SUBAGENT_MARKER = 'Created the following subagent:'
     SUBAGENT_PREFIX = '\A(?:(?:Created|Completed) At:[^\n]*\r?\n)*'
-    SUBAGENT_HEADER = /#{SUBAGENT_PREFIX}#{Regexp.escape(SUBAGENT_MARKER)}[ \t]*\r?\n[ \t]*\{/
+    SUBAGENT_HEADER = /#{SUBAGENT_PREFIX}#{Regexp.escape(SUBAGENT_MARKER)}/
     SUBAGENT_BLOCK = /#{SUBAGENT_PREFIX}#{Regexp.escape(SUBAGENT_MARKER)}[ \t]*\r?\n[ \t]*(\{[^{}]*\})/
     SUBAGENT_GAP = 'Unreadable or missing subagent transcript'
 
     class << self
       def annotate(step, record)
-        calls = invoke_calls(record)
-        step['subagent_calls'] = calls if calls.positive?
+        slots = invoke_slots(record)
+        step['subagent_slots'] = slots if slots.any?
         ref = reference(record)
         step['subagent_reference'] = ref if ref
         step
       end
 
-      def track(step, turn, pending, found)
-        return [turn, step['subagent_calls'].to_i] if AntigravityTranscript.response?(step)
-        return [turn, pending] unless step['type'] == 'GENERIC' && pending.positive? && step['subagent_reference']
+      def track(step, turn, slots, found)
+        return [turn, Array(step['subagent_slots']).dup] if AntigravityTranscript.response?(step)
+        return [turn, slots] unless step['type'] == 'GENERIC'
 
-        found << [turn, step['subagent_reference']]
-        [turn, pending - 1]
+        ref = step['subagent_reference']
+        found << [turn, ref] if slots.shift && ref
+        [turn, slots]
       end
 
       private
 
-      def invoke_calls(record)
-        return 0 unless AntigravityTranscript.response?(record) && record['tool_calls'].is_a?(Array)
+      def invoke_slots(record)
+        return [] unless AntigravityTranscript.response?(record) && record['tool_calls'].is_a?(Array)
 
-        record['tool_calls'].count { |call| call.is_a?(Hash) && call['name'] == 'invoke_subagent' }
+        record['tool_calls'].map { |call| call.is_a?(Hash) && call['name'] == 'invoke_subagent' }
       end
 
       def reference(record)
@@ -62,7 +63,7 @@ module Shaka
       @gaps.concat(parent.gaps)
       sources = [parent.source]
       queue = selected_subagents(parent, sources, turns, all_turns)
-      collect_subagents(parent, sources, queue)
+      collect_subagents(file, parent, sources, queue)
       sources
     end
 
@@ -75,30 +76,45 @@ module Shaka
       end
     end
 
-    def collect_subagents(parent, sources, queue)
-      visited = Set.new([parent.conversation].compact)
+    def collect_subagents(file, parent, sources, queue)
+      return if queue.empty?
+
+      brain = parent_brain(file, parent)
+      return @gaps << SUBAGENT_GAP unless brain
+
+      traverse_subagents(brain, parent.conversation, sources, queue)
+    end
+
+    def traverse_subagents(brain, parent_id, sources, queue)
+      visited = Set.new([parent_id].compact)
       until queue.empty?
         turn, ref = queue.shift
         next @gaps << SUBAGENT_GAP if ref == :invalid
         next unless visited.add?(ref)
 
-        load_child(parent.app_data_dir, ref, turn, sources, queue)
+        load_child(brain, ref, turn, sources, queue)
       end
     end
 
-    def safe_child_file(app_data_dir, child_id)
-      brain = File.join(app_data_dir, 'brain')
-      path = File.join(brain, child_id, '.system_generated', 'logs', 'transcript.jsonl')
-      return unless File.file?(path) && !File.symlink?(path)
-
-      expected = File.join(File.realpath(brain), child_id, '.system_generated', 'logs', 'transcript.jsonl')
-      path if File.realpath(path) == expected
+    def parent_brain(file, parent)
+      brain = File.realpath(File.join(parent.app_data_dir, 'brain'))
+      expected = File.join(brain, parent.conversation, '.system_generated', 'logs', File.basename(file))
+      brain if !File.symlink?(file) && File.realpath(file) == expected
     rescue SystemCallError
       nil
     end
 
-    def load_child(app_data_dir, child_id, turn, sources, queue)
-      path = safe_child_file(app_data_dir, child_id)
+    def safe_child_file(brain, child_id)
+      path = File.join(brain, child_id, '.system_generated', 'logs', 'transcript.jsonl')
+      return unless File.file?(path) && !File.symlink?(path)
+
+      path if File.realpath(path) == path
+    rescue SystemCallError
+      nil
+    end
+
+    def load_child(brain, child_id, turn, sources, queue)
+      path = safe_child_file(brain, child_id)
       return @gaps << SUBAGENT_GAP unless path
 
       child = AntigravityTranscript.new(path, fixed_turn: turn)

@@ -66,6 +66,18 @@ module AntigravityUsageFixture
     [system_message(0, second), response(1, second, input, model:, **fields)]
   end
 
+  def child_path(home, conversation)
+    path = File.join(home, 'brain', conversation, '.system_generated', 'logs', 'transcript.jsonl')
+    FileUtils.mkdir_p(File.dirname(path))
+    path
+  end
+
+  def assert_subagent_gap(output)
+    assert_includes output, '1 responses'
+    assert_metric output, 'Input', 300
+    assert_includes output, 'Gaps: Unreadable or missing subagent transcript.'
+  end
+
   # The step Antigravity writes when it compacts a conversation: counters, but no model.
   def checkpoint(index, second)
     step(index, 'CHECKPOINT', second, input_tokens: 500, cache_read_tokens: 60, output_tokens: 70,
@@ -666,18 +678,6 @@ class AntigravitySubagentSafetyTest < Minitest::Test
     write_transcript(home, [prompt(0, '10'), response(1, '11', 300, tool_calls: [subagent_call, subagent_call]),
                             subagent_created(2, '12', SUBAGENT_ONE), subagent_created(3, '12', SUBAGENT_ONE)])
   end
-
-  def child_path(home, conversation)
-    path = File.join(home, 'brain', conversation, '.system_generated', 'logs', 'transcript.jsonl')
-    FileUtils.mkdir_p(File.dirname(path))
-    path
-  end
-
-  def assert_subagent_gap(output)
-    assert_includes output, '1 responses'
-    assert_metric output, 'Input', 300
-    assert_includes output, 'Gaps: Unreadable or missing subagent transcript.'
-  end
 end
 
 class AntigravitySubagentBoundaryTest < Minitest::Test
@@ -745,13 +745,36 @@ class AntigravitySubagentBoundaryTest < Minitest::Test
     end
   end
 
+  def test_truncated_creation_header_without_brace_reports_a_gap_and_blocks_since_time
+    Dir.mktmpdir do |home|
+      truncated = step(2, 'GENERIC', '12', content: "Created At: 2026-11-22T16:57:12Z\nCreated the following subagent:")
+      file = write_transcript(home, [prompt(0, '10'), response(1, '11', 300, tool_calls: [subagent_call]), truncated])
+      assert_subagent_gap(explicit(file))
+      _out, error, status = capture_report('--host', 'antigravity', '--file', file,
+                                           '--since-time', '2026-11-22T16:57:10Z')
+      refute_predicate status, :success?
+      assert_includes error, '--since-time cannot scope incomplete native sources'
+    end
+  end
+
+  def test_symlinked_parent_transcript_refuses_cross_brain_child_lookup
+    Dir.mktmpdir do |root|
+      brain_a = File.join(root, 'a')
+      brain_b = File.join(root, 'b')
+      real_parent = write_transcript(brain_b, single_spawn)
+      write_transcript(brain_a, child_transcript('13', 888), conversation: SUBAGENT_ONE)
+      write_transcript(brain_b, child_transcript('13', 999), conversation: SUBAGENT_ONE)
+      linked_parent = child_path(brain_a, CONVERSATION)
+      File.symlink(real_parent, linked_parent)
+      assert_subagent_gap(explicit(linked_parent))
+    end
+  end
+
   private
 
   def sibling_marker_parent
-    cmd_body = "Created At: 2026-11-22T16:57:12Z\nCommand exited with code 0.\n\n" \
-               "Created the following subagent:\n{\"conversationId\": \"#{SUBAGENT_TWO}\"}"
     [prompt(0, '10'), response(1, '11', 300, tool_calls: [{ name: 'run_command', args: {} }, subagent_call]),
-     step(2, 'GENERIC', '12', content: cmd_body), subagent_created(3, '12', SUBAGENT_ONE)]
+     subagent_created(2, '12', SUBAGENT_TWO), subagent_created(3, '12', SUBAGENT_ONE)]
   end
 
   def sibling_bare_json_parent
@@ -765,17 +788,5 @@ class AntigravitySubagentBoundaryTest < Minitest::Test
     FileUtils.mkdir_p(File.dirname(path))
     File.write(path, "#{JSON.generate(response(1, '13', 999))}\n")
     path
-  end
-
-  def child_path(home, conversation)
-    path = File.join(home, 'brain', conversation, '.system_generated', 'logs', 'transcript.jsonl')
-    FileUtils.mkdir_p(File.dirname(path))
-    path
-  end
-
-  def assert_subagent_gap(output)
-    assert_includes output, '1 responses'
-    assert_metric output, 'Input', 300
-    assert_includes output, 'Gaps: Unreadable or missing subagent transcript.'
   end
 end
