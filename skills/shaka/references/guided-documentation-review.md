@@ -24,8 +24,8 @@ missing choice would change the review.
 | Merged PR | Its recorded base, head, and merge commit. Review the change it made, not today's default branch. |
 | Path | The file as it is in the checkout. Name its commit and whether the file has uncommitted changes. |
 
-When an open PR's head moves during the review, say so, pin again, and confirm
-any numbered jump whose topic changed before continuing.
+When an open PR's head or comparison base changes during the review, say so,
+pin again, and confirm any numbered jump whose topic changed before continuing.
 
 ## Build the map
 
