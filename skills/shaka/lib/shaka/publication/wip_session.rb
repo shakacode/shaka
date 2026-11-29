@@ -36,7 +36,7 @@ module Shaka
       refuse(WipSession.legacy_antigravity_message) if WipSession.legacy_antigravity_link?(published)
       return withheld('chat link', published) if withheld?('thread')
 
-      refuse(WipSession.unsupported_antigravity_message) if antigravity_session? && published != 'UNKNOWN'
+      refuse(WipSession.unsupported_antigravity_message) if host_label == 'Antigravity' && published != 'UNKNOWN'
 
       compare_thread(published, thread_observation)
     end
@@ -191,16 +191,9 @@ module Shaka
       value.is_a?(String) && !value.empty? && value != 'UNKNOWN'
     end
 
-    def antigravity_session?
-      host_label == 'Antigravity' || antigravity_label?(current('host'))
-    end
-
     def retired_thread?(value)
-      host_label == 'Antigravity' || antigravity_label?(previous_part('host')) ||
-        self.class.legacy_antigravity_link?(value)
+      host_label == 'Antigravity' || self.class.legacy_antigravity_link?(value)
     end
-
-    def antigravity_label?(label) = label.to_s.match?(/\AAntigravity(?:\z| )/)
 
     def same_owner?
       tag = current('tag')

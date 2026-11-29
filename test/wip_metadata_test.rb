@@ -253,25 +253,41 @@ class AntigravityWipMetadataTest < Minitest::Test
   end
 
   def test_same_owner_refresh_drops_legacy_or_foreign_antigravity_link_to_unknown
-    ["conversation://#{UUID}", "codex://threads/#{UUID}"].each do |prior|
-      [ag_env, ag_env.merge('CODEX_THREAD_ID' => UUID)].each do |environment|
-        republished = render(AG_WIP, environment:, previous: prior_antigravity_body(prior))
-        assert_includes republished, '| Chat link | UNKNOWN |'
-        assert_includes republished, "**Chat name on `m5`:**\n\n```text\n#{AG_WIP['task']}\n```"
-        assert_includes republished, 'thread unavailable'
-        refute_includes republished, prior
-        assert_nil Shaka::Handoff::WipNote.problem(wrapped(republished))
-      end
+    ["conversation://#{UUID}", LOCATOR].each do |prior|
+      republished = render(AG_WIP, environment: ag_env, previous: prior_antigravity_body(prior))
+      assert_includes republished, '| Chat link | UNKNOWN |'
+      assert_includes republished, "**Chat name on `m5`:**\n\n```text\n#{AG_WIP['task']}\n```"
+      assert_includes republished, 'thread unavailable'
+      refute_includes republished, prior
+      assert_nil Shaka::Handoff::WipNote.problem(wrapped(republished))
     end
   end
 
-  def test_submitted_antigravity_label_cannot_drop_a_prior_codex_locator
-    previous = wrapped(render(WIP, environment: codex_env))
-    error = assert_raises(Shaka::Error) do
-      render(WIP.merge('owner' => 'm5 · Antigravity · k7q2', 'thread' => 'UNKNOWN'), previous:)
+  def test_mixed_markers_still_drop_a_legacy_antigravity_link
+    mixed_env = ag_env.merge('CODEX_THREAD_ID' => UUID)
+    republished = render(AG_WIP, environment: mixed_env, previous: prior_antigravity_body("conversation://#{UUID}"))
+    assert_includes republished, '| Chat link | UNKNOWN |'
+    assert_includes republished, 'thread unavailable'
+    refute_includes republished, UUID
+    assert_nil Shaka::Handoff::WipNote.problem(wrapped(republished))
+  end
+
+  def test_unverified_antigravity_label_cannot_drop_a_prior_codex_locator
+    mixed_env = ag_env.merge('CODEX_THREAD_ID' => UUID)
+    codex_previous = wrapped(render(WIP, environment: codex_env))
+    [[WIP.merge('owner' => 'm5 · Antigravity · k7q2', 'thread' => 'UNKNOWN'), {}, codex_previous],
+     [AG_WIP, {}, prior_antigravity_body(LOCATOR)],
+     [AG_WIP, mixed_env, prior_antigravity_body(LOCATOR)]].each do |wip, environment, previous|
+      error = assert_raises(Shaka::Error) { render(wip, environment:, previous:) }
+      assert_includes error.message, 'chat link was collected earlier'
+      refute_includes error.message, UUID
     end
-    assert_includes error.message, 'chat link was collected earlier'
-    refute_includes error.message, UUID
+  end
+
+  def test_mixed_markers_can_preserve_a_prior_codex_locator_without_deadlock
+    mixed_env = ag_env.merge('CODEX_THREAD_ID' => UUID)
+    kept = render(AG_WIP.merge('thread' => LOCATOR), environment: mixed_env, previous: prior_antigravity_body(LOCATOR))
+    assert_includes kept, "| Chat link | #{LOCATOR} |"
   end
 
   def prior_antigravity_body(prior)

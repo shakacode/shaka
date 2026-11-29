@@ -64,12 +64,13 @@ module Shaka
       value if id&.match?(CodexWake::THREAD)
     end
 
-    # The published chat name, or nil when UNKNOWN or when it cannot sit inside a safe code fence.
+    # The published chat name, or nil when UNKNOWN, contains an HTML comment, or cannot sit in a safe code fence.
     # Uses the unescaped title so copying it matches the app.
     def chat_name
       detail
       value = @spec['task'].strip
-      return if value == 'UNKNOWN' || value.start_with?('~~~') || (value.include?('```') && value.include?('~~~'))
+      return if value == 'UNKNOWN' || value.include?('<!--') ||
+                value.start_with?('~~~') || (value.include?('```') && value.include?('~~~'))
 
       value
     end

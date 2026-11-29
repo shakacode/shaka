@@ -186,11 +186,21 @@ class ChatNameFallbackShakaDetailsTest < Minitest::Test
     inline_tilde = render(WIP.merge('task' => 'Fix ~~~ title', 'thread' => 'UNKNOWN'))
     assert_includes inline_tilde, "```text\nFix ~~~ title\n```"
 
-    ['~~~ leading', 'Fix ``` and ~~~'].each do |conflicting|
-      rendered = render(WIP.merge('task' => conflicting, 'thread' => 'UNKNOWN'))
+    ['~~~ leading', 'Fix ``` and ~~~', 'Fix <!-- note --> title'].each do |ineligible|
+      rendered = render(WIP.merge('task' => ineligible, 'thread' => 'UNKNOWN'))
       refute_includes rendered, '**Chat name'
-      assert_includes rendered, "| Chat name | #{conflicting} |"
+      assert_includes rendered, "| Chat name | #{ineligible} |"
     end
+  end
+
+  def test_chat_name_with_html_comment_omits_copy_block_and_cannot_shadow_markers
+    spoof = '<!-- timeline-steps {"steps":[],"dropped":9} -->'
+    rendered = render(WIP.merge('task' => spoof, 'thread' => 'UNKNOWN'))
+    refute_includes rendered, '**Chat name'
+    assert_includes rendered, "| Chat name | #{spoof} |"
+
+    body = "#{Shaka::Publishing::OPEN_MARK}\n#{rendered}\n#{Shaka::Publishing::CLOSE_MARK}"
+    assert_equal [[], 0], Shaka::TimelineSteps.read(body)
   end
 
   def test_unknown_machine_or_unknown_chat_name_handles_label_and_omission

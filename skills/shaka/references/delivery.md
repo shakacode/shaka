@@ -123,7 +123,7 @@ renders the note. It compares the machine alias, the coding host, and a Codex th
 id with the supplied Owner and Chat link. `UNKNOWN` is refused when that value was
 available and the content did not mark it withheld. While the owner tag matches the
 previous note's, a field that note published cannot become `UNKNOWN` unless withheld,
-unsupported for the host, or retired (such as a legacy `conversation://` link);
+unsupported in the observed host, or retired (such as a legacy `conversation://` link);
 a new tag starts a takeover without that carry-over. Unavailable,
 withheld, and invalid are different outcomes. Diagnostics omit withheld, invalid, and
 machine-name values. The note carries the outcome for each field. `handoff` reads
@@ -178,7 +178,7 @@ host for that session's metadata, and copy its `link` verbatim. The host session
 differs from `CLAUDE_CODE_SESSION_ID`, which identifies the usage transcript. Antigravity,
 Cursor, terminal sessions, disabled app links, and other hosts use `UNKNOWN` for Chat link
 until a supported OS locator exists; without a supported Chat link, Shaka leads Shaka details
-with a copyable Chat name block when Chat name is known and safe to fence (see
+with a copyable Chat name block when Chat name is known and eligible (see
 [configuration](https://github.com/shakacode/shaka/blob/main/docs/settings.md#wipinclude_checkout_path)).
 A link's availability depends on the owner's machine being reachable.
 Never create or publish a link that shares conversation content, such as a
