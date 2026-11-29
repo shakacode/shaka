@@ -11,14 +11,7 @@ module Shaka
       SECONDS = 24 * 60 * 60
       # The SessionStart hook's argument: report the saved answer without any network request.
       SESSION_START = '--session-start'
-      ANTIGRAVITY_START = [SESSION_START, '--format', 'antigravity'].freeze
       GUIDANCE = "Shaka suggests updating once it is #{COMMITS} commits or a day behind.".freeze
-
-      def self.session_start_format(arguments)
-        return :auto if arguments == [SESSION_START]
-
-        :antigravity if arguments == ANTIGRAVITY_START
-      end
 
       # Antigravity pipes a camelCase SessionStart JSON payload on stdin; Claude Code uses snake_case.
       def self.detect_session_start_format(input = $stdin)
@@ -35,7 +28,7 @@ module Shaka
         return if input.nil? || (input.respond_to?(:tty?) && input.tty?)
         return if input.respond_to?(:wait_readable) && !input.wait_readable(0.05)
 
-        input.read(65_536)
+        input.respond_to?(:readpartial) ? input.readpartial(65_536) : input.read(65_536)
       end
       private_class_method :read_session_start_input
 

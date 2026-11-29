@@ -43,6 +43,24 @@ class AntigravitySessionStartTest < Minitest::Test
     refute_path_exists File.join(@home, '.claude/settings.json')
   end
 
+  def test_session_start_detects_antigravity_on_open_pipe_without_blocking
+    reader, writer = IO.pipe
+    writer.write(ANTIGRAVITY_STDIN)
+    writer.flush
+    assert_equal :antigravity, Shaka::UpdateCheck::Notice.detect_session_start_format(reader)
+  ensure
+    reader&.close
+    writer&.close
+  end
+
+  def test_explicit_session_hook_allows_reinstall_in_readonly_directory_when_hook_already_matches
+    skip 'Requires a user subject to directory permissions' if Process.euid.zero?
+    installed('--directory', @root, '--repository', @remote, '--agent', 'antigravity')
+    File.chmod(0o500, hooks_folder)
+    assert_includes installed('--directory', @root, '--agent', 'antigravity', '--session-hook'),
+                    'Verified Shaka installation'
+  end
+
   def test_default_install_skips_and_preserves_a_dangling_hooks_json_symlink
     FileUtils.mkdir_p(hooks_folder)
     hooks_file = File.join(hooks_folder, 'hooks.json')

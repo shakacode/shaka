@@ -26,8 +26,7 @@ module Shaka
     COMMIT = /\A[0-9a-f]{40}\z/
 
     def self.run(arguments)
-      format = Notice.session_start_format(arguments)
-      return StartupNotice.session_start(format:) if format
+      return StartupNotice.session_start if arguments == [Notice::SESSION_START]
       return usage(arguments) unless arguments.empty?
 
       check = installed
@@ -40,7 +39,7 @@ module Shaka
     end
 
     def self.usage(arguments)
-      puts 'Usage: shaka update-check [--session-start [--format antigravity]] (read-only, advisory; 15s deadline)'
+      puts 'Usage: shaka update-check [--session-start] (read-only, advisory; 15-second network deadline)'
       arguments == ['--help'] ? 0 : 1
     end
 

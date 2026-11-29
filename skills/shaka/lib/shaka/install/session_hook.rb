@@ -21,8 +21,12 @@ module Shaka
       # Each supported host installation chooses again, so installing with --no-session-hook removes
       # an earlier hook. The hook runs the helper through the host's skill link, so it follows the
       # link when another checkout takes the installation over.
+      def self.helper_path(agent, home: Dir.home)
+        File.join(home, Official::HOSTS.fetch(agent), 'shaka/scripts/shaka')
+      end
+
       def self.choose(enabled, strict: enabled, home: Dir.home, agent: 'claude')
-        helper = File.join(home, Official::HOSTS.fetch(agent), 'shaka/scripts/shaka') if enabled
+        helper = helper_path(agent, home:) if enabled
         change = new(helper, home:, agent:).apply(enabled, strict:)
         puts change if change
       end
@@ -51,7 +55,7 @@ module Shaka
       # finishes. Only an explicit --session-hook refuses unreadable or unwritable targets before changes.
       def self.around(options, maintenance)
         agents = maintenance ? [] : (options[:agents] & SUPPORTED).uniq
-        agents.each { |agent| new(nil, agent:).send(:preflight!) } if options[:session_hook]
+        agents.each { |agent| new(helper_path(agent), agent:).send(:preflight!) } if options[:session_hook]
         yield
         agents.each { |agent| choose(options[:session_hook] != false, strict: options[:session_hook] == true, agent:) }
       end
@@ -74,7 +78,9 @@ module Shaka
       private
 
       def preflight!
-        read(strict: true)
+        settings = read(strict: true)
+        return if @format.owned_commands(settings, OWNED) == [@command]
+
         target = File.exist?(@path) ? File.realpath(@path) : @path
         refuse('cannot be written') if (File.exist?(target) && !File.writable?(target)) || !writable_parent?(target)
       end
