@@ -977,6 +977,8 @@ class PublicationIdentityPresentationTest < Minitest::Test
     rendered = Shaka::Publication.comment({ 'identity' => IDENTITY.merge('agent' => 'codex', 'provider' => 'openai'),
                                             'summary' => 'Done.' })
     assert_equal "#{Shaka::PublicationText.identity(IDENTITY)}\n\nDone.\n", rendered
+    antigravity = Shaka::PublicationText.identity(IDENTITY.merge('agent' => 'antigravity', 'provider' => 'google'))
+    assert_includes antigravity, '🤖 Antigravity · Google · '
     custom = Shaka::PublicationText.identity(IDENTITY.merge('agent' => 'Custom Agent', 'provider' => 'Custom Provider'))
     assert_includes custom, 'Custom Agent · Custom Provider'
   end

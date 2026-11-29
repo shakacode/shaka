@@ -4,21 +4,24 @@ require 'json'
 require_relative 'check'
 require_relative 'companion_skills_text'
 require_relative '../install/locations'
+require_relative 'antigravity_plugins'
 
 module Shaka
   class Doctor
     # Reports skills that one coding agent loads twice and skill links that point nowhere.
-    # Each agent reads only its own folder, so the same name in two agents' folders is normal;
-    # Claude Code also loads enabled plugins' skills under a namespace, beside its folder's
-    # copies. Report-only: nothing here changes a folder.
+    # Each agent reads only its own folder(s), so the same name in two agents' folders is normal;
+    # Claude Code and Antigravity also load enabled user plugins' skills beside their personal
+    # folders. Report-only: nothing here changes a folder.
     class CompanionSkills
       include Check
       include CompanionSkillsText
+      include AntigravityPlugins
 
       NAME = 'Companion skills'
       CLAUDE = Install::Locations::HOSTS.fetch('claude')
       PLUGINS = File.join('.claude', 'plugins', 'installed_plugins.json')
       SETTINGS = File.join('.claude', 'settings.json')
+      READ_FLAGS = File::RDONLY | (File.const_defined?(:NONBLOCK) ? File::NONBLOCK : 0)
 
       def initialize(home:)
         @home = home
@@ -28,12 +31,15 @@ module Shaka
       def call
         return check(NAME, 'degraded', 'not checked: no home directory') unless @home
 
-        paths = Install::Locations::HOSTS.values.uniq.map { |relative| File.join(@home, relative) }
-        folders = paths.select { |folder| File.directory?(folder) }
-        report(folders.length, broken_entries(paths, folders), duplicate_names)
+        paths = (Install::Locations::HOSTS.values + [ANTIGRAVITY_SKILLS]).uniq.map { |rel| File.join(@home, rel) }
+        plugins = antigravity_plugin_folders
+        all_paths = paths + plugins.map(&:last)
+        report(all_paths.count { File.directory?(it) }, broken_entries(all_paths), duplicates(plugins))
       end
 
       private
+
+      def duplicates(plugins) = { 'Claude Code' => claude_duplicates, 'Antigravity' => antigravity_duplicates(plugins) }
 
       # An unreadable folder is named in the report; the other folders are still checked.
       def entries(folder)
@@ -44,15 +50,14 @@ module Shaka
       end
 
       # A skills folder can itself be a link that points nowhere.
-      def broken_entries(paths, folders)
-        paths.select { |path| File.symlink?(path) && broken?(path) } + folders.flat_map { |f| broken_links(f) }
+      def broken_entries(paths)
+        paths.select { |path| File.symlink?(path) && broken?(path) } +
+          paths.select { |path| File.directory?(path) }.flat_map { |folder| broken_links(folder) }
       end
 
       # A skill folder can hold a SKILL.md link that points nowhere, which drops the skill just the same.
       def broken_links(folder)
-        entries(folder).flat_map do |path|
-          [path, File.join(path, 'SKILL.md')].select { |link| File.symlink?(link) && broken?(link) }
-        end
+        entries(folder).flat_map { |p| [p, File.join(p, 'SKILL.md')].select { |l| File.symlink?(l) && broken?(l) } }
       end
 
       # A target that cannot be reached is unread, not broken, so a working link is never called broken.
@@ -80,12 +85,15 @@ module Shaka
       end
 
       # { name => [where Claude Code loads it from, ...] } for names it loads more than once.
-      def duplicate_names
+      def claude_duplicates
         sources = Hash.new { |hash, key| hash[key] = [] }
-        folder = File.join(@home, CLAUDE)
-        skills(folder).each { |path| sources[File.basename(path)] << shown(folder) } if File.directory?(folder)
+        add_skills(sources, File.join(@home, CLAUDE))
         add_plugin_skills(sources)
         sources.select { |_name, where| where.length > 1 }
+      end
+
+      def add_skills(sources, folder, label = shown(folder))
+        skills(folder).each { |path| sources[File.basename(path)] << label } if folder && File.directory?(folder)
       end
 
       def add_plugin_skills(sources)
@@ -97,10 +105,7 @@ module Shaka
       # A plugin record that cannot be read is named; the other plugins are still checked.
       def add_plugin(sources, name, installs)
         user = user_install(installs)
-        folder = File.join(install_path(user), 'skills') if user
-        return unless folder && File.directory?(folder)
-
-        skills(folder).each { |path| sources[File.basename(path)] << "#{name} plugin" }
+        add_skills(sources, File.join(install_path(user), 'skills'), "#{name} plugin") if user
       rescue KeyError, TypeError, NoMethodError, ArgumentError => e
         @unread << "#{name} plugin skills not read: #{first_line(e.message)}"
       end
@@ -131,22 +136,21 @@ module Shaka
       def object(value, label) = value.is_a?(Hash) ? value : raise(TypeError, "#{label} is not a JSON object")
 
       # Only a missing file means no plugins; a file this account cannot reach is reported.
-      def json(relative)
-        JSON.parse(File.read(File.join(@home, relative)))
-      rescue Errno::ENOENT
-        {}
-      end
+      def json(relative) = read_json(File.join(@home, relative))
 
-      def report(count, broken, duplicates)
-        problems = [duplicate_text(duplicates), broken_text(broken), *@unread.uniq].compact
-        if problems.empty?
-          return check(NAME, 'healthy', "no duplicate names or broken links in #{count} skill folder(s)")
+      def read_json(path, optional: true, reject_dangling: false)
+        File.open(path, READ_FLAGS) do |io|
+          raise TypeError, "#{shown(path)} is not a regular file" unless io.stat.file?
+
+          JSON.parse(io.read)
         end
+      rescue Errno::ENOENT
+        raise if !optional || (reject_dangling && File.symlink?(path))
 
-        check(NAME, 'degraded', problems.join('; '), guidance: guidance(duplicates, broken))
+        {}
+      rescue JSON::ParserError
+        raise JSON::ParserError, "#{shown(path)} is not valid JSON"
       end
-
-      def shown(path) = path.start_with?("#{@home}/") ? "~#{path.delete_prefix(@home)}" : path
     end
   end
 end
