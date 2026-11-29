@@ -272,6 +272,17 @@ class AntigravityChatNameFallbackTest < Minitest::Test
     end
   end
 
+  def test_fallbacks_on_unexpected_get_conversation_shape_without_updating
+    raw = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+    with_server(raw_response: raw) do |server, env|
+      status, parsed = run_with_title_file(env, 'SHAKA #1392 · New title')
+      assert_equal 1, status
+      assert_equal({ 'status' => 'fallback', 'reason' => 'invalid_response' }, parsed)
+      assert_equal 1, server.requests.length
+      assert server.requests.first[:path].end_with?('/GetConversation')
+    end
+  end
+
   def test_fallbacks_on_readback_mismatch
     with_server(readback_title: 'Server rewrote title') do |_server, env|
       status, parsed = run_with_title_file(env, 'SHAKA #1392 · Expected')

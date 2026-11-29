@@ -132,13 +132,18 @@ module Shaka
       end
 
       def read
-        { 'status' => 'ok', 'title' => extract_title(@client.fetch_conversation) }
+        current = validated_conversation(@client.fetch_conversation)
+        return { 'status' => 'fallback', 'reason' => 'invalid_response' } unless current
+
+        { 'status' => 'ok', 'title' => extract_title(current) }
       end
 
       def rename(new_title, previous: nil)
         return { 'status' => 'fallback', 'reason' => 'invalid_title' } unless valid_title?(new_title)
 
-        current = @client.fetch_conversation
+        current = validated_conversation(@client.fetch_conversation)
+        return { 'status' => 'fallback', 'reason' => 'invalid_response' } unless current
+
         existing = extract_title(current)
         return { 'status' => 'preserved', 'title' => existing } if preserve?(existing, previous)
 
@@ -146,6 +151,15 @@ module Shaka
       end
 
       private
+
+      def validated_conversation(conversation)
+        return nil unless conversation.is_a?(Hash) && conversation['id'] == @client.conversation_id
+
+        annotations = conversation['annotations']
+        return nil unless annotations.nil? || annotations.is_a?(Hash)
+
+        conversation
+      end
 
       def valid_title?(title)
         title.is_a?(String) && title.valid_encoding? && !title.strip.empty? &&
@@ -158,7 +172,10 @@ module Shaka
 
       def apply_rename(current, new_title)
         @client.update_annotations(merged_annotations(current, new_title))
-        confirmed = extract_title(@client.fetch_conversation)
+        readback = validated_conversation(@client.fetch_conversation)
+        return { 'status' => 'fallback', 'reason' => 'invalid_response' } unless readback
+
+        confirmed = extract_title(readback)
         return { 'status' => 'renamed', 'title' => confirmed } if confirmed == new_title
 
         { 'status' => 'fallback', 'reason' => 'readback_mismatch', 'title' => confirmed }
