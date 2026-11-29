@@ -106,7 +106,7 @@ that the remote tag still resolves to the recorded commit; it never advances to 
 or another release. A missing or moved tag fails. `update-check` reports the local pin,
 without checking for newer releases.
 
-### Run the helper on Windows
+### Run the helper in PowerShell
 
 Use absolute paths to the trusted helper and the Ruby that installed Shaka.
 Read `.git/shaka-ruby` in an official checkout or `.shaka-ruby` in a managed
@@ -116,12 +116,6 @@ In PowerShell, replace both example paths and double any single quote inside a p
 
 ```powershell
 & 'C:\path\to\ruby.exe' --disable-gems --disable-rubyopt 'C:\path\to\shaka\skills\shaka\scripts\shaka.rb' workflow
-```
-
-In cmd, use double quotes around the paths.
-
-```bat
-"C:\path\to\ruby.exe" --disable-gems --disable-rubyopt "C:\path\to\shaka\skills\shaka\scripts\shaka.rb" workflow
 ```
 
 When a procedure calls `scripts/shaka`, keep its subcommand and arguments.
@@ -142,8 +136,8 @@ it, and `install --update` leaves it unchanged.
 For a request to update Shaka automatically or every day, say that Shaka never
 installs updates on its own, then follow [keep Shaka up to date](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md)
 to offer a scheduled `install --update`, a daily check, or this hook in Claude Code or Antigravity.
-Use the registered helper at its literal absolute path. In PowerShell or cmd,
-use the [Ruby invocation above](#run-the-helper-on-windows). See
+Use the registered helper at its literal absolute path. On native Windows,
+use the [PowerShell invocation above](#run-the-helper-in-powershell). See
 [Antigravity setup](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity) for Antigravity
 approval matching.
 
