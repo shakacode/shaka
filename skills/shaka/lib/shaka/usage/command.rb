@@ -126,7 +126,11 @@ module Shaka
         return "responses at or after #{@options[:since_time]} (whole-second sources include the cutoff second)"
       end
 
-      @options[:turns].empty? ? @source.class::LATEST_SCOPE : 'explicitly selected turns'
+      @options[:turns].empty? ? latest_scope : 'explicitly selected turns'
+    end
+
+    def latest_scope
+      @source.respond_to?(:latest_scope) ? @source.latest_scope : @source.class::LATEST_SCOPE
     end
 
     def count

@@ -14,6 +14,7 @@ For UI changes, meaning anything a person sees on screen other than command-line
 use the change by hand on the head you will push, and capture before and after screenshots
 on desktop and mobile, adding a short video when interaction or timing matters. Inspect each capture
 for the intended state and compare the whole affected view for unexpected changes.
+In Antigravity desktop chats, use the built-in `browser` subagent for interactive UI checks and screenshots when available.
 Follow the [visual-evidence procedure](visual-diff.md) to choose and annotate
 the lead image and keep the original captures available. Label intended and
 unexpected changes, and explain any alignment limits. Exact pixel differences are optional

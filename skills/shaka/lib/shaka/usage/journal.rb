@@ -3,6 +3,7 @@
 require_relative '../github'
 require_relative '../publication/usage_details'
 require_relative '../public_comments/bounded_list'
+require_relative 'journal_codec'
 require_relative 'journal_records'
 require_relative 'journal_summary'
 require_relative 'publisher_attribution'
@@ -40,9 +41,64 @@ module Shaka
     end
   end
 
+  # Collapses published usage-journal comments so they stay readable by REST without cluttering the PR.
+  module UsageJournalMinimize
+    MUTATION = <<~GRAPHQL
+      mutation($id: ID!) {
+        minimizeComment(input: {subjectId: $id, classifier: RESOLVED}) {
+          minimizedComment { isMinimized minimizedReason }
+        }
+      }
+    GRAPHQL
+
+    module_function
+
+    def call(github, comment)
+      node_id = comment['node_id']
+      return unavailable('Comment response has no node_id.') unless node_id.is_a?(String) && !node_id.empty?
+
+      minimized = github.graphql(MUTATION, id: node_id).dig('minimizeComment', 'minimizedComment')
+      return { 'minimized' => true } if minimized.is_a?(Hash) && minimized['isMinimized'] == true
+
+      unavailable('GitHub did not confirm minimization.')
+    rescue Error => e
+      unavailable(e.message)
+    end
+
+    def unavailable(reason) = { 'minimized' => false, 'minimize_error' => reason }
+  end
+
+  # Splits large usage snapshots into comment-sized groups using binary search.
+  module UsageJournalChunks
+    module_function
+
+    def split(records, max_body, measure, &)
+      remaining = records
+      grouped = []
+      until remaining.empty?
+        size = fitting_prefix(remaining, max_body, measure, &)
+        grouped << remaining.first(size)
+        remaining = remaining.drop(size)
+      end
+      grouped
+    end
+
+    def fitting_prefix(records, max_body, measure)
+      yield records.first
+      low = 1
+      high = records.size
+      while low < high
+        mid = (low + high + 1) / 2
+        measure.call(records.first(mid)) <= max_body ? low = mid : high = mid - 1
+      end
+      low
+    end
+  end
+
   # Appends immutable snapshots. Concurrent publishers never replace a shared PR body.
   class UsageJournal
-    MARK = '<!-- shaka:usage-journal:v1 -->'
+    V1_MARK = '<!-- shaka:usage-journal:v1 -->'
+    MARK = '<!-- shaka:usage-journal:v2 -->'
     EVENTS = %w[commit comment testing review handoff checkpoint finish].freeze
     MAX_BODY = 60_000
 
@@ -70,7 +126,7 @@ module Shaka
       raise Error, 'This account lacks write access, so collection will ignore its usage comments.' unless
         writer?(created)
 
-      created.slice('id', 'html_url')
+      created.slice('id', 'html_url').merge(UsageJournalMinimize.call(@github, created))
     end
 
     def collect
@@ -79,8 +135,8 @@ module Shaka
     end
 
     # Whether a trusted snapshot measured a response for this commit, so handoff can tell if the head's usage is
-    # on the PR. A placeholder from a reader that found nothing proves no usage was saved. Combining first raises
-    # on the conflicts `collect` refuses, so a journal no successor can read never passes.
+    # on the PR. Earlier v1 placeholders and incomplete unreadable records prove no usage was saved. Combining first
+    # raises on the conflicts `collect` refuses, so a journal no successor can read never passes.
     def covers?(commit)
       UsageJournalRecords.combine(stored_records).any? do |record|
         record['responses'].any? && record['commits'].any? { |named| named.casecmp?(commit) }
@@ -90,16 +146,25 @@ module Shaka
     private
 
     def unpublished(records)
-      normalized = UsageJournalRecords.parse(snapshot(UsageJournalRecords.combine(records)))
+      combined = UsageJournalRecords.combine(records)
+      raise Error, 'Usage journal requires nonempty records.' if combined.empty?
+
+      publishable = combined.reject { |record| empty_placeholder?(record) }
+      return [] if publishable.empty?
+
+      normalized = publishable.map { |record| UsageJournalCodec.canonical(record) }
       previous = UsageJournalRecords.combine(stored_records)
       UsageJournalRecords.combine(previous + normalized).reject { |record| previous.include?(record) }
     end
+
+    # An empty complete read found no responses and cannot satisfy handoff; keep incomplete unreadable gaps.
+    def empty_placeholder?(record) = record['responses'].empty? && record['complete'] == true
 
     def stored_records
       comments.flat_map do |comment|
         # GitHub's web editor stores CRLF line endings.
         body = comment['body'].to_s.gsub("\r\n", "\n")
-        next [] unless body.start_with?("#{MARK}\n") && writer?(comment)
+        next [] unless body.start_with?("#{MARK}\n", "#{V1_MARK}\n") && writer?(comment)
 
         parsed(comment, body)
       end
@@ -107,7 +172,7 @@ module Shaka
 
     # One unreadable comment stops every read, so name it: its owner has to repair or delete it.
     def parsed(comment, body)
-      UsageJournalRecords.parse(body)
+      body.start_with?("#{MARK}\n") ? UsageJournalCodec.decode(body) : UsageJournalRecords.parse(body)
     rescue Error => e
       raise Error, "#{e.message} Comment: #{comment['html_url'] || comment['id']}."
     end
@@ -139,12 +204,19 @@ module Shaka
 
     def chunks(records)
       raise Error, 'Usage journal requires nonempty records.' unless records.is_a?(Array) && !records.empty?
+      return [records] if fits?(records)
 
-      records.each_with_object([[]]) do |record, grouped|
-        body([record], 'checkpoint') # Check even a single record fits, before publication.
-        grouped << [] if grouped.last.any? && body_length(grouped.last + [record]) > MAX_BODY
-        grouped.last << record
-      end
+      measure = ->(slice) { measured_length(slice) }
+      UsageJournalChunks.split(records, MAX_BODY, measure) { |one| body([one], 'checkpoint') }
+    end
+
+    def fits?(records) = measured_length(records) <= MAX_BODY
+
+    # Oversized uncompressed payloads cannot pack into one comment; report them above MAX_BODY so chunking splits them.
+    def measured_length(records)
+      body_length(records)
+    rescue UsageJournalPayload::OversizedError
+      MAX_BODY + 1
     end
 
     def body_length(records) = text(records, 'checkpoint').length
@@ -161,10 +233,10 @@ module Shaka
       text
     end
 
-    def snapshot(records) = [render(records), UsageJournalWholeTask.line(records)].compact.join("\n\n")
+    def snapshot(records) = [render(records), UsageJournalCodec.encode(records)].join("\n\n")
 
     def render(records)
-      detail = UsageDetails.new('note' => '', 'records' => records).detail
+      detail = UsageDetails.new('note' => '', 'records' => records).detail(include_records: false)
       "<details>\n<summary>#{detail['summary']}</summary>\n\n#{detail['body']}\n\n</details>"
     end
   end

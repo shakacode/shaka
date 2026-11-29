@@ -89,21 +89,21 @@ module Shaka
       @spec = spec
     end
 
-    def detail
+    def detail(include_records: true)
       checked
       fresh = @records.flat_map { |entry| hosted(entry['columns'], entry['identity']) }
       rows = UsageRows.new(fresh + carried_columns, earlier: earlier_reports.any?)
-      { 'summary' => SUMMARY, 'body' => body(rows),
+      { 'summary' => SUMMARY, 'body' => body(rows, include_records:),
         'estimate' => rows.summary&.delete_suffix(' estimated') || 'UNKNOWN' }
     end
 
     private
 
-    def body(rows)
+    def body(rows, include_records: true)
       parts = [rows.table, rows.legend, GUIDE, UsagePricing.details(pricing_pairs)]
       parts << UsagePricing.concise(@note) unless @note.empty?
       parts.concat(earlier_reports)
-      parts.concat(record_blocks)
+      parts.concat(record_blocks) if include_records
       parts.compact.join("\n\n")
     end
 
