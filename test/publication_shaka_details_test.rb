@@ -130,7 +130,7 @@ class PublicationShakaDetailsTest < Minitest::Test
   end
 end
 
-class AntigravityShakaDetailsTest < Minitest::Test
+class ChatNameFallbackShakaDetailsTest < Minitest::Test
   WIP = PublicationWipDetailsTest::WIP
 
   def render(wip)
@@ -138,17 +138,44 @@ class AntigravityShakaDetailsTest < Minitest::Test
     Shaka::Publication.description(content)
   end
 
-  def test_an_antigravity_conversation_gets_the_copy_block
-    ['conversation://1b4e28ba-2fa1-11d2-883f-0016d3cca427',
-     'CONVERSATION://1b4e28ba-2fa1-11d2-883f-0016d3cca427'].each do |link|
-      assert_includes render(WIP.merge('thread' => link)), "```text\n#{link}\n```"
+  def test_hosts_without_an_os_chat_link_lead_with_a_copyable_chat_name
+    fold = "<details>\n<summary>🤙 Shaka details</summary>\n\n"
+    [{ 'owner' => 'm5 · Antigravity · ag90', 'thread' => 'UNKNOWN', 'task' => 'SHAKA · Fix links' },
+     { 'owner' => 'm5 · Antigravity · ag90', 'thread' => 'conversation://1b4e28ba-2fa1-11d2-883f-0016d3cca427',
+       'task' => 'SHAKA · Fix links' },
+     { 'owner' => 'm5 · Cursor · cu12', 'thread' => 'UNKNOWN', 'task' => 'SHAKA #42 · Search by name' }].each do |attrs|
+      rendered = render(WIP.merge(attrs))
+      assert_includes rendered, "#{fold}**Chat name on `m5`:**\n\n```text\n#{attrs['task']}\n```\n\n"
+      refute_includes rendered, '**Chat link'
     end
   end
 
-  def test_non_uuid_or_uppercase_antigravity_links_omit_the_copy_block
-    ['conversation://example',
-     'conversation://1B4E28BA-2FA1-11D2-883F-0016D3CCA427'].each do |link|
-      refute_includes render(WIP.merge('thread' => link)), '**Chat link'
-    end
+  def test_a_supported_chat_link_takes_precedence_over_chat_name
+    link = 'codex://threads/1b4e28ba-2fa1-11d2-883f-0016d3cca427'
+    rendered = render(WIP.merge('thread' => link, 'task' => 'SHAKA #42 · Codex chat'))
+
+    assert_includes rendered, "**Chat link on `m5`:**\n\n```text\n#{link}\n```"
+    refute_includes rendered, '**Chat name'
+  end
+
+  def test_chat_name_copy_block_keeps_raw_pipes_and_widens_fence_for_backticks
+    pipe_title = 'SHAKA #42 | Fix a | b'
+    pipe_rendered = render(WIP.merge('task' => pipe_title, 'thread' => 'UNKNOWN'))
+    assert_includes pipe_rendered, "```text\n#{pipe_title}\n```"
+    assert_includes pipe_rendered, '| Chat name | SHAKA #42 \| Fix a \| b |'
+
+    tricky = 'Fix ```code``` </details>'
+    tricky_rendered = render(WIP.merge('task' => tricky, 'thread' => 'UNKNOWN'))
+    assert_includes tricky_rendered, "````text\n#{tricky}\n````"
+    assert_equal Shaka::Canary::BodyCheck.issues(render(WIP)), Shaka::Canary::BodyCheck.issues(tricky_rendered)
+  end
+
+  def test_unknown_machine_or_unknown_chat_name_handles_label_and_omission
+    no_machine = render(WIP.merge('owner' => 'UNKNOWN', 'thread' => 'UNKNOWN', 'task' => 'SHAKA · Local chat'))
+    assert_includes no_machine, "**Chat name:**\n\n```text\nSHAKA · Local chat\n```"
+
+    no_locator = render(WIP.merge('thread' => 'UNKNOWN', 'task' => 'UNKNOWN'))
+    refute_includes no_locator, '**Chat link'
+    refute_includes no_locator, '**Chat name'
   end
 end

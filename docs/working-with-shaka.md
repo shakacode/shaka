@@ -116,12 +116,14 @@ names the pending review.
 
 ## Resume unfinished work
 
-Return to the original chat: in the PR description, open **🤙 Shaka details**, use
-the copy button on the **Chat link**, and paste it into your browser's address bar
-on the machine that holds the chat; the label names it when known, such as **Chat link on `laptop`**.
-When the fold does not open with a **Chat link** block, read **WIP Details → Chat
-link** inside the fold, or below Shaka metrics on PRs published before this
-layout. When neither shows a link, the PR has none published.
+Return to the original chat: in the PR description, open **🤙 Shaka details**.
+When a **Chat link** block appears first, copy it and paste it into your browser's
+address bar on the machine that holds the chat; the label names it when known, such
+as **Chat link on `laptop`**. When the host has no OS-openable link — such as
+Antigravity or Cursor — and the fold opens with a **Chat name** block instead, copy
+that title and paste it into your app's chat search (such as `Cmd+K`). When neither
+block appears, read **WIP Details → Chat link** or **Chat name** inside the fold,
+or below Shaka metrics on PRs published before this layout.
 
 If you need a new chat, make sure the previous agent has stopped,
 then give Shaka the PR:

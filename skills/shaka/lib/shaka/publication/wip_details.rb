@@ -10,11 +10,10 @@ module Shaka
   # Renders the WIP Details note as one table, so every host publishes the same fields in the same shape.
   class WipDetails
     SUMMARY = 'WIP Details'
-    # The chat locators hosts publish get the copy block, in exactly the form they publish: a Claude Code session
-    # link, or a Codex thread or Antigravity conversation whose id passes the session reader's check.
+    # The chat locators hosts publish that open the app directly get the Chat link copy block: a Claude Code
+    # session link or a Codex thread whose id passes the session reader's check.
     CLAUDE_LINK = %r{\A(?i:claude://claude\.ai)/epitaxy/local_\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z}
     CODEX_LINK = %r{\A(?i:codex://)threads/(?<id>.+)\z}
-    ANTIGRAVITY_LINK = %r{\A(?i:conversation://)(?<id>.+)\z}
     FIELDS = {
       'owner' => 'Owner',
       'task' => 'Chat name',
@@ -55,14 +54,21 @@ module Shaka
       @detail ||= { 'summary' => SUMMARY, 'body' => "#{table}\n\n#{@collection}" }
     end
 
-    # The published chat link, or nil when it is not a Claude, Codex, or Antigravity chat address.
+    # The published chat link, or nil when it is not a Claude or Codex chat address.
     def chat_link
       detail
       value = @spec['thread'].strip
       return value if value.match?(CLAUDE_LINK)
 
-      id = value[CODEX_LINK, :id] || value[ANTIGRAVITY_LINK, :id]
+      id = value[CODEX_LINK, :id]
       value if id&.match?(CodexWake::THREAD)
+    end
+
+    # The published chat name, or nil when it is UNKNOWN. Uses the unescaped title so copying it matches the app.
+    def chat_name
+      detail
+      value = @spec['task'].strip
+      value unless value == 'UNKNOWN'
     end
 
     # The owner's machine alias for the chat link label, or nil when it is UNKNOWN or not a plain alias token, so

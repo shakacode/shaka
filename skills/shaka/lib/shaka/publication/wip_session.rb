@@ -133,9 +133,7 @@ module Shaka
               'ANTIGRAVITY_CONVERSATION_ID' => 'Antigravity' }.freeze
     LOCATORS = {
       'Codex' => { variable: 'CODEX_THREAD_ID', prefix: 'codex://threads/', scheme: 'codex://threads',
-                   label: 'a Codex thread id' },
-      'Antigravity' => { variable: 'ANTIGRAVITY_CONVERSATION_ID', prefix: 'conversation://', scheme: 'conversation://',
-                         label: 'an Antigravity conversation id' }
+                   label: 'a Codex thread id' }
     }.freeze
     SHARE = %r{(?:^|[/:.?&#])(?:share|export)(?:$|[/:.?&#])}i
     OPENAI_CHAT = %r{\Ahttps?://(?:www\.)?(?:chatgpt\.com|chat\.openai\.com)(?:/|\z)}i
