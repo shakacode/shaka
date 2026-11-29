@@ -5,17 +5,25 @@
 To check a project's settings before switching installations, prepare the detached
 tag checkout via
 [Install a published release](official-installation.md#install-a-published-release)
-(stopping before `bin/install`) and invoke its helper as described under
-[Migrate an older contract](#migrate-an-older-contract) below, then run:
+(stopping before `bin/install`), then apply the
+[Project settings check criteria](#project-settings-check-criteria) below with
+that checkout's helper.
+
+### Project settings check criteria
+
+Invoke the chosen helper as described under
+[Migrate an older contract](#migrate-an-older-contract) below (for an already
+active installation, use its installed `shaka` helper directly), then run:
 
 - **Team settings:** `seam check --root PROJECT --ref DEFAULT_SHA` in a clean
-  checkout at that commit with no selected preview, applying the `after merge`
-  recovery check criteria under
-  [Coordinate incompatible settings changes](#coordinate-incompatible-settings-changes)
-  (an exploratory check with a selected settings preview can report
-  `preview/local`, which does not satisfy a cutover or switch).
+  checkout at that commit with no selected preview. Require
+  `validation.mode: trusted/ref` for `DEFAULT_SHA` with no `warnings` key in the
+  JSON output unless the maintainer explicitly accepts a reported warning (do not
+  treat a working-tree `shaka doctor --brief` alone as proof; an exploratory check
+  with a selected settings preview can report `preview/local`, which does not
+  satisfy a cutover or switch).
 - **Individual settings:** `seam private check --root PROJECT --ref DEFAULT_SHA`
-  against the local copy holding those settings (`private/local`), treating a
+  in the local working copy holding those settings (`private/local`), treating a
   passing check as local validation for that setup.
 
 ## Migrate an older contract
@@ -117,17 +125,16 @@ Standard `steps_besides_merging` rows (used once per settings PR):
 - **Recovery row** (whenever an update or compatibility hold applies):
   - **When:** `after merge`
   - **Step:** Update Shaka (branch installations: `shaka install --update`;
-    pinned releases: switch using
-    [keep a tested release](https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md#keep-a-tested-release)).
+    official pinned releases: switch using
+    [keep a tested release](https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md#keep-a-tested-release);
+    fork installations: update from the recorded fork source via
+    [keep your fork current](https://github.com/shakacode/shaka/blob/main/docs/fork-and-hack.md#keep-your-fork-current)
+    without switching origins unless the maintainer chooses to).
   - **Who:** Everyone running Shaka on this repository.
   - **Where:** Each machine with an installation.
-  - **Verify:** The updated helper's `seam check --root ROOT --ref MERGED_SHA`
-    reports `validation.mode: trusted/ref` for the merged default-branch SHA
-    with no `warnings` key in the JSON output unless the maintainer explicitly
-    accepts a reported warning (do not treat a working-tree `shaka doctor --brief`
-    alone as recovery proof; for individual-only setups, use the `seam private
-    check` pass criterion under
-    [Preview a project against a target release](#preview-a-project-against-a-target-release)).
+  - **Verify:** The updated helper passes the applicable team or individual check
+    under [Project settings check criteria](#project-settings-check-criteria) for
+    the merged default-branch SHA (`MERGED_SHA`).
 
 Merge the PR only after the target settings, tracked wrappers, affected local
 checks, and any required pause above complete. After merge, run that `after merge`

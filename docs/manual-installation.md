@@ -89,7 +89,9 @@ On macOS or Linux:
 "$shaka_install_dir/bin/install" --directory "$shaka_install_dir" --agent codex
 ```
 
-Keep the checkout outside `~/.agents/`, which holds settings.
+Replace `codex` with your coding agent's `--agent` value from
+[Coding agent options](#coding-agent-options) below. Keep the checkout outside
+`~/.agents/`, which holds settings.
 
 </details>
 

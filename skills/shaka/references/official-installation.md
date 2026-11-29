@@ -145,8 +145,8 @@ absolute path to Ruby 3.4 or later.
   reuse an earlier preview checkout). When switching inside a project that uses
   Shaka (including any switch prompt, repository cutover, or settings
   migration), first confirm the applicable team or individual check under
-  [Preview a project against a target release](migration.md#preview-a-project-against-a-target-release)
-  passes with `DIR`'s target helper. Then run
+  [Project settings check criteria](migration.md#project-settings-check-criteria)
+  passes using `DIR`'s target helper. Then run
   `bin/install --take-over --directory DIR --release VERSION` (add
   `--skills-dir SKILLS_DIR` when replacing a custom-only install, and
   `--repository URL` when the destination origin differs from the previous
