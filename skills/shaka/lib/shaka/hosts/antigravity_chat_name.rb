@@ -19,13 +19,22 @@ module Shaka
       class Failure < StandardError; end
 
       def self.from_env(environment)
-        address = environment['ANTIGRAVITY_LS_ADDRESS'].to_s.strip
-        csrf = environment['ANTIGRAVITY_CSRF_TOKEN'].to_s
-        conversation = environment['ANTIGRAVITY_CONVERSATION_ID'].to_s.strip
-        raise Failure, 'missing_env' if address.empty? || csrf.empty? || conversation.empty?
+        address, csrf, conversation = env_values(environment)
+        raise Failure, 'missing_env' if [address, csrf, conversation].any?(&:empty?)
         raise Failure, 'invalid_env' unless valid_header_value?(csrf)
 
         new(parse_loopback(address), csrf, conversation)
+      end
+
+      def self.env_values(environment)
+        raw = %w[ANTIGRAVITY_LS_ADDRESS ANTIGRAVITY_CSRF_TOKEN ANTIGRAVITY_CONVERSATION_ID].map { environment[it].to_s }
+        raise Failure, 'invalid_env' unless raw.all? { valid_utf8?(it) }
+
+        [raw[0].strip, raw[1], raw[2].strip]
+      end
+
+      def self.valid_utf8?(value)
+        value.valid_encoding? && value.dup.force_encoding(Encoding::UTF_8).valid_encoding?
       end
 
       def self.valid_header_value?(value)
@@ -80,8 +89,7 @@ module Shaka
 
         parse_json(response.body)
       rescue Timeout::Error, SocketError, SystemCallError, IOError, Net::ProtocolError,
-             Net::HTTPExceptions, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError,
-             JSON::GeneratorError, ArgumentError
+             Net::HTTPExceptions, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, JSON::GeneratorError
         raise Failure, 'request_failed'
       end
 

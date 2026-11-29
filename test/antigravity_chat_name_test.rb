@@ -237,11 +237,20 @@ class AntigravityChatNameFallbackTest < Minitest::Test
     with_server do |server, env|
       bad_csrf = "secret\r\nInjected: 1"
       out, err, status = Open3.capture3(env.merge('ANTIGRAVITY_CSRF_TOKEN' => bad_csrf), SCRIPT, '--get')
-
       assert_equal 1, status.exitstatus
       assert_equal '', err
       assert_equal({ 'status' => 'fallback', 'reason' => 'invalid_env' }, JSON.parse(out))
       refute_includes out, 'secret'
+      assert_empty server.requests
+    end
+  end
+
+  def test_fallbacks_on_invalid_address_encoding
+    with_server do |server, env|
+      bad_addr = "127.0.0.1:\xFF".dup.force_encoding(Encoding::UTF_8)
+      status, parsed = run_cli_json(['--get'], env: env.merge('ANTIGRAVITY_LS_ADDRESS' => bad_addr))
+      assert_equal 1, status
+      assert_equal({ 'status' => 'fallback', 'reason' => 'invalid_env' }, parsed)
       assert_empty server.requests
     end
   end
@@ -309,11 +318,9 @@ class AntigravityChatNameLauncherTest < Minitest::Test
     assert_broken_install_refuses_sentinel('.shaka-install.json', '../.shaka-ruby')
   end
 
-  def test_script_bypasses_child_process_http_proxy_with_real_listener
+  def test_script_ignores_rubylib_sentinel_and_bypasses_child_process_http_proxy
     with_server(annotations: { 'title' => 'SHAKA #1392 · Direct' }) do |_server, env|
-      with_proxy_spy do |proxy_port, hits|
-        proxied = env.merge('HTTP_PROXY' => "http://127.0.0.1:#{proxy_port}",
-                            'http_proxy' => "http://127.0.0.1:#{proxy_port}")
+      with_rubylib_and_proxy(env) do |proxied, hits|
         out, err, status = Open3.capture3(proxied, SCRIPT, '--get')
         assert_predicate status, :success?, err
         assert_equal({ 'status' => 'ok', 'title' => 'SHAKA #1392 · Direct' }, JSON.parse(out))
@@ -382,5 +389,15 @@ class AntigravityChatNameLauncherTest < Minitest::Test
     loop { hits << proxy.accept.close }
   rescue IOError, Errno::EBADF
     nil
+  end
+
+  def with_rubylib_and_proxy(env)
+    Dir.mktmpdir do |lib_dir|
+      File.write(File.join(lib_dir, 'json.rb'), "raise 'RUBYLIB sentinel loaded'\n")
+      with_proxy_spy do |proxy_port, hits|
+        proxy_url = "http://127.0.0.1:#{proxy_port}"
+        yield env.merge('RUBYLIB' => lib_dir, 'HTTP_PROXY' => proxy_url, 'http_proxy' => proxy_url), hits
+      end
+    end
   end
 end

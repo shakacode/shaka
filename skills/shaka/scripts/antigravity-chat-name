@@ -49,6 +49,7 @@ if [ -z "${LC_ALL:-}${LC_CTYPE:-}${LANG:-}" ]; then
   export LANG
 fi
 
+unset RUBYLIB
 exec "${ruby:-ruby}" --disable-gems --disable-rubyopt \
   -r "$scripts/../lib/shaka/ruby_requirement.rb" \
   -r "$scripts/../lib/shaka/hosts/antigravity_chat_name.rb" \
