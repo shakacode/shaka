@@ -154,7 +154,9 @@ absolute path to Ruby 3.4 or later.
      `--repository URL` when the destination origin differs from the previous
      installation's recorded URL). Prefer the currently registered installer's
      `bin/install` when its `--help` lists `--release`; otherwise (typical pilot
-     cutover) run `DIR/bin/install` from that fresh checkout.
+     cutover) run `DIR/bin/install` from that fresh, inspected checkout
+     (verifying `bin/install` during inspection and confirming `HEAD` equals any
+     expected `SHA` before running it).
   4. For every project checked in step 2, confirm the newly active installation
      passes that same check before resuming any held work.
 

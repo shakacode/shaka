@@ -90,6 +90,12 @@ official checkout. Pass the checked destination with `--directory`, the saved
 URL with `--repository`, and the saved `--branch` or `--release`.
 Pass `--skills-dir DIR` for an active custom skills directory so the
 installer can locate the owner. Verify the restored source and revision.
+When restoring for a project that uses Shaka, confirm the saved helper passes
+[Project settings check criteria](migration.md#project-settings-check-criteria)
+before moving links and again with the active installation afterward; if an
+emergency rollback must restore an older release whose helper rejects the
+current project contract, warn the user before moving links and hold affected
+tasks until settings and installation are compatible again.
 
 Before updating, confirm that `origin` points to the user's fork and
 `upstream` points to `shakacode/shaka`. Add the official `upstream` if it is

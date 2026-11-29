@@ -66,13 +66,8 @@ Name any other projects you want checked. Your agent uses the target release in 
 separate checkout to check the settings and confirm the command wrapper files are
 executable. The preview leaves wrapper execution to your normal task checks. If
 an individual setup fails, keep the current installation while you review the
-reported errors. When every project passes, update affected installations (for
-official pinned releases, switch with the tested-release switch prompt under
-[keep a tested release](manual-installation.md#keep-a-tested-release); for
-official branch installations staying on a branch, use
-[Update a branch installation](#update-a-branch-installation); for forks, update
-from your fork via
-[keep your fork current](fork-and-hack.md#keep-your-fork-current)).
+reported errors. When every project passes, follow
+[Update affected installations](#update-affected-installations) below.
 
 <details>
 <summary>Ask your agent to run the checks</summary>
@@ -110,12 +105,21 @@ Review the settings PR and its checks. Ask your agent whether any installation
 still in use would reject the merged contract (renamed keys, dropped
 command-path mappings, or other validation failures). When the answer is yes or
 unknown, ask it to finish running affected tasks and hold new ones before
-merging, then update affected installations once the merged commit passes (for
-official pinned releases, switch with the tested-release switch prompt under
-[keep a tested release](manual-installation.md#keep-a-tested-release); for
-official branch installations staying on a branch, use
-[Update a branch installation](#update-a-branch-installation); for forks, update
-from your fork via
-[keep your fork current](fork-and-hack.md#keep-your-fork-current)). After
-updating, confirm the active installation passes the merged-commit settings
-check before resuming held work.
+merging, then follow
+[Update affected installations](#update-affected-installations) once the merged
+commit passes.
+
+## Update affected installations
+
+Once every project passes, update each affected installation according to its
+source:
+
+- **Official pinned releases:** switch with the tested-release switch prompt under
+  [keep a tested release](manual-installation.md#keep-a-tested-release).
+- **Official branch installations staying on a branch:** follow
+  [Update a branch installation](#update-a-branch-installation).
+- **Fork installations:** update from your fork via
+  [keep your fork current](fork-and-hack.md#keep-your-fork-current).
+
+After updating, confirm the active installation passes the merged-commit settings
+check before resuming any held work.

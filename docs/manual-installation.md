@@ -50,8 +50,9 @@ chat and run the [health check](getting-started.md#1-install-shaka).
 
 If you are upgrading from a pilot installation to `1.0.0`,
 [check your project settings](migration.md#check-your-projects-against-10) first.
-For later `1.x` upgrades, see [what stays compatible in 1.x](migration.md#what-stays-compatible-in-1x)
-and check against the exact release you plan to install if you want a pre-upgrade check.
+For later `1.x` upgrades, see [what stays compatible in 1.x](migration.md#what-stays-compatible-in-1x):
+a separate advance preview against the target release is optional, though an agent
+switch still verifies project settings before and after moving links.
 
 ### Install from source
 
