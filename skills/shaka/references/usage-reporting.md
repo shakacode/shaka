@@ -297,7 +297,7 @@ step numbers repeat across conversations. A subagent's conversation has no `USER
 step, so the reader reports no responses for it, and the main conversation leaves it out.
 
 The recorded model is the ID the user selected, so it is the configured model. Its last
-segment is the effort when it is `low`, `medium`, `high`, or `xhigh`; any other ending
+segment is the effort when it is `low`, `medium`, `high`, `xhigh`, or `max`; any other ending
 leaves the effort unknown. A `gemini-` ID names Google as the provider; the transcript
 names none for any other ID. A transcript from before Antigravity recorded models
 keeps its tokens with an unknown model.
