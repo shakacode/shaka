@@ -330,6 +330,7 @@ class AntigravityChatNameFallbackTest < Minitest::Test
     raw = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
     assert_invalid_get_shape(raw_response: raw)
     assert_invalid_get_shape(annotations: { 'title' => 123 })
+    assert_invalid_get_shape(annotations: ['x'])
   end
 
   def assert_invalid_get_shape(**)
@@ -588,8 +589,9 @@ class AntigravityChatNameStateTest < Minitest::Test
       real = File.join(env['XDG_STATE_HOME'], 'real')
       [real, File.join(real, 'state')].each { |base| write_saved_title(base, 'User title') }
       File.symlink(real, link = File.join(env['XDG_STATE_HOME'], 'link'))
-      assert_preserved(env.merge('XDG_STATE_HOME' => "#{link}/"), 'SHAKA #1392 · Blocked', 'User title')
-      assert_preserved(env.merge('XDG_STATE_HOME' => File.join(link, 'state')), 'SHAKA #1392 · Blocked', 'User title')
+      ["#{link}/", "#{link}/.", "#{link}/./", File.join(link, 'state')].each do |path|
+        assert_preserved(env.merge('XDG_STATE_HOME' => path), 'SHAKA #1392 · Blocked', 'User title')
+      end
     end
   end
 end

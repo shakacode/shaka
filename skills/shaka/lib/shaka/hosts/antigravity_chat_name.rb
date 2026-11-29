@@ -75,7 +75,7 @@ module Shaka
 
       def update_annotations(annotations)
         post('UpdateConversation', { 'conversationId' => @conversation_id, 'annotations' => annotations },
-             allow_empty: true)
+             parse_body: false)
       end
 
       def build_http(ip_address)
@@ -87,10 +87,10 @@ module Shaka
 
       private
 
-      def post(method_name, payload, allow_empty: false)
+      def post(method_name, payload, parse_body: true)
         response = transmit(build_request(method_name, payload))
         raise Failure, "http_#{response.code}" unless response.is_a?(Net::HTTPSuccess)
-        return {} if allow_empty && response.body.to_s.strip.empty?
+        return {} unless parse_body
 
         parse_json(response.body)
       rescue Timeout::Error, SocketError, SystemCallError, IOError, Net::ProtocolError,
@@ -152,7 +152,7 @@ module Shaka
       def self.valid_absolute_path(value)
         path = value.to_s
         return nil unless Client.valid_utf8?(path) && !path.strip.empty? && File.absolute_path?(path)
-        return nil if path.split(SEP).include?('..')
+        return nil if path.split(SEP).intersect?(%w[. ..])
 
         trimmed = path.sub(TRAILING_SEP, '')
         File.absolute_path?(trimmed) ? trimmed : nil
