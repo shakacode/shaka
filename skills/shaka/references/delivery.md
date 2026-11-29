@@ -206,17 +206,31 @@ and stop. Otherwise run `handoff OWNER/REPO NUMBER --root DIR --ref SHA` to read
 the live head, label, checks, and walkthrough and WIP heads, then continue. A missing
 or outdated note after a crash is a reason to inspect live state, not to abandon recovery.
 
-**Take over in a new task:** require maintainer confirmation that the previous
-owner stopped or is handing over. An idle task, old timestamp, or missing note
-is insufficient. Then, in a checkout whose `origin` holds the PR head, check it out under its
-own branch name, run `branch check`, bring the local branch up to the live head, and accept it
-with `branch accept --head SHA`. Then publish a complete note with a new owner tag before other
-work. Immediately after it, post a takeover comment with
-`reply --key takeover-OWNER_TAG` that names the new Owner and Revision and points
-to WIP Details for the rest; leave Chat link out. It grants no authority. A resume
-by the same owner posts none. Recheck checks, review, and merge authority. Inspect
-and preserve staged, unstaged, untracked, stashed, and unpushed work when the old
-checkout is reachable; record it as `UNKNOWN` when it is not.
+**Release for another owner:** when the user asks this owner to hand the PR over, push
+what should travel with it, stop this chat's monitors and `pr watch`, and run `attention
+--state none`. Then run `handover release --pr OWNER/REPO#NUMBER --content-file PATH`. The
+content holds `identity`, `owner_tag` from this note's Owner, a one-line `remaining`, and
+`unpushed`: what this checkout holds that the PR head lacks, after inspecting it, or omit it
+for `UNKNOWN`. The helper adds the live head and check counts. A maintainer releasing for
+an owner who cannot adds `--maintainer`. A release that did not count fails and says so on
+the PR. On success the command exits 2 because this chat now stops: report the release
+link and any local work, and end the task.
+
+**Pick up a released PR:** use a new random owner tag, never the previous chat's. In a
+checkout whose `origin` holds the PR head, check out its branch at the live head and run
+`handover pickup --pr OWNER/REPO#NUMBER --content-file PATH` with `identity` and that
+`owner_tag`. Its comment announces the new owner; the first pickup GitHub stores after
+the release wins, and a `lost` result names the owner, so report it and stop. On
+`picked_up`, accept the head with `branch accept --head SHA` and publish a complete note
+with the new tag before other work. Recheck checks, review, and merge authority. Preserve
+reachable local work from the old checkout; otherwise take the release's report.
+
+**Take over an unreleased PR:** require maintainer confirmation that the previous owner
+stopped. An idle task, old timestamp, or missing note is insufficient. Then pick it up as
+above with `--override` from an account with the maintain or admin role.
+
+Each comment counts only against the state it was made on, so a stale release or pickup
+changes nothing.
 
 ### Announce the start on the issue
 
@@ -230,8 +244,8 @@ fields as WIP Details, applies `wip.include_checkout_path`, refuses a PR number,
 keys the comment by owner tag, so a rerun replaces it and a new owner posts its own.
 Post it once; after the PR exists, its WIP Details is the record.
 
-The note records state. It is not a lock or authorization, and the read/write gap
-still allows a race. Maintainer confirmation prevents competing owners.
+The note records state. It is not a lock or authorization; once a PR exists, its
+release and pickup comments decide who owns it.
 
 ## Reject an approach and restart
 
