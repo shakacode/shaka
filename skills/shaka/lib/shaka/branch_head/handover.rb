@@ -102,7 +102,7 @@ module Shaka
 
       def owner_tag
         tag = @content['owner_tag']
-        return tag if tag.is_a?(String) && tag.match?(Ownership::TAG)
+        return tag if tag.is_a?(String) && tag.match?(Ownership::TAG) && tag != 'UNKNOWN'
 
         raise Error, 'owner_tag must be the WIP Details owner tag: letters, digits, _ or -, up to 40 characters.'
       end

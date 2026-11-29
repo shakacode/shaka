@@ -147,10 +147,12 @@ current state, explains what remains, and rechecks merge authority. If two devel
 pick up the same PR at once, the comment GitHub stores first wins. The other agent
 reports who owns the PR and stops. Only comments from accounts with write access count.
 
-If the previous owner cannot release the PR, a maintainer (an account with the
-maintain or admin role) can do it for them. The release then says their unpushed work
-is unknown unless the maintainer reports it. A maintainer can also take over an unreleased PR after confirming the
-previous agent has stopped:
+Before anyone has picked up the PR, any account with write access can release it;
+Shaka trusts the people who can push to the repository. After a pickup, only its new
+owner or a maintainer (an account with the maintain or admin role) can. A maintainer
+releasing for an owner says the unpushed work is unknown unless that owner reported it.
+A maintainer can also take over an unreleased PR after confirming the previous agent
+has stopped:
 
 ```text
 /shaka take over https://github.com/OWNER/REPO/pull/N because the previous agent has stopped
@@ -158,7 +160,8 @@ previous agent has stopped:
 
 The old chat checks ownership at the start of each turn, even when a monitor wakes it.
 After a release or pickup, it keeps its local work, leaves the branch and the PR alone,
-and tells you what it held. Once the new owner pushes, the old chat's push is refused too.
+and tells you what it held. Once the new owner pushes, the old chat's branch check pauses it
+too.
 
 You can push to the agent's branch yourself. At its next turn or push, the agent notices,
 stops editing and publishing, and tells you. It combines your commits with its own before it

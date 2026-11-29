@@ -210,8 +210,9 @@ or outdated note after a crash is a reason to inspect live state, not to abandon
 what should travel with it, stop this chat's monitors and `pr watch`, and run `attention
 --state none`. Then run `handover release --pr OWNER/REPO#NUMBER --content-file PATH`. The
 content holds `identity`, `owner_tag` from this note's Owner, a one-line `remaining`, and
-`unpushed`: what this checkout holds that the PR head lacks, after inspecting it, or omit it
-for `UNKNOWN`. The helper adds the live head and check counts. A maintainer releasing for
+`unpushed`: what this checkout holds that the PR head lacks after inspecting it, `none`, or
+omitted for `UNKNOWN`. The helper adds the live head and check counts. Release and pickup
+publish the owner tag, so ask the user first when WIP Details withholds it. A maintainer releasing for
 an owner who cannot adds `--maintainer`. A release that did not count fails and says so on
 the PR. On success the command exits 2 because this chat now stops: report the release
 link and any local work, and end the task.

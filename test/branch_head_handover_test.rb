@@ -16,9 +16,14 @@ class BranchHeadHandoverTest < Minitest::Test
   end
 
   def test_release_reports_head_checks_remaining_and_unpushed_work
-    release('origtag', unpushed: '1 commit on the laptop')
+    checks = [{ 'conclusion' => 'SUCCESS' }, { 'conclusion' => 'FAILURE' },
+              { 'conclusion' => '', 'state' => 'PENDING' }]
+    @github.login = 'owner'
+    handover('origtag', unpushed: '1 commit on the laptop').release({ 'head' => HEAD, 'checks' => checks },
+                                                                    maintainer: false)
 
-    [HEAD, 'none reported', 'Write the docs', '1 commit on the laptop', 'owner `origtag`'].each do |text|
+    [HEAD, '1 passed, 1 failed, 1 pending', 'Write the docs', '1 commit on the laptop',
+     'owner `origtag`'].each do |text|
       assert_includes last_comment, text
     end
   end
