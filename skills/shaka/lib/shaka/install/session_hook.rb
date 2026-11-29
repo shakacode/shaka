@@ -75,6 +75,7 @@ module Shaka
       private
 
       def preflight!
+        refuse('cannot be written') if File.symlink?(@path) && !File.exist?(@path)
         read(strict: true)
         target = File.exist?(@path) ? File.realpath(@path) : @path
         refuse('cannot be written') if (File.exist?(target) && !File.writable?(target)) || !writable_parent?(target)
@@ -82,7 +83,8 @@ module Shaka
 
       def writable_parent?(target)
         parent = File.dirname(target)
-        parent = File.dirname(parent) until File.exist?(parent) || parent == File.dirname(parent)
+        parent = File.dirname(parent) until File.exist?(parent) || File.symlink?(parent) ||
+                                            parent == File.dirname(parent)
         File.directory?(parent) && File.writable?(parent)
       end
 

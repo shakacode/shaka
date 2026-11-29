@@ -120,13 +120,14 @@ it, and `install --update` leaves it unchanged.
 For a request to update Shaka automatically or every day, say that Shaka never
 installs updates on its own, then follow [keep Shaka up to date](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md)
 to offer a scheduled `install --update`, a daily check, or this hook in Claude Code or Antigravity.
-Use the registered helper at the installation's actual path (in Antigravity, write the literal absolute path instead
-of `"$HOME"` or `"$H"` so prefix-based approvals stay reusable):
+Use the registered helper at its literal absolute path (see
+[Antigravity setup](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity) for Antigravity
+approval matching):
 
 ```bash
-"$HOME/.local/share/shaka/source/skills/shaka/scripts/shaka" install --verify
-"$HOME/.local/share/shaka/source/skills/shaka/scripts/shaka" update-check
-"$HOME/.local/share/shaka/source/skills/shaka/scripts/shaka" install --update
+/path/to/shaka/skills/shaka/scripts/shaka install --verify
+/path/to/shaka/skills/shaka/scripts/shaka update-check
+/path/to/shaka/skills/shaka/scripts/shaka install --update
 ```
 
 Verification checks checkout identity, cleanliness, links, and Ruby without changes.

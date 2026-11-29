@@ -33,6 +33,16 @@ class AntigravitySessionStartTest < Minitest::Test
     refute_path_exists File.join(@home, '.claude/settings.json')
   end
 
+  def test_explicit_session_hook_refuses_dangling_hooks_parent_symlink_before_changes
+    FileUtils.mkdir_p(File.dirname(hooks_folder))
+    File.symlink(File.join(@directory, 'missing-target'), hooks_folder)
+    output, status = invoke('--repository', @remote, '--agent', 'claude', '--agent', 'antigravity', '--session-hook')
+    refute_predicate status, :success?, output
+    assert_includes output, 'Antigravity hooks cannot be written'
+    refute_path_exists File.join(@home, '.agents/skills/shaka')
+    refute_path_exists File.join(@home, '.claude/settings.json')
+  end
+
   private
 
   def hooks_folder = File.join(@home, '.gemini/config')
