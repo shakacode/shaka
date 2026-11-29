@@ -221,7 +221,7 @@ updated the description, for example:
 
 Shaka reads the chat transcript of the session updating the description, from the
 recorded task start, or the PR's first commit when no start was recorded. It works
-for Claude Code and Codex. Only the totals reach the
+for Claude Code, Codex, and Antigravity. Only the totals reach the
 description; commands, prompts, and output stay on your machine. A command started in
 the background counts only the moment it took to start, so its time appears under
 measured steps instead. A command still running when the description updates counts

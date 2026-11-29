@@ -18,7 +18,7 @@ module Shaka
     LABELS = { 'model' => 'model', 'validation' => 'validation', 'review' => 'review', 'helper' => 'Shaka helper',
                'git_github' => 'git/GitHub', 'shell' => 'other shell', 'files' => 'files',
                'browser_mcp' => 'browser/MCP', 'subagents' => 'subagents', 'other_tools' => 'other tools' }.freeze
-    HOSTS = ['Claude Code', 'Codex'].freeze
+    HOSTS = ['Claude Code', 'Codex', 'Antigravity'].freeze
     MAX_SESSIONS = 10
     ID = /\A[0-9a-f]{16}\z/
     COUNTS = %w[active_ms model_ms waiting_ms between_turns_ms].freeze

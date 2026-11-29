@@ -3,14 +3,17 @@
 require 'digest'
 require_relative '../publication/agent_time_reader'
 require_relative '../publication/agent_time'
+require_relative 'antigravity_usage'
 require_relative 'claude_usage'
 require_relative 'codex_usage'
 
 module Shaka
-  # The agent time of the chat session running a description update, read from that session's own Claude Code
-  # or Codex transcript. Publication only renders the totals, so the transcript readers stay out of it.
+  # The agent time of the chat session running a description update, read from that session's own
+  # Claude Code, Codex, or Antigravity transcript. Publication only renders the totals, so the
+  # transcript readers stay out of it.
   module AgentTimeSession
-    READERS = { 'Claude Code' => ClaudeUsage, 'Codex' => CodexUsage }.freeze
+    READERS = { 'Claude Code' => ClaudeUsage, 'Codex' => CodexUsage,
+                'Antigravity' => AntigravityTranscript }.freeze
 
     module_function
 
@@ -44,6 +47,8 @@ module Shaka
     def id(path, pull) = Digest::SHA256.hexdigest([pull['url'], pull['number'], path].join("\0"))[0, 16]
 
     def transcript(reader, env)
+      return reader.session_file(env) if reader == AntigravityTranscript
+
       variable = reader == ClaudeUsage ? 'CLAUDE_CODE_SESSION_ID' : 'CODEX_THREAD_ID'
       reader.session_file(env[variable], environment: env)
     end
