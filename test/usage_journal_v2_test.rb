@@ -46,6 +46,16 @@ class UsageJournalCompactTest < Minitest::Test
     assert_equal %w[2026-11-27T01:00:00.000000Z 2026-11-27T01:05:00.000000Z], collected.values_at('from', 'to')
   end
 
+  def test_whole_selection_over_inflate_limit_splits_into_valid_chunks
+    github = UsageJournalTest::GitHub.new
+    big_note = 'n' * 50_000
+    records = Array.new(90) { |index| record("b#{index}").merge('note' => big_note) }
+
+    published = reader(github).publish(records, event: 'handoff')
+    assert_operator published.size, :>=, 2
+    assert_equal 90, collected_responses(github).size
+  end
+
   private
 
   def assert_packed(github, published)
@@ -120,11 +130,14 @@ class UsageJournalCompatibilityTest < Minitest::Test
                  [github.comments.size, collected_responses(github), journal.covers?('a' * 40)]
   end
 
-  def test_conflict_between_v1_and_v2_comments_raises_with_response_id
+  def test_conflict_between_stored_v1_and_v2_comments_raises_with_response_id
     github, = github_with_v1([record('r1')])
-    error = assert_raises(Shaka::Error) { reader(github).publish([conflicting_record('r1')], event: 'commit') }
+    v2_body = reader(github).send(:body, [conflicting_record('r1')], 'handoff')
+    github.comments << { 'id' => 2, 'html_url' => 'https://example.test/v2',
+                         'user' => { 'login' => 'writer' }, 'body' => v2_body }
+
+    error = assert_raises(Shaka::Error) { reader(github).collect }
     assert_includes error.message, 'r1'
-    assert_empty github.writes
   end
 
   def test_malformed_v1_comment_is_still_named
@@ -172,6 +185,16 @@ class UsageJournalPayloadSafetyTest < Minitest::Test
     assert_includes error.message, 'exceeds size limit'
   end
 
+  def test_invalid_base64_padding_bits_raise_shaka_error_naming_the_comment
+    github = UsageJournalTest::GitHub.new
+    body = "#{Shaka::UsageJournal::MARK}\nid\n\n#{Shaka::UsageJournalPayload::PREFIX}Zh== -->"
+    github.comments << { 'id' => 11, 'html_url' => 'https://example.test/c11',
+                         'user' => { 'login' => 'writer' }, 'body' => body }
+
+    error = assert_raises(Shaka::Error) { reader(github).collect }
+    assert_includes error.message, 'https://example.test/c11'
+  end
+
   def test_trailing_compressed_bytes_and_duplicate_markers_are_rejected
     valid = Shaka::UsageJournalCodec.encode([record('r1')])
     raw = valid[Shaka::UsageJournalPayload::LINE, 1].unpack1('m0')
@@ -184,17 +207,12 @@ class UsageJournalPayloadSafetyTest < Minitest::Test
   def test_corrupt_base64_and_invalid_schema_variants_are_rejected
     bad_bodies = [
       "#{Shaka::UsageJournalPayload::PREFIX}!!! -->",
-      Shaka::UsageJournalPayload.pack('v' => 3, 'notes' => [], 'groups' => []),
-      Shaka::UsageJournalPayload.pack('v' => 2, 'notes' => [''], 'groups' => [valid_group]),
-      Shaka::UsageJournalPayload.pack('v' => 2, 'notes' => [], 'groups' => [valid_group.merge('note' => 0)]),
-      Shaka::UsageJournalPayload.pack('v' => 2, 'notes' => [], 'groups' => [valid_group.merge('covers_task' => false)])
+      "#{Shaka::UsageJournalPayload::PREFIX}Zh== -->",
+      Shaka::UsageJournalPayload.pack('v' => 3, 'records' => []),
+      Shaka::UsageJournalPayload.pack('v' => 2, 'records' => []),
+      Shaka::UsageJournalPayload.pack('v' => 2, 'records' => [record('r1').merge('covers_task' => false)]),
+      Shaka::UsageJournalPayload.pack('v' => 2, 'records' => [record('r1').merge('extra' => 1)])
     ]
     bad_bodies.each { |body| assert_raises(Shaka::Error) { Shaka::UsageJournalCodec.decode(body) } }
-  end
-
-  private
-
-  def valid_group
-    Shaka::UsageJournalPayload.unpack(Shaka::UsageJournalCodec.encode([record('r1')])).fetch('groups').first
   end
 end

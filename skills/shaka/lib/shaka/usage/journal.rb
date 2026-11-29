@@ -135,8 +135,8 @@ module Shaka
     end
 
     # Whether a trusted snapshot measured a response for this commit, so handoff can tell if the head's usage is
-    # on the PR. A placeholder from a reader that found nothing proves no usage was saved. Combining first raises
-    # on the conflicts `collect` refuses, so a journal no successor can read never passes.
+    # on the PR. Earlier v1 placeholders and incomplete unreadable records prove no usage was saved. Combining first
+    # raises on the conflicts `collect` refuses, so a journal no successor can read never passes.
     def covers?(commit)
       UsageJournalRecords.combine(stored_records).any? do |record|
         record['responses'].any? && record['commits'].any? { |named| named.casecmp?(commit) }
@@ -152,7 +152,7 @@ module Shaka
       publishable = combined.reject { |record| empty_placeholder?(record) }
       return [] if publishable.empty?
 
-      normalized = UsageJournalCodec.decode(UsageJournalCodec.encode(publishable))
+      normalized = publishable.map { |record| UsageJournalCodec.canonical(record) }
       previous = UsageJournalRecords.combine(stored_records)
       UsageJournalRecords.combine(previous + normalized).reject { |record| previous.include?(record) }
     end
@@ -204,9 +204,21 @@ module Shaka
 
     def chunks(records)
       raise Error, 'Usage journal requires nonempty records.' unless records.is_a?(Array) && !records.empty?
-      return [records] if body_length(records) <= MAX_BODY
+      return [records] if fits?(records)
 
-      UsageJournalChunks.split(records, MAX_BODY, ->(slice) { body_length(slice) }) { |one| body([one], 'checkpoint') }
+      measure = ->(slice) { measured_length(slice) }
+      UsageJournalChunks.split(records, MAX_BODY, measure) { |one| body([one], 'checkpoint') }
+    end
+
+    def fits?(records) = measured_length(records) <= MAX_BODY
+
+    # Oversized uncompressed payloads cannot pack into one comment; report them above MAX_BODY so chunking splits them.
+    def measured_length(records)
+      body_length(records)
+    rescue Error => e
+      raise unless e.message.include?('comment limit')
+
+      MAX_BODY + 1
     end
 
     def body_length(records) = text(records, 'checkpoint').length

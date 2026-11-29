@@ -294,8 +294,6 @@ class UsageJournalRoundTripTest < Minitest::Test
     journal = Shaka::UsageJournal.new(github, identity: 'id')
     pair = [record('r1'), record('r2')]
     journal.publish(pair, event: 'commit')
-    payload = Shaka::UsageJournalPayload.unpack(github.writes.first[1][:body])
-    assert_equal ['Native sample.'], payload['notes']
     assert_equal ['Native sample.'], notes(journal)
     assert_empty journal.publish(pair, event: 'commit')
   end
@@ -389,7 +387,7 @@ class UsageJournalRoundTripTest < Minitest::Test
   end
 
   def corrupt_comment(comment, url)
-    bad = Shaka::UsageJournalPayload.pack('v' => 2, 'notes' => [], 'groups' => [{ 'host' => 'codex' }])
+    bad = Shaka::UsageJournalPayload.pack('v' => 2, 'records' => [{ 'host' => 'codex' }])
     comment['html_url'] = url
     comment['body'] = comment['body'].sub(Shaka::UsageJournalPayload::LINE, bad)
   end

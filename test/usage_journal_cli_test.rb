@@ -34,9 +34,7 @@ class UsageJournalCliTest < Minitest::Test
       env = fake_github(directory)
       assert_command(env, *publish_arguments(file))
       original = comments(directory).first
-      forged = original.merge('id' => 2, 'user' => { 'login' => 'outsider' },
-                              'body' => "#{Shaka::UsageJournal::MARK}\nforged payload")
-      save_comments(directory, [original, forged])
+      save_comments(directory, [original, forged_outside_comment(original)])
       assert_collected(JSON.parse(assert_command(env, 'collect', *TARGET)))
     end
   end
@@ -60,11 +58,18 @@ class UsageJournalCliTest < Minitest::Test
     assert_equal [1, ['IC_1']], [comments(directory).size, minimized(directory)]
   end
 
+  def forged_outside_comment(original)
+    tampered = Shaka::UsageJournalCodec.decode(original['body']).map do |entry|
+      entry.merge('columns' => [entry['columns'][0].merge('input' => '9')])
+    end
+    body = original['body'].sub(Shaka::UsageJournalPayload::LINE, Shaka::UsageJournalCodec.encode(tampered))
+    original.merge('id' => 2, 'user' => { 'login' => 'outsider' }, 'body' => body)
+  end
+
   def assert_collected(document)
     record = document.fetch('records').first
-    assert_equal 1, document.fetch('records').size
-    assert_equal '100', record['columns'][0]['input']
-    assert_equal 1, record['responses'].size
+    assert_equal [1, '100', 1],
+                 [document.fetch('records').size, record['columns'][0]['input'], record['responses'].size]
   end
 
   def assert_command(env, *)

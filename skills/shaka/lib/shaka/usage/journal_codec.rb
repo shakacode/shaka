@@ -19,7 +19,10 @@ module Shaka
     module_function
 
     def pack(data)
-      encoded = [Zlib::Deflate.deflate(JSON.generate(data))].pack('m0')
+      json = JSON.generate(data)
+      raise Error, 'Usage record exceeds the comment limit; narrow the selected source.' if json.bytesize > MAX_INFLATED
+
+      encoded = [Zlib::Deflate.deflate(json)].pack('m0')
       "#{PREFIX}#{encoded} -->"
     end
 
@@ -30,13 +33,20 @@ module Shaka
     end
 
     def extract(body)
-      matches = body.scan(LINE)
-      encoded = matches.first&.first
-      unless body.scan(PREFIX).size == 1 && matches.size == 1 && encoded && !encoded.empty? && encoded.match?(BASE64)
-        raise Error, 'Usage journal contains malformed records.'
-      end
+      encoded = single_payload(body)
+      raise Error, 'Usage journal contains malformed records.' unless encoded&.match?(BASE64)
 
       encoded.unpack1('m0')
+    rescue ArgumentError
+      raise Error, 'Usage journal contains malformed records.'
+    end
+
+    def single_payload(body)
+      matches = body.scan(LINE)
+      return unless body.scan(PREFIX).size == 1 && matches.size == 1
+
+      encoded = matches[0][0]
+      encoded unless encoded.empty?
     end
 
     def inflate(compressed)
@@ -71,126 +81,56 @@ module Shaka
     end
   end
 
-  # Packs per-response journal records into factored v2 groups and restores canonical records on read.
+  # Packs canonical per-response records into a compressed v2 payload and validates them on read.
   module UsageJournalCodec
-    ROUTE = %w[label provider model routed effort].freeze
-    METRICS = %w[credits usd input cached_input output reasoning_output cache_writes].freeze
-    GROUP_KEYS = %w[host sources contribution commits complete covers_task note route rows].freeze
-    REQUIRED_GROUP_KEYS = (GROUP_KEYS - %w[covers_task]).freeze
-    TOP_KEYS = %w[groups notes v].freeze
+    TOP_KEYS = %w[records v].freeze
+    RECORD_KEYS = (UsageRecords::FIELDS + %w[columns covers_task note]).sort.freeze
+    OPTIONAL_KEYS = %w[covers_task].freeze
 
     module_function
 
     def encode(records)
       raise Error, 'Usage journal requires nonempty records.' unless records.is_a?(Array) && !records.empty?
 
-      notes = []
-      groups = records.map { |record| normalized(record) }
-                      .group_by { |entry| group_key(entry, notes) }
-                      .map { |key, entries| encode_group(key, entries) }
-      UsageJournalPayload.pack('v' => 2, 'notes' => notes, 'groups' => groups)
+      UsageJournalPayload.pack('v' => 2, 'records' => records.map { |record| canonical(record) })
     end
 
     def decode(body)
       payload = UsageJournalPayload.unpack(body)
-      notes, groups = checked_payload(payload)
-      records = groups.flat_map { |group| decode_group(group, notes) }
-      raise Error, 'Usage journal contains malformed records.' if records.empty?
-
-      records
+      records = checked_records(payload)
+      records.map { |record| decode_record(record) }
     end
 
-    def normalized(record)
+    def canonical(record)
       UsageJournalRecords.validate(record)
       identity = UsageRecordCarry.identity!(record.slice(*UsageRecords::FIELDS))
       column = UsageColumnCheck::KEYS.to_h { |key| [key, record['columns'][0][key].strip] }
       note = UsagePricing.checked(record['note'])
-      identity.merge('columns' => [column], 'note' => note, 'covers_task' => record['covers_task'] == true)
+      entry = identity.merge('columns' => [column], 'note' => note)
+      record['covers_task'] == true ? entry.merge('covers_task' => true) : entry
     end
 
-    def group_key(entry, notes)
-      note = note_index(entry['note'], notes)
-      [*entry.values_at('host', 'sources', 'contribution', 'commits', 'complete', 'covers_task'),
-       note, entry['columns'][0].values_at(*ROUTE)]
-    end
-
-    def note_index(note, notes)
-      return nil unless note
-
-      notes.index(note) || ((notes << note).size - 1)
-    end
-
-    def encode_group(key, entries)
-      host, sources, contribution, commits, complete, covers_task, note, route = key
-      group = { 'host' => host, 'sources' => sources, 'contribution' => contribution,
-                'commits' => commits, 'complete' => complete, 'note' => note, 'route' => route,
-                'rows' => entries.map { |entry| encode_row(entry) } }
-      covers_task ? group.merge('covers_task' => true) : group
-    end
-
-    def encode_row(entry)
-      to = entry['to'] == entry['from'] ? nil : entry['to']
-      [entry['responses'].first, entry['from'], to, *entry['columns'][0].values_at(*METRICS)]
-    end
-
-    def checked_payload(payload)
+    def checked_records(payload)
       unless payload.is_a?(Hash) && payload.keys.sort == TOP_KEYS && payload['v'] == 2 &&
-             valid_notes?(payload['notes']) && payload['groups'].is_a?(Array) && !payload['groups'].empty?
+             payload['records'].is_a?(Array) && !payload['records'].empty?
         raise Error, 'Usage journal contains malformed records.'
       end
 
-      [payload['notes'], payload['groups']]
+      payload['records']
     end
 
-    def valid_notes?(notes)
-      notes.is_a?(Array) && notes.all? { |note| note.is_a?(String) && UsagePricing.checked(note) == note }
-    rescue Error
-      false
-    end
-
-    def decode_group(group, notes)
-      check_group!(group, notes)
-      note = group['note'] ? notes.fetch(group['note']) : nil
-      group['rows'].map { |row| decode_row(group, note, row) }
-    end
-
-    def check_group!(group, notes)
-      unless group.is_a?(Hash) && (group.keys - GROUP_KEYS).empty? && (REQUIRED_GROUP_KEYS - group.keys).empty? &&
-             valid_group_fields?(group, notes)
+    def decode_record(record)
+      unless record.is_a?(Hash) && (record.keys - RECORD_KEYS).empty? &&
+             ((RECORD_KEYS - OPTIONAL_KEYS) - record.keys).empty? && valid_covers_task?(record)
         raise Error, 'Usage journal contains an invalid record.'
       end
-    end
 
-    def valid_group_fields?(group, notes)
-      valid_note_ref?(group['note'], notes) && valid_covers_task?(group) &&
-        group['route'].is_a?(Array) && group['route'].size == ROUTE.size &&
-        group['rows'].is_a?(Array) && !group['rows'].empty?
-    end
-
-    def valid_note_ref?(index, notes)
-      index.nil? || (index.is_a?(Integer) && index >= 0 && index < notes.size)
-    end
-
-    def valid_covers_task?(group)
-      !group.key?('covers_task') || group['covers_task'] == true
-    end
-
-    def decode_row(group, note, row)
-      raise Error, 'Usage journal contains an invalid record.' unless row.is_a?(Array) && row.size == 3 + METRICS.size
-
-      record = build_record(group, note, row)
       UsageJournalRecords.validate(record)
-      record
+      canonical(record)
     end
 
-    def build_record(group, note, row)
-      response_id, from, to, *metrics = row
-      column = ROUTE.zip(group['route']).to_h.merge(METRICS.zip(metrics).to_h)
-      record = group.slice('host', 'sources', 'contribution', 'commits', 'complete').merge(
-        'responses' => response_id.nil? ? [] : [response_id], 'from' => from, 'to' => to.nil? ? from : to,
-        'columns' => [column], 'note' => note
-      )
-      group['covers_task'] == true ? record.merge('covers_task' => true) : record
+    def valid_covers_task?(record)
+      !record.key?('covers_task') || record['covers_task'] == true
     end
   end
 end
