@@ -210,10 +210,11 @@ class AntigravityTowersActionsTest < Minitest::Test
 
   def test_list_fails_closed_when_any_entry_or_nested_ownership_field_is_malformed
     malformed_pages.each do |pages|
-      with_server(pages:) do |_server, env|
+      with_server(pages:) do |server, env|
         status, parsed = run_cli(['list'], env:)
         assert_equal 1, status
         assert_equal({ 'status' => 'error', 'reason' => 'invalid_response' }, parsed)
+        assert_equal 1, server.requests.length if pages.dig('', 'nextPageToken') == 123
       end
     end
   end
@@ -221,10 +222,12 @@ class AntigravityTowersActionsTest < Minitest::Test
   private
 
   def malformed_pages
-    [{ '' => { 'conversations' => [conversation(SELF_ID), { 'id' => 'bad', 'annotations' => 'oops' }] } },
-     { '' => { 'conversations' => [{ 'id' => 'c2', 'annotations' => { 'tags' => 'shaka-mct' } }] } },
-     { '' => { 'conversations' => [], 'nextPageToken' => 123 } },
-     { '' => { 'conversations' => [conversation('c3', archived: true)], 'nextPageToken' => 'p2' },
+    self_conv = conversation(SELF_ID)
+    [{ '' => { 'error' => 'denied' } }, { '' => {} },
+     { '' => { 'conversations' => [self_conv, { 'id' => 'bad', 'annotations' => 'oops' }] } },
+     { '' => { 'conversations' => [self_conv, { 'id' => 'c2', 'annotations' => { 'tags' => 'bad' } }] } },
+     { '' => { 'conversations' => [], 'nextPageToken' => 123 }, '123' => { 'conversations' => [self_conv] } },
+     { '' => { 'conversations' => [self_conv, conversation('c3', archived: true)], 'nextPageToken' => 'p2' },
        'p2' => { 'conversations' => [conversation('c3', archived: false, ann_tags: ['shaka-mct'])] } }]
   end
 
@@ -322,7 +325,8 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
       status, parsed = run_cli(%w[transcript --id conv-rct-02], env: { 'ANTIGRAVITY_APP_DATA_DIR' => dir })
       assert_equal 0, status
       assert parsed['complete']
-      assert_equal(['tower setup recorded: shakacode/shaka'], parsed['messages'].map { |m| m['content'] })
+      expected = ['updated step 2', 'tower setup recorded: shakacode/shaka']
+      assert_equal(expected, parsed['messages'].map { |m| m['content'] })
     end
   end
 
@@ -354,7 +358,9 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
   def write_spoof_and_truncated_transcript(dir, id)
     compact = [{ 'type' => 'USER_INPUT', 'source' => 'USER_EXPLICIT', 'content' => 'tower setup recorded' },
                { 'type' => 'GENERIC', 'source' => 'MODEL', 'content' => 'tower setup recorded spoof' },
-               model_row(4, 'trunc...', 'created_at' => '2026-11-29T08:00:00Z', 'truncated_fields' => ['content'])]
+               model_row(2, 'old step 2'),
+               model_row(4, 'trunc...', 'created_at' => '2026-11-29T08:00:00Z', 'truncated_fields' => ['content']),
+               model_row(2, 'updated step 2')]
     write_transcript(dir, id, compact, full: [model_row(4, 'tower setup recorded: shakacode/shaka')])
   end
 

@@ -25,7 +25,7 @@ module Shaka
         pages = collect_pages(project_id:)
         return pages if pages['status'] == 'error'
 
-        conversations = filter_conversations(pages[:items], tag:)
+        conversations = filter_conversations(pages[:items], tag:, require_self: project_id.nil? && tag.nil?)
         return error('invalid_response') unless conversations
 
         { 'status' => 'ok', 'self_id' => @client.conversation_id, 'project_id' => @client.project_id,
@@ -70,13 +70,10 @@ module Shaka
         return error('pagination_incomplete') if state[:count] >= MAX_PAGES
 
         response = @client.list_conversations(page_size: PAGE_SIZE, page_token: state[:token], project_id:)
-        batch, token = response.values_at('conversations', 'nextPageToken')
-        return error('invalid_response') unless valid_page_fields?(batch, token)
+        return error('invalid_response') unless Format.valid_list_page?(response)
 
-        advance_page(state, batch, token.to_s)
+        advance_page(state, response['conversations'], response['nextPageToken'].to_s)
       end
-
-      def valid_page_fields?(batch, token) = (batch.nil? || batch.is_a?(Array)) && (token.nil? || token.is_a?(String))
 
       def advance_page(state, batch, next_token)
         state[:items].concat(batch) if batch
@@ -89,11 +86,13 @@ module Shaka
         :continue
       end
 
-      def filter_conversations(items, tag:)
+      def filter_conversations(items, tag:, require_self:)
         return nil unless items.all? { |raw| Format.valid_conversation_hash?(raw) }
 
         by_id = deduplicate(items)
-        by_id&.values&.select { |entry| include_entry?(entry, tag) }
+        return nil unless by_id && (!require_self || by_id.key?(@client.conversation_id))
+
+        by_id.values.select { |entry| include_entry?(entry, tag) }
       end
 
       def deduplicate(items)

@@ -16,6 +16,11 @@ module Shaka
       def valid_prompt?(prompt) = prompt.is_a?(String) && Client.valid_utf8?(prompt) && !prompt.strip.empty?
       def valid_tags?(tags) = tags.all? { |tag| valid_title?(tag) }
 
+      def valid_list_page?(response)
+        batch, token = response.values_at('conversations', 'nextPageToken')
+        !response.key?('error') && (batch.nil? || batch.is_a?(Array)) && optional_string?(token)
+      end
+
       def valid_conversation_hash?(value)
         value.is_a?(Hash) && Client.valid_id?(value['id']) && valid_sections?(value)
       end

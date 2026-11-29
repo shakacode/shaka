@@ -39,10 +39,10 @@ module Shaka
       end
 
       def extract(conversation_id, compact_path, full_path)
-        state = { messages: [], unreadable: 0, complete: true, full_index: nil }
+        state = { indexed: {}, unindexed: [], unreadable: 0, complete: true, full_index: nil }
         File.open(compact_path, 'r:UTF-8') { |file| file.each_line { |line| process_line(line, full_path, state) } }
         { 'status' => 'ok', 'id' => conversation_id, 'exists' => true, 'complete' => state[:complete],
-          'unreadable_lines' => state[:unreadable], 'messages' => state[:messages] }
+          'unreadable_lines' => state[:unreadable], 'messages' => state[:indexed].sort.map(&:last) + state[:unindexed] }
       end
 
       def process_line(line, full_path, state)
@@ -58,8 +58,9 @@ module Shaka
       def append_message(entry, content, state)
         return unless content.is_a?(String) && !content.empty?
 
-        state[:messages] << { 'step_index' => entry['step_index'], 'created_at' => entry['created_at'],
-                              'content' => content }
+        step = entry['step_index']
+        msg = { 'step_index' => step, 'created_at' => entry['created_at'], 'content' => content }
+        step.is_a?(Integer) && step >= 0 ? state[:indexed][step] = msg : state[:unindexed] << msg
       end
 
       def model_planner_row?(entry) = entry['type'] == 'PLANNER_RESPONSE' && entry['source'] == 'MODEL'

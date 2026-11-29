@@ -61,9 +61,9 @@ expansions disable Antigravity's prefix-based **Always Allow** matching.
 
 Shaka installs as a skill through `bin/install` rather than an Antigravity
 `plugin.json` bundle so it keeps its dedicated checkout, pinned Ruby record, and
-verification checks. Shaka has no Antigravity launcher, and Antigravity has no
-shipped Shaka control-tower skills or automatic chat-rename command yet; Shaka
-suggests a title so you can rename the chat yourself.
+verification checks. Shaka has no Antigravity launcher; in the desktop app,
+Shaka can rename the current chat automatically and ships optional
+[control-tower](control-towers.md) skills via `--with-antigravity-towers`.
 
 The Antigravity desktop app and the `agy` CLI differ in what Shaka can use:
 
