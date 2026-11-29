@@ -80,10 +80,12 @@ Your agent prepares the checkout, records its commit, and runs the check that
 matches the settings in use:
 
 - Team settings: checks the project's committed settings at its default-branch
-  commit in a clean checkout and reports any warnings for your decision before a
-  switch.
-- Individual settings: checks your local copy of the settings and reports any
-  setting or wrapper that needs attention.
+  commit in a clean checkout.
+- Individual settings: checks your local copy of the settings.
+
+For either setup, your agent reports any errors or warnings for your decision
+before a switch (a check with warnings passes only if you explicitly accept
+them).
 
 </details>
 
@@ -120,7 +122,9 @@ source:
 - **Official branch installations staying on a branch:** follow
   [Update a branch installation](#update-a-branch-installation).
 - **Fork installations:** update from your fork via
-  [keep your fork current](fork-and-hack.md#keep-your-fork-current).
+  [keep your fork current](fork-and-hack.md#keep-your-fork-current) (if pinned
+  to a fork release, tell your agent whether to keep the release pin or switch
+  to a branch).
 
 After updating, confirm the active installation passes the merged-commit settings
 check before resuming any held work.

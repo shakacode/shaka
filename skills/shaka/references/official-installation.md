@@ -150,13 +150,15 @@ absolute path to Ruby 3.4 or later.
      confirm `DIR`'s target helper passes the applicable check under
      [Project settings check criteria](migration.md#project-settings-check-criteria).
   3. Run `bin/install --take-over --directory DIR --release VERSION` (add
-     `--skills-dir SKILLS_DIR` when replacing a custom-only install, and
-     `--repository URL` when the destination origin differs from the previous
-     installation's recorded URL). Prefer the currently registered installer's
-     `bin/install` when its `--help` lists `--release`; otherwise (typical pilot
-     cutover) run `DIR/bin/install` from that fresh, inspected checkout
-     (verifying `bin/install` during inspection and confirming `HEAD` equals any
-     expected `SHA` before running it).
+     `--skills-dir SKILLS_DIR` when replacing a custom-only install, or when
+     invoking `DIR/bin/install` for an owner that has a custom skills directory
+     and another checkout owns a different standard host so take-over identifies
+     the intended owner; add `--repository URL` when the destination origin
+     differs from the previous installation's recorded URL). Prefer the currently
+     registered installer's `bin/install` when its `--help` lists `--release`;
+     otherwise (typical pilot cutover) run `DIR/bin/install` from that fresh,
+     inspected checkout (verifying `bin/install` during inspection and
+     confirming `HEAD` equals any expected `SHA` before running it).
   4. For every project checked in step 2, confirm the newly active installation
      passes that same check before resuming any held work.
 

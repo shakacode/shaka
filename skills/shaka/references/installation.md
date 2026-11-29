@@ -62,8 +62,8 @@ Clone the actual destination directly at the selected branch with
 `git clone --branch BRANCH URL DIR`, with the same Windows line-ending options,
 or prepare a detached tag checkout at the fork's selected release (using the
 branchless tag-checkout commands in
-[Install a published release](official-installation.md#install-a-published-release)
-against `URL`).
+[Install a published release](official-installation.md#install-a-published-release),
+substituting `URL` for the official repository URL).
 When switching to an official published release, follow
 [Install a published release](official-installation.md#install-a-published-release)
 instead (passing `--repository https://github.com/shakacode/shaka.git` when the
@@ -84,34 +84,35 @@ reports an error, check which checkout owns the links before retrying.
 
 <a id="restore-the-saved-installation"></a>
 
-To switch back, use the retained checkout if it is a supported destination.
-Otherwise prepare a supported checkout at the saved revision. In the actual
-destination, check the saved origin and branch or release, compare
-`git -C DIR rev-parse HEAD` with the saved commit, and verify from outside `DIR`
-that `git -C DIR status --porcelain --untracked-files=all --ignored` is empty
-and `git -C DIR diff --quiet HEAD` exits 0 (confirming the working tree is clean
-and its checked-out files match the saved commit) before running any script in
-`DIR`. Stop before running any saved helper or
-take-over if the destination is empty, the source differs, `HEAD` does not match,
-or any file differs from the saved commit.
+To switch back:
 
-Resolve any affected Shaka project using step 2 of
-[Install a published release](official-installation.md#install-a-published-release)
-(from the current workspace, or ask the user when outside a project; report the
-check as skipped only if the user confirms none applies). For each affected
-project, confirm the verified saved helper passes
-[Project settings check criteria](migration.md#project-settings-check-criteria)
-before moving links (if an emergency rollback must restore a verified saved
-installation — branch or release — whose helper rejects the current project
-contract or predates `seam check --ref`,
-warn the user before moving links and hold affected tasks until settings and
-installation are compatible again). Run `bin/install --take-over` from a trusted
-checkout, such as the retained official checkout. Pass the checked destination
-with `--directory`, the saved URL with `--repository`, and the saved `--branch`
-or `--release`. Pass `--skills-dir DIR` for an active custom skills directory so
-the installer can locate the owner. Verify the restored source and revision, and
-for every affected project checked before moving links, confirm the active
-installation passes that same check before resuming held work.
+1. Use the retained checkout if it is a supported destination; otherwise prepare
+   a fresh protected checkout at the saved revision (with the Windows
+   line-ending options on Windows).
+2. In the destination, check the saved origin, branch or release, and compare
+   `git -C DIR rev-parse HEAD` with the saved commit; stop if the destination is
+   empty, the source differs, or `HEAD` does not match. Before running any saved
+   helper from a retained checkout, either run the pre-check from a fresh
+   protected checkout at the saved commit or verify executable contents and file
+   modes independently of Git's working-tree status (`git status` and `git diff`
+   can miss line-ending normalization or index flags); stop if any file differs.
+3. Resolve any affected Shaka project using step 2 of
+   [Install a published release](official-installation.md#install-a-published-release)
+   (from the current workspace, or ask the user when outside a project; report
+   the check as skipped only if the user confirms none applies). For each
+   affected project, confirm the verified saved helper passes
+   [Project settings check criteria](migration.md#project-settings-check-criteria)
+   before moving links (if an emergency rollback must restore a verified saved
+   installation — branch or release — whose helper rejects the current project
+   contract or predates `seam check --ref`, warn the user before moving links
+   and hold affected tasks until settings and installation are compatible again).
+4. Run `bin/install --take-over` from a trusted checkout, such as the retained
+   official checkout. Pass the checked destination with `--directory`, the saved
+   URL with `--repository`, and the saved `--branch` or `--release`. Pass
+   `--skills-dir DIR` when needed so the installer can locate the active owner.
+   Verify the restored source and revision, and for every affected project
+   checked in step 3, confirm the active installation passes that same check
+   before resuming held work.
 
 Before updating, confirm that `origin` points to the user's fork and
 `upstream` points to `shakacode/shaka`. Add the official `upstream` if it is
