@@ -400,7 +400,8 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
                               'content' => 'spoofed' }],
       'conv-ambiguous' => [model_row(4, 'first'), model_row(4, 'second')],
       'conv-full-malformed' => [model_row(4, 'first'), model_row(4, { 'bad' => true })],
-      'conv-full-truncated' => [model_row(4, 'still cut', 'truncated_fields' => ['content'])] }
+      'conv-full-truncated' => [model_row(4, 'still cut', 'truncated_fields' => ['content'])],
+      'conv-full-empty' => [model_row(4, '')] }
   end
 
   def assert_malformed_model_content_fails_closed(dir, env)

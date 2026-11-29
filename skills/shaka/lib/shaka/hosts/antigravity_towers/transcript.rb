@@ -74,7 +74,7 @@ module Shaka
 
         step = entry['step_index']
         recovered = step.is_a?(Integer) ? full_index(full_path, state)[step] : nil
-        return recovered if recovered.is_a?(String)
+        return recovered if recovered.is_a?(String) && !recovered.empty?
 
         state[:complete] = false
       end

@@ -84,15 +84,15 @@ class InstallCompanionTowersTest < Minitest::Test
 
   def test_antigravity_towers_refuse_missing_launcher_before_linking
     targets = %w[shaka mct-antigravity rct-antigravity]
-    %w[scripts/antigravity-towers lib/shaka/hosts/antigravity_towers.rb].each do |relative|
+    %w[scripts/antigravity-towers lib/shaka/hosts/antigravity_towers.rb
+       lib/shaka/hosts/antigravity_towers/transcript.rb].each do |relative|
       assert_refused_without_entry(relative, targets)
     end
   end
 
   def test_legacy_shaka_only_managed_package_verifies_without_antigravity_launcher
-    %w[scripts/antigravity-towers lib/shaka/hosts/antigravity_towers.rb].each do |relative|
-      File.unlink(File.join(source('shaka'), relative))
-    end
+    %w[scripts/antigravity-towers lib/shaka/hosts/antigravity_towers.rb
+       lib/shaka/hosts/antigravity_towers/transcript.rb].each { |rel| File.unlink(File.join(source('shaka'), rel)) }
     output, status = install
     assert_predicate status, :success?, output
     package = File.dirname(File.readlink(destination('shaka')), 2)

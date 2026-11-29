@@ -8,12 +8,13 @@ require_relative 'git_ignore'
 
 module Shaka
   module Install
+    ANTIGRAVITY_TOWERS = %w[mct-antigravity rct-antigravity].freeze
+    TOWER_FILES = %w[.rb /actions.rb /client.rb /format.rb /transcript.rb].freeze
+
     # Enumerates and hashes only regular package files and directories.
     class Tree
       include CheckoutReference
       include GitIgnore
-
-      ANTIGRAVITY_TOWERS = %w[mct-antigravity rct-antigravity].freeze
 
       def initialize(names, source_root: nil, source_alias: nil)
         @names = names
@@ -95,7 +96,7 @@ module Shaka
       end
 
       def shaka_helpers(sel) = ['scripts/shaka', *('scripts/antigravity-towers' if sel.intersect?(ANTIGRAVITY_TOWERS))]
-      def tower_libs(helpers) = helpers.length > 1 ? ['lib/shaka/hosts/antigravity_towers.rb'] : []
+      def tower_libs(helpers) = helpers.length > 1 ? TOWER_FILES.map { "lib/shaka/hosts/antigravity_towers#{it}" } : []
 
       def require_file(path) = (raise ArgumentError, "Missing skill entry point: #{path}" unless File.file?(path))
 
