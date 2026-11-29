@@ -8,6 +8,8 @@ module Shaka
   module Install
     # Parses ~/.gemini/config/config.json and manifest enablement for the native Antigravity plugin.
     module AntigravityPluginConfig
+      READ_FLAGS = File::RDONLY | (File.const_defined?(:NONBLOCK) ? File::NONBLOCK : 0)
+
       module_function
 
       def state(home:, manifest: nil)
@@ -25,14 +27,22 @@ module Shaka
         file = AntigravityPlugin.config_path(home:)
         return nil unless File.exist?(file) || File.symlink?(file)
 
-        parse_config(JSON.parse(File.read(file, encoding: 'UTF-8')))
+        parse_config(read_regular_json(file))
+      end
+
+      def read_regular_json(path)
+        File.open(path, READ_FLAGS) do |io|
+          raise ArgumentError, "#{path} is not a regular file" unless io.stat.file?
+
+          JSON.parse(io.read.force_encoding('UTF-8'))
+        end
       end
 
       def parse_config(data)
         raise ArgumentError, 'config.json must be a JSON object' unless data.is_a?(Hash)
+        return nil unless data.key?('plugins')
 
         plugins = data['plugins']
-        return nil if plugins.nil?
         raise ArgumentError, 'config.json plugins must be a JSON object' unless plugins.is_a?(Hash)
 
         parse_plugin_entry(plugins[AntigravityPlugin::NAME]) if plugins.key?(AntigravityPlugin::NAME)
@@ -55,7 +65,7 @@ module Shaka
         nil
       end
 
-      private_class_method :config_override, :parse_config, :parse_plugin_entry, :safe_manifest
+      private_class_method :config_override, :read_regular_json, :parse_config, :parse_plugin_entry, :safe_manifest
     end
 
     # Identifies and inspects a native Antigravity plugin installation under ~/.gemini/config/plugins/shaka.

@@ -7,8 +7,8 @@ require_relative 'directory_safety'
 
 module Shaka
   module Install
-    # Walks literal require_relative edges statically so missing transitive Ruby files are caught
-    # offline without executing plugin code.
+    # Walks line-leading literal require_relative edges statically (matching Shaka's convention) so
+    # missing transitive Ruby files are caught offline without executing plugin code.
     module AntigravityPluginRequires
       REQUIRE_RELATIVE = /\A\s*require_relative\s+(['"])([^'"]+)\1/
 
@@ -53,10 +53,12 @@ module Shaka
       # Typed error for unsafe ownership/mode checks that cannot be cleared with chmod go-w.
       class UnsafeEntry < ArgumentError; end
 
-      REQUIRED_DIRS = %w[skills skills/shaka skills/shaka/scripts skills/shaka/lib skills/shaka/lib/shaka].freeze
+      REQUIRED_DIRS = %w[skills skills/shaka skills/shaka/config skills/shaka/scripts skills/shaka/lib
+                         skills/shaka/lib/shaka].freeze
       REQUIRED_FILES = %w[plugin.json hooks.json skills/shaka/SKILL.md skills/shaka/scripts/shaka
-                          skills/shaka/scripts/shaka.rb].freeze
-      SAFE_TREES = %w[skills/shaka/scripts skills/shaka/lib].freeze
+                          skills/shaka/scripts/shaka.rb skills/shaka/config/defaults.yml
+                          skills/shaka/config/opening-prompt.md skills/shaka/config/workflow.yml].freeze
+      SAFE_TREES = %w[skills/shaka/config skills/shaka/scripts skills/shaka/lib].freeze
       DOT_ENTRY = %r{(?:\A|/)\.{1,2}\z}
       EXPECTED_HOOKS = {
         AntigravityPlugin::HOOK_GROUP => {

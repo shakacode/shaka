@@ -45,7 +45,8 @@ module HealthyInstallScenarios
 
   def build_antigravity_plugin
     plugin = File.join(@home, '.gemini/config/plugins/shaka')
-    FileUtils.mkdir_p([File.join(plugin, 'skills/shaka/scripts'), File.join(plugin, 'skills/shaka/lib/shaka')])
+    FileUtils.mkdir_p(%w[skills/shaka/config skills/shaka/scripts skills/shaka/lib/shaka]
+                      .map { |rel| File.join(plugin, rel) })
     write_plugin_files(plugin)
     plugin
   end
@@ -55,9 +56,9 @@ module HealthyInstallScenarios
     { 'plugin.json' => JSON.generate('name' => 'shaka', 'version' => Shaka::VERSION),
       'hooks.json' => JSON.generate('shaka-update-check' => { 'SessionStart' => [hook] }),
       'skills/shaka/SKILL.md' => "# Shaka\n", 'skills/shaka/scripts/shaka' => "#!/bin/sh\n",
-      'skills/shaka/scripts/shaka.rb' => "# frozen_string_literal: true\n" }.each do |rel, body|
-      File.write(File.join(plugin, rel), body)
-    end
+      'skills/shaka/scripts/shaka.rb' => "# frozen_string_literal: true\n",
+      'skills/shaka/config/defaults.yml' => "{}\n", 'skills/shaka/config/opening-prompt.md' => "ok\n",
+      'skills/shaka/config/workflow.yml' => "{}\n" }.each { |rel, body| File.write(File.join(plugin, rel), body) }
     File.chmod(0o755, File.join(plugin, 'skills/shaka/scripts/shaka'))
   end
 end
