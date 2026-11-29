@@ -30,6 +30,18 @@ class OpeningCacheTrustTest < Minitest::Test
     end
   end
 
+  def test_an_escaped_lone_surrogate_in_a_reviewer_parse_is_not_cached
+    opening = 'Reviewers now see a reason.'
+    input = JSON.generate(parse('Reviewers', true)).sub('something') { '\uDC00' }
+    response = JSON.generate(is_error: false, result: input)
+    with_claude(nil, body: "puts #{response.inspect}") do |root, trace|
+      assert_equal 'not_checked', check(opening, root:).fetch('status')
+      File.unlink(trace)
+      assert_equal 'not_checked', check(opening, root:).fetch('status')
+      assert_path_exists trace
+    end
+  end
+
   private
 
   def run_check(root)

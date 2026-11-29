@@ -45,6 +45,11 @@ class CliOpeningVerdictTest < Minitest::Test
     end
   end
 
+  def test_an_escaped_lone_surrogate_stays_advisory
+    input = JSON.generate(sentences: [SENTENCE]).sub('its open decisions') { '\uDC00' }
+    assert_equal 'not_checked', evaluate(input).fetch('status')
+  end
+
   private
 
   def check(*flags, **report) = evaluate(JSON.generate(report), *flags)

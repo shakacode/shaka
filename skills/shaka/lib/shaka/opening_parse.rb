@@ -23,7 +23,7 @@ module Shaka
 
     def call(input)
       judge(parse_report(input))
-    rescue Error, JSON::ParserError, SystemCallError => e
+    rescue Error, JSON::JSONError, SystemCallError => e
       { 'status' => 'not_checked', 'reason' => e.message }
     end
 
@@ -40,7 +40,8 @@ module Shaka
 
       text = text.strip
       text = text.sub(/\A```(?:json)?\s*\n/, '').delete_suffix("\n```")
-      JSON.parse(text)
+      # Some parsers decode lone surrogates that cannot appear in the verdict JSON.
+      JSON.parse(text).tap { |result| JSON.generate(result) }
     end
 
     def judge(result)
