@@ -81,21 +81,25 @@ reports an error, check which checkout owns the links before retrying.
 
 To switch back, use the retained checkout if it is a supported destination.
 Otherwise prepare a supported checkout at the saved revision. In the actual
-destination, check the saved origin and branch or release and compare
-`git -C DIR rev-parse HEAD` with the saved commit. Stop before take-over
-if the destination is empty, the source differs, or HEAD does not match.
+destination, check the saved origin and branch or release, compare
+`git -C DIR rev-parse HEAD` with the saved commit, and verify from outside `DIR`
+that the working tree is clean and its checked-out files match the saved commit
+before running any script in `DIR`. Stop before running any saved helper or
+take-over if the destination is empty, the source differs, `HEAD` does not match,
+or any file differs from the saved commit.
 
-Run `bin/install --take-over` from a trusted checkout, such as the retained
-official checkout. Pass the checked destination with `--directory`, the saved
-URL with `--repository`, and the saved `--branch` or `--release`.
-Pass `--skills-dir DIR` for an active custom skills directory so the
-installer can locate the owner. Verify the restored source and revision.
-When restoring for a project that uses Shaka, confirm the saved helper passes
-[Project settings check criteria](migration.md#project-settings-check-criteria)
-before moving links and again with the active installation afterward; if an
-emergency rollback must restore an older release whose helper rejects the
-current project contract, warn the user before moving links and hold affected
-tasks until settings and installation are compatible again.
+When restoring for a project that uses Shaka, confirm the verified saved helper
+passes [Project settings check criteria](migration.md#project-settings-check-criteria)
+before moving links (if an emergency rollback must restore an older release
+whose helper rejects the current project contract or predates `seam check --ref`,
+warn the user before moving links and hold affected tasks until settings and
+installation are compatible again). Run `bin/install --take-over` from a trusted
+checkout, such as the retained official checkout. Pass the checked destination
+with `--directory`, the saved URL with `--repository`, and the saved `--branch`
+or `--release`. Pass `--skills-dir DIR` for an active custom skills directory so
+the installer can locate the owner. Verify the restored source and revision, and
+for any checked project confirm the active installation passes that same check
+before resuming held work.
 
 Before updating, confirm that `origin` points to the user's fork and
 `upstream` points to `shakacode/shaka`. Add the official `upstream` if it is
