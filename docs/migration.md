@@ -66,8 +66,11 @@ Name any other projects you want checked. Your agent uses the target release in 
 separate checkout to check the settings and confirm the command wrapper files are
 executable. The preview leaves wrapper execution to your normal task checks. If
 an individual setup fails, keep the current installation while you review the
-reported errors. When every project passes, switch with the tested-release switch prompt under
-[keep a tested release](manual-installation.md#keep-a-tested-release).
+reported errors. When every project passes, update affected installations (for
+official releases, switch with the tested-release switch prompt under
+[keep a tested release](manual-installation.md#keep-a-tested-release); for
+forks, update from your fork via
+[keep your fork current](fork-and-hack.md#keep-your-fork-current)).
 
 <details>
 <summary>Ask your agent to run the checks</summary>

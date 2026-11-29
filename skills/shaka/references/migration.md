@@ -125,17 +125,19 @@ Standard `steps_besides_merging` rows (used once per settings PR):
     tasks will start on affected installations until recovery passes.
 - **Recovery row** (whenever an update or compatibility hold applies):
   - **When:** `after merge`
-  - **Step:** Update Shaka (branch installations: `shaka install --update`;
-    official pinned releases: switch using
+  - **Step:** Update Shaka where compatibility requires it (installations that
+    already accept the merged contract need no reinstall; branch installations:
+    `shaka install --update`; official pinned releases: switch using
     [keep a tested release](https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md#keep-a-tested-release);
     fork installations: update from the recorded fork source via
     [keep your fork current](https://github.com/shakacode/shaka/blob/main/docs/fork-and-hack.md#keep-your-fork-current)
     without switching origins unless the maintainer chooses to).
   - **Who:** Everyone running Shaka on this repository.
   - **Where:** Each machine with an installation.
-  - **Verify:** The updated helper passes the applicable team or individual check
-    under [Project settings check criteria](#project-settings-check-criteria) for
-    the merged default-branch SHA (`MERGED_SHA`).
+  - **Verify:** The active (or updated) helper passes the applicable team or
+    individual check under
+    [Project settings check criteria](#project-settings-check-criteria) for the
+    merged default-branch SHA (`MERGED_SHA`).
 
 Merge the PR only after the target settings, tracked wrappers, affected local
 checks, and any required pause above complete. After merge, during a release
