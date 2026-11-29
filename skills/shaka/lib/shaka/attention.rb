@@ -54,7 +54,7 @@ module Shaka
     def refuse_merge_wait
       current = current_labels
       refuse_merge_label(current)
-      require_qa_settings!(current)
+      qa_policy.verify_transition!(current, settings_known: @settings_known)
     end
 
     # Every label the PR carries now, in GitHub's order.
@@ -80,23 +80,17 @@ module Shaka
     def path(label = nil) = ["repos/#{@github.repository}/issues/#{@github.number}/labels", label].compact.join('/')
 
     def refuse_merge_label(current)
-      return unless current.any? { |name| name.casecmp?(LABELS.fetch('merge')) }
-
-      raise Error, 'awaiting-merge-approval is already set; clear that wait before publishing decisions.'
+      raise Error, 'awaiting-merge-approval is already set; clear that wait before publishing decisions.' if
+        current.any? { |name| name.casecmp?(LABELS.fetch('merge')) }
     end
 
-    def require_qa_settings!(current)
-      return if @settings_known || current.none? { |name| name.casecmp?(QA_LABEL) }
-      return unless Configuration::QaAttention.new(@github).managed?
-
-      raise Error, "Pass --ref with the trusted default-branch commit to change attention while #{QA_LABEL} is set."
-    end
+    def qa_policy = Configuration::QaAttention.new(@github)
 
     # Deletes every other attention label, then adds the wanted one when it is missing.
     def keep_only(wanted, refuse_merge: false, expected: nil)
       current = current_labels
       refuse_merge_label(current) if refuse_merge
-      require_qa_settings!(current)
+      qa_policy.verify_transition!(current, wanted, settings_known: @settings_known)
       missing = wanted && current.none? { |name| name.casecmp?(wanted) }
       ensure_repository_label(wanted) if missing
       verify_open!(expected) if expected

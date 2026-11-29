@@ -30,6 +30,17 @@ class CliMergeRequiredLabelsTest < Minitest::Test
     assert_qa_blocked(qa_env(event('qa-writer'), head: 'b' * 40))
   end
 
+  def test_a_new_update_to_the_same_sha_still_needs_approval
+    with_gate do |root, ref, mutation|
+      env = qa_env(event('qa-writer')).merge('QA_LATE_ACTIVITY' => File.join(root, 'push-back'))
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+      refute_predicate status, :success?
+      assert_includes error, 'branch activity changed'
+      refute_path_exists mutation
+    end
+  end
+
   def test_unbounded_label_history_cannot_prove_approval
     env = qa_env.merge('QA_PAGED_EVENT' => JSON.generate(event('qa-writer')))
     assert_qa_blocked(env, message: /PR event list exceeds 10 pages/)
@@ -43,6 +54,33 @@ class CliMergeRequiredLabelsTest < Minitest::Test
       assert_path_exists mutation
     end
   end
+
+  def test_a_hold_added_during_qa_verification_stops_submission
+    with_gate do |root, ref, mutation|
+      env = qa_env(event('qa-writer')).merge('QA_LATE_HOLD' => File.join(root, 'new-hold'))
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+      refute_predicate status, :success?
+      assert_match(/hold label "hold"/, error)
+      refute_path_exists mutation
+    end
+  end
+
+  private
+
+  def assert_qa_blocked(env, message: /qa-approved/i)
+    with_gate do |root, ref, mutation|
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+      refute_predicate status, :success?
+      assert_match(message, error)
+      refute_path_exists mutation
+    end
+  end
+end
+
+class CliQaTransitionsTest < Minitest::Test
+  include CliRequiredLabelsFixture
 
   def test_ask_handoff_labels_the_qa_wait_and_then_the_merge_wait
     with_gate do |root, ref, _mutation|
@@ -65,6 +103,19 @@ class CliMergeRequiredLabelsTest < Minitest::Test
     end
   end
 
+  def test_qa_attention_does_not_replace_an_unanswered_decision
+    with_gate do |root, ref, _mutation|
+      written = File.join(root, 'attention-label')
+      env = qa_env(labels: 'awaiting-answer').merge('ATTENTION_LABEL' => written)
+      _output, error, status = attention(root, ref, 'qa', env)
+
+      refute_predicate status, :success?
+      assert_includes error, 'awaiting-answer'
+      refute_path_exists written
+      refute_path_exists "#{written}-deleted"
+    end
+  end
+
   def test_an_unavailable_approval_proof_replaces_the_merge_ready_label_with_qa
     with_gate do |root, ref, _mutation|
       written = File.join(root, 'attention-label')
@@ -75,14 +126,17 @@ class CliMergeRequiredLabelsTest < Minitest::Test
     end
   end
 
-  def test_a_hold_added_during_qa_verification_stops_submission
-    with_gate do |root, ref, mutation|
-      env = qa_env(event('qa-writer')).merge('QA_LATE_HOLD' => File.join(root, 'new-hold'))
-      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+  def test_merge_attention_without_ref_cannot_skip_the_team_required_labels
+    with_gate do |root, _ref, _mutation|
+      written = File.join(root, 'attention-label')
+      env = qa_env(labels: '').merge('ATTENTION_LABEL' => written,
+                                     'TEAM_QA_SETTINGS' => 'required_labels: [qa-approved]')
+      _, error, status = run_command('attention', 'owner/repo', '1', '--state', 'merge', '--root', root,
+                                     '--review-waiver', 'Fixture isolates QA', root:, env:)
 
       refute_predicate status, :success?
-      assert_match(/hold label "hold"/, error)
-      refute_path_exists mutation
+      assert_includes error, 'Pass --ref'
+      refute_path_exists written
     end
   end
 
@@ -99,23 +153,6 @@ class CliMergeRequiredLabelsTest < Minitest::Test
   def attention(root, ref, state, env)
     run_command('attention', 'owner/repo', '1', '--state', state, '--root', root, '--ref', ref, '--head', HEAD,
                 root:, env:)
-  end
-
-  def with_gate
-    with_merge_repository(merge_policy.merge('required_labels' => ['qa-approved'])) do |root, ref, mutation|
-      qa_github(root)
-      yield root, ref, mutation
-    end
-  end
-
-  def assert_qa_blocked(env, message: /qa-approved/i)
-    with_gate do |root, ref, mutation|
-      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
-
-      refute_predicate status, :success?
-      assert_match(message, error)
-      refute_path_exists mutation
-    end
   end
 end
 

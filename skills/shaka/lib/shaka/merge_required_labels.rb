@@ -68,8 +68,11 @@ module Shaka
 
     def approved_labels(pull, present, confirm_events:)
       latest = label_changes
-      approved = writer_approvals(present, latest, head_updated_at(pull))
+      activity, pushed_at = head_activity(pull)
+      approved = writer_approvals(present, latest, pushed_at)
       return [approved, latest] unless confirm_events && approved.size == @labels.size
+
+      raise Error, 'GitHub branch activity changed; retry.' unless activity == head_activity(pull).first
 
       current = label_changes
       [approved.select { |label| latest[label.downcase] == current[label.downcase] }, current]
@@ -110,14 +113,12 @@ module Shaka
 
     # Use GitHub's branch activity timestamp. A commit's author or committer can set its date.
     # Inspect only the latest event so a push back to a previously approved SHA also needs approval.
-    def head_updated_at(pull)
+    def head_activity(pull)
       repository, ref = head_source(pull)
       query = URI.encode_www_form(ref:, direction: 'desc', per_page: 1)
       event = @github.api_list("repos/#{repository}/activity?#{query}").first
-      if event.is_a?(Hash) && event.values_at('ref', 'after') == [ref, pull['headRefOid']]
-        time = timestamp(event['timestamp'])
-        return time if time
-      end
+      time = timestamp(event['timestamp']) if event.is_a?(Hash)
+      return [event, time] if time && event.values_at('ref', 'after') == [ref, pull['headRefOid']]
 
       raise Error, 'GitHub did not return branch activity for the current PR head. Retry after it appears.'
     end

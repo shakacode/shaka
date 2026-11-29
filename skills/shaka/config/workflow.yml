@@ -852,10 +852,11 @@ phases:
   - id: finish
     title: Finish
     body: |-
-      - After required checks and reviews pass, when `merge.required_labels` is configured,
-        read `handoff` for the current head. If it reports `requiredLabelsPending`, run
-        `attention --state qa --head SHA` with the trusted settings. If either handoff or
-        merge attention reports pending labels, name them in WIP Details and hand off for QA.
+      - Once required checks and reviews pass and other blockers, including maintainer decisions,
+        are resolved, read `handoff` if `merge.required_labels` is configured.
+        For `requiredLabelsPending`, run `attention --state qa --head SHA` with trusted settings.
+        If merge or merge attention finds missing approvals, refresh the handoff and use the same QA wait.
+        Name the pending labels in WIP Details and hand off for QA.
         After approval, refresh the head and clear the QA wait with `attention --state none --root DIR --ref SHA`
         as work resumes. Continue under the existing Ask or Auto authority.
       - Before calling implementation merge-ready, perform

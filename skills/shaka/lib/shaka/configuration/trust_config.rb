@@ -40,14 +40,6 @@ module Shaka
         valid_oid(oid)
       end
 
-      def repository_text(base_oid, path:)
-        object = repository_blob(valid_oid(base_oid), path)
-        return if object.nil?
-        raise Error, "Trusted-base #{path} is not readable text." unless valid_blob?(object)
-
-        object.fetch('text')
-      end
-
       def load(base_oid:)
         valid_oid(base_oid)
         merged_config([machine_config, repository_config(base_oid)].compact)
@@ -84,17 +76,18 @@ module Shaka
       end
 
       def repository_config(base_oid)
-        text = repository_text(base_oid, path: REPO_PATH)
-        return if text.nil?
+        object = repository_blob(base_oid)
+        return if object.nil?
+        raise Error, "Trusted-base #{REPO_PATH} is not readable text." unless valid_blob?(object)
 
-        parsed = settings.parse(text, scope: 'repository')
+        parsed = settings.parse(object['text'], scope: 'repository')
         parsed.fetch(:provenance)['path'] = REPO_PATH
         parsed
       end
 
-      def repository_blob(base_oid, path)
+      def repository_blob(base_oid)
         owner, name = @github.repository.split('/')
-        result = @github.graphql(BLOB_QUERY, owner: owner, name: name, expression: "#{base_oid}:#{path}")
+        result = @github.graphql(BLOB_QUERY, owner: owner, name: name, expression: "#{base_oid}:#{REPO_PATH}")
         repository = result['repository']
         raise Error, 'Trusted-base repository trust config is unavailable.' unless repository.is_a?(Hash)
 

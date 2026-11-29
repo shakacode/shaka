@@ -9,10 +9,15 @@ module CliRequiredLabelsFixture
   PUSH = '2026-11-28T12:01:00Z'
   CURRENT = '2026-11-28T12:02:00Z'
 
-  QA_GH = <<~RUBY_SCRIPT
+  QA_GH = <<~'RUBY_SCRIPT'
     require 'uri'
 
-    if ARGV[0] == 'api' && ARGV[1].start_with?('repos/owner/repo/issues/1/events?')
+    if ARGV[0, 2] == ['api', 'repos/owner/repo/contents/.agents/shaka/config.yml'] && ENV['TEAM_QA_SETTINGS']
+      setting = ENV.fetch('TEAM_QA_SETTINGS')
+      contents = ["version: 1\nmerge:\n  preference: ask\n  #{setting}\n"].pack('m')
+      puts JSON.generate('type' => 'file', 'encoding' => 'base64', 'content' => contents)
+      exit 0
+    elsif ARGV[0] == 'api' && ARGV[1].start_with?('repos/owner/repo/issues/1/events?')
       new_event = ENV['QA_REAPPLIED']
       if ENV['QA_PAGED_EVENT']
         puts JSON.generate(Array.new(100, JSON.parse(ENV.fetch('QA_PAGED_EVENT'))))
@@ -28,7 +33,11 @@ module CliRequiredLabelsFixture
       File.write(ENV['QA_LATE_HOLD'], 'held') if ENV['QA_LATE_HOLD']
       File.write(ENV['QA_REAPPLIED'], ENV.fetch('QA_LATE_EVENT')) if ENV['QA_REAPPLIED']
       File.write(ENV['QA_LATE_REMOVAL'], 'removed') if ENV['QA_LATE_REMOVAL']
-      puts ENV.fetch('QA_ACTIVITY', '[]')
+      activity = JSON.parse(ENV.fetch('QA_ACTIVITY', '[]'))
+      if File.exist?(ENV.fetch('QA_LATE_ACTIVITY', ''))
+        activity.first['id'] = 2
+      end
+      puts JSON.generate(activity)
       exit 0
     elsif ARGV[0, 2] == ['pr', 'checks'] && ENV['QA_LATE_FAILURE']
       rows = [{ 'name' => 'checks', 'state' => 'SUCCESS', 'bucket' => 'pass' }]
@@ -44,6 +53,7 @@ module CliRequiredLabelsFixture
         exit 1
       end
       login = Regexp.last_match(1)
+      File.write(ENV['QA_LATE_ACTIVITY'], 'push back') if ENV['QA_LATE_ACTIVITY']
       puts JSON.generate('user' => { 'login' => login }, 'permission' => login == 'qa-writer' ? 'write' : 'read')
       exit 0
     elsif ARGV[0] == 'api' && ARGV[1] == 'repos/owner/repo/issues/1/labels' && ARGV.include?('POST')
@@ -76,6 +86,13 @@ module CliRequiredLabelsFixture
     end
     fixture = fixture.sub("pull['labels'] =") { "#{QA_SNAPSHOT_LABELS}pull['labels'] =" }
     File.write(fake, fixture)
+  end
+
+  def with_gate
+    with_merge_repository(merge_policy.merge('required_labels' => ['qa-approved'])) do |root, ref, mutation|
+      qa_github(root)
+      yield root, ref, mutation
+    end
   end
 
   def qa_env(*events, labels: 'QA-Approved', head: HEAD)

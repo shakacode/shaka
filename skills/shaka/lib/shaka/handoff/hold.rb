@@ -16,9 +16,15 @@ module Shaka
       attention = Attention.new(@github, manage_qa: !@required_labels.nil?)
       @names = attention.all
       @labels = attention.current(@names)
-      @qa = @required_labels&.handoff(snapshot) || {}
+      @qa = qa_evidence(snapshot)
       @qa_pending = @qa.fetch('requiredLabelsPending', [])
       @notes << @qa['requiredLabelsUnavailable'] if @qa.key?('requiredLabelsUnavailable')
+    end
+
+    def qa_evidence(snapshot)
+      return {} if @labels.any? { |label| label.casecmp?(Attention::LABELS['answer']) }
+
+      @required_labels&.handoff(snapshot) || {}
     end
 
     def qa_details(snapshot)
