@@ -199,7 +199,8 @@ class AntigravityTurnSelectionTest < Minitest::Test
       _output, error, status = capture_report('--host', 'antigravity', '--file', write_transcript(home, two_turns),
                                               '--turn', '7')
       refute_predicate status, :success?
-      assert_includes error, 'antigravity turns use the USER_INPUT step_index field'
+      assert_includes error,
+                      'antigravity turns use the USER_INPUT step_index (conversation_id for agy print JSON) field'
     end
   end
 
@@ -359,6 +360,16 @@ class AntigravityPrintUsageTest < Minitest::Test
       file = write_print_json(dir, 'ok.json', print_payload)
       assert_priced_print(review_usage(file))
       assert_priced_print(explicit(file))
+      assert_priced_print(explicit(file, '--turn', CONVERSATION))
+    end
+  end
+
+  def test_print_json_unmatched_turn_names_conversation_id
+    Dir.mktmpdir do |dir|
+      file = write_print_json(dir, 'ok.json', print_payload)
+      _output, error, status = capture_report('--host', 'antigravity', '--file', file, '--turn', '7')
+      refute_predicate status, :success?
+      assert_includes error, 'conversation_id for agy print JSON'
     end
   end
 

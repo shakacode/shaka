@@ -636,8 +636,8 @@ with the account that should pay for reviews:
   `grok` and sign in. Shaka looks for `grok`; another program named `agent` is
   not evidence of an installed Grok reviewer.
 - Gemini (Antigravity): follow the [Antigravity setup](https://antigravity.google/docs/get-started),
-  then run `agy` and sign in. Shaka runs `agy` in a sandboxed read-only invocation with a
-  default 600-second review timeout.
+  then run `agy` and sign in. Shaka runs `agy` with shell, write, MCP, and URL actions denied
+  and a default 600-second review timeout (file reads are not confined to the commit export).
 
 Then list that provider in `local_review_agents`. The next review picks it, and the
 published review names it in its summary table instead of the fallback notice.
