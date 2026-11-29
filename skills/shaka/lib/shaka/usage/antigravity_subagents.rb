@@ -1,12 +1,11 @@
 # frozen_string_literal: true
 
-require 'json'
-
 module Shaka
   # Discovers and loads Antigravity child subagent transcripts for selected parent turns
   # without retaining any prompt, thinking, or tool-output prose.
   module AntigravitySubagents
     SUBAGENT_MARKER = 'Created the following subagent:'
+    SUBAGENT_HEADER = /^#{Regexp.escape(SUBAGENT_MARKER)}[ \t]*\r?\n[ \t]*\{/
     SUBAGENT_ID = /"conversationId"\s*:\s*"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"/
     SUBAGENT_GAP = 'Unreadable or missing subagent transcript'
 
@@ -37,19 +36,10 @@ module Shaka
 
       def reference(record)
         return unless record['type'] == 'GENERIC' && record['content'].is_a?(String)
+        return unless record['content'].match?(SUBAGENT_HEADER)
 
-        content = record['content']
-        subagent_id(content) || (:invalid if content.include?(SUBAGENT_MARKER))
-      end
-
-      def subagent_id(content)
-        return content.split(SUBAGENT_MARKER, 2).last[SUBAGENT_ID, 1] if content.include?(SUBAGENT_MARKER)
-
-        parsed = JSON.parse(content)
-        id = parsed['conversationId'] if parsed.is_a?(Hash)
-        id if id.is_a?(String) && id.match?(AntigravityTranscript::IDENTITY)
-      rescue JSON::ParserError
-        nil
+        after = record['content'].split(SUBAGENT_HEADER, 2).last
+        after[SUBAGENT_ID, 1] || :invalid
       end
     end
 
@@ -80,17 +70,27 @@ module Shaka
         next @gaps << SUBAGENT_GAP if ref == :invalid
         next unless visited.add?(ref)
 
-        load_child(child_file(parent.app_data_dir, ref), turn, sources, queue)
+        load_child(parent.app_data_dir, ref, turn, sources, queue)
       end
     end
 
-    def child_file(app_data_dir, child_id)
-      File.join(app_data_dir, 'brain', child_id, '.system_generated', 'logs', 'transcript.jsonl')
+    def safe_child_file(app_data_dir, child_id)
+      brain = File.join(app_data_dir, 'brain')
+      path = File.join(brain, child_id, '.system_generated', 'logs', 'transcript.jsonl')
+      return unless File.file?(path) && !File.symlink?(path)
+
+      expected = File.join(File.realpath(brain), child_id, '.system_generated', 'logs', 'transcript.jsonl')
+      path if File.realpath(path) == expected
+    rescue SystemCallError
+      nil
     end
 
-    def load_child(path, turn, sources, queue)
+    def load_child(app_data_dir, child_id, turn, sources, queue)
+      path = safe_child_file(app_data_dir, child_id)
+      return @gaps << SUBAGENT_GAP unless path
+
       child = AntigravityTranscript.new(path, fixed_turn: turn)
-      return @gaps << SUBAGENT_GAP if child.gaps.any?
+      return @gaps << SUBAGENT_GAP if child.gaps.any? || child.source.first.empty?
 
       sources << child.source
       queue.concat(child.subagents)

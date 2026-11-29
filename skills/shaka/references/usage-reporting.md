@@ -295,13 +295,13 @@ A turn is the `step_index` of a `USER_INPUT` step, and its responses are the
 `PLANNER_RESPONSE` steps that follow. A step of another type counts when it carries a
 token counter: compacting a conversation writes a `CHECKPOINT` step with counters and no
 model. The reader takes one parent transcript per run and refuses a second `--file`,
-because step numbers repeat across conversations. For selected turns, it follows
-`invoke_subagent` tool results (including nested subagents) to read child transcripts at
-`brain/CONVERSATION_ID/.system_generated/logs/transcript.jsonl` under the same data
-directory without retaining prose, counting child responses even without a `USER_INPUT`
-step and reporting a gap when a child transcript is missing, unreadable, or not a regular
-file. Passing a standalone subagent transcript directly still has no `USER_INPUT` step and
-reports no responses.
+because step numbers repeat across conversations. For selected turns, it follows `invoke_subagent` tool results (including nested subagents)
+to read child transcripts at `brain/CONVERSATION_ID/.system_generated/logs/transcript.jsonl`
+inside the same `brain` directory without retaining prose. Child responses count without a
+`USER_INPUT` step; missing, empty, unreadable, symlinked, or non-regular child transcripts
+report a gap, and `--since-time` fails when any turn has one rather than undercounting.
+Passing a standalone subagent transcript directly still has no `USER_INPUT` step and reports
+no responses.
 
 The recorded model is the ID the user selected, so it is the configured model. Its last
 segment is the effort when it is `low`, `medium`, `high`, `xhigh`, or `max`; any other ending

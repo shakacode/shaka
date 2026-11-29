@@ -393,7 +393,10 @@ class AntigravityPrintUsageTest < Minitest::Test
     Dir.mktmpdir do |dir|
       file = write_print_json(dir, 'ok.json', print_payload)
       assert_priced_print(review_usage(file))
-      assert_priced_print(explicit(file))
+      default_report = explicit(file)
+      assert_priced_print(default_report)
+      assert_includes default_report, 'Scope: independent Antigravity CLI call.'
+      refute_includes default_report, 'including its subagents'
       assert_priced_print(explicit(file, '--turn', CONVERSATION))
     end
   end
@@ -542,6 +545,7 @@ class AntigravitySubagentUsageTest < Minitest::Test
     assert_metric output, 'Configured model', 'gemini-4-argon-high', 'gemini-4-argon-low'
     assert_metric output, 'Input', 400, 500
     assert_metric output, 'Output', 40, 20
+    assert_metric output, 'USD estimate', '$0.001208', '$0.001204'
   end
 
   def write_multi_turn_children(home)
@@ -661,6 +665,79 @@ class AntigravitySubagentSafetyTest < Minitest::Test
                             subagent_created(2, '16', CONVERSATION)], conversation: GRANDCHILD)
     write_transcript(home, [prompt(0, '10'), response(1, '11', 300, tool_calls: [subagent_call, subagent_call]),
                             subagent_created(2, '12', SUBAGENT_ONE), subagent_created(3, '12', SUBAGENT_ONE)])
+  end
+
+  def child_path(home, conversation)
+    path = File.join(home, 'brain', conversation, '.system_generated', 'logs', 'transcript.jsonl')
+    FileUtils.mkdir_p(File.dirname(path))
+    path
+  end
+
+  def assert_subagent_gap(output)
+    assert_includes output, '1 responses'
+    assert_metric output, 'Input', 300
+    assert_includes output, 'Gaps: Unreadable or missing subagent transcript.'
+  end
+end
+
+class AntigravitySubagentBoundaryTest < Minitest::Test
+  include AntigravityUsageFixture
+  include MetricAssert
+
+  def test_sibling_bare_json_does_not_consume_pending_subagent_invocation
+    Dir.mktmpdir do |home|
+      write_transcript(home, child_transcript('13', 400), conversation: SUBAGENT_ONE)
+      write_transcript(home, child_transcript('13', 999), conversation: SUBAGENT_TWO)
+      output = explicit(write_transcript(home, sibling_bare_json_parent))
+      assert_includes output, '2 responses'
+      assert_metric output, 'Input', 700
+    end
+  end
+
+  def test_empty_child_transcript_reports_a_gap_and_blocks_since_time
+    Dir.mktmpdir do |home|
+      file = write_transcript(home, single_spawn)
+      File.write(child_path(home, SUBAGENT_ONE), '')
+      assert_subagent_gap(explicit(file))
+      _out, error, status = capture_report('--host', 'antigravity', '--file', file,
+                                           '--since-time', '2026-11-22T16:57:10Z')
+      refute_predicate status, :success?
+      assert_includes error, '--since-time cannot scope incomplete native sources'
+    end
+  end
+
+  def test_symlinked_child_file_outside_brain_is_refused
+    Dir.mktmpdir do |home|
+      outside = write_outside_transcript(home, 'outside.jsonl')
+      file = write_transcript(home, single_spawn)
+      File.symlink(outside, child_path(home, SUBAGENT_ONE))
+      assert_subagent_gap(explicit(file))
+    end
+  end
+
+  def test_symlinked_child_directory_outside_brain_is_refused
+    Dir.mktmpdir do |home|
+      outside_dir = File.join(home, 'outside_conv')
+      write_outside_transcript(outside_dir, '.system_generated/logs/transcript.jsonl')
+      file = write_transcript(home, single_spawn)
+      File.symlink(outside_dir, File.join(home, 'brain', SUBAGENT_ONE))
+      assert_subagent_gap(explicit(file))
+    end
+  end
+
+  private
+
+  def sibling_bare_json_parent
+    [prompt(0, '10'), response(1, '11', 300, tool_calls: [{ name: 'run_command', args: {} }, subagent_call]),
+     step(2, 'GENERIC', '12', content: JSON.generate(conversationId: SUBAGENT_TWO)),
+     subagent_created(3, '12', SUBAGENT_ONE)]
+  end
+
+  def write_outside_transcript(root, relative)
+    path = File.join(root, relative)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, "#{JSON.generate(response(1, '13', 999))}\n")
+    path
   end
 
   def child_path(home, conversation)

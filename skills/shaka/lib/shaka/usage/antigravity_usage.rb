@@ -157,6 +157,7 @@ module Shaka
     NOTE = 'Input excludes cache reads; reasoning output is part of output. Cache writes and native total ' \
            'are UNKNOWN. The model is the configured ID; its last segment is the effort when it names a level.'
     LATEST_SCOPE = 'latest user turn of the conversation, including its subagents; earlier turns excluded'
+    PRINT_SCOPE = 'independent Antigravity CLI call'
     # Step numbers repeat across conversations, and copies of one conversation overlap.
     ONE_TRANSCRIPT = 'Antigravity usage reads one transcript per run; report each conversation separately.'
     INCLUSIVE_INPUT = false
@@ -170,17 +171,23 @@ module Shaka
       @responses = {}
       @versions = []
       @gaps = []
+      @print_source = false
       raise Error, ONE_TRANSCRIPT if files.size > 1
 
       sources = files.empty? ? [[unreadable, nil]] : load_sources(files.first, turns, all_turns)
       count_selected(sources, turns, all_turns)
     end
 
+    def latest_scope = @print_source ? PRINT_SCOPE : LATEST_SCOPE
+
     private
 
     def load_sources(file, turns, all_turns)
       printed = print_result(file)
-      return [printed] if printed
+      if printed
+        @print_source = true
+        return [printed]
+      end
 
       load_with_subagents(file, turns, all_turns)
     end
