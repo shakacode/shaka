@@ -8,7 +8,8 @@ source_root = File.realpath(invoked_root) == resolved_root ? invoked_root : reso
 require File.join(resolved_root, 'skills/shaka/lib/shaka/installer')
 
 TOWERS = { '--with-rct' => ['rct'], '--with-mct' => ['mct'],
-           '--with-claude-towers' => %w[mct-claude rct-claude] }.freeze
+           '--with-claude-towers' => %w[mct-claude rct-claude],
+           '--with-antigravity-towers' => %w[mct-antigravity rct-antigravity] }.freeze
 options = { names: ['shaka'], managed_dir: File.join(Dir.home, '.local/share/shaka/installs') }
 arguments = ARGV.dup
 until arguments.empty?

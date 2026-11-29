@@ -118,6 +118,49 @@ The two hosts cannot see each other's sessions, so a Claude master coordinates C
 repository towers and a Codex master coordinates Codex ones. Do not mix hosts within
 one tower set.
 
+## Establish a master tower in Antigravity
+
+Install the tower skills with `--agent antigravity --with-antigravity-towers`, open
+the Antigravity 2.0 conversation you want to hold the master role, and send:
+
+```text
+/mct-antigravity
+```
+
+The skill checks `ConversationService` via `<shaka-dir>/scripts/antigravity-towers get`,
+pages through every active conversation with `list`, and inspects candidate transcripts
+with `transcript --id ID`. It stops on an existing or ambiguous master rather than
+guessing, stamps the current conversation (`MCT — Shaka`, pinned, tagged `shaka-mct`)
+with read-back verification, and records `master setup recorded` in its own transcript.
+
+`antigravity-towers stamp` mutates only the calling conversation. As in Claude Code,
+listing and stamping are separate calls without an atomic lock, so concurrent setups are
+detected and reported on the next read. `agy` CLI lacks `ConversationService` and stops
+with `MCT setup error: host session tools are unavailable`, pointing to the role prompt
+below. Because `ConversationService` does not post into sibling conversations, send
+`/mct-antigravity` in the master again after setting up a new repository tower so it
+verifies that tower's transcript.
+
+## Establish a repository tower in Antigravity
+
+With an Antigravity master established, open a conversation in the repository checkout
+you want the tower to own, and send:
+
+```text
+/rct-antigravity
+```
+
+It takes no arguments: the workspace's Git root, remotes, and live GitHub metadata
+select the repository. The skill reads default-branch policy, checks all active
+conversations and candidate transcripts in one pass for duplicates or conflicts,
+verifies a unique Antigravity master, stamps `<PREFIX> RCT — Shaka` with pin and
+`shaka-rct`, and records `tower setup recorded` in its own transcript.
+
+That transcript record is the durable registration. After setup, the skill prompts the
+user to open the master (`conversation://<master-id>`) and send `/mct-antigravity` to
+verify the new tower. Tower work does not wait for that refresh. Keep Antigravity
+towers separate from Codex and Claude Code tower sets.
+
 ## Who owns what
 
 | Role | Owns | Completion evidence |
@@ -138,7 +181,8 @@ proof of ownership, authorization, or completion.
 
 ## Select work interactively
 
-After `$rct` registration completes or `/rct-claude` records its setup, give a read-only
+After `$rct` registration completes, or `/rct-claude` or `/rct-antigravity` records
+its setup, give a read-only
 recommendation from a fresh read of live issues, PRs, tracker relationships, and
 any native task ownership the host exposes, not from the setup-time inventory.
 Reread this section
@@ -158,8 +202,9 @@ If another owner now holds the candidate and the user has not explicitly transfe
 ownership to this task, report it and wait for the user's decision instead of starting
 a second writer. Each selected delivery continues through the installed `$shaka`
 skill with one accountable owner. Before starting it, follow
-[keep one owner per branch](#keep-one-owner-per-branch), and in Claude Code also
-[start a delivery in Claude Code](#start-a-delivery-in-claude-code).
+[keep one owner per branch](#keep-one-owner-per-branch), in Claude Code also
+[start a delivery in Claude Code](#start-a-delivery-in-claude-code), and in Antigravity
+also [start a delivery in Antigravity](#start-a-delivery-in-antigravity).
 
 Reconstruct the repository's essential backlog from GitHub or the selected project
 tracker. A fresh authorized task should not need a private workflow database, old
@@ -205,6 +250,36 @@ you are doing so. Before launching one:
 A delivery agent owns its task and PR under the workflow's delivery-agent rule; helpers
 it starts follow the helper-worker rule. When the host cannot start or suggest a
 session, say so. Report a chip as started only after the host confirms it.
+
+## Start a delivery in Antigravity
+
+Launch a tracked delivery conversation only after the user in this tower explicitly
+assigns or requests that task. Before creating a conversation:
+
+1. Recheck ownership: open PRs and remote branches with `<shaka-dir>/scripts/shaka
+   claim`, and active Antigravity conversations with `<shaka-dir>/scripts/antigravity-towers
+   list`. If an active conversation or PR already owns the issue, report its
+   `conversation://<id>` and PR links and wait for the user's decision instead of
+   starting a second writer.
+2. Write the standalone task prompt to a temporary file with a file tool (never
+   shell-interpolating it): the `/shaka` invocation with issue or PR URL, verified
+   checkout path, isolated worktree requirement, scope limits, overlapping issues and
+   owners, and the merge preference (defaulting to Ask). Write the concise title
+   (`<PREFIX> #<ISSUE> · <short outcome>`) to a separate temporary file.
+3. Launch the conversation with literal absolute paths:
+
+```text
+<shaka-dir>/scripts/antigravity-towers create --prompt-file PROMPT_FILE \
+  --title-file TITLE_FILE --project-id PROJECT_ID --tag shaka --tag issue-N
+```
+
+Pass `--model MODEL` only when the user explicitly requested a model. Report the
+created conversation's clickable `conversation://<id>` deep link, title, and live
+`run_state`. Follow progress with `antigravity-towers get --id ID` and live GitHub
+checks (`shaka pr`); never edit, push, or merge an owned PR from the tower. Because
+`ConversationService` does not post into an existing sibling conversation, ask the
+user to steer or resume an active delivery chat via its `conversation://<id>` link
+when a human answer is needed.
 
 ## Keep one owner per branch
 

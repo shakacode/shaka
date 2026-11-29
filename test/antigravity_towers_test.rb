@@ -1,0 +1,377 @@
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+require 'fileutils'
+require 'json'
+require 'open3'
+require 'socket'
+require 'stringio'
+require 'tmpdir'
+require 'shaka/hosts/antigravity_towers'
+
+# Minimal loopback HTTP server exercising AntigravityTowers over real TCP sockets.
+class FakeTowerConversationServer
+  attr_reader :port, :requests
+
+  def initialize(conversations: {}, pages: nil, csrf: 'secret-csrf-xyz',
+                 update_status: 200, readback_override: nil)
+    @conversations = conversations.transform_values { |value| Marshal.load(Marshal.dump(value)) }
+    @pages = pages
+    @csrf = csrf
+    @update_status = update_status
+    @readback_override = readback_override
+    @requests = []
+    @server = TCPServer.new('127.0.0.1', 0)
+    @port = @server.addr[1]
+    @thread = Thread.new { serve_loop }
+  end
+
+  def close
+    @server.close unless @server.closed?
+    @thread.join(2)
+  end
+
+  private
+
+  def serve_loop
+    loop { handle(@server.accept) }
+  rescue IOError, Errno::EBADF
+    nil
+  end
+
+  def handle(socket)
+    request = read_request(socket)
+    return unless request
+
+    @requests << request
+    code, body = route(request)
+    write_response(socket, code, body)
+  ensure
+    socket.close unless socket.closed?
+  end
+
+  def read_request(socket)
+    line = socket.gets
+    return nil unless line
+
+    method, path = line.split(' ', 3)
+    headers = read_headers(socket)
+    body = socket.read(headers['content-length'].to_i)
+    { method:, path:, headers:, body: }
+  end
+
+  def read_headers(socket)
+    headers = {}
+    while (line = socket.gets) && line != "\r\n"
+      key, value = line.split(':', 2)
+      headers[key.downcase] = value.to_s.strip
+    end
+    headers
+  end
+
+  def route(request)
+    return [401, { 'code' => 'unauthenticated' }] unless request[:headers]['x-codeium-csrf-token'] == @csrf
+
+    dispatch(request[:path], JSON.parse(request[:body]))
+  end
+
+  def dispatch(path, payload)
+    case path
+    when %r{/GetConversation\z} then handle_get(payload)
+    when %r{/ListConversations\z} then handle_list(payload)
+    when %r{/UpdateConversation\z} then handle_update(payload)
+    when %r{/CreateConversation\z} then handle_create(payload)
+    else [404, { 'code' => 'not_found' }]
+    end
+  end
+
+  def handle_get(payload)
+    conv = @conversations[payload['conversationId']]
+    conv ? [200, conv] : [404, { 'code' => 'not_found' }]
+  end
+
+  def handle_list(payload)
+    return [200, @pages.fetch(payload['pageToken'].to_s)] if @pages
+
+    list = @conversations.values
+    project = payload['projectId']
+    list = list.select { |c| c.dig('metadata', 'projectId') == project } if project
+    [200, { 'conversations' => list }]
+  end
+
+  def handle_update(payload)
+    return [@update_status, { 'code' => 'permission_denied' }] unless @update_status == 200
+
+    conv = @conversations[payload['conversationId']]
+    return [404, { 'code' => 'not_found' }] unless conv
+
+    updated = payload.fetch('annotations')
+    updated = updated.merge(@readback_override) if @readback_override
+    conv['annotations'] = updated
+    [200, conv]
+  end
+
+  def handle_create(payload)
+    prompt = payload['prompt']
+    return [400, { 'code' => 'invalid_argument' }] unless valid_prompt_items?(prompt)
+
+    id = 'conv-created-99'
+    conv = { 'id' => id, 'metadata' => { 'projectId' => payload['projectId'], 'tags' => payload['tags'] || [] },
+             'annotations' => { 'title' => payload['title'] }.compact,
+             'state' => { 'runState' => 'RUN_STATE_RUNNING', 'summary' => prompt&.first&.fetch('text', nil) } }
+    @conversations[id] = conv
+    [200, { 'conversation' => conv }]
+  end
+
+  def valid_prompt_items?(prompt)
+    prompt.nil? || (prompt.is_a?(Array) && prompt.all? { |item| item.is_a?(Hash) && item['text'].is_a?(String) })
+  end
+
+  def write_response(socket, code, payload)
+    json = JSON.generate(payload)
+    socket.write("HTTP/1.1 #{code} OK\r\nContent-Type: application/json\r\n" \
+                 "Content-Length: #{json.bytesize}\r\nConnection: close\r\n\r\n#{json}")
+  end
+end
+
+module AntigravityTowersTestSupport
+  CSRF = 'secret-csrf-xyz'
+  SELF_ID = 'conv-self-01'
+  PROJECT_ID = 'proj-shaka-01'
+  SCRIPT = File.expand_path('../skills/shaka/scripts/antigravity-towers', __dir__)
+
+  def conversation(id, attrs = {})
+    annotations = (attrs[:extra] || {}).merge('pinned' => attrs.fetch(:pinned, false),
+                                              'archived' => attrs.fetch(:archived, false),
+                                              'title' => attrs[:title], 'tags' => attrs[:ann_tags]).compact
+    { 'id' => id, 'metadata' => { 'projectId' => attrs.fetch(:project_id, PROJECT_ID),
+                                  'tags' => attrs.fetch(:meta_tags, []) },
+      'annotations' => annotations, 'state' => { 'runState' => 'RUN_STATE_IDLE', 'summary' => 'hi' } }
+  end
+
+  def with_server(**)
+    server = FakeTowerConversationServer.new(**)
+    env = { 'ANTIGRAVITY_LS_ADDRESS' => "127.0.0.1:#{server.port}", 'ANTIGRAVITY_CSRF_TOKEN' => CSRF,
+            'ANTIGRAVITY_CONVERSATION_ID' => SELF_ID, 'ANTIGRAVITY_PROJECT_ID' => PROJECT_ID }
+    yield server, env
+  ensure
+    server&.close
+  end
+
+  def run_cli(argv, env:)
+    out = StringIO.new
+    status = Shaka::AntigravityTowers.run(argv, env:, stdout: out)
+    [status, JSON.parse(out.string)]
+  end
+
+  def write_temp_file(dir, name, content)
+    path = File.join(dir, name)
+    File.write(path, content)
+    path
+  end
+end
+
+class AntigravityTowersActionsTest < Minitest::Test
+  include AntigravityTowersTestSupport
+
+  def test_get_returns_normalized_conversation_with_deep_link_and_merged_tags
+    convs = { SELF_ID => conversation(SELF_ID, title: 'MCT — Shaka', pinned: true,
+                                               meta_tags: ['shaka'], ann_tags: %w[shaka-mct shaka]) }
+    with_server(conversations: convs) do |_server, env|
+      status, parsed = run_cli(['get'], env:)
+      assert_equal 0, status
+      conv = parsed.fetch('conversation')
+      assert_equal "conversation://#{SELF_ID}", conv['link']
+      assert_equal %w[shaka shaka-mct], conv['tags']
+      assert conv['pinned']
+    end
+  end
+
+  def test_list_paginates_all_pages_drops_archived_and_filters_merged_tags
+    with_server(pages: paginated_fixtures) do |_server, env|
+      status, all = run_cli(['list'], env:)
+      assert_equal 0, status
+      assert_equal 2, all['pages_read']
+      assert_equal [SELF_ID, 'conv-rct-02'], ids_of(all)
+      _, filtered = run_cli(%w[list --tag shaka-mct], env:)
+      assert_equal [SELF_ID], ids_of(filtered)
+    end
+  end
+
+  def test_list_detects_pagination_cycle_as_incomplete_error
+    pages = { '' => { 'conversations' => [], 'nextPageToken' => 'loop' },
+              'loop' => { 'conversations' => [], 'nextPageToken' => 'loop' } }
+    with_server(pages:) do |_server, env|
+      status, parsed = run_cli(['list'], env:)
+      assert_equal 1, status
+      assert_equal({ 'status' => 'error', 'reason' => 'pagination_incomplete' }, parsed)
+    end
+  end
+
+  def test_stamp_preserves_existing_annotations_pins_tags_and_verifies_readback
+    convs = { SELF_ID => conversation(SELF_ID, title: 'Draft', ann_tags: ['keep'], extra: { 'starred' => true }) }
+    with_server(conversations: convs) do |server, env|
+      Dir.mktmpdir do |dir|
+        title_file = write_temp_file(dir, 'title.txt', "SHAKA RCT — Shaka\n")
+        status, parsed = run_cli(['stamp', '--title-file', title_file, '--pin', '--tag', 'shaka-rct'], env:)
+        assert_equal 0, status
+        assert_stamped(parsed.fetch('conversation'), server)
+      end
+    end
+  end
+
+  def test_stamp_reports_readback_mismatch_and_rejects_multiline_title
+    server_opts = { conversations: { SELF_ID => conversation(SELF_ID) }, readback_override: { 'pinned' => false } }
+    with_server(**server_opts) do |_, env|
+      Dir.mktmpdir do |dir|
+        title_file = write_temp_file(dir, 'title.txt', 'MCT — Shaka')
+        assert_equal [1, 'readback_mismatch'], stamp_reason(env, title_file, '--pin')
+        write_temp_file(dir, 'title.txt', "Line 1\nLine 2")
+        assert_equal [1, 'invalid_title'], stamp_reason(env, title_file)
+      end
+    end
+  end
+
+  def test_create_reads_prompt_and_title_files_and_returns_deep_link
+    with_server(conversations: {}) do |server, env|
+      status, parsed = create_with_files(env)
+      assert_equal 0, status
+      assert_equal 'conversation://conv-created-99', parsed.dig('conversation', 'link')
+      sent = JSON.parse(server.requests.last[:body])
+      assert_equal [{ 'text' => "/shaka https://github.com/shakacode/shaka/issues/1395\n" }], sent['prompt']
+      assert_equal %w[shaka issue-1395], sent['tags']
+    end
+  end
+
+  private
+
+  def create_with_files(env)
+    Dir.mktmpdir do |dir|
+      prompt = write_temp_file(dir, 'prompt.txt', "/shaka https://github.com/shakacode/shaka/issues/1395\n")
+      title = write_temp_file(dir, 'title.txt', "SHAKA #1395 · Antigravity Control Towers\n")
+      run_cli(['create', '--prompt-file', prompt, '--title-file', title, '--tag', 'shaka', '--tag', 'issue-1395'], env:)
+    end
+  end
+
+  def paginated_fixtures
+    c1 = conversation(SELF_ID, title: 'MCT — Shaka', ann_tags: ['shaka-mct'])
+    c2 = conversation('conv-rct-02', title: 'SHAKA RCT — Shaka', meta_tags: ['shaka-rct'])
+    c3 = conversation('conv-old-03', title: 'Old RCT — Shaka', archived: true, ann_tags: ['shaka-rct'])
+    { '' => { 'conversations' => [c1], 'nextPageToken' => 'p2' },
+      'p2' => { 'conversations' => [c1, c2, c3], 'nextPageToken' => '' } }
+  end
+
+  def ids_of(result) = result['conversations'].map { |item| item['id'] }
+
+  def assert_stamped(conv, server)
+    assert_equal 'SHAKA RCT — Shaka', conv['title']
+    assert conv['pinned']
+    assert conv['starred']
+    assert_equal %w[keep shaka-rct], conv['annotation_tags']
+    assert_equal 3, server.requests.length
+  end
+
+  def stamp_reason(env, title_file, *extra)
+    status, parsed = run_cli(['stamp', '--title-file', title_file, *extra], env:)
+    [status, parsed['reason']]
+  end
+end
+
+class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
+  include AntigravityTowersTestSupport
+
+  def test_transcript_reads_only_model_planner_responses_and_resolves_truncated_fields
+    Dir.mktmpdir do |dir|
+      write_spoof_and_truncated_transcript(dir, 'conv-rct-02')
+      status, parsed = run_cli(%w[transcript --id conv-rct-02], env: { 'ANTIGRAVITY_APP_DATA_DIR' => dir })
+      assert_equal 0, status
+      assert parsed['complete']
+      assert_equal(['tower setup recorded: shakacode/shaka'], parsed['messages'].map { |m| m['content'] })
+    end
+  end
+
+  def test_transcript_marks_incomplete_when_full_log_missing_and_rejects_traversal
+    Dir.mktmpdir do |dir|
+      write_transcript(dir, 'conv-trunc', [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL',
+                                             'content' => 'cut', 'truncated_fields' => ['content'] }])
+      env = { 'ANTIGRAVITY_APP_DATA_DIR' => dir }
+      status, parsed = run_cli(%w[transcript --id conv-trunc], env:)
+      assert_equal 0, status
+      refute parsed['complete']
+      assert_equal [1, 'invalid_conversation_id'], transcript_error(env, '../escape')
+    end
+  end
+
+  def test_client_rejects_non_loopback_and_never_leaks_csrf_in_errors
+    env = { 'ANTIGRAVITY_LS_ADDRESS' => 'example.com:8080', 'ANTIGRAVITY_CSRF_TOKEN' => CSRF,
+            'ANTIGRAVITY_CONVERSATION_ID' => SELF_ID }
+    status, parsed = run_cli(['get'], env:)
+    assert_equal 1, status
+    assert_equal 'non_loopback_address', parsed['reason']
+    refute_includes JSON.generate(parsed), CSRF
+  end
+
+  def test_launcher_ignores_rubylib_and_bypasses_http_proxy
+    with_server(conversations: { SELF_ID => conversation(SELF_ID, title: 'MCT — Shaka') }) do |_server, env|
+      with_rubylib_and_proxy(env) do |proxied, hits|
+        out, err, status = Open3.capture3(proxied, SCRIPT, 'get')
+        assert_predicate status, :success?, err
+        assert_equal 'MCT — Shaka', JSON.parse(out).dig('conversation', 'title')
+        assert_empty hits
+      end
+    end
+  end
+
+  private
+
+  def write_spoof_and_truncated_transcript(dir, id)
+    compact = [{ 'type' => 'USER_INPUT', 'source' => 'USER_EXPLICIT', 'content' => 'tower setup recorded' },
+               { 'type' => 'GENERIC', 'source' => 'MODEL', 'content' => 'tower setup recorded spoof' },
+               { 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 4,
+                 'created_at' => '2026-11-29T08:00:00Z', 'content' => 'trunc...',
+                 'truncated_fields' => ['content'] }]
+    full = [{ 'type' => 'USER_INPUT', 'content' => 'u' }, { 'type' => 'GENERIC', 'content' => 'g' },
+            { 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 4,
+              'content' => 'tower setup recorded: shakacode/shaka' }]
+    write_transcript(dir, id, compact, full:)
+  end
+
+  def write_transcript(app_data_dir, id, entries, full: nil)
+    logs = File.join(app_data_dir, 'brain', id, '.system_generated/logs')
+    FileUtils.mkdir_p(logs)
+    File.write(File.join(logs, 'transcript.jsonl'), "#{entries.map { |e| JSON.generate(e) }.join("\n")}\n")
+    return unless full
+
+    File.write(File.join(logs, 'transcript_full.jsonl'), "#{full.map { |e| JSON.generate(e) }.join("\n")}\n")
+  end
+
+  def transcript_error(env, id)
+    status, parsed = run_cli(['transcript', '--id', id], env:)
+    [status, parsed['reason']]
+  end
+
+  def with_rubylib_and_proxy(env)
+    Dir.mktmpdir do |lib_dir|
+      File.write(File.join(lib_dir, 'json.rb'), "raise 'RUBYLIB sentinel'\n")
+      with_proxy_spy do |port, hits|
+        yield env.merge('RUBYLIB' => lib_dir, 'HTTP_PROXY' => "http://127.0.0.1:#{port}"), hits
+      end
+    end
+  end
+
+  def with_proxy_spy
+    proxy = TCPServer.new('127.0.0.1', 0)
+    hits = []
+    thread = Thread.new { accept_proxy_hits(proxy, hits) }
+    yield proxy.addr[1], hits
+  ensure
+    proxy&.close
+    thread&.join(1)
+  end
+
+  def accept_proxy_hits(proxy, hits)
+    loop { hits << proxy.accept.close }
+  rescue IOError, Errno::EBADF
+    nil
+  end
+end

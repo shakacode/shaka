@@ -17,7 +17,8 @@ each coding agent you use. Each project keeps its own settings.
 Use the [installation prompt](getting-started.md#1-install-shaka), or follow
 [manual installation](manual-installation.md). On macOS, you can also
 [start a task from Linear](linear.md) in Codex CLI. For [control towers](control-towers.md), use the desktop app: Codex towers need
-desktop task tools, and Claude Code towers need desktop session tools.
+desktop task tools, Claude Code towers need desktop session tools, and Antigravity
+towers need the desktop app's `ConversationService`.
 
 ## Name your machines
 
@@ -42,7 +43,10 @@ Install Shaka from https://github.com/shakacode/shaka for Antigravity
 The installer links Shaka into `~/.agents/skills` (shared with Codex without
 duplicate links) and adds a `SessionStart` update-check reminder in
 `~/.gemini/config/hooks.json`, leaving your other hook groups intact. Pass
-`--no-session-hook` to omit or remove that reminder.
+`--no-session-hook` to omit or remove that reminder. To also install the desktop
+[control-tower](control-towers.md) skills (`/mct-antigravity` and `/rct-antigravity`),
+pass `--with-antigravity-towers`; they require the Antigravity desktop app and stop
+with an error in `agy` CLI.
 
 Antigravity's default terminal sandbox (`proceed-in-sandbox`) blocks paths outside
 the workspace, which can stop version-manager Rubies under `$HOME` (`mise` or

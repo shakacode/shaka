@@ -8,6 +8,8 @@ class SkillTest < Minitest::Test
   RCT_SKILL = File.expand_path('../skills/rct/SKILL.md', __dir__)
   MCT_SKILL = File.expand_path('../skills/mct-claude/SKILL.md', __dir__)
   RCT_CLAUDE_SKILL = File.expand_path('../skills/rct-claude/SKILL.md', __dir__)
+  MCT_ANTIGRAVITY_SKILL = File.expand_path('../skills/mct-antigravity/SKILL.md', __dir__)
+  RCT_ANTIGRAVITY_SKILL = File.expand_path('../skills/rct-antigravity/SKILL.md', __dir__)
   CONTROL_TOWER_GUIDE = File.expand_path('../skills/shaka/references/control-towers.md', __dir__)
   WORKFLOW = File.expand_path('../skills/shaka/config/workflow.yml', __dir__)
   MAINTENANCE_GUIDE = File.expand_path('../internal/improving-shaka.md', __dir__)
@@ -37,7 +39,7 @@ class SkillTest < Minitest::Test
   # Issue #132 keeps the tower skills as pointers into the interactive-selection
   # guide rather than embedding a second triage procedure.
   def test_rct_skills_reread_interactive_selection_before_recommending
-    [RCT_SKILL, RCT_CLAUDE_SKILL].each do |skill|
+    [RCT_SKILL, RCT_CLAUDE_SKILL, RCT_ANTIGRAVITY_SKILL].each do |skill|
       source = File.read(skill, encoding: 'UTF-8')
 
       assert_includes source, 'control-towers.md#select-work-interactively', skill
@@ -94,7 +96,9 @@ class SkillTest < Minitest::Test
   # Like PR #38 did for the procedure, the budget moves by content rather than by cutting
   # rules to fit a number inherited from the simpler Codex tower.
   def test_claude_tower_skills_stay_small
-    [MCT_SKILL, RCT_CLAUDE_SKILL].each { |skill| assert_operator File.size(skill), :<=, 9 * 1024, skill }
+    [MCT_SKILL, RCT_CLAUDE_SKILL, MCT_ANTIGRAVITY_SKILL, RCT_ANTIGRAVITY_SKILL].each do |skill|
+      assert_operator File.size(skill), :<=, 9 * 1024, skill
+    end
   end
 
   # A skill whose frontmatter name does not match its directory is not the skill the host loads.
@@ -118,7 +122,8 @@ class SkillTest < Minitest::Test
 
   # A moved rule must still point at a real guide section, or the agent reads nothing.
   def test_every_guide_link_resolves_to_an_existing_heading
-    [SKILL, RCT_SKILL, MCT_SKILL, RCT_CLAUDE_SKILL, MAINTENANCE_GUIDE].each do |skill|
+    [SKILL, RCT_SKILL, MCT_SKILL, RCT_CLAUDE_SKILL, MCT_ANTIGRAVITY_SKILL,
+     RCT_ANTIGRAVITY_SKILL, MAINTENANCE_GUIDE].each do |skill|
       File.read(skill, encoding: 'UTF-8').scan(GUIDE_LINK) do |path, anchor|
         file = File.expand_path(path, File.dirname(skill))
         assert File.file?(file), "#{path} is not a guide"

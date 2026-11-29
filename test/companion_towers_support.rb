@@ -7,7 +7,8 @@ require 'rbconfig'
 # A source checkout holding Shaka and every tower skill, installed through the trial installer.
 module CompanionTowersSupport
   SKILLS = { 'shaka' => 'shaka source', 'rct' => 'rct source', 'mct' => 'codex mct source',
-             'mct-claude' => 'mct source', 'rct-claude' => 'rct-claude source' }.freeze
+             'mct-claude' => 'mct source', 'rct-claude' => 'rct-claude source',
+             'mct-antigravity' => 'mct-antigravity source', 'rct-antigravity' => 'rct-antigravity source' }.freeze
 
   def setup
     @directory = Dir.mktmpdir('workflows-companion-towers')

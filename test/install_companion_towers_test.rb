@@ -25,7 +25,9 @@ class InstallCompanionTowersTest < Minitest::Test
 
   def test_default_install_omits_every_tower
     assert_predicate install.last, :success?
-    %w[rct mct mct-claude rct-claude].each { |name| refute_path_exists destination(name), name }
+    %w[rct mct mct-claude rct-claude mct-antigravity rct-antigravity].each do |name|
+      refute_path_exists destination(name), name
+    end
   end
 
   # A partial install would leave one tower skill linked and the other silently missing.
@@ -58,6 +60,24 @@ class InstallCompanionTowersTest < Minitest::Test
     File.write(marker, 'user content')
 
     refute_predicate install('--with-mct').last, :success?
+    refute_path_exists destination('shaka')
+    assert_equal 'user content', File.read(marker)
+  end
+
+  def test_antigravity_towers_install_beside_shaka_without_other_host_towers
+    output, status = install('--with-antigravity-towers')
+
+    assert_predicate status, :success?, output
+    %w[shaka mct-antigravity rct-antigravity].each { |name| assert_linked(name) }
+    %w[rct mct mct-claude rct-claude].each { |name| refute_path_exists destination(name), name }
+  end
+
+  def test_antigravity_tower_conflict_preserves_user_files_before_linking
+    FileUtils.mkdir_p(destination('mct-antigravity'))
+    marker = File.join(destination('mct-antigravity'), 'keep')
+    File.write(marker, 'user content')
+
+    refute_predicate install('--with-antigravity-towers').last, :success?
     refute_path_exists destination('shaka')
     assert_equal 'user content', File.read(marker)
   end
