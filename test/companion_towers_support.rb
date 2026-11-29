@@ -60,12 +60,14 @@ module CompanionTowersSupport
   end
 
   def write_helper
-    helper = File.join(source('shaka'), 'scripts/shaka')
-    FileUtils.mkdir_p(File.dirname(helper))
-    File.write(helper, "#!/usr/bin/env ruby\n")
-    File.chmod(0o755, helper)
+    %w[scripts/shaka scripts/antigravity-towers].each do |relative|
+      helper = File.join(source('shaka'), relative)
+      FileUtils.mkdir_p(File.dirname(helper))
+      File.write(helper, "#!/usr/bin/env ruby\n")
+      File.chmod(0o755, helper)
+    end
     # Windows checks the helper by starting this entry point through Ruby instead of the launcher.
-    File.write("#{helper}.rb", '')
+    File.write("#{File.join(source('shaka'), 'scripts/shaka')}.rb", '')
   end
 
   def source(name)

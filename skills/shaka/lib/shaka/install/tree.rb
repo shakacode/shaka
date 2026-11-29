@@ -13,6 +13,8 @@ module Shaka
       include CheckoutReference
       include GitIgnore
 
+      ANTIGRAVITY_TOWERS = %w[mct-antigravity rct-antigravity].freeze
+
       def initialize(names, source_root: nil, source_alias: nil)
         @names = names
         @source_root = source_root
@@ -87,16 +89,18 @@ module Shaka
       def contains?(entries, directory) = entries.any? { |entry| entry.start_with?("#{directory}/") }
 
       def validate_skill_entry_points(skill, name)
-        required = name == 'shaka' ? %w[SKILL.md scripts/shaka] : ['SKILL.md']
-        required.each do |entry|
-          path = File.join(skill, entry)
-          raise ArgumentError, "Missing skill entry point: #{path}" unless File.file?(path)
-        end
-        return unless name == 'shaka'
+        helpers = name == 'shaka' ? shaka_helpers : []
+        (['SKILL.md'] + helpers).each { |entry| require_file(File.join(skill, entry)) }
+        helpers.each { |entry| require_executable(File.join(skill, entry)) }
+      end
 
-        helper = File.join(skill, 'scripts/shaka')
-        executable = ExecutableFile.mode_bit_or_shebang?(helper)
-        raise ArgumentError, "Skill helper is not executable: #{helper}" unless executable
+      def shaka_helpers = ['scripts/shaka', *('scripts/antigravity-towers' if @names.intersect?(ANTIGRAVITY_TOWERS))]
+      def require_file(path) = (raise ArgumentError, "Missing skill entry point: #{path}" unless File.file?(path))
+
+      def require_executable(helper)
+        return if ExecutableFile.mode_bit_or_shebang?(helper)
+
+        raise ArgumentError, "Skill helper is not executable: #{helper}"
       end
 
       def copy_entry(path, source, target, directories)
@@ -121,9 +125,7 @@ module Shaka
         add_field(digest, File.file?(path) ? File.binread(path) : '')
       end
 
-      def add_field(digest, value)
-        digest.update("#{value.bytesize}:").update(value)
-      end
+      def add_field(digest, value) = digest.update("#{value.bytesize}:").update(value)
 
       def safe_mode(mode) = mode & 0o755
 

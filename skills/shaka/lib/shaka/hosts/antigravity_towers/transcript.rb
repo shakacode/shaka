@@ -120,13 +120,17 @@ module Shaka
         brain = real_existing(File.join(@app_data_dir, 'brain'))
         return nil unless brain
 
-        candidate = File.join(brain, conversation_id, LOGS_SUBPATH, filename)
+        conv_dir = File.join(brain, conversation_id)
+        candidate = File.join(conv_dir, LOGS_SUBPATH, filename)
         return nil unless File.exist?(candidate) || File.symlink?(candidate)
 
+        verify_inside_conversation(conv_dir, candidate)
+      end
+
+      def verify_inside_conversation(conv_dir, candidate)
         resolved = real_existing(candidate)
-        unless resolved&.start_with?("#{brain}/") && File.file?(resolved)
-          raise Client::Failure, 'invalid_transcript_path'
-        end
+        inside = real_existing(conv_dir) == conv_dir && resolved&.start_with?("#{conv_dir}/") && File.file?(resolved)
+        raise Client::Failure, 'invalid_transcript_path' unless inside
 
         resolved
       end

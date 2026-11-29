@@ -127,12 +127,9 @@ the Antigravity 2.0 conversation you want to hold the master role, and send:
 /mct-antigravity
 ```
 
-Follow the installed `/mct-antigravity` skill for complete `ConversationService`
-discovery, transcript verification, conflict refusal, and self-only stamping. `agy`
-CLI lacks `ConversationService` and falls back to the role prompt below. Because
-`ConversationService` does not post into sibling conversations, send
-`/mct-antigravity` in the master again after setting up a new repository tower so it
-verifies that tower's transcript.
+Follow the installed `/mct-antigravity` skill for `ConversationService` discovery,
+transcript verification, conflict refusal, and self-only stamping. `agy` CLI lacks
+`ConversationService` and falls back to the role prompt below.
 
 ## Establish a repository tower in Antigravity
 
@@ -145,10 +142,9 @@ you want the tower to own, and send:
 
 It takes no arguments: the workspace's Git root, remotes, and live GitHub metadata
 select the repository. Follow `/rct-antigravity` for default-branch policy reads,
-duplicate and master checks, stamping, and transcript registration. After setup,
-prompt the user to open the master (`conversation://<master-id>`) and send
-`/mct-antigravity` to verify the new tower; tower work does not wait for that
-refresh. Keep Antigravity towers separate from Codex and Claude Code tower sets.
+duplicate and master checks, stamping, and transcript registration; tower work does
+not wait for a master refresh. Keep Antigravity towers separate from Codex and Claude
+Code tower sets.
 
 ## Who owns what
 
@@ -246,8 +242,11 @@ Launch a tracked delivery conversation only after the user in this tower explici
 assigns or requests that task. Before creating a conversation:
 
 1. Recheck ownership: open PRs and remote branches with `<shaka-dir>/scripts/shaka
-   claim`, and active Antigravity conversations with `<shaka-dir>/scripts/antigravity-towers
-   list`. If an active conversation or PR already owns the issue, report its
+   claim QUERY` (or `--description SLUG` for a task without an issue), and active
+   Antigravity conversations with `<shaka-dir>/scripts/antigravity-towers list`.
+   If `claim` or `list` fails or `list` does not return `complete: true`, stop and
+   report that ownership could not be verified rather than launching a conversation.
+   If an active conversation or PR already owns the issue, report its
    `conversation://<id>` and PR links and wait for the user's decision instead of
    starting a second writer.
 2. Write the standalone task prompt to a temporary file with a file tool (never

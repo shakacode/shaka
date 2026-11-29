@@ -113,7 +113,8 @@ points to a master that would refuse refresh:
   `RCT setup error: Master Control Tower is ambiguous` and list their
   `conversation://<id>` links with what each recorded.
 - If exactly one candidate exists and its transcript confirms an assistant-authored
-  `master setup recorded` statement, use it as the master.
+  `master setup recorded` statement naming that candidate's own
+  `conversation://<id>` link, use it as the master.
 - Otherwise stop with `RCT setup error: Master Control Tower not found`. Never
   pick among candidates and never create a master from here.
 
@@ -129,9 +130,8 @@ run:
 <shaka-dir>/scripts/antigravity-towers stamp --title-file FILE --pin --tag shaka-rct
 ```
 
-`stamp` merges existing annotations, applies title, pin, and `shaka-rct` on this
-conversation only, and verifies read-back via `GetConversation`. If it fails, stop
-and report the error without recording setup.
+If `stamp` returns `error`, stop and report the reason and observed state without
+recording setup.
 
 Then state in plain text in this conversation: `tower setup recorded` with
 canonical `OWNER/REPOSITORY`, this conversation's `conversation://<id>` link, the

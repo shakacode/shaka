@@ -208,12 +208,15 @@ class AntigravityTowersActionsTest < Minitest::Test
     end
   end
 
-  def test_list_fails_closed_when_any_entry_is_malformed
-    pages = { '' => { 'conversations' => [conversation(SELF_ID), { 'id' => 'bad', 'annotations' => 'not-a-hash' }] } }
-    with_server(pages:) do |_server, env|
-      status, parsed = run_cli(['list'], env:)
-      assert_equal 1, status
-      assert_equal({ 'status' => 'error', 'reason' => 'invalid_response' }, parsed)
+  def test_list_fails_closed_when_any_entry_or_nested_ownership_field_is_malformed
+    outer_bad = { '' => { 'conversations' => [conversation(SELF_ID), { 'id' => 'bad', 'annotations' => 'oops' }] } }
+    nested_bad = { '' => { 'conversations' => [{ 'id' => 'c2', 'annotations' => { 'tags' => 'shaka-mct' } }] } }
+    [outer_bad, nested_bad].each do |pages|
+      with_server(pages:) do |_server, env|
+        status, parsed = run_cli(['list'], env:)
+        assert_equal 1, status
+        assert_equal({ 'status' => 'error', 'reason' => 'invalid_response' }, parsed)
+      end
     end
   end
 
@@ -346,8 +349,7 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
                { 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 4,
                  'created_at' => '2026-11-29T08:00:00Z', 'content' => 'trunc...',
                  'truncated_fields' => ['content'] }]
-    full = [{ 'type' => 'USER_INPUT', 'content' => 'u' }, { 'type' => 'GENERIC', 'content' => 'g' },
-            { 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 4,
+    full = [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 4,
               'content' => 'tower setup recorded: shakacode/shaka' }]
     write_transcript(dir, id, compact, full:)
   end
@@ -355,10 +357,10 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
   def write_transcript(app_data_dir, id, entries, full: nil)
     logs = File.join(app_data_dir, 'brain', id, '.system_generated/logs')
     FileUtils.mkdir_p(logs)
-    File.write(File.join(logs, 'transcript.jsonl'), "#{entries.map { |e| JSON.generate(e) }.join("\n")}\n")
-    return unless full
-
-    File.write(File.join(logs, 'transcript_full.jsonl'), "#{full.map { |e| JSON.generate(e) }.join("\n")}\n")
+    compact = File.join(logs, 'transcript.jsonl')
+    File.write(compact, "#{entries.map { |e| JSON.generate(e) }.join("\n")}\n")
+    File.write(File.join(logs, 'transcript_full.jsonl'), "#{full.map { |e| JSON.generate(e) }.join("\n")}\n") if full
+    compact
   end
 
   def transcript_error(env, id)
@@ -386,10 +388,14 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
 
   def assert_symlink_escape_rejected(dir, env)
     outside = write_temp_file(dir, 'secret.jsonl', "{}\n")
-    logs = File.join(dir, 'brain/conv-escape/.system_generated/logs')
-    FileUtils.mkdir_p(logs)
-    File.symlink(outside, File.join(logs, 'transcript.jsonl'))
-    assert_equal [1, 'invalid_transcript_path'], transcript_error(env, 'conv-escape')
+    other = write_transcript(dir, 'conv-other', [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL',
+                                                   'content' => 'master setup recorded' }])
+    [['conv-escape', outside], ['conv-sibling', other]].each do |id, target|
+      logs = File.join(dir, 'brain', id, '.system_generated/logs')
+      FileUtils.mkdir_p(logs)
+      File.symlink(target, File.join(logs, 'transcript.jsonl'))
+      assert_equal [1, 'invalid_transcript_path'], transcript_error(env, id)
+    end
   end
 end
 

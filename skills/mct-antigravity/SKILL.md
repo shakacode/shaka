@@ -80,9 +80,8 @@ role; never shell-interpolate titles), then run:
 <shaka-dir>/scripts/antigravity-towers stamp --title-file FILE --pin --tag shaka-mct
 ```
 
-`stamp` merges existing annotations, applies the title, pin, and `shaka-mct` tag
-on this conversation only, and reads back `GetConversation` to confirm all three.
-If it returns `error`, stop and report the reason and observed state.
+If `stamp` returns `error`, stop and report the reason and observed state without
+recording setup.
 
 Then state in plain text in this conversation: `master setup recorded` with this
 conversation's `conversation://<id>` link, title, pin state, and tags. Verify the

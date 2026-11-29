@@ -17,9 +17,34 @@ module Shaka
       def valid_tags?(tags) = tags.all? { |tag| valid_title?(tag) }
 
       def valid_conversation_hash?(value)
-        value.is_a?(Hash) && Client.valid_id?(value['id']) &&
-          %w[metadata annotations state].all? { |key| value[key].nil? || value[key].is_a?(Hash) }
+        value.is_a?(Hash) && Client.valid_id?(value['id']) && valid_sections?(value)
       end
+
+      def valid_sections?(value)
+        %w[metadata annotations state].all? { |key| value[key].nil? || value[key].is_a?(Hash) } &&
+          valid_metadata?(value['metadata']) && valid_annotations?(value['annotations']) && valid_state?(value['state'])
+      end
+
+      def valid_metadata?(meta)
+        return true if meta.nil?
+
+        optional_string?(meta['projectId']) && optional_string_array?(meta['tags'])
+      end
+
+      def valid_annotations?(ann)
+        return true if ann.nil?
+
+        optional_string?(ann['title']) && optional_string_array?(ann['tags']) &&
+          %w[pinned starred archived].all? { |key| optional_bool?(ann[key]) }
+      end
+
+      def valid_state?(state)
+        state.nil? || (optional_string?(state['runState']) && optional_string?(state['summary']))
+      end
+
+      def optional_string?(value) = value.nil? || value.is_a?(String)
+      def optional_bool?(value) = value.nil? || value == true || value == false
+      def optional_string_array?(value) = value.nil? || (value.is_a?(Array) && value.all?(String))
 
       def validated(raw, expected_id:)
         valid_conversation_hash?(raw) && raw['id'] == expected_id ? raw : nil

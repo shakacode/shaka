@@ -13,6 +13,9 @@ class InstallAntigravityTowersTest < Minitest::Test
     TOWERS.each do |name|
       FileUtils.cp_r(File.expand_path("../skills/#{name}", __dir__), File.join(@root, 'skills', name))
     end
+    launcher = File.join(@root, 'skills/shaka/scripts/antigravity-towers')
+    FileUtils.cp(File.expand_path('../skills/shaka/scripts/antigravity-towers', __dir__), launcher)
+    File.chmod(0o755, launcher)
     commit_source
     git('-C', @root, 'push', '-q', 'origin', 'main')
   end

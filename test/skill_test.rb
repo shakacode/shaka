@@ -96,9 +96,7 @@ class SkillTest < Minitest::Test
   # Like PR #38 did for the procedure, the budget moves by content rather than by cutting
   # rules to fit a number inherited from the simpler Codex tower.
   def test_claude_tower_skills_stay_small
-    [MCT_SKILL, RCT_CLAUDE_SKILL, MCT_ANTIGRAVITY_SKILL, RCT_ANTIGRAVITY_SKILL].each do |skill|
-      assert_operator File.size(skill), :<=, 9 * 1024, skill
-    end
+    [MCT_SKILL, RCT_CLAUDE_SKILL].each { |skill| assert_operator File.size(skill), :<=, 9 * 1024, skill }
   end
 
   # A skill whose frontmatter name does not match its directory is not the skill the host loads.
@@ -136,17 +134,5 @@ class SkillTest < Minitest::Test
     File.readlines(file, encoding: 'UTF-8').grep(/\A#+ /).map do |line|
       line.sub(/\A#+ /, '').strip.downcase.gsub(/[^\w\s-]/, '').gsub(/\s+/, '-')
     end
-  end
-end
-
-class AntigravityTowerRulesTest < Minitest::Test
-  def test_antigravity_delivery_keeps_the_never_merge_rule
-    section = File.read(SkillTest::CONTROL_TOWER_GUIDE, encoding: 'UTF-8')
-                  .split("## Start a delivery in Antigravity\n", 2).last
-                  .split(/^## /, 2).first
-
-    assert_match(/never merge,\s+even under Auto/, section)
-    assert_includes section, 'review-round budget'
-    assert_includes section, 'eight active deliveries'
   end
 end

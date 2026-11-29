@@ -81,4 +81,13 @@ class InstallCompanionTowersTest < Minitest::Test
     refute_path_exists destination('shaka')
     assert_equal 'user content', File.read(marker)
   end
+
+  def test_antigravity_towers_refuse_missing_launcher_before_linking
+    File.unlink(File.join(source('shaka'), 'scripts/antigravity-towers'))
+
+    output, status = install('--with-antigravity-towers')
+    refute_predicate status, :success?
+    assert_includes output, 'antigravity-towers'
+    %w[shaka mct-antigravity rct-antigravity].each { |name| refute_path_exists destination(name), name }
+  end
 end
