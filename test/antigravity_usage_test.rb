@@ -3,15 +3,19 @@
 require_relative 'test_helper'
 require 'json'
 require 'shaka/publication/text'
+require 'shaka/usage/antigravity_usage'
 
 module AntigravityUsageFixture
   COMMAND = SHAKA_COMMAND
   COMMIT = 'a' * 40
   CONVERSATION = '00000000-0000-4000-8000-000000000005'
+  SUBAGENT_ONE = '00000000-0000-4000-8000-000000000006'
+  SUBAGENT_TWO = '00000000-0000-4000-8000-000000000007'
+  GRANDCHILD = '00000000-0000-4000-8000-000000000008'
   CLEAR = { 'ANTIGRAVITY_CONVERSATION_ID' => nil, 'ANTIGRAVITY_APP_DATA_DIR' => nil, 'CODEX_THREAD_ID' => nil,
             'CLAUDE_CODE_SESSION_ID' => nil, 'CURSOR_CONVERSATION_ID' => nil, 'OPENCODE_SESSION_ID' => nil,
             'PI_CODING_AGENT' => nil }.freeze
-  REDACTED_OUTPUT = /SENSITIVE|#{Regexp.escape(CONVERSATION)}|brain/
+  REDACTED_OUTPUT = /SENSITIVE|#{Regexp.union(CONVERSATION, SUBAGENT_ONE, SUBAGENT_TWO, GRANDCHILD)}|brain/
 
   private
 
@@ -29,6 +33,38 @@ module AntigravityUsageFixture
 
   # A step that is not a model response, even if it ever carried a counter key.
   def tool_output(index, second) = step(index, 'GENERIC', second, content: 'SENSITIVE-TOOL-OUTPUT', input_tokens: nil)
+
+  def system_message(index, second)
+    step(index, 'SYSTEM_MESSAGE', second, source: 'SYSTEM', content: 'SENSITIVE-SYSTEM-MESSAGE')
+  end
+
+  def subagent_call(role: 'research')
+    { name: 'invoke_subagent',
+      args: { TypeName: role, Role: "SENSITIVE-#{role}", Prompt: 'SENSITIVE-SUBAGENT-PROMPT' } }
+  end
+
+  def subagent_created(index, second, child_id)
+    uri = "file:///SENSITIVE/brain/#{child_id}/.system_generated/logs/transcript.jsonl"
+    body = "Created At: 2026-11-22T16:57:#{second}Z\nCreated the following subagent:\n" \
+           "{\n  \"conversationId\":  \"#{child_id}\",\n  \"logAbsoluteUri\":  \"#{uri}\"\n}\n" \
+           'SENSITIVE-SUBAGENT-RESULT'
+    step(index, 'GENERIC', second, content: body)
+  end
+
+  def multi_turn_with_subagents
+    [prompt(0, '10'), response(1, '11', 900, model: 'gemini-4-argon-low', tool_calls: [subagent_call]),
+     subagent_created(2, '12', SUBAGENT_ONE),
+     prompt(3, '20'), response(4, '21', 300, tool_calls: [subagent_call(role: 'browser')]),
+     subagent_created(5, '22', SUBAGENT_TWO)]
+  end
+
+  def single_spawn(child_id = SUBAGENT_ONE)
+    [prompt(0, '10'), response(1, '11', 300, tool_calls: [subagent_call]), subagent_created(2, '12', child_id)]
+  end
+
+  def child_transcript(second, input, model: 'gemini-4-argon-high', **fields)
+    [system_message(0, second), response(1, second, input, model:, **fields)]
+  end
 
   # The step Antigravity writes when it compacts a conversation: counters, but no model.
   def checkpoint(index, second)
@@ -58,6 +94,13 @@ module AntigravityUsageFixture
     output, error, status = capture_report(*, environment: environment)
     assert_predicate status, :success?, error
     output
+  end
+
+  def release_reader(pipe)
+    sleep 5
+    File.open(pipe, File::WRONLY | File::NONBLOCK) { nil }
+  rescue SystemCallError
+    nil
   end
 
   def session(home) = { 'ANTIGRAVITY_CONVERSATION_ID' => CONVERSATION, 'ANTIGRAVITY_APP_DATA_DIR' => home }
@@ -328,15 +371,6 @@ class AntigravityUnreadableUsageTest < Minitest::Test
 
   private
 
-  # A reader that opened the pipe would block until a writer appears. This supplies one, so a
-  # regression fails the assertion instead of hanging the suite.
-  def release_reader(pipe)
-    sleep 5
-    File.open(pipe, File::WRONLY | File::NONBLOCK) { nil }
-  rescue SystemCallError
-    nil
-  end
-
   # A user step that is not JSON, then steps without a whole-number index or a readable type.
   def unreadable_lines
     steps = [response('x', '13', 999), response(4, '14', 999).merge(type: nil),
@@ -432,5 +466,212 @@ class AntigravityPrintUsageTest < Minitest::Test
     assert_metric output, 'Reasoning output', 10
     assert_metric output, 'Native total', 'UNKNOWN'
     assert_metric output, 'USD estimate', '$0.001008'
+  end
+end
+
+class AntigravitySubagentUsageTest < Minitest::Test
+  include AntigravityUsageFixture
+  include MetricAssert
+
+  def test_includes_child_subagent_without_user_input_and_redacts_prose
+    Dir.mktmpdir do |home|
+      write_single_turn_with_child(home)
+      output = report(environment: session(home))
+      assert_single_turn_child(output)
+      refute_match(REDACTED_OUTPUT, without_usage_identity(output))
+    end
+  end
+
+  def test_multi_turn_scoping_includes_only_subagents_from_selected_turns
+    Dir.mktmpdir do |home|
+      file = write_multi_turn_children(home)
+      assert_scoped_turn(explicit(file), 'gemini-4-argon-high', 'gemini-4-argon-max', 300, 250)
+      assert_scoped_turn(explicit(file, '--turn', '0'), 'gemini-4-argon-low', 'gemini-4-argon-medium', 900, 700)
+      all_turns = explicit(file, '--all-turns')
+      assert_includes all_turns, '4 responses'
+      assert_metric all_turns, 'Input', 900, 300, 700, 250
+    end
+  end
+
+  def test_unselected_turn_with_missing_subagent_does_not_taint_selected_turn
+    Dir.mktmpdir do |home|
+      file = write_transcript(home, multi_turn_with_subagents)
+      write_transcript(home, child_transcript('23', 200), conversation: SUBAGENT_TWO)
+      latest = explicit(file)
+      assert_includes latest, '2 responses'
+      assert_metric latest, 'Input', 500
+      refute_includes latest, 'Gaps:'
+    end
+  end
+
+  def test_since_time_scopes_parent_and_child_responses_by_timestamp
+    Dir.mktmpdir do |home|
+      file = write_since_time_children(home)
+      output = explicit(file, '--since-time', '2026-11-22T16:57:21.500Z')
+      assert_includes output, '3 responses'
+      assert_metric output, 'Input', 700
+    end
+  end
+
+  def test_since_time_refuses_when_a_subagent_transcript_is_missing
+    Dir.mktmpdir do |home|
+      file = write_transcript(home, single_spawn)
+      _output, error, status = capture_report('--host', 'antigravity', '--file', file,
+                                              '--since-time', '2026-11-22T16:57:10Z')
+      refute_predicate status, :success?
+      assert_includes error, '--since-time cannot scope incomplete native sources'
+    end
+  end
+
+  private
+
+  def write_single_turn_with_child(home)
+    parent = [prompt(0, '10'),
+              response(1, '11', 300, thinking: 'SENSITIVE-THINKING', tool_calls: [subagent_call(role: 'browser')]),
+              subagent_created(2, '12', SUBAGENT_ONE), response(3, '15', 100)]
+    child = [*child_transcript('13', 500, model: 'gemini-4-argon-low', thinking: 'SENSITIVE-CHILD-THINKING'),
+             tool_output(2, '14')]
+    write_transcript(home, parent)
+    write_transcript(home, child, conversation: SUBAGENT_ONE)
+  end
+
+  def assert_single_turn_child(output)
+    assert_includes output, '3 responses'
+    assert_includes output, 'latest user turn of the conversation, including its subagents'
+    refute_includes output, 'Subagent conversations excluded'
+    assert_metric output, 'Configured model', 'gemini-4-argon-high', 'gemini-4-argon-low'
+    assert_metric output, 'Input', 400, 500
+    assert_metric output, 'Output', 40, 20
+  end
+
+  def write_multi_turn_children(home)
+    file = write_transcript(home, multi_turn_with_subagents)
+    write_transcript(home, child_transcript('13', 700, model: 'gemini-4-argon-medium'), conversation: SUBAGENT_ONE)
+    write_transcript(home, child_transcript('23', 250, model: 'gemini-4-argon-max'), conversation: SUBAGENT_TWO)
+    file
+  end
+
+  def assert_scoped_turn(output, parent_model, child_model, parent_input, child_input)
+    assert_includes output, '2 responses'
+    assert_metric output, 'Configured model', parent_model, child_model
+    assert_metric output, 'Input', parent_input, child_input
+  end
+
+  def write_since_time_children(home)
+    file = write_transcript(home, multi_turn_with_subagents)
+    write_transcript(home, [system_message(0, '12'), response(1, '13', 700), response(2, '25', 150)],
+                     conversation: SUBAGENT_ONE)
+    write_transcript(home, child_transcript('23', 250), conversation: SUBAGENT_TWO)
+    file
+  end
+end
+
+class AntigravitySubagentSafetyTest < Minitest::Test
+  include AntigravityUsageFixture
+  include MetricAssert
+
+  def test_nested_and_cyclic_subagents_are_counted_once_without_looping
+    Dir.mktmpdir do |home|
+      output = explicit(write_nested_cycle(home))
+      assert_includes output, '3 responses'
+      assert_metric output, 'Input', 1200
+      refute_includes output, 'Gaps:'
+      refute_match(REDACTED_OUTPUT, without_usage_identity(output))
+    end
+  end
+
+  def test_non_subagent_tool_output_with_conversation_id_is_ignored
+    Dir.mktmpdir do |home|
+      parent = [prompt(0, '10'), response(1, '11', 300, tool_calls: [{ name: 'run_command', args: {} }]),
+                subagent_created(2, '12', SUBAGENT_ONE)]
+      write_transcript(home, child_transcript('13', 999), conversation: SUBAGENT_ONE)
+      output = explicit(write_transcript(home, parent))
+      assert_includes output, '1 responses'
+      assert_metric output, 'Input', 300
+      refute_includes output, 'Gaps:'
+    end
+  end
+
+  def test_missing_corrupt_and_directory_child_transcripts_report_explicit_gaps
+    Dir.mktmpdir do |home|
+      file = write_transcript(home, single_spawn)
+      assert_subagent_gap(explicit(file))
+      child_file = write_transcript(home, [system_message(0, '12'), '{not-json'], conversation: SUBAGENT_ONE)
+      assert_subagent_gap(explicit(file))
+      FileUtils.rm_f(child_file)
+      FileUtils.mkdir_p(child_file)
+      assert_subagent_gap(explicit(file))
+    end
+  end
+
+  def test_named_pipe_child_transcript_is_not_opened
+    skip 'needs named pipes' unless File.respond_to?(:mkfifo)
+    Dir.mktmpdir do |home|
+      file = write_transcript(home, single_spawn)
+      pipe = child_path(home, SUBAGENT_ONE)
+      File.mkfifo(pipe)
+      writer = Thread.new { release_reader(pipe) }
+      assert_subagent_gap(explicit(file))
+    ensure
+      writer&.kill
+    end
+  end
+
+  def test_malformed_subagent_reference_reports_a_gap
+    Dir.mktmpdir do |home|
+      assert_subagent_gap(explicit(write_transcript(home, single_spawn('../escape'))))
+    end
+  end
+
+  def test_unreadable_child_transcript_reports_a_gap_without_losing_parent_usage
+    skip 'root can read mode 000 files' if Process.uid.zero?
+    Dir.mktmpdir do |home|
+      file = write_transcript(home, single_spawn)
+      child_file = write_transcript(home, child_transcript('13', 500), conversation: SUBAGENT_ONE)
+      File.chmod(0o000, child_file)
+      assert_subagent_gap(explicit(file))
+    ensure
+      File.chmod(0o600, child_file) if child_file && File.exist?(child_file)
+    end
+  end
+
+  def test_failed_invoke_subagent_call_adds_no_gap_and_retains_no_prose
+    Dir.mktmpdir do |home|
+      file = write_transcript(home, failed_subagent_parent)
+      steps, skipped = Shaka::AntigravityTranscript.steps(file)
+      assert_equal 0, skipped
+      refute_match(/SENSITIVE/, steps.to_s)
+      output = explicit(file, '--since-time', '2026-11-22T16:57:10Z')
+      assert_metric output, 'Input', 300
+      refute_includes output, 'Gaps:'
+    end
+  end
+
+  private
+
+  def failed_subagent_parent
+    [prompt(0, '10'), response(1, '11', 300, thinking: 'SENSITIVE-THINKING', tool_calls: [subagent_call]),
+     step(2, 'GENERIC', '12', content: 'SENSITIVE-ERROR: unknown subagent type')]
+  end
+
+  def write_nested_cycle(home)
+    write_transcript(home, [*child_transcript('13', 400, tool_calls: [subagent_call]),
+                            subagent_created(2, '14', GRANDCHILD)], conversation: SUBAGENT_ONE)
+    write_transcript(home, [*child_transcript('15', 500, tool_calls: [subagent_call]),
+                            subagent_created(2, '16', CONVERSATION)], conversation: GRANDCHILD)
+    write_transcript(home, [prompt(0, '10'), response(1, '11', 300, tool_calls: [subagent_call, subagent_call]),
+                            subagent_created(2, '12', SUBAGENT_ONE), subagent_created(3, '12', SUBAGENT_ONE)])
+  end
+
+  def child_path(home, conversation)
+    path = File.join(home, 'brain', conversation, '.system_generated', 'logs', 'transcript.jsonl')
+    FileUtils.mkdir_p(File.dirname(path))
+    path
+  end
+
+  def assert_subagent_gap(output)
+    assert_includes output, '1 responses'
+    assert_metric output, 'Input', 300
+    assert_includes output, 'Gaps: Unreadable or missing subagent transcript.'
   end
 end

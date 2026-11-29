@@ -145,7 +145,7 @@ per configuration. Configured and routed models remain distinct.
 | Cursor | Input includes cache reads and writes; rows show the subsets. | Reasoning, native total, and parent-chat subagent usage are unknown or absent. |
 | OpenCode | Input excludes cache reads and writes. | Native total sums input, output, reasoning, cache reads, and cache writes; OpenCode 2 omits it, so it is unknown. |
 | Pi | Input excludes cache reads and writes. | Native total is copied. Reasoning, when recorded, is part of output. |
-| Antigravity | Input excludes cache reads. Cache writes are unknown. | Reasoning is part of output. Routed model, native total, and subagent usage are unknown or absent. |
+| Antigravity | Input excludes cache reads. Cache writes are unknown. | Reasoning is part of output. Routed model and native total are unknown or absent. |
 
 Reports are **PARTIAL** while sources omit active work, reviewers, subagents, or
 tool-model usage. They do not establish actual charges or human active time.
@@ -294,9 +294,14 @@ since the line could be a turn boundary. A local Gemini review artifact from
 A turn is the `step_index` of a `USER_INPUT` step, and its responses are the
 `PLANNER_RESPONSE` steps that follow. A step of another type counts when it carries a
 token counter: compacting a conversation writes a `CHECKPOINT` step with counters and no
-model. The reader takes one transcript per run and refuses a second `--file`, because
-step numbers repeat across conversations. A subagent's conversation has no `USER_INPUT`
-step, so the reader reports no responses for it, and the main conversation leaves it out.
+model. The reader takes one parent transcript per run and refuses a second `--file`,
+because step numbers repeat across conversations. For selected turns, it follows
+`invoke_subagent` tool results (including nested subagents) to read child transcripts at
+`brain/CONVERSATION_ID/.system_generated/logs/transcript.jsonl` under the same data
+directory without retaining prose, counting child responses even without a `USER_INPUT`
+step and reporting a gap when a child transcript is missing, unreadable, or not a regular
+file. Passing a standalone subagent transcript directly still has no `USER_INPUT` step and
+reports no responses.
 
 The recorded model is the ID the user selected, so it is the configured model. Its last
 segment is the effort when it is `low`, `medium`, `high`, `xhigh`, or `max`; any other ending
