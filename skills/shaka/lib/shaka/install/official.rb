@@ -25,7 +25,9 @@ module Shaka
 
       def initialize(source, options)
         @selected = selected_directory(source, options)
-        @agents, @skills_dir, @options = options.values_at(:agents, :skills_dir).push(options)
+        @agents = options.fetch(:agents)
+        @skills_dir = options[:skills_dir]
+        @options = options
         @names = options.fetch(:names).uniq
         refuse_settings_location(@selected, source, options)
         @owner = owning_checkout(@selected, @skills_dir, registered_source(source)) if options[:take_over]
@@ -35,11 +37,9 @@ module Shaka
       end
 
       def run(action)
-        if (plugin_target = antigravity_plugin_target(action))
-          return run_antigravity_plugin(action, plugin_target)
-        end
+        plugin_target = antigravity_plugin_target(action)
+        return run_antigravity_plugin(action, plugin_target) if plugin_target
 
-        refuse_plugin_location(@selected, @source, @options)
         prepare_checkout(action)
         return verify(targets_for(action)) if action == :verify
 

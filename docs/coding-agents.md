@@ -72,8 +72,13 @@ does not load Shaka twice:
   between `bin/install` and the plugin never double-fires startup reminders.
 - **Switching methods:** To move from the native plugin to `bin/install`, run
   `agy plugin disable shaka` (or `agy plugin uninstall shaka`). To move from
-  `bin/install` to the native plugin, remove the `~/.agents/skills/shaka` link
-  and drop the `~/.gemini/config/hooks.json` reminder with `--no-session-hook`.
+  `bin/install` to the native plugin on an Antigravity-only machine, first drop
+  the `~/.gemini/config/hooks.json` reminder with
+  `bin/install --agent antigravity --no-session-hook` while the checkout is
+  still linked, then remove the `~/.agents/skills/shaka` link and move aside or
+  remove the old `~/.local/share/shaka/source` checkout once active chats
+  finish. Codex also reads `~/.agents/skills/shaka`, so keep the shared
+  `bin/install` checkout instead if you still use Codex.
 
 Shaka has no Antigravity launcher, and Antigravity has no shipped Shaka
 control-tower skills or automatic chat-rename command yet; Shaka suggests a

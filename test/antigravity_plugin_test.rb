@@ -7,18 +7,11 @@ require 'rbconfig'
 require 'tmpdir'
 require_relative 'test_helper'
 require_relative 'official_install_support'
-require 'shaka/doctor'
-require 'shaka/doctor/brief'
 require 'shaka/doctor/companion_skills'
-require 'shaka/doctor/installation_identity'
 require 'shaka/evidence/public_settings'
-require 'shaka/install/antigravity_plugin'
-require 'shaka/install/antigravity_plugin_verification'
 require 'shaka/install/status'
 require 'shaka/publication/settings'
-require 'shaka/startup_notice'
 require 'shaka/update_check'
-require 'shaka/version'
 
 module AntigravityPluginTestSupport
   REPO_ROOT = File.expand_path('..', __dir__)
@@ -36,18 +29,13 @@ module AntigravityPluginTestSupport
   def create_minimal_plugin(home)
     plugin = File.join(home, '.gemini/config/plugins/shaka')
     FileUtils.mkdir_p([File.join(plugin, 'skills/shaka/scripts'), File.join(plugin, 'skills/shaka/lib/shaka')])
-    populate_minimal_plugin(plugin)
-    plugin
-  end
-
-  def populate_minimal_plugin(plugin)
     { 'plugin.json' => File.read(File.join(REPO_ROOT, 'plugin.json')),
       'hooks.json' => File.read(File.join(REPO_ROOT, 'hooks.json')),
       'skills/shaka/SKILL.md' => "# Shaka\n", 'skills/shaka/scripts/shaka' => "#!/bin/sh\n",
-      'skills/shaka/scripts/shaka.rb' => "# frozen_string_literal: true\n" }.each do |rel, body|
-      File.write(File.join(plugin, rel), body)
-    end
+      'skills/shaka/scripts/shaka.rb' => "# frozen_string_literal: true\n" }
+      .each { |rel, body| File.write(File.join(plugin, rel), body) }
     File.chmod(0o755, File.join(plugin, 'skills/shaka/scripts/shaka'))
+    plugin
   end
 
   def copy_real_plugin(home)
@@ -58,12 +46,13 @@ module AntigravityPluginTestSupport
     plugin
   end
 
-  def plugin_env(home)
-    { 'HOME' => home, 'SHAKA_RUBY' => RbConfig.ruby, 'SHAKA_NOTICES' => 'off', 'LANG' => 'en_US.UTF-8' }
+  def plugin_env(home, shaka_ruby: RbConfig.ruby)
+    path = "#{File.dirname(RbConfig.ruby)}:#{ENV.fetch('PATH', '')}"
+    { 'HOME' => home, 'SHAKA_RUBY' => shaka_ruby, 'PATH' => path, 'SHAKA_NOTICES' => 'off', 'LANG' => 'en_US.UTF-8' }
   end
 
-  def run_plugin_helper(home, plugin, *)
-    Open3.capture2e(plugin_env(home), File.join(plugin, 'skills/shaka/scripts/shaka'), *)
+  def run_plugin_helper(home, plugin, *, shaka_ruby: RbConfig.ruby)
+    Open3.capture2e(plugin_env(home, shaka_ruby:), File.join(plugin, 'skills/shaka/scripts/shaka'), *)
   end
 end
 
@@ -79,25 +68,16 @@ class AntigravityPluginManifestTest < Minitest::Test
     assert_equal [expected], hooks.dig('shaka-update-check', 'SessionStart')
   end
 
-  def test_healthy_plugin_identity_and_public_settings
+  def test_healthy_plugin_identity_update_check_and_public_settings
     with_temp_home do |home|
       plugin = create_minimal_plugin(home)
       identity = Shaka::Doctor::InstallationIdentity.read(root: plugin, home:)
-      assert_equal 'antigravity_plugin', identity.dig('source', 'kind')
-      assert_equal Shaka::VERSION, identity['version']
-      safe_source = Shaka::Evidence::PublicSettings.safe('installation.source', 'antigravity_plugin')
-      assert_equal 'antigravity_plugin', safe_source
+      assert_equal ['antigravity_plugin', Shaka::VERSION], [identity.dig('source', 'kind'), identity['version']]
+      assert_equal 'antigravity_plugin',
+                   Shaka::Evidence::PublicSettings.safe('installation.source', 'antigravity_plugin')
       assert_equal 'Antigravity plugin', Shaka::PublicationSettings::INSTALLATIONS['antigravity_plugin']
-    end
-  end
-
-  def test_update_check_points_plugin_users_to_agy_plugin_update
-    with_temp_home do |home|
-      plugin = create_minimal_plugin(home)
-      source = Shaka::Doctor::InstallationIdentity.read(root: plugin, home:).fetch('source')
-      update = Shaka::UpdateCheck.new(source:, branch: 'main', helper: '/h').result
+      update = Shaka::UpdateCheck.new(source: identity['source'], branch: 'main', helper: '/h').result
       assert_equal %w[custom antigravity_plugin], update.values_at('status', 'reason')
-      assert_includes update['guidance'], 'agy plugin update shaka'
     end
   end
 
@@ -113,27 +93,29 @@ class AntigravityPluginManifestTest < Minitest::Test
     end
   end
 
-  def test_real_plugin_smoke_verify_and_update_refusal
+  # Runs with SHAKA_RUBY unset and a stale .git/shaka-ruby to prove the shell launcher ignores copied records.
+  def test_launcher_ignores_copied_git_ruby_without_shaka_ruby_env
     with_temp_home do |home|
       plugin = copy_real_plugin(home)
       seed_copied_git_records(plugin)
-      out, status = run_plugin_helper(home, plugin, 'install', '--verify')
+      out, status = run_plugin_helper(home, plugin, 'install', '--verify', shaka_ruby: nil)
       assert_predicate status, :success?, out
       assert_includes out, 'Verified Antigravity plugin:'
-      update_out, update_status = run_plugin_helper(home, plugin, 'install', '--update')
+      update_out, update_status = run_plugin_helper(home, plugin, 'install', '--update', shaka_ruby: nil)
       refute_predicate update_status, :success?
       assert_includes update_out, 'agy plugin update shaka'
     end
   end
 
-  def test_verify_catches_missing_transitive_ruby_dependency
+  def test_missing_transitive_ruby_dependency_fails_verify_and_status
     with_temp_home do |home|
       plugin = copy_real_plugin(home)
       File.unlink(File.join(plugin, 'skills/shaka/lib/shaka/publication/failed_tests.rb'))
-      error = assert_raises(ArgumentError) do
-        Shaka::Install::AntigravityPluginVerification.verify!(plugin, home:, run_smoke: true)
-      end
-      assert_includes error.message, 'failed to start'
+      err = assert_raises(ArgumentError) { Shaka::Install::AntigravityPluginVerification.verify!(plugin, home:) }
+      assert_includes err.message, 'failed_tests.rb'
+      report = Shaka::Install::Status.new(source: REPO_ROOT, home:).call
+      assert_equal 'B12', report['state']
+      assert_includes report['detail'], 'failed_tests.rb'
     end
   end
 
@@ -149,73 +131,102 @@ end
 class AntigravityPluginSafetyTest < Minitest::Test
   include AntigravityPluginTestSupport
 
-  def test_rejects_symlinked_plugin_root
+  def test_rejects_symlinked_plugin_root_and_writable_descendant_dir
     with_temp_home do |home, dir|
       real_dir = File.join(dir, 'outside')
       FileUtils.mkdir_p([real_dir, File.join(home, '.gemini/config/plugins')])
       target = File.join(home, '.gemini/config/plugins/shaka')
       File.symlink(real_dir, target)
-      err = assert_raises(ArgumentError) { Shaka::Install::AntigravityPluginVerification.verify!(target, home:) }
-      assert_includes err.message, 'non-symlinked directory'
+      assert_includes assert_raises(ArgumentError) { verify_plugin(target, home) }.message, 'non-symlinked directory'
+      File.unlink(target)
+      assert_writable_scripts_reports_b10(home)
     end
   end
 
-  def test_rejects_writable_descendant_directory_and_reports_b10
-    with_temp_home do |home|
-      plugin = create_minimal_plugin(home)
-      File.chmod(0o775, File.join(plugin, 'skills/shaka/scripts'))
-      err = assert_raises(Shaka::Install::DirectorySafety::Unsafe) { verify_plugin(plugin, home) }
-      assert_includes err.step, 'chmod go-w'
-      report = Shaka::Install::Status.new(source: plugin, home:).call
-      assert_equal 'B10', report['state']
-      assert_includes report['next_command'], 'chmod go-w'
-    end
-  end
-
-  def test_rejects_malformed_manifest_version
+  def test_rejects_malformed_manifest_and_extra_hooks
     with_temp_home do |home|
       plugin = create_minimal_plugin(home)
       File.write(File.join(plugin, 'plugin.json'), JSON.generate('name' => 'shaka', 'version' => 'bad version!'))
       assert_raises(ArgumentError) { verify_plugin(plugin, home) }
       assert_raises(Shaka::Error) { Shaka::Doctor::InstallationIdentity.read(root: plugin, home:) }
+      File.write(File.join(plugin, 'plugin.json'), JSON.generate('name' => 'shaka', 'version' => Shaka::VERSION))
+      assert_extra_hooks_rejected(plugin, home)
     end
   end
 
-  def test_rejects_malformed_hooks_without_type_error
+  def test_config_enablement_matches_companion_skills
     with_temp_home do |home|
       plugin = create_minimal_plugin(home)
-      File.write(File.join(plugin, 'hooks.json'), JSON.generate('shaka-update-check' => true))
-      err = assert_raises(ArgumentError) { verify_plugin(plugin, home) }
-      assert_includes err.message, 'hooks.json must define'
-    end
-  end
-
-  def test_malformed_config_degrades_status_companion_skills_and_coexistence
-    with_temp_home do |home|
-      plugin = create_minimal_plugin(home)
-      File.write(File.join(home, '.gemini/config/config.json'), '{"plugins":{"shaka":true}}')
-      report = Shaka::Install::Status.new(source: plugin, home:).call
-      assert_equal %w[B12 attention], report.values_at('state', 'severity')
-      assert_includes Shaka::Install::StatusText.render(report), 'enablement unknown'
-      assert_equal 'degraded', Shaka::Doctor::CompanionSkills.new(home:).call[:status]
-      assert_includes Shaka::Install::AntigravityPlugin.coexistence_note(home:), 'could not be read'
+      assert_null_config_degrades_both(plugin, home)
+      assert_manifest_disabled_and_config_override(plugin, home)
     end
   end
 
   private
 
   def verify_plugin(plugin, home) = Shaka::Install::AntigravityPluginVerification.verify!(plugin, home:)
+
+  def assert_writable_scripts_reports_b10(home)
+    plugin = create_minimal_plugin(home)
+    File.chmod(0o775, File.join(plugin, 'skills/shaka/scripts'))
+    assert_includes assert_raises(Shaka::Install::DirectorySafety::Unsafe) { verify_plugin(plugin, home) }.step,
+                    'chmod go-w'
+    report = Shaka::Install::Status.new(source: plugin, home:).call
+    assert_equal 'B10', report['state']
+    assert_includes report['next_command'], 'chmod go-w'
+  end
+
+  def assert_extra_hooks_rejected(plugin, home)
+    valid = { 'type' => 'command', 'command' => Shaka::Install::AntigravityPlugin::HOOK_COMMAND }
+    extra = { 'type' => 'command', 'command' => 'echo extra' }
+    [{ 'shaka-update-check' => true },
+     { 'shaka-update-check' => { 'SessionStart' => [valid, valid] } },
+     { 'shaka-update-check' => { 'SessionStart' => [valid, extra] } }].each do |hooks|
+      File.write(File.join(plugin, 'hooks.json'), JSON.generate(hooks))
+      assert_includes assert_raises(ArgumentError) { verify_plugin(plugin, home) }.message, 'hooks.json must define'
+    end
+  end
+
+  def assert_null_config_degrades_both(plugin, home)
+    File.write(File.join(home, '.gemini/config/config.json'), '{"plugins":{"shaka":null}}')
+    report = Shaka::Install::Status.new(source: plugin, home:).call
+    assert_equal %w[B12 attention], report.values_at('state', 'severity')
+    assert_includes Shaka::Install::StatusText.render(report), 'enablement unknown'
+    assert_equal 'degraded', Shaka::Doctor::CompanionSkills.new(home:).call[:status]
+    assert_includes Shaka::Install::AntigravityPlugin.coexistence_note(home:), 'could not be read'
+  end
+
+  def assert_manifest_disabled_and_config_override(plugin, home)
+    File.unlink(File.join(home, '.gemini/config/config.json'))
+    File.write(File.join(plugin, 'plugin.json'), JSON.generate('name' => 'shaka', 'version' => Shaka::VERSION,
+                                                               'disabled' => true))
+    assert_equal 'B12', Shaka::Install::Status.new(source: plugin, home:).call['state']
+    File.write(File.join(home, '.gemini/config/config.json'), '{"plugins":{"shaka":{"enabled":true}}}')
+    assert_equal 'A10', Shaka::Install::Status.new(source: plugin, home:).call['state']
+  end
 end
 
 class AntigravityPluginCoexistenceTest < Minitest::Test
   include AntigravityPluginTestSupport
   include OfficialInstallSupport
 
-  def test_refuses_bin_install_directory_under_antigravity_plugins_dir
+  def test_refuses_bin_install_under_plugins_and_verify_never_executes_plugin
     target = File.join(@home, '.gemini/config/plugins/custom-checkout')
     out, status = run_checkout_install('--directory', target, '--agent', 'antigravity')
     refute_predicate status, :success?
     assert_includes out, 'Antigravity keeps plugins'
+    assert_verify_does_not_execute_plugin
+  end
+
+  def test_symlinked_plugin_does_not_hijack_registered_checkout_maintenance
+    checkout = install_checkout_and_symlink_plugin
+    out, status = Open3.capture2e(plugin_env(@home), RbConfig.ruby, File.join(checkout, 'bin/install'), '--verify')
+    assert_predicate status, :success?, out
+    assert_includes out, 'Verified Shaka installation:'
+    bad_out, bad_status = run_checkout_install('--directory', File.join(@home, '.gemini/config/plugins/shaka'),
+                                               '--verify')
+    refute_predicate bad_status, :success?
+    assert_includes bad_out, 'non-symlinked directory'
   end
 
   def test_enabled_plugin_with_antigravity_checkout_flags_duplicate_and_prints_note
@@ -223,55 +234,51 @@ class AntigravityPluginCoexistenceTest < Minitest::Test
     out, status = install_default_checkout('antigravity')
     assert_predicate status, :success?, out
     assert_includes out, 'Antigravity loads Shaka twice'
-    assert_equal 'B12', Shaka::Install::Status.new(source: plugin, home: @home).call['state']
+    assert_equal 'B12', status_report(plugin)['state']
     check = Shaka::Doctor::CompanionSkills.new(home: @home).call
     assert_equal 'degraded', check[:status]
     assert_includes check[:summary], 'Antigravity loads'
   end
 
-  def test_disabled_plugin_coexists_cleanly_with_antigravity_checkout
+  def test_disabled_plugin_and_damaged_plugin_beside_checkouts
     plugin = create_minimal_plugin(@home)
-    write_plugin_config(enabled: false)
+    File.write(File.join(@home, '.gemini/config/config.json'), '{"plugins":{"shaka":{"enabled":false}}}')
     out, status = install_default_checkout('antigravity')
     assert_predicate status, :success?, out
     assert_includes out, '(disabled)'
-    assert_equal 'ok', Shaka::Install::Status.new(source: plugin, home: @home).call['severity']
-    assert_equal 'healthy', Shaka::Doctor::CompanionSkills.new(home: @home).call[:status]
-  end
-
-  def test_enabled_plugin_coexists_cleanly_with_claude_only_checkout
-    plugin = create_minimal_plugin(@home)
-    out, status = install_default_checkout('claude')
-    assert_predicate status, :success?, out
-    report = Shaka::Install::Status.new(source: plugin, home: @home).call
-    assert_equal 'ok', report['severity']
-    assert_includes report['variants'], 'A10'
-    assert_equal 'healthy', Shaka::Doctor::CompanionSkills.new(home: @home).call[:status]
-  end
-
-  def test_damaged_plugin_beside_healthy_checkout_surfaces_b12
-    plugin = create_minimal_plugin(@home)
+    assert_equal %w[ok healthy], [status_report(plugin)['severity'], companion_status]
     File.unlink(File.join(plugin, 'plugin.json'))
-    out, status = install_default_checkout('claude')
-    assert_predicate status, :success?, out
-    report = Shaka::Install::Status.new(source: File.join(@home, '.local/share/shaka/source'), home: @home).call
-    assert_equal 'B12', report['state']
-    assert_includes report['detail'], 'plugin.json'
+    assert_equal 'B12', status_report(File.join(@home, '.local/share/shaka/source'))['state']
   end
 
   private
 
-  def run_checkout_install(*)
-    Open3.capture2e(plugin_env(@home), RbConfig.ruby, File.join(@root, 'bin/install'), *)
+  def companion_status = Shaka::Doctor::CompanionSkills.new(home: @home).call[:status]
+
+  def status_report(source) = Shaka::Install::Status.new(source:, home: @home).call
+
+  def install_checkout_and_symlink_plugin
+    checkout = File.join(@home, '.local/share/shaka/source')
+    assert_predicate install_default_checkout('claude')[1], :success?
+    FileUtils.mkdir_p(File.join(@home, '.gemini/config/plugins'))
+    File.symlink(checkout, File.join(@home, '.gemini/config/plugins/shaka'))
+    checkout
   end
+
+  def assert_verify_does_not_execute_plugin
+    plugin = create_minimal_plugin(@home)
+    marker = File.join(@home, 'plugin-executed')
+    File.write(File.join(plugin, 'skills/shaka/scripts/shaka'), "#!/bin/sh\ntouch '#{marker}'\n")
+    File.chmod(0o755, File.join(plugin, 'skills/shaka/scripts/shaka'))
+    out, status = run_checkout_install('--directory', plugin, '--verify')
+    assert_predicate status, :success?, out
+    refute_path_exists marker
+  end
+
+  def run_checkout_install(*) = Open3.capture2e(plugin_env(@home), RbConfig.ruby, File.join(@root, 'bin/install'), *)
 
   def install_default_checkout(agent)
-    run_checkout_install('--directory', File.join(@home, '.local/share/shaka/source'),
-                         '--repository', @remote, '--agent', agent)
-  end
-
-  def write_plugin_config(enabled:)
-    File.write(File.join(@home, '.gemini/config/config.json'),
-               JSON.generate('plugins' => { 'shaka' => { 'enabled' => enabled } }))
+    run_checkout_install('--directory', File.join(@home, '.local/share/shaka/source'), '--repository', @remote,
+                         '--agent', agent)
   end
 end

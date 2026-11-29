@@ -46,7 +46,7 @@ module Shaka
 
       def run_antigravity_plugin(action, target)
         if action == :verify
-          manifest = AntigravityPluginVerification.verify!(target, run_smoke: true)
+          manifest = AntigravityPluginVerification.verify!(target)
           puts "Verified Antigravity plugin: #{target} (#{manifest['version']})"
           return
         end
@@ -63,6 +63,7 @@ module Shaka
       end
 
       def prepare_checkout(action)
+        refuse_plugin_location(@selected, @source, @options)
         refuse_unregistered(action)
         @checkout.prepare(action)
         @checkout.check_development_use(action)

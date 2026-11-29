@@ -6,6 +6,58 @@ require_relative 'settings_location'
 
 module Shaka
   module Install
+    # Parses ~/.gemini/config/config.json and manifest enablement for the native Antigravity plugin.
+    module AntigravityPluginConfig
+      module_function
+
+      def state(home:, manifest: nil)
+        override = config_override(home:)
+        return { 'enabled' => override, 'error' => nil } unless override.nil?
+
+        manifest ||= safe_manifest(AntigravityPlugin.path(home:))
+        { 'enabled' => !(manifest && manifest['disabled'] == true), 'error' => nil }
+      rescue JSON::ParserError, SystemCallError, ArgumentError => e
+        msg = e.message.lines.first.to_s.strip
+        { 'enabled' => nil, 'error' => "Antigravity plugin config could not be read: #{msg}" }
+      end
+
+      def config_override(home:)
+        file = AntigravityPlugin.config_path(home:)
+        return nil unless File.exist?(file) || File.symlink?(file)
+
+        parse_config(JSON.parse(File.read(file, encoding: 'UTF-8')))
+      end
+
+      def parse_config(data)
+        raise ArgumentError, 'config.json must be a JSON object' unless data.is_a?(Hash)
+
+        plugins = data['plugins']
+        return nil if plugins.nil?
+        raise ArgumentError, 'config.json plugins must be a JSON object' unless plugins.is_a?(Hash)
+
+        parse_plugin_entry(plugins[AntigravityPlugin::NAME]) if plugins.key?(AntigravityPlugin::NAME)
+      end
+
+      def parse_plugin_entry(entry)
+        name = AntigravityPlugin::NAME
+        raise ArgumentError, "config.json plugins.#{name} must be a JSON object" unless entry.is_a?(Hash)
+        return nil unless entry.key?('enabled')
+
+        enabled = entry['enabled']
+        return enabled if [true, false].include?(enabled)
+
+        raise ArgumentError, "config.json plugins.#{name}.enabled must be boolean"
+      end
+
+      def safe_manifest(root)
+        AntigravityPlugin.read_manifest(root)
+      rescue ArgumentError, SystemCallError
+        nil
+      end
+
+      private_class_method :config_override, :parse_config, :parse_plugin_entry, :safe_manifest
+    end
+
     # Identifies and inspects a native Antigravity plugin installation under ~/.gemini/config/plugins/shaka.
     module AntigravityPlugin
       NAME = 'shaka'
@@ -24,6 +76,7 @@ module Shaka
       def plugins_dir(home: Dir.home) = File.join(home, PLUGINS_RELATIVE)
       def path(home: Dir.home) = File.join(home, RELATIVE)
       def config_path(home: Dir.home) = File.join(home, CONFIG_RELATIVE)
+      def config_state(home: Dir.home, manifest: nil) = AntigravityPluginConfig.state(home:, manifest:)
 
       def inside_plugins_dir?(candidate, home: Dir.home)
         target = plugins_dir(home:)
@@ -32,14 +85,15 @@ module Shaka
         end
       end
 
+      # Compares only against the unlinked canonical plugin path so a symlink at plugins/shaka pointing
+      # to a real checkout cannot hijack that checkout's maintenance commands.
       def canonical_path?(candidate, home: Dir.home)
-        target = path(home:)
-        [File.expand_path(candidate), SettingsLocation.resolved(candidate)]
-          .intersect?([target, SettingsLocation.resolved(target)])
+        resolved = File.join(SettingsLocation.resolved(plugins_dir(home:)), NAME)
+        [File.expand_path(path(home:)), resolved].include?(File.expand_path(candidate))
       end
 
       def unlinked_chain?(home: Dir.home)
-        CHAIN.all? { |relative| directory_without_symlink?(File.join(home, relative)) }
+        CHAIN.all? { |rel| !File.symlink?(p = File.join(home, rel)) && File.directory?(p) }
       end
 
       def canonical_root?(root, home: Dir.home)
@@ -48,10 +102,7 @@ module Shaka
         false
       end
 
-      def present?(home: Dir.home)
-        target = path(home:)
-        File.exist?(target) || File.symlink?(target)
-      end
+      def present?(home: Dir.home) = File.exist?(p = path(home:)) || File.symlink?(p)
 
       def read_manifest(root)
         manifest_path = File.join(root, 'plugin.json')
@@ -60,7 +111,7 @@ module Shaka
 
         parse_manifest(File.read(manifest_path, encoding: 'UTF-8'))
       rescue JSON::ParserError => e
-        raise ArgumentError, "plugin.json is not valid JSON: #{first_line(e.message)}"
+        raise ArgumentError, "plugin.json is not valid JSON: #{e.message.lines.first.to_s.strip}"
       end
 
       def parse_manifest(text)
@@ -70,39 +121,10 @@ module Shaka
         unless data['version'].is_a?(String) && data['version'].match?(VERSION_PATTERN)
           raise ArgumentError, 'plugin.json version is missing or invalid'
         end
+        raise ArgumentError, 'plugin.json disabled must be boolean' if
+          data.key?('disabled') && ![true, false].include?(data['disabled'])
 
         data
-      end
-
-      def config_state(home: Dir.home)
-        file = config_path(home:)
-        return { 'enabled' => true, 'error' => nil } unless File.exist?(file) || File.symlink?(file)
-
-        parse_config(JSON.parse(File.read(file, encoding: 'UTF-8')))
-      rescue JSON::ParserError, SystemCallError, ArgumentError => e
-        { 'enabled' => nil, 'error' => "Antigravity plugin config could not be read: #{first_line(e.message)}" }
-      end
-
-      def parse_config(data)
-        raise ArgumentError, 'config.json must be a JSON object' unless data.is_a?(Hash)
-
-        plugins = data['plugins']
-        return { 'enabled' => true, 'error' => nil } if plugins.nil?
-        raise ArgumentError, 'config.json plugins must be a JSON object' unless plugins.is_a?(Hash)
-
-        parse_plugin_entry(plugins[NAME])
-      end
-
-      def parse_plugin_entry(entry)
-        return { 'enabled' => true, 'error' => nil } if entry.nil?
-        raise ArgumentError, "config.json plugins.#{NAME} must be a JSON object" unless entry.is_a?(Hash)
-
-        enabled = entry.key?('enabled') ? entry['enabled'] : true
-        unless [true, false].include?(enabled)
-          raise ArgumentError, "config.json plugins.#{NAME}.enabled must be boolean"
-        end
-
-        { 'enabled' => enabled, 'error' => nil }
       end
 
       def coexistence_note(home: Dir.home)
@@ -126,11 +148,7 @@ module Shaka
           "(#{error}). Fix ~/#{CONFIG_RELATIVE} or run `agy plugin disable shaka`."
       end
 
-      def directory_without_symlink?(target) = !File.symlink?(target) && File.directory?(target)
-      def first_line(text) = text.to_s.lines.first.to_s.strip
-
-      private_class_method :parse_manifest, :parse_config, :parse_plugin_entry, :enabled_coexistence,
-                           :unknown_coexistence, :directory_without_symlink?, :first_line
+      private_class_method :parse_manifest, :enabled_coexistence, :unknown_coexistence
     end
   end
 end
