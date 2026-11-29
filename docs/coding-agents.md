@@ -64,13 +64,14 @@ suggests a title so you can rename the chat yourself.
 The Antigravity desktop app and the `agy` CLI differ in what Shaka can use:
 
 - **Antigravity desktop app:** Exposes `ANTIGRAVITY_CONVERSATION_ID`, so Shaka
-  records a local `conversation://<id>` chat locator in
+  can record a valid local `conversation://<id>` chat locator in
   **WIP Details → Chat link** and as a copyable block at the top of the Shaka
-  details fold (see [WIP settings](settings.md#wipinclude_checkout_path)). It
-  also provides a built-in `browser` subagent for interactive UI verification
-  and screenshots. Background terminal command exit wakes have been observed
-  while a desktop chat stays open, but live comment-triggered wake after an Ask
-  handoff is not yet verified.
+  details fold unless you withhold it (see
+  [WIP settings](settings.md#wipinclude_checkout_path)). It also provides a
+  built-in `browser` subagent for interactive UI verification and screenshots.
+  Background terminal command exit wakes have been observed while a desktop chat
+  stays open, but live comment-triggered wake after an Ask handoff is not yet
+  verified.
 - **`agy` CLI:** Runs interactive terminal sessions or non-interactive print
   mode (`agy -p`). Shaka uses print mode for its `google` / `gemini` local
   reviewer adapter when configured in [reviewer settings](settings.md#reviewlocal_review_agents);
