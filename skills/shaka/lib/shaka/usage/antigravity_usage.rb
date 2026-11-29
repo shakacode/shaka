@@ -187,7 +187,7 @@ module Shaka
     def load_sources(file, turns, all_turns)
       printed = print_result(file)
       if printed
-        @source_kind = :print
+        @source_kind = printed.last ? :print : :unavailable
         return [printed]
       end
 

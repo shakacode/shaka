@@ -461,11 +461,10 @@ class AntigravityPrintUsageTest < Minitest::Test
 
   def test_print_json_error_or_missing_conversation_id_is_unreadable
     Dir.mktmpdir do |dir|
-      [{ conversation_id: CONVERSATION, status: 'ERROR', error: 'boom', shaka_usage_scope: 'independent_call',
-         usage: { input_tokens: 10 } },
-       { conversation_id: '', status: 'SUCCESS', shaka_usage_scope: 'independent_call',
-         usage: { input_tokens: 10 } }].each_with_index do |payload, index|
-        output = explicit(write_print_json(dir, "bad-#{index}.json", payload), '--all-turns')
+      [{ status: 'ERROR', error: 'boom' }, { conversation_id: '' }].each_with_index do |override, index|
+        file = write_print_json(dir, "bad-#{index}.json", print_payload.merge(override))
+        assert_includes explicit(file), 'Scope: unavailable Antigravity source.'
+        output = explicit(file, '--all-turns')
         assert_includes output, 'Responses: UNKNOWN'
         assert_includes output, 'Unreadable or unidentifiable records'
       end
