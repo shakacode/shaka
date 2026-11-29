@@ -138,14 +138,14 @@ module Shaka
       # Only a missing file means no plugins; a file this account cannot reach is reported.
       def json(relative) = read_json(File.join(@home, relative))
 
-      def read_json(path, reject_dangling: false)
+      def read_json(path, optional: true, reject_dangling: false)
         File.open(path, READ_FLAGS) do |io|
           raise TypeError, "#{shown(path)} is not a regular file" unless io.stat.file?
 
           JSON.parse(io.read)
         end
       rescue Errno::ENOENT
-        raise if reject_dangling && File.symlink?(path)
+        raise if !optional || (reject_dangling && File.symlink?(path))
 
         {}
       rescue JSON::ParserError

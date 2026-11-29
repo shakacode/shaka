@@ -47,13 +47,21 @@ module Shaka
         return unless plugin_directory?(plugin_dir)
 
         name = File.basename(plugin_dir)
-        manifest_path = File.join(plugin_dir, 'plugin.json')
-        return unless path_present?(manifest_path) && antigravity_plugin_enabled?(manifest_path, name, config)
+        manifest = read_antigravity_manifest(File.join(plugin_dir, 'plugin.json'))
+        return unless manifest && antigravity_plugin_enabled?(manifest, name, config)
 
         skills_dir = File.join(plugin_dir, 'skills')
         [name, skills_dir] if skill_folder_present?(skills_dir)
       rescue JSON::ParserError, SystemCallError, TypeError, NoMethodError => e
         @unread << "#{name} plugin skills not read: #{first_line(e.message)}"
+        nil
+      end
+
+      def read_antigravity_manifest(path)
+        object(read_json(path, optional: false), shown(path))
+      rescue Errno::ENOENT
+        raise if File.symlink?(path)
+
         nil
       end
 
@@ -67,9 +75,8 @@ module Shaka
         false
       end
 
-      def antigravity_plugin_enabled?(manifest_path, name, config)
+      def antigravity_plugin_enabled?(manifest, name, config)
         override = antigravity_config_enabled(name, config)
-        manifest = object(read_json(manifest_path, reject_dangling: true), shown(manifest_path))
         disabled = manifest.key?('disabled') ? boolean(manifest['disabled'], 'disabled') : false
         override.nil? ? !disabled : override
       end
@@ -83,9 +90,14 @@ module Shaka
 
       def skill_folder_present?(path)
         stat = File.lstat(path)
-        stat.symlink? || stat.directory?
-      rescue Errno::ENOENT, Errno::ENOTDIR
+        return true if stat.directory?
+        return false unless stat.symlink?
+        return true if File.stat(path).directory?
+
+        @unread << "#{shown(path)} not read: not a directory"
         false
+      rescue Errno::ENOENT, Errno::ENOTDIR, Errno::ELOOP
+        !stat.nil?
       end
 
       def boolean(value, label)
