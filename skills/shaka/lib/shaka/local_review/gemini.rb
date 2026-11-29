@@ -11,7 +11,7 @@ module Shaka
   module LocalReviewGemini
     DENY_PERMISSIONS = %w[command(*) write_file(*) mcp(*) call_mcp_tool(*) web_fetch(*) browser(*)].freeze
     ALLOW_EXPORT_TOOLS = %w[read_file view_file grep_search find_by_name list_dir].freeze
-    USAGE_FIELDS = %w[conversation_id status duration_seconds num_turns usage model effort timestamp].freeze
+    USAGE_FIELDS = %w[conversation_id status duration_seconds num_turns usage effort timestamp].freeze
 
     private
 
@@ -64,8 +64,7 @@ module Shaka
 
     def capture_gemini_usage(result)
       meta = gemini_transcript_metadata(result['conversation_id'])
-      single_model = gemini_single_model(result, meta)
-      observed = single_model || gemini_shared_models(meta)
+      single_model, observed = gemini_model_attribution(result, meta)
       @options[:observed_model] = observed if observed
       return unless @options.fetch(:capture_usage, true)
 
@@ -79,20 +78,13 @@ module Shaka
       scoped
     end
 
-    def gemini_single_model(result, meta)
-      direct = AntigravityTranscript.model(result)
-      return direct if direct
-      return if meta[:incomplete]
+    def gemini_model_attribution(result, meta)
+      return [nil, nil] if meta[:incomplete]
 
-      models = Array(meta[:models])
-      models.first if models.one?
-    end
+      models = ([AntigravityTranscript.model(result)] + Array(meta[:models])).compact.uniq.sort
+      return [models.first, models.first] if models.one?
 
-    def gemini_shared_models(meta)
-      return if meta[:incomplete]
-
-      models = Array(meta[:models])
-      "shared: #{models.join(', ')}" if models.size > 1
+      [nil, models.size > 1 ? "shared: #{models.join(', ')}" : nil]
     end
 
     # `agy --output-format json` omits the routed model ID; read only safe metadata from its transcript.

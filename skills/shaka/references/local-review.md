@@ -271,7 +271,7 @@ shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer google/gemini
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
-The helper runs `agy --input-format text --output-format json --sandbox --disable-slash-commands --settings JSON` from its neutral directory, adding `--model MODEL` and `--effort LEVEL` when set, denying command, write, MCP, web, and browser permissions while allowing read-only file lookup on the temporary commit export.
+The helper runs `agy --input-format text --output-format json --sandbox --disable-slash-commands --settings JSON` from its neutral directory (`local_review/gemini.rb` sets the permission and commit-export flags) and saves a scoped usage artifact for [Antigravity usage](usage-reporting.md#what-the-antigravity-reader-includes).
 
 The Codex flags were exercised on local reviews rather than read off `--help`; the model and effort flags were confirmed in Codex session logs. The
 Claude and Grok flags come from each CLI's `--help`. The helper's neutral directory prevents

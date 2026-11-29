@@ -206,11 +206,7 @@ class LocalReviewGeminiTest < Minitest::Test
     with_gemini_repo do |repo|
       Dir.mktmpdir('shaka-gemini-home-') do |home|
         write_cli_transcript(home, models: %w[gemini-4-argon-medium gemini-4-neon-medium])
-        result = run_ok_review(repo, env: { 'HOME' => home })
-        assert_equal 'shared: gemini-4-argon-medium, gemini-4-neon-medium', result.fetch('model')
-        assert_equal 'UNKNOWN', result.dig('usage_record', 'columns', 0, 'usd')
-      ensure
-        cleanup_artifacts(result)
+        [{}, { model: 'gemini-4-argon-medium' }].each { |agy| assert_shared_unpriced(repo, home, agy) }
       end
     end
   end
@@ -243,6 +239,14 @@ class LocalReviewGeminiTest < Minitest::Test
     agy = { model: 'gemini-4-argon', timestamp: '2026-11-28T12:00:00Z' }
     result = run_ok_review(repo, env: { 'HOME' => home }, agy:)
     assert_direct_model_result(result)
+  ensure
+    cleanup_artifacts(result)
+  end
+
+  def assert_shared_unpriced(repo, home, agy)
+    result = run_ok_review(repo, env: { 'HOME' => home }, agy:)
+    assert_equal 'shared: gemini-4-argon-medium, gemini-4-neon-medium', result.fetch('model')
+    assert_equal 'UNKNOWN', result.dig('usage_record', 'columns', 0, 'usd')
   ensure
     cleanup_artifacts(result)
   end
