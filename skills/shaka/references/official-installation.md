@@ -155,7 +155,10 @@ absolute path to Ruby 3.4 or later.
   `--repository URL` when the destination origin differs from the previous
   installation's recorded URL). Prefer the currently registered installer's
   `bin/install` when that checkout accepts `--release`; otherwise (typical pilot
-  cutover) run `DIR/bin/install` after the outside cleanliness check above.
+  cutover) run `DIR/bin/install` after the outside cleanliness check above. When
+  switching after a repository settings migration or cutover, finish with the
+  active-installation recovery check in
+  [Coordinate incompatible settings changes](migration.md#coordinate-incompatible-settings-changes).
 
 The installer selects `refs/tags/vVERSION`, checks the declared version, and records
 its commit in a detached checkout. `--branch` and `--release` are mutually exclusive.
