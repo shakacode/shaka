@@ -134,13 +134,14 @@ module Shaka
     class StateStore
       SUBDIR = File.join('shaka', 'antigravity-titles')
       WINDOWS = RUBY_PLATFORM.match?(/mswin|mingw/)
+      OS_SYMLINKS = %w[/var /tmp /etc].freeze
 
       def self.from_env(environment)
         xdg = valid_absolute_path(environment['XDG_STATE_HOME'])
-        return new(xdg) if xdg
+        return new(xdg, check_ancestors: true) if xdg
 
         home = valid_absolute_path(environment['HOME'])
-        home ? new(File.join(home, '.local', 'state')) : nil
+        home ? new(File.join(home, '.local', 'state'), check_ancestors: false) : nil
       end
 
       def self.valid_absolute_path(value)
@@ -150,7 +151,9 @@ module Shaka
         path
       end
 
-      def initialize(root)
+      def initialize(root, check_ancestors: false)
+        @root = root
+        @check_ancestors = check_ancestors
         @directory = File.join(root, SUBDIR)
         @checked = [root, File.dirname(@directory), @directory].freeze
       end
@@ -183,11 +186,18 @@ module Shaka
       end
 
       def directory_ready?
-        return trusted_directory? if File.exist?(@directory)
+        FileUtils.mkdir_p(@root)
+        return false unless File.directory?(@root) && !symlink_in_chain?(@directory)
 
-        FileUtils.mkdir_p(@directory)
-        File.chmod(0o700, @directory) unless WINDOWS
-        trusted_directory?
+        [File.dirname(@directory), @directory].all? { |entry| ensure_private_dir?(entry) }
+      end
+
+      def ensure_private_dir?(entry)
+        return trusted_dir_entry?(entry) if File.exist?(entry)
+
+        Dir.mkdir(entry, 0o700)
+        File.chmod(0o700, entry) unless WINDOWS
+        trusted_dir_entry?(entry)
       end
 
       def trusted_directory?
@@ -215,9 +225,21 @@ module Shaka
       end
 
       def symlink_in_chain?(path)
+        return true if @check_ancestors && symlinked_ancestor?(@root)
+
         (@checked + [path]).any? { |entry| File.symlink?(entry) }
       rescue SystemCallError
         true
+      end
+
+      def symlinked_ancestor?(path)
+        current = File.dirname(path)
+        until current == File.dirname(current)
+          return true if !OS_SYMLINKS.include?(current) && File.symlink?(current)
+
+          current = File.dirname(current)
+        end
+        false
       end
 
       def valid_saved_title?(text)

@@ -151,6 +151,14 @@ module AntigravityChatNameTestSupport
     File.binwrite(path, content)
     path
   end
+
+  def assert_rename_succeeds(env, title)
+    assert_equal [0, { 'status' => 'renamed', 'title' => title }], run_with_title_file(env, title)
+  end
+
+  def assert_preserved(env, title, expected)
+    assert_equal [0, { 'status' => 'preserved', 'title' => expected }], run_with_title_file(env, title)
+  end
 end
 
 class AntigravityChatNameTest < Minitest::Test
@@ -445,8 +453,7 @@ class AntigravityChatNameStateTest < Minitest::Test
 
   def test_automatic_state_persists_across_turns_and_preserves_later_user_edits
     with_server do |server, env|
-      assert_rename_succeeds(env, 'SHAKA #1392 · Initial')
-      assert_rename_succeeds(env, 'SHAKA PR #1405 · Updated')
+      assert_persists_under_group_umask(env)
       before = server.requests.length
       assert_rename_succeeds(env, 'SHAKA PR #1405 · Updated')
       assert_equal before + 1, server.requests.length
@@ -495,14 +502,6 @@ class AntigravityChatNameStateTest < Minitest::Test
 
   private
 
-  def assert_rename_succeeds(env, title)
-    assert_equal [0, { 'status' => 'renamed', 'title' => title }], run_with_title_file(env, title)
-  end
-
-  def assert_preserved(env, title, expected)
-    assert_equal [0, { 'status' => 'preserved', 'title' => expected }], run_with_title_file(env, title)
-  end
-
   def assert_bodyless_mismatch_leaves_no_state
     with_server(readback_title: 'Other title') do |server, env|
       server.empty_update_body = true
@@ -520,16 +519,24 @@ class AntigravityChatNameStateTest < Minitest::Test
     end
   end
 
+  def assert_persists_under_group_umask(env)
+    prior = File.umask(0o002)
+    assert_rename_succeeds(env, 'SHAKA #1392 · Initial')
+    assert_rename_succeeds(env, 'SHAKA PR #1405 · Updated')
+  ensure
+    File.umask(prior) if prior
+  end
+
   def assert_world_writable_state_dir_refused
     return if Shaka::AntigravityChatName::StateStore::WINDOWS
 
     with_server do |_server, env|
-      dir = File.join(env['XDG_STATE_HOME'], 'shaka', 'antigravity-titles')
-      FileUtils.mkdir_p(dir)
-      File.chmod(0o777, dir)
+      parent = File.join(env['XDG_STATE_HOME'], 'shaka')
+      FileUtils.mkdir_p(parent)
+      File.chmod(0o777, parent)
       assert_equal [0, { 'status' => 'renamed', 'title' => 'SHAKA #1392 · Public dir', 'state' => 'unsaved' }],
                    run_with_title_file(env, 'SHAKA #1392 · Public dir')
-      assert_empty Dir.children(dir)
+      refute_path_exists File.join(parent, 'antigravity-titles')
     end
   end
 
@@ -545,11 +552,11 @@ class AntigravityChatNameStateTest < Minitest::Test
 
   def assert_symlinked_state_root_refused
     with_server(annotations: { 'title' => 'User title' }) do |_server, env|
-      dir = File.join(env['XDG_STATE_HOME'], 'real', 'shaka', 'antigravity-titles')
+      dir = File.join(env['XDG_STATE_HOME'], 'real', 'state', 'shaka', 'antigravity-titles')
       FileUtils.mkdir_p(dir)
       File.write(File.join(dir, "#{Digest::SHA256.hexdigest('conv-1392')}.txt"), "User title\n")
       File.symlink(File.join(env['XDG_STATE_HOME'], 'real'), link = File.join(env['XDG_STATE_HOME'], 'link'))
-      assert_preserved(env.merge('XDG_STATE_HOME' => link), 'SHAKA #1392 · Blocked', 'User title')
+      assert_preserved(env.merge('XDG_STATE_HOME' => File.join(link, 'state')), 'SHAKA #1392 · Blocked', 'User title')
     end
   end
 end
