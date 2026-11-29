@@ -758,7 +758,7 @@ phases:
         Its thread field, published as Chat link, carries the host's link back to this session whatever
         `wip.include_checkout_path` says. Inspect other supplied prose for private
         content. The chat link follows the guide's rule for the host: Codex builds it from
-        `CODEX_THREAD_ID`, Antigravity from `ANTIGRAVITY_CONVERSATION_ID`, Claude Code asks the host for this session's metadata and publishes
+        `CODEX_THREAD_ID`, Claude Code asks the host for this session's metadata and publishes
         the `link` it returns, and any host the guide does not cover, or that reports no link,
         uses `UNKNOWN`.
       - Description provenance has exactly eight flat keys: `task_source`, `initial_prompt`,

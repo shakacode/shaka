@@ -120,7 +120,7 @@ state “waiting for GitHub merge” and the expected SHA. A failed merge also r
 The renderer and `handoff` check that Owner is `UNKNOWN` or contains three nonempty
 components separated by `·`. `description` also reads the calling session before it
 renders the note. It compares the machine alias, the coding host, and a Codex thread
-id with the supplied Owner and Chat link. `UNKNOWN` is refused when that value was
+id or Antigravity conversation id with the supplied Owner and Chat link. `UNKNOWN` is refused when that value was
 available and the content did not mark it withheld. While the owner tag matches the
 previous note's, a field that note published cannot become `UNKNOWN` unless withheld;
 a new tag starts a takeover without that carry-over. Unavailable,
@@ -169,10 +169,10 @@ denies approval to share, leave that denial in place and do not retry it. Publis
 the local locator, or `UNKNOWN` with `wip_disclosure.thread` set to `withheld` when
 the user wants the locator off the PR.
 
-For Codex, require a UUID in `CODEX_THREAD_ID` and use `codex://threads/<thread-id>`.
-For Antigravity, require a UUID in `ANTIGRAVITY_CONVERSATION_ID` and use `conversation://<id>`.
+For Codex, require a lowercase UUID in `CODEX_THREAD_ID` and use `codex://threads/<thread-id>`.
+For Antigravity, require a lowercase UUID in `ANTIGRAVITY_CONVERSATION_ID` and use `conversation://<id>`.
 `description` reads either id in the calling session. A missing id is unavailable. A
-value that is not a UUID is invalid, so Chat link stays `UNKNOWN` and the diagnostic
+value that is not a lowercase UUID is invalid, so Chat link stays `UNKNOWN` and the diagnostic
 omits the raw id. For Claude Code, require `CLAUDE_CODE_HOST_SESSION_ID`, ask the
 host for that session's metadata, and copy its `link` verbatim. The host session ID
 differs from `CLAUDE_CODE_SESSION_ID`, which identifies the usage transcript. Terminal
