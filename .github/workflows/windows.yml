@@ -91,7 +91,9 @@ jobs:
       - name: Shaka helper starts from PowerShell
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' }}
         shell: pwsh
-        run: ruby --disable-gems --disable-rubyopt "$PWD\skills\shaka\scripts\shaka.rb" workflow > $null
+        run: |
+          $ruby = (Get-Command ruby.exe -CommandType Application).Source
+          & $ruby --disable-gems --disable-rubyopt "$PWD\skills\shaka\scripts\shaka.rb" workflow > $null
 
       # Each test file runs on its own. A file still running after 90s is
       # killed and printed as a WINDOWS suite gap. On current main, test_helper

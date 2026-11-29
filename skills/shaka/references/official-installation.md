@@ -108,16 +108,17 @@ without checking for newer releases.
 
 ### Run the helper on Windows
 
-In PowerShell or cmd, use Ruby 3.4 or newer to run the installed helper by its
-absolute path. For example, with `ruby` on PATH:
+Use absolute paths to the trusted helper and the Ruby that installed Shaka.
+An official installation records the Ruby executable in `.git/shaka-ruby`.
+Replace both example paths in this PowerShell command.
 
-```text
-ruby --disable-gems --disable-rubyopt "C:\path\to\shaka\skills\shaka\scripts\shaka.rb" workflow
+```powershell
+& "C:\path\to\ruby.exe" --disable-gems --disable-rubyopt "C:\path\to\shaka\skills\shaka\scripts\shaka.rb" workflow
 ```
 
-Replace the example path with the path in the trusted installation. Use this
-form wherever a procedure calls `scripts/shaka`, keeping the subcommand and
-its arguments.
+In cmd, omit the leading `&`. When a procedure calls `scripts/shaka`, keep its
+subcommand and arguments. If the recorded Ruby is unavailable, restore it or
+rerun the installer with a trusted Ruby 3.4 or newer.
 
 ### Maintain a branch installation
 
