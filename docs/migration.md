@@ -66,28 +66,9 @@ Name any other projects you want checked. Your agent uses the target release in 
 separate checkout to check the settings and confirm the command wrapper files are
 executable. The preview leaves wrapper execution to your normal task checks. If
 an individual setup fails, keep the current installation while you review the
-reported errors. When every project passes, follow
-[Update affected installations](#update-affected-installations) below.
-
-<details>
-<summary>Ask your agent to run the checks</summary>
-
-```text
-Prepare a branchless detached checkout of Shaka 1.0.0 and check this project's settings using the release and migration procedures in the official Shaka 1.0.0 tag. Keep my current installation
-```
-
-Your agent prepares the checkout, records its commit, and runs the check that
-matches the settings in use:
-
-- Team settings: checks the project's committed settings at its default-branch
-  commit in a clean checkout.
-- Individual settings: checks your local copy of the settings.
-
-For either setup, your agent reports any errors or warnings for your decision
-before a switch (a check with warnings passes only if you explicitly accept
-them).
-
-</details>
+reported errors. When every project passes, switch via
+[keep a tested release](manual-installation.md#keep-a-tested-release) (or update
+your branch or fork as usual).
 
 ## Move shared pilot settings to 1.0
 
@@ -103,28 +84,7 @@ Preview a migration of this repository's shared pilot settings using the migrati
   [pilot changelog](https://github.com/shakacode/shaka/blob/b11f2f7d0d0cf3c7dd9ca78760a7a8c1eac708cb/CHANGELOG.md#removed).
   The preview identifies work you need to do before applying the conversion.
 
-Review the settings PR and its checks. Ask your agent whether any installation
-still in use would reject the merged contract (renamed keys, dropped
-command-path mappings, or other validation failures). When the answer is yes or
-unknown, ask it to finish running affected tasks and hold new ones before
-merging, then follow
-[Update affected installations](#update-affected-installations) once the merged
-commit passes.
-
-## Update affected installations
-
-Once every project passes, update each affected installation according to its
-source:
-
-- **Moving to an official published release (from a pilot branch or an earlier
-  pinned release):** switch with the tested-release switch prompt under
-  [keep a tested release](manual-installation.md#keep-a-tested-release).
-- **Official branch installations staying on a branch:** follow
-  [Update a branch installation](#update-a-branch-installation).
-- **Fork installations:** update from your fork via
-  [keep your fork current](fork-and-hack.md#keep-your-fork-current) (if pinned
-  to a fork release, tell your agent whether to keep the release pin or switch
-  to a branch).
-
-After updating, confirm the active installation passes the merged-commit settings
-check before resuming any held work.
+Review the settings PR and its checks. If any installation still in use would
+reject the merged settings, finish active tasks and hold new ones before merging,
+then update affected installations and confirm the active installation passes the
+merged settings check before resuming held work.

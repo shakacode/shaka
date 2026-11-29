@@ -11,8 +11,8 @@ and ignores project Ruby and Bundler settings. Never edit the dedicated checkout
 
 Route the request before cloning:
 
-- **Named release version** (including a switch prompt with an expected commit `SHA`):
-  follow [Install a published release](#install-a-published-release) for that version.
+- **Named release version:** follow
+  [Install a published release](#install-a-published-release) for that version.
 - **Named branch or unconditional source install** (where source is not merely a
   fallback if no release exists): follow the source clone below.
 - **Otherwise** (including prompts that allow source only as a fallback): check official
@@ -99,13 +99,11 @@ the user's approval for the wider change before running take-over.
 
 ### Install a published release
 
-First verify that `vVERSION` is a published GitHub release, never a draft or an
-unpublished tag. Exclude prereleases unless the user explicitly requested a
-published prerelease. This applies to named-release installs, compatibility
-previews, and switches alike.
+Verify that `vVERSION` is a published GitHub release, never a draft or
+unpublished tag (exclude prereleases unless the user explicitly requested a
+published prerelease).
 
-Prepare a dedicated detached tag checkout `DIR` with no local branch refs (the
-installer requires a detached HEAD and refuses extra local branches):
+Prepare a dedicated detached tag checkout `DIR` with no local branches:
 
 ```bash
 (
@@ -121,46 +119,31 @@ installer requires a detached HEAD and refuses extra local branches):
 )
 ```
 
-Do not use `git clone --branch vVERSION`: when the remote also has a branch with
-that name, clone creates a local branch that can remain after detach and make
-installation refuse the checkout. On Windows, run the block above in Git Bash (or
-another POSIX shell) with the Windows `git clone` line-ending flags from
-[Install](#install) above.
-
-Confirm `git -C DIR branch --show-current` prints nothing and
-`git -C DIR for-each-ref --format='%(refname)' refs/heads/` is empty (do not use
-`git branch --list`, which can print a detached-HEAD line). If the request names
-an expected commit `SHA` (for example, from a prior preview), confirm
-`git -C DIR rev-parse HEAD` equals `SHA` and stop if it differs. Inspect the
-checked-out files before running any script in `DIR`.
-
-On native Windows (PowerShell or cmd), start whichever `bin/install` command
-below you run as `RUBY --disable-gems --disable-rubyopt …\bin\install` using the
-absolute path to Ruby 3.4 or later.
+Do not use `git clone --branch vVERSION`: when a branch shares the tag's name,
+clone creates a local branch that makes installation refuse the checkout. On
+Windows, run the block in Git Bash with the line-ending flags from
+[Install](#install), and run `bin/install` as
+`RUBY --disable-gems --disable-rubyopt …\bin\install` using Ruby 3.4 or later.
+Confirm `git -C DIR branch --show-current` and
+`git -C DIR for-each-ref --format='%(refname)' refs/heads/` are empty, then
+inspect the checked-out files before running any script in `DIR`.
 
 - **First installation:** run
   `DIR/bin/install --release VERSION --directory DIR --agent HOST` (or pass
   `--skills-dir SKILLS_DIR` for a custom skills directory).
 - **Switching from an existing installation:**
-  1. Follow [Before take-over](#before-take-over) and prepare a fresh `DIR` above
-     (do not reuse an earlier preview checkout).
-  2. Resolve any affected Shaka project from the current workspace, or ask the
-     user when switching from outside a project (if the user confirms no project
-     applies, report the project check as skipped). For each affected project,
-     confirm `DIR`'s target helper passes the applicable check under
+  1. Follow [Before take-over](#before-take-over) and prepare a fresh `DIR` above.
+  2. For any affected Shaka project (from the workspace, or ask when outside a
+     project), confirm `DIR`'s helper passes
      [Project settings check criteria](migration.md#project-settings-check-criteria).
-  3. Run `bin/install --take-over --directory DIR --release VERSION` (add
-     `--skills-dir SKILLS_DIR` when replacing a custom-only install, or when
-     invoking `DIR/bin/install` for an owner that has a custom skills directory
-     and another checkout owns a different standard host so take-over identifies
-     the intended owner; add `--repository URL` when the destination origin
-     differs from the previous installation's recorded URL). Prefer the currently
-     registered installer's `bin/install` when its `--help` lists `--release`;
-     otherwise (typical pilot cutover) run `DIR/bin/install` from that fresh,
-     inspected checkout (verifying `bin/install` during inspection and
-     confirming `HEAD` equals any expected `SHA` before running it).
-  4. For every project checked in step 2, confirm the newly active installation
-     passes that same check before resuming any held work.
+  3. Run `bin/install --take-over --directory DIR --release VERSION`. Prefer the
+     registered installer when its `--help` lists `--release`; otherwise run
+     `DIR/bin/install`. Pass `--skills-dir SKILLS_DIR` with the intended owner's
+     recorded skills directory when replacing a custom-only install or when more
+     than one registered checkout exists, and `--repository URL` when changing
+     origins.
+  4. Re-run step 2's check with the newly active installation before resuming
+     held work.
 
 The installer selects `refs/tags/vVERSION`, checks the declared version, and records
 its commit in a detached checkout. `--branch` and `--release` are mutually exclusive.

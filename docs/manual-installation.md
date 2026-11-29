@@ -48,11 +48,10 @@ repository also has a branch with the same name as the release tag,
 release version using the official release procedure instead. Start a new
 chat and run the [health check](getting-started.md#1-install-shaka).
 
-If you are upgrading from a pilot installation to `1.0.0`,
-[check your project settings](migration.md#check-your-projects-against-10) first.
-For later `1.x` upgrades, see [what stays compatible in 1.x](migration.md#what-stays-compatible-in-1x):
-a separate advance preview against the target release is optional, though an agent
-switch still verifies project settings before and after moving links.
+Upgrading from a pilot installation to `1.0.0`?
+[Check your project settings](migration.md#check-your-projects-against-10) first.
+Later `1.x` releases stay compatible under
+[what stays compatible in 1.x](migration.md#what-stays-compatible-in-1x).
 
 ### Install from source
 
@@ -132,11 +131,10 @@ If no suitable stable release is available, ask the agent to explain the officia
 installation options before choosing one. A release stays at its recorded commit.
 The installer can keep the earlier version available while it moves the skill links.
 
-After a compatibility check, switch to that tested release and commit
-(replace `1.0.0` and `SHA` with the version and commit from your preview):
+After checking a project against a specific release, switch to that version:
 
 ```text
-Switch my Shaka installation to release 1.0.0 at commit SHA using the official release procedure, verify this project's settings before and after switching, and keep my current version available for rollback
+Switch my Shaka installation to release 1.0.0 and keep my current version available for rollback
 ```
 
 ## Verify and update
