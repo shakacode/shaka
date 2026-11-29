@@ -74,10 +74,12 @@ class DoctorAntigravityPluginsTest < Minitest::Test
     assert_includes report, '1 skill link(s) point nowhere: ~/.gemini/config/plugins/pack/skills'
   end
 
-  def test_stray_file_in_plugins_folder_is_ignored_and_plugin_folder_is_counted
+  def test_stray_file_and_manifestless_dir_in_plugins_folder_are_ignored
+    skill('.agents/skills/review')
     write('.gemini/config/plugins/README.md', 'notes')
-    antigravity_plugin('pack', skills: %w[review])
-    assert_includes report, '[HEALTHY] Companion skills — no duplicate names or broken links in 1 skill folder(s)'
+    antigravity_plugin('old-copy', skills: %w[review], manifest: false)
+    antigravity_plugin('pack', skills: %w[other])
+    assert_includes report, '[HEALTHY] Companion skills — no duplicate names or broken links in 2 skill folder(s)'
   end
 
   def test_claude_and_antigravity_duplicates_are_reported_separately

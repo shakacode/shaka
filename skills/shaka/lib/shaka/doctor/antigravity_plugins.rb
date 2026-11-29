@@ -47,7 +47,8 @@ module Shaka
         return unless plugin_directory?(plugin_dir)
 
         name = File.basename(plugin_dir)
-        return unless antigravity_plugin_enabled?(plugin_dir, name, config)
+        manifest_path = File.join(plugin_dir, 'plugin.json')
+        return unless path_present?(manifest_path) && antigravity_plugin_enabled?(manifest_path, name, config)
 
         skills_dir = File.join(plugin_dir, 'skills')
         [name, skills_dir] if skill_folder_present?(skills_dir)
@@ -66,9 +67,8 @@ module Shaka
         false
       end
 
-      def antigravity_plugin_enabled?(plugin_dir, name, config)
+      def antigravity_plugin_enabled?(manifest_path, name, config)
         override = antigravity_config_enabled(name, config)
-        manifest_path = File.join(plugin_dir, 'plugin.json')
         manifest = object(read_json(manifest_path, reject_dangling: true), shown(manifest_path))
         disabled = manifest.key?('disabled') ? boolean(manifest['disabled'], 'disabled') : false
         override.nil? ? !disabled : override
