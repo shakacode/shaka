@@ -72,11 +72,11 @@ To refresh Shaka configuration for the installed version, which regenerates
    NAME --local` when the change names a prompt or instructions file. Run
    `seam check --root DIR --local`; a failure stops the change.
 4. Publish through the migration flow: `evidence guard --flow migration` before staging and
-   push, and `description --publication-flow migration`. Put the update step from the next
-   section in `steps_besides_merging`, or `none` when that section lists none. When any
+   push, and `description --publication-flow migration`. Put the `steps_besides_merging`
+   rows from the next section in the description, or `none` when none apply. When any
    installation in use might reject the merged contract (or compatibility is unknown), also
-   follow [Coordinate incompatible settings changes](migration.md#coordinate-incompatible-settings-changes)
-   for the `before merge` hold and recovery rows.
+   apply the `before merge` hold in
+   [Coordinate incompatible settings changes](migration.md#coordinate-incompatible-settings-changes).
 5. The change takes effect when its PR merges. To try it on one task first, follow
    [settings preview](settings-preview.md).
 
@@ -103,9 +103,8 @@ number, path, or text under a key the repository already sets. Say in the step t
 installations older than the date refuse the settings, so the maintainer can judge whether
 anyone needs it.
 
-List it as `after merge`: Update Shaka (branch installations: `shaka install --update`;
-pinned releases: switch using
-[keep a tested release](https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md#keep-a-tested-release)),
-who: everyone running Shaka on this repository, where: each machine with an installation,
-verify: the updated helper's `seam check --root ROOT --ref MERGED_SHA` reports `trusted/ref`
-for the merged default-branch SHA. Ruby checks none of this; the agent applies it.
+List that update once as an `after merge` row using the standard row format and
+verification check in
+[Coordinate incompatible settings changes](migration.md#coordinate-incompatible-settings-changes)
+(do not add a second `after merge` row when a `before merge` hold also applies). Ruby
+checks none of this; the agent applies it.

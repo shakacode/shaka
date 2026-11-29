@@ -42,7 +42,9 @@ shaka-install _1.0.0_ --agent codex
 
 `_1.0.0_` selects that gem version when several are installed. Replace `codex`
 with your coding agent's `--agent` value from the table below. The
-installer fetches the release tag and links the skill at that commit. Start a new
+installer fetches the release tag and links the skill at that commit. If the
+repository also has a branch with the same name as the release tag,
+`shaka-install` refuses the checkout; use the agent prompt above instead. Start a new
 chat and run the [health check](getting-started.md#1-install-shaka).
 
 If you are upgrading from a pilot installation to `1.0.0`,

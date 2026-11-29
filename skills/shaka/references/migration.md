@@ -79,13 +79,21 @@ merged contract, or compatibility is unknown:
 - Finish running affected tasks on those installations and hold new ones before
   merging the settings PR.
 - Record that hold as a `before merge` row in `steps_besides_merging` (even when
-  the edit would otherwise list `none`), and include an `after merge` update or
-  release-switch row naming who must recover (everyone running Shaka on this
-  repository, each machine with an installation) and how to verify readiness:
-  the updated helper's `seam check --root ROOT --ref MERGED_SHA` reports
-  `trusted/ref` for the merged default-branch SHA (do not treat a working-tree
-  `shaka doctor --brief` alone as recovery proof).
+  the edit would otherwise list `none`), and include the single `after merge`
+  recovery row below.
 - This pause and recovery check are agent guidance; Ruby does not enforce them.
+
+Standard `after merge` update row (used once per settings PR whenever an update
+or compatibility hold applies):
+
+- **Step:** Update Shaka (branch installations: `shaka install --update`; pinned
+  releases: switch using
+  [keep a tested release](https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md#keep-a-tested-release)).
+- **Who / where:** Everyone running Shaka on this repository, on each machine
+  with an installation.
+- **Verify:** The updated helper's `seam check --root ROOT --ref MERGED_SHA`
+  reports `trusted/ref` for the merged default-branch SHA (do not treat a
+  working-tree `shaka doctor --brief` alone as recovery proof).
 
 Merge the PR only after the target settings, tracked wrappers, affected local
 checks, and any required pause above complete. After merge, check the new
