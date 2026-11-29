@@ -23,6 +23,8 @@ class CommentsMergedTest < Minitest::Test
 
     assert_equal ['Published review'], bodies(result, 'review_summaries')
     assert_equal ['Published inline note'], bodies(result, 'inline_comments')
+    assert_empty result.fetch('review_threads')
+    refute result.fetch('inline_comments').first.key?('thread_id')
   end
 
   def test_default_read_still_refuses_a_merged_pr
@@ -47,14 +49,14 @@ class CommentsMergedTest < Minitest::Test
     github.define_singleton_method(:snapshot) { cached_snapshot.replace(super()) }
 
     assert_raises(Shaka::Error) { comments_reader(github).call(expected_head: HEAD, merged: true) }
-    assert_equal 7, @calls.length
+    assert_equal 6, @calls.length
   end
 
   def test_merged_read_refuses_a_different_state_on_readback
     github = merged_client(latest: snapshot_response)
 
     assert_raises(Shaka::Error) { comments_reader(github).call(expected_head: HEAD, merged: true) }
-    assert_equal 7, @calls.length
+    assert_equal 6, @calls.length
   end
 
   def test_merged_mode_requires_a_pr_and_a_full_expected_head
@@ -82,7 +84,7 @@ class CommentsMergedTest < Minitest::Test
 
   def merged_client(issue: [], reviews: [], inline: [], permissions: [], latest: snapshot_response(state: 'MERGED'))
     client(snapshot_response(state: 'MERGED'), repository_response('public'),
-           *comment_responses(issue, reviews, inline), thread_response(default_threads(inline)), *permissions, latest,
+           *comment_responses(issue, reviews, inline), *permissions, latest,
            repository_response('public'))
   end
 end

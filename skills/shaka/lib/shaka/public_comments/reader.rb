@@ -22,7 +22,7 @@ module Shaka
         visibility = repository_visibility
         config, base_oid = public_config if visibility == 'public'
         items = fetch_items(issue_only:, merged:)
-        threads, index = issue_only ? [[], {}] : Threads.new(@github).call
+        threads, index = issue_only || merged ? [[], nil] : Threads.new(@github).call
         screened = screen(items, visibility, config, index)
         verify_context(pull, visibility, base_oid, config)
         verify_machine_config(config) if visibility == 'public' && !@trust_config

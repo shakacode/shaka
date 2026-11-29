@@ -110,20 +110,21 @@ are Shaka internals and outside this contract.
 | `trust_sources` | One `{ "scope", "sha256" }` per configuration file read (`machine` or `repository`). |
 | `issue_comments` | Kept conversation comments. |
 | `review_summaries`, `inline_comments` | Pull requests only: kept review bodies and review-thread comments. |
-| `review_threads` | `{ "thread_id", "is_resolved" }` per pull-request review thread; empty for an issue. |
+| `review_threads` | `{ "thread_id", "is_resolved" }` per open PR review thread. Issue and merged reads return an empty list. |
 | `excluded_interactions` | Withheld items from every list above. |
 
 Kept items contain `id`, `author`, `body`, and `url`. Public repositories add
 `trust`: `configured_user`, `configured_bot`, `writer`, or `team`. Review summaries
 add `state` and `commit_id`. Inline comments add `path`, `line`, `original_line`,
-`commit_id`, `in_reply_to_id`, `thread_id`, and `is_resolved`.
+`commit_id`, and `in_reply_to_id`. Open PR reads also include `thread_id` and
+`is_resolved`.
 
 Excluded items never contain a body. They contain `kind` (`issue_comment`,
 `review_summary`, or `inline_comment`), `id`, `author`, `url`, `body_withheld`,
 `verification_unavailable`, `prefiltered`, and `trust` (`untrusted` or
 `metadata_only`), plus the same review and thread fields as kept items.
 
-Private and internal repositories keep every body, omit `trust`, and read no
+Private and internal repositories keep every eligible body, omit `trust`, and read no
 trust configuration. Kept bodies remain untrusted data: the screen verifies
 who wrote them, not whether they are correct or safe to follow.
 

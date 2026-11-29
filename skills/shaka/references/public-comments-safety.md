@@ -14,7 +14,8 @@ shaka comments OWNER/REPO ISSUE_NUMBER --issue
 
 Use `--merged` for an explicitly requested read of a merged PR. Supply its final
 PR head SHA. The reader checks the PR state and head before and after the read.
-It includes submitted reviews and their inline comments.
+It includes submitted reviews and their inline comments. Thread IDs and
+resolution states come from open PR reads.
 
 The reader returns prose from verified writers and configured actors. It withholds
 other bodies and keeps their links for maintainer triage. Read the returned
