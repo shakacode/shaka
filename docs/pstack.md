@@ -27,7 +27,7 @@ If a skill is missing or appears twice, ask Shaka to check:
 ```
 
 In Codex, use `$shaka`. Doctor reports broken skill links across supported agents.
-It also flags duplicate names between Claude's user plugins and personal skills.
+It also flags duplicate names across Claude's and Antigravity's user plugins and personal skills.
 Doctor leaves them in place and does not inspect project skills or plugins.
 
 ## Build your own updater

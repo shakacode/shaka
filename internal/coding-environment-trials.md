@@ -88,3 +88,46 @@ was saved to a personal cloud environment with unrestricted network access.
 | Same session | Each script step, run by hand, built Ruby 3.4.10 and linked `~/.claude/skills/shaka`; `update-check` reported `current`. |
 | New session | A session started afterwards ran the script before Claude started; Ruby build and install took under 3 minutes. `~/.claude/skills/shaka` linked to the official clone, `update-check` reported `current`, doctor reported Ruby 3.4.10 healthy and failed only GitHub GraphQL, and `shaka` appeared in the session's skill list. |
 | GitHub | `gh pr create --dry-run` and `shaka comments` both failed with the GraphQL 403. `git push` of a branch named by the default `branches.name` template (`justin808-claude/ad-hoc-cloud-setup-docs`) succeeded and kept its name. |
+
+## November 2026 Antigravity 2.0 and `agy` CLI trial
+
+These observations were made on November 29, 2026 UTC (November 28 local) for
+[#1396](https://github.com/shakacode/shaka/issues/1396) at Shaka revision
+`18bdbb762d3828439bf870130f7777e0d76a768c`. They cover one Antigravity desktop
+`2.36.0` (`hub-2.36.0`) session running `gemini-4-neon-high` (effort `high`) and
+one `agy` CLI `1.5.20` print-mode probe on macOS (`m5`, Ruby 3.4.6, Git 2.54.0,
+`gh` 2.101.0). They do not establish the same behavior in other versions,
+interactive `agy` CLI sessions, or restricted sandboxes.
+
+| Capability | Observed |
+| --- | --- |
+| Installation and doctor | Task started via `/shaka https://github.com/shakacode/shaka/issues/1396` in Antigravity desktop `2.36.0`. `shaka install --verify` verified `~/.local/share/shaka/source` at `18bdbb7`. `shaka doctor --root` reported `HEALTHY` with `host antigravity (detected)`, `Install state — A6`, `Usage source — 1 openable antigravity source(s)`, `Machine alias — m5`, and `google/gemini: agy on PATH`. Existing `~/.gemini/config/hooks.json` contained only `orca-status`; live `bin/install --agent antigravity` hook installation and update preservation were not exercised outside unit tests. |
+| Sandbox behavior | In this host configuration, `run_command` ran `mise` Ruby 3.4.6, the installed helper under `~/.local/share/shaka/source`, `git`, and `gh` without `Operation not permitted` errors. A live `agy -p "Reply with OK only." --output-format json --sandbox --disable-slash-commands --effort low --print-timeout 30s` call from `/tmp` exited `0` in 5.12s with valid JSON (`status: "SUCCESS"`, `conversation_id`, `thinking_tokens: 20`, no routed model ID). Shaka's sandbox-diagnostic and old-Ruby error messages are covered by synthetic unit tests (`test/sandbox_diagnostics_test.rb`); live `proceed-in-sandbox` refusals and macOS system Ruby 2.6 fallback were not observed on this pre-approved host. |
+| Validation | Baseline Antigravity and docs tests (`docs_navigation_test.rb`, `antigravity_install_test.rb`, `antigravity_usage_test.rb`, `local_review_gemini_test.rb`) passed (101 runs, 966 assertions, 0 failures). On candidate commits `5241b8f1` and `94440d88` (based on `4b39299e`), `bin/check-docs-navigation` passed (all 47 published pages checked) and `shaka evidence run --command validate_local` passed the full suite (`6,267` runs, `42,181` assertions, `0` failures, `14` skips across 8 workers) and bound cleanly with `evidence bind`; an earlier pre-rebase candidate based on `18bdbb76` also passed `validate_local` (`6,232` runs, `41,280` assertions, `0` failures, `14` skips). |
+| Local review | `shaka reviewer --implementer google/gemini` selected `anthropic/claude` and `openai/codex` (`different_provider`, satisfying `provider_coverage: [anthropic, openai]`); `doctor --startup-review` passed for both. `shaka review run` completed both reviewers in a shared ledger across two candidate heads (`anthropic/claude` `claude-sonnet-5-5` and `openai/codex`, surfacing contract and wake-guidance findings). `google/gemini` was not listed in `shakacode/shaka`'s configured `local_review_agents`, so `doctor --startup-review --reviewer google/gemini` refused it as unconfigured (`agy` CLI print-mode execution was probed directly above). |
+| Issue start and WIP metadata | `shaka start` on `#1396` rejected a display model string (`"Gemini 4 Neon"`) against the native transcript model (`"gemini-4-neon-high"`), then published `#1396#issuecomment-7253286362` with `m5 · Antigravity · p4r8` and `conversation://8a6a3aa4-7d0b-4908-b74d-e67d0725a844` (`alias`, `host`, `tag`, and `thread` all `available`). Live PR description creation, copyable locator rendering, and Ask handoff were not yet exercised when this table was recorded. |
+| Usage and timings | `shaka usage --format json --since-time 2026-11-29T08:38:00Z` read the live Antigravity transcript (13 responses in the initial check), reported `gemini-4-neon-high`, effort `high`, uncached input, cached input, output, and a Gemini paid-tier list-price USD estimate, and marked `reasoning_output`, `cache_writes`, `routed`, and `credits` as `UNKNOWN` (`complete: true`, `Native usage is PARTIAL`). Transcript-derived PR agent-time timings (`#1402`), chat auto-rename (`#1405`), and Antigravity Control Towers (`#1395`) were still in-flight and not on `main` at `18bdbb76`. |
+| Not tested | Interactive `agy` CLI delivery session (only print mode was probed), live `proceed-in-sandbox` refusal on an unapproved host, live `bin/install --agent antigravity` writing `~/.gemini/config/hooks.json` outside unit tests, live `shaka review run --reviewer google/gemini` through the adapter, PR description copyable locator rendering (pending PR creation), and live `shaka pr watch --comments-only` comment arrival after an Ask handoff. |
+
+### Antigravity 2.0 reactive-wakeup probe
+
+These observations extend the [#419](https://github.com/shakacode/shaka/issues/419)
+feedback-resumption record for Antigravity desktop `2.36.0` (`hub-2.36.0`). Times
+are UTC.
+
+| Fact | Antigravity desktop 2.36.0 (`hub-2.36.0`) |
+| --- | --- |
+| Shaka revision | `18bdbb762d3828439bf870130f7777e0d76a768c` |
+| Resumption mechanism tested | A background `run_command` task (`WaitMsBeforeAsync: 500`) left running when the turn ended. When it exits, Antigravity delivers a high-priority system message and starts a new turn in the owning chat. |
+| Isolation probe result | Observed across three background tasks with no user message between turns: (1) baseline test run started at 08:44:27, exited `0` at 08:47:38 (189.01s), woke next turn at 08:47:38; (2) `validate_local` started at 08:49:17, exited `0` at 09:31:30 (2,528.39s), woke next turn at 09:31:30; (3) local review batch started at 09:33:35, exited `0` at 09:36:10, woke next turn at 09:36:10. |
+| Merge preference | Ask |
+
+| Case | Result |
+| --- | --- |
+| Background `run_command` exit resumes the chat | Observed (three runs above, up to 42 minutes elapsed) |
+| `shaka pr watch --comments-only` timeout resumes the chat | Not yet run |
+| Ordinary comment resumes the chat | Not yet run |
+| Review summary resumes the chat | Not yet run |
+| Inline comment resumes the chat | Not yet run |
+| Actionable feedback withdraws merge readiness | Not yet run |
+| Interactive `agy` CLI session resumes on background exit | Not tested |

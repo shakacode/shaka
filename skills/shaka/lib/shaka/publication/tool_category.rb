@@ -7,10 +7,15 @@ module Shaka
   # call is classed by the programs its command lines run, never by text in their arguments, so
   # reading a test file or a commit message that names a linter is not counted as validation.
   module ToolCategory
-    SHELL_TOOLS = %w[Bash exec exec_command shell local_shell].freeze
-    NAMED = { 'files' => %w[Read Edit Write MultiEdit Grep Glob NotebookEdit apply_patch view_image],
-              'waiting' => %w[AskUserQuestion request_user_input],
-              'subagents' => %w[Agent Task spawn_agent] }.freeze
+    SHELL_TOOLS = %w[Bash exec exec_command shell local_shell run_command].freeze
+    NAMED = { 'files' => %w[Read Edit Write MultiEdit Grep Glob NotebookEdit apply_patch view_image
+                            read_file edit_file write_file view_file view_file_outline view_code_item
+                            write_to_file replace_file_content multi_replace_file_content
+                            grep_search find_by_name list_dir],
+              'waiting' => %w[AskUserQuestion request_user_input ask_question],
+              'subagents' => %w[Agent Task spawn_agent invoke_subagent swarm manage_subagents
+                                define_subagent send_message run_workflow],
+              'browser_mcp' => %w[browser browser_subagent call_mcp_tool list_resources read_resource] }.freeze
     # When a call runs several command lines, the first category in this order names it.
     PRIORITY = %w[validation review helper git_github].freeze
     VALIDATION = %w[rubocop standardrb rspec pytest jest vitest eslint stylelint phpunit run-tests validate
@@ -36,7 +41,7 @@ module Shaka
     module_function
 
     def call(name, command)
-      return 'browser_mcp' if name.start_with?('mcp__')
+      return 'browser_mcp' if name.start_with?('mcp_')
 
       NAMED.find { |_category, names| names.include?(name) }&.first || shell_category(name, command)
     end
