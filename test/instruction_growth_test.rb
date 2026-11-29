@@ -170,6 +170,6 @@ class InstructionGrowthTokensTest < Minitest::Test
 
     assert_predicate status, :success?
     reasons = JSON.parse(output).dig('startup_tokens', 'clis').map { |row| row['reason'] }
-    assert_equal ['claude is not installed', 'codex is not installed'], reasons
+    assert_equal ['claude is not installed', 'codex is not installed', 'agy is not installed'], reasons
   end
 end

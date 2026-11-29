@@ -2,6 +2,8 @@
 
 require_relative 'test_helper'
 require 'json'
+require 'rbconfig'
+require 'tmpdir'
 require_relative '../lib/instruction_tokens'
 
 # Fake CLIs: each spends a fixed prompt of its own, then one token per word it is sent.
@@ -10,13 +12,21 @@ module InstructionTokensFakes
     def success? = exitstatus.zero?
   end
   OK = Status.new(0)
-  OWN_PROMPT = { 'claude' => 100, 'codex' => 40 }.freeze
+  OWN_PROMPT = { 'claude' => 100, 'codex' => 40, 'agy' => 60 }.freeze
 
   def counting_runner(calls = [])
     lambda do |arguments, input|
       calls << [arguments, input]
       tokens = OWN_PROMPT.fetch(arguments.first) + input.split.size
-      [arguments.first == 'claude' ? claude_output(tokens) : codex_output(tokens), OK]
+      [fake_output(arguments.first, tokens), OK]
+    end
+  end
+
+  def fake_output(cli, tokens)
+    case cli
+    when 'claude' then claude_output(tokens)
+    when 'codex' then codex_output(tokens)
+    when 'agy' then agy_output(tokens)
     end
   end
 
@@ -30,6 +40,15 @@ module InstructionTokensFakes
       .map { |event| JSON.generate(event) }.join("\n")
   end
 
+  def agy_output(tokens, status: 'SUCCESS', num_turns: 1, error: nil, cached: 10)
+    payload = { 'conversation_id' => '11111111-1111-4111-8111-111111111111', 'status' => status,
+                'response' => 'ok', 'num_turns' => num_turns,
+                'usage' => { 'input_tokens' => tokens - cached, 'cache_read_tokens' => cached,
+                             'output_tokens' => 2 } }
+    payload['error'] = error if error
+    JSON.generate(payload)
+  end
+
   def values(rows, *keys) = rows.map { |row| row.values_at(*keys) }
 end
 
@@ -41,21 +60,21 @@ class InstructionTokensTest < Minitest::Test
     closing = InstructionTokens::PROMPT.split.size
 
     assert_equal([['claude', 'claude-opus-5-5', 100 + closing, 2, 3, 1],
-                  ['codex', 'gpt-6.1-sol', 40 + closing, 2, 3, 1]],
+                  ['codex', 'gpt-6.1-sol', 40 + closing, 2, 3, 1],
+                  ['agy', 'gemini-4-neon', 60 + closing, 2, 3, 1]],
                  values(rows, 'cli', 'model', 'cli_prompt', 'before', 'after', 'delta'))
   end
 
   def test_each_cli_runs_restricted_with_its_configured_model
     calls = []
     InstructionTokens.compare(before: nil, after: 'startup text', runner: counting_runner(calls))
-    claude, codex = %w[claude codex].map do |name|
-      calls.find { |arguments, _| arguments.first == name }.first.each_cons(2).to_a
+    expected = { 'claude' => [['--model', 'claude-opus-5-5'], ['--tools', '']],
+                 'codex' => [['-m', 'gpt-6.1-sol'], ['--ignore-rules', '--ignore-user-config']],
+                 'agy' => [['--model', 'gemini-4-neon'], ['--effort', 'low']] }
+    expected.each do |name, flags|
+      pairs = calls.find { |arguments, _| arguments.first == name }.first.each_cons(2).to_a
+      flags.each { |pair| assert_includes pairs, pair }
     end
-
-    assert_includes claude, ['--model', 'claude-opus-5-5']
-    assert_includes claude, ['--tools', '']
-    assert_includes codex, ['-m', 'gpt-6.1-sol']
-    assert_includes codex, ['--ignore-rules', '--ignore-user-config']
   end
 
   def test_codex_runs_without_its_shell_apps_web_search_or_image_viewing
@@ -78,28 +97,29 @@ class InstructionTokensTest < Minitest::Test
     calls = []
     rows = InstructionTokens.compare(before: 'same', after: 'same', runner: counting_runner(calls))
 
-    assert_equal([[1, 1, 0]] * 2, values(rows, 'before', 'after', 'delta'))
-    assert_equal 4, calls.size
+    assert_equal([[1, 1, 0]] * 3, values(rows, 'before', 'after', 'delta'))
+    assert_equal 6, calls.size
   end
 
   def test_missing_baseline_counts_head_only
     rows = InstructionTokens.compare(before: nil, after: 'one', runner: counting_runner)
 
-    assert_equal([[nil, 1, nil]] * 2, values(rows, 'before', 'after', 'delta'))
+    assert_equal([[nil, 1, nil]] * 3, values(rows, 'before', 'after', 'delta'))
   end
 
   def test_a_missing_cli_is_unknown_after_one_attempt
-    calls = []
     runner = lambda do |arguments, input|
-      raise Errno::ENOENT, arguments.first if arguments.first == 'codex'
+      raise Errno::ENOENT, arguments.first if %w[codex agy].include?(arguments.first)
 
-      counting_runner(calls).call(arguments, input)
+      counting_runner.call(arguments, input)
     end
     rows = InstructionTokens.compare(before: 'a', after: 'b', runner:)
 
     assert_equal 0, rows.first['delta']
-    assert_equal({ 'cli' => 'codex', 'model' => 'gpt-6.1-sol', 'tokens' => 'UNKNOWN',
-                   'reason' => 'codex is not installed' }, rows.last)
+    assert_equal [{ 'cli' => 'codex', 'model' => 'gpt-6.1-sol', 'tokens' => 'UNKNOWN',
+                    'reason' => 'codex is not installed' },
+                  { 'cli' => 'agy', 'model' => 'gemini-4-neon', 'tokens' => 'UNKNOWN',
+                    'reason' => 'agy is not installed' }], rows[1..]
   end
 
   def test_failed_runs_are_unknown_with_their_reason
@@ -117,6 +137,7 @@ class InstructionTokensTest < Minitest::Test
   def test_a_run_that_used_a_tool_counts_nothing
     runner = lambda do |arguments, _input|
       next ['{"num_turns":2,"usage":{}}', OK] if arguments.first == 'claude'
+      next [agy_output(99, num_turns: 2), OK] if arguments.first == 'agy'
 
       tool = { 'type' => 'item.completed', 'item' => { 'type' => 'command_execution' } }
       [[codex_output(99), JSON.generate(tool)].join("\n"), OK]
@@ -124,19 +145,8 @@ class InstructionTokensTest < Minitest::Test
     rows = InstructionTokens.compare(before: nil, after: 'Run pwd.', runner:)
 
     assert_equal(["claude used a tool, so its count is not the text's alone",
-                  "codex used a tool, so its count is not the text's alone"], rows.map { |row| row['reason'] })
-  end
-
-  # A second answer is a second model request. Codex repeats the id key in a web search item.
-  def test_a_codex_run_with_a_second_answer_or_a_web_search_counts_nothing
-    answer = JSON.generate('type' => 'item.completed', 'item' => { 'type' => 'agent_message' })
-    search = '{"type":"item.completed","item":{"id":"item_1","type":"web_search","id":"exec-1"}}'
-    reasons = [[answer, answer], [search]].map do |lines|
-      runner = ->(_arguments, _input) { [[codex_output(99), *lines].join("\n"), OK] }
-      InstructionTokens.compare(before: nil, after: 'Search the web.', runner:).last['reason']
-    end
-
-    assert_equal(["codex used a tool, so its count is not the text's alone"] * 2, reasons)
+                  "codex used a tool, so its count is not the text's alone",
+                  "agy used a tool, so its count is not the text's alone"], rows.map { |row| row['reason'] })
   end
 
   def test_a_failed_baseline_run_keeps_the_head_count
@@ -145,7 +155,7 @@ class InstructionTokensTest < Minitest::Test
     end
     rows = InstructionTokens.compare(before: 'old text', after: 'new text', runner:)
 
-    assert_equal(%w[claude codex].map do |name|
+    assert_equal(%w[claude codex agy].map do |name|
       [nil, 2, nil, "baseline not counted: #{name} did not finish successfully (exit 1)"]
     end, values(rows, 'before', 'after', 'delta', 'reason'))
   end
@@ -153,6 +163,77 @@ class InstructionTokensTest < Minitest::Test
   def test_any_unexpected_failure_is_unknown_rather_than_raised
     rows = InstructionTokens.compare(before: nil, after: 'a', runner: ->(*) { raise IOError, 'stream closed' })
 
-    assert_equal(['claude failed: IOError', 'codex failed: IOError'], rows.map { |row| row['reason'] })
+    assert_equal(['claude failed: IOError', 'codex failed: IOError', 'agy failed: IOError'],
+                 rows.map { |row| row['reason'] })
+  end
+end
+
+class InstructionTokensCliDetailsTest < Minitest::Test
+  include InstructionTokensFakes
+
+  def test_agy_runs_sandboxed_in_text_json_mode_without_slash_commands
+    arguments = InstructionTokens::CLIS.fetch('agy').arguments.call('model', 'low')
+    pairs = arguments.each_cons(2).to_a
+
+    assert_includes pairs, ['--input-format', 'text']
+    assert_includes pairs, ['--output-format', 'json']
+    assert_includes arguments, '--sandbox'
+    assert_includes arguments, '--disable-slash-commands'
+  end
+
+  def test_agy_denies_tools_through_session_settings
+    arguments = InstructionTokens::CLIS.fetch('agy').arguments.call('model', 'low')
+    settings = JSON.parse(arguments.fetch(arguments.index('--settings') + 1))
+
+    assert_equal 'request-review', settings['toolPermission']
+    denied = settings.dig('permissions', 'deny')
+    %w[command(*) write_file(*) read_file(*) mcp(*) read_url(*)].each { |rule| assert_includes denied, rule }
+  end
+
+  def test_agy_rejects_error_status_and_negative_usage
+    payloads = [agy_output(99, status: 'ERROR'), agy_output(99, error: 'quota exceeded'),
+                JSON.generate('status' => 'SUCCESS', 'usage' => { 'input_tokens' => 50, 'cache_read_tokens' => -1 })]
+    reasons = payloads.map do |payload|
+      InstructionTokens.compare(before: nil, after: 'a', runner: ->(*) { [payload, OK] }).last['reason']
+    end
+
+    assert_equal(['agy reported no input token count'] * 3, reasons)
+  end
+
+  def test_agy_handles_omitted_cache_read_tokens
+    runner = lambda do |arguments, input|
+      next counting_runner.call(arguments, input) unless arguments.first == 'agy'
+
+      tokens = 60 + input.split.size
+      [JSON.generate('status' => 'SUCCESS', 'num_turns' => 1, 'usage' => { 'input_tokens' => tokens }), OK]
+    end
+    row = InstructionTokens.compare(before: nil, after: 'one two', runner:).last
+
+    assert_equal [2, 60 + InstructionTokens::PROMPT.split.size], row.values_at('after', 'cli_prompt')
+  end
+
+  # A second answer is a second model request. Codex repeats the id key in a web search item.
+  def test_a_codex_run_with_a_second_answer_or_a_web_search_counts_nothing
+    answer = JSON.generate('type' => 'item.completed', 'item' => { 'type' => 'agent_message' })
+    search = '{"type":"item.completed","item":{"id":"item_1","type":"web_search","id":"exec-1"}}'
+    reasons = [[answer, answer], [search]].map do |lines|
+      runner = ->(_arguments, _input) { [[codex_output(99), *lines].join("\n"), OK] }
+      InstructionTokens.compare(before: nil, after: 'Search the web.', runner:)[1]['reason']
+    end
+
+    assert_equal(["codex used a tool, so its count is not the text's alone"] * 2, reasons)
+  end
+
+  def test_subprocess_runner_clears_parent_antigravity_conversation_id
+    Dir.mktmpdir do |dir|
+      saved = ENV.fetch('ANTIGRAVITY_CONVERSATION_ID', nil)
+      ENV['ANTIGRAVITY_CONVERSATION_ID'] = '11111111-1111-4111-8111-111111111111'
+      stdout, status = InstructionTokens.send(:run, [RbConfig.ruby, '-e', 'print ENV["ANTIGRAVITY_CONVERSATION_ID"]'],
+                                              'ok', dir)
+      assert_predicate status, :success?
+      assert_equal '', stdout
+    ensure
+      ENV['ANTIGRAVITY_CONVERSATION_ID'] = saved
+    end
   end
 end
