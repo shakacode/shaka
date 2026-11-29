@@ -58,7 +58,11 @@ module Shaka
       end
 
       def print_antigravity_coexistence
-        return unless @agents.intersect?(%w[antigravity codex])
+        shared = [Locations::HOSTS.fetch('antigravity'), '.gemini/config/skills']
+                 .map { |rel| File.expand_path(File.join(Dir.home, rel)) }
+        installed = Array(@checkout.record&.fetch('targets'))
+                    .map { |target| File.expand_path(target.fetch('directory')) }
+        return unless installed.intersect?(shared)
 
         note = AntigravityPlugin.coexistence_note
         puts note if note

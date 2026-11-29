@@ -71,18 +71,15 @@ module Shaka
         raise ArgumentError, "config.json plugins.#{name}.enabled must be boolean"
       end
 
-      # Matches Doctor::AntigravityPlugins and agy plugin list: any regular JSON object plugin.json with
-      # optional boolean disabled loads in Antigravity even when version fails marketplace pattern checks.
+      # Matches Doctor::AntigravityPlugins: follows regular-file symlinks via nonblocking open and accepts
+      # any JSON object plugin.json with optional boolean disabled (offline verify! still refuses symlinks).
       def safe_host_manifest(root)
-        manifest_path = File.join(root, 'plugin.json')
-        return nil if File.symlink?(manifest_path) || !File.file?(manifest_path)
-
-        data = JSON.parse(File.read(manifest_path, encoding: 'UTF-8'))
+        data = read_regular_json(File.join(root, 'plugin.json'))
         return nil unless data.is_a?(Hash)
         return nil if data.key?('disabled') && ![true, false].include?(data['disabled'])
 
         data
-      rescue JSON::ParserError, SystemCallError
+      rescue JSON::ParserError, SystemCallError, ArgumentError
         nil
       end
 

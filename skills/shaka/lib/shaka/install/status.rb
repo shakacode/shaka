@@ -92,7 +92,7 @@ module Shaka
       end
 
       def damaged_plugin(plugin)
-        decision = if plugin['config_error']
+        decision = if plugin['config_error'] && plugin['error'] == plugin['config_error']
                      "Fix ~/#{AntigravityPlugin::CONFIG_RELATIVE} so Antigravity can read plugin enablement."
                    else
                      "Reinstall the Antigravity plugin with `#{AntigravityPlugin::REINSTALL_HINT}`."

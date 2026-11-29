@@ -90,6 +90,8 @@ module AntigravityPluginTestSupport
   end
 
   def assert_unreadable_runtime_subtree_fails(plugin, home)
+    return if Process.uid.zero?
+
     subtree = File.join(plugin, 'skills/shaka/lib/shaka/install')
     FileUtils.mkdir_p(subtree)
     File.chmod(0o000, subtree)
@@ -97,6 +99,24 @@ module AntigravityPluginTestSupport
     assert_equal 'B12', Shaka::Install::Status.new(source: plugin, home:).call['state']
   ensure
     File.chmod(0o755, subtree) if subtree && File.exist?(subtree)
+  end
+
+  def assert_doctor_and_status_agree_enabled_b12(plugin, home)
+    report = Shaka::Install::Status.new(source: plugin, home:).call
+    assert_equal ['B12', true], [report['state'], report.dig('inventory', 'antigravity_plugin', 'enabled')]
+    assert_includes Shaka::Install::AntigravityPlugin.coexistence_note(home:), 'loads Shaka twice'
+    assert_equal 'degraded', Shaka::Doctor::CompanionSkills.new(home:).call[:status]
+  end
+
+  def assert_missing_entry_overrides_config_remedy(plugin, home)
+    assert_includes Shaka::Install::Status.new(source: plugin, home:).call['decision'], 'config.json'
+    entry = File.join(plugin, 'skills/shaka/scripts/shaka.rb')
+    saved = File.read(entry)
+    File.unlink(entry)
+    assert_includes Shaka::Install::Status.new(source: plugin, home:).call['decision'],
+                    Shaka::Install::AntigravityPlugin::REINSTALL_HINT
+  ensure
+    File.write(entry, saved) if saved
   end
 
   def move_registered_checkout_under_plugins
@@ -227,6 +247,7 @@ class AntigravityPluginSafetyTest < Minitest::Test
     with_temp_home do |home|
       plugin = create_minimal_plugin(home)
       assert_null_config_degrades_both(plugin, home)
+      assert_missing_entry_overrides_config_remedy(plugin, home)
       assert_unreadable_config_degrades(plugin, home)
       assert_fifo_config_does_not_hang(plugin, home)
       assert_manifest_disabled_and_config_override(plugin, home)
@@ -259,10 +280,12 @@ class AntigravityPluginSafetyTest < Minitest::Test
   def assert_bad_version_matches_doctor_enablement(plugin, home)
     FileUtils.mkdir_p(File.join(home, '.agents/skills/shaka'))
     File.write(File.join(home, '.agents/skills/shaka/SKILL.md'), "# Shaka\n")
-    report = Shaka::Install::Status.new(source: plugin, home:).call
-    assert_equal ['B12', true], [report['state'], report.dig('inventory', 'antigravity_plugin', 'enabled')]
-    assert_includes Shaka::Install::AntigravityPlugin.coexistence_note(home:), 'loads Shaka twice'
-    assert_equal 'degraded', Shaka::Doctor::CompanionSkills.new(home:).call[:status]
+    assert_doctor_and_status_agree_enabled_b12(plugin, home)
+    target = File.join(home, 'external-manifest.json')
+    File.write(target, File.read(File.join(REPO_ROOT, 'plugin.json')))
+    File.unlink(File.join(plugin, 'plugin.json'))
+    File.symlink(target, File.join(plugin, 'plugin.json'))
+    assert_doctor_and_status_agree_enabled_b12(plugin, home)
   end
 
   def assert_null_config_degrades_both(plugin, home)
@@ -277,6 +300,8 @@ class AntigravityPluginSafetyTest < Minitest::Test
   end
 
   def assert_unreadable_config_degrades(plugin, home)
+    return if Process.uid.zero?
+
     config = File.join(home, '.gemini/config/config.json')
     File.chmod(0o000, config)
     assert_equal 'B12', Shaka::Install::Status.new(source: plugin, home:).call['state']
@@ -332,9 +357,10 @@ class AntigravityPluginCoexistenceTest < Minitest::Test
     assert_includes bad_out, 'non-symlinked directory'
   end
 
-  def test_enabled_plugin_with_antigravity_checkout_flags_duplicate_and_prints_note
+  def test_enabled_plugin_with_default_checkout_flags_duplicate_and_prints_note
     plugin = create_minimal_plugin(@home)
-    out, status = install_default_checkout('antigravity')
+    out, status = run_checkout_install('--directory', File.join(@home, '.local/share/shaka/source'),
+                                       '--repository', @remote)
     assert_predicate status, :success?, out
     assert_includes out, 'Antigravity loads Shaka twice'
     assert_equal 'B12', status_report(plugin)['state']

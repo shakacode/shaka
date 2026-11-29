@@ -88,11 +88,15 @@ does not load Shaka twice:
   `~/.agents/skills/shaka`, so keep the shared `bin/install` checkout instead
   if you still use Codex.
 
-Run `~/.agents/skills/shaka/scripts/shaka work --host antigravity "Fix the bug"`
-(or pass an issue URL) to start `agy` with `--sandbox` after checking that the
-repository does not overlap the trusted Shaka checkout; Antigravity still asks
-whether to trust a fresh workspace and governs effective sandbox rules and
-repository instructions once trusted. In the desktop app, Shaka can rename the
+To launch `agy` from a terminal with `--sandbox`, run
+`~/.agents/skills/shaka/scripts/shaka work --host antigravity "Fix the bug"`
+for a `bin/install` checkout, or
+`~/.gemini/config/plugins/shaka/skills/shaka/scripts/shaka work --host antigravity "Fix the bug"`
+for a native plugin (or pass an issue URL, or invoke `/shaka` directly in chat).
+Shaka checks that the repository does not overlap the trusted Shaka directory;
+Antigravity still asks whether to trust a fresh workspace and governs effective
+sandbox rules and repository instructions once trusted. In the desktop app,
+Shaka can rename the
 current chat automatically and ships optional [control-tower](control-towers.md)
 skills via `--with-antigravity-towers`.
 
