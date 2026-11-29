@@ -956,9 +956,10 @@ phases:
         take the Auto path below with `--label-approval`, and continue here after a label refusal.
         Adding and removing the label stay with the maintainer. Otherwise, if merge is the only
         remaining action, refresh the WIP Details note for this GitHub merge
-        click, run `attention OWNER/REPO NUMBER --state merge --root DIR --ref SHA` to label the PR
-        `awaiting-merge-approval`; every `--state merge` takes those flags when trusted settings exist,
-        because `review.required` comes from them. It refuses while the published local review reports
+        click, run `attention OWNER/REPO NUMBER --state merge --root DIR --ref SHA`.
+        A `qa` result waits for QA. Report the pending approvals or unavailable evidence and end
+        the handoff there. A `merge` result labels the PR `awaiting-merge-approval`.
+        Pass the trusted settings flags when they exist. The command refuses while the published local review reports
         open findings or nothing published covers the head; pass `--review-waiver REASON` when review
         was deliberately skipped, which excuses no published finding. Verify the checkpoint contains the current head
         and copyable commit title and body. For an opted-out checkpoint, run `squash-message`

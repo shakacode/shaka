@@ -139,14 +139,13 @@ def merge_policy(options)
   ref = options[:ref]
   seam, source, kind = Shaka::Configuration.resolve_source(root:, ref:)
   hold = merge_hold(seam, kind)
-  labels = seam&.merge&.fetch('required_labels')
-  return [nil, hold, labels] if kind == 'private/local'
+  return [nil, hold] if kind == 'private/local'
 
   if options[:auto] && source[:first_setup]
     raise Shaka::Error, 'The first setup settings preview uses Ask. Use the Ask handoff to obtain a merge decision.'
   end
 
-  [seam, hold, labels]
+  [seam, hold]
 end
 
 def merge_hold(seam, kind)
@@ -496,9 +495,9 @@ begin
     seam, _source, kind = Shaka::Configuration.resolve_source(root: options[:root] || Dir.pwd, ref: options[:ref])
     hold = merge_hold(seam, kind)
   elsif command == 'merge'
-    seam, hold, required_label_names = merge_policy(options)
+    seam, hold = merge_policy(options)
   end
-  required_label_names ||= seam&.merge&.fetch('required_labels')
+  required_label_names = seam.merge.fetch('required_labels') if seam&.sha
   required_labels = Shaka::MergeRequiredLabels.new(github, required_label_names) if required_label_names&.any?
   seam_required_checks = seam.merge['required_checks'] if seam&.sha
   if command == 'merge' && !options[:squash_message]

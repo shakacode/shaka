@@ -16,8 +16,31 @@ module Shaka
       @labels = labels
     end
 
-    def verify!(pull)
+    def verify_and_refresh!(pull)
+      refuse_pending!(pending(pull))
+      fresh = @github.snapshot
+      verify_same_branch!(pull, fresh)
+      refuse_pending!(@labels - present_labels(fresh))
+      fresh
+    end
+
+    def handoff(pull)
       missing = pending(pull)
+      missing.empty? ? {} : { 'requiredLabelsPending' => missing }
+    rescue Error => e
+      { 'requiredLabelsPending' => @labels, 'requiredLabelsUnavailable' => e.message }
+    end
+
+    private
+
+    def verify_same_branch!(before, after)
+      keys = %w[headRefOid headRefName headRepository baseRefName]
+      return if before.values_at(*keys) == after.values_at(*keys)
+
+      raise Error, 'PR head or base changed while verifying required labels.'
+    end
+
+    def refuse_pending!(missing)
       return if missing.empty?
 
       raise Error, "Waiting for required labels (merge.#{SETTING}): #{missing.join(', ')}. " \
@@ -27,8 +50,7 @@ module Shaka
     def pending(pull)
       return [] if @labels.empty?
 
-      names = MergeHold.new.names(pull).map(&:downcase)
-      present = @labels.select { |label| names.include?(label.downcase) }
+      present = present_labels(pull)
       return @labels if present.empty?
 
       approved = approved_labels(pull, present)
@@ -37,7 +59,10 @@ module Shaka
       raise Error, "Cannot verify required labels (#{@labels.join(', ')}): #{e.message}"
     end
 
-    private
+    def present_labels(pull)
+      names = MergeHold.new.names(pull).map(&:downcase)
+      @labels.select { |label| names.include?(label.downcase) }
+    end
 
     def approved_labels(pull, present)
       latest = label_changes

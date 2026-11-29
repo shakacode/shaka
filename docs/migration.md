@@ -46,6 +46,7 @@ Existing settings keep their behavior. To adopt [required approval labels](setti
 update the Shaka installations that read your team's settings before adding `merge.required_labels`.
 If QA previously removed a hold label, retire that practice when you enable the new setting.
 Keep `hold_labels` for separate maintainer holds.
+If you disable required labels, clear any remaining `awaiting-qa` status labels.
 
 ## Update a branch installation
 

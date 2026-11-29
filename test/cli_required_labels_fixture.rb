@@ -19,6 +19,7 @@ module CliRequiredLabelsFixture
     elsif ARGV[0] == 'api' && ARGV[1].start_with?('repos/fork/repo/activity?') &&
           URI.decode_www_form(URI.parse(ARGV[1]).query).to_h['ref'] == 'refs/heads/qa/feature'
       File.write(ENV['QA_LATE_FAILURE'], 'failed') if ENV['QA_LATE_FAILURE']
+      File.write(ENV['QA_LATE_HOLD'], 'held') if ENV['QA_LATE_HOLD']
       puts ENV.fetch('QA_ACTIVITY', '[]')
       exit 0
     elsif ARGV[0, 2] == ['pr', 'checks'] && ENV['QA_LATE_FAILURE']
@@ -55,6 +56,9 @@ module CliRequiredLabelsFixture
     fixture = File.read(fake).sub("require 'json'\n") { "require 'json'\n#{prefix}#{QA_GH}" }
     fixture = fixture.sub('labels = ENV') do
       "pull['headRepository'] = { 'nameWithOwner' => 'fork/repo' }\npull['headRefName'] = 'qa/feature'\nlabels = ENV"
+    end
+    fixture = fixture.sub("pull['labels'] =") do
+      "labels << { 'name' => 'hold' } if File.exist?(ENV.fetch('QA_LATE_HOLD', ''))\npull['labels'] ="
     end
     File.write(fake, fixture)
   end

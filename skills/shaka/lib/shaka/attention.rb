@@ -6,11 +6,11 @@ require_relative 'public_comments/bounded_list'
 module Shaka
   # Labels a pull request with the one decision it waits on, so GitHub's PR list shows it.
   class Attention
-    STANDARD_LABELS = { 'answer' => 'awaiting-answer', 'merge' => 'awaiting-merge-approval',
-                        'resume' => 'awaiting-resume' }.freeze
+    LABELS = { 'answer' => 'awaiting-answer', 'merge' => 'awaiting-merge-approval',
+               'resume' => 'awaiting-resume' }.freeze
     QA_LABEL = 'awaiting-qa'
-    LABELS = STANDARD_LABELS.merge('qa' => QA_LABEL).freeze
-    STATES = [*LABELS.keys, 'none'].freeze
+    QA_LABELS = LABELS.merge('qa' => QA_LABEL).freeze
+    STATES = [*QA_LABELS.keys, 'none'].freeze
     COLORS = { 'awaiting-answer' => 'F9A03F', 'awaiting-merge-approval' => '8250DF',
                'awaiting-qa' => 'FBCA04', 'awaiting-resume' => '1D76DB' }.freeze
     DESCRIPTIONS = {
@@ -25,14 +25,14 @@ module Shaka
 
     def initialize(github, manage_qa: false)
       @github = github
-      @managed_labels = manage_qa ? LABELS : STANDARD_LABELS
+      @managed_labels = manage_qa ? QA_LABELS : LABELS
     end
 
     def call(state:, refuse_merge: false, expected: nil)
       raise Error, "State must be one of: #{STATES.join(', ')}." unless STATES.include?(state)
       raise Error, 'The QA state needs required approval labels.' if state == 'qa' && !@managed_labels.key?(state)
 
-      wanted = LABELS[state]
+      wanted = @managed_labels[state]
       verify_open!(nil) if wanted && !expected
 
       keep_only(wanted, refuse_merge:, expected:)

@@ -299,7 +299,7 @@ clicking merge, and it does not take a PR out of a merge queue it has already jo
 
 ## `merge.required_labels`
 
-**Optional. Default: `[]`.** Require every listed label to be applied after GitHub records the
+**Optional team setting. Default: `[]`.** Require every listed label to be applied after GitHub records the
 current PR head on its branch. When Shaka checks the gate, the last account to apply each label
 must have write access.
 

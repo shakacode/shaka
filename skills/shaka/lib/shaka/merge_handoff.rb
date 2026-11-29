@@ -19,11 +19,9 @@ module Shaka
 
     def call(qa_only: false, head: nil)
       snapshot, result = review_snapshot(head)
-      pending = @required_labels&.pending(snapshot) || []
+      qa = @required_labels&.handoff(snapshot) || {}
       attention = Attention.new(@github, manage_qa: !@required_labels.nil?)
-      if pending.any?
-        return attention.call(state: 'qa', expected: snapshot).merge(result, 'requiredLabelsPending' => pending)
-      end
+      return attention.call(state: 'qa', expected: snapshot).merge(result, qa) unless qa.empty?
 
       raise Error, 'No required approval labels are pending. Continue the normal Ask or Auto handoff.' if qa_only
 

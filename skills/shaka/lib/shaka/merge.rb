@@ -24,9 +24,8 @@ module Shaka
     # and the merge is labeled, and the MergeBaseFailures Auto may merge past.
     attr_writer :empty_checks_confirmed_head, :risk_gate, :hold, :required_labels, :auto, :base_failures
     # The WalkthroughDue that says whether this PR owes a walkthrough when none is named.
-    attr_writer :walkthrough_due
     # The MergeApprovalLabel that stands for the Auto choice under Ask, or nil when the user chose.
-    attr_writer :label_approval
+    attr_writer :walkthrough_due, :label_approval
 
     # `review` takes MergeReviewEvidence's technical settings and final product checkpoint.
     def initialize(github, ci_review_wait: nil, seam_wait: nil, review: {}, seam_required_checks: nil)
@@ -67,19 +66,20 @@ module Shaka
     def submit(initial, current, head)
       return reconcile_queued_replay(initial, current, head) if initial['isInMergeQueue']
 
+      current = @required_labels.verify_and_refresh!(current) if @required_labels
       verify_snapshot(current, head)
       @target.unchanged!(initial, current, @github)
+      @label_approval&.present!(current)
       @review_evidence.final_check(head)
       # Under Auto no person looked at the findings, so open ones stop it however late they were published.
       MergeWaitReview.new(@github).refuse_open_findings! if @auto
-      verify_submission_gates(current)
-      @submission.call(current, head).merge({ 'merge_approval' => @approval }.compact)
+      finish_submission(current, head)
     end
 
-    # A check can change during label lookup, and UNSTABLE can hide an Auto failure.
-    def verify_submission_gates(pull)
-      @required_labels&.verify!(pull)
+    def finish_submission(current, head)
+      # A check can change during label lookup, and UNSTABLE can hide an Auto failure.
       verify_gate if @required_labels || (@auto && (@base_failures || @label_approval))
+      @submission.call(current, head).merge({ 'merge_approval' => @approval }.compact)
     end
 
     # The walkthrough explains the change; the attestation records that a separate review ran.

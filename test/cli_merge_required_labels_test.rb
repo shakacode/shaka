@@ -67,14 +67,35 @@ class CliMergeRequiredLabelsTest < Minitest::Test
     end
   end
 
+  def test_an_unavailable_approval_proof_replaces_the_merge_ready_label_with_qa
+    with_gate do |root, ref, _mutation|
+      written = File.join(root, 'attention-label')
+      env = qa_env(event('qa-writer'), labels: 'qa-approved,awaiting-merge-approval', head: 'b' * 40)
+      result = assert_attention(root, ref, written, 'awaiting-qa', env)
+      assert_includes result.fetch('requiredLabelsUnavailable'), 'did not return branch activity'
+      assert_equal 'awaiting-merge-approval', File.read("#{written}-deleted")
+    end
+  end
+
+  def test_a_hold_added_during_qa_verification_stops_submission
+    with_gate do |root, ref, mutation|
+      env = qa_env(event('qa-writer')).merge('QA_LATE_HOLD' => File.join(root, 'new-hold'))
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+      refute_predicate status, :success?
+      assert_match(/hold label "hold"/, error)
+      refute_path_exists mutation
+    end
+  end
+
   private
 
   def assert_attention(root, ref, written, label, env)
     output, error, status = attention(root, ref, 'merge', env.merge('ATTENTION_LABEL' => written))
 
     assert_predicate status, :success?, error
-    assert_equal [label], JSON.parse(output).fetch('labels')
     assert_includes File.read(written), label
+    JSON.parse(output).tap { |result| assert_equal [label], result.fetch('labels') }
   end
 
   def attention(root, ref, state, env)

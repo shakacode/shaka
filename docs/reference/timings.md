@@ -88,7 +88,7 @@ recorded before the merge. None of them means zero.
 | --- | --- | --- |
 | Before the pull request | Recorded task start, or the PR's first commit when unavailable | The PR opens |
 | Between checkpoints | The PR opens, or a wait ends | The next wait starts, the PR merges or closes, or this update |
-| Waiting on a person | The agent asks for your answer, QA approval, merge approval, or a manual resume | The agent resumes, or the PR merges or closes |
+| Waiting on a person | The agent asks for your answer, your merge approval, or a manual resume | The agent resumes, or the PR merges or closes |
 
 Shaka can read the selected original turn’s timestamp from a local Codex
 session. It also accepts an explicit timestamp or uses a whole-task
@@ -104,7 +104,7 @@ and description publication continues.
 
 Shaka reads PR opening, closing, commit and label times from GitHub every time it updates the description. A
 wait is the time one of the attention labels stayed on the PR:
-`awaiting-answer`, `awaiting-merge-approval`, `awaiting-qa`, or `awaiting-resume`. The agent
+`awaiting-answer`, `awaiting-merge-approval`, or `awaiting-resume`. The agent
 adds a label when it stops for you and removes it when work resumes.
 
 ## Read the limits

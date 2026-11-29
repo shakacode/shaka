@@ -81,7 +81,7 @@ module Shaka
           raise Error, "merge.#{HOLD_LABELS} conflicts with the required-label status #{Attention::QA_LABEL}"
         end
 
-        [MergeApprovalLabel::NAME, AutoMergedLabel::NAME, *Attention::LABELS.values, *hold_names]
+        [MergeApprovalLabel::NAME, AutoMergedLabel::NAME, *Attention::QA_LABELS.values, *hold_names]
       end
 
       # A GitHub label name never starts or ends with a space, so a padded entry could never match.

@@ -16,13 +16,13 @@ module Shaka
       attention = Attention.new(@github, manage_qa: !@required_labels.nil?)
       @names = attention.all
       @labels = attention.current(@names)
-      @qa_pending = @required_labels&.pending(snapshot) || []
+      @qa = @required_labels&.handoff(snapshot) || {}
+      @qa_pending = @qa.fetch('requiredLabelsPending', [])
+      @notes << @qa['requiredLabelsUnavailable'] if @qa.key?('requiredLabelsUnavailable')
     end
 
     def qa_details(snapshot)
-      return {} unless snapshot['state'] == 'OPEN' && @qa_pending.any?
-
-      { 'requiredLabelsPending' => @qa_pending }
+      snapshot['state'] == 'OPEN' ? @qa : {}
     end
 
     def ready_attention_fact(snapshot)

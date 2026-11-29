@@ -38,7 +38,6 @@ class TimingsLabelContractTest < Minitest::Test
 
   def test_the_prediction_matches_the_labels_publication_sets
     [[[], ['Which base?']], [['awaiting-resume'], ['Which base?']], [['awaiting-answer'], ['Which base?']],
-     [['awaiting-qa'], ['Which base?']],
      [['awaiting-answer'], []], [['awaiting-resume'], []], [[], []]].each do |before, decisions|
       github = FakeGitHub.new(before)
       Shaka::DecisionLabels.sync(github, { 'decisions' => decisions })
