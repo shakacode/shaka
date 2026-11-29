@@ -8,8 +8,12 @@ Use the trusted installed helper for public issue, PR, and review discussions:
 
 ```text
 shaka comments OWNER/REPO PR_NUMBER --head FULL_COMMIT_SHA
+shaka comments OWNER/REPO PR_NUMBER --head FULL_COMMIT_SHA --merged
 shaka comments OWNER/REPO ISSUE_NUMBER --issue
 ```
+
+Use `--merged` for an explicitly requested read of a merged PR. Supply its final
+PR head SHA. The reader checks the PR state and head before and after the read.
 
 The reader returns prose from verified writers and configured actors. It withholds
 other bodies and keeps their links for maintainer triage. Read the returned

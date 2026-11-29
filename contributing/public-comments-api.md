@@ -46,6 +46,8 @@ Choose the call that matches the discussion. For a pull request:
 pull_request = reader.call(expected_head: '0123456789abcdef0123456789abcdef01234567')
 ```
 
+For a merged pull request, pass `merged: true` with its final PR head SHA.
+
 For an issue instead:
 
 ```ruby
@@ -57,7 +59,7 @@ You supply:
 | Input | Where |
 | --- | --- |
 | Repository and issue or PR number | The adapter's `repository` and `number`. |
-| Expected head | `expected_head:`, the full 40-character PR head commit. Required for pull requests and rejected for issues. The read fails if the PR is closed or its head changes before the read finishes. |
+| Expected head | `expected_head:`, the full 40-character PR head commit. Required for pull requests and rejected for issues. The default mode requires an open PR. With `merged: true`, the PR must be merged. Both modes verify state and head before and after reading. |
 | GitHub authentication | Inside your adapter. Shaka never reads tokens. |
 | Machine configuration | `machine_path:`, a local file. It defaults to `~/.agents/trusted-github-actors.yml`; an absent file is an empty scope. |
 | Repository configuration | Nothing. The reader fetches `.agents/shaka/trusted-github-actors.yml` at the repository's current default-branch commit. A pull request cannot trust its own author. |
@@ -79,7 +81,7 @@ The reader depends only on this duck-typed object:
 | `api(path)` | The parsed JSON Hash of a REST `GET` on a relative path such as `repos/OWNER/REPO`. |
 | `api_list(path)` | The parsed JSON Array of a REST `GET`; paths already carry `per_page` and `page`. |
 | `graphql(query, variables)` | The response's `data` Hash. Variables use Symbol and String keys. |
-| `snapshot` | For pull requests only: a Hash with at least `state` (`OPEN`) and `headRefOid`. |
+| `snapshot` | For pull requests only: a Hash with at least `state` (`OPEN` for a live read or `MERGED` with `merged: true`) and `headRefOid`. |
 
 Raise `Shaka::Error` for any failed request, GraphQL error, or missing data.
 Pass `http_status:` (for example, `Shaka::Error.new(message, http_status: 404)`)

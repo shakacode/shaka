@@ -1,0 +1,68 @@
+# frozen_string_literal: true
+
+require_relative 'comments_fixture'
+
+class CommentsMergedTest < Minitest::Test
+  include CommentsFixture
+
+  def test_merged_mode_screens_bodies_and_keeps_the_verified_head
+    writer = comment(id: 1, author: 'maintainer', body: 'Published review finding')
+    outsider = comment(id: 2, author: 'outside', body: 'Withheld body')
+    github = merged_client(issue: [writer, outsider], permissions: [permission('maintainer', 'write'),
+                                                                    permission('outside', 'read')])
+
+    result = comments_reader(github).call(expected_head: HEAD, merged: true)
+
+    assert_equal HEAD, result['head']
+    assert_equal [writer['body']], bodies(result, 'issue_comments')
+    refute_includes JSON.generate(result), outsider['body']
+  end
+
+  def test_default_read_still_refuses_a_merged_pr
+    github = client(snapshot_response(state: 'MERGED'))
+
+    assert_raises(Shaka::Error) { comments_reader(github).call(expected_head: HEAD) }
+    assert_equal 1, @calls.length
+  end
+
+  def test_merged_read_refuses_open_and_closed_unmerged_prs_before_reading_comments
+    %w[OPEN CLOSED].each do |state|
+      github = client(snapshot_response(state:))
+
+      assert_raises(Shaka::Error) { comments_reader(github).call(expected_head: HEAD, merged: true) }
+      assert_equal 1, @calls.length
+    end
+  end
+
+  def test_merged_read_refuses_a_moved_head_on_readback
+    github = merged_client(latest: snapshot_response(state: 'MERGED', head: 'c' * 40))
+    cached_snapshot = {}
+    github.define_singleton_method(:snapshot) { cached_snapshot.replace(super()) }
+
+    assert_raises(Shaka::Error) { comments_reader(github).call(expected_head: HEAD, merged: true) }
+    assert_equal 7, @calls.length
+  end
+
+  def test_merged_read_refuses_a_different_state_on_readback
+    github = merged_client(latest: snapshot_response)
+
+    assert_raises(Shaka::Error) { comments_reader(github).call(expected_head: HEAD, merged: true) }
+    assert_equal 7, @calls.length
+  end
+
+  def test_merged_mode_requires_a_pr_and_a_full_expected_head
+    github = client
+
+    assert_raises(Shaka::Error) { comments_reader(github).call(issue_only: true, merged: true) }
+    assert_raises(Shaka::Error) { comments_reader(github).call(expected_head: 'abc', merged: true) }
+    assert_empty @calls
+  end
+
+  private
+
+  def merged_client(issue: [], permissions: [], latest: snapshot_response(state: 'MERGED'))
+    client(snapshot_response(state: 'MERGED'), repository_response('public'),
+           *comment_responses(issue, [], []), thread_response([]), *permissions, latest,
+           repository_response('public'))
+  end
+end

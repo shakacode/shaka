@@ -17,23 +17,31 @@ module Shaka
         @machine_path = machine_path
       end
 
-      def call(issue_only: false, expected_head: nil)
-        pull, visibility, config, base_oid = read_context(issue_only, expected_head)
+      def call(issue_only: false, expected_head: nil, merged: false)
+        pull = read_pull(issue_only, expected_head, merged)
+        visibility, config, base_oid = read_context
         items = fetch_items(issue_only:)
         threads, index = issue_only ? [[], {}] : Threads.new(@github).call
         screened = screen(items, visibility, config, index)
-        verify_context(pull && pull['headRefOid'], visibility, base_oid, config)
+        verify_context(pull, visibility, base_oid, config)
         verify_machine_config(config) if visibility == 'public' && !@trust_config
         packet(pull, visibility, config, threads, screened)
       end
 
       private
 
-      def read_context(issue_only, expected_head)
-        pull = issue_only ? issue_head(expected_head) : pr_snapshot(expected_head)
+      def read_pull(issue_only, expected_head, merged)
+        return pr_snapshot(expected_head, merged ? 'MERGED' : 'OPEN') unless issue_only
+
+        raise Error, 'Merged PR mode does not apply to issues.' if merged
+
+        issue_head(expected_head)
+      end
+
+      def read_context
         visibility = repository_visibility
         config, base_oid = visibility == 'public' ? public_config : [nil, nil]
-        [pull, visibility, config, base_oid]
+        [visibility, config, base_oid]
       end
 
       def screen(items, visibility, config, index)
@@ -46,10 +54,10 @@ module Shaka
           'review_threads' => threads, 'trust_sources' => config ? config[:sources] : [] }.merge(screened)
       end
 
-      def pr_snapshot(expected)
+      def pr_snapshot(expected, state)
         raise Error, 'Expected a full PR head.' unless expected.is_a?(String) && expected.match?(/\A[0-9a-f]{40}\z/)
 
-        pull = open_snapshot
+        pull = snapshot_in_state(state)
         return pull if expected == pull['headRefOid']
 
         raise Error, 'Pull request head no longer matches the expected head.'
@@ -64,9 +72,9 @@ module Shaka
         nil
       end
 
-      def open_snapshot
+      def snapshot_in_state(state)
         pull = @github.snapshot
-        raise Error, 'PR must be open for a comment read.' unless pull['state'] == 'OPEN'
+        raise Error, "PR must be #{state.downcase} for a comment read." unless pull['state'] == state
 
         pull
       end
@@ -78,15 +86,16 @@ module Shaka
         [@trust_config || loader.load(base_oid: base_oid), base_oid]
       end
 
-      def verify_context(head, visibility, base_oid, config)
-        verify_pull_context(head) if head
+      def verify_context(pull, visibility, base_oid, config)
+        verify_pull_context(pull) if pull
         verify_default_config(base_oid, config[:sources]) if base_oid
         raise Error, 'Repository visibility changed during comment read.' unless repository_visibility == visibility
       end
 
-      def verify_pull_context(head)
-        pull = open_snapshot
-        raise Error, 'PR head changed or closed during comment read.' unless pull['headRefOid'] == head
+      def verify_pull_context(pull)
+        expected_head = pull.fetch('headRefOid')
+        latest = snapshot_in_state(pull.fetch('state'))
+        raise Error, 'PR head changed during comment read.' unless latest['headRefOid'] == expected_head
       end
 
       def verify_default_config(base_oid, sources)

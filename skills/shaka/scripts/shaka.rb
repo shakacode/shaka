@@ -411,6 +411,7 @@ parser = OptionParser.new do |flags|
   trust_flags(flags, options)
   opening_flags(flags, options)
   flags.on('--issue', 'Read issue comments instead of PR comments') { options[:issue_only] = true }
+  flags.on('--merged', 'Read comments on a merged PR') { options[:merged] = true }
   flags.on('--state STATE', Shaka::Attention::STATES, 'Decision the PR awaits: answer, merge, resume, none') do |value|
     options[:state] = value
   end
@@ -422,6 +423,7 @@ begin
   command, repository, number = ARGV
   raise OptionParser::InvalidArgument, parser.to_s unless ARGV.length == 3 && COMMANDS.include?(command)
   raise OptionParser::InvalidArgument, '--issue is only for comments' if options[:issue_only] && command != 'comments'
+  raise OptionParser::InvalidArgument, '--merged is only for comments' if options[:merged] && command != 'comments'
 
   Shaka::CallLog.tag(repository:, number:, head: options[:head])
 
@@ -512,7 +514,8 @@ begin
              raise OptionParser::InvalidArgument, '--head does not apply to issues' if issue_only && options[:head]
 
              Shaka::PublicComments::Reader.new(github).call(issue_only:,
-                                                            expected_head: issue_only ? nil : options[:head])
+                                                            expected_head: issue_only ? nil : options[:head],
+                                                            merged: options.fetch(:merged, false))
            when 'description'
              root = options[:root] || Dir.pwd
              supplied = content(options.fetch(:content_file))
