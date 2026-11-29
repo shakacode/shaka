@@ -67,7 +67,7 @@ module Shaka
       }.freeze
 
       def self.verify!(root, home: Dir.home) = new(root, home:).verify!
-      def self.inspect(home: Dir.home) = AntigravityPluginInspection.inspect(home:)
+      def self.summary(home: Dir.home) = AntigravityPluginInspection.summary(home:)
 
       def initialize(root, home: Dir.home)
         @root = root
@@ -107,8 +107,7 @@ module Shaka
         REQUIRED_DIRS.each { |rel| require_entry!(rel, :dir) }
         REQUIRED_FILES.each { |rel| require_entry!(rel, :file) }
         helper = File.join(@root, 'skills/shaka/scripts/shaka')
-        raise ArgumentError, "Plugin helper is not executable: #{helper}" unless
-          ExecutableFile.mode_bit_or_shebang?(helper)
+        raise ArgumentError, "Plugin helper is not executable: #{helper}" unless ExecutableFile.executable?(helper)
       end
 
       def require_entry!(rel, kind)
@@ -170,7 +169,7 @@ module Shaka
     module AntigravityPluginInspection
       module_function
 
-      def inspect(home: Dir.home)
+      def summary(home: Dir.home)
         return unless AntigravityPlugin.present?(home:)
 
         root = AntigravityPlugin.path(home:)

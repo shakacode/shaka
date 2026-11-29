@@ -183,12 +183,20 @@ class AntigravityPluginSafetyTest < Minitest::Test
 
   def assert_writable_scripts_reports_b10(home)
     plugin = create_minimal_plugin(home)
+    assert_non_executable_helper_rejected(plugin, home)
     File.chmod(0o775, File.join(plugin, 'skills/shaka/scripts'))
     assert_includes assert_raises(Shaka::Install::DirectorySafety::Unsafe) { verify_plugin(plugin, home) }.step,
                     'chmod go-w'
     report = Shaka::Install::Status.new(source: plugin, home:).call
     assert_equal 'B10', report['state']
     assert_includes report['next_command'], 'chmod go-w'
+  end
+
+  def assert_non_executable_helper_rejected(plugin, home)
+    helper = File.join(plugin, 'skills/shaka/scripts/shaka')
+    File.chmod(0o644, helper)
+    assert_includes assert_raises(ArgumentError) { verify_plugin(plugin, home) }.message, 'not executable'
+    File.chmod(0o755, helper)
   end
 
   def assert_extra_hooks_rejected(plugin, home)
@@ -282,7 +290,35 @@ class AntigravityPluginCoexistenceTest < Minitest::Test
     assert_equal 'B12', status_report(File.join(@home, '.local/share/shaka/source'))['state']
   end
 
+  def test_duplicate_in_antigravity_skills_dir_and_legacy_checkout_under_plugins
+    plugin = create_minimal_plugin(@home)
+    FileUtils.mkdir_p(File.join(@home, '.gemini/config/skills/shaka'))
+    File.write(File.join(@home, '.gemini/config/skills/shaka/SKILL.md'), "# Shaka\n")
+    assert_equal %w[B12 degraded], [status_report(plugin)['state'], companion_status]
+    assert_legacy_checkout_under_plugins_gets_take_over
+  end
+
   private
+
+  def assert_legacy_checkout_under_plugins_gets_take_over
+    legacy = move_registered_checkout_under_plugins
+    report = status_report(legacy)
+    assert_equal 'E1', report['state']
+    assert_includes report['next_command'], '--take-over'
+    out, status = Open3.capture2e(plugin_env(@home), RbConfig.ruby, File.join(legacy, 'bin/install'), '--update')
+    refute_predicate status, :success?
+    assert_includes out, '--take-over'
+  end
+
+  def move_registered_checkout_under_plugins
+    checkout = File.join(@home, '.local/share/shaka/source')
+    assert_predicate install_default_checkout('claude')[1], :success?
+    legacy = File.join(@home, '.gemini/config/plugins/legacy')
+    File.rename(checkout, legacy)
+    record = File.join(legacy, '.git/shaka-install.json')
+    File.write(record, JSON.generate(JSON.parse(File.read(record)).merge('directory' => File.realpath(legacy))))
+    legacy
+  end
 
   def companion_status = Shaka::Doctor::CompanionSkills.new(home: @home).call[:status]
 

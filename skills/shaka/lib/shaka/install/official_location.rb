@@ -33,6 +33,8 @@ module Shaka
         root = SettingsLocation.resolved(selected)
         state = "Installation checkout is under #{AntigravityPlugin.plugins_dir}, where Antigravity keeps " \
                 'plugins, not Shaka source checkouts'
+        raise ArgumentError, old_install(state, root) if registered?(root)
+
         raise ArgumentError, Refusal.message(state, root, fresh_command(source, options))
       end
 

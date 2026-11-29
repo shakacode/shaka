@@ -2,6 +2,7 @@
 
 require 'open3'
 require 'shellwords'
+require_relative 'antigravity_plugin'
 require_relative 'settings_location'
 require_relative 'status_states'
 
@@ -16,6 +17,8 @@ module Shaka
 
       SETTINGS_DETAIL = "the source checkout sits under ~/#{Locations::SETTINGS}, where Shaka keeps settings; " \
                         'move its links to a checkout at '.freeze
+      PLUGINS_DETAIL = "the source checkout sits under ~/#{AntigravityPlugin::PLUGINS_RELATIVE}, where " \
+                       'Antigravity keeps plugins; move its links to a checkout at '.freeze
 
       def initialize(inventory)
         @inventory = inventory
@@ -30,15 +33,24 @@ module Shaka
 
       private
 
-      # A registered checkout under the settings folder in HOME.
+      # A registered checkout under the settings folder or Antigravity plugins folder in HOME.
       def settings_location
         home = @inventory.home
-        old = @inventory.checkouts.values.select { |checkout| SettingsLocation.inside?(checkout.root, home) }
-        old.map do |checkout|
+        @inventory.checkouts.values.filter_map do |checkout|
+          detail = unsupported_location_detail(checkout.root, home)
+          next unless detail
+
           command = SettingsLocation.take_over(checkout.root, home, checkout.record)
-          StatusStates.finding('E1', checkout.root, SETTINGS_DETAIL + @inventory.default_directory,
+          StatusStates.finding('E1', checkout.root, detail + @inventory.default_directory,
                                command:, decision: (SettingsLocation.decision(home) unless command))
         end
+      end
+
+      def unsupported_location_detail(root, home)
+        return SETTINGS_DETAIL if SettingsLocation.inside?(root, home)
+        return PLUGINS_DETAIL if AntigravityPlugin.inside_plugins_dir?(root, home:)
+
+        nil
       end
 
       # The host folders and skills the worktree serves, and the origin to clone it from again.

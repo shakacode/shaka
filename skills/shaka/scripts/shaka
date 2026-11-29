@@ -55,7 +55,8 @@ if [ -z "$ruby" ] && [ "$antigravity_plugin" != true ] && [ -f "$package/.git/sh
   fi
 fi
 
-# An installed package never falls back to PATH: that would be the project's Ruby.
+# An installed PR trial package never falls back to PATH: that would be the project's Ruby.
+# (A native Antigravity plugin skips .git/shaka-ruby above and uses SHAKA_RUBY or PATH.)
 if [ -z "$ruby" ] && [ -f "$package/.shaka-install.json" ]; then
   if [ -f "$package/../.shaka-ruby" ]; then
     IFS= read -r ruby < "$package/../.shaka-ruby" || true

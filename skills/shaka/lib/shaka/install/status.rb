@@ -81,7 +81,8 @@ module Shaka
         return damaged_plugin(plugin) if plugin['error']
         return disabled_plugin(plugin) if plugin['enabled'] == false && @healthy.primary.nil?
 
-        duplicate_plugin(plugin) if plugin['enabled'] == true && shared_antigravity_skill?
+        duplicate = duplicate_antigravity_skill
+        duplicate_plugin(plugin, duplicate) if plugin['enabled'] == true && duplicate
       end
 
       def unsafe_plugin(plugin)
@@ -105,16 +106,18 @@ module Shaka
                              command: 'agy plugin enable shaka')
       end
 
-      def duplicate_plugin(plugin)
-        shared = File.join('~', Locations::HOSTS.fetch('antigravity'), 'shaka')
+      def duplicate_plugin(plugin, shared)
         StatusStates.finding('B12', plugin['path'],
                              "Antigravity loads Shaka twice (native plugin and #{shared})",
                              decision: 'Run `agy plugin disable shaka` or `agy plugin uninstall shaka` to keep ' \
-                                       'the checkout, or remove the shared skill link to use only the plugin.')
+                                       'the checkout, or remove the duplicate skill to use only the plugin.')
       end
 
-      def shared_antigravity_skill?
-        File.file?(File.join(@inventory.home, Locations::HOSTS.fetch('antigravity'), 'shaka', 'SKILL.md'))
+      def duplicate_antigravity_skill
+        [Locations::HOSTS.fetch('antigravity'), '.gemini/config/skills'].each do |folder|
+          return File.join('~', folder, 'shaka') if File.file?(File.join(@inventory.home, folder, 'shaka', 'SKILL.md'))
+        end
+        nil
       end
 
       def inventory

@@ -67,7 +67,7 @@ module Shaka
       private
 
       def discover
-        @antigravity_plugin = AntigravityPluginVerification.inspect(home: @home)
+        @antigravity_plugin = AntigravityPluginVerification.summary(home: @home)
         candidates = [@source, default_directory, old_directory, *@directory]
         loop do
           candidates.each { |root| register(root) }
