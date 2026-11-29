@@ -200,10 +200,14 @@ module Shaka
       def ensure_private_dir?(entry)
         return trusted_dir_entry?(entry) if File.exist?(entry)
 
-        Dir.mkdir(entry, 0o700)
+        mkdir_private(entry)
         File.chmod(0o700, entry) unless WINDOWS
         trusted_dir_entry?(entry)
+      rescue Errno::EEXIST
+        trusted_dir_entry?(entry)
       end
+
+      def mkdir_private(entry) = Dir.mkdir(entry, 0o700)
 
       def trusted_directory?
         return false if symlink_in_chain?(@directory)
@@ -245,9 +249,7 @@ module Shaka
         false
       end
 
-      def valid_saved_title?(text)
-        text.valid_encoding? && !text.strip.empty? && !text.include?("\n") && !text.include?("\r")
-      end
+      def valid_saved_title?(text) = text.valid_encoding? && !text.strip.empty? && !text.match?(/[\r\n]/)
 
       def write_atomically(path, content)
         tmp = File.join(@directory, ".#{File.basename(path)}.#{Process.pid}.#{SecureRandom.hex(6)}.tmp")
@@ -296,9 +298,13 @@ module Shaka
         return nil unless conversation.is_a?(Hash) && conversation['id'] == @client.conversation_id
 
         annotations = conversation['annotations']
-        return nil unless annotations.nil? || annotations.is_a?(Hash)
+        return nil unless annotations.nil? || valid_annotations?(annotations)
 
         conversation
+      end
+
+      def valid_annotations?(annotations)
+        annotations.is_a?(Hash) && (annotations['title'].nil? || annotations['title'].is_a?(String))
       end
 
       def valid_title?(title)

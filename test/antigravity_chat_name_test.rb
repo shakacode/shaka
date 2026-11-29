@@ -174,6 +174,22 @@ module AntigravityChatNameTestSupport
       refute_path_exists File.join(env['XDG_STATE_HOME'], 'shaka', 'antigravity-titles')
     end
   end
+
+  def assert_concurrent_state_init_succeeds
+    Dir.mktmpdir do |state_dir|
+      store = Shaka::AntigravityChatName::StateStore.new(state_dir, check_ancestors: true)
+      inject_eexist_race(store)
+      assert store.write('conv-race', 'SHAKA #1392 · Concurrent')
+      assert_equal 'SHAKA #1392 · Concurrent', store.read('conv-race')
+    end
+  end
+
+  def inject_eexist_race(store)
+    store.define_singleton_method(:mkdir_private) do |entry|
+      Dir.mkdir(entry, 0o700)
+      raise Errno::EEXIST, entry if entry.end_with?('/shaka')
+    end
+  end
 end
 
 class AntigravityChatNameTest < Minitest::Test
@@ -312,10 +328,14 @@ class AntigravityChatNameFallbackTest < Minitest::Test
 
   def test_fallbacks_on_unexpected_get_conversation_shape_without_updating
     raw = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
-    with_server(raw_response: raw) do |server, env|
-      status, parsed = run_with_title_file(env, 'SHAKA #1392 · New title')
-      assert_equal 1, status
-      assert_equal({ 'status' => 'fallback', 'reason' => 'invalid_response' }, parsed)
+    assert_invalid_get_shape(raw_response: raw)
+    assert_invalid_get_shape(annotations: { 'title' => 123 })
+  end
+
+  def assert_invalid_get_shape(**)
+    with_server(**) do |server, env|
+      assert_equal [1, { 'status' => 'fallback', 'reason' => 'invalid_response' }],
+                   run_with_title_file(env, 'SHAKA #1392 · New title')
       assert_equal 1, server.requests.length
       assert server.requests.first[:path].end_with?('/GetConversation')
     end
@@ -506,6 +526,7 @@ class AntigravityChatNameStateTest < Minitest::Test
                    run_with_title_file(unwritable, 'SHAKA #1392 · Unwritable')
       assert_preserved(unwritable, 'SHAKA PR #1405 · Next', 'SHAKA #1392 · Unwritable')
     end
+    assert_concurrent_state_init_succeeds
   end
 
   def test_symlinked_or_world_writable_state_is_refused_and_home_fallback_works
