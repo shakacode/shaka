@@ -109,16 +109,24 @@ without checking for newer releases.
 ### Run the helper on Windows
 
 Use absolute paths to the trusted helper and the Ruby that installed Shaka.
-An official installation records the Ruby executable in `.git/shaka-ruby`.
-Replace both example paths in this PowerShell command.
+Read `.git/shaka-ruby` in an official checkout or `.shaka-ruby` in a managed
+package's parent directory. If you use `SHAKA_RUBY`, use that Ruby's absolute path.
+
+In PowerShell, replace both example paths and double any single quote inside a path.
 
 ```powershell
-& "C:\path\to\ruby.exe" --disable-gems --disable-rubyopt "C:\path\to\shaka\skills\shaka\scripts\shaka.rb" workflow
+& 'C:\path\to\ruby.exe' --disable-gems --disable-rubyopt 'C:\path\to\shaka\skills\shaka\scripts\shaka.rb' workflow
 ```
 
-In cmd, omit the leading `&`. When a procedure calls `scripts/shaka`, keep its
-subcommand and arguments. If the recorded Ruby is unavailable, restore it or
-rerun the installer with a trusted Ruby 3.4 or newer.
+In cmd, use double quotes around the paths.
+
+```bat
+"C:\path\to\ruby.exe" --disable-gems --disable-rubyopt "C:\path\to\shaka\skills\shaka\scripts\shaka.rb" workflow
+```
+
+When a procedure calls `scripts/shaka`, keep its subcommand and arguments.
+If the recorded Ruby is unavailable, restore it or rerun the installer with a
+trusted Ruby 3.4 or newer.
 
 ### Maintain a branch installation
 
