@@ -563,8 +563,8 @@ phases:
         an explicit model. Without an opening effort, use low. Model and effort stay independent
         of code-review settings.
         When `host_check` or `not_checked` supplies `verdict_command`, use the returned `prompt` to produce the
-        parse JSON in the current model. Save the JSON to a local file and run the returned command with that file
-        in place of `PARSE.json`. Report a configured reviewer's failure reason and keep its model setting.
+        parse JSON in the current model. Send the JSON to the saved Shaka helper on stdin, using the
+        `verdict_command` arguments. Report a configured reviewer's failure reason and keep its model setting.
         When a `flagged` result's `reason` concerns the first sentence, rewrite it as the `reason` says, then
         publish again. When a result lists terms, judge whether a maintainer new to Shaka would stumble on them.
         Reword any such term and publish again. If you already judged and kept the terms in a `terms_only` flag,

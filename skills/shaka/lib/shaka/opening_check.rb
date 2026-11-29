@@ -132,8 +132,12 @@ module Shaka
                                 .run(model_prompt)
         return ParseFailure.new(outcome['reason'], outcome.slice('failure_stage', 'diagnostic_path')) if outcome
 
-        OpeningParse.new(with_prose: !!@prose).call(report)
+        judge_report(report)
       end
+    end
+
+    def judge_report(report)
+      File.open(report, 'rb') { |input| OpeningParse.new(with_prose: !!@prose).call(input) }
     end
 
     def not_checked(reason, detail = {})
@@ -142,11 +146,7 @@ module Shaka
 
     def host_check(status)
       result = { 'status' => status, 'prompt' => model_prompt }
-      unless @opening.empty?
-        command = 'shaka opening-verdict PARSE.json'
-        command += ' --with-prose' if @prose
-        result['verdict_command'] = command
-      end
+      result['verdict_command'] = @prose ? %w[opening-verdict --with-prose] : ['opening-verdict'] unless @opening.empty?
       result
     end
 

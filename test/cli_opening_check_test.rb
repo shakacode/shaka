@@ -10,6 +10,7 @@ require 'rbconfig'
 class CliOpeningCheckTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
+  include OpeningHostVerdictFixture
 
   COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
@@ -26,8 +27,7 @@ class CliOpeningCheckTest < Minitest::Test
       assert_predicate status, :success?, error
       opening = JSON.parse(output).fetch('opening')
       assert_equal 'host_check', opening.fetch('status')
-      assert_includes opening.fetch('reason'), '--ref'
-      assert_equal 'shaka opening-verdict PARSE.json --with-prose', opening.fetch('verdict_command')
+      assert description_host_verdict(opening).fetch('terms_only')
       assert_includes File.read(File.join(dir, 'published.md')), SUMMARY
       refute_path_exists File.join(dir, 'claude-called')
     end

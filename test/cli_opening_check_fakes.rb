@@ -110,3 +110,26 @@ module CliOpeningCheckFakes
     RUBY
   end
 end
+
+# Sends fixed host output to the saved launcher using the publication's returned arguments.
+module OpeningHostVerdictFixture
+  private
+
+  def walkthrough_host_verdict(opening)
+    apply_host_verdict(opening, action: 'keeps')
+  end
+
+  def description_host_verdict(opening)
+    terms = [{ term: 'that head', where: 'Why', plain_wording: 'that commit' }]
+    apply_host_verdict(opening, action: 'now keeps', unclear_terms: terms)
+  end
+
+  def apply_host_verdict(opening, action:, **prose)
+    sentence = { character: 'A pull request', reader_facing: true, character_can_act: true, action:,
+                 object: 'its open decisions', hidden_actions: ['deciding'], internal_terms: [] }
+    report = JSON.generate({ sentences: [sentence] }.merge(prose))
+    output, error, status = Open3.capture3(*SHAKA_COMMAND, *opening.fetch('verdict_command'), stdin_data: report)
+    assert_predicate status, :success?, error
+    JSON.parse(output)
+  end
+end

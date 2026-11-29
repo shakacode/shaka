@@ -21,18 +21,24 @@ module Shaka
       @with_prose = with_prose
     end
 
-    def call(path)
-      judge(parse_report(path))
+    def call(input)
+      judge(parse_report(input))
     rescue Error, JSON::ParserError, SystemCallError => e
       { 'status' => 'not_checked', 'reason' => e.message }
     end
 
     private
 
-    def parse_report(path)
-      raise Shaka::Error, 'the model parse is too large' if File.size(path) > MAX_REPORT_BYTES
+    def parse_report(input)
+      text = input.read(MAX_REPORT_BYTES + 1)
+      raise Error, 'the model returned no usable parse' unless text
 
-      text = File.read(path, encoding: 'UTF-8').strip
+      raise Error, 'the model parse is too large' if text.bytesize > MAX_REPORT_BYTES
+
+      text.force_encoding(Encoding::UTF_8)
+      raise Error, 'the model parse is not valid UTF-8' unless text.valid_encoding?
+
+      text = text.strip
       text = text.sub(/\A```(?:json)?\s*\n/, '').delete_suffix("\n```")
       JSON.parse(text)
     end

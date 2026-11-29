@@ -1098,8 +1098,9 @@ for "that head", for example. The agent decides whether a term needs changing.
 A failed check does not block publication or merging. With an opening reviewer
 configured, each description with new text and each walkthrough with a new opening
 adds one call to it. If no reviewer can run, your agent can parse
-the text and get a verdict from the same Shaka rules. Shaka stores reasons for
-repeated flags in its local cache. A reason can quote parts of the text.
+the text and get a verdict from the same Shaka rules. Shaka caches completed checks that
+use an opening reviewer. A cached flag keeps its reason, which can quote parts
+of the text.
 
 > /shaka Use Codex for opening checks.
 

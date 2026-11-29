@@ -13,9 +13,9 @@ module Shaka
       parser.parse!(arguments)
       return 0.tap { puts parser } if options.delete(:help)
 
-      raise OptionParser::InvalidArgument, parser.banner unless arguments.size == 1
+      raise OptionParser::InvalidArgument, parser.banner unless arguments.empty?
 
-      puts JSON.generate(OpeningParse.new(**options).call(arguments.first))
+      puts JSON.generate(OpeningParse.new(**options).call($stdin.binmode))
       0
     rescue OptionParser::ParseError => e
       warn "shaka: #{e.message}"
@@ -24,7 +24,7 @@ module Shaka
 
     def self.option_parser(options)
       OptionParser.new do |flags|
-        flags.banner = 'Usage: shaka opening-verdict PARSE.json [--with-prose]'
+        flags.banner = 'Usage: shaka opening-verdict [--with-prose] < PARSE.json'
         flags.on('--with-prose', 'Check the unclear terms from a description parse') { options[:with_prose] = true }
         flags.on('-h', '--help', 'Show usage') { options[:help] = true }
       end

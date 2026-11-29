@@ -39,13 +39,20 @@ class CliOpeningVerdictTest < Minitest::Test
     assert_includes verdict.fetch('reason'), 'that commit'
   end
 
+  def test_bad_parse_data_stays_advisory
+    ["\xff".b, '{', ' ' * 20_001, ''].each do |input|
+      assert_equal 'not_checked', evaluate(input).fetch('status')
+    end
+  end
+
   private
 
-  def check(*flags, **report)
+  def check(*flags, **report) = evaluate(JSON.generate(report), *flags)
+
+  def evaluate(input, *flags)
     Dir.mktmpdir do |directory|
-      path = File.join(directory, 'host parse.json')
-      File.write(path, JSON.generate(report))
-      output, error, status = Open3.capture3(*SHAKA_COMMAND, 'opening-verdict', path, *flags, chdir: directory)
+      options = { chdir: directory, stdin_data: input, binmode: true }
+      output, error, status = Open3.capture3(*SHAKA_COMMAND, 'opening-verdict', *flags, **options)
       assert_predicate status, :success?, error
       JSON.parse(output)
     end
