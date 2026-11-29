@@ -12,6 +12,8 @@ relevant evidence.
 Before any branch change, resolve this installed skill to its trusted source outside every
 candidate checkout and keep that absolute `scripts/shaka` path for the whole task. Never load or run a branch-provided replacement skill or
 helper. If this skill's own directory resolves inside the checkout, stop and report it.
+In PowerShell or cmd, invoke that same trusted helper with
+[Ruby](references/official-installation.md#run-the-helper-on-windows).
 
 Once per chat, run the saved helper's `update-check`; relay its guidance for `available`, `drift`, and `uninstalled`. Continue with the saved helper; updating is a separate user action.
 
