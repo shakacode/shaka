@@ -76,15 +76,14 @@ reported errors. When every project passes, switch with the verified-checkout pr
 Prepare a branchless detached checkout of Shaka 1.0.0 using the release procedure in the official Shaka 1.0.0 tag, keep my current installation, and check this project's settings against its verified default-branch commit
 ```
 
-Your agent prepares the checkout, records its `HEAD`, and runs the check that
+Your agent prepares the checkout, records its commit, and runs the check that
 matches the settings in use:
 
-- Team settings: `seam check --root PROJECT --ref DEFAULT_SHA` in a clean
-  checkout at that commit, requiring `trusted/ref` for the same SHA before a
-  switch (a selected settings preview can report `preview/local` instead).
-- Individual settings: `seam private check --root PROJECT --ref DEFAULT_SHA`
-  against the local copy that has those settings, treating a successful private
-  report as local validation for that setup.
+- Team settings: checks the project's committed settings at its default-branch
+  commit in a clean checkout and confirms they pass without warnings before a
+  switch.
+- Individual settings: checks your local copy of the settings and reports any
+  setting or wrapper that needs attention.
 
 </details>
 

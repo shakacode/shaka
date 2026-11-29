@@ -121,8 +121,8 @@ installer requires a detached HEAD and refuses extra local branches):
 Do not use `git clone --branch vVERSION`: when the remote also has a branch with
 that name, clone creates a local branch that can remain after detach and make
 installation refuse the checkout. On Windows, run the block above in Git Bash (or
-another POSIX shell) and add `--config core.autocrlf=false --config core.eol=lf`
-to `git clone`, or the installer refuses the checkout for converted line endings.
+another POSIX shell) with the Windows `git clone` line-ending flags from
+[Install](#install) above.
 
 Confirm `git -C DIR branch --show-current` prints nothing and
 `git -C DIR for-each-ref --format='%(refname)' refs/heads/` is empty (do not use

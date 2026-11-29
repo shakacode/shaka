@@ -92,8 +92,9 @@ or compatibility hold applies):
 - **Who / where:** Everyone running Shaka on this repository, on each machine
   with an installation.
 - **Verify:** The updated helper's `seam check --root ROOT --ref MERGED_SHA`
-  reports `trusted/ref` for the merged default-branch SHA (do not treat a
-  working-tree `shaka doctor --brief` alone as recovery proof).
+  reports `trusted/ref` for the merged default-branch SHA with no unresolved
+  warnings (do not treat a working-tree `shaka doctor --brief` alone as recovery
+  proof).
 
 Merge the PR only after the target settings, tracked wrappers, affected local
 checks, and any required pause above complete. After merge, check the new

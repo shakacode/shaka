@@ -127,14 +127,13 @@ If no suitable stable release is available, ask the agent to explain the officia
 installation options before choosing one. A release stays at its recorded commit.
 The installer can keep the earlier version available while it moves the skill links.
 
-After a compatibility check, switch with the verified checkout you checked:
+After a compatibility check, switch with the verified checkout you checked
+(replace `1.0.0` and `DIR` with the version and absolute path from that preview):
 
 ```text
-Install Shaka 1.0.0 from the verified checkout DIR I just used for the settings preview.
+Install Shaka 1.0.0 from the verified checkout DIR using the release procedure in DIR.
 Keep my current version available for rollback
 ```
-
-Replace `1.0.0` and `DIR` with the version and absolute path from that preview.
 
 ## Verify and update
 
