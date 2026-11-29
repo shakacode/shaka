@@ -18,6 +18,14 @@ In Codex, follow the [native wake boundary](codex-wake.md) before claiming autom
 intake. Registration evidence and an observed later turn are separate facts. Native
 heartbeats may read GitHub directly; do not start a duplicate shell watcher.
 
+In Antigravity desktop chats (observed on `2.36.0`), an exiting background
+`run_command` task wakes the owning chat while it stays open, but live
+comment-triggered resumption after an Ask handoff has not yet been observed.
+Do not claim automatic intake for `agy` CLI terminal sessions, closed or
+archived chats, or after the monitor's timeout expires without a restart; use
+the manual fallback below instead, and record observed comment-triggered
+resumption separately from a background-command exit or timeout wake.
+
 Check that the coding tool can resume this chat when the monitor finishes,
 including after CI is complete and while awaiting merge approval. A terminal
 running the command, or a tool that resumes only on CI completion, is not enough.
@@ -58,6 +66,10 @@ saved trusted helper in the coding tool's background session:
 shaka pr watch OWNER/REPO NUMBER --head HEAD_SHA --root DIR --ref TRUSTED_SHA \
   --comments-only --owner 'EXACT PUBLISHED OWNER VALUE' --baseline comments.json
 ```
+
+In Antigravity desktop chats, run that complete command as one background
+`run_command` task after publishing the handoff and saving the baseline, then
+end the turn without polling.
 
 The baseline lets the monitor detect comments arriving between that read and
 startup. Comment-only mode keeps running after CI finishes. By default, each run
