@@ -79,9 +79,12 @@ Inspect `self_id` and every candidate's transcript with
 `self_id` even if its title suffix and `shaka-rct` tag were removed), checking
 `exists: true` and `complete: true`. Only this conversation on its first turn (when
 no prior assistant turn exists) may have the paired `exists: false, complete: false`
-result. Ownership is a conversation's latest assistant-authored `tower setup recorded`
-statement naming canonical `OWNER/REPOSITORY`, conversation ID, Git root, and
-default branch; a title, tag, or matching `project_id` alone is not.
+result. Active ownership requires both at least one discovery marker (the
+`RCT — Shaka` title suffix or `shaka-rct` tag) and a conversation's latest
+assistant-authored `tower setup recorded` statement naming canonical
+`OWNER/REPOSITORY`, conversation ID, Git root, and default branch; a title, tag, or
+matching `project_id` alone is not ownership, and removing both markers retires a
+conversation from active tower discovery.
 
 Take the first branch that matches, in this order:
 

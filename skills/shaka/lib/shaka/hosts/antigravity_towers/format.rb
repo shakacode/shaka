@@ -18,7 +18,8 @@ module Shaka
 
       def valid_list_page?(response)
         batch, token = response.values_at('conversations', 'nextPageToken')
-        !response.key?('error') && (batch.nil? || batch.is_a?(Array)) && optional_string?(token)
+        !response.key?('error') && (response.empty? || response.key?('conversations')) &&
+          (batch.nil? || batch.is_a?(Array)) && optional_string?(token)
       end
 
       def valid_conversation_hash?(value)

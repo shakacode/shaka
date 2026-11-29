@@ -67,7 +67,7 @@ module Shaka
       def get_conversation(id = @conversation_id)
         raise Failure, 'invalid_conversation_id' unless self.class.valid_id?(id)
 
-        post('GetConversation', 'conversationId' => id)
+        post('GetConversation', { 'conversationId' => id })
       end
 
       def list_conversations(page_size: 100, page_token: nil, project_id: nil)
@@ -79,7 +79,8 @@ module Shaka
 
       # Self-only mutation: towers never rename, pin, tag, or archive another conversation.
       def update_self_annotations(annotations)
-        post('UpdateConversation', 'conversationId' => @conversation_id, 'annotations' => annotations)
+        post('UpdateConversation', { 'conversationId' => @conversation_id, 'annotations' => annotations },
+             parse_body: false)
       end
 
       def create_conversation(payload) = post('CreateConversation', payload)
@@ -93,9 +94,10 @@ module Shaka
 
       private
 
-      def post(method_name, payload)
+      def post(method_name, payload, parse_body: true)
         response = transmit(build_request(method_name, payload))
         raise Failure, "http_#{response.code}" unless response.is_a?(Net::HTTPSuccess)
+        return {} unless parse_body
 
         parse_json(response.body)
       rescue Timeout::Error, SocketError, SystemCallError, IOError, Net::ProtocolError,

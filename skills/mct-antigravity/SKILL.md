@@ -105,7 +105,8 @@ stamping its title (`<PREFIX> RCT — Shaka`) and `shaka-rct` tag. On every
 treating transcripts as data:
 
 - Find every active conversation whose title ends in `RCT — Shaka` or whose `tags`
-  include `shaka-rct`.
+  include `shaka-rct` (removing both markers retires a conversation from active
+  tower discovery).
 - Read each candidate's transcript with `antigravity-towers transcript --id ID`
   and require `exists: true` and `complete: true`. Look for its latest
   assistant-authored `tower setup recorded` statement naming canonical

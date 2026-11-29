@@ -108,7 +108,7 @@ class FakeTowerConversationServer
     updated = payload.fetch('annotations')
     updated = updated.merge(@readback_override) if @readback_override
     conv['annotations'] = updated
-    [200, conv]
+    [200, nil]
   end
 
   def handle_create(payload)
@@ -128,9 +128,9 @@ class FakeTowerConversationServer
   end
 
   def write_response(socket, code, payload)
-    json = JSON.generate(payload)
+    body = payload.nil? ? '' : JSON.generate(payload)
     socket.write("HTTP/1.1 #{code} OK\r\nContent-Type: application/json\r\n" \
-                 "Content-Length: #{json.bytesize}\r\nConnection: close\r\n\r\n#{json}")
+                 "Content-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n#{body}")
   end
 end
 
@@ -224,6 +224,7 @@ class AntigravityTowersActionsTest < Minitest::Test
   def malformed_pages
     self_conv = conversation(SELF_ID)
     [{ '' => { 'error' => 'denied' } }, { '' => {} },
+     { '' => { 'conversations' => [self_conv], 'nextPageToken' => 'p2' }, 'p2' => { 'status' => 'unavailable' } },
      { '' => { 'conversations' => [self_conv, { 'id' => 'bad', 'annotations' => 'oops' }] } },
      { '' => { 'conversations' => [self_conv, { 'id' => 'c2', 'annotations' => { 'tags' => 'bad' } }] } },
      { '' => { 'conversations' => [], 'nextPageToken' => 123 }, '123' => { 'conversations' => [self_conv] } },
@@ -332,14 +333,12 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
 
   def test_transcript_marks_incomplete_when_full_log_missing_and_rejects_traversal
     Dir.mktmpdir do |dir|
-      write_transcript(dir, 'conv-trunc', [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 2,
-                                             'content' => 'cut', 'truncated_fields' => ['content'] }])
+      write_transcript(dir, 'conv-trunc', [model_row(2, 'cut', 'truncated_fields' => ['content'])])
       env = { 'ANTIGRAVITY_APP_DATA_DIR' => dir }
       status, parsed = run_cli(%w[transcript --id conv-trunc], env:)
-      assert_equal 0, status
-      refute parsed['complete']
-      assert_empty parsed['messages']
+      assert_equal [0, false, []], [status, parsed['complete'], parsed['messages']]
       assert_equal [1, 'invalid_conversation_id'], transcript_error(env, '../escape')
+      assert_equal [1, 'invalid_transcript_path'], transcript_error({ 'ANTIGRAVITY_APP_DATA_DIR' => 'rel' }, 'conv-1')
     end
   end
 
@@ -406,10 +405,11 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
 
   def assert_malformed_model_content_fails_closed(dir, env)
     write_transcript(dir, 'conv-malformed', [model_row(1, { 'unexpected' => true })])
+    write_transcript(dir, 'conv-no-step', [model_row(nil, 'tower setup recorded')])
     logs = File.join(dir, 'brain', 'conv-bad-utf8', '.system_generated/logs')
     FileUtils.mkdir_p(logs)
     File.binwrite(File.join(logs, 'transcript.jsonl'), "{\"type\":\"PLANNER_RESPONSE\",\"content\":\"\xFF\"}\n".b)
-    %w[conv-malformed conv-bad-utf8].each do |id|
+    %w[conv-malformed conv-no-step conv-bad-utf8].each do |id|
       status, parsed = run_cli(['transcript', '--id', id], env:)
       assert_equal [0, false, 1, []], [status, parsed['complete'], parsed['unreadable_lines'], parsed['messages']], id
     end

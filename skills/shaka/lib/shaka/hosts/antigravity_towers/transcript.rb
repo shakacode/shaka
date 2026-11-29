@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'pathname'
 require_relative 'client'
 
 module Shaka
@@ -39,10 +40,10 @@ module Shaka
       end
 
       def extract(conversation_id, compact_path, full_path)
-        state = { indexed: {}, unindexed: [], unreadable: 0, complete: true, full_index: nil }
+        state = { indexed: {}, unreadable: 0, complete: true, full_index: nil }
         File.open(compact_path, 'r:UTF-8') { |file| file.each_line { |line| process_line(line, full_path, state) } }
         { 'status' => 'ok', 'id' => conversation_id, 'exists' => true, 'complete' => state[:complete],
-          'unreadable_lines' => state[:unreadable], 'messages' => state[:indexed].sort.map(&:last) + state[:unindexed] }
+          'unreadable_lines' => state[:unreadable], 'messages' => state[:indexed].sort.map(&:last) }
       end
 
       def process_line(line, full_path, state)
@@ -59,8 +60,9 @@ module Shaka
         return unless content.is_a?(String) && !content.empty?
 
         step = entry['step_index']
-        msg = { 'step_index' => step, 'created_at' => entry['created_at'], 'content' => content }
-        step.is_a?(Integer) && step >= 0 ? state[:indexed][step] = msg : state[:unindexed] << msg
+        return mark_unreadable(state) unless step.is_a?(Integer) && step >= 0
+
+        state[:indexed][step] = { 'step_index' => step, 'created_at' => entry['created_at'], 'content' => content }
       end
 
       def model_planner_row?(entry) = entry['type'] == 'PLANNER_RESPONSE' && entry['source'] == 'MODEL'
@@ -116,8 +118,8 @@ module Shaka
       end
 
       def safe_log_path(conversation_id, filename)
-        brain = real_existing(File.join(@app_data_dir, 'brain'))
-        return nil unless brain
+        raise Client::Failure, 'invalid_transcript_path' unless Pathname.new(@app_data_dir.to_s).absolute?
+        return nil unless (brain = real_existing(File.join(@app_data_dir, 'brain')))
 
         conv_dir = File.join(brain, conversation_id)
         candidate = File.join(conv_dir, LOGS_SUBPATH, filename)
