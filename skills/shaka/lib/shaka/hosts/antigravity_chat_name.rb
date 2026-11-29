@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
 require 'rbconfig'
+require 'digest'
+require 'fileutils'
 require 'json'
 require 'net/http'
 require 'optparse'
+require 'securerandom'
 require 'uri'
 
 module Shaka
@@ -67,11 +70,12 @@ module Shaka
       end
 
       def fetch_conversation
-        post('GetConversation', 'conversationId' => @conversation_id)
+        post('GetConversation', { 'conversationId' => @conversation_id })
       end
 
       def update_annotations(annotations)
-        post('UpdateConversation', 'conversationId' => @conversation_id, 'annotations' => annotations)
+        post('UpdateConversation', { 'conversationId' => @conversation_id, 'annotations' => annotations },
+             allow_empty: true)
       end
 
       def build_http(ip_address)
@@ -83,9 +87,10 @@ module Shaka
 
       private
 
-      def post(method_name, payload)
+      def post(method_name, payload, allow_empty: false)
         response = transmit(build_request(method_name, payload))
         raise Failure, "http_#{response.code}" unless response.is_a?(Net::HTTPSuccess)
+        return {} if allow_empty && response.body.to_s.strip.empty?
 
         parse_json(response.body)
       rescue Timeout::Error, SocketError, SystemCallError, IOError, Net::ProtocolError,
@@ -125,10 +130,94 @@ module Shaka
       end
     end
 
+    # Persists the last Shaka-applied title per conversation so later turns need no manual state file.
+    class StateStore
+      SUBDIR = File.join('shaka', 'antigravity-titles')
+
+      def self.from_env(environment)
+        dir = state_directory(environment)
+        dir ? new(dir) : nil
+      end
+
+      def self.state_directory(environment)
+        xdg = valid_absolute_path(environment['XDG_STATE_HOME'])
+        return File.join(xdg, SUBDIR) if xdg
+
+        home = valid_absolute_path(environment['HOME'])
+        home ? File.join(home, '.local', 'state', SUBDIR) : nil
+      end
+
+      def self.valid_absolute_path(value)
+        path = value.to_s
+        return nil unless Client.valid_utf8?(path) && !path.strip.empty? && File.absolute_path?(path)
+
+        path
+      end
+
+      def initialize(directory)
+        @directory = directory
+      end
+
+      def read(conversation_id)
+        path = path_for(conversation_id)
+        return nil if symlink_in_chain?(path) || !File.file?(path)
+
+        text = AntigravityChatName.read_file_text(path)
+        valid_saved_title?(text) ? text : nil
+      rescue SystemCallError, IOError
+        nil
+      end
+
+      def write(conversation_id, title)
+        path = path_for(conversation_id)
+        return false if symlink_in_chain?(path)
+
+        ensure_directory!
+        return false if symlink_in_chain?(path)
+
+        write_atomically(path, "#{title}\n")
+        true
+      rescue SystemCallError, IOError
+        false
+      end
+
+      private
+
+      def path_for(conversation_id)
+        File.join(@directory, "#{Digest::SHA256.hexdigest(conversation_id)}.txt")
+      end
+
+      def ensure_directory!
+        FileUtils.mkdir_p(@directory)
+        File.chmod(0o700, @directory)
+      rescue SystemCallError
+        nil
+      end
+
+      def symlink_in_chain?(path)
+        [File.dirname(@directory), @directory, path].any? { |entry| File.symlink?(entry) }
+      rescue SystemCallError
+        true
+      end
+
+      def valid_saved_title?(text)
+        text.valid_encoding? && !text.strip.empty? && !text.include?("\n") && !text.include?("\r")
+      end
+
+      def write_atomically(path, content)
+        tmp = File.join(@directory, ".#{File.basename(path)}.#{Process.pid}.#{SecureRandom.hex(6)}.tmp")
+        File.open(tmp, File::WRONLY | File::CREAT | File::EXCL, 0o600) { |file| file.write(content) }
+        File.rename(tmp, path)
+      ensure
+        FileUtils.rm_f(tmp) if tmp && File.exist?(tmp)
+      end
+    end
+
     # Coordinates title preservation, annotation merging, and read-back verification.
     class Session
-      def initialize(client)
+      def initialize(client, state_store: nil)
         @client = client
+        @state_store = state_store
       end
 
       def read
@@ -144,13 +233,19 @@ module Shaka
         current = validated_conversation(@client.fetch_conversation)
         return { 'status' => 'fallback', 'reason' => 'invalid_response' } unless current
 
-        existing = extract_title(current)
-        return { 'status' => 'preserved', 'title' => existing } if preserve?(existing, previous)
-
-        apply_rename(current, new_title)
+        reconcile_title(current, new_title, previous)
       end
 
       private
+
+      def reconcile_title(current, new_title, previous)
+        existing = extract_title(current)
+        expected = previous.nil? ? @state_store&.read(@client.conversation_id) : previous
+        return record_and_return(existing) if existing == new_title && existing == expected
+        return { 'status' => 'preserved', 'title' => existing } if preserve?(existing, expected)
+
+        apply_rename(current, new_title)
+      end
 
       def validated_conversation(conversation)
         return nil unless conversation.is_a?(Hash) && conversation['id'] == @client.conversation_id
@@ -176,9 +271,14 @@ module Shaka
         return { 'status' => 'fallback', 'reason' => 'invalid_response' } unless readback
 
         confirmed = extract_title(readback)
-        return { 'status' => 'renamed', 'title' => confirmed } if confirmed == new_title
+        return record_and_return(confirmed) if confirmed == new_title
 
         { 'status' => 'fallback', 'reason' => 'readback_mismatch', 'title' => confirmed }
+      end
+
+      def record_and_return(title)
+        @state_store&.write(@client.conversation_id, title)
+        { 'status' => 'renamed', 'title' => title }
       end
 
       def merged_annotations(conversation, new_title)
@@ -228,7 +328,7 @@ module Shaka
     end
 
     def self.execute(options, env:)
-      session = Session.new(Client.from_env(env))
+      session = Session.new(Client.from_env(env), state_store: StateStore.from_env(env))
       return session.read if options[:mode] == :get
 
       title = read_file_text(options[:title_file])

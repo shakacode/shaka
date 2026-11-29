@@ -13,16 +13,24 @@ require 'shaka/hosts/antigravity_chat_name'
 class FakeConversationServer
   attr_reader :port, :requests
 
-  def initialize(annotations: {}, csrf: 'secret-token-xyz', update_status: 200, readback_title: nil, raw_response: nil)
+  def initialize(annotations: {}, csrf: 'secret-token-xyz', update_status: 200, readback_title: nil,
+                 raw_response: nil)
     @annotations = annotations.dup
     @csrf = csrf
     @update_status = update_status
     @readback_title = readback_title
     @raw_response = raw_response
+    @empty_update_body = false
     @requests = []
     @server = TCPServer.new('127.0.0.1', 0)
     @port = @server.addr[1]
     @thread = Thread.new { serve_loop }
+  end
+
+  attr_writer :empty_update_body
+
+  def title=(title)
+    @annotations = @annotations.merge('title' => title)
   end
 
   def close
@@ -85,14 +93,15 @@ class FakeConversationServer
 
       @annotations = payload.fetch('annotations')
       @annotations = @annotations.merge('title' => @readback_title) if @readback_title
+      return [200, :empty] if @empty_update_body
     end
     [200, { 'id' => payload['conversationId'], 'annotations' => @annotations, 'state' => { 'summary' => 'prompt' } }]
   end
 
   def write_response(socket, code, payload)
-    json = JSON.generate(payload)
+    body = payload == :empty ? '' : JSON.generate(payload)
     socket.write("HTTP/1.1 #{code} OK\r\nContent-Type: application/json\r\n" \
-                 "Content-Length: #{json.bytesize}\r\nConnection: close\r\n\r\n#{json}")
+                 "Content-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n#{body}")
   end
 end
 
@@ -101,15 +110,21 @@ module AntigravityChatNameTestSupport
   CSRF = 'secret-csrf-token-do-not-leak'
 
   def with_server(**)
-    server = FakeConversationServer.new(csrf: CSRF, **)
-    env = {
+    Dir.mktmpdir do |state_dir|
+      server = FakeConversationServer.new(csrf: CSRF, **)
+      yield server, server_env(server, state_dir)
+    ensure
+      server&.close
+    end
+  end
+
+  def server_env(server, state_dir)
+    {
       'ANTIGRAVITY_LS_ADDRESS' => "127.0.0.1:#{server.port}",
       'ANTIGRAVITY_CSRF_TOKEN' => CSRF,
-      'ANTIGRAVITY_CONVERSATION_ID' => 'conv-1392'
+      'ANTIGRAVITY_CONVERSATION_ID' => 'conv-1392',
+      'XDG_STATE_HOME' => state_dir
     }
-    yield server, env
-  ensure
-    server&.close
   end
 
   def run_cli_json(argv, env:)
@@ -421,6 +436,94 @@ class AntigravityChatNameLauncherTest < Minitest::Test
         proxy_url = "http://127.0.0.1:#{proxy_port}"
         yield env.merge('RUBYLIB' => lib_dir, 'HTTP_PROXY' => proxy_url, 'http_proxy' => proxy_url), hits
       end
+    end
+  end
+end
+
+class AntigravityChatNameStateTest < Minitest::Test
+  include AntigravityChatNameTestSupport
+
+  def test_automatic_state_persists_across_turns_and_preserves_later_user_edits
+    with_server do |server, env|
+      assert_rename_succeeds(env, 'SHAKA #1392 · Initial')
+      assert_rename_succeeds(env, 'SHAKA PR #1405 · Updated')
+
+      count_before_repeat = server.requests.length
+      assert_rename_succeeds(env, 'SHAKA PR #1405 · Updated')
+      assert_equal count_before_repeat + 1, server.requests.length
+
+      server.title = 'User custom title'
+      assert_preserved(env, 'SHAKA PR #1405 · Should not overwrite', 'User custom title')
+    end
+  end
+
+  def test_bodyless_update_response_confirms_via_readback
+    with_server do |server, env|
+      server.empty_update_body = true
+      assert_rename_succeeds(env, 'SHAKA #1392 · Empty ack')
+      assert_equal 3, server.requests.length
+    end
+  end
+
+  def test_bodyless_update_response_reports_readback_mismatch
+    with_server(readback_title: 'Other title') do |server, env|
+      server.empty_update_body = true
+      status, parsed = run_with_title_file(env, 'SHAKA #1392 · Mismatch')
+      assert_equal 1, status
+      assert_equal({ 'status' => 'fallback', 'reason' => 'readback_mismatch', 'title' => 'Other title' }, parsed)
+    end
+  end
+
+  def test_explicit_previous_file_overrides_persisted_state
+    with_server do |server, env|
+      assert_rename_succeeds(env, 'SHAKA #1392 · Initial')
+      server.title = 'Manual intermediate title'
+
+      status, parsed = run_with_title_file(env, 'SHAKA PR #1405 · Explicit', previous: 'Manual intermediate title')
+      assert_equal 0, status
+      assert_equal({ 'status' => 'renamed', 'title' => 'SHAKA PR #1405 · Explicit' }, parsed)
+
+      status, parsed = run_with_title_file(env, 'SHAKA PR #1405 · Wrong prev', previous: 'Stale title')
+      assert_equal 0, status
+      assert_equal({ 'status' => 'preserved', 'title' => 'SHAKA PR #1405 · Explicit' }, parsed)
+    end
+  end
+
+  def test_unwritable_or_symlinked_state_fails_safe_without_breaking_rename
+    with_server do |_server, env|
+      blocker = File.join(env['XDG_STATE_HOME'], 'not-a-dir')
+      File.write(blocker, 'block')
+      assert_rename_succeeds(env.merge('XDG_STATE_HOME' => blocker), 'SHAKA #1392 · Unwritable')
+    end
+
+    assert_symlinked_state_file_ignored
+  end
+
+  private
+
+  def assert_rename_succeeds(env, title)
+    status, parsed = run_with_title_file(env, title)
+    assert_equal 0, status
+    assert_equal({ 'status' => 'renamed', 'title' => title }, parsed)
+  end
+
+  def assert_preserved(env, title, expected)
+    status, parsed = run_with_title_file(env, title)
+    assert_equal 0, status
+    assert_equal({ 'status' => 'preserved', 'title' => expected }, parsed)
+  end
+
+  def assert_symlinked_state_file_ignored
+    with_server(annotations: { 'title' => 'User title' }) do |_server, env|
+      dir = File.join(env['XDG_STATE_HOME'], 'shaka', 'antigravity-titles')
+      FileUtils.mkdir_p(dir)
+      target = File.join(env['XDG_STATE_HOME'], 'target.txt')
+      File.write(target, "User title\n")
+      File.symlink(target, File.join(dir, "#{Digest::SHA256.hexdigest('conv-1392')}.txt"))
+
+      status, parsed = run_with_title_file(env, 'SHAKA #1392 · Blocked')
+      assert_equal 0, status
+      assert_equal({ 'status' => 'preserved', 'title' => 'User title' }, parsed)
     end
   end
 end

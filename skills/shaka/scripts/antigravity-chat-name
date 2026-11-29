@@ -51,7 +51,7 @@ fi
 
 unset RUBYLIB
 if ! "${ruby:-ruby}" --disable-gems --disable-rubyopt \
-  -e 'v = RUBY_VERSION.split(".").map(&:to_i); exit((v[0] > 3 || (v[0] == 3 && v[1] >= 4)) ? 0 : 1)' 2>/dev/null; then
+  -r "$scripts/../lib/shaka/ruby_requirement.rb" -e '' 2>/dev/null; then
   printf '{"status":"fallback","reason":"ruby_unavailable"}\n'
   exit 1
 fi
