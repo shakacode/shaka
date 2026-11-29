@@ -45,31 +45,15 @@ issue. Hosts differ in how the agent renames its own chat:
 | Claude Code terminal CLI | No agent tool. Use the `Chat name:` line. |
 | Pi | With the [optional naming extension](installation.md#pi), call `shaka_session_name` with `name` to rename, then without arguments to read back the actual title. Without it, use the `Chat name:` line. |
 | OpenCode 2 | Write `{"title":"TITLE"}` to a temporary FILE, escaping the title as JSON. In the shell tool, run `opencode api session.update --param sessionID="$OPENCODE_SESSION_ID" -d "$(cat FILE)"`; never put the title itself in the command. Read the title back with `opencode api session.get --param sessionID="$OPENCODE_SESSION_ID"`. If `OPENCODE_SESSION_ID` is empty, either command fails, or the title read back differs, use the `Chat name:` line. |
-| Antigravity 2.0 | Use local `ConversationService` as detailed below; fall back to `Chat name:` when unavailable or refused. |
+| Antigravity 2.0 | Write the title to a temporary FILE and run the saved skill's `scripts/antigravity-chat-name --title-file FILE` (adding `--previous-file PREV_FILE` when updating a title this task last set, or `--get` alone to read back). It calls local `ConversationService` (`GetConversation` and `UpdateConversation`), preserves other non-empty titles, and verifies read-back. If it returns `fallback` (including `agy` CLI or missing `ANTIGRAVITY_LS_ADDRESS` / `ANTIGRAVITY_CSRF_TOKEN`) or the host refuses it (do not retry), use the `Chat name:` line. |
 | Other hosts | Use a rename tool only when the host offers one. Otherwise, use the `Chat name:` line. |
 
-The app asks the user to approve a rename when the user chose the current title. Treat a
-declined rename as a user-chosen title and do not retry it. Pi's extension confirms before
-replacing a title it did not set, preserves declined titles, and updates its own titles without
-another confirmation. A `preserved` result leaves the actual name unchanged; use that name in WIP Details.
-
-In Antigravity 2.0, `UpdateConversation` does not prompt before overwriting. Use a script that
-reads `ANTIGRAVITY_LS_ADDRESS`, `ANTIGRAVITY_CSRF_TOKEN`, and `ANTIGRAVITY_CONVERSATION_ID` from
-`ENV`, verifies `ANTIGRAVITY_LS_ADDRESS` has a loopback host (`localhost`, `127.0.0.1`, or
-`[::1]`), bypasses proxies, and encodes JSON (such as Ruby `Net::HTTP.new(host, port, nil)` with
-`JSON.generate`), sending `Content-Type: application/json` and `x-codeium-csrf-token`; never
-shell-interpolate the title or put the token in command arguments or output.
-
-1. Read `annotations.title` via `POST http://$ANTIGRAVITY_LS_ADDRESS/product.v1.ConversationService/GetConversation`
-   with `{"conversationId": ...}`. If `annotations.title` is already a non-empty title that
-   differs from the title this task last set, keep it for WIP Details and skip the update.
-2. Otherwise, merge `"title"` into any existing `annotations` object, send
-   `POST http://$ANTIGRAVITY_LS_ADDRESS/product.v1.ConversationService/UpdateConversation` with
-   `conversationId` and `annotations`, and call `GetConversation` again to verify
-   `annotations.title`.
-3. If any variable is empty (including `agy` CLI), the host is not loopback, a request fails or
-   is refused by the host (do not retry), or the read-back title differs, use the `Chat name:`
-   line.
+Claude desktop and Codex desktop ask the user to approve a rename when the user chose the
+current title. Treat a declined rename as a user-chosen title and do not retry it. Pi's
+extension confirms before replacing a title it did not set, preserves declined titles, and
+updates its own titles without another confirmation. Antigravity's script does not prompt; it
+reads the current title first and returns `preserved` rather than overwriting a title this task
+did not set. A `preserved` result leaves the actual name unchanged; use that name in WIP Details.
 
 For title confirmation and WIP refresh after a rename, follow the
 [WIP Details procedure](delivery.md#recover-an-unfinished-pr).

@@ -1,0 +1,193 @@
+# frozen_string_literal: true
+
+require 'json'
+require 'net/http'
+require 'optparse'
+require 'uri'
+
+module Shaka
+  # Reads and renames the current Antigravity 2.0 conversation via local ConversationService.
+  module AntigravityChatName
+    SERVICE = '/product.v1.ConversationService'
+    LOOPBACK = %w[localhost 127.0.0.1 ::1].freeze
+    EXPLICIT_PORT = %r{\A(?:\[::1\]|[^:\s/]+):\d+\z}
+    TIMEOUT_SECONDS = 5
+
+    # Localhost-only HTTP client that bypasses proxies and keeps CSRF credentials out of diagnostics.
+    class Client
+      class Failure < StandardError; end
+
+      def self.from_env(environment)
+        address = environment['ANTIGRAVITY_LS_ADDRESS'].to_s.strip
+        csrf = environment['ANTIGRAVITY_CSRF_TOKEN'].to_s
+        conversation = environment['ANTIGRAVITY_CONVERSATION_ID'].to_s.strip
+        raise Failure, 'missing_env' if address.empty? || csrf.empty? || conversation.empty?
+
+        new(parse_loopback(address), csrf, conversation)
+      end
+
+      def self.parse_loopback(address)
+        raise Failure, 'non_loopback_address' unless address.match?(EXPLICIT_PORT)
+
+        uri = URI.parse("http://#{address}")
+        raise Failure, 'non_loopback_address' unless valid_loopback_uri?(uri)
+
+        uri
+      rescue URI::InvalidURIError
+        raise Failure, 'non_loopback_address'
+      end
+
+      def self.valid_loopback_uri?(uri)
+        return false unless uri.scheme == 'http' && [uri.userinfo, uri.query, uri.fragment].all?(&:nil?)
+
+        uri.path.empty? && LOOPBACK.include?(uri.hostname&.downcase) && (1..65_535).cover?(uri.port)
+      end
+
+      attr_reader :conversation_id
+
+      def initialize(uri, csrf, conversation_id)
+        @uri = uri
+        @csrf = csrf
+        @conversation_id = conversation_id
+      end
+
+      def fetch_conversation
+        post('GetConversation', 'conversationId' => @conversation_id)
+      end
+
+      def update_annotations(annotations)
+        post('UpdateConversation', 'conversationId' => @conversation_id, 'annotations' => annotations)
+      end
+
+      private
+
+      def post(method_name, payload)
+        response = transmit(build_request(method_name, payload))
+        raise Failure, "http_#{response.code}" unless response.is_a?(Net::HTTPSuccess)
+
+        parse_json(response.body)
+      rescue Timeout::Error, SocketError, SystemCallError, IOError
+        raise Failure, 'request_failed'
+      end
+
+      def build_request(method_name, payload)
+        request = Net::HTTP::Post.new("#{SERVICE}/#{method_name}")
+        request['Content-Type'] = 'application/json'
+        request['x-codeium-csrf-token'] = @csrf
+        request.body = JSON.generate(payload)
+        request
+      end
+
+      def transmit(request)
+        http = Net::HTTP.new(@uri.hostname, @uri.port, nil)
+        http.open_timeout = TIMEOUT_SECONDS
+        http.read_timeout = TIMEOUT_SECONDS
+        http.request(request)
+      end
+
+      def parse_json(body)
+        parsed = JSON.parse(body.to_s)
+        raise Failure, 'invalid_response' unless parsed.is_a?(Hash)
+
+        parsed
+      rescue JSON::ParserError
+        raise Failure, 'invalid_response'
+      end
+    end
+
+    # Coordinates title preservation, annotation merging, and read-back verification.
+    class Session
+      def initialize(client)
+        @client = client
+      end
+
+      def read
+        { 'status' => 'ok', 'title' => extract_title(@client.fetch_conversation) }
+      end
+
+      def rename(new_title, previous: nil)
+        return { 'status' => 'fallback', 'reason' => 'invalid_title' } unless valid_title?(new_title)
+
+        current = @client.fetch_conversation
+        existing = extract_title(current)
+        return { 'status' => 'preserved', 'title' => existing } if preserve?(existing, previous)
+
+        apply_rename(current, new_title)
+      end
+
+      private
+
+      def valid_title?(title)
+        title.is_a?(String) && !title.strip.empty? && !title.include?("\n") && !title.include?("\r")
+      end
+
+      def preserve?(existing, previous)
+        !existing.nil? && !existing.empty? && existing != previous
+      end
+
+      def apply_rename(current, new_title)
+        @client.update_annotations(merged_annotations(current, new_title))
+        confirmed = extract_title(@client.fetch_conversation)
+        return { 'status' => 'renamed', 'title' => confirmed } if confirmed == new_title
+
+        { 'status' => 'fallback', 'reason' => 'readback_mismatch', 'title' => confirmed }
+      end
+
+      def merged_annotations(conversation, new_title)
+        existing = conversation['annotations']
+        (existing.is_a?(Hash) ? existing.dup : {}).merge('title' => new_title)
+      end
+
+      def extract_title(conversation)
+        annotations = conversation['annotations']
+        title = annotations.is_a?(Hash) ? annotations['title'] : nil
+        title.is_a?(String) && !title.empty? ? title : nil
+      end
+    end
+
+    def self.run(argv, env: ENV, stdin: $stdin, stdout: $stdout)
+      result = execute(parse_options(argv), env:, stdin:)
+      stdout.puts(JSON.generate(result))
+      result['status'] == 'fallback' ? 1 : 0
+    rescue OptionParser::ParseError, Errno::ENOENT, Errno::EACCES, IOError
+      stdout.puts(JSON.generate('status' => 'fallback', 'reason' => 'invalid_arguments'))
+      1
+    end
+
+    def self.parse_options(argv)
+      options = { mode: :rename, title_file: nil, previous_file: nil }
+      remaining = option_parser(options).parse(argv)
+      raise OptionParser::ParseError, 'unexpected arguments' unless remaining.empty?
+
+      options
+    end
+
+    def self.option_parser(options)
+      OptionParser.new do |parser|
+        parser.on('--get') { options[:mode] = :get }
+        parser.on('--title-file PATH') { |path| options[:title_file] = path }
+        parser.on('--previous-file PATH') { |path| options[:previous_file] = path }
+      end
+    end
+
+    def self.execute(options, env:, stdin:)
+      session = Session.new(Client.from_env(env))
+      return session.read if options[:mode] == :get
+
+      title = read_text(options[:title_file], stdin)
+      previous = options[:previous_file] ? read_file_text(options[:previous_file]) : nil
+      session.rename(title, previous:)
+    rescue Client::Failure => e
+      { 'status' => 'fallback', 'reason' => e.message }
+    end
+
+    def self.read_text(path, stdin)
+      raw = path ? read_file_text(path) : stdin.read.to_s
+      raw.sub(/\r?\n\z/, '')
+    end
+
+    def self.read_file_text(path)
+      File.read(path, encoding: Encoding::UTF_8).sub(/\r?\n\z/, '')
+    end
+  end
+end
