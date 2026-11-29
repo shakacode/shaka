@@ -104,8 +104,7 @@ the user's approval for the wider change before running take-over.
 
 First verify that `vVERSION` is a published GitHub release (not a draft or
 prerelease, unless the user explicitly requested a tag or prerelease); this
-applies to named-release installs, compatibility previews, and reused preview
-checkouts alike.
+applies to named-release installs, compatibility previews, and switches alike.
 
 Prepare a dedicated detached tag checkout `DIR` with no local branch refs (the
 installer requires a detached HEAD and refuses extra local branches):
@@ -133,8 +132,7 @@ another POSIX shell) with the Windows `git clone` line-ending flags from
 Confirm `git -C DIR branch --show-current` prints nothing and
 `git -C DIR for-each-ref --format='%(refname)' refs/heads/` is empty (do not use
 `git branch --list`, which can print a detached-HEAD line). Inspect the
-checked-out files and record `git -C DIR rev-parse HEAD` for reuse by preview
-and take-over.
+checked-out files before running any script in `DIR`.
 
 On native Windows (PowerShell or cmd), start whichever `bin/install` command
 below you run as `RUBY --disable-gems --disable-rubyopt …\bin\install` using the
@@ -144,23 +142,20 @@ absolute path to Ruby 3.4 or later.
   `DIR/bin/install --release VERSION --directory DIR --agent HOST` (or pass
   `--skills-dir SKILLS_DIR` for a custom skills directory).
 - **Switching from an existing installation:** follow
-  [Before take-over](#before-take-over), prepare `DIR` above (or reuse a
-  verified preview checkout), confirm from outside `DIR` that
-  `git -C DIR rev-parse HEAD` still matches both the recorded commit and the
-  official remote tag's commit (preferring `refs/tags/vVERSION^{}` over
-  `refs/tags/vVERSION` from `git ls-remote`) and that
-  `git -C DIR status --porcelain --untracked-files=all --ignored` is empty, then run
+  [Before take-over](#before-take-over) and prepare a fresh `DIR` above (do not
+  reuse an earlier preview checkout). When switching as part of a repository
+  cutover or settings migration, first confirm the applicable team or individual
+  check under
+  [Preview a project against a target release](migration.md#preview-a-project-against-a-target-release)
+  passes with `DIR`'s target helper. Then run
   `bin/install --take-over --directory DIR --release VERSION` (add
   `--skills-dir SKILLS_DIR` when replacing a custom-only install, and
   `--repository URL` when the destination origin differs from the previous
   installation's recorded URL). Prefer the currently registered installer's
   `bin/install` when that checkout accepts `--release`; otherwise (typical pilot
-  cutover) run `DIR/bin/install` after the outside cleanliness check above. When
-  switching as part of a repository cutover or settings migration, confirm the
-  applicable team or individual check under
-  [Preview a project against a target release](migration.md#preview-a-project-against-a-target-release)
-  passes with the target helper before running `--take-over`, and again with the
-  newly active installation afterward (before resuming any held work).
+  cutover) run `DIR/bin/install` from that fresh checkout. During a cutover or
+  settings migration, re-run the applicable team or individual check with the
+  newly active installation before resuming any held work.
 
 The installer selects `refs/tags/vVERSION`, checks the declared version, and records
 its commit in a detached checkout. `--branch` and `--release` are mutually exclusive.

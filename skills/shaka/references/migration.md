@@ -9,9 +9,11 @@ tag checkout via
 [Migrate an older contract](#migrate-an-older-contract) below, then run:
 
 - **Team settings:** `seam check --root PROJECT --ref DEFAULT_SHA` in a clean
-  checkout at that commit, applying the `after merge` recovery check criteria
-  under [Coordinate incompatible settings changes](#coordinate-incompatible-settings-changes)
-  (a selected settings preview can report `preview/local`).
+  checkout at that commit with no selected preview, applying the `after merge`
+  recovery check criteria under
+  [Coordinate incompatible settings changes](#coordinate-incompatible-settings-changes)
+  (an exploratory check with a selected settings preview can report
+  `preview/local`, which does not satisfy a cutover or switch).
 - **Individual settings:** `seam private check --root PROJECT --ref DEFAULT_SHA`
   against the local copy holding those settings (`private/local`), treating a
   passing check as local validation for that setup.
@@ -24,8 +26,8 @@ installation switch below (still coordinate the pause below if any installation
 in use rejects the merged contract). For a release cutover, prepare a separate
 detached tag checkout using the clone, detach, and inspection steps under
 [Install a published release](official-installation.md#install-a-published-release)
-(stop before `bin/install`) while the previous installation stays active, and
-record its `HEAD` commit. Use the absolute path to that checkout's
+(stop before `bin/install`) while the previous installation stays active. Use
+the absolute path to that checkout's
 `skills/shaka/scripts/shaka` and set `SHAKA_RUBY` to the absolute path to Ruby
 3.4 or later for each POSIX-launcher invocation. On native Windows, invoke
 `RUBY --disable-gems --disable-rubyopt …\skills\shaka\scripts\shaka.rb` with
@@ -122,14 +124,17 @@ Standard `steps_besides_merging` rows (used once per settings PR):
     reports `validation.mode: trusted/ref` for the merged default-branch SHA
     with no `warnings` key in the JSON output unless the maintainer explicitly
     accepts a reported warning (do not treat a working-tree `shaka doctor --brief`
-    alone as recovery proof).
+    alone as recovery proof; for individual-only setups, use the `seam private
+    check` pass criterion under
+    [Preview a project against a target release](#preview-a-project-against-a-target-release)).
 
 Merge the PR only after the target settings, tracked wrappers, affected local
 checks, and any required pause above complete. After merge, run that `after merge`
 recovery check for `NEW_DEFAULT_SHA` in a clean checkout with no selected
 preview. During a release cutover, switch the active installation only after that
-check passes by reusing the verified preview checkout through
-[Install a published release](official-installation.md#install-a-published-release).
+check passes by preparing a fresh official checkout through
+[Install a published release](official-installation.md#install-a-published-release)
+(remove any temporary preview checkout once no longer needed).
 After any installation switch (or after merge when no switch applies), confirm
 the active installation passes that same recovery check for `NEW_DEFAULT_SHA`;
 only then resume any held work once affected installations are ready.
