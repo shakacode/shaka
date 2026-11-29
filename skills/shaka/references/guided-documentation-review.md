@@ -80,8 +80,8 @@ Answer a question about any presented topic without advancing. Advance one topic
 a case-insensitive shortcut as navigation only when it is the whole message (ask if
 a bare letter or number could be answering a question): `p` (or `b`) revisits the
 previous topic, a bare topic number jumps to that topic without marking bypassed
-topics covered, `s` skips the next topic and advances past it, and `q` ends the
-review. Honor longer requests to reorder, revisit, skip, change depth, or end.
+topics covered, `s` skips the next topic and advances past it (or closes if none
+remain), and `q` ends the review. Honor longer requests to reorder, revisit, skip, change depth, or end.
 
 Carry accepted wording and decisions into later topics. Keep them distinct from
 suggestions the user has not accepted.

@@ -49,7 +49,8 @@ Treat a case-insensitive shortcut as navigation only when it is the whole messag
 (ask if a bare letter or number could be answering a question): `n` advances,
 `p` (or `b`) revisits the previous concept, a bare agenda number jumps to that
 concept without marking bypassed concepts covered, `s` advances past the next
-concept (marking it skipped only if not yet covered), and `q` ends the tour. Honor longer requests to
+concept (marking it skipped only if not yet covered, and summarizing and closing
+if none remain), and `q` ends the tour. Honor longer requests to
 reorder, revisit, skip, change depth, or end the tour. Update the coverage map
 as concepts are covered or skipped, including gaps a question reveals.
 
