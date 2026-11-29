@@ -190,7 +190,7 @@ class WindowsReviewLifecycleTest < Minitest::Test
         File.write(File.join(inputs, 'goal.md'), 'Benign review goal')
         relative = "../#{File.basename(inputs)}"
         command = completed_review_command(head, relative)
-        result = completed_review(root, command)
+        result = with_relative_codex_home(root) { completed_review(root, command) }
         assert_equal 'completed', result.fetch('status')
         assert_equal File.join(File.realpath(inputs), 'ledger.json.attempts.jsonl'), result.fetch('attempt_log')
       end
@@ -198,6 +198,15 @@ class WindowsReviewLifecycleTest < Minitest::Test
   end
 
   private
+
+  def with_relative_codex_home(root)
+    previous = ENV.fetch('CODEX_HOME', nil)
+    Dir.mkdir(File.join(root, 'relative-review-home'))
+    ENV['CODEX_HOME'] = 'relative-review-home'
+    yield
+  ensure
+    ENV['CODEX_HOME'] = previous
+  end
 
   def with_slow_preflight
     original = Shaka::LocalReviewDirectory.method(:tempdir!)
@@ -230,16 +239,25 @@ class WindowsReviewLifecycleTest < Minitest::Test
 
   def with_reviewer_stand_in
     original = Shaka::LocalReviewCli.instance_method(:run)
-    Shaka::LocalReviewCli.define_method(:run) do |prompt|
+    Shaka::LocalReviewCli.define_method(:run, reviewer_stand_in)
+    yield
+  ensure
+    Shaka::LocalReviewCli.define_method(:run, original)
+  end
+
+  def reviewer_stand_in
+    paths = ENV.values_at('CODEX_HOME', 'TMPDIR')
+    proc do |prompt|
       raise 'Relative review description was lost' unless prompt.include?('Benign review goal')
+
+      script = 'require "json"; puts JSON.generate(ENV.values_at("CODEX_HOME", "TMPDIR"))'
+      output, = reviewer_process([RbConfig.ruby, '-e', script])
+      raise 'Caller paths changed for the reviewer process' unless JSON.parse(output) == paths
 
       effort = @options.fetch(:effort, 'UNKNOWN')
       File.write(@report, "REVIEWED #{@options.fetch(:head)} BY openai/codex EFFORT #{effort} FINDINGS 0\n")
       nil
     end
-    yield
-  ensure
-    Shaka::LocalReviewCli.define_method(:run, original)
   end
 
   def rejected_review(root, head, home)

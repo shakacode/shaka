@@ -9,7 +9,7 @@ module Shaka
   # `shaka review run`. A caller waits on its JSON, so an argument it cannot parse, such as
   # `--effort medium` passed as one word, answers with a setup failure, not just a stderr line.
   module LocalReviewRunCommand
-    WINDOWS_PATH_ENV = %w[PATH CODEX_HOME TMPDIR].freeze
+    WINDOWS_PATH_ENV = %w[PATH TMPDIR].freeze
 
     def review_run
       parser = run_parser
@@ -56,7 +56,9 @@ module Shaka
       absolutize_path_options
       root = LocalReviewDirectory.checkout(@options.fetch(:root))
       ENV['PATH'] = LocalReviewPathGuard.safe_path(ENV.fetch('PATH', ''), candidate_root: root, drop_candidate: true)
-      ENV['CODEX_HOME'] = LocalReviewCodexHome.real_home unless ENV.fetch('CODEX_HOME', '').empty?
+      @options[:codex_lookup_environment] = { 'CODEX_HOME' => LocalReviewCodexHome.real_home } unless
+        ENV.fetch('CODEX_HOME', '').empty?
+      @options[:reviewer_environment] = { 'TMPDIR' => ENV.fetch('TMPDIR', nil) }
       ENV['TMPDIR'] = LocalReviewDirectory.tempdir!(root)
       root
     end

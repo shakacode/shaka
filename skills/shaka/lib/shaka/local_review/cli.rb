@@ -63,9 +63,10 @@ module Shaka
     end
 
     def reviewer_process(args, input = nil, env: {})
+      environment = @options.fetch(:reviewer_environment, {}).merge(env)
       LocalReviewProcess.capture(args, stdin_data: input, chdir: @root,
                                        timeout: @options.fetch(:timeout_seconds),
-                                       env: (@path ? { 'PATH' => @path } : {}).merge(env))
+                                       env: (@path ? { 'PATH' => @path } : {}).merge(environment))
     rescue LocalReviewProcess::CleanupError => e
       ['', e.message, e]
     end
@@ -175,11 +176,11 @@ module Shaka
       args = [executable, 'exec', '-s', 'read-only', '--ignore-rules', '--ignore-user-config',
               '-c', 'skills.include_instructions=false', *CodexExec::TOOL_RESTRICTIONS,
               '--skip-git-repo-check', '--json', '-o', @report, *codex_choices, '-']
-      LocalReviewCodexHome.with_reviewer_home do |home|
+      lookup = @options.fetch(:codex_lookup_environment, ENV)
+      LocalReviewCodexHome.with_reviewer_home(lookup) do |home|
         result = reviewer_process(args, prompt, env: home ? { 'CODEX_HOME' => home } : {})
-        if result.last&.success? && @options.fetch(:capture_usage, true)
-          @codex_session = LocalReviewCodexHome.session(result.first, home)
-        end
+        @codex_session = LocalReviewCodexHome.session(result.first, home, environment: lookup) if
+          result.last&.success? && @options.fetch(:capture_usage, true)
         result
       end
     end
