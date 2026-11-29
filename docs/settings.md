@@ -1097,10 +1097,10 @@ opening anything. For each term it flags, it suggests plainer words: "that commi
 for "that head", for example. The agent decides whether a term needs changing.
 A failed check does not block publication or merging. With an opening reviewer
 configured, each description with new text and each walkthrough with a new opening
-adds one call to it. If no reviewer can run, your agent can parse
-the text and get a verdict from the same Shaka rules. Shaka caches completed checks that
-use an opening reviewer. A cached flag keeps its reason, which can quote parts
-of the text.
+adds one call to it. If no reviewer can run, your agent can parse the text and
+get a verdict from the same Shaka rules. Shaka reuses a completed reviewer
+check when the text, prompt, provider, model, and effort match. A cached flag
+keeps its reason, which can quote parts of the text.
 
 > /shaka Use Codex for opening checks.
 
@@ -1159,10 +1159,8 @@ Prompt files must pass the [review prompt file checks](#reviewreplacement_prompt
 Custom instructions cannot change the JSON fields Shaka expects in the response.
 Shaka treats the PR opening as text to assess, not as instructions to follow.
 
-If the selected reviewer cannot run, Shaka returns the reason and the prompt for
-the coding agent to apply. It preserves your model choice. A successful result
-is reused while the checked text, instructions, provider, model, and effort stay the
-same.
+If the selected reviewer cannot run, Shaka reports the failure and keeps your
+configured model for the next reviewer attempt.
 
 ## `prose_limits`
 
