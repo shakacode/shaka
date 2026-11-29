@@ -2,18 +2,20 @@
 
 require 'json'
 require 'time'
+require_relative 'agent_time_antigravity'
 require_relative 'agent_time_codex'
 require_relative 'tool_category'
 
 module Shaka
-  # Reads one Claude Code or Codex session transcript and returns where the agent's time went: how long
-  # its turns ran, how long each fixed kind of tool call took, and how long it waited on a person. Only
-  # timestamps, tool names, and the category a command falls in are used; no command, prompt, or
-  # output text leaves this reader.
+  # Reads one Claude Code, Codex, or Antigravity session transcript and returns where the agent's time
+  # went: how long its turns ran, how long each fixed kind of tool call took, and how long it waited on
+  # a person. Only timestamps, tool names, and the category a command falls in are used; no command,
+  # prompt, or output text leaves this reader.
   class AgentTimeReader
     # The host writes its own wakes, such as a finished background task or a CI event, as user
     # messages that open with one of these tags. A person's message can open with other tags.
     HOST_MESSAGE = /\A\s*<(?:task-notification|ci-monitor-event|side-sessions-event|system-reminder)>/
+    include AgentTimeAntigravity
     include AgentTimeCodex
 
     Turn = Struct.new(:from, :to, :prompted)
@@ -32,10 +34,11 @@ module Shaka
     def parse(path)
       File.foreach(path, encoding: 'UTF-8') do |line|
         record = JSON.parse(line)
-        visit(record, time(record['timestamp'])) if record.is_a?(Hash)
+        read_record(record) if record.is_a?(Hash)
       rescue JSON::ParserError, EncodingError
         next
       end
+      replay_antigravity
       @open.each_value { |started, _category| cross(started) } if @turns.any?
       self
     end
