@@ -129,3 +129,26 @@ class PublicationShakaDetailsTest < Minitest::Test
     end
   end
 end
+
+class AntigravityShakaDetailsTest < Minitest::Test
+  WIP = PublicationWipDetailsTest::WIP
+
+  def render(wip)
+    content = PublicationRegressionTest.new('render').description_content('wip' => wip, 'details' => [])
+    Shaka::Publication.description(content)
+  end
+
+  def test_an_antigravity_conversation_gets_the_copy_block
+    ['conversation://1b4e28ba-2fa1-11d2-883f-0016d3cca427',
+     'CONVERSATION://1b4e28ba-2fa1-11d2-883f-0016d3cca427'].each do |link|
+      assert_includes render(WIP.merge('thread' => link)), "```text\n#{link}\n```"
+    end
+  end
+
+  def test_non_uuid_or_uppercase_antigravity_links_omit_the_copy_block
+    ['conversation://example',
+     'conversation://1B4E28BA-2FA1-11D2-883F-0016D3CCA427'].each do |link|
+      refute_includes render(WIP.merge('thread' => link)), '**Chat link'
+    end
+  end
+end

@@ -20,8 +20,8 @@ module Shaka
     MODEL = /\A[A-Za-z0-9][A-Za-z0-9._:-]{0,79}\z/
     KEPT = ['step_index', 'type', 'created_at', 'model', *COUNTERS.values].freeze
     # A model ID ends in its effort, such as `gemini-4-argon-high`. These are the endings
-    # `agy models` lists; an ID that ends otherwise, such as a gateway's own model, names none.
-    EFFORTS = %w[low medium high xhigh].freeze
+    # `agy models` / `agy --help` support; an ID that ends otherwise, such as a gateway's own model, names none.
+    EFFORTS = %w[low medium high xhigh max].freeze
 
     attr_reader :source, :gaps
 
