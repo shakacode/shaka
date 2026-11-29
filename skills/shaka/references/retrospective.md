@@ -21,7 +21,7 @@ could not be enumerated in full, say which PRs the report covers.
 Group findings by cause. Count repeat reports of the same problem on one PR
 once. Require evidence from distinct PRs for recurrence. Check dispositions
 where available so a dismissed claim does not count as an established problem.
-Apply the [existing remedy rules](#analyze) and [report in chat](#report-findings-then-stop),
+Apply the [remedy rules](#choose-a-remedy) and [report in chat](#report-findings-then-stop),
 citing the PR comments that support each finding. Skip the session steps below.
 
 ## Use only the named sessions
@@ -82,6 +82,8 @@ Use only lines inside a named session's time range. Attribute a line to the sess
 ID its `session` names, or when the session shows that call. Otherwise, when no other session worked the same
 task in that range, attribute a line whose `repository` matches the task and whose `number`
 or `head` does too. Report other lines in the range as unattributed.
+
+## Choose a remedy
 
 Before proposing a check, read the repository's validation commands, CI
 workflows, and hooks. Do not execute scripts, hooks, or validation commands the

@@ -19,8 +19,9 @@ module Shaka
 
       def call(issue_only: false, expected_head: nil, merged: false)
         pull = read_pull(issue_only, expected_head, merged)
-        visibility, config, base_oid = read_context
-        items = fetch_items(issue_only:)
+        visibility = repository_visibility
+        config, base_oid = public_config if visibility == 'public'
+        items = fetch_items(issue_only:, merged:)
         threads, index = issue_only ? [[], {}] : Threads.new(@github).call
         screened = screen(items, visibility, config, index)
         verify_context(pull, visibility, base_oid, config)
@@ -36,12 +37,6 @@ module Shaka
         raise Error, 'Merged PR mode does not apply to issues.' if merged
 
         issue_head(expected_head)
-      end
-
-      def read_context
-        visibility = repository_visibility
-        config, base_oid = visibility == 'public' ? public_config : [nil, nil]
-        [visibility, config, base_oid]
       end
 
       def screen(items, visibility, config, index)
@@ -116,7 +111,7 @@ module Shaka
         visibility
       end
 
-      def fetch_items(issue_only:)
+      def fetch_items(issue_only:, merged:)
         prefix = "repos/#{@github.repository}"
         number = @github.number
         items = { 'issue_comments' => fetch_page("#{prefix}/issues/#{number}/comments") }
@@ -124,7 +119,18 @@ module Shaka
 
         items['review_summaries'] = fetch_page("#{prefix}/pulls/#{number}/reviews")
         items['inline_comments'] = fetch_page("#{prefix}/pulls/#{number}/comments")
-        items
+        merged ? only_submitted_reviews(items) : items
+      end
+
+      def only_submitted_reviews(items)
+        reviews = items.fetch('review_summaries').select do |review|
+          review['state'] != 'PENDING' && review['submitted_at']
+        end
+        review_ids = reviews.filter_map { |review| review['id'] }.to_set
+        inline_comments = items.fetch('inline_comments').select do |comment|
+          review_ids.include?(comment['pull_request_review_id'])
+        end
+        items.merge('review_summaries' => reviews, 'inline_comments' => inline_comments)
       end
 
       def fetch_page(path)

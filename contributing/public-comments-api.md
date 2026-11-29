@@ -47,6 +47,7 @@ pull_request = reader.call(expected_head: '0123456789abcdef0123456789abcdef01234
 ```
 
 For a merged pull request, pass `merged: true` with its final PR head SHA.
+Only submitted reviews and inline comments tied to those reviews are eligible.
 
 For an issue instead:
 
