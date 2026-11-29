@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'pathname'
 require 'time'
 require_relative '../usage/antigravity_usage'
 
@@ -54,8 +55,7 @@ module Shaka
     end
 
     def gemini_error?(result)
-      (result['status'] && result['status'] != 'SUCCESS') ||
-        (result['error'].is_a?(String) && !result['error'].strip.empty?)
+      result['status'] != 'SUCCESS' || (result['error'].is_a?(String) && !result['error'].strip.empty?)
     end
 
     def valid_gemini_result?(result) = result['response'].is_a?(String) && !result['response'].strip.empty?
@@ -80,12 +80,15 @@ module Shaka
     def gemini_single_model(result, meta)
       direct = AntigravityTranscript.model(result)
       return direct if direct
+      return if meta[:incomplete]
 
       models = Array(meta[:models])
       models.first if models.one?
     end
 
     def gemini_shared_models(meta)
+      return if meta[:incomplete]
+
       models = Array(meta[:models])
       "shared: #{models.join(', ')}" if models.size > 1
     end
@@ -95,15 +98,15 @@ module Shaka
       path = gemini_transcript_path(conversation_id)
       return {} unless path
 
-      steps, = AntigravityTranscript.steps(path)
-      { models: gemini_transcript_models(steps), timestamp: gemini_transcript_timestamp(steps) }
+      steps, skipped = AntigravityTranscript.steps(path)
+      return { incomplete: true } if skipped.positive?
+
+      counted = steps.select { |step| AntigravityTranscript.counted?(step) }
+      models = counted.map { |step| AntigravityTranscript.model(step) }
+      { models: models.compact.uniq.sort, incomplete: models.any?(&:nil?),
+        timestamp: gemini_transcript_timestamp(steps) }
     rescue SystemCallError
       {}
-    end
-
-    def gemini_transcript_models(steps)
-      steps.select { |step| AntigravityTranscript.response?(step) }
-           .filter_map { |step| AntigravityTranscript.model(step) }.uniq.sort
     end
 
     def gemini_transcript_timestamp(steps)
@@ -116,13 +119,20 @@ module Shaka
     def gemini_transcript_path(conversation_id)
       return unless conversation_id.is_a?(String) && conversation_id.match?(AntigravityTranscript::IDENTITY)
 
-      home = Dir.home
-      candidates = %w[antigravity-cli antigravity].map do |app|
-        File.join(home, '.gemini', app, 'brain', conversation_id, '.system_generated', 'logs', 'transcript.jsonl')
+      candidates = gemini_app_data_dirs.map do |dir|
+        File.join(dir, 'brain', conversation_id, '.system_generated', 'logs', 'transcript.jsonl')
       end
       candidates.find { |path| File.file?(path) }
+    end
+
+    def gemini_app_data_dirs
+      dirs = []
+      env_dir = ENV.fetch('ANTIGRAVITY_APP_DATA_DIR', nil)
+      dirs << env_dir if env_dir.is_a?(String) && Pathname.new(env_dir).absolute?
+      home = Dir.home
+      dirs.concat(%w[antigravity-cli antigravity].map { |app| File.join(home, '.gemini', app) })
     rescue ArgumentError
-      nil
+      dirs
     end
   end
 end

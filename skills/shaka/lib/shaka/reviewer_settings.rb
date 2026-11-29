@@ -38,7 +38,8 @@ module Shaka
       names = RateCard.installed.model_names(provider)
       return names unless provider == 'google'
 
-      names + names.product(efforts).map { |name, effort| "#{name}-#{effort}" }
+      bare = names.reject { |name| efforts.any? { |effort| name.end_with?("-#{effort}") } }
+      names + bare.product(efforts).map { |name, effort| "#{name}-#{effort}" }
     end
     private_class_method :models_for
   end

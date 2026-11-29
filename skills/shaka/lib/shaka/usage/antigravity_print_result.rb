@@ -20,12 +20,23 @@ module Shaka
       print_object(record)
     end
 
+    # Inspect only the first line before reading the whole file so long JSONL transcripts stay streaming.
     def parse_print_json(file)
-      text = File.read(file, encoding: 'UTF-8')
-      JSON.parse(text) if text.valid_encoding? && text.lstrip.start_with?('{')
+      File.open(file, encoding: 'UTF-8') { |io| read_print_json(io) }
     rescue JSON::ParserError, SystemCallError, EncodingError
       nil
     end
+
+    def read_print_json(io)
+      first = io.gets
+      return unless json_object_line?(first)
+      return JSON.parse(first + io.read.to_s) if first.strip == '{'
+
+      record = JSON.parse(first)
+      record if print_record?(record) && io.read.to_s.strip.empty?
+    end
+
+    def json_object_line?(line) = line&.valid_encoding? && line.lstrip.start_with?('{')
 
     def print_record?(record)
       record.is_a?(Hash) && !AntigravityTranscript.step?(record) &&

@@ -167,12 +167,17 @@ module GeminiIsolationAssertions
   end
 
   def assert_gemini_boundary(invocation, repo)
-    refute invocation.fetch('cwd').start_with?(repo[:root])
+    assert_gemini_paths(invocation.fetch('cwd'), invocation.fetch('export'), repo[:root])
     refute invocation.fetch('env').key?('ANTIGRAVITY_CONVERSATION_ID')
     assert_equal %w[.gitignore AGENTS.md example.txt], invocation.fetch('files')
-    refute_path_exists invocation.fetch('export')
     assert_includes invocation.fetch('prompt'), 'Restricted Gemini cannot run Git or shell commands'
     assert_includes invocation.fetch('prompt'), repo[:head]
+  end
+
+  def assert_gemini_paths(cwd, export, root)
+    refute cwd.start_with?(root)
+    refute cwd == export || cwd.start_with?("#{export}/")
+    refute_path_exists export
   end
 
   def assert_gemini_permissions(deny)
@@ -298,6 +303,7 @@ class LocalReviewGeminiFailureTest < Minitest::Test
     with_gemini_repo do |repo|
       assert_agy_cli_failure(repo, { status: 'ERROR', error: 'auth', exit_code: 1, stderr: 'bad' }, 'agy -p exited 1')
       assert_agy_cli_failure(repo, { status: 'ERROR', error: 'denied', exit_code: 0 }, 'agy -p reported an error')
+      assert_agy_cli_failure(repo, { status: nil, exit_code: 0 }, 'agy -p reported an error')
     end
   end
 
@@ -371,5 +377,64 @@ class LocalReviewGeminiFailureTest < Minitest::Test
     assert_includes result.fetch('reason'), reason
     assert File.file?(result.fetch('diagnostic_path'))
     refute result.fetch('diagnostic_path').start_with?(root)
+  end
+end
+
+class LocalReviewGeminiTranscriptFallbackTest < Minitest::Test
+  include GeminiReviewCliFixture
+
+  def test_custom_app_data_dir_transcript_supplies_priced_model
+    with_gemini_repo do |repo|
+      Dir.mktmpdir('shaka-gemini-data-') { |app_dir| assert_app_dir_pricing(repo, app_dir) }
+    end
+  end
+
+  def assert_app_dir_pricing(repo, app_dir)
+    write_app_transcript(app_dir, [transcript_user_step('2026-11-28T12:00:00Z'),
+                                   transcript_step(1, 'gemini-4-neon-medium', '2026-11-28T12:00:00Z')])
+    result = run_with_app_dir(repo, app_dir)
+    assert_equal 'gemini-4-neon-medium', result.fetch('model')
+    assert_equal '$0.038100', result.dig('usage_record', 'columns', 0, 'usd')
+  ensure
+    cleanup_artifacts(result)
+  end
+
+  def test_incomplete_or_partially_unreadable_transcript_withholds_single_model_pricing
+    with_gemini_repo do |repo|
+      [
+        [transcript_user_step('2026-11-28T12:00:00Z'),
+         transcript_step(1, 'gemini-4-neon-medium', '2026-11-28T12:00:00Z'), 'not-json'],
+        [transcript_user_step('2026-11-28T12:00:00Z'),
+         transcript_step(1, 'gemini-4-neon-medium', '2026-11-28T12:00:00Z'),
+         transcript_step(2, nil, '2026-11-28T12:00:01Z').compact]
+      ].each { |records| assert_unpriced_transcript(repo, records) }
+    end
+  end
+
+  private
+
+  def assert_unpriced_transcript(repo, records)
+    Dir.mktmpdir('shaka-gemini-bad-') do |app_dir|
+      write_app_transcript(app_dir, records)
+      result = run_with_app_dir(repo, app_dir)
+      refute result.key?('model')
+      assert_equal 'UNKNOWN', result.dig('usage_record', 'columns', 0, 'usd')
+    ensure
+      cleanup_artifacts(result)
+    end
+  end
+
+  def run_with_app_dir(repo, app_dir)
+    fake_agy(repo[:bin], repo[:head])
+    output, error, status = run_gemini_review(repo, env: { 'HOME' => app_dir, 'ANTIGRAVITY_APP_DATA_DIR' => app_dir })
+    assert_predicate status, :success?, error
+    JSON.parse(output)
+  end
+
+  def write_app_transcript(app_dir, records)
+    path = File.join(app_dir, 'brain', CONVERSATION, '.system_generated', 'logs', 'transcript.jsonl')
+    FileUtils.mkdir_p(File.dirname(path))
+    lines = records.map { |entry| entry.is_a?(String) ? entry : JSON.generate(entry) }
+    File.write(path, "#{lines.join("\n")}\n")
   end
 end

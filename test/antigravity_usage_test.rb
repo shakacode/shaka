@@ -352,6 +352,14 @@ class AntigravityPrintUsageTest < Minitest::Test
     end
   end
 
+  def test_pretty_print_json_keeps_max_effort
+    Dir.mktmpdir do |dir|
+      pretty = File.join(dir, 'pretty.json')
+      File.write(pretty, JSON.pretty_generate(print_payload.merge(model: 'gemini-4-argon', effort: 'max')))
+      assert_metric review_usage(pretty), 'Effort', 'max'
+    end
+  end
+
   def test_print_json_error_or_missing_conversation_id_is_unreadable
     Dir.mktmpdir do |dir|
       [{ conversation_id: CONVERSATION, status: 'ERROR', error: 'boom', usage: { input_tokens: 10 } },
