@@ -56,12 +56,12 @@ module Shaka
         counted = took?(after, comment)
         return picked_up(comment['html_url']) if counted && holds?(after)
 
-        @ownership.edit(comment['id'], "#{comment['body']}\n\n_This pickup did not take effect._") unless counted
+        void(comment, 'This pickup did not take effect.') unless counted
         { 'state' => 'lost', 'owner' => after['owner'], 'winner' => after['url'], 'guidance' => LOST }
       end
 
       def uncounted(comment, note)
-        @ownership.edit(comment['id'], "#{comment['body']}\n\n_#{note}_")
+        void(comment, note)
         raise Error, 'The release did not take effect: the PR changed hands first, or this account cannot release it.'
       end
 
@@ -70,6 +70,12 @@ module Shaka
         return if @ownership.maintainer?
 
         raise Error, 'This account lacks the maintain or admin role; ask a maintainer to run this.'
+      end
+
+      # The mark goes too, so a comment that did not count can never count later, even if the one that beat it is
+      # deleted.
+      def void(comment, note)
+        @ownership.edit(comment['id'], "#{comment['body'].sub(Ownership::MARK, '').rstrip}\n\n_#{note}_")
       end
 
       def took?(after, comment) = after['applied'].include?(comment['id'])

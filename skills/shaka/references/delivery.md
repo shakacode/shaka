@@ -213,7 +213,8 @@ content holds `identity`, `owner_tag` from this note's Owner, a one-line `remain
 `unpushed`: what this checkout holds that the PR head lacks after inspecting it, `none`, or
 omitted for `UNKNOWN`. The helper adds the live head and check counts. Release and pickup
 publish the owner tag, so ask the user first when WIP Details withholds it. A maintainer releasing for
-an owner who cannot adds `--maintainer`. A release that did not count fails and says so on
+an owner who cannot adds `--maintainer`. A release refused before posting leaves this chat the owner, so restart its monitors.
+A release that did not count fails and says so on
 the PR. On success the command exits 2 because this chat now stops: report the release
 link and any local work, and end the task.
 

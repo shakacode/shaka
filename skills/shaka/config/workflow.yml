@@ -1100,7 +1100,7 @@ always: |-
   publication, including PR writes this workflow otherwise requires: preserve local work and
   report in the conversation what changed or what could not be read. Once the task has a PR, also
   run `handover status --pr OWNER/REPO#NUMBER --owner-tag TAG`, with this chat's WIP Details owner
-  tag, at those points and continue on `holds`. On `released` or `taken_over`, stop this chat's
+  tag, at those points and before each push, and continue on `holds`. On `released` or `taken_over`, stop this chat's
   monitors and leave the branch and PR alone; the takeover procedure's `handover release` and
   `handover pickup` are the PR writes these states allow, and `handover pickup` may also run from the
   `unrecorded` checkout it is about to take over.

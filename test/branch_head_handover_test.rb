@@ -44,6 +44,7 @@ class BranchHeadHandoverTest < Minitest::Test
 
     assert_equal %w[lost rival], pickup('newtag').values_at('state', 'owner')
     assert_includes last_comment, 'did not take effect'
+    refute_includes last_comment, 'shaka:ownership', 'a voided comment can never count later'
     assert_equal %w[taken_over holds], [status('newtag'), status('rival')]
   end
 

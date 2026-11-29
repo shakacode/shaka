@@ -8,7 +8,7 @@ module Shaka
     # releasing agent found in its own checkout, or UNKNOWN when it could not look.
     class ReleaseReport
       PASSED = %w[SUCCESS NEUTRAL SKIPPED].freeze
-      PENDING = ['', 'PENDING', 'EXPECTED', 'QUEUED', 'IN_PROGRESS'].freeze
+      PENDING = ['', 'PENDING', 'EXPECTED', 'QUEUED', 'IN_PROGRESS', 'WAITING', 'REQUESTED'].freeze
 
       def initialize(pull, content)
         @pull = pull
