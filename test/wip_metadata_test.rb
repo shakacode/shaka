@@ -254,14 +254,23 @@ class AntigravityWipMetadataTest < Minitest::Test
   end
 
   def test_invalid_antigravity_id_stays_unknown_without_echoing_value
-    secret = 'antigravity-secret-value'
-    rendered = render(AG_WIP.merge('thread' => 'UNKNOWN'), environment: ag_env(secret))
-    assert_includes rendered, 'thread invalid'
-    refute_includes rendered, secret
+    assert_invalid_antigravity_id('antigravity-secret-value')
+  end
 
-    error = assert_raises(Shaka::Error) { render(AG_WIP.merge('thread' => "conversation://#{secret}"), environment: ag_env(secret)) }
-    assert_includes error.message, 'Antigravity'
-    refute_includes error.message, secret
+  def test_uppercase_antigravity_uuid_is_treated_as_invalid
+    assert_invalid_antigravity_id(UUID.upcase)
+  end
+
+  def assert_invalid_antigravity_id(invalid_id)
+    rendered = render(AG_WIP.merge('thread' => 'UNKNOWN'), environment: ag_env(invalid_id))
+    assert_includes rendered, 'thread invalid'
+    refute_includes rendered, invalid_id
+
+    error = assert_raises(Shaka::Error) do
+      render(AG_WIP.merge('thread' => "conversation://#{invalid_id}"), environment: ag_env(invalid_id))
+    end
+    assert_includes error.message, 'lowercase UUID'
+    refute_includes error.message, invalid_id
   end
 
   def test_withheld_and_ambiguous_antigravity_ids_stay_unknown

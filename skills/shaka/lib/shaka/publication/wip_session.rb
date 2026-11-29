@@ -116,7 +116,7 @@ module Shaka
     def alias_withheld = 'WIP machine alias names this machine and is omitted. Publish UNKNOWN.'
 
     def thread_invalid
-      "WIP chat link uses #{WipSession::LOCATORS.fetch(host_label).fetch(:label)} that is not a UUID. " \
+      "WIP chat link uses #{WipSession::LOCATORS.fetch(host_label).fetch(:label)} that is not a lowercase UUID. " \
         'Publish UNKNOWN.'
     end
 
