@@ -3,6 +3,7 @@
 require 'json'
 require 'pathname'
 require 'time'
+require_relative '../reviewer_settings'
 require_relative '../usage/antigravity_usage'
 
 module Shaka
@@ -15,6 +16,7 @@ module Shaka
     private
 
     def gemini(prompt)
+      ReviewerSettings.refuse!(ReviewerSettings.notices('google/gemini', effort:)) if effort
       executable = reviewer_executable('agy')
       return missing('agy') unless executable
 

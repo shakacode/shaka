@@ -6,6 +6,7 @@ require_relative 'review_schema'
 require_relative 'validation'
 require_relative '../defaults'
 require_relative '../local_review/openrouter'
+require_relative '../reviewer_settings'
 
 module Shaka
   class RepositoryConfig
@@ -65,14 +66,25 @@ module Shaka
       end
 
       def validate_provider_options
-        if @reviewer == 'xai/grok' && !@opening.key?('model')
-          raise Error, "#{@label}.model is required for xai/grok; its CLI has no default model"
-        end
+        validate_grok_model
+        validate_gemini_effort
         return unless @reviewer == 'deepseek/openrouter'
 
         OpenrouterReview.validate!(model: @opening['model'], effort: @opening['effort'])
       rescue Error => e
         raise Error, "#{@label}: #{e.message}"
+      end
+
+      def validate_grok_model
+        return unless @reviewer == 'xai/grok' && !@opening.key?('model')
+
+        raise Error, "#{@label}.model is required for xai/grok; its CLI has no default model"
+      end
+
+      def validate_gemini_effort
+        return unless @reviewer == 'google/gemini' && @opening.key?('effort')
+
+        ReviewerSettings.refuse!(ReviewerSettings.notices(@reviewer, effort: @opening['effort']))
       end
     end
   end

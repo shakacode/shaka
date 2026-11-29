@@ -8,6 +8,7 @@ require 'rbconfig'
 require 'tmpdir'
 require 'shaka/local_review/cli'
 require 'shaka/local_review/runner'
+require 'shaka/opening_check'
 
 module GeminiReviewRepoFixture
   COMMAND = SHAKA_COMMAND
@@ -327,6 +328,18 @@ class LocalReviewGeminiFailureTest < Minitest::Test
       assert_includes result.fetch('reason'), 'agy -p timed out after 1s'
     ensure
       cleanup_artifacts(result)
+    end
+  end
+
+  def test_opening_check_rejects_unsupported_gemini_effort_before_launch
+    with_gemini_repo do |repo|
+      trace = File.join(repo[:root], 'trace.json')
+      fake_agy(repo[:bin], repo[:head])
+      verdict = Shaka::OpeningCheck.new(summary: 'Add Gemini.', candidate_root: repo[:root],
+                                        reviewer: 'google/gemini', effort: 'turbo').call
+      assert_equal 'not_checked', verdict.fetch('status')
+      assert_includes verdict.fetch('reason'), 'not one of'
+      refute_path_exists trace
     end
   end
 
