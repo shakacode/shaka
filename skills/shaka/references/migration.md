@@ -144,12 +144,14 @@ Merge the PR only after the target settings, tracked wrappers, affected local
 checks, and any required pause above complete. After merge, during a release
 cutover, confirm the target helper passes the applicable check under
 [Project settings check criteria](#project-settings-check-criteria) for
-`NEW_DEFAULT_SHA`; only after that check passes, switch the active installation
-by preparing a fresh official checkout through
+`NEW_DEFAULT_SHA`; only after that check passes, update or switch each affected
+installation according to the `after merge` recovery row above (for an
+explicitly selected official pinned-release switch, prepare a fresh official
+checkout through
 [Install a published release](official-installation.md#install-a-published-release)
-(remove any temporary preview checkout once no longer needed). After any
-installation switch (or after merge when no switch applies), complete the
-`after merge` recovery row check with the newly active (or updated) helper for
+and remove any temporary preview checkout once no longer needed). After any
+installation update or switch (or after merge when none applies), complete the
+`after merge` recovery row check with the active (or updated) helper for
 `NEW_DEFAULT_SHA`; only then resume any held work once affected installations
 are ready.
 

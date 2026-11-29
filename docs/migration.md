@@ -116,4 +116,6 @@ official pinned releases, switch with the tested-release switch prompt under
 official branch installations staying on a branch, use
 [Update a branch installation](#update-a-branch-installation); for forks, update
 from your fork via
-[keep your fork current](fork-and-hack.md#keep-your-fork-current)).
+[keep your fork current](fork-and-hack.md#keep-your-fork-current)). After
+updating, confirm the active installation passes the merged-commit settings
+check before resuming held work.

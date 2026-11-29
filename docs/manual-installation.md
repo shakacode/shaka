@@ -135,7 +135,7 @@ After a compatibility check, switch to that tested release and commit
 (replace `1.0.0` and `SHA` with the version and commit from your preview):
 
 ```text
-Switch my Shaka installation to release 1.0.0 at commit SHA using the official Shaka 1.0.0 release procedure, verify this project's settings before and after switching, and keep my current version available for rollback
+Switch my Shaka installation to release 1.0.0 at commit SHA using the official release procedure, verify this project's settings before and after switching, and keep my current version available for rollback
 ```
 
 ## Verify and update

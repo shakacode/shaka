@@ -59,16 +59,22 @@ destination. Explain this before switching. If rollback is required, identify
 a supported directory and verify the saved source and revision are still
 installable there before moving any links.
 Clone the actual destination directly at the selected branch with
-`git clone --branch BRANCH URL DIR`, with the same Windows line-ending options, or prepare it at the
-selected release.
+`git clone --branch BRANCH URL DIR`, with the same Windows line-ending options.
+When switching to an official published release, follow
+[Install a published release](official-installation.md#install-a-published-release)
+instead (passing `--repository https://github.com/shakacode/shaka.git` when the
+previous installation followed a fork, and preserving
+[Before take-over](official-installation.md#before-take-over) consent).
 For a fork, add the official repository as `upstream`.
 Inspect that revision before invoking take-over, which runs the incoming
 helper. Pass the prepared checkout as the destination.
 
 From the currently registered checkout's trusted installer, run
-`bin/install --take-over --directory DIR --repository URL --branch BRANCH`;
-use `--release VERSION` for a pinned release. Keep the old checkout and remotes
-intact. Run `bin/install --verify` from the newly active checkout. If take-over
+`bin/install --take-over --directory DIR --repository URL --branch BRANCH`
+(for official published releases, use the take-over steps in
+[Install a published release](official-installation.md#install-a-published-release)).
+Keep the old checkout and remotes intact. Run `bin/install --verify` from the
+newly active checkout. If take-over
 reports an error, check which checkout owns the links before retrying.
 
 <a id="restore-the-saved-installation"></a>
