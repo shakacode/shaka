@@ -339,3 +339,58 @@ class AntigravityUnreadableUsageTest < Minitest::Test
     refute_match(/900|999|SENSITIVE/, without_usage_identity(output))
   end
 end
+
+class AntigravityPrintUsageTest < Minitest::Test
+  include AntigravityUsageFixture
+  include MetricAssert
+
+  def test_print_json_independent_call_is_priced_with_google_rates
+    Dir.mktmpdir do |dir|
+      file = write_print_json(dir, 'ok.json', print_payload)
+      output = review_usage(file)
+      assert_priced_print(output)
+    end
+  end
+
+  def test_print_json_error_or_missing_conversation_id_is_unreadable
+    Dir.mktmpdir do |dir|
+      [{ conversation_id: CONVERSATION, status: 'ERROR', error: 'boom', usage: { input_tokens: 10 } },
+       { conversation_id: '', status: 'SUCCESS', shaka_usage_scope: 'independent_call',
+         usage: { input_tokens: 10 } }].each_with_index do |payload, index|
+        output = explicit(write_print_json(dir, "bad-#{index}.json", payload), '--all-turns')
+        assert_includes output, 'Responses: UNKNOWN'
+        assert_includes output, 'Unreadable or unidentifiable records'
+      end
+    end
+  end
+
+  private
+
+  def print_payload
+    { conversation_id: CONVERSATION, status: 'SUCCESS', shaka_usage_scope: 'independent_call',
+      model: 'gemini-4-argon-high', timestamp: '2026-11-22T16:57:21Z',
+      usage: { input_tokens: 300, cache_read_tokens: 80, output_tokens: 40, thinking_tokens: 10, total_tokens: 340 } }
+  end
+
+  def write_print_json(dir, name, payload)
+    file = File.join(dir, name)
+    File.write(file, JSON.generate(payload))
+    file
+  end
+
+  def review_usage(file)
+    output, error, status = Open3.capture3(CLEAR, *COMMAND, 'usage', '--host', 'antigravity', '--file', file,
+                                           '--commit', COMMIT, '--contribution', 'review', '--all-turns')
+    assert_predicate status, :success?, error
+    output
+  end
+
+  def assert_priced_print(output)
+    assert_metric output, 'Provider', 'google'
+    assert_metric output, 'Configured model', 'gemini-4-argon-high'
+    assert_metric output, 'Effort', 'high'
+    assert_metric output, 'Reasoning output', 10
+    assert_metric output, 'Native total', 340
+    assert_metric output, 'USD estimate', '$0.001008'
+  end
+end

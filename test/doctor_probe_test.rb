@@ -413,3 +413,54 @@ class DoctorStartupProbeTest < Minitest::Test
     File.write(candidate, YAML.dump(config))
   end
 end
+
+class DoctorGeminiProbeTest < Minitest::Test
+  include DoctorHelper
+  include RepositoryConfigTestHelpers
+  include DoctorProbeFixture
+
+  GEMINI = { 'provider' => 'google', 'model_family' => 'gemini', 'model' => 'gemini-4-neon', 'effort' => 'low' }.freeze
+
+  def test_gemini_probe_launches_isolated_agy
+    with_probe do |root, path, trace|
+      write_agy(path, trace, success: true)
+      item = probe(root, path, agent: GEMINI)
+      assert_gemini_probe(item, JSON.parse(File.read(trace)), root)
+    end
+  end
+
+  def test_gemini_probe_rejects_invalid_effort_before_launch
+    with_probe do |root, path, trace|
+      write_agy(path, trace, success: true)
+      item = probe(root, path, agent: GEMINI.merge('effort' => 'turbo'))
+      assert_equal 'failed', item.fetch(:status)
+      assert_includes item.fetch(:summary), 'not one of'
+      refute_path_exists trace
+    end
+  end
+
+  private
+
+  def assert_gemini_probe(item, invocation, root)
+    assert_equal 'healthy', item.fetch(:status)
+    %w[--sandbox --disable-slash-commands gemini-4-neon].each { |arg| assert_includes invocation.fetch('args'), arg }
+    refute invocation.fetch('cwd').start_with?(root)
+  end
+
+  def write_agy(path, trace, success:)
+    File.write(File.join(path, 'agy'), agy_probe_script(trace, success))
+    File.chmod(0o700, File.join(path, 'agy'))
+  end
+
+  def agy_probe_script(trace, success)
+    <<~RUBY
+      #!#{RbConfig.ruby}
+      require 'json'
+      File.write(#{trace.inspect}, JSON.generate(args: ARGV, cwd: Dir.pwd))
+      STDIN.read
+      puts JSON.generate(conversation_id: '11111111-1111-4111-8111-111111111111',
+                         status: #{success ? "'SUCCESS'" : "'ERROR'"}, response: #{success ? "'OK'" : "''"})
+      exit #{success ? 0 : 1}
+    RUBY
+  end
+end

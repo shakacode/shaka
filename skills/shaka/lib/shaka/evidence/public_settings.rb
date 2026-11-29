@@ -19,8 +19,8 @@ module Shaka
         'overrides.command' => %w[setup test validate validate_local trigger_hosted_ci],
         'overrides.effort' => %w[none minimal low medium high xhigh max ultra],
         'overrides.machine_effort' => %w[none minimal low medium high xhigh max ultra],
-        'overrides.reviewer' => %w[anthropic/claude openai/codex xai/grok deepseek/openrouter],
-        'opening_check.reviewer' => %w[anthropic/claude openai/codex xai/grok deepseek/openrouter],
+        'overrides.reviewer' => %w[anthropic/claude openai/codex xai/grok deepseek/openrouter google/gemini],
+        'opening_check.reviewer' => %w[anthropic/claude openai/codex xai/grok deepseek/openrouter google/gemini],
         'opening_check.effort' => %w[none minimal low medium high xhigh max ultra]
       }.freeze
       BOOLEANS = %w[wip.include_checkout_path opening_check.enabled

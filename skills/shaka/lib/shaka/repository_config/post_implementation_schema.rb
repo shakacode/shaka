@@ -17,7 +17,8 @@ module Shaka
       KEYS = ['enabled', 'reviewer', 'model', 'effort', REPLACEMENT, CUSTOM].freeze
       EFFORTS = { 'openai/codex' => %w[low medium high xhigh max],
                   'anthropic/claude' => %w[low medium high xhigh max],
-                  'xai/grok' => %w[low medium high] }.freeze
+                  'xai/grok' => %w[low medium high],
+                  'google/gemini' => %w[low medium high xhigh max] }.freeze
       DEFAULTS = Defaults.fetch(SECTION)
       MOVED = "review.#{KEY} moved to the top-level #{SECTION} section".freeze
 

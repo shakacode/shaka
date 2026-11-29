@@ -537,6 +537,7 @@ Use these provider and family pairs for Shaka's supported local reviewers:
 | --- | --- | --- | --- |
 | Claude Code | `anthropic` | `claude` | `low`, `medium`, `high`, `xhigh`, `max` |
 | Codex | `openai` | `codex` | `low`, `medium`, `high`, `xhigh` |
+| Gemini via Antigravity CLI | `google` | `gemini` | `low`, `medium`, `high`, `xhigh`, `max` |
 | Grok | `xai` | `grok` | `low`, `medium`, `high` |
 | DeepSeek via OpenRouter API | `deepseek` | `openrouter` | `low`, `high`, `max` |
 
@@ -580,7 +581,7 @@ Choose a `model` available to that reviewer. The CLI example names above are
 examples, not a closed list: newer names can run with a warning. Model names
 cannot contain spaces. Effort names use lowercase.
 
-Claude accepts only its listed effort values in Shaka. Codex and Grok values
+Claude and Gemini accept only their listed effort values in Shaka. Codex and Grok values
 outside the table produce a warning and still reach the CLI, which decides
 whether they are supported.
 
@@ -600,7 +601,7 @@ The same repository settings apply when you work in
 
 Cursor is the coding host. Reviewer entries identify the model provider and
 reviewer CLI, so use `xai` / `grok` for Grok, including when your implementation
-was written in Cursor. Shaka's local review runner supports the three CLIs and the
+was written in Cursor. Shaka's local review runner supports the four CLIs and the
 OpenRouter API adapter in the table. Cursor supplies the coding host rather than a reviewer CLI.
 
 ### Understand a reviewer warning
@@ -611,8 +612,8 @@ a **Reviewer settings** notice on the published local review. Check the spelling
 and confirm that the model and effort are available to your reviewer. Shaka
 keeps your chosen model; it does not substitute another one.
 
-Most warnings allow the review to run. An unsupported Claude effort stops it;
-choose one of Claude’s listed effort values to continue.
+Most warnings allow the review to run. An unsupported Claude or Gemini effort stops it;
+choose one of its listed effort values to continue.
 
 Put project-specific review criteria in `AGENTS.md`. To check that your AI accounts
 can run the chosen reviewers, ask `/shaka Probe this project's configured reviewers.`
@@ -634,6 +635,9 @@ with the account that should pay for reviews:
 - Grok: follow the [Grok Build setup](https://docs.x.ai/build/overview), then run
   `grok` and sign in. Shaka looks for `grok`; another program named `agent` is
   not evidence of an installed Grok reviewer.
+- Gemini (Antigravity): follow the [Antigravity setup](https://antigravity.google/docs/get-started),
+  then run `agy` and sign in. Shaka runs `agy` in a sandboxed read-only invocation with a
+  default 600-second review timeout.
 
 Then list that provider in `local_review_agents`. The next review picks it, and the
 published review names it in its summary table instead of the fallback notice.
@@ -1119,7 +1123,7 @@ its own model and effort choices. It does not copy those from code review.
 | --- | --- |
 | `enabled` | `true`. Set `false` to turn the opening check off. |
 | `reviewer` | The agent chooses from your local AI code reviewers. An explicit `provider/family`, such as `openai/codex`, selects the opening reviewer independently. |
-| `model` | The selected CLI's default model for Codex or Claude. Grok requires a model; OpenRouter requires `deepseek/deepseek-v4.1-flash`. To name a model, also set `reviewer`. |
+| `model` | The selected CLI's default model for Codex, Claude, or Gemini. Grok requires a model; OpenRouter requires `deepseek/deepseek-v4.1-flash`. To name a model, also set `reviewer`. |
 | `effort` | `low`. Use a thinking level supported by the selected provider. |
 | `replacement_prompt_file` | Shaka's default opening instructions. |
 

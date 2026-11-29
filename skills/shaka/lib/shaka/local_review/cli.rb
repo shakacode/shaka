@@ -12,6 +12,7 @@ require_relative '../usage/claude_usage'
 require_relative 'path_guard'
 require_relative 'process'
 require_relative 'openrouter'
+require_relative 'gemini'
 
 module Shaka
   # Keeps process diagnostics outside the candidate checkout.
@@ -136,6 +137,7 @@ module Shaka
   class LocalReviewCli
     include LocalReviewDiagnostic
     include LocalReviewOpenrouter
+    include LocalReviewGemini
 
     def initialize(options, root:, report:, candidate_root:, path: nil)
       @options = options
@@ -151,6 +153,7 @@ module Shaka
       when 'anthropic/claude' then claude(prompt)
       when 'xai/grok' then grok(prompt)
       when 'deepseek/openrouter' then openrouter(prompt)
+      when 'google/gemini' then gemini(prompt)
       end
     end
 

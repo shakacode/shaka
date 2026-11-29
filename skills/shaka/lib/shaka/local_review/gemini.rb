@@ -1,0 +1,128 @@
+# frozen_string_literal: true
+
+require 'json'
+require 'time'
+require_relative '../usage/antigravity_usage'
+
+module Shaka
+  # Runs Antigravity CLI (`agy`) in an isolated read-only print invocation for local reviews.
+  module LocalReviewGemini
+    DENY_PERMISSIONS = %w[command(*) write_file(*) mcp(*) call_mcp_tool(*) web_fetch(*) browser(*)].freeze
+    ALLOW_EXPORT_TOOLS = %w[read_file view_file grep_search find_by_name list_dir].freeze
+    USAGE_FIELDS = %w[conversation_id status duration_seconds num_turns usage model effort timestamp].freeze
+
+    private
+
+    def gemini(prompt)
+      executable = reviewer_executable('agy')
+      return missing('agy') unless executable
+
+      output, stderr, status = gemini_process(executable, prompt)
+      return process_failure('agy -p', status, stderr, output) unless status&.success?
+
+      gemini_result(output)
+    rescue JSON::ParserError
+      invalid('agy -p returned malformed JSON', output)
+    end
+
+    def gemini_process(executable, prompt)
+      args = [executable, '--input-format', 'text', '--output-format', 'json', '--sandbox',
+              '--disable-slash-commands', '--settings', gemini_settings]
+      args.push('--model', @options[:model]) if @options[:model]
+      args.push('--effort', effort) if effort
+      # Clear parent Antigravity session ID so nested reviews stay isolated in their own conversation.
+      reviewer_process(args, prompt, env: { 'ANTIGRAVITY_CONVERSATION_ID' => nil })
+    end
+
+    # Never pass --add-dir for the commit export: agy loads AGENTS.md rules from added directories.
+    def gemini_settings
+      permissions = { 'deny' => DENY_PERMISSIONS }
+      export = @options[:commit_export]
+      permissions['allow'] = ALLOW_EXPORT_TOOLS.map { |tool| "#{tool}(#{export}/**)" } if export
+      JSON.generate('permissions' => permissions)
+    end
+
+    def gemini_result(output)
+      result = JSON.parse(output)
+      return invalid('agy -p returned non-object JSON', output) unless result.is_a?(Hash)
+      return failure('agy -p reported an error', output) if gemini_error?(result)
+      return invalid('agy -p returned no review', output) unless valid_gemini_result?(result)
+
+      capture_gemini_usage(result)
+      File.write(@report, result.fetch('response'))
+      nil
+    end
+
+    def gemini_error?(result)
+      (result['status'] && result['status'] != 'SUCCESS') ||
+        (result['error'].is_a?(String) && !result['error'].strip.empty?)
+    end
+
+    def valid_gemini_result?(result) = result['response'].is_a?(String) && !result['response'].strip.empty?
+
+    def capture_gemini_usage(result)
+      meta = gemini_transcript_metadata(result['conversation_id'])
+      single_model = gemini_single_model(result, meta)
+      observed = single_model || gemini_shared_models(meta)
+      @options[:observed_model] = observed if observed
+      return unless @options.fetch(:capture_usage, true)
+
+      @options[:usage] = save_usage(JSON.generate(scoped_gemini_usage(result, single_model, meta)))
+    end
+
+    def scoped_gemini_usage(result, single_model, meta)
+      scoped = result.slice(*USAGE_FIELDS).merge('shaka_usage_scope' => 'independent_call')
+      scoped['model'] = single_model if single_model
+      scoped['timestamp'] ||= meta[:timestamp] || Time.now.utc.iso8601
+      scoped
+    end
+
+    def gemini_single_model(result, meta)
+      direct = AntigravityTranscript.model(result)
+      return direct if direct
+
+      models = Array(meta[:models])
+      models.first if models.one?
+    end
+
+    def gemini_shared_models(meta)
+      models = Array(meta[:models])
+      "shared: #{models.join(', ')}" if models.size > 1
+    end
+
+    # `agy --output-format json` omits the routed model ID; read only safe metadata from its transcript.
+    def gemini_transcript_metadata(conversation_id)
+      path = gemini_transcript_path(conversation_id)
+      return {} unless path
+
+      steps, = AntigravityTranscript.steps(path)
+      { models: gemini_transcript_models(steps), timestamp: gemini_transcript_timestamp(steps) }
+    rescue SystemCallError
+      {}
+    end
+
+    def gemini_transcript_models(steps)
+      steps.select { |step| AntigravityTranscript.response?(step) }
+           .filter_map { |step| AntigravityTranscript.model(step) }.uniq.sort
+    end
+
+    def gemini_transcript_timestamp(steps)
+      steps.reverse_each.filter_map do |step|
+        value = step['created_at']
+        value if value.is_a?(String) && !value.strip.empty?
+      end.first
+    end
+
+    def gemini_transcript_path(conversation_id)
+      return unless conversation_id.is_a?(String) && conversation_id.match?(AntigravityTranscript::IDENTITY)
+
+      home = Dir.home
+      candidates = %w[antigravity-cli antigravity].map do |app|
+        File.join(home, '.gemini', app, 'brain', conversation_id, '.system_generated', 'logs', 'transcript.jsonl')
+      end
+      candidates.find { |path| File.file?(path) }
+    rescue ArgumentError
+      nil
+    end
+  end
+end

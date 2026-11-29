@@ -63,7 +63,7 @@ class RepositoryConfigurationExampleTest < Minitest::Test
   end
 
   def test_review_deadline_defaults_applied_outside_repository_config
-    %w[anthropic/claude openai/codex xai/grok deepseek/openrouter].each do |reviewer|
+    %w[anthropic/claude openai/codex xai/grok deepseek/openrouter google/gemini].each do |reviewer|
       options = { reviewer: }
       Shaka::LocalReviewRunner.new(options).send(:validate_timeout!)
       timeouts = Shaka::Defaults.fetch('runtime', 'review_timeout_seconds')

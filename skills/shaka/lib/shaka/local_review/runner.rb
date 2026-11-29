@@ -25,7 +25,7 @@ module Shaka
   # Native readers are loaded only by the runner; publication uses retained metadata.
   module LocalReviewUsageCapture
     HOSTS = { 'anthropic/claude' => 'claude-code', 'openai/codex' => 'codex',
-              'deepseek/openrouter' => 'openrouter' }.freeze
+              'deepseek/openrouter' => 'openrouter', 'google/gemini' => 'antigravity' }.freeze
 
     def self.capture(round)
       host = HOSTS[round['reviewer']]
@@ -43,7 +43,7 @@ module Shaka
     def coverage
       return 'Supplied diff only; unchanged source and test execution are unavailable to this reviewer.' if
         reviewer == 'deepseek/openrouter'
-      if reviewer == 'anthropic/claude'
+      if %w[anthropic/claude google/gemini].include?(reviewer)
         return 'Read-only file lookup in an export of the reviewed commit; actual inspection coverage is UNKNOWN. ' \
                'Git history and test execution are unavailable.'
       end
@@ -69,6 +69,7 @@ module Shaka
         reviewer == 'deepseek/openrouter'
 
       return claude_lookup_instruction if reviewer == 'anthropic/claude'
+      return gemini_lookup_instruction if reviewer == 'google/gemini'
 
       'For unchanged callers, contracts, and tests, use read-only Git reads against that commit ' \
         '(for example, git -C the-checkout show COMMIT:path).'
@@ -79,6 +80,13 @@ module Shaka
       export = @options[:commit_export]&.to_json || 'a temporary export of the pinned commit'
       'Restricted Claude cannot run Git or other commands. For unchanged callers, contracts, and tests, read ' \
         "the pinned commit's files at #{export} with the Read, Grep, and Glob tools; it holds no untracked " \
+        'files, history, or symbolic links. Report missing context.'
+    end
+
+    def gemini_lookup_instruction
+      export = @options[:commit_export]&.to_json || 'a temporary export of the pinned commit'
+      'Restricted Gemini cannot run Git or shell commands. For unchanged callers, contracts, and tests, read ' \
+        "the pinned commit's files at #{export} with read-only file tools; it holds no untracked " \
         'files, history, or symbolic links. Report missing context.'
     end
 

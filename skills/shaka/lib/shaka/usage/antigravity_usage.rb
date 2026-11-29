@@ -3,6 +3,7 @@
 require 'json'
 require 'pathname'
 require_relative '../error'
+require_relative 'antigravity_print_result'
 require_relative 'response_count'
 require_relative 'value_token'
 
@@ -19,8 +20,8 @@ module Shaka
     MODEL = /\A[A-Za-z0-9][A-Za-z0-9._:-]{0,79}\z/
     KEPT = ['step_index', 'type', 'created_at', 'model', *COUNTERS.values].freeze
     # A model ID ends in its effort, such as `gemini-4-argon-high`. These are the endings
-    # `agy models` lists; an ID that ends otherwise, such as a gateway's own model, names none.
-    EFFORTS = %w[low medium high xhigh].freeze
+    # `agy models` and `agy --effort` list; an ID that ends otherwise names none.
+    EFFORTS = %w[low medium high xhigh max].freeze
 
     attr_reader :source, :gaps
 
@@ -139,6 +140,7 @@ module Shaka
   # Selects responses from Antigravity transcripts without retaining conversation content.
   class AntigravityUsage
     include ResponseCount
+    include AntigravityPrintResult
 
     HOST = 'Antigravity'
     NOTE = 'Input excludes cache reads; reasoning output is part of output. Cache writes and native total ' \
@@ -166,6 +168,9 @@ module Shaka
     private
 
     def load(file)
+      printed = print_result(file)
+      return printed if printed
+
       transcript = AntigravityTranscript.new(file)
       @gaps.concat(transcript.gaps)
       transcript.source
