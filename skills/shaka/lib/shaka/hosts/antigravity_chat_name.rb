@@ -133,13 +133,14 @@ module Shaka
     # Persists the last Shaka-applied title per conversation so later turns need no manual state file.
     class StateStore
       SUBDIR = File.join('shaka', 'antigravity-titles')
+      WINDOWS = RUBY_PLATFORM.match?(/mswin|mingw/)
 
       def self.from_env(environment)
         xdg = valid_absolute_path(environment['XDG_STATE_HOME'])
-        return new(xdg, []) if xdg
+        return new(xdg) if xdg
 
         home = valid_absolute_path(environment['HOME'])
-        home ? new(File.join(home, '.local', 'state'), [File.join(home, '.local')]) : nil
+        home ? new(File.join(home, '.local', 'state')) : nil
       end
 
       def self.valid_absolute_path(value)
@@ -149,14 +150,14 @@ module Shaka
         path
       end
 
-      def initialize(root, ancestors = [])
+      def initialize(root)
         @directory = File.join(root, SUBDIR)
-        @checked = [*ancestors, root, File.dirname(@directory), @directory].freeze
+        @checked = [root, File.dirname(@directory), @directory].freeze
       end
 
       def read(conversation_id)
         path = path_for(conversation_id)
-        return nil if symlink_in_chain?(path) || !File.file?(path)
+        return nil unless trusted_directory? && trusted_file?(path)
 
         text = AntigravityChatName.read_file_text(path)
         valid_saved_title?(text) ? text : nil
@@ -166,10 +167,8 @@ module Shaka
 
       def write(conversation_id, title)
         path = path_for(conversation_id)
-        return false if symlink_in_chain?(path)
-
-        ensure_directory!
-        return false if symlink_in_chain?(path)
+        return false if symlink_in_chain?(path) || !directory_ready?
+        return false unless trusted_directory? && !File.symlink?(path)
 
         write_atomically(path, "#{title}\n")
         true
@@ -183,11 +182,36 @@ module Shaka
         File.join(@directory, "#{Digest::SHA256.hexdigest(conversation_id)}.txt")
       end
 
-      def ensure_directory!
+      def directory_ready?
+        return trusted_directory? if File.exist?(@directory)
+
         FileUtils.mkdir_p(@directory)
-        File.chmod(0o700, @directory)
+        File.chmod(0o700, @directory) unless WINDOWS
+        trusted_directory?
+      end
+
+      def trusted_directory?
+        return false if symlink_in_chain?(@directory)
+
+        [File.dirname(@directory), @directory].all? { |entry| trusted_dir_entry?(entry) }
+      end
+
+      def trusted_dir_entry?(entry)
+        stat = File.lstat(entry)
+        stat.directory? && private_entry?(stat)
       rescue SystemCallError
-        nil
+        false
+      end
+
+      def trusted_file?(path)
+        stat = File.lstat(path)
+        stat.file? && private_entry?(stat)
+      rescue SystemCallError
+        false
+      end
+
+      def private_entry?(stat)
+        WINDOWS || (stat.owned? && stat.mode.nobits?(0o022))
       end
 
       def symlink_in_chain?(path)
