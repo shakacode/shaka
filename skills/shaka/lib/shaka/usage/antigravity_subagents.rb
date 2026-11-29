@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
+require 'json'
+
 module Shaka
   # Discovers and loads Antigravity child subagent transcripts for selected parent turns
   # without retaining any prompt, thinking, or tool-output prose.
   module AntigravitySubagents
     SUBAGENT_MARKER = 'Created the following subagent:'
-    SUBAGENT_HEADER = /^#{Regexp.escape(SUBAGENT_MARKER)}[ \t]*\r?\n[ \t]*\{/
-    SUBAGENT_ID = /"conversationId"\s*:\s*"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"/
+    SUBAGENT_PREFIX = '\A(?:(?:Created|Completed) At:[^\n]*\r?\n)*'
+    SUBAGENT_HEADER = /#{SUBAGENT_PREFIX}#{Regexp.escape(SUBAGENT_MARKER)}[ \t]*\r?\n[ \t]*\{/
+    SUBAGENT_BLOCK = /#{SUBAGENT_PREFIX}#{Regexp.escape(SUBAGENT_MARKER)}[ \t]*\r?\n[ \t]*(\{[^{}]*\})/
     SUBAGENT_GAP = 'Unreadable or missing subagent transcript'
 
     class << self
@@ -38,8 +41,17 @@ module Shaka
         return unless record['type'] == 'GENERIC' && record['content'].is_a?(String)
         return unless record['content'].match?(SUBAGENT_HEADER)
 
-        after = record['content'].split(SUBAGENT_HEADER, 2).last
-        after[SUBAGENT_ID, 1] || :invalid
+        parse_subagent_id(record['content'][SUBAGENT_BLOCK, 1]) || :invalid
+      end
+
+      def parse_subagent_id(block)
+        return unless block
+
+        parsed = JSON.parse(block)
+        id = parsed['conversationId'] if parsed.is_a?(Hash)
+        id if id.is_a?(String) && id.match?(AntigravityTranscript::IDENTITY)
+      rescue JSON::ParserError
+        nil
       end
     end
 

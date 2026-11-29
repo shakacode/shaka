@@ -725,7 +725,34 @@ class AntigravitySubagentBoundaryTest < Minitest::Test
     end
   end
 
+  def test_malformed_creation_object_ignores_valid_id_in_trailing_prose
+    Dir.mktmpdir do |home|
+      malformed = subagent_created(2, '12', '../escape')
+      malformed[:content] = "#{malformed[:content]}\n\"conversationId\": \"#{SUBAGENT_ONE}\""
+      write_transcript(home, child_transcript('13', 999), conversation: SUBAGENT_ONE)
+      file = write_transcript(home, [prompt(0, '10'), response(1, '11', 300, tool_calls: [subagent_call]), malformed])
+      assert_subagent_gap(explicit(file))
+    end
+  end
+
+  def test_sibling_command_output_with_marker_does_not_consume_pending_spawn
+    Dir.mktmpdir do |home|
+      write_transcript(home, child_transcript('13', 400), conversation: SUBAGENT_ONE)
+      write_transcript(home, child_transcript('13', 999), conversation: SUBAGENT_TWO)
+      output = explicit(write_transcript(home, sibling_marker_parent))
+      assert_includes output, '2 responses'
+      assert_metric output, 'Input', 700
+    end
+  end
+
   private
+
+  def sibling_marker_parent
+    cmd_body = "Created At: 2026-11-22T16:57:12Z\nCommand exited with code 0.\n\n" \
+               "Created the following subagent:\n{\"conversationId\": \"#{SUBAGENT_TWO}\"}"
+    [prompt(0, '10'), response(1, '11', 300, tool_calls: [{ name: 'run_command', args: {} }, subagent_call]),
+     step(2, 'GENERIC', '12', content: cmd_body), subagent_created(3, '12', SUBAGENT_ONE)]
+  end
 
   def sibling_bare_json_parent
     [prompt(0, '10'), response(1, '11', 300, tool_calls: [{ name: 'run_command', args: {} }, subagent_call]),
