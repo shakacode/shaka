@@ -130,8 +130,9 @@ recovery check for `NEW_DEFAULT_SHA` in a clean checkout with no selected
 preview. During a release cutover, switch the active installation only after that
 check passes by reusing the verified preview checkout through
 [Install a published release](official-installation.md#install-a-published-release).
-Before resuming held work, confirm the active installation passes that same
-recovery check for `NEW_DEFAULT_SHA` and that affected installations are ready.
+After any installation switch (or after merge when no switch applies), confirm
+the active installation passes that same recovery check for `NEW_DEFAULT_SHA`;
+only then resume any held work once affected installations are ready.
 
 Keep `version: 1` for configurations supported by Shaka 1.x. Apply the
 [published compatibility policy](https://github.com/shakacode/shaka/blob/main/docs/migration.md#what-stays-compatible-in-1x)
