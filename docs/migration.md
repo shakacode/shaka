@@ -114,7 +114,8 @@ commit passes.
 Once every project passes, update each affected installation according to its
 source:
 
-- **Official pinned releases:** switch with the tested-release switch prompt under
+- **Moving to an official published release (from a pilot branch or an earlier
+  pinned release):** switch with the tested-release switch prompt under
   [keep a tested release](manual-installation.md#keep-a-tested-release).
 - **Official branch installations staying on a branch:** follow
   [Update a branch installation](#update-a-branch-installation).

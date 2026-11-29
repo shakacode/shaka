@@ -99,9 +99,10 @@ the user's approval for the wider change before running take-over.
 
 ### Install a published release
 
-First verify that `vVERSION` is a published GitHub release (not a draft or
-prerelease, unless the user explicitly requested a tag or prerelease); this
-applies to named-release installs, compatibility previews, and switches alike.
+First verify that `vVERSION` is a published GitHub release, never a draft or an
+unpublished tag. Exclude prereleases unless the user explicitly requested a
+published prerelease. This applies to named-release installs, compatibility
+previews, and switches alike.
 
 Prepare a dedicated detached tag checkout `DIR` with no local branch refs (the
 installer requires a detached HEAD and refuses extra local branches):

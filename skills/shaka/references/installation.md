@@ -88,8 +88,12 @@ before running any script in `DIR`. Stop before running any saved helper or
 take-over if the destination is empty, the source differs, `HEAD` does not match,
 or any file differs from the saved commit.
 
-When restoring for a project that uses Shaka, confirm the verified saved helper
-passes [Project settings check criteria](migration.md#project-settings-check-criteria)
+Resolve any affected Shaka project using step 2 of
+[Install a published release](official-installation.md#install-a-published-release)
+(from the current workspace, or ask the user when outside a project; report the
+check as skipped only if the user confirms none applies). For each affected
+project, confirm the verified saved helper passes
+[Project settings check criteria](migration.md#project-settings-check-criteria)
 before moving links (if an emergency rollback must restore an older release
 whose helper rejects the current project contract or predates `seam check --ref`,
 warn the user before moving links and hold affected tasks until settings and
@@ -98,8 +102,8 @@ checkout, such as the retained official checkout. Pass the checked destination
 with `--directory`, the saved URL with `--repository`, and the saved `--branch`
 or `--release`. Pass `--skills-dir DIR` for an active custom skills directory so
 the installer can locate the owner. Verify the restored source and revision, and
-for any checked project confirm the active installation passes that same check
-before resuming held work.
+for every affected project checked before moving links, confirm the active
+installation passes that same check before resuming held work.
 
 Before updating, confirm that `origin` points to the user's fork and
 `upstream` points to `shakacode/shaka`. Add the official `upstream` if it is

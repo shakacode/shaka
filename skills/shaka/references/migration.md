@@ -127,8 +127,9 @@ Standard `steps_besides_merging` rows (used once per settings PR):
   - **When:** `after merge`
   - **Step:** Update Shaka where compatibility requires it (installations known
     to accept the merged contract need no reinstall; treat unknown compatibility
-    as requiring an update; branch installations: `shaka install --update`;
-    official pinned releases: switch using
+    as requiring an update; official branch installations staying on a branch:
+    `shaka install --update`; switching to an official published release from a
+    branch or earlier pin: switch using
     [keep a tested release](https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md#keep-a-tested-release);
     fork installations: update from the recorded fork source via
     [keep your fork current](https://github.com/shakacode/shaka/blob/main/docs/fork-and-hack.md#keep-your-fork-current)
