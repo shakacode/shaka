@@ -90,9 +90,7 @@ module Shaka
 
       def skill_folder_present?(path)
         stat = File.lstat(path)
-        return true if stat.directory?
-        return false unless stat.symlink?
-        return true if File.stat(path).directory?
+        return true if stat.directory? || (stat.symlink? && File.stat(path).directory?)
 
         @unread << "#{shown(path)} not read: not a directory"
         false

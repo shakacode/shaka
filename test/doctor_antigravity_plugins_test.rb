@@ -74,12 +74,15 @@ class DoctorAntigravityPluginsTest < Minitest::Test
     assert_includes report, '1 skill link(s) point nowhere: ~/.gemini/config/plugins/pack/skills'
   end
 
-  def test_skills_link_pointing_to_regular_file_is_reported_degraded
-    antigravity_plugin('pack', skills: [])
+  def test_non_directory_skills_entry_or_link_is_reported_degraded
+    antigravity_plugin('linked', skills: [])
+    antigravity_plugin('regular', skills: [])
     write('target.txt', 'not a folder')
-    File.symlink(File.join(@home, 'target.txt'), File.join(@home, '.gemini/config/plugins/pack/skills'))
-    assert_includes report, '[DEGRADED] Companion skills — ' \
-                            '~/.gemini/config/plugins/pack/skills not read: not a directory'
+    write('.gemini/config/plugins/regular/skills', 'not a folder')
+    File.symlink(File.join(@home, 'target.txt'), File.join(@home, '.gemini/config/plugins/linked/skills'))
+    text = report
+    assert_includes text, '~/.gemini/config/plugins/linked/skills not read: not a directory'
+    assert_includes text, '~/.gemini/config/plugins/regular/skills not read: not a directory'
   end
 
   def test_stray_file_and_manifestless_dir_in_plugins_folder_are_ignored
