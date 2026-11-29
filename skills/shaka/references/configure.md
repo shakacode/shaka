@@ -77,7 +77,10 @@ To refresh Shaka configuration for the installed version, which regenerates
    installation in use might reject the merged contract (or compatibility is unknown), also
    apply the `before merge` hold in
    [Coordinate incompatible settings changes](migration.md#coordinate-incompatible-settings-changes).
-5. The change takes effect when its PR merges. To try it on one task first, follow
+5. The change takes effect when its PR merges. After merge, confirm the active
+   helper passes
+   [Project settings check criteria](migration.md#project-settings-check-criteria)
+   for the merged commit. To try it on one task first, follow
    [settings preview](settings-preview.md).
 
 ### Say when installations must update

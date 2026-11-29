@@ -130,4 +130,4 @@ active tasks still using a previous installation.
 
 The old `swift` setting skipped CI review after a different-provider local review.
 Migration uses `one` to preserve its CI backstop; choose `none` explicitly if you
-want no CI review.
+want local review alone to satisfy review, regardless of provider.
