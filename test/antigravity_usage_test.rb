@@ -78,6 +78,13 @@ module AntigravityUsageFixture
     assert_includes output, 'Gaps: Unreadable or missing subagent transcript.'
   end
 
+  def assert_since_time_refused(file)
+    _out, error, status = capture_report('--host', 'antigravity', '--file', file,
+                                         '--since-time', '2026-11-22T16:57:10Z')
+    refute_predicate status, :success?
+    assert_includes error, '--since-time cannot scope incomplete native sources'
+  end
+
   # The step Antigravity writes when it compacts a conversation: counters, but no model.
   def checkpoint(index, second)
     step(index, 'CHECKPOINT', second, input_tokens: 500, cache_read_tokens: 60, output_tokens: 70,
@@ -549,13 +556,14 @@ class AntigravitySubagentUsageTest < Minitest::Test
 
   def test_creation_object_with_braces_in_quoted_metadata_loads_child
     Dir.mktmpdir do |home|
-      payload = JSON.pretty_generate(conversationId: SUBAGENT_ONE, workspaceUris: ['file:///tmp/dir{1}/app'])
+      payload = JSON.pretty_generate(conversationId: SUBAGENT_ONE, workspaceUris: ['file:///tmp/café{1}/app'])
       created = step(2, 'GENERIC', '12', content: "Created the following subagent:\n#{payload}\nDone.")
       write_transcript(home, child_transcript('13', 400), conversation: SUBAGENT_ONE)
       output = explicit(write_transcript(home, [prompt(0, '10'), response(1, '11', 300, tool_calls: [subagent_call]),
                                                 created]))
       assert_includes output, '2 responses'
       assert_metric output, 'Input', 700
+      refute_includes output, 'Gaps:'
     end
   end
 
@@ -603,7 +611,7 @@ class AntigravitySubagentUsageTest < Minitest::Test
   end
 end
 
-class AntigravitySubagentSafetyTest < Minitest::Test
+class AntigravitySubagentGraphTest < Minitest::Test
   include AntigravityUsageFixture
   include MetricAssert
 
@@ -628,6 +636,42 @@ class AntigravitySubagentSafetyTest < Minitest::Test
       refute_includes output, 'Gaps:'
     end
   end
+
+  def test_sibling_branch_cycle_counts_each_child_once_and_reports_a_gap
+    Dir.mktmpdir do |home|
+      file = write_sibling_cycle(home)
+      output = explicit(file)
+      assert_includes output, '3 responses'
+      assert_metric output, 'Input', 1200
+      assert_includes output, 'Gaps: Unreadable or missing subagent transcript.'
+      assert_since_time_refused(file)
+    end
+  end
+
+  private
+
+  def write_nested_cycle(home)
+    write_transcript(home, [*child_transcript('13', 400, tool_calls: [subagent_call]),
+                            subagent_created(2, '14', GRANDCHILD)], conversation: SUBAGENT_ONE)
+    write_transcript(home, [*child_transcript('15', 500, tool_calls: [subagent_call]),
+                            subagent_created(2, '16', CONVERSATION)], conversation: GRANDCHILD)
+    write_transcript(home, [prompt(0, '10'), response(1, '11', 300, tool_calls: [subagent_call, subagent_call]),
+                            subagent_created(2, '12', SUBAGENT_ONE), subagent_created(3, '12', SUBAGENT_ONE)])
+  end
+
+  def write_sibling_cycle(home)
+    write_transcript(home, [*child_transcript('13', 400, tool_calls: [subagent_call]),
+                            subagent_created(2, '14', SUBAGENT_TWO)], conversation: SUBAGENT_ONE)
+    write_transcript(home, [*child_transcript('15', 500, tool_calls: [subagent_call]),
+                            subagent_created(2, '16', SUBAGENT_ONE)], conversation: SUBAGENT_TWO)
+    write_transcript(home, [prompt(0, '10'), response(1, '11', 300, tool_calls: [subagent_call, subagent_call]),
+                            subagent_created(2, '12', SUBAGENT_ONE), subagent_created(3, '12', SUBAGENT_TWO)])
+  end
+end
+
+class AntigravitySubagentSafetyTest < Minitest::Test
+  include AntigravityUsageFixture
+  include MetricAssert
 
   def test_non_subagent_tool_output_with_conversation_id_is_ignored
     Dir.mktmpdir do |home|
@@ -702,15 +746,6 @@ class AntigravitySubagentSafetyTest < Minitest::Test
     [prompt(0, '10'), response(1, '11', 300, thinking: 'SENSITIVE-THINKING', tool_calls: [subagent_call]),
      step(2, 'GENERIC', '12', content: 'SENSITIVE-ERROR: unknown subagent type')]
   end
-
-  def write_nested_cycle(home)
-    write_transcript(home, [*child_transcript('13', 400, tool_calls: [subagent_call]),
-                            subagent_created(2, '14', GRANDCHILD)], conversation: SUBAGENT_ONE)
-    write_transcript(home, [*child_transcript('15', 500, tool_calls: [subagent_call]),
-                            subagent_created(2, '16', CONVERSATION)], conversation: GRANDCHILD)
-    write_transcript(home, [prompt(0, '10'), response(1, '11', 300, tool_calls: [subagent_call, subagent_call]),
-                            subagent_created(2, '12', SUBAGENT_ONE), subagent_created(3, '12', SUBAGENT_ONE)])
-  end
 end
 
 class AntigravitySubagentBoundaryTest < Minitest::Test
@@ -732,10 +767,7 @@ class AntigravitySubagentBoundaryTest < Minitest::Test
       file = write_transcript(home, single_spawn)
       File.write(child_path(home, SUBAGENT_ONE), '')
       assert_subagent_gap(explicit(file))
-      _out, error, status = capture_report('--host', 'antigravity', '--file', file,
-                                           '--since-time', '2026-11-22T16:57:10Z')
-      refute_predicate status, :success?
-      assert_includes error, '--since-time cannot scope incomplete native sources'
+      assert_since_time_refused(file)
     end
   end
 
@@ -783,10 +815,16 @@ class AntigravitySubagentBoundaryTest < Minitest::Test
       truncated = step(2, 'GENERIC', '12', content: "Created At: 2026-11-22T16:57:12Z\nCreated the following subagent:")
       file = write_transcript(home, [prompt(0, '10'), response(1, '11', 300, tool_calls: [subagent_call]), truncated])
       assert_subagent_gap(explicit(file))
-      _out, error, status = capture_report('--host', 'antigravity', '--file', file,
-                                           '--since-time', '2026-11-22T16:57:10Z')
-      refute_predicate status, :success?
-      assert_includes error, '--since-time cannot scope incomplete native sources'
+      assert_since_time_refused(file)
+    end
+  end
+
+  def test_unterminated_string_in_creation_json_terminates_with_a_gap
+    Dir.mktmpdir do |home|
+      corrupt = step(2, 'GENERIC', '12', content: "Created the following subagent:\n{\"conversationId\": \"abc")
+      file = write_transcript(home, [prompt(0, '10'), response(1, '11', 300, tool_calls: [subagent_call]), corrupt])
+      assert_subagent_gap(explicit(file))
+      assert_since_time_refused(file)
     end
   end
 

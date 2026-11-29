@@ -8,6 +8,7 @@ module Shaka
   module AntigravitySubagentParser
     SUBAGENT_MARKER = 'Created the following subagent:'
     SUBAGENT_HEADER = /\A(?:(?:Created|Completed) At:[^\n]*\r?\n)*#{Regexp.escape(SUBAGENT_MARKER)}/
+    JSON_TOKEN = /"(?:\\.|[^"\\])*"|[^{}"]+|\{|\}/
 
     module_function
 
@@ -52,17 +53,20 @@ module Shaka
     def scan_object_end(scanner, text)
       depth = 1
       until scanner.eos?
-        depth += object_depth_delta(scanner)
-        return text[0, scanner.pos] if depth.zero?
+        token = scanner.scan(JSON_TOKEN)
+        return unless token
+
+        depth += brace_delta(token)
+        return text.byteslice(0, scanner.pos) if depth.zero?
       end
       nil
     end
 
-    def object_depth_delta(scanner)
-      return 0 if scanner.scan(/"(?:\\.|[^"\\])*"/) || scanner.scan(/[^{}"]+/)
-      return 1 if scanner.scan('{')
+    def brace_delta(token)
+      return 1 if token == '{'
+      return -1 if token == '}'
 
-      scanner.scan('}') ? -1 : 0
+      0
     end
 
     def parse_subagent_id(block)
@@ -89,8 +93,8 @@ module Shaka
       parent = AntigravityTranscript.new(file)
       @gaps.concat(parent.gaps)
       sources = [parent.source]
-      queue = selected_subagents(parent, sources, turns, all_turns)
-      collect_subagents(file, parent, sources, queue)
+      selected = selected_subagents(parent, sources, turns, all_turns)
+      collect_subagents(file, parent, sources, selected)
       sources
     end
 
@@ -103,29 +107,31 @@ module Shaka
       end
     end
 
-    def collect_subagents(file, parent, sources, queue)
-      return if queue.empty?
+    def collect_subagents(file, parent, sources, selected)
+      return if selected.empty?
 
       brain = parent_brain(file, parent)
       return @gaps << SUBAGENT_GAP unless brain
 
-      ancestors = Set.new([parent.conversation].compact)
-      initial = queue.map { |turn, ref| [turn, ref, ancestors] }
-      traverse_subagents(brain, sources, initial, ancestors.dup)
+      state = parent.conversation ? { parent.conversation => :visiting } : {}
+      selected.each { |turn, ref| visit_subagent(brain, ref, turn, sources, state) }
     end
 
-    def traverse_subagents(brain, sources, queue, visited)
-      until queue.empty?
-        turn, ref, ancestors = queue.shift
-        next @gaps << SUBAGENT_GAP if ref == :invalid || ancestors.include?(ref)
-        next unless visited.add?(ref)
+    def visit_subagent(brain, ref, turn, sources, state)
+      return @gaps << SUBAGENT_GAP if ref == :invalid || state[ref] == :visiting
+      return if state[ref] == :visited
 
-        child = load_child(brain, ref, turn)
-        next @gaps << SUBAGENT_GAP unless child
+      state[ref] = :visiting
+      expand_child(brain, ref, turn, sources, state)
+      state[ref] = :visited
+    end
 
-        sources << child.source
-        child.subagents.each { |child_turn, nested_ref| queue << [child_turn, nested_ref, ancestors | [ref]] }
-      end
+    def expand_child(brain, ref, turn, sources, state)
+      child = load_child(brain, ref, turn)
+      return @gaps << SUBAGENT_GAP unless child
+
+      sources << child.source
+      child.subagents.each { |child_turn, nested_ref| visit_subagent(brain, nested_ref, child_turn, sources, state) }
     end
 
     def parent_brain(file, parent)
