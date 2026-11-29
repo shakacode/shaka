@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'json'
 require_relative '../executable_file'
 require_relative 'antigravity_plugin'
 require_relative 'directory_safety'
@@ -8,21 +7,19 @@ require_relative 'directory_safety'
 module Shaka
   module Install
     # Performs offline structural and safety verification of a native Antigravity plugin installation
-    # (canonical location, ownership/modes, protected runtime trees, manifest, hooks, and config)
-    # without executing code inside the plugin.
+    # (canonical location, ownership/modes across all bundled skills, entry-point files, copied checkout
+    # record refusal, manifest, and config.json) without executing plugin code. It verifies structural
+    # entry points and filesystem safety rather than every Ruby require_relative dependency.
     class AntigravityPluginVerification
       include DirectorySafety
 
       # Typed error for unsafe ownership/mode checks that cannot be cleared with chmod go-w.
       class UnsafeEntry < ArgumentError; end
 
-      REQUIRED_DIRS = %w[skills skills/shaka skills/shaka/config skills/shaka/scripts skills/shaka/lib
-                         skills/shaka/lib/shaka].freeze
-      REQUIRED_FILES = %w[plugin.json hooks.json skills/shaka/SKILL.md skills/shaka/scripts/shaka
-                          skills/shaka/scripts/shaka.rb skills/shaka/lib/shaka/ruby_requirement.rb
-                          skills/shaka/config/defaults.yml skills/shaka/config/opening-prompt.md
-                          skills/shaka/config/workflow.yml].freeze
-      SAFE_TREES = %w[skills/shaka/config skills/shaka/scripts skills/shaka/lib].freeze
+      REQUIRED_DIRS = %w[skills skills/shaka skills/shaka/scripts].freeze
+      REQUIRED_FILES = %w[plugin.json skills/shaka/SKILL.md skills/shaka/scripts/shaka
+                          skills/shaka/scripts/shaka.rb].freeze
+      SAFE_TREES = %w[skills].freeze
 
       def self.verify!(root, home: Dir.home) = new(root, home:).verify!
       def self.summary(home: Dir.home) = AntigravityPluginInspection.summary(home:)
@@ -39,7 +36,6 @@ module Shaka
         verify_required_entries!
         verify_tree_safety!
         manifest = AntigravityPlugin.read_manifest(@root)
-        AntigravityPluginInspection.verify_hooks!(@root)
         verify_config!(manifest)
         manifest
       end
@@ -77,7 +73,7 @@ module Shaka
       end
 
       def verify_tree_safety!
-        (%w[skills skills/shaka] + REQUIRED_FILES).each { |rel| check_entry_safety!(File.join(@root, rel)) }
+        check_entry_safety!(File.join(@root, 'plugin.json'))
         SAFE_TREES.each { |tree| check_tree_safety!(File.join(@root, tree)) }
       end
 
@@ -124,11 +120,6 @@ module Shaka
     # Summarizes an Antigravity plugin's offline status for install --status without raising.
     module AntigravityPluginInspection
       FORBIDDEN_INSTALL_RECORDS = %w[.git/shaka-install.json .git/shaka-ruby .shaka-install.json].freeze
-      EXPECTED_HOOKS = {
-        AntigravityPlugin::HOOK_GROUP => {
-          'SessionStart' => [{ 'type' => 'command', 'command' => AntigravityPlugin::HOOK_COMMAND }]
-        }
-      }.freeze
 
       module_function
 
@@ -142,21 +133,12 @@ module Shaka
         end
       end
 
-      def verify_hooks!(root)
-        data = JSON.parse(File.read(File.join(root, 'hooks.json'), encoding: 'UTF-8'))
-        return if data == EXPECTED_HOOKS
-
-        raise ArgumentError, "hooks.json must define only #{AntigravityPlugin::HOOK_GROUP}.SessionStart command"
-      rescue JSON::ParserError => e
-        raise ArgumentError, "hooks.json is not valid JSON: #{e.message.lines.first.to_s.strip}"
-      end
-
       def summary(home: Dir.home)
         return unless AntigravityPlugin.present?(home:)
 
         root = AntigravityPlugin.path(home:)
         manifest = read_manifest(root)
-        state = AntigravityPlugin.config_state(home:, manifest:)
+        state = AntigravityPlugin.config_state(home:)
         status = check(root, home:)
         { 'path' => resolved_or_self(root), 'version' => manifest&.fetch('version', nil),
           'enabled' => state['enabled'], 'disabled_by' => state['disabled_by'], 'config_error' => state['error'],

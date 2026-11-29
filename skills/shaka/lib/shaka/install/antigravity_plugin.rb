@@ -15,11 +15,11 @@ module Shaka
 
       def state(home:, manifest: nil)
         override = config_override(home:)
-        manifest ||= safe_manifest(AntigravityPlugin.path(home:))
-        return result(nil) unless manifest
+        host_manifest = manifest || safe_host_manifest(AntigravityPlugin.path(home:))
+        return result(nil) unless host_manifest
         return result(override, override ? nil : 'config') unless override.nil?
 
-        manifest_state(manifest)
+        manifest_state(host_manifest)
       rescue JSON::ParserError, SystemCallError, ArgumentError => e
         result(nil, nil, "Antigravity plugin config could not be read: #{e.message.lines.first.to_s.strip}")
       end
@@ -71,14 +71,23 @@ module Shaka
         raise ArgumentError, "config.json plugins.#{name}.enabled must be boolean"
       end
 
-      def safe_manifest(root)
-        AntigravityPlugin.read_manifest(root)
-      rescue ArgumentError, SystemCallError
+      # Matches Doctor::AntigravityPlugins and agy plugin list: any regular JSON object plugin.json with
+      # optional boolean disabled loads in Antigravity even when version fails marketplace pattern checks.
+      def safe_host_manifest(root)
+        manifest_path = File.join(root, 'plugin.json')
+        return nil if File.symlink?(manifest_path) || !File.file?(manifest_path)
+
+        data = JSON.parse(File.read(manifest_path, encoding: 'UTF-8'))
+        return nil unless data.is_a?(Hash)
+        return nil if data.key?('disabled') && ![true, false].include?(data['disabled'])
+
+        data
+      rescue JSON::ParserError, SystemCallError
         nil
       end
 
       private_class_method :manifest_state, :result, :config_override, :read_regular_json, :parse_config,
-                           :parse_plugin_entry, :safe_manifest
+                           :parse_plugin_entry, :safe_host_manifest
     end
 
     # Identifies and inspects a native Antigravity plugin installation under ~/.gemini/config/plugins/shaka.
@@ -87,8 +96,6 @@ module Shaka
       PLUGINS_RELATIVE = '.gemini/config/plugins'
       RELATIVE = '.gemini/config/plugins/shaka'
       CONFIG_RELATIVE = '.gemini/config/config.json'
-      HOOK_GROUP = 'shaka-update-check'
-      HOOK_COMMAND = './skills/shaka/scripts/shaka update-check --session-start'
       UPDATE_HINT = 'agy plugin update shaka'
       REINSTALL_HINT = 'agy plugin uninstall shaka && agy plugin install https://github.com/shakacode/shaka'
       VERSION_PATTERN = /\A[A-Za-z0-9][A-Za-z0-9._+-]*\z/

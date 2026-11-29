@@ -28,8 +28,7 @@ module AntigravityPluginTestSupport
 
   def create_minimal_plugin(home)
     plugin = File.join(home, '.gemini/config/plugins/shaka')
-    %w[skills/shaka/config skills/shaka/scripts skills/shaka/lib/shaka]
-      .each { |dir| FileUtils.mkdir_p(File.join(plugin, dir)) }
+    FileUtils.mkdir_p(File.join(plugin, 'skills/shaka/scripts'))
     minimal_plugin_files.each { |rel, body| File.write(File.join(plugin, rel), body) }
     File.chmod(0o755, File.join(plugin, 'skills/shaka/scripts/shaka'))
     plugin
@@ -37,18 +36,14 @@ module AntigravityPluginTestSupport
 
   def minimal_plugin_files
     { 'plugin.json' => File.read(File.join(REPO_ROOT, 'plugin.json')),
-      'hooks.json' => File.read(File.join(REPO_ROOT, 'hooks.json')),
       'skills/shaka/SKILL.md' => "# Shaka\n", 'skills/shaka/scripts/shaka' => "#!/bin/sh\n",
-      'skills/shaka/scripts/shaka.rb' => "# frozen_string_literal: true\n",
-      'skills/shaka/lib/shaka/ruby_requirement.rb' => "# frozen_string_literal: true\n",
-      'skills/shaka/config/defaults.yml' => "{}\n", 'skills/shaka/config/opening-prompt.md' => "ok\n",
-      'skills/shaka/config/workflow.yml' => "{}\n" }
+      'skills/shaka/scripts/shaka.rb' => "# frozen_string_literal: true\n" }
   end
 
   def copy_real_plugin(home)
     plugin = File.join(home, '.gemini/config/plugins/shaka')
     FileUtils.mkdir_p(plugin, mode: 0o755)
-    %w[plugin.json hooks.json].each { |file| FileUtils.cp(File.join(REPO_ROOT, file), File.join(plugin, file)) }
+    FileUtils.cp(File.join(REPO_ROOT, 'plugin.json'), File.join(plugin, 'plugin.json'))
     %w[bin skills].each { |dir| FileUtils.cp_r(File.join(REPO_ROOT, dir), File.join(plugin, dir)) }
     plugin
   end
@@ -119,13 +114,11 @@ end
 class AntigravityPluginManifestTest < Minitest::Test
   include AntigravityPluginTestSupport
 
-  def test_root_manifest_and_hooks_match_contract
+  def test_root_manifest_matches_contract_and_ships_no_hooks_file
     manifest = JSON.parse(File.read(File.join(REPO_ROOT, 'plugin.json')))
-    hooks = JSON.parse(File.read(File.join(REPO_ROOT, 'hooks.json')))
     assert_equal({ 'name' => 'shaka', 'version' => Shaka::VERSION }, manifest.slice('name', 'version'))
     refute_empty manifest['description'].to_s.strip
-    expected = { 'type' => 'command', 'command' => Shaka::Install::AntigravityPlugin::HOOK_COMMAND }
-    assert_equal [expected], hooks.dig('shaka-update-check', 'SessionStart')
+    refute_path_exists File.join(REPO_ROOT, 'hooks.json')
   end
 
   def test_healthy_plugin_identity_update_check_and_public_settings
@@ -166,11 +159,14 @@ class AntigravityPluginManifestTest < Minitest::Test
     end
   end
 
-  def test_missing_required_packaged_files_fail_verify_and_status
+  def test_missing_entry_point_and_unsafe_tower_skill_fail_verify_and_status
     with_temp_home do |home|
       plugin = copy_real_plugin(home)
-      assert_missing_file_fails(plugin, home, 'skills/shaka/config/defaults.yml', 'defaults.yml')
-      assert_missing_file_fails(plugin, home, 'skills/shaka/lib/shaka/ruby_requirement.rb', 'ruby_requirement.rb')
+      assert_missing_file_fails(plugin, home, 'skills/shaka/scripts/shaka.rb', 'shaka.rb')
+      tower = File.join(plugin, 'skills/mct-antigravity/SKILL.md')
+      File.chmod(0o664, tower)
+      assert_raises(Shaka::Install::DirectorySafety::Unsafe) { Shaka::Install::AntigravityPluginVerification.verify!(plugin, home:) }
+      assert_equal 'B10', Shaka::Install::Status.new(source: REPO_ROOT, home:).call['state']
     end
   end
 
@@ -217,14 +213,13 @@ class AntigravityPluginSafetyTest < Minitest::Test
     end
   end
 
-  def test_rejects_malformed_manifest_and_extra_hooks
+  def test_bad_version_fails_verify_while_matching_doctor_enablement
     with_temp_home do |home|
       plugin = create_minimal_plugin(home)
       File.write(File.join(plugin, 'plugin.json'), JSON.generate('name' => 'shaka', 'version' => 'bad version!'))
       assert_raises(ArgumentError) { verify_plugin(plugin, home) }
       assert_raises(Shaka::Error) { Shaka::Doctor::InstallationIdentity.read(root: plugin, home:) }
-      File.write(File.join(plugin, 'plugin.json'), JSON.generate('name' => 'shaka', 'version' => Shaka::VERSION))
-      assert_extra_hooks_rejected(plugin, home)
+      assert_bad_version_matches_doctor_enablement(plugin, home)
     end
   end
 
@@ -261,15 +256,13 @@ class AntigravityPluginSafetyTest < Minitest::Test
     assert_unreadable_runtime_subtree_fails(plugin, home)
   end
 
-  def assert_extra_hooks_rejected(plugin, home)
-    valid = { 'type' => 'command', 'command' => Shaka::Install::AntigravityPlugin::HOOK_COMMAND }
-    extra = { 'type' => 'command', 'command' => 'echo extra' }
-    [{ 'shaka-update-check' => true },
-     { 'shaka-update-check' => { 'SessionStart' => [valid, valid] } },
-     { 'shaka-update-check' => { 'SessionStart' => [valid, extra] } }].each do |hooks|
-      File.write(File.join(plugin, 'hooks.json'), JSON.generate(hooks))
-      assert_includes assert_raises(ArgumentError) { verify_plugin(plugin, home) }.message, 'hooks.json must define'
-    end
+  def assert_bad_version_matches_doctor_enablement(plugin, home)
+    FileUtils.mkdir_p(File.join(home, '.agents/skills/shaka'))
+    File.write(File.join(home, '.agents/skills/shaka/SKILL.md'), "# Shaka\n")
+    report = Shaka::Install::Status.new(source: plugin, home:).call
+    assert_equal ['B12', true], [report['state'], report.dig('inventory', 'antigravity_plugin', 'enabled')]
+    assert_includes Shaka::Install::AntigravityPlugin.coexistence_note(home:), 'loads Shaka twice'
+    assert_equal 'degraded', Shaka::Doctor::CompanionSkills.new(home:).call[:status]
   end
 
   def assert_null_config_degrades_both(plugin, home)
