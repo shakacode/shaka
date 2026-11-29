@@ -61,14 +61,23 @@ module AntigravityPluginTestSupport
     Open3.capture2e(plugin_env(home, shaka_ruby:), File.join(plugin, 'skills/shaka/scripts/shaka'), *)
   end
 
-  def assert_require_through_symlinked_parent_rejected(plugin, home, dir)
-    outside = File.join(dir, 'outside_rb')
-    FileUtils.mkdir_p(outside)
-    File.write(File.join(outside, 'escaped.rb'), "# frozen_string_literal: true\n")
-    File.symlink(outside, File.join(plugin, 'ext_link'))
-    File.write(File.join(plugin, 'skills/shaka/scripts/shaka.rb'), "require_relative '../../../ext_link/escaped'\n")
-    err = assert_raises(ArgumentError) { Shaka::Install::AntigravityPluginVerification.verify!(plugin, home:) }
-    assert_includes err.message, 'escapes plugin root'
+  def assert_legacy_launcher_uses_recorded_ruby(legacy)
+    install_real_launcher(legacy)
+    bad_bin = File.join(@home, 'bad-ruby-bin')
+    FileUtils.mkdir_p(bad_bin)
+    File.write(File.join(bad_bin, 'ruby'), "#!/bin/sh\nexit 99\n")
+    File.chmod(0o755, File.join(bad_bin, 'ruby'))
+    env = plugin_env(@home, shaka_ruby: nil).merge('PATH' => "#{bad_bin}:#{ENV.fetch('PATH', '')}")
+    out, status = Open3.capture2e(env, File.join(legacy, 'skills/shaka/scripts/shaka'), 'install', '--status', '--json')
+    assert_predicate status, :success?, out
+    JSON.parse(out)
+  end
+
+  def install_real_launcher(root)
+    FileUtils.cp(File.join(REPO_ROOT, 'skills/shaka/scripts/shaka'), File.join(root, 'skills/shaka/scripts/shaka'))
+    entry = "require_relative '../lib/shaka/install/command'\n" \
+            "exit Shaka::Install::Command.new(File.expand_path('../../..', __dir__)).run(ARGV.drop(1))\n"
+    File.write(File.join(root, 'skills/shaka/scripts/shaka.rb'), entry)
   end
 end
 
@@ -123,10 +132,9 @@ class AntigravityPluginManifestTest < Minitest::Test
     end
   end
 
-  def test_missing_transitive_ruby_or_config_dependency_fails_verify_and_status
+  def test_missing_required_packaged_config_fails_verify_and_status
     with_temp_home do |home|
       plugin = copy_real_plugin(home)
-      assert_missing_file_fails(plugin, home, 'skills/shaka/lib/shaka/publication/failed_tests.rb', 'failed_tests.rb')
       assert_missing_file_fails(plugin, home, 'skills/shaka/config/defaults.yml', 'defaults.yml')
     end
   end
@@ -180,13 +188,12 @@ class AntigravityPluginSafetyTest < Minitest::Test
   end
 
   def test_config_enablement_matches_companion_skills
-    with_temp_home do |home, dir|
+    with_temp_home do |home|
       plugin = create_minimal_plugin(home)
       assert_null_config_degrades_both(plugin, home)
       assert_unreadable_config_degrades(plugin, home)
       assert_fifo_config_does_not_hang(plugin, home)
       assert_manifest_disabled_and_config_override(plugin, home)
-      assert_require_through_symlinked_parent_rejected(plugin, home, dir)
     end
   end
 
@@ -254,11 +261,13 @@ class AntigravityPluginSafetyTest < Minitest::Test
   end
 
   def assert_manifest_disabled_and_config_override(plugin, home)
-    File.unlink(File.join(home, '.gemini/config/config.json'))
-    File.write(File.join(plugin, 'plugin.json'), JSON.generate('name' => 'shaka', 'version' => Shaka::VERSION,
-                                                               'disabled' => true))
-    assert_equal 'B12', Shaka::Install::Status.new(source: plugin, home:).call['state']
-    File.write(File.join(home, '.gemini/config/config.json'), '{"plugins":{"shaka":{"enabled":true}}}')
+    config = File.join(home, '.gemini/config/config.json')
+    File.unlink(config)
+    File.write(File.join(plugin, 'plugin.json'), '{"name":"shaka","version":"1.0.0","disabled":true}')
+    report = Shaka::Install::Status.new(source: plugin, home:).call
+    assert_equal 'B12', report['state']
+    assert_includes report['detail'], 'plugin.json'
+    File.write(config, '{"plugins":{"shaka":{"enabled":true}}}')
     assert_equal 'A10', Shaka::Install::Status.new(source: plugin, home:).call['state']
   end
 end
@@ -322,14 +331,14 @@ class AntigravityPluginCoexistenceTest < Minitest::Test
 
   def assert_legacy_checkout_under_plugins_gets_take_over
     legacy = move_registered_checkout_under_plugins
-    report = status_report(legacy)
+    report = assert_legacy_launcher_uses_recorded_ruby(legacy)
     assert_equal 'E1', report['state']
     assert_includes report['next_command'], '--take-over'
-    %w[--verify --update].each do |flag|
-      out, status = Open3.capture2e(plugin_env(@home), RbConfig.ruby, File.join(legacy, 'bin/install'), flag)
-      refute_predicate status, :success?
-      assert_includes out, '--take-over'
-    end
+    out, status = Open3.capture2e(plugin_env(@home), 'sh', '-c', report['next_command'])
+    assert_predicate status, :success?, out
+    post = status_report(File.join(@home, '.local/share/shaka/source'))
+    assert_equal 'ok', post['severity']
+    assert_nil post.dig('inventory', 'antigravity_plugin')
   end
 
   def move_registered_checkout_under_plugins

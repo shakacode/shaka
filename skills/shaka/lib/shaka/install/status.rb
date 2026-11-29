@@ -101,8 +101,13 @@ module Shaka
       end
 
       def disabled_plugin(plugin)
+        source = if plugin['disabled_by'] == 'manifest'
+                   "~/#{AntigravityPlugin::RELATIVE}/plugin.json"
+                 else
+                   "~/#{AntigravityPlugin::CONFIG_RELATIVE}"
+                 end
         StatusStates.finding('B12', plugin['path'],
-                             "Antigravity plugin is installed but disabled in ~/#{AntigravityPlugin::CONFIG_RELATIVE}",
+                             "Antigravity plugin is installed but disabled in #{source}",
                              command: 'agy plugin enable shaka')
       end
 

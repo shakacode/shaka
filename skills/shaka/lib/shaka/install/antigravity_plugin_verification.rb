@@ -7,52 +7,10 @@ require_relative 'directory_safety'
 
 module Shaka
   module Install
-    # Walks line-leading literal require_relative edges statically (matching Shaka's convention) so
-    # missing transitive Ruby files are caught offline without executing plugin code.
-    module AntigravityPluginRequires
-      REQUIRE_RELATIVE = /\A\s*require_relative\s+(['"])([^'"]+)\1/
-
-      private
-
-      def verify_requires!
-        real_root = File.realpath(@root)
-        queue = [File.join(real_root, 'skills/shaka/scripts/shaka.rb')]
-        seen = {}
-        while (file = queue.shift)
-          next if seen[file]
-
-          seen[file] = true
-          walk_requires(file, real_root, queue)
-        end
-      end
-
-      def walk_requires(file, real_root, queue)
-        File.foreach(file, encoding: 'UTF-8') do |line|
-          rel = line[REQUIRE_RELATIVE, 2]
-          queue << resolve_require!(file, rel, real_root) if rel
-        end
-      end
-
-      def resolve_require!(file, rel, real_root)
-        candidate = File.expand_path(rel.end_with?('.rb') ? rel : "#{rel}.rb", File.dirname(file))
-        raise ArgumentError, "Antigravity plugin require escapes plugin root: #{rel}" unless
-          candidate.start_with?("#{real_root}/")
-        raise ArgumentError, "Missing Antigravity plugin Ruby file: #{candidate.delete_prefix("#{real_root}/")}" unless
-          File.file?(candidate) && !File.symlink?(candidate)
-
-        real_candidate = File.realpath(candidate)
-        unless real_candidate.start_with?("#{real_root}/")
-          raise ArgumentError, "Antigravity plugin require escapes plugin root: #{rel}"
-        end
-
-        real_candidate
-      end
-    end
-
-    # Verifies a native Antigravity plugin installation's path safety, manifest, hooks, config, and requires
+    # Performs offline structural and safety verification of a native Antigravity plugin installation
+    # (canonical location, ownership/modes, protected runtime trees, manifest, hooks, and config)
     # without executing code inside the plugin.
     class AntigravityPluginVerification
-      include AntigravityPluginRequires
       include DirectorySafety
 
       # Typed error for unsafe ownership/mode checks that cannot be cleared with chmod go-w.
@@ -87,7 +45,6 @@ module Shaka
         manifest = AntigravityPlugin.read_manifest(@root)
         verify_hooks!
         verify_config!(manifest)
-        verify_requires!
         manifest
       end
 
@@ -182,7 +139,7 @@ module Shaka
         state = AntigravityPlugin.config_state(home:, manifest:)
         status = check(root, home:)
         { 'path' => resolved_or_self(root), 'version' => manifest&.fetch('version', nil),
-          'enabled' => state['enabled'], 'config_error' => state['error'],
+          'enabled' => state['enabled'], 'disabled_by' => state['disabled_by'], 'config_error' => state['error'],
           'error' => status[:error], 'unsafe' => status[:unsafe], 'unsafe_step' => status[:unsafe_step] }
       end
 

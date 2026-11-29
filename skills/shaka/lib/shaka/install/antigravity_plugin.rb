@@ -14,13 +14,16 @@ module Shaka
 
       def state(home:, manifest: nil)
         override = config_override(home:)
-        return { 'enabled' => override, 'error' => nil } unless override.nil?
+        unless override.nil?
+          return { 'enabled' => override, 'disabled_by' => (override ? nil : 'config'), 'error' => nil }
+        end
 
         manifest ||= safe_manifest(AntigravityPlugin.path(home:))
-        { 'enabled' => !(manifest && manifest['disabled'] == true), 'error' => nil }
+        disabled = manifest && manifest['disabled'] == true
+        { 'enabled' => !disabled, 'disabled_by' => (disabled ? 'manifest' : nil), 'error' => nil }
       rescue JSON::ParserError, SystemCallError, ArgumentError => e
         msg = e.message.lines.first.to_s.strip
-        { 'enabled' => nil, 'error' => "Antigravity plugin config could not be read: #{msg}" }
+        { 'enabled' => nil, 'disabled_by' => nil, 'error' => "Antigravity plugin config could not be read: #{msg}" }
       end
 
       def config_override(home:)
@@ -119,14 +122,27 @@ module Shaka
         (File.exist?(target) || File.symlink?(target)) && !legacy_checkout?(target)
       end
 
-      # True only when a pre-existing bin/install checkout is registered directly at target (not a
-      # copied .git/shaka-install.json from another checkout inside an agy plugin bundle).
+      # True when target is a pre-existing bin/install checkout (active or retired after --take-over)
+      # registered directly at target, not a copied .git record inside an agy plugin bundle.
       def legacy_checkout?(target)
-        record_path = File.join(target, '.git', Locations::RECORD)
-        return false unless File.file?(record_path) && !File.symlink?(record_path) && !File.symlink?(target)
+        return false if File.symlink?(target) || !File.directory?(File.join(target, '.git'))
+
+        real_target = File.realpath(target)
+        legacy_record_paths(target).any? { |record_path| checkout_record_for?(record_path, real_target) }
+      rescue SystemCallError
+        false
+      end
+
+      def legacy_record_paths(target)
+        git_dir = File.join(target, '.git')
+        [File.join(git_dir, Locations::RECORD), *Dir.glob(File.join(git_dir, "#{Locations::RETIRED}*.json"))]
+      end
+
+      def checkout_record_for?(record_path, real_target)
+        return false unless File.file?(record_path) && !File.symlink?(record_path)
 
         record = JSON.parse(File.read(record_path, encoding: 'UTF-8'))
-        record.is_a?(Hash) && record['directory'] == File.realpath(target)
+        record.is_a?(Hash) && record['directory'] == real_target
       rescue JSON::ParserError, SystemCallError
         false
       end
@@ -175,7 +191,8 @@ module Shaka
           "(#{error}). Fix ~/#{CONFIG_RELATIVE} or run `agy plugin disable shaka`."
       end
 
-      private_class_method :parse_manifest, :enabled_coexistence, :unknown_coexistence
+      private_class_method :parse_manifest, :legacy_record_paths, :checkout_record_for?,
+                           :enabled_coexistence, :unknown_coexistence
     end
   end
 end
