@@ -58,8 +58,8 @@ expansions disable Antigravity's prefix-based **Always Allow** matching.
 Shaka installs as a skill through `bin/install` rather than an Antigravity
 `plugin.json` bundle so it keeps its dedicated checkout, pinned Ruby record, and
 verification checks. Shaka has no Antigravity launcher, and Antigravity has no
-shipped Shaka control-tower skills or automatic chat-rename command yet, so
-Shaka prints a suggested `Chat name:` line for you to rename the chat yourself.
+shipped Shaka control-tower skills or automatic chat-rename command yet; Shaka
+suggests a title so you can rename the chat yourself.
 
 The Antigravity desktop app and the `agy` CLI differ in what Shaka can use:
 
@@ -68,22 +68,19 @@ The Antigravity desktop app and the `agy` CLI differ in what Shaka can use:
   **WIP Details → Chat link** and as a copyable block at the top of the Shaka
   details fold (see [WIP settings](settings.md#wipinclude_checkout_path)). It
   also provides a built-in `browser` subagent for interactive UI verification
-  and screenshots. In desktop `2.36.0`, a background terminal command exiting
-  wakes the owning chat while it stays open; live comment-triggered wake after
-  an Ask handoff is not yet observed.
+  and screenshots. Background terminal command exit wakes have been observed
+  while a desktop chat stays open, but live comment-triggered wake after an Ask
+  handoff is not yet verified.
 - **`agy` CLI:** Runs interactive terminal sessions or non-interactive print
   mode (`agy -p`). Shaka uses print mode for its `google` / `gemini` local
-  reviewer adapter when listed in `local_review_agents` (see
-  [reviewer settings](settings.md#reviewlocal_review_agents)); terminal sessions
-  do not supply desktop conversation locators or the desktop `browser` subagent.
+  reviewer adapter when configured in [reviewer settings](settings.md#reviewlocal_review_agents);
+  terminal sessions do not supply desktop conversation locators or the desktop
+  `browser` subagent.
 
-Token usage is read from Antigravity transcripts (and from `agy` JSON output
-for local Gemini reviews), with Gemini paid-tier list-price estimates and
-unreported cache writes and native totals marked `UNKNOWN`. When you implement
-in Antigravity with Gemini, local review prefers a different configured provider
-such as Claude or Codex, uses a configured `google` / `gemini` reviewer if no
-other configured provider is available, and falls back to a fresh chat only when
-no configured reviewer can run.
+Shaka reads Antigravity token usage from session transcripts and `agy` review
+output; see [usage and cost](reference/usage-and-cost.md) for pricing and
+unreported fields, and [reviewer settings](settings.md#reviewlocal_review_agents)
+for how Shaka selects local reviewers and handles provider coverage or fallback.
 
 ## GitHub Copilot
 
