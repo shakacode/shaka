@@ -181,6 +181,19 @@ class AgentTimeAntigravityEdgeTest < Minitest::Test
     assert_equal [180_000, 0, 120_000], entry.values_at('active_ms', 'waiting_ms', 'model_ms')
     assert_equal({ 'files' => 60_000 }, entry['tools'])
   end
+
+  def test_malformed_planner_tool_slot_preserves_later_slot_positions
+    records = [ag_user(0, '10:00:00'),
+               ag_planner(1, '10:00:00', nil, ag_tool('ask_question')),
+               ag_generic(2, '10:01:00', '10:02:00'),
+               ag_generic(3, '10:02:00', '10:03:00'),
+               ag_planner(4, '10:04:00')]
+
+    entry = summarize(records)
+
+    assert_equal [180_000, 60_000, 180_000], entry.values_at('active_ms', 'waiting_ms', 'model_ms')
+    assert_empty entry['tools']
+  end
 end
 
 # Antigravity session discovery, mixed-host disambiguation, and privacy.

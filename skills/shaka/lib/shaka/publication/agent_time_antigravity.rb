@@ -63,7 +63,9 @@ module Shaka
     # Keying by step_index prevents a malformed or missing GENERIC line from shifting later categories.
     def antigravity_planner(index, step)
       close_antigravity_open(step.at)
-      @pending_antigravity = step.categories.each_with_index.to_h { |category, offset| [index + 1 + offset, category] }
+      @pending_antigravity = step.categories.each_with_index.filter_map do |category, offset|
+        [index + 1 + offset, category] if category
+      end.to_h
       antigravity_planner_turn(step)
       @ended = step.categories.empty?
     end
@@ -101,9 +103,7 @@ module Shaka
       extend_antigravity_turn(step.at) unless @ended
     end
 
-    def close_antigravity_open(at)
-      @open.each_key.to_a.each { |key| close_call(key, at) }
-    end
+    def close_antigravity_open(at) = @open.each_key.to_a.each { |key| close_call(key, at) }
 
     def extend_antigravity_turn(at)
       return if @since && at < @since
@@ -122,7 +122,7 @@ module Shaka
     def antigravity_categories(tool_calls)
       return [] unless tool_calls.is_a?(Array)
 
-      tool_calls.filter_map do |call|
+      tool_calls.map do |call|
         next unless call.is_a?(Hash) && call['name'].is_a?(String)
 
         ToolCategory.call(call['name'], antigravity_command(hash(call['args'])))
