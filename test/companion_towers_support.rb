@@ -68,6 +68,9 @@ module CompanionTowersSupport
     end
     # Windows checks the helper by starting this entry point through Ruby instead of the launcher.
     File.write("#{File.join(source('shaka'), 'scripts/shaka')}.rb", '')
+    lib = File.join(source('shaka'), 'lib/shaka/hosts/antigravity_towers.rb')
+    FileUtils.mkdir_p(File.dirname(lib))
+    File.write(lib, "# frozen_string_literal: true\n")
   end
 
   def source(name)

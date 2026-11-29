@@ -83,16 +83,16 @@ class InstallCompanionTowersTest < Minitest::Test
   end
 
   def test_antigravity_towers_refuse_missing_launcher_before_linking
-    File.unlink(File.join(source('shaka'), 'scripts/antigravity-towers'))
-
-    output, status = install('--with-antigravity-towers')
-    refute_predicate status, :success?
-    assert_includes output, 'antigravity-towers'
-    %w[shaka mct-antigravity rct-antigravity].each { |name| refute_path_exists destination(name), name }
+    targets = %w[shaka mct-antigravity rct-antigravity]
+    %w[scripts/antigravity-towers lib/shaka/hosts/antigravity_towers.rb].each do |relative|
+      assert_refused_without_entry(relative, targets)
+    end
   end
 
   def test_legacy_shaka_only_managed_package_verifies_without_antigravity_launcher
-    File.unlink(File.join(source('shaka'), 'scripts/antigravity-towers'))
+    %w[scripts/antigravity-towers lib/shaka/hosts/antigravity_towers.rb].each do |relative|
+      File.unlink(File.join(source('shaka'), relative))
+    end
     output, status = install
     assert_predicate status, :success?, output
     package = File.dirname(File.readlink(destination('shaka')), 2)
@@ -100,5 +100,20 @@ class InstallCompanionTowersTest < Minitest::Test
     require 'shaka/install/tree'
     tree = Shaka::Install::Tree.new(Shaka::Install::Package::ALLOWED)
     assert_equal package, Shaka::Install::Package.new(File.dirname(package), nil, [], tree).verify(package)
+  end
+
+  private
+
+  def assert_refused_without_entry(relative, targets)
+    path = File.join(source('shaka'), relative)
+    saved = File.read(path)
+    File.unlink(path)
+    output, status = install('--with-antigravity-towers')
+    refute_predicate status, :success?, relative
+    assert_includes output, File.basename(relative)
+    targets.each { |name| refute_path_exists destination(name), name }
+  ensure
+    File.write(path, saved)
+    File.chmod(0o755, path) if relative.start_with?('scripts/')
   end
 end

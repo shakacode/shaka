@@ -90,11 +90,12 @@ module Shaka
 
       def validate_skill_entry_points(skill, name, selection)
         helpers = name == 'shaka' ? shaka_helpers(selection) : []
-        (['SKILL.md'] + helpers).each { |entry| require_file(File.join(skill, entry)) }
+        (['SKILL.md'] + helpers + tower_libs(helpers)).each { |entry| require_file(File.join(skill, entry)) }
         helpers.each { |entry| require_executable(File.join(skill, entry)) }
       end
 
       def shaka_helpers(sel) = ['scripts/shaka', *('scripts/antigravity-towers' if sel.intersect?(ANTIGRAVITY_TOWERS))]
+      def tower_libs(helpers) = helpers.length > 1 ? ['lib/shaka/hosts/antigravity_towers.rb'] : []
 
       def require_file(path) = (raise ArgumentError, "Missing skill entry point: #{path}" unless File.file?(path))
 

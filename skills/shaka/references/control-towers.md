@@ -243,23 +243,21 @@ assigns or requests that task. Before creating a conversation:
 
 1. Recheck ownership in the RCT's verified repository: open PRs, remote branches,
    and active Antigravity conversations (`<shaka-dir>/scripts/antigravity-towers
-   list`). When the verified GitHub repository is on `origin`, check open PRs and
-   remote branches with `<shaka-dir>/scripts/shaka claim QUERY --root ROOT` (using
-   the verified Git root, adding `--branch NAME` when the tracker supplies a
-   branch name, or using `--description SLUG` for a task without a work item).
-   Because `shaka claim` queries remote branches on `origin`, when the verified
-   GitHub repository is on another remote (such as `upstream`, with `origin`
-   absent or pointing elsewhere), check open PRs directly with `gh pr list --repo
-   OWNER/REPOSITORY --state open` and remote branches on the verified remote with
-   `git ls-remote --heads REMOTE` instead of relying on `shaka claim`'s `origin`
-   lookup. If any ownership check fails, `list` does not return `complete: true`,
-   or `claim` reports REST `unknownFields`, stop and report the unverified fields
-   rather than launching a conversation. If `claim` or the direct remote/PR check
-   reports a collision (including a branch-only hit with no PR yet) or an active
+   list`). Automatic launch requires `origin` to point to the verified GitHub
+   repository so `<shaka-dir>/scripts/shaka claim QUERY --root ROOT` (using the
+   verified Git root, adding `--branch NAME` when the tracker supplies a branch
+   name, or using `--description SLUG` for a task without a work item) checks both
+   open PRs and remote branches with full pagination and capped-inventory refusal.
+   If `origin` is absent or points to a different repository, stop automatic launch
+   and give the user the prepared `/shaka` prompt so they can open and start the
+   delivery chat themselves. If `claim` or `list` fails, `list` does not return
+   `complete: true`, or `claim` reports REST `unknownFields`, stop and report the
+   unverified fields rather than launching a conversation. If `claim` reports
+   `collision: true` (including a branch-only hit with no PR yet) or an active
    conversation already owns the task, report the matching branch, PR, and
    `conversation://<id>` links and wait for the user's decision instead of
    starting a second writer. When the user explicitly authorizes taking over an
-   existing open PR whose prior owner is gone, keep the collision output as
+   existing open PR whose prior owner is gone, keep the `claim` collision output as
    evidence and instruct the launched delivery conversation to adopt that PR
    through Shaka's open-PR recovery procedure rather than treating that same PR as
    a fresh collision.

@@ -10,12 +10,7 @@ class InstallAntigravityTowersTest < Minitest::Test
 
   def setup
     super
-    TOWERS.each do |name|
-      FileUtils.cp_r(File.expand_path("../skills/#{name}", __dir__), File.join(@root, 'skills', name))
-    end
-    launcher = File.join(@root, 'skills/shaka/scripts/antigravity-towers')
-    FileUtils.cp(File.expand_path('../skills/shaka/scripts/antigravity-towers', __dir__), launcher)
-    File.chmod(0o755, launcher)
+    copy_tower_fixture
     commit_source
     git('-C', @root, 'push', '-q', 'origin', 'main')
   end
@@ -23,6 +18,7 @@ class InstallAntigravityTowersTest < Minitest::Test
   def test_antigravity_towers_install_discover_and_update
     installed, skills = install_antigravity_towers
     TOWERS.each { |name| assert_discoverable_skill(skills, name) }
+    assert_installed_launcher_runs(skills) unless Gem.win_platform?
     update_towers
     output, status = invoke('--directory', installed, '--update')
     assert_predicate status, :success?, output
@@ -63,6 +59,24 @@ class InstallAntigravityTowersTest < Minitest::Test
 
   private
 
+  def copy_tower_fixture
+    TOWERS.each { |name| FileUtils.cp_r(repo_path("skills/#{name}"), File.join(@root, 'skills', name)) }
+    launcher = File.join(@root, 'skills/shaka/scripts/antigravity-towers')
+    FileUtils.cp(repo_path('skills/shaka/scripts/antigravity-towers'), launcher)
+    File.chmod(0o755, launcher)
+    copy_tower_library
+  end
+
+  def copy_tower_library
+    hosts = File.join(@root, 'skills/shaka/lib/shaka/hosts')
+    FileUtils.mkdir_p(hosts)
+    %w[antigravity_towers.rb antigravity_towers].each do |entry|
+      FileUtils.cp_r(repo_path("skills/shaka/lib/shaka/hosts/#{entry}"), hosts)
+    end
+  end
+
+  def repo_path(relative) = File.expand_path("../#{relative}", __dir__)
+
   def install_antigravity_towers
     installed = File.join(@directory, 'installation')
     output, status = invoke('--directory', installed, '--repository', @remote,
@@ -80,6 +94,13 @@ class InstallAntigravityTowersTest < Minitest::Test
     end
     commit_source
     git('-C', @root, 'push', '-q', 'origin', 'main')
+  end
+
+  def assert_installed_launcher_runs(skills)
+    out, _err, status = Open3.capture3({ 'HOME' => @home, 'ANTIGRAVITY_LS_ADDRESS' => nil },
+                                       File.join(skills, 'shaka/scripts/antigravity-towers'), 'get')
+    refute_predicate status, :success?
+    assert_equal({ 'status' => 'error', 'reason' => 'missing_env' }, JSON.parse(out))
   end
 
   def assert_discoverable_skill(skills, name)

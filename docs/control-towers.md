@@ -91,10 +91,10 @@ own PR and stops for your merge decision, even under `auto`.
 
 In Antigravity, the tower launches each approved delivery as its own tracked
 conversation and returns a clickable `conversation://` link alongside the PR link.
-Each launched delivery opens its own PR and stops for your merge decision, even
-under `auto`. Because Antigravity towers do not post into existing sibling chats,
-open a delivery chat via its `conversation://` link when it stops or needs your
-answer.
+Each launched delivery works on its PR (opening a new PR or adopting an explicitly
+transferred one) and stops for your merge decision, even under `auto`. Because
+Antigravity towers do not post into existing sibling chats, open a delivery chat
+via its `conversation://` link when it stops or needs your answer.
 
 See [merge policies](working-with-shaka.md#choose-a-merge-policy) for Ask and `auto`.
 Setting up towers or starting a batch does not authorize a deployment.
