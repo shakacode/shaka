@@ -28,8 +28,17 @@ scripts=$(CDPATH='' cd -- "$scripts" && pwd)
 
 ruby=${SHAKA_RUBY:-}
 package=$(CDPATH='' cd -P -- "$scripts/../../.." && pwd -P)
+# Native Antigravity plugins live under ~/.gemini/config/plugins/shaka and manage Ruby via SHAKA_RUBY or PATH,
+# so any .git installation record copied into a plugin bundle is ignored.
+antigravity_plugin=false
+if [ -n "${HOME:-}" ] && [ ! -L "$HOME/.gemini" ] && [ ! -L "$HOME/.gemini/config" ] && \
+   [ ! -L "$HOME/.gemini/config/plugins" ] && [ -d "$HOME/.gemini/config/plugins/shaka" ] && \
+   [ ! -L "$HOME/.gemini/config/plugins/shaka" ]; then
+  plugin_root=$(CDPATH='' cd -P -- "$HOME/.gemini/config/plugins/shaka" 2>/dev/null && pwd -P)
+  [ "$package" = "$plugin_root" ] && antigravity_plugin=true
+fi
 # Dedicated checkouts keep their Ruby record outside tracked files.
-if [ -z "$ruby" ] && [ -f "$package/.git/shaka-install.json" ]; then
+if [ -z "$ruby" ] && [ "$antigravity_plugin" != true ] && [ -f "$package/.git/shaka-install.json" ]; then
   if [ -f "$package/.git/shaka-ruby" ]; then
     IFS= read -r ruby < "$package/.git/shaka-ruby" || true
   fi

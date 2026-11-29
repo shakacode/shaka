@@ -1,0 +1,10 @@
+{
+  "shaka-update-check": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./skills/shaka/scripts/shaka update-check --session-start"
+      }
+    ]
+  }
+}

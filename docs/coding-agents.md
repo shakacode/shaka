@@ -55,11 +55,29 @@ approving helper commands for future chats, invoke the helper by its literal
 absolute path instead of a shell variable such as `"$H"`, because variable
 expansions disable Antigravity's prefix-based **Always Allow** matching.
 
-Shaka installs as a skill through `bin/install` rather than an Antigravity
-`plugin.json` bundle so it keeps its dedicated checkout, pinned Ruby record, and
-verification checks. Shaka has no Antigravity launcher, and Antigravity has no
-shipped Shaka control-tower skills or automatic chat-rename command yet; Shaka
-suggests a title so you can rename the chat yourself.
+Shaka supports both `bin/install --agent antigravity` and native Antigravity
+plugin installation (`agy plugin install`). Choose one method so Antigravity
+does not load Shaka twice:
+
+- **Shared `bin/install` checkout (`--agent antigravity`):** Recommended if you
+  also use Codex (shares `~/.agents/skills/shaka` without duplicate skills),
+  want a pinned Ruby record and git-backed `install --update` / `update-check`
+  reminders, or want only the core `shaka` skill without tower skills.
+- **Native Antigravity plugin:** For a quick Antigravity-only install, run
+  `agy plugin install https://github.com/shakacode/shaka` (which installs into
+  `~/.gemini/config/plugins/shaka`) and update with `agy plugin update shaka`.
+  `agy plugin install` bundles every skill under `skills/` (including tower
+  skills) and uses `SHAKA_RUBY` or `ruby` on `PATH` instead of a pinned Ruby
+  record. Its bundled `SessionStart` hook is a quiet no-op, so switching
+  between `bin/install` and the plugin never double-fires startup reminders.
+- **Switching methods:** To move from the native plugin to `bin/install`, run
+  `agy plugin disable shaka` (or `agy plugin uninstall shaka`). To move from
+  `bin/install` to the native plugin, remove the `~/.agents/skills/shaka` link
+  and drop the `~/.gemini/config/hooks.json` reminder with `--no-session-hook`.
+
+Shaka has no Antigravity launcher, and Antigravity has no shipped Shaka
+control-tower skills or automatic chat-rename command yet; Shaka suggests a
+title so you can rename the chat yourself.
 
 The Antigravity desktop app and the `agy` CLI differ in what Shaka can use:
 

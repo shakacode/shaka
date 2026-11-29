@@ -24,26 +24,27 @@ module Shaka
       HOSTS = Locations::HOSTS
 
       def initialize(source, options)
-        selected = selected_directory(source, options)
-        @agents = options.fetch(:agents)
-        @skills_dir = options[:skills_dir]
+        @selected = selected_directory(source, options)
+        @agents, @skills_dir, @options = options.values_at(:agents, :skills_dir).push(options)
         @names = options.fetch(:names).uniq
-        refuse_settings_location(selected, source, options)
-        @owner = owning_checkout(selected, options[:skills_dir], registered_source(source)) if options[:take_over]
+        refuse_settings_location(@selected, source, options)
+        @owner = owning_checkout(@selected, @skills_dir, registered_source(source)) if options[:take_over]
         @source = source
-        @checkout = Checkout.new(selected, **source_options(options), fresh_install: fresh_command(source, options),
-                                                                      skills_dir: options[:skills_dir])
+        @checkout = Checkout.new(@selected, **source_options(options), fresh_install: fresh_command(source, options),
+                                                                       skills_dir: @skills_dir)
       end
 
       def run(action)
-        refuse_unregistered(action)
-        @checkout.prepare(action)
-        @checkout.check_development_use(action)
+        if (plugin_target = antigravity_plugin_target(action))
+          return run_antigravity_plugin(action, plugin_target)
+        end
+
+        refuse_plugin_location(@selected, @source, @options)
+        prepare_checkout(action)
         return verify(targets_for(action)) if action == :verify
 
         @owner ? take_over : with_lock(File.join(@checkout.root, '.git')) { install(action) }
-        location_summary
-        update_reminder
+        finish_install
       end
 
       private

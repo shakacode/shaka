@@ -3,6 +3,7 @@
 require 'shellwords'
 require 'time'
 require_relative 'configuration/layout'
+require_relative 'install/antigravity_plugin'
 require_relative 'install/locations'
 require_relative 'update_check/cache'
 require_relative 'update_check/notice'
@@ -76,9 +77,10 @@ module Shaka
 
     private
 
-    # A PR trial package runs on purpose beside the linked installation, so it gets no notice.
+    # A PR trial package or native Antigravity plugin runs on purpose beside linked checkouts, so it gets no notice.
     def other_installation
       return if File.file?(File.join(@root, '.shaka-install.json'))
+      return if Install::AntigravityPlugin.canonical_root?(@root, home: @home)
 
       own = File.realpath(File.join(@root, 'skills/shaka'))
       linked = host_links
@@ -136,7 +138,11 @@ module Shaka
 
     def helper = File.join(@root, 'skills/shaka/scripts/shaka')
 
-    def registered? = File.file?(File.join(@root, '.git', Install::Locations::RECORD))
+    def registered?
+      return false if Install::AntigravityPlugin.canonical_root?(@root, home: @home)
+
+      File.file?(File.join(@root, '.git', Install::Locations::RECORD))
+    end
 
     def update_line(entry)
       result = entry['result']

@@ -1,14 +1,16 @@
 # frozen_string_literal: true
 
+require_relative 'antigravity_plugin'
+require_relative 'antigravity_plugin_verification'
 require_relative 'official'
 require_relative 'settings_location'
 require_relative 'status_checkout'
 
 module Shaka
   module Install
-    # Finds every Shaka link, install record, and PR trial a status report names.
+    # Finds every Shaka link, install record, Antigravity plugin, and PR trial a status report names.
     class StatusInventory
-      attr_reader :home, :source, :checkouts, :links, :unreadable
+      attr_reader :home, :source, :checkouts, :links, :unreadable, :antigravity_plugin
 
       def initialize(source:, home:, directory: nil)
         @home = home
@@ -65,6 +67,7 @@ module Shaka
       private
 
       def discover
+        @antigravity_plugin = AntigravityPluginVerification.inspect(home: @home)
         candidates = [@source, default_directory, old_directory, *@directory]
         loop do
           candidates.each { |root| register(root) }
@@ -78,13 +81,17 @@ module Shaka
 
       def register(root)
         root = real(root)
-        return if root.nil? || @checkouts.key?(root) || @unreadable.key?(root)
-        return unless File.directory?(File.join(root, '.git'))
+        return if skip_root?(root)
 
         record = Checkout.new(root).read_record
         @checkouts[root] = StatusCheckout.new(root, record) if record
       rescue ArgumentError => e
         @unreadable[root] = e.message
+      end
+
+      def skip_root?(root)
+        root.nil? || @checkouts.key?(root) || @unreadable.key?(root) ||
+          AntigravityPlugin.canonical_root?(root, home: @home) || !File.directory?(File.join(root, '.git'))
       end
 
       def scan

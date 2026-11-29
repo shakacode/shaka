@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require 'json'
+require_relative 'antigravity_plugin'
+require_relative 'locations'
 require_relative 'status_inventory'
 require_relative 'status_links'
 require_relative 'status_healthy'
@@ -58,17 +60,73 @@ module Shaka
       end
 
       def problems
-        findings = @inventory.checkouts.values.flat_map(&:findings) + StatusLinks.new(@inventory).findings +
-                   StatusUnsupported.new(@inventory).findings
-        findings << @healthy.unregistered_helper
+        findings = base_problems + plugin_findings + [@healthy.unregistered_helper]
         findings.compact.uniq { |item| [item['id'], item['location']] }
       end
 
+      def base_problems
+        @inventory.checkouts.values.flat_map(&:findings) + StatusLinks.new(@inventory).findings +
+          StatusUnsupported.new(@inventory).findings
+      end
+
+      def plugin_findings
+        plugin = @inventory.antigravity_plugin
+        return [] unless plugin
+
+        [plugin_issue(plugin)].compact
+      end
+
+      def plugin_issue(plugin)
+        return unsafe_plugin(plugin) if plugin['unsafe']
+        return damaged_plugin(plugin) if plugin['error']
+        return disabled_plugin(plugin) if plugin['enabled'] == false && @healthy.primary.nil?
+
+        duplicate_plugin(plugin) if plugin['enabled'] == true && shared_antigravity_skill?
+      end
+
+      def unsafe_plugin(plugin)
+        step = plugin['unsafe_step']
+        decision = 'Fix the unsafe plugin permissions.' unless step
+        StatusStates.finding('B10', plugin['path'], plugin['error'], command: step, decision:)
+      end
+
+      def damaged_plugin(plugin)
+        decision = if plugin['config_error']
+                     "Fix ~/#{AntigravityPlugin::CONFIG_RELATIVE} so Antigravity can read plugin enablement."
+                   else
+                     "Reinstall the Antigravity plugin with `#{AntigravityPlugin::REINSTALL_HINT}`."
+                   end
+        StatusStates.finding('B12', plugin['path'], plugin['error'], decision:)
+      end
+
+      def disabled_plugin(plugin)
+        StatusStates.finding('B12', plugin['path'],
+                             "Antigravity plugin is installed but disabled in ~/#{AntigravityPlugin::CONFIG_RELATIVE}",
+                             command: 'agy plugin enable shaka')
+      end
+
+      def duplicate_plugin(plugin)
+        shared = File.join('~', Locations::HOSTS.fetch('antigravity'), 'shaka')
+        StatusStates.finding('B12', plugin['path'],
+                             "Antigravity loads Shaka twice (native plugin and #{shared})",
+                             decision: 'Run `agy plugin disable shaka` or `agy plugin uninstall shaka` to keep ' \
+                                       'the checkout, or remove the shared skill link to use only the plugin.')
+      end
+
+      def shared_antigravity_skill?
+        File.file?(File.join(@inventory.home, Locations::HOSTS.fetch('antigravity'), 'shaka', 'SKILL.md'))
+      end
+
       def inventory
-        { 'checkouts' => @inventory.checkouts.values.map { |checkout| checkout_entry(checkout) },
-          'unreadable_records' => @inventory.unreadable.keys,
-          'links' => @inventory.links.map { |link| link_entry(link) },
-          'trials' => @inventory.trials }
+        data = { 'checkouts' => @inventory.checkouts.values.map { |checkout| checkout_entry(checkout) },
+                 'unreadable_records' => @inventory.unreadable.keys,
+                 'links' => @inventory.links.map { |link| link_entry(link) },
+                 'trials' => @inventory.trials }
+        plugin = @inventory.antigravity_plugin
+        if plugin
+          data['antigravity_plugin'] = plugin.slice('path', 'version', 'enabled', 'config_error', 'error').compact
+        end
+        data
       end
 
       def link_entry(link) = link.slice('path', 'target').merge('owner' => @inventory.owner(link))

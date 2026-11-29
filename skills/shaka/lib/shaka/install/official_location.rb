@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'antigravity_plugin'
+require_relative 'antigravity_plugin_verification'
 require_relative 'settings_location'
 
 module Shaka
@@ -23,6 +25,53 @@ module Shaka
         raise ArgumentError, old_install(state, root) if registered?(root)
 
         raise ArgumentError, Refusal.message(state, root, fresh_command(source, options))
+      end
+
+      def refuse_plugin_location(selected, source, options)
+        return unless AntigravityPlugin.inside_plugins_dir?(selected, home: Dir.home)
+
+        root = SettingsLocation.resolved(selected)
+        state = "Installation checkout is under #{AntigravityPlugin.plugins_dir}, where Antigravity keeps " \
+                'plugins, not Shaka source checkouts'
+        raise ArgumentError, Refusal.message(state, root, fresh_command(source, options))
+      end
+
+      def antigravity_plugin_target(action)
+        return if action == :install || !AntigravityPlugin.present?
+        return @selected if AntigravityPlugin.canonical_path?(@selected)
+        return @source if !@options[:directory] && AntigravityPlugin.canonical_path?(@source)
+
+        nil
+      end
+
+      def run_antigravity_plugin(action, target)
+        if action == :verify
+          manifest = AntigravityPluginVerification.verify!(target, run_smoke: true)
+          puts "Verified Antigravity plugin: #{target} (#{manifest['version']})"
+          return
+        end
+
+        raise ArgumentError, Refusal.message('This Shaka installation is managed as an Antigravity plugin',
+                                             target, AntigravityPlugin::UPDATE_HINT)
+      end
+
+      def print_antigravity_coexistence
+        return unless @agents.intersect?(%w[antigravity codex])
+
+        note = AntigravityPlugin.coexistence_note
+        puts note if note
+      end
+
+      def prepare_checkout(action)
+        refuse_unregistered(action)
+        @checkout.prepare(action)
+        @checkout.check_development_use(action)
+      end
+
+      def finish_install
+        location_summary
+        update_reminder
+        print_antigravity_coexistence
       end
 
       # An unreadable record names no custom folder; the take-over itself reports the record problem.
