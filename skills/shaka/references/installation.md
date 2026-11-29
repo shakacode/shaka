@@ -301,5 +301,5 @@ does not register the extension automatically. No additional npm packages are ne
 ## Operating details
 
 Agents should read [launchers and agent sessions](launchers-and-sessions.md) when launching
-Codex/OpenCode or enumerating Claude Code tower sessions. [Usage reporting](usage-reporting.md)
+Codex, OpenCode, or Antigravity, or enumerating Claude Code tower sessions. [Usage reporting](usage-reporting.md)
 covers session selection, token categories, and attribution limits for each host.

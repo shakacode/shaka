@@ -4,6 +4,7 @@ For most installations, ask your coding agent:
 
 ```text
 Install Shaka from https://github.com/shakacode/shaka for this coding agent
+Use the latest published stable release (1.0.0 or later). If none is published, install from source
 ```
 
 Use [Start here](getting-started.md) for your first task. This page also explains
@@ -30,8 +31,9 @@ authenticated [GitHub CLI](https://cli.github.com/).
 
 ### Install a published release
 
-For a first installation, use the gem once the version appears in
-[Shaka's RubyGems versions](https://rubygems.org/gems/shaka/versions).
+For a first terminal installation with the gem, wait until the version appears in
+[Shaka's RubyGems versions](https://rubygems.org/gems/shaka/versions) (agent
+installations check GitHub releases directly).
 
 ```sh
 gem install shaka --version 1.0.0
@@ -39,12 +41,17 @@ shaka-install _1.0.0_ --agent codex
 ```
 
 `_1.0.0_` selects that gem version when several are installed. Replace `codex`
-with your coding agent's identifier from the table below. The
-installer fetches the release tag and links the skill at that commit. Start a new
+with your coding agent's `--agent` value from the table below. The
+installer fetches the release tag and links the skill at that commit. If the
+repository also has a branch with the same name as the release tag,
+`shaka-install` refuses the checkout; ask your agent to install that exact
+release version using the official release procedure instead. Start a new
 chat and run the [health check](getting-started.md#1-install-shaka).
 
-If you already have Shaka installed, [check your project settings](migration.md#check-your-projects-against-10)
-before updating.
+Upgrading from a pilot installation to `1.0.0`?
+[Check your project settings](migration.md#check-your-projects-against-10) first.
+Later `1.x` releases stay compatible under
+[what stays compatible in 1.x](migration.md#what-stays-compatible-in-1x).
 
 ### Install from source
 
@@ -82,28 +89,32 @@ On macOS or Linux:
 "$shaka_install_dir/bin/install" --directory "$shaka_install_dir" --agent codex
 ```
 
-Replace `codex` with your coding agent: `claude`, `cursor`, `opencode`, `copilot`, or `antigravity`.
-Repeat `--agent` to select more than one. Antigravity and Pi share the `~/.agents/skills`
-directory with `codex` without duplicate links. Keep the checkout outside `~/.agents/` (settings)
-and `~/.gemini/config/plugins/` (Antigravity plugins). For native Antigravity plugin installation
-with `agy plugin install`, see [Antigravity setup](coding-agents.md#antigravity).
-
-| Agent | Skills directory |
-| --- | --- |
-| Antigravity | `~/.agents/skills` |
-| Codex | `~/.agents/skills` |
-| Claude Code | `~/.claude/skills` |
-| Cursor | `~/.cursor/skills` |
-| OpenCode | `~/.config/opencode/skills` |
-| GitHub Copilot | `~/.copilot/skills` |
-
-The installer links `shaka` inside each selected directory. Pass
-`--skills-dir DIR` for a custom directory in place of `--agent`.
+Replace `codex` with your coding agent's `--agent` value from
+[Coding agent options](#coding-agent-options) below. Keep the checkout outside
+`~/.agents/` (settings) and `~/.gemini/config/plugins/` (Antigravity plugins).
+For native Antigravity plugin installation with `agy plugin install`, see
+[Antigravity setup](coding-agents.md#antigravity).
 
 </details>
 
-The installer reports which checkout and skill links it uses. Start a new chat,
-check the installation, and [set up your project](getting-started.md#2-set-up-your-project).
+### Coding agent options
+
+Repeat `--agent` to install for several agents. Antigravity and Pi share the
+`~/.agents/skills` directory with `codex` without duplicate links. Pass
+`--skills-dir DIR` in place of `--agent` for a custom skills directory.
+
+| Agent | `--agent` | Skills directory |
+| --- | --- | --- |
+| Antigravity | `antigravity` | `~/.agents/skills` |
+| Codex | `codex` | `~/.agents/skills` |
+| Claude Code | `claude` | `~/.claude/skills` |
+| Cursor | `cursor` | `~/.cursor/skills` |
+| OpenCode | `opencode` | `~/.config/opencode/skills` |
+| GitHub Copilot | `copilot` | `~/.copilot/skills` |
+
+The installer links `shaka` inside each selected directory and reports which
+checkout and skill links it uses. Start a new chat, check the installation, and
+[set up your project](getting-started.md#2-set-up-your-project).
 
 ## Install your own fork
 
@@ -121,6 +132,12 @@ Keep my current version available for rollback
 If no suitable stable release is available, ask the agent to explain the official
 installation options before choosing one. A release stays at its recorded commit.
 The installer can keep the earlier version available while it moves the skill links.
+
+After checking a project against a specific release, switch to that version:
+
+```text
+Switch my Shaka installation to release 1.0.0 and keep my current version available for rollback
+```
 
 ## Verify and update
 

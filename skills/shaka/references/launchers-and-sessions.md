@@ -32,6 +32,21 @@ The launcher sets `OPENCODE_DISABLE_PROJECT_CONFIG` to prevent loading candidate
 `.opencode` plugins, `opencode.json`, and instructions. Trusted global configuration
 still loads. Account, model, and permission settings remain the coding agent's responsibility.
 
+## Antigravity launcher boundary
+
+`shaka work --host antigravity` checks that the repository does not overlap the
+trusted workflow (canonically or lexically), then starts `agy` interactively in the
+repository with `--sandbox` and `--prompt-interactive`. Antigravity stores
+conversations outside the checkout, so the launcher creates no separate session
+directory.
+
+The launcher preserves `SHAKA_RUBY` for helper calls and clears
+`ANTIGRAVITY_CONVERSATION_ID` so the launched session starts its own conversation.
+It does not inspect or override Antigravity's own sandbox configuration, and unlike
+OpenCode (`OPENCODE_DISABLE_PROJECT_CONFIG`), `agy` has no flag to suppress
+workspace instructions once trusted; workspace trust, effective sandbox rules,
+account, model, and approvals remain Antigravity's responsibility.
+
 ## Name the chat
 
 Workflow titles look like `SHAKA #131 · Drop skill-path stop`, or

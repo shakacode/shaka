@@ -71,9 +71,9 @@ does not load Shaka twice:
   `agy plugin install https://github.com/shakacode/shaka` (which installs into
   `~/.gemini/config/plugins/shaka`) and update with `agy plugin update shaka`.
   `agy plugin install` bundles every skill under `skills/` (including tower
-  skills) and uses `SHAKA_RUBY` or `ruby` on `PATH` instead of a pinned Ruby
-  record. Its bundled `SessionStart` hook is a quiet no-op, so switching
-  between `bin/install` and the plugin never double-fires startup reminders.
+  skills), uses `SHAKA_RUBY` or `ruby` on `PATH` instead of a pinned Ruby
+  record, and ships no `SessionStart` hook, so switching between `bin/install`
+  and the plugin never double-fires startup reminders.
 - **Switching methods:** To move from the native plugin to `bin/install`, run
   `agy plugin disable shaka` (or `agy plugin uninstall shaka`). To move from
   `bin/install` to the native plugin on an Antigravity-only machine, run
@@ -88,7 +88,11 @@ does not load Shaka twice:
   `~/.agents/skills/shaka`, so keep the shared `bin/install` checkout instead
   if you still use Codex.
 
-Shaka has no Antigravity launcher; in the desktop app, Shaka can rename the
+Run `~/.agents/skills/shaka/scripts/shaka work --host antigravity "Fix the bug"`
+(or pass an issue URL) to start `agy` with `--sandbox` after checking that the
+repository does not overlap the trusted Shaka checkout; Antigravity still asks
+whether to trust a fresh workspace and governs effective sandbox rules and
+repository instructions once trusted. In the desktop app, Shaka can rename the
 current chat automatically and ships optional [control-tower](control-towers.md)
 skills via `--with-antigravity-towers`.
 
