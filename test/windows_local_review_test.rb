@@ -184,29 +184,7 @@ class WindowsReviewLifecycleTest < Minitest::Test
     end
   end
 
-  def test_completed_review_keeps_relative_paths_and_restores_the_invocation_environment
-    with_review_checkout do |root, head|
-      Dir.mktmpdir('review inputs ') do |inputs|
-        File.write(File.join(inputs, 'goal.md'), 'Benign review goal')
-        relative = "../#{File.basename(inputs)}"
-        command = completed_review_command(head, relative)
-        result = with_relative_codex_home(root) { completed_review(root, command) }
-        assert_equal 'completed', result.fetch('status')
-        assert_equal File.join(File.realpath(inputs), 'ledger.json.attempts.jsonl'), result.fetch('attempt_log')
-      end
-    end
-  end
-
   private
-
-  def with_relative_codex_home(root)
-    previous = ENV.fetch('CODEX_HOME', nil)
-    Dir.mkdir(File.join(root, 'relative-review-home'))
-    ENV['CODEX_HOME'] = 'relative-review-home'
-    yield
-  ensure
-    ENV['CODEX_HOME'] = previous
-  end
 
   def with_slow_preflight
     original = Shaka::LocalReviewDirectory.method(:tempdir!)
@@ -217,47 +195,6 @@ class WindowsReviewLifecycleTest < Minitest::Test
     yield
   ensure
     Shaka::LocalReviewDirectory.define_singleton_method(:tempdir!, original)
-  end
-
-  def completed_review_command(head, relative)
-    %W[run --root . --base #{head} --head #{head} --criteria-ref #{head} --reviewer openai/codex
-       --description-file #{relative}/goal.md --ledger #{relative}/ledger.json]
-  end
-
-  def completed_review(root, command)
-    path_keys = %w[PATH TMPDIR CODEX_HOME]
-    environment = ENV.slice(*path_keys)
-    with_reviewer_stand_in do
-      Dir.chdir(root) do
-        output, = capture_io { assert_equal 0, Shaka::LocalReview.run(command) }
-        assert_equal root, File.realpath(Dir.pwd)
-        assert_equal environment, ENV.slice(*path_keys)
-        JSON.parse(output)
-      end
-    end
-  end
-
-  def with_reviewer_stand_in
-    original = Shaka::LocalReviewCli.instance_method(:run)
-    Shaka::LocalReviewCli.define_method(:run, reviewer_stand_in)
-    yield
-  ensure
-    Shaka::LocalReviewCli.define_method(:run, original)
-  end
-
-  def reviewer_stand_in
-    paths = ENV.values_at('CODEX_HOME', 'TMPDIR')
-    proc do |prompt|
-      raise 'Relative review description was lost' unless prompt.include?('Benign review goal')
-
-      script = 'require "json"; puts JSON.generate(ENV.values_at("CODEX_HOME", "TMPDIR"))'
-      output, = reviewer_process([RbConfig.ruby, '-e', script])
-      raise 'Caller paths changed for the reviewer process' unless JSON.parse(output) == paths
-
-      effort = @options.fetch(:effort, 'UNKNOWN')
-      File.write(@report, "REVIEWED #{@options.fetch(:head)} BY openai/codex EFFORT #{effort} FINDINGS 0\n")
-      nil
-    end
   end
 
   def rejected_review(root, head, home)
@@ -283,8 +220,114 @@ class WindowsReviewLifecycleTest < Minitest::Test
   end
 end
 
+class WindowsReviewCompletionTest < Minitest::Test
+  include WindowsReviewCheckout
+
+  THREAD = '00000000-0000-0000-0000-000000000127'
+  STAND_IN = <<~'RUBY'
+    report, head, effort, thread = ARGV
+    File.write(report, "REVIEWED #{head} BY openai/codex EFFORT #{effort} FINDINGS 0\n")
+    puts JSON.generate(type: 'thread.started', thread_id: thread)
+    puts JSON.generate(paths: ENV.values_at('CODEX_HOME', 'TMPDIR'))
+  RUBY
+
+  def test_completed_review_keeps_relative_paths_and_restores_the_invocation_environment
+    with_review_checkout do |root, head|
+      Dir.mktmpdir('review inputs ') do |inputs|
+        File.write(File.join(inputs, 'goal.md'), 'Benign review goal')
+        relative = "../#{File.basename(inputs)}"
+        with_relative_codex_home(root, inputs, relative) do |session|
+          result = completed_review(root, completed_review_command(head, relative))
+          assert_completed_review(result, inputs, session)
+        end
+      end
+    end
+  end
+
+  private
+
+  def with_relative_codex_home(root, inputs, relative)
+    previous = ENV.fetch('CODEX_HOME', nil)
+    drive = root[/\A[A-Za-z]:/] if Shaka::ExecutableFile.windows?
+    ENV['CODEX_HOME'] = "#{drive}#{relative}"
+    yield write_caller_session(inputs)
+  ensure
+    ENV['CODEX_HOME'] = previous
+  end
+
+  def write_caller_session(inputs)
+    directory = File.join(File.realpath(inputs), 'sessions', '2026', '01', '01')
+    FileUtils.mkdir_p(directory)
+    session = File.join(directory, "rollout-#{THREAD}.jsonl")
+    File.write(session, "#{JSON.generate(type: 'session_meta', payload: { id: THREAD })}\n")
+    session
+  end
+
+  def assert_completed_review(result, inputs, session)
+    assert_equal 'completed', result.fetch('status')
+    assert_equal File.join(File.realpath(inputs), 'ledger.json.attempts.jsonl'), result.fetch('attempt_log')
+    assert_equal File.realpath(session), File.realpath(result.fetch('usage'))
+  end
+
+  def completed_review_command(head, relative)
+    %W[run --root . --base #{head} --head #{head} --criteria-ref #{head} --reviewer openai/codex
+       --description-file #{relative}/goal.md --ledger #{relative}/ledger.json]
+  end
+
+  def completed_review(root, command)
+    path_keys = %w[PATH TMPDIR CODEX_HOME]
+    environment = ENV.slice(*path_keys)
+    with_reviewer_stand_in do
+      Dir.chdir(root) do
+        output, = capture_io { assert_equal 0, Shaka::LocalReview.run(command) }
+        assert_equal root, File.realpath(Dir.pwd)
+        assert_equal environment, ENV.slice(*path_keys)
+        JSON.parse(output)
+      end
+    end
+  end
+
+  def with_reviewer_stand_in
+    cli = Shaka::LocalReviewCli
+    original = cli.instance_method(:reviewer_process)
+    cli.define_method(:reviewer_executable) { |_name| RbConfig.ruby }
+    cli.define_method(:reviewer_process, reviewer_stand_in(original))
+    yield
+  ensure
+    cli.remove_method(:reviewer_process)
+    cli.remove_method(:reviewer_executable)
+  end
+
+  def reviewer_stand_in(original)
+    paths = ENV.values_at('CODEX_HOME', 'TMPDIR')
+    proc do |_args, prompt, env: {}|
+      raise 'Relative review description was lost' unless prompt.include?('Benign review goal')
+
+      effort = @options.fetch(:effort, 'UNKNOWN')
+      command = [RbConfig.ruby, '-rjson', '-e', STAND_IN, '--', @report, @options.fetch(:head), effort, THREAD]
+      result = original.bind_call(self, command, prompt, env:)
+      raise 'Caller paths changed for the reviewer process' unless JSON.parse(result.first.lines.last)['paths'] == paths
+
+      result
+    end
+  end
+end
+
 class WindowsReviewSettingsDirectoryTest < Minitest::Test
   include WindowsReviewCheckout
+
+  def test_empty_codex_home_anchors_usage_to_the_invocation_drive
+    previous = ENV.fetch('CODEX_HOME', nil)
+    ENV['CODEX_HOME'] = ''
+    command = Shaka::LocalReview.new([])
+    command.send(:prepare_reviewer_environment)
+    options = command.instance_variable_get(:@options)
+
+    assert_equal File.absolute_path('/'), options.dig(:codex_usage_environment, 'CODEX_HOME')
+    assert_nil options[:codex_sign_in_environment]
+  ensure
+    ENV['CODEX_HOME'] = previous
+  end
 
   def test_checkout_root_preserves_realpath_resolution_through_a_directory_link
     with_review_checkout do |root, head|

@@ -63,11 +63,13 @@ module Shaka
 
     def prepare_reviewer_environment
       @options[:reviewer_environment] = { 'TMPDIR' => ENV.fetch('TMPDIR', nil) }
-      home = ENV.fetch('CODEX_HOME', '')
-      return if home.empty?
+      home = ENV.fetch('CODEX_HOME', nil)
+      return unless home
 
-      @options[:codex_sign_in_environment] = { 'CODEX_HOME' => LocalReviewCodexHome.real_home }
-      @options[:codex_usage_environment] = { 'CODEX_HOME' => caller_path(home) }
+      # Anchor the same sessions path the usage reader builds. An empty home uses the caller's drive root.
+      sessions = caller_path(File.join(home, 'sessions'))
+      @options[:codex_usage_environment] = { 'CODEX_HOME' => File.dirname(sessions) }
+      @options[:codex_sign_in_environment] = { 'CODEX_HOME' => LocalReviewCodexHome.real_home } unless home.empty?
     end
 
     def absolutize_path_options
