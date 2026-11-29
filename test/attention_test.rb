@@ -126,6 +126,17 @@ end
 class QaDecisionLabelsTest < Minitest::Test
   include GitHubHelper
 
+  def test_a_decision_requires_settings_when_qa_is_present
+    github = client(snapshot_response, response([{ 'name' => 'awaiting-qa' }]))
+
+    error = assert_raises(Shaka::Error) do
+      Shaka::DecisionLabels.guard(github, { 'decisions' => ['Which option?'] }, settings_known: false)
+    end
+
+    assert_match(/--ref/, error.message)
+    assert_equal 2, @calls.length
+  end
+
   def test_a_decision_replaces_a_managed_qa_wait
     github = client(snapshot_response, response([{ 'name' => 'awaiting-qa' }]),
                     response({ 'name' => 'awaiting-answer' }), response([]), response([]))

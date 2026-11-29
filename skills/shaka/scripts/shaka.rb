@@ -153,15 +153,10 @@ def merge_hold(seam, kind)
 end
 
 def team_required_labels(root, ref, hold: nil)
-  return [] unless ref
-
-  sha = Shaka::Configuration.resolve_commit(root:, ref:, label: 'settings ref')
-  return [] unless Shaka::Configuration::Layout.commit(root:, sha:, allow_missing: true)
-
-  labels = Shaka::Configuration.trusted(root:, ref: sha, candidate_commands: false).merge.fetch('required_labels')
+  labels = Shaka::Configuration.team_required_labels(root:, ref:)
   return labels if labels.empty?
 
-  selected, _source, kind = Shaka::Configuration.resolve_source(root:, ref: sha, candidate_commands: false) unless hold
+  selected, _source, kind = Shaka::Configuration.resolve_source(root:, ref:, candidate_commands: false) unless hold
   conflict = (hold || merge_hold(selected, kind)).label([Shaka::Attention::QA_LABEL, *labels])
   raise Shaka::Error, "Selected hold label #{conflict.inspect} conflicts with team QA policy." if conflict
 
@@ -216,10 +211,14 @@ def rendered_description(described, github, pull, workflow_version, options)
   settings = publication_settings(root, pull, options, github)
   timeline = description_timeline(options.fetch(:timeline), carried, github, pull, settings)
   rendered = render_description(carried, workflow_version, pull, settings, timeline, options, github)
-  Shaka::DecisionLabels.guard(github, carried, pull['body'])
+  guard_description_decisions(github, carried, pull, settings_known: options.key?(:ref))
+  [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
+end
+
+def guard_description_decisions(github, carried, pull, settings_known:)
+  Shaka::DecisionLabels.guard(github, carried, pull['body'], settings_known:)
   Shaka::CheckpointRecommendation.require_decisions!(carried, pull, github.repository)
   Shaka::CheckpointRecommendation.refuse_decisions_under_merge!(carried, pull, github)
-  [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
 end
 
 # Without results, the description still says which published review covers the head.
@@ -627,13 +626,15 @@ begin
                         limits: merge_limits(options, seam), squash_message:)
            when 'attention'
              state = options.fetch(:state)
+             settings_known = options.key?(:ref)
              if attention_handoff
                review = merge_wait.merge(waiver: options[:review_waiver])
                Shaka::MergeHandoff.new(github, seam_required_checks:, review:, required_labels:)
-                                  .call(qa_only: state == 'qa', head: options[:head])
+                                  .call(qa_only: state == 'qa', head: options[:head], settings_known:)
              else
                # Leaving the merge wait means the PR changes; a checkpoint for an older head must not look ready.
-               labels = Shaka::Attention.new(github, manage_qa: !required_labels.nil?).call(state:)
+               attention = Shaka::Attention.new(github, manage_qa: !required_labels.nil?, settings_known:)
+               labels = attention.call(state:)
                labels.merge('stale_checkpoint' => Shaka::PostImplementationStale.new(github).call)
              end
            when 'squash-message'

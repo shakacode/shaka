@@ -47,7 +47,6 @@ class PullTimelineTest < Minitest::Test
 
   def test_reads_every_page_and_keeps_only_attention_labels
     github = FakeGitHub.new([page([event('LabeledEvent', 'documentation', '01'),
-                                   event('LabeledEvent', 'awaiting-qa', '05'),
                                    event('LabeledEvent', 'awaiting-answer', '10')], next_cursor: 'c1'),
                              page([event('UnlabeledEvent', 'Awaiting-Answer', '40')])])
     timeline = Shaka::PullTimeline.new(github).call

@@ -16,7 +16,7 @@ module Shaka
       .*?^[ \t]*\k<fence>\k<mark>*[ \t]*$
     /mx
 
-    def self.guard(github, content, existing_body = nil)
+    def self.guard(github, content, existing_body = nil, settings_known: true)
       decisions = list(content)
       if decisions.nil? && asks_for_decisions?(existing_body)
         raise Error, 'Pass decisions or an empty list; the pull request already asks for decisions.'
@@ -24,7 +24,7 @@ module Shaka
       return if decisions.nil? || decisions.empty?
       raise Error, 'Pull request is not open.' unless github.state_snapshot['state'] == 'OPEN'
 
-      Attention.new(github).refuse_merge_wait
+      Attention.new(github, settings_known:).refuse_merge_wait
     end
 
     def self.sync(github, content, manage_qa: false)

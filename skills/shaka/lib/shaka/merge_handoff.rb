@@ -17,11 +17,11 @@ module Shaka
       @required_labels = required_labels
     end
 
-    def call(qa_only: false, head: nil)
+    def call(qa_only: false, head: nil, settings_known: true)
       snapshot, result = review_snapshot(head)
       qa = @required_labels&.handoff(snapshot, confirm_events: !qa_only) || {}
-      attention = Attention.new(@github, manage_qa: !@required_labels.nil?)
-      return attention.call(state: 'qa', expected: snapshot).merge(result, qa) unless qa.empty?
+      attention = Attention.new(@github, manage_qa: !@required_labels.nil?, settings_known:)
+      return waiting_for_qa(attention, snapshot, result, qa) unless qa.empty?
 
       raise Error, 'No required approval labels are pending. Continue the normal Ask or Auto handoff.' if qa_only
 
@@ -31,10 +31,20 @@ module Shaka
     private
 
     def label_merge_wait(attention, snapshot, result)
-      snapshot = passing_snapshot(snapshot) if @required_labels
+      if @required_labels
+        snapshot = passing_snapshot(snapshot)
+        missing = @required_labels.unapplied_labels(snapshot)
+        return waiting_for_qa(attention, snapshot, result, 'requiredLabelsPending' => missing) unless missing.empty?
+      end
+
       attention.call(state: 'merge', expected: snapshot)
                .merge(result, snapshot.slice('readOver', 'unknownFields'),
                       'merge_approval_label' => MergeApprovalLabel.new(@github).ensure_repository_label)
+    end
+
+    def waiting_for_qa(attention, snapshot, result, details)
+      attention.call(state: 'qa', expected: snapshot).merge(result, snapshot.slice('readOver', 'unknownFields'),
+                                                            details)
     end
 
     def review_snapshot(head)

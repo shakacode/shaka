@@ -23,8 +23,9 @@ module Shaka
     # 403: the caller may apply labels but not create them. 422: another run created it first.
     TOLERATED_CREATE_FAILURES = [403, 422].freeze
 
-    def initialize(github, manage_qa: false)
+    def initialize(github, manage_qa: false, settings_known: true)
       @github = github
+      @settings_known = settings_known
       @managed_labels = manage_qa ? QA_LABELS : LABELS
     end
 
@@ -50,7 +51,9 @@ module Shaka
     end
 
     def refuse_merge_wait
-      refuse_merge_label(current_labels)
+      current = current_labels
+      refuse_merge_label(current)
+      require_qa_settings!(current)
     end
 
     # Every label the PR carries now, in GitHub's order.
@@ -81,10 +84,17 @@ module Shaka
       raise Error, 'awaiting-merge-approval is already set; clear that wait before publishing decisions.'
     end
 
+    def require_qa_settings!(current)
+      return if @settings_known || current.none? { |name| name.casecmp?(QA_LABEL) }
+
+      raise Error, "Pass --ref with the trusted default-branch commit to change attention while #{QA_LABEL} is set."
+    end
+
     # Deletes every other attention label, then adds the wanted one when it is missing.
     def keep_only(wanted, refuse_merge: false, expected: nil)
       current = current_labels
       refuse_merge_label(current) if refuse_merge
+      require_qa_settings!(current)
       missing = wanted && current.none? { |name| name.casecmp?(wanted) }
       ensure_repository_label(wanted) if missing
       verify_open!(expected) if expected

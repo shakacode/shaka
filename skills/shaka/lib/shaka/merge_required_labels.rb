@@ -19,7 +19,7 @@ module Shaka
       refuse_pending!(pending(pull, confirm_events: true))
       fresh = @github.snapshot
       verify_same_branch!(pull, fresh)
-      refuse_pending!(@labels - present_labels(fresh))
+      refuse_pending!(unapplied_labels(fresh))
       fresh
     end
 
@@ -29,6 +29,9 @@ module Shaka
     rescue Error => e
       { 'requiredLabelsPending' => @labels, 'requiredLabelsUnavailable' => e.message }
     end
+
+    # Confirms a verified label still appears in a newer PR snapshot.
+    def unapplied_labels(pull) = @labels - present_labels(pull)
 
     private
 
@@ -111,14 +114,12 @@ module Shaka
       repository, ref = head_source(pull)
       query = URI.encode_www_form(ref:, direction: 'desc', per_page: 1)
       event = @github.api_list("repos/#{repository}/activity?#{query}").first
-      time = timestamp(event['timestamp']) if head_activity?(event, ref, pull['headRefOid'])
-      return time if time
+      if event.is_a?(Hash) && event.values_at('ref', 'after') == [ref, pull['headRefOid']]
+        time = timestamp(event['timestamp'])
+        return time if time
+      end
 
       raise Error, 'GitHub did not return branch activity for the current PR head. Retry after it appears.'
-    end
-
-    def head_activity?(event, ref, sha)
-      event.is_a?(Hash) && event.values_at('ref', 'after') == [ref, sha]
     end
 
     def head_source(pull)

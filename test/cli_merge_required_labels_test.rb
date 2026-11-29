@@ -130,6 +130,7 @@ class CliQaPolicyTest < Minitest::Test
       refute_predicate status, :success?
       assert_includes error, 'qa-approved'
       refute_path_exists mutation
+      assert_equal ['qa-approved'], effective_qa_labels(root, ref)
     end
   end
 
@@ -139,6 +140,7 @@ class CliQaPolicyTest < Minitest::Test
 
       assert_predicate status, :success?, error
       assert_path_exists mutation
+      assert_empty effective_qa_labels(root, ref)
     end
   end
 
@@ -161,6 +163,18 @@ class CliQaPolicyTest < Minitest::Test
       refute_predicate status, :success?
       assert_includes error, 'seam'
       refute_path_exists written
+    end
+  end
+
+  def test_merge_attention_keeps_waiting_when_the_fresh_snapshot_has_lost_approval
+    with_review_ready_qa do |root, ref, env, written|
+      env['QA_LATE_REMOVAL'] = File.join(root, 'qa-removed')
+      output, error, status = merge_attention(root, ref, env)
+
+      assert_predicate status, :success?, error
+      assert_equal 'qa', JSON.parse(output).fetch('state')
+      assert_equal ['qa-approved'], JSON.parse(output).fetch('requiredLabelsPending')
+      assert_equal ['awaiting-qa'], JSON.parse(File.read(written)).fetch('labels')
     end
   end
 
@@ -187,6 +201,13 @@ class CliQaPolicyTest < Minitest::Test
   end
 
   private
+
+  def effective_qa_labels(root, ref)
+    output, error, status = run_command('configure', 'settings', '--root', root, '--ref', ref, root:)
+
+    assert_predicate status, :success?, error
+    JSON.parse(output).fetch('settings').find { |row| row['key'] == 'merge.required_labels' }.fetch('effective')
+  end
 
   def with_preview_merge(trusted_qa:, preview_qa:, preview_hold: nil)
     with_merge_repository(merge_policy.merge('required_labels' => trusted_qa)) do |root, ref, mutation|

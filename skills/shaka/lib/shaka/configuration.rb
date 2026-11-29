@@ -29,6 +29,16 @@ module Shaka
       TrustedConfigSource.load(root:, ref:, candidate_commands:)
     end
 
+    # A preview or individual settings source cannot add or remove team QA policy.
+    def team_required_labels(root:, ref:)
+      return [] unless ref
+
+      sha = resolve_commit(root:, ref:, label: 'settings ref')
+      return [] unless Layout.commit(root:, sha:, allow_missing: true)
+
+      trusted(root:, ref: sha, candidate_commands: false).merge.fetch('required_labels')
+    end
+
     # Explicit task selections replace the complete configuration; private fallback
     # settings apply only when the repository has no shared setup.
     def resolve_source(root:, ref:, candidate_commands: true)

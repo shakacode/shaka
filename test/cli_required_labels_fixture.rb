@@ -27,6 +27,7 @@ module CliRequiredLabelsFixture
       File.write(ENV['QA_LATE_FAILURE'], 'failed') if ENV['QA_LATE_FAILURE']
       File.write(ENV['QA_LATE_HOLD'], 'held') if ENV['QA_LATE_HOLD']
       File.write(ENV['QA_REAPPLIED'], ENV.fetch('QA_LATE_EVENT')) if ENV['QA_REAPPLIED']
+      File.write(ENV['QA_LATE_REMOVAL'], 'removed') if ENV['QA_LATE_REMOVAL']
       puts ENV.fetch('QA_ACTIVITY', '[]')
       exit 0
     elsif ARGV[0, 2] == ['pr', 'checks'] && ENV['QA_LATE_FAILURE']
@@ -62,15 +63,18 @@ module CliRequiredLabelsFixture
     end
   RUBY_SCRIPT
 
+  QA_SNAPSHOT_LABELS = <<~RUBY_SCRIPT
+    labels << { 'name' => 'hold' } if File.exist?(ENV.fetch('QA_LATE_HOLD', ''))
+    labels.reject! { |label| label['name'].casecmp?('qa-approved') } if File.exist?(ENV.fetch('QA_LATE_REMOVAL', ''))
+  RUBY_SCRIPT
+
   def qa_github(root, prefix: '')
     fake = File.join(root, 'fake-bin', 'gh')
     fixture = File.read(fake).sub("require 'json'\n") { "require 'json'\n#{prefix}#{QA_GH}" }
     fixture = fixture.sub('labels = ENV') do
       "pull['headRepository'] = { 'nameWithOwner' => 'fork/repo' }\npull['headRefName'] = 'qa/feature'\nlabels = ENV"
     end
-    fixture = fixture.sub("pull['labels'] =") do
-      "labels << { 'name' => 'hold' } if File.exist?(ENV.fetch('QA_LATE_HOLD', ''))\npull['labels'] ="
-    end
+    fixture = fixture.sub("pull['labels'] =") { "#{QA_SNAPSHOT_LABELS}pull['labels'] =" }
     File.write(fake, fixture)
   end
 
