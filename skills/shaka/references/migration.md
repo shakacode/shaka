@@ -101,20 +101,23 @@ merged contract, or compatibility is unknown:
 
 Standard `steps_besides_merging` rows (used once per settings PR):
 
-- **`before merge` hold** (when an installation in use would reject the merged
-  contract or compatibility is unknown):
+- **Hold row** (when an installation in use would reject the merged contract or
+  compatibility is unknown):
+  - **When:** `before merge`
   - **Step:** Finish running affected tasks and hold new ones until the settings
     PR merges and affected installations are ready.
-  - **Who / where:** Maintainer coordinating the settings PR, covering every
-    machine running an incompatible installation (or all machines when unknown).
+  - **Who:** Maintainer coordinating the settings PR.
+  - **Where:** Every machine running an incompatible installation (or all
+    machines when unknown).
   - **Verify:** Maintainer confirms affected active tasks finished and no new
     tasks will start on affected installations until recovery passes.
-- **`after merge` recovery** (whenever an update or compatibility hold applies):
+- **Recovery row** (whenever an update or compatibility hold applies):
+  - **When:** `after merge`
   - **Step:** Update Shaka (branch installations: `shaka install --update`;
     pinned releases: switch using
     [keep a tested release](https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md#keep-a-tested-release)).
-  - **Who / where:** Everyone running Shaka on this repository, on each machine
-    with an installation.
+  - **Who:** Everyone running Shaka on this repository.
+  - **Where:** Each machine with an installation.
   - **Verify:** The updated helper's `seam check --root ROOT --ref MERGED_SHA`
     reports `validation.mode: trusted/ref` for the merged default-branch SHA
     with no `warnings` key in the JSON output unless the maintainer explicitly
@@ -127,16 +130,15 @@ recovery check for `NEW_DEFAULT_SHA` in a clean checkout with no selected
 preview. During a release cutover, switch the active installation only after that
 check passes by reusing the verified preview checkout through
 [Install a published release](official-installation.md#install-a-published-release).
-Resume held work once that recovery check passes for the merged default-branch
-SHA and affected installations are ready.
+Before resuming held work, confirm the active installation passes that same
+recovery check for `NEW_DEFAULT_SHA` and that affected installations are ready.
 
 Keep `version: 1` for configurations supported by Shaka 1.x. Apply the
 [published compatibility policy](https://github.com/shakacode/shaka/blob/main/docs/migration.md#what-stays-compatible-in-1x)
 when planning a change to the contract.
 
-Finish by running that same recovery check with the active installation against
-the merged default-branch commit. Report the installed revision, configuration
-changes, and any active tasks still using a previous installation.
+Finish by reporting the installed revision, configuration changes, and any
+active tasks still using a previous installation.
 
 The old `swift` setting skipped CI review after a different-provider local review.
 Migration uses `one` to preserve its CI backstop; choose `none` explicitly if you

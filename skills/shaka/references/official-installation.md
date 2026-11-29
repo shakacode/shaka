@@ -146,7 +146,8 @@ absolute path to Ruby 3.4 or later.
 - **Switching from an existing installation:** follow
   [Before take-over](#before-take-over), prepare `DIR` above (or reuse a
   verified preview checkout), confirm from outside `DIR` that
-  `git -C DIR rev-parse HEAD` still matches the recorded commit and
+  `git -C DIR rev-parse HEAD` still matches both the recorded commit and the
+  official remote `refs/tags/vVERSION` target commit and that
   `git -C DIR status --porcelain --untracked-files=all` is empty, then run
   `bin/install --take-over --directory DIR --release VERSION` (add
   `--skills-dir SKILLS_DIR` when replacing a custom-only install, and
