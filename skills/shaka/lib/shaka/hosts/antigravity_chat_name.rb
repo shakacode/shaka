@@ -134,11 +134,16 @@ module Shaka
     class StateStore
       SUBDIR = File.join('shaka', 'antigravity-titles')
       WINDOWS = RUBY_PLATFORM.match?(/mswin|mingw/)
+      SEP = WINDOWS ? %r{[/\\]} : '/'
+      TRAILING_SEP = WINDOWS ? %r{[/\\]+\z} : %r{/+\z}
       OS_SYMLINKS = %w[/var /tmp /etc].freeze
 
       def self.from_env(environment)
-        xdg = valid_absolute_path(environment['XDG_STATE_HOME'])
-        return new(xdg, check_ancestors: true) if xdg
+        raw_xdg = environment['XDG_STATE_HOME'].to_s
+        unless raw_xdg.empty?
+          xdg = valid_absolute_path(raw_xdg)
+          return xdg ? new(xdg, check_ancestors: true) : nil
+        end
 
         home = valid_absolute_path(environment['HOME'])
         home ? new(File.join(home, '.local', 'state'), check_ancestors: false) : nil
@@ -147,9 +152,9 @@ module Shaka
       def self.valid_absolute_path(value)
         path = value.to_s
         return nil unless Client.valid_utf8?(path) && !path.strip.empty? && File.absolute_path?(path)
-        return nil if path.split(%r{[/\\]}).include?('..')
+        return nil if path.split(SEP).include?('..')
 
-        trimmed = path.sub(%r{[/\\]+\z}, '')
+        trimmed = path.sub(TRAILING_SEP, '')
         File.absolute_path?(trimmed) ? trimmed : nil
       end
 
@@ -183,9 +188,7 @@ module Shaka
 
       private
 
-      def path_for(conversation_id)
-        File.join(@directory, "#{Digest::SHA256.hexdigest(conversation_id)}.txt")
-      end
+      def path_for(conversation_id) = File.join(@directory, "#{Digest::SHA256.hexdigest(conversation_id)}.txt")
 
       def directory_ready?
         FileUtils.mkdir_p(@root)
@@ -222,9 +225,7 @@ module Shaka
         false
       end
 
-      def private_entry?(stat)
-        WINDOWS || (stat.owned? && stat.mode.nobits?(0o022))
-      end
+      def private_entry?(stat) = WINDOWS || (stat.owned? && stat.mode.nobits?(0o022))
 
       def symlink_in_chain?(path)
         return true if @check_ancestors && symlinked_ancestor?(@root)

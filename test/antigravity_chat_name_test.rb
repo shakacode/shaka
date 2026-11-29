@@ -165,6 +165,15 @@ module AntigravityChatNameTestSupport
     FileUtils.mkdir_p(dir)
     File.write(File.join(dir, "#{Digest::SHA256.hexdigest('conv-1392')}.txt"), "#{title}\n")
   end
+
+  def assert_bodyless_mismatch_leaves_no_state
+    with_server(readback_title: 'Other title') do |server, env|
+      server.empty_update_body = true
+      assert_equal [1, { 'status' => 'fallback', 'reason' => 'readback_mismatch', 'title' => 'Other title' }],
+                   run_with_title_file(env, 'SHAKA #1392 · Mismatch')
+      refute_path_exists File.join(env['XDG_STATE_HOME'], 'shaka', 'antigravity-titles')
+    end
+  end
 end
 
 class AntigravityChatNameTest < Minitest::Test
@@ -459,12 +468,12 @@ class AntigravityChatNameStateTest < Minitest::Test
 
   def test_automatic_state_persists_across_turns_and_preserves_later_user_edits
     with_server do |server, env|
-      assert_persists_under_group_umask(env)
+      target = assert_persists_under_group_umask(env)
       before = server.requests.length
-      assert_rename_succeeds(env, 'SHAKA PR #1405 · Updated')
+      assert_rename_succeeds(target, 'SHAKA PR #1405 · Updated')
       assert_equal before + 1, server.requests.length
       server.title = 'User custom title'
-      assert_preserved(env, 'SHAKA PR #1405 · Should not overwrite', 'User custom title')
+      assert_preserved(target, 'SHAKA PR #1405 · Should not overwrite', 'User custom title')
     end
   end
 
@@ -508,27 +517,24 @@ class AntigravityChatNameStateTest < Minitest::Test
 
   private
 
-  def assert_bodyless_mismatch_leaves_no_state
-    with_server(readback_title: 'Other title') do |server, env|
-      server.empty_update_body = true
-      assert_equal [1, { 'status' => 'fallback', 'reason' => 'readback_mismatch', 'title' => 'Other title' }],
-                   run_with_title_file(env, 'SHAKA #1392 · Mismatch')
-      refute_path_exists File.join(env['XDG_STATE_HOME'], 'shaka', 'antigravity-titles')
-    end
-  end
-
   def assert_home_fallback_persists_across_turns
     with_server do |_server, env|
       home_env = env.merge('XDG_STATE_HOME' => '', 'HOME' => env['XDG_STATE_HOME'])
       assert_rename_succeeds(home_env, 'SHAKA #1392 · Home state')
       assert_rename_succeeds(home_env, 'SHAKA PR #1405 · Home updated')
+      root_env = home_env.merge('XDG_STATE_HOME' => '/')
+      assert_preserved(root_env, 'SHAKA PR #1405 · Root', 'SHAKA PR #1405 · Home updated')
     end
   end
 
   def assert_persists_under_group_umask(env)
     prior = File.umask(0o002)
-    assert_rename_succeeds(env, 'SHAKA #1392 · Initial')
-    assert_rename_succeeds(env, 'SHAKA PR #1405 · Updated')
+    root = Shaka::AntigravityChatName::StateStore::WINDOWS ? env['XDG_STATE_HOME'] : "#{env['XDG_STATE_HOME']}/dir\\"
+    target = env.merge('XDG_STATE_HOME' => root)
+    assert_rename_succeeds(target, 'SHAKA #1392 · Initial')
+    assert_rename_succeeds(target, 'SHAKA PR #1405 · Updated')
+    assert_path_exists File.join(root, 'shaka', 'antigravity-titles')
+    target
   ensure
     File.umask(prior) if prior
   end
