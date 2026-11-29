@@ -65,9 +65,18 @@ shaka usage collect OWNER/REPO NUMBER
 ```
 
 `publish` takes the source options of `usage`; keep the task's `--since-time` or `--turn`
-selection on every publication. After a failure, rerun it. Collection ignores comments from
-accounts without write access, so `publish` fails for one. A comment `collect` names as unreadable
-stops every read until its owner repairs or deletes it.
+selection on every publication. After a failed write, rerun it; already-saved responses are
+not duplicated. Collection ignores comments from accounts without write access, so `publish`
+fails for one. A comment `collect` names as unreadable stops every read until its owner
+repairs or deletes it.
+
+`publish` skips complete empty snapshots that measured no responses (retaining incomplete
+unreadable gaps), packs per-response records into compact compressed v2 comments (splitting
+when a chunk exceeds the 60,000-character comment budget or the 4 MiB uncompressed payload
+limit), and minimizes each newly posted comment as resolved. If minimization fails, the
+snapshot stays saved and `publish` reports `minimized: false` without retrying minimization
+on later runs. `collect` reads both v1 and minimized v2 comments; older Shaka installs ignore
+v2 comments until updated.
 
 `handoff` owes a snapshot with a measured response for the current head. When no measured
 response can be published, as for a host without a reader or an aggregate-only source, pass
