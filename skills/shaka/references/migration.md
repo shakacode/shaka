@@ -67,28 +67,35 @@ tracked executable a relative in-repository symlink resolves to.
 Review moved wrappers and run the affected local checks. Run a
 `trigger-hosted-ci` wrapper only as part of an authorized CI run.
 
-An older installation can reject trusted policy when the merged contract
-introduces renamed keys, drops command-path mappings, or otherwise fails that
-installation's validation. Ask the maintainer which installations still run
-this repository (other machines and teammates are not visible from the
-checkout). Whenever any of those would reject the merged contract, or the
-answer is unknown, finish running affected tasks on those installations and
-hold new ones before merging the settings PR. This pause is agent guidance;
-Ruby does not enforce it.
+### Coordinate incompatible settings changes
+
+An older installation rejects trusted policy when the merged contract introduces
+renamed keys, drops command-path mappings, or otherwise fails its validation
+(including removal-only changes that older installations still reject). Ask the
+maintainer which installations still run this repository (other machines and
+teammates are not visible from the checkout). Whenever any would reject the
+merged contract, or compatibility is unknown:
+
+- Finish running affected tasks on those installations and hold new ones before
+  merging the settings PR.
+- Record that hold as a `before merge` row in `steps_besides_merging` (even when
+  the edit would otherwise list `none`), and include an `after merge` update or
+  release-switch row naming who must recover (everyone running Shaka on this
+  repository, each machine with an installation) and how to verify readiness:
+  the updated helper's `seam check --root ROOT --ref MERGED_SHA` reports
+  `trusted/ref` for the merged default-branch SHA (do not treat a working-tree
+  `shaka doctor --brief` alone as recovery proof).
+- This pause and recovery check are agent guidance; Ruby does not enforce them.
 
 Merge the PR only after the target settings, tracked wrappers, affected local
-checks, and any required pause above are complete. After merge, check the new
-trusted default-branch SHA in a clean checkout with no selected preview using
-the helper's `seam check --root ROOT --ref NEW_DEFAULT_SHA`, and confirm it
-reports `trusted/ref` for `NEW_DEFAULT_SHA`. During a release cutover, switch
-the active installation only after that check passes: confirm the verified
-preview checkout's `HEAD` still matches the recorded commit, then follow
-[Install a published release](official-installation.md#install-a-published-release)
-(including [Before take-over](official-installation.md#before-take-over)),
-reusing that verified checkout as `--directory DIR` and following the take-over
-steps there (registered `--release`-capable installer when available, otherwise
-the destination installer after the outside cleanliness check). Resume held work
-once the helper verifies `trusted/ref` for the merged default-branch SHA and
+checks, and any required pause above complete. After merge, check the new
+default-branch SHA in a clean checkout with no selected preview using the
+helper's `seam check --root ROOT --ref NEW_DEFAULT_SHA`, and confirm it reports
+`trusted/ref` for `NEW_DEFAULT_SHA`. During a release cutover, switch the active
+installation only after that check passes by reusing the verified preview
+checkout through
+[Install a published release](official-installation.md#install-a-published-release).
+Resume held work once `trusted/ref` passes for the merged default-branch SHA and
 affected installations are ready.
 
 Keep `version: 1` for configurations supported by Shaka 1.x. Apply the

@@ -9,29 +9,26 @@ and ignores project Ruby and Bundler settings. Never edit the dedicated checkout
 
 ## Install
 
-When the request reuses a verified release checkout (for example the
-verified-checkout switch prompt), follow
-[Install a published release](#install-a-published-release) and skip the clone
-recipe: confirm that checkout's recorded `HEAD` and a clean working tree from
-outside it, then run the take-over steps there.
-When the request names a release version, follow
-[Install a published release](#install-a-published-release) with that version.
-When the request names a branch, follow the source clone below with that branch
-(`git clone --branch NAME` and `bin/install --branch NAME`). When the request
-asks for a source install unconditionally (no branch, and source is not only a
-fallback if no release exists), follow the source clone below. Otherwise check
-the official GitHub releases for the latest published version at or above 1.0.0
-(compared by semantic version, excluding GitHub drafts and prereleases),
-including when the request only authorizes source as a fallback if none is
-published. If one exists, follow
-[Install a published release](#install-a-published-release). If the lookup
-succeeds with no suitable release, install from source only when the user
-already allowed that fallback; otherwise ask and wait (do not clone). If the
-lookup fails, report it as unverified and ask before falling back to source.
+Route the request before cloning:
 
-Only after a named-branch request, an unconditional source-install request, or
-after the rules above allow a source fallback: review the source and installer,
-then clone into a directory outside the project repositories the user works in:
+- **Verified release checkout** (such as the verified-checkout switch prompt): follow
+  [Install a published release](#install-a-published-release), skipping its clone recipe
+  and running its take-over steps directly.
+- **Named release version**: follow
+  [Install a published release](#install-a-published-release) for that version.
+- **Named branch or unconditional source install** (where source is not merely a
+  fallback if no release exists): follow the source clone below.
+- **Otherwise** (including prompts that allow source only as a fallback): check official
+  GitHub releases for the latest published version at or above 1.0.0 by semantic version,
+  excluding drafts and prereleases. If one exists, follow
+  [Install a published release](#install-a-published-release). If the lookup succeeds with
+  no suitable release, install from source only when the user already allowed that
+  fallback; otherwise ask and wait without cloning. If the lookup fails, report it as
+  unverified and ask before falling back to source.
+
+Only after a named-branch request, an unconditional source request, or an allowed
+source fallback: review the source and installer, then clone outside project
+repositories:
 
 ```bash
 umask 022
@@ -40,9 +37,8 @@ git clone https://github.com/shakacode/shaka.git "$HOME/.local/share/shaka/sourc
 "$HOME/.local/share/shaka/source/bin/install" --agent codex
 ```
 
-For a named branch `NAME`, clone with `--branch NAME` and install with
-`--branch NAME` (and `--directory DIR` when the checkout is not the default
-path).
+For a named branch `NAME`, pass `--branch NAME` to both `git clone` and `bin/install`
+(plus `--directory DIR` when not using the default path).
 
 On Windows, add `--config core.autocrlf=false --config core.eol=lf` to the `git clone`, or the
 installer refuses the checkout because Git converted its line endings. From PowerShell or cmd,
@@ -124,23 +120,35 @@ installer requires a detached HEAD and refuses extra local branches):
 
 Do not use `git clone --branch vVERSION`: when the remote also has a branch with
 that name, clone creates a local branch that can remain after detach and make
-installation refuse the checkout. On Windows, run this block in Git Bash (or
-another POSIX shell), and add `--config core.autocrlf=false --config core.eol=lf`
-to the `git clone`, as in the source-install path above, or the installer
-refuses the checkout because Git converted its line endings. From PowerShell or
-cmd, start the installer as
-`RUBY --disable-gems --disable-rubyopt DIR\bin\install` with the absolute path
-to Ruby 3.4 or later, since Windows cannot run the extensionless script.
+installation refuse the checkout. On Windows, run the block above in Git Bash (or
+another POSIX shell) and add `--config core.autocrlf=false --config core.eol=lf`
+to `git clone`, or the installer refuses the checkout for converted line endings.
 
 Confirm `git -C DIR branch --show-current` prints nothing and
-`git -C DIR for-each-ref --format='%(refname)' refs/heads/` is empty. Do not
-use `git branch --list` for emptiness: it can print a detached-HEAD display
-line even with no local branch refs. Inspect the checked-out files, and always
-record `git -C DIR rev-parse HEAD` for that destination (every take-over and
-every preview reuse that value).
-For a first installation, run
-`DIR/bin/install --release VERSION --directory DIR --agent HOST`.
-Use the requested host or pass `--skills-dir SKILLS_DIR` for a custom skills directory.
+`git -C DIR for-each-ref --format='%(refname)' refs/heads/` is empty (do not use
+`git branch --list`, which can print a detached-HEAD line). Inspect the
+checked-out files and record `git -C DIR rev-parse HEAD` for reuse by preview
+and take-over.
+
+On native Windows (PowerShell or cmd), start whichever `bin/install` command
+below you run as `RUBY --disable-gems --disable-rubyopt …\bin\install` using the
+absolute path to Ruby 3.4 or later.
+
+- **First installation:** run
+  `DIR/bin/install --release VERSION --directory DIR --agent HOST` (or pass
+  `--skills-dir SKILLS_DIR` for a custom skills directory).
+- **Switching from an existing installation:** follow
+  [Before take-over](#before-take-over), prepare `DIR` above (or reuse a
+  verified preview checkout), confirm from outside `DIR` that
+  `git -C DIR rev-parse HEAD` still matches the recorded commit and
+  `git -C DIR status --porcelain --untracked-files=all` is empty, then run
+  `bin/install --take-over --directory DIR --release VERSION` (add
+  `--skills-dir SKILLS_DIR` when replacing a custom-only install, and
+  `--repository URL` when the destination origin differs from the previous
+  installation's recorded URL). Prefer the currently registered installer's
+  `bin/install` when that checkout accepts `--release`; otherwise (typical pilot
+  cutover) run `DIR/bin/install` after the outside cleanliness check above.
+
 The installer selects `refs/tags/vVERSION`, checks the declared version, and records
 its commit in a detached checkout. `--branch` and `--release` are mutually exclusive.
 Tags missing the release-installation module are refused before host links change.
@@ -148,25 +156,6 @@ Source installations without either flag retain the pilot's `main` default.
 New gem installations select their own version. To reuse an existing custom installation,
 run its registered helper or pass `--directory DIR`; installation there keeps its source
 selection. An explicit repository or branch overrides the gem default.
-
-Follow [Before take-over](#before-take-over) when switching from an existing
-installation. Prepare `DIR` with the clone recipe above (or reuse a verified
-preview checkout). Before take-over, confirm from outside `DIR` that
-`git -C DIR rev-parse HEAD` still matches the recorded commit and
-`git -C DIR status --porcelain --untracked-files=all` is empty. Then run take-over as
-`bin/install --take-over --directory DIR --release VERSION` (add
-`--skills-dir SKILLS_DIR` when replacing a custom-only install, and
-`--repository URL` when the destination origin differs from the previous
-installation's recorded URL). Prefer the currently registered installer's
-`bin/install` when that checkout already accepts `--release`. When it predates
-`--release` (typical pilot cutover), use the destination's `DIR/bin/install`
-after the outside cleanliness check above. On native Windows, start whichever installer you selected as
-`RUBY --disable-gems --disable-rubyopt …\bin\install` with the absolute path to
-Ruby 3.4 or later.
-
-A first installation (no take-over) still runs
-`DIR/bin/install --release VERSION --directory DIR --agent HOST` from that
-prepared checkout.
 To roll back, [restore the saved installation](installation.md#restore-the-saved-installation).
 Keep both checkouts so active chats can use the previous helper. Release `install --update` checks
 that the remote tag still resolves to the recorded commit; it never advances to `main`
