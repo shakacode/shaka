@@ -138,14 +138,23 @@ class ChatNameFallbackShakaDetailsTest < Minitest::Test
     Shaka::Publication.description(content)
   end
 
-  def test_hosts_without_an_os_chat_link_lead_with_a_copyable_chat_name
+  def test_antigravity_chat_name_block_names_host_and_drops_standalone_punctuation
     fold = "<details>\n<summary>🤙 Shaka details</summary>\n\n"
-    [{ 'owner' => 'm5 · Antigravity · ag90', 'thread' => 'UNKNOWN', 'task' => 'SHAKA · Fix links' },
-     { 'owner' => 'm5 · Cursor · cu12', 'thread' => 'UNKNOWN', 'task' => 'SHAKA #42 · Search by name' }].each do |attrs|
-      rendered = render(WIP.merge(attrs))
-      assert_includes rendered, "#{fold}**Chat name on `m5`:**\n\n```text\n#{attrs['task']}\n```\n\n"
-      refute_includes rendered, '**Chat link'
-    end
+    rendered = render(WIP.merge('owner' => 'm5 · Antigravity · ag90', 'thread' => 'UNKNOWN',
+                                'task' => 'SHAKA PR #1410 · Fix links'))
+    assert_includes rendered,
+                    "#{fold}**Chat name in `Antigravity` on `m5`:**\n\n```text\nSHAKA PR #1410 Fix links\n```\n\n"
+    assert_includes rendered, '| Chat name | SHAKA PR #1410 · Fix links |'
+    refute_includes rendered, '**Chat link'
+  end
+
+  def test_cursor_chat_name_block_names_host_and_preserves_exact_title
+    fold = "<details>\n<summary>🤙 Shaka details</summary>\n\n"
+    rendered = render(WIP.merge('owner' => 'm5 · Cursor · cu12', 'thread' => 'UNKNOWN',
+                                'task' => 'SHAKA #42 · Search by name'))
+    assert_includes rendered,
+                    "#{fold}**Chat name in `Cursor` on `m5`:**\n\n```text\nSHAKA #42 · Search by name\n```\n\n"
+    refute_includes rendered, '**Chat link'
   end
 
   def test_a_supported_chat_link_takes_precedence_over_chat_name
@@ -165,7 +174,7 @@ class ChatNameFallbackShakaDetailsTest < Minitest::Test
     rendered = Shaka::Publication.description(content, nil, nil, nil, nil,
                                               environment: { 'CODEX_THREAD_ID' => uuid, 'SHAKA_MACHINE_ALIAS' => 'm5' })
 
-    assert_includes rendered, "**Chat name on `m5`:**\n\n```text\nSHAKA · Codex chat\n```"
+    assert_includes rendered, "**Chat name in `Codex desktop` on `m5`:**\n\n```text\nSHAKA · Codex chat\n```"
     refute_includes rendered, '**Chat link'
     refute_includes rendered, uuid
   end
@@ -191,6 +200,10 @@ class ChatNameFallbackShakaDetailsTest < Minitest::Test
       refute_includes rendered, '**Chat name'
       assert_includes rendered, "| Chat name | #{ineligible} |"
     end
+
+    punctuation_only = render(WIP.merge('owner' => 'm5 · Antigravity · ag90', 'task' => '· — |', 'thread' => 'UNKNOWN'))
+    refute_includes punctuation_only, '**Chat name'
+    assert_includes punctuation_only, '| Chat name | · — \| |'
   end
 
   def test_chat_name_with_html_comment_omits_copy_block_and_cannot_shadow_markers
@@ -203,10 +216,20 @@ class ChatNameFallbackShakaDetailsTest < Minitest::Test
     assert_equal [[], 0], Shaka::TimelineSteps.read(body)
   end
 
-  def test_unknown_machine_or_unknown_chat_name_handles_label_and_omission
-    no_machine = render(WIP.merge('owner' => 'UNKNOWN', 'thread' => 'UNKNOWN', 'task' => 'SHAKA · Local chat'))
-    assert_includes no_machine, "**Chat name:**\n\n```text\nSHAKA · Local chat\n```"
+  def test_unknown_or_unsafe_host_and_machine_handle_label_and_omission
+    no_owner = render(WIP.merge('owner' => 'UNKNOWN', 'thread' => 'UNKNOWN', 'task' => 'SHAKA · Local chat'))
+    assert_includes no_owner, "**Chat name:**\n\n```text\nSHAKA · Local chat\n```"
 
+    host_only = render(WIP.merge('owner' => 'UNKNOWN · Antigravity · ag90', 'thread' => 'UNKNOWN',
+                                 'task' => 'SHAKA · Local chat'))
+    assert_includes host_only, "**Chat name in `Antigravity`:**\n\n```text\nSHAKA Local chat\n```"
+
+    unsafe_host = render(WIP.merge('owner' => 'm5 · ``bad`` · ag90', 'thread' => 'UNKNOWN',
+                                   'task' => 'SHAKA · Local chat'))
+    assert_includes unsafe_host, "**Chat name on `m5`:**\n\n```text\nSHAKA · Local chat\n```"
+  end
+
+  def test_unknown_chat_name_without_chat_link_omits_copy_block
     no_locator = render(WIP.merge('thread' => 'UNKNOWN', 'task' => 'UNKNOWN'))
     refute_includes no_locator, '**Chat link'
     refute_includes no_locator, '**Chat name'

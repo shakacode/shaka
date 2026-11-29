@@ -119,9 +119,12 @@ names the pending review.
 Return to the original chat: in the PR description, open **🤙 Shaka details**.
 When a **Chat link** block appears first, copy it and paste it into your browser's
 address bar on the machine that holds the chat; the label names it when known, such
-as **Chat link on `laptop`**. When the host has no OS-openable link — such as
-Antigravity or Cursor — and the fold opens with a **Chat name** block instead, copy
-that title and paste it into your app's chat search (such as `Cmd+K`). When neither
+as **Chat link on `laptop`**. When a **Chat name** block appears instead — such as
+in Antigravity, Cursor, or when a chat link is withheld — its label names the
+coding tool and machine when known (such as **Chat name in `Antigravity` on
+`laptop`**). Copy that block into the app's chat search (such as `Cmd+K`); for
+Antigravity, Shaka omits standalone punctuation like `·` from the copy block so
+search matches while WIP Details keeps the exact title. When neither
 block appears, read **WIP Details → Chat link** or **Chat name** inside the fold,
 or below Shaka metrics on PRs published before this layout.
 

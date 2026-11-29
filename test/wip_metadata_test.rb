@@ -231,7 +231,7 @@ class AntigravityWipMetadataTest < Minitest::Test
 
     assert_includes rendered, '| Owner | m5 · Antigravity · ag90 |'
     assert_includes rendered, '| Chat link | UNKNOWN |'
-    assert_includes rendered, "**Chat name on `m5`:**\n\n```text\n#{AG_WIP['task']}\n```"
+    assert_includes rendered, "**Chat name in `Antigravity` on `m5`:**\n\n```text\n#{AG_WIP['task']}\n```"
     assert_includes rendered, 'Collection: alias available; host available; tag available; thread unavailable.'
     refute_includes rendered, UUID
   end
@@ -256,7 +256,7 @@ class AntigravityWipMetadataTest < Minitest::Test
     ["conversation://#{UUID}", LOCATOR].each do |prior|
       republished = render(AG_WIP, environment: ag_env, previous: prior_antigravity_body(prior))
       assert_includes republished, '| Chat link | UNKNOWN |'
-      assert_includes republished, "**Chat name on `m5`:**\n\n```text\n#{AG_WIP['task']}\n```"
+      assert_includes republished, "**Chat name in `Antigravity` on `m5`:**\n\n```text\n#{AG_WIP['task']}\n```"
       assert_includes republished, 'thread unavailable'
       refute_includes republished, prior
       assert_nil Shaka::Handoff::WipNote.problem(wrapped(republished))

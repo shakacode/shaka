@@ -31,16 +31,17 @@ module Shaka
       if (address = wip_note.chat_link)
         copy_block('Chat link', address)
       elsif (name = wip_note.chat_name)
-        copy_block('Chat name', name)
+        copy_block('Chat name', name, host: wip_note.host)
       else
         []
       end
     end
 
-    def copy_block(label, text)
+    def copy_block(label, text, host: nil)
       machine = wip_note.machine
       fence = text.include?('```') ? '~~~' : '```'
-      ["**#{label}#{" on `#{machine}`" if machine}:**\n\n#{fence}text\n#{text}\n#{fence}"]
+      heading = [label, ("in `#{host}`" if host), ("on `#{machine}`" if machine)].compact.join(' ')
+      ["**#{heading}:**\n\n#{fence}text\n#{text}\n#{fence}"]
     end
 
     # The note is optional because it disappears once GitHub confirms the outcome.
