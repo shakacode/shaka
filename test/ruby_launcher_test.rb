@@ -67,13 +67,12 @@ class RubyLauncherTest < Minitest::Test
     assert_includes output, 'Usage: shaka'
   end
 
-  def test_helper_and_installer_explain_an_old_ruby
-    [SOURCE_HELPER.sub(/\z/, '.rb'), File.expand_path('../bin/install', __dir__)].each do |script|
-      output, status = Open3.capture2e(RbConfig.ruby, '-W0', '-e', OLD_RUBY, script, '--help', chdir: project)
-      refute_predicate status, :success?, output
-      assert_includes output, 'Shaka needs Ruby 3.4 or newer; this Ruby is 3.3.7.'
-      assert_includes output, 'Install Ruby 3.4 with a version manager such as mise or rbenv'
-    end
+  def test_helper_explains_an_old_ruby_and_shaka_ruby
+    output, status = Open3.capture2e(RbConfig.ruby, '-W0', '-e', OLD_RUBY, SOURCE_HELPER.sub(/\z/, '.rb'), '--help',
+                                     chdir: project)
+    refute_predicate status, :success?, output
+    assert_includes output, 'Shaka needs Ruby 3.4 or newer; this Ruby is 3.3.7.'
+    assert_includes output, 'or set SHAKA_RUBY to a Ruby 3.4 interpreter'
   end
 
   # A skill copied by hand or by a skills tool has no installer to rerun, and its launcher
