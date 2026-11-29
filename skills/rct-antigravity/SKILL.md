@@ -78,9 +78,9 @@ Inspect each candidate's transcript with
 `<shaka-dir>/scripts/antigravity-towers transcript --id ID`, checking
 `exists: true` and `complete: true`. Only this conversation on its first turn (when
 no prior assistant turn exists) may have the paired `exists: false, complete: false`
-result. Ownership is an assistant-authored `tower setup recorded` statement naming
-canonical `OWNER/REPOSITORY`, conversation ID, Git root, and default branch; a
-title, tag, or matching `project_id` alone is not.
+result. Ownership is a conversation's latest assistant-authored `tower setup recorded`
+statement naming canonical `OWNER/REPOSITORY`, conversation ID, Git root, and
+default branch; a title, tag, or matching `project_id` alone is not.
 
 Take the first branch that matches, in this order:
 
@@ -89,6 +89,10 @@ Take the first branch that matches, in this order:
   first-turn `exists: false, complete: false` case above), stop with `RCT setup
   error: tower ownership is unverified`, name the affected `conversation://<id>`
   link, and let the user resolve it. Do not guess.
+- If this conversation's latest recorded setup already owns a different
+  `OWNER/REPOSITORY`, stop with `RCT setup error: conversation already owns
+  another repository`, name that repository, and direct the user to open a new
+  conversation for this checkout.
 - If more than one active conversation records a setup for this `OWNER/REPOSITORY`
   (this one included), stop with `RCT setup error: repository has conflicting
   towers`, list their `conversation://<id>` links, and let the user resolve it.

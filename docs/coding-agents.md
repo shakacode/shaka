@@ -45,8 +45,8 @@ duplicate links) and adds a `SessionStart` update-check reminder in
 `~/.gemini/config/hooks.json`, leaving your other hook groups intact. Pass
 `--no-session-hook` to omit or remove that reminder. To also install the desktop
 [control-tower](control-towers.md) skills (`/mct-antigravity` and `/rct-antigravity`),
-pass `--with-antigravity-towers`; they require the Antigravity desktop app and stop
-with an error in `agy` CLI.
+pass `--with-antigravity-towers`; they require the Antigravity desktop app on
+macOS or Linux (or a POSIX shell on Windows) and stop with an error in `agy` CLI.
 
 Antigravity's default terminal sandbox (`proceed-in-sandbox`) blocks paths outside
 the workspace, which can stop version-manager Rubies under `$HOME` (`mise` or

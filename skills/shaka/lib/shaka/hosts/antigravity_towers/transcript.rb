@@ -12,9 +12,7 @@ module Shaka
       COMPACT = 'transcript.jsonl'
       FULL = 'transcript_full.jsonl'
 
-      def initialize(app_data_dir:)
-        @app_data_dir = app_data_dir
-      end
+      def initialize(app_data_dir:) = (@app_data_dir = app_data_dir)
 
       def self.from_env(environment)
         configured = environment['ANTIGRAVITY_APP_DATA_DIR'].to_s.strip
@@ -66,17 +64,14 @@ module Shaka
       def model_planner_row?(entry) = entry['type'] == 'PLANNER_RESPONSE' && entry['source'] == 'MODEL'
       def malformed_content?(entry) = !entry['content'].nil? && !entry['content'].is_a?(String)
 
-      def truncated_content?(entry)
-        fields = entry['truncated_fields']
-        fields.is_a?(Array) && fields.include?('content')
-      end
+      def truncated_content?(entry) = entry['truncated_fields'].then { |f| f.is_a?(Array) && f.include?('content') }
 
       def resolve_content(entry, full_path, state)
         return entry['content'] unless truncated_content?(entry)
 
         step = entry['step_index']
         recovered = step.is_a?(Integer) ? full_assistant_index(full_path, state)[step] : nil
-        return recovered if recovered
+        return recovered if recovered.is_a?(String)
 
         state[:complete] = false
         nil
@@ -89,17 +84,21 @@ module Shaka
 
         File.readlines(full_path, encoding: 'UTF-8').each_with_object({}) do |line, index|
           entry = parse_line(line)
-          index[entry['step_index']] = entry['content'] if indexable_full_entry?(entry)
+          record_full_entry(index, entry) if indexable_full_entry?(entry)
         end
       rescue SystemCallError, IOError
         {}
       end
 
+      def record_full_entry(index, entry)
+        step = entry['step_index']
+        prior = index[step]
+        index[step] = prior && prior != entry['content'] ? :ambiguous : entry['content']
+      end
+
       def indexable_full_entry?(entry) = entry && entry['step_index'].is_a?(Integer) && assistant_content?(entry)
 
-      def assistant_content?(entry)
-        entry['type'] == 'PLANNER_RESPONSE' && entry['source'] == 'MODEL' && entry['content'].is_a?(String)
-      end
+      def assistant_content?(entry) = model_planner_row?(entry) && entry['content'].is_a?(String)
 
       def parse_line(line)
         return nil if line.strip.empty?

@@ -9,7 +9,6 @@ module Shaka
     class Actions
       MAX_PAGES = 200
       PAGE_SIZE = 100
-      OWNERSHIP_KEYS = %w[project_id title archived tags].freeze
 
       def initialize(client) = (@client = client)
 
@@ -99,11 +98,13 @@ module Shaka
         items.each_with_object({}) do |raw, by_id|
           entry = Format.normalize(raw)
           prior = by_id[entry['id']]
-          return nil if prior && prior.slice(*OWNERSHIP_KEYS) != entry.slice(*OWNERSHIP_KEYS)
+          return nil if prior && ownership_key(prior) != ownership_key(entry)
 
           by_id[entry['id']] ||= entry
         end
       end
+
+      def ownership_key(entry) = [entry['project_id'], entry['title'], entry['archived'], entry['tags'].sort]
 
       def include_entry?(entry, tag) = !entry['archived'] && (tag.nil? || entry['tags'].include?(tag))
 

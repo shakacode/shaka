@@ -228,11 +228,12 @@ class AntigravityTowersActionsTest < Minitest::Test
   end
 
   def paginated_fixtures
-    c1 = conversation(SELF_ID, title: 'MCT — Shaka', ann_tags: ['shaka-mct'])
+    c1 = conversation(SELF_ID, title: 'MCT — Shaka', meta_tags: ['shaka'], ann_tags: ['shaka-mct'])
+    c1_reordered = conversation(SELF_ID, title: 'MCT — Shaka', meta_tags: ['shaka-mct'], ann_tags: ['shaka'])
     c2 = conversation('conv-rct-02', title: 'SHAKA RCT — Shaka', meta_tags: ['shaka-rct'])
     c3 = conversation('conv-old-03', title: 'Old RCT — Shaka', archived: true, ann_tags: ['shaka-rct'])
     { '' => { 'conversations' => [c1], 'nextPageToken' => 'p2' },
-      'p2' => { 'conversations' => [c1, c2, c3], 'nextPageToken' => '' } }
+      'p2' => { 'conversations' => [c1_reordered, c2, c3], 'nextPageToken' => '' } }
   end
 
   def ids_of(result) = result['conversations'].map { |item| item['id'] }
@@ -384,12 +385,22 @@ class AntigravityTowersTranscriptAndSecurityTest < Minitest::Test
   def assert_misaligned_full_transcript_fails_closed(dir, env)
     compact = [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 4,
                  'content' => 'trunc...', 'truncated_fields' => ['content'] }]
-    full = [{ 'type' => 'USER_INPUT', 'source' => 'USER_EXPLICIT', 'step_index' => 4, 'content' => 'spoofed' }]
-    write_transcript(dir, 'conv-misaligned', compact, full:)
-    status, parsed = run_cli(%w[transcript --id conv-misaligned], env:)
-    assert_equal 0, status
-    refute parsed['complete']
-    assert_empty parsed['messages']
+    misaligned_full_cases.each do |id, full|
+      write_transcript(dir, id, compact, full:)
+      status, parsed = run_cli(['transcript', '--id', id], env:)
+      assert_equal 0, status
+      refute parsed['complete'], id
+      assert_empty parsed['messages'], id
+    end
+  end
+
+  def misaligned_full_cases
+    { 'conv-misaligned' => [{ 'type' => 'USER_INPUT', 'source' => 'USER_EXPLICIT', 'step_index' => 4,
+                              'content' => 'spoofed' }],
+      'conv-ambiguous' => [{ 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 4,
+                             'content' => 'first' },
+                           { 'type' => 'PLANNER_RESPONSE', 'source' => 'MODEL', 'step_index' => 4,
+                             'content' => 'second' }] }
   end
 
   def assert_malformed_model_content_fails_closed(dir, env)
