@@ -47,7 +47,7 @@ Ask for questions or `n` (`next`), then stop. Answer questions before advancing;
 advance one concept on explicit readiness, such as `n`, `next`, or `continue`.
 Treat a case-insensitive shortcut as navigation only when it is the whole message
 (ask if a bare letter or number could be answering a question): `n` advances,
-`p` (or `b`) revisits the previous concept, a bare agenda number jumps to that
+`p` (or `b`) moves to the previous concept in the agenda, a bare agenda number jumps to that
 concept without marking bypassed concepts covered, `s` advances past the next
 concept (marking it skipped only if not yet covered, and summarizing and closing
 if none remain), and `q` ends the tour. Honor longer requests to

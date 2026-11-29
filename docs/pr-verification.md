@@ -68,7 +68,7 @@ The agent starts with a short numbered agenda, explains one concept, and pauses 
 questions. You can use short replies (case-insensitive) as you go:
 
 - `n` — move to the next concept (`next`)
-- `p` — revisit the previous concept (`previous`, or `b` for `back`)
+- `p` — move to the previous concept in the agenda (`previous`, or `b` for `back`)
 - `2`, `3`, … — jump to a numbered concept from the agenda
 - `s` — skip the next concept and move to the one after it, or finish with a summary if none remain (`skip`)
 - `q` — end the tour early and summarize what was covered (`quit`)

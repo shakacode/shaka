@@ -78,8 +78,8 @@ Ask for questions or `n` (`next`), then stop. Never put a second topic in the sa
 Answer a question about any presented topic without advancing. Advance one topic on
 `n`, “next”, “continue”, or an equivalent instruction; a question is not one. Treat
 a case-insensitive shortcut as navigation only when it is the whole message (ask if
-a bare letter or number could be answering a question): `p` (or `b`) revisits the
-previous topic, a bare topic number jumps to that topic without marking bypassed
+a bare letter or number could be answering a question): `p` (or `b`) moves to the
+previous topic in the list, a bare topic number jumps to that topic without marking bypassed
 topics covered, `s` skips the next topic and advances past it (or closes if none
 remain), and `q` ends the review. Honor longer requests to reorder, revisit, skip, change depth, or end.
 
