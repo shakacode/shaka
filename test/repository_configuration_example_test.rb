@@ -7,6 +7,7 @@ require 'shaka/repository_config'
 require 'shaka/local_review/runner'
 require 'shaka/post_implementation/risk'
 require 'shaka/seam/private_setup'
+require_relative '../lib/instruction_tokens'
 
 # The repository contract doubles as the browsable example of shipped defaults.
 class RepositoryConfigurationExampleTest < Minitest::Test
@@ -72,6 +73,15 @@ class RepositoryConfigurationExampleTest < Minitest::Test
       assert_equal seconds, options.fetch(:timeout_seconds), reviewer
       assert_equal seconds, timeouts.fetch(reviewer) { timeouts.fetch('default') }, reviewer
     end
+  end
+
+  def test_instruction_token_defaults_applied_outside_repository_config
+    expected = { 'claude' => 'claude-opus-5-5', 'codex' => 'gpt-6.1-sol', 'agy' => 'gemini-4-neon' }
+    models = Shaka::Defaults.fetch('runtime', 'instruction_tokens', 'models')
+
+    assert_equal expected, models
+    assert_equal models, InstructionTokens::SETTINGS.fetch('models')
+    assert_equal InstructionTokens::CLIS.keys.sort, models.keys.sort
   end
 
   private

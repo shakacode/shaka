@@ -20,15 +20,20 @@ module Shaka
     # OpenCode reads .opencode plugins, opencode.json and instructions from its working
     # directory upward, and runs that plugin code. The target is a candidate checkout, so
     # it must supply none of them; the trusted global configuration still loads.
+    # Antigravity clears any parent conversation ID so the launched agy session starts its own.
     OPENCODE_ENV = { 'OPENCODE_DISABLE_PROJECT_CONFIG' => 'true' }.freeze
+    ANTIGRAVITY_ENV = { 'ANTIGRAVITY_CONVERSATION_ID' => nil }.freeze
+    DIRECT_HOSTS = {
+      'opencode' => [OPENCODE_ENV, ->(target, text) { ['opencode', target, '--prompt', text] }],
+      'antigravity' => [ANTIGRAVITY_ENV, ->(_target, text) { ['agy', '--sandbox', '--prompt-interactive', text] }]
+    }.freeze
     # Helper calls in the session keep the Ruby this command runs under, not the target's own Ruby.
     HELPER_ENV = { 'SHAKA_RUBY' => File.realpath(RbConfig.ruby) }.freeze
-    # Codex runs from its own scratch session; OpenCode runs from the target checkout itself,
-    # so only Codex can be told to leave its session root alone.
-    SESSION_RULE = {
-      'codex' => 'Keep this host session root unchanged and the trusted workflow outside writable paths.',
-      'opencode' => 'Keep the trusted workflow outside writable paths.'
-    }.freeze
+    # Codex runs from its own scratch session; OpenCode and Antigravity run from the target checkout
+    # itself, so only Codex can be told to leave its session root alone.
+    TARGET_RULE = 'the trusted workflow outside writable paths.'
+    SESSION_RULE = { 'codex' => "Keep this host session root unchanged and #{TARGET_RULE}",
+                     'opencode' => "Keep #{TARGET_RULE}", 'antigravity' => "Keep #{TARGET_RULE}" }.freeze
 
     def self.run(arguments)
       options = options(arguments)
@@ -54,9 +59,10 @@ module Shaka
     end
 
     def self.launch(target, task, host)
-      return launch_codex(target, task) unless host == 'opencode'
+      return launch_codex(target, task) if host == 'codex'
 
-      exec(OPENCODE_ENV.merge(HELPER_ENV), 'opencode', target, '--prompt', prompt(target, task, host), chdir: target)
+      env, command = DIRECT_HOSTS.fetch(host)
+      exec(env.merge(HELPER_ENV), *command.call(target, prompt(target, task, host)), chdir: target)
     end
 
     def self.launch_codex(target, task)
@@ -85,9 +91,8 @@ module Shaka
       check_boundary(session)
       canonical = File.realpath(session)
       check_boundary(canonical)
-      if canonical == target || canonical.start_with?(File.join(target, ''))
-        raise Error, 'Session scratch must be outside the target checkout; choose a different TMPDIR'
-      end
+      inside = canonical == target || canonical.start_with?(File.join(target, ''))
+      raise Error, 'Session scratch must be outside the target checkout; choose a different TMPDIR' if inside
 
       canonical
     end
@@ -95,8 +100,8 @@ module Shaka
     def self.options(arguments)
       options = { repository: Dir.pwd, host: 'codex' }
       parser = OptionParser.new do |flags|
-        flags.banner = 'Usage: shaka work [--host codex|opencode] [--repo PATH] TASK_URL_OR_DESCRIPTION'
-        flags.on('--host NAME', %w[codex opencode], 'Native host to start (default codex)') { |v| options[:host] = v }
+        flags.banner = 'Usage: shaka work [--host codex|opencode|antigravity] [--repo PATH] TASK_URL_OR_DESCRIPTION'
+        flags.on('--host NAME', SESSION_RULE.keys, 'Native host to start (default codex)') { |v| options[:host] = v }
         flags.on('--repo PATH', 'Override the current checkout') { |value| options[:repository] = value }
         flags.on('-h', '--help') { options[:help] = true }
       end
