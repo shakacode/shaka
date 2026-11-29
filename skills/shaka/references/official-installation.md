@@ -4,8 +4,10 @@ Use this procedure when handling an official Shaka installation, update, or
 verification request. For people who want to run the commands themselves, share
 [Install Shaka manually](https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md).
 Require Ruby 3.4 or later, Git, and authenticated GitHub CLI; see
-[prerequisite details](installation.md#prerequisites). Shaka records its own Ruby
-and ignores project Ruby and Bundler settings. Never edit the dedicated checkout.
+[prerequisite details](installation.md#prerequisites). Checkout installs (`bin/install`) record their own Ruby
+and ignore project Ruby and Bundler settings; native Antigravity plugins use `SHAKA_RUBY` or `ruby` on `PATH`
+(see [Antigravity setup](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity)).
+Never edit the dedicated checkout.
 
 ## Install
 

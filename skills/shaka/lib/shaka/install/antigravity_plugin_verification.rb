@@ -40,7 +40,12 @@ module Shaka
         raise ArgumentError, "Missing Antigravity plugin Ruby file: #{candidate.delete_prefix("#{real_root}/")}" unless
           File.file?(candidate) && !File.symlink?(candidate)
 
-        candidate
+        real_candidate = File.realpath(candidate)
+        unless real_candidate.start_with?("#{real_root}/")
+          raise ArgumentError, "Antigravity plugin require escapes plugin root: #{rel}"
+        end
+
+        real_candidate
       end
     end
 

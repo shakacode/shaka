@@ -25,9 +25,11 @@ module Shaka
 
       def config_override(home:)
         file = AntigravityPlugin.config_path(home:)
-        return nil unless File.exist?(file) || File.symlink?(file)
-
         parse_config(read_regular_json(file))
+      rescue Errno::ENOENT
+        raise if File.symlink?(file)
+
+        nil
       end
 
       def read_regular_json(path)
@@ -107,12 +109,27 @@ module Shaka
       end
 
       def canonical_root?(root, home: Dir.home)
-        unlinked_chain?(home:) && File.realpath(root) == File.realpath(path(home:))
+        unlinked_chain?(home:) && File.realpath(root) == File.realpath(path(home:)) && !legacy_checkout?(root)
       rescue SystemCallError
         false
       end
 
-      def present?(home: Dir.home) = File.exist?(p = path(home:)) || File.symlink?(p)
+      def present?(home: Dir.home)
+        target = path(home:)
+        (File.exist?(target) || File.symlink?(target)) && !legacy_checkout?(target)
+      end
+
+      # True only when a pre-existing bin/install checkout is registered directly at target (not a
+      # copied .git/shaka-install.json from another checkout inside an agy plugin bundle).
+      def legacy_checkout?(target)
+        record_path = File.join(target, '.git', Locations::RECORD)
+        return false unless File.file?(record_path) && !File.symlink?(record_path) && !File.symlink?(target)
+
+        record = JSON.parse(File.read(record_path, encoding: 'UTF-8'))
+        record.is_a?(Hash) && record['directory'] == File.realpath(target)
+      rescue JSON::ParserError, SystemCallError
+        false
+      end
 
       def read_manifest(root)
         manifest_path = File.join(root, 'plugin.json')

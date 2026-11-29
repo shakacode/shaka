@@ -60,6 +60,16 @@ module AntigravityPluginTestSupport
   def run_plugin_helper(home, plugin, *, shaka_ruby: RbConfig.ruby)
     Open3.capture2e(plugin_env(home, shaka_ruby:), File.join(plugin, 'skills/shaka/scripts/shaka'), *)
   end
+
+  def assert_require_through_symlinked_parent_rejected(plugin, home, dir)
+    outside = File.join(dir, 'outside_rb')
+    FileUtils.mkdir_p(outside)
+    File.write(File.join(outside, 'escaped.rb'), "# frozen_string_literal: true\n")
+    File.symlink(outside, File.join(plugin, 'ext_link'))
+    File.write(File.join(plugin, 'skills/shaka/scripts/shaka.rb'), "require_relative '../../../ext_link/escaped'\n")
+    err = assert_raises(ArgumentError) { Shaka::Install::AntigravityPluginVerification.verify!(plugin, home:) }
+    assert_includes err.message, 'escapes plugin root'
+  end
 end
 
 class AntigravityPluginManifestTest < Minitest::Test
@@ -170,10 +180,13 @@ class AntigravityPluginSafetyTest < Minitest::Test
   end
 
   def test_config_enablement_matches_companion_skills
-    with_temp_home do |home|
+    with_temp_home do |home, dir|
       plugin = create_minimal_plugin(home)
       assert_null_config_degrades_both(plugin, home)
+      assert_unreadable_config_degrades(plugin, home)
+      assert_fifo_config_does_not_hang(plugin, home)
       assert_manifest_disabled_and_config_override(plugin, home)
+      assert_require_through_symlinked_parent_rejected(plugin, home, dir)
     end
   end
 
@@ -219,7 +232,14 @@ class AntigravityPluginSafetyTest < Minitest::Test
       assert_equal 'degraded', Shaka::Doctor::CompanionSkills.new(home:).call[:status]
       assert_includes Shaka::Install::AntigravityPlugin.coexistence_note(home:), 'could not be read'
     end
-    assert_fifo_config_does_not_hang(plugin, home)
+  end
+
+  def assert_unreadable_config_degrades(plugin, home)
+    config = File.join(home, '.gemini/config/config.json')
+    File.chmod(0o000, config)
+    assert_equal 'B12', Shaka::Install::Status.new(source: plugin, home:).call['state']
+  ensure
+    File.chmod(0o644, config) if config && File.exist?(config)
   end
 
   def assert_fifo_config_does_not_hang(plugin, home)
@@ -305,15 +325,18 @@ class AntigravityPluginCoexistenceTest < Minitest::Test
     report = status_report(legacy)
     assert_equal 'E1', report['state']
     assert_includes report['next_command'], '--take-over'
-    out, status = Open3.capture2e(plugin_env(@home), RbConfig.ruby, File.join(legacy, 'bin/install'), '--update')
-    refute_predicate status, :success?
-    assert_includes out, '--take-over'
+    %w[--verify --update].each do |flag|
+      out, status = Open3.capture2e(plugin_env(@home), RbConfig.ruby, File.join(legacy, 'bin/install'), flag)
+      refute_predicate status, :success?
+      assert_includes out, '--take-over'
+    end
   end
 
   def move_registered_checkout_under_plugins
     checkout = File.join(@home, '.local/share/shaka/source')
     assert_predicate install_default_checkout('claude')[1], :success?
-    legacy = File.join(@home, '.gemini/config/plugins/legacy')
+    legacy = File.join(@home, '.gemini/config/plugins/shaka')
+    FileUtils.rm_rf(legacy)
     File.rename(checkout, legacy)
     record = File.join(legacy, '.git/shaka-install.json')
     File.write(record, JSON.generate(JSON.parse(File.read(record)).merge('directory' => File.realpath(legacy))))
