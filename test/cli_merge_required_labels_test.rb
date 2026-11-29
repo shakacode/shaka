@@ -103,6 +103,18 @@ class CliQaTransitionsTest < Minitest::Test
     end
   end
 
+  def test_qa_attention_preserves_a_wait_while_a_custom_hold_is_present
+    policy = merge_policy.merge('required_labels' => ['qa-approved'], 'hold_labels' => ['maintainer-hold'])
+    with_merge_repository(policy) do |root, ref, _mutation|
+      qa_github(root)
+      written = File.join(root, 'attention-label')
+      env = qa_env(labels: 'awaiting-resume,maintainer-hold').merge('ATTENTION_LABEL' => written)
+      %w[qa merge].each { |state| assert_attention_held(root, ref, state, env) }
+      refute_path_exists written
+      refute_path_exists "#{written}-deleted"
+    end
+  end
+
   def test_qa_attention_does_not_replace_an_unanswered_decision
     with_gate do |root, ref, _mutation|
       written = File.join(root, 'attention-label')
@@ -141,6 +153,13 @@ class CliQaTransitionsTest < Minitest::Test
   end
 
   private
+
+  def assert_attention_held(root, ref, state, env)
+    _output, error, status = attention(root, ref, state, env)
+
+    refute_predicate status, :success?
+    assert_includes error, 'maintainer-hold'
+  end
 
   def assert_attention(root, ref, written, label, env)
     output, error, status = attention(root, ref, 'merge', env.merge('ATTENTION_LABEL' => written))
@@ -267,5 +286,75 @@ class CliQaPolicyTest < Minitest::Test
 
   def merge_attention(root, ref, env)
     run_command('attention', 'owner/repo', '1', '--state', 'merge', '--root', root, '--ref', ref, root:, env:)
+  end
+end
+
+class CliQaRestHandoffTest < Minitest::Test
+  include CliRequiredLabelsFixture
+
+  REST = <<~GH
+    if ARGV[0, 2] == %w[api graphql] || ARGV[0, 2] == %w[pr checks]
+      warn 'gh: GitHub GraphQL is not available from Claude Code sessions; use the REST API. (HTTP 403)'
+      exit 1
+    elsif ARGV[0, 2] == %w[api repos/owner/repo/pulls/1]
+      rows = ENV.fetch('PR_LABELS').split(',').map { |name| { 'name' => name } }
+      head = { 'sha' => 'a' * 40, 'ref' => 'qa/feature', 'repo' => { 'full_name' => 'fork/repo' } }
+      puts JSON.generate('number' => 1, 'state' => 'open', 'draft' => false, 'head' => head,
+                         'base' => { 'ref' => 'main' }, 'labels' => rows)
+      exit 0
+    elsif ARGV[0] == 'api' && ARGV[1].include?('/check-runs?')
+      puts JSON.generate('total_count' => 0, 'check_runs' => [])
+      exit 0
+    elsif ARGV[0] == 'api' && ARGV[1].include?('/status?')
+      puts JSON.generate('sha' => 'a' * 40, 'total_count' => 0, 'statuses' => [])
+      exit 0
+    elsif ARGV[0, 2] == %w[api repos/owner/repo/branches/main]
+      puts JSON.generate('protected' => false)
+      exit 0
+    end
+  GH
+
+  def test_qa_uses_bounded_rest_permissions_for_distinct_approvers
+    with_rest_handoff do |root, ref, env|
+      result = rest_attention(root, ref, env)
+
+      assert_equal 'merge', result.fetch('state')
+      assert_equal 'rest', result.fetch('readOver')
+    end
+  end
+
+  def test_one_missing_rest_permission_blocks_the_merge_handoff
+    with_rest_handoff do |root, ref, env|
+      result = rest_attention(root, ref, env.merge('QA_PERMISSION_DENIED' => 'qa-writer9'))
+
+      assert_equal 'qa', result.fetch('state')
+      assert_includes result.fetch('requiredLabelsUnavailable'), 'qa-writer9'
+    end
+  end
+
+  private
+
+  def with_rest_handoff
+    labels = (1..9).map { |number| "qa-#{number}" }
+    events = rest_approval_events(labels)
+    with_merge_repository(merge_policy.merge('required_labels' => labels)) do |root, ref, _mutation|
+      qa_github(root, prefix: REST)
+      env = qa_env(*events, labels: labels.join(',')).merge('ATTENTION_LABEL' => File.join(root, 'attention-label'))
+      yield root, ref, env
+    end
+  end
+
+  def rest_approval_events(labels)
+    labels.each_with_index.map do |label, index|
+      event("qa-writer#{index + 1}").merge('label' => { 'name' => label })
+    end
+  end
+
+  def rest_attention(root, ref, env)
+    output, error, status = run_command('attention', 'owner/repo', '1', '--state', 'merge', '--root', root, '--ref',
+                                        ref, root:, env:)
+    assert_predicate status, :success?, error
+
+    JSON.parse(output)
   end
 end

@@ -47,14 +47,14 @@ module CliRequiredLabelsFixture
       end
       puts JSON.generate(rows)
       exit 0
-    elsif ARGV[0] == 'api' && ARGV[1] =~ %r{repos/owner/repo/collaborators/(qa-writer|qa-triage)/permission}
-      if ENV['QA_PERMISSION_DENIED']
+    elsif ARGV[0] == 'api' && ARGV[1] =~ %r{repos/owner/repo/collaborators/(qa-writer\d*|qa-triage)/permission}
+      login = Regexp.last_match(1)
+      if ['1', login].include?(ENV['QA_PERMISSION_DENIED'])
         warn 'gh: cannot read collaborator permissions (HTTP 403)'
         exit 1
       end
-      login = Regexp.last_match(1)
       File.write(ENV['QA_LATE_ACTIVITY'], 'push back') if ENV['QA_LATE_ACTIVITY']
-      puts JSON.generate('user' => { 'login' => login }, 'permission' => login == 'qa-writer' ? 'write' : 'read')
+      puts JSON.generate('user' => { 'login' => login }, 'permission' => login == 'qa-triage' ? 'read' : 'write')
       exit 0
     elsif ARGV[0] == 'api' && ARGV[1] == 'repos/owner/repo/issues/1/labels' && ARGV.include?('POST')
       File.write(ENV.fetch('ATTENTION_LABEL'), $stdin.read)

@@ -957,7 +957,8 @@ phases:
         Adding and removing the label stay with the maintainer. Otherwise, if merge is the only
         remaining action, refresh the WIP Details note for this GitHub merge
         click, run `attention OWNER/REPO NUMBER --state merge --root DIR --ref SHA`.
-        For a `qa` result, follow the QA handoff above. A `merge` result labels the PR `awaiting-merge-approval`.
+        For a `qa` result, finish this turn with the QA handoff above.
+        A `merge` result labels the PR `awaiting-merge-approval` and continues with the following steps.
         Pass the trusted settings flags when they exist. The command refuses while the published local review reports
         open findings or nothing published covers the head; pass `--review-waiver REASON` when review
         was deliberately skipped, which excuses no published finding. Verify the checkpoint contains the current head
@@ -997,7 +998,7 @@ phases:
         the rebased change behaves differently, explain the difference on the PR and hand the new
         head back for approval. Before either request, wait for the rebased head's required hosted
         checks to pass, then refresh the description and any required rendering preview. Run
-        `attention` with `--state merge` so the PR stays in the approval queue while it waits.
+        the Ask handoff above with `attention --state merge` and follow its `qa` or `merge` result.
         Any other new commit ends the approval.
       - Leave repository queue settings and delayed auto-merge unchanged. When the helper submits
         merge, on a queue-disabled base merge immediately while the task is active. On a

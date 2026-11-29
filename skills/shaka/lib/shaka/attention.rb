@@ -24,9 +24,10 @@ module Shaka
     # 403: the caller may apply labels but not create them. 422: another run created it first.
     TOLERATED_CREATE_FAILURES = [403, 422].freeze
 
-    def initialize(github, manage_qa: false, settings_known: true)
+    def initialize(github, manage_qa: false, settings_known: true, hold: nil)
       @github = github
       @settings_known = settings_known
+      @hold = hold
       @managed_labels = manage_qa ? QA_LABELS : LABELS
     end
 
@@ -75,6 +76,8 @@ module Shaka
       raise Error, 'PR base changed while preparing the merge wait; retry.' if base != expected['baseRefName']
       raise Error, 'PR became a draft while preparing the merge wait; mark it ready for review, then retry.' unless
         pull['isDraft'] == false
+
+      @hold&.verify!(pull)
     end
 
     def path(label = nil) = ["repos/#{@github.repository}/issues/#{@github.number}/labels", label].compact.join('/')

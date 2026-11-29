@@ -629,7 +629,7 @@ begin
              settings_known = options.key?(:ref)
              if attention_handoff
                review = merge_wait.merge(waiver: options[:review_waiver])
-               Shaka::MergeHandoff.new(github, seam_required_checks:, review:, required_labels:)
+               Shaka::MergeHandoff.new(github, seam_required_checks:, review:, required_labels:, hold:)
                                   .call(qa_only: state == 'qa', head: options[:head], settings_known:)
              else
                # Leaving the merge wait means the PR changes; a checkpoint for an older head must not look ready.

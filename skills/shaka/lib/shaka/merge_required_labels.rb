@@ -80,7 +80,7 @@ module Shaka
 
     def writer_approvals(present, latest, pushed_at)
       actors = present.to_h { |label| [label, approver(latest[label.downcase], pushed_at)] }.compact
-      permissions = PublicComments::Writers.new(@github).permissions(actors.values)
+      permissions = PublicComments::Writers.new(@github).permissions(actors.values, rest_only: true)
       actors.filter_map do |label, actor|
         permission = permissions[actor]
         raise Error, "GitHub did not provide collaborator permission for #{actor}." if permission == 'unavailable'

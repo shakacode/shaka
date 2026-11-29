@@ -238,6 +238,14 @@ end
 class QaHandoffPrecedenceTest < Minitest::Test
   include HandoffHarness
 
+  def test_an_active_hold_takes_precedence_over_qa
+    result = handoff(labels: %w[awaiting-qa hold], required_labels: ['qa-approved'])
+
+    assert_includes result.fetch('status'), 'held by hold'
+    refute result.key?('requiredLabelsPending')
+    assert_empty result.fetch('owed')
+  end
+
   def test_a_pending_decision_takes_precedence_over_qa
     result = handoff(labels: ['awaiting-answer'], required_labels: ['qa-approved'])
 

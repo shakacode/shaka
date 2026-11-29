@@ -22,7 +22,7 @@ module Shaka
     end
 
     def qa_evidence(snapshot)
-      return {} if @labels.any? { |label| label.casecmp?(Attention::LABELS['answer']) }
+      return {} if held_label || @labels.any? { |label| label.casecmp?(Attention::LABELS['answer']) }
 
       @required_labels&.handoff(snapshot) || {}
     end
@@ -61,7 +61,7 @@ module Shaka
     end
 
     def report_stale_qa_wait
-      return unless qa_requested? && @qa_pending.empty?
+      return unless qa_requested? && @qa_pending.empty? && !held_label
 
       @owed << 'Required approvals are satisfied. Clear awaiting-qa and continue the normal Ask or Auto handoff.'
     end
@@ -73,8 +73,10 @@ module Shaka
       owe(@labels.join('+'), "Remove #{list}; #{@woken_by} wakes the agent, not a person.")
     end
 
+    def held_label = (@hold || MergeHold.new).label(@names)
+
     def hold_fact
-      label = (@hold || MergeHold.new).label(@names)
+      label = held_label
       note("held by #{label}", "#{label} holds this PR; `merge` refuses it until a person removes the label.") if label
     end
   end
