@@ -6,6 +6,7 @@ each coding agent you use. Each project keeps its own settings.
 
 | Coding agent | Start a task | Where to use it |
 | --- | --- | --- |
+| Antigravity | `/shaka` | Desktop app, IDE, or `agy` CLI; see [Antigravity setup](#antigravity) |
 | Codex | `$shaka` | Desktop app or CLI |
 | Claude Code | `/shaka` | Desktop app or CLI; on the web, see [cloud sessions](cloud-sessions.md#claude-code-on-the-web) |
 | Cursor | `/shaka` | Start a new Agent chat after installation |
@@ -29,6 +30,37 @@ Help me name this machine "laptop" in Shaka
 
 Ask the agent to set `SHAKA_MACHINE_ALIAS` for your coding tool and check it with
 Shaka's doctor. The name also appears in [PR timings](reference/timings.md).
+
+## Antigravity
+
+Ask Antigravity to install Shaka, then start a new chat or `agy` CLI session:
+
+```text
+Install Shaka from https://github.com/shakacode/shaka for Antigravity
+```
+
+The installer links Shaka into `~/.agents/skills` (shared with Codex without
+duplicate links) and adds a `SessionStart` update-check reminder in
+`~/.gemini/config/hooks.json`, leaving your other hook groups intact. Pass
+`--no-session-hook` to omit or remove that reminder.
+
+Antigravity's default terminal sandbox (`proceed-in-sandbox`) blocks paths outside
+the workspace, which can stop version-manager Rubies under `$HOME` (`mise` or
+`rbenv`), the installed helper under `~/.local/share/shaka/source`,
+`~/.config/gh/config.yml`, and `~/.gitconfig` with `Operation not permitted`. On
+macOS, blocking a version-manager Ruby can make `ruby` fall back to system Ruby
+2.6. Approve those helper, `git`, and `gh` commands to run outside the sandbox
+when prompted, or allow those paths in Antigravity's sandbox settings. When
+approving helper commands for future chats, invoke the helper by its literal
+absolute path instead of a shell variable such as `"$H"`, because variable
+expansions disable Antigravity's prefix-based **Always Allow** matching.
+
+Shaka installs as a skill through `bin/install` rather than an Antigravity
+`plugin.json` bundle so it keeps its dedicated checkout, pinned Ruby record, and
+verification checks. Shaka has no Antigravity launcher or Antigravity
+local-review adapter. Token usage is read from Antigravity transcripts; local
+review uses a configured reviewer such as Claude or Codex, or a fresh chat
+fallback when none is available.
 
 ## GitHub Copilot
 
@@ -102,6 +134,7 @@ than you want, approve only this run. Organization policy still applies.
 
 | Coding tool | Remember an approval |
 | --- | --- |
+| Antigravity | Choose **Always Allow** only for narrow commands with literal paths and subcommands. Avoid shell variables (`$VAR`) or command substitutions (`$(...)`) in approved commands, since they force exact-string matching instead of prefix matching. |
 | Codex | In the CLI, accept a narrow command rule when Codex offers one. A matching command can run outside the sandbox without prompting, including in other projects or with extra arguments. See [Codex command rules](https://learn.chatgpt.com/docs/agent-configuration/rules). |
 | Claude Code | In the CLI, choose **Yes, and don't ask again** when the offered pattern is appropriate. Claude Code saves a project-local rule; a prefix or wildcard can match other arguments. See [Claude Code settings](https://code.claude.com/docs/en/settings). |
 | Cursor | In **Settings → Agents → Approvals & Execution**, add a narrow entry to the terminal allowlist if editable. Entries match prefixes and can cover extra arguments. If the editor is read-only, see [which file or team policy controls it](https://cursor.com/docs/reference/permissions). |

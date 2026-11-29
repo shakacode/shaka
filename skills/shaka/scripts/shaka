@@ -41,7 +41,7 @@ if [ -z "$ruby" ] && [ -f "$package/.git/shaka-install.json" ]; then
       rest=${rest#*\'}
     done
     printf "%s %s\n" "Shaka's installation Ruby is unavailable. Found: ${ruby:-no Ruby}, recorded in $package/.git/shaka-ruby." \
-      "Run the installer with Ruby 3.4 or newer; it keeps the registered skills. Next: '$command$rest'" >&2
+      "If a terminal sandbox blocks Rubies under \$HOME, retry outside the sandbox or allow the Ruby path. Otherwise reinstall with Ruby 3.4 or newer; it keeps the registered skills. Next: '$command$rest'" >&2
     exit 1
   fi
 fi
@@ -53,7 +53,7 @@ if [ -z "$ruby" ] && [ -f "$package/.shaka-install.json" ]; then
   fi
   if [ ! -x "$ruby" ]; then
     echo "Shaka cannot run the Ruby it was installed with (${ruby:-no record found})." \
-      "Rerun bin/install with Ruby 3.4, or set SHAKA_RUBY to a Ruby 3.4 interpreter." >&2
+      "Rerun bin/install with Ruby 3.4, set SHAKA_RUBY to a Ruby 3.4 interpreter, or run outside a terminal sandbox that blocks that Ruby." >&2
     exit 1
   fi
 fi

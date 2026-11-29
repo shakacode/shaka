@@ -5,6 +5,7 @@ require 'time'
 require_relative 'configuration/layout'
 require_relative 'install/locations'
 require_relative 'update_check/cache'
+require_relative 'update_check/notice'
 require_relative 'startup_notice/marks'
 
 module Shaka
@@ -31,13 +32,17 @@ module Shaka
       output.puts("shaka: notice skipped: #{e.message}")
     end
 
-    # Claude Code adds a SessionStart hook's plain-text output to the new chat, but not a JSON answer.
-    # Only the saved answer is read, so a new chat never waits on the network.
-    def self.session_start(output: $stdout, home: nil, root: ROOT, now: Time.now)
+    # Claude Code adds a SessionStart hook's plain-text output to the new chat; Antigravity reads
+    # JSON injectSteps (or {} when nothing needs attention). Only the saved answer is read, so a
+    # new chat never waits on the network.
+    def self.session_start(output: $stdout, home: nil, root: ROOT, now: Time.now, format: :auto)
+      selected = format == :auto ? UpdateCheck::Notice.detect_session_start_format : format
       line = new(home: home || Dir.home, root:, now:).saved_update
-      output.puts("Shaka update check: #{line}") if line
+      rendered = UpdateCheck::Notice.format_session_start(line, selected)
+      output.puts(rendered) if rendered
       0
     rescue StandardError
+      output.puts('{}') if selected == :antigravity
       0
     end
 
@@ -85,7 +90,7 @@ module Shaka
     end
 
     def host_links
-      Install::Locations::HOSTS.values.filter_map do |directory|
+      Install::Locations::HOSTS.values.uniq.filter_map do |directory|
         link = File.join(@home, directory, 'shaka')
         [link, File.realpath(link)] if File.symlink?(link) && File.exist?(link)
       end

@@ -19,7 +19,7 @@ module Shaka
         discover
       end
 
-      def host_directories = Official::HOSTS.values.map { |directory| File.join(@home, directory) }
+      def host_directories = Official::HOSTS.values.uniq.map { |directory| File.join(@home, directory) }
       def default_directory = SettingsLocation.default_directory(@home)
       def old_directory = File.join(@home, Locations::SETTINGS, 'shaka')
       def trial_directory = File.join(@home, '.local/share/shaka/pr-trials')
