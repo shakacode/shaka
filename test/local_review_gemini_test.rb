@@ -274,6 +274,7 @@ class LocalReviewGeminiTest < Minitest::Test
     assert_equal 'google/gemini', result.fetch('reviewer')
     assert_equal 'gemini-4-neon-medium', result.fetch('model')
     assert_equal 'gemini-4-neon', result.fetch('requested_model')
+    assert_equal 600, result.fetch('timeout_seconds')
     assert_includes result.fetch('coverage'), 'export of the reviewed commit'
     assert_priced_neon(result)
     assert_gemini_isolation(JSON.parse(File.read(trace)), repo)

@@ -264,6 +264,15 @@ command plus `--file` of its stop-hook jsonl. Pass its report to
 `shaka review check --head "$HEAD" --reviewer xai/grok --report PATH`; the result is `reported`,
 not a claim that the Grok CLI launched. Parent-agent Cursor records exclude subagents.
 
+Gemini (Antigravity CLI 1.5.20):
+
+```bash
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer google/gemini \
+  --criteria-ref "$TRUSTED" --ledger "$LEDGER"
+```
+
+The helper runs `agy --input-format text --output-format json --sandbox --disable-slash-commands --settings JSON` from its neutral directory, adding `--model MODEL` and `--effort LEVEL` when set, denying command, write, MCP, web, and browser permissions while allowing read-only file lookup on the temporary commit export.
+
 The Codex flags were exercised on local reviews rather than read off `--help`; the model and effort flags were confirmed in Codex session logs. The
 Claude and Grok flags come from each CLI's `--help`. The helper's neutral directory prevents
 the reviewer host from loading candidate `AGENTS.md` and similar instructions; the candidate

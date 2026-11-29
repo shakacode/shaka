@@ -6,8 +6,7 @@ module Shaka
   # Antigravity CLI `agy --output-format json` writes one result object instead of a JSONL transcript.
   module AntigravityPrintResult
     PRINT_COUNTERS = { 'input_tokens' => 'input_tokens', 'cached_input_tokens' => 'cache_read_tokens',
-                       'output_tokens' => 'output_tokens', 'reasoning_output_tokens' => 'thinking_tokens',
-                       'total_tokens' => 'total_tokens' }.freeze
+                       'output_tokens' => 'output_tokens', 'reasoning_output_tokens' => 'thinking_tokens' }.freeze
 
     private
 

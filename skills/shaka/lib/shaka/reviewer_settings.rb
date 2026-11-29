@@ -23,6 +23,7 @@ module Shaka
       )
     }.freeze
 
+    GEMINI_EFFORTS = %w[low medium high xhigh max].freeze
     PRICED = { 'openai/codex' => ['openai', false], 'anthropic/claude' => ['anthropic', true],
                'google/gemini' => ['google', true] }.freeze
 
@@ -30,9 +31,14 @@ module Shaka
       return LISTED[identity] unless PRICED.key?(identity)
 
       provider, closed_effort = PRICED.fetch(identity)
-      efforts = RepositoryConfig::PostImplementationSchema::EFFORTS.fetch(identity)
+      efforts = efforts_for(identity)
       Entry.new(models: models_for(provider, efforts), efforts:, closed_effort:)
     end
+
+    def self.efforts_for(identity)
+      identity == 'google/gemini' ? GEMINI_EFFORTS : RepositoryConfig::PostImplementationSchema::EFFORTS.fetch(identity)
+    end
+    private_class_method :efforts_for
 
     def self.models_for(provider, efforts)
       names = RateCard.installed.model_names(provider)

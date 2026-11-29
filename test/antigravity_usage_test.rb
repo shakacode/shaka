@@ -408,7 +408,7 @@ class AntigravityPrintUsageTest < Minitest::Test
     assert_metric output, 'Configured model', 'gemini-4-argon-high'
     assert_metric output, 'Effort', 'high'
     assert_metric output, 'Reasoning output', 10
-    assert_metric output, 'Native total', 340
+    assert_metric output, 'Native total', 'UNKNOWN'
     assert_metric output, 'USD estimate', '$0.001008'
   end
 end

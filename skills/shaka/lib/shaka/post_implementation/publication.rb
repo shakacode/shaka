@@ -2,7 +2,6 @@
 
 require_relative '../post_implementation_report'
 require_relative '../publication/text'
-require_relative '../usage/antigravity_usage'
 require_relative '../usage/codex_usage'
 require_relative '../usage/claude_usage'
 require_relative 'evidence'
@@ -146,11 +145,11 @@ module Shaka
     end
 
     def native_usage
-      reader = { 'openai/codex' => CodexUsage, 'anthropic/claude' => ClaudeUsage,
-                 'google/gemini' => AntigravityUsage }[@result['reviewer']]
-      return [] unless reader && @result['usage']
+      return [] unless @result['usage']
 
-      reader.new([@result['usage']], [], all_turns: true).responses.values.map { it.slice('configuration', 'usage') }
+      reader = @result['reviewer'] == 'openai/codex' ? CodexUsage : ClaudeUsage
+      source = reader.new([@result['usage']], [], all_turns: true)
+      source.responses.values.map { |entry| entry.slice('configuration', 'usage') }
     end
   end
 end
