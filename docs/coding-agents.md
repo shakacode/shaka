@@ -75,8 +75,8 @@ The Antigravity desktop app and the `agy` CLI differ in what Shaka can use:
 - **`agy` CLI:** Runs interactive terminal sessions or non-interactive print
   mode (`agy -p`). Shaka uses print mode for its `google` / `gemini` local
   reviewer adapter when configured in [reviewer settings](settings.md#reviewlocal_review_agents);
-  terminal sessions do not supply desktop conversation locators or the desktop
-  `browser` subagent.
+  interactive `agy` sessions have not been verified end to end for desktop
+  conversation locators or the built-in `browser` subagent.
 
 Shaka reads Antigravity token usage from session transcripts and `agy` review
 output; see [usage and cost](reference/usage-and-cost.md) for pricing and
