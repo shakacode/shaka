@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../install/locations'
+
 module Shaka
   class Doctor
     # Antigravity global skill folders and enabled plugins under ~/.gemini/config/plugins.
@@ -20,13 +22,20 @@ module Shaka
 
       def antigravity_plugin_folders
         plugins_root = File.join(@home, ANTIGRAVITY_PLUGINS)
-        return [] unless File.exist?(plugins_root) || File.symlink?(plugins_root)
+        return [] unless path_present?(plugins_root)
 
         config = antigravity_plugins_config
         entries(plugins_root).filter_map { |path| antigravity_plugin_skills(path, config) }
       rescue JSON::ParserError, SystemCallError, TypeError, NoMethodError => e
         @unread << "Antigravity plugin skills not read: #{first_line(e.message)}"
         []
+      end
+
+      def path_present?(path)
+        File.lstat(path)
+        true
+      rescue Errno::ENOENT, Errno::ENOTDIR
+        false
       end
 
       def antigravity_plugins_config
@@ -63,10 +72,8 @@ module Shaka
 
         manifest_path = File.join(plugin_dir, 'plugin.json')
         manifest = object(read_json(manifest_path, reject_dangling: true), shown(manifest_path))
-        return override unless override.nil?
-        return !boolean(manifest['disabled'], 'disabled') if manifest.key?('disabled')
-
-        true
+        disabled = manifest.key?('disabled') ? boolean(manifest['disabled'], 'disabled') : false
+        override.nil? ? !disabled : override
       end
 
       def antigravity_config_enabled(name, config)

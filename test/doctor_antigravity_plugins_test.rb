@@ -154,7 +154,7 @@ class DoctorAntigravityPluginsFaultsTest < Minitest::Test
   def test_invalid_antigravity_plugin_flags_still_check_other_plugins
     skill('.agents/skills/review')
     antigravity_plugin('bad-config', skills: %w[other])
-    antigravity_plugin('bad-manifest', skills: %w[other], disabled: 'yes')
+    antigravity_plugin('bad-manifest', skills: %w[other], disabled: 'yes', enabled: true)
     antigravity_plugin('good', skills: %w[review])
     update('.gemini/config/config.json', 'plugins') { |all| all.merge('bad-config' => { 'enabled' => 'yes' }) }
     text = report
@@ -164,12 +164,20 @@ class DoctorAntigravityPluginsFaultsTest < Minitest::Test
   end
 
   def test_unreadable_antigravity_config_is_reported_not_healthy
-    skill('.agents/skills/review')
     antigravity_plugin('pack', skills: %w[review])
     write('.gemini/config/config.json', JSON.generate('plugins' => {}))
     @locked = File.join(@home, '.gemini/config/config.json')
     File.chmod(0o000, @locked)
     skip 'this account reads unreadable files' if File.readable?(@locked)
+
+    assert_includes report, '[DEGRADED] Companion skills — Antigravity plugin skills not read: Permission denied'
+  end
+
+  def test_unreadable_antigravity_config_dir_is_reported_not_healthy
+    antigravity_plugin('pack', skills: %w[review])
+    @locked = File.join(@home, '.gemini/config')
+    File.chmod(0o000, @locked)
+    skip 'this account reads unreadable folders' if File.readable?(@locked)
 
     assert_includes report, '[DEGRADED] Companion skills — Antigravity plugin skills not read: Permission denied'
   end
