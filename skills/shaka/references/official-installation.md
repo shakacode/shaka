@@ -140,21 +140,21 @@ absolute path to Ruby 3.4 or later.
 - **First installation:** run
   `DIR/bin/install --release VERSION --directory DIR --agent HOST` (or pass
   `--skills-dir SKILLS_DIR` for a custom skills directory).
-- **Switching from an existing installation:** follow
-  [Before take-over](#before-take-over) and prepare a fresh `DIR` above (do not
-  reuse an earlier preview checkout). When switching inside a project that uses
-  Shaka (including any switch prompt, repository cutover, or settings
-  migration), first confirm the applicable team or individual check under
-  [Project settings check criteria](migration.md#project-settings-check-criteria)
-  passes using `DIR`'s target helper. Then run
-  `bin/install --take-over --directory DIR --release VERSION` (add
-  `--skills-dir SKILLS_DIR` when replacing a custom-only install, and
-  `--repository URL` when the destination origin differs from the previous
-  installation's recorded URL). Prefer the currently registered installer's
-  `bin/install` when that checkout accepts `--release`; otherwise (typical pilot
-  cutover) run `DIR/bin/install` from that fresh checkout. Inside a project that
-  uses Shaka, re-run that applicable team or individual check with the newly
-  active installation before resuming any held work.
+- **Switching from an existing installation:**
+  1. Follow [Before take-over](#before-take-over) and prepare a fresh `DIR` above
+     (do not reuse an earlier preview checkout).
+  2. Inside a project that uses Shaka (including any switch prompt, repository
+     cutover, or settings migration), confirm `DIR`'s target helper passes the
+     applicable check under
+     [Project settings check criteria](migration.md#project-settings-check-criteria).
+  3. Run `bin/install --take-over --directory DIR --release VERSION` (add
+     `--skills-dir SKILLS_DIR` when replacing a custom-only install, and
+     `--repository URL` when the destination origin differs from the previous
+     installation's recorded URL). Prefer the currently registered installer's
+     `bin/install` when its `--help` lists `--release`; otherwise (typical pilot
+     cutover) run `DIR/bin/install` from that fresh checkout.
+  4. Inside a project that uses Shaka, confirm the newly active installation
+     passes that same check before resuming any held work.
 
 The installer selects `refs/tags/vVERSION`, checks the declared version, and records
 its commit in a detached checkout. `--branch` and `--release` are mutually exclusive.

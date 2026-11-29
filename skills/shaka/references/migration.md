@@ -23,8 +23,9 @@ active installation, use its installed `shaka` helper directly), then run:
   with a selected settings preview can report `preview/local`, which does not
   satisfy a cutover or switch).
 - **Individual settings:** `seam private check --root PROJECT --ref DEFAULT_SHA`
-  in the local working copy holding those settings (`private/local`), treating a
-  passing check as local validation for that setup.
+  in the local working copy holding those settings, requiring
+  `validation.mode: private/local` with no `warnings` key in the JSON output
+  unless the maintainer explicitly accepts a reported warning.
 
 ## Migrate an older contract
 
@@ -137,18 +138,17 @@ Standard `steps_besides_merging` rows (used once per settings PR):
     the merged default-branch SHA (`MERGED_SHA`).
 
 Merge the PR only after the target settings, tracked wrappers, affected local
-checks, and any required pause above complete. After merge, run that `after merge`
-recovery check for `NEW_DEFAULT_SHA`: for team settings, run `seam check` in a
-clean checkout with no selected preview; for individual-only setups, run
-`seam private check` in the local working copy holding those settings so
-untracked local settings remain intact. During a release cutover, switch the
-active installation only after that check passes by preparing a fresh official
-checkout through
+checks, and any required pause above complete. After merge, during a release
+cutover, confirm the target helper passes the applicable check under
+[Project settings check criteria](#project-settings-check-criteria) for
+`NEW_DEFAULT_SHA`; only after that check passes, switch the active installation
+by preparing a fresh official checkout through
 [Install a published release](official-installation.md#install-a-published-release)
-(remove any temporary preview checkout once no longer needed).
-After any installation switch (or after merge when no switch applies), confirm
-the active installation passes that same recovery check for `NEW_DEFAULT_SHA`;
-only then resume any held work once affected installations are ready.
+(remove any temporary preview checkout once no longer needed). After any
+installation switch (or after merge when no switch applies), complete the
+`after merge` recovery row check with the newly active (or updated) helper for
+`NEW_DEFAULT_SHA`; only then resume any held work once affected installations
+are ready.
 
 Keep `version: 1` for configurations supported by Shaka 1.x. Apply the
 [published compatibility policy](https://github.com/shakacode/shaka/blob/main/docs/migration.md#what-stays-compatible-in-1x)

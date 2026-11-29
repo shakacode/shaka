@@ -80,7 +80,7 @@ Your agent prepares the checkout, records its commit, and runs the check that
 matches the settings in use:
 
 - Team settings: checks the project's committed settings at its default-branch
-  commit in a clean checkout and confirms they pass without warnings before a
+  commit in a clean checkout and reports any warnings for your decision before a
   switch.
 - Individual settings: checks your local copy of the settings and reports any
   setting or wrapper that needs attention.
@@ -105,6 +105,8 @@ Review the settings PR and its checks. Ask your agent whether any installation
 still in use would reject the merged contract (renamed keys, dropped
 command-path mappings, or other validation failures). When the answer is yes or
 unknown, ask it to finish running affected tasks and hold new ones before
-merging, then switch with the tested-release switch prompt under
-[keep a tested release](manual-installation.md#keep-a-tested-release) once the
-merged commit passes.
+merging, then update affected installations once the merged commit passes (for
+official releases, switch with the tested-release switch prompt under
+[keep a tested release](manual-installation.md#keep-a-tested-release); for
+forks, update from your fork via
+[keep your fork current](fork-and-hack.md#keep-your-fork-current)).
