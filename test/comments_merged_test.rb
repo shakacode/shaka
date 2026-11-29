@@ -52,6 +52,19 @@ class CommentsMergedTest < Minitest::Test
     assert_equal 6, @calls.length
   end
 
+  def test_merged_read_pins_the_head_before_fetching_comments
+    github = merged_client(latest: snapshot_response(state: 'MERGED', head: 'c' * 40))
+    cached_snapshot = {}
+    github.define_singleton_method(:snapshot) { cached_snapshot.replace(super()) }
+    github.define_singleton_method(:api_list) do |path|
+      cached_snapshot['headRefOid'] = 'c' * 40
+      super(path)
+    end
+
+    assert_raises(Shaka::Error) { comments_reader(github).call(expected_head: HEAD, merged: true) }
+    assert_equal 6, @calls.length
+  end
+
   def test_merged_read_refuses_a_different_state_on_readback
     github = merged_client(latest: snapshot_response)
 

@@ -53,7 +53,7 @@ module Shaka
         raise Error, 'Expected a full PR head.' unless expected.is_a?(String) && expected.match?(/\A[0-9a-f]{40}\z/)
 
         pull = snapshot_in_state(state)
-        return pull if expected == pull['headRefOid']
+        return { 'state' => state, 'headRefOid' => expected.dup } if expected == pull['headRefOid']
 
         raise Error, 'Pull request head no longer matches the expected head.'
       end
