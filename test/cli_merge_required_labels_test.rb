@@ -302,21 +302,47 @@ class CliTaskQaActivationTest < Minitest::Test
   include CliRequiredLabelsFixture
 
   def test_team_approval_names_leave_unflagged_tasks_on_the_ask_path
-    assert_task_without_qa_merges(task_author: nil)
+    assert_task_without_qa_merges
   end
 
   def test_a_triage_comment_does_not_set_the_task_requirement
-    assert_task_without_qa_merges(task_author: 'qa-triage')
+    comment = { 'body' => "<!-- shaka:reply:qa-required -->\nRequire QA.", 'user' => { 'login' => 'qa-triage' } }
+    assert_task_without_qa_merges(comments: [comment])
   end
 
-  def test_unavailable_task_writer_evidence_does_not_disable_qa
+  def test_an_unavailable_description_does_not_disable_qa
     with_gate do |root, ref, mutation|
-      env = qa_env(labels: '').merge('QA_TASK_PERMISSION_DENIED' => '1')
+      env = qa_env(labels: '').merge('QA_BODY_DENIED' => '1')
       _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
 
       refute_predicate status, :success?
-      assert_includes error, 'could not verify who recorded this task'
+      assert_includes error, 'gh api repos/owner/repo/pulls/1 failed'
       refute_path_exists mutation
+    end
+  end
+
+  def test_a_malformed_qa_record_cannot_disable_the_gate
+    with_gate do |root, ref, mutation|
+      env = qa_env(labels: '')
+      env['PR_BODY'] = env.fetch('PR_BODY').sub("<!-- shaka:begin -->\n", '')
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+      refute_predicate status, :success?
+      assert_includes error, 'Repair the managed PR description'
+      refute_path_exists mutation
+    end
+  end
+
+  def test_recorded_qa_survives_the_description_authors_role_change
+    with_gate do |root, ref, mutation|
+      %w[COLLABORATOR NONE].each do |association|
+        env = qa_env(labels: '').merge('PR_AUTHOR_ASSOCIATION' => association)
+        _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+        refute_predicate status, :success?
+        assert_includes error, 'qa-approved'
+        refute_path_exists mutation
+      end
     end
   end
 
@@ -333,12 +359,51 @@ class CliTaskQaActivationTest < Minitest::Test
 
   private
 
-  def assert_task_without_qa_merges(task_author:)
+  def assert_task_without_qa_merges(comments: [])
     with_gate do |root, ref, mutation|
-      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(labels: '', task_author:))
+      env = qa_env(labels: '', required: false).merge('PR_COMMENTS' => JSON.generate(comments))
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
 
       assert_predicate status, :success?, error
       assert_path_exists mutation
+    end
+  end
+end
+
+class CliQaCleanupTest < Minitest::Test
+  include CliRequiredLabelsFixture
+
+  def test_ref_free_cleanup_clears_a_recorded_qa_wait
+    with_gate do |root, _ref, _mutation|
+      cleanup(root, qa_env(labels: 'awaiting-qa'), removed: 'awaiting-qa')
+    end
+  end
+
+  def test_ref_free_cleanup_preserves_a_team_hold_with_the_same_name
+    with_merge_repository(merge_policy.merge('hold_labels' => ['awaiting-qa'])) do |root, _ref, _mutation|
+      qa_github(root)
+      cleanup(root, qa_env(labels: 'awaiting-qa'), removed: nil)
+    end
+  end
+
+  def test_ref_free_cleanup_preserves_a_legacy_label_without_a_qa_record
+    with_gate do |root, _ref, _mutation|
+      cleanup(root, qa_env(labels: 'awaiting-qa', required: false), removed: nil)
+    end
+  end
+
+  private
+
+  def cleanup(root, env, removed:)
+    written = File.join(root, 'attention-label')
+    env = env.merge('ATTENTION_LABEL' => written)
+    _, error, status = run_command('attention', 'owner/repo', '1', '--state', 'none', '--root', root, root:, env:)
+
+    assert_predicate status, :success?, error
+    if removed
+      assert_equal removed, File.read("#{written}-deleted")
+    else
+      refute_path_exists "#{written}-deleted"
     end
   end
 end
@@ -381,7 +446,7 @@ class CliQaRestHandoffTest < Minitest::Test
       rows = ENV.fetch('PR_LABELS').split(',').map { |name| { 'name' => name } }
       head = { 'sha' => 'a' * 40, 'ref' => 'qa/feature', 'repo' => { 'full_name' => 'fork/repo' } }
       puts JSON.generate('number' => 1, 'state' => 'open', 'draft' => false, 'head' => head,
-                         'base' => { 'ref' => 'main' }, 'labels' => rows)
+                         'base' => { 'ref' => 'main' }, 'labels' => rows, 'body' => ENV['PR_BODY'])
       exit 0
     elsif ARGV[0] == 'api' && ARGV[1].include?('/check-runs?')
       puts JSON.generate('total_count' => 0, 'check_runs' => [])

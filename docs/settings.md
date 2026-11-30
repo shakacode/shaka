@@ -315,7 +315,7 @@ merge:
 ```
 
 Add `qa-required` to the linked issue in GitHub, Linear, Jira, or Shortcut, or include “Require QA on
-this pull request” in the initial task prompt. Shaka records that task decision on the PR so the
+this pull request” in the initial task prompt. Shaka records that task decision in the PR description so the
 requirement survives a resume. Tasks without a QA request follow the usual merge path.
 
 Shaka labels a PR waiting for approval `awaiting-qa` and names the pending labels. A collaborator

@@ -166,6 +166,14 @@ def required_task_labels(github, root, ref, hold: nil)
   Shaka::MergeRequiredLabels.new(github, labels)
 end
 
+def task_qa_attention?(github, root, ref)
+  if ref
+    seam, _source, kind = Shaka::Configuration.resolve_source(root:, ref:, candidate_commands: false)
+    hold = merge_hold(seam, kind)
+  end
+  Shaka::TaskQa.manages_attention?(github, hold:)
+end
+
 # Reads effective limits through the opening check's guarded Git; unavailable settings are reported.
 def description_prose_limits(root, ref)
   return [Shaka::ProseLimits.new, {}] unless ref
@@ -528,10 +536,6 @@ begin
     raise Shaka::Error, 'merge requires --squash-message with the commit title and body.'
   end
 
-  if %w[merge attention handoff].include?(command)
-    required_labels = required_task_labels(github, options[:root] || Dir.pwd, options[:ref], hold:)
-  end
-
   checkpoint = { enabled: !seam&.sha || seam.review.dig('post_implementation', 'enabled') != false }
   merge_wait = { required: (seam.review['required'] if seam&.sha), root: options[:root] || Dir.pwd }
   # Private trial settings carry no trusted commit, so they cannot relax a walkthrough gate either.
@@ -540,6 +544,10 @@ begin
     head = options.fetch(:head)
     Shaka::PostImplementationEvidence.new(github, **checkpoint).call(head)
   end
+  if %w[merge handoff].include?(command) || attention_handoff
+    required_labels = required_task_labels(github, options[:root] || Dir.pwd, options[:ref], hold:)
+  end
+
   result = case command
            when 'pr' then Shaka::Status.new(github, seam_required_checks:, rest_fallback: true, base_checks: true).call
            when 'comments'
@@ -563,8 +571,7 @@ begin
                workflow_version = Shaka::WorkflowVersion.current(git: vetted_git(candidate_root))
 
                github = publication_github(repository, number, gh, neutral)
-               manage_qa = description_content.key?('decisions') &&
-                           !required_task_labels(github, candidate_root, options[:ref]).nil?
+               manage_qa = -> { task_qa_attention?(github, candidate_root, options[:ref]) }
                described = lookup_note = usage_records = carried = kept = timeline = head = recommendation = nil
                published = github.description(prose:, deferred: true, writer:, supplied: -> { described }) do |pull|
                  described, lookup_note, timeline = description_input(description_content, github, pull, options)
@@ -635,7 +642,8 @@ begin
                                   .call(qa_only: state == 'qa', head: options[:head])
              else
                # Leaving the merge wait means the PR changes; a checkpoint for an older head must not look ready.
-               attention = Shaka::Attention.new(github, manage_qa: !required_labels.nil?)
+               manage_qa = -> { Shaka::TaskQa.manages_attention?(github, hold:) }
+               attention = Shaka::Attention.new(github, manage_qa:)
                labels = attention.call(state:)
                labels.merge('stale_checkpoint' => Shaka::PostImplementationStale.new(github).call)
              end

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'usage_archive'
+require_relative '../task_qa'
 require_relative '../prose_limits'
 require_relative '../publication/deferred_rendering'
 require_relative '../publication/rendered_prose'
@@ -27,24 +28,26 @@ module Shaka
       archive = UsageArchive.new(self)
       readable = archive_pull(current, archive)
       rendered = publishable(block_given? ? yield(readable) : body)
-      prose = measured(prose, supplied)
-      plan = description_plan(archive, current, rendered, writer&.call)
+      content = supplied&.call
+      prose = prose.with_supplied(content) if content.is_a?(Hash)
+      plan = description_plan(archive, current, rendered, writer&.call, supplied: content)
       merged, checked = publish_archive(plan, current, prose, deferred)
+      write_description(current, merged, prose, checked:)
+    end
+
+    private
+
+    def write_description(current, merged, prose, checked:)
       return confirmed(api(pull_path, method: 'PATCH', fields: { body: merged }), merged) if checked
 
       checked_description(current, merged, prose)
     end
 
-    private
-
-    def measured(prose, supplied)
-      content = supplied&.call
-      content.is_a?(Hash) ? prose.with_supplied(content) : prose
-    end
-
-    def description_plan(archive, current, rendered, writer)
+    def description_plan(archive, current, rendered, writer, supplied:)
       base = MergeWarningRegion.answered_by_merge(current['body'].to_s, @repository, current)
-      archive.prepare(merge(base, rendered), writer:)
+      merged = merge(base, rendered)
+      merged = TaskQa.record(merged) if supplied.is_a?(Hash) && TaskQa.requested?(supplied)
+      archive.prepare(merged, writer:)
     end
 
     # Returns the body to write and whether GitHub's renderer checked it.

@@ -26,14 +26,14 @@ module Shaka
     def initialize(github, manage_qa: false, hold: nil)
       @github = github
       @hold = hold
-      @managed_labels = manage_qa ? QA_LABELS : LABELS
+      @manage_qa = manage_qa.respond_to?(:call) ? manage_qa : -> { manage_qa }
     end
 
     def call(state:, refuse_merge: false, expected: nil, &)
       raise Error, "State must be one of: #{STATES.join(', ')}." unless STATES.include?(state)
-      raise Error, 'The QA state needs required approval labels.' if state == 'qa' && !@managed_labels.key?(state)
+      raise Error, 'The QA state needs required approval labels.' if state == 'qa' && !@manage_qa.call
 
-      wanted = @managed_labels[state]
+      wanted = QA_LABELS[state]
       verify_open!(nil) if wanted && !expected
 
       keep_only(wanted, refuse_merge:, expected:, &)
@@ -133,6 +133,8 @@ module Shaka
       labels.map { |label| label['name'] }
     end
 
-    def attention?(name) = @managed_labels.value?(name.downcase)
+    def attention?(name)
+      LABELS.value?(name.downcase) || (name.casecmp?(QA_LABEL) && @manage_qa.call)
+    end
   end
 end

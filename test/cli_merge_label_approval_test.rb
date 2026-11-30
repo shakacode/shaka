@@ -21,7 +21,7 @@ class CliMergeLabelApprovalTest < Minitest::Test
       puts JSON.generate(path.end_with?('page=1') ? [{ 'filename' => 'lib/fix.rb', 'status' => 'modified' }] : [])
       exit 0
     elsif ARGV[0, 2] == ['api', 'repos/owner/repo/pulls/1']
-      puts JSON.generate('head' => { 'sha' => 'a' * 40 }, 'base' => { 'sha' => 'b' * 40 }, 'changed_files' => 1)
+      puts JSON.generate('head' => { 'sha' => 'a' * 40 }, 'base' => { 'sha' => 'b' * 40 }, 'body' => ENV['PR_BODY'], 'changed_files' => 1)
       exit 0
     end
   RUBY_SCRIPT
@@ -109,9 +109,9 @@ class CliMergeLabelApprovalTest < Minitest::Test
     event = { 'event' => 'labeled', 'actor' => { 'login' => labeler }, 'label' => { 'name' => 'merge-approved' },
               'created_at' => '2026-11-27T20:00:00Z' }
     qa = event.merge('label' => { 'name' => 'qa-approved' }, 'created_at' => '2026-11-28T12:02:00Z')
-    qa_env(event, qa, labels:, task_author: nil).merge(
+    qa_env(event, qa, labels:, required:).merge(
       'LABELER' => labeler, 'PERMISSION' => permission,
-      'CHECKPOINT_COMMENTS' => JSON.generate(required ? [checkpoint, qa_task_comment] : [checkpoint])
+      'CHECKPOINT_COMMENTS' => JSON.generate([checkpoint])
     )
   end
 

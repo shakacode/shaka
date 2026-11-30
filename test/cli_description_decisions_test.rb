@@ -7,8 +7,9 @@ require 'json'
 require 'shaka/publication/merge_warning_region'
 
 module CliDescriptionDecisionsRun
-  def run_description(dir, root:, env: {}, decisions: true)
+  def run_description(dir, root:, env: {}, decisions: true, qa_required: nil)
     @decisions = decisions == true ? ['Which base?'] : decisions
+    @qa_required = qa_required
     write_fake_commands(dir)
     content = File.join(dir, 'content.json')
     File.write(content, JSON.generate(description_content))
@@ -28,6 +29,7 @@ module CliDescriptionDecisionsRun
   def description_content
     content = super
     content['decisions'] = @decisions if @decisions
+    content['qa_required'] = @qa_required unless @qa_required.nil?
     content
   end
 end
@@ -240,7 +242,7 @@ DESCRIPTION_GH = <<~'RUBY'
                          'created_at' => ENV.fetch('PR_CREATED_AT', '2026-10-18T08:00:00Z'),
                          'head' => { 'sha' => 'c' * 40, 'repo' => { 'full_name' => ENV.fetch('PR_HEAD_REPO', 'owner/repo') } },
                          'base' => { 'ref' => 'main', 'repo' => { 'full_name' => 'owner/repo' } }, 'changed_files' => 0,
-                         'merged' => ENV['PR_MERGED'] == 'true')
+                         'merged' => ENV['PR_MERGED'] == 'true', 'draft' => ENV['PR_DRAFT'] == 'true')
     end
   when %r{pulls/1/files\?} then puts '[]'
   when %r{issues/1/comments\?} then puts ENV.fetch('PR_COMMENTS', '[]')
@@ -282,6 +284,33 @@ DESCRIPTION_GH = <<~'RUBY'
     abort "unexpected gh request: #{ARGV.inspect} #{raw}"
   end
 RUBY
+
+class CliDraftQaDescriptionTest < Minitest::Test
+  include RepositoryConfigTestHelpers
+  include CliOpeningCheckFakes
+  include CliDescriptionDecisionsRun
+
+  COMMAND = SHAKA_COMMAND
+  ROOT = File.expand_path('..', __dir__)
+  SUMMARY = 'Publish an early draft.'
+
+  def test_first_draft_description_records_qa_before_waiting_on_a_decision
+    with_repository do |root|
+      commit(root)
+      Dir.mktmpdir do |dir|
+        output, error, status = run_description(dir, root:, env: { 'PR_DRAFT' => 'true' }, qa_required: true)
+
+        assert_predicate status, :success?, error
+        assert_includes File.read(File.join(dir, 'published.md')), "<!-- shaka:qa-required -->\n<!-- shaka:begin -->"
+        assert_equal ['awaiting-answer'], JSON.parse(output).dig('attention', 'labels')
+      end
+    end
+  end
+
+  private
+
+  def fake_gh = DESCRIPTION_GH
+end
 
 # Where GitHub refuses GraphQL and its renderer, as in Claude Code cloud sessions, decisions still label the PR.
 class CliDescriptionDecisionsCloudTest < Minitest::Test

@@ -12,6 +12,15 @@ module CliRequiredLabelsFixture
   QA_GH = <<~'RUBY_SCRIPT'
     require 'uri'
 
+    if ARGV[0, 2] == %w[api repos/owner/repo/pulls/1] && ENV['QA_BODY_DENIED']
+      warn 'gh: cannot read PR description (HTTP 403)'
+      exit 1
+    elsif ARGV[0, 2] == %w[api repos/owner/repo/contents/.agents/shaka/config.yml]
+      config = File.read(File.join(__dir__, '..', '.agents', 'shaka', 'config.yml'))
+      puts JSON.generate('type' => 'file', 'encoding' => 'base64', 'content' => [config].pack('m0'))
+      exit 0
+    end
+
     if ARGV[0] == 'api' && ARGV[1].start_with?('repos/owner/repo/issues/1/events?')
       new_event = ENV['QA_REAPPLIED']
       if ENV['QA_PAGED_EVENT']
@@ -41,13 +50,6 @@ module CliRequiredLabelsFixture
         rows << { 'name' => 'seam', 'state' => failed ? 'FAILURE' : 'SUCCESS', 'bucket' => failed ? 'fail' : 'pass' }
       end
       puts JSON.generate(rows)
-      exit 0
-    elsif ARGV[0, 2] == %w[api repos/owner/repo/collaborators/task-writer/permission]
-      if ENV['QA_TASK_PERMISSION_DENIED']
-        warn 'gh: cannot verify the task writer (HTTP 403)'
-        exit 1
-      end
-      puts JSON.generate('user' => { 'login' => 'task-writer' }, 'permission' => 'write')
       exit 0
     elsif ARGV[0] == 'api' && ARGV[1] =~ %r{repos/owner/repo/collaborators/(qa-writer\d*|qa-triage)/permission}
       login = Regexp.last_match(1)
@@ -99,15 +101,11 @@ module CliRequiredLabelsFixture
     end
   end
 
-  def qa_env(*events, labels: 'QA-Approved', head: HEAD, task_author: 'task-writer')
+  def qa_env(*events, labels: 'QA-Approved', head: HEAD, required: true)
     activity = { 'ref' => 'refs/heads/qa/feature', 'after' => head, 'timestamp' => PUSH }
-    comments = task_author ? [qa_task_comment(task_author)] : []
-    { 'PR_LABELS' => labels, 'QA_EVENTS' => JSON.generate(events), 'QA_ACTIVITY' => JSON.generate([activity]),
-      'PR_COMMENTS' => JSON.generate(comments) }
-  end
-
-  def qa_task_comment(author = 'task-writer')
-    { 'id' => 9, 'body' => "<!-- shaka:reply:qa-required -->\nTask requires QA.", 'user' => { 'login' => author } }
+    env = { 'PR_LABELS' => labels, 'QA_EVENTS' => JSON.generate(events), 'QA_ACTIVITY' => JSON.generate([activity]) }
+    env['PR_BODY'] = "<!-- shaka:qa-required -->\n<!-- shaka:begin -->\nSummary.\n<!-- shaka:end -->" if required
+    env
   end
 
   def event(actor, at: CURRENT, action: 'labeled')

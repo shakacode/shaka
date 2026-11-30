@@ -55,7 +55,7 @@ phases:
         a saved plan grants no new authority.
       - Determine QA for this task at intake. An explicit request for QA in the initial prompt or
         a structured `qa-required` label on the linked work item enables it. Read labels through
-        the available GitHub, Linear, Jira, or Shortcut connection. If labels are unavailable and
+        the available GitHub, Linear, Jira, or Shortcut connection. If a linked item’s labels are unavailable and
         the prompt supplies no answer, record QA as unknown and resolve it before publishing the PR.
         Record the result with the task plan for resumes.
       - Before implementation, give a readback in your own words, in two or three lines: the
@@ -487,11 +487,10 @@ phases:
       - Push the reviewed head, then open or adopt its PR. Open a new PR with an empty body
         (`gh pr create --body ''`) and let `description` fill it; any text outside the managed
         region stays in the body.
-      - For a task requiring QA, record the requirement on its PR immediately after opening or adopting it. Use
-        `reply OWNER/REPO NUMBER --key qa-required --content-file PATH` with a summary such as
-        “This task requires QA on the current PR head.” Publish from a repository writer and
-        keep private tracker details out of the comment. On resume, `handoff` reports `qaRequired`
-        once the requirement has been recorded.
+      - For a task requiring QA, pass `qa_required: true` in the first `description` content
+        when opening or adopting its PR, including drafts. Finish that write before handing off.
+        The managed description retains the requirement across later edits and heads.
+        Keep private tracker details out of the description. On resume, `handoff` reports `qaRequired`.
       - When a local review ran, publish it next with
         `review publish OWNER/REPO NUMBER --content-file PATH`, passing the ledger, or a content
         file for a fresh host review; nothing from the loop reaches GitHub before the push, and publishing again updates its one comment in place.

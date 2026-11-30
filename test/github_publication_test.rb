@@ -52,6 +52,36 @@ module PublicationFixtures
   end
 end
 
+class GitHubTaskQaDescriptionTest < Minitest::Test
+  include PublicationFixtures
+
+  def test_first_draft_description_records_qa
+    flagged = "<!-- shaka:qa-required -->\n#{MANAGED}"
+    github = client(draft_pull(''), RENDERED, html_response('<p>ok</p>'), draft_pull(''), draft_pull(flagged))
+
+    github.description(body: BODY, supplied: -> { { 'qa_required' => true } })
+
+    assert_equal flagged, sent_body
+    assert Shaka::TaskQa.recorded?(sent_body)
+  end
+
+  def test_republishing_a_draft_keeps_the_record_without_repeating_the_flag
+    existing = "<!-- shaka:qa-required -->\n#{MANAGED}"
+    updated = existing.sub('A summary.', 'Updated summary.')
+    github = client(draft_pull(existing), RENDERED, html_response('<p>ok</p>'),
+                    draft_pull(existing), draft_pull(updated))
+
+    github.description(body: BODY.sub('A summary.', 'Updated summary.'))
+
+    assert_equal updated, sent_body
+    assert Shaka::TaskQa.recorded?(sent_body)
+  end
+
+  private
+
+  def draft_pull(body) = response({ 'id' => 1, 'number' => 42, 'body' => body, 'draft' => true })
+end
+
 # A description must merge into the existing body and be confirmed once stored.
 class GitHubDescriptionTest < Minitest::Test
   include PublicationFixtures

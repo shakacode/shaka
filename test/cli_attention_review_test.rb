@@ -17,7 +17,7 @@ module CliAttentionFixture
       exit 1
     elsif path == 'repos/owner/repo/pulls/1'
       puts JSON.generate('number' => 1, 'node_id' => 'PR_1', 'state' => 'open', 'draft' => ENV['PR_DRAFT'] == 'true',
-                         'merged' => false, 'mergeable_state' => 'clean', 'head' => { 'sha' => 'a' * 40 },
+                         'body' => nil, 'merged' => false, 'mergeable_state' => 'clean', 'head' => { 'sha' => 'a' * 40 },
                          'base' => { 'ref' => 'main' })
     elsif path.start_with?("repos/owner/repo/commits/#{'a' * 40}/check-runs")
       runs = JSON.parse(ENV.fetch('PR_CHECKS', '[]')).map do |row|
