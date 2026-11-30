@@ -2,7 +2,6 @@
 
 require 'json'
 require 'shellwords'
-require_relative '../executable_file'
 
 module Shaka
   module Install
@@ -18,15 +17,6 @@ module Shaka
       end
 
       def command(*words) = Shellwords.join(words.map(&:to_s))
-
-      def installer_command(*arguments, ruby: RbConfig.ruby, windows: ExecutableFile.windows?)
-        words = [ruby, *arguments]
-        return if words.any? { |word| word.match?(/[[:cntrl:]]/) || (windows && word.include?('"')) }
-        return command(*words) unless windows
-
-        quoted = words.map { |word| "'#{word.gsub(/['‘’‚‛]/) { |quote| quote * 2 }}'" }
-        "& #{quoted.join(' ')}"
-      end
 
       def decide(question, purpose, command) = "a person must decide #{question}; #{purpose}, run #{command}"
 

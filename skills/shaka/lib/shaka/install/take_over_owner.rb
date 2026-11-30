@@ -10,9 +10,9 @@ module Shaka
 
       # The checkout whose `shaka` links the host skills directories point at, other than this one. A registered
       # checkout running the installer is a candidate too, so its own hint works for a custom skills directory.
-      def owning_checkout
-        directories = @skills_dir ? [@skills_dir] : host_directories
-        owners = candidates(directories, registered_source(@source)) - [Checkout.new(@selected).root]
+      def owning_checkout(selected, skills_dir, invoking)
+        directories = skills_dir ? [skills_dir] : host_directories
+        owners = candidates(directories, invoking) - [Checkout.new(selected).root]
         return Checkout.new(owners.first).tap(&:verify_directories) if owners.size == 1
         raise ArgumentError, no_owner_message(directories) if owners.empty?
 
@@ -23,22 +23,10 @@ module Shaka
       def host_directories = Official::HOSTS.values.uniq.map { |path| File.join(Dir.home, path) }
 
       def no_owner_message(directories)
-        note = 'For a fresh install, follow the next step. To move an existing install, run its installer with ' \
-               '--take-over and the new --directory, or pass --skills-dir for the folder that holds its Shaka link'
-        Refusal.message('No other registered checkout owns the Shaka links', directories.join(', '), no_owner_step,
-                        note:)
-      end
-
-      def no_owner_step
-        retry_step = 'Repeat your installer command without --take-over'
-        repository = @options[:repository]
-        query_or_fragment = repository&.match?(%r{\A[a-z][a-z0-9+.-]*://[^?#]*[?#]}i)
-        if query_or_fragment || (repository && Refusal.url(repository) != repository)
-          return "#{retry_step}. Use a repository URL without credentials and authenticate through Git"
-        end
-
-        directory = ['--directory', @options[:directory]] if @options[:directory]
-        Refusal.installer_command(@options.fetch(:installer), *directory, *selections(@options)) || retry_step
+        note = "To move an existing installation, run the owner's installer with --take-over and the new " \
+               '--directory, or add --skills-dir for the folder holding its Shaka link'
+        Refusal.message('No other registered checkout owns the Shaka links', directories.join(', '),
+                        'For a fresh install, rerun the same command without --take-over', note:)
       end
 
       def candidates(directories, invoking)

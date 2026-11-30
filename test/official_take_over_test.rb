@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative 'official_take_over_support'
-require 'shaka/install/refusal'
 
 # A second checkout takes every host link from the registered one in one step.
 class OfficialTakeOverTest < Minitest::Test
@@ -51,44 +50,17 @@ class OfficialTakeOverTest < Minitest::Test
     assert_links_point_at(@root)
   end
 
-  def test_take_over_without_an_owner_prints_a_working_fresh_install_command
-    output, status = invoke('--directory', @second, '--repository', @remote, '--skills-dir', @skills_dir, '--take-over')
+  def test_take_over_without_an_owner_explains_how_to_complete_a_fresh_install
+    options = ['--directory', @second, '--repository', @remote, '--skills-dir', @skills_dir]
+    output, status = invoke(*options, '--take-over')
     refute_predicate status, :success?
     assert_includes output, 'No other registered checkout owns the Shaka links'
+    assert_match(/Next:.*without --take-over/, output)
     refute_path_exists @second
 
-    command = output[/Next: (.+)\s*\z/, 1]
-    refute_nil command, output
-    shell = WINDOWS ? %w[powershell.exe -NoProfile -NonInteractive -Command] : %w[sh -c]
-    recovery, result = Open3.capture2e({ 'HOME' => @home }, *shell, command)
+    recovery, result = invoke(*options)
     assert_predicate result, :success?, recovery
     assert_equal File.join(File.realpath(@second), 'skills/shaka'), File.realpath(@destination)
-  end
-
-  def test_recovery_keeps_repository_credentials_out_of_the_rerun_step
-    repositories = %w[https://fixture:example-secret@example.invalid/shaka.git
-                      https://example.invalid/shaka.git?signature=example-secret]
-    repositories.each do |repository|
-      output, status = invoke('--directory', @second, '--repository', repository, '--take-over')
-
-      refute_predicate status, :success?
-      refute_includes output, 'example-secret'
-      assert_includes output, 'Next: Repeat your installer command without --take-over'
-      assert_includes output, 'authenticate through Git'
-      refute_path_exists @second
-    end
-  end
-
-  def test_installer_command_quotes_paths_for_native_powershell
-    command = Shaka::Install::Refusal.installer_command(
-      "C:/User's Shaka/bin/install", '--directory', 'C:/User’s Shaka/source',
-      ruby: 'C:/Ruby 3.4/bin/ruby.exe', windows: true
-    )
-
-    assert_equal "& 'C:/Ruby 3.4/bin/ruby.exe' 'C:/User''s Shaka/bin/install' '--directory' 'C:/User’’s Shaka/source'",
-                 command
-    quoted_remote = 'host:/path/"name"'
-    assert_nil Shaka::Install::Refusal.installer_command('bin/install', '--repository', quoted_remote, windows: true)
   end
 
   def test_take_over_rejects_maintenance_and_host_selection

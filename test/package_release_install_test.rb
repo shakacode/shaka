@@ -10,24 +10,21 @@ class PackageReleaseInstallTest < Minitest::Test
     prepare_release
     prepare_newer_main
     @skills = File.join(@environment.fetch('HOME'), '.agents/skills')
-    install_from_recovery
+    install_with_recovery
     assert_installed_release
     assert_development_override
   end
 
   private
 
-  def install_from_recovery
-    installer = File.join(@home, 'bin/shaka-install')
-    Bundler.with_unbundled_env do
-      output, status = Open3.capture2e(@environment, RbConfig.ruby, installer, '--take-over', '--skills-dir', @skills)
-      refute_predicate status, :success?, output
-      command = output[/Next: (.+)\s*\z/, 1]
-      refute_nil command, output
-      shell = WINDOWS ? %w[powershell.exe -NoProfile -NonInteractive -Command] : %w[sh -c]
-      recovery, result = Open3.capture2e(@environment, *shell, command, chdir: @directory)
-      assert_predicate result, :success?, recovery
+  def install_with_recovery
+    command = [File.join(@home, 'bin/shaka-install'), '--skills-dir', @skills]
+    output, status = Bundler.with_unbundled_env do
+      Open3.capture2e(@environment, RbConfig.ruby, *command, '--take-over')
     end
+    refute_predicate status, :success?, output
+    assert_match(/Next:.*without --take-over/, output)
+    run_command(*command)
   end
 
   def prepare_release

@@ -6,5 +6,4 @@ require_relative '../skills/shaka/lib/shaka/version'
 require_relative '../skills/shaka/lib/shaka/install/command'
 
 exit Shaka::Install::Command.new(File.expand_path('..', __dir__), program: 'shaka-install',
-                                                                  packaged_release: Shaka::VERSION,
-                                                                  installer: File.expand_path(__FILE__)).run(ARGV)
+                                                                  packaged_release: Shaka::VERSION).run(ARGV)
