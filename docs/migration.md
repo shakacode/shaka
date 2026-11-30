@@ -66,31 +66,16 @@ pull upstream by itself. Bring upstream changes in by
 ## Check your projects against 1.0
 
 ```text
-Preview this project's settings against Shaka 1.0.0 and keep my active installation
-Use the preview steps at https://shaka.shakacode.com/docs/migration#check-your-projects-against-10
+Preview this project's settings against Shaka 1.0.0 using the migration procedure in the official Shaka 1.0.0 tag and keep my active installation
 ```
 
 Name any other projects you want checked. Your agent uses the target release in a
 separate checkout to check the settings and confirm the command wrapper files are
 executable. The preview leaves wrapper execution to your normal task checks. If
 an individual setup fails, keep the current installation while you review the
-reported errors.
-
-<details>
-<summary>Run the checks from a terminal</summary>
-
-Clone the official release tag in a separate directory. Use that checkout's
-`skills/shaka/scripts/shaka` as the helper. Set `SHAKA_RUBY` to the absolute path
-to Ruby 3.4 or later for the command. Use the project's verified default-branch
-commit for `DEFAULT_SHA`.
-
-- For team settings, run the helper with `seam check --root PROJECT --ref DEFAULT_SHA`
-  in a clean checkout at that commit. Confirm it reports `trusted/ref` for the same SHA.
-- For individual settings, run the helper with `seam private check --root PROJECT --ref DEFAULT_SHA`
-  against the local copy that has those settings. The result reports any setting
-  or wrapper that needs attention.
-
-</details>
+reported errors. When every project passes, switch via
+[keep a tested release](manual-installation.md#keep-a-tested-release) (or update
+your branch or fork as usual).
 
 ## Move shared pilot settings to 1.0
 
@@ -106,5 +91,7 @@ Preview a migration of this repository's shared pilot settings using the migrati
   [pilot changelog](https://github.com/shakacode/shaka/blob/b11f2f7d0d0cf3c7dd9ca78760a7a8c1eac708cb/CHANGELOG.md#removed).
   The preview identifies work you need to do before applying the conversion.
 
-Review the settings PR and its checks before coordinating the installation
-switch with your team.
+Review the settings PR and its checks. If any installation still in use would
+reject the merged settings, finish active tasks and hold new ones before merging,
+then update affected installations and confirm the active installation passes the
+merged settings check before resuming held work.

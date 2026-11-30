@@ -220,10 +220,10 @@ Shaka has no built-in command for this study. Ask your agent for it as an
 ordinary task. This report came from a request like this one:
 
 ```text
-$shaka Study the PRs merged in the last four weeks. Find the ones that merged
+/shaka Study the PRs merged in the last four weeks. Find the ones that merged
 with no change from a person after the agent said they were ready, compare them
 with the ones a person changed, and recommend which kinds could merge
 automatically.
 ```
 
-In Claude Code, start the prompt with `/shaka` instead of `$shaka`.
+In Codex, use `$shaka` instead.

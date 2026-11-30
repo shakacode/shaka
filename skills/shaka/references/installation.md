@@ -150,7 +150,8 @@ unlink "$HOME/.agents/skills/shaka"
 ```
 
 Use the appropriate directory for other environments. If the installation includes tower skills,
-inspect and remove their links too: `mct` and `rct`, or `mct-claude` and `rct-claude`.
+inspect and remove their links too: `mct` and `rct`, `mct-claude` and `rct-claude`,
+or `mct-antigravity` and `rct-antigravity`.
 Preserve unrelated files. Removing skill links leaves repositories and PRs intact.
 After every Shaka link in that skills directory is removed and no install is
 running, remove its `.shaka-install.lock` file too.
@@ -235,6 +236,9 @@ explains what is counted.
 ## Antigravity
 
 Select `--agent antigravity` with the [official installer](official-installation.md#install).
+The desktop app can also use `mct-antigravity` and `rct-antigravity`; install them with
+`--with-antigravity-towers` and follow [control-tower setup](control-towers.md). They
+require Antigravity 2.0's `ConversationService` and cannot run in `agy` CLI.
 For terminal sandbox setup, approval rules, and current limitations, see the
 [Antigravity guide](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity).
 
@@ -297,5 +301,5 @@ does not register the extension automatically. No additional npm packages are ne
 ## Operating details
 
 Agents should read [launchers and agent sessions](launchers-and-sessions.md) when launching
-Codex/OpenCode or enumerating Claude Code tower sessions. [Usage reporting](usage-reporting.md)
+Codex, OpenCode, or Antigravity, or enumerating Claude Code tower sessions. [Usage reporting](usage-reporting.md)
 covers session selection, token categories, and attribution limits for each host.

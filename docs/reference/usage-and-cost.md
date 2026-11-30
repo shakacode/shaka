@@ -115,6 +115,11 @@ its recorded estimate; current provider prices may differ.
 Usage saved as comments on the PR survives a change of model or coding tool. A new owner
 reads those comments instead of the earlier machine's records, and each response counts
 once even if two agents saved it. Comments from accounts without write access are ignored.
+Shaka packs per-response records into compact compressed comments (splitting large snapshots
+across comments) and minimizes each newly posted comment as resolved when GitHub permits it,
+so usage tracking stays out of the conversation; click **Show comment** to inspect a
+snapshot's table. Current Shaka installs read both v1 and v2 comments; older installs ignore
+v2 comments until updated.
 
 Before the agent stops, `handoff` lists usage as owed work until a snapshot with a
 measured response for the PR's current commit is on the PR. A snapshot an earlier owner

@@ -8,8 +8,14 @@ Use the trusted installed helper for public issue, PR, and review discussions:
 
 ```text
 shaka comments OWNER/REPO PR_NUMBER --head FULL_COMMIT_SHA
+shaka comments OWNER/REPO PR_NUMBER --head FULL_COMMIT_SHA --merged
 shaka comments OWNER/REPO ISSUE_NUMBER --issue
 ```
+
+Use `--merged` for an explicitly requested read of a merged PR. Supply its final
+PR head SHA. The reader checks the PR state and head before and after the read.
+It includes submitted reviews and their inline comments. Thread IDs and
+resolution states come from open PR reads.
 
 The reader returns prose from verified writers and configured actors. It withholds
 other bodies and keeps their links for maintainer triage. Read the returned
@@ -56,7 +62,7 @@ the read; it never silently trusts an author.
 | Applicable teams | More than 20 stops before team API calls. |
 | Team roster | At most 1,000 members and 11 page requests per team. Listed matches receive a final active-membership check. |
 | Direct membership | Up to 32 login/team pairs use direct checks; all paths together permit at most 100 checks, including roster matches and oversized-roster fallback. |
-| Public interactions | At most 1,000 per comment type and 1,000 native review threads. Larger discussions stop before returning a partial packet. |
+| Public interactions | At most 1,000 per REST comment type. Open PR reads also allow at most 1,000 native review threads. Exceeding a limit stops the read without returning a packet. |
 
 For a direct membership check, a 404 means nonmembership only after a one-page
 roster confirms token access to the team. Otherwise the author has unavailable

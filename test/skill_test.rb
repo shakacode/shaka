@@ -8,6 +8,8 @@ class SkillTest < Minitest::Test
   RCT_SKILL = File.expand_path('../skills/rct/SKILL.md', __dir__)
   MCT_SKILL = File.expand_path('../skills/mct-claude/SKILL.md', __dir__)
   RCT_CLAUDE_SKILL = File.expand_path('../skills/rct-claude/SKILL.md', __dir__)
+  MCT_ANTIGRAVITY_SKILL = File.expand_path('../skills/mct-antigravity/SKILL.md', __dir__)
+  RCT_ANTIGRAVITY_SKILL = File.expand_path('../skills/rct-antigravity/SKILL.md', __dir__)
   CONTROL_TOWER_GUIDE = File.expand_path('../skills/shaka/references/control-towers.md', __dir__)
   WORKFLOW = File.expand_path('../skills/shaka/config/workflow.yml', __dir__)
   MAINTENANCE_GUIDE = File.expand_path('../internal/improving-shaka.md', __dir__)
@@ -118,7 +120,8 @@ class SkillTest < Minitest::Test
 
   # A moved rule must still point at a real guide section, or the agent reads nothing.
   def test_every_guide_link_resolves_to_an_existing_heading
-    [SKILL, RCT_SKILL, MCT_SKILL, RCT_CLAUDE_SKILL, MAINTENANCE_GUIDE].each do |skill|
+    [SKILL, RCT_SKILL, MCT_SKILL, RCT_CLAUDE_SKILL, MCT_ANTIGRAVITY_SKILL,
+     RCT_ANTIGRAVITY_SKILL, MAINTENANCE_GUIDE].each do |skill|
       File.read(skill, encoding: 'UTF-8').scan(GUIDE_LINK) do |path, anchor|
         file = File.expand_path(path, File.dirname(skill))
         assert File.file?(file), "#{path} is not a guide"

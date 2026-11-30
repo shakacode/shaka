@@ -290,9 +290,9 @@ ask your agent for it as an ordinary task. This report came from a request like
 this one, and the agent wrote its own scripts:
 
 ```text
-$shaka Study the review comments on this repository's PRs from the last four
+/shaka Study the review comments on this repository's PRs from the last four
 weeks. Compare each reviewer's findings and dispositions with what was fixed,
 and recommend changes to the review process.
 ```
 
-In Claude Code, start the prompt with `/shaka` instead of `$shaka`.
+In Codex, use `$shaka` instead.

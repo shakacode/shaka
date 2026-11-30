@@ -9,14 +9,23 @@ and ignores project Ruby and Bundler settings. Never edit the dedicated checkout
 
 ## Install
 
-For a request for the latest stable release, check the official GitHub releases
-for the latest published version at or above 1.0.0, excluding drafts and
-prereleases. If one exists, follow [Install a published release](#install-a-published-release).
-If the lookup succeeds with no suitable version, use source when the user allowed
-that fallback. Report a failed lookup as unverified.
+Route the request before cloning:
 
-Review the source and installer, then clone into a directory outside the
-project repositories the user works in:
+- **Named release version:** follow
+  [Install a published release](#install-a-published-release) for that version.
+- **Named branch or unconditional source install** (where source is not merely a
+  fallback if no release exists): follow the source clone below.
+- **Otherwise** (including prompts that allow source only as a fallback): check official
+  GitHub releases for the latest published version at or above 1.0.0 by semantic version,
+  excluding drafts and prereleases. If one exists, follow
+  [Install a published release](#install-a-published-release). If the lookup succeeds with
+  no suitable release, install from source only when the user already allowed that
+  fallback; otherwise ask and wait without cloning. If the lookup fails, report it as
+  unverified and ask before falling back to source.
+
+Only after a named-branch request, an unconditional source request, or an allowed
+source fallback: review the source and installer, then clone outside project
+repositories:
 
 ```bash
 umask 022
@@ -24,6 +33,9 @@ mkdir -p "$HOME/.local/share/shaka"
 git clone https://github.com/shakacode/shaka.git "$HOME/.local/share/shaka/source"
 "$HOME/.local/share/shaka/source/bin/install" --agent codex
 ```
+
+For a named branch `NAME`, pass `--branch NAME` to both `git clone` and `bin/install`
+(plus `--directory DIR` when not using the default path).
 
 On Windows, add `--config core.autocrlf=false --config core.eol=lf` to the `git clone`, or the
 installer refuses the checkout because Git converted its line endings. From PowerShell or cmd,
@@ -61,7 +73,8 @@ This directory is the Shaka source, not configuration; each project keeps its se
 
 Repeat `--agent` for several hosts, or use `--directory SOURCE --skills-dir DIR` for a custom directory.
 Add `--with-mct` for the Codex master, `--with-rct` for its repository tower,
-or `--with-claude-towers` for Claude towers. Codex flags are independent; both
+`--with-claude-towers` for Claude towers, or `--with-antigravity-towers` for
+Antigravity towers. Codex flags are independent; both
 may be selected. Default installation includes only Shaka.
 If an older installer lacks a tower flag, update Shaka first, then run
 `bin/install` to select that tower.
@@ -87,9 +100,52 @@ the user's approval for the wider change before running take-over.
 
 ### Install a published release
 
-Clone and inspect the official release tag in a dedicated checkout. For a first
-installation, run its `bin/install --release VERSION --directory DIR --agent HOST`.
-Use the requested host or pass `--skills-dir DIR` for a custom skills directory.
+Verify that `vVERSION` is a published GitHub release, never a draft or
+unpublished tag (exclude prereleases unless the user explicitly requested a
+published prerelease).
+
+Prepare a dedicated detached tag checkout `DIR` with no local branches:
+
+```bash
+(
+  set -euo pipefail
+  umask 022
+  test ! -e DIR
+  git clone --no-checkout -- https://github.com/shakacode/shaka.git DIR
+  git -C DIR fetch --quiet origin tag "vVERSION"
+  git -C DIR checkout --detach "refs/tags/vVERSION"
+  git -C DIR for-each-ref --format='%(refname:lstrip=2)' refs/heads/ | while read -r name; do
+    git -C DIR branch -D "$name"
+  done
+)
+```
+
+Do not use `git clone --branch vVERSION`: when a branch shares the tag's name,
+clone creates a local branch that makes installation refuse the checkout. On
+Windows, run the block in Git Bash with the line-ending flags from
+[Install](#install), and run `bin/install` as
+`RUBY --disable-gems --disable-rubyopt …\bin\install` using Ruby 3.4 or later.
+Confirm `git -C DIR branch --show-current` and
+`git -C DIR for-each-ref --format='%(refname)' refs/heads/` are empty, then
+inspect the checked-out files before running any script in `DIR`.
+
+- **First installation:** run
+  `DIR/bin/install --release VERSION --directory DIR --agent HOST` (or pass
+  `--skills-dir SKILLS_DIR` for a custom skills directory).
+- **Switching from an existing installation:**
+  1. Follow [Before take-over](#before-take-over) and prepare a fresh `DIR` above.
+  2. For any affected Shaka project (from the workspace, or ask when outside a
+     project), confirm `DIR`'s helper passes
+     [Project settings check criteria](migration.md#project-settings-check-criteria).
+  3. Run `bin/install --take-over --directory DIR --release VERSION`. Prefer the
+     registered installer when its `--help` lists `--release`; otherwise run
+     `DIR/bin/install`. Pass `--skills-dir SKILLS_DIR` with the intended owner's
+     recorded skills directory when replacing a custom-only install or when more
+     than one registered checkout exists, and `--repository URL` when changing
+     origins.
+  4. Re-run step 2's check with the newly active installation before resuming
+     held work.
+
 The installer selects `refs/tags/vVERSION`, checks the declared version, and records
 its commit in a detached checkout. `--branch` and `--release` are mutually exclusive.
 Tags missing the release-installation module are refused before host links change.
@@ -97,14 +153,27 @@ Source installations without either flag retain the pilot's `main` default.
 New gem installations select their own version. To reuse an existing custom installation,
 run its registered helper or pass `--directory DIR`; installation there keeps its source
 selection. An explicit repository or branch overrides the gem default.
-
-Follow [Before take-over](#before-take-over) when changing releases.
-To install a new release, use a separate directory with `--release VERSION --take-over`.
 To roll back, [restore the saved installation](installation.md#restore-the-saved-installation).
 Keep both checkouts so active chats can use the previous helper. Release `install --update` checks
 that the remote tag still resolves to the recorded commit; it never advances to `main`
 or another release. A missing or moved tag fails. `update-check` reports the local pin,
 without checking for newer releases.
+
+### Run the helper in PowerShell
+
+Use absolute paths to the trusted helper and the Ruby that installed Shaka.
+Read `.git/shaka-ruby` in an official checkout or `.shaka-ruby` in a managed
+package's parent directory. If you use `SHAKA_RUBY`, use that Ruby's absolute path.
+
+In PowerShell, replace both example paths and double any single quote inside a path.
+
+```powershell
+& 'C:\path\to\ruby.exe' --disable-gems --disable-rubyopt 'C:\path\to\shaka\skills\shaka\scripts\shaka.rb' workflow
+```
+
+When a procedure calls `scripts/shaka`, keep its subcommand and arguments.
+If the recorded Ruby is unavailable, restore it or rerun the installer with a
+trusted Ruby 3.4 or newer.
 
 ### Maintain a branch installation
 
@@ -120,9 +189,10 @@ it, and `install --update` leaves it unchanged.
 For a request to update Shaka automatically or every day, say that Shaka never
 installs updates on its own, then follow [keep Shaka up to date](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md)
 to offer a scheduled `install --update`, a daily check, or this hook in Claude Code or Antigravity.
-Use the registered helper at its literal absolute path (see
+Use the registered helper at its literal absolute path. On native Windows,
+use the [PowerShell invocation above](#run-the-helper-in-powershell). See
 [Antigravity setup](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity) for Antigravity
-approval matching):
+approval matching.
 
 ```bash
 /path/to/shaka/skills/shaka/scripts/shaka install --verify

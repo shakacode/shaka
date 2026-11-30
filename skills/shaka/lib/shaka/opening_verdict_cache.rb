@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
-# Stores successful opening verdicts by hash without retaining description text.
+# Stores successful opening verdicts by hash.
 
 require 'digest'
 require 'fileutils'
+require 'json'
+require 'tempfile'
 require_relative 'opening_verdict'
 
 module Shaka
@@ -17,27 +19,37 @@ module Shaka
       @prompt = prompt
     end
 
-    # The agent may keep a listed term, so a repeat of terms alone must not read as a fault to fix.
-    FLAGGED = { 'flagged' => 'The unchanged text was previously flagged.',
-                'flagged_terms' => 'An earlier check of this unchanged text listed terms and found no first-sentence ' \
-                                   'problem. If you judged those terms and kept them, nothing more is needed.' }.freeze
-
     def read
-      status = File.read(@path).strip
-      return { 'status' => 'passed' } if status == 'passed'
+      text = File.read(@path, encoding: 'UTF-8')
+      return unless text.valid_encoding?
+      return { 'status' => 'passed' } if text.strip == 'passed'
 
-      { 'status' => 'flagged', 'reason' => FLAGGED.fetch(status), 'prompt' => @prompt } if FLAGGED.key?(status)
-    rescue SystemCallError, IOError
+      verdict = JSON.parse(text)
+      verdict.slice('status', 'reason', 'terms_only').merge('prompt' => @prompt) if valid_flag?(verdict)
+    rescue SystemCallError, IOError, JSON::ParserError
       nil
     end
 
     def write(verdict)
-      return unless %w[passed flagged].include?(verdict['status'])
+      status = verdict.fetch('status')
+      return unless %w[passed flagged].include?(status)
 
       FileUtils.mkdir_p(@directory, mode: 0o700)
-      File.write(@path, verdict['terms_only'] ? 'flagged_terms' : verdict.fetch('status'), mode: 'w', perm: 0o600)
+      Tempfile.create('.opening-verdict-', @directory) do |file|
+        file.write(status == 'passed' ? status : JSON.generate(verdict.slice('status', 'reason', 'terms_only')))
+        file.close
+        File.rename(file.path, @path)
+      end
     rescue SystemCallError
       nil # A cache failure must not change the advisory result.
+    end
+
+    private
+
+    def valid_flag?(verdict)
+      verdict.is_a?(Hash) && verdict['status'] == 'flagged' &&
+        verdict['reason'].is_a?(String) && !verdict['reason'].empty? && verdict['reason'].valid_encoding? &&
+        [true, false].include?(verdict['terms_only'])
     end
   end
 end

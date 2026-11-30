@@ -222,64 +222,97 @@ end
 class AntigravityWipMetadataTest < Minitest::Test
   include WipMetadataFixture
 
-  LOCATOR = "conversation://#{UUID}".freeze
-  AG_WIP = WIP.merge('owner' => 'm5 · Antigravity · ag90', 'thread' => LOCATOR).freeze
+  AG_WIP = WIP.merge('owner' => 'm5 · Antigravity · ag90', 'thread' => 'UNKNOWN').freeze
 
   def ag_env(id = UUID) = { 'ANTIGRAVITY_CONVERSATION_ID' => id, 'SHAKA_MACHINE_ALIAS' => 'm5' }
 
-  def test_available_antigravity_metadata_is_published_and_verified
+  def test_antigravity_has_a_host_but_no_supported_os_chat_locator
     rendered = render(AG_WIP, environment: ag_env)
 
     assert_includes rendered, '| Owner | m5 · Antigravity · ag90 |'
-    assert_includes rendered, "| Chat link | #{LOCATOR} |"
-    assert_includes rendered, 'Collection: alias available; host available; tag available; thread available.'
+    assert_includes rendered, '| Chat link | UNKNOWN |'
+    assert_includes rendered, "**Chat name in `Antigravity` on `m5`:**\n\n```text\n#{AG_WIP['task']}\n```"
+    assert_includes rendered, 'Collection: alias available; host available; tag available; thread unavailable.'
+    refute_includes rendered, UUID
   end
 
-  def test_uncollected_antigravity_host_and_chat_link_are_refused
+  def test_legacy_antigravity_conversation_link_is_refused_without_echoing_id
+    ["conversation://#{UUID}", "CONVERSATION://#{UUID}"].each do |legacy|
+      error = assert_raises(Shaka::Error) { render(AG_WIP.merge('thread' => legacy), environment: ag_env) }
+      assert_includes error.message, 'conversation://'
+      refute_includes error.message, UUID
+    end
+  end
+
+  def test_foreign_chat_link_in_antigravity_session_is_refused_without_echoing_id
+    ["codex://threads/#{UUID}", "claude://claude.ai/epitaxy/local_#{UUID}"].each do |foreign|
+      error = assert_raises(Shaka::Error) { render(AG_WIP.merge('thread' => foreign), environment: ag_env) }
+      assert_includes error.message, 'not supported in an Antigravity session'
+      refute_includes error.message, UUID
+    end
+  end
+
+  def test_same_owner_refresh_drops_legacy_or_foreign_antigravity_link_to_unknown
+    ["conversation://#{UUID}", LOCATOR].each do |prior|
+      republished = render(AG_WIP, environment: ag_env, previous: prior_antigravity_body(prior))
+      assert_includes republished, '| Chat link | UNKNOWN |'
+      assert_includes republished, "**Chat name in `Antigravity` on `m5`:**\n\n```text\n#{AG_WIP['task']}\n```"
+      assert_includes republished, 'thread unavailable'
+      refute_includes republished, prior
+      assert_nil Shaka::Handoff::WipNote.problem(wrapped(republished))
+    end
+  end
+
+  def test_mixed_markers_still_drop_a_legacy_antigravity_link
+    mixed_env = ag_env.merge('CODEX_THREAD_ID' => UUID)
+    republished = render(AG_WIP, environment: mixed_env, previous: prior_antigravity_body("conversation://#{UUID}"))
+    assert_includes republished, '| Chat link | UNKNOWN |'
+    assert_includes republished, 'thread unavailable'
+    refute_includes republished, UUID
+    assert_nil Shaka::Handoff::WipNote.problem(wrapped(republished))
+  end
+
+  def test_unverified_antigravity_label_cannot_drop_a_prior_codex_locator
+    mixed_env = ag_env.merge('CODEX_THREAD_ID' => UUID)
+    codex_previous = wrapped(render(WIP, environment: codex_env))
+    [[WIP.merge('owner' => 'm5 · Antigravity · k7q2', 'thread' => 'UNKNOWN'), {}, codex_previous],
+     [AG_WIP, {}, prior_antigravity_body(LOCATOR)],
+     [AG_WIP, mixed_env, prior_antigravity_body(LOCATOR)]].each do |wip, environment, previous|
+      error = assert_raises(Shaka::Error) { render(wip, environment:, previous:) }
+      assert_includes error.message, 'chat link was collected earlier'
+      refute_includes error.message, UUID
+    end
+  end
+
+  def test_mixed_markers_can_preserve_a_prior_codex_locator_without_deadlock
+    mixed_env = ag_env.merge('CODEX_THREAD_ID' => UUID)
+    kept = render(AG_WIP.merge('thread' => LOCATOR), environment: mixed_env, previous: prior_antigravity_body(LOCATOR))
+    assert_includes kept, "| Chat link | #{LOCATOR} |"
+  end
+
+  def prior_antigravity_body(prior)
+    wrapped(render(AG_WIP, environment: ag_env)
+      .sub('| Chat link | UNKNOWN |', "| Chat link | #{prior} |")
+      .sub('thread unavailable', 'thread available')
+      .sub('"thread":"unavailable"', '"thread":"available"'))
+  end
+
+  def test_uncollected_or_mismatched_antigravity_host_is_refused_without_echoing_id
     host_error = assert_raises(Shaka::Error) { render(AG_WIP.merge('owner' => 'm5 · UNKNOWN · ag90'), environment: ag_env) }
     assert_includes host_error.message, 'host was available (Antigravity)'
+    refute_includes host_error.message, UUID
 
-    error = assert_raises(Shaka::Error) { render(AG_WIP.merge('thread' => 'UNKNOWN'), environment: ag_env) }
-    assert_includes error.message, 'Antigravity'
-    assert_includes error.message, 'conversation://'
-    refute_includes error.message, UUID
+    mismatch = assert_raises(Shaka::Error) { render(AG_WIP.merge('owner' => 'm5 · Codex · ag90'), environment: ag_env) }
+    assert_includes mismatch.message, 'does not match the collected coding host (Antigravity)'
+    refute_includes mismatch.message, UUID
   end
 
-  def test_mismatched_antigravity_chat_link_is_refused
-    other = 'conversation://11111111-2222-3333-4444-555555555555'
-    error = assert_raises(Shaka::Error) { render(AG_WIP.merge('thread' => other), environment: ag_env) }
-
-    assert_includes error.message, 'Antigravity'
-    refute_includes error.message, UUID
-  end
-
-  def test_invalid_antigravity_id_stays_unknown_without_echoing_value
-    assert_invalid_antigravity_id('antigravity-secret-value')
-  end
-
-  def test_uppercase_antigravity_uuid_is_treated_as_invalid
-    assert_invalid_antigravity_id(UUID.upcase)
-  end
-
-  def assert_invalid_antigravity_id(invalid_id)
-    rendered = render(AG_WIP.merge('thread' => 'UNKNOWN'), environment: ag_env(invalid_id))
-    assert_includes rendered, 'thread invalid'
-    refute_includes rendered, invalid_id
-
-    error = assert_raises(Shaka::Error) do
-      render(AG_WIP.merge('thread' => "conversation://#{invalid_id}"), environment: ag_env(invalid_id))
-    end
-    assert_includes error.message, 'lowercase UUID'
-    refute_includes error.message, invalid_id
-  end
-
-  def test_withheld_and_ambiguous_antigravity_ids_stay_unknown
-    unknown = AG_WIP.merge('thread' => 'UNKNOWN')
-    withheld = render(unknown, environment: ag_env, disclosure: { 'thread' => 'withheld' })
+  def test_withheld_and_ambiguous_antigravity_sessions_stay_unknown
+    withheld = render(AG_WIP, environment: ag_env, disclosure: { 'thread' => 'withheld' })
     assert_includes withheld, 'thread withheld'
     refute_includes withheld, UUID
 
-    ambiguous = render(unknown, environment: ag_env.merge('CODEX_THREAD_ID' => UUID))
+    ambiguous = render(AG_WIP, environment: ag_env.merge('CODEX_THREAD_ID' => UUID))
     assert_includes ambiguous, 'thread unavailable'
     refute_includes ambiguous, UUID
   end

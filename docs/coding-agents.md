@@ -17,7 +17,8 @@ each coding agent you use. Each project keeps its own settings.
 Use the [installation prompt](getting-started.md#1-install-shaka), or follow
 [manual installation](manual-installation.md). On macOS, you can also
 [start a task from Linear](linear.md) in Codex CLI. For [control towers](control-towers.md), use the desktop app: Codex towers need
-desktop task tools, and Claude Code towers need desktop session tools.
+desktop task tools, Claude Code towers need desktop session tools, and Antigravity
+towers need the desktop app's `ConversationService`.
 
 ## Name your machines
 
@@ -42,7 +43,10 @@ Install Shaka from https://github.com/shakacode/shaka for Antigravity
 The installer links Shaka into `~/.agents/skills` (shared with Codex without
 duplicate links) and adds a `SessionStart` update-check reminder in
 `~/.gemini/config/hooks.json`, leaving your other hook groups intact. Pass
-`--no-session-hook` to omit or remove that reminder.
+`--no-session-hook` to omit or remove that reminder. To also install the desktop
+[control-tower](control-towers.md) skills (`/mct-antigravity` and `/rct-antigravity`),
+pass `--with-antigravity-towers`; they require the Antigravity desktop app on
+macOS or Linux (or a POSIX shell on Windows) and stop with an error in `agy` CLI.
 
 Antigravity's default terminal sandbox (`proceed-in-sandbox`) blocks paths outside
 the workspace, which can stop version-manager Rubies under `$HOME` (`mise` or
@@ -57,10 +61,37 @@ expansions disable Antigravity's prefix-based **Always Allow** matching.
 
 Shaka installs as a skill through `bin/install` rather than an Antigravity
 `plugin.json` bundle so it keeps its dedicated checkout, pinned Ruby record, and
-verification checks. Shaka has no Antigravity launcher or Antigravity
-local-review adapter. Token usage is read from Antigravity transcripts; local
-review uses a configured reviewer such as Claude or Codex, or a fresh chat
-fallback when none is available.
+verification checks. Run
+`~/.agents/skills/shaka/scripts/shaka work --host antigravity "Fix the bug"`
+(or pass an issue URL) to start `agy` with `--sandbox` after checking that the
+repository does not overlap the trusted Shaka checkout; Antigravity still asks
+whether to trust a fresh workspace and governs effective sandbox rules and
+repository instructions once trusted. In the desktop app, Shaka can rename the
+current chat automatically and ships optional [control-tower](control-towers.md)
+skills via `--with-antigravity-towers`.
+
+The Antigravity desktop app and the `agy` CLI differ in what Shaka can use:
+
+- **Antigravity desktop app:** Exposes `ANTIGRAVITY_CONVERSATION_ID`, so Shaka
+  identifies the Antigravity host automatically. Because macOS registers no OS
+  handler for `conversation://`, **WIP Details → Chat link** stays `UNKNOWN`,
+  and **🤙 Shaka details** leads with a copyable **Chat name in `Antigravity`**
+  block (dropping standalone punctuation such as `·` so Antigravity search
+  matches; see [WIP details privacy](settings.md#wipinclude_checkout_path);
+  `wip.include_checkout_path` only redacts the workspace path). It also provides a built-in `browser`
+  subagent for interactive UI verification and screenshots. Background terminal
+  command exit wakes have been observed while a desktop chat stays open, but
+  live comment-triggered wake after an Ask handoff is not yet verified.
+- **`agy` CLI:** Runs interactive terminal sessions or non-interactive print
+  mode (`agy -p`). Shaka uses print mode for its `google` / `gemini` local
+  reviewer adapter when configured in [reviewer settings](settings.md#reviewlocal_review_agents);
+  interactive `agy` sessions have not been verified end to end for desktop
+  host detection or the built-in `browser` subagent.
+
+Shaka reads Antigravity token usage from session transcripts and `agy` review
+output; see [usage and cost](reference/usage-and-cost.md) for pricing and
+unreported fields, and [reviewer settings](settings.md#reviewlocal_review_agents)
+for how Shaka selects local reviewers and handles provider coverage or fallback.
 
 ## GitHub Copilot
 

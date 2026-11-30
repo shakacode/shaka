@@ -12,7 +12,7 @@ module Shaka
     CELL_PARTS = /(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)|`+|[^`]+/m
 
     DISPLAY_NAMES = {
-      'agent' => { 'codex' => 'Codex', 'claude' => 'Claude', 'grok' => 'Grok' },
+      'agent' => { 'codex' => 'Codex', 'claude' => 'Claude', 'grok' => 'Grok', 'antigravity' => 'Antigravity' },
       'provider' => { 'openai' => 'OpenAI', 'anthropic' => 'Anthropic', 'xai' => 'xAI', 'google' => 'Google' }
     }.freeze
 

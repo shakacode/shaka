@@ -11,7 +11,8 @@ module Shaka
     # a location that has no supported path once compatibility code is removed.
     module SettingsLocation
       TOWERS = { 'rct' => '--with-rct', 'mct' => '--with-mct', 'mct-claude' => '--with-claude-towers',
-                 'rct-claude' => '--with-claude-towers' }.freeze
+                 'rct-claude' => '--with-claude-towers', 'mct-antigravity' => '--with-antigravity-towers',
+                 'rct-antigravity' => '--with-antigravity-towers' }.freeze
 
       module_function
 

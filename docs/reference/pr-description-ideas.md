@@ -376,12 +376,12 @@ review. #553's Not verified line predates Shaka's reading of that post.
 Ask your agent:
 
 ```text
-$shaka For PRs merged in this repository last week, count how many
+/shaka For PRs merged in this repository last week, count how many
 descriptions have an Intent block, Shaka's validation and review line, and a
 risk rating (Human review or Review effort on older PRs). List the ones that don't.
 ```
 
-In Claude Code, start the prompt with `/shaka` instead of `$shaka`.
+In Codex, use `$shaka` instead.
 
 ## The ten PRs
 

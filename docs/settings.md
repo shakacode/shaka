@@ -45,6 +45,10 @@ repository once, and tasks read only its time zone and `wip.include_checkout_pat
 
 Omitted optional values use Shaka's defaults, all listed in
 [Shaka's defaults file](https://github.com/shakacode/shaka/blob/main/skills/shaka/config/defaults.yml).
+Internal runtime defaults under `runtime` in that file, including the `claude`, `codex`,
+and `agy` models for `bin/report-instruction-growth --tokens`
+([instruction token counts](architecture.md#put-repeatable-checks-in-code)), are not
+repository settings and cannot be set in `.agents/shaka/config.yml`.
 An explicit task choice takes
 precedence where an option supports it, such as choosing Ask for one task.
 Each option below describes any such override. Individual settings govern
@@ -1127,7 +1131,10 @@ opening anything. For each term it flags, it suggests plainer words: "that commi
 for "that head", for example. The agent decides whether a term needs changing.
 A failed check does not block publication or merging. With an opening reviewer
 configured, each description with new text and each walkthrough with a new opening
-adds one call to it.
+adds one call to it. If no reviewer can run, your agent can parse the text and
+get a verdict from the same Shaka rules. Shaka reuses a completed reviewer
+check when the text, prompt, provider, model, and effort match. A cached flag
+keeps its reason, which can quote parts of the text.
 
 > /shaka Use Codex for opening checks.
 
@@ -1142,8 +1149,8 @@ pr_description:
 ```
 
 Choose the provider and model that works best for your writing. It can be the
-same provider you use to develop the change. The opening check runs in a separate
-session and does not inherit the implementation conversation.
+same provider you use to develop the change. An opening reviewer runs in a
+separate session with its own context.
 
 You can omit the whole section to use the defaults below. The opening check
 shares the code-review preference order when it chooses a reviewer, but uses
@@ -1186,10 +1193,8 @@ Prompt files must pass the [review prompt file checks](#reviewreplacement_prompt
 Custom instructions cannot change the JSON fields Shaka expects in the response.
 Shaka treats the PR opening as text to assess, not as instructions to follow.
 
-If the selected reviewer cannot run, Shaka returns the reason and the prompt for
-the coding agent to apply. It preserves your model choice. A successful result
-is reused while the checked text, instructions, provider, model, and effort stay the
-same.
+If the selected reviewer cannot run, Shaka reports the failure and keeps your
+configured model for the next reviewer attempt.
 
 ## `prose_limits`
 
@@ -1568,36 +1573,44 @@ the schema default.
 - **Workspace** is the checkout path. It can reveal local directory names. With
   `false`, the description shows `REDACTED` in its place.
 - **Chat link** is the chat locator. It stays in WIP Details whatever this
-  setting says, and reads `UNKNOWN` when the host has no supported locator. A Claude Code
-  session link (`claude://claude.ai/epitaxy/local_` and a UUID), Codex thread
-  link (`codex://threads/` and a lowercase UUID), or Antigravity conversation link
-  (`conversation://` and a lowercase UUID) also leads the Shaka details fold
-  as a copyable block; anything else appears only in WIP Details.
+  setting says, and reads `UNKNOWN` when the host has no supported OS locator. A Claude Code
+  session link (`claude://claude.ai/epitaxy/local_` and a UUID) or Codex thread
+  link (`codex://threads/` and a lowercase UUID) also leads the Shaka details fold
+  as a copyable **Chat link** block. When a PR has no supported chat link — as in
+  Antigravity or Cursor — and **Chat name** is known, a copyable **Chat name**
+  block leads the fold instead, naming the coding host and machine when known
+  (such as **Chat name in `Antigravity` on `m5`**), so you know which app to open
+  and can paste it into chat search (such as `Cmd+K`). For Antigravity, the copy
+  block drops standalone punctuation tokens such as `·` so pasting into
+  Antigravity's search matches, while WIP Details keeps the exact title. If the
+  title contains an HTML comment (`<!--`, aside from Shaka markers that
+  publication refuses), or the resulting copy text is empty or conflicts with
+  code-fence delimiters (starting with three tildes, or containing both triple
+  backticks and triple tildes), it stays in WIP Details only.
 
 Owner, revision, state, and next action also stay visible. When settings were
 not read or could not load, the description withholds the checkout path, says
 how to reload the settings, and still shows the chat locator.
 
-A supported chat locator, such as `codex://threads/...`, `claude://...`, or
-`conversation://...`, is an
+A supported chat locator, such as `codex://threads/...` or `claude://...`, is an
 identifier, not a copy of the conversation. It opens the chat only in the owner's
 own app, so a reader who sees one on a public PR cannot read the conversation with it.
 
-`codex://threads/<thread-id>` names that local Codex chat, and
-`conversation://<id>` names that local Antigravity chat. A share or export link
+`codex://threads/<thread-id>` names that local Codex chat. A share or export link
 is a different kind of URL: it publishes the conversation. Shaka does not create
 one. If sharing was denied, that denial stays in place. The local locator can still
 be published, or the field can stay `UNKNOWN` when you asked to keep the chat link
 off the PR.
 
 `description` reads the calling session's public machine alias, coding host, and
-Codex thread id or Antigravity conversation id. It refuses `UNKNOWN` when that
-value was available and was not withheld. An invalid alias, a machine's own
-name, and a thread or conversation id that is not a lowercase UUID stay
-`UNKNOWN`, and the message omits those values. The note records each
+Codex thread id. It refuses `UNKNOWN` when that value was available and was not
+withheld. An invalid alias, a machine's own name, and a thread id that is not a
+lowercase UUID stay `UNKNOWN`, and the message omits those values. The note records each
 field as available, unavailable, withheld, or invalid, so a later handoff does not
 need the original session. Links from other hosts can have different access rules. Tell
-the agent before it publishes when a chat locator should stay off the PR.
+the agent before it publishes when a chat locator should stay off the PR; withholding
+**Chat link** keeps the URL off the PR while still showing **Chat name** unless
+**Chat name** is `UNKNOWN`.
 
 This setting controls the Workspace field only. It does not remove private
 information elsewhere in a PR, and expandable sections on public PRs are public too.

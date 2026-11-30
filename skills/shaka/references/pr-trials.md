@@ -2,7 +2,7 @@
 
 Use this procedure for an explicit request to try an unmerged **Shaka tool PR** on
 a separate project task. Distinguish the candidate tool URL from the issue or PR
-being fixed. Ordinary `$shaka PR_URL` requests still mean work on that PR.
+being fixed. Ordinary Shaka requests with a PR URL still mean work on that PR.
 
 ## Prepare with the normal helper
 

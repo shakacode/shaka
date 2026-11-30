@@ -108,16 +108,22 @@ two minutes.
 
 ## How to measure
 
-`bin/report-instruction-growth --tokens` uses Claude Code and Codex with the accounts they
-are signed in to; no API keys. Each CLI answers a one-line prompt with and without the
-text, and the difference in reported input tokens is the text's cost.
+`bin/report-instruction-growth --tokens` uses Claude Code, Codex, and Antigravity (`agy`)
+with the accounts they are signed in to; no API keys. See
+[how Shaka is built](../docs/architecture.md#put-repeatable-checks-in-code) for the
+public command contract and provider transfers. Each CLI answers a one-line prompt with
+and without the text, and the difference in reported input tokens is the text's cost.
 
 - At each release, the version PR runs `bin/report-instruction-growth --tokens
   PREVIOUS_TAG` and adds a row to the log below. It costs about 75,000 Claude and 85,000
-  Codex tokens when the text changed.
+  Codex tokens when the text changed; Antigravity's release-run token cost is unknown
+  until measured at the next release.
 - Compare each CLI's own prompt (`cli_prompt`) with the log. A jump means the CLI changed
   what it loads, and counts from different CLI versions may not compare.
-- Claude Code runs with no tools. Codex has no switch that removes all of its tools. On
+- Claude Code runs with no tools. Antigravity runs in an empty directory with slash
+  commands disabled, `--sandbox`, cleared `ANTIGRAVITY_CONVERSATION_ID`, and shell,
+  write, read, MCP, and URL tools denied, though ambient user configuration is not
+  disabled. Codex has no switch that removes all of its tools. On
   2026-11-17, with its shell tools off, Codex could still search the web, view a local
   image, and call the apps connected to its account. The count now also turns off
   connected apps, web search, and image viewing. Codex 0.170.0 still lists others, such
@@ -146,9 +152,9 @@ from the renderer of the commit that
 ran the report, so a renderer change moves them too: on 2026-11-17 the current renderer
 gave `f2441b6` 12,251 words and 30,051 Claude tokens.
 
-| Date | Startup text at main | Workflow words | Claude Opus 5.5 | GPT-6.1 Sol | Claude CLI prompt | Codex CLI prompt | Note |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| 2026-11-16 | `f2441b6` | 12,057 | 30,014 | 20,109 | 4,227 | 15,193 | First measurement, PR #1200 |
-| 2026-11-17 | `5ffb304` | 12,057 | 30,012 | 20,109 | 4,231 | 15,191 | Same text as the row above; shows run-to-run noise |
-| 2026-11-17 | `65e0066` | 12,289 | 30,151 | 20,171 | 4,229 | 15,191 | +100 Claude and +62 GPT against `f2441b6`, counted together |
-| 2026-11-26 | `856ea13` | 12,437 | 30,427 | 20,366 | 4,222 | 11,135 | 1.0.0 version PR #913; +276 Claude and +195 GPT against `65e0066`. Codex CLI prompt fell from 15,191; compare later Codex prompts with this row |
+| Date | Startup text at main | Workflow words | Claude Opus 5.5 | GPT-6.1 Sol | Gemini 4 Neon | Claude CLI prompt | Codex CLI prompt | Antigravity CLI prompt | Note |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 2026-11-16 | `f2441b6` | 12,057 | 30,014 | 20,109 | — | 4,227 | 15,193 | — | First measurement, PR #1200 |
+| 2026-11-17 | `5ffb304` | 12,057 | 30,012 | 20,109 | — | 4,231 | 15,191 | — | Same text as the row above; shows run-to-run noise |
+| 2026-11-17 | `65e0066` | 12,289 | 30,151 | 20,171 | — | 4,229 | 15,191 | — | +100 Claude and +62 GPT against `f2441b6`, counted together |
+| 2026-11-26 | `856ea13` | 12,437 | 30,427 | 20,366 | — | 4,222 | 11,135 | — | 1.0.0 version PR #913; +276 Claude and +195 GPT against `65e0066`. Codex CLI prompt fell from 15,191; compare later Codex prompts with this row |

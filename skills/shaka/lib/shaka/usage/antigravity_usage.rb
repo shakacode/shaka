@@ -4,6 +4,7 @@ require 'json'
 require 'pathname'
 require_relative '../error'
 require_relative 'antigravity_print_result'
+require_relative 'antigravity_subagents'
 require_relative 'response_count'
 require_relative 'value_token'
 
@@ -14,7 +15,7 @@ module Shaka
     IDENTITY = /\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/
     # The transcript names no conversation, so a response is identified by the directory
     # Antigravity keeps it in. A copy saved elsewhere has no identity to deduplicate by.
-    LAYOUT = %r{/brain/([^/]+)/\.system_generated/logs/[^/]+\z}
+    LAYOUT = %r{\A(.*)/brain/([^/]+)/\.system_generated/logs/[^/]+\z}m
     COUNTERS = { 'input_tokens' => 'input_tokens', 'cached_input_tokens' => 'cache_read_tokens',
                  'output_tokens' => 'output_tokens' }.freeze
     MODEL = /\A[A-Za-z0-9][A-Za-z0-9._:-]{0,79}\z/
@@ -23,7 +24,7 @@ module Shaka
     # `agy models` / `agy --help` support; an ID that ends otherwise, such as a gateway's own model, names none.
     EFFORTS = %w[low medium high xhigh max].freeze
 
-    attr_reader :source, :gaps
+    attr_reader :source, :gaps, :conversation, :app_data_dir, :subagents
 
     # The transcript of the conversation the calling shell belongs to, or nil.
     def self.session_file(environment)
@@ -50,7 +51,7 @@ module Shaka
 
     def self.parse(line)
       record = JSON.parse(line) if line.valid_encoding?
-      record.slice(*KEPT) if step?(record)
+      AntigravitySubagents.annotate(record.slice(*KEPT), record) if step?(record)
     rescue JSON::ParserError, EncodingError
       nil
     end
@@ -91,9 +92,11 @@ module Shaka
       level if EFFORTS.include?(level)
     end
 
-    def initialize(file)
+    def initialize(file, fixed_turn: nil)
       @gaps = []
-      identity = File.expand_path(file)[LAYOUT, 1]
+      @subagents = []
+      @fixed_turn = fixed_turn
+      @app_data_dir, identity = File.expand_path(file).match(LAYOUT)&.captures
       @conversation = identity if identity&.match?(IDENTITY)
       # Opening anything but a regular file, such as a pipe with no writer, could block forever.
       @source = @conversation && File.file?(file) ? read(file) : unavailable
@@ -110,12 +113,19 @@ module Shaka
     end
 
     def responses(steps)
-      turn = nil
+      turn = @fixed_turn
+      slots = []
       records = steps.each_with_object({}) do |step, found|
-        turn = step['step_index'].to_s if self.class.user_input?(step)
+        turn, slots = next_turn(step, turn, slots)
         found[step['step_index']] = response(step, turn) if self.class.counted?(step)
       end
       [records, turn]
+    end
+
+    def next_turn(step, turn, slots)
+      return [@fixed_turn || step['step_index'].to_s, []] if self.class.user_input?(step)
+
+      AntigravitySubagents.track(step, turn, slots, @subagents)
     end
 
     def response(record, turn)
@@ -141,12 +151,15 @@ module Shaka
   class AntigravityUsage
     include ResponseCount
     include AntigravityPrintResult
+    include AntigravitySubagents
 
     HOST = 'Antigravity'
     NOTE = 'Input excludes cache reads; reasoning output is part of output. Cache writes and native total ' \
-           'are UNKNOWN. The model is the configured ID; its last segment is the effort when it names a level. ' \
-           'Subagent conversations excluded.'
-    LATEST_SCOPE = 'latest user turn of the conversation; earlier turns excluded'
+           'are UNKNOWN. The model is the configured ID; its last segment is the effort when it names a level.'
+    LATEST_SCOPE = 'latest user turn of the conversation, including its subagents; earlier turns excluded'
+    PRINT_SCOPE = 'independent Antigravity CLI call'
+    UNAVAILABLE_SCOPE = 'unavailable Antigravity source'
+    SCOPES = { transcript: LATEST_SCOPE, print: PRINT_SCOPE, unavailable: UNAVAILABLE_SCOPE }.freeze
     # Step numbers repeat across conversations, and copies of one conversation overlap.
     ONE_TRANSCRIPT = 'Antigravity usage reads one transcript per run; report each conversation separately.'
     INCLUSIVE_INPUT = false
@@ -160,20 +173,25 @@ module Shaka
       @responses = {}
       @versions = []
       @gaps = []
+      @source_kind = :unavailable
       raise Error, ONE_TRANSCRIPT if files.size > 1
 
-      count_selected([files.empty? ? [unreadable, nil] : load(files.first)], turns, all_turns)
+      sources = files.empty? ? [[unreadable, nil]] : load_sources(files.first, turns, all_turns)
+      count_selected(sources, turns, all_turns)
     end
+
+    def latest_scope = SCOPES.fetch(@source_kind, UNAVAILABLE_SCOPE)
 
     private
 
-    def load(file)
+    def load_sources(file, turns, all_turns)
       printed = print_result(file)
-      return printed if printed
+      if printed
+        @source_kind = printed.last ? :print : :unavailable
+        return [printed]
+      end
 
-      transcript = AntigravityTranscript.new(file)
-      @gaps.concat(transcript.gaps)
-      transcript.source
+      load_with_subagents(file, turns, all_turns)
     end
 
     def unreadable

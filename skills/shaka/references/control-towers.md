@@ -28,7 +28,7 @@ $rct
 
 This setup entry point requires the Codex app's native project and task tools.
 Claude Code desktop establishes its towers with its own skills, described below.
-Cursor, OpenCode, and terminal-only installs receive `$shaka` and use the
+Cursor, OpenCode, and terminal-only installs use the Shaka skill and the
 [role prompts](#role-prompts).
 
 The installed RCT skill verifies the task's project, current Git root, remotes,
@@ -118,6 +118,34 @@ The two hosts cannot see each other's sessions, so a Claude master coordinates C
 repository towers and a Codex master coordinates Codex ones. Do not mix hosts within
 one tower set.
 
+## Establish a master tower in Antigravity
+
+Install the tower skills with `--agent antigravity --with-antigravity-towers`, open
+the Antigravity 2.0 conversation you want to hold the master role, and send:
+
+```text
+/mct-antigravity
+```
+
+Follow the installed `/mct-antigravity` skill for `ConversationService` discovery,
+transcript verification, conflict refusal, and self-only stamping. `agy` CLI lacks
+`ConversationService` and falls back to the role prompt below.
+
+## Establish a repository tower in Antigravity
+
+With an Antigravity master established, open a conversation in the repository checkout
+you want the tower to own, and send:
+
+```text
+/rct-antigravity
+```
+
+It takes no arguments: the workspace's Git root, remotes, and live GitHub metadata
+select the repository. Follow `/rct-antigravity` for default-branch policy reads,
+duplicate and master checks, stamping, and transcript registration; tower work does
+not wait for a master refresh. Keep Antigravity towers separate from Codex and Claude
+Code tower sets.
+
 ## Who owns what
 
 | Role | Owns | Completion evidence |
@@ -138,7 +166,8 @@ proof of ownership, authorization, or completion.
 
 ## Select work interactively
 
-After `$rct` registration completes or `/rct-claude` records its setup, give a read-only
+After `$rct` registration completes, or `/rct-claude` or `/rct-antigravity` records
+its setup, give a read-only
 recommendation from a fresh read of live issues, PRs, tracker relationships, and
 any native task ownership the host exposes, not from the setup-time inventory.
 Reread this section
@@ -153,13 +182,13 @@ recommendation does not mutate tracker state, create workers, start
 implementation, or change merge authority because it found work. Reconcile
 existing owners, explicit pauses, and active PRs before admitting new work.
 When that assignment or request arrives, refresh live ownership again where the
-host exposes it before starting `$shaka`.
+host exposes it before starting Shaka.
 If another owner now holds the candidate and the user has not explicitly transferred
 ownership to this task, report it and wait for the user's decision instead of starting
-a second writer. Each selected delivery continues through the installed `$shaka`
-skill with one accountable owner. Before starting it, follow
-[keep one owner per branch](#keep-one-owner-per-branch), and in Claude Code also
-[start a delivery in Claude Code](#start-a-delivery-in-claude-code).
+a second writer. Each selected delivery continues through the installed Shaka skill with one accountable owner. Before starting it, follow
+[keep one owner per branch](#keep-one-owner-per-branch), in Claude Code also
+[start a delivery in Claude Code](#start-a-delivery-in-claude-code), and in Antigravity
+also [start a delivery in Antigravity](#start-a-delivery-in-antigravity).
 
 Reconstruct the repository's essential backlog from GitHub or the selected project
 tracker. A fresh authorized task should not need a private workflow database, old
@@ -206,6 +235,65 @@ A delivery agent owns its task and PR under the workflow's delivery-agent rule; 
 it starts follow the helper-worker rule. When the host cannot start or suggest a
 session, say so. Report a chip as started only after the host confirms it.
 
+## Start a delivery in Antigravity
+
+Launch a tracked delivery conversation only after the user in this tower explicitly
+assigns or requests that task. Before creating a conversation:
+
+1. Recheck ownership in the RCT's verified repository: open PRs, remote branches,
+   and active Antigravity conversations (`<shaka-dir>/scripts/antigravity-towers
+   list`). Automatic launch requires `origin` and `gh repo view --json
+   nameWithOwner` in the verified root to match the verified `OWNER/REPOSITORY`,
+   and any worktree `.agents/shaka/config.yml` `branches.name` to match the
+   verified default-branch value, so `<shaka-dir>/scripts/shaka claim QUERY
+   --root ROOT` (using the verified Git root, adding `--branch NAME` when the
+   tracker supplies a branch name, or using `--description SLUG` for a task
+   without a work item) checks both open PRs and remote branches for that exact
+   repository with trusted branch naming, full pagination, and capped-inventory
+   refusal. If `origin` is absent or any of those values differs from the verified
+   default-branch settings, stop automatic launch and give the user the prepared
+   `/shaka` prompt so they can open and start the delivery chat themselves. If `claim` or `list` fails, `list` does not return `complete: true`,
+   or `claim` reports REST `unknownFields`, stop and report the unverified fields
+   rather than launching a conversation. If `claim` reports `collision: true`
+   (including a branch-only hit with no PR yet) or an active conversation already
+   owns the task, report the matching branch, PR, and `conversation://<id>` links
+   and wait for the user's decision instead of starting a second writer. When the
+   user explicitly authorizes taking over an existing open PR whose prior owner is
+   gone, keep the `claim` collision output as evidence and instruct the launched
+   delivery conversation to adopt that PR through Shaka's open-PR recovery
+   procedure rather than treating that same PR as a fresh collision.
+2. Write the standalone task prompt to a temporary file with a file tool (never
+   shell-interpolating it): the `/shaka` invocation with the issue or PR URL (or
+   the approved task description for a sentence-only task), verified checkout path,
+   isolated worktree requirement, scope limits, overlapping work and owners, and
+   instructions to stay within the review-round budget, publish its PR, stop at the
+   merge decision, and never merge, even under Auto. Tell the user its PR comes
+   back for their merge decision. Write the concise title (`<PREFIX> #<ISSUE> ·
+   <short outcome>`, or `<PREFIX> · <short outcome>` without a work item) to a
+   separate temporary file.
+3. Unless the user sets another limit, run at most about eight active deliveries per
+   machine and queue the rest. Launch the conversation with literal absolute paths
+   (using `--tag issue-N` for a numbered work item or `--tag task-SLUG` for a
+   sentence-only task):
+
+```text
+<shaka-dir>/scripts/antigravity-towers create --prompt-file PROMPT_FILE \
+  --title-file TITLE_FILE --project-id PROJECT_ID --tag shaka --tag issue-N
+```
+
+Pass `--model MODEL` only when the user explicitly requested a model. If `create`
+returns an uncertain transport or parse error (`request_failed` or
+`invalid_response`), rerun `antigravity-towers list` to report any matching
+conversation that may have been created, stop without automatically retrying
+`create`, and let the user verify before retrying. Report the
+created conversation's clickable `conversation://<id>` deep link, title, and live
+`run_state`. A launched delivery conversation owns its task and PR under the
+workflow's delivery-agent rule; follow progress with `antigravity-towers get --id ID`
+and live GitHub checks (`shaka pr`), and never edit, push, or merge an owned PR from
+the tower. Because `ConversationService` does not post into an existing sibling
+conversation, ask the user to steer or resume an active delivery chat via its
+`conversation://<id>` link when a human answer is needed.
+
 ## Keep one owner per branch
 
 Each delivery's branch and PR have one writer: the session or delivery agent that
@@ -214,8 +302,11 @@ review events; it relays the event to the owner. Before relaying a maintainer
 decision, ask the owner for its current state, because the maintainer may already
 have answered there. When a chip session's review ledger needs a human decision
 recorded in that session, ask the maintainer to answer there instead of relaying it.
-When a delivery agent has stopped, as it does when the tower chat ends, recheck
-ownership and offer a chip that resumes its PR; that session becomes the owner.
+In Claude Code, when a delivery agent has stopped, as it does when the tower chat
+ends, recheck ownership and offer a chip that resumes its PR; that session becomes
+the owner. In Antigravity, direct the user back to the owning `conversation://<id>`
+chat so they can resume it there, and launch a replacement only after explicit
+ownership transfer.
 
 ## Scan for attention only when asked
 
@@ -259,7 +350,7 @@ Give an existing portfolio task this role and a bounded outcome:
 Act as the Master Control Tower for the repositories and outcome I name.
 Keep priorities, cross-repository dependencies, and decisions clear. Reuse
 existing repository towers and delivery owners. Route each implementation or
-PR repair through the installed $shaka skill in the verified target checkout.
+PR repair through the installed Shaka skill in the verified target checkout.
 Keep one delivery owner per task. Follow verified PR outcomes; do not become
 a second writer or merge executor for an owned PR. Preserve existing authority,
 pauses, work limits, and private context. Report material results and the next
@@ -275,9 +366,9 @@ existing task ownership. Refresh live issues, PRs, tracker relationships, and an
 native ownership the host exposes before each recommendation, and wait for the user
 in this task to assign it or explicitly request a start. Tracker assignee fields
 grant no start authority. When that assignment or request arrives, refresh live ownership again
-before starting `$shaka`.
+before starting Shaka.
 Finish useful existing work before admitting more.
-For each delivery, use the installed $shaka skill. Either own that bounded task
+For each delivery, use the installed Shaka skill. Either own that bounded task
 here or continue through its existing owner; do not split closeout responsibility.
 Preserve the repository's commands, review requirements, and merge authority.
 Use isolated worktrees for independent writers and never duplicate a target.
@@ -286,10 +377,11 @@ Preserve explicit pauses and limits. Create no background work except the read-o
 attention scan the user explicitly requests under this guide.
 ```
 
-Then supply an actual assignment, replacing the brackets with verified facts:
+Then supply an actual assignment. Replace the brackets with verified facts and use
+`$shaka` in Codex.
 
 ```text
-$shaka Complete [issue/PR URL or task description] in [owner/repository].
+/shaka Complete [issue/PR URL or task description] in [owner/repository].
 Checkout: [verified local path]. Success means [observable result].
 Existing owner: [task reference, or confirmed unowned].
 Merge authority: [existing decision and scope, or ask if unset].

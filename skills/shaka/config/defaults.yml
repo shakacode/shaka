@@ -93,5 +93,6 @@ runtime:
     models:
       claude: claude-opus-5-5
       codex: gpt-6.1-sol
+      agy: gemini-4-neon
     effort: low # The CLI only answers "ok"; effort does not change input tokens.
     timeout_seconds: 300 # Per CLI run.

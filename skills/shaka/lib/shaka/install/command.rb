@@ -15,6 +15,9 @@ module Shaka
 
       VALUES = { '--directory DIR' => :directory, '--repository URL' => :repository,
                  '--branch NAME' => :branch, '--release VERSION' => :release, '--skills-dir DIR' => :skills_dir }.freeze
+      TOWERS = { '--with-mct' => ['mct'], '--with-rct' => ['rct'],
+                 '--with-claude-towers' => %w[mct-claude rct-claude],
+                 '--with-antigravity-towers' => %w[mct-antigravity rct-antigravity] }.freeze
 
       def initialize(source, program: 'bin/install', packaged_release: nil)
         @source = source
@@ -48,9 +51,7 @@ module Shaka
       def selections(options)
         agents = Official::HOSTS.keys.join(', ')
         options.on('--agent NAME', "#{agents}; repeat for several") { |value| @options[:agents] << value }
-        options.on('--with-mct') { @options[:names] << 'mct' }
-        options.on('--with-rct') { @options[:names] << 'rct' }
-        options.on('--with-claude-towers') { @options[:names].push('mct-claude', 'rct-claude') }
+        TOWERS.each { |flag, names| options.on(flag) { @options[:names].concat(names) } }
         options.on('--[no-]session-hook',
                    'Show saved update checks in new Claude or Antigravity chats (default)') do |value|
           @options[:session_hook] = value

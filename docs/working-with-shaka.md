@@ -117,12 +117,17 @@ names the pending review.
 
 ## Resume unfinished work
 
-Return to the original chat: in the PR description, open **🤙 Shaka details**, use
-the copy button on the **Chat link**, and paste it into your browser's address bar
-on the machine that holds the chat; the label names it when known, such as **Chat link on `laptop`**.
-When the fold does not open with a **Chat link** block, read **WIP Details → Chat
-link** inside the fold, or below Shaka metrics on PRs published before this
-layout. When neither shows a link, the PR has none published.
+Return to the original chat: in the PR description, open **🤙 Shaka details**.
+When a **Chat link** block appears first, copy it and paste it into your browser's
+address bar on the machine that holds the chat; the label names it when known, such
+as **Chat link on `laptop`**. When a **Chat name** block appears instead — such as
+in Antigravity, Cursor, or when a chat link is withheld — its label names the
+coding tool and machine when known (such as **Chat name in `Antigravity` on
+`laptop`**). Copy that block into the app's chat search (such as `Cmd+K`); for
+Antigravity, Shaka omits standalone punctuation like `·` from the copy block so
+search matches while WIP Details keeps the exact title. When neither
+block appears, read **WIP Details → Chat link** or **Chat name** inside the fold,
+or below Shaka metrics on PRs published before this layout.
 
 If you need a new chat, make sure the previous agent has stopped,
 then give Shaka the PR:
@@ -385,13 +390,25 @@ timing records and local logging controls.
 ## Find what slows delivery across many PRs
 
 ```text
-$shaka retrospective of PR timings since 2026-11-01: rank what to speed up
+/shaka retrospective of PR timings since 2026-11-01: rank what to speed up
 ```
 
 The agent adds up the timings that merged PRs carry in their descriptions. It ranks
 where the time went, such as validation phases, local review, and the agent's own
 model and tool time, then shows how each week compares. PRs opened from forks are
 left out, because their authors can edit those numbers.
+
+## Find repeated review findings across merged PRs
+
+Give Shaka the repository and the PR numbers or range you want to review.
+
+```text
+/shaka retrospective of review findings on shakacode/shaka PRs #556, #595, and #666
+```
+
+The agent groups published review findings by cause, links the evidence, and
+reports which checks or guidance could help. It waits for you to choose any
+follow-up work.
 
 ## Suggest improvements to Shaka
 
