@@ -52,16 +52,20 @@ class DocsOnlyChangeTestSupport < Minitest::Test
   end
 
   def commit_executable_document
-    git('add', '--chmod=+x', '--', 'docs/guide.md')
+    path = 'docs/guide.md'
+    set_document_mode(path, executable: true)
+    git('add', '--', path) unless WINDOWS
     git('commit', '-qm', 'Make documentation executable')
     git('rev-parse', 'HEAD').strip
   end
 
-  def mark_executable(path)
+  def set_document_mode(path, executable:)
     # Git for Windows can store the executable bit in its index, even though the fixture's file mode cannot.
-    return git('add', '--chmod=+x', '--', path) if WINDOWS
-
-    FileUtils.chmod(0o755, File.join(@root, path))
+    if WINDOWS
+      git('add', executable ? '--chmod=+x' : '--chmod=-x', '--', path)
+    else
+      FileUtils.chmod(executable ? 0o755 : 0o644, File.join(@root, path))
+    end
   end
 
   def git(*)
@@ -80,9 +84,10 @@ class DocsOnlyChangeTestSupport < Minitest::Test
   def fake_git_that_fails_diff
     directory = File.join(@root, '.git/fake-bin')
     ran = Shellwords.escape(File.join(@root, FAKE_RAN))
+    real_git = Shellwords.escape(File.expand_path(REAL_GIT))
     FileUtils.mkdir_p(directory)
     File.binwrite(File.join(directory, 'git'),
-                  "#!/bin/sh\n[ \"$1\" = diff ] && { : > #{ran}; exit 1; }\nexec \"#{REAL_GIT}\" \"$@\"\n")
+                  "#!/bin/sh\n[ \"$1\" = diff ] && { : > #{ran}; exit 1; }\nexec #{real_git} \"$@\"\n")
     FileUtils.chmod(0o755, File.join(directory, 'git'))
     directory
   end
@@ -179,13 +184,13 @@ class DocsOnlyChangeTest < DocsOnlyChangeTestSupport
 
   def test_rejects_an_executable_figure
     write('docs/img/figure.svg', "<svg/>\n")
-    mark_executable('docs/img/figure.svg')
+    set_document_mode('docs/img/figure.svg', executable: true)
     _output, status = classify
     refute_predicate status, :success?
   end
 
   def test_rejects_executable_markdown
-    mark_executable('docs/guide.md')
+    set_document_mode('docs/guide.md', executable: true)
     _output, status = classify
     refute_predicate status, :success?
   end
@@ -220,7 +225,7 @@ class DocsOnlyChangeBaseModeTest < DocsOnlyChangeTestSupport
 
   def test_rejects_normalizing_executable_markdown
     executable_base = commit_executable_document
-    git('add', '--chmod=-x', '--', 'docs/guide.md')
+    set_document_mode('docs/guide.md', executable: false)
     _output, status = classify(executable_base)
     refute_predicate status, :success?
   end
