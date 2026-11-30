@@ -51,8 +51,7 @@ module WindowsProductInstall
 
     control = File.join(home, 'control')
     cloned = system(environment, 'git', 'clone', '--quiet', '--branch', branch, root, control, chdir: home)
-    converted = cloned && launcher(control)&.include?("\r")
-    raise 'a plain clone kept LF, so this home cannot show a conversion' unless converted
+    raise 'a plain clone under this home kept LF' unless cloned && launcher(control)&.include?("\r")
 
     puts "  plain clone converts #{HELPER}: true"
   end
@@ -133,14 +132,16 @@ module WindowsProductInstall
   # The release tag vVERSION exists only in a bare copy inside the fresh home, made without this
   # checkout's tags and deleted with the home, so nothing is tagged in this checkout or pushed
   # anywhere, and a published tag of the same version cannot collide with it. The tag is annotated,
-  # as a published one is, and the default branch moves off it, so installing the branch fails identity.
+  # as a published one is. The default branch then moves to a new commit after it, which needs no
+  # earlier history, so installing the branch instead of the tag fails identity.
   def release_fixture(home, branch)
     repository = File.join(home, 'release.git')
     git_output('clone', '--quiet', '--bare', '--single-branch', '--no-tags', '--branch', branch, root, repository)
     version = Shaka::Install::Version.read(File.join(root, 'skills/shaka/lib/shaka/version.rb'))
-    git_output('-C', repository, '-c', 'user.name=Shaka Windows CI', '-c', 'user.email=ci@example.invalid', 'tag', '-a',
-               "v#{version}", '-m', "Fixture release #{version}", branch)
-    git_output('-C', repository, 'update-ref', "refs/heads/#{branch}", "#{branch}~1")
+    fixture = ['-C', repository, '-c', 'user.name=Shaka Windows CI', '-c', 'user.email=ci@example.invalid']
+    git_output(*fixture, 'tag', '-a', "v#{version}", '-m', "Fixture release #{version}", branch)
+    later = git_output(*fixture, 'commit-tree', "#{branch}^{tree}", '-p', branch, '-m', 'Later fixture commit')
+    git_output('-C', repository, 'update-ref', "refs/heads/#{branch}", later)
     [repository, version]
   end
 
