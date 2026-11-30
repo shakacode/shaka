@@ -5,6 +5,7 @@ require_relative 'private_delivery_helper'
 # Exercises the walkthrough command's advisory opening check against a fake GitHub and model.
 class CliWalkthroughOpeningTest < Minitest::Test
   include PrivateDeliveryFixture
+  include OpeningHostVerdictFixture
 
   # PR #666's walkthrough opened with a repository choosing and seeing.
   THING_ACTS = 'A repository can now name the providers it trusts for review, and see on the PR ' \
@@ -33,6 +34,7 @@ class CliWalkthroughOpeningTest < Minitest::Test
       published = publish_walkthrough(PERSON_ACTS)
       assert_equal 7, published['id']
       assert_equal 'not_checked', published.dig('opening', 'status')
+      assert_equal 'flagged', walkthrough_host_verdict(published.fetch('opening')).fetch('status')
     end
   end
 
@@ -40,6 +42,7 @@ class CliWalkthroughOpeningTest < Minitest::Test
     with_trial do
       published = publish_walkthrough(PERSON_ACTS, reviewer: nil)
       assert_equal 'host_check', published.dig('opening', 'status')
+      assert_equal ['opening-verdict'], published.dig('opening', 'verdict_command')
       assert_includes published.dig('opening', 'prompt'), PERSON_ACTS
     end
   end

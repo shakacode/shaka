@@ -129,12 +129,25 @@ class OpeningCheckCacheTest < Minitest::Test
 
   def test_reuses_only_a_successful_verdict
     with_claude(parse('shaka merge', false)) do |root, trace|
-      assert_equal 'flagged', check(COMMAND_FIRST, root:).fetch('status')
+      first = check(COMMAND_FIRST, root:)
       File.unlink(trace)
       result = check(COMMAND_FIRST, root:)
       assert_equal 'flagged', result.fetch('status'), result.inspect
+      assert_equal first.fetch('reason'), result.fetch('reason')
       assert_includes result.fetch('prompt'), COMMAND_FIRST
       refute_path_exists trace
+    end
+  end
+
+  def test_a_legacy_flag_without_a_reason_is_checked_again
+    with_claude(parse('shaka merge', false)) do |root, trace|
+      first = check(COMMAND_FIRST, root:)
+      cache_entry = Dir[File.join(File.dirname(root), 'cache', '*')].fetch(0)
+      File.write(cache_entry, 'flagged')
+      File.unlink(trace)
+
+      assert_equal first.fetch('reason'), check(COMMAND_FIRST, root:).fetch('reason')
+      assert_path_exists trace
     end
   end
 
