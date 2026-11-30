@@ -21,11 +21,12 @@ class OfficialInstallTest < Minitest::Test
     assert_predicate status, :success?, output
     assert_includes output, 'Keep Shaka updated:'
     assert_includes output, 'install --update'
-    source = File.realpath(File.join(@home, '.agents/shaka'))
+    source = File.realpath(File.join(@home, '.local/share/shaka/source'))
     %w[.agents .claude .cursor].each do |host|
       assert_equal File.join(source, 'skills/shaka'), File.readlink(File.join(@home, host, 'skills/shaka'))
     end
     assert_empty git('-C', source, 'status', '--porcelain')
+    assert_location_summary(output, source, %w[.agents .claude .cursor].map { File.join(@home, it, 'skills') })
   end
 
   def test_update_advances_same_checkout_and_preserves_links
@@ -61,7 +62,7 @@ class OfficialInstallTest < Minitest::Test
     diverge_origin
     output, status = invoke('--directory', installed, '--update')
     refute_predicate status, :success?
-    assert_includes output, 'refusing to merge'
+    assert_includes output, 'was rewritten'
     assert_equal before, git('-C', installed, 'rev-parse', 'HEAD')
     assert_no_pending_revision(installed)
   end
@@ -72,7 +73,7 @@ class OfficialInstallTest < Minitest::Test
     File.write(File.join(@root, 'personal.txt'), 'keep me')
     output, status = invoke('--update')
     refute_predicate status, :success?
-    assert_includes output, 'dirty'
+    assert_includes output, 'uncommitted changes'
     assert_equal previous, File.readlink(@destination)
     assert_equal 'keep me', File.read(File.join(@root, 'personal.txt'))
   end
@@ -97,7 +98,7 @@ class OfficialInstallTest < Minitest::Test
     File.unlink(@destination)
     output, status = invoke('--verify')
     refute_predicate status, :success?
-    assert_includes output, 'link differs'
+    assert_includes output, 'link is missing'
     assert_equal before, File.binread(record)
     refute_path_exists @destination
   end

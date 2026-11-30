@@ -3,6 +3,7 @@
 require_relative '../publication/feature_guard'
 require_relative '../publication/merge_warning_region'
 require_relative '../publication/text'
+require_relative 'draft_state'
 require_relative 'history'
 
 module Shaka
@@ -10,13 +11,6 @@ module Shaka
   class PostImplementationMergeWarning
     OPEN = MergeWarningRegion::OPEN
     CLOSE = MergeWarningRegion::CLOSE
-    DRAFT = <<~GRAPHQL
-      mutation($id: ID!) {
-        convertPullRequestToDraft(input: {pullRequestId: $id}) {
-          pullRequest { id isDraft headRefOid }
-        }
-      }
-    GRAPHQL
 
     def initialize(github)
       @github = github
@@ -32,11 +26,10 @@ module Shaka
       verify_published(published)
       return { 'state' => 'superseded' } unless latest?(published)
 
-      # Ready publications leave warning clearance to the maintainer; they cannot erase a newer blocker.
-      return { 'state' => 'unchanged', 'head' => head } if publication.state == 'ready'
+      return clear(current, head) if publication.state == 'ready'
 
       failure = draft_failure(head)
-      update(current, head, publication.summary, published)
+      update(current, head, publication, published)
       raise Error, failure if failure
 
       { 'state' => 'blocked', 'head' => head }
@@ -44,12 +37,30 @@ module Shaka
 
     private
 
-    def update(current, head, summary, published)
+    # The latest checkpoint is ready, so a warning for an earlier head is settled, and so is one for this head
+    # that waited only on the maintainer's decision; any other one naming this head, or no head, stays for the
+    # maintainer, and the PR stays a draft with it. Once no warning remains, a Merge recommendation and a draft
+    # contradict each other, so the PR is marked ready whoever made it a draft.
+    def clear(current, head)
       body = current['body'].to_s
-      remaining = MergeWarningRegion.remove(body)
-      updated = "#{warning(head, summary, published)}#{remaining}"
+      cleared = MergeWarningRegion.settled_by_ready?(body, @github.repository, head)
+      body = MergeWarningRegion.remove(body).tap { |updated| replace(current, updated) } if cleared
+      state = { 'state' => cleared ? 'cleared' : 'unchanged', 'head' => head, 'draft' => current['draft'] }
+      return state unless current['draft'] && !MergeWarningRegion.present?(body)
+
+      marked = PostImplementationDraftState.new(@github).change(head, draft: false)
+      state.merge('draft' => false, **(marked ? { 'marked_ready' => true } : {}))
+    end
+
+    def update(current, head, publication, published)
+      updated = "#{warning(head, publication, published)}#{MergeWarningRegion.remove(current['body'].to_s)}"
       raise Error, 'Merge warning exceeds GitHub description length.' if updated.length > 65_536
 
+      replace(current, updated)
+    end
+
+    def replace(current, updated)
+      body = current['body'].to_s
       @github.verify_rendering(updated) unless updated == body
       FeaturePublication.unchanged!(@github, body, current)
       write(updated) unless updated == body
@@ -87,34 +98,15 @@ module Shaka
       raise Error, 'Merge warning is not for the live open PR head; the checkpoint comment remains published.'
     end
 
-    def warning(head, summary, published)
+    def warning(head, publication, published)
       url = PublicationText.single_line(published['html_url'], 'checkpoint URL')
       raise Error, 'Checkpoint URL must use HTTPS.' unless url.match?(%r{\Ahttps://[^\s]+\z})
 
-      reason = summary.lines.map do |line|
-        "> #{line.chomp.gsub('&', '&amp;').gsub('<', '&lt;').gsub('>', '&gt;')}"
-      end.join("\n")
-      "#{OPEN}\n> **⛔ Do not merge — post-implementation checkpoint blocked.**\n>\n#{reason}\n>\n" \
-        '> Task owner: resolve the linked concerns and publish a new checkpoint for the current head. ' \
-        "Keep this PR in draft until all required gates pass.\n>\n" \
-        "> [Blocking report](#{url}) · Head `#{head}`. Passing technical checks does not resolve this blocker.\n" \
-        "#{CLOSE}\n\n"
-    end
-
-    def make_draft(head)
-      pull = @github.snapshot
-      raise Error, 'PR changed before draft conversion; retry the checkpoint publication.' unless
-        pull.values_at('state', 'headRefOid') == ['OPEN', head]
-      return if pull['isDraft']
-
-      changed = @github.graphql(DRAFT, id: pull.fetch('id')).dig('convertPullRequestToDraft', 'pullRequest')
-      return if changed && changed.values_at('id', 'isDraft', 'headRefOid') == [pull['id'], true, head]
-
-      raise Error, 'Draft conversion was not confirmed at the checkpoint head; inspect the PR before retrying.'
+      MergeWarningRegion.render(publication, report: url, commit: PublicationText.commit(head, @github.repository))
     end
 
     def draft_failure(head)
-      make_draft(head)
+      PostImplementationDraftState.new(@github).change(head, draft: true)
       nil
     rescue Error, KeyError, TypeError => e
       e.message

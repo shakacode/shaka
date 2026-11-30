@@ -11,8 +11,6 @@ class ValidateWorkflowTest < Minitest::Test
     @workflow = YAML.load_file(File.expand_path('../.github/workflows/validate.yml', __dir__))
     @steps = @workflow.dig('jobs', 'validate', 'steps')
     @detector_script = @steps.find { |step| step['id'] == 'changes' }.fetch('run')
-    @codeql = YAML.load_file(File.expand_path('../.github/workflows/codeql.yml', __dir__))
-    @codeql_steps = @codeql.dig('jobs', 'analyze', 'steps')
   end
 
   def test_runs_required_validation_for_pull_requests_merge_groups_and_main
@@ -53,18 +51,16 @@ class ValidateWorkflowTest < Minitest::Test
     refute_includes @detector_script, 'if bin/docs-only-change'
   end
 
-  def test_ruby_setup_is_skipped_for_docs
-    assert_docs_condition step_using('ruby/setup-ruby@')
+  def test_docs_check_has_its_bundled_parsers_before_it_runs
+    setup = step_using('ruby/setup-ruby@')
+    refute setup.key?('if')
+    assert setup.dig('with', 'bundler-cache')
+    docs = @steps.find { |step| step['name'] == 'Report documentation-only validation' }
+    assert_operator @steps.index(setup), :<, @steps.index(docs)
   end
 
   def test_full_validation_is_skipped_for_docs
     assert_docs_condition(@steps.find { |step| step['run'] == 'bin/validate' })
-  end
-
-  def test_codeql_remains_always_on
-    refute(@codeql_steps.any? { |step| step['id'] == 'changes' })
-    refute step_using('github/codeql-action/init@', @codeql_steps).key?('if')
-    refute step_using('github/codeql-action/analyze@', @codeql_steps).key?('if')
   end
 
   def test_local_validation_checks_untracked_document_whitespace
@@ -85,6 +81,67 @@ class ValidateWorkflowTest < Minitest::Test
 
     refute_predicate status, :success?
     assert_includes output, 'Missing from docs/sidebars.json: new'
+  ensure
+    FileUtils.remove_entry(root) if root && File.exist?(root)
+  end
+
+  def test_documentation_fast_path_rejects_an_unresolved_anchor
+    root = validation_fixture
+    File.write(File.join(root, 'docs/guide.md'), "# Guide\nSee [setup](#set-up).\n")
+    output, status = run_local_validation(root)
+
+    refute_predicate status, :success?
+    assert_includes output, 'docs/guide.md -> #set-up (missing anchor)'
+  ensure
+    FileUtils.remove_entry(root) if root && File.exist?(root)
+  end
+
+  def test_documentation_fast_path_rejects_an_agent_prompt_link
+    root = validation_fixture
+    target = 'https://github.com:443/shakacode/shaka/blob/main/skills/shaka/config/work-prompt.md'
+    File.write(File.join(root, 'docs/guide.md'), "[Agent](#{target})\n")
+    output, status = run_local_validation(root)
+    refute_predicate status, :success?
+    assert_includes output, 'Link a human guide, not agent instructions:'
+  ensure
+    FileUtils.remove_entry(root) if root && File.exist?(root)
+  end
+
+  def test_documentation_fast_path_runs_the_tests_that_name_a_changed_page
+    root = validation_fixture
+    File.write(File.join(root, 'docs/guide.md'), "# Clearer guide\n")
+
+    output, status = run_local_validation(root)
+
+    assert_predicate status, :success?, output
+    assert_includes output, "RUN_TESTS --changed HEAD with #{File.realpath(root)}/Gemfile"
+  ensure
+    FileUtils.remove_entry(root) if root && File.exist?(root)
+  end
+
+  def test_documentation_fast_path_fails_when_those_tests_fail
+    root = validation_fixture
+    File.write(File.join(root, 'docs/guide.md'), "# Clearer guide\n")
+
+    output, status = run_local_validation(root, { 'RUN_TESTS_STATUS' => '1' })
+
+    refute_predicate status, :success?
+    assert_includes output, 'RUN_TESTS --changed HEAD'
+  ensure
+    FileUtils.remove_entry(root) if root && File.exist?(root)
+  end
+
+  def test_remote_documentation_step_runs_the_tests_that_name_a_changed_page
+    root = validation_fixture
+    File.write(File.join(root, 'docs/guide.md'), "# Clearer guide\n")
+
+    output, status = run_documentation_step(root)
+    assert_predicate status, :success?, output
+    assert_includes output, 'RUN_TESTS --changed HEAD'
+
+    output, status = run_documentation_step(root, { 'RUN_TESTS_STATUS' => '1' })
+    refute_predicate status, :success?
+    refute_includes output, 'RuboCop skipped'
   ensure
     FileUtils.remove_entry(root) if root && File.exist?(root)
   end
@@ -133,6 +190,7 @@ class ValidateWorkflowTest < Minitest::Test
     File.write(File.join(root, 'docs/new.md'), "New\n")
     fake_git = install_failing_git(root, 'ls-files --others', 2, 'inventory failed', occurrence: 2)
     output, status = run_local_validation(root, { 'PATH' => "#{fake_git}:#{ENV.fetch('PATH')}" })
+    assert_fake_git_ran(root)
     refute_predicate status, :success?
     assert_includes output, 'inventory failed'
   ensure
@@ -145,6 +203,7 @@ class ValidateWorkflowTest < Minitest::Test
     fake_git = install_failing_git(root, 'diff --no-index', 1, 'Could not access untracked document')
     output, status = run_local_validation(root, { 'PATH' => "#{fake_git}:#{ENV.fetch('PATH')}" })
 
+    assert_fake_git_ran(root)
     refute_predicate status, :success?
     assert_includes output, 'Could not access untracked document'
   ensure
@@ -255,7 +314,17 @@ class ValidateWorkflowTest < Minitest::Test
     install_validation_scripts(root)
     File.write(File.join(root, 'README.md'), "[Guide](docs/guide.md)\n")
     File.write(File.join(root, 'docs/guide.md'), "# Guide\n")
-    root.tap { |path| initialize_repository(path) }
+    initialize_repository(root)
+    install_bundle_stub(root)
+    root
+  end
+
+  # Runs bundle exec without Bundler: on CI, a fixture outside the checkout has no installed gem path.
+  def install_bundle_stub(root)
+    directory = File.join(root, '.git/bundle-bin')
+    FileUtils.mkdir_p(directory)
+    File.write(File.join(directory, 'bundle'), %(#!/bin/sh\n[ "$1" = exec ] || exit 64\nshift\nexec "$@"\n))
+    FileUtils.chmod(0o755, File.join(directory, 'bundle'))
   end
 
   def hide_committed_guide_with_index(root, content: "# Guide\n", executable: false)
@@ -270,12 +339,22 @@ class ValidateWorkflowTest < Minitest::Test
   end
 
   def install_validation_scripts(root)
-    %w[bin/docs-only-change bin/check-docs-navigation .agents/shaka/bin/validate].each do |path|
-      FileUtils.cp(File.expand_path("../#{path}", __dir__), File.join(root, path))
-    end
+    copy_validation_sources(root)
     File.write(File.join(root, 'docs/sidebars.json'), '{"docsSidebar":["guide"]}')
     File.write(File.join(root, 'bin/validate'), "#!/bin/sh\necho FULL_VALIDATION\n")
+    File.write(File.join(root, 'bin/run-tests'), <<~'RUBY')
+      puts "RUN_TESTS #{ARGV.join(' ')} with #{ENV.fetch('BUNDLE_GEMFILE', '')}"
+      exit Integer(ENV.fetch('RUN_TESTS_STATUS', '0'))
+    RUBY
     FileUtils.chmod(0o755, File.join(root, 'bin/validate'))
+  end
+
+  def copy_validation_sources(root)
+    %w[Gemfile Gemfile.lock bin/docs-only-change bin/check-docs-navigation .agents/shaka/bin/validate].each do |path|
+      FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+      FileUtils.cp(File.expand_path("../#{path}", __dir__), File.join(root, path))
+    end
+    FileUtils.cp_r(File.expand_path('../lib/shaka_docs', __dir__), File.join(root, 'lib/shaka_docs'))
   end
 
   def initialize_repository(root)
@@ -284,6 +363,10 @@ class ValidateWorkflowTest < Minitest::Test
     git(root, 'config', 'user.name', 'Test User')
     git(root, 'add', '.')
     git(root, 'commit', '-qm', 'Initial')
+  end
+
+  def assert_fake_git_ran(root)
+    assert_path_exists File.join(root, '.git/fake-git-counter'), 'The fake git never ran; check PATH inside the script.'
   end
 
   # rubocop:disable-next Metrics/MethodLength
@@ -309,9 +392,19 @@ class ValidateWorkflowTest < Minitest::Test
     directory
   end
 
+  # A developer's BASH_ENV can put the real git ahead of a fake one on PATH.
   def run_local_validation(root, environment = {}, chdir: root)
-    Open3.capture2e({ 'SHAKA_BASE_REF' => 'HEAD' }.merge(environment),
-                    File.join(root, '.agents/shaka/bin/validate'), chdir:)
+    Open3.capture2e(fixture_environment(root, environment), File.join(root, '.agents/shaka/bin/validate'), chdir:)
+  end
+
+  def run_documentation_step(root, environment = {})
+    script = @steps.find { |step| step['name'] == 'Report documentation-only validation' }.fetch('run')
+    Open3.capture2e(fixture_environment(root, environment), 'bash', '-e', '-c', script, chdir: root)
+  end
+
+  def fixture_environment(root, environment)
+    path = "#{File.join(root, '.git/bundle-bin')}:#{environment.fetch('PATH', ENV.fetch('PATH'))}"
+    { 'BASH_ENV' => nil, 'SHAKA_BASE_REF' => 'HEAD' }.merge(environment, 'PATH' => path)
   end
 
   def run_detector(root, base)

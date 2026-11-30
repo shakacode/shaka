@@ -1,112 +1,160 @@
 # Choose your settings
 
-Give Shaka a task:
+Ask your agent what applies before changing a setting:
 
 ```text
-$shaka <task or issue link>
+Tell me about the Shaka configuration
 ```
 
-If the project has no Shaka setup, the agent asks whether to prepare individual
-or team settings. It finds your existing checks, explains the AI review choices,
-and defaults to Ask. The [settings reference](settings.md) owns the options and defaults.
+The agent can explain your project's choices, where they are saved, and what
+each setting changes. See the [settings reference](settings.md),
+[built-in defaults](../skills/shaka/config/defaults.yml), and
+[Shaka's own overrides](https://github.com/shakacode/shaka/blob/main/.agents/shaka/config.yml) for a working example.
+
+Examples use `/shaka`. In Codex, use `$shaka` instead.
+
+## Where Shaka keeps things
+
+Shaka is installed as a skill for your coding agent. Each project has its own settings,
+usually in `.agents/shaka/config.yml`:
+
+| Settings | Where they are saved |
+| --- | --- |
+| Individual | In your local checkout, outside commits |
+| Team | In the repository's default branch, shared through PRs |
+
+Team settings take precedence. If the repository leaves the PR display time zone
+unset, Shaka can use your personal time zone. Your personal file can also
+[hide your checkout path](settings.md#hide-your-checkout-path-in-every-repository) where team
+settings show it. Other local settings do not fill in team settings. A personal starting
+template can supply initial choices for individual setup.
+See [which settings apply](settings.md#which-settings-apply) and
+[start individual setups from your preferences](settings.md#start-individual-setups-from-your-preferences).
 
 ## Use individual or team settings
 
-**Individual setup** lets you try Shaka before your team adopts it. Your choices
-stay in your local copy of a repository without shared Shaka settings, outside commits.
-To choose it upfront:
+To try a task in a project that has no shared Shaka settings:
 
 ```text
-$shaka <task or issue link>
-Set up Shaka just for me. Go.
+/shaka Fix search when the query contains an apostrophe. Set up Shaka just for me
 ```
 
-Individual settings support the same choices as shared settings: reviewers, custom
-code-review instructions, checkpoint choices, writing limits, opening instructions,
-and WIP preferences.
-See [current experience and recovery limits](expected-experience.md#individual-setup).
-
-For shared team settings:
+Individual settings can choose reviewers and PR preferences. Local settings do
+not authorize automatic merging or supply fallback required checks. To share your
+team's choices:
 
 ```text
-$shaka Set up Shaka for this repository.
+/shaka Set up Shaka for my team in this repository
 ```
 
-The agent opens a settings PR for you to review. Its choices become the team's
-defaults after it merges into the default branch. Individual settings do not
-override team settings.
+Review and merge the separate setup PR on GitHub. Its settings then become the
+team's defaults. See [team setup](configure-repository.md).
 
-[Merged #426](https://github.com/shakacode/shaka/pull/426) lets you
-[try a settings PR on one task](settings.md#preview-settings-before-adopting-them)
-before adoption. The PR keeps the experiment visible.
+## Change your team's settings
+
+Ask for a separate settings PR. For example:
+
+```text
+/shaka Propose waiting for all configured CI reviews before merging
+```
+
+The agent explains what changes and what the team needs to do. Review the PR
+before merging. Follow any update instructions in the settings PR: a copy of
+Shaka older than a new setting or option refuses the settings file, so every
+task on that copy stops until it updates.
+
+<a id="common-situations"></a>
+
+### Try settings before adopting them
+
+You can use a settings PR for one task:
+
+```text
+/shaka Fix search when the query contains an apostrophe. Use settings from PR #123
+```
+
+That task uses the selected configuration. Each teammate can choose the same PR
+for their own trial. For a supported choice on one task, state it in the prompt,
+such as "Ask me before merging." Other tasks keep their usual settings.
+GitHub's required checks and approvals still apply. Ask explicitly to switch to a
+newer version of the settings PR. See [settings previews](settings.md#preview-settings-before-adopting-them).
 
 ## Choose a merge policy
 
-With **Ask**, review the ready PR, then merge it yourself or tell the agent to merge.
-With **Auto**, the agent merges after required checks, reviews, and approvals.
-Some changes still need your decision.
+See [merge choices](working-with-shaka.md#choose-a-merge-policy) for **Ask** and
+`auto`, including when you still need to review. To change the team default:
 
 ```text
-$shaka <task or issue link>
-Use merge policy Auto. Go.
+/shaka Propose making automatic merging the default for this repository
 ```
 
-`Go` starts work; it does not authorize merging. See
-[merge choices](working-with-shaka.md#choose-a-merge-policy).
+The new default applies after the settings PR merges. See
+[merge preference](settings.md#mergepreference).
 
 ## Choose AI reviewers
 
-A separate AI session reviews the code before publication. Choose reviewers you can
-access through their tools or API credentials:
+Ask for the reviewer you want and have the agent check access:
 
 ```text
-$shaka Prefer Claude for code review.
+/shaka Propose using Claude first for code review in this repository
 ```
 
-Shaka first prefers a provider that did not implement the change, then follows your
-configured order. The list supplies choices; the [reviewer count](settings.md#reviewlocal_review_count)
-determines how many run. Reviews can run concurrently. Additional reviewers add
-cost and may increase elapsed time. A fresh context does not guarantee a better review.
+Shaka prefers a reviewer from a different provider than the implementation agent,
+then uses your configured order. Additional reviewers can add cost and time.
+See [reviewer choices](settings.md#reviewlocal_review_agents) and
+[reviewer count](settings.md#reviewlocal_review_count).
 
-For custom instructions:
+Use `AGENTS.md` for project rules. To add guidance for Shaka's local reviewer, ask:
 
 ```text
-$shaka Focus code reviews on compatibility.
+/shaka Add local review guidance to flag API changes that break existing clients
 ```
 
-The agent starts from Shaka's defaults when preparing replacement instructions.
-Use one prompt for all local reviewers or one for a particular reviewer. Team
-instructions come from the default branch; individual instructions stay in your
-local settings folder. See
-[custom review instructions](settings.md#reviewprompt_file).
+Those instructions can add to Shaka's defaults. CI review jobs have their own
+prompts. See [custom review instructions](settings.md#reviewcustom_instructions_file).
 
 ## Keep PR explanations useful
 
+Tell the agent who reads your PRs and what they need to decide:
+
 ```text
-$shaka Keep PR descriptions under 200 words.
+/shaka Write PR explanations for someone who knows the product but hasn't read the code.
+Keep supporting evidence expandable
 ```
 
-Shaka checks [writing limits](settings.md#prose_limits) before publishing descriptions
-and code walkthroughs, including with individual settings. Recommendations and
-review replies follow agent instructions; code does not check their length.
-
-An [opening check](settings.md#opening_check) advises whether the first sentence
-leads with what improves for the reader. It does not verify the whole description.
-[Merged #425](https://github.com/shakacode/shaka/pull/425) added independent opening
-reviewer choices and a way to disable the check completely after #420.
-Both team and individual settings support these options.
+Use [writing preferences](writing-preferences.md) and
+[prose limits](settings.md#prose_limits) to guide descriptions and walkthroughs.
+The [opening check](settings.md#opening_check) can suggest a clearer first sentence.
 
 ## Decide what happens next
 
-Shaka recommends what to do next at a
-[checkpoint](pr-verification.md#checkpoint) and records the owner's
-choice for later. See that guide for the terms and current report labels.
-[Checkpoint settings](settings.md#reviewpost_implementation) choose who evaluates
-the result, with team or individual setup.
+The [checkpoint](reference/pr-record.md#checkpoint) evaluates the finished result
+and recommends the next action. You can choose its reviewer, model, and effort
+separately from code review. See [checkpoint settings](settings.md#checkpoint).
+
+## Add your own PR requirements
+
+Ask the agent to record what every relevant PR should show. For example:
+
+```text
+/shaka Add a PR requirement: explain the database backfill plan before merging
+```
+
+The agent can propose a settings PR. Use CI or your validation script for
+requirements tools can test. Use [project guidance](settings.md#project_guidance)
+for evidence the agent should assess and report in the PR. To have the agent fill
+your pull request template, and to choose where Shaka's sections appear, see
+[Use your pull request template](pr-template.md).
 
 ## Resume unfinished work
 
-**WIP Details** records the chat locator, checkout path, state, and next action.
-A locator helps you resume the owning chat when your host can reach it.
-[The checkout-path setting](settings.md#wipinclude_checkout_path) hides the path
-and keeps the locator.
+**WIP Details** in the PR description helps you find the owning chat and next action.
+To hide your project folder's path in **WIP Details**, ask:
+
+```text
+Hide my project folder's path in WIP Details. Keep the chat link
+```
+
+The path appears as `REDACTED`. Any available chat link stays in place. See
+[WIP settings](settings.md#wipinclude_checkout_path) and
+[resume unfinished work](working-with-shaka.md#resume-unfinished-work).

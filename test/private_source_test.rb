@@ -53,7 +53,7 @@ module PrivateSourceFixture
   end
 
   def write_review_prompt_policy(root)
-    policy = config.merge('review' => review_policy('prompt_file' => 'review.md'))
+    policy = config.merge('review' => review_policy('replacement_prompt_file' => 'review.md'))
     File.write(File.join(root, '.agents/shaka/config.yml'), YAML.dump(policy))
   end
 
@@ -101,24 +101,15 @@ class PrivateSourceStateTest < Minitest::Test
     end
   end
 
-  def test_legacy_only_checkout_has_no_private_source
-    with_git_repository do |root|
-      ref = commit_project(root)
-      FileUtils.mkdir_p(File.join(root, '.agents'))
-      File.write(File.join(root, '.agents/agent-workflow.yml'), YAML.dump(config))
-      assert_equal 'absent', report(root, ref).status
-    end
-  end
-
-  def test_trusted_legacy_policy_does_not_become_private
+  def test_trusted_team_policy_does_not_become_private
     with_git_repository do |root|
       commit_project(root)
-      FileUtils.mkdir_p(File.join(root, '.agents'))
-      File.write(File.join(root, '.agents/agent-workflow.yml'), YAML.dump(config))
-      system('git', '-C', root, 'add', '.agents/agent-workflow.yml', exception: true)
+      FileUtils.mkdir_p(File.join(root, '.agents/shaka'))
+      File.write(File.join(root, '.agents/shaka/config.yml'), YAML.dump(config))
+      system('git', '-C', root, 'add', '.agents/shaka/config.yml', exception: true)
       system('git', '-C', root, 'commit', '--quiet', '-m', 'team seam', exception: true)
       result = report(root, head(root))
-      assert_equal 'absent', result.status
+      assert_equal 'conflicting', result.status
       assert_equal 'present', result.trusted_source
     end
   end
@@ -179,13 +170,6 @@ class PrivateSourceStateTest < Minitest::Test
       assert_equal 'partial', report(root, ref).status
       add_optional(root, 'trigger-hosted-ci')
       assert_equal 'complete', report(root, ref).status
-    end
-  end
-
-  def test_legacy_candidate_conflicts
-    with_private_repository do |root, ref|
-      File.write(File.join(root, '.agents/agent-workflow.yml'), YAML.dump(config))
-      assert_equal 'conflicting', report(root, ref).status
     end
   end
 
@@ -318,7 +302,7 @@ class PrivateSourceSafetyTest < Minitest::Test
 
   def test_missing_internal_prompt_is_partial
     with_private_repository do |root, ref|
-      policy = config.merge('review' => review_policy('prompt_file' => '.agents/shaka/review.md'))
+      policy = config.merge('review' => review_policy('replacement_prompt_file' => '.agents/shaka/review.md'))
       File.write(File.join(root, '.agents/shaka/config.yml'), YAML.dump(policy))
       assert_equal 'partial', report(root, ref).status
     end
@@ -556,7 +540,7 @@ class PrivateSourceSymlinkChainTest < Minitest::Test
     FileUtils.mkdir_p(File.join(root, 'internal'))
     File.write(File.join(root, 'internal/review.md'), 'prompt')
     File.symlink('internal', File.join(root, 'docs'))
-    policy = config.merge('review' => review_policy('prompt_file' => 'docs/review.md'))
+    policy = config.merge('review' => review_policy('replacement_prompt_file' => 'docs/review.md'))
     File.write(File.join(root, '.agents/shaka/config.yml'), YAML.dump(policy))
     commit_file(root, 'internal/review.md', 'prompt')
     commit_file(root, 'docs', 'directory link')
@@ -600,7 +584,7 @@ class PrivateSourceInputTest < Minitest::Test
 
   def test_nul_prompt_path_is_reported_as_partial
     with_private_repository do |root, ref|
-      policy = config.merge('review' => review_policy('prompt_file' => "bad\0.md"))
+      policy = config.merge('review' => review_policy('replacement_prompt_file' => "bad\0.md"))
       File.write(File.join(root, '.agents/shaka/config.yml'), YAML.dump(policy))
       result = report(root, ref)
       assert_equal 'partial', result.status
@@ -626,7 +610,7 @@ class PrivateSourceInputTest < Minitest::Test
     with_private_repository do |root, _ref|
       path = 'révision.md'
       File.write(File.join(root, path), 'prompt')
-      policy = config.merge('review' => review_policy('prompt_file' => path))
+      policy = config.merge('review' => review_policy('replacement_prompt_file' => path))
       File.write(File.join(root, '.agents/shaka/config.yml'), YAML.dump(policy))
       commit_file(root, path, 'unicode prompt')
       assert_equal 'complete', report(root, head(root)).status
@@ -650,14 +634,44 @@ class PrivateSourceTrustedTreeTest < Minitest::Test
 
   def commit_trusted_policy(root)
     commit_project(root)
-    FileUtils.mkdir_p(File.join(root, '.agents'))
-    File.write(File.join(root, '.agents/agent-workflow.yml'), YAML.dump(config))
-    commit_file(root, '.agents/agent-workflow.yml', 'trusted policy')
+    FileUtils.mkdir_p(File.join(root, '.agents/shaka'))
+    File.write(File.join(root, '.agents/shaka/config.yml'), YAML.dump(config))
+    commit_file(root, '.agents/shaka/config.yml', 'trusted policy')
     head(root)
   end
 
   def delete_trusted_tree(root, ref)
     tree = Open3.capture2('git', '-C', root, 'rev-parse', "#{ref}:.agents").first.strip
     File.delete(File.join(root, '.git/objects', tree[0, 2], tree[2..]))
+  end
+end
+
+# Without shared settings, resolution reports why individual settings were rejected.
+class PrivateSourceResolutionTest < Minitest::Test
+  include PrivateSourceFixture
+
+  def test_conflicting_individual_settings_report_their_blocker
+    with_private_repository do |root, ref|
+      system('git', '-C', root, 'add', '.agents/shaka/config.yml', exception: true)
+      error = assert_raises(Shaka::Error) { Shaka::Configuration.resolve_source(root:, ref:) }
+      assert_includes error.message, 'tracked private files: .agents/shaka/config.yml'
+    end
+  end
+
+  def test_unsafe_individual_settings_report_their_blocker
+    with_private_repository do |root, ref|
+      path = File.join(root, '.agents/shaka/config.yml')
+      File.rename(path, File.join(root, '.agents/shaka/copy.yml'))
+      File.symlink('copy.yml', path)
+      error = assert_raises(Shaka::Error) { Shaka::Configuration.resolve_source(root:, ref:) }
+      assert_includes error.message, 'must be a regular file, not a symlink'
+    end
+  end
+
+  def test_shared_settings_still_win_over_conflicting_individual_settings
+    with_private_repository do |root, _ref|
+      commit_file(root, '.agents/shaka', 'team settings')
+      assert_equal 'trusted/team', Shaka::Configuration.resolve_source(root:, ref: head(root)).last
+    end
   end
 end

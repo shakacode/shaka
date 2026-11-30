@@ -108,7 +108,7 @@ class GitHubDescriptionTest < Minitest::Test
     github = client(pull_response(quoted), RENDERED)
     error = assert_raises(Shaka::Error) { github.description(body: BODY) }
     assert_includes error.message, 'ambiguous'
-    assert_equal 2, @calls.size
+    assert_equal 1, @calls.size
   end
 
   def test_an_edit_that_lands_while_the_update_is_prepared_is_not_erased
@@ -122,6 +122,13 @@ class GitHubDescriptionTest < Minitest::Test
     github = client(pull_response(''), RENDERED, html_response('<p>ok</p>'), pull_response(''),
                     pull_response('something else'))
     assert_raises(Shaka::Error) { github.description(body: BODY) }
+  end
+
+  def test_a_description_quoting_a_nul_escape_confirms_after_github_rewrites_it
+    body = "#{BODY}A path like `/bad\\u0000path` fails.\n"
+    stored = "<!-- shaka:begin -->\n#{BODY}A path like `/bad\\^@path` fails.\n<!-- shaka:end -->"
+    github = client(pull_response(''), RENDERED, html_response('<p>ok</p>'), pull_response(''), pull_response(stored))
+    assert_equal stored, github.description(body:)['body']
   end
 
   def test_a_table_that_github_does_not_render_is_reported
@@ -193,6 +200,24 @@ class GitHubReplyTest < Minitest::Test
     assert_equal 'POST', sent_method(4)
   end
 
+  # GitHub stores the six characters backslash-u-0000 as backslash-caret-at (seen on PR #1115).
+  def test_a_quoted_nul_escape_that_github_rewrites_still_confirms
+    body = "#{BODY}A path like `/bad\\u0000path` fails.\n"
+    stored = "<!-- shaka:reply:fix-1 -->\n#{BODY}A path like `/bad\\^@path` fails.\n"
+    github = client(pull_response(''), viewer_response, response([]), html_response('<p>ok</p>'),
+                    response({ 'id' => 9, 'body' => stored }))
+    assert_equal stored, github.reply(body:, key: 'fix-1')['body']
+  end
+
+  def test_a_stored_difference_beyond_the_nul_rewrite_is_still_reported
+    body = "#{BODY}A path like `/bad\\u0000path` fails.\n"
+    stored = "<!-- shaka:reply:fix-1 -->\n#{BODY}A path like `/bad\\^@path` failed.\n"
+    github = client(pull_response(''), viewer_response, response([]), html_response('<p>ok</p>'),
+                    response({ 'id' => 9, 'body' => stored }))
+    error = assert_raises(Shaka::Error) { github.reply(body:, key: 'fix-1') }
+    assert_includes error.message, 'does not match what was submitted'
+  end
+
   def test_an_invalid_reply_key_never_contacts_github
     ['', 'has space', 'a' * 65, nil].each do |key|
       assert_raises(Shaka::Error) { client.reply(body: BODY, key: key) }
@@ -234,6 +259,44 @@ class GitHubReplyTest < Minitest::Test
     github = client(response({}, status: 1))
     assert_raises(Shaka::Error) { github.reply(body: BODY, key: 'fix-1') }
     assert_equal 1, @calls.size
+  end
+end
+
+# Reviewer reports are quoted verbatim, so only the text around them gets the escape check.
+class GitHubVerbatimReplyTest < Minitest::Test
+  include PublicationFixtures
+
+  # https://github.com/shakacode/shaka/issues/646: a reviewer report's backtick closed its code span
+  # early, so GitHub showed a literal `\n` outside code and the whole review comment was refused.
+  def test_a_verbatim_report_may_render_an_escape_outside_code
+    report = 'The fixture is `"`\\n"`.'
+    posted = "<!-- shaka:reply:review -->\n#{BODY}\n#{report}\n"
+    github = client(pull_response(''), viewer_response, response([]), html_response('<p><code>"</code>\\n"`.</p>'),
+                    html_response('<p>ok</p>'), response({ 'id' => 9, 'body' => posted }))
+    github.reply(body: "#{BODY}\n#{report}\n", key: 'review', verbatim: [report])
+    checked = JSON.parse(@calls[4].last)['text']
+    assert_equal ['POST', false, true], [sent_method(5), checked.include?(report), checked.include?('A summary.')]
+  end
+
+  def test_text_around_a_verbatim_report_keeps_the_escape_check
+    report = 'The fixture is `"`\\n"`.'
+    github = client(pull_response(''), viewer_response, response([]), html_response('<p>ok</p>'),
+                    html_response('<p>Shaka \\n text</p>'))
+    error = assert_raises(Shaka::Error) do
+      github.reply(body: "#{BODY}\nShaka \\n text\n\n#{report}\n", key: 'review', verbatim: [report])
+    end
+    assert_includes error.message, 'escape sequence'
+    assert_equal 5, @calls.size
+  end
+
+  def test_an_empty_or_repeated_verbatim_text_cannot_hide_surrounding_text
+    github = client(pull_response(''), viewer_response, response([]), html_response('<p>ok</p>'),
+                    html_response('<p>Shaka \\n quoted</p>'))
+    assert_raises(Shaka::Error) do
+      github.reply(body: "#{BODY}\nquoted\n\nShaka \\n quoted\n", key: 'review', verbatim: ['', 'quoted'])
+    end
+    checked = JSON.parse(@calls[4].last)['text']
+    assert_equal [false, true], [checked.include?("\nquoted\n"), checked.include?('Shaka \\n quoted')]
   end
 end
 

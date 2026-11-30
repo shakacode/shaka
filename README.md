@@ -1,82 +1,130 @@
 # Shaka
 
-**Work effectively with your coding agent, from task to human-readable PR.**
+**Read the guides at [shaka.shakacode.com](https://shaka.shakacode.com/)**
 
-Shaka guides your coding agent through implementation, testing, independent
-review, and PR delivery. Get a clear handoff: what changed, what was checked,
-and what needs your decision—with the context to approve the change, request
-revisions, or resolve an open question.
+Shaka is a free, open-source skill for AI coding agents, including Antigravity,
+Claude Code, Codex, Cursor, GitHub Copilot, OpenCode, and Pi.
 
-![A sandwich surrounds an agent loop for building, testing, and review. A human checkpoint routes the result toward revision or proceeding.](docs/img/checkpoint-switchback.webp)
+Give your agent a task. You get a pull request (PR) with proof: test results and
+an independent review of substantial changes. The PR also names anything still
+unverified.
 
-Humans steer the outer loop. Agents build, test, and review inside it.
-At the [checkpoint](docs/pr-verification.md#checkpoint), evaluate the result and decide what happens next.
+![A Shaka pull request opens with "Recommendation: Merge". Below it come what changed and why, the proof (tests passed, independent review, screenshots), the risk and what was not verified, and Merge or Revise buttons. Callouts read: starts with the answer, every claim has evidence, you decide.](docs/img/pr-at-a-glance.webp)
 
-[View the full-size diagram](docs/img/checkpoint-switchback.webp).
+[Watch the 52-second demo](https://www.youtube.com/watch?v=T6Fstx2fGJI) ·
+[**Book a live demo**](https://meetings.hubspot.com/justingordon/30-minute-consultation)
 
-[Read the Shaka documentation](https://shaka.shakacode.com/).
+<a id="why-use-it"></a>
+
+## Why use Shaka?
+
+Writing code is only part of the work. You still need to know whether it works,
+what a reviewer found, and what needs your attention before merging.
+
+Shaka asks your agent to test, get an independent review for substantial changes,
+and finish the PR without repeated reminders. Each PR explains the change and
+links the evidence: test results, review findings, and screenshots when relevant.
+It also names what remains unverified. You can ask for revisions before merging.
+
+Use that record to decide what happens next. During regular retrospectives, you
+and your agents can examine results, token use, and timing to improve the PR
+workflow, including automatic merges.
+
+By default, you merge the PR. You can also approve the agent's merge or choose
+[`auto`](docs/working-with-shaka.md#choose-a-merge-policy).
+Even with `auto`, large or risky changes need your merge decision.
+
+![You give a task. The agent builds, verifies, and reviews. You review the PR and decide what happens next.](docs/img/task-to-pr.svg)
+
+<a id="mostly-ruby"></a>
+
+### Mostly Ruby, so your agent reads less
+
+Shaka is mostly tested Ruby code, not instructions. Ruby validates settings,
+filters untrusted comments, collects evidence, and checks merge conditions. The
+agent runs these commands without reading their code and works from their short
+output. Its instructions focus on judgment calls. Writing these checks as
+instructions would cost tokens on every task; as code, they run the same way each time.
+
+| Measured in November 2026 | Size |
+| --- | --- |
+| Ruby code in the installed skill | 84% of its lines: about 45,000 lines in 485 files |
+| Instructions the agent reads at the start of every task | About 12,400 words |
+| Procedures the agent loads only when needed, such as review | 42 files, about 51,000 words in total |
+| Tests for that Ruby, kept in this repository | About 76,000 lines |
+
+See [how these numbers were measured](docs/architecture.md#most-of-shaka-is-ruby).
 
 <a id="example-prompts"></a>
 <a id="get-started"></a>
+<a id="requirements"></a>
+<a id="start-with-a-small-task"></a>
+<a id="what-you-need"></a>
 
-## Start with a small task
+## Try it
 
-[Install Shaka](docs/getting-started.md), then give it a task:
+You don't need to study the docs first. Ask your coding agent to install Shaka:
 
 ```text
-$shaka <task or issue link>
+Install Shaka from https://github.com/shakacode/shaka
+Use the latest published stable release (1.0.0 or later). If none is published, install from source
 ```
 
-Examples use Codex. Use `/shaka` in Claude Code, Cursor, or OpenCode; in Pi,
-load the installed skill. You can describe an outcome or provide an issue link.
-If setup is missing, Shaka asks whether you want individual or team settings,
-finds your existing checks, and defaults to Ask.
-`Go` starts with your agent's current model and effort settings.
-[Working with Shaka](docs/working-with-shaka.md) covers practical prompts,
-merge choices, feedback, and resuming work.
+Then give it a small task:
 
-## Why use it?
+```text
+/shaka Fix search when the query contains an apostrophe
+Set up Shaka just for me if needed. Ask me before merging. Go
+```
 
-- **Catch problems before hitting CI.** Test and review locally, including
-  adversarial review, then fix problems before pushing. Fewer repeat CI runs can
-  lower costs and shorten CI queues.
-- **Make review easier.** Get a clear PR description, screenshots showing visible
-  changes, and a code walkthrough explaining implementation choices and alternatives.
-- **See what was checked and what it cost.** Find the tested revision, review
-  findings, verification gaps, and available model, usage, and cost information.
-- **Reduce prompt-injection exposure in open source.** Shaka’s comment reader
-  withholds untrusted authors’ comments from the agent for maintainer triage.
-  [Review safety](docs/workflow.md#trust-model) explains the boundary.
-- **Use one workflow across projects.** Each repository configures its own checks,
-  reviewers, and merge policy. [Repository setup](docs/configure-repository.md#use-shaka-across-projects)
-  connects Shaka to your existing tools.
-- **Control merging.** Choose **Ask** to merge yourself or approve the agent's merge,
-  or **Auto** to let it merge after required checks and approvals.
-  Consequential changes need human review.
-- **Spend less time directing the process.** Describe the outcome. Shaka supplies
-  the steps using your coding agent, repository scripts, and GitHub. WIP Details
-  identify unfinished work and the next action when you need to resume.
+In Codex, use `$shaka` instead.
+For Pi, load the installed skill. See [other coding agents](docs/coding-agents.md).
+If your agent doesn't recognize `/shaka` or `$shaka` right after installing, start a new chat
+and send the task again.
+Your agent uses shared project settings when they exist. Otherwise, individual
+setup keeps your settings in your local copy of the project.
 
-[See what a Shaka PR gives you](docs/pr-verification.md#read-a-pr-for-your-decision).
+Before coding, the agent recommends a model and effort. If your coding agent uses
+different settings, or the agent can't tell which it uses, it waits for your reply.
+To keep your current settings and start right away, end the task with `Go`
+(without naming a model or effort).
+See [why the agent asks](docs/faq.md#why-did-the-agent-stop-to-ask-about-model-and-effort).
 
-<a id="requirements"></a>
+Read the PR, ask for revisions if needed, and decide whether to merge.
 
-## What you need
+Prefer to install it manually? Follow [manual installation](docs/manual-installation.md).
+New to pull requests? Try [Shaka in pictures](docs/shaka-in-pictures.md).
+Already using Shaka? See [upgrade and configuration compatibility](docs/migration.md).
 
-Ruby 3.4 or later, Git, an authenticated [GitHub CLI](https://cli.github.com/), and
-[a coding agent](docs/coding-agents.md) that can load skills and run commands.
-The installation prompt lets your agent check these for you.
+## Book a live demo
 
-See [what to expect from Shaka](docs/expected-experience.md) for setup choices,
-verification gaps, and help resuming work when checks or access fail.
+Want to see Shaka on a real task, or fit it to how your team works?
+[Book a 30-minute call with Justin Gordon](https://meetings.hubspot.com/justingordon/30-minute-consultation),
+ShakaCode's founder, for a demo, answers about how Shaka works, or a walkthrough of
+[forking Shaka and changing it](docs/fork-and-hack.md).
 
-## Documentation
+## For open-source repositories
 
-- [Start here](docs/getting-started.md) — install, configure, and run a first task.
-- [Working with Shaka](docs/working-with-shaka.md) — results, decisions, and useful tips.
-- [Workflow and review safety](docs/workflow.md) — the process, trusted feedback, and what checks enforce.
-- [FAQ](docs/faq.md) — answers to common questions.
-- [Documentation index](docs/README.md) — setup, verification, settings, and advanced guides.
+To reduce prompt-injection risk, Shaka ignores comments from untrusted authors.
+Maintainers can choose whose comments the agent reads.
+See [review safety](docs/workflow.md#trust-model).
+
+## Make it work for your team
+
+Shaka uses your coding agent and your repository's checks. You can configure
+local AI reviewer models, efforts, and prompts for each project. You can also
+choose its merge preference. Shaka itself is free; you pay for the agents and
+services you use.
+
+[ShakaCode](https://www.shakacode.com) can help customize the Shaka skill to
+improve your development team's efficiency.
+
+<a id="documentation"></a>
+
+## When you want more detail
+
+Ask your agent how to use Shaka, or open the [documentation](docs/README.md).
+[Start here](docs/getting-started.md) walks through your first task.
 
 [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 

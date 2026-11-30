@@ -2,37 +2,47 @@
 
 require_relative 'error'
 require_relative 'merge_review_evidence'
+require_relative 'publication/agent_post'
 require_relative 'publication/publication'
 require_relative 'reviewer_selection'
+require_relative 'public_comments/cited_comment'
 require_relative 'public_comments/github_login'
 
 module Shaka
-  # Writes the opening of a reply that addresses a review.
+  # Writes the lines, under its identity line, that name the reviews a reply addresses.
   #
   # The author supplies comment URLs. Provider, model, and effort come from that comment's
   # attestation and round ledger, so a reply cannot name a reviewer the comment does not show.
+  # A comment whose prose `comments` withholds contributes its link and author, never its text.
   class ReviewReply
     # GitHub puts a hyphen before an issue-comment id and a review id, and none before a discussion id.
     HYPHENATED = %r{\Ahttps://github\.com/([\w.-]+)/([\w.-]+)/(pull|issues)/(\d+)#(issuecomment|pullrequestreview)-(\d+)\z}
     DISCUSSION = %r{\Ahttps://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)#discussion_r(\d+)\z}
 
-    def self.compose(content, github, publisher_note: nil) = new(content, github, publisher_note:).compose
+    def self.compose(content, github, publisher_note: nil, cited: nil)
+      new(content, github, publisher_note:, cited:).compose
+    end
 
-    def initialize(content, github, publisher_note: nil)
+    def initialize(content, github, publisher_note: nil, cited: nil)
       raise Error, 'Publication content must be an object.' unless content.is_a?(Hash)
 
       @content = content
       @github = github
+      @cited = cited || PublicComments::CitedComment.new(github)
       validate_content
       @publisher_note = publisher_note
     end
 
+    # The identity line stays first, so a reader sees that an agent wrote the reply before the
+    # lines naming the reviews it answers. The hidden mark lets a reader skip those lines exactly.
     def compose
-      body = Publication.comment(@content.merge('publisher_note' => @publisher_note))
+      content = @content.merge('publisher_note' => @publisher_note)
+      body = Publication.comment(content)
       lines = lead_lines
       return body if lines.empty?
 
-      "#{lines.join("\n")}\n\n#{body}"
+      identity = PublicationText.publisher_identity(content)
+      "#{identity}\n\n#{AgentPost::REVIEWS_MARK}\n#{lines.join("\n")}#{body.delete_prefix(identity)}"
     end
 
     private
@@ -56,8 +66,8 @@ module Shaka
     def line(url)
       raise Error, 'A review reply takes a comment URL, not a typed reviewer identity.' unless url.is_a?(String)
 
-      comment = located(url)
-      Evidence.line(body: comment.fetch('body').to_s, url: url, author: comment.dig('user', 'login'))
+      comment, fragment = located(url)
+      Evidence.line(body: @cited.body(comment, fragment), url: url, author: comment.dig('user', 'login'))
     end
 
     def located(url)
@@ -66,7 +76,7 @@ module Shaka
 
       _owner, _repo, _path, _number, fragment, id = parts
       found = comments(fragment, id).find { |comment| comment.is_a?(Hash) && comment['id'].to_s == id }
-      return found if found
+      return [found, fragment] if found
 
       raise Error, 'The review comment was not found on this pull request.'
     end
@@ -112,7 +122,9 @@ module Shaka
       # A heading or ledger cell is copied into the reply, so it cannot carry Markdown or a mention.
       HEADING = /^\#{1,6} ([A-Za-z0-9][A-Za-z0-9 ._-]*)$/
       TOKEN = /\A[A-Za-z0-9][A-Za-z0-9._+-]*\z/
-      COLUMNS = %w[Commit Reviewer Model].freeze
+      COLUMNS = %w[Commit Reviewer].freeze
+      # The reviewer cell reads `PROVIDER/FAMILY<br>model MODEL<br>effort EFFORT`.
+      MODEL = /\A\s*model (.*)\z/
 
       def self.line(body:, url:, author: nil) = new(body, url, author).line
 
@@ -178,32 +190,37 @@ module Shaka
       end
 
       def ledger_rows
-        rows = first_table
-        header = rows.find { |cells| (COLUMNS - cells).empty? }
-        return [] unless header
+        rows = ledger_table
+        return [] if rows.empty?
 
-        indexes = COLUMNS.to_h { |name| [name, header.index(name)] }
-        rows.drop(rows.index(header) + 1).filter_map { |cells| record(cells, indexes) }
+        indexes = rows.first.each_with_index.to_h
+        rows.drop(1).filter_map { |cells| record(cells, indexes) }
       end
 
+      # Comments published before the reviewer cell held the model carry a separate Model column.
       def record(cells, indexes)
         return if cells.all? { |cell| cell.match?(/\A:?-+:?\z/) }
-        return if indexes.each_value.any? { |index| cells[index].nil? }
+        return if COLUMNS.any? { |name| cells[indexes[name]].nil? }
 
-        { commit: cells[indexes['Commit']], reviewer: cells[indexes['Reviewer']],
-          model: cells[indexes['Model']] }
+        reviewer, *settings = cells[indexes['Reviewer']].split('<br>')
+        { commit: cells[indexes['Commit']], reviewer: reviewer.to_s.strip, model: model(cells, indexes, settings) }
       end
 
-      # The round ledger is the first table. A later table can sit inside the embedded report.
-      def first_table
-        rows = []
-        @body.each_line do |row|
-          cells = split_cells(row.rstrip)
-          break if rows.any? && cells.nil?
+      def model(cells, indexes, settings)
+        return cells[indexes['Model']] if indexes['Model']
 
-          rows << cells if cells
-        end
-        rows
+        settings.filter_map { |part| part[MODEL, 1] }.first
+      end
+
+      # The round ledger is the first table with Commit and Reviewer columns; a reviewed-commits
+      # table can precede it. A later table can sit inside an embedded report, so only the first counts.
+      def ledger_table
+        tables.find { |rows| (COLUMNS - rows.first).empty? } || []
+      end
+
+      def tables
+        @body.each_line.map { |row| split_cells(row.rstrip) }.chunk_while { |row, after| row && after }
+             .map(&:compact).reject(&:empty?)
       end
 
       def split_cells(row)

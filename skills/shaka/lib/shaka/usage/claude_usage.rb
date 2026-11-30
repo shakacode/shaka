@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require_relative 'claude_iterations'
 require_relative 'response_count'
 
 module Shaka
@@ -130,11 +131,16 @@ module Shaka
       turn = nil
       ingest = lambda do |item|
         turn = item['promptId'] if item['type'] == 'user'
-        records.merge!(response(item, turn)) if item['type'] == 'assistant'
+        records.merge!(response(item, turn)) if item['type'] == 'assistant' && !synthetic?(item)
       end
       ingest.call(record)
       io.each { |line| ingest.call(parse(line)) }
       [records, turn]
+    end
+
+    # The host writes its own notices as `<synthetic>` responses; no model served or billed those.
+    def synthetic?(record)
+      record['message'].is_a?(Hash) && record['message']['model'] == '<synthetic>'
     end
   end
 
@@ -142,6 +148,7 @@ module Shaka
   class ClaudeUsage
     include ResponseCount
     include ClaudePrintResult
+    include ClaudeIterations
 
     HOST = 'Claude Code'
     NOTE = 'Anthropic input excludes cached input and cache writes; reasoning output is part of output.'
@@ -157,13 +164,24 @@ module Shaka
       [session] + Dir.glob(File.join(File.dirname(session), File.basename(session, '.jsonl'), 'subagents', '*.jsonl'))
     end
 
-    # The saved session for one session ID, or nil when it is not exactly one matching file.
-    def self.session_file(identity, environment: ENV)
+    # Publishers can follow worktree moves; usage discovery keeps ambiguous copies unavailable.
+    def self.session_file(identity, environment: ENV, latest: false)
       return unless identity.is_a?(String) && identity.match?(/\A[0-9a-f-]{36}\z/)
 
       home = environment.fetch('CLAUDE_CONFIG_DIR', File.expand_path('~/.claude'))
       sessions = Dir.glob(File.join(home, 'projects', '*', "#{identity}.jsonl"))
+      return newest_session(sessions, identity) if latest
+
       sessions.first if sessions.one? && session_of(sessions.first) == identity
+    end
+
+    def self.newest_session(sessions, identity)
+      candidates = sessions.filter_map do |file|
+        [File.mtime(file), file]
+      rescue SystemCallError
+        nil
+      end
+      candidates.sort.reverse_each.find { |_time, file| session_of(file) == identity }&.last
     end
 
     def self.session_of(file)
@@ -178,7 +196,7 @@ module Shaka
       nil
     end
 
-    private_class_method :session_of
+    private_class_method :session_of, :newest_session
 
     def initialize(files, turns, all_turns: false)
       @responses = {}
@@ -193,10 +211,14 @@ module Shaka
     def response(record, turn)
       message = record['message'].is_a?(Hash) ? record['message'] : {}
       @versions << record['version'] if record['version'].is_a?(String)
-      { message['id'] => { 'response_id' => message['id'], 'turn_id' => turn, 'timestamp' => record['timestamp'],
-                           'configuration' => ['anthropic', 'UNKNOWN', message['model'], record['effort']],
-                           'billing_mode' => speed(message['usage']),
-                           'usage' => tokens(message['usage']) } }
+      base = { 'response_id' => message['id'], 'turn_id' => turn, 'timestamp' => record['timestamp'] }
+      { message['id'] => executor(base, message, record['effort']) }
+        .merge(advisor_responses(message['id'], message['usage'], base))
+    end
+
+    def executor(base, message, effort)
+      base.merge('configuration' => ['anthropic', 'UNKNOWN', message['model'], effort],
+                 'billing_mode' => speed(message['usage']), 'usage' => tokens(message['usage']))
     end
 
     # Fast mode is billed at its own rates, so an unrecognized speed must not price as standard.
@@ -216,10 +238,11 @@ module Shaka
     def tokens(usage)
       return {} unless usage.is_a?(Hash)
 
+      split = executor_write_split(usage) || [nested(usage, 'cache_creation', 'ephemeral_5m_input_tokens'),
+                                              nested(usage, 'cache_creation', 'ephemeral_1h_input_tokens')]
       { 'input_tokens' => usage['input_tokens'], 'cached_input_tokens' => usage['cache_read_input_tokens'],
         'output_tokens' => usage['output_tokens'], 'cache_write_input_tokens' => usage['cache_creation_input_tokens'],
-        'cache_write_5m_input_tokens' => nested(usage, 'cache_creation', 'ephemeral_5m_input_tokens'),
-        'cache_write_1h_input_tokens' => nested(usage, 'cache_creation', 'ephemeral_1h_input_tokens'),
+        'cache_write_5m_input_tokens' => split[0], 'cache_write_1h_input_tokens' => split[1],
         'reasoning_output_tokens' => nested(usage, 'output_tokens_details', 'thinking_tokens'),
         'web_search_requests' => server_tool_requests(usage, 'web_search_requests'),
         'inference_geo' => usage['inference_geo'] }

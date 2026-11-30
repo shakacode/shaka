@@ -8,6 +8,7 @@ module Shaka
   module UsageTurns
     FIELDS = { 'codex' => 'turn_id', 'claude-code' => 'promptId (session_id for claude -p JSON)',
                'cursor' => 'generation_id', 'opencode' => 'user message id', 'pi' => 'user entry id',
+               'antigravity' => 'USER_INPUT step_index (conversation_id for agy print JSON)',
                'openrouter' => 'API response id' }.freeze
 
     # A mistyped turn would otherwise publish an empty table that reads as missing records.

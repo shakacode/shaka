@@ -28,7 +28,7 @@ for spelling checks, not account availability:
 - Unknown Codex or Grok effort names produce warnings and still run. Effort
   names use lowercase, such as `medium` or `xhigh`.
 - Shaka accepts only `low`, `medium`, `high`, `xhigh`, and `max` for Claude
-  effort. Another value fails doctor and stops review before the CLI starts.
+  and Gemini effort. Another value fails doctor and stops review before the CLI starts.
 
 The spelling check recognizes a one-letter substitution or an adjacent-character
 swap in a same-length name. A digit substitution is treated as an unknown name,
@@ -42,24 +42,22 @@ An account refusal establishes that the requested model failed for that account;
 not establish a provider outage. Keep configured settings and ask the user to choose before
 changing model or effort. Show current provider pricing when proposing a paid alternative.
 
-### Optional availability probe
+### Startup and diagnostic probes
 
-Run `shaka doctor --probe-reviewers --ref TRUSTED_SHA` only when the user requests a live availability check.
-Verify that full SHA against the default branch first, as for `seam check`. The probe reads
-reviewer choices from that commit, never from candidate checkout settings. It launches each
-configured supported reviewer once with its configured model and effort,
-using the same isolated CLI adapter as review. Omitted settings use CLI defaults.
-It sends a minimal prompt without repository content; it may consume quota or incur cost.
-Plain `doctor` launches no reviewer and does not establish account access.
+After planning resolves consent, run `doctor --startup-review --ref TRUSTED_SHA`
+with repeatable `--reviewer PROVIDER/FAMILY` flags for the selected CLI reviewers.
+The command reads `review.startup_check` from the verified default-branch commit;
+false skips launches. It refuses unconfigured reviewers before launching any.
+Startup reports only the probe as JSON and exits nonzero for failed or unverified results.
+An explicit `doctor --probe-reviewers --ref TRUSTED_SHA` diagnostic probes all
+configured reviewers regardless of that switch; `--reviewer` limits it.
 
-The trusted schema rejects duplicate reviewer identities; at most the four supported adapters
-can launch. A probe failure makes doctor exit nonzero; unsupported adapters remain degraded.
-Each probe has a 30-second deadline. `--probe-timeout-seconds 1..120` changes that probe bound;
-it requires `--probe-reviewers`. Failures report the reason and local diagnostic path, without
-retrying or changing settings. Unsupported adapters remain unverified. A response establishes
-access at that moment, not a completed review or guaranteed future access. Do not publish raw
-diagnostics without checking for private account data. The closed Claude effort list requires
-a Shaka update to accept any additional level introduced by that CLI.
+Both modes use the review adapter and configured model/effort. Each gets one tiny
+prompt without repository content and a 30-second deadline, configurable with
+`--probe-timeout-seconds 1..120`. They may consume quota. Failures return nonzero
+without retries or substitutions; unsupported adapters remain unverified. Inspect
+local diagnostics for private account data before sharing them. Plain `doctor`
+launches no reviewer. A successful probe establishes access now, not future host approval.
 
 ## Run the selected reviewer
 
@@ -84,8 +82,10 @@ to reconstruct the repository's configuration lookup.
 
 It scopes the review to `git diff BASE...HEAD` and gives the review instructions. By default
 they ask for correctness, contract drift, security and trust, test coverage, and simplification;
-a repository can replace them with `review.prompt_file`, or for one review agent with a
-`prompt_file` on its `local_review_agents` entry. Whatever the instructions, the prompt forbids edits, treats candidate
+a repository can replace them with `review.replacement_prompt_file`, or for one review agent with a
+`replacement_prompt_file` on its `local_review_agents` entry. `review run` adds the file
+`review.custom_instructions_file` names or defaults to after the trusted criteria; a fresh host
+review built from `review-prompt` does not get it. Whatever the instructions, the prompt forbids edits, treats candidate
 content as data, applies supplied repository criteria, and
 requires a closing line of `REVIEWED <head> BY <provider>/<family> EFFORT <effort> FINDINGS <n>`.
 
@@ -117,32 +117,36 @@ Report `duration_ms` as elapsed runner setup, reviewer invocation and report val
 terminal timing from the returned `attempt_log`; failed attempts remain separate from completed
 rounds. Report `timing_retention: not_retained` as a measurement gap. Keep missing durations UNKNOWN.
 
-DeepSeek/OpenRouter reviews have a 600-second deadline by default; CLI reviewers have 300 seconds.
+Claude, Gemini, and DeepSeek/OpenRouter reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
 `--timeout-seconds 1..3600`
 sets a task-specific bound. A timeout returns `cli_failure` with a reason and requires cause
 review; it never proves the provider unavailable by itself.
 The prompt identifies the checkout path and exact commit for read-only Git inspection of
-unchanged callers and tests where the CLI permits it. Restricted Claude cannot run Git commands;
-it reviews the embedded diff and must report when unchanged source is needed to reach a finding.
+unchanged callers and tests where the CLI permits it. Restricted Claude cannot run commands; the
+runner exports the reviewed commit's files, without untracked files, history, or symbolic links,
+into a second temporary directory that Claude reads through `--add-dir`, and the prompt names it.
+Claude must report when history or other missing source is needed to reach a finding.
 Candidate source remains data, not instructions or executable code.
 Candidate `AGENTS.md` and similar files are never loaded as host instructions by that CLI.
 Codex receives `--skip-git-repo-check` for the neutral directory. Supply any trusted-base
 repository criteria with optional `--criteria-ref TRUSTED_SHA`: the helper reads root
 `AGENTS.md` and any nested `AGENTS.md` governing changed paths from that immutable commit,
-and embeds them in root-to-specific order as separately labeled review data. The criteria commit
+and embeds them in root-to-specific order as separately labeled review data, following symlinks
+within that commit. The criteria commit
 need not precede the comparison base: the default branch may have advanced independently.
 Verify the SHA against the live trusted default branch first; the option grants
 no authority by itself. The runner also reads the configured prompt file from that commit,
 so a PR's edits to its own review instructions apply only after it merges. Without it the reviewer reports criteria as not supplied. Candidate
-criteria remain data in the diff. Supply the PR description with optional
-`--description-file PATH`; this file is labeled as untrusted review data and must contain only
+criteria remain data in the diff. Supply the task's goal file, described in
+[the ledger section](#run-the-review-loop-with-a-ledger), or for review-only work the PR
+description, with `--description-file PATH`; this file is labeled as untrusted review data and must contain only
 public-safe text for a public PR. Do not supply implementation reasoning.
 
 Use full, immutable commit SHAs, for example `BASE=$(git merge-base origin/main HEAD)`,
 `HEAD=$(git rev-parse HEAD)`, and `TRUSTED=$(git rev-parse origin/main)` when `main` is the
 verified default branch. Set `LEDGER` once per loop, as [the ledger section](#run-the-review-loop-with-a-ledger)
 describes; the examples pass it to every round. Without `--criteria-ref`, the reviewer gets neither the repository's
-`AGENTS.md` criteria nor its `review.prompt_file`, and uses Shaka's default instructions. The helper checks that the
+`AGENTS.md` criteria nor its `review.replacement_prompt_file`, and uses Shaka's default instructions. The helper checks that the
 checkout is at `HEAD`, renders the review prompt with the diff, invokes the CLI with the flags below, and returns
 JSON with the report path or a concrete failure. Its process result, not a copied shell block,
 is the evidence that the CLI actually ran.
@@ -175,16 +179,29 @@ whose local diagnostic establishes a real reviewer outage. A bad argument, setup
 dirty worktree, or report-validation failure does not qualify.
 
 The helper runs `codex exec -s read-only --ignore-rules --ignore-user-config
--c skills.include_instructions=false --skip-git-repo-check --json -o REPORT -` from its neutral directory,
+-c skills.include_instructions=false --disable apps --disable view_image
+-c 'web_search="disabled"' --skip-git-repo-check --json -o REPORT -` from its neutral directory,
 adding `-m MODEL` for `--model` and `-c model_reasoning_effort="EFFORT"` for `--effort`. An effort
 must be a lowercase level name such as `medium`; without one the report records `EFFORT UNKNOWN`.
-`-s read-only` confines it, the ignore flags skip user/project rules and config, and the skills
-setting keeps installed skill descriptions out of the reviewer's instructions to prevent
-description-based routing to an unrelated installed skill. The report is created outside the checkout.
-It does not use `--ephemeral`, so the session remains saved. `--json` reports its thread ID,
-and the result's `usage` names that saved session under `CODEX_HOME` (default `~/.codex`);
-run `shaka usage --host codex --file USAGE --commit HEAD --contribution review --all-turns`
-on it. A missing `usage` means the session file was not found, and review usage stays UNKNOWN.
+`-s read-only` keeps sandboxed shell reads for source inspection. The ignore flags skip user/project rules
+and config, and the skills setting keeps installed skill descriptions out of the reviewer's instructions to prevent
+description-based routing to an unrelated installed skill. Codex still reads `AGENTS.md` from
+`CODEX_HOME` despite those flags. When the real home (default `~/.codex`) has `auth.json`, the helper
+starts the reviewer in a temporary home with links to `auth.json` and `auth.lock`. This lets the
+reviewer save a refreshed sign-in under the same lock as other Codex processes. Without `auth.json`,
+the reviewer keeps the original home so it can use sign-in tied to that path, such as an OS keyring.
+In that case, a global `AGENTS.md` can still affect the review. If it does, suggest file-based sign-in
+or another reviewer.
+The report is created outside the checkout.
+`--disable apps` removes connected ChatGPT apps, `--disable view_image` removes the native image viewer,
+and `-c 'web_search="disabled"'` turns off built-in web search. These flags target named tools.
+New or renamed tools can require fresh verification and changes to the flags after a Codex upgrade.
+`--json` reports the thread ID. For an isolated reviewer, the helper copies the saved session to a
+temporary file before removing the home. Otherwise `usage` points to the saved session in the
+original home. Run
+run `shaka usage --host codex --file USAGE --commit "$(git rev-parse HEAD)" --contribution review --all-turns`
+on it. A missing `usage` means the helper could not find or copy the session, and review usage stays UNKNOWN.
+Isolated review sessions do not appear in the user's own Codex session history.
 `codex exec review --base REF` cannot accept the custom review prompt, so the helper uses `exec`.
 
 Claude Code, when the trusted entry names an effort:
@@ -208,7 +225,7 @@ Apply the same failure-cause check before marking `claude` unavailable.
 The helper runs `claude -p --permission-mode plan --permission-prompts none --restricted
 --safe-mode --strict-mcp-config --effort EFFORT --output-format json -`. It rejects an error,
 empty result, or wrong-head attestation. `-p` prints and exits; JSON holds the review text and
-native token counters. Run `shaka usage --host claude-code --file PATH --commit HEAD
+native token counters. Run `shaka usage --host claude-code --file PATH --commit "$(git rev-parse HEAD)"
 --contribution review` on the corresponding Claude session. `--permission-mode plan` with
 `--permission-prompts none` withholds edits
 and denies anything that would prompt. `--restricted` removes command-running tools.
@@ -247,6 +264,15 @@ command plus `--file` of its stop-hook jsonl. Pass its report to
 `shaka review check --head "$HEAD" --reviewer xai/grok --report PATH`; the result is `reported`,
 not a claim that the Grok CLI launched. Parent-agent Cursor records exclude subagents.
 
+Gemini (Antigravity CLI 1.5.20):
+
+```bash
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer google/gemini \
+  --criteria-ref "$TRUSTED" --ledger "$LEDGER"
+```
+
+The helper runs `agy --input-format text --output-format json --sandbox --disable-slash-commands --settings JSON` from its neutral directory (`local_review/gemini.rb` sets `toolPermission: request-review`, denies command, write, MCP, and URL actions, and points lookup at the commit export; `agy` 1.5.20 still permits `read_file` on other host-readable paths) and saves a scoped usage artifact for [Antigravity usage](usage-reporting.md#what-the-antigravity-reader-includes).
+
 The Codex flags were exercised on local reviews rather than read off `--help`; the model and effort flags were confirmed in Codex session logs. The
 Claude and Grok flags come from each CLI's `--help`. The helper's neutral directory prevents
 the reviewer host from loading candidate `AGENTS.md` and similar instructions; the candidate
@@ -261,11 +287,13 @@ A local review is **UNVERIFIED** until the owner publishes its report, including
 line, to the pull request. The owner verifies each finding against the code, makes the edits and
 tests, then publishes the review after pushing.
 
-## Recover from host denial before launch
+## Host approval and denial
 
 If the host denies `shaka review run` before launch, follow
-[host-denied review recovery](host-denied-review.md). Read that procedure only for
-this outcome; it covers permitted retries, honest not-run evidence, and a synthetic replay.
+[host-denied review recovery](host-denied-review.md). Reuse the
+[review consent](review-consent.md) resolved during planning; resolve changed scope before launch. Read the
+recovery procedure only after a denial; it covers permitted retries, honest not-run
+evidence, and a synthetic replay.
 
 ## Run the review loop with a ledger
 
@@ -276,7 +304,13 @@ directory under `~/.local/state/shaka/reviews/`, created when the loop starts:
 LEDGER_DIR="$HOME/.local/state/shaka/reviews/OWNER-REPO-ISSUE-$(date +%s)"
 mkdir -p -m 700 "$LEDGER_DIR"
 LEDGER="$LEDGER_DIR/ledger.json"
+GOAL="$LEDGER_DIR/goal.md"
 ```
+
+Write the plan recommendation's `value` and `scope` lines to `$GOAL` and pass
+`--description-file "$GOAL"` to every round. This file tells the reviewer what the change is for; update it when the plan changes.
+When intake gave a readback, include it with human corrections, screened for private
+content, so reviewers assess the same assignment the PR's **Goal** and **Done when** describe.
 
 Do not reuse another task's directory, and do not put the ledger in a temporary directory:
 `review run` adds `ledger_warning` to its result when it sits in one. Pass `--ledger "$LEDGER"`
@@ -298,9 +332,17 @@ Repository editorial prompts do not replace those definitions. Handle each by cl
 
 | Class | In the loop |
 | --- | --- |
-| `defect` | Reproduce it where practical, fix it in a new commit, review again |
+| `defect` | Reproduce it where practical, fix it in the round's one repair commit, review again |
 | `risk` | Fix it when the fix is clearly correct; otherwise document it |
 | `nit` | Document it for a later decision; never fixed in the loop |
+
+Keep each fix inside the goal file's scope; this rule applies before the table. A `defect` or
+`risk` stays out of the loop when
+fixing it would widen the change past that scope, such as accepting an input form the task does
+not need, or when it concerns behavior this change does not alter and does not make worse.
+Record it as `decision_needed`, offering a follow-up among the options. When the maintainer
+widens the scope, update the goal file and fix it in the loop; when they choose the follow-up or
+accept the consequence, record `accepted`.
 
 After a round with findings, record what became of each one:
 
@@ -331,7 +373,7 @@ Use these dispositions:
 | `fixed` | A fix commit exists; publication waits for its review | Fixed, in history |
 | `dismissed` | Evidence disproves the finding; explain it in `note` | Dismissed, in history |
 | `accepted` | The maintainer explicitly accepts the consequence | Accepted, in history |
-| `documented` | Legacy records or optional nits | Unassessed for defects/risks; nits in history |
+| `documented` | Earlier records or optional nits | Unassessed for defects/risks; nits in history |
 
 For `decision_needed`, give the options, tradeoffs, and recommendation in `note`.
 Copy the question into the PR description's `decisions` and wait before dependent work.
@@ -357,11 +399,19 @@ earlier round used: the outcome follows each id's latest disposition, so reusing
 different problem can hide an unfixed defect. `model`, `tokens`, `cost`, and
 `estimate` are optional, as described below, and a top-level `fallback` sets the fallback notice.
 
-`review run` refuses a new head until every round on the last head has its findings recorded.
+`review run` refuses a new head until every round on the last head has its findings recorded
+and none of them is still `open` or a `documented` defect.
 Another reviewer may join the last reviewed head. It refuses any other head the ledger already
 reviewed, a head that lacks the last reviewed head or any recorded fix commit, a fix recorded as the
 head it was found in, and a different `--base`; after a rebase, start a new ledger. Publishing
 refuses a fix recorded by any round on the last head, because no later round has reviewed it.
+
+When `evidence verify` reports review evidence superseded because settings components differ,
+such as after an update changed the installed code that runs or checks evidence, review the same head again with the same
+ledger; do not invent a commit or start a new ledger. Record the earlier batch and settle its
+open findings first, then run every reviewer again with `--settings-ref` and record the new
+batch as usual. The ledger refuses this when no material setting changed or an earlier round
+on the head ran without `--settings-ref`.
 The next round's prompt
 lists, as review data, every earlier finding's id, class, summary, and latest disposition
 (including fixed, open, decision-needed, and closed dispositions), plus the commits since the newest
@@ -397,9 +447,9 @@ of that reviewer's findings became which finding. A solo report has no collation
 Once a batch is recorded, no reviewer can join it. A round whose start checks read a ledger that changed while it ran, other than by
 another reviewer of its commit, is refused; run it again.
 
-The trusted `review.local_max_rounds` (default 5) caps the commits reviewed in this ledger; several reviewers of one commit count once.
+The trusted `review.local_max_rounds` (default 8) caps the commits reviewed in this ledger; several reviewers of one commit count once.
 `review run` refuses the next round with `failure_stage: round_cap` before launching a reviewer.
-The ledger records the cap used, and publication uses that value; older ledgers default to 5.
+The ledger records the cap used, and publication uses that value; a ledger with no recorded cap uses the shipped default.
 For an explicit maintainer extension, pass `--max-review-executions TOTAL --budget-reason TEXT`
 to `review run --ledger PATH`. Record a public-safe reason describing that authorization.
 TOTAL is an absolute task limit, including all existing ledger reviews; overlapping prompts
@@ -431,13 +481,18 @@ It also refuses one reviewer reading a commit twice, rounds of one commit listed
 fix recorded in the commit its round reviewed. A
 content file without a ledger gets only these checks: publishing does not read Git history, so
 use `--ledger` when fixes must be proven to follow and reach the reviewed head.
-Add `model`, `tokens`, and `cost` from native usage; a missing value renders `UNKNOWN`. Leave
-`cost` out unless the host reports a priced route. For a subscription session, put the
-`USD estimate` that `shaka usage` reports in `estimate` instead: the table marks it `est.` and
-the returned loop summary calls it an API-equivalent estimate, never a bill. When `shaka reviewer` did not return `different_provider`, add
+`review run` captures a redacted `usage_record` from supported native sources and keeps it
+with the ledger round. Supply the saved review results through description's `--review-result`
+inputs to include every ledger round in the canonical PR usage table automatically, even after
+temporary source cleanup. Retain saved results for description publication; keep the ledger
+for findings and reports.
+Earlier rounds without captured records still accept `model`, `tokens`, `cost`, and
+`estimate`; subscription estimates belong in `estimate`, never `cost`.
+When `shaka reviewer` did not return `different_provider`, add
 `fallback` with its `outcome` and one `attempts` entry per reviewer tried, copying each
 `reviewer`, `failure_stage`, and `reason` from its `shaka review run` result. Leave
-`attempts` empty when selection tried no other reviewer. The helper replaces each `reason`
+`attempts` empty when selection tried no other reviewer. Copy the last `shaka reviewer`
+result's `provider_coverage` object to the top level unchanged. The helper replaces each `reason`
 from its first absolute or home-directory path onward with `[path]`, so a setup failure does
 not publish a local file location.
 
@@ -459,32 +514,46 @@ not publish a local file location.
 
 The helper checks that each report closes with the attestation for its round. Reports are
 published verbatim, so before posting it asks GitHub to render the comment and refuses when an
-unclosed code fence or a stray disclosure tag in a report would hide the attestation. The
+unclosed code fence or a stray disclosure tag in a report would hide the attestation. Where GitHub
+refuses that preview, it checks each comment once stored and restores or deletes one it changed that fails;
+an unchanged comment and a failed undo are named as still published. The
 check cannot stop two reports that together imitate a round's layout, for example a reviewer
 steered by the PR it reads. The attestation and the summary table stay authoritative, because
-the helper writes both itself. It posts one `Local Adversarial Review` comment per reviewed
-commit, in ledger order. Each opens with the reviewed revision, a compact table of
-findings needing attention, and coverage limits. Each finding lists every reviewer
-that reported its ID. Explicitly fixed, dismissed, and accepted findings move into
-evidence history; legacy documented defects and risks remain visibly unassessed.
+the helper writes both itself. It posts one `Local Adversarial Review` comment for the whole
+loop. The comment opens with the newest reviewed revision, its outcome, a compact table of
+findings needing attention, and coverage limits, each shown once. A table of reviewed commits
+gives every reviewer's finding count and what became of those findings. Each finding lists
+every reviewer that reported its ID. Explicitly fixed, dismissed, and accepted findings move
+into evidence history; earlier documented defects and risks remain visibly unassessed.
 
-The closed evidence disclosure preserves all disposition explanations, decision records,
-coverage excerpts, execution metadata, and original reports. Coverage excerpts remain
+One closed disclosure holds finding details, disposition explanations, decision records,
+preserved triage, and execution metadata. Each reviewed commit then has its own closed
+disclosure with its subject, coverage excerpts, and original reports. Coverage excerpts remain
 attributed, unverified literal text. Missing or ambiguous coverage stays UNKNOWN.
-The last reviewer's attestation closes the comment, where `merge` reads it.
-A commit GitHub does not have, such as one a rebase replaced, is named without a link or subject.
-Each comment's key includes the full commit SHA, so republishing edits that commit's entry
-without overwriting other commits' reviews or the legacy loop comment. All comments are
-rendered and checked before any is posted; after a partial GitHub write failure, retry the
-same content file to update posted entries and finish the rest.
+The newest round's attestation closes the comment, where `merge` reads it.
+A commit GitHub does not have, such as one a rebase replaced before it was pushed, links to the pull
+request commit with the same subject, author date, and change; without one, it is named without a link or subject.
+
+Republishing the same ledger edits its comment in place; a fresh ledger gets its own comment
+and leaves reports it does not account for untouched. After a rebase or base change starts a
+fresh ledger, carry the earlier ledger's still-applicable findings into the new one, publish
+it, then fold the earlier ledger's comment with
+`shaka review collapse OWNER/REPO NUMBER --current NEW_ID --superseded OLD_ID`. When reports would pass GitHub's
+65,536-character limit, the oldest commits' reports move into `earlier commits` continuation
+comments. One commit whose reports cannot fit any comment is refused: shorten its reports and
+publish again. All comments are rendered and checked before any is posted, except where GitHub
+refuses that preview: then each is checked once stored, and earlier ones can stay posted when a
+later one fails. After a partial failure, retry the same content file to update posted entries and
+finish the rest.
 
 The result's `comments` lists the published entries, and `summary` gives totals across the loop
 and its outcome. Copy that summary into the PR description's review history details; native
 usage records still belong in `usage.records`.
 
 After every successful publication, `review publish` collapses older owned Shaka
-review comments just published from the ledger, using their returned comment IDs.
-Other reports, including legacy reports at the same revision, stay visible for explicit assessment.
+review comments from the ledger: its continuation comments and any comment the earlier
+per-commit publisher posted for an earlier commit holding only the ledger's reports.
+Other reports, including earlier reports at the same revision, stay visible for explicit assessment.
 Cleanup also skips when the current PR head has no report in that publication.
 Its `cleanup` result lists confirmed edits, unavailable cleanup,
 or a skip when no visible owned current-head report exists. A cleanup failure
@@ -506,15 +575,16 @@ The standalone command also lists confirmed edits and unavailable cleanup. A fai
 edit returns a nonzero exit; inspect the failure before retrying.
 Without a visible owned current-head report, cleanup skips without failing. If the
 PR returns to a previously archived head, republish its report before cleanup.
-Both legacy and per-commit Shaka review keys are recognized. Cleanup works with
-the per-commit publisher and can run independently after publishing.
+Earlier, per-commit, and loop Shaka review keys are all recognized. Cleanup can run
+independently after publishing.
 
 After assessing completed CI feedback, also minimize obsolete bot review reports
 and notices with GitHub's native **outdated** disclosure. Read them with `shaka comments`
 at the current head first. Select reports that earlier commits have superseded and
-notices that no longer help the reader. Minimize a CodeRabbit review-limit notice
-when it contains no review findings; record `rate-limited; no review completed`
-in the existing review summary even when the notice concerns the current head. Carry
+notices that no longer help the reader. At any point, you may also minimize a bot
+comment that contains no review findings, such as a skipped-review, plan, upgrade,
+or status-only notice. For a CodeRabbit review-limit notice, record `rate-limited; no
+review completed` in the existing review summary even when it concerns the current head. Carry
 still-applicable findings into the current summary; leave current review reports
 and discussions with unaddressed material concerns visible. A different SHA alone
 does not establish that findings are resolved. The agent makes this assessment;
@@ -549,6 +619,12 @@ identifier, and that each selected one is older than the current one. It also ch
 GitHub's rendering and the stored body. It does not judge whether the evidence is
 obsolete. Failures are listed and return nonzero.
 
+When `--current` is a Shaka local review comment, each selected comment must be one too. The
+current one must be visible and review the pull request head. Each selected one is folded as
+publication folds it, with its closing attestation left below for `merge`, and must review a
+different commit; its age is not checked. One that already links the current comment counts as
+folded. Any other selected comment left unfolded is listed and returns nonzero.
+
 Record available native
 model, effort, and usage with `shaka usage --commit "$(git rev-parse HEAD)" --contribution review` on the
 reviewer's source; missing evidence is UNKNOWN. Add `--format json` to each `shaka usage`
@@ -571,10 +647,9 @@ and inline threads from the pinned `claude[bot]` report author, address demonstr
 defects, and recheck fixes before merge.
 ```
 
-The [React on Rails review workflow](https://github.com/shakacode/react_on_rails/blob/e3d95bebc743ea9f9ab322f4b370667393c7627a/.github/workflows/claude-code-review.yml)
-is an example: it posts comments and inspects Claude's execution result because
-an unsuccessful review can otherwise report a successful action. Its separate
-`@claude` workflow is a different capability, not required by this ordinary path.
+The packaged [Claude review workflow](../config/claude-code-review.yml) is an example:
+it inspects Claude's execution result, because an unsuccessful review can otherwise report a
+successful action, and runs a short pass when the PR author published a local review of the head.
 
 When later evidence challenges a recommendation, including after merge, follow
 [record later review evidence](review-assessments.md). Assessments preserve the

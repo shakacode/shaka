@@ -8,6 +8,8 @@ require 'shaka/doctor/reviewer_probe'
 # Uses fake reviewer executables; no account requests leave the machine.
 module DoctorProbeFixture
   AGENT = { 'provider' => 'openai', 'model_family' => 'codex', 'model' => 'gpt-6-sol', 'effort' => 'medium' }.freeze
+  # The stub reviewer exits at once, so this limit only matters when a busy machine delays its start.
+  LAUNCH_TIMEOUT = 10
 
   private
 
@@ -37,13 +39,13 @@ module DoctorProbeFixture
     marker = File.join(root, 'untrusted-codex-ran')
     write_codex(unsafe, marker, success: true)
     write_codex(path, trace, success: true)
-    subject = Shaka::Doctor::ReviewerProbe.new(root: nested, path: "#{unsafe}:#{path}", timeout: 1, ref:)
+    subject = Shaka::Doctor::ReviewerProbe.new(root: nested, path: "#{unsafe}:#{path}", timeout: LAUNCH_TIMEOUT, ref:)
     [subject, marker]
   end
 
   def change_candidate_model(root)
     config = seam('review' => review_policy('local_review_agents' => [AGENT.merge('model' => 'gpt-6-astra')]))
-    File.write(File.join(root, '.agents/agent-workflow.yml'), YAML.dump(config))
+    File.write(File.join(root, '.agents/shaka/config.yml'), YAML.dump(config))
   end
 
   def with_probe
@@ -76,9 +78,9 @@ module DoctorProbeFixture
     end
   end
 
-  def probe(root, path, agent: AGENT)
+  def probe(root, path, agent: AGENT, timeout: LAUNCH_TIMEOUT)
     review = { 'local_review_agents' => [agent] }
-    Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: 1).call(review)
+    Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout:).call(review)
   end
 
   def write_codex(path, trace, success:)
@@ -101,6 +103,92 @@ module DoctorProbeFixture
         exit 1
       end
     RUBY
+  end
+end
+
+# Exercises the command parser, settings lookup, and probe adapter together.
+class DoctorStartupCommandTest < Minitest::Test
+  include DoctorHelper
+  include RepositoryConfigTestHelpers
+  include DoctorProbeFixture
+
+  def test_command_passes_selected_reviewers_to_the_adapter
+    with_startup_command(enabled: true) do |arguments, trace|
+      _out, error = capture_io { assert_equal 0, Shaka::Doctor.run(arguments) }
+      assert_empty error
+      assert_equal 1, JSON.parse(File.read(trace)).fetch('count')
+    end
+  end
+
+  def test_command_probes_a_padded_reviewer_identity
+    with_startup_command(enabled: true) do |arguments, trace|
+      arguments[arguments.index('openai/codex')] = ' openai / codex '
+      _out, error = capture_io { assert_equal 0, Shaka::Doctor.run(arguments) }
+      assert_empty error
+      assert_equal 1, JSON.parse(File.read(trace)).fetch('count')
+    end
+  end
+
+  def test_command_passes_disabled_startup_to_the_adapter
+    with_startup_command(enabled: false) do |arguments, trace|
+      out, error = capture_io { assert_equal 0, Shaka::Doctor.run(arguments) }
+      assert_empty error
+      assert_includes out, 'Startup probe disabled'
+      refute_path_exists trace
+    end
+  end
+
+  def test_startup_does_not_run_unrelated_doctor_checks
+    [true, false].each do |enabled|
+      with_startup_command(enabled:) do |arguments, _trace|
+        Shaka::Doctor::System.define_singleton_method(:default) { raise Shaka::Error, 'unrelated doctor failure' }
+        out, error = capture_io { assert_equal 0, Shaka::Doctor.run(arguments) }
+        assert_empty error
+        assert_equal 'healthy', JSON.parse(out).fetch('status')
+      end
+    end
+  end
+
+  def test_unverified_probe_has_a_nonzero_exit_status
+    with_startup_command(enabled: true, reviewer: 'custom/reviewer') do |arguments, trace|
+      out, error = capture_io { assert_equal 1, Shaka::Doctor.run(arguments) }
+      assert_empty error
+      assert_equal 'degraded', JSON.parse(out).fetch('status')
+      refute_path_exists trace
+    end
+  end
+
+  private
+
+  def with_startup_command(enabled:, reviewer: 'openai/codex')
+    with_probe do |root, path, trace|
+      configure_startup_command(root, enabled, reviewer)
+      ref = commit_probe_configuration(root)
+      write_codex(path, trace, success: true)
+      args = ['--root', root, '--host', 'codex', '--startup-review', '--ref', ref, '--reviewer', reviewer]
+      with_startup_system(path) { yield args, trace }
+    end
+  end
+
+  def configure_startup_command(root, enabled, reviewer)
+    path = File.join(root, '.agents/shaka/config.yml')
+    config = YAML.safe_load_file(path)
+    config['review']['startup_check'] = enabled
+    config['review']['local_review_agents'] << { 'provider' => 'xai', 'model_family' => 'grok' }
+    config['review']['local_review_agents'] << Shaka::ReviewerSelection.parse(reviewer) if reviewer != 'openai/codex'
+    File.write(path, YAML.dump(config))
+  end
+
+  def with_startup_system(path)
+    original = ENV.fetch('PATH')
+    original_system = Shaka::Doctor::System.method(:default)
+    system = stub_system(DEFAULTS)
+    ENV['PATH'] = "#{path}:#{original}"
+    Shaka::Doctor::System.define_singleton_method(:default) { system }
+    yield
+  ensure
+    ENV['PATH'] = original
+    Shaka::Doctor::System.define_singleton_method(:default, original_system)
   end
 end
 
@@ -162,7 +250,7 @@ class DoctorProbeTest < Minitest::Test
     with_probe do |root, path, trace|
       write_codex(path, trace, success: true)
       deadlines = []
-      item = with_timeout_capture(deadlines) { probe(root, path) }
+      item = with_timeout_capture(deadlines) { probe(root, path, timeout: 1) }
       assert_equal 'failed', item.fetch(:status)
       assert_includes item.fetch(:summary), 'timed out after 1s'
       assert_equal [1], deadlines
@@ -173,7 +261,7 @@ class DoctorProbeTest < Minitest::Test
   def test_probe_reaches_the_doctor_report_once
     with_probe do |root, path, trace|
       write_codex(path, trace, success: true)
-      settings = { timeout: 1, ref: commit_probe_configuration(root) }
+      settings = { timeout: LAUNCH_TIMEOUT, ref: commit_probe_configuration(root) }
       subject = Shaka::Doctor.new(root:, environment: { 'PATH' => path },
                                   system: stub_system(DEFAULTS), probe: settings)
       assert_includes subject.report, '[HEALTHY] Reviewer availability'
@@ -208,7 +296,7 @@ class DoctorProbeTrustTest < Minitest::Test
       ref = commit_probe_configuration(root)
       change_candidate_model(root)
       write_codex(path, trace, success: true)
-      item = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: 1, ref:).for_repository
+      item = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT, ref:).for_repository
       assert_equal 'healthy', item.fetch(:status)
       assert_includes JSON.parse(File.read(trace)).fetch('args'), 'gpt-6-sol'
     end
@@ -217,7 +305,7 @@ class DoctorProbeTrustTest < Minitest::Test
   def test_missing_ref_does_not_launch_a_billable_probe
     with_probe do |root, path, trace|
       write_codex(path, trace, success: true)
-      item = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: 1).for_repository
+      item = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT).for_repository
       assert_equal 'failed', item.fetch(:status)
       refute_path_exists trace
     end
@@ -238,11 +326,141 @@ class DoctorProbeTrustTest < Minitest::Test
       ref = commit_probe_configuration(root)
       write_codex(path, trace, success: true)
       with_candidate_git(root) do |marker|
-        item = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: 1, ref:).for_repository
+        item = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT, ref:).for_repository
         assert_equal 'healthy', item.fetch(:status)
         refute_path_exists marker
         assert_includes JSON.parse(File.read(trace)).fetch('args'), 'gpt-6-sol'
       end
     end
+  end
+end
+
+# Startup selection keeps unused fallbacks out of billable checks.
+class DoctorStartupProbeTest < Minitest::Test
+  include DoctorHelper
+  include RepositoryConfigTestHelpers
+  include DoctorProbeFixture
+
+  def test_selected_probe_leaves_unused_fallbacks_unlaunched
+    with_probe do |root, path, trace|
+      write_codex(path, trace, success: true)
+      review = { 'local_review_agents' => [AGENT, { 'provider' => 'xai', 'model_family' => 'grok' }] }
+      subject = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT,
+                                                 reviewers: ['openai/codex'])
+      item = subject.call(review)
+
+      assert_equal 'healthy', item.fetch(:status)
+      assert_equal 1, JSON.parse(File.read(trace)).fetch('count')
+      refute_includes item.fetch(:summary), 'xai/grok'
+    end
+  end
+
+  def test_unconfigured_selection_fails_before_any_launch
+    with_probe do |root, path, trace|
+      write_codex(path, trace, success: true)
+      subject = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT,
+                                                 reviewers: %w[openai/codex anthropic/claude])
+      error = assert_raises(Shaka::Error) { subject.call('local_review_agents' => [AGENT]) }
+
+      assert_includes error.message, 'anthropic/claude'
+      refute_path_exists trace
+    end
+  end
+
+  def test_startup_switch_skips_launch
+    with_probe do |root, path, trace|
+      write_codex(path, trace, success: true)
+      review = { 'startup_check' => false, 'local_review_agents' => [AGENT] }
+      options = { root:, path:, timeout: LAUNCH_TIMEOUT, reviewers: ['openai/codex'] }
+      item = Shaka::Doctor::ReviewerProbe.new(**options, startup: true).call(review)
+
+      assert_equal 'healthy', item.fetch(:status)
+      assert_includes item.fetch(:summary), 'disabled'
+      refute_path_exists trace
+    end
+  end
+
+  def test_explicit_diagnostic_ignores_startup_opt_out
+    with_probe do |root, path, trace|
+      write_codex(path, trace, success: true)
+      review = { 'startup_check' => false, 'local_review_agents' => [AGENT] }
+      item = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT).call(review)
+      assert_equal 'healthy', item.fetch(:status)
+      assert_equal 1, JSON.parse(File.read(trace)).fetch('count')
+    end
+  end
+
+  def test_startup_probe_uses_trusted_default_instead_of_candidate_opt_out
+    with_probe do |root, path, trace|
+      ref = commit_probe_configuration(root)
+      disable_candidate_probe(root)
+      write_codex(path, trace, success: false)
+      subject = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT, ref:,
+                                                 reviewers: ['openai/codex'], startup: true)
+      item = subject.for_repository
+
+      assert_equal 'failed', item.fetch(:status)
+      assert_equal 1, JSON.parse(File.read(trace)).fetch('count')
+    end
+  end
+
+  private
+
+  def disable_candidate_probe(root)
+    candidate = File.join(root, '.agents/shaka/config.yml')
+    config = YAML.safe_load_file(candidate)
+    config.fetch('review')['startup_check'] = false
+    File.write(candidate, YAML.dump(config))
+  end
+end
+
+class DoctorGeminiProbeTest < Minitest::Test
+  include DoctorHelper
+  include RepositoryConfigTestHelpers
+  include DoctorProbeFixture
+
+  GEMINI = { 'provider' => 'google', 'model_family' => 'gemini', 'model' => 'gemini-4-neon', 'effort' => 'low' }.freeze
+
+  def test_gemini_probe_launches_isolated_agy
+    with_probe do |root, path, trace|
+      write_agy(path, trace, success: true)
+      item = probe(root, path, agent: GEMINI)
+      assert_gemini_probe(item, JSON.parse(File.read(trace)), root)
+    end
+  end
+
+  def test_gemini_probe_rejects_invalid_effort_before_launch
+    with_probe do |root, path, trace|
+      write_agy(path, trace, success: true)
+      item = probe(root, path, agent: GEMINI.merge('effort' => 'turbo'))
+      assert_equal 'failed', item.fetch(:status)
+      assert_includes item.fetch(:summary), 'not one of'
+      refute_path_exists trace
+    end
+  end
+
+  private
+
+  def assert_gemini_probe(item, invocation, root)
+    assert_equal 'healthy', item.fetch(:status)
+    %w[--sandbox --disable-slash-commands gemini-4-neon].each { |arg| assert_includes invocation.fetch('args'), arg }
+    refute invocation.fetch('cwd').start_with?(root)
+  end
+
+  def write_agy(path, trace, success:)
+    File.write(File.join(path, 'agy'), agy_probe_script(trace, success))
+    File.chmod(0o700, File.join(path, 'agy'))
+  end
+
+  def agy_probe_script(trace, success)
+    <<~RUBY
+      #!#{RbConfig.ruby}
+      require 'json'
+      File.write(#{trace.inspect}, JSON.generate(args: ARGV, cwd: Dir.pwd))
+      STDIN.read
+      puts JSON.generate(conversation_id: '11111111-1111-4111-8111-111111111111',
+                         status: #{success ? "'SUCCESS'" : "'ERROR'"}, response: #{success ? "'OK'" : "''"})
+      exit #{success ? 0 : 1}
+    RUBY
   end
 end

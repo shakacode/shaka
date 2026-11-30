@@ -8,7 +8,7 @@ require 'shaka/pr_watch/command'
 class PrivateTrialCommandTest < Minitest::Test
   include PrivateSetupFixture
 
-  COMMAND = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
+  COMMAND = SHAKA_COMMAND
 
   def test_generated_trial_publishes_walkthrough_and_hands_off_with_native_gates
     with_setup do |root, ref|
@@ -17,7 +17,7 @@ class PrivateTrialCommandTest < Minitest::Test
         prepare_github(directory, ref)
         assert_native_commands(directory, root, ref)
         assert_native_watch(directory, root, ref)
-        assert_merge_still_requires_trusted_policy(directory, root, ref)
+        assert_merge_reads_no_private_policy(directory, root, ref)
       end
     end
   end
@@ -47,7 +47,8 @@ class PrivateTrialCommandTest < Minitest::Test
     File.write(script, "#!#{RbConfig.ruby}\n#{PrivateTrialGitHub::SCRIPT}")
     File.chmod(0o755, script)
     body = HandoffFixtures.description(HandoffFixtures::WIP.merge('revision' => "feature @ #{ref}"))
-    File.write(File.join(directory, 'fixture.json'), JSON.generate('body' => body, 'head' => ref))
+    fixture = { 'body' => body, 'head' => ref, 'comments' => [HandoffFixtures.usage_snapshot(ref)] }
+    File.write(File.join(directory, 'fixture.json'), JSON.generate(fixture))
     File.write(File.join(directory, 'walkthrough.md'), walkthrough(ref))
   end
 
@@ -68,14 +69,16 @@ class PrivateTrialCommandTest < Minitest::Test
     end
   end
 
-  def assert_merge_still_requires_trusted_policy(directory, root, ref)
+  # Merge loads no policy from private settings, then applies its own checks.
+  def assert_merge_reads_no_private_policy(directory, root, ref)
     _output, error, status = invoke('merge', directory, root, ref)
     refute_predicate status, :success?
-    assert_includes error, '.agents/agent-workflow.yml'
+    refute_includes error, 'Cannot read'
+    assert_includes error, 'merge requires --squash-message'
   end
 
   def assert_native_watch(directory, root, ref)
-    arguments = [COMMAND, 'pr', 'watch', 'owner/repo', '1', '--root', root, '--ref', ref,
+    arguments = [*COMMAND, 'pr', 'watch', 'owner/repo', '1', '--root', root, '--ref', ref,
                  '--head', ref, '--settle', '1', '--interval', '1']
     output, error, status = Open3.capture3({ 'PATH' => "#{directory}:#{ENV.fetch('PATH')}" }, *arguments)
     assert_predicate status, :success?, "#{error}\n#{output}"
@@ -83,7 +86,7 @@ class PrivateTrialCommandTest < Minitest::Test
   end
 
   def invoke(command, directory, root, ref)
-    arguments = [COMMAND, command, 'owner/repo', '1', '--root', root, '--ref', ref, '--head', ref]
+    arguments = [*COMMAND, command, 'owner/repo', '1', '--root', root, '--ref', ref, '--head', ref]
     arguments.push('--body-file', File.join(directory, 'walkthrough.md')) if command == 'walkthrough'
     Open3.capture3({ 'PATH' => "#{directory}:#{ENV.fetch('PATH')}" }, *arguments)
   end

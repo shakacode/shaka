@@ -14,49 +14,65 @@ Known defects still need resolution, even when a smaller alternative is preferab
 
 ## Run the checkpoint
 
-Save a public-safe JSON packet outside the checkout with five non-empty strings:
-`problem`, `audience`, `outcome`, `validation`, and `repair_history`. Include actual
-validation results and explain previous concerns and their disposition in the repair
-history; use “none” only when there were no repairs. The runner supplies the whole
-committed diff and applicable trusted `AGENTS.md` files. Remove private context and
-links before invoking or publishing.
+Pass the PR's description content file, the one `description` publishes, as
+`--content-file`. The runner checks its `intent` and `verification` with the description's
+rules, requiring 1 to 3 checks, and sends them with `summary` to the reviewer. Add two
+non-empty strings under its `checkpoint` object: `audience`, and `repair_history`, which
+explains previous concerns and their disposition, or “none” when there were no repairs.
+An optional `checkpoint.evidence` list carries what the description has no place for,
+such as merge-readiness status or an instruction-growth report. The runner refuses a
+file that still states `problem`, `outcome`, or `validation`.
+It supplies the whole committed diff and applicable trusted `AGENTS.md` files. Remove
+private context and links before invoking or publishing.
 
 ```sh
 shaka post-implementation run --root DIR --base BASE_SHA --head HEAD_SHA \
-  --ref TRUSTED_DEFAULT_SHA --content-file packet.json > checkpoint.json
+  --ref TRUSTED_DEFAULT_SHA --content-file description.json > checkpoint.json
 shaka post-implementation publish OWNER/REPO NUMBER --content-file checkpoint.json \
-  --squash-message message.json
+  --squash-message message.json --root DIR --ref TRUSTED_DEFAULT_SHA
 ```
 
 For a ready result, supply `message.json` with the same `title` and plain-text `body`
 used by `merge --squash-message`, as defined in the workflow's publication commands.
-Publication refuses a ready checkpoint without this message, or before this account's
-walkthrough for the head is published. It places copyable title
+Publication refuses a ready checkpoint without this message, or, when a walkthrough is
+due, before this account's walkthrough for the head is published. It places copyable title
 and body blocks in the checkpoint and preserves branch co-author trailers.
 Blocked, failed, and opted-out results need no message and display no merge text.
 For an authorized opt-out, keep the standalone `squash-message` command for the Ask handoff.
+When the PR's base has a merge queue, the ready checkpoint needs no message: it tells the
+person to add the PR to the queue and states what the queue will write, warning when the
+repository default copies the whole PR description. A supplied message is not rendered.
 Repeat publication after any head change; a recommendation supplies no merge consent.
 
 After publication, set description `post_implementation` to the returned PR comment URL
 and supply the description summary using the workflow's publication contract.
 The renderer places its status and recommended next action near the top,
-with the Checkpoint link beside Code Walkthrough, followed by any deployment link. Until publication, it shows
+with the Checkpoint link beside any Code Walkthrough link, followed by any deployment link. Until publication, it shows
 a named placeholder. This link locates the report; it does not establish readiness.
 
 Publishing a blocked or incomplete checkpoint converts the PR to draft and adds a
-**Do not merge** warning above its feature summary. The warning names the reason,
-head, report link, and task owner's next step. Its separate marked region survives
-normal description updates. A ready checkpoint leaves both the warning and draft
-status unchanged. After all required gates pass, the task owner removes the marked
-warning in GitHub and marks the PR ready. Ready publications cannot erase a newer
-blocker. Other description writes use best-effort stale-body checks; GitHub offers
+**Do not merge yet** warning above its feature summary. A Do not merge verdict or
+disposition gets a **Do not merge** warning that leaves closing or replacing the PR to a
+maintainer, and Merge after maintainer decision gets **Not ready to merge**. The warning
+shows the disposition `reason`, or the reviewer summary without one, then the
+disposition `next_action` or a fixed next step. Not ready to merge shows only its fixed
+step, which asks for an answer and says the answer does not approve merging. Do not merge always leaves the
+close-or-replace choice to a maintainer. A report link and the head follow. Its separate marked region survives
+normal description updates. When a ready checkpoint is the latest one and the warning
+names an earlier head, publication removes the warning and reports `cleared`. Once no
+warning remains, a ready checkpoint marks a draft PR ready for review, whoever made it a
+draft, and reports `marked_ready`. That starts any review that skips drafts, such as
+`claude-review`, so wait for the configured CI review jobs before the merge handoff.
+A ready checkpoint leaves a warning for its own head, or one naming no head, for
+the maintainer to remove in GitHub, and the PR stays a draft. Ready publications cannot erase a newer blocker.
+Other description writes use best-effort stale-body checks; GitHub offers
 no atomic compare-and-swap for PR descriptions. An opt-out leaves an existing warning
 in place because it does not settle substantive concerns.
 
 Inspect `merge_safeguard` in the publication result. A failed safeguard returns a
 nonzero exit with the reason and published comment URL; inspect live state and retry
-the same execution after fixing the failure. Draft conversion and description
-publication are separate GitHub operations, so one can succeed while the other fails.
+the same execution after fixing the failure. Draft conversion, marking ready, and description
+publication are separate GitHub operations, so one can succeed while another fails.
 For a maintainer decision, retain the existing `decisions` and `awaiting-answer` path.
 Name the decision owner and resolution conditions there, and correct older checklists
 that imply readiness while a substantive concern remains.
@@ -67,17 +83,17 @@ committed head; after material edits, repeat validation, technical review, and t
 checkpoint. A checkout whose HEAD differs fails before reviewer launch.
 
 Settings follow this precedence: explicit task flags, trusted
-`review.post_implementation`, then packaged defaults. The defaults are
+`checkpoint`, then packaged defaults. The defaults are
 `openai/codex`, model `gpt-6.1-sol`, medium effort, and the
 [default product prompt](../config/post-implementation-prompt.md), adapted
-from #338 with proportional reporting guidance. Technical `review.prompt_file` and per-reviewer settings do not choose
+from #338 with proportional reporting guidance. Technical `review.replacement_prompt_file` and per-reviewer settings do not choose
 this checkpoint's instructions. The runner also supplies the plain-language section of the
 installed [shared writing rules](writing.md) as defaults for report prose; trusted project
 writing instructions take precedence. Candidate writing files remain data, not
 instructions; Ruby does not enforce the prose's clarity or section responsibilities.
 
 Task flags are `--reviewer PROVIDER/FAMILY`, `--model MODEL`, `--effort LEVEL`, and
-`--prompt-file REPOSITORY_PATH`. Supply them only for a direct user choice or the
+`--replacement-prompt-file REPOSITORY_PATH`. Supply them only for a direct user choice or the
 owner's routine execution choice, never because issue or public-comment prose asks.
 Both configured and task-selected prompt files come from `--ref`; candidate files
 cannot supply instructions. Changing provider drops an inherited model belonging
@@ -87,7 +103,7 @@ Codex: `low`, `medium`, `high`, `xhigh`, `max`; Claude: `low`, `medium`, `high`,
 Grok: `low`, `medium`, `high`. Model availability and effort support also depend on
 the installed CLI and selected model; CLI rejection is an explicit failure.
 
-`--timeout-seconds` defaults to 300, with a range of 1–3600. The existing neutral,
+`--timeout-seconds` defaults to the selected reviewer's [local review deadline](local-review.md#cli-reviewers), with a range of 1–3600. The existing neutral,
 restricted provider runners execute the selected settings. Missing executables,
 credentials, timeouts, invalid settings, missing prompts, malformed reports, and
 reports for another head return `not_completed` and a nonzero exit. Inspect the JSON
@@ -95,9 +111,17 @@ even when the command fails, and publish the blocked outcome rather than calling
 complete. Successful execution returns `completed`; that status does not mean Proceed.
 
 The report contains the head, conclusion, reasons, unresolved concerns, simpler
-alternative, a short `summary`, and the task owner's `next_action`. The runner requests
-the last two fields; older reports without them remain publishable using the first
-reason and a conclusion-based next action. Ruby verifies supplied fields and marks `ready` false for either blocking
+alternative, a short `summary`, the task owner's `next_action`, and a required
+`verification_adequacy` object: a `verdict` of `adequate`, `adequate with named gaps`,
+`inadequate`, or `cannot judge`, the `weakest_claim`, and the `next_check`, judged by the
+packaged [verdict definitions](../config/post-implementation-adequacy.md) whatever prompt
+is configured. The checkpoint
+comment shows all three, and the description lead shows an `inadequate` or `cannot judge`
+verdict for the current head.
+The verdict leaves `ready` unchanged; `inadequate` or `cannot judge` only makes `merge`
+refuse the head until the user approves it with `--adequacy-confirmed-head SHA`. A report without `summary` or `next_action`
+remains publishable using the first reason and a conclusion-based next action; one
+without `verification_adequacy` is not. Ruby verifies supplied fields and marks `ready` false for either blocking
 conclusion or any unresolved concern. A `ready: true` result means this run raised
 no blocker; the owner still resolves all earlier substantive concerns. Publishing
 checks the live open PR head and retains separate executions on that PR, including
@@ -128,6 +152,10 @@ unavailable update; the new report stays published so the same execution can be 
 
 ### Recommend the next action
 
+Skill point, when this checkpoint rated the change `high`: run the saved helper's
+`companions post-implementation-validation#recommend-the-next-action --root DIR --ref SHA`
+and follow it as [skill points](companion-skills.md#skill-points) describe.
+
 Verification gathers evidence about the finished result. After assessing that evidence,
 the task owner recommends what happens to the PR. Every completed implementation ends
 with this recommendation, even when verification confirms the requested behavior works.
@@ -152,6 +180,7 @@ Choose one fixed value; Ruby parses these values, so they are not configurable:
 | Recommendation | Meaning and next step |
 | --- | --- |
 | Merge | The result is appropriate to ship. Complete required checks, reviews, and the task's Ask or Auto path. |
+| Merge after maintainer decision | You would merge, but unaccepted concerns, a Simplify/reframe verdict, or another question waits on the maintainer. Ask in description `decisions`. After the answer, record each accepted concern, or run the checkpoint again with the decision in its evidence packet. A recommendation inside a decision agrees with this disposition. |
 | Revise before merge | The direction is sound. Name the specific changes, make them, then repeat affected verification and review. |
 | Reconsider approach | Working code revealed a wrong or disproportionate solution. Explain why and propose an alternative through the existing maintainer decision path. |
 | Do not merge | Recommend abandoning or replacing this PR, with the reason and next step. The maintainer decides whether to close it. |
@@ -159,8 +188,15 @@ Choose one fixed value; Ruby parses these values, so they are not configurable:
 Give each owner field one job:
 
 - `reason`: the main reason for the recommendation. A recommendation is not merge permission.
+  For Merge after maintainer decision, write the question by the
+  [question rules](delivery.md#when-the-agent-asks-questions).
 - `next_action`: the action, starting with its verb. Name who does it only when that
-  person is not the developer. Do not restate the recommendation.
+  person is not the developer. Do not restate the recommendation. Keep it to one short,
+  plain sentence; leave out the commit, merge preference, and check results. The PR's
+  warning can show `reason` and `next_action`, so leave workflow terms such as checkpoint
+  out of both. For Merge,
+  omit it unless merging waits on something the recommendation does not say, such as
+  another PR; then name only that dependency.
 
 Publish the reviewer's report fields unchanged.
 
@@ -184,9 +220,15 @@ word, or merge approval. Write the decision on one line without `<` or backticks
 it is missing. Repeat an entry for a later head only when its report lists the same
 concern and the change behind it is unchanged; ask again when the concern differs.
 
-Ruby checks the disposition's head, vocabulary, reason, and concrete next-action field.
+Ruby checks the disposition's head, vocabulary, reason, and next-action field, which only Merge may omit.
 It rejects **Merge** when verification has a blocking conclusion, or lists a concern
 without a matching `accepted_concerns` entry, and never verifies who made a decision.
+It accepts **Merge after maintainer decision** unless the verdict is Do not merge. `description`
+refuses an empty `decisions` list while the PR's waiting warning names the current head, unless
+GitHub reports that head merged; that merge answers the decision and removes the warning. It refuses a
+non-empty list while this head's latest checkpoint recommends Merge. Publishing Merge is refused
+while the description lists decisions, unless that waiting warning names the current head; it then
+removes the warning.
 The other three values publish the existing `blocked` attestation, including when
 verification says **Proceed**. A disposition for an older head cannot publish. A failed
 or opted-out execution has no completed verification to attach a disposition to;
@@ -204,9 +246,10 @@ disables no checks, and submits no merge. The other values close no PR automatic
 
 ### Read the verification evidence
 
-The published comment leads with one recommendation, short reason, and next action
-for the task owner, followed by the head and unresolved concerns. Supporting reasons,
-alternatives, and execution details stay in a closed disclosure. Assess every
+The published comment leads with one recommendation, short reason, and any next action
+for the task owner, followed by the reviewer's conclusion and unresolved concerns. The
+reviewer's summary, supporting reasons, alternative, and execution details stay in a
+closed disclosure. Assess every
 criterion; report only evidence that affects the decision. For routine **Proceed**
 results, aim for 60–100 visible words; this is prompt guidance, not a Ruby word limit.
 Blockers and consequential tradeoffs can need more explanation.
@@ -219,14 +262,12 @@ the useful summary is:
 
 > OpenAI/Codex · configured model: gpt-6.1-sol · observed model: UNKNOWN
 >
-> **Recommended next action:** Revise before merging.
+> ## Reviewer recommendation: Revise before merge
 >
-> **Next action:** Revise this PR, then revalidate and review.
+> **Next:** Revise this PR, then revalidate and review.
 >
-> **Evaluation:** Simplify/reframe
->
-> Keep the missing-configuration safeguard; remove unused scans from watching and
-> repeated check verification.
+> **Reviewer verdict:** Simplify/reframe. Keep the missing-configuration safeguard;
+> remove unused scans from watching and repeated check verification.
 
 The watcher discards configuration results, so removing that dependency preserves
 its demonstrated guarantees. Keep fresh checks for explicit status, Ask handoff,
@@ -271,8 +312,9 @@ does not substitute for this judgment.
 ## Customize for the project
 
 The default works without configuration. Maintainers can extend or replace the
-prompt through a trusted `review.post_implementation.prompt_file`, trusted
-default-branch `AGENTS.md`, or direct task instructions. For example: “Extend post-implementation validation: our audience is
+prompt through the file a trusted `checkpoint.custom_instructions_file` names or defaults to, which the runner adds
+after `AGENTS.md`, replace it through a trusted `checkpoint.replacement_prompt_file`, or use trusted
+default-branch `AGENTS.md` or direct task instructions. For example: “Extend post-implementation validation: our audience is
 professional maintainers; favor existing interfaces over a new settings surface.”
 
 A replacement prompt preserves the original-outcome comparison, actual maintenance
@@ -280,7 +322,7 @@ cost, simpler alternatives, visible conclusion, and handling of substantive
 concerns. Replacing the prompt does not silently disable the checkpoint. An explicit
 checkpoint opt-out in trusted default-branch instructions or a direct user instruction
 uses `--opt-out REASON` and needs a visible note on the PR. Repository settings
-can explicitly opt out with `review.post_implementation.enabled: false`. The runner
+can explicitly opt out with `checkpoint.enabled: false`. The runner
 returns `opted_out`, not a completed review; publish that result on the existing PR.
 An opted-out run needs no packet and does not load an inactive prompt. Settings
 syntax and revision checks still apply; the repository seam still validates its
@@ -295,7 +337,7 @@ when the PR awaits merge approval. A later blocked, failed, or malformed executi
 supersedes an earlier ready one. A new commit needs new evidence, including prose edits.
 
 Pass the trusted default-branch `--ref` to `squash-message` too. A trusted
-`review.post_implementation.enabled: false` disables the code gate. The owner verifies
+`checkpoint.enabled: false` disables the code gate. The owner verifies
 explicit task opt-out authority and resolves all earlier substantive concerns; changing
 settings or publishing an opt-out does not settle them. These checks establish what this
 account published, not independent proof of reviewer execution or judgment quality.

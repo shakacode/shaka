@@ -20,6 +20,7 @@ module ProvenanceHistoryFixture
     { 'identity' => PublicationRegressionTest::IDENTITY, 'summary' => 'A summary.',
       'walkthrough' => PublicationRegressionTest::WALKTHROUGH, 'deployment' => 'none',
       'steps_besides_merging' => 'none',
+      'intent' => INTENT, 'verification' => VERIFICATION,
       'table' => PublicationRegressionTest::TABLE, 'provenance' => PUBLIC_PROVENANCE.merge(routes),
       'usage' => usage, 'details' => [] }
   end
@@ -34,7 +35,8 @@ module ProvenanceHistoryFixture
   end
 
   def history_rows(rendered)
-    history = rendered[%r{<summary>Provenance history</summary>\n\n(.*?)\n\n</details>}m, 1]
+    execution = rendered[%r{<summary>Execution details</summary>\n\n(.*?)\n\n</details>}m, 1].to_s
+    _table, history = execution.split(Shaka::ProvenanceHistory::LEAD, 2)
     history ? history.lines.map(&:chomp).grep(/\A\| `\h{7}`/) : []
   end
 
@@ -50,7 +52,7 @@ class ProvenanceHistoryTest < Minitest::Test
 
   CHANGED = 'b' * 40
   HIGH = { 'requested_effort' => 'high' }.freeze
-  OPUS = HIGH.merge('recommended_model' => 'claude-opus-5-5').freeze
+  OPUS = HIGH.merge('active_model' => 'claude-opus-5-5').freeze
   # Each step changes one compared value from the step before it: [routes, commit, modified, expected].
   STEPS = [
     [{}, 'a' * 40, false, 'gpt-5.6-terra / medium | gpt-5.6-terra / medium | gpt-5.6-terra / medium |'],
@@ -58,7 +60,7 @@ class ProvenanceHistoryTest < Minitest::Test
     [{}, CHANGED, true, '(modified)'],
     [HIGH, CHANGED, true, '| gpt-5.6-terra / high |'],
     [OPUS, CHANGED, true, '| claude-opus-5-5 / medium |'],
-    [OPUS.merge('active_effort' => 'low'), CHANGED, true, '| gpt-5.6-terra / low |']
+    [OPUS.merge('active_effort' => 'low'), CHANGED, true, '| claude-opus-5-5 / low |']
   ].freeze
 
   def test_a_republish_with_unchanged_provenance_adds_no_entry
@@ -66,7 +68,15 @@ class ProvenanceHistoryTest < Minitest::Test
     rendered = publish(HEADS[1])
 
     assert_empty history_rows(rendered)
-    refute_includes rendered, 'Provenance history'
+    refute_includes rendered, Shaka::ProvenanceHistory::LEAD
+  end
+
+  def test_a_description_links_its_task_without_adding_a_history_entry
+    publish(HEADS[0])
+    rendered = publish(HEADS[1], 'task_source' => 'issue', 'task_number' => 7)
+
+    assert_includes rendered, '| Task source | issue [#7](https://github.com/owner/repo/issues/7) |'
+    assert_empty history_rows(rendered)
   end
 
   def test_each_workflow_or_route_change_adds_one_entry_with_its_head
@@ -75,6 +85,7 @@ class ProvenanceHistoryTest < Minitest::Test
     end
 
     assert_rows(STEPS.zip(HEADS).map { |step, head| [head, step.last] })
+    refute_includes @body, '<summary>Provenance history</summary>'
   end
 
   def test_history_survives_a_publication_that_carries_usage
@@ -140,10 +151,12 @@ class ProvenanceHistoryRefusalTest < Minitest::Test
     publish(HEADS[0])
     publish(HEADS[1], 'active_effort' => 'high')
     assert_refused(@body.sub('<!-- shaka:provenance ', "<!-- shaka:provenance\n"))
-    assert_refused(@body.sub(%r{ -->(?=\n\n</details>\n\n<details>\n<summary>Provenance history)}, ' --'))
+    damaged = @body.sub(/<!-- shaka:provenance .*? -->/) { |marker| "#{marker.delete_suffix('-->')}--" }
+    refute_equal @body, damaged
+    assert_refused(damaged)
   end
 
-  # Every shape the Workflow version cell renders must read back, or the next publication refuses.
+  # Every shape the Shaka skill version cell renders must read back, or the next publication refuses.
   def test_unlinked_and_unknown_workflow_versions_round_trip
     unlinked = Shaka::WorkflowVersion::Result.new(version: Shaka::VERSION, commit: 'd' * 40, modified: true,
                                                   upstream: false)
@@ -159,7 +172,7 @@ class ProvenanceHistoryRefusalTest < Minitest::Test
     publish(HEADS[0])
     rendered = publish(HEADS[1], fork: true, 'active_effort' => 'high')
 
-    refute_includes rendered, 'Provenance history'
+    refute_includes rendered, Shaka::ProvenanceHistory::LEAD
     assert_includes rendered, %("head":"#{HEADS[1]}")
     refute_includes rendered, HEADS[0]
   end

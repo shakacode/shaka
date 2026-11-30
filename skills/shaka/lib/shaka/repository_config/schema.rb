@@ -5,11 +5,14 @@ require_relative '../error'
 require_relative '../prose_limits'
 require_relative '../repo_prefix'
 require_relative '../review_prompt'
+require_relative '../review_coverage'
 require_relative 'branch_schema'
 require_relative 'command_schema'
 require_relative 'merge_schema'
 require_relative 'opening_schema'
 require_relative 'pr_description_schema'
+require_relative 'project_guidance_schema'
+require_relative 'high_risk_areas_schema'
 require_relative 'wip_schema'
 require_relative 'review_schema'
 require_relative 'validation'
@@ -21,22 +24,22 @@ module Shaka
       include Validation
 
       REQUIRED = %w[version review merge].freeze
-      OPTIONAL = %w[base_branch branches wip pr_description repo_prefix opening_check prose_limits].freeze
+      OPTIONAL = %w[base_branch branches walkthrough wip pr_description repo_prefix prose_limits project_guidance
+                    checkpoint high_risk_areas medium_risk_areas].freeze
+      OPTIONAL_REVIEW_KEYS = [ReviewSchema::CI_REVIEW_JOBS, ReviewSchema::LOCAL_REVIEW_AGENTS, ReviewSchema::PROMPT_FILE,
+                              ReviewSchema::CUSTOM_INSTRUCTIONS,
+                              ReviewSchema::LOCAL_REVIEW_COUNT, ReviewCoverage::KEY, ReviewLimit::KEY,
+                              'ci_review_wait', 'startup_check'].freeze
 
       attr_reader :commands
 
-      def initialize(root:, data:, available_commands: nil, candidate_commands: true,
-                     selection: Configuration::Layout::Selection.new(policy: Configuration::Layout::LEGACY,
-                                                                     candidate: Configuration::Layout::LEGACY),
-                     &prompt_validator)
+      def initialize(root:, data:, available_commands: nil, candidate_commands: true, &prompt_validator)
         @root = root
         @data = data
         @available_commands = available_commands
         @candidate_commands = candidate_commands
         @prompt_validator = prompt_validator
-        @layout = selection.policy
-        @candidate_layout = selection.candidate
-        @config_path = @layout.contract
+        @config_path = Configuration::Paths::CONTRACT
       end
 
       def validate
@@ -45,16 +48,19 @@ module Shaka
         keys!(@data, REQUIRED, OPTIONAL, @config_path)
         validate_header
         validate_commands
-        # Validate opening_check before review prompt collection reads its prompt_file.
+        # Validate pr_description.opening_check before review prompt collection reads its prompt_file.
         validate_optional
+        ProjectGuidanceSchema.new(project_guidance).validate if @data.key?(ProjectGuidanceSchema::KEY)
         validate_review
         validate_merge
         ProseLimits.validate!(@data['prose_limits']) if @data.key?('prose_limits')
       end
 
       def opening_check
-        @data.fetch('pr_description', {}).fetch('opening_check') { @data.fetch('opening_check', {}) }
+        @data.fetch('pr_description', {}).fetch('opening_check', {})
       end
+
+      def project_guidance = ProjectGuidanceSchema.resolve(@data)
 
       private
 
@@ -67,45 +73,59 @@ module Shaka
       end
 
       def validate_optional
-        BranchSchema.new(@data['branches']).validate if @data.key?('branches')
+        BranchSchema.new(@data['branches'], root: @root).validate if @data.key?('branches')
         WipSchema.new(@data['wip']).validate if @data.key?('wip')
-        OpeningSchema.new(@data['opening_check']).validate if @data.key?('opening_check')
         validate_description
         RepoPrefix.validate!(@data['repo_prefix']) if @data.key?('repo_prefix')
+        validate_risk_areas
+      end
+
+      def validate_risk_areas
+        [HighRiskAreasSchema, MediumRiskAreasSchema].each do |schema|
+          schema.new(@data[schema::KEY]).validate if @data.key?(schema::KEY)
+        end
       end
 
       def validate_description
         return unless @data.key?('pr_description')
 
-        description = @data['pr_description']
-        PrDescriptionSchema.new(description).validate
-        return unless @data.key?('opening_check') && description.key?('opening_check')
-
-        raise Error, 'Use pr_description.opening_check or opening_check, not both'
+        PrDescriptionSchema.new(@data['pr_description']).validate
       end
 
       def validate_commands
         @commands = CommandSchema.new(root: @root, available_commands: @available_commands,
-                                      candidate_commands: @candidate_commands, layout: @layout,
-                                      candidate_layout: @candidate_layout).validate
+                                      candidate_commands: @candidate_commands).validate
       end
 
       def validate_review
+        validate_checkpoint
         review = mapping!(@data['review'], 'review')
         ReviewSchema.retired!(review)
         ReviewSchema.renamed!(review)
-        optional = [ReviewSchema::CI_REVIEW_JOBS, ReviewSchema::LOCAL_REVIEW_AGENTS, ReviewSchema::PROMPT_FILE,
-                    ReviewSchema::LOCAL_REVIEW_COUNT, ReviewLimit::KEY, 'ci_review_wait', 'post_implementation']
-        keys!(review, ['required'], optional, 'review')
+        keys!(review, ['required'], OPTIONAL_REVIEW_KEYS, 'review')
         ReviewSchema.new(review).validate
+        validate_review_options(review)
+        local_prompt_files!(PostImplementationSchema.fold(@data)) unless @available_commands
+      end
+
+      def validate_review_options(review)
+        if review.key?('startup_check')
+          enum!(review['startup_check'], [true, false], 'review.startup_check must be true or false')
+        end
+        ReviewCoverage.validate!(review)
         count = ReviewSchema::LOCAL_REVIEW_COUNT
         positive_integer!(review[count], "review.#{count}") if review.key?(count)
-        local_prompt_files!(review) unless @available_commands
+      end
+
+      def validate_checkpoint
+        PostImplementationSchema.fold(@data)
+        section = PostImplementationSchema::SECTION
+        PostImplementationSchema.new(@data[section], label: section).validate if @data.key?(section)
       end
 
       # A trusted load checks the files in the commit's tree instead; see TrustedConfigSource.
       def local_prompt_files!(review)
-        RepositoryConfig.prompt_files(review:, opening: opening_check).each do |label, path|
+        RepositoryConfig.prompt_files(review:, opening: opening_check, guidance: project_guidance).each do |label, path|
           next if @prompt_validator&.call(label, path)
 
           file = file!(path, label)

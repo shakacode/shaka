@@ -5,8 +5,8 @@ Shaka provides writing defaults without requiring `AGENTS.md` or a style file.
 Tell the agent how you want it to write:
 
 ```text
-Keep this PR description to three bullets. Explain what changed for the user
-and put implementation details in the walkthrough.
+Keep PR descriptions short. Lead with what changed for the user,
+use before/after examples, and put implementation details in the walkthrough
 ```
 
 To reuse preferences across tasks, add `.agents/writing-style.md` to your repository:

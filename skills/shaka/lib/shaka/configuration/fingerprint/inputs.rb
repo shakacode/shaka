@@ -2,9 +2,12 @@
 
 require 'find'
 require_relative '../../repository_config'
+require_relative '../../trusted_path_resolver'
+require_relative '../paths'
 require_relative '../private_inventory'
 require_relative '../private_source'
 require_relative 'trusted_prompts'
+require_relative '../../pr_template'
 
 module Shaka
   module Configuration
@@ -24,7 +27,8 @@ module Shaka
         commands = @settings.fetch('commands').values
         return private_hashes(candidate, commands) if @private_source
 
-        merge_trusted(@files.hashes(candidate, files_only: commands), prompts)
+        trusted_commands = predates_commands? ? commands : []
+        merge_trusted(@files.hashes(candidate - trusted_commands, files_only: commands), prompts + trusted_commands)
       rescue KeyError => e
         raise Error, "Effective settings lack #{e.key}"
       end
@@ -33,9 +37,34 @@ module Shaka
 
       def candidate_paths = private_paths + @settings.fetch('commands').values
 
+      # A branch cut before the command directory existed runs the trusted copies, so those are its inputs.
+      def predates_commands?
+        directory = File.join(@root, Paths::COMMAND_DIRECTORY)
+        @trusted_ref && !File.exist?(directory) && !File.symlink?(directory)
+      end
+
       def prompt_paths
-        RepositoryConfig.prompt_files(review: @settings.fetch('review'),
-                                      opening: @settings.fetch('opening_check')).map(&:last)
+        guidance = RepositoryConfig::ProjectGuidanceSchema.resolve(@settings)
+        paths = RepositoryConfig.prompt_files(review: @settings.fetch('review'),
+                                              opening: @settings.fetch('opening_check'), guidance:).map(&:last)
+        paths + pr_template_paths(guidance) + default_custom_instructions
+      end
+
+      # Default custom instructions count only where they exist; a named file is in prompt_files.
+      # Private settings already hash their whole tree.
+      def default_custom_instructions
+        return [] if @private_source || !@trusted_ref
+
+        resolver = TrustedPathResolver.new(root: @root, sha: @trusted_ref)
+        RepositoryConfig::PromptFiles.unnamed_defaults(@settings.fetch('review')).select { resolver.resolve(it).last }
+      end
+
+      # `shaka guidance pr_evidence` adds the pull request template, so the template counts as read input too.
+      def pr_template_paths(guidance)
+        ref = @private_source ? @private_source.ref : @trusted_ref
+        return [] unless guidance['pr_evidence'] && ref
+
+        [PrTemplate.path(root: @root, sha: ref)].compact
       end
 
       # Hashes each prompt where it is read: the private tree, or the default-branch commit.

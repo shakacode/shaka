@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'settings_preview_fixture'
+require_relative 'reviewer_command_fixture'
 require 'shaka/publication/settings'
 
 class SettingsPreviewConsumersTest < Minitest::Test
@@ -26,20 +27,9 @@ class SettingsPreviewConsumersTest < Minitest::Test
       assert_includes result['prompt'], 'Selected preview writing instructions.'
       refute_includes result['prompt'], 'Unselected candidate instructions.'
       assert_equal 19, Shaka::ProseLimits.from_ref(root:, ref: trusted).to_h['max_sentence_words']
-      snapshot = Shaka::PublicationSettings.current_settings(root:, ref: trusted,
-                                                             repository: 'owner/repo', required: true)
+      snapshot, = Shaka::PublicationSettings.current_settings(root:, ref: trusted,
+                                                              repository: 'owner/repo', required: true)
       refute_predicate Shaka::PublicationSettings.new(current: snapshot), :include_checkout_path?
-    end
-  end
-
-  def test_evidence_uses_the_selected_layout_when_the_preview_migrates_it
-    with_preview_repository do |root, trusted, _preview|
-      use_new_layout(root)
-      select_preview(root, commit(root))
-      config, fingerprint, kind = Shaka::Evidence::Inputs.capture(root:, ref: trusted, repository: 'owner/repo')
-      assert_equal '.agents/shaka/config.yml', config.config_path
-      assert_equal 'preview/local', kind
-      refute_empty fingerprint['digest']
     end
   end
 
@@ -52,7 +42,7 @@ class SettingsPreviewConsumersTest < Minitest::Test
 
   def select_publication_preview(root)
     data = settings(root)
-    data['opening_check'] = { 'external_enabled' => false, 'prompt_file' => '.agents/preview-opening.md' }
+    (data['pr_description'] ||= {})['opening_check'] = { 'replacement_prompt_file' => '.agents/preview-opening.md' }
     data['prose_limits'] = { 'max_sentence_words' => 19 }
     data['wip'] = { 'include_checkout_path' => false }
     File.write(File.join(root, '.agents/preview-opening.md'), 'Selected preview writing instructions.')
@@ -61,8 +51,10 @@ class SettingsPreviewConsumersTest < Minitest::Test
   end
 
   def reviewer(root, trusted, *)
-    output, error, status = Open3.capture3(COMMAND, 'reviewer', '--root', root, '--ref', trusted,
-                                           '--implementer', 'anthropic/claude', *)
+    output, error, status = Dir.mktmpdir('shaka-home') do |home|
+      Open3.capture3({ 'PATH' => ReviewerCliStubs.path, 'HOME' => home }, *COMMAND, 'reviewer',
+                     '--root', root, '--ref', trusted, '--implementer', 'anthropic/claude', *)
+    end
     assert_predicate status, :success?, error
     JSON.parse(output)
   end

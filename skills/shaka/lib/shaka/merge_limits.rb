@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
+require_relative 'defaults'
 require_relative 'error'
 
 module Shaka
   # Size limits past which an agent merge needs a human to confirm the exact head.
   class MergeLimits
     # Inclusive maxima: the next value needs confirmation.
-    DEFAULTS = { 'max_changed_files' => 29, 'max_changed_lines' => 999, 'max_commits' => 9 }.freeze
+    DEFAULTS = Defaults.fetch('merge', 'limits')
 
     def self.validate!(limits)
       raise Error, 'merge.limits must be a mapping' unless limits.is_a?(Hash) && limits.keys.all?(String)
@@ -17,13 +18,6 @@ module Shaka
       limits.each do |key, value|
         raise Error, "merge.limits.#{key} must be a positive integer" unless value.is_a?(Integer) && value.positive?
       end
-    end
-
-    def self.from_ref(root:, ref:, confirmed_head: nil)
-      return new(confirmed_head:) unless ref
-
-      require_relative 'configuration'
-      new(TrustedConfigSource.from_ref(root:, ref:).merge.fetch('limits'), confirmed_head:)
     end
 
     # confirmed_head names the head a user approved past these limits; any other head needs a new decision.
@@ -40,13 +34,18 @@ module Shaka
     def verify!(pull, head)
       return verify_confirmation!(head) if @confirmed_head
 
-      exceeded = counts(pull).filter_map do |key, count|
-        "#{key.delete_prefix('max_')} #{count} > #{@limits.fetch(key)}" if count > @limits.fetch(key)
-      end
+      exceeded = exceeded(pull)
       return if exceeded.empty?
 
       raise Error, "PR exceeds merge limits (#{exceeded.join(', ')}); hand it to the user as Ask, " \
                    'or pass --limits-confirmed-head for a head the user confirmed'
+    end
+
+    # Each limit the PR is past, such as "files 30 > 29"; raises when GitHub did not report the size.
+    def exceeded(pull)
+      counts(pull).filter_map do |key, count|
+        "#{key.delete_prefix('max_')} #{count} > #{@limits.fetch(key)}" if count > @limits.fetch(key)
+      end
     end
 
     private

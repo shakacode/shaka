@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       SHAKA_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before }}
     steps:
@@ -41,16 +41,18 @@ jobs:
           fi
           echo "docs_only=false" >> "$GITHUB_OUTPUT"
 
+      - uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1
+        with:
+          ruby-version: .ruby-version
+          bundler-cache: true
+
       - name: Report documentation-only validation
         if: steps.changes.outputs.docs_only == 'true'
         run: |
           ruby bin/check-docs-navigation
-          echo "Documentation-only change; Ruby tests and RuboCop skipped."
-
-      - uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1
-        if: steps.changes.outputs.docs_only != 'true'
-        with:
-          ruby-version: .ruby-version
-          bundler-cache: true
+          # The classifier admitted only documentation, so this runner and its selector are as they
+          # were at the merge base.
+          bundle exec ruby bin/run-tests --changed "$SHAKA_BASE_REF"
+          echo "Documentation-only change; RuboCop skipped."
       - if: steps.changes.outputs.docs_only != 'true'
         run: bin/validate

@@ -17,24 +17,36 @@ library fix needed before an application upgrade.
 For Codex, ask your agent:
 
 ```text
-Install Shaka's control towers for Codex.
+Install Shaka's control towers for Codex
 ```
 
 1. If you already have a master chat, continue there. Otherwise, choose one
    chat to coordinate your projects and run `$mct` there.
-2. Open a chat in each repository's Codex project and run `$rct` to connect it
+2. In each repository's checkout or worktree, run `$rct` to connect its chat
    to the master.
 
-In Claude Code, use `/mct-claude` and `/rct-claude` instead. Use the desktop apps
-for tower setup; see [coding agents](coding-agents.md) for other environments.
+You can keep your current chat if the repository is saved as a Codex project on
+that computer. Setup needs exactly one matching project.
 
-After the master acknowledges the repository tower, ask the tower what needs
-attention. You choose which task starts; setup starts no backlog work or recurring
-scans.
+In Claude Code, use `/mct-claude` and `/rct-claude` instead. In Antigravity, ask
+your agent to install Shaka's control towers for Antigravity, then use
+`/mct-antigravity` in your master chat and `/rct-antigravity` in each repository
+chat. Use the desktop apps for tower setup; see [coding agents](coding-agents.md)
+for other environments.
 
-Keep each tower set in one environment: Claude and Codex cannot read each other's
-sessions. Ask the owning tower to explain its setup, ownership, or handoff before
-moving work between environments.
+In Claude Code, a message from a new tower may not start the master's chat; in
+Antigravity, towers record their setup locally without posting into sibling chats.
+In either app, send `/mct-claude` or `/mct-antigravity` in the master again after
+setting up a repository tower so the master verifies it. The repository tower is
+usable before that.
+
+After the master acknowledges a Codex tower, or a Claude Code or Antigravity tower
+reports its setup, ask the tower what needs attention. You choose which task starts;
+setup starts no backlog work or recurring scans.
+
+Keep each tower set in one environment: Codex, Claude Code, and Antigravity cannot
+read each other's sessions. Ask the owning tower to explain its setup, ownership, or
+handoff before moving work between environments.
 
 <a id="run-a-bounded-batch"></a>
 
@@ -49,13 +61,13 @@ What should we tackle next?
 The RCT recommends one task and explains why it matters. When it looks right:
 
 ```text
-Start that task with Shaka and Ask.
+Start that task with Shaka and Ask
 ```
 
 To work on several tasks at once, ask:
 
 ```text
-Suggest a batch of up to three.
+Suggest a batch of up to three
 ```
 
 Expect a short proposal showing which tasks can proceed together and which need
@@ -64,20 +76,35 @@ to wait. You can narrow it with a request such as “Focus on checkout reliabili
 When the selection looks right:
 
 ```text
-Start that batch with Shaka and Ask. Coordinate the chats.
+Start that batch with Shaka and Ask. Coordinate the chats
 ```
 
 **Ask** brings each PR back to you for a merge decision. The RCT reuses existing
 chats and creates any missing ones. Each task stays with one chat through testing,
-review, and its PR. If a chat stops, ask the RCT to resume it.
+review, and its PR. In Codex and Claude Code, ask the RCT to resume a stopped chat.
 
-See [merge policies](working-with-shaka.md#choose-a-merge-policy) for Ask and Auto.
+In Claude Code, the tower offers each task as a session you start with a click, so
+you can watch, steer, and archive it. Ask for unattended work, such as “Don't wait
+for me to click,” and it starts background agents instead. Those agents don't
+appear in your session list and stop when the tower chat ends. Each one opens its
+own PR and stops for your merge decision, even under `auto`.
+
+In Antigravity, when the checkout's `origin` remote and GitHub CLI default match
+the verified repository, the tower launches each approved delivery as its own
+tracked conversation and returns a clickable `conversation://` link alongside the
+PR link (otherwise it gives you the prepared `/shaka` prompt to start in a new
+chat). Each launched delivery works on its PR (opening a new PR or adopting an
+explicitly transferred one) and stops for your merge decision, even under `auto`.
+Because Antigravity towers do not post into existing sibling chats, open a delivery
+chat via its `conversation://` link when it stops or needs your answer.
+
+See [merge policies](working-with-shaka.md#choose-a-merge-policy) for Ask and `auto`.
 Setting up towers or starting a batch does not authorize a deployment.
 
 ## Follow the work
 
 ```text
-How is the work going? Show what needs my attention, with PR and chat links.
+How is the work going? Show what needs my attention, with PR and chat links
 ```
 
 A useful update combines the latest chat reports with the current PRs on
@@ -95,14 +122,14 @@ A chat can handle some blockers, such as waiting for CI, without your input.
 The update should distinguish those from decisions that need your attention.
 
 Before merging, check [how the PR’s latest changes were verified and what remains
-unverified](pr-verification.md#check-the-latest-changes).
+unverified](reference/pr-record.md#verification-results).
 
 ## Unblock dependent work
 
 When a prerequisite PR merges, tell the RCT:
 
 ```text
-PR #123 merged. Have the waiting chats update their PRs and recheck them.
+PR #123 merged. Have the waiting chats update their PRs and recheck them
 ```
 
 Those chats need to incorporate the merged fix, rerun their checks, and refresh
@@ -116,7 +143,7 @@ Some projects have a database or test server that only one chat can use at a
 time. You can ask:
 
 ```text
-Let the checkout fix use the shared test environment next.
+Let the checkout fix use the shared test environment next
 ```
 
 Let the current test run finish. The next chat must reserve the environment
@@ -126,7 +153,7 @@ work that doesn’t need it. Shaka does not include an environment scheduler.
 ## Decide what to merge first
 
 ```text
-Which PRs should I merge first? Include PR and chat links.
+Which PRs should I merge first? Include PR and chat links
 ```
 
 Expect ready PRs in recommended order, with a brief reason for each. List blocked

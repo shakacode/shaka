@@ -10,7 +10,7 @@ class PrDescriptionAttributionTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
 
-  COMMAND = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
+  COMMAND = SHAKA_COMMAND
   SUMMARY = 'Reviewers can see the changed behavior.'
   CREDIT = '_PR prepared with [Shaka](https://shaka.shakacode.com/)._'
 
@@ -32,11 +32,11 @@ class PrDescriptionAttributionTest < Minitest::Test
     end
   end
 
-  def test_credit_appears_once_between_summary_and_walkthrough
+  def test_credit_appears_once_at_the_end
     settings = Shaka::PublicationSettings.new(current: { 'pr_description.show_shaka_credit' => true })
     rendered = Shaka::Publication.description(description_content, nil, nil, settings)
     assert_equal 1, rendered.scan(CREDIT).size
-    assert_includes rendered, "#{SUMMARY}\n\n#{CREDIT}\n\n_Not published yet._"
+    assert rendered.end_with?("</details>\n\n#{CREDIT}\n"), rendered
   end
 
   def test_disabled_attribution_keeps_the_summary_and_other_evidence
@@ -45,7 +45,7 @@ class PrDescriptionAttributionTest < Minitest::Test
     refute_includes rendered, CREDIT
     assert_includes rendered, SUMMARY
     assert_includes rendered, 'Checkpoint'
-    assert_includes rendered, 'Execution provenance'
+    assert_includes rendered, 'Execution details'
   end
 
   def test_unavailable_settings_do_not_override_an_opt_out
@@ -67,7 +67,7 @@ class PrDescriptionAttributionTest < Minitest::Test
       enable_candidate_attribution(root)
       body = published_body(root)
       refute_includes body, CREDIT
-      assert_includes body, 'Current merge input (not evidence): trusted/team at'
+      assert_includes body, 'Current settings: Repository settings from commit'
     end
   end
 
@@ -80,7 +80,7 @@ class PrDescriptionAttributionTest < Minitest::Test
   end
 
   def enable_candidate_attribution(root)
-    path = File.join(root, '.agents/agent-workflow.yml')
+    path = File.join(root, '.agents/shaka/config.yml')
     config = YAML.safe_load_file(path)
     config['pr_description']['show_shaka_credit'] = true
     File.write(path, YAML.dump(config))
@@ -111,7 +111,7 @@ class PrDescriptionCheckpointCommandTest < Minitest::Test
       Dir.mktmpdir do |dir|
         _output, error, status = run_description(dir, root:, ref: fixture_ref(root))
         assert_predicate status, :success?, error
-        assert_includes File.read(File.join(dir, 'published.md')), '**Status:** Direction needed'
+        assert_includes File.read(File.join(dir, 'published.md')), '**No recommendation yet**'
       end
     end
   end
@@ -128,8 +128,14 @@ class PrDescriptionCheckpointCommandTest < Minitest::Test
     end
   end
 
+  # A description with a checkpoint reads this account's published checkpoint; none is published here.
+  def fake_gh
+    super.sub('else abort', "when 'user' then puts JSON.generate('login' => 'agent')\n" \
+                            "when %r{issues/1/comments} then puts '[]'\nelse abort")
+  end
+
   def description_content
-    super.merge('checkpoint' => { 'head' => @checkpoint_head || ('c' * 40), 'status' => 'Direction needed',
+    super.merge('checkpoint' => { 'head' => @checkpoint_head || ('c' * 40),
                                   'next_action' => 'Justin: choose the next direction.' })
   end
 end

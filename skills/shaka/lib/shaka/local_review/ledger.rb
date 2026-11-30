@@ -54,8 +54,8 @@ module Shaka
     # Only `review run` can start a ledger, so only it needs the checkout to keep the ledger out of.
     # The path resolves its directory's links, so every spelling of one ledger, such as `/tmp` and
     # `/private/tmp` on macOS, names the same running marks.
-    def initialize(path, root: nil)
-      directory = File.realpath(File.dirname(File.expand_path(path)))
+    def initialize(path, root: nil, directory: nil)
+      directory = File.realpath(directory || File.dirname(File.expand_path(path)))
       @path = File.join(directory, File.basename(path))
       raise Error, '--ledger must be outside the candidate checkout' if
         root && (directory == root || directory.start_with?("#{root}/"))
@@ -76,12 +76,13 @@ module Shaka
     def previous_head(head) = rounds.reverse.find { |round| round['head'] != head }&.fetch('head')
 
     # A round reviews a new commit on the same base, after the previous batch's findings are
-    # recorded, or joins the last batch with a reviewer that has not read that commit. The cap
-    # counts reviewed commits, so another reviewer of the last one does not use a turn.
+    # recorded, or joins the last batch with a reviewer that has not read that commit. After its
+    # settings change, the last commit may start a new batch once its findings are recorded. The
+    # cap counts reviewed commits, so neither uses a turn.
     def check_next!(base:, head:, reviewer:, max_rounds: RepositoryConfig::ReviewLimit::DEFAULT)
       check_cap!(max_rounds) unless !rounds.empty? && head == last_head
       check_joins!(base, head, reviewer)
-      check_batch_recorded! unless rounds.empty? || head == last_head
+      check_batch_recorded! unless rounds.empty? || (head == last_head && !settings_rereview?(head))
     end
 
     # The newest disposition of every finding so far, keyed by the id rounds share. A commit's
@@ -102,7 +103,7 @@ module Shaka
     # the start checks read a ledger that no longer exists.
     def append!(base:, round:, snapshot: nil, max_rounds: RepositoryConfig::ReviewLimit::DEFAULT)
       locked do
-        append_current_round!(base:, round:, snapshot:, max_rounds: self.max_rounds(max_rounds))
+        append_current_round!(base:, round: with_settings(round), snapshot:, max_rounds: self.max_rounds(max_rounds))
       end
     end
 
@@ -134,9 +135,13 @@ module Shaka
 
       kept = round.merge(LocalReviewBundle.store(@path, round.fetch('report')))
       write(data.merge('version' => LocalReviewBundle::VERSION, 'base' => base, 'local_max_rounds' => max_rounds,
-                       'rounds' => rounds + [kept]))
+                       'id' => identity, 'rounds' => rounds + [kept]))
       clear_running
     end
+
+    # Names this ledger's PR comment, so two ledgers never share one. A ledger begun before ids
+    # existed keeps the first-report key it already published under.
+    def identity = data['id'] || LocalReviewBundle.ledger_id(rounds)
 
     def data
       @data ||= if File.exist?(@path)
@@ -151,7 +156,7 @@ module Shaka
       raise Error, "The ledger's rounds measure the change against #{data['base']}; use a new ledger." unless
         data['base'] == base
 
-      check_new_head!(head, reviewer)
+      check_new_head!(head, reviewer) unless new_settings_batch?(head)
     end
 
     def locked

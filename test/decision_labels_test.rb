@@ -55,7 +55,7 @@ class DecisionLabelsTest < Minitest::Test
   end
 
   def test_a_quoted_heading_is_not_an_open_decision
-    quoted = "## Decisions for the maintainer\n\n- Which base?\n"
+    quoted = "## Decisions to make\n\n- Which base?\n"
     fenced = "```\n<!-- shaka:decisions -->\n```\n"
     [quoted, fenced].each do |body|
       assert_nil Shaka::DecisionLabels.guard(client, {}, body)
@@ -64,10 +64,12 @@ class DecisionLabelsTest < Minitest::Test
   end
 
   def test_an_unclosed_fence_does_not_hide_a_published_decision
-    body = "```\nstill open\n<!-- shaka:decisions -->\n## Decisions for the maintainer\n"
-    error = assert_raises(Shaka::Error) { Shaka::DecisionLabels.guard(client, {}, body) }
+    ["```\n", "```ruby\n", "~~~ `ruby`\n"].each do |opener|
+      body = "#{opener}still open\n<!-- shaka:decisions -->\n## Decisions to make\n"
+      error = assert_raises(Shaka::Error) { Shaka::DecisionLabels.guard(client, {}, body) }
 
-    assert_includes error.message, 'empty list'
+      assert_includes error.message, 'empty list'
+    end
   end
 
   def test_a_shorter_fence_does_not_close_a_longer_opener
@@ -77,12 +79,28 @@ class DecisionLabelsTest < Minitest::Test
     assert_includes error.message, 'empty list'
   end
 
+  # CommonMark renders a backtick run followed by more backticks on the line as inline code.
+  def test_inline_code_at_line_start_does_not_open_a_fence
+    body = "```js``` blocks need a newer highlighter.\n\n<!-- shaka:decisions -->\n## Decisions to make\n" \
+           "\n```sh\nbin/setup\n```\n"
+    error = assert_raises(Shaka::Error) { Shaka::DecisionLabels.guard(client, {}, body) }
+
+    assert_includes error.message, 'empty list'
+  end
+
+  def test_a_tilde_fence_info_string_may_contain_backticks
+    body = "~~~ `ruby`\n<!-- shaka:decisions -->\n~~~\n"
+    assert_nil Shaka::DecisionLabels.guard(client, {}, body)
+    assert_empty @calls
+  end
+
   def test_a_tilde_fence_keeps_a_backtick_line_inside_it
     body = "~~~\n```\n<!-- shaka:decisions -->\n~~~\n"
     assert_nil Shaka::DecisionLabels.guard(client, {}, body)
     assert_empty @calls
   end
 
+  # Bodies published before the heading was renamed still carry the old one.
   def test_omitting_decisions_is_refused_when_the_body_already_asks
     body = "<!-- shaka:decisions -->\n## Decisions for the maintainer\n\n- Which base?\n"
     error = assert_raises(Shaka::Error) { Shaka::DecisionLabels.guard(client, {}, body) }

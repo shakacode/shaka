@@ -54,6 +54,17 @@ module Shaka
     end
   end
 
+  # Marks the cost outside the disclosure so a usage-only refresh can update it too.
+  module UsageEstimate
+    MARKER = '<!-- shaka:estimated-cost -->'
+    BLOCK = /^#{Regexp.escape(MARKER)}\n\*\*Estimated (?:token costs|cost):\*\* [^\n]*$/
+    BOUNDARY = /^#{Regexp.escape(MARKER)}\r?\n/
+
+    def self.markdown(detail) = "#{MARKER}\n**Estimated token costs:** #{detail.fetch('estimate')}"
+    def self.refresh(region, detail) = region.sub(BLOCK) { markdown(detail) }
+    def self.metrics(region) = region.split(BOUNDARY, 2)[1]
+  end
+
   # Renders the PR usage table so every host publishes the same rows and alignment.
   class UsageDetails
     # Hand-written notes are what made each host publish a different shape.
@@ -78,20 +89,21 @@ module Shaka
       @spec = spec
     end
 
-    def detail
+    def detail(include_records: true)
       checked
       fresh = @records.flat_map { |entry| hosted(entry['columns'], entry['identity']) }
       rows = UsageRows.new(fresh + carried_columns, earlier: earlier_reports.any?)
-      { 'summary' => [SUMMARY, rows.summary].compact.join(' · '), 'body' => body(rows) }
+      { 'summary' => SUMMARY, 'body' => body(rows, include_records:),
+        'estimate' => rows.summary&.delete_suffix(' estimated') || 'UNKNOWN' }
     end
 
     private
 
-    def body(rows)
+    def body(rows, include_records: true)
       parts = [rows.table, rows.legend, GUIDE, UsagePricing.details(pricing_pairs)]
       parts << UsagePricing.concise(@note) unless @note.empty?
       parts.concat(earlier_reports)
-      parts.concat(record_blocks)
+      parts.concat(record_blocks) if include_records
       parts.compact.join("\n\n")
     end
 
@@ -136,13 +148,14 @@ module Shaka
     end
 
     # Hosts count input differently, so rows only combine reports from one host.
+    # The contribution orders the rows; neither key reaches the hidden record.
     def hosted(columns, identity)
       unless identity
         raise Error,
               'A carried usage record has an unreadable identity; restore or remove it in the PR body.'
       end
 
-      columns.map { |column| column.merge('host' => identity['host']) }
+      columns.map { |column| column.merge(identity.slice('host', 'contribution')) }
     end
 
     def parse_hidden(text)
@@ -184,13 +197,14 @@ module Shaka
       { 'identity' => UsageRecordCarry.identity!(copied), 'columns' => columns(nested), 'note' => note }
     end
 
-    # Carried record blocks stay hidden and unchanged, so the next publish can read them again.
+    # Carried record blocks stay hidden and keep their identity and columns, so the next publish can read
+    # them again. Only where each note is written in full may move.
     def record_blocks
       fresh = @records.map do |entry|
         hidden = ["<!-- usage-columns #{JSON.generate(entry['columns'])} -->", UsagePricing.hidden(entry['note'])]
         "#{UsageRecords.begin_mark(entry['identity'])}\n#{hidden.compact.join("\n")}\n#{UsageRecords::END_MARK}"
       end
-      @carried.grep(HIDDEN) + fresh
+      UsagePricing.shared(@carried.grep(HIDDEN) + fresh)
     end
   end
 end

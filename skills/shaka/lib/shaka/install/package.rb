@@ -14,12 +14,16 @@ module Shaka
       include PackageVerification
 
       METADATA = '.shaka-install.json'
-      ALLOWED = %w[shaka rct mct mct-claude rct-claude].freeze
+      ALLOWED = %w[shaka rct mct mct-claude rct-claude mct-antigravity rct-antigravity].freeze
       ID_PATTERN = /\A[A-Za-z0-9._+-]+-[0-9a-f]{64}-[0-9a-f]{64}\z/
 
       def self.identity_for(version, source)
         "#{version}-#{source.fetch('content_sha256')}-#{Digest::SHA256.hexdigest(JSON.generate(source))}"
       end
+
+      # Known skills in ALLOWED order, without duplicates, so flag order cannot change the package.
+      # Unknown names stay at the end for valid_skills? to refuse.
+      def self.ordered_skills(names) = (ALLOWED & names) | names
 
       def self.valid_skills?(names)
         names.is_a?(Array) && names.include?('shaka') && names.uniq == names && (names - ALLOWED).empty?
@@ -33,22 +37,13 @@ module Shaka
       end
 
       def prepare(source_root)
+        raise ArgumentError, 'Managed package skills are invalid' unless self.class.valid_skills?(@names)
+
         ensure_managed_root
         hash = @tree.hash(source_root, normalized: true)
         identity = @source.identity(hash)
         version = @source.version
         stage(source_root, identity, version)
-      end
-
-      def existing(id)
-        verify_managed_root
-        raise ArgumentError, 'Invalid package identity' unless id.match?(ID_PATTERN)
-
-        path = File.join(@root, id)
-        metadata = verified_metadata(path)
-        raise ArgumentError, 'Rollback flags must match the package skills' unless metadata.fetch('skills') == @names
-
-        path
       end
 
       def verify(path)

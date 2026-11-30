@@ -8,9 +8,12 @@ module Shaka
     ESCAPE = /\\[nrt]/
     IDENTITY_FIELDS = %w[agent provider model effort].freeze
 
+    # A cell's code spans, unclosed backtick runs, and the text between them.
+    CELL_PARTS = /(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)|`+|[^`]+/m
+
     DISPLAY_NAMES = {
-      'agent' => { 'codex' => 'Codex', 'claude' => 'Claude', 'grok' => 'Grok' },
-      'provider' => { 'openai' => 'OpenAI', 'anthropic' => 'Anthropic', 'xai' => 'xAI' }
+      'agent' => { 'codex' => 'Codex', 'claude' => 'Claude', 'grok' => 'Grok', 'antigravity' => 'Antigravity' },
+      'provider' => { 'openai' => 'OpenAI', 'anthropic' => 'Anthropic', 'xai' => 'xAI', 'google' => 'Google' }
     }.freeze
 
     module_function
@@ -45,8 +48,27 @@ module Shaka
       text
     end
 
-    # Escaping a backslash before a pipe keeps a cell's own `\|` from ending the cell early.
-    def table_cell(text) = text.gsub(/[\\|]/) { |character| "\\#{character}" }
+    # Readers see a short commit; the link keeps the full SHA for anyone who needs it.
+    # Anything other than a full SHA, such as UNKNOWN, is shown as given.
+    def commit(sha, repository = nil)
+      return sha unless sha.to_s.match?(/\A\h{40}\z/)
+
+      short = "`#{sha[0, 7]}`"
+      repository ? "[#{short}](https://github.com/#{repository}/commit/#{sha})" : short
+    end
+
+    # GitHub needs `\|` for a pipe anywhere in a cell. Outside code, escaping each backslash too
+    # keeps a cell's own `\|` visible; inside a code span backslashes are already literal.
+    def table_cell(text)
+      text.gsub(CELL_PARTS) do |part|
+        part.gsub(part.start_with?('`') ? '|' : /[\\|]/) { |character| "\\#{character}" }
+      end
+    end
+
+    # The text a table_cell came from. Escaping adds no backticks, so the cell splits into the same parts.
+    def table_cell_text(cell)
+      cell.gsub(CELL_PARTS) { |part| part.gsub(part.start_with?('`') ? /\\(\|)/ : /\\([\\|])/, '\\1') }
+    end
 
     def checked(value, field)
       return value unless prose(value).match?(ESCAPE)
@@ -60,11 +82,25 @@ module Shaka
       note ? "#{header}\n\n_#{single_line(note, 'publisher note')}_" : header
     end
 
-    def identity(value)
+    # A description's first line keeps the agent and the known fields. Missing values, under
+    # Shaka metrics, records the full line and the publisher note. Comments and reviews keep all four
+    # fields, because AgentPost tells an agent's post from a person's by counting them.
+    # The agent keeps its place even when unread, so the line never names another field as the agent.
+    def description_identity(content)
+      return publisher_identity(content) unless unknown_identity?(content['identity'])
+
+      agent, *rest = identity_fields(content['identity'])
+      "🤖 #{[agent, *rest.reject { it == 'UNKNOWN' }].join(' · ')}"
+    end
+
+    def unknown_identity?(value) = identity_fields(value).include?('UNKNOWN')
+
+    def identity(value) = "🤖 #{identity_fields(value).join(' · ')}"
+
+    def identity_fields(value)
       raise Error, 'Publication identity must be supplied.' unless value.is_a?(Hash)
 
-      fields = IDENTITY_FIELDS.map { |field| identity_field(value[field], field) }
-      "🤖 #{fields.join(' · ')}"
+      IDENTITY_FIELDS.map { |field| identity_field(value[field], field) }
     end
 
     def identity_field(value, field)

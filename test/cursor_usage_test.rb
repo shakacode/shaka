@@ -3,10 +3,14 @@
 require_relative 'test_helper'
 require 'json'
 require 'open3'
+require 'rbconfig'
 require 'shaka/usage/cursor_usage'
 
 module CursorUsageFixture
-  COMMAND = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
+  # Windows cannot spawn the extensionless sh launcher, so start its Ruby entry point the same way.
+  # test/ruby_launcher_test.rb covers the launcher itself.
+  COMMAND = [RbConfig.ruby, '--disable-gems', '--disable-rubyopt',
+             File.expand_path('../skills/shaka/scripts/shaka.rb', __dir__)].freeze
   HOOK = File.expand_path('../skills/shaka/scripts/cursor-usage-hook', __dir__)
   COMMIT = 'a' * 40
   SESSION = '11111111-1111-4111-8111-111111111111'
@@ -90,7 +94,7 @@ module CursorUsageFixture
   end
 
   def report(*, environment: {})
-    output, error, status = Open3.capture3(CLEAR.merge(environment), COMMAND, 'usage', '--commit', COMMIT,
+    output, error, status = Open3.capture3(CLEAR.merge(environment), *COMMAND, 'usage', '--commit', COMMIT,
                                            '--contribution', 'implementation', *)
     assert_predicate status, :success?, error
     output
@@ -200,6 +204,44 @@ class CursorUsageTest < Minitest::Test
       refute_includes output, 'SENSITIVE'
     end
   end
+
+  def test_hook_accepts_a_utf8_bom_from_windows
+    Dir.mktmpdir do |directory|
+      env = CLEAR.merge('CURSOR_USAGE_DIR' => directory)
+      stdin = "\xEF\xBB\xBF#{JSON.generate(payload(NEW, 100))}"
+      _out, err, status = Open3.capture3(env, RbConfig.ruby, '--disable-gems', HOOK, stdin_data: stdin)
+      assert_predicate status, :success?, err
+      saved = JSON.parse(File.read(File.join(directory, "#{SESSION}.jsonl")))
+      assert_equal NEW, saved['generation_id']
+      assert_equal 100, saved['input_tokens']
+    end
+  end
+end
+
+class CursorBillingFlagTest < Minitest::Test
+  include CursorUsageFixture
+
+  def test_grok_without_a_fast_flag_stays_unpriced
+    params = [{ id: 'effort', value: 'medium' }]
+    output = cursor_file_report(stored(NEW, 100).merge(model_params: params))
+    assert_includes output, '| Configured model | grok-4.6 |'
+    assert_includes output, '| USD estimate | UNKNOWN |'
+  end
+
+  def test_gemini_without_a_fast_flag_uses_the_standard_rate
+    params = [{ id: 'context', value: '300k' }, { id: 'reasoning_effort', value: 'high' }]
+    record = stored(NEW, 100).merge(model: 'gemini-4-neon-high', model_id: 'gemini-4-neon', model_params: params)
+    output = cursor_file_report(record)
+    assert_includes output, '| Configured model | gemini-4-neon |'
+    assert_includes output, '| USD estimate | $0.000486 |'
+  end
+
+  def test_gemini_null_fast_flag_stays_unpriced
+    params = [{ id: 'reasoning_effort', value: 'high' }, { id: 'fast', value: nil }]
+    record = stored(NEW, 100).merge(model: 'gemini-4-neon-high', model_id: 'gemini-4-neon', model_params: params)
+    output = cursor_file_report(record)
+    assert_includes output, '| USD estimate | UNKNOWN |'
+  end
 end
 
 class CursorUsageFailuresTest < Minitest::Test
@@ -250,7 +292,7 @@ class CursorUsageFailuresTest < Minitest::Test
   def test_turn_that_matches_no_generation_fails_and_names_the_expected_field
     Dir.mktmpdir do |directory|
       file = write_records(directory, [stored(NEW, 100)])
-      output, error, status = Open3.capture3(CLEAR, COMMAND, 'usage', '--host', 'cursor', '--file', file,
+      output, error, status = Open3.capture3(CLEAR, *COMMAND, 'usage', '--host', 'cursor', '--file', file,
                                              '--commit', COMMIT, '--contribution', 'implementation',
                                              '--turn', 'typo')
       refute_predicate status, :success?

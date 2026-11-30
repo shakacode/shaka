@@ -18,6 +18,11 @@ In Codex, follow the [native wake boundary](codex-wake.md) before claiming autom
 intake. Registration evidence and an observed later turn are separate facts. Native
 heartbeats may read GitHub directly; do not start a duplicate shell watcher.
 
+In Antigravity, do not claim automatic intake for `agy` CLI terminal sessions,
+closed or archived chats, or after a monitor times out. Desktop background
+command exit wakes have been observed, but comment-triggered Ask-handoff
+resumption is not yet verified, so use the manual fallback until observed.
+
 Check that the coding tool can resume this chat when the monitor finishes,
 including after CI is complete and while awaiting merge approval. A terminal
 running the command, or a tool that resumes only on CI completion, is not enough.
@@ -37,11 +42,10 @@ after archiving. In the PR, WIP Details, and final handoff:
 - Say **Automatic feedback intake unavailable**.
 - Name the person responsible for checking later feedback.
 - Preserve the exact PR URL/head and the expiry or registration failure time.
-- Give the exact prompt to resume the chat, such as
-  `$shaka https://github.com/OWNER/REPO/pull/N`.
+- Give the exact prompt to resume the chat, using the host's Shaka invocation and the PR URL.
 
 This fallback needs no worker or scheduled automation. With no actionable feedback
-left, the chat may be archived after this explicit handoff, closure, or confirmed transfer.
+left, archive after the PR merges or closes, or after a confirmed task transfer.
 
 ## 2. Start one monitor
 

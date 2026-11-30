@@ -69,9 +69,17 @@ class ReviewerSettingsTest < Minitest::Test
     assert_empty notices('openai/codex', model: 'gpt-6-astra', effort: 'medium')
   end
 
-  def test_the_recommended_model_and_a_listed_effort_are_quiet
-    assert_empty notices('openai/codex', model: 'gpt-6-sol', effort: 'medium')
+  def test_the_packaged_default_reviewer_settings_are_quiet
+    defaults = Shaka::Defaults.fetch('checkpoint')
+
+    assert_empty notices(defaults.fetch('reviewer'), model: defaults.fetch('model'), effort: defaults.fetch('effort'))
     assert_empty notices('anthropic/claude', model: 'claude-opus-5-5', effort: 'max')
+  end
+
+  def test_every_effort_the_checkpoint_schema_accepts_is_quiet
+    Shaka::RepositoryConfig::PostImplementationSchema::EFFORTS.each do |identity, efforts|
+      efforts.each { |effort| assert_empty notices(identity, effort:), "#{identity} #{effort}" }
+    end
   end
 
   def test_doctor_warns_about_a_misspelled_model
@@ -126,5 +134,22 @@ class ReviewerSettingsTest < Minitest::Test
 
     assert_equal 'degraded', notice.fetch('severity')
     assert_includes notice.fetch('summary'), 'maximum'
+  end
+end
+
+class GeminiReviewerSettingsTest < Minitest::Test
+  def test_gemini_known_models_are_quiet_and_typos_warn
+    assert_empty Shaka::ReviewerSettings.notices('google/gemini', model: 'gemini-4-neon', effort: 'high')
+    assert_empty Shaka::ReviewerSettings.notices('google/gemini', model: 'gemini-4-argon-low')
+
+    typo = Shaka::ReviewerSettings.notices('google/gemini', model: 'gemini-4-noen').fetch(0)
+    assert_equal 'degraded', typo.fetch('severity')
+    assert_includes typo.fetch('summary'), 'gemini-4-neon'
+  end
+
+  def test_gemini_invalid_effort_fails
+    bad = Shaka::ReviewerSettings.notices('google/gemini', effort: 'turbo').fetch(0)
+    assert_equal 'failed', bad.fetch('severity')
+    assert_includes bad.fetch('summary'), 'not one of'
   end
 end

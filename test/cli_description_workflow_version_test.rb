@@ -12,7 +12,7 @@ class CliDescriptionWorkflowVersionTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
 
-  COMMAND = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
+  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Descriptions name the commit that rendered them.'
 
@@ -28,7 +28,7 @@ class CliDescriptionWorkflowVersionTest < Minitest::Test
       # A fork or remote-less checkout shows the full commit unlinked; either form names HEAD.
       head = head.strip
       shown = Regexp.union("[`#{head[0, 7]}`](https://github.com/shakacode/shaka/commit/#{head})", "`#{head}`")
-      assert_match(/\| Workflow version \| #{shown}( \(modified\))? \|/, File.read(File.join(dir, 'published.md')))
+      assert_match(/\| Shaka skill version \| #{shown}( \(modified\))? \|/, File.read(File.join(dir, 'published.md')))
     end
   end
 

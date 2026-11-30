@@ -15,6 +15,22 @@ Ask before an answer becomes expensive to change. Use existing context and earli
 answers, recommend a path, and continue independent work while a question is pending.
 Silence is not approval.
 
+Write every question for a person this way: a chat question, a description `decisions`
+item, and the checkpoint `reason` for Merge after maintainer decision, which the PR's
+warning shows.
+
+- Open with the question itself. Name who decides when you know.
+- Say what happened in the reader's terms. Say whether the code has a problem or
+  evidence is missing, and what evidence exists.
+- Give your recommendation with its reason, then the alternative and its consequence.
+- Say what an answer authorizes and what happens next. Accepting an exception or a risk
+  does not approve merging.
+- Leave out workflow terms such as checkpoint, task owner, and gates. Link supporting
+  evidence; a link back to the question adds no context.
+- Say how to answer, such as replying in the owning chat or commenting on the PR.
+
+Keep each question understandable without opening another document.
+
 | Situation | Action |
 | --- | --- |
 | Task or checkout is missing | Ask for the description or repository path. |
@@ -32,8 +48,8 @@ shape the implementation.
 
 ## Choose a small execution context
 
-Assess scope and risk, recommend an available model and effort, and explain the
-choice. Honor explicit user settings. Consider total planning, implementation,
+Assess scope and risk, recommend a model the host offers and an effort, and explain
+the choice. Honor explicit user settings. Consider total planning, implementation,
 retries, and review; waiting or a tool error alone does not justify more effort.
 
 Use the workflow's `recommendation` and `checkpoint` commands. When the user says
@@ -43,14 +59,15 @@ not add a confirmation turn. If the host reports either setting, briefly note
 its value and whether it matches the recommendation. Mark unreported values
 UNKNOWN; a prompt cannot change the runner.
 
-When the user names either setting, proceed only when immediate start is clear,
-the recommended settings are active and usable, and the supplied settings match
+When the host already runs the recommended settings, proceed without asking,
+even without a start word. When the user names either setting, proceed only when
+the recommended settings are active and usable and the supplied settings match
 the recommendation. Otherwise pause with one next action. Check host settings
 on resume when available. Planning-only work returns its plan and usage without
 an implementation checkpoint.
 
-If the checkpoint reports `recommendation_missing`, supply the omitted model or
-effort recommendation and rerun it. This is an agent input to complete before
+If the checkpoint reports `recommendation_missing`, supply the omitted or `UNKNOWN`
+model or effort recommendation and rerun it. This is an agent input to complete before
 bringing a decision to the user.
 
 Work solo unless delegation is authorized and useful. Obtain a fresh-context
@@ -98,14 +115,27 @@ state “waiting for GitHub merge” and the expected SHA. A failed merge also r
 | Stopped because | `running`, `awaiting merge approval`, `awaiting answer`, `paused`, or `interrupted` |
 | Merge authority | Previously established `ask` or `auto`, or `UNKNOWN`; this field grants no authority |
 | State | In progress, named check/review wait, blocker, decision, GitHub merge of a named head, or handoff to a named successor |
-| Next action | One step that continues the task; while `awaiting-resume`, the prompt that resumes it, such as `$shaka PR_URL` |
+| Next action | One step that continues the task; while `awaiting-resume`, the prompt that resumes it, using its host’s Shaka invocation and PR URL |
 
 The renderer and `handoff` check that Owner is `UNKNOWN` or contains three nonempty
-components separated by `·`. `handoff` reads the live GitHub description, so an edit
-after publication is checked too. These checks verify the supplied format; the agent
-verifies the machine alias, host, and tag against available metadata. Other WIP fields
-retain their existing checks; a successful handoff does not establish compliance with
-every instruction in this guide.
+components separated by `·`. `description` also reads the calling session before it
+renders the note. It compares the machine alias, the coding host, and a Codex thread
+id with the supplied Owner and Chat link. `UNKNOWN` is refused when that value was
+available and the content did not mark it withheld. While the owner tag matches the
+previous note's, a field that note published cannot become `UNKNOWN` unless withheld,
+unsupported in the observed host, or retired (such as a legacy `conversation://` link);
+a new tag starts a takeover without that carry-over. Unavailable,
+withheld, and invalid are different outcomes. Diagnostics omit withheld, invalid, and
+machine-name values. The note carries the outcome for each field. `handoff` reads
+that record from the live GitHub description, including after an edit, and does not
+consult a runner's or a reviewer's environment. Other WIP fields retain their existing
+checks; a successful handoff does not establish compliance with every instruction in
+this guide.
+
+Pass `wip_disclosure` only for a field the user asked to keep off the PR. It is an
+object whose keys are `alias`, `host`, `tag`, and `thread`, and each value is
+`withheld`. Omit it otherwise. A machine-name alias is withheld even without that
+object, because publication would put the machine's own name in the PR.
 
 **Chat title:** before each WIP publication, read the current title through the
 host's session metadata when available. Review it for private content before
@@ -133,23 +163,38 @@ its publication time does not prove subsequent activity. Keep private operationa
 details, tracker links, prompts, credentials, and customer information out of it.
 
 **Session locators:** publish a raw URL, without Markdown or code formatting.
-For Codex, require a UUID in `CODEX_THREAD_ID` and use `codex://threads/<thread-id>`.
-For Claude Code, require `CLAUDE_CODE_HOST_SESSION_ID`, ask the host for that
-session's metadata, and copy its `link` verbatim. The host session ID differs from
-`CLAUDE_CODE_SESSION_ID`, which identifies the usage transcript. Terminal sessions,
-disabled app links, and other hosts use `UNKNOWN` until a supported locator exists.
+`codex://threads/<thread-id>` identifies a local Codex chat. It is not a copy of
+the conversation, and it opens only in the owner's own app. A share or export link
+publishes conversation content. Do not create one to fill Chat link. If the host
+denies approval to share, leave that denial in place and do not retry it. Publish
+the local locator, or `UNKNOWN` with `wip_disclosure.thread` set to `withheld` when
+the user wants the locator off the PR.
+
+For Codex, require a lowercase UUID in `CODEX_THREAD_ID` and use `codex://threads/<thread-id>`.
+`description` reads `CODEX_THREAD_ID` in the calling session. A missing id is unavailable. A
+value that is not a lowercase UUID is invalid, so Chat link stays `UNKNOWN` and the diagnostic
+omits the raw id. For Claude Code, require `CLAUDE_CODE_HOST_SESSION_ID`, ask the
+host for that session's metadata, and copy its `link` verbatim. The host session ID
+differs from `CLAUDE_CODE_SESSION_ID`, which identifies the usage transcript. Antigravity,
+Cursor, terminal sessions, disabled app links, and other hosts use `UNKNOWN` for Chat link
+until a supported OS locator exists; without a supported Chat link, Shaka leads Shaka details
+with a copyable Chat name block when Chat name is known and eligible (see
+[configuration](https://github.com/shakacode/shaka/blob/main/docs/settings.md#wipinclude_checkout_path)).
 A link's availability depends on the owner's machine being reachable.
 Never create or publish a link that shares conversation content, such as a
 share or export URL, to fill this field.
 
-**Privacy:** both team setup and private trials default `wip.include_checkout_path`
-to `true`. Supply the selected default-branch `--ref` to `description`.
-The renderer uses `REDACTED` for Workspace only when the setting is explicitly
-false. Unread or unavailable settings
+**Privacy:** team setup defaults `wip.include_checkout_path` to `true`. New
+individual setups use `false`. Supply the selected default-branch `--ref` to `description`.
+The renderer uses `REDACTED` for Workspace when the setting is explicitly false, and
+`REDACTED (personal setting)` when the user's `~/.agents/shaka/config.yml` sets
+`wip.include_checkout_path: false`. Unread or unavailable settings
 withhold Workspace and explain the recovery action:
 rerun `description` with `--ref` when omitted, or fix `seam check --ref` before
-republishing when loading failed. No setting hides Chat link; supply `UNKNOWN`
-when the user asks to keep it off the PR. Unfinished publication remains possible without
+republishing when loading failed. When no settings were read and the checkout has no
+settings file, Workspace says the repository has no Shaka settings instead.
+No setting hides Chat link; supply `UNKNOWN`
+with `wip_disclosure.thread` set to `withheld` when the user asks to keep it off the PR. Unfinished publication remains possible without
 validation/review evidence; the diagnostic establishes no readiness. Retain the
 fields and public owner alias. Inspect all other supplied prose before publication.
 A repository where even the owner alias is sensitive should not publish these notes.
@@ -163,17 +208,34 @@ or outdated note after a crash is a reason to inspect live state, not to abandon
 
 **Take over in a new task:** require maintainer confirmation that the previous
 owner stopped or is handing over. An idle task, old timestamp, or missing note
-is insufficient. Then read the live head and publish a complete note with a new
-owner tag before other work. Recheck checks, review, and merge authority. Inspect
+is insufficient. Then, in a checkout whose `origin` holds the PR head, check it out under its
+own branch name, run `branch check`, bring the local branch up to the live head, and accept it
+with `branch accept --head SHA`. Then publish a complete note with a new owner tag before other
+work. Immediately after it, post a takeover comment with
+`reply --key takeover-OWNER_TAG` that names the new Owner and Revision and points
+to WIP Details for the rest; leave Chat link out. It grants no authority. A resume
+by the same owner posts none. Recheck checks, review, and merge authority. Inspect
 and preserve staged, unstaged, untracked, stashed, and unpushed work when the old
 checkout is reachable; record it as `UNKNOWN` when it is not.
+
+### Announce the start on the issue
+
+Run `start OWNER/REPO ISSUE --content-file PATH --root DIR --ref TRUSTED_SHA` with
+`identity`, a one-line `summary` of the outcome this task will deliver, and a `wip`
+object holding every field above as work begins: Revision is the new local branch at
+its base SHA, Unfinished work `branch not pushed yet`, Stopped because `running`, State
+the current step, and Next action the resume prompt, with the host’s Shaka invocation and issue URL. Until
+the first push, the branch exists only on the machine Owner names. The helper renders the
+fields as WIP Details, applies `wip.include_checkout_path`, refuses a PR number, and
+keys the comment by owner tag, so a rerun replaces it and a new owner posts its own.
+Post it once; after the PR exists, its WIP Details is the record.
 
 The note records state. It is not a lock or authorization, and the read/write gap
 still allows a race. Maintainer confirmation prevents competing owners.
 
 ## Reject an approach and restart
 
-Use [human attention checkpoints](return-points.md) to identify earlier human guidance,
+Use [return points](return-points.md) to identify earlier human guidance,
 preserve the abandoned code and context, and resume with new steering. Requesting
 attention alone records no human guidance. Keep the existing Ask/Auto decision path
 and WIP note; summarize superseded attempts in the description's details while
@@ -210,6 +272,30 @@ implementation analysis. Keep execution order, progress, and the document link i
 the work item. Recommend either only when the detail warrants it; use the tracker
 alone for a compact plan.
 
+### Agree on the design first
+
+Skill point, once the user chose to agree on the design first and before writing the
+design down: run the saved helper's
+`companions delivery#agree-on-the-design-first --root DIR --ref SHA`
+and follow it as [skill points](companion-skills.md#skill-points) describe.
+
+When the user chooses to agree on the design first in Plan, write down the open
+choices, the chosen design with its alternatives and consequences, and how the
+components fit together. Put it in the work item as the current plan. Use a design
+PR holding an ADR or design document instead when the repository keeps ADRs or the
+user asks for one, and deliver it as the first PR of the task's split, with the
+implementation PR following on its own branch. Without permission
+to write the work item, ask for it or offer the design PR.
+
+Then stop and wait for the user to approve the design in chat, or, for a design PR,
+for an approving review as `comments` reports it from a GitHub login the user named
+in this task as a design approver. A design PR is not ready to merge until then;
+after approval, merging it follows the task's merge preference. Record the approval as a return point. If the user
+asks for changes, revise the design and wait again. Summarize and link the approved
+design in the implementation PR's description, and pass the description to every
+local review round with `--description-file`, so the reviewer compares the code with
+the design rather than with its own.
+
 Before implementing a material correction, update the current plan with what
 changed, why, and every affected PR, including one already awaiting review. Mark
 superseded proposals and unresolved decisions clearly. Refresh affected PR
@@ -230,6 +316,10 @@ and resolve consequential uncertainty before affected implementation.
 Default to one PR. Split for useful separate outcomes, different risks, or a diff
 that is difficult to review. Around 500 changed lines is a reason to reconsider
 scope, not a quota. Keep tests with the behavior they verify.
+
+Skill point, when the task needs several PRs and before recommending the split: run the
+saved helper's `companions delivery#when-a-task-needs-several-prs --root DIR --ref SHA`
+and follow it as [skill points](companion-skills.md#skill-points) describe.
 
 Recommend a short ordered list of outcomes, dependencies, and verification. Make
 routine splits within the authorized task; ask about changed product scope or
@@ -270,17 +360,21 @@ identifier from `identity`.
 Write for someone deciding whether to merge. State the outcome and why it
 matters, then send them to the walkthrough and the code rather than retelling
 the diff. Show blockers, decisions, and missing required review.
-Include the check table, provenance, usage tables, and WIP Details note while unfinished.
+Show what the change is for and what was proved in `intent` and `verification`,
+as the Explain step defines them. Provenance, usage, and the WIP Details note are
+audit material the helper keeps collapsed.
 Keep optional review history and routine rollback detail collapsed.
 
-Supply the current COMMENT review URL in the `walkthrough` field. The helper
-renders its link after the summary, or `_Not published yet._` until it exists.
+When a walkthrough exists, supply its current COMMENT review URL in the `walkthrough`
+field, or `requested` while a requested one is pending. The helper renders it above
+the summary. Leave the field out when no walkthrough is due.
 Set the required `deployment` field to `auto`, an https URL, or `none`. `auto` reads
 the GitHub Deployments API for the PR head and links the newest successful
 deployment's `environment_url`, the same link GitHub shows as "View deployment";
-when that API has no live URL, it checks the current head's latest Cloudflare Pages check
+when that lookup finishes with no live URL, it checks the current head's latest Cloudflare Pages check
 from the Cloudflare GitHub App and extracts its immutable `pages.dev` preview when successful.
-When neither source supplies a URL, it renders `Deployment: none found` with the head's short SHA. Supply a URL yourself when
+When both lookups finish without a URL, it renders `Deployment: none found` with the head's
+short SHA; when a lookup is too large to finish without one, `description` refuses. Supply a URL yourself when
 another provider exposes the preview solely in a comment or CI log, or to select among
 several preview projects. The helper links
 it beside the walkthrough. Republish after hosted checks and preview builds settle,
@@ -305,7 +399,9 @@ Use these questions to place detail:
 - Would a later reader need it from the merged PR alone? Keep it in the description.
 
 A rollback may need an operational summary in the description and code-level
-reasoning in the walkthrough. File paths alone do not decide placement.
+reasoning in the walkthrough. File paths alone do not decide placement. When no
+walkthrough is due, the description's `review_focus` names the spots that need a
+closer read and why, and its `details` holds the rollback.
 
 ### How a walkthrough is ordered
 
@@ -321,8 +417,16 @@ before the step that needs it, and say where a reviewer should look hardest.
 Explain unfamiliar terms on first use. Distinguish mechanical moves and generated
 output from behavior changes. Cover purpose, choices, validation, risks, and
 rollback consequences where they fit; avoid a heading for every checklist item.
-State each risk and rollback as the [writing guidance](writing.md) describes.
+State each risk and rollback as the [review evidence rules](publication.md#review-evidence) describe.
 Cover the change completely, then stop.
+
+For larger PRs, those exceeding a trusted `merge.limits` size limit or spanning
+several distinct behaviors, keep a compact working coverage map. Map each concept
+to its changed paths and mark it pending or covered. Group supporting tests and
+docs with their behavior; label mechanical or generated changes together. Check
+the map against the whole diff, including meaningful changes within each path,
+before claiming coverage. Keep it in the existing task record, without a separate
+ledger or publication requirement.
 
 ### Connect a technical fix to its evidence
 
@@ -340,11 +444,16 @@ or accept it; technical confidence does not grant merge consent. Scale detail to
   line range. One link per file leaves the reader searching. A change with no
   lines to link, such as a binary asset or submodule pointer, takes a
   commit-pinned file link instead.
+- Organize the body by behavior a reviewer can check, not by function. Name a
+  method only where the reader needs it to find the code. Keep the line-range
+  links above; commentary on specific lines belongs in
+  [walkthrough notes](walkthrough-notes.md).
 - Describe the code at this head, compared with the base branch. Leave out the
   branch's own history: "was removed" or "now rejects" about an earlier commit
   on the branch goes stale and means nothing to a reader of the diff.
 - Give each paragraph one idea and lead with it. Split a paragraph past about
-  four sentences, and keep most sentences under 25 words.
+  four sentences, and keep sentences within the length the
+  [shared writing rules](writing.md#plain-language-and-organization) set.
 - Use a list for parallel items, such as the guarantees a guard provides: one
   per bullet, each linked to its code. Keep reasoning in prose.
 - Add one small visual when control passes through three or more components,
@@ -357,7 +466,7 @@ or accept it; technical confidence does not grant merge consent. Scale detail to
   nodes, label each edge or line with the action, and let the prose carry the
   explanation. A visual explains; the validation results remain the evidence.
   The public guide shows
-  [a call tree and a change that needs none](https://github.com/shakacode/shaka/blob/main/docs/pr-verification.md#when-a-diagram-helps).
+  [a call tree and a change that needs none](https://github.com/shakacode/shaka/blob/main/docs/reference/pr-record.md#diagrams).
 - Report validation as what it proves at this head: the behavior covered, the
   command, and its result. State each count once, and leave results from
   earlier heads to the description's review history.

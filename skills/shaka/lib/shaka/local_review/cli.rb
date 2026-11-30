@@ -5,10 +5,14 @@ require 'open3'
 require 'tempfile'
 require_relative '../repository_config/review_schema'
 require_relative '../usage/codex_usage'
+require_relative 'codex_commands'
+require_relative 'codex_exec'
+require_relative 'codex_home'
 require_relative '../usage/claude_usage'
 require_relative 'path_guard'
 require_relative 'process'
 require_relative 'openrouter'
+require_relative 'gemini'
 
 module Shaka
   # Keeps process diagnostics outside the candidate checkout.
@@ -48,16 +52,21 @@ module Shaka
     def process_exit_reason(status)
       return status.message if status.is_a?(LocalReviewProcess::CleanupError)
       return "timed out after #{@options.fetch(:timeout_seconds)}s" if status.nil?
-      return "output drain timed out after 2s (process exited #{status.process_status.exitstatus})" if
+      return "output drain timed out after 2s (process #{exit_description(status.process_status)})" if
         status.is_a?(LocalReviewProcess::DrainTimeout)
 
+      exit_description(status)
+    end
+
+    def exit_description(status)
       status.signaled? ? "killed by signal #{status.termsig}" : "exited #{status.exitstatus}"
     end
 
-    def reviewer_process(args, input = nil)
+    def reviewer_process(args, input = nil, env: {})
+      environment = @options.fetch(:reviewer_environment, {}).merge(env)
       LocalReviewProcess.capture(args, stdin_data: input, chdir: @root,
                                        timeout: @options.fetch(:timeout_seconds),
-                                       env: @path ? { 'PATH' => @path } : {})
+                                       env: (@path ? { 'PATH' => @path } : {}).merge(environment))
     rescue LocalReviewProcess::CleanupError => e
       ['', e.message, e]
     end
@@ -129,6 +138,7 @@ module Shaka
   class LocalReviewCli
     include LocalReviewDiagnostic
     include LocalReviewOpenrouter
+    include LocalReviewGemini
 
     def initialize(options, root:, report:, candidate_root:, path: nil)
       @options = options
@@ -144,6 +154,7 @@ module Shaka
       when 'anthropic/claude' then claude(prompt)
       when 'xai/grok' then grok(prompt)
       when 'deepseek/openrouter' then openrouter(prompt)
+      when 'google/gemini' then gemini(prompt)
       end
     end
 
@@ -153,14 +164,25 @@ module Shaka
       executable = reviewer_executable('codex')
       return missing('codex') unless executable
 
-      args = [executable, 'exec', '-s', 'read-only', '--ignore-rules', '--ignore-user-config',
-              '-c', 'skills.include_instructions=false',
-              '--skip-git-repo-check', '--json', '-o', @report, *codex_choices, '-']
-      stdout, stderr, status = reviewer_process(args, prompt)
+      stdout, stderr, status = codex_process(executable, prompt)
       return process_failure('codex exec', status, stderr, stdout) unless status&.success?
 
-      @options[:usage] = CodexUsage.announced_session(stdout) if @options.fetch(:capture_usage, true)
+      @options[:usage] = @codex_session if @options.fetch(:capture_usage, true)
+      @options[:commands] = LocalReviewCodexCommands.summary(stdout)
       invalid('codex exec returned no review', stdout) unless File.size?(@report)
+    end
+
+    def codex_process(executable, prompt)
+      args = [executable, 'exec', '-s', 'read-only', '--ignore-rules', '--ignore-user-config',
+              '-c', 'skills.include_instructions=false', *CodexExec::TOOL_RESTRICTIONS,
+              '--skip-git-repo-check', '--json', '-o', @report, *codex_choices, '-']
+      lookup = @options.fetch(:codex_usage_environment, ENV)
+      LocalReviewCodexHome.with_reviewer_home(@options.fetch(:codex_sign_in_environment, ENV)) do |home|
+        result = reviewer_process(args, prompt, env: home ? { 'CODEX_HOME' => home } : {})
+        @codex_session = LocalReviewCodexHome.session(result.first, home, environment: lookup) if
+          result.last&.success? && @options.fetch(:capture_usage, true)
+        result
+      end
     end
 
     # --ignore-user-config also drops the user's model, so the CLI default runs unless one is named.
@@ -187,10 +209,14 @@ module Shaka
     def claude_process(executable, prompt)
       args = [executable, '-p', '--permission-mode', 'plan', '--permission-prompts', 'none', '--restricted',
               '--safe-mode', '--strict-mcp-config']
+      # --safe-mode keeps CLAUDE.md, skills, commands, settings, hooks, and MCP files in the export from loading.
+      args.push('--add-dir', @options[:commit_export]) if @options[:commit_export]
       args.push('--model', @options[:model]) if @options[:model]
       args.push('--effort', effort) if effort
       args.push('--output-format', 'json', '-')
-      reviewer_process(args, prompt)
+      # In a Claude Code cloud session, a child claude adopts this ID and saves its transcript under the
+      # parent's session, so the parent's usage source is no longer one file.
+      reviewer_process(args, prompt, env: { 'CLAUDE_CODE_REMOTE_SESSION_ID' => nil })
     end
 
     def claude_result(output)

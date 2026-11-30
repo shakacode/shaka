@@ -2,13 +2,16 @@
 
 require_relative '../error'
 require_relative '../public_comments/bounded_list'
+require_relative 'note_threads'
 
 module Shaka
   # Recognizes a review body this command itself rendered.
   module WalkthroughText
     HEADING = /^# Code Walkthrough$/
     IDENTITY = /\A🤖 /
-    FOOTER = /_Walkthrough for commit `([0-9a-f]{40})`\. This is a COMMENT, not an approval\._/
+    # The linked short form carries the full SHA in its URL; the bare full form is how older walkthroughs end.
+    LINKED = %r{\[`\h{7}`\]\(https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/commit/(\h{40})\)}
+    FOOTER = /_Walkthrough for commit (?:`([0-9a-f]{40})`|#{LINKED})\. This is a COMMENT, not an approval\._/
     FOOTER_LINE = /\A#{FOOTER}\z/
     RENDERED_DETAILS = %r{</?details\b[^>]*>}i
 
@@ -23,6 +26,18 @@ module Shaka
       opening_identity?(lines) && heading?(lines) && closing_footer?(lines)
     end
 
+    # Publishing a body the ready checkpoint cannot find for this head would only fail later, after the write.
+    def self.verify_recognizable!(body, head)
+      lines = visible_lines(body)
+      missing = { 'identity line first' => opening_identity?(lines), '`# Code Walkthrough` heading' => heading?(lines),
+                  'commit footer last' => closing_footer?(lines) }.reject { |_, present| present }.keys
+      missing << "footer revision #{head}" if missing.empty? && revision(body) != head
+      return if missing.empty?
+
+      raise Error, "Walkthrough body lacks #{missing.join(', ')}, so the ready checkpoint would not recognize it. " \
+                   'Publish with --content-file, which renders this shape, or see `shaka walkthrough --help`.'
+    end
+
     def self.visible_lines(body) = unfenced(body).lines.map(&:strip).reject(&:empty?)
 
     def self.opening_identity?(lines) = lines.first&.match?(IDENTITY)
@@ -32,7 +47,7 @@ module Shaka
     def self.closing_footer?(lines) = lines.last&.match?(FOOTER_LINE)
 
     def self.revision(body)
-      unfenced(body).scan(FOOTER).flatten.last
+      unfenced(body).scan(FOOTER).last&.compact&.first
     end
 
     def self.unfenced(body) = body.gsub(/^```.*?^```/m, '')
@@ -112,9 +127,7 @@ module Shaka
       reviews = earlier_walkthroughs(published)
       return report if reviews.empty?
 
-      account = authenticated_login
-      reviews.each { |review| fold_one(review, url, account, report) }
-      report
+      fold_all(reviews, url, authenticated_login, report)
     rescue Error => e
       report['unavailable'] << e.message
       report
@@ -122,7 +135,16 @@ module Shaka
 
     private
 
-    def fresh_report = { 'collapsed' => [], 'left_intact' => [], 'unavailable' => [] }
+    # Notes are deleted only for reviews now archived behind the current walkthrough. A review edited
+    # meanwhile, or one whose archive update failed, keeps its notes for a later walkthrough to retry.
+    def fold_all(reviews, url, account, report)
+      @confirmed = []
+      reviews.each { |review| fold_one(review, url, account, report) }
+      Walkthrough::NoteThreads.new(@github, account).delete_all(@confirmed, report)
+      report
+    end
+
+    def fresh_report = { 'collapsed' => [], 'left_intact' => [], 'deleted_notes' => [], 'unavailable' => [] }
 
     def earlier_walkthroughs(published)
       raise Error, 'Published walkthrough has no submission time.' unless WalkthroughText.submitted_at(published)
@@ -142,6 +164,7 @@ module Shaka
       return unless source
 
       apply_revision(review, revised_body(source, url), source, report)
+      @confirmed << review
     rescue Error => e
       report['unavailable'] << "Review #{review['id']}: #{e.message}"
     end
@@ -177,7 +200,7 @@ module Shaka
     end
 
     def wrap(body, url)
-      summary = "<summary>Walkthrough for commit `#{WalkthroughText.revision(body)}`</summary>"
+      summary = "<summary>Walkthrough for commit `#{WalkthroughText.revision(body)&.slice(0, 7)}`</summary>"
       archived = body.rstrip
       "#{MARKER} #{url}\n\n<details>\n#{summary}\n\n#{archived}\n\n</details>\n"
     end

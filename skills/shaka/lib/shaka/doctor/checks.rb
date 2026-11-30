@@ -5,11 +5,17 @@ require 'rubygems/version'
 require_relative '../error'
 require_relative '../ruby_requirement'
 require_relative '../configuration'
-require_relative '../reviewer_settings'
 require_relative 'check'
+require_relative 'companion_skills'
+require_relative 'configured_reviewers'
+require_relative 'git_runtime'
 require_relative 'machine_alias'
+require_relative 'merge_queue_defaults'
+require_relative 'repository_access'
 require_relative 'usage_source'
 require_relative 'reviewer_clis'
+require_relative 'installation_state'
+require_relative 'settings_source'
 
 module Shaka
   class Doctor
@@ -17,7 +23,6 @@ module Shaka
     class Checks
       include Check
 
-      WRITER = %w[ADMIN MAINTAIN WRITE].freeze
       RUBY = RubyRequirement::MINIMUM
 
       def initialize(root:, host:, environment:, system:, probe_reviewers: false)
@@ -29,10 +34,19 @@ module Shaka
       end
 
       def call
-        seam = repository_seam
-        [ruby_runtime, github_cli, repository_access, seam, reviewer_settings(seam), @reviewer_clis.call(seam),
+        seam, *basics = brief
+        [*basics, seam, reviewer_settings(seam), @reviewer_clis.call(seam),
          MachineAlias.new(@environment, host_name: @system.host_name).call,
-         UsageSourceCheck.new(host: @host, system: @system).call]
+         UsageSourceCheck.new(host: @host, system: @system).call, InstallationState.new(system: @system).call,
+         CompanionSkills.new(home: @system.home).call]
+      end
+
+      # What a task start needs: whose settings the checkout holds, and whether the helper's own
+      # prerequisites and the repository work. Reviewer and usage setup stay in the full report.
+      def brief
+        [repository_seam, ruby_runtime, GitRuntime.new(method(:run), root: @root).call, github_cli,
+         *RepositoryAccess.new(root: @root, run: method(:run)).call,
+         MergeQueueDefaults.new(->(argv) { run(argv, chdir: @root) }).call]
       end
 
       private
@@ -44,55 +58,25 @@ module Shaka
         return check('Ruby', 'healthy', running) if Gem::Version.new(running) >= Gem::Version.new(RUBY)
 
         check('Ruby', 'failed', "#{running} is older than the required #{RUBY}",
-              guidance: "Rerun bin/install with Ruby #{RUBY} or newer, or set SHAKA_RUBY to one.")
+              guidance: "Rerun bin/install with Ruby #{RUBY} or newer, set SHAKA_RUBY to one, " \
+                        'or run outside a terminal sandbox that blocks version-manager Rubies under $HOME.')
       end
 
       def github_cli
         out, error, ok = run(%w[gh --version])
         return check('GitHub CLI', 'healthy', first_line(out)) if ok
 
-        check('GitHub CLI', 'failed', "gh does not run: #{first_line(error)}",
-              guidance: 'Install https://cli.github.com/, then run `gh auth login` to publish PRs.')
-      end
-
-      # This answers authentication and permission together, for the one repository that
-      # matters, so a stale credential on an unrelated host cannot block a usable setup.
-      # Any unresolved repository is a failure: doctor must never pass write access it did
-      # not establish.
-      def repository_access
-        out, error, ok = run(['gh', 'repo', 'view', '--json', 'nameWithOwner,viewerPermission'], chdir: @root)
-        return unreachable_repository(first_line(error)) unless ok
-
-        permission(JSON.parse(out))
-      rescue JSON::ParserError
-        unreachable_repository('gh returned a response that is not repository JSON')
-      end
-
-      def unreachable_repository(reason)
-        check('Repository access', 'failed', "no writable GitHub repository resolved here: #{reason}",
-              guidance: 'Run doctor inside the checkout you publish from, and sign in with `gh auth login`.')
-      end
-
-      # Healthy has to name the repository and the permission it actually saw; a response
-      # missing either one establishes nothing, however well-formed its JSON is.
-      def permission(parsed)
-        repository = stated(parsed, 'nameWithOwner')
-        level = stated(parsed, 'viewerPermission')
-        return unreachable_repository('gh did not report a repository and a permission') unless repository && level
-        return check('Repository access', 'healthy', "#{repository} is writable as #{level}") if WRITER.include?(level)
-
-        check('Repository access', 'failed', "#{repository} is not writable (#{level})",
-              guidance: 'Use an account with write access, or re-authenticate with `gh auth login`.')
-      end
-
-      # Present, a string, and not blank: anything less states nothing.
-      def stated(parsed, field)
-        value = parsed[field] if parsed.is_a?(Hash)
-        value if value.is_a?(String) && !value.empty?
+        guidance = if sandbox_blocked?(error)
+                     sandbox_guidance('GitHub CLI', '~/.config/gh')
+                   else
+                     'Install https://cli.github.com/, then run `gh auth login` to publish PRs.'
+                   end
+        check('GitHub CLI', 'failed', "gh does not run: #{first_line(error)}", guidance:)
       end
 
       def reviewer_settings(seam)
-        return seam_settings unless seam[:status] == 'healthy'
+        # A warning leaves the settings loadable; only a failed seam stops this check.
+        return seam_settings if seam[:status] == 'failed'
 
         notices = configured_notices
         return known_settings if notices.empty?
@@ -109,27 +93,15 @@ module Shaka
               guidance: 'Repair the repository seam, then run doctor again.')
       end
 
-      def configured_notices
-        config = Configuration.worktree(root: @root)
-        Array(config.review['local_review_agents']).flat_map { |entry| notices_for(entry) }
-      end
+      def configured_notices = ConfiguredReviewers.notices(Configuration.worktree(root: @root))
 
       def setting_status(notices) = notices.any? { |n| n.fetch('severity') == 'failed' } ? 'failed' : 'degraded'
 
-      def known_settings
-        check('Reviewer settings', 'healthy', 'no reviewer model or effort notice')
-      end
+      def known_settings = check('Reviewer settings', 'healthy', 'no reviewer model or effort notice')
 
       def setting_summary(notices) = notices.map { |notice| notice.fetch('summary') }.join(' ')
 
       def setting_guidance(notices) = notices.map { |notice| notice.fetch('guidance') }.uniq.join(' ')
-
-      def notices_for(entry)
-        return [] unless entry.is_a?(Hash)
-
-        identity = entry.values_at('provider', 'model_family').join('/').downcase
-        ReviewerSettings.notices(identity, model: entry['model'], effort: entry['effort'])
-      end
 
       # This reads the working tree. Doctor takes no authority from the seam, and the workflow
       # revalidates policy from a trusted ref.
@@ -137,18 +109,24 @@ module Shaka
         return missing_seam unless Configuration.contract_entry?(@root)
 
         config = Configuration.worktree(root: @root)
-        check('Repository seam', 'healthy', "#{config.config_path} loads and validates in this working tree")
+        summary = SettingsSource.new(@root, @system.runner).summary(config.config_path)
+        return check('Repository seam', 'healthy', summary) if config.warnings.empty?
+
+        check('Repository seam', 'degraded', "#{summary} #{config.warnings.join(' ')}")
       rescue Shaka::Error, SystemCallError => e
         check('Repository seam', 'failed', "repository configuration is not usable: #{first_line(e.message)}",
               guidance: 'Repair the contract, or let `shaka seam init` rewrite a valid one.')
       end
 
-      # A missing contract is distinct from a present but unusable file.
+      # A missing contract is distinct from a present but unusable file. The brief report opens with a plain
+      # sentence when settings_missing is set: only at a checkout's top, because a subdirectory of a checkout
+      # with settings would otherwise be called a repository without them.
       def missing_seam
-        paths = [Configuration::Paths::CONTRACT, Configuration::Paths::NEW_CONTRACT].join(' or ')
-        check('Repository seam', 'failed', "this root has no #{paths} regular file",
-              guidance: 'Ask your coding agent: Configure this repository for Shaka using its existing checks ' \
-                        'and merge policy ask. Or point `--root` at the checkout you meant.')
+        check('Repository seam', 'failed', "this root has no #{Configuration::Paths::CONTRACT} regular file",
+              guidance: 'Choose a setup before the task. For a private trial in this clone, ask your coding ' \
+                        'agent: Set up Shaka just for me. For team settings in a setup PR, ask: Configure this ' \
+                        'repository for Shaka using its existing checks and merge policy ask. Or point `--root` ' \
+                        'at the checkout you meant.').merge(settings_missing: File.exist?(File.join(@root, '.git')))
       end
 
       # A command that cannot even launch is this check's answer, never an aborted report.

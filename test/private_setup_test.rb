@@ -31,6 +31,12 @@ module PrivateSetupFixture
     File.open(config_path(root), 'a') { |file| file.puts "# #{note}" }
   end
 
+  def cli_setup_args(root, ref)
+    ['private', 'setup', '--root', root, '--ref', ref,
+     '--setup-command', 'bin/probe', '--validate-command', 'bin/probe',
+     '--test-command', 'bin/probe', '--review-policy', 'none']
+  end
+
   def git(root, *)
     system('git', '-C', root, *, exception: true)
   end
@@ -65,12 +71,6 @@ class PrivateSetupTest < Minitest::Test
       output, = capture_io { assert_equal 0, Shaka::Seam.run(['private', 'inspect', '--root', root]) }
       assert_equal 'private', JSON.parse(output).fetch('status')
     end
-  end
-
-  def cli_setup_args(root, ref)
-    ['private', 'setup', '--root', root, '--ref', ref,
-     '--setup-command', 'bin/probe', '--validate-command', 'bin/probe',
-     '--test-command', 'bin/probe', '--review-policy', 'none']
   end
 
   def assert_exclusion_and_copy(root, ref, exclude, result)
@@ -223,7 +223,7 @@ class PrivateSetupOptionalTest < Minitest::Test
     FileUtils.mkdir_p(File.join(root, 'docs'))
     File.write(File.join(root, 'docs/review.md'), 'local prompt')
     policy = YAML.safe_load_file(config_path(root))
-    policy['review'] = review_policy('prompt_file' => 'docs/review.md')
+    policy['review'] = review_policy('replacement_prompt_file' => 'docs/review.md')
     File.write(config_path(root), YAML.dump(policy))
   end
 
@@ -351,17 +351,6 @@ class PrivateSetupRefusalTest < Minitest::Test
     end
   end
 
-  def test_untracked_legacy_contract_refuses_before_private_writes
-    with_setup do |root, ref|
-      FileUtils.mkdir_p(File.join(root, '.agents'))
-      File.write(File.join(root, '.agents/agent-workflow.yml'), "version: 1\n")
-      assert_raises(Shaka::Error) { setup_private(root, ref) }
-      refute_path_exists File.join(root, '.agents/shaka')
-      refute_path_exists File.join(root, '.git/shaka-private-id')
-      refute_includes File.read(File.join(root, '.git/info/exclude')), '/.agents/shaka/'
-    end
-  end
-
   def test_later_exclusion_negation_blocks_setup_without_duplicate_rule
     with_setup do |root, ref|
       exclude = File.join(root, '.git/info/exclude')
@@ -386,6 +375,25 @@ end
 
 class PrivateCommandTest < Minitest::Test
   include PrivateSetupFixture
+
+  def test_cli_setup_records_local_review_agents
+    with_setup do |root, ref|
+      args = cli_setup_args(root, ref) + ['--local-review-agent', 'openai/codex']
+      capture_io { assert_equal 0, Shaka::Seam.run(args) }
+      config = Shaka::Configuration.private_source(root:, ref:).candidate_config
+      assert_equal [{ 'provider' => 'openai', 'model_family' => 'codex' }],
+                   config.review.fetch('local_review_agents')
+    end
+  end
+
+  def test_cli_setup_rejects_repeated_local_review_agents_before_writing
+    with_setup do |root, ref|
+      args = cli_setup_args(root, ref) + %w[--local-review-agent openai/codex --local-review-agent OpenAI/Codex]
+      _stdout, stderr = capture_io { assert_equal 1, Shaka::Seam.run(args) }
+      assert_includes stderr, 'review.local_review_agents repeats openai/codex'
+      refute_path_exists config_path(root)
+    end
+  end
 
   def test_cli_rejects_missing_setup_ref_and_restore_destination
     with_setup do |root, _ref|
@@ -827,8 +835,8 @@ class PrivateAdoptionTest < Minitest::Test
   end
 
   def replace_agents_with_external_link(root)
-    File.write(File.join(root, '.agents/agent-workflow.yml'), "version: 1\n")
-    git(root, 'add', '.agents/agent-workflow.yml')
+    File.write(File.join(root, '.agents/shaka/config.yml'), "version: 1\n")
+    git(root, 'add', '-f', '.agents/shaka/config.yml')
     FileUtils.rm_rf(File.join(root, '.agents'))
     external = "#{root}-external-agents"
     FileUtils.mkdir_p(File.join(external, 'shaka'))

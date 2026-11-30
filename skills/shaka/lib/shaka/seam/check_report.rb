@@ -48,14 +48,16 @@ module Shaka
         @mode = mode
         @ref = ref
         @writing_style = writing_style
-        @warning = warning
+        @writing_style_warning = warning
       end
 
       def to_h
-        payload = @config.to_h
-        payload = payload.merge('writing_style' => @writing_style) if @writing_style
-        payload = payload.merge('writing_style_warning' => @warning) if @warning
-        payload.merge('validation' => validation)
+        warnings = @config.warnings
+        payload = @config.to_h.merge('validation' => validation)
+        payload['warnings'] = warnings unless warnings.empty?
+        payload['writing_style'] = @writing_style if @writing_style
+        payload['writing_style_warning'] = @writing_style_warning if @writing_style_warning
+        payload
       end
 
       private

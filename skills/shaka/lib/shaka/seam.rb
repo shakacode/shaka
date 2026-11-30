@@ -7,7 +7,6 @@ require_relative 'repository_config'
 require_relative 'seam/check_report'
 require_relative 'seam/initializer'
 require_relative 'seam/migrator'
-require_relative 'seam/upgrader'
 require_relative 'seam/pointer'
 require_relative 'seam/policy_options'
 require_relative 'seam/private_command'
@@ -19,6 +18,12 @@ module Shaka
   # Validates the machine-readable repository boundary.
   class Seam
     include PolicyOptions
+
+    # Operations whose own command reads the arguments after the operation name.
+    COMMANDS = { 'migrate' => Migrator, 'private' => PrivateCommand,
+                 'preview' => PreviewCommand }.freeze
+    REPORTS = %w[check init pointer].freeze
+    OPERATIONS = [*REPORTS, *COMMANDS.keys].freeze
 
     def self.run(arguments)
       new(arguments).run
@@ -33,9 +38,8 @@ module Shaka
     end
 
     def run
-      return Migrator.run(@arguments) if @arguments.first == 'migrate'
-      return Upgrader.run(@arguments) if @arguments.first == 'upgrade'
-      return run_local_mode if %w[private preview].include?(@arguments.first)
+      command = COMMANDS[@arguments.first]
+      return command.run(@arguments.drop(1)) if command
 
       parser = option_parser
       parser.parse!(@arguments)
@@ -48,22 +52,20 @@ module Shaka
 
     private
 
-    def run_local_mode
-      { 'private' => PrivateCommand, 'preview' => PreviewCommand }.fetch(@arguments.shift).run(@arguments)
-    end
-
     def validate_operation(operation, parser)
       raise OptionParser::InvalidArgument, parser.to_s unless known_operation?(operation)
       return Pointer.refuse_foreign_options(@options) if operation == 'pointer'
 
+      raise OptionParser::InvalidArgument, '--readme applies only to pointer' if @options.key?(:readme)
+
       operation == 'check' ? validate_check_options : validate_init_options
     end
 
-    def known_operation?(operation) = %w[check init pointer].include?(operation) && @arguments.empty?
+    def known_operation?(operation) = REPORTS.include?(operation) && @arguments.empty?
 
     def validate_check_options
       init_keys = %i[base_branch setup_command validate_command test_command review_policy ci_review_jobs
-                     merge_preference required_checks]
+                     local_review_agents merge_preference required_checks]
       raise OptionParser::InvalidArgument, 'init options do not apply to check' if @options.keys.intersect?(init_keys)
       raise OptionParser::InvalidArgument, '--local cannot be combined with --ref' if local? && @options.key?(:ref)
     end
@@ -74,7 +76,7 @@ module Shaka
     end
 
     def render_config(operation)
-      return Pointer.emit if operation == 'pointer'
+      return Pointer.emit(readme: @options.key?(:readme)) if operation == 'pointer'
       return CheckReport.emit(Initializer.new(root:, options: @options).call.to_h) if operation == 'init'
 
       warn "shaka: #{CheckReport::IMPLICIT_DIAGNOSTIC}" if implicit_local?
@@ -97,6 +99,7 @@ module Shaka
         flags.banner = usage
         add_common_options(flags)
         add_init_options(flags)
+        flags.on('--readme', 'With pointer, print the pointer file that init writes') { @options[:readme] = true }
         flags.on('-h', '--help', 'Show usage') { @options[:help] = true }
       end
     end
@@ -105,9 +108,8 @@ module Shaka
       "Usage: shaka seam check [--root DIR] [--local | --ref REF]\n       " \
         "shaka seam init --root DIR [options]\n       " \
         "shaka seam migrate --root DIR --from-ref SHA [--plan | --apply]\n       " \
-        "shaka seam upgrade --root DIR [--apply --digest PREVIEW_DIGEST | --recover]\n       " \
         "shaka seam private setup|check|inspect|list|restore --root DIR [options]\n       " \
-        'shaka seam pointer'
+        'shaka seam pointer [--readme]'
     end
 
     def add_common_options(flags)

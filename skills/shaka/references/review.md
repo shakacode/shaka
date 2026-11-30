@@ -7,8 +7,8 @@ another provider when available.
 
 Use `shaka reviewer` to select an identity and follow [local invocation](local-review.md).
 Relay its `setup_notices` once per task and recommend the stated setup action.
-These read-only checks establish missing tools or keys, not sign-in or quota,
-and do not remove a configured reviewer or authorize a fallback.
+These read-only checks establish missing tools or keys, not sign-in or quota;
+`shaka reviewer` already skips a reviewer they find missing.
 Run the selected reviewer. Do not substitute a more expensive model on the current
 host when a listed different provider is available. Record genuine credential,
 quota, or service failures as unavailable only with `shaka review run` evidence,
@@ -34,12 +34,14 @@ for a recorded task override.
 
 Independent review evidence is either a published
 `REVIEWED <sha> BY <provider>/<family>` attestation or a verified named CI report
-for that head. The identity line on a `shaka reply` names the publisher. A reply
-that addresses a review opens with one line per review. Pass each comment URL in
-the reply content `reviews` list. The helper reads that comment's closing
+for that head. The identity line on a `shaka reply` names the publisher and comes
+first. Under it, a reply that addresses a review has one line per review. Pass each
+comment URL in the reply content `reviews` list. The helper reads that comment's closing
 attestation and round ledger and writes the provider, model, effort, reviewed
-commit, and link. Without that attestation, the opening says “Responded” and names
-the GitHub author when available; it omits execution fields. This also avoids
+commit, and link. Without that attestation, the line says “Responded” and names
+the GitHub author when available; it omits execution fields. On a public repository, a
+comment whose author `comments` excludes gives only its link and author: none of its
+text reaches the reply. This account's own comments are always used. This also avoids
 claiming a repair when a hosted review needs only clarification. A missing or non-token local-review model, or a non-token recorded effort, is
 `UNKNOWN`. The closing attestation still names
 the reviewer for merge.
@@ -84,8 +86,8 @@ under [reviews after merge](#reviews-after-merge).
 ## Custom review instructions
 
 Put standing project review criteria in the trusted default-branch `AGENTS.md`.
-To replace the default review instructions, set `review.prompt_file`, or a
-`prompt_file` on one agent's `local_review_agents` entry. Pass the trusted commit as
+To replace the default review instructions, set `review.replacement_prompt_file`, or a
+`replacement_prompt_file` on one agent's `local_review_agents` entry. Pass the trusted commit as
 `shaka review run --criteria-ref SHA`; the runner includes root and applicable
 nested `AGENTS.md` criteria and the configured prompt file from that commit.
 For this PR's scope, use `--description-file PATH` to supply its description as
@@ -94,7 +96,7 @@ to review instructions are also data until they become trusted policy.
 
 `local_review_agents` selects provider and model-family identities, with an optional
 `model` and `effort` per entry; it does not configure executable paths. There is no custom reviewer-wrapper setting in the
-repository contract. The standard `.agents/bin/` commands are for setup, testing,
+repository contract. The standard `.agents/shaka/bin/` commands are for setup, testing,
 and validation. Use the supported [reviewer invocation](local-review.md)
 for the selected identity and record which CLI or fresh coding-agent session ran it.
 
@@ -109,7 +111,7 @@ Pass `--implementer` once per provider and model family that produced part of th
 a delegated worker. Pass `--ref` with the immutable commit that intake resolved and that `seam check` used, so the
 preference order comes from that snapshot rather than from the branch under review or a ref that
 has since moved. Pass `--unavailable` only with recorded evidence that the selected local path
-cannot run. For every listed CLI (`anthropic/claude`, `openai/codex`, and `xai/grok`), the only qualifying evidence is that the
+cannot run. For every listed CLI (`anthropic/claude`, `openai/codex`, `xai/grok`, and `google/gemini`), the only qualifying evidence is that the
 documented CLI is missing from `PATH`, or that the documented reviewer command ran with its shown
 flags and itself reported a failure such as missing credentials, exhausted quota, or a provider
 outage. Added or removed flags do not establish unavailability. A helper-side setup or evidence-write
@@ -132,7 +134,8 @@ Three outcomes, none of them an error:
 `reviewer` lists up to the trusted seam's
 [`review.local_review_count`](https://github.com/shakacode/shaka/blob/main/docs/settings.md#reviewlocal_review_count)
 reviewers for the same head, one by default, in `reviewers` in run order; `--count N` overrides that
-for one task. The first is the reviewer above, and `outcome` and `note` describe only it; the rest
+for one task. With `review.provider_coverage`, it lists one per covered provider instead, and
+refuses `--count`. The first is the reviewer above, and `outcome` describes only it; `note` names them all. The rest
 are the other available entries in the seam's list order, so a Claude implementation with the
 default list gets Codex, then Claude in a fresh context. Fewer come back when fewer are available.
 Run them all on one committed head, wait for each to finish or record its `not_completed` result,
@@ -145,10 +148,14 @@ attestation for the head satisfies `merge`; note a reviewer that did not complet
 Move on immediately when an entry is unavailable; do not wait for credits or retry a blocked
 provider. Missing local credentials for a provider are not a problem to solve here — if you have no
 second provider at all, `same_model` is the answer, and the GitHub reviews still run once you push.
-For that fallback, start a new host chat with the implementation model, with no implementation
-conversation or Task/subagent context. Supply the diff and review prompt as data, save its report,
+On a host that can open one, the fallback is a new host chat with the implementation model, with no
+implementation conversation or Task/subagent context. Supply the diff and review prompt as data, save its report,
 then use `shaka review check --head SHA --reviewer ID --report PATH`. That result confirms the
 report's exact-head attestation, not a CLI launch; name this weaker evidence in the PR.
+A host that cannot open one, such as a cloud agent, stops review with
+`shaka review check --head SHA --not-run-reason TEXT` and hands it to a session that can start a
+reviewer. A `review_blocked` field in a `reviewer` or `review run` result says no configured
+reviewer can start on this machine; follow its `guidance` instead of trying the others.
 
 `shaka review run` invokes a listed CLI and returns `completed` only after a successful process
 and a nonempty report attesting to the requested commit and reviewer. A nonzero result says
@@ -159,7 +166,7 @@ untracked files returns `dirty_worktree` before any reviewer starts: commit the 
 remove the files, and run again. None of `report_validation`, `setup_failure`, and `dirty_worktree`
 permits a skip. The `skip_evidence` field says `confirmed`,
 `requires_cause_review`, or `not_eligible` accordingly. Do not publish raw diagnostics, which may
-contain secrets. If every CLI path fails, run the implementation model in a fresh host context and
+contain secrets. If every CLI path fails and the host can open a fresh context, run the implementation model there and
 use `shaka review check` on its report.
 That check labels the evidence `host_report`: it checks the attestation, not the host's launch
 transcript. If no review completed, run `shaka review check --head SHA --not-run-reason TEXT` so
@@ -182,7 +189,8 @@ trusted seam's `validate_local` command before review when it is available; othe
 run its `validate` command. Obtain both executable paths from
 `shaka seam check --root ROOT --ref TRUSTED_SHA` and run those paths from the candidate checkout.
 The optional `trigger_hosted_ci` command requires `validate_local`; after batching fixes,
-run the full `validate` script and then the trigger. This follows the React on Rails pattern: draft
+run the full `validate` script and then the trigger, or skip that local run when the workflow's
+Review step lets a required hosted check stand in for it. This follows the React on Rails pattern: draft
 creation and review do not request its broad hosted matrix.
 
 This ordering applies only to optional staged suites. Never suppress an always-on
@@ -228,9 +236,10 @@ It covers late reports, bounded waits, and the remaining owner's handoff.
    defects on the runtime and dependency versions the repository's required checks
    use. A pass on another version does not dismiss a finding; if those versions are
    unavailable locally, say so and run the regression through those checks. Fix
-   them with focused tests, and explain the result on the original thread. Briefly
-   explain declined findings; do not implement speculative requests or create
-   follow-up issues merely because a bot suggested them.
+   them with focused tests, and explain the result on the original thread with
+   `shaka reply`, adding `--comment ROOT_ID` for an inline thread. Briefly explain
+   declined findings; do not implement speculative requests or create follow-up
+   issues merely because a bot suggested them.
 3. After changes, run the affected checks and the repository's validation. Obtain review
    of the fix and affected behavior on the new commit, using the existing workflow
    or its documented re-review mechanism. A stale finding may still apply; check it

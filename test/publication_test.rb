@@ -3,6 +3,9 @@
 require_relative 'test_helper'
 require 'shaka/publication/publication'
 
+PENDING_STATS = 'low - AI spend: UNKNOWN'
+MODEL_AND_STATS = "#{PENDING_STATS}\n\n[Code Walkthrough]".freeze
+
 PUBLIC_PROVENANCE = { 'task_source' => 'description', 'initial_prompt' => 'EXCLUDED',
                       'requested_model' => 'gpt-5.6-terra', 'requested_effort' => 'medium',
                       'recommended_model' => 'gpt-5.6-terra', 'recommended_effort' => 'medium',
@@ -25,9 +28,18 @@ class PublicationRegressionTest < Minitest::Test
 
   def description_content(**changes)
     { 'identity' => IDENTITY, 'summary' => 'A summary.', 'walkthrough' => WALKTHROUGH, 'table' => TABLE,
-      'deployment' => 'none',
+      'intent' => INTENT, 'verification' => VERIFICATION, 'deployment' => 'none',
       'steps_besides_merging' => 'none', 'provenance' => PUBLIC_PROVENANCE, 'usage' => USAGE_OBJECT,
       'details' => [] }.merge(changes)
+  end
+
+  # The task follows Why in Intent, so a summary need not link the task itself.
+  def test_the_task_line_follows_why_in_intent
+    provenance = PUBLIC_PROVENANCE.merge('task_source' => 'issue', 'task_number' => 818, 'task_relation' => 'part_of')
+    rendered = Shaka::Publication.description(description_content('provenance' => provenance))
+
+    assert_includes rendered, "## Summary\n\nA summary.\n\n## Intent\n\n**Why:** #{INTENT['why']}\n\n" \
+                              "**Task:** GitHub #818 · part of\n\n**Safe because:**"
   end
 
   # https://github.com/shakacode/shaka/pull/37 published its whole description as one
@@ -57,12 +69,12 @@ class PublicationRegressionTest < Minitest::Test
     rendered = Shaka::Publication.description(
       description_content('table' => { 'columns' => columns, 'rows' => [%w[openai sol UNKNOWN medium 1 2 3 4 5 6]] })
     )
-    widths = visible_table_widths(rendered)
+    widths = visible_table_widths(rendered.split('<summary>Evidence and limitations</summary>').last)
     assert_equal [columns.size] * 3, widths
   end
 
   def visible_table_widths(markdown)
-    markdown.split('<details>', 2).first.lines.select { |line| line.start_with?('|') }.map do |line|
+    markdown.split('</details>', 2).first.lines.select { |line| line.start_with?('|') }.map do |line|
       line.strip.delete_prefix('|').delete_suffix('|').split('|').size
     end
   end
@@ -76,16 +88,25 @@ class PublicationRegressionTest < Minitest::Test
 
   # https://github.com/shakacode/shaka/pull/71 published validation and usage as prose,
   # so GitHub rendered no tables in the managed description.
-  def test_a_description_without_a_table_is_refused
-    error = assert_raises(Shaka::Error) { Shaka::Publication.description(description_content.except('table')) }
-    assert_includes error.message, 'table'
-  end
-
   def test_usage_details_restated_as_prose_are_refused
     prose = { 'summary' => 'Final native usage snapshot',
               'body' => 'Native usage is PARTIAL: 70 responses from the latest Codex turn.' }
     error = assert_raises(Shaka::Error) { Shaka::Publication.description(description_content('details' => [prose])) }
     assert_includes error.message, 'usage'
+  end
+
+  def test_timings_follow_the_usage_details_when_the_timeline_was_read
+    timeline = { 'opened' => Time.utc(2026, 10, 18, 8), 'merged' => Time.utc(2026, 10, 18, 9), 'labels' => [] }
+    rendered = Shaka::Publication.description(description_content, nil, nil, nil, timeline)
+    assert_operator rendered.index('<summary>Usage'), :<, rendered.index('<summary>Timings · 1h 0m between checkpoints')
+    intervals = '**This head:** Prompt to CI not recorded · CI to ready UNKNOWN · Ready to merged UNKNOWN'
+    assert_includes rendered, "#{intervals}\n\n**Totals:** 1h 0m"
+    refute_includes Shaka::Publication.description(description_content), '<summary>Timings'
+  end
+
+  def test_timings_supplied_as_a_details_item_are_refused
+    item = { 'summary' => 'Timings', 'body' => '| Stretch | Time |' }
+    assert_raises(Shaka::Error) { Shaka::Publication.description(description_content('details' => [item])) }
   end
 
   def test_a_separator_line_alone_does_not_count_as_a_usage_table
@@ -116,7 +137,7 @@ class PublicationStructureTest < Minitest::Test
     Shaka::Publication.description(
       { 'identity' => IDENTITY, 'summary' => 'A summary.',
         'walkthrough' => PublicationRegressionTest::WALKTHROUGH, 'deployment' => 'none',
-        'steps_besides_merging' => 'none',
+        'steps_besides_merging' => 'none', 'intent' => INTENT, 'verification' => VERIFICATION,
         'table' => PublicationRegressionTest::TABLE,
         'provenance' => PUBLIC_PROVENANCE,
         'usage' => PublicationRegressionTest::USAGE_OBJECT, 'details' => [] }.merge(changes)
@@ -124,7 +145,7 @@ class PublicationStructureTest < Minitest::Test
   end
 
   def test_identity_line_leads_the_description
-    assert_match(/\A🤖 Codex · OpenAI · gpt-5\.6-terra · low\n\nA summary\.\n/, render)
+    assert_includes render, MODEL_AND_STATS
   end
 
   def test_sections_become_second_level_headings_separated_by_one_blank_line
@@ -180,7 +201,7 @@ class PublicationStructureTest < Minitest::Test
   def test_a_real_newline_in_a_cell_cannot_split_the_row
     content = { 'identity' => IDENTITY, 'summary' => 'A summary.',
                 'walkthrough' => PublicationRegressionTest::WALKTHROUGH, 'deployment' => 'none',
-                'steps_besides_merging' => 'none',
+                'steps_besides_merging' => 'none', 'intent' => INTENT, 'verification' => VERIFICATION,
                 'table' => { 'columns' => %w[A B], 'rows' => [%W[one\ntwo three]] },
                 'provenance' => PUBLIC_PROVENANCE }
     error = assert_raises(Shaka::Error) { Shaka::Publication.description(content) }
@@ -218,9 +239,9 @@ class PublicationStructureTest < Minitest::Test
   def test_a_details_summary_cannot_close_its_own_disclosure
     rendered = render('details' => [{ 'summary' => 'Docs for </summary></details> handling', 'body' => 'b' }])
     assert_includes rendered, '<summary>Docs for &lt;/summary&gt;&lt;/details&gt; handling</summary>'
-    # Provenance, skills, settings, usage with pricing notes, and supplied details.
-    assert_equal 6, rendered.scan('</summary>').size
-    assert_equal 6, rendered.scan('</details>').size
+    # Metrics, missing values, provenance, skills, settings, usage with pricing notes, and supplied details.
+    assert_equal 9, rendered.scan('</summary>').size
+    assert_equal 9, rendered.scan('</details>').size
   end
 
   def test_collections_that_are_not_lists_are_refused_rather_than_crashing
@@ -242,6 +263,7 @@ class PublicationWalkthroughLinkTest < Minitest::Test
       { 'identity' => PublicationRegressionTest::IDENTITY, 'summary' => 'A summary.',
         'walkthrough' => walkthrough, 'deployment' => 'none',
         'steps_besides_merging' => 'none', 'table' => PublicationRegressionTest::TABLE,
+        'intent' => INTENT, 'verification' => VERIFICATION,
         'provenance' => PUBLIC_PROVENANCE, 'usage' => PublicationRegressionTest::USAGE_OBJECT, 'details' => [] }
     )
   end
@@ -251,8 +273,8 @@ class PublicationWalkthroughLinkTest < Minitest::Test
     rendered = render
 
     assert_includes rendered,
-                    "A summary.\n\n[Code Walkthrough](#{link}) · " \
-                    "Checkpoint: _Not published yet._\n"
+                    "[Code Walkthrough](#{link}) · " \
+                    "Checkpoint: _Not published yet._\n\n## Summary\n\nA summary.\n"
     refute_includes rendered, '## Code Walkthrough'
     refute_match(/^# Code Walkthrough/, rendered)
   end
@@ -271,25 +293,25 @@ class PublicationWalkthroughLinkTest < Minitest::Test
     Shaka::Publication.description(
       { 'identity' => PublicationRegressionTest::IDENTITY, 'summary' => 'A summary.',
         'walkthrough' => PublicationRegressionTest::WALKTHROUGH, 'deployment' => 'none',
-        'steps_besides_merging' => 'none',
+        'steps_besides_merging' => 'none', 'intent' => INTENT, 'verification' => VERIFICATION,
         'sections' => [{ 'heading' => 'Outcome', 'body' => 'What landed.' }],
         'table' => PublicationRegressionTest::TABLE, 'provenance' => PUBLIC_PROVENANCE,
         'usage' => PublicationRegressionTest::USAGE_OBJECT, 'details' => [] }
     )
   end
 
-  def test_a_description_without_a_walkthrough_link_reserves_the_placeholder
+  def test_a_description_without_a_walkthrough_link_leaves_no_placeholder_by_default
     rendered = render(walkthrough: nil)
 
-    assert_includes rendered, "A summary.\n\n_Not published yet._"
+    assert_includes rendered, "low - AI spend: UNKNOWN\n\nCheckpoint: _Not published yet._"
     refute_includes rendered, '[Code Walkthrough]('
     refute_includes rendered, '## Code Walkthrough'
   end
 
-  def test_a_blank_walkthrough_link_reserves_the_placeholder
+  def test_a_blank_walkthrough_link_leaves_no_placeholder_by_default
     rendered = render(walkthrough: '  ')
 
-    assert_includes rendered, "A summary.\n\n_Not published yet._"
+    assert_includes rendered, "low - AI spend: UNKNOWN\n\nCheckpoint: _Not published yet._"
     refute_includes rendered, '[Code Walkthrough]('
     refute_includes rendered, '## Code Walkthrough'
   end
@@ -337,16 +359,27 @@ class PublicationPostImplementationLinkTest < Minitest::Test
 end
 
 class PublicationProvenanceRequirementTest < Minitest::Test
+  def test_description_requires_a_link_decision_for_tracker_tasks
+    provenance = PUBLIC_PROVENANCE.merge('task_source' => 'issue', 'task_tracker' => 'linear',
+                                         'task_key' => 'MKT-1234')
+    content = PublicationRegressionTest.new('render').description_content('provenance' => provenance)
+    assert_raises(Shaka::Error) { Shaka::Publication.description(content) }
+
+    provenance['task_url_omission_reason'] = 'Private task URL cannot be shared.'
+    rendered = Shaka::Publication.description(content)
+    assert_includes rendered, '**Task:** Linear MKT-1234 · URL omitted: Private task URL cannot be shared.'
+  end
+
   # Catches a renderer that accepts the structured metadata but silently drops it,
   # leaving a PR without the route evidence needed for later comparison.
   def test_description_renders_public_safe_execution_provenance
     content = { 'identity' => PublicationStructureTest::IDENTITY, 'summary' => 'A summary.',
                 'walkthrough' => PublicationRegressionTest::WALKTHROUGH, 'deployment' => 'none',
-                'table' => PublicationRegressionTest::TABLE, 'provenance' => PUBLIC_PROVENANCE,
+                'intent' => INTENT, 'verification' => VERIFICATION, 'provenance' => PUBLIC_PROVENANCE,
                 'usage' => PublicationRegressionTest::USAGE_OBJECT, 'details' => [], 'steps_besides_merging' => 'none' }
     rendered = Shaka::Publication.description(content)
 
-    assert_includes rendered, '<summary>Execution provenance</summary>'
+    assert_includes rendered, '<summary>Execution details</summary>'
     refute_includes rendered, '| Machine alias |'
     assert_includes rendered, '| User-requested model / effort | gpt-5.6-terra / medium |'
     refute_includes rendered, '| Initial prompt |'
@@ -356,7 +389,7 @@ class PublicationProvenanceRequirementTest < Minitest::Test
   def test_description_refuses_missing_execution_provenance
     content = { 'identity' => PublicationStructureTest::IDENTITY, 'summary' => 'A summary.',
                 'walkthrough' => PublicationRegressionTest::WALKTHROUGH, 'deployment' => 'none',
-                'steps_besides_merging' => 'none',
+                'steps_besides_merging' => 'none', 'intent' => INTENT, 'verification' => VERIFICATION,
                 'table' => PublicationRegressionTest::TABLE,
                 'usage' => PublicationRegressionTest::USAGE_OBJECT, 'details' => [] }
     error = assert_raises(Shaka::Error) { Shaka::Publication.description(content) }
@@ -375,7 +408,7 @@ class PublicationDeploymentLinkTest < Minitest::Test
     Shaka::Publication.description(
       { 'identity' => PublicationRegressionTest::IDENTITY, 'summary' => 'A summary.',
         'walkthrough' => PublicationRegressionTest::WALKTHROUGH, 'deployment' => DEPLOYMENT,
-        'steps_besides_merging' => 'none',
+        'steps_besides_merging' => 'none', 'intent' => INTENT, 'verification' => VERIFICATION,
         'sections' => [{ 'heading' => 'Outcome', 'body' => 'What landed.' }],
         'table' => PublicationRegressionTest::TABLE, 'provenance' => PUBLIC_PROVENANCE,
         'usage' => PublicationRegressionTest::USAGE_OBJECT, 'details' => [] }.merge(changes)
@@ -385,15 +418,14 @@ class PublicationDeploymentLinkTest < Minitest::Test
   def test_the_deployment_link_follows_the_walkthrough_link_before_any_section
     link = PublicationRegressionTest::WALKTHROUGH
     assert_includes render,
-                    "A summary.\n\n[Code Walkthrough](#{link}) · " \
+                    "[Code Walkthrough](#{link}) · " \
                     'Checkpoint: _Not published yet._ · ' \
-                    "[Deployment](<#{DEPLOYMENT}>)\n\n## Outcome"
+                    "[Deployment](<#{DEPLOYMENT}>)\n\n## Summary"
   end
 
   def test_the_deployment_link_stays_near_the_top_before_the_walkthrough_exists
     assert_includes render('walkthrough' => nil),
-                    "A summary.\n\n_Not published yet._ · Checkpoint: _Not published yet._ · " \
-                    "[Deployment](<#{DEPLOYMENT}>)\n"
+                    "Checkpoint: _Not published yet._ · [Deployment](<#{DEPLOYMENT}>)\n\n## Summary"
   end
 
   # A bare `)` would end the Markdown link at `/a` instead of linking `/a)b`.
@@ -406,14 +438,14 @@ class PublicationDeploymentLinkTest < Minitest::Test
     refute_includes rendered, 'Deployment'
     assert_includes rendered,
                     "[Code Walkthrough](#{PublicationRegressionTest::WALKTHROUGH}) · " \
-                    "Checkpoint: _Not published yet._\n\n## Outcome"
+                    "Checkpoint: _Not published yet._\n\n## Summary"
   end
 
   # https://github.com/shakacode/shaka/issues/495: `auto` that found nothing rendered like an explicit `none`.
   def test_an_empty_auto_lookup_names_the_head_beside_the_walkthrough_link
     assert_includes render('deployment' => 'none', 'deployment_not_found_for' => 'abcdef0123' * 4),
                     "[Code Walkthrough](#{PublicationRegressionTest::WALKTHROUGH}) · " \
-                    "Checkpoint: _Not published yet._ · Deployment: none found for `abcdef0`\n\n## Outcome"
+                    "Checkpoint: _Not published yet._ · Deployment: none found for `abcdef0`\n\n## Summary"
   end
 
   def test_a_malformed_lookup_head_is_refused
@@ -423,9 +455,9 @@ class PublicationDeploymentLinkTest < Minitest::Test
 
   def test_a_lookup_for_another_head_is_refused
     content = { 'deployment' => 'none', 'deployment_not_found_for' => 'a' * 40 }
-    top = ->(sha) { Shaka::PublicationLinks.top(content, Shaka::PublicationSettings.new, { 'head' => { 'sha' => sha } }) }
-    assert_includes top.call('a' * 40).last, 'none found for `aaaaaaa`'
-    error = assert_raises(Shaka::Error) { top.call('b' * 40) }
+    links = ->(sha) { Shaka::PublicationLinks.links(content, { 'head' => { 'sha' => sha } }) }
+    assert_includes links.call('a' * 40), 'none found for `aaaaaaa`'
+    error = assert_raises(Shaka::Error) { links.call('b' * 40) }
     assert_includes error.message, 'current PR head'
   end
 
@@ -460,15 +492,19 @@ class PublicationWipDetailsTest < Minitest::Test
   end
 
   def test_wip_renders_every_field_as_one_table_in_workflow_order
-    rendered = render(WIP)
-    note = rendered[%r{<details>\n<summary>WIP Details</summary>\n\n(.*?)\n\n</details>}m, 1]
+    note = render(WIP)[%r{<details>\n<summary>WIP Details</summary>\n\n(.*?)\n\n</details>}m, 1]
     lines = note.lines.map(&:chomp)
     assert_equal ['| Field | Value |', '| --- | --- |'], lines.first(2)
-    labels = lines.drop(2).map { |line| line.split(' | ').first.delete_prefix('| ') }
-    assert_equal Shaka::WipDetails::FIELDS.values, labels
+    assert_equal Shaka::WipDetails::FIELDS.values, wip_labels(lines)
+    assert_includes note, 'Collection: alias available; host available; tag available; thread unavailable.'
     assert_includes lines, '| Chat link | UNKNOWN |'
     assert_includes lines, '| Workspace | Withheld: settings not read; rerun description with --ref |'
     assert_includes lines, '| Stopped because | paused |'
+  end
+
+  def wip_labels(lines)
+    width = Shaka::WipDetails::FIELDS.size
+    lines.drop(2).first(width).map { |line| line.split(' | ').first.delete_prefix('| ') }
   end
 
   def test_unknown_policy_withholds_the_checkout_path_without_claiming_redaction
@@ -572,7 +608,9 @@ class PublicationUsageTableTest < Minitest::Test
   def test_renders_one_row_per_report_with_a_total
     rendered = render
     assert_includes rendered, RENDERED
-    assert_includes rendered, '<summary>Usage and cost · $3.58 estimated</summary>'
+    assert_includes rendered, 'AI spend: $3.58'
+    assert_includes rendered, '<summary>Usage and cost</summary>'
+    refute_includes rendered, 'Usage and cost ·'
     assert_includes rendered, '_— not reported._'
     assert_operator rendered.index('| Report |'), :<, rendered.index('Native usage is PARTIAL.')
   end
@@ -597,7 +635,8 @@ class PublicationUsageTableTest < Minitest::Test
     partial = COLUMN.merge('usd' => '$1234.5 (partial)')
     rendered = render(usage: usage_of(partial))
     assert_includes rendered, '| $1,234.50+ |'
-    assert_includes rendered, '<summary>Usage and cost · $1,234.50+ estimated</summary>'
+    assert_includes rendered, 'AI spend: $1,234.50+'
+    refute_includes rendered, 'Usage and cost ·'
   end
 
   def test_no_estimate_leaves_the_summary_plain
@@ -680,6 +719,26 @@ class PublicationUsageRowGroupingTest < Minitest::Test
     rendered = render(usage: usage_of(REVIEW, other))
     assert_includes rendered, '| claude‑opus‑5‑5 review (claude‑code anthropic claude‑opus‑5‑5 medium) |'
     assert_includes rendered, '| claude‑opus‑5‑5 review (claude‑code anthropic gpt‑6‑astra high) |'
+  end
+
+  # Break: rows followed arrival order, so two reviews sat above the implementation they checked.
+  def test_implementation_comes_first_then_reviews_by_label
+    gpt = REVIEW.merge('label' => 'gpt-6.1-sol review', 'provider' => 'openai', 'model' => 'gpt-6.1-sol')
+    review = USAGE_RECORD.merge('contribution' => 'review', 'columns' => [gpt, REVIEW])
+    rendered = render(usage: { 'note' => 'n', 'records' => [review, USAGE_RECORD.merge('columns' => [COLUMN])] })
+    labels = rendered.scan(/^\| ([^|]+?) \| \$/).flatten.map { |label| label.tr("\u2011", '-') }
+    assert_equal ['claude-opus-5-5 implementation', 'claude-opus-5-5 review', 'gpt-6.1-sol review', '**Total**'],
+                 labels
+  end
+
+  # Break: carried reports always followed fresh ones, whatever they measured.
+  def test_a_carried_implementation_row_comes_before_a_fresh_review
+    hidden = "<!-- usage-columns #{JSON.generate([COLUMN])} -->"
+    block = "#{Shaka::UsageRecords.begin_mark(USAGE_RECORD)}\n#{hidden}\n#{Shaka::UsageRecords::END_MARK}"
+    review = USAGE_RECORD.merge('contribution' => 'review', 'columns' => [REVIEW])
+    rendered = render(usage: { 'note' => 'n', 'records' => [review], 'carried' => block })
+    assert_includes rendered, PublicationUsageTableTest::RENDERED
+    refute_includes rendered.scan(/<!-- usage-columns .* -->/).join, 'contribution'
   end
 end
 
@@ -795,7 +854,11 @@ class PublicationUsagePricingTest < Minitest::Test
   def test_only_the_known_anthropic_explanation_is_shortened
     explanation = 'Uncached input, cache reads and cache writes are separate charges, and a 1-hour cache write ' \
                   'costs more than a 5-minute one. Standard-speed responses are priced; fast mode is priced ' \
-                  'for Opus models with a published rate.'
+                  'for %<family>smodels with a published rate.'
+    ['', 'Opus '].each { |family| assert_shortened_anthropic_explanation(format(explanation, family: family)) }
+  end
+
+  def assert_shortened_anthropic_explanation(explanation)
     note = "#{ANTHROPIC} #{explanation}"
     rendered = render(usage: { 'note' => 'n', 'records' => [record(COLUMN, note:)] })
     visible = rendered.gsub(/<!--.*?-->/m, '')
@@ -847,7 +910,8 @@ class PublicationUsageSafetyTest < Minitest::Test
     record = USAGE_RECORD.merge('columns' => [COLUMN])
     repriced = record.merge('note' => 'Rate card: a later one.')
     rendered = render(usage: { 'note' => 'n', 'records' => [record, repriced] })
-    assert_includes rendered, '<summary>Usage and cost · $3.27 estimated</summary>'
+    assert_includes rendered, 'AI spend: $3.27'
+    assert_includes rendered, '<summary>Usage and cost</summary>'
     refute_includes rendered, '×2'
   end
 
@@ -891,7 +955,8 @@ class PublicationUsageRecordTableTest < Minitest::Test
              "| USD estimate | $1.000000 |\n#{Shaka::UsageRecords::END_MARK}"
     rendered = render(usage: usage_of(COLUMN, REVIEW).merge('carried' => legacy))
     assert_operator rendered.index('| Report |'), :<, rendered.index('| USD estimate | $1.000000 |')
-    assert_includes rendered, '<summary>Usage and cost · $3.58+ estimated</summary>'
+    assert_includes rendered, 'AI spend: $3.58+'
+    assert_includes rendered, '<summary>Usage and cost</summary>'
     assert_includes rendered, '| **Total** | $3.58+ |  |'
     assert_includes rendered, 'reports from before this table are listed below and not counted'
   end
@@ -912,10 +977,33 @@ class PublicationIdentityPresentationTest < Minitest::Test
     rendered = Shaka::Publication.comment({ 'identity' => IDENTITY.merge('agent' => 'codex', 'provider' => 'openai'),
                                             'summary' => 'Done.' })
     assert_equal "#{Shaka::PublicationText.identity(IDENTITY)}\n\nDone.\n", rendered
+    antigravity = Shaka::PublicationText.identity(IDENTITY.merge('agent' => 'antigravity', 'provider' => 'google'))
+    assert_includes antigravity, '🤖 Antigravity · Google · '
     custom = Shaka::PublicationText.identity(IDENTITY.merge('agent' => 'Custom Agent', 'provider' => 'Custom Provider'))
     assert_includes custom, 'Custom Agent · Custom Provider'
   end
 end
+
+class PublicationWalkthroughFooterTest < Minitest::Test
+  IDENTITY = PublicationRegressionTest::IDENTITY
+
+  def test_a_walkthrough_footer_links_a_short_commit_that_still_reads_back_in_full
+    head = 'a' * 40
+    rendered = Shaka::Publication.walkthrough({ 'identity' => IDENTITY, 'summary' => 'What changed.', 'head' => head },
+                                              'acme/widgets')
+    assert_includes rendered, "_Walkthrough for commit [`aaaaaaa`](https://github.com/acme/widgets/commit/#{head})."
+    refute_includes rendered, "`#{head}`"
+    assert Shaka::WalkthroughText.rendered?(rendered)
+    assert_equal head, Shaka::WalkthroughText.revision(rendered)
+  end
+end
+
+RECOMMENDATION_LEAD = [
+  PENDING_STATS,
+  '**Recommendation: Revise before merge** · ⚪ **Risk: not rated yet** · Checkpoint: _Not published yet._',
+  '**Next:** Justin: choose the simpler parser before another review round.',
+  "## Summary\n\nReview the current result."
+].join("\n\n").freeze
 
 class PublicationCheckpointTest < Minitest::Test
   HEAD = 'a' * 40
@@ -923,17 +1011,89 @@ class PublicationCheckpointTest < Minitest::Test
   def content
     { 'identity' => PublicationRegressionTest::IDENTITY, 'summary' => 'Review the current result.',
       'table' => PublicationRegressionTest::TABLE, 'deployment' => 'none', 'steps_besides_merging' => 'none',
+      'intent' => INTENT, 'verification' => VERIFICATION,
       'provenance' => PUBLIC_PROVENANCE, 'usage' => PublicationRegressionTest::USAGE_OBJECT,
-      'checkpoint' => { 'head' => HEAD, 'status' => 'Direction needed',
+      'checkpoint' => { 'head' => HEAD, 'recommendation' => 'Revise before merge',
                         'next_action' => 'Justin: choose the simpler parser before another review round.' } }
   end
 
-  def test_current_status_and_action_precede_supporting_evidence
-    body = Shaka::Publication.description(content, nil, { 'head' => { 'sha' => HEAD } })
-    assert_includes body, '**Status:** Direction needed'
-    assert_includes body, '**Recommended next action:** Justin: choose the simpler parser'
-    assert_operator body.index('**Recommended next action:**'), :<, body.index('| Check |')
-    assert_includes body, "Head: `#{HEAD}`"
+  PULL = { 'head' => { 'sha' => HEAD }, 'base' => { 'repo' => { 'full_name' => 'acme/widgets' } } }.freeze
+
+  def test_recommendation_leads_the_links_without_naming_the_commit
+    body = Shaka::Publication.description(content, nil, PULL)
+    assert_includes body, RECOMMENDATION_LEAD
+    refute_includes body, '## Recommendation'
+    refute_includes body, "/commit/#{HEAD}"
+  end
+
+  def test_without_a_next_action_the_recommendation_stands_alone
+    [nil, '  '].each do |action|
+      data = content
+      data['checkpoint']['next_action'] = action
+      body = Shaka::Publication.description(data, nil, PULL)
+      assert_includes body, "Checkpoint: _Not published yet._\n\n## Summary\n"
+      refute_includes body, '**Next:**'
+    end
+  end
+
+  def test_open_decisions_replace_the_recommendation_heading
+    data = content.merge('decisions' => ['Keep the parser?'])
+    data['checkpoint'].delete('recommendation')
+    body = Shaka::Publication.description(data, nil, PULL)
+    assert_includes body, "<!-- shaka:decisions -->\n## Decisions to make<a id=\"decisions-to-make\"></a>\n\n" \
+                          "- Keep the parser?\n\nCheckpoint: _Not published yet._\n\n**Next:**"
+    assert_operator body.index('## Decisions to make'), :<, body.index('Review the current result.')
+    refute_includes body, 'Recommendation'
+  end
+
+  def test_open_decisions_lead_even_over_a_published_merge
+    data = content.merge('decisions' => ['Keep the parser?'])
+    data['checkpoint']['recommendation'] = 'Merge'
+    body = Shaka::Publication.description(data, nil, PULL)
+    assert_includes body, '## Decisions to make'
+    refute_includes body, 'Recommendation'
+  end
+
+  def test_only_a_verdict_that_stops_merge_follows_the_recommendation
+    lead = lambda do |verdict|
+      data = content.tap { |fields| fields['checkpoint']['verification_adequacy'] = verdict }
+      Shaka::Publication.description(data, nil, PULL)
+    end
+    assert_includes lead.call('cannot judge'), "Checkpoint: _Not published yet._\n\n" \
+                                               "**Checkpoint on verification:** Cannot judge.\n\n**Next:**"
+    assert_empty(['adequate', 'adequate with named gaps'].map(&lead).grep(/Checkpoint on verification/))
+    assert_raises(Shaka::Error) { lead.call('fine') }
+  end
+
+  def test_facts_only_the_checkpoint_reads_stay_out_of_the_description
+    data = content
+    data['checkpoint'].merge!('audience' => 'Maintainers', 'repair_history' => 'Two repairs to the parser',
+                              'evidence' => ['Instruction growth: +51 words'])
+    body = Shaka::Publication.description(data, nil, PULL)
+    ['Maintainers', 'Two repairs', 'Instruction growth'].each { |text| refute_includes body, text }
+  end
+
+  def test_recommendation_must_be_a_known_disposition
+    data = content
+    data['checkpoint']['recommendation'] = 'Ship it'
+    assert_raises(Shaka::Error) { Shaka::Publication.description(data, nil, PULL) }
+  end
+
+  def test_without_a_published_disposition_the_label_says_so
+    data = content
+    data['checkpoint'].delete('recommendation')
+    body = Shaka::Publication.description(data, nil, PULL)
+    assert_includes body, '**No recommendation yet** · ⚪ **Risk: not rated yet** · Checkpoint: _Not published yet._'
+    refute_includes body, 'Recommendation:'
+  end
+
+  def test_review_link_sits_between_walkthrough_and_checkpoint
+    url = 'https://github.com/acme/widgets/pull/7#issuecomment-42'
+    body = Shaka::Publication.description(content.merge('review' => url), nil, PULL)
+    assert_includes body, "· [Code Review](#{url}) · Checkpoint:"
+    assert_raises(Shaka::Error) do
+      Shaka::Publication.description(content.merge('review' => 'https://example.com/x'), nil, PULL)
+    end
   end
 
   def test_stale_checkpoint_cannot_describe_the_current_pr
@@ -944,17 +1104,14 @@ class PublicationCheckpointTest < Minitest::Test
 
   def test_single_line_html_is_visible_text_instead_of_hiding_the_action
     data = content
-    data['checkpoint']['status'] = 'Direction needed <details>'
     data['checkpoint']['next_action'] = 'Justin: choose a direction <!-- recorded later -->'
     body = Shaka::Publication.description(data, nil, { 'head' => { 'sha' => HEAD } })
-    assert_includes body, 'Direction needed &lt;details&gt;'
     assert_includes body, 'choose a direction &lt;!-- recorded later --&gt;'
-    refute_includes body, 'Direction needed <details>'
   end
 
-  def test_status_cannot_hide_the_next_action_in_multiline_content
+  def test_next_action_cannot_hide_in_multiline_content
     data = content
-    data['checkpoint']['status'] = "Direction needed\n\n<details>"
+    data['checkpoint']['next_action'] = "Choose\n\n<details>"
     assert_raises(Shaka::Error) do
       Shaka::Publication.description(data, nil, { 'head' => { 'sha' => HEAD } })
     end

@@ -1,6 +1,7 @@
 # 0001: Eval and release gating
 
-Status: proposed. Date: 2026-10-07, revised 2026-10-12 to remove company-specific
+Status: proposed; Harbor execution-layer choice accepted on 2026-10-16.
+Date: 2026-10-07, revised 2026-10-12 to remove company-specific
 planning and clarify evaluation rules. Tracks [issue #206](https://github.com/shakacode/shaka/issues/206).
 
 Shaka changes agent behavior through prose in skill files and through deterministic
@@ -49,8 +50,9 @@ Shipped, under `eval/` and documented in the
   credentials, prepare the fixture trust file for the destination owner, correct a
   wrong grader assumption and re-apply it to both arms, and treat a repair that
   restores the base byte for byte as a harness error.
-- No runner, no run record, and no fingerprint capture in eval code. The proposal's
-  `eval/bin/shaka-eval` with `plan`, `selftest`, and `run` was never built.
+- A versioned run-record schema and offline Ruby structure check. Record capture
+  and execution are unbuilt; the proposal's `plan`, `selftest`, and `run` commands
+  do not exist.
 
 Shipped in the product runtime, and reusable by an eval:
 
@@ -72,7 +74,8 @@ Shipped in the product runtime, and reusable by an eval:
   OpenCode, and Pi records into provider, configured model, routed model, effort,
   and token counts by category, priced from a versioned rate card at
   `skills/shaka/config/model-rates.yml`; a configuration fingerprint digests the
-  effective settings, the trusted config, the installation identity, and command bytes.
+  effective settings, the trusted config, the installed code that runs or checks
+  evidence with its version and install kind, and command bytes.
 
 For comparisons outside the core benchmark, this record proposes a blind human
 verdict with a reason, followed by revealed settings and metrics. This is a general
@@ -164,8 +167,13 @@ fingerprint. The record holds:
 - `artifacts`: digests and private paths of the PR description, walkthrough, review
   replies, diff, and transcript. Public records carry digests only.
 
+Shipped: [the version 1 schema and offline Ruby check](../../eval/schemas/README.md)
+validate record structure and task-bank identity consistency. Native fingerprint
+assembly is described in D2. The [tier 1 decision adapter](../../eval/decision-replays.md)
+captures and scores the existing ordered-action protocol; artifact grading remains proposed.
+
 Proposed: `eval/bin/shaka-eval run` writes the record; `eval/lib/shaka/evaluation/`
-holds the schema check, the fingerprint reader, and the grader modules. The product
+holds the fingerprint reader and grader modules. The product
 runtime's usage readers and workflow version are reused by calling the installed
 `shaka usage --format json` and reading the provenance, not by importing product
 modules into the eval.
@@ -217,6 +225,37 @@ every fingerprint field except the named axis matches. The axes are:
 Any other difference refuses the diff and names the field. No surveyed framework
 enforces a single-axis rule; they diff stored runs after the fact. Shaka enforces
 it because the release gate depends on attribution.
+
+Shipped: the offline [comparison guard](../../eval/comparisons.md) checks private
+run sets against these axes, validates task and trial matching, and marks missing
+fingerprint evidence provisional. It returns field names without private values.
+Native Harbor records bind a digest of retained agent, verifier and sidecar
+container readbacks; older Harbor records without it are provisional.
+The [tier 2 wrapper](../../eval/harbor-trials.md) assembles all D2 fields from native
+observations and explicit operator evidence. Missing observations remain `UNKNOWN`;
+requested version pins cannot substitute for observed versions. The
+[decision adapter](../../eval/decision-replays.md) reuses that capture for tier 1,
+sets inapplicable fields to `N/A`, and binds the expected actions and checker code
+in its criteria digest. The [workflow declaration reader](../../eval/delivery-workflows.md)
+supplies immutable fixture Action pins for D2. The [Codex event reader](../../eval/codex-events.md)
+retains bounded terminal/tool observations without capture-completeness evidence.
+Its [process connection](../../eval/codex-events.md#read-a-live-process) feeds live
+output through that reader with private logs, deadlines and owned-process cleanup.
+The [native controller](../../eval/codex-driver.md) connects observed head changes
+to protected verification and review readback. An
+[isolated Linux qualification](../../eval/reports/linux-codex-pushes.md) exercised
+actual Codex commits and pushes with FAIL then repair PASS. It still cannot prove
+a complete command inventory or qualify delivery success. The
+[approval acceptor](../../eval/codex-approval.md) records final native Ask requests
+from completed captures and protected prerequisites. The
+[final collector](../../eval/codex-ask.md) rereads the walkthrough and final PR
+state after acceptance, preserving preterminal checks. Explicit single-account
+mechanics cannot pass measured Ask grading. The
+[public fixture](https://github.com/shaka-eval-repos/shaka-linux-approval-870/pull/1)
+retains mechanics evidence. Live measured approval and complete activity inventory
+remain unqualified.
+Full tier 3 assembly, the diff card,
+statistics and release verdict remain proposed.
 
 ### D3. Three task tiers by cost, and most of the budget on the cheap two
 
@@ -615,7 +654,10 @@ Decision. Tier 3 keeps the proposal's rule: one fresh repository per measured ce
 created from a template with a shallow clone at the base commit and no future refs,
 retained afterward as history, with temporary access removed. Fixture repositories
 stay in the dedicated eval organization, never in `shakacode`. Hidden assets never
-enter them. The public-versus-private choice is open (see below); the tier split in
+enter them. The maintainer selected public mechanics qualification and Free-plan private
+Ask measured cells with seam-required checks on 2026-10-18. Paid private
+protection remains required before Auto cells. This selects the existing
+recommendation; provisioning and isolation are not yet qualified. The tier split in
 D3 confines its consequences to the weekly delivery tasks.
 
 ### D14. Where the code and records live
@@ -630,9 +672,11 @@ the eval organization. Public summaries on a tracking issue in `shakacode/shaka`
 Reports that a human writes still go to `eval/reports/` and the experiment index.
 Whether the runner drives containers itself or wraps another tool is D15.
 
-### D15. Two layers: the comparison layer is ours, the execution layer is open
+### D15. Two layers: Ruby comparison and Harbor execution
 
-Decision. The system has two layers, and this record commits to only one of them.
+Decision. The comparison layer is Ruby. The maintainer selected Harbor for tier 2
+after the [bounded spike](https://github.com/shakacode/shaka/blob/043a13d450f0111a98c9f8341ab7a366f8cef891/eval/reports/harbor-spike.md), with its tested
+Codex upload adapter and sidecar ICMP restriction, on 2026-10-16.
 
 - The comparison layer is the fingerprint match and single-axis rule (D2), the gates
   and judge protocol (D4, D5), the score and statistics (D8), the release gate (D9),
@@ -642,14 +686,14 @@ Decision. The system has two layers, and this record commits to only one of them
 - The execution layer starts a container, installs a pinned host CLI, loads a skill
   revision, runs the agent at a set effort, enforces resource and network limits,
   collects artifacts, runs the verifier, and repeats K times. D1 and D14 describe a
-  Ruby runner for it. That runner is not built, and a spike on
-  [Harbor](https://www.harborframework.com/) comes before it is. The maintainer
-  chooses between them after the spike reports (open decision 12).
+  Ruby runner for it. Harbor now supplies tier 2 execution; the Ruby wrapper is
+  still unbuilt. Tier 1 stays Ruby and tier 3 keeps its existing driver.
 
 Harbor is an Apache-2.0 Python tool from the Terminal-Bench authors
-([repository](https://github.com/harbor-framework/harbor)). It was read, not
-installed or run. Verified in its documentation and in its source at v0.24.0,
-released 2026-10-05:
+([repository](https://github.com/harbor-framework/harbor)). The spike ran pinned
+v0.24.0. Its report records both hosts, the adapters, isolation controls, cost,
+and remaining limits. The capabilities below were verified in that version's
+documentation and source:
 
 - It ships agent integrations for Claude Code, Codex, Cursor, OpenCode, and Pi, the
   five hosts Shaka supports
@@ -691,9 +735,17 @@ What it does not provide, checked the same way:
   drops no capabilities, and it copies the skill into the agent's own configuration
   directory, where the agent can change it. The proposal's lessons on process
   reaping and a read-only trusted skill still apply.
-- The tier 3 driver. The proposal's driver posts head-bound reviews during the run
-  and reads GitHub state back. Tier 3 stays on that driver, and the spike does not
-  test it.
+- The tier 3 driver. A [protected review readback API](../../eval/delivery-readback.md)
+  now retains native IDs, bodies, digests and timestamps and detects later changes.
+  The [offline Ask grader](../../eval/ask-grading.md) now checks the six
+  protected-evidence assertions. A [native snapshot reader](../../eval/delivery-snapshots.md)
+  captures PR/check identities and final-blob bounds. A [Codex JSONL reader](../../eval/codex-events.md)
+  retains terminal/tool observations. The [native controller](../../eval/codex-driver.md)
+  now connects observed heads to verification and readback;
+  [Linux mechanics qualification](../../eval/reports/linux-codex-pushes.md) covers
+  actual command-tool pushes. Complete activity and measured delivery qualification
+  remain unfinished. Tier 3 stays on the proposal's driver; the original Harbor
+  spike did not test it.
 
 Rules that hold whenever Harbor runs here. Proposed, enforced by the Ruby wrapper
 that launches it, and set by hand for the spike, which runs before the wrapper
@@ -749,14 +801,31 @@ result. It passes when all of these hold:
 The report recommends and the maintainer decides. The earlier merge-authorization
 run scored the two revisions 3 of 8 and 8 of 8 with the workflow embedded in the
 prompt; seeing that gap again through skill loading is a useful signal, not a pass
-condition. If Harbor is adopted, `shaka-eval run` becomes a wrapper that writes a
-Harbor job, runs it, and converts the result into the run record; tier 2 tasks take
+condition. With Harbor selected, `shaka-eval run` will wrap a Harbor job and convert
+its result into the run record; tier 2 tasks take
 Harbor's task layout; and the probe container builder and proxy sidecar give way to
-Harbor for that tier only where condition 7 allows. If it is not adopted, the Ruby
-runner in D1 and D14 stands. Tier 1 needs no container and stays plain Ruby either
-way.
+Harbor for that tier only where condition 7 allows. Tier 1 needs no container and
+stays plain Ruby.
 
 ## Budget
+
+The maintainer approved pilot caps on 2026-10-16: $200 per month in total,
+$5 per night, and $15 per PR evaluation, all in API-equivalent dollars.
+Judges, retries, and tier 3 count toward the monthly total; tier 3 runs manually
+at first. The shared monthly cap takes precedence. These caps fund a smaller
+initial bank than the full workload estimated below; a partial night is not clean
+under D9.
+
+Shipped: the [budgeted Ruby batch core](../../eval/budget-runner.md) requires
+explicit operator limits, retains unresolved calls across one private account, and saves
+validated records before settling charges. It requires a trusted executor callback.
+The [native usage adapter](../../eval/native-usage.md) converts collected Harbor
+JSONL sessions through the installed usage command and reprices cache-neutral
+dollars. The [Harbor trial API](../../eval/harbor-trials.md) supplies a reservation-bound
+single-trial launcher for operator-prepared tasks, with native accounting and owned-resource
+cleanup and D2 assembly from native observations plus explicit operator evidence.
+Capture for other tiers, grading, paired statistics, release-gate consumers and
+scheduled execution remain unbuilt.
 
 All figures are cache-neutral (D12), at the rate card's base input and output rates
 as verified in September 2026, and are planning references to be replaced by the
@@ -1028,7 +1097,10 @@ human question is the cap, not whether there is one.
 
 ## Open decisions
 
-1. Fixture repository organization and visibility. The question is tier 3 only.
+1. Resolved on 2026-10-18: use the existing `shaka-eval-repos` organization,
+   public mechanics qualification and Free-plan private Ask measured cells with
+   seam-required checks; use paid private protection before Auto cells. The
+   alternatives considered for tier 3 were:
    Options: keep public repositories and accept that solved cells leak into the
    public record and into training data, with hidden assets private; move measured
    cells to private repositories on a paid Team plan, which restores GitHub-required
@@ -1058,18 +1130,20 @@ human question is the cap, not whether there is one.
 10. Who may promote a proposed task into core, and how many reviewer hours per task
     the budget funds.
 11. How a user-defined comparison records an advisory same-family judge result.
-12. The execution layer: Harbor or a Ruby runner. Recommendation: run the D15 spike
-    first and decide on its report. Adoption would trade runner code not yet written
-    for a pinned Python tool on the eval machines and the isolation gaps D15 lists.
+12. Resolved on 2026-10-16: Harbor for tier 2, with the spike's tested upload adapter
+    and ICMP restriction. The maintainer accepted the recommendation after the
+    [report](https://github.com/shakacode/shaka/blob/043a13d450f0111a98c9f8341ab7a366f8cef891/eval/reports/harbor-spike.md); D2's provisional-evidence rules remain.
 
 ## Questions a human must answer before we build
 
-1. What is the monthly cap in API-equivalent dollars, and does it include tier 3?
+1. Resolved on 2026-10-16: $200/month including tier 3, $5/night, and $15/PR;
+   judges and retries count toward the total, and tier 3 runs manually initially.
 2. Which two cheap models and which two strong models form the first series, and in
    which provider order does the strong tier rotate?
 3. Which model family is the judge, and is a third family available for provider-axis
    diffs?
-4. Public, Free-plan private, or paid private for tier 3 measured cells?
+4. Resolved on 2026-10-18: public qualification and Free-plan private Ask
+   measured cells; paid private protection before Auto. See D13.
 5. What is the release cadence, and is a release candidate a tag the nightly creates
    or one the maintainer creates?
 6. Which existing artifacts seed the core bank: which past PRs, which review
@@ -1085,8 +1159,8 @@ human question is the cap, not whether there is one.
 11. Which parts of an implemented evaluation system need a human-facing guide?
     Keep proposed development records under `internal/`; publish a guide when the
     behavior exists.
-12. Is a pinned Python tool acceptable on the eval machines, with its telemetry off
-    and no uploads to its hosted hub?
+12. Resolved on 2026-10-16: pinned Harbor is accepted with telemetry disabled and
+    no Hub uploads; D15 records the required adaptations.
 
 ## Documentation to read first
 

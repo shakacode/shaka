@@ -1,21 +1,24 @@
 # frozen_string_literal: true
 
+require_relative 'defaults'
 require_relative 'error'
 require_relative 'ci_review_wait'
 require_relative 'pr_watch/review_gate'
 require_relative 'public_comments'
 require_relative 'status'
 require_relative 'pr_watch/feedback'
+require_relative 'pr_watch/pr_change'
 
 module Shaka
   # Polls one PR head without agent turns and exits when the owner has work to do.
   class PrWatch
     include ReviewGate
     include Feedback
+    include PrChange
 
-    DEFAULT_INTERVAL = 60
-    DEFAULT_TIMEOUT = 3600
-    DEFAULT_SETTLE = 15
+    DEFAULT_INTERVAL = Defaults.fetch('runtime', 'pr_watch', 'interval_seconds')
+    DEFAULT_TIMEOUT = Defaults.fetch('runtime', 'pr_watch', 'timeout_seconds')
+    DEFAULT_SETTLE = Defaults.fetch('runtime', 'pr_watch', 'settle_seconds')
     TERMINAL_BUCKETS = %w[pass fail skipping cancel].freeze
     PENDING_STATES = %w[PENDING QUEUED IN_PROGRESS].freeze
     COMMENT_KINDS = %w[issue_comments review_summaries inline_comments].freeze
@@ -26,6 +29,7 @@ module Shaka
       @head = head
       @ci_jobs = ci_jobs
       @ci_wait = CiReviewWait.normalize(settings[:ci_review_wait])
+      @auto = settings[:auto]
       @timing = timing(settings)
       configure_feedback(settings)
       configure_adapters(adapters)
@@ -33,21 +37,12 @@ module Shaka
     end
 
     def call
-      opening = opening_reason
-      return opening if opening
-
-      @seen = comment_ids(@baseline || @comments.call)
-      wait_until(@clock.call + @timing.fetch(:timeout))
+      reason = pr_change_reason || seed_comments || wait_until(@clock.call + @timing.fetch(:timeout))
+      record_merge if reason == 'closed'
+      reason
     end
 
     private
-
-    def opening_reason
-      opening = @github.snapshot
-      return 'head_moved' if opening['headRefOid'] != @head
-
-      'closed' unless opening['state'] == 'OPEN'
-    end
 
     def wait_until(deadline)
       loop do
@@ -79,21 +74,13 @@ module Shaka
       @clock = adapters.fetch(:clock) { -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) } }
       @sleeper = adapters.fetch(:sleeper) { ->(seconds) { sleep(seconds) } }
       @comments = adapters.fetch(:comments) { -> { PublicComments::Reader.new(@github).call(expected_head: @head) } }
+      @throughput = adapters[:throughput]
     end
 
     def observe
-      return observe_feedback if @comments_only
-
-      snapshot = @status.call
-      return 'head_moved' if snapshot['headRefOid'] != @head
-      return 'closed' unless snapshot['state'] == 'OPEN'
-      raise Error, snapshot['requiredChecksUnavailable'] if snapshot['requiredChecksUnavailable']
-
-      checks = @github.checks
-      return 'head_moved' if @github.snapshot['headRefOid'] != @head
-
-      update_pending(new_comments?, terminal_checks?(snapshot['requiredChecks'], checks))
-      nil
+      @comments_only ? observe_feedback : observe_checks
+    rescue Error => e
+      changed_during_read(e)
     end
 
     def new_comments?
@@ -106,7 +93,7 @@ module Shaka
     def terminal_checks?(required, checks)
       return false if required.empty? && (@ci_jobs.empty? || @ci_wait == 'none')
 
-      terminal?(required) && review_jobs_terminal?(checks)
+      terminal?(required) && review_jobs_terminal?(checks) && (!@auto || terminal?(checks))
     end
 
     def update_pending(new_comments, terminal)
@@ -136,3 +123,5 @@ module Shaka
     end
   end
 end
+
+require_relative 'pr_watch/throughput'

@@ -45,6 +45,18 @@ class GitOriginTest < Minitest::Test
     assert_equal 'acme/repo', Shaka::GitOrigin.identity('ssh://git@ghe.example:2222/acme/repo.git')
   end
 
+  def test_identity_from_urls_with_a_trailing_slash_or_a_leading_scp_slash
+    %w[
+      https://github.com/acme/repo/
+      https://github.com/acme/repo.git/
+      git@github.com:acme/repo.git/
+      git@github.com:/acme/repo.git
+    ].each do |url|
+      assert_equal 'acme/repo', Shaka::GitOrigin.identity(url), url
+      assert_equal 'https://github.com/acme/repo', Shaka::GitOrigin.canonical_url(url), url
+    end
+  end
+
   def test_identity_from_scp_url_without_a_username
     assert_equal 'acme/repo', Shaka::GitOrigin.identity('ghe.example:acme/repo.git')
     assert_equal 'ssh://ghe.example/acme/repo',
@@ -100,29 +112,29 @@ class GitOriginParseTest < Minitest::Test
 
   def test_parse_errors_do_not_echo_credentials
     error = assert_raises(Shaka::Error) do
-      Shaka::GitOrigin.identity('https://user:SECRET@ghe.example/group/sub/repo.git?token=MORE')
+      Shaka::GitOrigin.identity('https://user:SECRET@ghe.example/group//repo.git?token=MORE')
     end
 
-    assert_includes error.message, 'https://ghe.example/group/sub/repo.git'
+    assert_includes error.message, 'https://ghe.example/group//repo.git'
     refute_includes error.message, 'SECRET'
     refute_includes error.message, 'MORE'
   end
 
   def test_parse_errors_do_not_echo_scp_userinfo
     error = assert_raises(Shaka::Error) do
-      Shaka::GitOrigin.identity('TOKEN@ghe.example:group/sub/repo.git')
+      Shaka::GitOrigin.identity('TOKEN@ghe.example:group//repo.git')
     end
 
-    assert_includes error.message, 'ghe.example:group/sub/repo.git'
+    assert_includes error.message, 'ghe.example:group//repo.git'
     refute_includes error.message, 'TOKEN'
   end
 
   def test_parse_errors_do_not_echo_nested_scp_userinfo
     error = assert_raises(Shaka::Error) do
-      Shaka::GitOrigin.identity('user@SECRET@ghe.example:group/sub/repo.git')
+      Shaka::GitOrigin.identity('user@SECRET@ghe.example:group//repo.git')
     end
 
-    assert_includes error.message, 'ghe.example:group/sub/repo.git'
+    assert_includes error.message, 'ghe.example:group//repo.git'
     refute_includes error.message, 'SECRET'
   end
 

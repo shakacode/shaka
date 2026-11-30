@@ -13,11 +13,11 @@ module PostImplementationDispositionFixture
 
   def assert_owner_decision(github, result)
     body = github.bodies.first.first
-    assert_includes body, '**Evaluation:** Proceed'
-    assert_includes body, "**Recommended next action:** #{result['disposition']['recommendation']}"
+    assert_includes body, '**Reviewer verdict:** Proceed'
+    assert_includes body, "## Recommendation: #{result['disposition']['recommendation']}"
     assert_includes body, result['disposition']['reason']
-    assert_includes body, "**Next action:** #{result['disposition']['next_action']}"
-    assert_includes body, 'Required checks, reviews, and merge authority still apply.'
+    assert_includes body, "**Next:** #{result['disposition']['next_action']}"
+    assert_equal 1, body.scan('Required checks, reviews, and merge authority still apply.').size
   end
 
   def accepted(*concerns)
@@ -41,6 +41,7 @@ class PostImplementationDispositionTest < Minitest::Test
         assert_equal 0, status
         assert_owner_decision(github, result)
         assert_raises(Shaka::Error) { Shaka::PostImplementationEvidence.new(github).call('a' * 40) }
+        assert_equal recommendation, Shaka::PostImplementationEvidence.new(github).recommendation('a' * 40)
       end
     end
   end
@@ -53,6 +54,34 @@ class PostImplementationDispositionTest < Minitest::Test
       assert_equal 0, status
       assert_owner_decision(github, result)
       assert_equal 'ready', Shaka::PostImplementationEvidence.new(github).call('a' * 40)['basis']
+      assert_equal 'Merge', Shaka::PostImplementationEvidence.new(github).recommendation('a' * 40)
+    end
+  end
+
+  def test_ready_checkpoint_lists_pr_numbers_in_the_squash_message
+    with_result do |result, path|
+      result['disposition'] = disposition('Merge')
+      define_singleton_method(:message_file) do |content_path|
+        super(content_path).tap { |message| File.write(message, JSON.generate(title: 'T', body: 'Ends #1242.')) }
+      end
+      _github, status, output = publish(result, path)
+
+      assert_equal 0, status
+      assert_equal ['#1242'], JSON.parse(output).dig('squash_message_references', 'references')
+    end
+  end
+
+  def test_ready_checkpoint_collapses_the_squash_message
+    with_result do |result, path|
+      result['disposition'] = disposition('Merge')
+      github, = publish(result, path)
+      body = github.bodies.first.first
+      visible = body.split('<details>', 2).first
+
+      refute_includes visible, '```'
+      assert_includes body, "<details>\n<summary>Squash commit message</summary>\n\n" \
+                            "#{Shaka::SquashComment::SQUASH_MARK}\n"
+      assert_match(%r{<summary>Squash commit message</summary>.*```\n\n</details>}m, body)
     end
   end
 end
@@ -84,13 +113,40 @@ class PostImplementationDispositionValidationTest < Minitest::Test
 
   def test_invalid_dispositions_cannot_publish_a_ready_attestation
     [nil, [], disposition('Ship'), disposition('Merge').except('reason'),
-     disposition('Merge').except('next_action'), disposition('Merge').merge('next_action' => ' ')].each do |invalid|
+     disposition('Revise before merge').except('next_action'),
+     disposition('Merge').merge('next_action' => ' ')].each do |invalid|
       with_result do |result, path|
         result['disposition'] = invalid
         github, status = publish(result, path)
         assert_equal 1, status
         assert_empty github.bodies
       end
+    end
+  end
+
+  def test_merge_without_a_next_action_publishes_no_next_line
+    with_result do |result, path|
+      result['disposition'] = disposition('Merge').merge('next_action' => nil)
+      github, status = publish(result, path)
+      body = github.bodies.first.first
+      visible = body.split('<details>', 2).first
+
+      assert_equal 0, status
+      refute_includes body, '**Next:**'
+      assert_includes visible, "## Recommendation: Merge\n\n#{result['disposition']['reason']}\n\n**Reviewer verdict:**"
+    end
+  end
+
+  def test_reviewer_summary_moves_into_details_beside_the_owner_reason
+    with_result do |result, path|
+      result['disposition'] = disposition('Merge')
+      github, = publish(result, path)
+      visible, details = github.bodies.first.first.split('<details>', 2)
+      summary = 'Useful change'
+
+      assert_includes visible, "**Reviewer verdict:** Proceed, no unresolved concerns.\n"
+      refute_includes visible, summary
+      assert_includes details, "Reviewer summary: #{summary}"
     end
   end
 
@@ -122,7 +178,7 @@ class PostImplementationAcceptedConcernTest < Minitest::Test
       body = github.bodies.first.first
 
       assert_equal 0, status
-      assert_includes body, "**Unresolved concerns:**\n\nNone."
+      assert_includes body, '**Reviewer verdict:** Proceed, no unresolved concerns.'
       assert_includes body, '- Frequency is unknown. — Decision: Justin accepted this in chat on 2026-10-11.'
       assert_includes body, 'not who made it'
       assert_equal 'ready', Shaka::PostImplementationEvidence.new(github).call('a' * 40)['basis']
@@ -155,6 +211,45 @@ class PostImplementationAcceptedConcernTest < Minitest::Test
   def test_acceptance_cannot_override_a_blocking_conclusion
     ['Simplify/reframe', 'Do not merge'].each do |conclusion|
       assert_refused(conclusion, ['Too costly.'], accepted('Too costly.'))
+    end
+  end
+
+  AWAITING = Shaka::PostImplementationReport::AWAITING_DECISION
+
+  def awaiting_with(result, conclusion, concerns, acceptance = [])
+    merge_with(result, conclusion, concerns, acceptance)
+    result['disposition']['recommendation'] = AWAITING
+  end
+
+  def test_owner_can_recommend_merge_after_the_maintainer_settles_the_verdict
+    [['Simplify/reframe', ['Too costly.']], ['Simplify/reframe', []], ['Proceed', ['Frequency is unknown.']]]
+      .each { |conclusion, concerns| assert_awaiting(conclusion, concerns) }
+  end
+
+  def test_owner_can_wait_on_a_question_the_reviewer_did_not_raise
+    assert_awaiting('Proceed', [])
+    assert_awaiting('Proceed', ['Frequency is unknown.'], accepted('Frequency is unknown.'))
+  end
+
+  def assert_awaiting(conclusion, concerns, acceptance = [])
+    with_result do |result, path|
+      awaiting_with(result, conclusion, concerns, acceptance)
+      github, status = publish(result, path)
+      evidence = Shaka::PostImplementationEvidence.new(github)
+
+      assert_equal 0, status, conclusion
+      assert_includes github.bodies.first.first, "## Recommendation: #{AWAITING}"
+      assert_raises(Shaka::Error) { evidence.call('a' * 40) }
+      assert_equal AWAITING, evidence.recommendation('a' * 40)
+    end
+  end
+
+  def test_merge_after_maintainer_decision_cannot_override_do_not_merge
+    with_result do |result, path|
+      awaiting_with(result, 'Do not merge', ['Frequency is unknown.'])
+      github, status = publish(result, path)
+      assert_equal 1, status
+      assert_empty github.bodies
     end
   end
 

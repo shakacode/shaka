@@ -68,16 +68,29 @@ module Shaka
       @source.context_configuration if @source.respond_to?(:context_configuration)
     end
 
+    # The source's counter conventions decide which list prices can apply.
+    def cost_estimate
+      CostEstimate.new(cost_responses, inclusive_input: @source.class::INCLUSIVE_INPUT,
+                                       google_counters: @source.class::GOOGLE_COUNTERS, rate_card: selected_rate_card)
+    end
+
     def cost_responses
       return @responses unless @responses.empty? && context_row
 
       [{ 'configuration' => context_row, 'usage' => {} }]
     end
 
+    # An implementation report says plainly that it holds no reviewer usage, so a missing review report stays visible.
     def reviewer_coverage
-      local = local_review_included? ? 'included below' : 'UNKNOWN'
-      gaps = @source.gaps.uniq.join('; ')
-      "Local adversarial reviewer usage: #{local}. External reviewer/tool-model usage: UNKNOWN. #{gaps}"
+      gaps = "Gaps: #{@source.gaps.map { |gap| gap.delete_suffix('.') }.uniq.join('; ')}." if @source.gaps.any?
+      ["Local adversarial reviewer usage: #{local_review_coverage}.",
+       'Hosted reviewer and tool-model usage is not counted.', gaps].compact.join(' ')
+    end
+
+    def local_review_coverage
+      return 'not in this report' unless @options[:contribution] == 'review'
+
+      local_review_included? ? 'included below' : 'not countable'
     end
 
     def local_review_included?

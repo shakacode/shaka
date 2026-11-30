@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
-require 'uri'
 require 'digest'
 require_relative '../public_comments/bounded_list'
 require_relative 'reference'
+require_relative 'summary_links'
 require_relative '../github'
 require_relative '../publication/text'
+require_relative '../packaged_text'
 
 module Shaka
   module Trial
@@ -81,11 +82,7 @@ module Shaka
       end
 
       def verify_summary_links
-        @summary.scan(%r{https?://github\.com/[^\s)<>\[\]`"|]+}i).each do |url|
-          path = URI::DEFAULT_PARSER.unescape(URI.parse(url.sub(/[.,;:!?]+\z/, '')).path)
-          repository = Array(path.split('/')[1, 2]).join('/')
-          public_repository!(repository)
-        end
+        SummaryLinks.repositories(@summary).each { |repository| public_repository!(repository) }
       end
 
       def public_repository!(repository)
@@ -100,18 +97,9 @@ module Shaka
 
       def body
         result = @result ? "[Result PR](#{@result})" : 'Private result; link withheld'
-        <<~MARKDOWN
-          ## Field trial — #{@id}
-
-          Reported by the tester; this feedback is not an adoption or merge approval.
-
-          - Shaka candidate: #{@url}
-          - Tested revision: [`#{@head}`](https://github.com/#{Reference::REPOSITORY}/commit/#{@head})
-          - Result: #{result}
-          - Verdict: **#{@verdict}**
-
-          #{@summary}
-        MARKDOWN
+        PackagedText.render('trial-report.md', id: @id, url: @url, repository: Reference::REPOSITORY,
+                                               short_head: @head[0, 7], head: @head, result:,
+                                               verdict: @verdict, summary: @summary)
       end
     end
   end

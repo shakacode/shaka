@@ -8,10 +8,12 @@ Try an unmerged Shaka change on a real fix before deciding whether it belongs in
 the product. Ask your agent in a preparation chat:
 
 ```text
-$shaka Try Shaka from https://github.com/shakacode/shaka/pull/359
+/shaka Try Shaka from https://github.com/shakacode/shaka/pull/359
 on this task: fix the search bug in /path/to/my/project.
-Prepare a pinned trial and give me the prompt for a fresh chat.
+Prepare a pinned trial and give me the prompt for a fresh chat
 ```
+
+In Codex, use `$shaka` instead of `/shaka`.
 
 Replace the candidate PR, project, and task. The preparation command copies the
 selected revision outside your project and returns a skill path and startup
@@ -38,12 +40,12 @@ After trying the change, ask your agent:
 ```text
 Report this trial back to the Shaka candidate PR. Link our public result PR,
 explain what helped and what I had to correct, and recommend keep, revise,
-or drop. Review the summary for private details before publishing.
+or drop. Review the summary for private details before publishing
 ```
 
 For private work, authorize a public-safe summary with no project link or private
-context. The reporting command checks explicit http(s)://github.com/OWNER/REPO
-URLs and rejects private or unverifiable repositories; you and your agent still review prose and other links for confidentiality.
+context. The reporting command checks each github.com/OWNER/REPO link, rejects
+private or unverifiable repositories, and refuses any other mention of github.com; you and your agent still review prose and other links for confidentiality.
 Ask the agent that prepared the trial to publish your verified, public-safe report.
 
 Maintainers apply the existing `eval-required` label before asking for volunteers.

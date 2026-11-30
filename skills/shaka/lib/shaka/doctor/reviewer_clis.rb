@@ -3,6 +3,7 @@
 require_relative 'check'
 require_relative '../configuration'
 require_relative 'cli_inventory'
+require_relative '../review_coverage'
 
 module Shaka
   class Doctor
@@ -10,7 +11,7 @@ module Shaka
     class ReviewerClis
       include Check
 
-      PROVIDERS = { 'codex' => 'openai', 'claude-code' => 'anthropic' }.freeze
+      PROVIDERS = { 'codex' => 'openai', 'claude-code' => 'anthropic', 'antigravity' => 'google' }.freeze
       GUIDE = 'https://github.com/shakacode/shaka/blob/main/docs/settings.md#add-a-second-reviewer'
 
       def initialize(root:, host:, environment:, system:, probe_reviewers: false)
@@ -21,7 +22,7 @@ module Shaka
       end
 
       def call(seam)
-        report(seam[:status] == 'healthy' ? Configuration.worktree(root: @root).review : nil)
+        report(seam[:status] == 'failed' ? nil : Configuration.worktree(root: @root).review)
       rescue Shaka::Error, SystemCallError
         report(nil)
       end
@@ -29,14 +30,38 @@ module Shaka
       private
 
       def report(review)
-        entries = @inventory.call(review)
-        warnings = readiness(entries, review)
-        summary = entries.map { |entry| entry.fetch(:summary) } + warnings
-        summary << 'No local reviewers configured; fresh host review remains available.' if
-          review && entries.none? { |entry| entry[:configured] }
-        summary << launch_summary
+        machine, machine_error = machine_list
+        entries = @inventory.call(review, machine:)
+        warnings = readiness(entries, review) + machine_error
+        summary = summary_lines(entries, review, machine_lines(machine, entries) + warnings)
         check('Reviewer CLIs', warnings.empty? ? 'healthy' : 'degraded', summary.join("\n    "),
               guidance: guidance(entries, warnings))
+      end
+
+      def summary_lines(entries, review, notes)
+        lines = entries.map { |entry| entry.fetch(:summary) } + notes
+        lines << 'No local reviewers configured; fresh host review remains available.' if
+          review && entries.none? { |entry| entry[:configured] }
+        lines << launch_summary
+      end
+
+      # A malformed list is a warning here; review runs refuse to start until it is fixed.
+      def machine_list
+        [@inventory.machine, []]
+      rescue Shaka::Error => e
+        [nil, ["#{e.message}; local reviews refuse to start until it is fixed."]]
+      end
+
+      # One list serves every repository, so an entry this one does not configure is informational.
+      def machine_lines(machine, entries)
+        return [] unless machine
+
+        configured = entries.select { |entry| entry[:configured] }.map { |entry| entry.fetch(:identity) }
+        listed = machine.identities.empty? ? 'none listed' : machine.identities.join(', ')
+        lines = ["Machine reviewers: #{listed} expected on this machine (#{machine.path})."]
+        lines + (machine.identities - configured).map do |identity|
+          "#{identity} in the machine reviewer list is not configured by this repository."
+        end
       end
 
       def launch_summary
@@ -50,11 +75,29 @@ module Shaka
         return ['Repository configuration unavailable; reviewer readiness is not assessed.'] unless review
 
         configured = entries.select { |entry| entry[:configured] }
-        lines = warnings(configured, review.fetch('local_review_count', 1))
+        lines = warnings(configured, review)
         lines.concat(CliInventory.setup_notices(configured).map { |notice| notice.fetch('summary') })
         lines << 'Some CLI lookups could not be checked.' if entries.any? { |entry| entry[:unchecked] }
         lines
       end
+
+      # Coverage names the providers that must review, so a count of other providers does not satisfy it.
+      def shortfall(providers, review)
+        return covered_shortfall(providers, review) unless covered(review).empty?
+
+        count = ReviewCoverage.count(review)
+        return [] unless providers.size < count
+
+        ["#{providers.size} provider#{'s' unless providers.one?} available; #{count} reviewers requested."]
+      end
+
+      def covered_shortfall(providers, review)
+        (covered(review) - providers.map(&:downcase)).map do |name|
+          "No configured reviewer is installed for covered provider #{name}."
+        end
+      end
+
+      def covered(review) = ReviewCoverage.names(ReviewCoverage.setting(review, ReviewCoverage::KEY))
 
       def guidance(entries, warnings)
         lines = entries.filter_map { |entry| entry[:guidance] }
@@ -63,13 +106,12 @@ module Shaka
         lines.empty? ? nil : lines.join("\n    ")
       end
 
-      def warnings(entries, count)
-        return [] if entries.empty?
-
+      # Without configured reviewers a fresh host review is healthy, unless coverage names providers.
+      def warnings(entries, review)
         providers = entries.select { |entry| entry[:installed] }.map { |entry| entry[:provider] }.uniq
-        lines = []
-        lines << "#{providers.size} provider#{'s' unless providers.one?} available; #{count} reviewers requested." if
-          providers.size < count
+        return covered_shortfall(providers, review) if entries.empty?
+
+        lines = shortfall(providers, review)
         if providers == [@provider]
           lines << "Only the current host's provider (#{@provider}) is available; no different-provider CLI was found."
         end

@@ -5,8 +5,10 @@ require 'optparse'
 require_relative 'error'
 require_relative 'repository_config'
 require_relative 'reviewer_selection'
+require_relative 'review_coverage'
 require_relative 'configuration'
 require_relative 'doctor/cli_inventory'
+require_relative 'local_review/launch_block'
 
 module Shaka
   # Answers which listed reviewers satisfy the alternate-review gate for one change.
@@ -37,18 +39,40 @@ module Shaka
 
     def selection
       review = config.review
-      result = ReviewerSelection.new(reviewers: review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS],
-                                     implementers: identities(:implementers, required: true),
-                                     unavailable: identities(:unavailable),
-                                     count: @options.fetch(:count) { count(review) }).call
       inventory = Doctor::CliInventory.new(root:, environment: ENV).call(review)
-      result.merge('setup_notices' => Doctor::CliInventory.setup_notices(inventory))
+      unavailable = identities(:unavailable)
+      not_set_up = Doctor::CliInventory.not_set_up(inventory)
+      result = ReviewerSelection.new(reviewers: candidates(review, unavailable + not_set_up),
+                                     implementers: identities(:implementers, required: true),
+                                     unavailable:, not_set_up:, count: count(review)).call
+      result.merge('provider_coverage' => coverage(review, result), **setup(inventory))
     end
 
-    # A task's --count wins; otherwise use the selected configuration's count.
-    def count(review)
-      review.fetch(RepositoryConfig::ReviewSchema::LOCAL_REVIEW_COUNT, 1)
+    def setup(inventory)
+      blocked = LocalReviewLaunchBlock.none_launchable?(inventory) ? LocalReviewLaunchBlock.fields('SHA') : {}
+      { 'setup_notices' => Doctor::CliInventory.setup_notices(inventory), **blocked }
     end
+
+    # A task's --count wins unless coverage sets one reviewer per listed provider.
+    def count(review)
+      return ReviewCoverage.count(review) unless @options.key?(:count)
+      raise OptionParser::InvalidArgument, "--count does not apply while review.#{ReviewCoverage::KEY} is set" unless
+        ReviewCoverage.names(covered(review)).empty?
+
+      @options[:count]
+    end
+
+    def candidates(review, skipped)
+      entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
+      usable = ->(entry) { skipped.none? { |other| key(other) == key(entry) } }
+      ReviewCoverage.candidates(entries, covered(review), usable)
+    end
+
+    def key(entry) = entry.values_at('provider', 'model_family').map(&:downcase)
+
+    def coverage(review, selection) = ReviewCoverage.coverage(covered(review), selection)
+
+    def covered(review) = ReviewCoverage.setting(review, ReviewCoverage::KEY)
 
     def identities(key, required: false)
       values = @options.fetch(key, [])

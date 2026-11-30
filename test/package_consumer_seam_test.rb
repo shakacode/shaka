@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'package_test_helpers'
+require 'shaka/executable_file'
 
 class PackageConsumerSeamTest < Minitest::Test
   include PackageTestHelpers
@@ -26,7 +27,7 @@ class PackageConsumerSeamTest < Minitest::Test
 
   def test_installed_gem_rejects_duplicate_consumer_keys
     assert_local_failure('duplicate key') do |root|
-      File.write(File.join(root, '.agents/agent-workflow.yml'), <<~YAML)
+      File.write(File.join(root, '.agents/shaka/config.yml'), <<~YAML)
         version: 1
         version: 2
         review:
@@ -38,8 +39,10 @@ class PackageConsumerSeamTest < Minitest::Test
   end
 
   def test_installed_gem_rejects_a_non_executable_consumer_script
+    skip 'this platform does not store an executable bit' if Shaka::ExecutableFile.windows?
+
     assert_local_failure('not executable') do |root|
-      File.chmod(0o644, File.join(root, '.agents/bin/validate'))
+      File.chmod(0o644, File.join(root, '.agents/shaka/bin/validate'))
     end
   end
 

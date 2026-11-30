@@ -32,6 +32,21 @@ The launcher sets `OPENCODE_DISABLE_PROJECT_CONFIG` to prevent loading candidate
 `.opencode` plugins, `opencode.json`, and instructions. Trusted global configuration
 still loads. Account, model, and permission settings remain the coding agent's responsibility.
 
+## Antigravity launcher boundary
+
+`shaka work --host antigravity` checks that the repository does not overlap the
+trusted workflow (canonically or lexically), then starts `agy` interactively in the
+repository with `--sandbox` and `--prompt-interactive`. Antigravity stores
+conversations outside the checkout, so the launcher creates no separate session
+directory.
+
+The launcher preserves `SHAKA_RUBY` for helper calls and clears
+`ANTIGRAVITY_CONVERSATION_ID` so the launched session starts its own conversation.
+It does not inspect or override Antigravity's own sandbox configuration, and unlike
+OpenCode (`OPENCODE_DISABLE_PROJECT_CONFIG`), `agy` has no flag to suppress
+workspace instructions once trusted; workspace trust, effective sandbox rules,
+account, model, and approvals remain Antigravity's responsibility.
+
 ## Name the chat
 
 Workflow titles look like `SHAKA #131 · Drop skill-path stop`, or
@@ -44,12 +59,15 @@ issue. Hosts differ in how the agent renames its own chat:
 | Codex desktop | The native task rename tool, as the RCT skill uses it. |
 | Claude Code terminal CLI | No agent tool. Use the `Chat name:` line. |
 | Pi | With the [optional naming extension](installation.md#pi), call `shaka_session_name` with `name` to rename, then without arguments to read back the actual title. Without it, use the `Chat name:` line. |
+| OpenCode 2 | Write `{"title":"TITLE"}` to a temporary FILE, escaping the title as JSON. In the shell tool, run `opencode api session.update --param sessionID="$OPENCODE_SESSION_ID" -d "$(cat FILE)"`; never put the title itself in the command. Read the title back with `opencode api session.get --param sessionID="$OPENCODE_SESSION_ID"`. If `OPENCODE_SESSION_ID` is empty, either command fails, or the title read back differs, use the `Chat name:` line. |
+| Antigravity 2.0 | Write the title to a temporary FILE with a file tool (never shell-interpolating it) and run `<saved-skill-dir>/scripts/antigravity-chat-name --title-file FILE` by absolute path beside the saved `shaka` helper (or `--get` alone to read back). The script remembers the last title it applied per conversation and preserves any other title; pass `--previous-file PREV_FILE` only with a title this task previously applied (never the live title from `--get`) when a prior result reported `"state":"unsaved"`. In `agy` CLI, or if the script fails, returns `fallback`, or is refused, use the `Chat name:` line. |
 | Other hosts | Use a rename tool only when the host offers one. Otherwise, use the `Chat name:` line. |
 
-The app asks the user to approve a rename when the user chose the current title. Treat a
-declined rename as a user-chosen title and do not retry it. Pi's extension confirms before
-replacing a title it did not set, preserves declined titles, and updates its own titles without
-another confirmation. A `preserved` result leaves the actual name unchanged; use that name in WIP Details.
+Treat a declined rename as a user-chosen title and do not retry it. Claude desktop and Codex
+desktop ask the user to approve a rename when the user chose the current title. Pi's
+extension confirms before replacing a title it did not set, preserves declined titles, and
+updates its own titles without another confirmation. Antigravity's script does not prompt; a
+`preserved` result leaves the actual name unchanged, so use that name in WIP Details.
 
 For title confirmation and WIP refresh after a rename, follow the
 [WIP Details procedure](delivery.md#recover-an-unfinished-pr).
@@ -59,13 +77,17 @@ For title confirmation and WIP refresh after a rename, follow the
 Desktop towers use `get_session`, `list_sessions`, `list_events`,
 `set_session_title`, `set_pinned`, and `send_message`. The terminal CLI lacks
 these tools. Use title suffixes for discovery and each tower's own recorded
-registration for ownership. Sidebar groups are unused because `move_sessions`
+setup for ownership. Sidebar groups are unused because `move_sessions`
 unpins a pinned session.
 
-There is no bounded wait for another session. After sending registration, report
-`awaiting acknowledgment` and end the turn. Complete setup when the master's
-reply names the same repository and session. Neither `queued` nor `delivered`
-is acknowledgment. Do not poll or start a monitor.
+`delivered` means the target session's turn started on the message and `queued`
+means it waits behind current work; neither is the other session's answer.
+`undelivered` means the target had not started within the host's wait; the message
+can still land later without the target taking a turn on it.
+
+Record the setup in the tower's own transcript before sending; the master reads it
+with `list_events` on its next turn. There is no bounded wait for another session:
+report the result and end the turn. Do not poll, re-send, or start a monitor.
 
 ## Read the session listing completely
 

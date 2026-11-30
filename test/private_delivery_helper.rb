@@ -4,6 +4,7 @@ require_relative 'evidence_fixture'
 require_relative 'configuration_layout_fixture'
 require_relative 'cli_opening_check_fakes'
 require_relative 'handoff_helper'
+require_relative 'reviewer_command_fixture'
 
 module PrivateDeliveryEvidence
   private
@@ -41,7 +42,7 @@ module PrivateDeliveryEvidence
   def run_review_cli(bin, reviewer, head, options)
     Open3.capture3(
       { 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'REVIEW_TRACE' => File.join(@state, 'reviewer.json') },
-      PrivateDeliveryFixture::COMMAND, 'review', 'run', '--root', @root, '--base', @ref, '--head', head,
+      *PrivateDeliveryFixture::COMMAND, 'review', 'run', '--root', @root, '--base', @ref, '--head', head,
       '--reviewer', reviewer, '--settings-ref', @ref, '--repository', 'owner/repo', *options
     )
   end
@@ -75,8 +76,10 @@ module PrivateDeliveryEvidence
     path = File.join(@state, 'description.json')
     File.write(path, JSON.generate(description_content.merge('wip' => wip)))
     flags = opening ? ['--opening-reviewer', 'anthropic/claude'] : []
+    session = SESSION_ENV_CLEARED.merge(expected.delete(:env) || {})
     invoke('description', '--content-file', path,
-           '--validation-result', validation, '--review-result', review, *flags, **expected)
+           '--validation-result', validation, '--review-result', review, *flags,
+           env: session, **expected)
   end
 
   def assert_reviewer(expected)
@@ -101,7 +104,7 @@ module PrivateDeliveryFixture
   include CliOpeningCheckFakes
   include PrivateDeliveryEvidence
 
-  COMMAND = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
+  COMMAND = SHAKA_COMMAND
   SUMMARY = 'The feature now works.'
 
   private
@@ -132,7 +135,9 @@ module PrivateDeliveryFixture
     write_executable(@state, 'gh', File.read(File.join(__dir__, 'support/private_delivery_gh.rb')))
     File.write(File.join(@state, 'pull.json'), JSON.generate(
                                                  'snapshot' => { 'headRefOid' => @ref, 'state' => 'OPEN',
-                                                                 'baseRefName' => 'main' }, 'checks' => []
+                                                                 'isDraft' => false, 'baseRefName' => 'main' },
+                                                 'checks' => [],
+                                                 'comments' => [HandoffFixtures.usage_snapshot(@ref)]
                                                ))
   end
 
@@ -140,7 +145,7 @@ module PrivateDeliveryFixture
     FileUtils.mkdir_p(File.join(@root, '.agents/shaka/bin'))
     create_new_commands(@root)
     data = config.merge('wip' => { 'include_checkout_path' => false },
-                        'opening_check' => { 'external_enabled' => false })
+                        'pr_description' => { 'opening_check' => {} })
     File.write(File.join(@root, '.agents/shaka/config.yml'), YAML.dump(data))
   end
 
@@ -158,10 +163,11 @@ module PrivateDeliveryFixture
     File.write(path, JSON.generate(pull))
   end
 
-  def invoke(command, *, exit_code: 0, error: nil)
+  def invoke(command, *, exit_code: 0, error: nil, env: {})
     positional = command == 'reviewer' ? [] : ['owner/repo', '1']
-    output, stderr, status = Open3.capture3({ 'PATH' => "#{@state}:#{ENV.fetch('PATH')}", 'HOME' => @state },
-                                            COMMAND, command, *positional, '--root', @root, '--ref', @ref, *)
+    environment = { 'PATH' => "#{@state}:#{ReviewerCliStubs.path}", 'HOME' => @state }.merge(env)
+    output, stderr, status = Open3.capture3(environment, *COMMAND, command, *positional,
+                                            '--root', @root, '--ref', @ref, *)
     assert_equal exit_code, status.exitstatus, stderr
     assert_includes stderr, error if error
     JSON.parse(output) unless output.empty?
@@ -170,6 +176,12 @@ module PrivateDeliveryFixture
   def publish_delivery
     publish_description(*evidence_files)
     invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file)
+  end
+
+  def squash_message_file
+    path = File.join(@state, 'squash.json')
+    File.write(path, JSON.generate('title' => 'Add the feature', 'body' => SUMMARY))
+    path
   end
 
   def walkthrough_file

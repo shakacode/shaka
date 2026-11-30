@@ -1,37 +1,9 @@
 # frozen_string_literal: true
 
-require_relative 'test_helper'
-require 'fileutils'
-require 'rbconfig'
+require_relative 'companion_towers_support'
 
 class InstallCompanionTowersTest < Minitest::Test
-  SKILLS = { 'shaka' => 'shaka source', 'rct' => 'rct source', 'mct' => 'codex mct source',
-             'mct-claude' => 'mct source', 'rct-claude' => 'rct-claude source' }.freeze
-
-  def setup
-    @directory = Dir.mktmpdir('workflows-companion-towers')
-    @installer = File.join(@directory, 'source', 'bin', 'install')
-    @skills_dir = File.join(@directory, 'isolated profile', 'skills')
-    @home = File.join(@directory, 'home')
-    FileUtils.mkdir_p(File.dirname(@installer))
-    write_skills
-    copy_installer
-  end
-
-  def copy_installer
-    FileUtils.cp(File.expand_path('../bin/install', __dir__), @installer)
-    library = File.join(@directory, 'source', 'skills', 'shaka', 'lib', 'shaka')
-    FileUtils.mkdir_p(library)
-    FileUtils.cp(File.expand_path('../skills/shaka/lib/shaka/installer.rb', __dir__),
-                 File.join(library, 'installer.rb'))
-    FileUtils.cp(File.expand_path('../skills/shaka/lib/shaka/ruby_requirement.rb', __dir__), library)
-    FileUtils.cp_r(File.expand_path('../skills/shaka/lib/shaka/install', __dir__),
-                   File.join(library, 'install'))
-  end
-
-  def teardown
-    FileUtils.remove_entry(@directory)
-  end
+  include CompanionTowersSupport
 
   def test_installs_both_tower_skills_beside_shaka
     output, status = install('--with-claude-towers')
@@ -53,7 +25,9 @@ class InstallCompanionTowersTest < Minitest::Test
 
   def test_default_install_omits_every_tower
     assert_predicate install.last, :success?
-    %w[rct mct mct-claude rct-claude].each { |name| refute_path_exists destination(name), name }
+    %w[rct mct mct-claude rct-claude mct-antigravity rct-antigravity].each do |name|
+      refute_path_exists destination(name), name
+    end
   end
 
   # A partial install would leave one tower skill linked and the other silently missing.
@@ -90,42 +64,56 @@ class InstallCompanionTowersTest < Minitest::Test
     assert_equal 'user content', File.read(marker)
   end
 
+  def test_antigravity_towers_install_beside_shaka_without_other_host_towers
+    output, status = install('--with-antigravity-towers')
+
+    assert_predicate status, :success?, output
+    %w[shaka mct-antigravity rct-antigravity].each { |name| assert_linked(name) }
+    %w[rct mct mct-claude rct-claude].each { |name| refute_path_exists destination(name), name }
+  end
+
+  def test_antigravity_tower_conflict_preserves_user_files_before_linking
+    FileUtils.mkdir_p(destination('mct-antigravity'))
+    marker = File.join(destination('mct-antigravity'), 'keep')
+    File.write(marker, 'user content')
+
+    refute_predicate install('--with-antigravity-towers').last, :success?
+    refute_path_exists destination('shaka')
+    assert_equal 'user content', File.read(marker)
+  end
+
+  def test_antigravity_towers_refuse_missing_launcher_before_linking
+    targets = %w[shaka mct-antigravity rct-antigravity]
+    %w[scripts/antigravity-towers lib/shaka/hosts/antigravity_towers.rb
+       lib/shaka/hosts/antigravity_towers/transcript.rb].each do |relative|
+      assert_refused_without_entry(relative, targets)
+    end
+  end
+
+  def test_legacy_shaka_only_managed_package_verifies_without_antigravity_launcher
+    %w[scripts/antigravity-towers lib/shaka/hosts/antigravity_towers.rb
+       lib/shaka/hosts/antigravity_towers/transcript.rb].each { |rel| File.unlink(File.join(source('shaka'), rel)) }
+    output, status = install
+    assert_predicate status, :success?, output
+    package = File.dirname(File.readlink(destination('shaka')), 2)
+    require 'shaka/install/package'
+    require 'shaka/install/tree'
+    tree = Shaka::Install::Tree.new(Shaka::Install::Package::ALLOWED)
+    assert_equal package, Shaka::Install::Package.new(File.dirname(package), nil, [], tree).verify(package)
+  end
+
   private
 
-  def assert_linked(name)
-    assert File.symlink?(destination(name)), name
-    refute_equal File.realpath(source(name)), File.readlink(destination(name))
-    assert_includes File.readlink(destination(name)), '/.local/share/shaka/installs/'
-    assert_equal SKILLS.fetch(name), File.read(File.join(destination(name), 'SKILL.md'))
-  end
-
-  def write_skills
-    SKILLS.each do |name, content|
-      FileUtils.mkdir_p(source(name))
-      File.write(File.join(source(name), 'SKILL.md'), content)
-    end
-    write_helper
-    version_dir = File.join(source('shaka'), 'lib/shaka')
-    FileUtils.mkdir_p(version_dir)
-    File.write(File.join(version_dir, 'version.rb'), "module Shaka\n  VERSION = '0.1.0.pre.1'\nend\n")
-  end
-
-  def write_helper
-    helper = File.join(source('shaka'), 'scripts/shaka')
-    FileUtils.mkdir_p(File.dirname(helper))
-    File.write(helper, "#!/usr/bin/env ruby\n")
-    File.chmod(0o755, helper)
-  end
-
-  def source(name)
-    File.join(@directory, 'source', 'skills', name)
-  end
-
-  def destination(name)
-    File.join(@skills_dir, name)
-  end
-
-  def install(*flags)
-    Open3.capture2e({ 'HOME' => @home }, RbConfig.ruby, @installer, '--skills-dir', @skills_dir, *flags)
+  def assert_refused_without_entry(relative, targets)
+    path = File.join(source('shaka'), relative)
+    saved = File.read(path)
+    File.unlink(path)
+    output, status = install('--with-antigravity-towers')
+    refute_predicate status, :success?, relative
+    assert_includes output, File.basename(relative)
+    targets.each { |name| refute_path_exists destination(name), name }
+  ensure
+    File.write(path, saved)
+    File.chmod(0o755, path) if relative.start_with?('scripts/')
   end
 end

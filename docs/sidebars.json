@@ -3,6 +3,11 @@
     "README",
     {
       "type": "doc",
+      "id": "shaka-in-pictures",
+      "label": "Shaka in pictures"
+    },
+    {
+      "type": "doc",
       "id": "getting-started",
       "label": "Start here"
     },
@@ -15,8 +20,15 @@
       "items": [
         "configure-repository",
         "settings-guide",
+        "pr-template",
+        "changelog-in-pr-descriptions",
         "coding-agents",
+        "cloud-sessions",
+        "linear",
+        "pstack",
         "manual-installation",
+        "keep-shaka-up-to-date",
+        "fork-and-hack",
         "migration"
       ]
     },
@@ -26,7 +38,12 @@
       "collapsed": true,
       "items": [
         "pr-verification",
+        "reference/pr-record",
+        "reference/reviewer-setup",
+        "releases-after-merge",
         "reference/usage-and-cost",
+        "reference/timings",
+        "reference/pr-description-ideas",
         {
           "type": "doc",
           "id": "expected-experience",
@@ -43,13 +60,54 @@
     },
     {
       "type": "category",
+      "label": "Articles & case studies",
+      "collapsed": true,
+      "items": [
+        "articles/engineering-teams-software-factory",
+        "articles/pull-requests-in-the-age-of-agents",
+        {
+          "type": "link",
+          "label": "Case studies",
+          "href": "/case-studies"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "AI evals",
+      "collapsed": true,
+      "items": [
+        "articles/review-process-study",
+        "articles/checkpoint-sentence-eval",
+        "articles/one-shot-pr-study",
+        "articles/ci-and-hosted-review-repairs",
+        "articles/hosted-review-prompt-comparison",
+        "articles/review-signal-study",
+        "articles/review-scope-pilot",
+        "articles/review-finding-recurrence"
+      ]
+    },
+    {
+      "type": "category",
+      "label": "AI comparisons",
+      "collapsed": true,
+      "items": [
+        "articles/claude-code-team-review",
+        "articles/evidence-first-review",
+        "articles/agents-made-you-a-manager",
+        "articles/shaka-with-pstack-and-agent-skills"
+      ]
+    },
+    {
+      "type": "category",
       "label": "Advanced",
       "collapsed": true,
       "items": [
         "architecture",
         "repository-catalog",
         "control-towers",
-        "trying-pr-versions"
+        "trying-pr-versions",
+        "canary"
       ]
     }
   ]

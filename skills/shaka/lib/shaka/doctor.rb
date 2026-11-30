@@ -6,16 +6,19 @@ require_relative 'error'
 require_relative 'usage/usage'
 require_relative 'doctor/bounded_command'
 require_relative 'doctor/checks'
+require_relative 'doctor/brief'
 require_relative 'local_review/path_guard'
 require_relative 'doctor/system'
 require_relative 'doctor/cursor_stop_hook'
 require_relative 'doctor/installation_identity'
 require_relative 'doctor/command'
 require_relative 'doctor/reviewer_probe'
+require_relative 'startup_notice'
 
 module Shaka
   # Reports whether this machine can run the workflow and publish a complete pull request.
-  # Read-only: it inspects the environment and changes no repository and no setting.
+  # It changes no repository and no setting; its one write is the mark outside every repository
+  # that tells the startup notice doctor has run here.
   class Doctor
     SEVERITY = { 'healthy' => 0, 'degraded' => 1, 'failed' => 2 }.freeze
     # Long enough that a slow network answer is not mistaken for a hang, short enough that a
@@ -24,6 +27,7 @@ module Shaka
     RUNNER = BoundedCommand.new(timeout: TIMEOUT)
 
     extend Command
+    include Check
 
     def self.run(arguments)
       options = {}
@@ -32,6 +36,7 @@ module Shaka
       return help(parser) if options[:help]
 
       return report_installation(arguments, options) if options[:installation_json]
+      return Brief.run(arguments, options) if options[:brief]
 
       report(arguments, options)
     rescue OptionParser::ParseError, SystemCallError, Shaka::Error => e
@@ -43,9 +48,12 @@ module Shaka
       raise OptionParser::InvalidArgument, arguments.join(' ') unless arguments.empty?
 
       validate_probe_options!(options)
-      subject = new(root: File.realpath(options.fetch(:root, Dir.pwd)), host: options[:host],
-                    probe: probe_options(options))
+      root = File.realpath(options.fetch(:root, '.'))
+      return ReviewerProbe.run(root:, **probe_options(options)) if options[:startup_review]
+
+      subject = new(root:, host: options[:host], probe: probe_options(options))
       puts subject.report
+      StartupNotice::Marks.doctor_ran
       subject.blocked? ? 1 : 0
     end
 
@@ -126,6 +134,7 @@ module Shaka
 
     def source_summary(source)
       return "revision #{source.fetch('revision')}" if source['kind'] == 'revision'
+      return 'Antigravity plugin' if source['kind'] == 'antigravity_plugin'
       return 'uninstalled' if source['kind'] == 'uninstalled'
 
       "development base #{source['base_revision'] || 'UNKNOWN'} " \
@@ -136,12 +145,6 @@ module Shaka
       return 'ambiguous' if @host.nil?
 
       @stated ? @host : "#{@host} (detected)"
-    end
-
-    def render(item)
-      lines = ["[#{item.fetch(:status).upcase}] #{item.fetch(:name)} — #{item.fetch(:summary)}"]
-      lines << "    Next: #{item[:guidance]}" if item[:guidance]
-      lines.join("\n")
     end
 
     def next_step

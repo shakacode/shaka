@@ -9,6 +9,10 @@ class RubyLauncherTest < Minitest::Test
   SOURCE_HELPER = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
   OLD_RUBY = 'Object.send(:remove_const, :RUBY_VERSION); RUBY_VERSION = "3.3.7"; load ARGV.shift'
 
+  # Windows CreateProcess cannot start the sh launcher (#748); hosts there run it through Git Bash.
+  def setup = WINDOWS ? skip('Windows cannot start the sh launcher directly') : super
+  def teardown = (super if @directory)
+
   def test_installed_helper_ignores_the_project_ruby_and_bundler
     install_full_skill
     output, status = Open3.capture2e(project_environment, File.join(@destination, 'scripts', 'shaka'), '--help',
@@ -63,15 +67,35 @@ class RubyLauncherTest < Minitest::Test
     assert_includes output, 'Usage: shaka'
   end
 
-  def test_helper_and_installer_explain_an_old_ruby
-    [SOURCE_HELPER.sub(/\z/, '.rb'), File.expand_path('../bin/install', __dir__)].each do |script|
-      output, status = Open3.capture2e(RbConfig.ruby, '-W0', '-e', OLD_RUBY, script, '--help', chdir: project)
-      refute_predicate status, :success?, output
-      assert_includes output, 'Shaka needs Ruby 3.4 or newer; this Ruby is 3.3.7.'
-    end
+  def test_helper_explains_an_old_ruby_and_shaka_ruby
+    output, status = Open3.capture2e(RbConfig.ruby, '-W0', '-e', OLD_RUBY, SOURCE_HELPER.sub(/\z/, '.rb'), '--help',
+                                     chdir: project)
+    refute_predicate status, :success?, output
+    assert_includes output, 'Shaka needs Ruby 3.4 or newer; this Ruby is 3.3.7.'
+    assert_includes output, 'or set SHAKA_RUBY to a Ruby 3.4 interpreter'
+  end
+
+  # A skill copied by hand or by a skills tool has no installer to rerun, and its launcher
+  # used whatever ruby the project put first on PATH.
+  def test_a_copied_skill_on_an_old_ruby_points_at_the_installer_guide
+    output, status = Open3.capture2e(RbConfig.ruby, '-W0', '-e', OLD_RUBY, File.join(copied_skill, 'scripts/shaka.rb'),
+                                     '--help', chdir: project)
+    refute_predicate status, :success?, output
+    assert_includes output, 'this Ruby is 3.3.7. This copy of Shaka was not set up by its installer'
+    assert_includes output, 'docs/getting-started.md#1-install-shaka'
+    refute_includes output, 'Rerun bin/install'
   end
 
   private
+
+  # A copy inside a project that has an installer of its own, which is not Shaka's.
+  def copied_skill
+    copy = File.join(@directory, 'agent', 'skills', 'shaka')
+    FileUtils.mkdir_p([File.dirname(copy), File.join(@directory, 'agent', 'bin')])
+    FileUtils.cp_r(File.expand_path('../skills/shaka', __dir__), copy)
+    File.write(File.join(@directory, 'agent', 'bin', 'install'), "#!/bin/sh\necho project installer\n")
+    copy
+  end
 
   def install_full_skill
     replace_fixture_with_full_skill

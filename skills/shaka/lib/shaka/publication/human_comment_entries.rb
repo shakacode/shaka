@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../error'
-require_relative '../walkthrough/history'
+require_relative 'agent_post'
 
 module Shaka
   # Finds the comments people wrote in a `shaka comments` result, and what answered each one.
@@ -12,21 +12,26 @@ module Shaka
     KINDS = { 'review_summaries' => 'review_summary', 'inline_comments' => 'inline_comment',
               'issue_comments' => 'issue_comment' }.freeze
     VERDICTS = { 'APPROVED' => 'Approved', 'CHANGES_REQUESTED' => 'Requested changes' }.freeze
-    # Agents post under a person's login, so the login cannot tell them apart. An agent post opens
-    # with its four-field identity line, a hidden `tool:purpose` marker, or the pointer of an
-    # archived walkthrough. A person's own line may start with the emoji or another hidden comment.
-    IDENTITY = /🤖 [^\n·]+(?: · [^\n·]+){3}$/
-    AGENT_OPENING = /\A(?:#{IDENTITY}|<!-- ?[a-z][\w-]*:[\w.:-]+ ?-->|#{Regexp.escape(WalkthroughHistory::MARKER)})/
+    # A review in one of these states shows a verdict or a maintainer's dismissal, so it stays listed.
+    REVIEW_STATES = %w[APPROVED CHANGES_REQUESTED DISMISSED].freeze
     OPEN = ['Open', 'No reply', 'Changes requested'].freeze
 
-    def initialize(packet)
+    # ignored holds the repository's patterns for comments that only run a command, such as `+deploy`.
+    def initialize(packet, ignored: [])
+      @ignored = ignored
       @kept = KINDS.flat_map { |key, kind| rows(packet, key).map { |row| entry(row, kind, false) } }
       # Without withheld text there is nothing for a person to read, and an unverified verdict is not shown.
       withheld = rows(packet, 'excluded_interactions').select { |row| row['body_withheld'] == true }
       @all = @kept + withheld.map { |row| entry(row, row['kind'], true) }
     end
 
-    def humans = @all.select { |entry| human?(entry) }
+    def humans = @all.select { |entry| human?(entry) && !ignored?(entry) }
+
+    # Every comment a person wrote, including the ones the list leaves out, so a summary of either is accepted.
+    def written = @all.select { |entry| human?(entry) }
+
+    # How many comments the list leaves out because they match an ignored pattern.
+    def ignored_count = written.size - humans.size
 
     # The latest of the agent or bot posts later in the same inline thread and the agent posts
     # linking the comment. A bot's summary that merely links a comment does not answer it.
@@ -68,6 +73,21 @@ module Shaka
       entry.unverified || !entry.body.to_s.strip.empty? || VERDICTS.key?(entry.state)
     end
 
+    # A verdict or withheld text still needs a person's attention, whatever the text says.
+    def ignored?(entry)
+      return false if entry.unverified || REVIEW_STATES.include?(entry.state)
+
+      text = entry.body.to_s.strip
+      patterns.any? { |pattern| pattern.match?(text) }
+    end
+
+    def patterns = @patterns ||= @ignored.map { |pattern| glob(pattern) }
+
+    # * is the only wildcard and matches no whitespace, so a command followed by prose stays listed.
+    def glob(text)
+      /\A#{text.strip.split('*', -1).map { |part| Regexp.escape(part) }.join('[^[:space:]]*')}\z/i
+    end
+
     def person?(entry) = entry.login.is_a?(String) && entry.id.is_a?(Integer) && !bot?(entry) && !marked?(entry)
 
     # A maintainer who dismisses a review has settled it.
@@ -78,9 +98,9 @@ module Shaka
       approved_later?(entry) ? 'Approved later' : 'Changes requested'
     end
 
-    def bot?(entry) = entry.login.to_s.end_with?('[bot]')
+    def bot?(entry) = AgentPost.bot?(entry.login)
 
-    def marked?(entry) = entry.body.to_s.lstrip.match?(AGENT_OPENING)
+    def marked?(entry) = AgentPost.marked?(entry.body)
 
     def thread_replies(entry)
       return [] unless entry.thread
@@ -89,11 +109,7 @@ module Shaka
                          .sort_by(&:id)
     end
 
-    # GitHub serves a conversation comment under both /pull/ and /issues/, and `shaka reply` accepts either.
-    def links?(other, entry)
-      url = Regexp.escape(entry.url.to_s).sub(%r{/pull/(?=\d+\\#)}, '/(?:pull|issues)/')
-      other.body.to_s.match?(/#{url}(?!\d)/)
-    end
+    def links?(other, entry) = AgentPost.links?(other.body, entry.url)
 
     # A review can be submitted long after it was started, so time decides and the id only breaks a tie.
     def later(posts, entry)

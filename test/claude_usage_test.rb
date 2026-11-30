@@ -6,7 +6,7 @@ require 'fileutils'
 require 'json'
 
 module ClaudeUsageFixture
-  COMMAND = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
+  COMMAND = SHAKA_COMMAND
   COMMIT = 'a' * 40
   SESSION = '00000000-0000-4000-8000-000000000002'
   NO_HOST = { 'PI_CODING_AGENT' => nil, 'CODEX_THREAD_ID' => nil, 'CLAUDE_CODE_SESSION_ID' => nil,
@@ -37,8 +37,8 @@ module ClaudeUsageFixture
                                                 ephemeral_1h_input_tokens: 4 } }, **overrides)
   end
 
-  def transcript(directory, name, records)
-    path = File.join(directory, 'projects', 'repo', name)
+  def transcript(directory, name, records, project: 'repo')
+    path = File.join(directory, 'projects', project, name)
     FileUtils.mkdir_p(File.dirname(path))
     File.write(path, "#{records.map { |record| JSON.generate(record) }.join("\n")}\n")
     path
@@ -54,7 +54,7 @@ module ClaudeUsageFixture
   end
 
   def report(*, environment: {})
-    output, error, status = Open3.capture3(NO_HOST.merge(environment), COMMAND, 'usage', '--commit', COMMIT,
+    output, error, status = Open3.capture3(NO_HOST.merge(environment), *COMMAND, 'usage', '--commit', COMMIT,
                                            '--contribution', 'implementation', *)
     assert_predicate status, :success?, error
     output
@@ -175,6 +175,28 @@ class ClaudeUsageTest < Minitest::Test
   end
 end
 
+class ClaudeUsageDiscoveryTest < Minitest::Test
+  include ClaudeUsageFixture
+
+  def test_duplicate_session_keeps_usage_unavailable
+    Dir.mktmpdir do |directory|
+      project_session(directory, 'repo', 999, 100)
+      project_session(directory, 'worktree', 100, 200)
+      output = discovered(directory)
+      assert_includes output, 'Responses: UNKNOWN'
+      refute_match(/\| (100|300|999) \|/, output)
+    end
+  end
+
+  private
+
+  def project_session(directory, project, input, modified)
+    file = transcript(directory, "#{SESSION}.jsonl", [prompt('new'), reply('m1', input)], project:)
+    transcript(directory, "#{SESSION}/subagents/agent.jsonl", [prompt('new'), reply('s1', 200)], project:)
+    File.utime(Time.at(modified), Time.at(modified), file)
+  end
+end
+
 class ClaudeUsageFailuresTest < Minitest::Test
   include ClaudeUsageFixture
 
@@ -235,7 +257,7 @@ class ClaudeUsageFailuresTest < Minitest::Test
   def test_turn_that_matches_no_response_fails_and_names_the_expected_field
     Dir.mktmpdir do |directory|
       file = transcript(directory, 'session.jsonl', [prompt('old'), reply('m0', 900), prompt('new'), reply(nil, 1)])
-      output, error, status = Open3.capture3(NO_HOST, COMMAND, 'usage', '--commit', COMMIT, '--contribution',
+      output, error, status = Open3.capture3(NO_HOST, *COMMAND, 'usage', '--commit', COMMIT, '--contribution',
                                              'implementation', '--host', 'claude-code', '--file', file,
                                              '--turn', 'old', '--turn', 'new', '--turn', 'user-uuid')
       refute_predicate status, :success?
@@ -260,7 +282,7 @@ class ClaudeUsageFailuresTest < Minitest::Test
   def test_both_host_contexts_require_an_explicit_host
     environment = { 'PI_CODING_AGENT' => nil, 'CODEX_THREAD_ID' => SESSION,
                     'CLAUDE_CODE_SESSION_ID' => SESSION }
-    output, error, status = Open3.capture3(environment, COMMAND, 'usage', '--commit', COMMIT,
+    output, error, status = Open3.capture3(environment, *COMMAND, 'usage', '--commit', COMMIT,
                                            '--contribution', 'implementation')
     refute_predicate status, :success?
     assert_empty output
@@ -345,14 +367,15 @@ class ClaudeUsagePriceTest < Minitest::Test
     assert_includes output, 'Server tool usage UNKNOWN'
   end
 
-  def test_published_fast_mode_is_priced_at_its_dedicated_rate
+  def test_fable_52_fast_mode_is_priced_at_its_published_rate
     Dir.mktmpdir do |directory|
-      fast = priced_reply('m1', 100)
+      fast = priced_reply('m1', 100, model: 'claude-fable-5-2')
       fast[:message][:usage][:speed] = 'fast'
       file = transcript(directory, 'session.jsonl', [prompt('new'), fast])
       output = report('--host', 'claude-code', '--file', file)
-      assert_metric output, 'USD estimate', '$0.002158'
-      assert_includes output, 'fast mode is priced for Opus models with a published rate'
+      assert_metric output, 'USD estimate', '$0.003404'
+      assert_metric output, 'Metric', 'claude-fable-5-2-fast'
+      assert_includes output, 'fast mode is priced for models with a published rate'
     end
   end
 end
@@ -369,6 +392,20 @@ class ClaudeUsageIdentityTest < Minitest::Test
       path = transcript(directory, 'session.jsonl', [prompt('turn'), empty, reply('msg-full', 100)])
       identity = JSON.parse(report('--host', 'claude-code', '--file', path)[/\A<!-- shaka:usage (.*) -->\n/, 1])
       assert_equal 1, identity['responses'].size
+    end
+  end
+
+  # Break: host notices written as `<synthetic>` responses became an all-zero UNKNOWN column,
+  # and the real model's label fell back to "UNKNOWN medium".
+  def test_host_written_synthetic_responses_are_not_a_model_column
+    Dir.mktmpdir do |directory|
+      notice = reply('notice', 0, output: 0, model: '<synthetic>',
+                                  usage: { cache_read_input_tokens: 0, cache_creation_input_tokens: 0,
+                                           output_tokens_details: nil, speed: nil })
+      notice.delete(:effort)
+      file = transcript(directory, 'session.jsonl', [prompt('new'), priced_reply('m1', 100), notice])
+      columns = JSON.parse(report('--host', 'claude-code', '--file', file, '--format', 'json'))['columns']
+      assert_equal(['claude-opus-5 implementation'], columns.map { |column| column['label'] })
     end
   end
 
@@ -405,7 +442,7 @@ class ClaudeUsageSinceTimeTest < Minitest::Test
   def test_start_time_refuses_an_aggregate_print_result
     Dir.mktmpdir do |directory|
       file = print_result_file(directory, timestamp: '2026-09-14T12:00:01Z')
-      output, error, status = Open3.capture3(NO_HOST, COMMAND, 'usage', '--host', 'claude-code', '--file', file,
+      output, error, status = Open3.capture3(NO_HOST, *COMMAND, 'usage', '--host', 'claude-code', '--file', file,
                                              '--commit', COMMIT, '--contribution', 'review',
                                              '--since-time', '2026-09-14T12:00:00Z')
 
@@ -442,5 +479,102 @@ class ClaudeNativeCostTest < Minitest::Test
       assert_metric output, 'USD estimate', '$0.001079'
       refute_includes output, '99.000000'
     end
+  end
+end
+
+# Responses that consulted the advisor tool, shaped as the advisor tool documentation describes
+# `usage.iterations`. Real transcripts also carry each iteration's `cache_creation` TTL split.
+class ClaudeUsageAdvisorTest < Minitest::Test
+  include ClaudeUsageFixture
+
+  SPLIT_ZERO = { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 }.freeze
+
+  def iteration(input, output, writes: 0, split: nil)
+    { type: 'message', input_tokens: input, cache_read_input_tokens: 0,
+      cache_creation_input_tokens: writes, output_tokens: output, cache_creation: split }.compact
+  end
+
+  def advisor = iteration(823, 1612).merge(type: 'advisor_message', model: 'claude-opus-5-5')
+
+  def advised(*iterations, **usage)
+    reply = priced_reply('m1', 100)
+    reply[:message][:usage].merge!(iterations: iterations, **usage)
+    reply
+  end
+
+  def documented
+    advised(iteration(40, 8), advisor, iteration(60, 12), cache_creation_input_tokens: 0, cache_creation: SPLIT_ZERO)
+  end
+
+  def served(*replies)
+    Dir.mktmpdir do |directory|
+      report('--host', 'claude-code', '--file', transcript(directory, 'session.jsonl', [prompt('new'), *replies]))
+    end
+  end
+
+  def test_an_advisor_iteration_is_its_own_response_priced_at_its_own_model
+    output = served(documented)
+    assert_metric output, 'Routed model', 'claude-opus-5', 'claude-opus-5-5'
+    assert_metric output, 'Input', 100, 823
+    assert_metric output, 'Output', 20, 1612
+    assert_metric output, 'Effort', 'high', 'UNKNOWN'
+    assert_metric output, 'USD estimate', '$0.001020', '$0.035532'
+    assert_includes output, '2 responses'
+    refute_includes output, 'Unreadable or unidentifiable records'
+  end
+
+  # The top-level TTL split records only the first executor iteration, so it never matches the total.
+  def test_the_cache_write_split_is_rebuilt_from_every_executor_iteration
+    first = { ephemeral_5m_input_tokens: 1, ephemeral_1h_input_tokens: 2 }
+    second = { ephemeral_5m_input_tokens: 2, ephemeral_1h_input_tokens: 2 }
+    output = served(advised(iteration(40, 8, writes: 3, split: first), advisor,
+                            iteration(60, 12, writes: 4, split: second), cache_creation: first))
+    assert_metric output, 'Cache writes', 7, 0
+    assert_metric output, 'USD estimate', '$0.001079', '$0.035532'
+    refute_includes output, 'Inconsistent token subsets'
+  end
+
+  # Without per-iteration splits the recorded one still prices a response it accounts for.
+  def test_iterations_without_a_split_keep_the_recorded_split
+    output = served(advised(iteration(40, 8, writes: 7), advisor))
+    assert_metric output, 'USD estimate', '$0.001079', '$0.035532'
+    output = served(advised(iteration(40, 8, writes: 3), advisor, iteration(60, 12, writes: 4)))
+    assert_metric output, 'USD estimate', '$0.001079', '$0.035532'
+    refute_includes output, 'Cache-write TTL split UNKNOWN'
+  end
+
+  def test_an_advised_response_without_an_identity_adds_no_advisor_response
+    unidentified = documented
+    unidentified[:message].delete(:id)
+    output = served(priced_reply('m0', 100), unidentified)
+    assert_metric output, 'Routed model', 'claude-opus-5'
+    assert_includes output, '1 responses'
+    assert_includes output, 'Unreadable or unidentifiable records'
+  end
+
+  # Fast mode is requested for the executor; whether it reaches the advisor is not recorded.
+  def test_a_fast_request_leaves_the_advisor_rate_unknown
+    fast = documented
+    fast[:message][:usage][:speed] = 'fast'
+    output = served(fast)
+    assert_metric output, 'USD estimate', '$0.002040', 'UNKNOWN'
+    assert_includes output, 'Billing speed UNKNOWN'
+  end
+
+  def test_streamed_copies_of_an_advised_response_count_once
+    output = served(documented, documented)
+    assert_metric output, 'Input', 100, 823
+    assert_includes output, '2 responses'
+  end
+
+  def test_unreadable_iterations_add_no_responses
+    unreadable = advised
+    unreadable[:message][:usage][:iterations] = 'unreadable'
+    output = served(unreadable)
+    assert_metric output, 'USD estimate', '$0.001079'
+    assert_includes output, '1 responses'
+    output = served(advised(1, advisor))
+    assert_metric output, 'USD estimate', '$0.001079', '$0.035532'
+    assert_includes output, '2 responses'
   end
 end

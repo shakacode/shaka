@@ -11,7 +11,7 @@ class SeamCheckModeTest < Minitest::Test
   COMMAND = SeamCheckHelpers::COMMAND
 
   def test_help_documents_local_mode
-    output, error, status = Open3.capture3(COMMAND, 'seam', 'check', '--help')
+    output, error, status = Open3.capture3(*COMMAND, 'seam', 'check', '--help')
 
     assert_predicate status, :success?, error
     assert_includes output, '--local'
@@ -90,7 +90,7 @@ class SeamCheckModeTest < Minitest::Test
 
   def test_local_does_not_apply_to_init
     Dir.mktmpdir('shaka-seam-init') do |root|
-      _output, error, status = Open3.capture3(COMMAND, 'seam', 'init', '--root', root, '--local')
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'init', '--root', root, '--local')
 
       refute_predicate status, :success?
       assert_includes error, '--local does not apply to init'
@@ -117,10 +117,10 @@ class SeamCheckModeTest < Minitest::Test
   end
 end
 
-class SeamCheckWritingStyleLayoutTest < Minitest::Test
+class SeamCheckWritingStyleReportingTest < Minitest::Test
   include SeamCheckHelpers
 
-  def test_trusted_style_with_new_configuration_layout
+  def test_trusted_style_and_repository_validation_command
     with_style_repository do |root|
       payload, error, status = capture_check(root, '--ref', 'HEAD')
 
@@ -130,7 +130,7 @@ class SeamCheckWritingStyleLayoutTest < Minitest::Test
     end
   end
 
-  def test_local_style_with_new_configuration_layout
+  def test_local_check_does_not_report_the_candidate_style
     with_style_repository do |root|
       payload, error, status = capture_check(root, '--local')
 
@@ -144,19 +144,12 @@ class SeamCheckWritingStyleLayoutTest < Minitest::Test
 
   def with_style_repository
     with_repository do |root|
-      move_configuration(root)
       path = File.join(root, '.agents/writing-style.md')
       File.write(path, "Trusted style.\n")
       commit_repository(root)
       File.write(path, "Candidate style.\n")
       yield root
     end
-  end
-
-  def move_configuration(root)
-    FileUtils.mkdir_p(File.join(root, '.agents/shaka'))
-    FileUtils.mv(File.join(root, '.agents/agent-workflow.yml'), File.join(root, '.agents/shaka/config.yml'))
-    FileUtils.mv(File.join(root, '.agents/bin'), File.join(root, '.agents/shaka/bin'))
   end
 end
 

@@ -8,34 +8,46 @@ require_relative 'publication'
 require_relative 'feature_guard'
 require_relative 'managed_region'
 require_relative 'merge_warning_region'
+require_relative 'rendered_prose'
+require_relative 'deferred_rendering'
+require_relative '../github/description_publishing'
 
 module Shaka
   # Publishes rendered Markdown, checking GitHub's own rendering before anything is written
-  # and confirming the stored bytes afterwards.
+  # and confirming the stored body afterwards.
   module Publishing
-    ESCAPE = /\\[nrt]/
+    include DescriptionPublishing
+    include DeferredRendering
+
+    VERBATIM = 'Quoted text.'
     REPLY_PAGES = 20
-    SEPARATOR = /\A\s*\|[\s|:-]*-{3}[\s|:-]*\|\s*\z/
 
-    # A block builds the body from the pull request it replaces, using this same read.
-    def description(body: nil)
-      current = pull
-      existing = current['body'].to_s
-      merged = check_length(merge(existing, publishable(block_given? ? yield(current) : body)))
-      verify_rendering(merged)
-      check_unchanged(existing, current)
-      confirmed(api(pull_path, method: 'PATCH', fields: { body: merged }), merged)
-    end
+    # GitHub stores the literal text backslash-u-0000 as backslash-caret-at (seen on PR #1115),
+    # so a body quoting that escape reads back changed. Only that rewrite is applied.
+    def self.as_stored(text) = text.gsub('\\u0000', '\\^@')
 
-    def reply(body:, key:, comment: nil, trust_config: nil,
-              machine_path: PublicComments::TrustConfig::MACHINE_PATH)
+    # `verbatim` names quoted text the rendering check leaves to the caller; see verify_rendering.
+    # `stored_check` opts in to checking the stored comment when GitHub refuses its renderer; it
+    # receives the stored rendering and raises to take the write back. See DeferredRendering.
+    def reply(body:, key:, comment: nil, trust_config: nil, verbatim: [], # rubocop:disable Metrics/ParameterLists
+              machine_path: PublicComments::TrustConfig::MACHINE_PATH, stored_check: nil)
       mark = reply_mark(key)
       content = "#{mark}\n#{publishable(body)}"
       target = positive_integer(comment) if comment
       pull
       existing = prepared_reply(target, mark, trust_config, machine_path)
-      verify_rendering(content)
-      confirmed(write_reply(existing, content, target), content)
+      html = rendering_before_write(content, verbatim, stored_check)
+      written = write_reply(existing, content, target, headers: html ? [] : [FULL])
+      return confirmed(written, content) if html
+
+      checked_after_write(existing, written, target, Pending.new(content, stored_check))
+    end
+
+    # gh uploads each "PATH#ALT TEXT" attachment, rewriting a body reference to the file;
+    # the REST API alone cannot upload images.
+    def post_comment(body, attachments: [])
+      argv = %W[gh pr comment #{@number} --repo #{@repository} --body-file -]
+      capture(argv + attachments.flat_map { |attachment| ['--attach', attachment] }, input: publishable(body))
     end
 
     def prepared_reply(target, mark, trust_config, machine_path)
@@ -45,29 +57,32 @@ module Shaka
       listed.find { |reply| ours?(reply, mark, account) && (!target || reply['in_reply_to_id'] == target) }
     end
 
-    # A body GitHub will not render correctly must never reach the pull request.
-    def verify_rendering(body)
+    # A body GitHub will not render correctly must never reach the pull request. Each `verbatim`
+    # text, such as a reviewer report, is published as written, so only the text around it gets
+    # the escape and table checks; the caller checks how the whole rendering keeps its structure.
+    # Each text stands in for its first occurrence only, so a copy in surrounding text stays checked.
+    def verify_rendering(body, verbatim: [])
       html = markdown(body)
-      if bare_html(html).match?(ESCAPE)
-        raise Error, 'Rendered output contains a literal escape sequence; supply real line breaks.'
-      end
-
-      expected = PublicationText.prose(body).lines.count { |line| line.match?(SEPARATOR) }
-      rendered = html.scan('<table').size
-      return html if rendered >= expected
-
-      raise Error, "GitHub rendered #{rendered} of #{expected} table(s); check the separator column count."
+      checked = quoted_out(body, verbatim)
+      RenderedProse.check!(checked, checked == body ? html : markdown(checked))
+      html
     end
 
     def markdown(text)
       capture(['gh', 'api', 'markdown', '--method', 'POST', '--input', '-'],
               input: JSON.generate({ mode: 'gfm', text: text }))
+    rescue Error => e
+      raise unless e.http_status == 403
+
+      raise Refused, 'GitHub refused its Markdown renderer (POST /markdown), so the rendering cannot be ' \
+                     'checked before writing.'
     end
 
     private
 
-    # Escapes GitHub preserved inside a code element were written on purpose.
-    def bare_html(html) = html.gsub(%r{<pre\b.*?</pre>}m, '').gsub(%r{<code\b.*?</code>}m, '')
+    def quoted_out(body, verbatim)
+      verbatim.reject(&:empty?).reduce(body) { |text, quoted| text.sub(quoted) { VERBATIM } }
+    end
 
     # Only a comment this account wrote, whose body opens with the marker, is ours to replace.
     def ours?(comment, mark, account)
@@ -78,6 +93,7 @@ module Shaka
 
     # Only the marked region is ours; anything a person or another bot added stays.
     def merge(existing, body)
+      existing = Publishing.without_archive_guard(existing)
       managed = "#{OPEN_MARK}\n#{body}#{CLOSE_MARK}"
       return managed if existing.strip.empty?
 
@@ -105,7 +121,7 @@ module Shaka
       raise Error, 'The description has an ambiguous or malformed managed region; repair it before publishing.'
     end
 
-    def write_reply(existing, content, target)
+    def write_reply(existing, content, target, headers: [])
       return existing if existing && existing['body'] == content
 
       path = if existing
@@ -115,7 +131,7 @@ module Shaka
              else
                "repos/#{@repository}/issues/#{@number}/comments"
              end
-      api(path, method: existing ? 'PATCH' : 'POST', fields: { body: content })
+      api(path, method: existing ? 'PATCH' : 'POST', fields: { body: content }, headers:)
     end
 
     # gh has no --slurp, and --paginate concatenates pages into invalid JSON,
@@ -146,7 +162,7 @@ module Shaka
 
     def confirmed(published, expected)
       raise Error, 'GitHub API response must be an object.' unless published.is_a?(Hash)
-      return published if published['body'] == expected
+      return published if [expected, Publishing.as_stored(expected)].include?(published['body'])
 
       raise Error, 'The stored body does not match what was submitted; inspect the pull request before retrying.'
     end

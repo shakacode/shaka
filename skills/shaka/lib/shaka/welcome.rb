@@ -4,19 +4,22 @@ module Shaka
   # First-run help needs neither a repository nor a GitHub connection.
   module Welcome
     TEXT = <<~TEXT
-      Give your coding agent a task. Get a tested, reviewed PR.
+      Give your coding agent a task. Review the intent and the evidence, not every line.
 
       In Codex, use $shaka; in Claude Code, Cursor, or OpenCode, use /shaka.
       In Pi, load the installed Shaka skill and give it the same request.
 
       Start small:
-        $shaka Fix search when the query contains an apostrophe. Go.
+        $shaka Fix search when the query contains an apostrophe
       Set up a project:
-        $shaka Configure this repository for Shaka. Keep merge policy ask.
+        $shaka Configure this repository for Shaka. Keep merge policy ask
       Resume a PR:
         $shaka https://github.com/OWNER/REPO/pull/123
       Check your setup:
         $shaka doctor
+
+      The agent waits for your reply when your model or effort is unknown or differs from its recommendation.
+      End a task with Go, naming no model or effort, to keep your settings and start right away.
 
       Terminal commands:
         shaka doctor             Check this machine and repository; get setup advice.

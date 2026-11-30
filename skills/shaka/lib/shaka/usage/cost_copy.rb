@@ -20,7 +20,7 @@ module Shaka
     end
 
     def rate_intro(columns)
-      sentences = [rate_card_intro(columns), anthropic_intro(columns)].compact
+      sentences = [rate_card_intro(columns), anthropic_intro(columns), google_intro(columns)].compact
       sentences.join(' ') unless sentences.empty?
     end
 
@@ -37,7 +37,8 @@ module Shaka
     end
 
     def openai_sentence
-      "Standard Codex credit and OpenAI API-equivalent rates, verified #{@rate_card.openai_verified}"
+      "Standard Codex credit and OpenAI API-equivalent rates, verified #{@rate_card.openai_verified}. " \
+        'API-equivalent estimates use 30-minute cache-write rates'
     end
 
     def cursor_sentence
@@ -49,12 +50,13 @@ module Shaka
 
       "Anthropic API list prices, verified #{@rate_card.anthropic_verified}. Uncached input, cache reads and " \
         'cache writes are separate charges, and a 1-hour cache write costs more than a 5-minute one. ' \
-        'Standard-speed responses are priced; fast mode is priced for Opus models with a published rate.'
+        'Standard-speed responses are priced; fast mode is priced for models with a published rate.'
     end
 
     def openai_priced?(priced) = priced.any? { |column| openai_rated?(column) }
     def cursor_priced?(priced) = priced.any? { |column| cursor_rated?(column) }
     def anthropic_priced?(priced) = priced.any? { |column| anthropic_rated?(column) }
+    def google_priced?(priced) = priced.any? { |column| google_rated?(column) }
 
     def native_intro(columns)
       sources = columns.flat_map { |column| column[:native_sources] || [] }

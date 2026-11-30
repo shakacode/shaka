@@ -4,11 +4,14 @@ require 'json'
 require 'optparse'
 require_relative 'private_setup'
 require_relative 'check_report'
+require_relative 'policy_options'
 
 module Shaka
   class Seam
     # Parses local-only setup and recovery commands independently of trusted policy.
     class PrivateCommand
+      include PolicyOptions
+
       OPERATIONS = %w[setup check inspect list restore].freeze
 
       def self.run(arguments)
@@ -22,19 +25,24 @@ module Shaka
 
       def run
         operation = @arguments.shift
-        raise OptionParser::InvalidArgument, operation unless OPERATIONS.include?(operation)
+        return 0.tap { puts option_parser(nil) } if %w[-h --help].include?(operation)
 
-        parser = option_parser(operation)
-        parser.parse!(@arguments)
-        raise OptionParser::InvalidArgument, @arguments.join(' ') unless @arguments.empty?
-
-        root = File.realpath(@options.fetch(:root, Dir.pwd))
-        output = execute(operation, root)
+        output = execute(operation, parse(operation))
         puts JSON.pretty_generate(output)
         0
       end
 
       private
+
+      # Returns the repository root the operation acts on.
+      def parse(operation)
+        raise OptionParser::InvalidArgument, operation unless OPERATIONS.include?(operation)
+
+        option_parser(operation).parse!(@arguments)
+        raise OptionParser::InvalidArgument, @arguments.join(' ') unless @arguments.empty?
+
+        File.realpath(@options.fetch(:root, Dir.pwd))
+      end
 
       def execute(operation, root)
         return setup(root) if operation == 'setup'
@@ -57,7 +65,8 @@ module Shaka
       def setup(root)
         raise Error, '--ref is required for private setup' unless @options[:ref]
 
-        PrivateSetup.new(root:, ref: @options[:ref], options: @options).setup
+        setup = PrivateSetup.new(root:, ref: @options[:ref], options: @options.except(:plan))
+        @options[:plan] ? setup.plan : setup.setup
       end
 
       def option_parser(operation)
@@ -78,6 +87,11 @@ module Shaka
 
       def add_setup_options(flags)
         flags.on('--ref SHA') { |value| @options[:ref] = value }
+        flags.on('--from ID') { |value| @options[:from] = value }
+        flags.on('--plan', 'Print the configuration setup would write; write nothing') { @options[:plan] = true }
+        flags.on('--no-personal-file', 'Skip the personal settings file for this run') do
+          @options[:no_personal_file] = true
+        end
         add_command_options(flags)
         add_review_options(flags)
         flags.on('--base-branch BRANCH') { |value| @options[:base_branch] = value }
@@ -94,6 +108,7 @@ module Shaka
           @options[:review_policy] = value
         end
         flags.on('--ci-review-job NAME') { |value| (@options[:ci_review_jobs] ||= []) << value }
+        add_local_review_agent_flag(flags)
       end
     end
   end

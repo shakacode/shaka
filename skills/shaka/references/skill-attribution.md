@@ -7,7 +7,9 @@ and unused requests do not establish applied use.
 
 Retain the complete list on resume and supply it as description `skills_used` on
 publication. The optional JSON key keeps older callers compatible; missing records
-leave coverage unknown. Use the resolved name, public source and available revision
+leave coverage unknown. Keep Shaka's own entries, named `shaka` with source
+`ShakaCode/shaka`; the table omits them, and a Shaka-only record then reports no
+other skills. Use the resolved name, public source and available revision
 (otherwise `UNKNOWN`), phase, and one-line contribution:
 
 ```json
@@ -21,6 +23,12 @@ leave coverage unknown. Use the resolved name, public source and available revis
   "corroboration": null
 }
 ```
+
+When the skill came from a pack, a set of skills published together, add `pack`: the
+repository and folder where the original pack is published, such as
+`cursor/plugins/pstack`. Name the original even when you installed a fork or a renamed
+copy; `source` still says where your copy came from. Omit `pack` when you cannot tell,
+the pack is private, or Shaka refuses its form.
 
 Select `agent-reported` with null `corroboration`, or `corroborated` when a native
 event or recorded tool call confirms invocation/loading; name that record in

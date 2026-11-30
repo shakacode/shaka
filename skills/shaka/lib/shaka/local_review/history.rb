@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'optparse'
+require_relative '../call_log'
 require_relative '../publication/comment_history'
 require_relative '../publication/evidence_history'
 require_relative '../merge_review_evidence'
@@ -11,7 +12,10 @@ module Shaka
   # A different reviewed commit is history, not proof that any concern was resolved.
   class LocalReviewHistory < CommentHistory
     MARKER = 'Earlier review — findings are not automatically resolved. Latest local review:'
-    KEY = /\A<!-- shaka:reply:(?:local-adversarial-review|local-review-[0-9a-f]{40}) -->\n/
+    KEYS = '(?:local-adversarial-review|local-review-[0-9a-f]{40}|' \
+           'local-review-loop-[0-9a-f]{12}-[0-9a-f]{12}(?:-\\d+)?)'
+    KEY = /\A<!-- shaka:reply:#{KEYS} -->\n/
+    PER_COMMIT = /\A<!-- shaka:reply:local-review-[0-9a-f]{40} -->\n/
     SUMMARY = 'Earlier local review'
     ATTESTATION = MergeReviewEvidence::ATTESTATION
 
@@ -25,13 +29,14 @@ module Shaka
       options = parse_options(arguments)
       return 0 unless options
 
+      CallLog.tag(head: options[:head])
       github ||= GitHub.new(*arguments)
       publish_result(collapse_selected(github, options))
     end
 
     def self.collapse_selected(github, options)
       if options[:superseded].any?
-        EvidenceHistory.new(github).collapse(options[:superseded], current: options[:current])
+        SelectedLocalReviewHistory.collapse(github, options[:superseded].uniq, options[:current])
       elsif options[:ids].any?
         BotReviewHistory.new(github).collapse(options[:ids], head: options[:head])
       else
@@ -92,10 +97,12 @@ module Shaka
 
     private
 
-    def latest_comment(comments)
+    def latest_comment(comments) = head_reports(comments).max_by { [per_commit?(it) ? 0 : 1, *order(it)] }
+
+    # Only a visible report of the pull request head can be current.
+    def head_reports(comments)
       head = @github.api("repos/#{@github.repository}/pulls/#{@github.number}").dig('head', 'sha')
       comments.select { |comment| attestation(comment['body'])[1] == head && active?(comment) }
-              .max_by { |comment| order(comment) }
     end
 
     # A restored head needs its previously archived report republished before it can be current.
@@ -113,6 +120,8 @@ module Shaka
       !active?(comment) || attestation(comment['body'])[1] != attestation(latest['body'])[1]
     end
 
+    def per_commit?(comment) = comment['body'].to_s.match?(PER_COMMIT)
+
     # Returning to a reviewed head can make its comment older than the existing pointer.
     def keep_pointer?(previous, latest) = previous == latest
 
@@ -125,5 +134,14 @@ module Shaka
     end
 
     def footer(content) = "\n#{attestation(content)[0].strip}\n"
+
+    # A review quotes its reviewer reports verbatim, so the archive checks its own wrapper and leaves
+    # the earlier review, kept unchanged beneath any old pointer, to the structural archive check.
+    def quoted(source)
+      content = parts(source).last
+      [(archived?(source) ? content.split("\n", 2).last.to_s : content).rstrip]
+    end
   end
 end
+
+require_relative 'selected_history'

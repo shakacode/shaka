@@ -1,129 +1,132 @@
 # Migrate repository configuration
 
-## Upgrade the configuration layout
+## Preview a project against a target release
 
-`seam init` writes the `.agents/shaka/` layout, and `seam migrate` still writes
-`.agents/agent-workflow.yml` beside `.agents/bin/`. Both layouts work; this upgrade
-moves the older one.
+To check a project against a target release without changing the active
+installation, prepare a separate detached tag checkout via
+[Install a published release](official-installation.md#install-a-published-release)
+(stop before `bin/install`), then run its helper with the criteria below.
 
-Ask your agent: “Upgrade this repository's Shaka configuration layout.” For a
-repository already using the current version-one contract at `.agents/agent-workflow.yml`,
-run the installed, trusted Shaka helper from outside the candidate checkout:
+### Project settings check criteria
 
-```bash
-shaka seam upgrade --root /path/to/repository
-```
+Invoke a separate checkout's helper as described under
+[Migrate an older contract](#migrate-an-older-contract) (for an active
+installation, use its installed `shaka` helper directly):
 
-The JSON preview lists moves, recognized script repairs, repository-local symlinks,
-tracked references, and blockers. It is read-only. Review the entire preview and
-resolve blockers before applying it. Copy the preview's `digest`; changed inputs
-require a new preview and digest:
-
-```bash
-shaka seam upgrade --root /path/to/repository --apply --digest PREVIEW_DIGEST
-```
-
-Apply checks the inputs again, moves the contract and allowlist into `.agents/shaka/`,
-and moves Shaka's standard commands into `.agents/shaka/bin/`. It leaves unrelated
-`.agents/bin/` tools and the `.agents/shaka.md` pointer in place. It preserves YAML
-values, script modes, and command arguments. Recognized root calculations use Git
-instead of a fixed number of parent directories. Ambiguous moved commands, tracked
-scripts with shebangs that refer to old paths, computed path prefixes, and directory-wide
-patterns block for explicit repair. Other unambiguous tracked text references to moved
-files, including CI and guide references, are rewritten. Historical changelog lines
-stay as written. Historical-sounding guide lines block for explicit repair, because
-a current instruction can appear later in the same line. Existing new-layout files,
-including ignored private files, are never overwritten.
-Old-path references inside the contract or repository allowlist block instead of
-being rewritten, so their settings and comments are never silently changed.
-Ignored or untracked tools at the old command location also block: they may
-depend on moved siblings or become visible to Git after moving. Back up such a tool outside the checkout,
-remove it, apply the upgrade, then restore it at the new path and update its ignore
-rule. Review Git status before staging. The helper never moves that private file.
-Tracked symlinks that resolve outside the checkout block because the target's
-behavior cannot be verified as part of this migration. Repair that dependency
-explicitly before applying.
-The repaired wrappers require Git, a worktree, and an `env` command that supports
-`-u` to clear Git environment variables at run time. If commands run from
-an archive or container image without Git metadata, or Git refuses the checkout because
-of ownership or repository safety settings, repair that deployment path explicitly
-before applying; the preview does not prove equivalence in another execution environment.
-
-If an interruption leaves `shaka-upgrade-journal.json` in the worktree's Git
-administrative directory, the next preview
-reports it and gives the recovery command:
-
-```bash
-shaka seam upgrade --root /path/to/repository --recover
-```
-
-If all files already match the completed upgrade, recovery removes the journal and
-reports `completed` without moving them back. Otherwise, recovery restores only
-files recorded by that operation. If one of those files has
-changed since the interruption, preserve the edit and repair it manually before
-retrying. A normal apply failure restores the affected files automatically. Stop
-other writers before applying or recovering: the upgrade changes several files,
-and its checks cannot protect an edit made by another process at the same instant.
-Then run
-`shaka seam check --root /path/to/repository --local`, the moved validation command,
-and harmless setup and test probes relevant to the repository. Compare behavior with
-the previous commands before committing. Until the migration PR merges, continue to
-load trusted policy from the old default-branch commit with `--ref SHA`; the candidate
-layout grants no policy or merge authority.
-
-This command differs from `seam migrate` below: `migrate` converts an older contract
-shape to the current version-one schema. `upgrade` moves an already valid version-one
-layout without changing its settings.
+- **Team settings:** `seam check --root PROJECT --ref DEFAULT_SHA` using the
+  verified current default-branch commit in a clean checkout with no selected
+  preview. Require `validation.mode: trusted/ref` for that exact `DEFAULT_SHA`
+  with no `warnings` key unless the maintainer explicitly accepts it
+  (`preview/local` or working-tree `shaka doctor --brief` does not satisfy
+  cutover or recovery).
+- **Individual settings:** `seam private check --root PROJECT --ref DEFAULT_SHA`
+  in the local working copy holding those settings. Require
+  `validation.mode: private/local` with no unaccepted `warnings` key.
 
 ## Migrate an older contract
 
-Use `shaka seam migrate --root ROOT --from-ref OLD_DEFAULT_SHA` to preview a
-migration. Inspect every retained, moved, retired, and blocking field before
-adding `--apply`. It does not infer missing commands, review policy, or merge
-authority. See the [migration checklist](https://github.com/shakacode/shaka/blob/main/internal/fleet.md#migration-checklist).
+For an ordinary settings migration with an already suitable installed Shaka, use
+that trusted installed helper and skip the separate checkout and installation
+switch below. For a release cutover, prepare a separate detached tag checkout
+via [Install a published release](official-installation.md#install-a-published-release)
+(stop before `bin/install`) while the previous installation stays active. Use
+the absolute path to that checkout's `skills/shaka/scripts/shaka` with
+`SHAKA_RUBY` set to the absolute path to Ruby 3.4 or later (on native Windows,
+invoke `RUBY --disable-gems --disable-rubyopt …\skills\shaka\scripts\shaka.rb`).
+
+In this section, "the helper" is the target helper for a release cutover and
+otherwise the trusted installed helper. Run the helper's `seam migrate --root ROOT
+--from-ref OLD_DEFAULT_SHA` to preview the migration of `.agents/shaka/config.yml` at
+that commit. If that
+file is absent, follow the converter steps in the changelog's breaking-changes entry.
+Inspect every retained, moved, retired, and blocking field before
+adding `--apply`. Settings the current contract accepts carry over unchanged, but
+`--apply` rewrites the YAML, so restore any comments before committing. An existing
+`.agents/shaka.md` stays as it is. It does not infer missing commands, review policy,
+or merge authority. See the [migration checklist](https://github.com/shakacode/shaka/blob/main/internal/fleet.md#migration-checklist).
 
 Older keys are deliberately rejected during this pilot:
 
-| Old field or flag | Replacement |
+| Old field | Replacement |
 | --- | --- |
 | `review.ci_review_agents`, `review.check`, `review.github_action_check` | `review.ci_review_jobs` |
 | `review.reviewers`, `review.local_reviewers` | `review.local_review_agents` |
-| `--ci-review-agent`, `--review-check`, `--github-action-check` | `--ci-review-job` |
 | `review.pace` | `review.ci_review_wait`; `swift` becomes `one`, `thorough` becomes `all` |
-| `--pace swift` / `--pace thorough` | `--ci-review-wait one` / `--ci-review-wait all` |
-| `recovery.workspace_path`, `recovery.publish_locations` | `wip.include_checkout_path`; migration preserves the boolean value |
+| `recovery.workspace_path`, `recovery.publish_locations`, `wip.include_locations` | `wip.include_checkout_path`; migration preserves the boolean value |
 | `plan` | Point to the requirements document from `AGENTS.md` |
-| YAML `commands` mapping | Fixed `.agents/bin/` scripts |
+| YAML `commands` mapping | Fixed `.agents/shaka/bin/` scripts |
 | `protection`, `trusted_actions`, `merge.method`, `merge.release` | Live GitHub settings, workflow files, or the repository's actual security tooling |
-
-`wip.include_locations` still loads as `wip.include_checkout_path` with the same
-boolean; the session link is no longer hidden.
+| `merge.auto_max_review_floor` | `merge.auto_merge_max_risk` (default `low`); move the paths its floors held into `high_risk_areas` or `medium_risk_areas`, then remove the old key |
+| `pr_description.human_review_floors` | `high_risk_areas` for paths that must reach a person, or `medium_risk_areas` for paths that raise the risk to medium; remove the old key |
 
 For the old command-path mapping, migrate in this order:
 
 1. With the previous Shaka still installed, prepare the mapping-free YAML and fixed
    scripts. Preserve adapters at old paths. Where old and new roles conflict,
    make both run the stricter checks until the new contract is trusted.
-2. Validate the candidate with the previous installation and old trusted SHA.
-   Separately validate it with the target Shaka using `--local`. Both must pass
-   before the migration PR merges through normal gates.
-3. Upgrade Shaka, load the new default-branch SHA with `--ref`, then remove obsolete
-   adapters in a follow-up PR. Optional names use hyphens: `validate-local` and
-   `trigger-hosted-ci`.
+2. In the fresh checkout used for the target checks below, verify the retained
+   adapters and validate using the previous installation's helper and old trusted SHA.
+   Both validations must pass before the migration PR merges through normal gates.
+3. After the merged default-branch SHA verifies with the helper as
+   `trusted/ref`, and after affected users no longer need the old paths (and any
+   installation switch finishes), remove obsolete adapters in a follow-up PR.
+   The optional paths are `validate-local` and `trigger-hosted-ci`.
 
-A newly renamed key can also make an older installation reject trusted policy.
-Coordinate the contract change with the installation upgrade, including tasks
-already running when the change merges.
+Before merging any shared settings migration, run `seam check --root ROOT --ref PR_SHA`
+with the helper in a fresh checkout of the exact PR commit.
+It applies the commit rules the post-merge check uses, including fixed wrapper
+modes, symlink targets, and files the settings name. Treat the result as a
+diagnostic only: `PR_SHA` is a candidate. Disregard the report's `trusted/ref` mode
+and `grants_policy: true`; policy still comes only from the verified default-branch
+SHA. Resolve or get explicit maintainer acceptance for any reported `warnings`
+key before merging. The helper does not check retained adapters; check each with
+`git ls-tree PR_SHA -- PATH` and require mode `100755` on the file, or on the
+tracked executable a relative in-repository symlink resolves to.
+Review moved wrappers and run the affected local checks. Run a
+`trigger-hosted-ci` wrapper only as part of an authorized CI run.
 
-`version` remains `1` for pilot changes that reject old keys loudly. It becomes
-`2` when an otherwise valid key changes meaning or default, or when repositories
-outside the pilot depend on the contract. Unknown keys never silently take a
-new meaning.
+### Coordinate incompatible settings changes
 
+Ask the maintainer which installations still run this repository. Whenever any
+would reject the merged contract (renamed keys, dropped command-path mappings,
+or other validation failures) or compatibility is unknown, finish affected tasks
+and hold new ones before merging, and include both `steps_besides_merging` rows
+below once per settings PR (agent guidance; Ruby does not enforce the hold):
 
-Finish by checking the new installation against the merged default-branch commit.
-Report the installed revision, configuration changes, and any active tasks still
-using the previous installation.
+- **Hold row (`before merge`):**
+  - **Step:** Finish running affected tasks and hold new ones until the settings
+    PR merges and affected installations are ready.
+  - **Who:** Maintainer coordinating the settings PR.
+  - **Where:** Affected machines (or all machines when compatibility is unknown).
+  - **Verify:** Maintainer confirms affected tasks finished and new tasks are held.
+- **Recovery row (`after merge`, whenever an update or hold applies):**
+  - **Step:** Update Shaka where needed (installations known to accept the
+    merged contract need no reinstall; branch installs: `shaka install --update`;
+    official release switches: [keep a tested release](https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md#keep-a-tested-release);
+    forks: update from the fork without switching origins unless chosen).
+  - **Who:** Everyone running Shaka on this repository.
+  - **Where:** Each machine with an installation.
+  - **Verify:** The active (or updated) helper passes
+    [Project settings check criteria](#project-settings-check-criteria) for
+    `NEW_DEFAULT_SHA`.
+
+Merge only after the target settings, tracked wrappers, affected local checks,
+and any hold above complete. After merge, during a release cutover, confirm the
+target helper passes
+[Project settings check criteria](#project-settings-check-criteria) for
+`NEW_DEFAULT_SHA` before switching installations (removing any temporary preview
+checkout afterward). After merge (and after any installation update or switch),
+always confirm the active helper passes
+[Project settings check criteria](#project-settings-check-criteria) for
+`NEW_DEFAULT_SHA`, completing any `after merge` recovery row before resuming
+held work.
+
+Keep `version: 1` for configurations supported by Shaka 1.x. Apply the
+[published compatibility policy](https://github.com/shakacode/shaka/blob/main/docs/migration.md#what-stays-compatible-in-1x)
+when planning a change to the contract.
+
+Finish by reporting the installed revision, configuration changes, and any
+active tasks still using a previous installation.
 
 The old `swift` setting skipped CI review after a different-provider local review.
 Migration uses `one` to preserve its CI backstop; choose `none` explicitly if you

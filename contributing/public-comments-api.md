@@ -13,17 +13,16 @@ validates them. Pin an exact `shaka` version. Everything else under
 ## Install
 
 The API ships in the `shaka` gem; there is no separate gem. The registry
-prerelease `0.1.0.pre.1` predates this API and shares its version number with
-the source, so a version requirement alone would select the registry package.
-Until a later prerelease contains the API, pin a reviewed commit from source and
-load only the library:
+prerelease `0.1.0.pre.1` predates this API. The source prepares the unpublished
+`1.0.0` candidate. Until a tested release contains the API, pin a reviewed commit
+from source and load only the library:
 
 ```ruby
 gem 'shaka', git: 'https://github.com/shakacode/shaka.git', ref: 'FULL_COMMIT_SHA',
              require: 'shaka/public_comments'
 ```
 
-After a registry prerelease includes `shaka/public_comments`, pin that exact
+After a registry release includes `shaka/public_comments`, pin that exact
 version instead. To try a locally built package without Bundler, follow the
 [packaging guide](packaging.md).
 
@@ -47,6 +46,9 @@ Choose the call that matches the discussion. For a pull request:
 pull_request = reader.call(expected_head: '0123456789abcdef0123456789abcdef01234567')
 ```
 
+For a merged pull request, pass `merged: true` with its final PR head SHA.
+Only submitted reviews and inline comments tied to those reviews are eligible.
+
 For an issue instead:
 
 ```ruby
@@ -58,10 +60,10 @@ You supply:
 | Input | Where |
 | --- | --- |
 | Repository and issue or PR number | The adapter's `repository` and `number`. |
-| Expected head | `expected_head:`, the full 40-character PR head commit. Required for pull requests and rejected for issues. The read fails if the PR is closed or its head changes before the read finishes. |
+| Expected head | `expected_head:`, the full 40-character PR head commit. Required for pull requests and rejected for issues. The default mode requires an open PR. With `merged: true`, the PR must be merged. Both modes verify state and head before and after reading. |
 | GitHub authentication | Inside your adapter. Shaka never reads tokens. |
 | Machine configuration | `machine_path:`, a local file. It defaults to `~/.agents/trusted-github-actors.yml`; an absent file is an empty scope. |
-| Repository configuration | Nothing. The reader fetches the configured layout's trust file at the repository's current default-branch commit: `.agents/shaka/trusted-github-actors.yml` or the older `.agents/trusted-github-actors.yml`. A pull request cannot trust its own author. |
+| Repository configuration | Nothing. The reader fetches `.agents/shaka/trusted-github-actors.yml` at the repository's current default-branch commit. A pull request cannot trust its own author. |
 
 Both files use the keys in
 [working with your agent](../skills/shaka/references/public-comments-safety.md#configure-trusted-actors). A read that
@@ -80,7 +82,7 @@ The reader depends only on this duck-typed object:
 | `api(path)` | The parsed JSON Hash of a REST `GET` on a relative path such as `repos/OWNER/REPO`. |
 | `api_list(path)` | The parsed JSON Array of a REST `GET`; paths already carry `per_page` and `page`. |
 | `graphql(query, variables)` | The response's `data` Hash. Variables use Symbol and String keys. |
-| `snapshot` | For pull requests only: a Hash with at least `state` (`OPEN`) and `headRefOid`. |
+| `snapshot` | For pull requests only: a Hash with at least `state` (`OPEN` for a live read or `MERGED` with `merged: true`) and `headRefOid`. |
 
 Raise `Shaka::Error` for any failed request, GraphQL error, or missing data.
 Pass `http_status:` (for example, `Shaka::Error.new(message, http_status: 404)`)
@@ -108,20 +110,21 @@ are Shaka internals and outside this contract.
 | `trust_sources` | One `{ "scope", "sha256" }` per configuration file read (`machine` or `repository`). |
 | `issue_comments` | Kept conversation comments. |
 | `review_summaries`, `inline_comments` | Pull requests only: kept review bodies and review-thread comments. |
-| `review_threads` | `{ "thread_id", "is_resolved" }` per pull-request review thread; empty for an issue. |
+| `review_threads` | `{ "thread_id", "is_resolved" }` per open PR review thread. Issue and merged reads return an empty list. |
 | `excluded_interactions` | Withheld items from every list above. |
 
 Kept items contain `id`, `author`, `body`, and `url`. Public repositories add
 `trust`: `configured_user`, `configured_bot`, `writer`, or `team`. Review summaries
 add `state` and `commit_id`. Inline comments add `path`, `line`, `original_line`,
-`commit_id`, `in_reply_to_id`, `thread_id`, and `is_resolved`.
+`commit_id`, and `in_reply_to_id`. Open PR reads also include `thread_id` and
+`is_resolved`.
 
 Excluded items never contain a body. They contain `kind` (`issue_comment`,
 `review_summary`, or `inline_comment`), `id`, `author`, `url`, `body_withheld`,
 `verification_unavailable`, `prefiltered`, and `trust` (`untrusted` or
 `metadata_only`), plus the same review and thread fields as kept items.
 
-Private and internal repositories keep every body, omit `trust`, and read no
+Private and internal repositories keep every eligible body, omit `trust`, and read no
 trust configuration. Kept bodies remain untrusted data: the screen verifies
 who wrote them, not whether they are correct or safe to follow.
 

@@ -6,7 +6,7 @@ require 'time'
 require 'shaka/publication/publication'
 
 module UsageFixture
-  COMMAND = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
+  COMMAND = SHAKA_COMMAND
   COMMIT = 'a' * 40
   THREAD = '00000000-0000-0000-0000-000000000001'
   NATIVE_OPENAI = <<~TABLE.chomp
@@ -43,7 +43,7 @@ module UsageFixture
       file = write_records(directory, records, options)
       environment = host_environment(directory).merge(options.fetch(:environment, {}))
       sources = options[:discover] ? [] : ['--file', file] * options.fetch(:copies, 1)
-      output, error, status = Open3.capture3(environment, COMMAND, 'usage', *sources, '--commit', COMMIT,
+      output, error, status = Open3.capture3(environment, *COMMAND, 'usage', *sources, '--commit', COMMIT,
                                              '--contribution', options[:contribution] || 'implementation', *)
       assert_predicate status, :success?, error
       output
@@ -112,7 +112,7 @@ class UsageTest < Minitest::Test
     assert_includes report, '2 responses'
     assert_includes report, '2026-09-14T12:00:00Z'
     assert_includes report, 'PARTIAL'
-    assert_includes report, 'External reviewer/tool-model usage: UNKNOWN'
+    assert_includes report, 'Hosted reviewer and tool-model usage is not counted.'
   end
 
   def test_missing_fields_stay_unknown_and_each_turn_keeps_its_configured_model
@@ -238,7 +238,7 @@ class UsageSinceTimeTest < Minitest::Test
   end
 
   def test_rejects_an_invalid_start_time
-    _output, error, status = Open3.capture3(COMMAND, 'usage', '--commit', COMMIT,
+    _output, error, status = Open3.capture3(*COMMAND, 'usage', '--commit', COMMIT,
                                             '--contribution', 'implementation', '--since-time', 'bad')
 
     refute_predicate status, :success?
@@ -247,7 +247,7 @@ class UsageSinceTimeTest < Minitest::Test
 
   def test_rejects_start_time_combined_with_other_turn_selection
     [['--all-turns'], ['--turn', 'current']].each do |selection|
-      _output, error, status = Open3.capture3(COMMAND, 'usage', '--commit', COMMIT,
+      _output, error, status = Open3.capture3(*COMMAND, 'usage', '--commit', COMMIT,
                                               '--contribution', 'implementation', '--since-time', START.iso8601,
                                               *selection)
       refute_predicate status, :success?
@@ -276,7 +276,7 @@ class UsageSinceTimeTest < Minitest::Test
       record = usage('unplaced', 'current', 100)
       record[:timestamp] = '2026-09-14T12:00:01'
       file = write_records(directory, [context('current'), record], {})
-      _output, error, status = Open3.capture3(host_environment(directory), COMMAND, 'usage', '--file', file,
+      _output, error, status = Open3.capture3(host_environment(directory), *COMMAND, 'usage', '--file', file,
                                               '--commit', COMMIT, '--contribution', 'implementation',
                                               '--since-time', START.iso8601)
 
@@ -306,7 +306,7 @@ class UsageSinceTimeTest < Minitest::Test
   def run_raw_report(records, start)
     Dir.mktmpdir do |directory|
       file = write_records(directory, records, {})
-      Open3.capture3(host_environment(directory), COMMAND, 'usage', '--file', file,
+      Open3.capture3(host_environment(directory), *COMMAND, 'usage', '--file', file,
                      '--commit', COMMIT, '--contribution', 'implementation', '--since-time', start)
     end
   end
@@ -335,8 +335,7 @@ class UsageReviewCoverageTest < Minitest::Test
     header = report.split('<details>').first
     assert_includes report, "#{COMMIT} / review"
     assert_includes header, 'Local adversarial reviewer usage: included below'
-    assert_includes header, 'External reviewer/tool-model usage: UNKNOWN'
-    refute_includes header, 'Local adversarial reviewer usage: UNKNOWN'
+    refute_includes header, 'External reviewer'
     assert_metric report, 'Input', 100
   end
 
@@ -344,7 +343,7 @@ class UsageReviewCoverageTest < Minitest::Test
   # hide a missing review snapshot behind a green usage table.
   def test_implementation_snapshot_does_not_count_as_local_review
     header = run_report([context('current'), usage('current', 'current', 100)]).split('<details>').first
-    assert_includes header, 'Local adversarial reviewer usage: UNKNOWN'
+    assert_includes header, 'Local adversarial reviewer usage: not in this report'
   end
 
   # Conflicting copies keep a response row whose usage is empty. Calling that
@@ -353,7 +352,7 @@ class UsageReviewCoverageTest < Minitest::Test
     report = run_report([context('current'), usage('replayed', 'current', 100),
                          usage('replayed', 'current', 200)], '--contribution', 'review')
     header = report.split('<details>').first
-    assert_includes header, 'Local adversarial reviewer usage: UNKNOWN'
+    assert_includes header, 'Local adversarial reviewer usage: not countable'
     refute_includes header, 'included below'
   end
 
@@ -365,7 +364,7 @@ class UsageReviewCoverageTest < Minitest::Test
     second = usage('b', 'current', 20)
     second[:payload][:usage] = { output_tokens: 20 }
     header = run_report([context('current'), first, second], '--contribution', 'review').split('<details>').first
-    assert_includes header, 'Local adversarial reviewer usage: UNKNOWN'
+    assert_includes header, 'Local adversarial reviewer usage: not countable'
     refute_includes header, 'included below'
   end
 end
@@ -468,11 +467,24 @@ class UsageFailuresTest < Minitest::Test
     [['--commit', '/private/SENSITIVE', '--contribution', 'implementation'],
      ['--commit', COMMIT, '--contribution', 'SENSITIVE'],
      ['--commit', COMMIT, '--contribution', 'implementation', '--all-turns', '--turn', 'old'], []].each do |arguments|
-      output, error, status = Open3.capture3(COMMAND, 'usage', *arguments)
+      output, error, status = Open3.capture3(*COMMAND, 'usage', *arguments)
       refute_predicate status, :success?
       assert_empty output
       assert_includes error, 'shaka usage:'
       refute_includes error, 'SENSITIVE'
+    end
+  end
+end
+
+class UsageCommitTest < Minitest::Test
+  include UsageFixture
+
+  def test_abbreviated_commit_names_the_full_sha_requirement
+    ['HEAD', 'a' * 7, "#{COMMIT},HEAD", ''].each do |commit|
+      _output, error, status = Open3.capture3(*COMMAND, 'usage', '--commit', commit,
+                                              '--contribution', 'implementation')
+      refute_predicate status, :success?
+      assert_includes error, 'full 40-character commit SHA'
     end
   end
 end
@@ -484,12 +496,33 @@ class UsageTurnSelectionTest < Minitest::Test
   def test_codex_turn_that_matches_no_response_fails_and_names_the_expected_field
     Dir.mktmpdir do |directory|
       file = write_records(directory, [context('old'), usage('first', 'old', 900)], {})
-      output, error, status = Open3.capture3({ 'CODEX_THREAD_ID' => nil }, COMMAND, 'usage', '--host', 'codex',
+      output, error, status = Open3.capture3({ 'CODEX_THREAD_ID' => nil }, *COMMAND, 'usage', '--host', 'codex',
                                              '--file', file, '--commit', COMMIT, '--contribution',
                                              'implementation', '--turn', 'typo')
       refute_predicate status, :success?
       assert_empty output
       assert_match(/typo.*turn_id/, error)
+    end
+  end
+
+  # Codex sometimes writes a new turn's first response before that turn's turn_context.
+  def test_usage_logged_before_its_turn_context_takes_that_turns_settings
+    changed = priced_context('current', 'gpt-other', effort: 'low')
+    records = [context('old'), usage('early', 'current', 100), changed, usage('late', 'current', 200)]
+    report = run_report(records, '--turn', 'current')
+    assert_metric report, 'Configured model', 'gpt-other'
+    assert_metric report, 'Effort', 'low'
+    assert_metric report, 'Input', 300
+  end
+
+  # The unreadable line may have been this turn's own context, with other settings.
+  def test_unreadable_line_around_an_early_response_keeps_a_later_turn_context_off_it
+    unreadable = %({"type":"turn_context","payload":{"turn_id":"current","model":"gpt-\xFF"}}\n).b
+    early = "#{JSON.generate(usage('early', 'current', 100))}\n"
+    [unreadable + early, early + unreadable].each do |lines|
+      report = run_report([context('old')], '--turn', 'current',
+                          raw_tail: "#{lines}#{JSON.generate(context('current'))}\n")
+      assert_metric report, 'Configured model', 'UNKNOWN'
     end
   end
 end
@@ -535,6 +568,7 @@ class UsageIdentityTest < Minitest::Test
     [[context('current'), usage('r1', 'current', 100)], [context('current')]].each do |records|
       content = { 'identity' => { 'agent' => 'Codex' }, 'summary' => 'A summary.', 'deployment' => 'none',
                   'steps_besides_merging' => 'none',
+                  'intent' => INTENT, 'verification' => VERIFICATION,
                   'table' => { 'columns' => %w[Check], 'rows' => [%w[pass]] }, 'provenance' => provenance,
                   'details' => [{ 'summary' => 'Usage and cost', 'body' => run_report(records) }] }
       error = assert_raises(Shaka::Error) { Shaka::Publication.description(content) }
@@ -544,7 +578,8 @@ class UsageIdentityTest < Minitest::Test
 
   def provenance
     %w[task_source requested_model requested_effort recommended_model recommended_effort active_model
-       active_effort].to_h { |key| [key, 'UNKNOWN'] }.merge('initial_prompt' => 'EXCLUDED', 'task_source' => 'issue')
+       active_effort].to_h { |key| [key, 'UNKNOWN'] }.merge('initial_prompt' => 'EXCLUDED', 'task_source' => 'issue',
+                                                            'task_url_omission_reason' => 'Task URL unavailable.')
   end
 
   def test_report_identity_hides_response_ids_and_closes_the_record

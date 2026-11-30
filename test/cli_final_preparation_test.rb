@@ -8,7 +8,7 @@ module FinalPreparationFixture
   include RepositoryConfigTestHelpers
 
   HEAD = 'a' * 40
-  COMMAND = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
+  COMMAND = SHAKA_COMMAND
   FAKE_GH = <<~'RUBY'
     #!/usr/bin/env ruby
     require 'json'
@@ -39,7 +39,7 @@ module FinalPreparationFixture
   private
 
   def with_fixture(enabled: true)
-    with_repository('review' => review_policy('post_implementation' => { 'enabled' => enabled })) do |root|
+    with_repository('review' => review_policy, 'checkpoint' => { 'enabled' => enabled }) do |root|
       commit_root(root)
       ref = Open3.capture2('git', '-C', root, 'rev-parse', 'HEAD').first.strip
       Dir.mktmpdir do |bin|
@@ -64,12 +64,12 @@ module FinalPreparationFixture
   end
 
   def change_candidate(root, enabled:)
-    File.write(File.join(root, '.agents/agent-workflow.yml'),
-               YAML.dump(seam('review' => review_policy('post_implementation' => { 'enabled' => enabled }))))
+    File.write(File.join(root, '.agents/shaka/config.yml'),
+               YAML.dump(seam('review' => review_policy, 'checkpoint' => { 'enabled' => enabled })))
   end
 
   def write_comments(bin, head)
-    comment = { 'id' => 1, 'user' => { 'login' => 'agent' },
+    comment = { 'id' => 1, 'created_at' => '2026-10-01T00:00:00Z', 'user' => { 'login' => 'agent' },
                 'body' => "<!-- shaka:reply:post-implementation-#{head[0, 7]}-abc12345 -->\nReport\n\n" \
                           "<!-- shaka:post-implementation #{head} ready -->" }
     File.write(File.join(bin, 'fixture'), JSON.generate('comments' => [comment]))
@@ -79,7 +79,7 @@ module FinalPreparationFixture
     flag = command == 'merge' ? '--squash-message' : '--content-file'
     env = { 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'FINAL_FIXTURE' => File.join(bin, 'fixture'),
             'FINAL_WRITTEN' => File.join(bin, 'written') }
-    Open3.capture3(env, COMMAND, command, 'owner/repo', '1', '--root', root, '--ref', ref, '--head', HEAD,
+    Open3.capture3(env, *COMMAND, command, 'owner/repo', '1', '--root', root, '--ref', ref, '--head', HEAD,
                    flag, File.join(bin, 'message'), '--base', 'main', '--walkthrough', '1')
   end
 end
@@ -107,6 +107,17 @@ class CliFinalPreparationTest < Minitest::Test
     end
   end
 
+  def test_message_publication_lists_pr_numbers_to_check
+    with_fixture do |root, ref, bin|
+      write_comments(bin, HEAD)
+      File.write(File.join(bin, 'message'), JSON.generate('title' => 'Fix', 'body' => 'Ends #1242.'))
+      output, error, status = run_command(root, ref, bin, 'squash-message')
+
+      assert_predicate status, :success?, error
+      assert_equal ['#1242'], JSON.parse(output).dig('squash_message_references', 'references')
+    end
+  end
+
   def test_stale_review_blocks_message_publication
     with_fixture do |root, ref, bin|
       write_comments(bin, 'b' * 40)
@@ -129,7 +140,7 @@ class CliFinalPreparationTest < Minitest::Test
   end
 
   def test_squash_message_requires_a_trusted_ref
-    _output, error, status = Open3.capture3(COMMAND, 'squash-message', 'owner/repo', '1', '--head', HEAD)
+    _output, error, status = Open3.capture3(*COMMAND, 'squash-message', 'owner/repo', '1', '--head', HEAD)
     refute_predicate status, :success?
     assert_includes error, 'squash-message requires --ref'
   end

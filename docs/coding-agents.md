@@ -1,35 +1,248 @@
 # Coding agents
 
-Your coding agent supplies the model, permissions, and tools. Install Shaka once
-and use it across your repositories.
+Your coding agent supplies the model, tools, and permissions. Shaka supplies the
+workflow that checks, reviews, and explains your pull request. Install it for
+each coding agent you use. Each project keeps its own settings.
 
-| Coding agent | Start a task | Notes |
+| Coding agent | Start a task | Where to use it |
 | --- | --- | --- |
-| Codex | `$shaka` | Desktop app or CLI; the optional RCT skill needs desktop task tools |
-| Claude Code | `/shaka` | Desktop app or CLI; Claude tower skills need desktop session tools |
+| Antigravity | `/shaka` | Desktop app, IDE, or `agy` CLI; see [Antigravity setup](#antigravity) |
+| Codex | `$shaka` | Desktop app or CLI |
+| Claude Code | `/shaka` | Desktop app or CLI; on the web, see [cloud sessions](cloud-sessions.md#claude-code-on-the-web) |
 | Cursor | `/shaka` | Start a new Agent chat after installation |
-| OpenCode | `/shaka` | Use the installed skill in a session; an optional launcher is also available |
-| Pi | Load the installed Shaka skill | Uses Pi's existing permissions; no separate Shaka launcher |
+| GitHub Copilot | `/shaka` | Copilot CLI or VS Code Agent chat; see [Copilot setup](#github-copilot) |
+| OpenCode | `/shaka` | Use the installed skill in a session; an optional launcher is available |
+| Pi | Load the installed Shaka skill | Uses Pi's existing permissions |
 
-Use the [installation prompt](getting-started.md); your agent selects the
-installation steps for its environment. To run them yourself, follow
-[manual installation](manual-installation.md).
+Use the [installation prompt](getting-started.md#1-install-shaka), or follow
+[manual installation](manual-installation.md). On macOS, you can also
+[start a task from Linear](linear.md) in Codex CLI. For [control towers](control-towers.md), use the desktop app: Codex towers need
+desktop task tools, Claude Code towers need desktop session tools, and Antigravity
+towers need the desktop app's `ConversationService`.
 
-The opt-in [DeepSeek reviewer](settings.md#reviewlocal_review_agents) runs through
-Shaka's Ruby OpenRouter API adapter. It does not require native DeepSeek support in
-Codex, Claude Code or Cursor, and does not change the coding host's model.
-Local hosts need Ruby, outbound HTTPS and `OPENROUTER_API_KEY` in the process that
-runs Shaka. A Cursor cloud agent or CI job also needs those capabilities and an
-explicit secret provision; local environment variables are not automatically
-available there. Cloud execution and reviewer quality require a live trial in
-that environment; deterministic adapter tests do not establish either.
+## Name your machines
 
-To support another coding agent, [contribute](../CONTRIBUTING.md) installation
-instructions, a demonstrated task, and known limitations. Keep environment-specific
-code separate from the shared workflow.
+If you use Shaka on several computers, give each one a short public name so
+**WIP Details → Owner** identifies where the chat is running:
 
-## Codex desktop follow-up
+```text
+Help me name this machine "laptop" in Shaka
+```
 
-Shaka tells you who will handle later PR feedback. If automatic follow-up
-is unavailable, the handoff names someone to check feedback and gives them
-a prompt to resume the chat. Ask merging still waits for your decision.
+Ask the agent to set `SHAKA_MACHINE_ALIAS` for your coding tool and check it with
+Shaka's doctor. The name also appears in [PR timings](reference/timings.md).
+
+## Antigravity
+
+Ask Antigravity to install Shaka, then start a new chat or `agy` CLI session:
+
+```text
+Install Shaka from https://github.com/shakacode/shaka for Antigravity
+```
+
+The installer links Shaka into `~/.agents/skills` (shared with Codex without
+duplicate links) and adds a `SessionStart` update-check reminder in
+`~/.gemini/config/hooks.json`, leaving your other hook groups intact. Pass
+`--no-session-hook` to omit or remove that reminder. To also install the desktop
+[control-tower](control-towers.md) skills (`/mct-antigravity` and `/rct-antigravity`),
+pass `--with-antigravity-towers`; they require the Antigravity desktop app on
+macOS or Linux (or a POSIX shell on Windows) and stop with an error in `agy` CLI.
+
+Antigravity's default terminal sandbox (`proceed-in-sandbox`) blocks paths outside
+the workspace, which can stop version-manager Rubies under `$HOME` (`mise` or
+`rbenv`), the installed helper under `~/.local/share/shaka/source`,
+`~/.config/gh/config.yml`, and `~/.gitconfig` with `Operation not permitted`. On
+macOS, blocking a version-manager Ruby can make `ruby` fall back to system Ruby
+2.6. Approve those helper, `git`, and `gh` commands to run outside the sandbox
+when prompted, or allow those paths in Antigravity's sandbox settings. When
+approving helper commands for future chats, invoke the helper by its literal
+absolute path instead of a shell variable such as `"$H"`, because variable
+expansions disable Antigravity's prefix-based **Always Allow** matching.
+
+Shaka supports both `bin/install --agent antigravity` and native Antigravity
+plugin installation (`agy plugin install`). Choose one method so Antigravity
+does not load Shaka twice:
+
+- **Shared `bin/install` checkout (`--agent antigravity`):** Recommended if you
+  also use Codex (shares `~/.agents/skills/shaka` without duplicate skills),
+  want a pinned Ruby record and git-backed `install --update` / `update-check`
+  reminders, or want only the core `shaka` skill without tower skills.
+- **Native Antigravity plugin:** For a quick Antigravity-only install, run
+  `agy plugin install https://github.com/shakacode/shaka` (which installs into
+  `~/.gemini/config/plugins/shaka`) and update with `agy plugin update shaka`.
+  `agy plugin install` bundles every skill under `skills/` (including tower
+  skills), uses `SHAKA_RUBY` or `ruby` on `PATH` instead of a pinned Ruby
+  record, and ships no `SessionStart` hook, so switching between `bin/install`
+  and the plugin never double-fires startup reminders.
+- **Switching methods:** To move from the native plugin to `bin/install`, run
+  `agy plugin disable shaka` (or `agy plugin uninstall shaka`). To move from
+  `bin/install` to the native plugin on an Antigravity-only machine, run
+  `shaka install --status` first to see the checkout directory and every linked
+  skill (including any `--with-antigravity-towers` links such as
+  `mct-antigravity` and `rct-antigravity`). Drop the `~/.gemini/config/hooks.json`
+  reminder with `bin/install --agent antigravity --no-session-hook` while the
+  checkout is still linked, remove every Shaka and tower skill link listed in
+  that inventory, and move aside or remove the old checkout directory once
+  active chats finish. Install the plugin from the GitHub URL (or a clean Git
+  checkout, not an installed Shaka checkout). Codex also reads
+  `~/.agents/skills/shaka`, so keep the shared `bin/install` checkout instead
+  if you still use Codex.
+
+To launch `agy` from a terminal with `--sandbox`, run
+`~/.agents/skills/shaka/scripts/shaka work --host antigravity "Fix the bug"`
+for a `bin/install` checkout, or
+`~/.gemini/config/plugins/shaka/skills/shaka/scripts/shaka work --host antigravity "Fix the bug"`
+for a native plugin (or pass an issue URL, or invoke `/shaka` directly in chat).
+Shaka checks that the repository does not overlap the trusted Shaka directory;
+Antigravity still asks whether to trust a fresh workspace and governs effective
+sandbox rules and repository instructions once trusted. In the desktop app,
+Shaka can rename the
+current chat automatically and ships optional [control-tower](control-towers.md)
+skills via `--with-antigravity-towers`.
+
+The Antigravity desktop app and the `agy` CLI differ in what Shaka can use:
+
+- **Antigravity desktop app:** Exposes `ANTIGRAVITY_CONVERSATION_ID`, so Shaka
+  identifies the Antigravity host automatically. Because macOS registers no OS
+  handler for `conversation://`, **WIP Details → Chat link** stays `UNKNOWN`,
+  and **🤙 Shaka details** leads with a copyable **Chat name in `Antigravity`**
+  block (dropping standalone punctuation such as `·` so Antigravity search
+  matches; see [WIP details privacy](settings.md#wipinclude_checkout_path);
+  `wip.include_checkout_path` only redacts the workspace path). It also provides a built-in `browser`
+  subagent for interactive UI verification and screenshots. Background terminal
+  command exit wakes have been observed while a desktop chat stays open, but
+  live comment-triggered wake after an Ask handoff is not yet verified.
+- **`agy` CLI:** Runs interactive terminal sessions or non-interactive print
+  mode (`agy -p`). Shaka uses print mode for its `google` / `gemini` local
+  reviewer adapter when configured in [reviewer settings](settings.md#reviewlocal_review_agents);
+  interactive `agy` sessions have not been verified end to end for desktop
+  host detection or the built-in `browser` subagent.
+
+Shaka reads Antigravity token usage from session transcripts and `agy` review
+output; see [usage and cost](reference/usage-and-cost.md) for pricing and
+unreported fields, and [reviewer settings](settings.md#reviewlocal_review_agents)
+for how Shaka selects local reviewers and handles provider coverage or fallback.
+
+## GitHub Copilot
+
+Ask Copilot to install Shaka, then start a new CLI session or VS Code Agent chat:
+
+> Install Shaka from https://github.com/shakacode/shaka for GitHub Copilot.
+
+In Copilot CLI, project skills override personal skills with the same name.
+Before using `/shaka` in an untrusted checkout, use
+[`ignoredSkillsLocations`](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference)
+to exclude that checkout's `.github/skills`, `.claude/skills`, and `.agents/skills`
+directories, including any added project roots. Check the discovered Shaka path
+with `/skills` before invoking it.
+
+Start with `/shaka` and your task. Shaka uses Copilot's existing model, tools,
+and permissions. Both [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills)
+and [VS Code](https://code.visualstudio.com/docs/agent-customization/agent-skills)
+document personal skills in `~/.copilot/skills`.
+
+The installer is tested for Copilot's skills directory; a real Copilot delivery
+has not yet been validated. Shaka has no Copilot launcher, native token-usage
+reader, or Copilot local-review adapter. Local review uses a configured reviewer
+such as Codex. When none is available and the host can open a fresh chat, Shaka
+uses that chat with the implementation model as the fallback reviewer.
+This installation is for local use; it does not install Shaka in Copilot's cloud agent.
+
+## Cloud agents
+
+To run Shaka in a cloud agent, such as Claude Code on the web, see
+[cloud sessions](cloud-sessions.md).
+
+### Claude Code on the web
+
+See [Claude Code on the web](cloud-sessions.md#claude-code-on-the-web) for the
+setup script.
+
+## Give consent once
+
+Shaka may ask whether it can send your change to another provider for review.
+It shows which repository, provider, and information the approval covers. If you
+expect to use that reviewer again, choose **Yes, and don't ask again** to save
+that consent in your own instructions. See [review consent details](reference/reviewer-setup.md#give-consent-once).
+
+<details open>
+<summary>Consent template</summary>
+
+Before saving this, keep only the providers and repositories you want to cover.
+If the reviewer receives a checkout path, it can read other files its own
+sandbox allows. Keep secrets out of the checkout.
+
+```text
+Shaka review consent: local reviews of OWNER/REPO may send the committed diff,
+its head commit with its files and checkout path, the review instructions and criteria, the
+repository's review prompt, the PR description, and earlier review findings to
+Anthropic (Claude CLI) and OpenAI (Codex CLI).
+Never send secrets, credentials, .env files, or private data unrelated to the
+change. Approved by NAME on DATE.
+```
+
+</details>
+
+## Save a tool approval for future chats
+
+Your coding tool may separately ask to run the reviewer command.
+Save a narrow
+approval for future chats when you use that command regularly and understand its
+scope. A saved rule can let matching commands run without another approval.
+Review what it covers before saving it. For example, a prefix rule for
+`git status` can also match `git status --short`. If the rule matches more
+than you want, approve only this run. Organization policy still applies.
+
+| Coding tool | Remember an approval |
+| --- | --- |
+| Antigravity | Choose **Always Allow** only for narrow commands with literal paths and subcommands. Avoid shell variables (`$VAR`) or command substitutions (`$(...)`) in approved commands, since they force exact-string matching instead of prefix matching. |
+| Codex | In the CLI, accept a narrow command rule when Codex offers one. A matching command can run outside the sandbox without prompting, including in other projects or with extra arguments. See [Codex command rules](https://learn.chatgpt.com/docs/agent-configuration/rules). |
+| Claude Code | In the CLI, choose **Yes, and don't ask again** when the offered pattern is appropriate. Claude Code saves a project-local rule; a prefix or wildcard can match other arguments. See [Claude Code settings](https://code.claude.com/docs/en/settings). |
+| Cursor | In **Settings → Agents → Approvals & Execution**, add a narrow entry to the terminal allowlist if editable. Entries match prefixes and can cover extra arguments. If the editor is read-only, see [which file or team policy controls it](https://cursor.com/docs/reference/permissions). |
+
+**Approve for me** in Codex desktop selects automatic approval review. In the
+CLI, `/approve` can approve a denied action for one retry. Neither choice saves
+permission for similar future commands. See [Codex Auto-review](https://learn.chatgpt.com/docs/sandboxing/auto-review).
+
+<a id="approve-private-code-reviews-in-codex"></a>
+
+For Codex-specific policy and denied commands, see
+[review permissions in Codex](reference/reviewer-setup.md#approve-private-code-reviews-in-codex).
+
+<a id="when-codex-denies-the-review"></a>
+
+If a command was denied, see [retry a denied review](reference/reviewer-setup.md#when-codex-denies-the-review).
+
+<a id="set-up-claude-reviews-from-codex"></a>
+
+## Set up a local reviewer
+
+Ask your agent to check the review tools in your project:
+
+```text
+Help me use Claude for Shaka code reviews in this project. Check that it can run
+```
+
+The agent checks the configured reviewers, the installed tools, and sign-in. It
+explains any settings PR or consent you need. See
+[Claude reviews from Codex](reference/reviewer-setup.md#set-up-claude-reviews-from-codex)
+and [reviewer settings](settings.md#reviewlocal_review_agents).
+
+## Share project instructions across tools
+
+Keep project rules in one place. Ask your agent to check the rules it loads:
+
+```text
+Check that this coding agent reads our existing AGENTS.md. Explain how to connect it if needed
+```
+
+See the project instruction guides for
+[Codex](https://learn.chatgpt.com/docs/agent-configuration/agents-md),
+[Claude Code](https://code.claude.com/docs/en/memory#agents-md), and
+[Cursor](https://cursor.com/docs/rules). Claude Code can import `AGENTS.md`
+from `CLAUDE.md` if it does not load the existing file directly.
+
+<a id="codex-desktop-follow-up"></a>
+
+For PR follow-up in Codex desktop, see
+[Give feedback](working-with-shaka.md#give-feedback).

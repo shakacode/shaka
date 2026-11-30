@@ -13,10 +13,9 @@ class DoctorInventoryTest < Minitest::Test
       report, blocked = doctor(root:, executable: ->(*) {})
 
       assert blocked
-      %w[codex claude grok].each { |command| assert_includes report, "#{command} missing from PATH" }
-      assert_includes report, 'https://github.com/openai/codex'
-      assert_includes report, 'https://code.claude.com/docs/en/setup'
-      assert_includes report, 'https://docs.x.ai/build/overview'
+      %w[codex claude grok agy].each { |command| assert_includes report, "#{command} missing from PATH" }
+      %w[https://github.com/openai/codex https://code.claude.com/docs/en/setup https://docs.x.ai/build/overview
+         https://antigravity.google/docs/get-started].each { |url| assert_includes report, url }
       assert_includes report, 'codex login'
       assert_includes report, 'configuration unavailable'
     end
@@ -48,12 +47,12 @@ class DoctorInventoryTest < Minitest::Test
 
   def test_an_invalid_configuration_does_not_hide_the_inventory
     Dir.mktmpdir do |root|
-      FileUtils.mkdir_p(File.join(root, '.agents'))
-      File.write(File.join(root, '.agents/agent-workflow.yml'), "version: invalid\n")
+      FileUtils.mkdir_p(File.join(root, '.agents/shaka'))
+      File.write(File.join(root, '.agents/shaka/config.yml'), "version: invalid\n")
       report, blocked = doctor(root:, executable: ->(name, *) { "/tools/#{name}" })
 
       assert blocked
-      %w[codex claude grok].each { |command| assert_includes report, "/tools/#{command}" }
+      %w[codex claude grok agy].each { |command| assert_includes report, "/tools/#{command}" }
     end
   end
 

@@ -29,7 +29,7 @@ class PrivateCheckpointTest < Minitest::Test
   def test_private_final_preparation_accepts_current_review
     with_trial do
       prepare_private_opt_out
-      alter_pull { |pull| pull['comments'] = [product_review(@ref)] }
+      alter_pull { |pull| pull['comments'] = [product_review(@ref), HandoffFixtures.usage_snapshot(@ref)] }
       assert_equal 10, invoke('squash-message', '--head', @ref, '--content-file', message_file)['id']
       assert_empty invoke('handoff')['owed']
     end
@@ -38,7 +38,7 @@ class PrivateCheckpointTest < Minitest::Test
   private
 
   def prepare_private_opt_out
-    update_private { |data| data['review']['post_implementation'] = { 'enabled' => false } }
+    update_private { |data| data['checkpoint'] = { 'enabled' => false } }
     publish_delivery
     alter_pull do |pull|
       pull['labels'] = [{ 'name' => 'awaiting-merge-approval' }]
@@ -55,6 +55,6 @@ class PrivateCheckpointTest < Minitest::Test
   def product_review(head)
     body = "<!-- shaka:reply:post-implementation-#{head[0, 7]}-abc12345 -->\nReport\n\n" \
            "<!-- shaka:post-implementation #{head} ready -->"
-    { 'id' => 1, 'user' => { 'login' => 'shaka-agent' }, 'body' => body }
+    { 'id' => 1, 'created_at' => '2026-10-01T00:00:00Z', 'user' => { 'login' => 'shaka-agent' }, 'body' => body }
   end
 end

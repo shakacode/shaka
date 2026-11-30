@@ -31,7 +31,7 @@ class SettingsPreviewGatesTest < Minitest::Test
   def read_status(root, ref, required)
     Dir.mktmpdir do |bin|
       prepare_github(bin, ref, required)
-      output, error, status = Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}" }, COMMAND,
+      output, error, status = Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}" }, *COMMAND,
                                              'pr', 'owner/repo', '1', '--root', root, '--ref', ref)
       assert_predicate status, :success?, error
       JSON.parse(output)
@@ -43,7 +43,6 @@ class SettingsPreviewGatesTest < Minitest::Test
       "[{ 'name' => 'validate', 'state' => 'SUCCESS', 'bucket' => 'pass' }]",
       "ARGV.include?('--required') ? fixture.fetch('required') : []"
     )
-    script = script.sub("when 'user'", "when %r{/rules/branches/} then []\n             when 'user'")
     File.write(File.join(bin, 'gh'), "#!#{RbConfig.ruby}\n#{script}")
     File.chmod(0o755, File.join(bin, 'gh'))
     File.write(File.join(bin, 'fixture.json'), JSON.generate('head' => ref, 'body' => '', 'required' => required))

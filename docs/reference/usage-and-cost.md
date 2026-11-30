@@ -4,6 +4,16 @@ Use a PR's **Usage and cost** section to see the reported model work and its
 estimated cost. Read the coverage note before comparing totals: a report may
 cover part of a session, omit tools, or lack attribution to individual commits.
 
+The model line at the top of the description ends with that USD total. This
+section keeps the full table and does not repeat the total in its title. A missing total says `UNKNOWN`, which is not zero.
+
+That line names the agent, then the provider, model, and effort. When Shaka could not
+find a provider, model, or effort, the line leaves it out; a missing agent still shows
+`UNKNOWN` so the first name is always the agent. **Missing values** under Shaka
+metrics then lists all four, with `UNKNOWN` in each missing place and the reason
+when Shaka recorded one.
+Comments and reviews always show all four.
+
 ## What the columns mean
 
 | Column | Meaning |
@@ -17,6 +27,9 @@ cover part of a session, omit tools, or lack attribution to individual commits.
 | Reasoning | Tokens reported as reasoning. This can be a subset of output; do not add it again. |
 | Cache writes | Input stored in the prompt cache for reuse. |
 
+Implementation rows come first, then review, integration, and shared planning,
+each sorted alphabetically by report name.
+
 A column with no measured value is omitted. `—` means unreported, never zero.
 `+` marks a minimum when some usage or cost is unreported. Token counts are
 rounded for readability: `45.3M` means about 45.3 million tokens. The stored
@@ -27,6 +40,29 @@ because hosts count tokens differently. Two retained reports can overlap, so a
 sum can count the same response twice; a minimum marker does not guarantee
 that the reports are disjoint.
 
+Long-lived PRs can accumulate more accounting data than GitHub allows in a description.
+Shaka then keeps the full records in comments on the same PR. A **Usage archive** line
+with links and a SHA256 checksum identifies each set of those comments; the tables and
+pricing notes stay in the description. Table reports archived together share one such
+line, so an update adds a few hundred characters however many of them it archives. A
+report that shows its own text keeps its own line. New archive comments show the
+encoded records under a collapsed **Archived usage data** section.
+Keep those comments. A later update checks their contents before using them and stops
+if a comment is missing or changed. The checksum detects changes; it does not make a
+GitHub comment immutable.
+Updates reuse unchanged records and upload only new or changed records. Keep
+superseded archive comments as accounting history; they are not deleted when a
+record is replaced. An ordered inventory also detects missing description references.
+Older Shaka helpers refuse to replace an archived description. Update Shaka before
+refreshing one; reverting the helper does not undo an existing archive. An interrupted
+upload can leave unreferenced comments while the description keeps its earlier contents.
+
+If an archive is deleted, recover its original records from saved reports or a saved
+description. Have a maintainer verify that every record is recovered before replacing
+the damaged managed region with those records and publishing again. If the records
+cannot be recovered, report the missing accounting and stop for a maintainer decision;
+removing the references does not preserve the lost history.
+
 ## Compare host counters carefully
 
 | Host | Input accounting | Output accounting |
@@ -36,14 +72,15 @@ that the reports are disjoint.
 | Cursor | Includes cache reads and writes | Reasoning is unreported |
 | OpenCode | Excludes cache reads and writes | Reasoning is counted separately |
 | Pi | Excludes cache reads and writes | Includes reasoning |
+| Antigravity | Excludes cache reads; cache writes are unreported | Includes reasoning |
 | OpenRouter | Includes cached input | Includes reasoning |
 
 For example, a Codex row with 100,000 input tokens and 80,000 cached input
 tokens has 20,000 uncached input tokens. A Claude row with 20,000 input tokens
 and 80,000 cached input tokens describes the same input quantities.
 Do not add a Codex row's cached input to its input again.
-OpenCode's native total includes input, output, reasoning, and cache tokens;
-Cursor's native total is unreported.
+OpenCode's native total includes input, output, reasoning, and cache tokens,
+but OpenCode 2 does not report one; Cursor's and Antigravity's native totals are unreported.
 
 ## How estimates are priced
 
@@ -55,9 +92,14 @@ older estimates can be interpreted after prices change.
 OpenAI reports distinguish standard Codex plan credits from API-equivalent USD
 estimates. Cursor estimates use its on-demand list prices. Anthropic estimates
 charge uncached input, cache reads, and cache writes separately. A one-hour
-cache write costs more than a five-minute write. Supported Opus fast-mode
+cache write costs more than a five-minute write. Supported fast-mode
 responses use their published fast-mode rates. Standard-speed responses use
 standard rates. Fast-mode responses without a published rate remain unpriced. Pi uses its recorded nominal USD instead of repricing it.
+Antigravity estimates for Gemini models use Google's Gemini API list prices, which
+charge uncached input, cache reads, and output separately; output includes thinking.
+When Google has announced a price change, each response uses the price on its date.
+Claude models run in Antigravity remain unpriced, because Antigravity records no cache
+writes and Anthropic charges for them.
 OpenRouter uses the response's reported account charge in USD credits instead of
 direct DeepSeek list prices. Missing counters or cost remain UNKNOWN. A paid
 incomplete response can still contribute reported cost without establishing a
@@ -67,6 +109,27 @@ Shaka leaves unsupported models or incomplete billing categories unpriced.
 A partially priced report keeps the known estimate with a `+` marker and a
 reason for the missing amount. The PR's original pricing references apply to
 its recorded estimate; current provider prices may differ.
+
+## Keep usage when work changes hands
+
+Usage saved as comments on the PR survives a change of model or coding tool. A new owner
+reads those comments instead of the earlier machine's records, and each response counts
+once even if two agents saved it. Comments from accounts without write access are ignored.
+Shaka packs per-response records into compact compressed comments (splitting large snapshots
+across comments) and minimizes each newly posted comment as resolved when GitHub permits it,
+so usage tracking stays out of the conversation; click **Show comment** to inspect a
+snapshot's table. Current Shaka installs read both v1 and v2 comments; older installs ignore
+v2 comments until updated.
+
+Before the agent stops, `handoff` lists usage as owed work until a snapshot with a
+measured response for the PR's current commit is on the PR. A snapshot an earlier owner
+published for that commit also counts. When the coding tool records no per-response usage
+to publish, the agent passes `handoff --usage-gap REASON`, and the reason stays visible as
+a note instead.
+A usage comment that cannot be read stays owed until someone repairs or deletes it.
+To save usage at another point, ask the agent:
+
+> Save this task's usage on the PR before handing it over.
 
 ## Read the limitations beside the numbers
 

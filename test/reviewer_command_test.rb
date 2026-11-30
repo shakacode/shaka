@@ -42,20 +42,17 @@ class ReviewerCommandTest < Minitest::Test
   end
 
   def test_validates_optional_command_migration_in_the_candidate_checkout
-    { 'validate-local' => '.agents/bin/validate-local does not exist',
-      'validate_local' => '.agents/bin/validate_local requires the standard entry point' }.each do |name, expected|
-      with_repository do |root|
-        write_command(root, name)
-        commit_repository(root)
-        FileUtils.rm(File.join(root, '.agents/bin/validate-local')) if name == 'validate-local'
-        assert_reviewer_rejects(root, expected)
-      end
+    with_repository do |root|
+      write_command(root, 'validate-local')
+      commit_repository(root)
+      File.chmod(0o644, File.join(root, '.agents/shaka/bin/validate-local'))
+      assert_reviewer_rejects(root, '.agents/shaka/bin/validate-local is not executable')
     end
   end
 
   def test_requires_at_least_one_implementer
     with_repository do |root|
-      _, error, status = Open3.capture3(COMMAND, 'reviewer', '--root', root)
+      _, error, status = Open3.capture3({ 'HOME' => isolated_home(root) }, *COMMAND, 'reviewer', '--root', root)
 
       refute_predicate status, :success?
       assert_includes error, '--implementer is required'
@@ -64,7 +61,7 @@ class ReviewerCommandTest < Minitest::Test
 
   def test_rejects_an_identity_without_a_model_family
     with_repository do |root|
-      _, error, status = Open3.capture3(COMMAND, 'reviewer', '--root', root,
+      _, error, status = Open3.capture3({ 'HOME' => isolated_home(root) }, *COMMAND, 'reviewer', '--root', root,
                                         '--implementer', 'anthropic')
 
       refute_predicate status, :success?
@@ -75,8 +72,8 @@ class ReviewerCommandTest < Minitest::Test
   private
 
   def assert_reviewer_rejects(root, expected)
-    _, error, status = Open3.capture3(COMMAND, 'reviewer', '--root', root, '--ref', 'HEAD',
-                                      '--implementer', 'anthropic/claude')
+    _, error, status = Open3.capture3({ 'HOME' => isolated_home(root) }, *COMMAND, 'reviewer', '--root', root,
+                                      '--ref', 'HEAD', '--implementer', 'anthropic/claude')
     assert_includes error, expected, "expected reviewer failure, got status #{status.exitstatus}"
   end
 
