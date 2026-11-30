@@ -47,8 +47,8 @@ class WindowsWorkflowTest < Minitest::Test
     assert_match PIN, pin('ruby/setup-ruby')
   end
 
-  def test_installs_the_repository_ruby_with_bundler_cache
-    assert_equal '.ruby-version', ruby_step.dig('with', 'ruby-version')
+  def test_installs_the_windows_ruby_patch_with_bundler_cache
+    assert_equal '3.4.13', ruby_step.dig('with', 'ruby-version')
     assert ruby_step.dig('with', 'bundler-cache')
   end
 
