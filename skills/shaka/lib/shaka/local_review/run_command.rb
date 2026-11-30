@@ -75,7 +75,8 @@ module Shaka
     def absolutize_path_options
       @options[:root] = File.realpath(@options.fetch(:root, Dir.pwd))
       @options[:description_file] = caller_path(@options[:description_file]) if @options[:description_file]
-      @options[:ledger] = File.expand_path(@options[:ledger]) if @options[:ledger]
+      # Windows resolves drive-relative paths against the caller's per-drive directory.
+      @options[:ledger_directory] = File.dirname(File.expand_path(@options[:ledger])) if @options[:ledger]
     end
 
     def caller_path(path)

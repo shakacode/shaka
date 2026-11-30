@@ -184,6 +184,21 @@ class WindowsReviewLifecycleTest < Minitest::Test
     end
   end
 
+  def test_literal_tilde_keeps_the_ledger_basename
+    with_review_checkout do |root, head|
+      Dir.mktmpdir('review ledger parent ') do |parent|
+        home = File.join(File.realpath(parent), 'home')
+        Dir.mkdir(home)
+
+        result = rejected_review(root, head, home, ledger: '~')
+
+        assert_equal 'retained', result.fetch('timing_retention')
+        assert_equal File.join(File.dirname(home), '~.attempts.jsonl'), result.fetch('attempt_log')
+        assert_path_exists result.fetch('attempt_log')
+      end
+    end
+  end
+
   private
 
   def with_slow_preflight
@@ -197,12 +212,12 @@ class WindowsReviewLifecycleTest < Minitest::Test
     Shaka::LocalReviewDirectory.define_singleton_method(:tempdir!, original)
   end
 
-  def rejected_review(root, head, home)
+  def rejected_review(root, head, home, ledger: '~/ledger.json')
     environment = ENV.slice('HOME', 'TMPDIR')
     ENV['HOME'] = home
     ENV['TMPDIR'] = root
     command = %W[run --root #{root} --base #{head} --head #{head} --reviewer openai/codex
-                 --ledger ~/ledger.json --model gpt-6.2-sol --effort medium]
+                 --ledger #{ledger} --model gpt-6.2-sol --effort medium]
     output, = capture_io { assert_equal 1, Shaka::LocalReview.run(command) }
     JSON.parse(output)
   ensure

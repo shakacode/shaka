@@ -199,13 +199,17 @@ module Shaka
     def open_ledger(&)
       return yield unless @options[:ledger]
 
-      @ledger = LocalReviewLedger.new(@options[:ledger], root:)
-      @ledger.settings = @options[:ledger_settings]
+      ledger.settings = @options[:ledger_settings]
       @max_rounds = RepositoryConfig::ReviewLimit.from(effective_review || {})
       prompt = start_ledger(&)
       @started = true
       @snapshot = @ledger.snapshot(head)
       prompt
+    end
+
+    # The ledger keeps the supplied basename, including a literal tilde.
+    def ledger
+      @ledger ||= LocalReviewLedger.new(@options[:ledger], root:, directory: @options[:ledger_directory])
     end
 
     def start_ledger

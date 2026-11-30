@@ -39,9 +39,8 @@ module Shaka
     def retain_attempt(result)
       return result unless @options[:ledger]
 
-      @ledger ||= LocalReviewLedger.new(@options[:ledger], root:)
-      @ledger.record_attempt!(result)
-      result.merge('attempt_log' => @ledger.attempt_log, 'timing_retention' => 'retained')
+      ledger.record_attempt!(result)
+      result.merge('attempt_log' => ledger.attempt_log, 'timing_retention' => 'retained')
     rescue Shaka::Error, SystemCallError, JSON::ParserError, ArgumentError, TypeError => e
       result.merge('timing_retention' => 'not_retained', 'timing_retention_reason' => e.message)
     end
