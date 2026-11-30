@@ -158,7 +158,7 @@ def required_task_labels(github, root, ref, hold: nil)
   raise Shaka::Error, 'Pass --ref with the trusted default-branch commit for a task requiring QA.' if ref.to_s.empty?
 
   labels = Shaka::Configuration.team_required_labels(root:, ref:)
-  labels = [Shaka::TaskQa::DEFAULT_APPROVAL] if labels.empty?
+  labels = Shaka::TaskQa::DEFAULT_APPROVALS if labels.empty?
   selected, _source, kind = Shaka::Configuration.resolve_source(root:, ref:, candidate_commands: false) unless hold
   conflict = (hold || merge_hold(selected, kind)).label([Shaka::Attention::QA_LABEL, *labels])
   raise Shaka::Error, "Selected hold label #{conflict.inspect} conflicts with the task’s QA labels." if conflict
@@ -166,12 +166,12 @@ def required_task_labels(github, root, ref, hold: nil)
   Shaka::MergeRequiredLabels.new(github, labels)
 end
 
-def task_qa_attention?(github, root, ref)
+def task_qa_attention?(github, root, ref, recorded: nil)
   if ref
     seam, _source, kind = Shaka::Configuration.resolve_source(root:, ref:, candidate_commands: false)
     hold = merge_hold(seam, kind)
   end
-  Shaka::TaskQa.manages_attention?(github, hold:)
+  Shaka::TaskQa.manages_attention?(github, hold:, recorded:)
 end
 
 # Reads effective limits through the opening check's guarded Git; unavailable settings are reported.
@@ -282,7 +282,9 @@ def resolved_description(content, github, options)
 end
 
 def description_input(content, github, pull, options)
-  timeline = Shaka::PullTimeline.new(github).call
+  qa_wait = Shaka::TaskQa.recorded?(pull['body']) &&
+            task_qa_attention?(github, options[:root] || Dir.pwd, options[:ref], recorded: true)
+  timeline = Shaka::PullTimeline.new(github, qa_wait:).call
   timeline['fork'] = !Shaka::TimelineSteps.same_repository?(pull)
   Shaka::TaskTiming.attach_lifecycle(timeline, pull)
   timing_content, note = Shaka::CodexTaskStart.resolve(content, opened: timeline['opened'])

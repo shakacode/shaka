@@ -37,14 +37,15 @@ module Shaka
       return timeline unless decisions.is_a?(Array) && timeline.key?('labels')
 
       answer = Attention::LABELS.fetch('answer')
-      dropped = decisions.empty? ? [answer] : Attention::LABELS.values - [answer]
+      dropped = decisions.empty? ? [answer] : Attention::QA_LABELS.values - [answer]
       events = dropped.map { |name| { 'name' => name, 'added' => false, 'at' => now } }
       events << { 'name' => answer, 'added' => true, 'at' => now } unless decisions.empty?
       timeline.merge('labels' => [*timeline['labels'], *events])
     end
 
-    def initialize(github)
+    def initialize(github, qa_wait: false)
       @github = github
+      @labels = qa_wait ? Attention::QA_LABELS : Attention::LABELS
     end
 
     # Returns the timeline, or why GitHub could not supply it, so a failed read never blocks publication.
@@ -82,7 +83,7 @@ module Shaka
     def label_events(nodes)
       Array(nodes).grep(Hash).filter_map do |node|
         label = node.dig('label', 'name').to_s.downcase
-        next unless Attention::LABELS.value?(label)
+        next unless @labels.value?(label)
 
         { 'name' => label, 'added' => node['__typename'] == 'LabeledEvent', 'at' => Time.iso8601(node['createdAt']) }
       end

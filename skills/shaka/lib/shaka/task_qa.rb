@@ -2,6 +2,7 @@
 
 require 'yaml'
 require_relative 'configuration/paths'
+require_relative 'defaults'
 require_relative 'error'
 require_relative 'publication/managed_region'
 require_relative 'repository_config/duplicate_keys'
@@ -13,7 +14,7 @@ module Shaka
     MARK = '<!-- shaka:qa-required -->'
     MARK_LINE = /^#{MARK}$/
     RECORD = /^#{MARK}\n#{Publishing::OPEN_MARK}$/
-    DEFAULT_APPROVAL = 'qa-approved'
+    DEFAULT_APPROVALS = Defaults.fetch('runtime', 'qa_approval_labels')
 
     def self.required?(github)
       pull = github.api("repos/#{github.repository}/pulls/#{github.number}")
@@ -46,8 +47,8 @@ module Shaka
     end
 
     # Ref-free cleanup may retire a managed QA wait but leaves a same-named team hold in place.
-    def self.manages_attention?(github, hold:)
-      return false unless required?(github)
+    def self.manages_attention?(github, hold:, recorded: nil)
+      return false unless recorded.nil? ? required?(github) : recorded
       return !hold.label(['awaiting-qa']) if hold
 
       !team_holds_qa?(github)

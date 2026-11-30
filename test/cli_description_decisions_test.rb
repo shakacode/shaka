@@ -256,7 +256,7 @@ DESCRIPTION_GH = <<~'RUBY'
     abort 'gh: GitHub GraphQL is not available from Claude Code sessions (HTTP 403)' if ENV['CLOUD']
     if request['query'].to_s.include?('timelineItems')
       waited = { '__typename' => 'LabeledEvent', 'createdAt' => '2026-10-18T08:10:00Z',
-                 'label' => { 'name' => 'awaiting-answer' } }
+                 'label' => { 'name' => ENV.fetch('PR_TIMELINE_LABEL', 'awaiting-answer') } }
       items = { 'pageInfo' => { 'hasNextPage' => false }, 'nodes' => [waited] }
       commits = JSON.parse(ENV.fetch('PR_COMMITS', '[]'))
       first = commits.first(1).map { |node| { 'commit' => node['commit'].slice('committedDate') } }

@@ -62,6 +62,14 @@ class CliDescriptionTimingsTest < Minitest::Test
     assert_match(/\| Waiting on a person: answer \| 2026-10-18 08:10 \| [^|]+ \(resumed\) \|/, published)
   end
 
+  def test_description_counts_only_managed_qa_waits
+    env = { 'PR_TIMELINE_LABEL' => 'awaiting-qa' }
+    refute_includes publish_timings(env), 'Waiting on a person: QA'
+
+    body = "<!-- shaka:qa-required -->\n<!-- shaka:begin -->\nSummary.\n<!-- shaka:end -->"
+    assert_includes publish_timings(env.merge('EXISTING_BODY' => body)), 'Waiting on a person: QA'
+  end
+
   def test_description_lists_logged_steps_and_keeps_the_carried_ones
     with_repository do |root|
       commit(root)

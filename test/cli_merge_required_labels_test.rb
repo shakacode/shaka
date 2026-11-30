@@ -435,6 +435,63 @@ class CliQaFinalSnapshotTest < Minitest::Test
   end
 end
 
+class CliQaLateReapplicationTest < Minitest::Test
+  include CliRequiredLabelsFixture
+
+  FINAL_HISTORY = <<~'GH'
+    if ARGV[0] == 'api' && ARGV[1].start_with?('repos/owner/repo/issues/1/events?') && ARGV[1].end_with?('page=1')
+      reapply = ENV.fetch('QA_REAPPLIED')
+      counter = "#{reapply}-reads"
+      reads = File.exist?(counter) ? File.read(counter).to_i : 0
+      File.write(counter, reads + 1)
+      if reads < 2
+        puts ENV.fetch('QA_EVENTS')
+        File.write(reapply, ENV.fetch('QA_LATE_EVENT')) if reads == 1
+        exit 0
+      end
+    end
+  GH
+
+  def test_reapplication_after_verification_blocks_ask_merge
+    with_gate(prefix: FINAL_HISTORY) do |root, ref, mutation|
+      env = late_reapplication(root)
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+      assert_reapplication_refused(env, error, status)
+      refute_path_exists mutation
+    end
+  end
+
+  def test_reapplication_after_verification_preserves_the_qa_wait
+    with_gate(prefix: FINAL_HISTORY) do |root, ref, _mutation|
+      written = File.join(root, 'attention-label')
+      env = late_reapplication(root).merge('ATTENTION_LABEL' => written)
+      _, error, status = run_command('attention', 'owner/repo', '1', '--state', 'merge', '--root', root,
+                                     '--ref', ref, root:, env:)
+
+      assert_reapplication_refused(env, error, status)
+      refute_path_exists written
+      refute_path_exists "#{written}-deleted"
+    end
+  end
+
+  private
+
+  def late_reapplication(root)
+    history = [event('qa-writer', action: 'unlabeled'), event('qa-triage')]
+    qa_env(event('qa-writer'), labels: 'qa-approved,awaiting-qa').merge(
+      'QA_REAPPLIED' => File.join(root, 'late-reapply'), 'QA_LATE_EVENT' => JSON.generate(history),
+      'QA_FINAL_REAPPLICATION' => '1'
+    )
+  end
+
+  def assert_reapplication_refused(env, error, status)
+    assert_path_exists env.fetch('QA_REAPPLIED')
+    refute_predicate status, :success?
+    assert_includes error, 'qa-approved'
+  end
+end
+
 class CliQaRestHandoffTest < Minitest::Test
   include CliRequiredLabelsFixture
 

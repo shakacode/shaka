@@ -17,15 +17,16 @@ module Shaka
     def verify_and_refresh!(pull, consent: nil)
       missing, latest = evidence(pull, confirm_events: true)
       refuse_pending!(missing)
-      consent&.confirm_event!(latest[MergeApprovalLabel::NAME])
       fresh = @github.snapshot
       verify_same_branch!(pull, fresh)
-      verify_present!(fresh)
+      current = verify_current!(fresh, latest)
+      consent&.confirm_event!(current[MergeApprovalLabel::NAME])
       fresh
     end
 
     def handoff(pull, confirm_events: false)
-      missing, = evidence(pull, confirm_events:)
+      missing, latest = evidence(pull, confirm_events:)
+      yield latest if missing.empty? && block_given?
       missing.empty? ? {} : { 'requiredLabelsPending' => missing }
     rescue Error => e
       { 'requiredLabelsPending' => @labels, 'requiredLabelsUnavailable' => e.message }
@@ -33,7 +34,15 @@ module Shaka
 
     # Confirms a verified label still appears in a newer PR snapshot.
     def unapplied_labels(pull) = @labels - present_labels(pull)
-    def verify_present!(pull) = refuse_pending!(unapplied_labels(pull))
+
+    # GitHub binds the action to the head. Label presence and event history need separate reads.
+    def verify_current!(pull, previous)
+      refuse_pending!(unapplied_labels(pull))
+      latest = label_changes
+      changed = @labels.reject { |label| previous[label.downcase] == latest[label.downcase] }
+      refuse_pending!(changed)
+      latest
+    end
 
     private
 
@@ -96,20 +105,7 @@ module Shaka
       Hash.try_convert(event['actor'])&.fetch('login', nil) if added_at && added_at > pushed_at
     end
 
-    def label_changes
-      MergeApprovalLabel.label_events(@github).each_with_object({}) do |event, latest|
-        next unless MergeApprovalLabel::LABEL_CHANGES.include?(event['event'])
-
-        latest[label_name(event)] = event
-      end
-    end
-
-    def label_name(event)
-      name = Hash.try_convert(event['label'])&.fetch('name', nil)
-      raise Error, 'GitHub listed a label change it did not name.' unless name.is_a?(String) && !name.strip.empty?
-
-      name.downcase
-    end
+    def label_changes = MergeApprovalLabel.latest_changes(@github)
 
     # Use GitHub's branch activity timestamp. A commit's author or committer can set its date.
     # Inspect only the latest event so a push back to a previously approved SHA also needs approval.

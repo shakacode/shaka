@@ -26,6 +26,17 @@ module Shaka
                                  .call("repos/#{github.repository}/issues/#{github.number}/events")
     end
 
+    def self.latest_changes(github)
+      label_events(github).each_with_object({}) do |event, latest|
+        next unless LABEL_CHANGES.include?(event['event'])
+
+        name = Hash.try_convert(event['label'])&.fetch('name', nil)
+        raise Error, 'GitHub listed a label change it did not name.' unless name.is_a?(String) && !name.strip.empty?
+
+        latest[name.downcase] = event
+      end
+    end
+
     def initialize(github)
       @github = github
     end

@@ -26,7 +26,7 @@ module CliRequiredLabelsFixture
       if ENV['QA_PAGED_EVENT']
         puts JSON.generate(Array.new(100, JSON.parse(ENV.fetch('QA_PAGED_EVENT'))))
       elsif new_event && File.exist?(new_event) && ARGV[1].end_with?('page=1')
-        puts JSON.generate(JSON.parse(ENV.fetch('QA_EVENTS')) + [JSON.parse(File.read(new_event))])
+        puts JSON.generate(JSON.parse(ENV.fetch('QA_EVENTS')) + [JSON.parse(File.read(new_event))].flatten(1))
       else
         puts(ARGV[1].end_with?('page=1') ? ENV.fetch('QA_EVENTS', '[]') : '[]')
       end
@@ -35,7 +35,9 @@ module CliRequiredLabelsFixture
           URI.decode_www_form(URI.parse(ARGV[1]).query).to_h['ref'] == 'refs/heads/qa/feature'
       File.write(ENV['QA_LATE_FAILURE'], 'failed') if ENV['QA_LATE_FAILURE']
       File.write(ENV['QA_LATE_HOLD'], 'held') if ENV['QA_LATE_HOLD']
-      File.write(ENV['QA_REAPPLIED'], ENV.fetch('QA_LATE_EVENT')) if ENV['QA_REAPPLIED']
+      if ENV['QA_REAPPLIED'] && !ENV['QA_FINAL_REAPPLICATION']
+        File.write(ENV['QA_REAPPLIED'], ENV.fetch('QA_LATE_EVENT'))
+      end
       File.write(ENV['QA_LATE_REMOVAL'], 'removed') if ENV['QA_LATE_REMOVAL']
       activity = JSON.parse(ENV.fetch('QA_ACTIVITY', '[]'))
       if File.exist?(ENV.fetch('QA_LATE_ACTIVITY', ''))
@@ -94,9 +96,9 @@ module CliRequiredLabelsFixture
     File.write(fake, fixture)
   end
 
-  def with_gate
+  def with_gate(prefix: '')
     with_merge_repository(merge_policy.merge('required_labels' => ['qa-approved'])) do |root, ref, mutation|
-      qa_github(root)
+      qa_github(root, prefix:)
       yield root, ref, mutation
     end
   end

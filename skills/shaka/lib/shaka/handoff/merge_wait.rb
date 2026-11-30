@@ -3,7 +3,7 @@
 require_relative '../merge_wait_review'
 
 module Shaka
-  # Reports what a PR labeled as waiting for merge approval still lacks.
+  # Reports what a PR labeled as waiting for QA or merge approval still lacks.
   module HandoffMergeWait
     private
 
@@ -17,7 +17,7 @@ module Shaka
     # Agent work with findings open is not a merge wait. No review may be a stated skip, which GitHub
     # cannot show, so that is reported rather than owed; `attention --state merge` asked for the reason.
     def review_fact(snapshot)
-      return unless @review && merge_requested?
+      return unless @review && (merge_requested? || qa_requested?)
 
       @review.check!(snapshot)
       nil
