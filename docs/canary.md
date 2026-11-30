@@ -1,10 +1,16 @@
 # Read a canary run
 
-After a merge to `main`, Shaka opens a pull request in a sandbox repository
-and checks the description you would see. A green run opened that pull
-request and the automatic checks passed. A red run names the failed check
-in the job log and the workflow summary, and links the Shaka commits it
-covered.
+After a merge to `main`, a configured canary opens a pull request in a
+sandbox repository and checks its description. To verify a green run,
+confirm that **Run the fixed task headless**, **Check the canary pull request
+and write the summary**, and **Publish the summary and close old pull
+requests** succeeded. The summary links the Shaka commit and the sandbox
+pull request.
+
+If **Notice when the canary is not configured** succeeded, the run ended
+before the fixed task. While a configured push run waits for its turn, a
+newer push can cancel it before the fixed task starts. For a red run,
+open the failed step in the job log and check the workflow summary.
 
 Open the canary pull request and skim it. The checks catch broken
 rendering. They do not decide whether the change was a good idea. The
@@ -14,9 +20,6 @@ request, plus time and spend. A missing amount stays `UNKNOWN`.
 The description check requires the AI spend on the model line and the
 current head's intervals in Timings, from
 [issue 899](https://github.com/shakacode/shaka/issues/899).
-
-A run with the repository, model key, or token unset posts a notice and
-succeeds. Merging this workflow is safe before the setup below.
 
 Manual runs start immediately and test the selected ref; choose `main` to
 test merged code. A push waits until about an hour after the
