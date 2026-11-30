@@ -42,7 +42,8 @@ class DocsOnlyChangeTestSupport < Minitest::Test
   def classifier_command
     return [SCRIPT] unless WINDOWS
 
-    [WindowsSession.new(@root).git_bash, '--noprofile', '--norc', SCRIPT]
+    bash = WindowsSession.new(@root).git_bash_candidates.find { |path| File.file?(path) } || 'bash'
+    [bash, '--noprofile', '--norc', SCRIPT]
   end
 
   def commit_change(path, content, message)
