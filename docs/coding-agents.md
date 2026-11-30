@@ -69,7 +69,8 @@ does not load Shaka twice:
   reminders, or want only the core `shaka` skill without tower skills.
 - **Native Antigravity plugin:** For a quick Antigravity-only install, run
   `agy plugin install https://github.com/shakacode/shaka` (which installs into
-  `~/.gemini/config/plugins/shaka`) and update with `agy plugin update shaka`.
+  `~/.gemini/config/plugins/shaka`). With `agy` 1.5.20, running the same
+  command again replaces the existing plugin in place.
   `agy plugin install` bundles every skill under `skills/` (including tower
   skills), uses `SHAKA_RUBY` or `ruby` on `PATH` instead of a pinned Ruby
   record, and ships no `SessionStart` hook, so switching between `bin/install`

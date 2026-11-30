@@ -187,17 +187,21 @@ class AntigravityPluginManifestTest < Minitest::Test
     refute_path_exists File.join(REPO_ROOT, 'hooks.json')
   end
 
-  def test_healthy_plugin_identity_update_check_and_public_settings
+  def test_healthy_plugin_identity_and_update_check
     with_temp_home do |home|
       plugin = create_minimal_plugin(home)
       identity = Shaka::Doctor::InstallationIdentity.read(root: plugin, home:)
       assert_equal ['antigravity_plugin', Shaka::VERSION], [identity.dig('source', 'kind'), identity['version']]
-      assert_equal 'antigravity_plugin',
-                   Shaka::Evidence::PublicSettings.safe('installation.source', 'antigravity_plugin')
-      assert_equal 'Antigravity plugin', Shaka::PublicationSettings::INSTALLATIONS['antigravity_plugin']
       update = Shaka::UpdateCheck.new(source: identity['source'], branch: 'main', helper: '/h').result
       assert_equal %w[custom antigravity_plugin], update.values_at('status', 'reason')
+      assert_includes update['guidance'], 'agy plugin install https://github.com/shakacode/shaka'
     end
+  end
+
+  def test_public_settings_display_plugin_source
+    assert_equal 'antigravity_plugin',
+                 Shaka::Evidence::PublicSettings.safe('installation.source', 'antigravity_plugin')
+    assert_equal 'Antigravity plugin', Shaka::PublicationSettings::INSTALLATIONS['antigravity_plugin']
   end
 
   def test_plugin_session_start_returns_noop_even_with_copied_git_record
@@ -220,7 +224,8 @@ class AntigravityPluginManifestTest < Minitest::Test
       assert_predicate status, :success?, out
       assert_equal 'A10', Shaka::Install::Status.new(source: REPO_ROOT, home:).call['state']
       out, status = run_plugin_helper(home, plugin, 'install', '--update', shaka_ruby: nil)
-      assert_equal [false, true], [status.success?, out.include?('agy plugin update shaka')]
+      refute_predicate status, :success?
+      assert_includes out, 'agy plugin install https://github.com/shakacode/shaka'
       assert_copied_checkout_records_rejected(plugin, home)
     end
   end
