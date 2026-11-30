@@ -43,10 +43,10 @@ with the target release.
 ## Adopt required approval labels
 
 Existing settings keep their behavior. To adopt [required approval labels](settings.md#mergerequired_labels),
-update the Shaka installations that read your team's settings before adding `merge.required_labels`.
-If QA previously removed a hold label, retire that practice when you enable the new setting.
-Keep `hold_labels` for separate maintainer holds.
-If you disable required labels, clear any remaining `awaiting-qa` status labels.
+update the Shaka installations that deliver tasks before marking work `qa-required`.
+If QA previously removed a hold label, mark work items `qa-required` to use the new workflow.
+Keep `hold_labels` for maintainer holds. Set `merge.required_labels` to customize which PR labels
+flagged tasks require.
 
 ## Update a branch installation
 

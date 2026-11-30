@@ -241,6 +241,7 @@ class QaHandoffPrecedenceTest < Minitest::Test
   def test_an_active_hold_takes_precedence_over_qa
     result = handoff(labels: %w[awaiting-qa hold], required_labels: ['qa-approved'])
 
+    assert result['qaRequired']
     assert_includes result.fetch('status'), 'held by hold'
     refute result.key?('requiredLabelsPending')
     assert_empty result.fetch('owed')
@@ -251,6 +252,14 @@ class QaHandoffPrecedenceTest < Minitest::Test
 
     assert_includes result.fetch('status'), 'awaiting-answer'
     refute result.key?('requiredLabelsPending')
+  end
+
+  def test_existing_qa_wait_owes_action_when_required_checks_fail
+    check = { 'name' => 'validate', 'state' => 'FAILURE', 'bucket' => 'fail' }
+    result = handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'], checks: [check])
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert_includes result.fetch('owed'), 'awaiting-qa is set while required checks are not all passing.'
   end
 
   def test_qa_wait_names_all_pending_approval_labels

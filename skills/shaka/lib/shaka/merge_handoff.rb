@@ -18,7 +18,7 @@ module Shaka
       @hold = hold || MergeHold.new if required_labels
     end
 
-    def call(qa_only: false, head: nil, settings_known: true)
+    def call(qa_only: false, head: nil)
       snapshot, result = review_snapshot(head)
       qa = @required_labels&.handoff(snapshot, confirm_events: !qa_only) || {}
       if qa_only && qa.empty?
@@ -26,7 +26,7 @@ module Shaka
       end
 
       snapshot = passing_snapshot(snapshot) if @required_labels
-      attention = Attention.new(@github, manage_qa: !@required_labels.nil?, settings_known:, hold: @hold)
+      attention = Attention.new(@github, manage_qa: !@required_labels.nil?, hold: @hold)
       return waiting_for_qa(attention, snapshot, result, qa) unless qa.empty?
 
       label_merge_wait(attention, snapshot, result)
@@ -40,9 +40,9 @@ module Shaka
         return waiting_for_qa(attention, snapshot, result, 'requiredLabelsPending' => missing) unless missing.empty?
       end
 
-      attention.call(state: 'merge', expected: snapshot)
-               .merge(result, snapshot.slice('readOver', 'unknownFields'),
-                      'merge_approval_label' => MergeApprovalLabel.new(@github).ensure_repository_label)
+      ready = attention.call(state: 'merge', expected: snapshot) { |fresh| @required_labels&.verify_present!(fresh) }
+      ready.merge(result, snapshot.slice('readOver', 'unknownFields'),
+                  'merge_approval_label' => MergeApprovalLabel.new(@github).ensure_repository_label)
     end
 
     def waiting_for_qa(attention, snapshot, result, details)

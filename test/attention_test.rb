@@ -126,24 +126,6 @@ end
 class QaDecisionLabelsTest < Minitest::Test
   include GitHubHelper
 
-  def test_a_decision_requires_settings_when_qa_is_present
-    github = client(snapshot_response, qa_label, *default_policy('required_labels: [qa-approved]'))
-
-    error = assert_raises(Shaka::Error) do
-      Shaka::DecisionLabels.guard(github, { 'decisions' => ['Which option?'] }, settings_known: false)
-    end
-
-    assert_match(/--ref/, error.message)
-    assert_equal 3, @calls.length
-  end
-
-  def test_ref_free_decisions_keep_a_legacy_hold_and_can_publish
-    github = client(snapshot_response, qa_label, *default_policy('hold_labels: [awaiting-qa]'))
-
-    assert_nil Shaka::DecisionLabels.guard(github, { 'decisions' => ['Which option?'] }, settings_known: false)
-    assert_equal 3, @calls.length
-  end
-
   def test_a_decision_replaces_a_managed_qa_wait
     github = client(snapshot_response, response([{ 'name' => 'awaiting-qa' }]),
                     response({ 'name' => 'awaiting-answer' }), response([]), response([]))
@@ -152,14 +134,5 @@ class QaDecisionLabelsTest < Minitest::Test
 
     assert_equal ['awaiting-answer'], result.fetch('labels')
     assert(@calls.any? { |argv, _| argv.include?('repos/owner/repo/issues/42/labels/awaiting-qa') })
-  end
-
-  private
-
-  def qa_label = response([{ 'name' => 'awaiting-qa' }])
-
-  def default_policy(setting)
-    text = "version: 1\nmerge:\n  preference: ask\n  #{setting}\n"
-    [response({ 'type' => 'file', 'encoding' => 'base64', 'content' => [text].pack('m') })]
   end
 end

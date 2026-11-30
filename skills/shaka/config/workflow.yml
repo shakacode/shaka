@@ -53,6 +53,11 @@ phases:
         On resume, read the current task plan, its recorded decisions, and linked PRs before
         choosing the next step. Reconcile them with live PR state and confirmed ownership;
         a saved plan grants no new authority.
+      - Determine QA for this task at intake. An explicit request for QA in the initial prompt or
+        a structured `qa-required` label on the linked work item enables it. Read labels through
+        the available GitHub, Linear, Jira, or Shortcut connection. If labels are unavailable and
+        the prompt supplies no answer, record QA as unknown and resolve it before publishing the PR.
+        Record the result with the task plan for resumes.
       - Before implementation, give a readback in your own words, in two or three lines: the
         intended outcome, who it is for, scope, success criteria, and consequential assumptions.
         A small or fully specified task skips it. Retain it in the existing task record and
@@ -481,7 +486,13 @@ phases:
         managed section carries the writer identifier, keeping surrounding human text intact.
       - Push the reviewed head, then open or adopt its PR. Open a new PR with an empty body
         (`gh pr create --body ''`) and let `description` fill it; any text outside the managed
-        region stays in the body. When a local review ran, publish it right after that with
+        region stays in the body.
+      - For a task requiring QA, record the requirement on its PR immediately after opening or adopting it. Use
+        `reply OWNER/REPO NUMBER --key qa-required --content-file PATH` with a summary such as
+        “This task requires QA on the current PR head.” Publish from a repository writer and
+        keep private tracker details out of the comment. On resume, `handoff` reports `qaRequired`
+        once the requirement has been recorded.
+      - When a local review ran, publish it next with
         `review publish OWNER/REPO NUMBER --content-file PATH`, passing the ledger, or a content
         file for a fresh host review; nothing from the loop reaches GitHub before the push, and publishing again updates its one comment in place.
         Publication then collapses older owned review comments from its ledger, including earlier
@@ -856,7 +867,7 @@ phases:
     title: Finish
     body: |-
       - Once required checks and reviews pass and other blockers, including maintainer decisions,
-        are resolved, read `handoff` if `merge.required_labels` is configured.
+        are resolved, read `handoff` for a task requiring QA.
         For `requiredLabelsPending`, run `attention --state qa --head SHA` with trusted settings.
         If merge or merge attention finds missing approvals, refresh the handoff and use the same QA wait.
         Name the pending labels in WIP Details and hand off for QA.

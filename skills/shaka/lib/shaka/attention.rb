@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative 'error'
-require_relative 'configuration/qa_attention'
 require_relative 'public_comments/bounded_list'
 
 module Shaka
@@ -24,21 +23,20 @@ module Shaka
     # 403: the caller may apply labels but not create them. 422: another run created it first.
     TOLERATED_CREATE_FAILURES = [403, 422].freeze
 
-    def initialize(github, manage_qa: false, settings_known: true, hold: nil)
+    def initialize(github, manage_qa: false, hold: nil)
       @github = github
-      @settings_known = settings_known
       @hold = hold
       @managed_labels = manage_qa ? QA_LABELS : LABELS
     end
 
-    def call(state:, refuse_merge: false, expected: nil)
+    def call(state:, refuse_merge: false, expected: nil, &)
       raise Error, "State must be one of: #{STATES.join(', ')}." unless STATES.include?(state)
       raise Error, 'The QA state needs required approval labels.' if state == 'qa' && !@managed_labels.key?(state)
 
       wanted = @managed_labels[state]
       verify_open!(nil) if wanted && !expected
 
-      keep_only(wanted, refuse_merge:, expected:)
+      keep_only(wanted, refuse_merge:, expected:, &)
       { 'state' => state, 'labels' => [wanted].compact }
     end
 
@@ -52,11 +50,7 @@ module Shaka
       { 'state' => 'released', 'labels' => remaining }
     end
 
-    def refuse_merge_wait
-      current = current_labels
-      refuse_merge_label(current)
-      qa_policy.verify_transition!(current, settings_known: @settings_known)
-    end
+    def refuse_merge_wait = refuse_merge_label(current_labels)
 
     # Every label the PR carries now, in GitHub's order.
     def all = current_labels
@@ -71,13 +65,17 @@ module Shaka
       raise Error, 'Pull request is not open.' unless pull['state'] == 'OPEN'
       return unless expected
 
+      verify_expected!(pull, expected)
+      @hold&.verify!(pull)
+      yield pull if block_given?
+    end
+
+    def verify_expected!(pull, expected)
       head, base = pull.values_at('headRefOid', 'baseRefName')
       raise Error, 'PR head changed while preparing the merge wait; retry.' if head != expected['headRefOid']
       raise Error, 'PR base changed while preparing the merge wait; retry.' if base != expected['baseRefName']
       raise Error, 'PR became a draft while preparing the merge wait; mark it ready for review, then retry.' unless
         pull['isDraft'] == false
-
-      @hold&.verify!(pull)
     end
 
     def path(label = nil) = ["repos/#{@github.repository}/issues/#{@github.number}/labels", label].compact.join('/')
@@ -87,16 +85,20 @@ module Shaka
         current.any? { |name| name.casecmp?(LABELS.fetch('merge')) }
     end
 
-    def qa_policy = Configuration::QaAttention.new(@github)
+    def refuse_qa_over_answer!(current, wanted)
+      return unless wanted == QA_LABEL && current.any? { |label| label.casecmp?(LABELS.fetch('answer')) }
+
+      raise Error, 'Resolve awaiting-answer before waiting for QA.'
+    end
 
     # Deletes every other attention label, then adds the wanted one when it is missing.
-    def keep_only(wanted, refuse_merge: false, expected: nil)
+    def keep_only(wanted, refuse_merge: false, expected: nil, &)
       current = current_labels
       refuse_merge_label(current) if refuse_merge
-      qa_policy.verify_transition!(current, wanted, settings_known: @settings_known)
+      refuse_qa_over_answer!(current, wanted)
       missing = wanted && current.none? { |name| name.casecmp?(wanted) }
       ensure_repository_label(wanted) if missing
-      verify_open!(expected) if expected
+      verify_open!(expected, &) if expected
       remove_other_attention_labels(current, wanted)
       @github.api(path, method: 'POST', fields: { labels: [wanted] }, expected: Array) if missing
     end

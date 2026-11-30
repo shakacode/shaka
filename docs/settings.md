@@ -18,8 +18,8 @@ why its prompts and reviewer count differ from the defaults.
 
 ## Which settings apply?
 
-Shaka selects a configuration source for the task. The [required label gate](#mergerequired_labels)
-always uses the team's default-branch settings, including during a settings preview.
+Shaka selects a configuration source for the task. For [tasks that require QA](#mergerequired_labels),
+the team’s default-branch settings determine the approval labels, including during a settings preview.
 
 | Repository setup | Settings used |
 | --- | --- |
@@ -273,9 +273,9 @@ To let the agent merge one of them anyway, approve it as you would a PR past
 [`merge.limits`](#mergelimits). The agent labels each PR it merges under `auto` `auto-merged`, so you
 can review them later ([exceptions](reference/pr-record.md#merge-approval)).
 
-Try it before you switch to `auto`. While `preference` is still `ask`, each checkpoint comment
-says whether `auto` would merge the PR, and if not, why: for example, `db/migrate/1_add_index.rb`
-is in high-risk area `database`.
+To try it while `preference` is `ask`, read the checkpoint's Auto merge preview. It covers risk,
+size, hold labels, and verification adequacy. The [QA handoff](#mergerequired_labels) reports
+pending approval labels.
 
 ## `merge.hold_labels`
 
@@ -303,10 +303,10 @@ clicking merge, and it does not take a PR out of a merge queue it has already jo
 
 ## `merge.required_labels`
 
-**Optional team setting. Default: `[]`.** Require every listed label to be applied after GitHub records the
-current PR head on its branch. When Shaka checks the gate, the last account to apply each label
-must have write access.
-The gate reads the default branch's settings, even during a settings preview.
+**Optional team setting. Default: `[]`.** Choose the approval labels for tasks that require QA.
+An empty list uses `qa-approved`. Every required label needs to come from an account with write
+access after GitHub records the current PR head.
+Shaka reads the label names from the team's default branch, even during a settings preview.
 
 ```yaml
 merge:
@@ -314,12 +314,14 @@ merge:
   required_labels: [qa-approved]
 ```
 
-Shaka labels a PR that is waiting for these approvals `awaiting-qa` and names the outstanding
-labels. A collaborator removes and reapplies an older approval after a new push. Use a label
-name with any capitalization. Hold labels and Shaka's status and merge-consent labels cannot
-be required approvals. Enabling required labels reserves `awaiting-qa` for Shaka.
-Pass the trusted settings `--ref` to `attention` when using required labels, including
-when requesting a merge handoff.
+Add `qa-required` to the linked issue in GitHub, Linear, Jira, or Shortcut, or include “Require QA on
+this pull request” in the initial task prompt. Shaka records that task decision on the PR so the
+requirement survives a resume. Tasks without a QA request follow the usual merge path.
+
+Shaka labels a PR waiting for approval `awaiting-qa` and names the pending labels. A collaborator
+removes and reapplies an older approval after a new push. Label names match without regard to
+case. Hold labels and Shaka's status and merge-consent labels cannot be required approvals.
+For tasks requiring QA, pass the trusted settings `--ref` to `attention`.
 
 A [hold label](#mergehold_labels) blocks while present. A required label blocks until Shaka
 can verify a current approval. Under Ask, the maintainer still merges on GitHub, approves in

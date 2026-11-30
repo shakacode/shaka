@@ -91,7 +91,7 @@ class CliMergeLabelApprovalTest < Minitest::Test
     policy['required_checks'] = ['seam'] if late == :check
     with_merge_repository(policy) do |root, ref, mutation|
       qa_github(root, prefix: LABEL_GH)
-      env = label_env(labeler, permission, labels)
+      env = label_env(labeler, permission, labels, required:)
       apply_late_change(env, root, late)
       yield(*run_merge(root, ref, mutation, '--auto', '--label-approval', env:), mutation)
     end
@@ -105,14 +105,14 @@ class CliMergeLabelApprovalTest < Minitest::Test
     env['QA_LATE_EVENT'] = JSON.generate(event('qa-triage').merge('label' => { 'name' => 'merge-approved' }))
   end
 
-  def label_env(labeler, permission, labels)
+  def label_env(labeler, permission, labels, required:)
     event = { 'event' => 'labeled', 'actor' => { 'login' => labeler }, 'label' => { 'name' => 'merge-approved' },
               'created_at' => '2026-11-27T20:00:00Z' }
     qa = event.merge('label' => { 'name' => 'qa-approved' }, 'created_at' => '2026-11-28T12:02:00Z')
-    activity = { 'ref' => 'refs/heads/qa/feature', 'after' => HEAD, 'timestamp' => '2026-11-28T12:01:00Z' }
-    { 'PR_LABELS' => labels, 'QA_EVENTS' => JSON.generate([event, qa]), 'LABELER' => labeler,
-      'QA_ACTIVITY' => JSON.generate([activity]),
-      'PERMISSION' => permission, 'CHECKPOINT_COMMENTS' => JSON.generate([checkpoint]) }
+    qa_env(event, qa, labels:, task_author: nil).merge(
+      'LABELER' => labeler, 'PERMISSION' => permission,
+      'CHECKPOINT_COMMENTS' => JSON.generate(required ? [checkpoint, qa_task_comment] : [checkpoint])
+    )
   end
 
   def checkpoint

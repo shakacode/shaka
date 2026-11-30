@@ -138,11 +138,10 @@ class CliQaTransitionsTest < Minitest::Test
     end
   end
 
-  def test_merge_attention_without_ref_cannot_skip_the_team_required_labels
+  def test_merge_attention_without_ref_cannot_skip_task_qa
     with_gate do |root, _ref, _mutation|
       written = File.join(root, 'attention-label')
-      env = qa_env(labels: '').merge('ATTENTION_LABEL' => written,
-                                     'TEAM_QA_SETTINGS' => 'required_labels: [qa-approved]')
+      env = qa_env(labels: '').merge('ATTENTION_LABEL' => written)
       _, error, status = run_command('attention', 'owner/repo', '1', '--state', 'merge', '--root', root,
                                      '--review-waiver', 'Fixture isolates QA', root:, env:)
 
@@ -181,7 +180,7 @@ class CliQaPolicyTest < Minitest::Test
 
   def test_a_selected_settings_preview_cannot_remove_team_qa
     with_preview_merge(trusted_qa: ['qa-approved'], preview_qa: []) do |root, ref, mutation|
-      _, error, status = run_merge(root, ref, mutation, *CONFIRMED)
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(labels: ''))
 
       refute_predicate status, :success?
       assert_includes error, 'qa-approved'
@@ -190,12 +189,13 @@ class CliQaPolicyTest < Minitest::Test
     end
   end
 
-  def test_preview_only_qa_does_not_change_the_team_gate
-    with_preview_merge(trusted_qa: [], preview_qa: ['qa-approved']) do |root, ref, mutation|
-      _, error, status = run_merge(root, ref, mutation, *CONFIRMED)
+  def test_preview_only_labels_do_not_replace_the_default_for_a_flagged_task
+    with_preview_merge(trusted_qa: [], preview_qa: ['preview-approved']) do |root, ref, mutation|
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(labels: 'preview-approved'))
 
-      assert_predicate status, :success?, error
-      assert_path_exists mutation
+      refute_predicate status, :success?
+      assert_includes error, 'qa-approved'
+      refute_path_exists mutation
       assert_empty effective_qa_labels(root, ref)
     end
   end
@@ -203,10 +203,10 @@ class CliQaPolicyTest < Minitest::Test
   def test_selected_qa_named_hold_is_not_managed_as_a_status
     hold = ['awaiting-qa']
     with_preview_merge(trusted_qa: ['qa-approved'], preview_qa: [], preview_hold: hold) do |root, ref, mutation|
-      _, error, status = run_merge(root, ref, mutation, *CONFIRMED)
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(labels: ''))
 
       refute_predicate status, :success?
-      assert_includes error, 'conflicts with team QA policy'
+      assert_includes error, 'conflicts with the task’s QA labels'
       refute_path_exists mutation
     end
   end
@@ -275,6 +275,7 @@ class CliQaPolicyTest < Minitest::Test
 
   def with_preview_merge(trusted_qa:, preview_qa:, preview_hold: nil)
     with_merge_repository(merge_policy.merge('required_labels' => trusted_qa)) do |root, ref, mutation|
+      qa_github(root)
       data = settings(root)
       data['merge']['required_labels'] = preview_qa
       data['merge']['hold_labels'] = preview_hold if preview_hold
@@ -293,6 +294,78 @@ class CliQaPolicyTest < Minitest::Test
   end
 
   def merge_attention(root, ref, env)
+    run_command('attention', 'owner/repo', '1', '--state', 'merge', '--root', root, '--ref', ref, root:, env:)
+  end
+end
+
+class CliTaskQaActivationTest < Minitest::Test
+  include CliRequiredLabelsFixture
+
+  def test_team_approval_names_leave_unflagged_tasks_on_the_ask_path
+    assert_task_without_qa_merges(task_author: nil)
+  end
+
+  def test_a_triage_comment_does_not_set_the_task_requirement
+    assert_task_without_qa_merges(task_author: 'qa-triage')
+  end
+
+  def test_unavailable_task_writer_evidence_does_not_disable_qa
+    with_gate do |root, ref, mutation|
+      env = qa_env(labels: '').merge('QA_TASK_PERMISSION_DENIED' => '1')
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+      refute_predicate status, :success?
+      assert_includes error, 'could not verify who recorded this task'
+      refute_path_exists mutation
+    end
+  end
+
+  def test_a_flagged_task_uses_qa_approved_without_any_team_override
+    with_merge_repository do |root, ref, mutation|
+      qa_github(root)
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(labels: ''))
+
+      refute_predicate status, :success?
+      assert_includes error, 'qa-approved'
+      refute_path_exists mutation
+    end
+  end
+
+  private
+
+  def assert_task_without_qa_merges(task_author:)
+    with_gate do |root, ref, mutation|
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(labels: '', task_author:))
+
+      assert_predicate status, :success?, error
+      assert_path_exists mutation
+    end
+  end
+end
+
+class CliQaFinalSnapshotTest < Minitest::Test
+  include CliRequiredLabelsFixture
+
+  def test_last_snapshot_approval_removal_preserves_qa_wait
+    with_gate do |root, ref, _mutation|
+      written = File.join(root, 'attention-label')
+      removal = File.join(root, 'removed-at-attention')
+      _, error, status = run_late_removal(root, ref, written, removal)
+
+      assert_path_exists removal
+      refute_predicate status, :success?
+      assert_includes error, 'qa-approved'
+      refute_path_exists written
+      refute_path_exists "#{written}-deleted"
+    end
+  end
+
+  private
+
+  def run_late_removal(root, ref, written, removal)
+    env = qa_env(event('qa-writer'), labels: 'qa-approved,awaiting-qa')
+    env['ATTENTION_LABEL'] = written
+    env['QA_FINAL_REMOVAL'] = removal
     run_command('attention', 'owner/repo', '1', '--state', 'merge', '--root', root, '--ref', ref, root:, env:)
   end
 end

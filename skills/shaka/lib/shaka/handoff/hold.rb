@@ -28,11 +28,16 @@ module Shaka
     end
 
     def qa_details(snapshot)
-      snapshot['state'] == 'OPEN' ? @qa : {}
+      return {} unless snapshot['state'] == 'OPEN' && @required_labels
+
+      @qa.merge('qaRequired' => true)
     end
 
     def ready_attention_fact(snapshot)
       checks = snapshot['requiredChecks']
+      if @labels.one? && qa_requested? && !passing?(checks)
+        return owe(Attention::QA_LABEL, 'awaiting-qa is set while required checks are not all passing.')
+      end
       return qa_wait_fact if @qa_pending.any? && (merge_requested? || qa_requested?)
 
       label_fact(checks)

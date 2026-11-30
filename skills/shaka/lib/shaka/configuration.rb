@@ -29,7 +29,7 @@ module Shaka
       TrustedConfigSource.load(root:, ref:, candidate_commands:)
     end
 
-    # A preview or individual settings source cannot add or remove team QA policy.
+    # A preview or individual settings source cannot change the team’s approval label names.
     def team_required_labels(root:, ref:)
       return [] unless ref
 

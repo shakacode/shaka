@@ -7,7 +7,6 @@ require_relative 'merge_approval_label'
 module Shaka
   # A required label is an approval of the most recent update to the PR's head branch.
   class MergeRequiredLabels
-    SETTING = 'required_labels'
     REPOSITORY = %r{\A[\w-]+/(?!\.{1,2}\z)[\w.-]+\z}
 
     def initialize(github, labels)
@@ -21,7 +20,7 @@ module Shaka
       consent&.confirm_event!(latest[MergeApprovalLabel::NAME])
       fresh = @github.snapshot
       verify_same_branch!(pull, fresh)
-      refuse_pending!(unapplied_labels(fresh))
+      verify_present!(fresh)
       fresh
     end
 
@@ -34,6 +33,7 @@ module Shaka
 
     # Confirms a verified label still appears in a newer PR snapshot.
     def unapplied_labels(pull) = @labels - present_labels(pull)
+    def verify_present!(pull) = refuse_pending!(unapplied_labels(pull))
 
     private
 
@@ -47,7 +47,7 @@ module Shaka
     def refuse_pending!(missing)
       return if missing.empty?
 
-      raise Error, "Waiting for required labels (merge.#{SETTING}): #{missing.join(', ')}. " \
+      raise Error, "Waiting for required labels (merge.required_labels): #{missing.join(', ')}. " \
                    'A person with write access adds each label after the current head was pushed.'
     end
 
