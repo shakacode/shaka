@@ -98,7 +98,8 @@ module Shaka
       end
 
       def thread_metadata(item, index)
-        meta = index[item['id']] || index[item['in_reply_to_id']]
+        # Historical reads use submitted REST comments without a live thread index.
+        meta = index.nil? ? {} : (index[item['id']] || index[item['in_reply_to_id']])
         raise Error, 'Inline comment has no review-thread metadata.' unless meta
 
         meta

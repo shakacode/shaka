@@ -397,6 +397,18 @@ where the time went, such as validation phases, local review, and the agent's ow
 model and tool time, then shows how each week compares. PRs opened from forks are
 left out, because their authors can edit those numbers.
 
+## Find repeated review findings across merged PRs
+
+Give Shaka the repository and the PR numbers or range you want to review.
+
+```text
+$shaka retrospective of review findings on shakacode/shaka PRs #556, #595, and #666
+```
+
+The agent groups published review findings by cause, links the evidence, and
+reports which checks or guidance could help. It waits for you to choose any
+follow-up work.
+
 ## Suggest improvements to Shaka
 
 Tell your agent what happened and what you expected:
