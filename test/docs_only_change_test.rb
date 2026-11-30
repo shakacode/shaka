@@ -3,12 +3,23 @@
 require_relative 'test_helper'
 require_relative '../.github/windows/session'
 require 'fileutils'
-require 'shellwords'
 
 class DocsOnlyChangeTestSupport < Minitest::Test
   SCRIPT = File.expand_path('../bin/docs-only-change', __dir__)
-  REAL_GIT = TEST_GIT
   FAKE_RAN = '.git/fake-git-ran'
+  FAILED_INVENTORY_WRAPPER = <<~BASH
+    classifier=$1
+    marker=$2
+    shift 2
+    git() {
+      if [[ $1 == diff ]]; then
+        : > "$marker"
+        return 1
+      fi
+      command git "$@"
+    }
+    source "$classifier" "$@"
+  BASH
 
   def setup
     @root = Dir.mktmpdir('docs-only-change')
@@ -34,16 +45,24 @@ class DocsOnlyChangeTestSupport < Minitest::Test
 
   private
 
-  # A developer's BASH_ENV can put the real git ahead of a fake one on PATH.
-  def classify(base = @base, environment = {})
-    Open3.capture2e({ 'BASH_ENV' => nil }.merge(environment), *classifier_command, base, chdir: @root)
+  def classify(base = @base)
+    command = WINDOWS ? bash_command : []
+    run_classifier(*command, SCRIPT, base)
   end
 
-  def classifier_command
-    return [SCRIPT] unless WINDOWS
+  def classify_with_failed_inventory
+    wrapper = File.join(@root, '.git/classify-with-failed-inventory')
+    File.binwrite(wrapper, FAILED_INVENTORY_WRAPPER)
+    run_classifier(*bash_command, wrapper, SCRIPT, FAKE_RAN, @base)
+  end
 
-    bash = WindowsSession.new(@root).git_bash_candidates.find { |path| File.file?(path) } || 'bash'
-    [bash, '--noprofile', '--norc', SCRIPT]
+  def run_classifier(*command)
+    Open3.capture2e({ 'BASH_ENV' => nil }, *command, chdir: @root)
+  end
+
+  def bash_command
+    bash = WindowsSession.new(@root).git_bash_candidates.find { |path| File.file?(path) } if WINDOWS
+    [bash || 'bash', '--noprofile', '--norc']
   end
 
   def commit_change(path, content, message)
@@ -80,17 +99,6 @@ class DocsOnlyChangeTestSupport < Minitest::Test
     destination = File.join(@root, path)
     FileUtils.mkdir_p(File.dirname(destination))
     File.write(destination, content)
-  end
-
-  def fake_git_that_fails_diff
-    directory = File.join(@root, '.git/fake-bin')
-    ran = Shellwords.escape(File.join(@root, FAKE_RAN))
-    real_git = Shellwords.escape(File.expand_path(REAL_GIT))
-    FileUtils.mkdir_p(directory)
-    File.binwrite(File.join(directory, 'git'),
-                  "#!/bin/sh\n[ \"$1\" = diff ] && { : > #{ran}; exit 1; }\nexec #{real_git} \"$@\"\n")
-    FileUtils.chmod(0o755, File.join(directory, 'git'))
-    directory
   end
 end
 
@@ -206,10 +214,9 @@ end
 class DocsOnlyChangeBaseModeTest < DocsOnlyChangeTestSupport
   def test_rejects_an_incomplete_inventory
     write('docs/new.md', "New\n")
-    environment = { 'PATH' => [fake_git_that_fails_diff, ENV.fetch('PATH')].join(File::PATH_SEPARATOR) }
-    _output, status = classify(@base, environment)
-    assert_path_exists File.join(@root, FAKE_RAN), 'The fake git never ran; check PATH inside the script.'
-    refute_predicate status, :success?
+    output, status = classify_with_failed_inventory
+    assert_path_exists File.join(@root, FAKE_RAN), output
+    refute_predicate status, :success?, output
   end
 
   def test_rejects_an_unmerged_document
