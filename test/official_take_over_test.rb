@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'official_take_over_support'
-require 'shellwords'
+require 'shaka/install/refusal'
 
 # A second checkout takes every host link from the registered one in one step.
 class OfficialTakeOverTest < Minitest::Test
@@ -59,9 +59,31 @@ class OfficialTakeOverTest < Minitest::Test
 
     command = output[/Next: (.+)\s*\z/, 1]
     refute_nil command, output
-    recovery, result = Open3.capture2e({ 'HOME' => @home }, RbConfig.ruby, *Shellwords.split(command))
+    shell = WINDOWS ? %w[powershell.exe -NoProfile -NonInteractive -Command] : %w[sh -c]
+    recovery, result = Open3.capture2e({ 'HOME' => @home }, *shell, command)
     assert_predicate result, :success?, recovery
     assert_equal File.join(File.realpath(@second), 'skills/shaka'), File.realpath(@destination)
+  end
+
+  def test_recovery_explains_how_to_replace_redacted_repository_credentials
+    repository = 'https://fixture:example-password@example.invalid/shaka.git'
+    output, status = invoke('--directory', @second, '--repository', repository, '--take-over')
+
+    refute_predicate status, :success?
+    refute_includes output, 'example-password'
+    assert_includes output, 'CREDENTIALS@example.invalid'
+    assert_includes output, 'authenticate through Git'
+    refute_path_exists @second
+  end
+
+  def test_installer_command_quotes_paths_for_native_powershell
+    command = Shaka::Install::Refusal.installer_command(
+      "C:/User's Shaka/bin/install", '--directory', 'C:/User’s Shaka/source',
+      ruby: 'C:/Ruby 3.4/bin/ruby.exe', windows: true
+    )
+
+    assert_equal "& 'C:/Ruby 3.4/bin/ruby.exe' 'C:/User''s Shaka/bin/install' '--directory' 'C:/User’’s Shaka/source'",
+                 command
   end
 
   def test_take_over_rejects_maintenance_and_host_selection

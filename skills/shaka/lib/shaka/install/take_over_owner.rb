@@ -24,10 +24,18 @@ module Shaka
 
       def no_owner_message(directories)
         directory = ['--directory', @options[:directory]] if @options[:directory]
-        install = Refusal.command(@options.fetch(:installer), *directory, *selections(@options))
+        install = Refusal.installer_command(@options.fetch(:installer), *directory, *selections(@options))
+        Refusal.message('No other registered checkout owns the Shaka links', directories.join(', '), install,
+                        note: no_owner_note)
+      end
+
+      def no_owner_note
         note = 'For a fresh install, use the next command. To move an existing install, run its installer with ' \
                '--take-over and the new --directory, or pass --skills-dir for the folder that holds its Shaka link'
-        Refusal.message('No other registered checkout owns the Shaka links', directories.join(', '), install, note:)
+        repository = @options[:repository]
+        return note unless repository && Refusal.url(repository) != repository
+
+        "#{note}. Remove CREDENTIALS@ from the displayed URL and authenticate through Git before running the command"
       end
 
       def candidates(directories, invoking)

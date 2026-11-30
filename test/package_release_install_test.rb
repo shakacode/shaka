@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative 'package_test_helpers'
-require 'shellwords'
 
 class PackageReleaseInstallTest < Minitest::Test
   include PackageTestHelpers
@@ -11,22 +10,24 @@ class PackageReleaseInstallTest < Minitest::Test
     prepare_release
     prepare_newer_main
     @skills = File.join(@environment.fetch('HOME'), '.agents/skills')
-    run_command(*fresh_install_recovery)
+    install_from_recovery
     assert_installed_release
     assert_development_override
   end
 
   private
 
-  def fresh_install_recovery
-    output, status = Bundler.with_unbundled_env do
-      Open3.capture2e(@environment, RbConfig.ruby, File.join(@home, 'bin/shaka-install'),
-                      '--take-over', '--skills-dir', @skills)
+  def install_from_recovery
+    installer = File.join(@home, 'bin/shaka-install')
+    Bundler.with_unbundled_env do
+      output, status = Open3.capture2e(@environment, RbConfig.ruby, installer, '--take-over', '--skills-dir', @skills)
+      refute_predicate status, :success?, output
+      command = output[/Next: (.+)\s*\z/, 1]
+      refute_nil command, output
+      shell = WINDOWS ? %w[powershell.exe -NoProfile -NonInteractive -Command] : %w[sh -c]
+      recovery, result = Open3.capture2e(@environment, *shell, command, chdir: @directory)
+      assert_predicate result, :success?, recovery
     end
-    refute_predicate status, :success?, output
-    command = output[/Next: (.+)\s*\z/, 1]
-    refute_nil command, output
-    Shellwords.split(command)
   end
 
   def prepare_release
