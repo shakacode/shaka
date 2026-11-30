@@ -82,6 +82,7 @@ module Shaka
         case source['kind']
         when 'revision' then "revision #{source.fetch('revision')[0, 12]}"
         when 'development' then 'a development package'
+        when 'antigravity_plugin' then 'Antigravity plugin'
         end
       end
 

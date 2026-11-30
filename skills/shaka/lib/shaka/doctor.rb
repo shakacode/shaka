@@ -134,6 +134,7 @@ module Shaka
 
     def source_summary(source)
       return "revision #{source.fetch('revision')}" if source['kind'] == 'revision'
+      return 'Antigravity plugin' if source['kind'] == 'antigravity_plugin'
       return 'uninstalled' if source['kind'] == 'uninstalled'
 
       "development base #{source['base_revision'] || 'UNKNOWN'} " \

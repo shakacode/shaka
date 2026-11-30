@@ -91,7 +91,9 @@ On macOS or Linux:
 
 Replace `codex` with your coding agent's `--agent` value from
 [Coding agent options](#coding-agent-options) below. Keep the checkout outside
-`~/.agents/`, which holds settings.
+`~/.agents/` (settings) and `~/.gemini/config/plugins/` (Antigravity plugins).
+For native Antigravity plugin installation with `agy plugin install`, see
+[Antigravity setup](coding-agents.md#antigravity).
 
 </details>
 
@@ -150,9 +152,10 @@ Shaka chats before updating. Then ask the agent to update and verify the
 installation, and start a new chat. Updates can stop if the installed checkout
 has local changes or its history no longer matches the recorded branch.
 Set `SHAKA_NOTICES=off` if you want to silence Shaka's local reminders. Installing
-for Claude Code or Antigravity also adds a reminder at chat start: a `SessionStart`
+a checkout with `bin/install` for Claude Code or Antigravity also adds a reminder at chat start: a `SessionStart`
 hook in `~/.claude/settings.json` for Claude Code or `~/.gemini/config/hooks.json`
-for Antigravity.
+for Antigravity. If you installed Shaka as a native Antigravity plugin instead, update it with
+`agy plugin update shaka`; see [Antigravity setup](coding-agents.md#antigravity).
 
 <details>
 <summary>Check or update from a terminal</summary>

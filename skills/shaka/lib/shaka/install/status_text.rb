@@ -25,8 +25,14 @@ module Shaka
       def inventory(data)
         lines = data['checkouts'].map { |entry| checkout(entry) }
         lines += data['links'].map { |link| "  link #{link['path']} -> #{link['target']}" }
+        lines << antigravity_plugin(data['antigravity_plugin']) if data['antigravity_plugin']
         lines += data['trials'].map { |path| "  trial #{path}" }
         lines.empty? ? ['  nothing found'] : lines
+      end
+
+      def antigravity_plugin(entry)
+        state = { true => 'enabled', false => 'disabled' }.fetch(entry['enabled'], 'enablement unknown')
+        "  antigravity plugin #{entry['path']} (#{entry['version'] || 'version unknown'}, #{state})"
       end
 
       def checkout(entry)
