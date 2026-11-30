@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'shellwords'
+require_relative 'antigravity_plugin'
 require_relative 'status_states'
 
 module Shaka
@@ -15,6 +16,9 @@ module Shaka
 
       def finding
         return state(chosen, primary.root, command: "#{primary.helper} install --update") if primary
+        if chosen == 'A10'
+          return state('A10', @inventory.antigravity_plugin['path'], command: AntigravityPlugin::UPDATE_HINT)
+        end
         return state('A8', @inventory.trial_directory, decision: TRIALS) if chosen == 'A8'
 
         nothing
@@ -32,11 +36,15 @@ module Shaka
 
       def unregistered_helper
         source = @inventory.source
-        return if @inventory.checkouts.key?(source) || @inventory.links.any? { |link| @inventory.owner(link) == source }
-        return if trial?(source) || !primary
+        return if known_source?(source) || !primary
 
         StatusStates.finding('A9', source, "this helper runs from #{source}, but Shaka links point to #{primary.root}",
                              command: "#{primary.helper} install --status")
+      end
+
+      def known_source?(source)
+        @inventory.checkouts.key?(source) || @inventory.links.any? { |link| @inventory.owner(link) == source } ||
+          trial?(source) || AntigravityPlugin.canonical_root?(source, home: @inventory.home)
       end
 
       def trial?(source)
@@ -45,7 +53,7 @@ module Shaka
       end
 
       def variants
-        @variants ||= [*primary_variants, *('A8' if @inventory.trials.any?)]
+        @variants ||= [*primary_variants, *('A10' if healthy_plugin?), *('A8' if @inventory.trials.any?)]
       end
 
       # The registered checkout the host links use, so a status from anywhere names the same one.
@@ -81,6 +89,11 @@ module Shaka
       def custom_skills?
         hosts = @inventory.host_directories.flat_map { |path| [path, @inventory.real(path)].compact }
         (targets.map { |target| target['directory'] } - hosts).any?
+      end
+
+      def healthy_plugin?
+        plugin = @inventory.antigravity_plugin
+        !plugin.nil? && plugin['error'].nil? && plugin['enabled'] == true
       end
 
       def state(id, location, detail = nil, **) = StatusStates.finding(id, location, detail, **)

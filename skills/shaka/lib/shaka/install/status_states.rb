@@ -15,6 +15,7 @@ module Shaka
         'A6' => ['Towers selected', 'ok'],
         'A8' => ['PR trial', 'ok'],
         'A9' => ['Helper run from an unregistered clone', 'attention'],
+        'A10' => ['Antigravity plugin', 'ok'],
         'B1' => ['Manual pull of the registered branch', 'attention'],
         'B2' => ['Local commits in the source checkout', 'attention'],
         'B3' => ['Dirty tree', 'attention'],
@@ -26,6 +27,7 @@ module Shaka
         'B9' => ['Link deleted or repointed', 'attention'],
         'B10' => ['Unsafe file modes', 'attention'],
         'B11' => ['Checkout behind its recorded revision', 'attention'],
+        'B12' => ['Antigravity plugin needs attention', 'attention'],
         'C1' => ['Orphan installation record', 'attention'],
         'C3' => ['Source checkout is a worktree, or hosts worktrees', 'attention'],
         'C5' => ['Hosts pointing at different installs', 'attention'],
@@ -37,8 +39,8 @@ module Shaka
       # update use bin/install, not the helper, so they still run when the recorded Ruby is gone.
       # E1 and a worktree checkout's C3 come early: their fix is a fresh install, which makes the checkout's
       # other problems moot. A checkout that only hosts development ranks as C3-development, after the B states.
-      PROBLEMS = %w[B10 C1 E1 C3 B9 C5 B5 B4 B3 B6 B2 B11 B1 B7 B8 C3-development A9].freeze
-      HEALTHY = %w[A5 A4 A3 A6 A2 A1 A8].freeze
+      PROBLEMS = %w[B10 C1 E1 C3 B9 C5 B5 B4 B3 B6 B2 B11 B1 B7 B8 B12 C3-development A9].freeze
+      HEALTHY = %w[A5 A4 A3 A6 A2 A1 A10 A8].freeze
 
       module_function
 

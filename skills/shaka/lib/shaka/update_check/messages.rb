@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'shellwords'
+require_relative '../install/antigravity_plugin'
 require_relative '../install/status_healthy'
 require_relative '../install/status_inventory'
 
@@ -12,6 +13,20 @@ module Shaka
       SIGNED_OUT = /gh auth login|not logged in|authentication required|HTTP 401|bad credentials/i
 
       private
+
+      def evaluate_source
+        case @source['kind']
+        when 'antigravity_plugin' then antigravity_plugin
+        when 'uninstalled' then uninstalled
+        when 'revision' then @release ? pinned_release : compare(@source['repository'].to_s[GITHUB, 1])
+        else development
+        end
+      end
+
+      def antigravity_plugin
+        answer('custom', "Antigravity plugin installation; update with `#{Install::AntigravityPlugin::UPDATE_HINT}`.",
+               'antigravity_plugin')
+      end
 
       # A clone or copy without an installation record, which may run beside a registered installation.
       def uninstalled

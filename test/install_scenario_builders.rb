@@ -37,6 +37,26 @@ module HealthyInstallScenarios
     second = clone_to(File.join(@directory, 'second clone'))
     { from: second, location: second, next: "#{helper(root)} install --status" }
   end
+
+  def build_a10
+    plugin = build_antigravity_plugin
+    { from: @root, location: plugin, next: 'agy plugin update shaka' }
+  end
+
+  def build_antigravity_plugin
+    plugin = File.join(@home, '.gemini/config/plugins/shaka')
+    FileUtils.mkdir_p(File.join(plugin, 'skills/shaka/scripts'))
+    write_plugin_files(plugin)
+    plugin
+  end
+
+  def write_plugin_files(plugin)
+    { 'plugin.json' => JSON.generate('name' => 'shaka', 'version' => Shaka::VERSION),
+      'skills/shaka/SKILL.md' => "# Shaka\n", 'skills/shaka/scripts/shaka' => "#!/bin/sh\n",
+      'skills/shaka/scripts/shaka.rb' => "# frozen_string_literal: true\n" }
+      .each { |rel, body| File.write(File.join(plugin, rel), body) }
+    File.chmod(0o755, File.join(plugin, 'skills/shaka/scripts/shaka'))
+  end
 end
 
 # Scenarios for installs that need a fix: each reaches the state the way a person would.
@@ -103,6 +123,13 @@ module BrokenInstallScenarios
     root = default_install
     File.chmod(0o775, root)
     problem(root, "chmod go-w #{Shellwords.escape(File.realpath(root))}")
+  end
+
+  def build_b12
+    plugin = build_antigravity_plugin
+    File.write(File.join(@home, '.gemini/config/config.json'),
+               JSON.generate('plugins' => { 'shaka' => { 'enabled' => false } }))
+    { from: @root, location: plugin, next: 'agy plugin enable shaka' }
   end
 
   # The origin incident: two registered checkouts claim one host folder; its links use only one.

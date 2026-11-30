@@ -44,17 +44,21 @@ module Shaka
     end
 
     def self.installed
-      identity = Doctor::InstallationIdentity.read
-      record_path = File.join(ROOT, '.git/shaka-install.json')
-      record = JSON.parse(File.read(record_path)) if File.file?(record_path)
-      raise Shaka::Error, 'Invalid installation record' if record && !record.is_a?(Hash)
-
+      source = Doctor::InstallationIdentity.read.fetch('source')
+      record = installed_record(source)
       branch = record ? Install::ReleaseCheckout.reference(record) : 'main'
-      new(source: identity.fetch('source'), branch:,
-          helper: File.join(ROOT, 'skills/shaka/scripts/shaka'), checkout: (ROOT if record))
+      new(source:, branch:, helper: File.join(ROOT, 'skills/shaka/scripts/shaka'), checkout: (ROOT if record))
     end
 
-    private_class_method :installed, :usage
+    def self.installed_record(source)
+      path = File.join(ROOT, '.git/shaka-install.json')
+      return if source['kind'] == 'antigravity_plugin' || !File.file?(path)
+
+      record = JSON.parse(File.read(path))
+      record.is_a?(Hash) ? record : raise(Shaka::Error, 'Invalid installation record')
+    end
+
+    private_class_method :installed, :installed_record, :usage
 
     # Only a registered installation has a checkout, and its comparison starts from the checkout's
     # HEAD commit rather than the revision its record names.
@@ -68,10 +72,7 @@ module Shaka
     end
 
     def result
-      return uninstalled if @source['kind'] == 'uninstalled'
-      return development unless @source['kind'] == 'revision'
-
-      @release ? pinned_release : compare(@source['repository'].to_s[GITHUB, 1])
+      evaluate_source
     rescue Launch::Unavailable => e
       unknown(e.reason, e.message)
     rescue JSON::ParserError, TypeError

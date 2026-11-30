@@ -4,8 +4,10 @@ Use this procedure when handling an official Shaka installation, update, or
 verification request. For people who want to run the commands themselves, share
 [Install Shaka manually](https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md).
 Require Ruby 3.4 or later, Git, and authenticated GitHub CLI; see
-[prerequisite details](installation.md#prerequisites). Shaka records its own Ruby
-and ignores project Ruby and Bundler settings. Never edit the dedicated checkout.
+[prerequisite details](installation.md#prerequisites). Checkout installs (`bin/install`) record their own Ruby
+and ignore project Ruby and Bundler settings; native Antigravity plugins use `SHAKA_RUBY` or `ruby` on `PATH`
+(see [Antigravity setup](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity)).
+Never edit the dedicated checkout.
 
 ## Install
 
@@ -42,7 +44,8 @@ installer refuses the checkout because Git converted its line endings. From Powe
 start the installer as `ruby PATH\bin\install`, since Windows cannot run the extensionless script.
 
 Default: `~/.local/share/shaka/source`; respect chosen locations with `--directory DIR`.
-The installer refuses `~/.agents/` and every directory under it, where settings live. An install
+The installer refuses `~/.agents/` and every directory under it, where settings live, and
+refuses `~/.gemini/config/plugins/`, where Antigravity keeps native plugins. An install
 registered there refuses every action. Follow [Before take-over](#before-take-over), run the
 command its message names, then tell the user
 the old checkout can be deleted. Never delete it for them. When the message names a decision instead, show it
@@ -72,6 +75,9 @@ This directory is the Shaka source, not configuration; each project keeps its se
 | `copilot` | `~/.copilot/skills` | `/shaka` in Copilot CLI or VS Code Agent chat |
 
 Repeat `--agent` for several hosts, or use `--directory SOURCE --skills-dir DIR` for a custom directory.
+For a native Antigravity plugin install instead of `bin/install`, use `agy plugin install https://github.com/shakacode/shaka`
+(see [Antigravity setup](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity));
+keep `bin/install` when Codex and Antigravity share `~/.agents/skills`.
 Add `--with-mct` for the Codex master, `--with-rct` for its repository tower,
 `--with-claude-towers` for Claude towers, or `--with-antigravity-towers` for
 Antigravity towers. Codex flags are independent; both
@@ -217,6 +223,10 @@ do not reset them to make installation succeed, except through the step status n
 running `bin/install` with Ruby 3.4 or later. Maintenance uses registered selections;
 change hosts or towers through installation first. A known interrupted update
 completes on the next installation or update run.
+
+For a native Antigravity plugin at `~/.gemini/config/plugins/shaka`, verify it offline from a trusted checkout with
+`ruby TRUSTED_DIR/bin/install --directory ~/.gemini/config/plugins/shaka --verify` (or `--status`) so unverified
+plugin code does not run first, and update it with `agy plugin update shaka`.
 
 Ask the user to finish active Shaka chats before updating the linked checkout. Doctor reads recorded identity;
 verification rechecks it. Project settings use [repository migration](migration.md).

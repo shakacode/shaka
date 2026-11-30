@@ -28,7 +28,8 @@ module ConfigurationBoundaryFileIO
     evidence/machine_facts.rb evidence/phase_log.rb local_review/custom_instructions.rb local_review/commit_export.rb
     canary/body.rb canary/cli.rb canary/gate.rb canary/run.rb canary/text.rb publication/time_zone.rb
     doctor/companion_skills.rb evidence/trusted_command.rb packaged_text.rb local_review/codex_home.rb
-    local_review/gemini.rb usage/antigravity_print_result.rb
+    local_review/gemini.rb usage/antigravity_print_result.rb install/antigravity_plugin.rb
+    install/antigravity_plugin_verification.rb
   ].freeze
 end
 

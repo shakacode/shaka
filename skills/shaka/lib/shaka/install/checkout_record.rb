@@ -28,14 +28,14 @@ module Shaka
         raise ArgumentError, 'Installation record is invalid'
       end
 
-      private
-
       def valid_record?(value)
         valid_location?(value) &&
           %w[repository revision].all? { |key| value[key].is_a?(String) && !value[key].empty? } &&
           valid_source?(value) &&
           valid_targets?(value['targets'])
       end
+
+      private
 
       def valid_location?(value)
         value.is_a?(Hash) && value['schema_version'] == 1 && value['directory'] == @root
