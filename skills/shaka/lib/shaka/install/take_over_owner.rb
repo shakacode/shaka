@@ -23,19 +23,22 @@ module Shaka
       def host_directories = Official::HOSTS.values.uniq.map { |path| File.join(Dir.home, path) }
 
       def no_owner_message(directories)
-        directory = ['--directory', @options[:directory]] if @options[:directory]
-        install = Refusal.installer_command(@options.fetch(:installer), *directory, *selections(@options))
-        Refusal.message('No other registered checkout owns the Shaka links', directories.join(', '), install,
-                        note: no_owner_note)
+        note = 'For a fresh install, follow the next step. To move an existing install, run its installer with ' \
+               '--take-over and the new --directory, or pass --skills-dir for the folder that holds its Shaka link'
+        Refusal.message('No other registered checkout owns the Shaka links', directories.join(', '), no_owner_step,
+                        note:)
       end
 
-      def no_owner_note
-        note = 'For a fresh install, use the next command. To move an existing install, run its installer with ' \
-               '--take-over and the new --directory, or pass --skills-dir for the folder that holds its Shaka link'
+      def no_owner_step
+        retry_step = 'Repeat your installer command without --take-over'
         repository = @options[:repository]
-        return note unless repository && Refusal.url(repository) != repository
+        query_or_fragment = repository&.match?(%r{\A[a-z][a-z0-9+.-]*://[^?#]*[?#]}i)
+        if query_or_fragment || (repository && Refusal.url(repository) != repository)
+          return "#{retry_step}. Use a repository URL without credentials and authenticate through Git"
+        end
 
-        "#{note}. Remove CREDENTIALS@ from the displayed URL and authenticate through Git before running the command"
+        directory = ['--directory', @options[:directory]] if @options[:directory]
+        Refusal.installer_command(@options.fetch(:installer), *directory, *selections(@options)) || retry_step
       end
 
       def candidates(directories, invoking)

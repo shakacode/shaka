@@ -21,6 +21,7 @@ module Shaka
 
       def installer_command(*arguments, ruby: RbConfig.ruby, windows: ExecutableFile.windows?)
         words = [ruby, *arguments]
+        return if words.any? { |word| word.match?(/[[:cntrl:]]/) || (windows && word.include?('"')) }
         return command(*words) unless windows
 
         quoted = words.map { |word| "'#{word.gsub(/['‘’‚‛]/) { |quote| quote * 2 }}'" }

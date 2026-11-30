@@ -65,15 +65,18 @@ class OfficialTakeOverTest < Minitest::Test
     assert_equal File.join(File.realpath(@second), 'skills/shaka'), File.realpath(@destination)
   end
 
-  def test_recovery_explains_how_to_replace_redacted_repository_credentials
-    repository = 'https://fixture:example-password@example.invalid/shaka.git'
-    output, status = invoke('--directory', @second, '--repository', repository, '--take-over')
+  def test_recovery_keeps_repository_credentials_out_of_the_rerun_step
+    repositories = %w[https://fixture:example-secret@example.invalid/shaka.git
+                      https://example.invalid/shaka.git?signature=example-secret]
+    repositories.each do |repository|
+      output, status = invoke('--directory', @second, '--repository', repository, '--take-over')
 
-    refute_predicate status, :success?
-    refute_includes output, 'example-password'
-    assert_includes output, 'CREDENTIALS@example.invalid'
-    assert_includes output, 'authenticate through Git'
-    refute_path_exists @second
+      refute_predicate status, :success?
+      refute_includes output, 'example-secret'
+      assert_includes output, 'Next: Repeat your installer command without --take-over'
+      assert_includes output, 'authenticate through Git'
+      refute_path_exists @second
+    end
   end
 
   def test_installer_command_quotes_paths_for_native_powershell
@@ -84,6 +87,8 @@ class OfficialTakeOverTest < Minitest::Test
 
     assert_equal "& 'C:/Ruby 3.4/bin/ruby.exe' 'C:/User''s Shaka/bin/install' '--directory' 'C:/User’’s Shaka/source'",
                  command
+    quoted_remote = 'host:/path/"name"'
+    assert_nil Shaka::Install::Refusal.installer_command('bin/install', '--repository', quoted_remote, windows: true)
   end
 
   def test_take_over_rejects_maintenance_and_host_selection
