@@ -99,16 +99,22 @@ module Shaka
       end
 
       def verify_entry_owner_and_mode!(full, entry)
-        unless trusted_owner?(entry)
-          raise UnsafeEntry,
-                "Antigravity plugin is unsafe: #{full} #{owner_reason(entry.uid, hidden: hidden_owner?(entry.uid))}"
-        end
+        verify_entry_owner_and_special_bits!(full, entry)
         return unless entry.mode.anybits?(0o022)
 
         refuse_unsafe("Antigravity plugin is unsafe: #{full} #{DirectorySafety::WRITABLE}",
                       DirectorySafety::WRITABLE, full, entry)
       rescue ArgumentError => e
         raise e.is_a?(DirectorySafety::Unsafe) ? e : UnsafeEntry.new(e.message)
+      end
+
+      def verify_entry_owner_and_special_bits!(full, entry)
+        unless trusted_owner?(entry)
+          raise UnsafeEntry,
+                "Antigravity plugin is unsafe: #{full} #{owner_reason(entry.uid, hidden: hidden_owner?(entry.uid))}"
+        end
+        forbidden = entry.directory? ? 0o5000 : 0o7000
+        raise UnsafeEntry, "Antigravity plugin has special permission bits: #{full}" if entry.mode.anybits?(forbidden)
       end
 
       def verify_config!(manifest)

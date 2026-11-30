@@ -81,7 +81,7 @@ module Shaka
         return damaged_plugin(plugin) if plugin['error']
         return disabled_plugin(plugin) if plugin['enabled'] == false && @healthy.primary.nil?
 
-        duplicate = duplicate_antigravity_skill
+        duplicate = duplicate_antigravity_skill(plugin)
         duplicate_plugin(plugin, duplicate) if plugin['enabled'] == true && duplicate
       end
 
@@ -118,9 +118,11 @@ module Shaka
                                        'the checkout, or remove the duplicate skill to use only the plugin.')
       end
 
-      def duplicate_antigravity_skill
+      def duplicate_antigravity_skill(plugin)
+        skills = Package::ALLOWED.select { |name| File.file?(File.join(plugin['path'], 'skills', name, 'SKILL.md')) }
         [Locations::HOSTS.fetch('antigravity'), '.gemini/config/skills'].each do |folder|
-          return File.join('~', folder, 'shaka') if File.file?(File.join(@inventory.home, folder, 'shaka', 'SKILL.md'))
+          match = skills.find { |name| File.file?(File.join(@inventory.home, folder, name, 'SKILL.md')) }
+          return File.join('~', folder, match) if match
         end
         nil
       end

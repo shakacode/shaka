@@ -133,13 +133,36 @@ module AntigravityPluginTestAssertions
   end
 
   def assert_symlinked_skills_alias_prints_coexistence_note
-    custom = File.join(@home, 'custom-skills')
-    FileUtils.mkdir_p([custom, File.join(@home, '.gemini/config')])
-    File.symlink(custom, File.join(@home, '.gemini/config/skills'))
-    out, status = run_checkout_install('--directory', File.join(@home, '.local/share/shaka/source'),
-                                       '--repository', @remote, '--skills-dir', custom)
-    assert_predicate status, :success?, out
-    assert_includes out, 'Antigravity loads Shaka twice'
+    with_temp_home do |home|
+      create_minimal_plugin(home)
+      custom = File.join(home, 'custom-skills')
+      FileUtils.mkdir_p([custom, File.join(home, '.gemini/config')])
+      File.symlink(custom, File.join(home, '.gemini/config/skills'))
+      out, status = Open3.capture2e(plugin_env(home), RbConfig.ruby, File.join(@root, 'bin/install'), '--directory',
+                                    File.join(home, '.local/share/shaka/source'), '--repository', @remote,
+                                    '--skills-dir', custom)
+      assert_equal [true, true], [status.success?, out.include?('Antigravity loads Shaka twice')]
+    end
+  end
+
+  def assert_non_executable_helper_rejected(plugin, home)
+    helper = File.join(plugin, 'skills/shaka/scripts/shaka')
+    File.chmod(0o644, helper)
+    assert_includes assert_raises(ArgumentError) { verify_plugin(plugin, home) }.message, 'not executable'
+    File.chmod(0o4755, helper)
+    err = assert_raises(Shaka::Install::AntigravityPluginVerification::UnsafeEntry) { verify_plugin(plugin, home) }
+    assert_includes err.message, 'special permission bits'
+    File.chmod(0o755, helper)
+    assert_unreadable_runtime_subtree_fails(plugin, home)
+  end
+
+  def assert_missing_skill_and_tower_duplicate(plugin, home)
+    FileUtils.mkdir_p([File.join(plugin, 'skills/mct-antigravity'), File.join(home, '.agents/skills/mct-antigravity')])
+    File.write(File.join(plugin, 'skills/mct-antigravity/SKILL.md'), "# MCT\n")
+    File.write(File.join(home, '.agents/skills/mct-antigravity/SKILL.md'), "# MCT\n")
+    assert_equal 'B12', Shaka::Install::Status.new(source: plugin, home:).call['state']
+    File.unlink(File.join(plugin, 'skills/shaka/SKILL.md'))
+    refute_includes Shaka::Install::AntigravityPlugin.coexistence_note(home:), 'loads Shaka twice'
   end
 
   def move_registered_checkout_under_plugins
@@ -265,10 +288,12 @@ class AntigravityPluginSafetyTest < Minitest::Test
   def test_bad_version_fails_verify_while_matching_doctor_enablement
     with_temp_home do |home|
       plugin = create_minimal_plugin(home)
-      File.write(File.join(plugin, 'plugin.json'), JSON.generate('name' => 'shaka', 'version' => 'bad version!'))
-      assert_raises(ArgumentError) { verify_plugin(plugin, home) }
-      identity = Shaka::Doctor::InstallationIdentity.read(root: plugin, home:)
-      assert_equal %w[antigravity_plugin UNKNOWN], [identity.dig('source', 'kind'), identity['version']]
+      ['bad version!', 'banana'].each do |bad_version|
+        File.write(File.join(plugin, 'plugin.json'), JSON.generate('name' => 'shaka', 'version' => bad_version))
+        assert_raises(ArgumentError) { verify_plugin(plugin, home) }
+        identity = Shaka::Doctor::InstallationIdentity.read(root: plugin, home:)
+        assert_equal %w[antigravity_plugin UNKNOWN], [identity.dig('source', 'kind'), identity['version']]
+      end
       assert_bad_version_matches_doctor_enablement(plugin, home)
     end
   end
@@ -298,14 +323,6 @@ class AntigravityPluginSafetyTest < Minitest::Test
     report = Shaka::Install::Status.new(source: plugin, home:).call
     assert_equal 'B10', report['state']
     assert_includes report['next_command'], 'chmod go-w'
-  end
-
-  def assert_non_executable_helper_rejected(plugin, home)
-    helper = File.join(plugin, 'skills/shaka/scripts/shaka')
-    File.chmod(0o644, helper)
-    assert_includes assert_raises(ArgumentError) { verify_plugin(plugin, home) }.message, 'not executable'
-    File.chmod(0o755, helper)
-    assert_unreadable_runtime_subtree_fails(plugin, home)
   end
 
   def assert_bad_version_matches_doctor_enablement(plugin, home)
@@ -429,6 +446,7 @@ class AntigravityPluginCoexistenceTest < Minitest::Test
     FileUtils.mkdir_p(File.join(@home, '.gemini/config/skills/shaka'))
     File.write(File.join(@home, '.gemini/config/skills/shaka/SKILL.md'), "# Shaka\n")
     assert_equal %w[B12 degraded], [status_report(plugin)['state'], companion_status]
+    with_temp_home { |home| assert_missing_skill_and_tower_duplicate(create_minimal_plugin(home), home) }
     assert_legacy_checkout_under_plugins_gets_take_over
   end
 

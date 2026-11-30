@@ -97,7 +97,7 @@ module Shaka
       CONFIG_RELATIVE = '.gemini/config/config.json'
       UPDATE_HINT = 'agy plugin update shaka'
       REINSTALL_HINT = 'agy plugin uninstall shaka && agy plugin install https://github.com/shakacode/shaka'
-      VERSION_PATTERN = /\A[A-Za-z0-9][A-Za-z0-9._+-]*\z/
+      VERSION_PATTERN = /\A\d+\.\d+\.\d+(?:[.-][A-Za-z0-9]+)*\z/
       CHAIN = ['.gemini', '.gemini/config', PLUGINS_RELATIVE, RELATIVE].freeze
 
       module_function
@@ -185,26 +185,28 @@ module Shaka
         data
       end
 
+      COEXISTENCE = {
+        missing_manifest: "Note: ~/#{RELATIVE} exists, but its plugin manifest is missing or invalid; " \
+                          'run `shaka install --status` to inspect it.',
+        missing_skill: "Note: ~/#{RELATIVE} exists, but skills/shaka/SKILL.md is missing; " \
+                       'run `shaka install --status` to inspect it.',
+        disabled: "Note: native Antigravity plugin is installed at ~/#{RELATIVE} (disabled). " \
+                  'Run `agy plugin uninstall shaka` if you no longer need it.',
+        enabled: "Note: native Antigravity plugin is also enabled at ~/#{RELATIVE}, " \
+                 'so Antigravity loads Shaka twice. Run `agy plugin disable shaka` or ' \
+                 '`agy plugin uninstall shaka` to keep one installation.'
+      }.freeze
+
       def coexistence_note(home: Dir.home)
         return unless present?(home:)
 
         state = config_state(home:)
         return unknown_coexistence(state['error']) if state['error']
-        return missing_manifest_coexistence if state['enabled'].nil?
-        return enabled_coexistence if state['enabled']
+        return COEXISTENCE[:missing_manifest] if state['enabled'].nil?
+        return COEXISTENCE[:disabled] unless state['enabled']
+        return COEXISTENCE[:missing_skill] unless File.file?(File.join(path(home:), 'skills/shaka/SKILL.md'))
 
-        "Note: native Antigravity plugin is installed at ~/#{RELATIVE} (disabled). " \
-          'Run `agy plugin uninstall shaka` if you no longer need it.'
-      end
-
-      def missing_manifest_coexistence
-        "Note: ~/#{RELATIVE} exists, but its plugin manifest is missing or invalid; " \
-          'run `shaka install --status` to inspect it.'
-      end
-
-      def enabled_coexistence
-        "Note: native Antigravity plugin is also enabled at ~/#{RELATIVE}, so Antigravity loads Shaka twice. " \
-          'Run `agy plugin disable shaka` or `agy plugin uninstall shaka` to keep one installation.'
+        COEXISTENCE[:enabled]
       end
 
       def unknown_coexistence(error)
@@ -212,8 +214,7 @@ module Shaka
           "(#{error}). Fix ~/#{CONFIG_RELATIVE} or run `agy plugin disable shaka`."
       end
 
-      private_class_method :parse_manifest, :legacy_record_paths, :checkout_record_for?,
-                           :missing_manifest_coexistence, :enabled_coexistence, :unknown_coexistence
+      private_class_method :parse_manifest, :legacy_record_paths, :checkout_record_for?, :unknown_coexistence
     end
   end
 end

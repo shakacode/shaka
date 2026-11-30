@@ -207,8 +207,9 @@ running `bin/install` with Ruby 3.4 or later. Maintenance uses registered select
 change hosts or towers through installation first. A known interrupted update
 completes on the next installation or update run.
 
-For a native Antigravity plugin at `~/.gemini/config/plugins/shaka`, check it with `install --verify` or
-`install --status` and update it with `agy plugin update shaka`.
+For a native Antigravity plugin at `~/.gemini/config/plugins/shaka`, verify it offline from a trusted checkout with
+`ruby TRUSTED_DIR/bin/install --directory ~/.gemini/config/plugins/shaka --verify` (or `--status`) so unverified
+plugin code does not run first, and update it with `agy plugin update shaka`.
 
 Ask the user to finish active Shaka chats before updating the linked checkout. Doctor reads recorded identity;
 verification rechecks it. Project settings use [repository migration](migration.md).
