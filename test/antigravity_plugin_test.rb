@@ -180,6 +180,8 @@ end
 class AntigravityPluginManifestTest < Minitest::Test
   include AntigravityPluginTestSupport
 
+  GITHUB_UPDATE = 'agy plugin install https://github.com/shakacode/shaka'
+
   def test_root_manifest_matches_contract_and_ships_no_hooks_file
     manifest = JSON.parse(File.read(File.join(REPO_ROOT, 'plugin.json')))
     assert_equal({ 'name' => 'shaka', 'version' => Shaka::VERSION }, manifest.slice('name', 'version'))
@@ -194,7 +196,7 @@ class AntigravityPluginManifestTest < Minitest::Test
       assert_equal ['antigravity_plugin', Shaka::VERSION], [identity.dig('source', 'kind'), identity['version']]
       update = Shaka::UpdateCheck.new(source: identity['source'], branch: 'main', helper: '/h').result
       assert_equal %w[custom antigravity_plugin], update.values_at('status', 'reason')
-      assert_includes update['guidance'], 'agy plugin install https://github.com/shakacode/shaka'
+      assert_includes update['guidance'], GITHUB_UPDATE
       assert_includes update['guidance'], 'repeat the original install command'
     end
   end
@@ -205,12 +207,14 @@ class AntigravityPluginManifestTest < Minitest::Test
     assert_equal 'Antigravity plugin', Shaka::PublicationSettings::INSTALLATIONS['antigravity_plugin']
   end
 
-  def test_healthy_plugin_status_gives_guidance_for_other_sources
+  def test_healthy_plugin_status_leaves_source_selection_to_the_user
     with_temp_home do |home|
       copy_real_plugin(home)
       report = Shaka::Install::Status.new(source: REPO_ROOT, home:).call
       assert_equal 'A10', report['state']
-      assert_includes report['detail'], 'repeat the original install command'
+      assert_nil report['next_command']
+      assert_includes report['decision'], GITHUB_UPDATE
+      assert_includes report['decision'], 'repeat the original install command'
     end
   end
 
@@ -234,7 +238,7 @@ class AntigravityPluginManifestTest < Minitest::Test
       assert_predicate status, :success?, out
       out, status = run_plugin_helper(home, plugin, 'install', '--update', shaka_ruby: nil)
       refute_predicate status, :success?
-      assert_includes out, 'agy plugin install https://github.com/shakacode/shaka'
+      assert_includes out, "Next: For an official GitHub install, run `#{GITHUB_UPDATE}`"
       assert_includes out, 'repeat the original install command'
       assert_copied_checkout_records_rejected(plugin, home)
     end
