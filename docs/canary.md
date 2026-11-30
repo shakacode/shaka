@@ -13,13 +13,14 @@ that each of these steps succeeded:
 - **Publish the summary and close old pull requests**
 - **Fail the run when a check failed**
 
-The workflow summary links the Shaka commit and sandbox pull request. For
-a failed run, read the failed step's log and check the summary if it exists.
+For a failed run, read the failed step's log and check the summary if it
+exists. The summary links the Shaka commit and any sandbox pull request
+opened by the run.
 
-Open the canary pull request and skim it. The checks catch broken
-rendering. They do not decide whether the change was a good idea. The
-pull request comment shows the body diff against the previous canary pull
-request, plus time and spend. A missing amount stays `UNKNOWN`.
+If a pull request opened, skim its description. The checks catch broken
+rendering. They do not decide whether the change was a good idea. When a
+previous canary pull request exists, the summary comment compares the
+descriptions, elapsed time, and spend. A missing amount stays `UNKNOWN`.
 
 The description check requires the AI spend on the model line and the
 current head's intervals in Timings, from
