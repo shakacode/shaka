@@ -26,12 +26,15 @@ module Shaka
       end
 
       def self.antigravity_plugin_metadata(root)
-        manifest = Install::AntigravityPlugin.read_manifest(root)
-        { 'schema_version' => 1, 'package_id' => nil, 'version' => manifest.fetch('version'),
+        antigravity_plugin_identity(Install::AntigravityPlugin.read_manifest(root).fetch('version'))
+      rescue ArgumentError, SystemCallError
+        antigravity_plugin_identity('UNKNOWN')
+      end
+
+      def self.antigravity_plugin_identity(version)
+        { 'schema_version' => 1, 'package_id' => nil, 'version' => version,
           'source' => { 'kind' => 'antigravity_plugin', 'repository' => nil, 'revision' => nil,
                         'base_revision' => nil, 'content_sha256' => nil } }
-      rescue ArgumentError, SystemCallError => e
-        raise Shaka::Error, "Antigravity plugin metadata is invalid: #{e.message}"
       end
 
       def self.checkout_metadata(root)
@@ -88,7 +91,8 @@ module Shaka
       end
 
       private_class_method :valid?, :valid_source?, :valid_skills?, :valid_package_id?, :uninstalled,
-                           :missing_metadata, :checkout_metadata, :antigravity_plugin_metadata
+                           :missing_metadata, :checkout_metadata, :antigravity_plugin_metadata,
+                           :antigravity_plugin_identity
     end
   end
 end

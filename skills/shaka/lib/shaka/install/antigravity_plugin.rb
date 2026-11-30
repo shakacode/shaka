@@ -20,7 +20,9 @@ module Shaka
         return result(override, override ? nil : 'config') unless override.nil?
 
         manifest_state(host_manifest)
-      rescue JSON::ParserError, SystemCallError, ArgumentError => e
+      rescue JSON::ParserError
+        result(nil, nil, 'Antigravity plugin config could not be read: invalid JSON')
+      rescue SystemCallError, ArgumentError => e
         result(nil, nil, "Antigravity plugin config could not be read: #{e.message.lines.first.to_s.strip}")
       end
 
@@ -156,7 +158,7 @@ module Shaka
 
         record = JSON.parse(File.read(record_path, encoding: 'UTF-8'))
         Checkout.new(real_target).valid_record?(record)
-      rescue JSON::ParserError, SystemCallError
+      rescue JSON::ParserError, SystemCallError, ArgumentError
         false
       end
 

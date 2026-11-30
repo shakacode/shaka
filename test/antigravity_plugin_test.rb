@@ -100,6 +100,10 @@ module AntigravityPluginTestSupport
   ensure
     File.chmod(0o755, subtree) if subtree && File.exist?(subtree)
   end
+end
+
+module AntigravityPluginTestAssertions
+  private
 
   def assert_doctor_and_status_agree_enabled_b12(plugin, home)
     report = Shaka::Install::Status.new(source: plugin, home:).call
@@ -117,6 +121,25 @@ module AntigravityPluginTestSupport
                     Shaka::Install::AntigravityPlugin::REINSTALL_HINT
   ensure
     File.write(entry, saved) if saved
+  end
+
+  def assert_malformed_config_redacts_unrelated_values(plugin, home)
+    File.write(File.join(home, '.gemini/config/config.json'), '{"secret":"UNRELATED_CONFIG_MARKER", broken}')
+    report = Shaka::Install::Status.new(source: plugin, home:).call
+    err = assert_raises(ArgumentError) { Shaka::Install::AntigravityPluginVerification.verify!(plugin, home:) }
+    note = Shaka::Install::AntigravityPlugin.coexistence_note(home:)
+    assert_equal 'B12', report['state']
+    [report['detail'], err.message, note].each { |text| refute_includes text, 'UNRELATED_CONFIG_MARKER' }
+  end
+
+  def assert_symlinked_skills_alias_prints_coexistence_note
+    custom = File.join(@home, 'custom-skills')
+    FileUtils.mkdir_p([custom, File.join(@home, '.gemini/config')])
+    File.symlink(custom, File.join(@home, '.gemini/config/skills'))
+    out, status = run_checkout_install('--directory', File.join(@home, '.local/share/shaka/source'),
+                                       '--repository', @remote, '--skills-dir', custom)
+    assert_predicate status, :success?, out
+    assert_includes out, 'Antigravity loads Shaka twice'
   end
 
   def move_registered_checkout_under_plugins
@@ -208,18 +231,24 @@ class AntigravityPluginManifestTest < Minitest::Test
   def assert_copied_checkout_records_rejected(plugin, home)
     FileUtils.mkdir_p(File.join(plugin, '.git'))
     record = File.join(plugin, '.git/shaka-install.json')
-    [{ 'directory' => File.realpath(plugin) },
-     { 'schema_version' => 1, 'directory' => File.realpath(plugin), 'targets' => [] }].each do |payload|
+    copied_checkout_payloads(File.realpath(plugin)).each do |payload|
       File.write(record, JSON.generate(payload))
       err = assert_raises(ArgumentError) { Shaka::Install::AntigravityPluginVerification.verify!(plugin, home:) }
       assert_includes err.message, 'copied checkout record'
       assert_equal 'B12', Shaka::Install::Status.new(source: REPO_ROOT, home:).call['state']
     end
   end
+
+  def copied_checkout_payloads(real)
+    [{ 'directory' => real }, { 'schema_version' => 1, 'directory' => real, 'targets' => [] },
+     { 'schema_version' => 1, 'directory' => real, 'repository' => 'https://x/y.git',
+       'revision' => 'a' * 40, 'branch' => 'main', 'targets' => [{ 'directory' => "/tmp/a\u0000b" }] }]
+  end
 end
 
 class AntigravityPluginSafetyTest < Minitest::Test
   include AntigravityPluginTestSupport
+  include AntigravityPluginTestAssertions
 
   def test_rejects_symlinked_plugin_root_and_writable_descendant_dir
     with_temp_home do |home, dir|
@@ -238,7 +267,8 @@ class AntigravityPluginSafetyTest < Minitest::Test
       plugin = create_minimal_plugin(home)
       File.write(File.join(plugin, 'plugin.json'), JSON.generate('name' => 'shaka', 'version' => 'bad version!'))
       assert_raises(ArgumentError) { verify_plugin(plugin, home) }
-      assert_raises(Shaka::Error) { Shaka::Doctor::InstallationIdentity.read(root: plugin, home:) }
+      identity = Shaka::Doctor::InstallationIdentity.read(root: plugin, home:)
+      assert_equal %w[antigravity_plugin UNKNOWN], [identity.dig('source', 'kind'), identity['version']]
       assert_bad_version_matches_doctor_enablement(plugin, home)
     end
   end
@@ -247,6 +277,7 @@ class AntigravityPluginSafetyTest < Minitest::Test
     with_temp_home do |home|
       plugin = create_minimal_plugin(home)
       assert_null_config_degrades_both(plugin, home)
+      assert_malformed_config_redacts_unrelated_values(plugin, home)
       assert_missing_entry_overrides_config_remedy(plugin, home)
       assert_unreadable_config_degrades(plugin, home)
       assert_fifo_config_does_not_hang(plugin, home)
@@ -334,6 +365,7 @@ end
 
 class AntigravityPluginCoexistenceTest < Minitest::Test
   include AntigravityPluginTestSupport
+  include AntigravityPluginTestAssertions
   include OfficialInstallSupport
 
   def test_refuses_bin_install_under_plugins_and_verify_never_executes_plugin
@@ -367,6 +399,7 @@ class AntigravityPluginCoexistenceTest < Minitest::Test
     check = Shaka::Doctor::CompanionSkills.new(home: @home).call
     assert_equal 'degraded', check[:status]
     assert_includes check[:summary], 'Antigravity loads'
+    assert_symlinked_skills_alias_prints_coexistence_note
   end
 
   def test_disabled_plugin_and_damaged_plugin_beside_checkouts

@@ -59,14 +59,16 @@ module Shaka
 
       def print_antigravity_coexistence
         shared = [Locations::HOSTS.fetch('antigravity'), '.gemini/config/skills']
-                 .map { |rel| File.expand_path(File.join(Dir.home, rel)) }
+                 .flat_map { |rel| path_spellings(File.join(Dir.home, rel)) }
         installed = Array(@checkout.record&.fetch('targets'))
-                    .map { |target| File.expand_path(target.fetch('directory')) }
+                    .flat_map { |target| path_spellings(target.fetch('directory')) }
         return unless installed.intersect?(shared)
 
         note = AntigravityPlugin.coexistence_note
         puts note if note
       end
+
+      def path_spellings(path) = [File.expand_path(path), SettingsLocation.resolved(path)].uniq
 
       def prepare_checkout(action)
         refuse_plugin_location(@selected, @source, @options)
