@@ -12,6 +12,7 @@ require_relative '../reviewer_settings'
 require_relative 'cli'
 require_relative 'commit_export'
 require_relative 'criteria'
+require_relative 'directory'
 require_relative 'evidence'
 require_relative 'launch_block'
 require_relative 'ledger'
@@ -105,17 +106,7 @@ module Shaka
       "--- BEGIN PR DESCRIPTION DATA #{marker} ---\n#{content}\n--- END PR DESCRIPTION DATA #{marker} ---\n\n"
     end
 
-    def root
-      @root ||= begin
-        directory = File.realpath(@options.fetch(:root, Dir.pwd))
-        directory = File.dirname(directory) until checkout_marker?(directory) || directory == File.dirname(directory)
-        raise Shaka::Error, '--root is not inside a Git checkout' unless checkout_marker?(directory)
-
-        directory
-      end
-    end
-
-    def checkout_marker?(directory) = File.exist?(File.join(directory, '.git'))
+    def root = @root ||= LocalReviewDirectory.checkout(@options.fetch(:root, Dir.pwd))
   end
 
   # Adds checkout-specific guards used by the full local review runner.
@@ -143,11 +134,7 @@ module Shaka
                           (raise Shaka::Error, 'git is not on PATH')
     end
 
-    def validate_tempdir!
-      directory = File.realpath(Dir.tmpdir)
-      raise Shaka::Error, 'Temporary reviewer directory is inside the candidate checkout' if
-        LocalReviewExecutable.candidate_owned?(directory, root)
-    end
+    def validate_tempdir! = LocalReviewDirectory.tempdir!(root)
 
     def validate_timeout!
       timeout = @options.fetch(:timeout_seconds) { default_timeout_seconds }.to_s
@@ -172,13 +159,25 @@ module Shaka
 
     def capture(*arguments, stdin: nil)
       timeout = @options.fetch(:timeout_seconds)
-      stdout, stderr, status = LocalReviewProcess.capture(arguments, stdin_data: stdin, chdir: root, timeout:)
+      stdout, stderr, status = capture_review_git(arguments, stdin_data: stdin, timeout:)
       raise Shaka::Error, "#{arguments.first} timed out after #{timeout}s" unless status
       raise Shaka::Error, "#{arguments.first} output drain timed out after 2s" if
         status.is_a?(LocalReviewProcess::DrainTimeout)
       raise LocalReviewPathGuard::CommandFailed.new(arguments.first, status, stderr_line(stderr)) unless status.success?
 
       stdout
+    end
+
+    # Git selects the checkout with -C. A direct Windows runner also needs a neutral launch directory.
+    def capture_review_git(arguments, stdin_data:, timeout:)
+      return LocalReviewProcess.capture(arguments, stdin_data:, chdir: root, timeout:) unless LocalReviewProcess.windows
+      if (directory = @options[:git_working_directory])
+        return LocalReviewProcess.capture(arguments, stdin_data:, chdir: directory, timeout:)
+      end
+
+      LocalReviewDirectory.with_temporary(root) do |directory|
+        LocalReviewProcess.capture(arguments, stdin_data:, chdir: directory, timeout:)
+      end
     end
 
     # Keeps the command's own reason, such as Git's "fatal: bad revision", without the checkout or home path.
@@ -200,13 +199,17 @@ module Shaka
     def open_ledger(&)
       return yield unless @options[:ledger]
 
-      @ledger = LocalReviewLedger.new(@options[:ledger], root:)
-      @ledger.settings = @options[:ledger_settings]
+      ledger.settings = @options[:ledger_settings]
       @max_rounds = RepositoryConfig::ReviewLimit.from(effective_review || {})
       prompt = start_ledger(&)
       @started = true
       @snapshot = @ledger.snapshot(head)
       prompt
+    end
+
+    # The ledger keeps the supplied basename, including a literal tilde.
+    def ledger
+      @ledger ||= LocalReviewLedger.new(@options[:ledger], root:, directory: @options[:ledger_directory])
     end
 
     def start_ledger

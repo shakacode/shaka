@@ -79,7 +79,7 @@ module Shaka
     # Runs the vetted Git under the review timeout, for this module and TrustedPathResolver.
     def bounded_git(*arguments)
       timeout = @options.fetch(:timeout_seconds)
-      result = LocalReviewProcess.capture([git_executable, *arguments], stdin_data: nil, chdir: root, timeout:)
+      result = capture_review_git([git_executable, *arguments], stdin_data: nil, timeout:)
       status = result.last
       raise Shaka::Error, "git timed out after #{timeout}s" unless status
       raise Shaka::Error, 'git output drain timed out after 2s' if status.is_a?(LocalReviewProcess::DrainTimeout)

@@ -105,10 +105,8 @@ module Shaka
 
     def tags = (@tags ||= {})
 
-    # Runs the block and returns its value with when it started and how long it took.
-    def measure
-      started_at = Time.now.utc
-      started = Stopwatch.start
+    # Runs the block and returns its value with timing, including any supplied setup interval.
+    def measure(started_at: Time.now.utc, started: Stopwatch.start)
       value = yield
       [value, { 'started_at' => started_at.iso8601, **elapsed(started) }]
     end

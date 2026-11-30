@@ -10,7 +10,8 @@ module Shaka
   # personal rule there can answer the review prompt instead of reviewing. The reviewer starts from
   # a temporary home that links the user's sign-in file and its lock when that file exists. Other
   # sign-in methods keep the original home. Usage gets a copy of an isolated session before cleanup.
-  # CODEX_HOME and TMPDIR are the maintainer's own settings, so they are used as given.
+  # On Windows the sign-in and usage lookups stay anchored to the original directory.
+  # The subprocess still inherits the maintainer's CODEX_HOME when sign-in isolation is not used.
   module LocalReviewCodexHome
     SIGN_IN = 'auth.json'
     SIGN_IN_LOCK = 'auth.lock'
@@ -21,8 +22,8 @@ module Shaka
       with_isolated(environment, &)
     end
 
-    def self.session(events, home)
-      home ? keep_session(events, home) : CodexUsage.announced_session(events)
+    def self.session(events, home, environment: ENV)
+      home ? keep_session(events, home) : CodexUsage.announced_session(events, environment:)
     end
 
     # Yields the temporary home; the block returns the process result. A reviewer that survived
