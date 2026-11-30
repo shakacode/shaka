@@ -5,10 +5,13 @@ require 'optparse'
 require_relative 'error'
 require_relative 'repository_config'
 require_relative 'reviewer_selection'
+require_relative 'review_coverage'
 require_relative 'configuration'
+require_relative 'doctor/cli_inventory'
+require_relative 'local_review/launch_block'
 
 module Shaka
-  # Answers which listed reviewer satisfies the alternate-review gate for one change.
+  # Answers which listed reviewers satisfy the alternate-review gate for one change.
   class Reviewer
     def self.run(arguments)
       new(arguments).run
@@ -35,10 +38,41 @@ module Shaka
     private
 
     def selection
-      ReviewerSelection.new(reviewers: config.review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS],
-                            implementers: identities(:implementers, required: true),
-                            unavailable: identities(:unavailable)).call
+      review = config.review
+      inventory = Doctor::CliInventory.new(root:, environment: ENV).call(review)
+      unavailable = identities(:unavailable)
+      not_set_up = Doctor::CliInventory.not_set_up(inventory)
+      result = ReviewerSelection.new(reviewers: candidates(review, unavailable + not_set_up),
+                                     implementers: identities(:implementers, required: true),
+                                     unavailable:, not_set_up:, count: count(review)).call
+      result.merge('provider_coverage' => coverage(review, result), **setup(inventory))
     end
+
+    def setup(inventory)
+      blocked = LocalReviewLaunchBlock.none_launchable?(inventory) ? LocalReviewLaunchBlock.fields('SHA') : {}
+      { 'setup_notices' => Doctor::CliInventory.setup_notices(inventory), **blocked }
+    end
+
+    # A task's --count wins unless coverage sets one reviewer per listed provider.
+    def count(review)
+      return ReviewCoverage.count(review) unless @options.key?(:count)
+      raise OptionParser::InvalidArgument, "--count does not apply while review.#{ReviewCoverage::KEY} is set" unless
+        ReviewCoverage.names(covered(review)).empty?
+
+      @options[:count]
+    end
+
+    def candidates(review, skipped)
+      entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
+      usable = ->(entry) { skipped.none? { |other| key(other) == key(entry) } }
+      ReviewCoverage.candidates(entries, covered(review), usable)
+    end
+
+    def key(entry) = entry.values_at('provider', 'model_family').map(&:downcase)
+
+    def coverage(review, selection) = ReviewCoverage.coverage(covered(review), selection)
+
+    def covered(review) = ReviewCoverage.setting(review, ReviewCoverage::KEY)
 
     def identities(key, required: false)
       values = @options.fetch(key, [])
@@ -48,7 +82,9 @@ module Shaka
     end
 
     def config
-      Configuration.trusted(root:, ref: @options[:ref])
+      return Configuration.worktree(root:) unless @options[:ref]
+
+      Configuration.resolve_source(root:, ref: @options[:ref]).first
     end
 
     def option_parser
@@ -57,6 +93,7 @@ module Shaka
         flags.on('--root DIR', 'Repository root (default: current directory)') { |v| @options[:root] = v }
         flags.on('--ref REF', 'Read policy from this trusted Git commit') { |v| @options[:ref] = v }
         add_identity_options(flags)
+        flags.on('--count N', Integer, 'Reviewers to run on the same head (default: 1)') { |v| @options[:count] = v }
         flags.on('-h', '--help', 'Show usage') { @options[:help] = true }
       end
     end

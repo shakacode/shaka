@@ -9,7 +9,15 @@ module GitHubHelper
   STATUS = Struct.new(:exitstatus)
   CHANGED_FILE = 'skills/shaka/config/workflow.yml'
   PINNED_LINK = "https://github.com/owner/repo/blob/#{HEAD}/#{CHANGED_FILE}#L154-L156".freeze
-  WALKTHROUGH = "See #{PINNED_LINK}. Gates: validate, claude-review.".freeze
+  # The shape a published walkthrough must have for the checkpoint to recognize it.
+  def self.rendered(text, head: HEAD)
+    "🤖 Claude Code · Anthropic · claude-opus-5-5 · medium\n\n# Code Walkthrough\n\n#{text}\n\n" \
+      "_Walkthrough for commit `#{head}`. This is a COMMENT, not an approval._\n"
+  end
+
+  def rendered(...) = GitHubHelper.rendered(...)
+
+  WALKTHROUGH = rendered("See #{PINNED_LINK}. Gates: validate, claude-review.").freeze
   COMPLETED_GATES = [
     { 'name' => 'validate', 'state' => 'SUCCESS', 'bucket' => 'pass' },
     { 'name' => 'claude-review', 'state' => 'SUCCESS', 'bucket' => 'pass' }
@@ -44,7 +52,7 @@ module GitHubHelper
 
   def gate_responses
     required = [{ 'name' => 'validate', 'state' => 'SUCCESS', 'bucket' => 'pass' }]
-    [response(required), response(COMPLETED_GATES)]
+    [response(required), *no_configured_requirements, response(COMPLETED_GATES)]
   end
 
   def html_response(html = '<p>A walkthrough.</p>')
@@ -63,6 +71,6 @@ module GitHubHelper
   def pending_review_gate_responses
     passed = { 'name' => 'validate', 'state' => 'SUCCESS', 'bucket' => 'pass' }
     pending = { 'name' => 'claude-review', 'state' => 'PENDING', 'bucket' => 'pending' }
-    [response([passed]), response([passed, pending])]
+    [response([passed]), *no_configured_requirements, response([passed, pending])]
   end
 end

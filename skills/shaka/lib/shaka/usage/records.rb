@@ -2,6 +2,7 @@
 
 require 'json'
 require 'time'
+require_relative 'usage_record_carry'
 require_relative 'usage_record_shape'
 
 module Shaka
@@ -11,7 +12,6 @@ module Shaka
   module UsageRecords
     BEGIN_PREFIX = '<!-- shaka:usage '
     END_MARK = '<!-- shaka:usage:end -->'
-    REGION = /<!-- shaka:begin -->(.*?)<!-- shaka:end -->/m
     # A block ends before any later begin marker, so a lost end marker cannot swallow the next report.
     OPENING = Regexp.escape(BEGIN_PREFIX)
     BLOCK = /#{OPENING}([^\n]*) -->\n(?:(?!#{OPENING}).)*?#{Regexp.escape(END_MARK)}/m
@@ -27,38 +27,54 @@ module Shaka
       head = pull.dig('head', 'repo', 'full_name')
       return carry(content, pull['body']) if head && head == pull.dig('base', 'repo', 'full_name')
 
-      [content, { 'retained' => 0, 'replaced' => 0, 'dropped' => 0, 'skipped' => 'fork' }]
+      [UsageRecordCarry.without_caller_carry(content),
+       { 'retained' => 0, 'replaced' => 0, 'dropped' => 0, 'skipped' => 'fork' }]
     end
 
     # Returns the content with carried records prepended to its usage body, and what happened.
     def carry(content, existing)
       stats = { 'retained' => 0, 'replaced' => 0, 'dropped' => 0 }
+      return carry_structured(content, existing, stats) if UsageRecordCarry.structured_usage(content)
+
       usages = usage_details(content)
       usage = usages.first
-      region = managed_region(existing)
+      region = Publishing.managed_region(existing)
       kept = usage && region ? carried(region, usages.map { |item| item['body'].to_s }.join("\n\n"), stats) : []
       return [content, stats] if kept.empty?
 
       [with_usage_body(content, usage, [*kept, usage['body']].join("\n\n")), stats]
     end
 
-    def carried(region, body, stats)
-      fresh = text_records(body)
+    def carry_structured(content, existing, stats)
+      usage = content['usage'].except('carried')
+      UsageRecordCarry.apply(self, content.merge('usage' => usage), usage, existing, stats)
+    end
+
+    def carried(region, body, stats, fresh = nil)
+      fresh ||= text_records(body)
       stats['dropped'] += unterminated(region)
-      region.to_enum(:scan, BLOCK).filter_map do
-        text = Regexp.last_match[0]
-        outcome = outcome(text, parse(Regexp.last_match[1]), fresh, body)
+      blocks = parsed_blocks(region)
+      shaped = blocks.filter_map { |text, fields| fields if UsageRecordShape.report_shape?(text) }
+      blocks.filter_map do |text, fields|
+        outcome = outcome(text, fields, fresh, body, shaped)
         stats[outcome] += 1 if outcome
         text if outcome == 'retained'
       end
     end
 
+    def parsed_blocks(region)
+      region.to_enum(:scan, BLOCK).map { [Regexp.last_match[0], parse(Regexp.last_match[1])] }
+    end
+
     # A report already pasted into the new body is neither carried nor counted.
-    def outcome(text, fields, fresh, body)
+    def outcome(text, fields, fresh, body, others = [])
       return 'dropped' unless fields && UsageRecordShape.report_shape?(text)
       return if body.include?(text)
 
-      superseded?(fields, fresh) ? 'replaced' : 'retained'
+      # An identical identity is the same report published again, whatever its completeness.
+      replaced = fresh.include?(fields) || superseded?(fields, fresh) ||
+                 UsageRecordCarry.read_nothing_covered?(fields, fresh + others)
+      replaced ? 'replaced' : 'retained'
     end
 
     def unterminated(region) = region.scan(BEGIN_PREFIX).size - region.scan(BLOCK).size
@@ -71,11 +87,7 @@ module Shaka
     end
 
     def parse(json)
-      fields = JSON.parse(json)
-      return unless fields.is_a?(Hash) && FIELDS.all? { |key| fields.key?(key) }
-      return unless %w[sources responses].all? { |key| fields[key].is_a?(Array) }
-
-      fields
+      UsageRecordCarry.identity(JSON.parse(json))
     rescue JSON::ParserError
       nil
     end
@@ -84,16 +96,20 @@ module Shaka
     # partial overlap nor an empty snapshot of an unreadable source deletes measured usage. An old
     # report without response IDs is replaced by a new one from the same source over an
     # overlapping or unknown interval, since nothing shows them to be different work.
-    # A replacement must also keep the old report's contribution and every commit it named.
+    # A replacement must also keep the old report's contribution, or mark it shared, and every commit it named.
     def superseded?(old, fresh)
       same_host = fresh.select do |new|
-        new['host'] == old['host'] && new['complete'] == true && same_attribution?(old, new)
+        new['host'] == old['host'] && replaces?(old, new) && same_attribution?(old, new)
       end
-      covered?(old, same_host) || same_host.any? { |new| fallback_match?(old, new) }
+      covered?(old, same_host) || same_host.any? { |new| new['complete'] == true && fallback_match?(old, new) }
     end
 
+    # A partial report may replace only another partial one; a complete report keeps what it measured.
+    def replaces?(old, new) = new['complete'] == true || (new['complete'] == false && old['complete'] == false)
+
     def same_attribution?(old, new)
-      old['contribution'] == new['contribution'] && (Array(old['commits']) - Array(new['commits'])).empty?
+      (old['contribution'] == new['contribution'] || new['contribution'] == 'shared-planning') &&
+        (Array(old['commits']) - Array(new['commits'])).empty?
     end
 
     def covered?(old, same_host)
@@ -117,13 +133,6 @@ module Shaka
       Time.iso8601(stamp)
     rescue ArgumentError, TypeError
       nil
-    end
-
-    def managed_region(existing)
-      text = existing.to_s
-      return unless text.scan('<!-- shaka:begin -->').size == 1 && text.scan('<!-- shaka:end -->').size == 1
-
-      text[REGION, 1]
     end
 
     # Carried reports join the first usage section; every usage section holds new reports.

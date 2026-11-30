@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_PREFIX -u GIT_CEILING_DIRECTORIES git -C "$(dirname -- "$0")" rev-parse --show-toplevel) || exit $?
+base=${SHAKA_BASE_REF:-origin/main}
+comparison=$(git -C "$root" merge-base "$base" HEAD 2>/dev/null || true)
+classifier=$(mktemp)
+unset RUBYOPT RUBYLIB
+export BUNDLE_GEMFILE="$root/Gemfile"
+trap 'rm -f "$classifier"' EXIT
+if git -C "$root" show "${base}:bin/docs-only-change" >"$classifier" 2>/dev/null &&
+   chmod +x "$classifier" && (cd "$root" && "$classifier" "$base"); then
+  git -C "$root" diff --check "$comparison" HEAD --
+  git -C "$root" diff --cached --check HEAD --
+  git -C "$root" diff --check --
+  inventory=$(mktemp)
+  output=$(mktemp)
+  errors=$(mktemp)
+  trap 'rm -f "$classifier" "$inventory" "$output" "$errors"' EXIT
+  git -C "$root" ls-files --others --exclude-standard -z >"$inventory"
+  while IFS= read -r -d '' path; do
+    status=0
+    : >"$output"
+    : >"$errors"
+    git -C "$root" diff --no-index --check /dev/null "$path" >"$output" 2>"$errors" || status=$?
+    cat "$output"
+    if [[ "$status" -gt 1 ]]; then
+      cat "$errors" >&2
+      exit "$status"
+    elif [[ -s "$errors" ]]; then
+      cat "$errors" >&2
+      exit 1
+    fi
+  done <"$inventory"
+  ruby "$root/bin/check-docs-navigation"
+  # The classifier admitted only documentation, so this runner and its selector are as they were
+  # at the merge base.
+  bundle exec ruby "$root/bin/run-tests" --changed "$base"
+  exit 0
+fi
+
+exec "$root/bin/validate" "$@"

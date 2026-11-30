@@ -5,17 +5,23 @@ require_relative 'package_test_helpers'
 class PackageTest < Minitest::Test
   include PackageTestHelpers
 
-  def test_built_gem_runs_and_installs_its_skill_without_the_source_checkout
+  def test_built_gem_runs_its_commands_without_the_source_checkout
     archive = File.join(@directory, 'pilot.gem')
     run_gem('build', 'shaka.gemspec', '--output', archive, chdir: ROOT)
     run_gem('install', '--local', '--no-document', archive)
     check_commands
-    source = install_skill
-    links = %w[shaka shaka-jev rct mct-claude rct-claude]
-    links.each { |name| File.unlink(File.join(@directory, 'pilot skills', name)) }
+    assert_includes run_executable('shaka-install', '--help'), 'Usage: '
     run_gem('uninstall', 'shaka', '--all', '--executables', '--ignore-dependencies')
     refute_path_exists File.join(@home, 'bin', 'shaka')
-    assert File.file?(File.join(source, 'SKILL.md'))
+  end
+
+  def test_built_gem_installs_the_official_checkout
+    install_gem
+    skills = File.join(@directory, 'pilot skills')
+    run_executable('shaka-install', '--repository', candidate_remote, '--skills-dir', skills)
+    source = File.realpath(File.join(@environment.fetch('HOME'), '.local/share/shaka/source'))
+    assert_equal File.join(source, 'skills/shaka'), File.realpath(File.join(skills, 'shaka'))
+    check_optional_jev_install(skills, source)
   end
 
   def test_built_gem_distributes_the_declared_license
@@ -29,15 +35,18 @@ class PackageTest < Minitest::Test
     assert_equal File.read(File.join(ROOT, 'LICENSE')), File.read(license)
   end
 
-  def test_built_gem_contains_the_guides_its_workflow_links_to
+  def test_built_gem_contains_agent_guides_and_excludes_public_documentation
     archive = File.join(@directory, 'guides.gem')
     run_gem('build', 'shaka.gemspec', '--output', archive, chdir: ROOT)
     files = Gem::Package.new(archive).spec.files
 
-    %w[docs/getting-started.md skills/shaka/references/review.md skills/shaka/references/writing.md
-       contributing/packaging.md CONTRIBUTING.md].each do |path|
+    %w[README.gem.md CHANGELOG.md skills/shaka/SKILL.md skills/shaka/config/workflow.yml
+       skills/shaka/references/review.md skills/shaka/references/writing.md
+       skills/shaka/references/publication.md skills/shaka-jev/SKILL.md
+       skills/shaka-jev/scripts/analyze skills/shaka-jev/scripts/analyze.rb].each do |path|
       assert_includes files, path
     end
+    assert_empty files.grep(%r{\A(?:docs/|contributing/|(?:CONTRIBUTING|README)\.md\z)})
   end
 
   def test_packaged_markdown_links_resolve_inside_the_package
@@ -66,6 +75,23 @@ class PackageTest < Minitest::Test
 
   private
 
+  def candidate_remote
+    remote = File.join(@directory, 'remote.git')
+    assert system('git', 'clone', '-q', '--bare', ROOT, remote)
+    # CI checks out a detached head, so the clone needs main named explicitly.
+    assert system('git', '-C', remote, 'update-ref', 'refs/heads/main', `git -C #{ROOT} rev-parse HEAD`.strip)
+    remote
+  end
+
+  def check_optional_jev_install(skills, source)
+    refute_path_exists File.join(skills, 'shaka-jev')
+    run_executable('shaka-install', '--skills-dir', skills, '--with-jev')
+    jev = File.realpath(File.join(skills, 'shaka-jev'))
+    assert_equal File.join(source, 'skills/shaka-jev'), jev
+    assert File.file?(File.join(jev, 'scripts/analyze.rb'))
+    run_executable('shaka-install', '--verify')
+  end
+
   def run_public_comments_consumer
     consumer = File.join(ROOT, 'test', 'fixtures', 'public_comments_consumer.rb')
     result = JSON.parse(run_command(consumer, File.join(@directory, 'absent-machine-config.yml')))
@@ -82,38 +108,6 @@ class PackageTest < Minitest::Test
     assert_includes workflow, '## 1. Intake'
     assert_includes workflow, '## 7. Finish'
     assert_match(/\]\(<[^>]+gem home[^>]+>\)/, workflow)
-  end
-
-  def check_public_skills(skills, source)
-    check_shaka_skill(File.realpath(File.join(skills, 'shaka')), source)
-    check_jev_skill(File.realpath(File.join(skills, 'shaka-jev')))
-    %w[rct mct-claude rct-claude].each do |name|
-      tower = File.realpath(File.join(skills, name))
-      assert File.file?(File.join(tower, 'SKILL.md')), name
-      assert_equal File.dirname(source), File.dirname(tower)
-    end
-  end
-
-  def check_jev_skill(jev)
-    assert File.executable?(File.join(jev, 'scripts/analyze')) && File.file?(File.join(jev, 'scripts/analyze.rb'))
-  end
-
-  def check_shaka_skill(shaka, source)
-    assert File.file?(File.join(shaka, 'SKILL.md'))
-    assert File.file?(File.join(shaka, 'config', 'workflow.yml'))
-    assert File.file?(File.join(shaka, 'references', 'shaka-issue-offer.md'))
-    assert_equal source, shaka
-  end
-
-  def install_skill
-    skills = File.join(@directory, 'pilot skills')
-    run_executable('shaka-install', '--skills-dir', skills, '--with-rct', '--with-claude-towers', '--with-jev')
-    source = File.realpath(File.join(skills, 'shaka'))
-    assert source.start_with?("#{File.realpath(@environment.fetch('HOME'))}/.local/share/shaka/installs/"), source
-    check_public_skills(skills, source)
-    assert File.file?(File.join(source, 'SKILL.md'))
-    assert File.file?(File.join(source, 'scripts', 'shaka'))
-    source
   end
 
   def run_executable(name, *)

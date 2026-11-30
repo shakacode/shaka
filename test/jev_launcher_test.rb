@@ -53,8 +53,15 @@ class JevLauncherTest < Minitest::Test
   end
 
   def test_installed_launcher_uses_installer_recorded_ruby
+    assert_installed_launcher_uses_recorded_ruby('installs/package', '.shaka-install.json', 'installs/.shaka-ruby')
+    assert_installed_launcher_uses_recorded_ruby('source', '.git/shaka-install.json', 'source/.git/shaka-ruby')
+  end
+
+  private
+
+  def assert_installed_launcher_uses_recorded_ruby(package, metadata, record)
     Dir.mktmpdir('jev-installed-') do |root|
-      launcher, recorded, project_bin = installed_launcher_fixture(root)
+      launcher, recorded, project_bin = installed_launcher_fixture(root, package, metadata, record)
       output, status = run_launcher(project_bin, {}, launcher)
       assert_predicate status, :success?, output
       assert_includes output, 'RECORDED RUBY'
@@ -64,8 +71,6 @@ class JevLauncherTest < Minitest::Test
     end
   end
 
-  private
-
   def assert_removed_recorded_ruby_rejected(recorded, project_bin, launcher)
     File.delete(recorded)
     output, status = run_launcher(project_bin, {}, launcher)
@@ -73,29 +78,29 @@ class JevLauncherTest < Minitest::Test
     assert_match(/cannot select a trusted Ruby/, output)
   end
 
-  def installed_launcher_fixture(root)
-    script = copy_installed_launcher(root)
-    recorded = record_installed_ruby(root)
-    project_bin = File.join(root, 'project-bin')
-    FileUtils.mkdir_p(project_bin)
+  def installed_launcher_fixture(root, package, metadata, record)
+    script = copy_installed_launcher(File.join(root, package), metadata)
+    recorded = record_installed_ruby(root, record)
+    project_bin = FileUtils.mkdir_p(File.join(root, 'project-bin')).first
     write_fake_ruby(project_bin)
     [script, recorded, project_bin]
   end
 
-  def copy_installed_launcher(root)
-    package = File.join(root, 'installs/package')
+  def copy_installed_launcher(package, metadata)
     script = File.join(package, 'skills/shaka-jev/scripts/analyze')
     FileUtils.mkdir_p(File.dirname(script))
     FileUtils.cp(File.expand_path('../skills/shaka-jev/scripts/analyze', __dir__), script)
-    File.write(File.join(package, '.shaka-install.json'), '{}')
+    metadata_path = File.join(package, metadata)
+    FileUtils.mkdir_p(File.dirname(metadata_path))
+    File.write(metadata_path, '{}')
     script
   end
 
-  def record_installed_ruby(root)
+  def record_installed_ruby(root, record)
     recorded = File.join(root, 'recorded-ruby')
     File.write(recorded, "#!/bin/sh\nprintf 'RECORDED RUBY\\n'\n")
     File.chmod(0o755, recorded)
-    File.write(File.join(root, 'installs/.shaka-ruby'), "#{recorded}\n")
+    File.write(File.join(root, record), "#{recorded}\n")
     recorded
   end
 

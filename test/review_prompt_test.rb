@@ -2,6 +2,7 @@
 
 require_relative 'test_helper'
 require 'shaka/review_prompt'
+require 'shaka/local_review/finding'
 require 'tmpdir'
 
 # The instructions a locally invoked reviewer receives.
@@ -10,7 +11,7 @@ class ReviewPromptTest < Minitest::Test
 
   def render(*extra)
     out, err, status = Open3.capture3(
-      File.expand_path('../skills/shaka/scripts/shaka', __dir__), 'review-prompt', *BASE, *extra
+      *SHAKA_COMMAND, 'review-prompt', *BASE, *extra
     )
     raise err unless status.success?
 
@@ -32,6 +33,17 @@ class ReviewPromptTest < Minitest::Test
     assert_includes prompt, 'REVIEWED abc1234 BY openai/codex EFFORT high FINDINGS <n>'
   end
 
+  # Break caught: the review loop reads each finding's class, so a repository prompt cannot drop it.
+  def test_requires_a_class_on_every_finding_whatever_the_instructions
+    Dir.mktmpdir do |directory|
+      instructions = File.join(directory, 'prompt.md')
+      File.write(instructions, "Only check spelling.\n")
+
+      rules = render('--prompt-file', instructions)[/^Rules:\n.*?\n\n/m]
+      Shaka::LocalReviewFinding::CLASSES.each { |kind| assert_match(/\b#{kind}\b/, rules) }
+    end
+  end
+
   def test_marks_unknown_effort_rather_than_omitting_it
     prompt = render
 
@@ -48,7 +60,7 @@ class ReviewPromptTest < Minitest::Test
 
   def test_reports_a_missing_required_flag_as_a_usage_error
     _, err, status = Open3.capture3(
-      File.expand_path('../skills/shaka/scripts/shaka', __dir__),
+      *SHAKA_COMMAND,
       'review-prompt', '--base', 'main', '--reviewer', 'openai/codex'
     )
 
@@ -67,7 +79,7 @@ class ReviewPromptTest < Minitest::Test
 
   def test_rejects_an_empty_required_value
     _, err, status = Open3.capture3(
-      File.expand_path('../skills/shaka/scripts/shaka', __dir__),
+      *SHAKA_COMMAND,
       'review-prompt', '--base', 'main', '--head', '', '--reviewer', 'openai/codex'
     )
 
@@ -77,7 +89,7 @@ class ReviewPromptTest < Minitest::Test
 
   def test_rejects_a_reviewer_without_a_model_family
     _, err, status = Open3.capture3(
-      File.expand_path('../skills/shaka/scripts/shaka', __dir__),
+      *SHAKA_COMMAND,
       'review-prompt', '--base', 'main', '--head', 'abc1234', '--reviewer', 'openai'
     )
 
@@ -110,7 +122,7 @@ class ReviewPromptTest < Minitest::Test
       path = File.join(directory, 'review-prompt.md')
       File.write(path, "  \n")
       _, err, status = Open3.capture3(
-        File.expand_path('../skills/shaka/scripts/shaka', __dir__), 'review-prompt', *BASE, '--prompt-file', path
+        *SHAKA_COMMAND, 'review-prompt', *BASE, '--prompt-file', path
       )
 
       refute_predicate status, :success?

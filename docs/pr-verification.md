@@ -1,114 +1,152 @@
-# PR verification
+# Review the PR and improve the process
 
-## Keep the PR easy to read
+<a id="decide-what-happens-next"></a>
 
-Lead with the outcome and a short validation result. Put the most useful comparison
-beside the explanation; keep longer output and extra captures in expandable
-sections. Publish evidence once and link to it from chat.
+Shaka produces a pull request with an **evidence packet**: an explanation of the
+change, checks and review results, visual comparisons when relevant, and what
+remains unverified.
 
-For example: “The menu stays reachable on narrow screens. The regression test
-failed before the fix and passes now; desktop and mobile screenshots show the
-result.” Details can hold commands, tested commits, and a recording of the menu.
+Use that record to decide what happens next. Keep it for regular retrospectives
+that improve future work, including automatic merges.
 
-Shaka uses your existing tests and validation commands, plus browser tools when
-needed. Required GitHub checks and approvals still apply.
+See [Do pull requests still matter in the age of agents?](articles/pull-requests-in-the-age-of-agents.md)
+for an illustrated example.
 
-## Change one behavior at a time
+<a id="what-the-evidence-packet-gives-you"></a>
+<a id="start-with-the-change"></a>
+<a id="see-what-needs-your-decision"></a>
+<a id="see-whether-human-review-is-needed"></a>
+<a id="understand-the-limits-of-verification"></a>
+<a id="check-how-review-went"></a>
+<a id="check-that-the-evidence-is-current"></a>
+<a id="pr-verification"></a>
+<a id="read-a-pr-for-your-decision"></a>
+<a id="answers-for-your-merge-decision"></a>
+<a id="answers-for-your-next-decision"></a>
+<a id="current-human-review-rating"></a>
+<a id="checkpoint"></a>
+<a id="decision-checkpoint"></a>
+<a id="evaluation-checkpoint"></a>
+<a id="check-the-latest-changes"></a>
+<a id="see-a-current-pr"></a>
+<a id="start-with-the-recommendation"></a>
 
-The agent writes a focused test, confirms it fails because the behavior is broken
-or missing, then fixes the code and simplifies it while tests stay green. Tests
-exercise behavior through public interfaces; matching implementation details or
-instruction wording does not prove the result.
+## Find what needs your attention
 
-When automation is impractical, record the limitation and useful before/after
-evidence. Wording edits need documentation checks, not invented failing tests.
-Validation can select checks for affected files; required security checks still apply.
+Start near the top of the PR description:
 
-## Documentation changes
-
-Check links and rendered pages. For a substantial rewrite, check whether a reader
-can complete the intended task. See the agent's
-[documentation-verification procedure](../skills/shaka/references/documentation-verification.md).
-
-## Show what a person will see
-
-| Change | Useful evidence |
+| Look for | What it tells you |
 | --- | --- |
-| Layout, styling, or visible output | Test on desktop and mobile; capture before/after screenshots of both, plus a [difference image](#show-what-changed-between-captures) when they align. |
-| Interaction, animation, or timing | A short recording, with screenshots where they help comparison. |
-| Backend or command-line behavior | Focused tests and concise before/after output. |
+| **Summary** and **Intent** | What changed, why, what users will notice, and whether it matches your request. |
+| **Risk** and **Risk and review** | How carefully to review, and which code to read first. |
+| **Verification** | What was checked and what remains unproven. |
+| **Decisions to make**, when present | Questions needing your judgment, with options and a recommendation. |
+| **Checkpoint** link | The assessment of whether the result is worth merging, including unresolved concerns. |
 
-Inspect screenshots for the intended state, not an error page, blank screen, or
-loading placeholder. Review the relevant video frames to confirm the interaction
-is visible. Screenshots and video complement tests.
+See [what each risk level asks of you](reference/pr-record.md#risk-and-review).
+Inspect screenshots or try the changed feature when your judgment depends on the
+result. When the agent posted a [UI check](reference/pr-record.md#visual-evidence) from the account
+that publishes the description, the **Screenshots** link at the top opens it.
+Open **Code Review**, or **Code Walkthrough** when the PR has one, for closer examination.
+To get a walkthrough, ask the agent for one; see [`walkthrough.publish`](settings.md#walkthroughpublish).
 
-Use safe test data. Before publishing, check for credentials, private task details,
-customer data, and unrelated screen content. Expandable sections on public PRs
-are public too.
+Evidence should cover the version you're reviewing. Passing checks support a
+decision; they do not settle every product choice or prove every claim.
 
-For any on-screen change other than command-line output, the agent also uses the
-change by hand on the head it pushes, and repeats that pass after any later commit
-that changes runtime behavior.
-When the PR has a preview deployment, it checks the preview too, or says why not.
+## Walk through the code together
 
-Attach captures to a PR comment with GitHub CLI 2.99 or later, then open the
-comment to confirm each path became an uploaded link. A local path is not shared
-evidence.
+Ask for an interactive walkthrough when you want to understand a PR before deciding —
+use `tour` as a shorter way to start one:
 
-```sh
-gh pr comment 42 --attach './before-desktop.png#Menu before, desktop' \
-  --attach './after-desktop.png#Menu after, desktop' --attach './menu-open.mp4'
+```text
+/shaka tour https://github.com/OWNER/REPO/pull/123
 ```
 
-Text after `#` is an image's alt text; a video takes no alt text.
+In Codex, use `$shaka` instead of `/shaka`. In a chat that already owns a PR, or on a
+branch with one open PR, you can just say `tour` (or `/shaka tour`).
 
-Label the tested commit and behavior. After code changes, refresh affected
-evidence or explain which part still applies. When a capture cannot be published,
-the PR records why: `uploader_absent` (no attachment route is available),
-`uploader_denied` (the upload was refused), or `upload_failed:` with the error.
+The agent starts with a short numbered agenda, explains one concept at a time, and pauses for your
+questions. You can use short replies (case-insensitive) as you go:
 
-## Show what changed between captures
+- `n` — move to the next concept (`next`)
+- `p` — move to the previous concept in the agenda (`previous`, or `b` for `back`)
+- `2`, `3`, … — jump to a numbered concept from the agenda
+- `s` — skip the next concept and move to the one after it, or finish with a summary if none remain (`skip`)
+- `q` — end the walkthrough early and summarize what was covered (`quit`)
 
-A difference image shows a reviewer where the pixels changed, so they need not
-compare two screenshots by eye. It also exposes a change nobody meant to make,
-such as a shifted footer beside the button the PR restyled.
+You can also ask questions or ask to go deeper, stay brief, or reorder at any pause.
+Larger PRs get a lightweight coverage map that connects concepts to changed files and
+tracks what has been covered.
 
-The two captures have to show the same rendered state: the same route, viewport,
-scroll position, test data, and interaction step, at the same image size. Capture
-a taller viewport instead of scrolling when the change sits below the fold. Make
-one comparison for each view the change affects, usually desktop and mobile.
+The walkthrough follows a specific revision and refreshes when the comparison changes.
+It complements a published Code Walkthrough and its selective notes on the diff.
+Finishing or quitting the walkthrough does not approve or authorize merging the PR.
 
-The agent inspects both captures first, then generates the difference with any
-image tool the project already has, such as ImageMagick, following the agent's
-[difference-image procedure](../skills/shaka/references/visual-diff.md). Unchanged
-pixels fade and changed ones turn red.
+<a id="use-the-prepared-merge-message"></a>
+<a id="approval-and-attention-labels"></a>
+<a id="squash-merge-details"></a>
+<a id="merge-queues"></a>
 
-Publish the difference beside its source captures in one PR comment, attached the
-same way as other captures. Label the compared revisions, the page and state, the
-viewport, and whether each changed region is intended, for example “Changed pixels,
-pricing page, desktop 1280x800, main 4396e9c to abc1234: new plan card intended,
-footer shift unintended.”
+## Give feedback or merge
 
-A red region is not a defect by itself. Antialiasing, font rendering, and
-timestamps also change pixels. Say which regions the PR meant to change and
-explain any others.
+Explain the result you want in the owning chat. If you comment on GitHub, paste
+the comment link into that chat.
 
-When animation, live data, or a different page structure keeps the captures from
-aligning, or no image comparison tool is available, the agent says why and
-publishes the clearest labeled before-and-after pair instead. A short recording
-still shows timing and interaction. Check the difference image for private data,
-unrelated screen content, error pages, and loading placeholders, the same as its
-source captures.
+Under **Ask**, tell the agent when you're ready:
 
-## Show whether it is faster or slower
+```text
+You can merge
+```
 
-Some changes aim to speed up page load, rendering, or bundle size, or could slow them.
-Others change what a page loads or how it is cached or streamed. For these, the agent
-compares the base with the change on pages and metrics that reach the change. It uses
-the repository's own benchmark when there is one, and
-[ShakaPerf](https://github.com/shakacode/shakaperf#usage) otherwise.
+You can also [merge through GitHub](reference/pr-record.md#merge-messages).
+Confirm that its commit is the version you reviewed. Required checks and
+approvals still apply.
 
-The PR reports the verdict: improvement, wash, regression, or ambiguous. It names the
-pages, metrics, sample count, and the base and change commits. Any regression or
-ambiguous result, and a wash for an intended speed-up, go back for a fix or for the
-maintainer to accept. When no comparison can run, the PR says the speed was not measured.
+Under `auto`, the agent merges when the change is ready.
+
+<a id="check-the-cost-of-getting-the-result"></a>
+<a id="revisit-a-merged-change"></a>
+
+## Improve the process over time
+
+Regularly ask your agent to examine completed PRs and what happened after merging.
+Look for patterns in correctness, review rounds, repeated repairs, token use,
+and timing.
+
+Skills such as
+[AI Hero's `/retro`](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md)
+and [Poteto's `/reflect`](https://github.com/cursor/plugins/blob/main/pstack/skills/reflect/SKILL.md)
+can help turn those lessons into improvements.
+
+<a id="request-changes-or-authorize-merging"></a>
+<a id="supporting-reference"></a>
+<a id="understand-the-recommendation"></a>
+<a id="inspect-visible-changes"></a>
+<a id="understand-how-the-change-works"></a>
+<a id="understand-what-undoing-the-change-would-require"></a>
+<a id="find-feedback-from-people"></a>
+<a id="see-which-skills-contributed"></a>
+<a id="revisit-an-earlier-direction"></a>
+<a id="find-prs-waiting-on-you"></a>
+<a id="check-for-steps-before-or-after-merging"></a>
+<a id="check-claims-about-speed"></a>
+<a id="understand-a-blocked-draft"></a>
+<a id="follow-the-review-history"></a>
+<a id="reconsider-the-finished-result"></a>
+<a id="show-what-a-person-will-see"></a>
+<a id="show-what-changed-between-captures"></a>
+<a id="notes-on-the-diff"></a>
+<a id="when-a-diagram-helps"></a>
+<a id="what-a-rollback-undoes"></a>
+<a id="see-what-people-said"></a>
+<a id="return-points"></a>
+<a id="show-whether-it-is-faster-or-slower"></a>
+<a id="publish-work-while-a-base-repair-is-pending"></a>
+<a id="corrections-after-review"></a>
+<a id="keep-the-pr-easy-to-read"></a>
+<a id="expect-a-readable-delivery-record"></a>
+<a id="change-one-behavior-at-a-time"></a>
+<a id="documentation-changes"></a>
+
+For lookup, see [PR record details](reference/pr-record.md),
+[usage and cost](reference/usage-and-cost.md), and [feedback and recovery](working-with-shaka.md).

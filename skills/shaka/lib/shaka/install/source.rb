@@ -2,6 +2,7 @@
 
 require 'open3'
 require 'uri'
+require_relative '../executable_file'
 require_relative 'version'
 
 module Shaka
@@ -37,12 +38,11 @@ module Shaka
           clean? && matching_blobs?(tracked)
       end
 
-      def git(*)
-        git_raw(*)&.strip
-      end
+      def git(*) = git_raw(*)&.strip
 
       def git_raw(*)
-        output, status = Open3.capture2('git', '-C', @root, *, err: File::NULL)
+        environment = ENV.keys.grep(/\AGIT_/).to_h { |key| [key, nil] }
+        output, status = Open3.capture2(environment, 'git', '-C', @root, *, err: File::NULL)
         output if status.success?
       rescue Errno::ENOENT
         nil
@@ -85,12 +85,15 @@ module Shaka
         tracked.each_slice(100).all? { |batch| matching_blob_batch?(batch) }
       end
 
-      def matching_modes?(tracked)
+      # Windows reports no execute bit for an extensionless file, so there only the blob and the
+      # writable check can tell a changed file from the revision. Only the execute bit is waived, not a
+      # symlink or submodule entry that Git wrote out as a plain file.
+      def matching_modes?(tracked, windows: ExecutableFile.windows?)
         tracked.all? do |path, (mode, _object)|
           actual = File.join(@root, path)
           file_mode = File.stat(actual).mode
           expected_mode = file_mode.anybits?(0o100) ? '100755' : '100644'
-          file_mode.nobits?(0o002) && mode == expected_mode
+          file_mode.nobits?(0o002) && (mode == expected_mode || (windows && %w[100644 100755].include?(mode)))
         end
       end
 
@@ -111,20 +114,29 @@ module Shaka
         value = git('config', '--get', 'remote.origin.url')
         return value if value&.match?(/\Agit@[^:]+:.+/)
 
-        web_remote(value)
+        url_remote(value)
       end
 
-      def web_remote(value)
-        address = URI.parse(value) if value
-        return unless address.is_a?(URI::HTTP) && address.host
+      def url_remote(value)
+        return unless value
 
-        address.user = nil
+        address = URI.parse(value)
+        ssh = address.scheme&.casecmp?('ssh')
+        without_secrets(address, ssh) if (address.is_a?(URI::HTTP) || ssh) && address.host
+      rescue URI::InvalidURIError
+        nil
+      end
+
+      # An HTTP user may be a token and an SSH user may name a person, so only the shared
+      # `git` account stays. The default SSH port is dropped so the URL matches the usual spelling.
+      def without_secrets(address, ssh)
+        user = address.user
+        address.port = nil if ssh && address.port == 22
+        address.user = ssh && user == 'git' ? 'git' : nil
         address.password = nil
         address.query = nil
         address.fragment = nil
         address.to_s
-      rescue URI::InvalidURIError
-        nil
       end
     end
   end

@@ -6,7 +6,7 @@ require 'shaka/review_reply'
 
 # The reply command fails a missing key before it asks GitHub for the review comment.
 class ReviewReplyCommandTest < Minitest::Test
-  COMMAND = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
+  COMMAND = SHAKA_COMMAND
 
   def test_a_review_reply_without_a_key_does_not_call_github
     with_stub_gh do |dir, sentinel|
@@ -17,7 +17,27 @@ class ReviewReplyCommandTest < Minitest::Test
     end
   end
 
+  def test_unsupported_reply_content_does_not_call_github
+    with_stub_gh do |dir, sentinel|
+      status, error = unsupported_reply(dir)
+      refute_predicate status, :success?
+      assert_includes error, 'Unsupported reply content: sections'
+      assert_includes error, 'put explanations in summary'
+      refute_path_exists sentinel
+    end
+  end
+
   private
+
+  def unsupported_reply(dir)
+    path = File.join(dir, 'content.json')
+    File.write(path, JSON.generate({ 'identity' => { 'agent' => 'Codex' }, 'summary' => 'Done.',
+                                     'sections' => [{ 'heading' => 'Explanation', 'body' => 'Keep this.' }],
+                                     'reviews' => ['https://github.com/owner/repo/pull/1#issuecomment-1'] }))
+    _output, error, status = Open3.capture3({ 'PATH' => "#{dir}:#{ENV.fetch('PATH')}" }, *COMMAND, 'reply',
+                                            'owner/repo', '1', '--content-file', path, '--key', 'fix-1')
+    [status, error]
+  end
 
   def with_stub_gh
     Dir.mktmpdir do |dir|
@@ -33,7 +53,7 @@ class ReviewReplyCommandTest < Minitest::Test
     reviews = ['https://github.com/owner/repo/pull/1#issuecomment-1']
     File.write(path, JSON.generate({ 'identity' => { 'agent' => 'Codex' }, 'summary' => 'Done.',
                                      'reviews' => reviews }))
-    _output, error, status = Open3.capture3({ 'PATH' => "#{dir}:#{ENV.fetch('PATH')}" }, COMMAND, 'reply',
+    _output, error, status = Open3.capture3({ 'PATH' => "#{dir}:#{ENV.fetch('PATH')}" }, *COMMAND, 'reply',
                                             'owner/repo', '1', '--content-file', path)
     [status, error]
   end

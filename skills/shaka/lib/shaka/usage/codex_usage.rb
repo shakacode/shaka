@@ -28,10 +28,10 @@ module Shaka
     end
 
     # `codex exec --json` announces its thread first; that thread's saved session holds its token counts.
-    def self.announced_session(events)
+    def self.announced_session(events, environment: ENV)
       events.each_line do |line|
         event = JSON.parse(line)
-        return session_file(event['thread_id']) if event.is_a?(Hash) && event['type'] == 'thread.started'
+        return session_file(event['thread_id'], environment:) if event.is_a?(Hash) && event['type'] == 'thread.started'
       rescue JSON::ParserError, EncodingError
         next
       end
@@ -39,11 +39,13 @@ module Shaka
     end
 
     # The saved session for one thread ID, or nil when it is not exactly one matching file.
-    def self.session_file(identity)
+    def self.session_file(identity, environment: ENV)
       return unless identity.is_a?(String) && identity.match?(/\A[0-9a-f-]{36}\z/)
 
-      home = ENV.fetch('CODEX_HOME', File.expand_path('~/.codex'))
-      files = Dir.glob(File.join(home, 'sessions', '*', '*', '*', "*#{identity}.jsonl"))
+      home = environment.fetch('CODEX_HOME', File.expand_path('~/.codex'))
+      # The home is a literal directory; only the dated folders and file name are a pattern.
+      sessions = File.join(home, 'sessions')
+      files = Dir.glob("*/*/*/*#{identity}.jsonl", base: sessions).map { File.join(sessions, it) }
       return unless files.one?
 
       metadata = JSON.parse(File.open(files.first, encoding: 'UTF-8', &:readline))
@@ -62,9 +64,7 @@ module Shaka
     private
 
     def read(file, turns)
-      @context = {}
-      @provider = nil
-      @records = []
+      start_source
       File.foreach(file, encoding: 'UTF-8') { |line| consume(parse(line)) }
       note_readable(@records)
       selected = selected_turns(turns)
@@ -72,6 +72,13 @@ module Shaka
       @records.select { |record| selected.include?(record['turn_id']) }.each { |record| count(record) }
     rescue SystemCallError
       @gaps << 'Unreadable or unidentifiable records'
+    end
+
+    def start_source
+      @context = {}
+      @pending = []
+      @provider = nil
+      @records = []
     end
 
     def selected_turns(turns)
@@ -88,7 +95,7 @@ module Shaka
       when 'session_meta'
         @provider = payload['model_provider']
         @versions << payload['cli_version']
-      when 'turn_context' then @context = payload.slice('turn_id', 'model', 'effort')
+      when 'turn_context' then settle(@context = payload.slice('turn_id', 'model', 'effort'))
       when 'token_usage_record' then @records << response(record)
       end
     end
@@ -99,7 +106,13 @@ module Shaka
       payload.slice('response_id', 'turn_id', 'usage').merge(
         'timestamp' => record['timestamp'],
         'configuration' => [@provider, settings['model'], 'UNKNOWN', settings['effort']]
-      )
+      ).tap { |response| @pending << response if settings.empty? && !@context['uncertain'] }
+    end
+
+    # Codex can log a turn's first response before that turn's turn_context, which then applies.
+    def settle(settings)
+      early, @pending = @pending.partition { |response| response['turn_id'] == settings['turn_id'] }
+      early.each { |response| response['configuration'][1, 3] = [settings['model'], 'UNKNOWN', settings['effort']] }
     end
 
     def parse(line)
@@ -112,10 +125,12 @@ module Shaka
     end
 
     # An unreadable line may have changed the turn's settings, so later responses keep
-    # the turn but not a model or effort that might no longer apply.
+    # the turn but not a model or effort that might no longer apply, and earlier responses
+    # still waiting for their turn's context take no later one.
     def unreadable
       @gaps << 'Unreadable or unidentifiable records'
-      @context = @context.slice('turn_id')
+      @context = @context.slice('turn_id').merge('uncertain' => true)
+      @pending = []
       nil
     end
   end

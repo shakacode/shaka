@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../defaults'
 require_relative '../error'
 require_relative 'validation'
 
@@ -9,7 +10,11 @@ module Shaka
     class WipSchema
       include Validation
 
-      KEYS = %w[include_locations].freeze
+      KEY = 'include_checkout_path'
+
+      def self.resolve(wip)
+        { KEY => wip.fetch(KEY) { Defaults.fetch('wip', KEY) } }
+      end
 
       def initialize(wip)
         @wip = wip
@@ -17,7 +22,7 @@ module Shaka
 
       def validate
         mapping!(@wip, 'wip')
-        keys!(@wip, [], KEYS, 'wip')
+        keys!(@wip, [], [KEY], 'wip')
         @wip.each do |key, value|
           enum!(value, [true, false], "wip.#{key} must be true or false")
         end

@@ -1,77 +1,87 @@
-# Getting started
+# Start here
+
+Install Shaka, give your coding agent a small task, and review the pull request
+(PR) it produces.
+
+Use a project you already work on. If you want a practice project, follow
+[Shaka in pictures](shaka-in-pictures.md).
+
+<a id="getting-started"></a>
 
 ## 1. Install Shaka
 
 Ask your coding agent:
 
 ```text
-Install Shaka from https://github.com/shakacode/shaka for this coding agent.
-Keep the installation outside the repositories I'll work on.
-Follow its installation instructions and confirm the skill is available.
+Install Shaka from https://github.com/shakacode/shaka
+Use the latest published stable release (1.0.0 or later). If none is published, install from source
 ```
 
-The agent checks for Ruby 3.4 or later, Git, and an authenticated GitHub CLI.
-It also reports whether optional ImageMagick 7 is installed; with it, PRs for
-UI changes can include a
-[difference image](pr-verification.md#show-what-changed-between-captures).
-Start a new chat if the skill does not appear. See [coding agents](coding-agents.md)
-for environment-specific setup.
+Prefer to install it manually? Follow [manual installation](manual-installation.md).
 
-Installation keeps a managed copy of the Shaka skill and links your coding agent
-to it. Shaka keeps using the Ruby that installed it, so a project that selects
-an older Ruby or loads Bundler cannot stop it. You can remove the source checkout after installation; the skill and its
-workflow still work. On upgrade, Shaka keeps the previous copy. To roll back
-after removing the checkout, get a source checkout again and run its installer.
-See [install and maintain Shaka](https://github.com/shakacode/shaka/blob/main/skills/shaka/references/installation.md)
-for the procedure.
-
-Use a source installation: the published gem is a name-reservation prerelease
-without the current workflow.
-
-### Use a personal fork
-
-To customize Shaka and contribute improvements upstream:
+After installation, check the setup:
 
 ```text
-Fork https://github.com/shakacode/shaka into my GitHub account and install
-Shaka from that fork. Keep upstream configured so we can pull updates
-and submit improvements back to shakacode/shaka.
+/shaka doctor
 ```
 
-## 2. Configure your repository
+In Codex, use `$shaka` instead of `/shaka`. For Pi, load the installed skill and
+ask it to run doctor. See [coding agents](coding-agents.md).
 
-Shaka waits for your CI checks. If GitHub does not require any, for example on a
-private repository on the GitHub Free plan, setup lists them in the Shaka settings
-instead. See [before you start](configure-repository.md#before-you-start).
+The agent explains what is ready and what needs fixing. Missing project settings
+are expected before project setup. Ask the agent to help resolve other problems
+before starting your task.
 
-Open a chat in your project:
+If your agent doesn't recognize `/shaka` or `$shaka`, start a new chat and try again.
+If Shaka still doesn't appear, restart your coding tool.
+
+Shaka never installs updates on its own. To keep a branch install current, ask your agent to
+set up a [daily update or update check](keep-shaka-up-to-date.md). For a pinned release,
+ask your agent about [choosing a newer release](manual-installation.md#keep-a-tested-release).
+
+<a id="2-choose-private-trial-or-team-setup"></a>
+<a id="2-choose-individual-trial-or-team-setup"></a>
+
+<a id="2-choose-individual-or-team-setup"></a>
+
+## 2. Set up your project
+
+Open your project in your coding agent. If the project already has Shaka settings,
+the agent uses them. Otherwise, choose:
+
+- **Just for me:** keep Shaka settings local, without adding them to the shared repository.
+- **For my team:** open a PR with shared settings for teammates to review.
+
+For a first trial, include **Set up Shaka just for me** in your task below. You
+can adopt shared settings later.
+
+<a id="3-start-a-task"></a>
+
+## 3. Give Shaka a task
+
+Choose a small change you can check yourself. For example:
 
 ```text
-$shaka Configure this repository for Shaka. Inspect its existing checks
-and suggest the settings. Keep merge policy ask.
+/shaka Fix search when the query contains an apostrophe
+Set up Shaka just for me if there are no shared settings. Ask me before merging. Go
 ```
 
-The agent connects your existing commands to Shaka through a configuration file
-and standard scripts—the repository **seam**. Review and merge its setup PR
-before starting work. Shaka also offers setup when invoked in an unconfigured
-repository. See [repository setup](configure-repository.md).
+Replace the example with your own task or an issue link. The agent makes the change,
+runs checks, and arranges review. `Go` starts with your current model and effort.
+You still decide whether to merge the PR.
 
-## 3. Start a task
+Open the resulting PR. Read what changed, what was checked, and what remains
+unverified. Try the changed feature when relevant.
+
+Ask for revisions in the same chat. Before approving a merge, confirm that the PR
+is the version you reviewed. When you're satisfied, merge through GitHub or tell
+the agent:
 
 ```text
-$shaka Fix search when the query contains an apostrophe. Go.
+You can merge
 ```
 
-Describe the outcome or supply a task link. Shaka recommends a model and effort
-level. Add `Go` to start immediately when those settings are already active and
-your coding agent can confirm them. You can also choose them up front:
-
-```text
-$shaka Fix search when the query contains an apostrophe. Use Sol, medium effort. Go.
-```
-
-Choose an available model and activate it in your coding agent; the prompt does
-not switch it for you. If its active settings differ from the recommendation or
-cannot be confirmed, Shaka pauses for your choice or confirmation. Testing and
-review are already part of the workflow.
-See [working with Shaka](working-with-shaka.md) for merge choices and feedback.
+Required checks and approvals still apply. See
+[Review the PR and improve the process](pr-verification.md) for help assessing the
+result. [Working with Shaka](working-with-shaka.md) covers planning, feedback, and
+resuming unfinished work.

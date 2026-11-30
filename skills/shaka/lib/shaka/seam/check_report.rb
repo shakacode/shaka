@@ -20,6 +20,22 @@ module Shaka
         new(config:, mode: TRUSTED_MODE, ref:)
       end
 
+      def self.from_ref(root:, ref:)
+        config = TrustedConfigSource.from_ref(root:, ref:)
+        mode = Configuration::SettingsPreview.ref(root:) ? 'preview/local' : TRUSTED_MODE
+        new(config:, mode:, ref:)
+      end
+
+      def self.private_settings(root:, ref:)
+        raise Error, '--ref is required for private check' unless ref
+
+        source = Configuration.private_source(root:, ref:)
+        raise Error, "Private settings unavailable (#{source.status}): #{source.blockers.join('; ')}" unless
+          source.status == 'complete'
+
+        new(config: source.candidate_config, mode: source.mode, ref: source.ref)
+      end
+
       def self.emit(payload)
         puts JSON.pretty_generate(payload)
         0
@@ -32,7 +48,8 @@ module Shaka
       end
 
       def to_h
-        @config.to_h.merge('validation' => validation)
+        warnings = @config.warnings
+        @config.to_h.merge('validation' => validation).merge(warnings.empty? ? {} : { 'warnings' => warnings })
       end
 
       private
@@ -40,17 +57,16 @@ module Shaka
       def validation
         payload = {
           'mode' => @mode,
-          'grants_policy' => trusted?,
+          'grants_policy' => policy?,
           'grants_merge_authority' => false
         }
-        return payload unless trusted?
+        return payload.merge('ref' => @ref, 'trusted_source' => 'absent') if @mode == 'private/local'
+        return payload unless policy?
 
         payload.merge('ref' => @ref, 'sha' => @config.sha)
       end
 
-      def trusted?
-        @mode == TRUSTED_MODE
-      end
+      def policy? = [TRUSTED_MODE, 'preview/local'].include?(@mode)
     end
   end
 end

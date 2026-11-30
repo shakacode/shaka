@@ -2,17 +2,23 @@
 
 require 'optparse'
 require_relative '../error'
+require_relative 'antigravity_usage'
 require_relative 'claude_usage'
 require_relative 'codex_usage'
 require_relative 'cost_estimate'
 require_relative 'cursor_usage'
 require_relative 'opencode_usage'
 require_relative 'pi_usage'
+require_relative 'openrouter_usage'
+require_relative 'value_token'
+require_relative 'json_report'
 require_relative 'usage_records'
 require_relative 'usage_errors'
 require_relative 'usage_table'
 require_relative 'usage_turns'
 require_relative 'usage_identity'
+require_relative 'since_time'
+require_relative 'options'
 
 module Shaka
   # Read-only reporting of per-response usage records from a supported host.
@@ -20,6 +26,9 @@ module Shaka
     include UsageTable
     include UsageTurns
     include UsageIdentity
+    include UsageJsonReport
+    include UsageSinceTime
+    extend UsageOptions
 
     SETTING_LABELS = ['Provider', 'Configured model', 'Routed model', 'Effort'].freeze
     METRIC_FIELDS = [
@@ -31,13 +40,14 @@ module Shaka
       ['Native total', 'total_tokens']
     ].freeze
     READERS = { 'codex' => CodexUsage, 'claude-code' => ClaudeUsage, 'cursor' => CursorUsage,
-                'opencode' => OpencodeUsage, 'pi' => PiUsage }.freeze
+                'opencode' => OpencodeUsage, 'pi' => PiUsage, 'antigravity' => AntigravityUsage,
+                'openrouter' => OpenrouterUsage }.freeze
     HOST_CONTEXT = { 'codex' => 'CODEX_THREAD_ID', 'claude-code' => 'CLAUDE_CODE_SESSION_ID',
                      'cursor' => 'CURSOR_CONVERSATION_ID', 'opencode' => 'OPENCODE_SESSION_ID',
-                     'pi' => 'PI_CODING_AGENT' }.freeze
+                     'pi' => 'PI_CODING_AGENT', 'antigravity' => 'ANTIGRAVITY_CONVERSATION_ID' }.freeze
 
     def self.run(arguments)
-      options = { files: [], turns: [], host: detected_host }
+      options = { files: [], turns: [], host: detected_host, format: 'markdown' }
       parser(options).parse!(arguments)
       puts parser(options) if options[:help]
       return 0 if options[:help]
@@ -54,33 +64,12 @@ module Shaka
       OptionParser.new do |flags|
         flags.banner = 'Usage: shaka usage --commit SHA[,SHA] --contribution NAME [options]'
         source_options(flags, options)
-        flags.on('--commit SHA', 'Affected full commit SHAs, comma separated') { |v| options[:commit] = v }
+        UsageJsonReport.format_option(flags, options)
+        commit_option(flags, options)
         flags.on('--contribution NAME', 'Contribution category (see guide)') { |v| options[:contribution] = v }
         flags.on('--rate-root DIR', 'Implementation rate-card checkout') { |value| options[:rate_root] = value }
         flags.on('-h', '--help') { options[:help] = true }
       end
-    end
-
-    def self.source_options(flags, options)
-      flags.on('--host NAME', READERS.keys, 'codex, claude-code, cursor, opencode, or pi') { |v| options[:host] = v }
-      flags.on('--file PATH', 'Native transcript or export file; repeat for contributors/resumes') do |v|
-        options[:files] << v
-      end
-      flags.on('--session ID', 'OpenCode session; needs --host opencode') { |v| options[:files] << "session:#{v}" }
-      flags.on('--all-turns', 'Only for sources dedicated to this task') { options[:all_turns] = true }
-      flags.on('--turn ID', 'Select a native turn; repeat for a shared interval') { |v| options[:turns] << v }
-    end
-
-    def self.detected_host
-      found = HOST_CONTEXT.select { |host, variable| host == 'pi' ? ENV[variable] == 'true' : ENV.key?(variable) }.keys
-      found.size > 1 ? nil : found.first || 'codex'
-    end
-
-    def self.valid_mapping?(options)
-      commits = options[:commit].to_s.split(',')
-      options[:host] && !(options[:all_turns] && options[:turns].any?) &&
-        !commits.empty? && commits.all? { |commit| commit.match?(/\A[0-9a-f]{40}\z/) } &&
-        %w[implementation review integration shared-planning].include?(options[:contribution])
     end
 
     def initialize(options)
@@ -88,16 +77,16 @@ module Shaka
       reader = READERS.fetch(options[:host])
       @inferred = options[:files].empty?
       @options[:files] = reader.discover if @inferred
-      @source = reader.new(@options[:files], @options[:turns], all_turns: @options[:all_turns])
-      @responses = @source.responses.values
+      all_turns = @options[:all_turns] || @options.key?(:since_time)
+      @source = reader.new(@options[:files], @options[:turns], all_turns:)
+      load_responses
     end
 
     def report = "#{UsageRecords.begin_mark(record_identity)}\n#{report_body}#{UsageRecords::END_MARK}\n"
 
     def report_body
       <<~MARKDOWN
-        #{CostEstimate.new(cost_responses, inclusive_input: @source.class::INCLUSIVE_INPUT,
-                                           rate_card: selected_rate_card).report.rstrip}
+        #{cost_estimate.report.rstrip}
 
         #{reviewer_coverage}
         Native usage is PARTIAL. #{count}. Scope: #{turn_scope}.
@@ -119,14 +108,29 @@ module Shaka
 
     private
 
+    def load_responses
+      @selected_responses = @source.responses.dup
+      select_since_time if @options[:since_time]
+      @responses = @selected_responses.values
+    end
+
+    # A response export prices each response separately, and selecting a card can start Git.
     def selected_rate_card
-      RateCard.select(contribution: @options[:contribution], explicit_root: @options[:rate_root])
+      @selected_rate_card ||= RateCard.select(contribution: @options[:contribution],
+                                              explicit_root: @options[:rate_root])
     end
 
     def turn_scope
       return 'all turns in selected sources' if @options[:all_turns]
+      if @options[:since_time]
+        return "responses at or after #{@options[:since_time]} (whole-second sources include the cutoff second)"
+      end
 
-      @options[:turns].empty? ? @source.class::LATEST_SCOPE : 'explicitly selected turns'
+      @options[:turns].empty? ? latest_scope : 'explicitly selected turns'
+    end
+
+    def latest_scope
+      @source.respond_to?(:latest_scope) ? @source.latest_scope : @source.class::LATEST_SCOPE
     end
 
     def count
@@ -138,11 +142,12 @@ module Shaka
     end
 
     def interval
-      timestamps.empty? ? 'UNKNOWN' : timestamps.minmax.join(' through ')
+      from, to = interval_fields.values_at('from', 'to')
+      from == 'UNKNOWN' ? 'UNKNOWN' : "#{from} through #{to}"
     end
 
     def safe(value)
-      value.is_a?(String) && value.match?(/\A[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}\z/) ? value : 'UNKNOWN'
+      UsageValue.token(value) || 'UNKNOWN'
     end
   end
 end

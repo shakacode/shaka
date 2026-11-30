@@ -6,22 +6,30 @@ require_relative 'review_prompt'
 require_relative 'trusted_path_resolver'
 require_relative 'configuration/layout'
 require_relative 'configuration/sources'
+require_relative 'configuration/private_source'
+require_relative 'configuration/settings_preview'
 
 module Shaka
   # Reads repository policy from an immutable commit resolved from a trusted ref.
   class TrustedConfigSource
     include Configuration::Sources
 
-    def self.load(root:, ref: nil, candidate_commands: true)
-      return RepositoryConfig.load(root:) unless ref
+    LAYOUT = Configuration::Layout::CURRENT
 
-      new(root:, candidate_commands:).load(ref)
+    def self.load(root:, ref: nil, candidate_commands: true)
+      ref ? new(root:, candidate_commands:).load(ref) : RepositoryConfig.load(root:)
     end
 
-    # PR commands read policy only from a trusted ref; without one they keep GitHub's native gates
-    # instead of falling back to the candidate file.
-    def self.from_ref(root:, ref:)
-      load(root:, ref:) if ref
+    # An explicit task selection replaces repository settings. Private fallback settings
+    # still grant no policy, and a candidate file cannot select itself.
+    def self.from_ref(root:, ref:, private_trial: false)
+      return unless ref
+
+      require_relative 'configuration'
+      config, _, kind = Configuration.resolve_source(root:, ref:)
+      return config unless kind == 'private/local'
+
+      load(root:, ref:) unless private_trial
     end
 
     def initialize(root:, candidate_commands: true)
@@ -31,36 +39,41 @@ module Shaka
 
     def load(ref)
       sha = resolve(ref)
-      layout = Configuration::Layout.commit(root: @root, sha:, allow_missing: true) || Configuration::Layout::LEGACY
-      source = read_at_commit(root: @root, sha:, path: layout.contract, display_ref: ref)
-      config = RepositoryConfig.load(root: @root, source:, available_commands: optional_commands(sha, layout), sha:,
+      # Refuses a contract that is a symlink or not a file.
+      Configuration::Layout.commit(root: @root, sha:, allow_missing: true)
+      source = read_at_commit(root: @root, sha:, display_ref: ref)
+      config = RepositoryConfig.load(root: @root, source:, available_commands: optional_commands(sha), sha:,
                                      candidate_commands: @candidate_commands)
-      validate_prompt_files(config.review, config.opening_check, sha)
+      validate_prompt_files(config, sha)
       config
     end
 
-    def opening_prompt(config)
-      path = config.opening_check['prompt_file']
+    def opening_prompt(config, ref: config.sha)
+      key = RepositoryConfig::ReviewSchema::PROMPT_FILE
+      path = config.opening_check[key]
       return unless path
 
-      resolved, = TrustedPathResolver.new(root: @root, sha: config.sha).resolve(path)
-      git_output(config.sha, resolved, '-p')
+      read_prompt(path, ref, "opening_check.#{key}")
+    end
+
+    def read_prompt(path, sha, label)
+      resolved, entry = TrustedPathResolver.new(root: @root, sha:).resolve(path)
+      is_blob = entry && entry.last == 'blob' && entry.first != TrustedPathResolver::SYMLINK.first
+      raise Error, "#{label} does not name a file at #{sha}: #{path}" unless is_blob
+
+      text = nil
+      error = ReviewPrompt.file_error(git_output(sha, resolved, '-s').to_i) { text = git_output(sha, resolved, '-p') }
+      raise Error, "#{label} #{path} at #{sha} #{error}" if error
+
+      text.force_encoding(Encoding::UTF_8)
     end
 
     private
 
     # A prompt file the review runner would reject would stop every local review, including the one
     # for the PR that fixes it.
-    def validate_prompt_files(review, opening, sha)
-      resolver = TrustedPathResolver.new(root: @root, sha:)
-      RepositoryConfig.prompt_files(review:, opening:).each do |label, path|
-        resolved, entry = resolver.resolve(path)
-        is_blob = entry && entry.last == 'blob' && entry.first != TrustedPathResolver::SYMLINK.first
-        raise Error, "#{label} does not name a file at #{sha}: #{path}" unless is_blob
-
-        error = ReviewPrompt.file_error(git_output(sha, resolved, '-s').to_i) { git_output(sha, resolved, '-p') }
-        raise Error, "#{label} #{path} at #{sha} #{error}" if error
-      end
+    def validate_prompt_files(config, sha)
+      config.prompt_files.each { |label, path| read_prompt(path, sha, label) }
     end
 
     # `-s` prints the blob size and `-p` its contents.
@@ -71,21 +84,14 @@ module Shaka
       text
     end
 
-    def resolve(ref)
-      arguments = ['git', '-C', @root, 'rev-parse', '--verify', '--end-of-options', "#{ref}^{commit}"]
-      sha, error, status = Open3.capture3(*arguments)
-      raise Error, "Invalid trusted ref #{ref}: #{error.strip}" unless status.success?
+    def resolve(ref) = resolve_commit(root: @root, ref:, label: 'trusted ref')
 
-      sha.strip
-    end
-
-    def optional_commands(sha, layout)
-      validate_command_directory(sha, layout)
+    def optional_commands(sha)
+      validate_command_directory(sha)
       resolver = TrustedPathResolver.new(root: @root, sha:)
-      validate_required_commands(resolver, sha, layout)
-      entries = command_entries(resolver, layout)
-      validate_legacy_command_entries(resolver, entries, sha, layout)
-      layout.optional.filter_map do |name, path|
+      validate_required_commands(resolver, sha)
+      entries = command_entries(resolver)
+      LAYOUT.optional.filter_map do |name, path|
         next unless entries.key?(path)
 
         validate_command_entry(entries.fetch(path), path, sha, resolver)
@@ -93,8 +99,8 @@ module Shaka
       end
     end
 
-    def validate_required_commands(resolver, sha, layout)
-      layout.required.each_value do |path|
+    def validate_required_commands(resolver, sha)
+      LAYOUT.required.each_value do |path|
         entry = resolver.entry(path)
         raise Error, "#{path} is missing at trusted ref #{sha}" unless entry
 
@@ -102,28 +108,19 @@ module Shaka
       end
     end
 
-    def validate_command_directory(sha, layout)
-      directory = layout.command_directory
-      type, error, status = Open3.capture3('git', '-C', @root, 'cat-file', '-t', "#{sha}:#{directory}")
+    def validate_command_directory(sha)
+      directory = LAYOUT.command_directory
+      type, error, status = Configuration::GitMemo.capture([:object_type, @root, sha, directory], sha) do
+        Open3.capture3('git', '-C', @root, 'cat-file', '-t', "#{sha}:#{directory}")
+      end
       return if status.success? && type.strip == 'tree'
       raise Error, "#{directory} at #{sha} must be a real directory, not a symlink" if status.success?
 
       raise Error, "Cannot inspect #{directory} at #{sha}: #{error.strip}"
     end
 
-    def command_entries(resolver, layout)
-      layout.optional.values.to_h do |path|
-        [path, resolver.entry(path)]
-      end.compact
-    end
-
-    def validate_legacy_command_entries(resolver, entries, sha, layout)
-      layout.legacy_optional.each do |name, legacy_path|
-        fixed_path = layout.optional.fetch(name)
-        next unless resolver.entry(legacy_path) && !entries.key?(fixed_path)
-
-        raise Error, "#{legacy_path} requires the standard entry point #{fixed_path} at trusted ref #{sha}"
-      end
+    def command_entries(resolver)
+      LAYOUT.optional.values.to_h { |path| [path, resolver.entry(path)] }.compact
     end
 
     def validate_command_entry(entry, path, sha, resolver)

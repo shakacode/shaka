@@ -3,6 +3,7 @@
 require 'open3'
 require_relative '../error'
 require_relative '../repository_config'
+require_relative 'git_memo'
 require_relative 'layout'
 require_relative 'paths'
 require_relative 'private_git_paths'
@@ -41,14 +42,14 @@ module Shaka
       def resolve
         verify_worktree!
         sha = resolved_ref
-        PrivateGitPaths.verify_trusted_tree!(sha:, git: method(:git))
-        trusted = Layout.commit(root: @root, sha:, allow_missing: true)
+        PrivateGitPaths.verify_trusted_tree!(root: @root, sha:, git: method(:git))
+        trusted = Layout.commit(root: @root, sha:, allow_missing: true, git: PrivateGitPaths.method(:command))
         indexed = indexed_paths
         committed = committed_paths
         inventory = PrivateInventory.new(root: @root, committed:).scan
         @blockers.concat(inventory.blockers)
         inspect_conflicts(trusted, indexed, committed, inventory.entries)
-        result(sha, trusted, inventory, load_candidate(inventory, committed))
+        result(sha, trusted, inventory, load_candidate(inventory))
       end
 
       private
@@ -60,7 +61,9 @@ module Shaka
         raise Error, 'Private source ref must be an immutable commit SHA' unless
           @ref.is_a?(String) && @ref.match?(/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/)
 
-        sha = git('rev-parse', '--verify', '--end-of-options', "#{@ref}^{commit}").strip
+        sha = GitMemo.fetch([:private_commit, @root, @ref]) do
+          git('rev-parse', '--verify', '--end-of-options', "#{@ref}^{commit}").strip
+        end
         raise Error, 'Private source ref must be a full commit SHA' unless sha == @ref
 
         sha
@@ -83,29 +86,29 @@ module Shaka
       end
 
       def verify_worktree!
-        top = File.realpath(git('rev-parse', '--show-toplevel').strip)
-        raise Error, "#{@root} is not the Git worktree root" unless top == @root
+        toplevel = GitMemo.fetch([:private_toplevel, @root]) do
+          File.realpath(git('rev-parse', '--show-toplevel').strip)
+        end
+        raise Error, "#{@root} is not the Git worktree root" unless toplevel == @root
       end
 
-      def common_git_dir = File.realpath(File.expand_path(git('rev-parse', '--git-common-dir').strip, @root))
+      def common_git_dir
+        GitMemo.fetch([:private_common_git_dir, @root]) do
+          File.realpath(File.expand_path(git('rev-parse', '--git-common-dir').strip, @root))
+        end
+      end
 
       def git(*args)
-        output, error, status = Open3.capture3('git', '-C', @root, *args)
+        output, error, status = PrivateGitPaths.capture(@root, *args)
         raise Error, "Cannot inspect private source: git #{args.first} failed: #{error.strip}" unless status.success?
 
         output
       end
 
       def inspect_conflicts(trusted, indexed, committed, entries)
-        conflict!("#{Paths::CONTRACT} conflicts with private #{Paths::NEW_CONTRACT}") if legacy_collision?(entries)
         private_tracked = (indexed | committed).select { |path| PrivateInventory.private_path?(root: @root, path:) }
         conflict!("tracked private files: #{private_tracked.join(', ')}") unless private_tracked.empty?
         conflict!("Trusted default branch already has #{trusted.contract}") if trusted && entries.any?
-      end
-
-      def legacy_collision?(entries)
-        legacy = File.join(@root, Paths::CONTRACT)
-        entries.any? && (File.exist?(legacy) || File.symlink?(legacy))
       end
 
       def conflict!(message)
@@ -113,24 +116,20 @@ module Shaka
         @conflict = true
       end
 
-      def load_candidate(inventory, committed)
-        return if inventory.unsafe || @conflict
+      def load_candidate(inventory)
+        return if inventory.unsafe || @conflict || inventory.entries.empty?
 
-        entries = inventory.entries
-        return if entries.empty?
-
-        unless entries.any? { |entry| entry[:path] == Paths::NEW_CONTRACT && entry[:type] == 'regular' }
-          @blockers << "Missing #{Paths::NEW_CONTRACT}"
+        unless inventory.entries.any? { |entry| entry[:path] == Paths::CONTRACT && entry[:type] == 'regular' }
+          @blockers << "Missing #{Paths::CONTRACT}"
           return
         end
 
-        validate_candidate(committed)
+        validate_candidate
       end
 
-      def validate_candidate(committed)
-        config = RepositoryConfig.load(root: @root)
+      def validate_candidate
+        config = RepositoryConfig.load(root: @root) { |label, path| validate_trusted_prompt(label, path) }
         inspect_optional_pair(config)
-        inspect_prompt_dependencies(config, committed)
         config
       rescue Error, SystemCallError, ArgumentError => e
         @blockers << e.message
@@ -143,18 +142,12 @@ module Shaka
         @blockers << 'Private validate-local and trigger-hosted-ci must be present together'
       end
 
-      def inspect_prompt_dependencies(config, committed)
-        RepositoryConfig.prompt_files(review: config.review, opening: config.opening_check).each do |label, path|
-          @blockers << "#{label} #{path} lacks a candidate HEAD commit" unless
-            committed_prompt?(path, committed)
-        end
-      end
+      # A prompt outside the private tree supplies instructions only from the default branch.
+      def validate_trusted_prompt(label, path)
+        return false if PrivateInventory.private_path?(root: @root, path:)
 
-      def committed_prompt?(path, committed)
-        private_root = File.join(@root, PrivateInventory::DIRECTORY)
-        return true if File.expand_path(path, @root).start_with?("#{private_root}/")
-
-        PrivatePathHops.committed_path?(root: @root, path:, committed:)
+        require_relative '../trusted_config_source'
+        TrustedConfigSource.new(root: @root).read_prompt(path, @ref, label)
       end
     end
   end

@@ -5,6 +5,7 @@ require 'yaml'
 require_relative '../repository_config'
 require_relative '../review_prompt'
 require_relative '../trusted_path_resolver'
+require_relative 'git_memo'
 require_relative 'layout'
 
 module Shaka
@@ -18,11 +19,13 @@ module Shaka
       end
 
       def resolve_commit(root:, ref:, label:)
-        sha, error, status = Open3.capture3('git', '-C', root, 'rev-parse', '--verify', '--end-of-options',
-                                            "#{ref}^{commit}")
-        raise Error, "Invalid #{label} #{ref}: #{error.strip}" unless status.success?
+        GitMemo.commit([:commit, root, ref], ref) do
+          sha, error, status = Open3.capture3('git', '-C', root, 'rev-parse', '--verify', '--end-of-options',
+                                              "#{ref}^{commit}")
+          raise Error, "Invalid #{label} #{ref}: #{error.strip}" unless status.success?
 
-        sha.strip
+          sha.strip
+        end
       end
 
       def commit_exists?(root:, ref:)
@@ -32,10 +35,12 @@ module Shaka
       end
 
       def read_at_commit(root:, sha:, path: Paths::CONTRACT, display_ref: sha)
-        source, error, status = Open3.capture3('git', '-C', root, 'show', "#{sha}:#{path}")
-        raise Error, "Cannot read #{path} at #{display_ref}: #{error.strip}" unless status.success?
+        GitMemo.commit([:file, root, sha, path], sha) do
+          source, error, status = Open3.capture3('git', '-C', root, 'show', "#{sha}:#{path}")
+          raise Error, "Cannot read #{path} at #{display_ref}: #{error.strip}" unless status.success?
 
-        source
+          source
+        end
       end
 
       def contract_at_commit?(root:, ref:, git:)
@@ -62,18 +67,26 @@ module Shaka
       # Review instructions intentionally tolerate unrelated, incomplete seam fields.
       def review_at_commit(root:, ref:, git:, capture:, probe:)
         sha = capture.call(git, '-C', root, 'rev-parse', '--verify', '--end-of-options', "#{ref}^{commit}").strip
-        layout = Layout.commit(root:, sha:, allow_missing: true, git: probe) || Layout::LEGACY
-        source = capture.call(git, '-C', root, 'show', "#{sha}:#{layout.contract}")
+        # Refuses a contract that is a symlink or not a file.
+        Layout.commit(root:, sha:, allow_missing: true, git: probe)
+        source = capture.call(git, '-C', root, 'show', "#{sha}:#{Paths::CONTRACT}")
+        RepositoryConfig::DuplicateKeys.check(source, filename: Paths::CONTRACT)
         data = YAML.safe_load(source, permitted_classes: [], permitted_symbols: [], aliases: false)
-        review = data.is_a?(Hash) ? data['review'] : nil
-        review.is_a?(Hash) ? review : {}
+        RepositoryConfig::PostImplementationSchema.fold(data)
       rescue Psych::Exception => e
-        raise Error, "Invalid #{layout.contract} at #{sha}: #{e.message}"
+        raise Error, "Invalid #{Paths::CONTRACT} at #{sha}: #{e.message}"
       end
 
       def prompt_at_commit(root:, ref:, path:, git_access:)
-        resolved = resolved_prompt_path(root:, ref:, path:, git_access:)
-        prompt_source(root:, ref:, path:, resolved:, git_access:)
+        prompt_source(root:, ref:, path:, git_access:)
+      end
+
+      # A conventional file may be missing or empty at the commit; the caller then keeps its built-in prompt.
+      def optional_prompt_at_commit(root:, ref:, path:, git_access:)
+        _resolved, entry = TrustedPathResolver.new(root:, sha: ref, git: git_access.fetch(:resolver)).resolve(path)
+        return unless entry
+
+        prompt_source(root:, ref:, path:, git_access:, optional: true)
       end
 
       def resolved_prompt_path(root:, ref:, path:, git_access:)
@@ -83,13 +96,15 @@ module Shaka
         raise Error, "Review prompt file #{path} is not a file at #{ref}"
       end
 
-      def prompt_source(root:, ref:, path:, resolved:, git_access:)
+      def prompt_source(root:, ref:, path:, git_access:, optional: false)
+        resolved = resolved_prompt_path(root:, ref:, path:, git_access:)
         blob = lambda do |option|
           git_access.fetch(:capture).call(git_access.fetch(:executable), '-C', root, 'cat-file', option,
                                           "#{ref}:#{resolved}")
         end
         text = nil
         error = ReviewPrompt.file_error(blob.call('-s').to_i) { text = blob.call('-p') }
+        return if optional && error == 'is empty'
         raise Error, "Review prompt file #{path} at #{ref} #{error}" if error
 
         text

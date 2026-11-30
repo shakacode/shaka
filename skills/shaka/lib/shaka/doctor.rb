@@ -6,12 +6,19 @@ require_relative 'error'
 require_relative 'usage/usage'
 require_relative 'doctor/bounded_command'
 require_relative 'doctor/checks'
+require_relative 'doctor/brief'
+require_relative 'local_review/path_guard'
+require_relative 'doctor/system'
 require_relative 'doctor/cursor_stop_hook'
 require_relative 'doctor/installation_identity'
+require_relative 'doctor/command'
+require_relative 'doctor/reviewer_probe'
+require_relative 'startup_notice'
 
 module Shaka
   # Reports whether this machine can run the workflow and publish a complete pull request.
-  # Read-only: it inspects the environment and changes no repository and no setting.
+  # It changes no repository and no setting; its one write is the mark outside every repository
+  # that tells the startup notice doctor has run here.
   class Doctor
     SEVERITY = { 'healthy' => 0, 'degraded' => 1, 'failed' => 2 }.freeze
     # Long enough that a slow network answer is not mistaken for a hang, short enough that a
@@ -19,16 +26,8 @@ module Shaka
     TIMEOUT = 15
     RUNNER = BoundedCommand.new(timeout: TIMEOUT)
 
-    # Everything doctor reaches outside its own process, in one place so a test can state
-    # the machine it describes instead of inheriting the one it runs on.
-    System = Struct.new(:runner, :usage_source, :host_name, :ruby_version, :cursor_stop_hook,
-                        keyword_init: true) do
-      def self.default
-        new(runner: RUNNER, usage_source: ->(name) { Usage::READERS.fetch(name).discover },
-            host_name: MachineAlias.system_name, ruby_version: RUBY_VERSION,
-            cursor_stop_hook: -> { CursorStopHook.installed? })
-      end
-    end
+    extend Command
+    include Check
 
     def self.run(arguments)
       options = {}
@@ -37,6 +36,7 @@ module Shaka
       return help(parser) if options[:help]
 
       return report_installation(arguments, options) if options[:installation_json]
+      return Brief.run(arguments, options) if options[:brief]
 
       report(arguments, options)
     rescue OptionParser::ParseError, SystemCallError, Shaka::Error => e
@@ -47,29 +47,24 @@ module Shaka
     def self.report(arguments, options)
       raise OptionParser::InvalidArgument, arguments.join(' ') unless arguments.empty?
 
-      subject = new(root: File.realpath(options.fetch(:root, Dir.pwd)), host: options[:host])
+      validate_probe_options!(options)
+      root = File.realpath(options.fetch(:root, '.'))
+      return ReviewerProbe.run(root:, **probe_options(options)) if options[:startup_review]
+
+      subject = new(root:, host: options[:host], probe: probe_options(options))
       puts subject.report
+      StartupNotice::Marks.doctor_ran
       subject.blocked? ? 1 : 0
     end
 
     def self.report_installation(arguments, options)
       raise OptionParser::InvalidArgument, arguments.join(' ') unless arguments.empty?
-      raise OptionParser::InvalidArgument, 'flags cannot be combined' if options[:root] || options[:host]
+      if options.keys.any? { |key| key != :installation_json }
+        raise OptionParser::InvalidArgument, 'flags cannot be combined'
+      end
 
       puts JSON.generate(InstallationIdentity.read)
       0
-    end
-
-    def self.option_parser(options)
-      OptionParser.new do |flags|
-        flags.banner = 'Usage: shaka doctor [--root DIR] [--installation-json]'
-        flags.on('--root DIR', 'Repository root (default: current directory)') { |value| options[:root] = value }
-        flags.on('--host NAME', Usage::READERS.keys, Usage::READERS.keys.join(', ')) do |value|
-          options[:host] = value
-        end
-        flags.on('--installation-json', 'JSON installation identity') { options[:installation_json] = true }
-        flags.on('-h', '--help', 'Show usage') { options[:help] = true }
-      end
     end
 
     def self.help(parser)
@@ -77,16 +72,24 @@ module Shaka
       0
     end
 
-    private_class_method :report, :report_installation, :option_parser, :help
+    private_class_method :report, :report_installation, :help
 
-    def initialize(root:, host: nil, environment: ENV, system: System.default)
+    def initialize(root:, host: nil, environment: ENV, system: System.default, probe: nil)
       @root = root
       @stated = !host.nil?
       @host = host || Usage.detected_host
-      @source = Checks.new(root: root, host: @host, environment: environment, system: system)
+      @source = Checks.new(root: root, host: @host, environment: environment, system: system,
+                           probe_reviewers: !probe.nil?)
+      @probe = ReviewerProbe.new(root:, path: environment.fetch('PATH', ''), **probe) if probe
     end
 
-    def checks = @checks ||= @source.call
+    def checks
+      @checks ||= begin
+        items = @source.call
+        items << @probe.for_repository if @probe
+        items
+      end
+    end
 
     def blocked?
       checks.any? { |item| item.fetch(:status) == 'failed' } || installation_failed?
@@ -94,7 +97,7 @@ module Shaka
 
     def report
       ["Shaka doctor: #{overall.upcase}", context, installation_summary, '',
-       *ordered.map { |item| render(item) }].join("\n")
+       *ordered.map { |item| render(item) }, '', next_step].join("\n")
     end
 
     private
@@ -131,6 +134,7 @@ module Shaka
 
     def source_summary(source)
       return "revision #{source.fetch('revision')}" if source['kind'] == 'revision'
+      return 'Antigravity plugin' if source['kind'] == 'antigravity_plugin'
       return 'uninstalled' if source['kind'] == 'uninstalled'
 
       "development base #{source['base_revision'] || 'UNKNOWN'} " \
@@ -143,10 +147,11 @@ module Shaka
       @stated ? @host : "#{@host} (detected)"
     end
 
-    def render(item)
-      lines = ["[#{item.fetch(:status).upcase}] #{item.fetch(:name)} — #{item.fetch(:summary)}"]
-      lines << "    Next: #{item[:guidance]}" if item[:guidance]
-      lines.join("\n")
+    def next_step
+      return 'Next step: resolve the FAILED checks above, then rerun `shaka doctor`.' if blocked?
+
+      'Next step: give your coding agent a small task with Shaka. Run `shaka` for example prompts. ' \
+        'Follow any setup advice above when you want another reviewer.'
     end
   end
 end

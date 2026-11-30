@@ -14,11 +14,16 @@ module Shaka
     end
 
     def billing_mode(params)
-      value = param(params, 'fast')
+      found = params.find { |item| item.is_a?(Hash) && item['id'] == 'fast' } if params.is_a?(Array)
+      return unless found
+
+      value = found['value']
       if [true, 'true'].include?(value)
         'fast'
       elsif [false, 'false'].include?(value)
         'standard'
+      else
+        'unrecognized'
       end
     end
 
@@ -116,7 +121,6 @@ module Shaka
 
     def response(payload)
       return unless payload.is_a?(Hash) && EVENTS.include?(payload['hook_event_name'])
-      return unless turn?(payload['generation_id'])
 
       @versions << payload['cursor_version'] if payload['cursor_version'].is_a?(String)
       record(payload)

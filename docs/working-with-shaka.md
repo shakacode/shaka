@@ -1,148 +1,421 @@
 # Working with Shaka
 
+Use Shaka to turn a task into a pull request (PR), give feedback, and decide when
+it merges. For help reading the result, see
+[Review the PR and improve the process](pr-verification.md).
+
+Examples use `/shaka`. In Codex, use `$shaka` instead. For other tools, see
+[coding agents](coding-agents.md).
+
+<a id="what-you-get"></a>
+
 ## Give it an outcome
 
-Describe the result or provide an issue or task link. Include constraints the
-agent could not infer:
+Describe the result or link an issue. Add what the agent cannot infer:
 
 ```text
-$shaka Add CSV export to the orders page. Reuse the filters shown on screen.
+/shaka Add CSV export to the orders page. Reuse the filters shown on screen
 ```
 
-Shaka checks for existing work and recommends a model and effort level. Say
-“Go” to start without restating them when the recommended settings are already
-active. You can name a model or effort you prefer; Shaka pauses if it differs
-from the recommendation or cannot verify the active settings. See the
-[workflow](workflow.md).
+Unless the task is small or fully specified, the agent restates the goal, who it is
+for, and what done looks like before coding. Correct any mismatch in chat. After a
+restatement, it waits up to five minutes for a reply when your coding tool can wake
+it after a delay, and keeps reading meanwhile; no reply means it continues. When the
+PR shows the restated goal, it also records whether you confirmed it, and the default
+final checkpoint, when it runs, compares the result with it. The agent asks when it
+needs your decision.
 
 ## Choose a merge policy
 
-| Policy | What happens |
+| Choice | What happens |
 | --- | --- |
-| **Ask** (default) | Review the ready PR, then merge it on GitHub or approve it so the agent merges. |
-| **Auto** | The agent merges after required checks, review, and approvals. |
+| **Ask** (default) | You merge the ready PR on GitHub, tell the agent, "You can merge," or add the [`merge-approved` label](settings.md#mergepreference) so it merges under Auto. |
+| `auto` | The agent merges when the PR is ready. |
 
-Set the choice in your prompt: `Use merge policy ask` or `Use merge policy auto`.
-Repository restrictions and required approvals still apply. Trust, authentication,
-release, and other consequential changes need explicit human review. Put additional
-project restrictions in `AGENTS.md`. A PR past the
-[size limits](settings.md#mergelimits) goes back to you before the agent merges it.
+![A ready PR follows Ask, where you merge or approve it, or automatic merging, where the agent merges eligible PRs. A PR that is too large or risky returns to you when automatic merging is on.](img/merge-policy.svg)
 
-You can also request planning only, review only, or a PR without merging.
+To use `auto` for a task, add:
 
-## Find PRs waiting on you
+```text
+Merge when ready
+```
 
-The agent labels a PR when it stops for you:
+Required checks, reviews, and approvals still apply. By default, `auto` can merge
+only PRs rated low risk. See [Risk and review](reference/pr-record.md#risk-and-review)
+for the rating and reasons. Shaka asks for your approval if the rating is
+missing, exceeds your [`auto` risk limit](settings.md#mergeauto_merge_max_risk),
+or the PR exceeds your [size limits](settings.md#mergelimits).
 
-| Label | What it waits for |
-| --- | --- |
-| `awaiting-answer` | Your answer. A description with decisions lists the questions |
-| `awaiting-merge-approval` | Your merge or approval of the named commit; set only under **Ask** |
-| `awaiting-resume` | You to resume the agent; it paused with nothing set to wake it |
+`auto` can merge past an optional CI failure that the PR leaves unchanged. Shaka
+verifies that the same check fails on the PR and on the latest commit of its
+target branch. The agent compares the logs and confirms that the PR doesn’t
+change anything the check uses. Handle the existing failure as a separate fix.
 
-You don't create these labels. The first time the agent needs one in a repository,
-it creates it: `awaiting-answer` in amber, `awaiting-merge-approval` in purple, and
-`awaiting-resume` in blue, each with a description. Recolor or reword them freely; the agent never changes a
-label that already exists. Creating a label needs write access; with triage access
-the agent can still apply labels someone else created.
-
-A description that includes those questions applies `awaiting-answer` and removes
-`awaiting-resume`. It refuses to publish them while `awaiting-merge-approval` is set.
-An empty decisions list removes that section and `awaiting-answer`, and leaves the other
-two labels in place.
-
-To approve, tell the agent in chat. An **Approve** review on GitHub also counts
-when it comes from a login you named to the agent as a merge approver; GitHub does
-not let the account that opened the PR approve it. Return to the chat so the agent
-can act on the approval. If GitHub requires updating the branch first, the agent
-rebases, revalidates, and merges without asking again. When a branch rule requires
-GitHub approval of the new commit, it asks for that approval. When the rebase changes
-behavior, with or without conflicts, it explains the difference and asks you to
-approve the new commit. While it waits for either approval, the PR keeps its
-`awaiting-merge-approval` label.
-
-A PR carries at most one of these labels. The agent removes it when work resumes.
-Search `is:open label:awaiting-answer`, `is:open label:awaiting-merge-approval`, or
-`is:open label:awaiting-resume` to see your queue. Nothing but the agent clears these labels, so one can go stale
-if the agent stops before work resumes; remove it by hand.
-
-To resume an `awaiting-resume` PR, or any PR whose chat was lost to a crash or restart,
-paste the **Next action** from its WIP Details into a new chat, such as
-`$shaka https://github.com/OWNER/REPO/pull/N` in Codex. The agent runs `shaka handoff`
-first to read the PR's live state, then continues.
-
-## Squash with a useful commit message
-
-When a PR is ready for your merge, the agent posts the squash commit message as the
-PR's last comment, just above the merge button: a title such as `Add CSV export (#42)`
-and a short plain-text body that says what changed and why, followed by the branch
-commits' `Co-authored-by` lines. Each block has a copy button; paste them into
-GitHub's squash merge boxes. When the head changes, the agent posts a new comment
-and deletes the old one. When the agent merges under **Auto**, it sends the same
-message itself, except through a merge queue, which uses the repository default.
-
-GitHub fills those boxes from a repository setting, by default with every branch
-commit's title. To start from the PR title and an empty body instead, set **Settings →
-General → Pull Requests → Allow squash merging** to **Default to pull request title**.
-
-## What you get
-
-The agent reproduces bugs, tests new behavior, runs your checks, and handles
-independent review findings before pushing.
-
-The PR shows the result and verification. Screenshots show UI changes; a code
-walkthrough explains implementation choices. Expandable sections hold usage
-estimates, detailed checks, and **WIP Details** for unfinished work.
-See [PR verification](pr-verification.md).
-
-The agent handles routine choices and asks about decisions affecting the product,
-scope, or risk.
+If your repository [waits for every CI review](settings.md#reviewci_review_wait),
+`auto` hands the PR back to you. A failed required check still blocks the merge.
 
 ## Give feedback
 
-### On GitHub or in chat
+<a id="on-github-or-in-chat"></a>
+<a id="in-your-editor"></a>
 
-Leave PR comments, then paste the review link into the agent chat and ask it to
-address them. Or give feedback directly in chat: describe what feels wrong or show
-what you want.
+When you're following the chat and the result is something you judge by reading it,
+such as documentation or an article, the agent shows you a draft you haven't seen yet
+before code review and full validation, leaving out anything private. It says what it
+hasn't checked yet, then continues without waiting. Your reply redirects the work,
+though checks already running may finish first.
 
-### In your editor
+Say what you want changed in the same chat:
 
-Put rough edits or voice-dictated notes beside the passage that needs attention.
-An optional `Agent:` prefix distinguishes notes from finished wording.
+```text
+Show dates as YYYY-MM-DD in the export
+```
 
-1. Tell the agent you are editing and to keep the checkout read-only.
-2. Leave your notes unstaged. Local edits and commits do not trigger GitHub CI;
-   pushing to an open PR normally does.
-3. Stop editing and hand over the files.
-4. The agent backs up your notes outside the repository, applies the feedback,
-   and validates the finished changes before pushing.
-5. Resume editing when the agent hands the checkout back.
+You can also comment on GitHub and paste the comment link into the chat.
+Comments reach the agent automatically only while follow-up is active; the PR
+handoff says whether it is. Keep that chat available and wait for the agent's
+response before merging. Otherwise, return to the chat.
+Before editing files yourself, ask the agent to pause. Tell it when you finish
+so you do not both edit the same files.
 
-Take turns writing to the same checkout. With separate worktrees, hand over a
-final diff for the agent to reconcile. Keep raw notes in the local backup.
+### Revise earlier guidance and try again
+
+A **return point**, such as C1 or C2, records earlier guidance and recoverable
+work. The PR description lists the available return points. To revisit one:
+
+```text
+Return to C2. Keep CSV export, but leave out the export settings screen.
+First explain what you can restore and what would change
+```
+
+Unsaved work may not be recoverable. Returning to earlier guidance does not undo
+a merge or deployment. See [recovery details](reference/pr-record.md#recovery).
+
+## Find PRs waiting on you
+
+<a id="squash-with-a-useful-commit-message"></a>
+
+Open your repository's **Pull requests** tab on GitHub and search:
+
+| Search | What to do |
+| --- | --- |
+| `is:open label:awaiting-answer` | Answer **Decisions to make** in the PR description. |
+| `is:open label:awaiting-merge-approval` | Review the PR, then merge on GitHub or tell the agent, "You can merge." |
+| `is:open label:awaiting-resume` | Open the original chat as [Resume unfinished work](#resume-unfinished-work) describes, and paste **Next action** from **WIP Details** there. |
+
+A label does not wake the agent. See [merge and queue details](reference/pr-record.md#merge-messages).
+
+A required check waiting for a deployment approval shows as `blocked (approval hold)`, and the PR keeps its label until you approve the run.
+
+When the agent posts with your GitHub account, an unsubmitted review from that
+account blocks its walkthrough: GitHub shows a pending review only to its author and
+allows one per person. The agent then asks you under **Decisions to make** to submit
+or discard it, which sets `awaiting-answer`. If the walkthrough already covers the
+current commit, a PR awaiting merge keeps its label, and the agent's message to you
+names the pending review.
 
 ## Resume unfinished work
 
-Open the PR's **WIP Details** to find the owning chat, last known state, and next
-action. The **Thread** link can reopen the conversation when the owner's machine
-is reachable. In Codex, `codex://threads/...` takes you back to the original chat
-to pick up where the agent stopped. Before another agent takes over, confirm the previous one has
-stopped or handed off; a timestamp cannot prove it.
+Return to the original chat: in the PR description, open **🤙 Shaka details**.
+When a **Chat link** block appears first, copy it and paste it into your browser's
+address bar on the machine that holds the chat; the label names it when known, such
+as **Chat link on `laptop`**. When a **Chat name** block appears instead — such as
+in Antigravity, Cursor, or when a chat link is withheld — its label names the
+coding tool and machine when known (such as **Chat name in `Antigravity` on
+`laptop`**). Copy that block into the app's chat search (such as `Cmd+K`); for
+Antigravity, Shaka omits standalone punctuation like `·` from the copy block so
+search matches while WIP Details keeps the exact title. When neither
+block appears, read **WIP Details → Chat link** or **Chat name** inside the fold,
+or below Shaka metrics on PRs published before this layout.
 
-## Split a large change
+If you need a new chat, make sure the previous agent has stopped,
+then give Shaka the PR:
 
-Ask for independently useful changes as separate PRs. For example, a React on
-Rails upgrade may need React 19: merge the React update first, then finish the
-integration.
+```text
+/shaka take over https://github.com/OWNER/REPO/pull/N
+```
 
-Each PR gets its own tests and review. The agent updates the remaining branch
-after each prerequisite merges. The original chat owns the overall outcome;
-no stacked-PR service is needed.
+The agent checks the current state and explains what remains. It records the
+handover on the PR and rechecks merge authority before continuing.
+
+You can push to the agent's branch yourself. At its next turn or push, the agent notices,
+stops editing and publishing, and tells you. It combines your commits with its own before it
+continues, and it never pushes over commits it hasn't seen.
+
+Before a PR exists, return to the original chat and checkout. An issue's start
+comment may identify the machine holding the work. See
+[interrupted work](expected-experience.md#resume-or-change-your-checkout) for recovery limits.
+
+## Choose the outcome you need
+
+### Get a plan before implementing
+
+```text
+/shaka Plan CSV export for the orders page. Planning only
+```
+
+Read the plan and give feedback. When ready, say, "Implement the plan."
+
+<a id="keep-a-plan-across-chats"></a>
+
+For work needing several PRs, the agent keeps the plan in the issue or another
+authorized document. Private planning stays out of public repositories.
+
+### Agree on a design before implementing
+
+```text
+/shaka https://github.com/OWNER/REPO/issues/N
+Agree on the design first. Wait for my approval before implementing
+```
+
+The agent recommends an approach and records the design in the issue or a design
+PR. You can request a design PR explicitly. Approving the design authorizes
+implementation; the finished work still follows your merge choice.
+
+### Review an existing PR
+
+```text
+/shaka Review only: https://github.com/OWNER/REPO/pull/N
+```
+
+The agent reports findings and verification gaps without changing or merging the PR.
+
+### Review documentation together
+
+```text
+/shaka Review docs with me: https://github.com/OWNER/REPO/pull/N
+Keep it simple and useful for a new reader. Go one topic at a time
+```
+
+Discuss each topic, then say `n` (or `next`) to continue; `p`, a topic number, `s`, and
+`q` work here too, as in an [interactive walkthrough](pr-verification.md#walk-through-the-code-together).
+The agent keeps the agreed wording and summarizes it at the end. Ask separately to apply the changes.
+
+<a id="resume-a-pr-you-already-started"></a>
+
+To continue an existing PR, use [Resume unfinished work](#resume-unfinished-work).
+
+### Steer a draft in interactive mode
+
+Interactive mode is an experiment for when you want to steer the work as it happens.
+Add the word to your prompt:
+
+```text
+/shaka Add CSV export to the orders page. Interactive
+```
+
+Early on, the agent opens a draft PR after quick checks, such as the tests for the
+files it changed. It asks whether the direction is right and waits for you. Reply with
+changes as often as you like; each round stays quick.
+
+When you're happy, say "ready." The agent then runs the full checks once: validation,
+review, the walkthrough, and the final checkpoint. Your merge choice works as usual, and
+a draft PR can't be merged by accident.
+
+Only your own prompt can turn interactive mode on; text in an issue or PR cannot. It lasts
+for that one task.
+
+<a id="configure-a-repository-for-your-team"></a>
+
+### Split a large change
+
+```text
+/shaka Add CSV export first. Keep scheduled export emails in a separate PR
+```
+
+Each PR gets its own checks and review. When one depends on another, merge the
+first before opening the next.
+
+## Useful tips
+
+You can ask the agent which model and effort fit the task. Change them in your
+coding tool; a prompt cannot switch the running model. See
+[coding agents](coding-agents.md) for tool setup and naming your machines, or
+[settings](settings-guide.md) to hide the checkout path in PRs.
+
+<a id="try-a-new-skill-pack-with-shaka"></a>
+
+## Combine Shaka with other skills
+
+Name an installed skill when it helps your task:
+
+```text
+/shaka Improve checkout error messages. Use pstack's technical-writing skill for wording
+```
+
+Shaka still owns checks, review, the PR, and your merge choice. Try a new skill
+pack on a small task, then ask which skills helped and where their instructions
+conflicted with Shaka. [pstack](pstack.md),
+[Addy Osmani's skills](https://github.com/addyosmani/agent-skills), and
+[Ponytail](https://github.com/DietrichGebert/ponytail) offer techniques you can explore.
+Compatibility varies by skill and coding tool.
+
+Some skills run their own delivery: AI Hero's `implement-spec`, the full Shipping,
+Babysit, Orchestrate, and Autopilot playbooks in pstack's `poteto-mode`, and Addy
+Osmani's `/build auto` and `/ship`. They plan, review, watch PRs, or merge on their
+own. Shaka's instructions tell the agent to use only their techniques inside a Shaka
+task and decline their delivery steps. To try one, ask for a separate trial that
+names the spec, repository, and stopping point.
+
+### Offer your team's skills at the right step
+
+Your team may have its own skills, such as a release checklist. Shaka can offer them
+at the step where they help, so nobody has to remember to name them. List each skill
+in a pack file such as `.agents/shaka/packs/team.yml` and merge it to the default
+branch. Shaka reads only files ending in `.yml`:
+
+```yaml
+version: 1
+pack: team
+skills:
+  release-checklist:
+    path: .agents/skills/release-checklist
+    points:
+      delivery#when-a-task-needs-several-prs:
+        mode: suggest
+        reason: Lists the release steps each PR in a split needs
+```
+
+`path` names a skill directory in your repository; Shaka declines a skill whose
+directory or `SKILL.md` is a link. Each entry under `points` names a
+skill point, a step where the agent asks Shaka which skills fit:
+
+| Skill point | When the agent reaches it |
+| --- | --- |
+| `delivery#agree-on-the-design-first` | You chose to agree on the design before implementing |
+| `delivery#when-a-task-needs-several-prs` | A larger task needs splitting |
+| `ui-verification#ui-changes` | The change is something a person sees on screen |
+| `performance-verification#verify-a-speed-affecting-change` | The change affects speed |
+| `post-implementation-validation#recommend-the-next-action` | A checkpoint rates the change high risk |
+
+The mode decides what the agent does at that step:
+
+- `use`: the agent applies the skill without asking, unless a limit below applies.
+- `suggest`: the agent names the skill and its reason, and runs it after you say yes.
+- `decline`: the agent does not use the skill at that point. To decline it at every
+  point, give the skill only a `'*'` point; any point you name beside it overrides it.
+
+Mark a skill that starts other agents with `fans_out: true` beside its `points`;
+Shaka then always names the agents it would start and waits for your yes. A skill
+marked `explicit_only: true`, or whose own file says only a person may start it, waits
+for you to start it; the agent gives you the command. A one-time setup skill marked
+`setup: true` waits for your yes. Shaka declines a skill the default branch lacks. The
+listing below shows which limit applies.
+
+Shaka reads pack files and skills only from the default branch, so a pack or skill
+added in a pull request takes effect after it merges. Pack files need
+[team settings](settings-guide.md#use-individual-or-team-settings); with individual
+settings, Shaka reads none. Shaka ships no packs of its own yet.
+
+To check what applies, ask your agent to run Shaka's `companions` command with the
+default branch's latest commit:
+
+```text
+Run shaka companions --all for this repository with --ref set to the default branch's latest commit
+```
+
+The output lists each skill with its mode and reason, why that mode applies, and whether
+the default branch has the skill.
+
+<a id="hand-over-a-spec-and-tickets"></a>
+<a id="what-each-kind-of-skill-can-do"></a>
+
+### Use AI Hero's skills for a spec and tickets
+
+[AI Hero's skills](https://www.aihero.dev/skills-changelog-v13-implement-spec-pr-retro-and-glossary-md)
+can turn an idea into a spec describing the intended result and tickets for
+individual pieces of work. Give Shaka the spec or a ticket:
+
+```text
+/shaka Deliver the spec in https://github.com/OWNER/REPO/issues/N
+```
+
+The agent checks dependencies before implementing. GitHub issues can close
+when their linked PR merges. For Linear or Shortcut, ask the agent to check your
+tracker's completion rules.
+
+<a id="use-a-technique-skill-during-delivery"></a>
+<a id="use-pstack-for-a-bounded-part-of-delivery"></a>
+<a id="hand-verification-evidence-back-to-shaka"></a>
+
+### Use pstack for verification
+
+[pstack](pstack.md) can help the agent exercise your running app:
+
+```text
+/shaka Fix https://github.com/OWNER/REPO/issues/N and use pstack's
+create-verification-skill to check that searching for O'Brien finds the order
+```
+
+Open **Companion skill results** on the PR to see what ran, which commit it checked,
+what it showed, and where to find any artifacts. A run can also say whether its findings
+were applied and which commits followed, so you can later count how often a skill helped.
+Shaka publishes that account as the agent reports it. At publication, Shaka labels runs
+from earlier commits as stale. The agent reruns affected checks and republishes the
+results. Shaka keeps control of delivery; pstack's separate delivery playbooks are
+not part of this flow.
+
+create-verification-skill can also leave you a script, often called a harness, that
+drives your app the way a person would and reports pass or fail. A run the agent reports
+is only its account, and the next commit can make it out of date. To check every PR with
+the harness, the way your tests do, ask:
+
+```text
+Make our verification harness part of Shaka validation for every PR, so a harness failure fails validation and its screenshots and logs are saved outside the repository
+```
+
+The agent adds the harness to your `validate` script, and to `validate-local` if you have
+one, since Shaka accepts a pass from either
+[validation script](settings.md#standard-command-scripts). If that means editing Shaka's
+own scripts, it does so in a separate settings PR. Once a branch includes the change, each
+time the agent validates that branch through Shaka, the harness runs, and Shaka ties the
+result to the exact code tested. If the harness fails, that validation run fails.
+
+The harness has to run without a person wherever those scripts run, including CI if yours
+runs them. One that waits for a sign-in code, for example, can't be part of validation;
+keep reporting those runs in **Companion skill results**.
+
+## Review a session for improvements
+
+```text
+/shaka retrospective
+```
+
+The agent reviews the session and evidence for improvements, then waits for you
+to choose what to change. Use completed PRs for regular retrospectives on
+quality, token use, cost, and timing. See [PR timings](reference/timings.md) for
+timing records and local logging controls.
+
+## Find what slows delivery across many PRs
+
+```text
+/shaka retrospective of PR timings since 2026-11-01: rank what to speed up
+```
+
+The agent adds up the timings that merged PRs carry in their descriptions. It ranks
+where the time went, such as validation phases, local review, and the agent's own
+model and tool time, then shows how each week compares. PRs opened from forks are
+left out, because their authors can edit those numbers.
+
+## Find repeated review findings across merged PRs
+
+Give Shaka the repository and the PR numbers or range you want to review.
+
+```text
+/shaka retrospective of review findings on shakacode/shaka PRs #556, #595, and #666
+```
+
+The agent groups published review findings by cause, links the evidence, and
+reports which checks or guidance could help. It waits for you to choose any
+follow-up work.
 
 ## Suggest improvements to Shaka
 
-Tell your agent in chat what you would like Shaka to do better. For example:
-“Shaka asks too many setup questions—can we simplify that?”
+Tell your agent what happened and what you expected:
 
-The agent helps refine the idea and asks before filing an issue.
+```text
+Shaka repeated the same setup question after I answered it. Help me report this
+```
+
+The agent checks the problem and drafts an issue for your review. It asks before
+posting and keeps private information out of the public report.

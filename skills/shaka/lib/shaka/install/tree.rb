@@ -2,15 +2,51 @@
 
 require 'digest'
 require 'fileutils'
+require_relative '../executable_file'
 require_relative 'checkout_reference'
 require_relative 'git_ignore'
 
 module Shaka
   module Install
+    ANTIGRAVITY_TOWERS = %w[mct-antigravity rct-antigravity].freeze
+    TOWER_FILES = %w[.rb /actions.rb /client.rb /format.rb /transcript.rb].freeze
+
+    # Validates the files required by the selected skills before copying or linking them.
+    module SkillEntryPoints
+      private
+
+      def validate_skill_entry_points(skill, name, selection)
+        return validate_jev_entry_points(skill, selection) if name == 'shaka-jev'
+
+        helpers = name == 'shaka' ? shaka_helpers(selection) : []
+        (['SKILL.md'] + helpers + tower_libs(helpers)).each { |entry| require_file(File.join(skill, entry)) }
+        helpers.each { |entry| require_executable(File.join(skill, entry)) }
+      end
+
+      def validate_jev_entry_points(skill, selection)
+        raise ArgumentError, 'shaka-jev requires shaka in the same package' unless selection.include?('shaka')
+
+        %w[SKILL.md scripts/analyze scripts/analyze.rb].each { |entry| require_file(File.join(skill, entry)) }
+        require_executable(File.join(skill, 'scripts/analyze'))
+      end
+
+      def shaka_helpers(sel) = ['scripts/shaka', *('scripts/antigravity-towers' if sel.intersect?(ANTIGRAVITY_TOWERS))]
+      def tower_libs(helpers) = helpers.length > 1 ? TOWER_FILES.map { "lib/shaka/hosts/antigravity_towers#{it}" } : []
+
+      def require_file(path) = (raise ArgumentError, "Missing skill entry point: #{path}" unless File.file?(path))
+
+      def require_executable(helper)
+        return if ExecutableFile.mode_bit_or_shebang?(helper)
+
+        raise ArgumentError, "Skill helper is not executable: #{helper}"
+      end
+    end
+
     # Enumerates and hashes only regular package files and directories.
     class Tree
       include CheckoutReference
       include GitIgnore
+      include SkillEntryPoints
 
       def initialize(names, source_root: nil, source_alias: nil)
         @names = names
@@ -18,24 +54,28 @@ module Shaka
         @source_alias = source_alias
       end
 
-      def entries(root, name)
+      # Every path on disk under the skill, including ignored files hosts can still read.
+      def listing(root, name, selection: @names)
         skill = File.join(root, 'skills', name)
         raise ArgumentError, "Missing skill: #{skill}" unless File.directory?(skill) && !File.symlink?(skill)
 
-        validate_skill_entry_points(skill, name)
+        validate_skill_entry_points(skill, name, selection)
 
-        paths = Dir.glob('**/*', File::FNM_DOTMATCH, base: skill)
-                   .grep_v(/\A\.{1,2}\z/)
-                   .sort.map { |path| File.join(skill, path) }
+        Dir.glob('**/*', File::FNM_DOTMATCH, base: skill).grep_v(/\A\.{1,2}\z/).sort.map { |path| File.join(skill, path) }
+      end
+
+      # The package files: the listing without Git-ignored files, which the revision comparison skips.
+      def entries(root, name, selection: @names)
+        paths = listing(root, name, selection:)
         ignored = ignored_files(root, paths)
-        paths.reject { |path| ignored_path?(path, ignored) }
+        without_ignored_only_directories(paths.reject { |path| ignored_path?(path, ignored) }, ignored)
       end
 
       def hash(root, names = @names, normalized: false)
         digest = Digest::SHA256.new
         names.each do |name|
           digest.update(name).update("\0")
-          paths = entries(root, name)
+          paths = entries(root, name, selection: names)
           add(digest, File.join(root, 'skills', name), root, normalized: normalized)
           paths.each { |path| add(digest, path, root, normalized: normalized) }
         end
@@ -67,30 +107,19 @@ module Shaka
 
       private
 
-      def ignored_path?(path, ignored) = ignored.any? { |entry| path == entry || path.start_with?("#{entry}/") }
+      # Drop a directory whose only contents are ignored; an empty untracked directory still counts as drift.
+      # Sorted paths list children after their parent, so reverse order visits children first.
+      def without_ignored_only_directories(paths, ignored)
+        kept = []
+        paths.reverse_each do |path|
+          next if File.directory?(path) && contains?(ignored, path) && !contains?(kept, path)
 
-      def validate_skill_entry_points(skill, name)
-        validate_skill_dependency(name)
-        entry_point = { 'shaka' => 'scripts/shaka', 'shaka-jev' => 'scripts/analyze' }[name]
-        required_skill_entries(name, entry_point).each do |entry|
-          path = File.join(skill, entry)
-          raise ArgumentError, "Missing skill entry point: #{path}" unless File.file?(path)
+          kept << path
         end
-        return unless entry_point
-
-        helper = File.join(skill, entry_point)
-        raise ArgumentError, "Skill helper is not executable: #{helper}" unless File.stat(helper).mode.anybits?(0o100)
+        kept.reverse
       end
 
-      def required_skill_entries(name, entry_point)
-        ['SKILL.md', entry_point, (name == 'shaka-jev' ? 'scripts/analyze.rb' : nil)].compact
-      end
-
-      def validate_skill_dependency(name)
-        return unless name == 'shaka-jev' && !@names.include?('shaka')
-
-        raise ArgumentError, 'shaka-jev requires shaka in the same package'
-      end
+      def contains?(entries, directory) = entries.any? { |entry| entry.start_with?("#{directory}/") }
 
       def copy_entry(path, source, target, directories)
         destination = File.join(target, path.delete_prefix("#{source}/"))
@@ -114,9 +143,7 @@ module Shaka
         add_field(digest, File.file?(path) ? File.binread(path) : '')
       end
 
-      def add_field(digest, value)
-        digest.update("#{value.bytesize}:").update(value)
-      end
+      def add_field(digest, value) = digest.update("#{value.bytesize}:").update(value)
 
       def safe_mode(mode) = mode & 0o755
 

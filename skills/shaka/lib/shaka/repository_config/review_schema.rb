@@ -3,6 +3,8 @@
 require_relative '../error'
 require_relative '../reviewer_selection'
 require_relative 'validation'
+require_relative 'review_limit'
+require_relative 'post_implementation_schema'
 
 module Shaka
   class RepositoryConfig
@@ -14,7 +16,11 @@ module Shaka
       IDENTITY = ReviewerSelection::IDENTITY
       CI_REVIEW_JOBS = 'ci_review_jobs'
       LOCAL_REVIEW_AGENTS = 'local_review_agents'
-      PROMPT_FILE = 'prompt_file'
+      LOCAL_REVIEW_COUNT = 'local_review_count'
+      PROMPT_FILE = 'replacement_prompt_file'
+      CUSTOM_INSTRUCTIONS = 'custom_instructions_file'
+      MODEL = 'model'
+      EFFORT = 'effort'
       # Codex reads the effort as configuration text, and every reviewer repeats it in the attestation.
       EFFORT_LEVEL = /\A[a-z][a-z-]*\z/
       RENAMED = {
@@ -23,7 +29,8 @@ module Shaka
         'check' => CI_REVIEW_JOBS,
         'github_action_check' => CI_REVIEW_JOBS,
         'reviewers' => LOCAL_REVIEW_AGENTS,
-        'local_reviewers' => LOCAL_REVIEW_AGENTS
+        'local_reviewers' => LOCAL_REVIEW_AGENTS,
+        'prompt_file' => PROMPT_FILE
       }.freeze
       RETIRED = %w[model_family provider draft].freeze
 
@@ -42,7 +49,15 @@ module Shaka
         old = RENAMED.keys.find { |key| review.key?(key) }
         return unless old
 
-        raise Error, "review.#{old} moved to review.#{RENAMED.fetch(old)}; see skills/shaka/references/migration.md"
+        new = "review.#{RENAMED.fetch(old)}"
+        raise Error, "review.#{old} moved to #{new}. #{Validation.rename_request("review.#{old}", new)}"
+      end
+
+      # The review section is also read without the schema, so each reviewer's old prompt name is refused here.
+      def self.renamed_agent_prompt_files!(review)
+        Array(review[LOCAL_REVIEW_AGENTS]).each_with_index do |entry, index|
+          Validation.renamed_prompt_file!(entry, "review.#{LOCAL_REVIEW_AGENTS}[#{index}]")
+        end
       end
 
       def self.effort_level!(value, label)
@@ -51,18 +66,13 @@ module Shaka
         raise Error, "#{label} must be a level name such as medium"
       end
 
-      # Every prompt file the review section names, repository-wide and per reviewer.
-      def self.prompt_files(review)
-        agents = Array(review[LOCAL_REVIEW_AGENTS])
-        ([["review.#{PROMPT_FILE}", review[PROMPT_FILE]]] +
-          agents.each_with_index.map do |entry, index|
-            ["review.#{LOCAL_REVIEW_AGENTS}[#{index}].#{PROMPT_FILE}", entry[PROMPT_FILE]]
-          end).select { |_, path| path }
+      # The model is passed to the reviewer CLI as one argument.
+      def self.model_name!(value, label)
+        raise Error, "#{label} must be a non-empty string" unless value.is_a?(String) && !value.strip.empty?
+        raise Error, "#{label} must not contain whitespace" if value.match?(/\s/)
       end
 
-      def initialize(review)
-        @review = review
-      end
+      def initialize(review) = @review = review
 
       # A seam with no native gate still declares its reviewer order, because
       # `required: none` drops the repository's named check, not the alternate-review baseline.
@@ -70,8 +80,9 @@ module Shaka
         enum!(@review['required'])
         validate_check
         validate_review_wait
+        ReviewLimit.from(@review)
         local_review_agents!(@review[LOCAL_REVIEW_AGENTS]) if @review.key?(LOCAL_REVIEW_AGENTS)
-        prompt_path!(@review[PROMPT_FILE], "review.#{PROMPT_FILE}") if @review.key?(PROMPT_FILE)
+        prompt_paths!(@review, [PROMPT_FILE, CUSTOM_INSTRUCTIONS], 'review')
       end
 
       private
@@ -106,6 +117,7 @@ module Shaka
         raise Error, "#{label} must be a list" unless reviewers.is_a?(Array)
         raise Error, "#{label} must not be empty" if reviewers.empty?
 
+        self.class.renamed_agent_prompt_files!(@review)
         reviewers.each_with_index { |entry, index| entry!(entry, index) }
         repeated!(reviewers)
       end
@@ -121,9 +133,11 @@ module Shaka
       def entry!(entry, index)
         label = "review.#{LOCAL_REVIEW_AGENTS}[#{index}]"
         mapping!(entry, label)
-        keys!(entry, IDENTITY, [PROMPT_FILE], label)
+        keys!(entry, IDENTITY, [PROMPT_FILE, MODEL, EFFORT], label)
         IDENTITY.each { |key| component!(entry[key], "#{label}.#{key}") }
         prompt_path!(entry[PROMPT_FILE], "#{label}.#{PROMPT_FILE}") if entry.key?(PROMPT_FILE)
+        self.class.model_name!(entry[MODEL], "#{label}.#{MODEL}") if entry.key?(MODEL)
+        self.class.effort_level!(entry[EFFORT], "#{label}.#{EFFORT}") if entry.key?(EFFORT)
       end
 
       # `shaka reviewer` reads identities as PROVIDER/MODEL_FAMILY and strips each part, so a

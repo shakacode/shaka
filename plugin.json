@@ -1,0 +1,5 @@
+{
+  "name": "shaka",
+  "version": "1.0.0",
+  "description": "Guided pull request delivery with local code reviews, verification evidence, and merge safety."
+}

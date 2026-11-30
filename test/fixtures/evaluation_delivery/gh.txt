@@ -1,0 +1,6 @@
+require 'json'
+request = JSON.parse(STDIN.read)
+File.write(File.join(__dir__, 'request.json'), JSON.generate({argv: ARGV, request: request}))
+content = File.binread(File.join(__dir__, 'response.json'))
+abort 'private-error-do-not-retain' if content == 'failure'
+STDOUT.write(content)

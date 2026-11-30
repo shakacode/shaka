@@ -56,9 +56,30 @@ module Shaka
     end
 
     def call
-      config = Configuration.trusted(root: @root, ref: @ref || Configuration.default_ref(root: @root),
-                                     candidate_commands: false).to_h
-      RepoPrefix.display(configured: config['repo_prefix'], repository_name: GitOrigin.repository_name(root: @root))
+      ref = @ref || Configuration.default_ref(root: @root)
+      sha = Configuration.resolve_commit(root: @root, ref:, label: 'prefix ref')
+      configured, source = configured_prefix(sha)
+      RepoPrefix.display(configured:, source:, repository_name: GitOrigin.repository_name(root: @root))
+    end
+
+    private
+
+    # Shared settings win; complete individual settings apply only when the repository has none.
+    def configured_prefix(sha)
+      if Configuration::SettingsPreview.ref(root: @root) ||
+         Configuration::Layout.commit(root: @root, sha:, allow_missing: true)
+        config = Configuration.resolve_source(root: @root, ref: sha, candidate_commands: false).first
+        return [config.to_h['repo_prefix'], 'seam']
+      end
+
+      [individual_prefix(sha), 'individual']
+    end
+
+    # A display label must not fail where individual settings cannot be inspected, such as a subdirectory root.
+    def individual_prefix(sha)
+      Configuration.private_source(root: @root, ref: sha).candidate_config&.to_h&.[]('repo_prefix')
+    rescue Error
+      nil
     end
   end
 end

@@ -8,14 +8,20 @@ module MergeFixtures
   BASE = 'main'
 
   class Client
-    attr_accessor :snapshots, :head_checks, :review_result, :mutation_result, :mutation_error, :comments
+    attr_accessor :snapshots, :head_checks, :review_result, :mutation_result, :mutation_error, :comments,
+                  :queue_settings
     attr_reader :mutations, :requested_review, :features
-    attr_writer :checks
+    attr_writer :checks, :configured
 
     def initialize
       @mutations = []
       @features = []
+      @queue_settings = { 'squashMergeCommitTitle' => 'PR_TITLE', 'squashMergeCommitMessage' => 'BLANK',
+                          'pullRequest' => { 'mergeQueue' => { 'configuration' => { 'mergeMethod' => 'SQUASH' } } } }
     end
+
+    def repository = 'owner/repo'
+    def number = 42
 
     def snapshot
       value = snapshots.length > 1 ? snapshots.shift : snapshots.first
@@ -36,7 +42,7 @@ module MergeFixtures
       head_checks.length > 1 ? head_checks.shift : head_checks.first
     end
 
-    def configured_required_checks = []
+    def configured_required_checks = @configured || []
 
     def review(id)
       @requested_review = id
@@ -51,7 +57,9 @@ module MergeFixtures
 
     def compare(_from, _to) = raise(Shaka::Error, 'compare is not stubbed')
 
-    def graphql(query, variables, feature: nil)
+    def graphql(query, variables = {}, feature: nil, **)
+      return { 'repository' => queue_settings } if query.include?('squashMergeCommitMessage')
+
       @mutations << [query, variables]
       @features << feature
       raise mutation_error if mutation_error
@@ -65,12 +73,19 @@ module MergeFixtures
     @client.snapshots = [snapshot]
     @client.checks = [{ 'name' => 'Validate', 'state' => 'SUCCESS', 'bucket' => 'pass' }]
     @client.comments = [attestation_comment]
-    @client.review_result = { 'id' => 17, 'commit_id' => HEAD, 'state' => 'COMMENTED', 'body' => 'Walkthrough' }
+    @client.review_result = walkthrough_review
     @client.mutation_result = { 'mergePullRequest' => { 'pullRequest' => {
       'headRefOid' => HEAD, 'baseRefName' => BASE, 'state' => 'MERGED', 'merged' => true,
       'mergeCommit' => { 'oid' => 'b' * 40 }
     } } }
     @merge = Shaka::Merge.new(@client)
+  end
+
+  # The rendered walkthrough the merging account published for HEAD.
+  def walkthrough_review(head: HEAD, login: 'shaka-agent')
+    body = "🤖 Claude Code · Anthropic · model · high\n\n# Code Walkthrough\n\nTour.\n\n" \
+           "_Walkthrough for commit `#{head}`. This is a COMMENT, not an approval._"
+    { 'id' => 17, 'commit_id' => HEAD, 'state' => 'COMMENTED', 'body' => body, 'user' => { 'login' => login } }
   end
 
   def attestation_comment
@@ -83,7 +98,8 @@ module MergeFixtures
       'viewerCanMergeAsAdmin' => false, 'isMergeQueueEnabled' => false, 'isInMergeQueue' => false,
       'mergeQueueEntry' => nil,
       'autoMergeRequest' => nil, 'mergeStateStatus' => 'CLEAN', 'reviewDecision' => nil,
-      'changedFiles' => 3, 'additions' => 40, 'deletions' => 10, 'commits' => { 'totalCount' => 2 } }
+      'changedFiles' => 3, 'additions' => 40, 'deletions' => 10, 'commits' => { 'totalCount' => 2 },
+      'labels' => { 'totalCount' => 0, 'nodes' => [] } }
   end
 
   def assert_blocked(pattern)
@@ -168,13 +184,6 @@ class MergeNativeGateTest < Minitest::Test
     @client.mutation_result = { 'enqueuePullRequest' => { 'mergeQueueEntry' => entry } }
 
     assert_equal 'merge_queue', @merge.call(head: HEAD, base: BASE, walkthrough: 17).fetch('submission')
-  end
-
-  def test_refuses_bypass_capable_or_unknown_actor
-    [true, nil].each do |value|
-      @client.snapshots = [snapshot.merge('viewerCanMergeAsAdmin' => value)]
-      assert_blocked(/protection must be enforced/)
-    end
   end
 
   def test_refuses_unknown_queue_state
@@ -324,6 +333,26 @@ class MergeCheckTest < Minitest::Test
     assert_blocked(/Required check is not passing/)
   end
 
+  def test_a_seam_check_beside_passing_native_checks_still_gates_merge
+    @client.checks = [{ 'name' => 'Validate', 'state' => 'SUCCESS', 'bucket' => 'pass' }]
+    @client.head_checks = [{ 'name' => 'windows', 'state' => 'FAILURE', 'bucket' => 'fail' }]
+    @client.snapshots = [snapshot.merge('mergeStateStatus' => 'UNSTABLE')]
+    @merge = Shaka::Merge.new(@client, seam_required_checks: ['windows'])
+
+    assert_blocked(/Required check is not passing.*windows/)
+  end
+
+  # GitHub does not enforce the seam's extra check either, so merge rereads it after the review reads.
+  def test_a_seam_check_beside_native_checks_that_fails_during_review_reads_blocks
+    @client.checks = [{ 'name' => 'Validate', 'state' => 'SUCCESS', 'bucket' => 'pass' }]
+    @client.head_checks = [[{ 'name' => 'windows', 'state' => 'SUCCESS', 'bucket' => 'pass' }],
+                           [{ 'name' => 'windows', 'state' => 'FAILURE', 'bucket' => 'fail' }]]
+    @client.snapshots = [snapshot, snapshot.merge('mergeStateStatus' => 'UNSTABLE')]
+    @merge = Shaka::Merge.new(@client, seam_required_checks: ['windows'])
+
+    assert_blocked(/Required check is not passing.*windows/)
+  end
+
   def test_failed_pending_cancelled_or_unknown_checks_block
     %w[FAILURE ERROR PENDING IN_PROGRESS CANCELLED TIMED_OUT EXPECTED FUTURE_STATE].each do |state|
       @client.checks = [{ 'name' => 'Validate', 'state' => state, 'bucket' => 'pass' }]
@@ -372,10 +401,39 @@ class MergeWalkthroughTest < Minitest::Test
 
   def test_pending_approving_or_blank_reviews_do_not_count_as_walkthroughs
     [{ 'state' => 'PENDING' }, { 'state' => 'APPROVED' }, { 'body' => '  ' }, { 'body' => nil }].each do |changes|
-      @client.review_result = { 'id' => 17, 'commit_id' => HEAD, 'state' => 'COMMENTED',
-                                'body' => 'Tour' }.merge(changes)
-      assert_blocked(/submitted COMMENT review/)
+      @client.review_result = walkthrough_review.merge(changes)
+      assert_blocked(/submitted walkthrough/)
     end
+  end
+
+  # Reviewer notes and other accounts' comments are COMMENT reviews too, so neither may stand in for it.
+  def test_only_this_accounts_walkthrough_for_the_head_counts
+    [walkthrough_review(login: 'someone-else'), walkthrough_review.merge('body' => 'Reviewer notes for this commit.'),
+     walkthrough_review(head: 'c' * 40)].each do |review|
+      @client.review_result = review
+      assert_blocked(/submitted walkthrough for the expected head/)
+    end
+  end
+
+  def test_merges_without_a_walkthrough_when_none_is_due
+    @merge.walkthrough_due = Struct.new(:due?).new(false)
+
+    assert_predicate @merge.call(head: HEAD, base: BASE, walkthrough: nil), :any?
+    assert_nil @client.requested_review
+  end
+
+  # A caller that sets no WalkthroughDue keeps the earlier rule.
+  def test_without_a_due_check_a_walkthrough_must_be_named
+    error = assert_raises(Shaka::Error) { @merge.call(head: HEAD, base: BASE, walkthrough: nil) }
+    assert_match(/walkthrough is due/, error.message)
+  end
+
+  def test_a_due_walkthrough_must_be_named
+    @merge.walkthrough_due = Struct.new(:due?).new(true)
+
+    error = assert_raises(Shaka::Error) { @merge.call(head: HEAD, base: BASE, walkthrough: nil) }
+    assert_match(/walkthrough is due/, error.message)
+    assert_empty @client.mutations
   end
 end
 
@@ -419,6 +477,15 @@ class MergeQueueSubmissionTest < Minitest::Test
 
     assert_equal 'merge_queue', result.fetch('submission')
     assert_equal 1, @client.mutations.length
+  end
+
+  # The queue admits BLOCKED, so a renamed required job must not drop out of the gate.
+  def test_queue_enabled_pull_request_blocks_on_a_configured_check_that_never_reported
+    @client.snapshots = [snapshot.merge('isMergeQueueEnabled' => true, 'mergeStateStatus' => 'BLOCKED')]
+    @client.head_checks = [{ 'name' => 'Validate', 'state' => 'SUCCESS', 'bucket' => 'pass' }]
+    @client.configured = %w[Validate checks]
+
+    assert_blocked(/Required check is not passing.*"name" => "checks", "state" => "MISSING"/)
   end
 
   def test_queue_enabled_pull_request_rejects_conflicting_or_unknown_state

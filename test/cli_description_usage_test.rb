@@ -11,7 +11,7 @@ class CliDescriptionUsageTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
 
-  COMMAND = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
+  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = '`shaka description` now refuses hand-written usage.'
   REPO = { 'repo' => { 'full_name' => 'owner/repo' } }.freeze
@@ -23,7 +23,7 @@ class CliDescriptionUsageTest < Minitest::Test
       _output, error, status = run_description(dir)
 
       refute_predicate status, :success?
-      assert_includes error, 'shaka usage'
+      assert_includes error, 'usage object'
       refute_path_exists File.join(dir, 'published.md')
     end
   end
@@ -39,7 +39,12 @@ class CliDescriptionUsageTest < Minitest::Test
     existing = "<!-- shaka:begin -->\n<details>\n<summary>Usage</summary>\n\n" \
                "#{RenderedUsage.body("| Metric | Value |\n| --- | --- |\n| Total | 1 |")}\n\n" \
                "</details>\n<!-- shaka:end -->"
-    pull = { 'body' => existing, 'head' => REPO, 'base' => REPO }
-    super.sub("puts JSON.generate('body' => '')", "puts #{JSON.generate(pull).inspect}")
+    pull = { 'body' => existing, 'head' => REPO.merge('sha' => 'c' * 40), 'base' => REPO, 'changed_files' => 0 }
+    encoded = JSON.generate(pull).unpack1('H*')
+    replaced = super.sub("puts JSON.generate('body' => '', 'head' => { 'sha' => 'c' * 40 }, 'changed_files' => 0)",
+                         "puts [#{encoded.dump}].pack('H*')")
+    raise 'fake gh pull response was not replaced' if replaced == super
+
+    replaced
   end
 end

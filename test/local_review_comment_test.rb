@@ -11,6 +11,7 @@ module LocalReviewCommentFixture
   HEAD = 'a' * 40
   EARLIER = 'b' * 40
   TRUSTED = 'c' * 40
+  NIT = { 'id' => 'F1', 'summary' => 'Missing test', 'class' => 'nit', 'disposition' => 'documented' }.freeze
 
   private
 
@@ -23,9 +24,9 @@ module LocalReviewCommentFixture
   end
 
   def round(head = HEAD, **changes)
-    { 'head' => head, 'reviewer' => 'openai/codex', 'report' => report(head), 'model' => 'gpt-5.5',
-      'prompt_source' => 'Shaka default', 'criteria_ref' => TRUSTED,
-      'tokens' => '41,200' }.merge(changes.transform_keys(&:to_s))
+    { 'head' => head, 'reviewer' => 'openai/codex', 'report' => report(head), 'model' => 'gpt-6-sol',
+      'prompt_source' => 'Shaka default', 'criteria_ref' => TRUSTED, 'tokens' => '41,200',
+      'findings' => [NIT] }.merge(changes.transform_keys(&:to_s))
   end
 
   def render(content) = Shaka::LocalReviewComment.render(content)
@@ -38,12 +39,37 @@ end
 class LocalReviewCommentTest < Minitest::Test
   include LocalReviewCommentFixture
 
+  def test_a_requested_model_notice_survives_the_routed_model
+    body = render('rounds' => [round(model: 'gpt-6-sol', requested_model: 'gpt-6-sll')])
+
+    assert_includes body, '**Reviewer settings:** openai/codex model `gpt-6-sll` looks like a typo of `gpt-6-sol`.'
+  end
+
+  def test_a_requested_effort_notice_uses_the_request
+    body = render('rounds' => [round(effort: 'meduim')])
+
+    assert_includes body, 'effort `meduim` looks like a typo of `medium`'
+  end
+
+  def test_a_routed_model_without_a_request_stays_quiet
+    body = render('rounds' => [round(model: 'gpt-5.5')])
+
+    refute_includes body, '**Reviewer settings:**'
+  end
+
+  def test_a_known_configured_model_does_not_prompt_a_switch
+    body = render('rounds' => [round(requested_model: 'gpt-6-astra')])
+
+    refute_includes body, '**Reviewer settings:**'
+  end
+
   def test_opens_with_a_title_and_a_summary_row_for_the_round
     body = render('rounds' => [round])
 
-    assert body.start_with?("# Local Adversarial Review\n\n| Round | Commit | Reviewer | Model |")
-    assert_includes body, '| 1 | `aaaaaaa` | openai/codex | gpt-5.5 | UNKNOWN | ' \
-                          'Shaka default · criteria `ccccccc` | 1 | 41,200 | UNKNOWN |'
+    assert body.start_with?("# Local Adversarial Review\n\n| Round | Commit | Reviewer | Findings | Tokens | Cost |")
+    assert_includes body, '| 1 | `aaaaaaa` | openai/codex<br>model gpt-6-sol<br>effort UNKNOWN | ' \
+                          '1 (1 documented) | 41,200 | UNKNOWN |'
+    assert_includes body, "|\n\n**Prompt:** Shaka default · criteria `ccccccc`\n"
   end
 
   def test_collapses_each_report_and_closes_with_the_last_attestation
@@ -69,13 +95,20 @@ class LocalReviewCommentTest < Minitest::Test
   def test_keeps_a_supplied_backslash_and_pipe_inside_one_cell
     body = render('rounds' => [round(model: 'a\\|b')])
 
-    assert_includes body, '| a\\\\\\|b |'
+    assert_includes body, '| openai/codex<br>model a\\\\\\|b<br>effort UNKNOWN |'
   end
 
   def test_names_missing_criteria_and_a_configured_prompt
-    body = render('rounds' => [round(criteria_ref: nil, prompt_source: 'review.prompt_file .agents/p.md')])
+    body = render('rounds' => [round(criteria_ref: nil, prompt_source: 'review.replacement_prompt_file .agents/p.md')])
 
-    assert_includes body, '| review.prompt_file .agents/p.md · criteria not supplied |'
+    assert_includes body, '**Prompt:** review.replacement_prompt_file .agents/p.md · criteria not supplied'
+  end
+
+  def test_names_each_prompt_with_its_rounds_when_rounds_differ
+    body = render('rounds' => [round(EARLIER), round(prompt_source: 'review.replacement_prompt_file .agents/p.md')])
+
+    assert_includes body, '**Prompt:** Shaka default · criteria `ccccccc` (round 1); ' \
+                          'review.replacement_prompt_file .agents/p.md · criteria `ccccccc` (round 2)'
   end
 
   def test_explains_a_fallback_with_each_attempt_and_the_setup_guide
@@ -133,8 +166,10 @@ class LocalReviewPublishTest < Minitest::Test
   ATTESTATION = "REVIEWED #{HEAD} BY openai/codex EFFORT UNKNOWN FINDINGS 1".freeze
   # GitHub's markdown API output for a well-formed one-round comment, trimmed to what the check reads.
   SUMMARY = '<summary>Round 1 · aaaaaaa · openai/codex · effort UNKNOWN · 1 finding</summary>'
-  RENDERED = "<h1>Local Adversarial Review</h1>\n<details>\n#{SUMMARY}\n<p>ok</p>\n" \
-             "<p>#{ATTESTATION}</p>\n</details>\n<p>#{ATTESTATION}</p>".freeze
+  RENDERED = "<h1>Local Adversarial Review</h1>\n" \
+             "<details>\n<summary>Findings, assessments, and execution metadata</summary>\n</details>\n" \
+             "<details>\n<summary>Commit aaaaaaa · openai/codex · 1 finding</summary>\n<details>\n#{SUMMARY}\n" \
+             "<p>ok</p>\n<p>#{ATTESTATION}</p>\n</details>\n</details>\n<p>#{ATTESTATION}</p>".freeze
   # What GitHub returned when a report opened a four-backtick fence and closed it with three.
   SWALLOWED = "<details>\n<summary>Round 1</summary>\n<pre><code>code\n```\n\n#{ATTESTATION}\n\n" \
               "&lt;/details&gt;\n\n#{ATTESTATION}\n</code></pre></details>".freeze
@@ -148,16 +183,36 @@ class LocalReviewPublishTest < Minitest::Test
 
   # Records the reply instead of calling GitHub, and renders Markdown as told.
   class FakeGitHub
+    include Shaka::Publishing
+
     attr_reader :replies
 
-    def initialize(html = RENDERED)
+    def number = 7
+    def repository = 'o/r'
+    def viewer_login = 'agent'
+    def issue_comments = []
+
+    def initialize(html = RENDERED, missing: [])
       @html = html
+      @missing = missing
       @replies = []
     end
 
-    def markdown(_body) = @html
+    def markdown(body) = "#{'<table></table>' * body.lines.count { |line| line.start_with?('| ---') }}#{@html}"
 
-    def reply(body:, key:)
+    def api(path)
+      raise Shaka::Error.new('Not Found', http_status: 404) if @missing.any? { |sha| path.end_with?(sha) }
+      raise Shaka::Error.new('Validation failed', http_status: 422) if @outage
+
+      {}
+    end
+
+    attr_writer :outage
+
+    # No pull request commits, so a missing reviewed commit has no rebased copy.
+    def api_list(_path) = []
+
+    def reply(body:, key:, **)
       @replies << [key, body]
       { 'id' => 1 }
     end
@@ -180,9 +235,41 @@ class LocalReviewPublishTest < Minitest::Test
     status, = publish(github, 'rounds' => [round])
 
     assert_equal 0, status
-    assert_equal ['local-adversarial-review'], github.replies.map(&:first)
-    assert github.replies.first.last.start_with?('# Local Adversarial Review')
-    assert_includes github.replies.first.last, "| 1 | [`aaaaaaa`](https://github.com/o/r/commit/#{HEAD}) |"
+    (key, body), *rest = github.replies
+    assert_empty rest
+    assert_match(/\Alocal-review-loop-#{HEAD[0, 12]}-\h{12}\z/, key)
+    assert body.start_with?('# Local Adversarial Review')
+    assert_includes body, "| 1 | [`aaaaaaa`](https://github.com/o/r/commit/#{HEAD}) |"
+  end
+
+  def test_publishes_a_cap_warning_and_keeps_the_attestation_last
+    defect = NIT.merge('class' => 'defect')
+    github = FakeGitHub.new
+    status, = publish(github, 'local_max_rounds' => 1, 'rounds' => [round(findings: [defect])])
+    assert_equal 0, status
+    body = github.replies.first.last
+    assert_includes body.split('<details>').first, '## Loop bound reached'
+    assert_equal ATTESTATION, body.lines.last.strip
+  end
+
+  # Break caught: a round reviewed before a rebase linked a commit GitHub never received.
+  def test_names_a_commit_github_does_not_have_without_linking_it
+    content = { 'rounds' => [round(EARLIER, report: report(EARLIER)), round] }
+    body = Shaka::LocalReviewComment.new(content, repository: 'o/r', published: ->(sha) { sha != EARLIER }).render
+
+    assert_includes body, '| 1 | `bbbbbbb` (not on GitHub) |'
+    assert_includes body, "| 2 | [`aaaaaaa`](https://github.com/o/r/commit/#{HEAD}) |"
+  end
+
+  # Break caught: a transient API failure labeled a pushed commit as missing from GitHub.
+  def test_a_failed_commit_lookup_stops_publication
+    github = FakeGitHub.new
+    github.outage = true
+
+    status, = publish(github, 'rounds' => [round])
+
+    assert_equal 1, status
+    assert_empty github.replies
   end
 
   # Break caught: a report's unclosed fence hid the closing details and the attestation, yet merge
@@ -207,5 +294,171 @@ class LocalReviewPublishTest < Minitest::Test
 
     assert_equal 1, status
     assert_empty github.replies
+  end
+end
+
+# Renders what became of each finding, round by round.
+class LocalReviewDispositionTest < Minitest::Test
+  include LocalReviewCommentFixture
+
+  FIX = 'd' * 40
+
+  def finding(id, kind, disposition, **extra)
+    { 'id' => id, 'summary' => "#{kind} #{id}", 'class' => kind, 'disposition' => disposition }
+      .merge(extra.transform_keys(&:to_s))
+  end
+
+  def looped
+    first = round(EARLIER, report: report(EARLIER, findings: 2),
+                           findings: [finding('F1', 'defect', 'fixed', commit: FIX),
+                                      finding('F2', 'nit', 'documented', note: 'naming is out of scope')])
+    { 'rounds' => [first, round(report: report(body: "no findings\n", findings: 0), findings: [])] }
+  end
+
+  # Break caught: a two-round loop must publish one comment whose last line is round 2's attestation.
+  def test_merge_accepts_a_two_round_loop_with_dispositions
+    body = Shaka::LocalReviewComment.new(looped, repository: 'o/r').render
+    github = Struct.new(:issue_comments) { def viewer_login = 'agent' }
+    comment = { 'user' => { 'login' => 'agent' }, 'body' => "<!-- shaka:reply:local-adversarial-review -->\n#{body}",
+                'html_url' => 'https://example.test/c/1' }
+
+    result = Shaka::MergeReviewEvidence.new(github.new([comment]), required: 'meaningful_changes').call(HEAD)
+
+    assert_equal %w[current_head openai/codex], result.values_at('basis', 'reviewer')
+    assert_looped(body)
+  end
+
+  def test_cap_warning_is_visible_and_preserves_merge_evidence
+    content = looped.merge('local_max_rounds' => 2)
+    content['rounds'][0]['findings'][1] = finding('F2', 'defect', 'documented')
+    content['rounds'][1] = round(findings: [finding('F1', 'defect', 'documented')])
+    body = render(content)
+    visible = body.split('<details>').first
+    assert_cap_visible(visible)
+    assert_cap_merge_evidence(body)
+  end
+
+  def assert_cap_visible(visible)
+    assert_includes visible, '## Loop bound reached'
+    assert_includes visible, '`F1`: defect F1 — rounds 1, 2'
+    assert_includes visible, '`F2`: defect F2 — rounds 1'
+    assert_includes visible, '**returned after being marked fixed**'
+    assert_includes visible, 'Reassess the task: is a requirement contradictory'
+    assert_includes visible, 'Propose a revised task definition or split.'
+  end
+
+  def assert_cap_merge_evidence(body)
+    assert_equal "REVIEWED #{HEAD} BY openai/codex EFFORT UNKNOWN FINDINGS 1", body.lines.last.strip
+    github = Struct.new(:issue_comments) { def viewer_login = 'agent' }
+    comment = { 'user' => { 'login' => 'agent' }, 'body' => body, 'html_url' => 'https://example.test/c/1' }
+    result = Shaka::MergeReviewEvidence.new(github.new([comment]), required: 'meaningful_changes').call(HEAD)
+    assert_equal 'current_head', result.fetch('basis')
+  end
+
+  def test_no_cap_warning_before_the_bound_or_after_all_defects_are_fixed
+    refute_includes render(looped.merge('local_max_rounds' => 2)), 'Loop bound reached'
+    content = { 'rounds' => [round(findings: [finding('F1', 'defect', 'documented')])] }
+    refute_includes render(content.merge('local_max_rounds' => 2)), 'Loop bound reached'
+  end
+
+  def assert_looped(body)
+    assert_equal 2, body.scan("<details>\n<summary>Round ").size
+    assert_includes body, '| 2 (1 fixed, 1 documented) |'
+    assert_includes body, "- `F1` defect: defect F1 — fixed in [`ddddddd`](https://github.com/o/r/commit/#{FIX})"
+    assert_includes body, '- `F2` nit: nit F2 — documented nit — naming is out of scope'
+    assert body.end_with?("</details>\n\nREVIEWED #{HEAD} BY openai/codex EFFORT UNKNOWN FINDINGS 0\n")
+  end
+
+  def test_flags_a_finding_that_returns_after_its_fix
+    content = looped
+    content['rounds'][1] = round(findings: [finding('F1', 'defect', 'fixed', commit: 'e' * 40)])
+    content['rounds'] << round('e' * 40, report: report('e' * 40, findings: 0), findings: [])
+
+    assert_includes render(content), '· **returned after its fix in `ddddddd`**'
+  end
+
+  # Break caught: a round with findings published without saying what became of them.
+  def test_refuses_a_round_whose_findings_were_not_recorded
+    error = assert_raises(Shaka::Error) { render('rounds' => [round(findings: nil)]) }
+
+    assert_includes error.message, "Round 1's report counts 1 findings; 0 were recorded."
+  end
+
+  def test_refuses_a_repeated_finding_id_in_a_round
+    content = { 'rounds' => [round(report: report(findings: 2), findings: [NIT, NIT])] }
+
+    assert_includes assert_raises(Shaka::Error) { render(content) }.message, 'id repeats'
+  end
+
+  def test_refuses_fixing_a_nit_and_a_fix_without_its_commit
+    [finding('F1', 'nit', 'fixed', commit: FIX), finding('F1', 'defect', 'fixed'),
+     finding('F1', 'risk', 'documented', commit: FIX)].each do |bad|
+      assert_raises(Shaka::Error) { render('rounds' => [round(findings: [bad])]) }
+    end
+    fixed = round(EARLIER, report: report(EARLIER), findings: [finding('F1', 'risk', 'fixed', commit: FIX)])
+    assert_includes render('rounds' => [fixed, round]), 'risk F1 — fixed in `ddddddd`'
+  end
+
+  # Break caught: a direct content file claimed a fix in the reviewed commit, or re-reviewed one head.
+  def test_refuses_a_fix_in_the_reviewed_commit_and_a_repeated_head
+    own = round(EARLIER, report: report(EARLIER), findings: [finding('F1', 'defect', 'fixed', commit: EARLIER)])
+    repeated = round(EARLIER, report: report(EARLIER, findings: 0), findings: [])
+
+    assert_includes assert_raises(Shaka::Error) { render('rounds' => [own, round]) }.message, 'commit it reviewed'
+    assert_includes assert_raises(Shaka::Error) { render('rounds' => [repeated, repeated]) }.message, 'same commit'
+  end
+
+  # Break caught: a fix recorded in the last round was published without any review of it.
+  def test_refuses_a_last_round_whose_fixes_no_round_reviewed
+    fixed = round(findings: [finding('F1', 'defect', 'fixed', commit: FIX)])
+
+    assert_includes assert_raises(Shaka::Error) { render('rounds' => [fixed]) }.message, 'no later round reviewed'
+  end
+end
+
+# The lines under the table: cost, why the loop stopped, and what the prompt column means.
+class LocalReviewSummaryTest < Minitest::Test
+  include LocalReviewCommentFixture
+
+  def test_totals_tokens_and_marks_an_api_equivalent_estimate
+    body = render('rounds' => [round(EARLIER, report: report(EARLIER), estimate: '$0.17'),
+                               round(estimate: '$0.20', tokens: '1,000')])
+
+    assert_includes body, '| 41,200 | $0.17 est. |'
+    assert_includes body, '**Total:** 2 rounds · 42,200 tokens · $0.37 API-equivalent estimate'
+    partial = render('rounds' => [round(estimate: '$0.17 (partial)')])
+    assert_includes partial, '$0.17 API-equivalent estimate (partial)'
+  end
+
+  def test_an_unpriced_round_leaves_the_total_cost_unknown
+    assert_includes render('rounds' => [round]), '**Total:** 1 round · 41,200 tokens · cost UNKNOWN'
+  end
+
+  def test_says_why_the_loop_stopped
+    clean = round(report: report(body: "no findings\n", findings: 0), findings: [])
+
+    assert_includes render('rounds' => [clean]),
+                    '**Outcome:** No open findings; closed and optional findings are in history.'
+    assert_includes render('rounds' => [round]),
+                    '**Outcome:** No open findings; closed and optional findings are in history.'
+  end
+
+  # Break caught: a documented defect, in the last round or an earlier one, read as a clean finish.
+  def test_names_an_unfixed_defect_from_any_round
+    defect = { 'id' => 'F6', 'summary' => 'No history check', 'class' => 'defect', 'disposition' => 'documented' }
+    clean = round(report: report(body: "no findings\n", findings: 0), findings: [])
+    earlier = round(EARLIER, report: report(EARLIER), findings: [defect])
+
+    risk = round(report: report, findings: [defect.merge('class' => 'risk')])
+    [[round(findings: [defect])], [earlier, clean], [earlier, risk]].each do |rounds|
+      assert_includes render('rounds' => rounds), '**Outcome:** 1 finding needs attention'
+    end
+  end
+
+  def test_defines_the_prompt_line_and_links_the_criteria
+    body = Shaka::LocalReviewComment.new({ 'rounds' => [round] }, repository: 'o/r').render
+
+    assert_includes body, "criteria [`ccccccc`](https://github.com/o/r/tree/#{TRUSTED})"
+    assert_includes body, '**Prompt sources:** `Shaka default` is Shaka\'s [review instructions]'
   end
 end

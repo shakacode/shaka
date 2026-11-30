@@ -31,8 +31,7 @@ module Shaka
       options = {}
       parser = option_parser(options)
       parser.parse!(arguments)
-      puts parser if options[:help]
-      return if options[:help]
+      return puts(parser) if options[:help]
 
       raise OptionParser::InvalidArgument, parser.to_s unless arguments.empty? && options[:path]
 
@@ -69,9 +68,11 @@ module Shaka
 
     private
 
+    # Active recommended settings need no start word; a start word accepts current settings
+    # only when the user named neither model nor effort.
     def proceed?
-      value_established? && matching_settings? && active_settings? &&
-        immediate_start? && settings_available?
+      value_established? && recommendation_present? &&
+        ((matching_settings? && active_settings? && settings_available?) || (immediate_start? && current_settings?))
     end
 
     # Absent means the user named the task, which already establishes its value.
@@ -83,13 +84,14 @@ module Shaka
     end
 
     def matching_settings?
-      recommendation_present? &&
-        %w[model effort].all? do |setting|
-          requested = @content["requested_#{setting}"]
-          requested.nil? || (requested.is_a?(String) && requested.strip.empty?) ||
-            requested == @content["recommended_#{setting}"]
-        end
+      %w[model effort].all? do |setting|
+        requested = @content["requested_#{setting}"]
+        omitted_setting?(requested) || requested == @content["recommended_#{setting}"]
+      end
     end
+
+    def current_settings? = %w[requested_model requested_effort].all? { |field| omitted_setting?(@content[field]) }
+    def omitted_setting?(value) = value.nil? || (value.is_a?(String) && value.strip.empty?)
 
     def active_settings?
       active_settings_reported? && @content['active_model'] == @content['recommended_model'] &&
@@ -102,6 +104,7 @@ module Shaka
 
     def pause_reason
       return 'value_not_established' unless value_established?
+      return 'immediate_start_not_authorized' if recommendation_present? && current_settings?
 
       settings_pause_reason
     end
@@ -112,7 +115,6 @@ module Shaka
       return 'settings_conflict' unless matching_settings?
       return 'settings_unverified' unless active_settings_reported?
       return 'settings_inactive' unless active_settings?
-      return 'immediate_start_not_authorized' unless immediate_start?
 
       raise Error, 'Checkpoint has no pause reason.'
     end
@@ -132,9 +134,11 @@ module Shaka
       ACTIONS.fetch(reason) { raise Error, "Unknown checkpoint pause reason: #{reason}." }
     end
 
+    # UNKNOWN is a placeholder, not a recommendation; the agent makes one before starting.
     def recommendation_present?
       %w[recommended_model recommended_effort].all? do |field|
-        @content[field].is_a?(String) && !@content[field].strip.empty?
+        value = @content[field]
+        value.is_a?(String) && !value.strip.empty? && !value.strip.casecmp?('UNKNOWN')
       end
     end
   end

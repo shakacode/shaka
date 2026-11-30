@@ -80,11 +80,12 @@ class WorkflowConfigTest < Minitest::Test
 end
 
 class WorkflowCommandTest < Minitest::Test
-  COMMAND = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
+  COMMAND = SHAKA_COMMAND
   GUIDE_LINK = /\]\(<([^>]+\.md)(?:#([\w-]+))?>\)/
+  MARKDOWN_LINK_TARGET = /\]\((<[^>]*>|[^)\s]+)/
 
   def test_workflow_command_renders_every_phase_and_boundary
-    output, status = Open3.capture2e(COMMAND, 'workflow')
+    output, status = Open3.capture2e(*COMMAND, 'workflow')
 
     assert_predicate status, :success?, output
     assert_equal 7, output.scan(/^## \d+\. /).size
@@ -94,24 +95,24 @@ class WorkflowCommandTest < Minitest::Test
   end
 
   def test_workflow_uses_resolved_configuration_paths
-    output, status = Open3.capture2e(COMMAND, 'workflow')
+    output, status = Open3.capture2e(*COMMAND, 'workflow')
 
     assert_predicate status, :success?, output
     assert_includes output, 'run the reported scripts'
     assert_includes output, 'resolved `validate` command'
-    refute_includes output, '.agents/bin/validate'
+    refute_includes output, '.agents/shaka/bin/validate'
     refute_includes output, '{{'
   end
 
   def test_workflow_command_rejects_arguments
-    output, status = Open3.capture2e(COMMAND, 'workflow', 'candidate.yml')
+    output, status = Open3.capture2e(*COMMAND, 'workflow', 'candidate.yml')
 
     refute_predicate status, :success?
     assert_includes output, 'Usage: shaka workflow'
   end
 
   def test_rendered_guide_links_resolve_to_existing_headings
-    output, status = Open3.capture2e(COMMAND, 'workflow')
+    output, status = Open3.capture2e(*COMMAND, 'workflow')
     links = output.scan(GUIDE_LINK)
 
     assert_predicate status, :success?, output
@@ -120,6 +121,15 @@ class WorkflowCommandTest < Minitest::Test
       assert File.file?(path), "#{path} is not a guide"
       assert_includes heading_slugs(path), anchor, "#{path} has no heading for ##{anchor}" if anchor
     end
+  end
+
+  def test_rendered_guide_links_are_absolute_or_web_urls
+    output, status = Open3.capture2e(*COMMAND, 'workflow')
+    relative = output.scan(MARKDOWN_LINK_TARGET).flatten.grep(/\.md(?:#|>|\z)/)
+                     .reject { |target| target.start_with?('</', 'https://') }
+
+    assert_predicate status, :success?, output
+    assert_empty relative, 'guide links must start from the installed package or a web URL'
   end
 
   def test_workflow_rejects_unknown_configuration_token

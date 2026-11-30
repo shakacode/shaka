@@ -11,7 +11,8 @@ class CheckpointTest < Minitest::Test
     'settings_conflict' => { 'recommended_model' => 'gpt-5.6-sol' },
     'settings_unverified' => { 'active_effort' => nil },
     'settings_inactive' => { 'active_model' => 'gpt-5.6-sol' },
-    'immediate_start_not_authorized' => { 'immediate_start' => false }
+    'immediate_start_not_authorized' => { 'immediate_start' => false, 'requested_model' => nil,
+                                          'requested_effort' => nil, 'active_effort' => 'high' }
   }.freeze
 
   # Regression: a branch that always pauses would add a redundant user turn even
@@ -25,26 +26,19 @@ class CheckpointTest < Minitest::Test
                  'settings_unavailable'
   end
 
-  # Characterization from issue #58: matching settings alone do not make an
-  # ambiguous intake an immediate implementation request.
-  def test_matching_settings_without_immediate_start_pause_for_ready
-    assert_pause Shaka::Checkpoint.new(default_content.merge('immediate_start' => false)).result,
-                 'immediate_start_not_authorized'
-  end
-
   def test_go_with_active_recommended_settings_needs_no_explicit_settings
     [%w[requested_model requested_effort], ['requested_model'], ['requested_effort']].each do |omitted|
       assert_equal 'proceed', Shaka::Checkpoint.new(default_content.except(*omitted)).result.fetch('status')
     end
   end
 
-  def test_go_without_explicit_settings_keeps_conflict_and_active_guards
+  def test_explicit_model_or_effort_keeps_settings_guards
     cases = [
       [default_content.except('requested_effort').merge('requested_model' => 'gpt-5.6-sol'), 'settings_conflict'],
       [default_content.except('requested_model').merge('requested_effort' => 'high'), 'settings_conflict'],
-      [default_content.except('requested_model', 'requested_effort').merge('active_effort' => 'high'),
+      [default_content.except('requested_model').merge('active_effort' => 'high'),
        'settings_inactive'],
-      [default_content.except('requested_model', 'requested_effort', 'active_model', 'active_effort'),
+      [default_content.except('requested_effort', 'active_model', 'active_effort'),
        'settings_unverified']
     ]
 

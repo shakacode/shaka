@@ -9,7 +9,7 @@ require 'yaml'
 class CliSeamRequiredChecksTest < Minitest::Test
   include RepositoryConfigTestHelpers
 
-  COMMAND = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
+  COMMAND = SHAKA_COMMAND
   # Answers only the requests `pr` makes on an unprotected branch; anything else fails the command.
   FAKE_GH = <<~RUBY
     #!/usr/bin/env ruby
@@ -46,7 +46,7 @@ class CliSeamRequiredChecksTest < Minitest::Test
     File.write(File.join(bin, 'gh'), FAKE_GH)
     File.chmod(0o755, File.join(bin, 'gh'))
     Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}" },
-                   COMMAND, 'pr', 'owner/repo', '1', '--root', root, '--ref', 'HEAD')
+                   *COMMAND, 'pr', 'owner/repo', '1', '--root', root, '--ref', 'HEAD')
   end
 
   def commit(root)
@@ -57,7 +57,7 @@ class CliSeamRequiredChecksTest < Minitest::Test
   end
 
   def drop_candidate_list(root)
-    path = File.join(root, '.agents/agent-workflow.yml')
+    path = File.join(root, '.agents/shaka/config.yml')
     data = YAML.safe_load_file(path)
     data['merge'].delete('required_checks')
     File.write(path, YAML.dump(data))

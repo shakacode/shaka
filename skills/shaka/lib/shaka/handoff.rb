@@ -1,17 +1,33 @@
 # frozen_string_literal: true
 
 require_relative 'attention'
+require_relative 'closing_issues'
 require_relative 'error'
+require_relative 'merge_queue_commit'
 require_relative 'merge_required_checks'
 require_relative 'status'
+require_relative 'handoff/approval_hold'
+require_relative 'handoff/conversation'
+require_relative 'handoff/hold'
+require_relative 'handoff/merge_wait'
+require_relative 'handoff/review_threads'
+require_relative 'handoff/squash_note'
+require_relative 'handoff/usage'
 require_relative 'handoff/walkthrough'
 require_relative 'handoff/wip_note'
+require_relative 'post_implementation/evidence'
+require_relative 'handoff/rendering'
 
 module Shaka
   # Reports what an agent still owes a PR before it ends a turn, and what a resumed session finds.
   # It reads only; the agent settles each owed item and runs it again.
   class Handoff
     include MergeRequiredChecks
+    include HandoffRendering
+    include HandoffHold
+    include HandoffApprovalHold
+    include HandoffMergeWait
+    include HandoffUsage
 
     OWED_EXIT = 2
     SHORT = 7
@@ -19,13 +35,18 @@ module Shaka
     # A Stop hook or script can refuse to end the turn on this status without parsing the report.
     def self.exit_status(result) = result.fetch('owed').empty? ? 0 : OWED_EXIT
 
-    def initialize(github, seam_required_checks: nil)
+    # walkthrough_publish is the repository's walkthrough.publish, which decides whether a missing walkthrough is owed.
+    def initialize(github, seam_required_checks: nil, post_implementation: nil, review: nil, walkthrough_publish: nil)
       @github = github
+      @walkthrough_publish = walkthrough_publish || RepositoryConfig::WalkthroughSchema.gate(nil)
       @status = Status.new(github, seam_required_checks:)
+      @checkpoint = PostImplementationEvidence.new(github, **post_implementation) if post_implementation
+      @review = MergeWaitReview.new(github, **review) if review
     end
 
     # woken_by names what will wake this session, such as a host PR monitor or a background watcher;
-    # the PR then needs no attention label, because the agent, not a person, acts next.
+    # the PR then needs no attention label, because the agent, not a person, acts next, unless a required
+    # check is held for approval.
     def call(head: nil, woken_by: nil)
       @woken_by = wake_source(woken_by)
       pr = @status.call
@@ -50,15 +71,27 @@ module Shaka
     end
 
     def open_facts(snapshot, live)
+      @pull = nil
       checks = snapshot['requiredChecks']
-      [label_fact(checks), checks_fact(checks, snapshot['requiredChecksUnavailable']), walkthrough_fact(live),
-       wip_fact(live)]
+      [attention_fact(checks, live), draft_fact(snapshot), hold_fact,
+       checks_fact(checks, snapshot['requiredChecksUnavailable']),
+       threads_fact, comment_fact(snapshot), walkthrough_fact(live), review_fact(snapshot), checkpoint_fact(live),
+       *record_facts(snapshot, live)].compact
+    end
+
+    # An unsubmitted review by this account outranks every other wait, because only its author can see it.
+    # GitHub refuses only a new review beside it, so a merge wait with a current walkthrough just names it.
+    def attention_fact(checks, live)
+      read_labels
+      return label_fact(checks) unless walkthrough_reader.pending?
+      return note(label_fact(checks), PendingReview::MESSAGE) if merge_requested? && walkthrough_reader.revision == live
+
+      pending_review_fact
     end
 
     # One label names the one decision the PR waits on, so a missing label hides the PR from its searches.
     def label_fact(checks)
-      @labels = Attention.new(@github).current
-      return woken_fact if @woken_by
+      return woken_fact if @woken_by && !held?(checks)
       return owe('no awaiting label', 'Set the attention label for what the PR waits on.') if @labels.empty?
       return owe(@labels.join('+'), "Keep exactly one attention label; found #{list}.") if @labels.length > 1
 
@@ -80,37 +113,43 @@ module Shaka
       return 'no required checks' if checks.empty?
 
       counts = checks.map { |check| check['bucket'] }.tally.map { |bucket, count| "#{count} #{bucket}" }
-      "required checks #{counts.join(', ')}"
+      ["required checks #{counts.join(', ')}", held_fact(checks)].compact.join(' · ')
     end
 
     # Judges each check with the merge gate's own test. An empty set passes, as Ask allows.
     def passing?(checks) = checks.is_a?(Array) && checks.all? { |check| passing_check?(check) }
 
-    def walkthrough_fact(live)
-      revision = Walkthrough.new(@github).revision
-      unless revision
-        return owe('no walkthrough', 'Publish a walkthrough before asking for merge.') if merge_requested?
+    # Checked here because this helper's current code runs even for a session that loaded an older Finish.
+    # A merge queue takes no message, so the agent passes on what the queue writes instead.
+    def squash_fact(snapshot, live)
+      return unless merge_requested?
 
-        return note('no walkthrough', 'No walkthrough yet; one is required before merge.')
-      end
-      return "walkthrough #{revision[0, SHORT]}" if revision == live
+      queue = MergeQueueCommit.for(@github, snapshot)
+      return note('merge queue', queue.note) if queue
 
-      owe("walkthrough #{revision[0, SHORT]}", "The walkthrough explains #{revision}; publish one for #{live}.")
+      head = SquashNote.new(@github).head
+      message = "Publish squash commit message for #{live} in the checkpoint; use `squash-message` for opt-out."
+      return owe('no squash message', message) unless head
+      return "squash message #{head[0, SHORT]}" if head == live
+
+      owe("squash message #{head[0, SHORT]}", "The squash commit message names #{head}; post one for #{live}.")
     end
 
+    # The person clicking merge sees which issues it closes before they click.
+    def closing_fact = (ClosingIssues.fact(@github, pull['body']) if merge_requested?)
+
+    def pull = @pull ||= @github.api("repos/#{@github.repository}/pulls/#{@github.number}")
+
     def wip_fact(live)
-      pull = @github.api("repos/#{@github.repository}/pulls/#{@github.number}")
       recheck_head(pull.dig('head', 'sha'), live)
       revision = WipNote.revision(pull['body'])
       return owe('no WIP', 'WIP Details is missing; publish it before stopping.') unless revision
+
+      problem = WipNote.problem(pull['body'])
+      return owe('WIP incomplete', problem) if problem
       return "WIP #{live[0, SHORT]}" if WipNote.head(revision) == live
 
       owe('WIP stale', "WIP Details names #{revision}, not #{live}; refresh it.")
-    end
-
-    # The final read also returns the head, so a push during the earlier reads cannot pass as current.
-    def recheck_head(moved, live)
-      @owed << "PR head moved to #{moved} while handoff read it; run it again." if moved && moved != live
     end
 
     def list = @labels.join(', ')

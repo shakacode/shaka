@@ -56,7 +56,25 @@ module Shaka
         return false unless (File.stat(path).mode & 0o7777) == destination_mode(path)
 
         existing = Configuration.generated_text(root: @root, path:)
-        existing == content || previously_generated_readme?(path, existing)
+        existing == content || previously_generated_readme?(path, existing) ||
+          previously_generated_contract?(path, existing, content)
+      end
+
+      # Accept exact output from before the trailer was added or its checkpoint comment was corrected.
+      def previously_generated_contract?(path, existing, content)
+        return false unless path == Configuration::Paths.at(@root, Initializer::LAYOUT.contract)
+
+        trailer = Configuration.comment_lines(config_trailer)
+        return false unless content.end_with?(trailer)
+
+        contract = content.delete_suffix(trailer)
+        existing == contract || existing == contract + previous_checkpoint_trailer(trailer)
+      end
+
+      def previous_checkpoint_trailer(trailer)
+        current = Configuration.comment_lines(InitializerReadme::CHECKPOINT_REPLACEMENT_COMMENT)
+        previous = Configuration.comment_lines(["  # Or replace Shaka's whole checkpoint prompt with your own file:"])
+        trailer.sub(current, previous)
       end
 
       # The pointer records the generating skill version, so an upgrade changes its text while
@@ -71,7 +89,7 @@ module Shaka
         preflight_directories
         preflight_files(files)
         preflight_permissions(files)
-        FileUtils.mkdir_p(Configuration::Paths.at(@root, Initializer::LAYOUT.command_directory))
+        files.each_key { |path| FileUtils.mkdir_p(File.dirname(path)) }
         preflight_directories
         files.each do |path, content|
           preflight_directories

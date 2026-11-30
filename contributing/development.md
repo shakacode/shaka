@@ -1,17 +1,29 @@
 # Developing Shaka
 
 Read [AGENTS.md](https://github.com/shakacode/shaka/blob/main/AGENTS.md) before changing the project. Runtime code uses Ruby's
-standard library and `gh`; development adds Minitest and RuboCop through Bundler.
+standard library and `gh`; development adds test, lint, and documentation parsers through Bundler.
+Install Node.js 22.19 or newer for the Pi extension tests. No npm installation is needed.
+The documentation parsers use prebuilt gems on the platforms in `Gemfile.lock`.
+When a prebuilt gem is unavailable, installing the development bundle requires
+Rust for Commonmarker and a C compiler for Nokogiri.
 
 ```bash
-.agents/bin/setup
-.agents/bin/test test/repository_config_test.rb
-.agents/bin/validate
+.agents/shaka/bin/setup
+bundle exec lefthook install
+.agents/shaka/bin/test test/repository_config_test.rb
+.agents/shaka/bin/validate
 ```
 
 `setup` installs dependencies for working on Shaka. `bin/install` instead links
 Shaka skills into a coding agent's skills directory. `test` accepts test paths;
 `validate` chooses appropriate checks. `bin/validate` runs all tests and lint.
+
+`lefthook install` adds Git hooks, once per clone, that check only the files you
+change. A commit with a Ruby syntax error, or a RuboCop offence RuboCop cannot
+fix, is rejected in seconds, and a push lints the Ruby files its commits
+changed. The commit hook also fixes what RuboCop can, adds missing final
+newlines, and runs the docs link check when documentation or skills change.
+`validate` warns while the hooks are missing. `--no-verify` skips them once.
 
 ## Where changes belong
 

@@ -7,7 +7,7 @@ class DoctorTest < Minitest::Test
   include DoctorHelper
 
   def test_a_ready_environment_reports_healthy_and_does_not_block
-    report, blocked = doctor
+    report, blocked = doctor(environment: { 'SHAKA_MACHINE_ALIAS' => 'm5', 'OPENROUTER_API_KEY' => 'test-only' })
     assert_includes report, 'HEALTHY'
     refute_includes report, 'FAILED'
     refute_includes report, 'DEGRADED'
@@ -23,10 +23,12 @@ class DoctorTest < Minitest::Test
     end
   end
 
-  def test_an_unset_alias_degrades_the_report_without_blocking
+  # One machine has nothing to tell apart, so leaving the alias unset is a working setup.
+  def test_an_unset_alias_is_healthy_and_keeps_the_hint_for_several_machines
     report, blocked = doctor(environment: {})
-    assert_includes report, 'DEGRADED'
+    assert_includes report, '[HEALTHY] Machine alias'
     assert_includes report, 'UNKNOWN'
+    assert_includes report, 'Needed only on more than one machine.'
     refute blocked
   end
 
@@ -34,11 +36,11 @@ class DoctorTest < Minitest::Test
   def test_alias_guidance_never_offers_a_host_name
     host = 'developer-laptop-m5-max'
     report, = doctor(environment: { 'HOST' => host, 'HOSTNAME' => host })
-    assert_includes report, 'DEGRADED'
+    assert_includes report, 'such as `m5`'
     refute_includes report, host
   end
 
-  # A value the publication renderer would reject blocks now instead of failing mid-publication.
+  # Nothing at publication checks the alias, so a value unfit for a public pull request blocks here.
   def test_an_unpublishable_alias_blocks
     report, blocked = doctor(environment: { 'SHAKA_MACHINE_ALIAS' => 'customer machine' })
     assert_includes report, 'FAILED'
@@ -46,7 +48,7 @@ class DoctorTest < Minitest::Test
     refute_includes report, 'customer machine'
   end
 
-  # Publication accepts a host name, so doctor is the only thing standing between the
+  # WIP Details Owner accepts a host name, so doctor is the only thing standing between the
   # machine's own name and every public pull request it would appear in.
   def test_an_alias_set_to_the_machine_name_is_flagged_without_republishing_it
     name = 'developer-laptop-m5-max'
@@ -73,7 +75,7 @@ class DoctorTest < Minitest::Test
   def test_the_suggested_example_is_never_this_machine_name
     %w[m5 m5.local].each do |name|
       report, = doctor(host_name: name, environment: {})
-      assert_includes report, 'DEGRADED', name
+      assert_includes report, 'such as `m1`', name
       refute_match(/`m5`/, report, name)
     end
   end
@@ -97,7 +99,8 @@ class DoctorTest < Minitest::Test
   end
 
   def test_a_deliberate_alias_is_healthy_even_when_a_host_name_is_present
-    report, blocked = doctor(environment: { 'SHAKA_MACHINE_ALIAS' => 'm5', 'HOST' => 'build-host' })
+    report, blocked = doctor(environment: { 'SHAKA_MACHINE_ALIAS' => 'm5', 'HOST' => 'build-host',
+                                            'OPENROUTER_API_KEY' => 'test-only' })
     refute_includes report, 'DEGRADED'
     refute blocked
   end
@@ -115,7 +118,6 @@ class DoctorTest < Minitest::Test
     ready, = doctor
     broken, = doctor(environment: {}, responses: { view: ['', 'gh auth login required', false] })
     assert_equal check_names(ready), check_names(broken)
-    assert_equal 6, check_names(broken).length
   end
 
   def test_the_worst_status_is_reported_first

@@ -1,60 +1,85 @@
 # frozen_string_literal: true
 
-require 'rbconfig'
-require 'tempfile'
 require_relative '../configuration'
+require_relative '../configuration/machine_reviewers'
+require_relative '../review_prompt'
+require_relative '../reviewer_settings'
+require_relative 'settings_source'
 
 module Shaka
   # Reads the repository's review instructions from the same trusted commit as its criteria.
   module LocalReviewPromptFile
+    include LocalReviewSettingsSource
+
     private
 
+    # The heading, instructions, and fixed rules; a configured file replaces only the instructions.
     def review_instructions
-      script = File.expand_path('../../../scripts/shaka.rb', __dir__)
-      with_prompt_arguments do |arguments|
-        # The same isolation as scripts/shaka: a project's RUBYOPT and gems stay out of Shaka's Ruby.
-        capture(RbConfig.ruby, '--disable-gems', '--disable-rubyopt', script, 'review-prompt', '--head', head,
-                '--base', @options[:base], '--reviewer', reviewer, '--effort', effort, *arguments)
-      end
+      text = trusted_prompt_text
+      ReviewPrompt.sections({ head:, base: @options[:base], reviewer:, effort: },
+                            instructions: text, source: (replacement_label if text))
     end
 
-    # Yields the `review-prompt` arguments that select the instructions for this reviewer.
-    def with_prompt_arguments
-      text = trusted_prompt_text
-      return yield([]) unless text
+    def replacement_label
+      where = @private_prompt ? ' (individual settings, private)' : "@#{settings_ref}"
+      setting, path = @replacement
+      "replacement #{path}#{where} (#{setting})"
+    end
 
-      Tempfile.create(['shaka-review-instructions-', '.md']) do |file|
-        file.write(text)
-        file.close
-        yield ['--prompt-file', file.path]
-      end
+    # Effective model and effort apply where the task named none; this machine's list fills what
+    # the repository entry leaves unset.
+    def apply_trusted_settings!
+      agent = reviewer_settings(effective_review || {})
+      apply_repository_settings!(agent) if agent
+      machine = Configuration::MachineReviewers.load(home: Dir.home)
+      machine&.fill(agent, reviewer)&.each { |key, value| @options[key.to_sym] ||= value }
+    end
+
+    def apply_repository_settings!(agent)
+      schema = RepositoryConfig::ReviewSchema
+      { model: [schema::MODEL, :model_name!], effort: [schema::EFFORT, :effort_level!] }
+        .each do |option, (key, check)|
+          next if @options[option] || !agent.key?(key)
+
+          # This read skips the schema, so a bad value must fail here as setup, not later in the CLI.
+          schema.public_send(check, agent[key], "review.local_review_agents #{key}")
+          @options[option] = agent[key]
+        end
+    end
+
+    def apply_reviewer_settings!
+      apply_trusted_settings!
+      validate_model!
+      @config_notices = ReviewerSettings.notices(reviewer, model: @options[:model], effort: @options[:effort])
+      ReviewerSettings.refuse!(@config_notices)
     end
 
     def trusted_prompt_text
-      ref = @options[:criteria_ref]
-      return unless ref && trusted_seam?(ref)
+      review = effective_review
+      return unless review
 
-      path = configured_prompt_path(trusted_review_settings(ref))
+      path = configured_prompt_path(review)
+      path && configured_prompt(path, "review #{RepositoryConfig::ReviewSchema::PROMPT_FILE}")
+    end
+
+    # Individual setup keeps its own instructions in its untracked settings directory. Any other
+    # path is read at the settings commit, so a branch cannot supply its own instructions.
+    def configured_prompt(path, label)
+      @private_prompt = individual_prompt?(path)
+      return Configuration.private_prompt(root:, path:, label:) if @private_prompt
+
       access = { executable: git_executable, capture: method(:capture), resolver: method(:bounded_git) }
-      path && Configuration.prompt_at_commit(root:, ref:, path:, git_access: access)
+      Configuration.prompt_at_commit(root:, ref: settings_ref, path:, git_access: access)
     end
 
-    # Reads only the review section, so the rest of the seam need not be valid for a review to run;
-    # `shaka seam check` validates the whole contract.
-    def trusted_review_settings(ref)
-      Configuration.review_at_commit(root:, ref:, git: git_executable, capture: method(:capture),
-                                     probe: method(:bounded_git))
-    end
-
-    # A commit without either configuration keeps the default instructions; invalid sources fail closed.
-    def trusted_seam?(ref)
-      Configuration.contract_at_commit?(root:, ref:, git: method(:bounded_git))
+    def individual_prompt?(path)
+      @individual_review && Configuration::PrivateInventory.private_path?(root:, path:)
     end
 
     # Runs the vetted Git under the review timeout, for this module and TrustedPathResolver.
     def bounded_git(*arguments)
       timeout = @options.fetch(:timeout_seconds)
-      result = LocalReviewProcess.capture([git_executable, *arguments], stdin_data: nil, chdir: root, timeout:)
+      result = capture_review_git([git_executable, *arguments], stdin_data: nil, timeout:)
       status = result.last
       raise Shaka::Error, "git timed out after #{timeout}s" unless status
       raise Shaka::Error, 'git output drain timed out after 2s' if status.is_a?(LocalReviewProcess::DrainTimeout)
@@ -66,11 +91,15 @@ module Shaka
     def configured_prompt_path(review)
       prompt_file = RepositoryConfig::ReviewSchema::PROMPT_FILE
       agent = reviewer_settings(review)
+      # This path reads the review section without the schema, so the old name must not be ignored.
+      RepositoryConfig::ReviewSchema.renamed!(review)
+      RepositoryConfig::ReviewSchema.renamed_agent_prompt_files!(review)
       owner, path = agent&.key?(prompt_file) ? ["#{reviewer} ", agent[prompt_file]] : ['review.', review[prompt_file]]
       return if path.nil?
       raise Shaka::Error, "review #{prompt_file} must be a repository path" unless path.is_a?(String)
 
-      @prompt_source = "#{owner}#{prompt_file} #{path}"
+      @replacement = ["#{owner}#{prompt_file}", path]
+      @prompt_source = @replacement.join(' ')
       path
     end
 
@@ -80,6 +109,11 @@ module Shaka
     end
 
     # Names the instructions the reviewer received, for the published review summary.
-    def prompt_source = @prompt_source || 'Shaka default'
+    def prompt_source
+      return 'Local settings preview (private source)' if @prompt_source && settings_ref != @options[:criteria_ref]
+      return 'Individual settings (private source)' if @private_prompt
+
+      @prompt_source || 'Shaka default'
+    end
   end
 end

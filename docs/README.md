@@ -1,22 +1,80 @@
 # Documentation
 
-## Start here
+Shaka is a skill for AI coding agents. Give your agent a task and get a pull
+request (PR) with checks and review results. By default, you decide whether it merges.
 
-- [Getting started](getting-started.md) — install, configure, and run a task.
-- [Coding agents](coding-agents.md) — Codex, Claude Code, Cursor, OpenCode, and Pi.
-- [Working with Shaka](working-with-shaka.md) — merge policy, feedback, and resuming work.
-- [Architecture](architecture.md) — one owner, familiar records, and a small kernel.
+![A Shaka pull request opens with "Recommendation: Merge". Below it come what changed and why, the proof (tests passed, independent review, screenshots), the risk and what was not verified, and Merge or Revise buttons. Callouts read: starts with the answer, every claim has evidence, you decide.](img/pr-at-a-glance.webp)
 
-## Configure and understand
+Use the PR's evidence to decide what to do next and improve the process through
+regular retrospectives.
 
-- [Repository setup](configure-repository.md) — connect your project's commands to Shaka.
-- [Settings](settings.md) — options and defaults.
-- [PR verification](pr-verification.md) — tests, review, and visual evidence.
-- [Workflow and enforcement](workflow.md) — what the skill does and what code checks.
-- [Writing preferences](writing-preferences.md) — clear PRs and repository-specific style.
-- [Repository catalog](repository-catalog.md) — consistent setup and distinct project prefixes.
-- [Control towers](control-towers.md) — organize work within and across repositories.
-- [FAQ](faq.md) — customization limits, merges, reviews, and comments.
+Shaka is mostly Ruby. About 84% of the installed skill's lines are tested Ruby
+code that your agent runs without reading. It starts each task with about 12,400
+words of instructions, loads other procedures only when needed, and gets the same
+checks every time.
+[See the numbers](architecture.md#most-of-shaka-is-ruby).
 
-For an existing installation, see [upgrading](migration.md).
-Development guidance lives in [Contributing](../CONTRIBUTING.md).
+Ask your coding agent to install Shaka:
+
+```text
+Install Shaka from https://github.com/shakacode/shaka
+Use the latest published stable release (1.0.0 or later). If none is published, install from source
+```
+
+Then open your project in the agent and give Shaka a small task. For example:
+
+```text
+/shaka Fix search when the query contains an apostrophe
+```
+
+Replace the example with your own task or an issue link. In Codex, use `$shaka`
+instead of `/shaka`. For Pi, load the installed skill.
+
+<a id="why-use-shaka"></a>
+<a id="start-here"></a>
+<a id="what-to-do-first"></a>
+
+[Start here](getting-started.md) covers setup and checking your installation.
+If you need a practice project, follow [Shaka in pictures](shaka-in-pictures.md).
+[Watch the demo](https://www.youtube.com/watch?v=T6Fstx2fGJI).
+
+<a id="configure-and-understand"></a>
+<a id="learn-as-you-go"></a>
+<a id="set-up-when-you-need-to"></a>
+<a id="look-deeper"></a>
+
+<a id="reference"></a>
+
+## Find help
+
+Ask your agent, or choose a guide below:
+
+```text
+Explain what I need to check before merging this PR: <PR link>
+```
+
+| I want to… | Guide |
+| --- | --- |
+| Plan work, review an existing PR, or give feedback | [Working with Shaka](working-with-shaka.md) |
+| Choose who merges | [Choose a merge policy](working-with-shaka.md#choose-a-merge-policy) |
+| Review the result and learn from completed PRs | [Review the PR and improve the process](pr-verification.md) |
+| Choose reviewers or change settings | [Choose your settings](settings-guide.md) |
+| Set up Shaka for my team | [Configure a repository](configure-repository.md) |
+| Fix a setup problem or resume unfinished work | [FAQ](faq.md) · [What to expect from Shaka](expected-experience.md) |
+| Understand token use, cost, or timing | [Usage and cost](reference/usage-and-cost.md) · [PR timings](reference/timings.md) |
+
+<details>
+<summary>More guides</summary>
+
+- [Coding agents](coding-agents.md), [manual installation](manual-installation.md), [updates](migration.md), and [forks](fork-and-hack.md)
+- [Settings reference](settings.md), [workflow and safeguards](workflow.md), and [writing preferences](writing-preferences.md)
+- [Releases after merge](releases-after-merge.md)
+- [Control towers](control-towers.md) and [repository catalog](repository-catalog.md)
+- [How Shaka is built](architecture.md), [PR trials](trying-pr-versions.md), [canary runs](canary.md), and [Contributing](../CONTRIBUTING.md)
+- [AI evals](articles/review-process-study.md) that measure AI review, and
+  [AI comparisons](articles/claude-code-team-review.md) of Shaka with other people's advice
+
+</details>
+
+<a id="start-a-task"></a>
+<a id="for-open-source-repositories"></a>

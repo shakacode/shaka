@@ -1,6 +1,6 @@
 # Writing preferences
 
-Shaka's installed skill provides [default writing guidance](https://github.com/shakacode/shaka/blob/main/skills/shaka/references/writing.md)
+Shaka's installed skill provides default writing guidance
 for PR descriptions, code walkthroughs, and review replies. Installing Shaka does
 not create or edit `AGENTS.md`, and these defaults work without that file.
 
@@ -8,7 +8,7 @@ For a task, tell the agent how you want it to write:
 
 ```text
 Keep PR descriptions short. Lead with what changed for the user,
-use before/after examples, and put implementation details in the walkthrough.
+use before/after examples, and put implementation details in the walkthrough
 ```
 
 For persistent repository preferences, you may create or edit `AGENTS.md` yourself.

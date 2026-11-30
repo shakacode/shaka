@@ -5,8 +5,14 @@ require 'open3'
 require 'tempfile'
 require_relative '../repository_config/review_schema'
 require_relative '../usage/codex_usage'
+require_relative 'codex_commands'
+require_relative 'codex_exec'
+require_relative 'codex_home'
+require_relative '../usage/claude_usage'
 require_relative 'path_guard'
 require_relative 'process'
+require_relative 'openrouter'
+require_relative 'gemini'
 
 module Shaka
   # Keeps process diagnostics outside the candidate checkout.
@@ -29,33 +35,110 @@ module Shaka
       file.path
     end
 
-    def process_failure(command, status, stderr, stdout)
-      exit_reason = if status.nil?
-                      "timed out after #{@options.fetch(:timeout_seconds)}s"
-                    elsif status.is_a?(LocalReviewProcess::DrainTimeout)
-                      "output drain timed out after 2s (process exited #{status.process_status.exitstatus})"
-                    elsif status.signaled?
-                      "killed by signal #{status.termsig}"
-                    else
-                      "exited #{status.exitstatus}"
-                    end
-      failure("#{command} #{exit_reason}", [stderr, stdout].reject(&:empty?).join("\n"))
+    def capture_claude_usage(result, _output)
+      @options[:observed_model] = ClaudePrintResult.model_attribution(result)
+      return unless @options.fetch(:capture_usage, true)
+
+      scoped = result.merge('shaka_usage_scope' => 'independent_call')
+      @options[:usage] = save_usage(JSON.generate(scoped))
     end
 
-    def reviewer_process(args, input = nil)
+    def process_failure(command, status, stderr, stdout)
+      diagnostic = [stderr, stdout].reject(&:empty?).join("\n")
+      failure("#{command} #{process_exit_reason(status)}", diagnostic,
+              provider_errors: provider_error_messages(stdout))
+    end
+
+    def process_exit_reason(status)
+      return status.message if status.is_a?(LocalReviewProcess::CleanupError)
+      return "timed out after #{@options.fetch(:timeout_seconds)}s" if status.nil?
+      return "output drain timed out after 2s (process #{exit_description(status.process_status)})" if
+        status.is_a?(LocalReviewProcess::DrainTimeout)
+
+      exit_description(status)
+    end
+
+    def exit_description(status)
+      status.signaled? ? "killed by signal #{status.termsig}" : "exited #{status.exitstatus}"
+    end
+
+    def reviewer_process(args, input = nil, env: {})
+      environment = @options.fetch(:reviewer_environment, {}).merge(env)
       LocalReviewProcess.capture(args, stdin_data: input, chdir: @root,
                                        timeout: @options.fetch(:timeout_seconds),
-                                       env: @path ? { 'PATH' => @path } : {})
+                                       env: (@path ? { 'PATH' => @path } : {}).merge(environment))
+    rescue LocalReviewProcess::CleanupError => e
+      ['', e.message, e]
     end
 
     def reviewer_executable(name)
       LocalReviewPathGuard.safe_executable(@path || ENV.fetch('PATH', ''), name, @candidate_root)
+    end
+
+    def failure(reason, diagnostic = nil, provider_errors: [])
+      result = outcome(reason, 'cli_failure', true)
+               .merge('diagnostic_path' => save_diagnostic(diagnostic),
+                      'guidance' => 'Inspect diagnostics. Ask the user before changing model or effort.').compact
+      return result unless provider_errors.any? { |message| account_model_refused?(message) }
+
+      result.merge('failure_cause' => 'account_model_refused', 'skip_evidence' => 'not_eligible',
+                   'guidance' => 'This account refused the requested model. Keep the model and effort; ' \
+                                 'ask the user to choose accessible settings before retrying. ' \
+                                 'This does not establish a provider outage.')
+    end
+
+    # Codex --json separates native errors from candidate output; stderr is only diagnostic.
+    def provider_error_messages(stdout)
+      return [] unless @options[:reviewer] == 'openai/codex'
+
+      stdout.lines.filter_map { |line| error_event_message(line) }
+    end
+
+    def error_event_message(line)
+      event = JSON.parse(line)
+      return unless event.is_a?(Hash)
+      return event['message'] if event['type'] == 'error' && event['message'].is_a?(String)
+      return unless event['type'] == 'turn.failed' && event['error'].is_a?(Hash)
+
+      event.dig('error', 'message')
+    rescue JSON::ParserError
+      nil
+    end
+
+    # Other model/access errors remain ambiguous and require inspection, never a fallback.
+    def account_model_refused?(message)
+      unwrapped_model_error(message).to_s.match?(
+        /\AThe ['"`][^'"`\n]+['"`] model is not supported when using Codex with a ChatGPT account\.?\z/i
+      )
+    end
+
+    def unwrapped_model_error(message)
+      wrapper = message.to_s.match(/\Aunexpected status 400 Bad Request:\s*(\{.*\})\z/m)
+      wrapper ? JSON.parse(wrapper[1])['detail'] : message
+    rescue JSON::ParserError
+      nil
+    end
+
+    def invalid(reason, diagnostic = nil)
+      outcome(reason, 'report_validation', true).merge('diagnostic_path' => save_diagnostic(diagnostic)).compact
+    end
+
+    def outcome(reason, stage, attempted)
+      File.unlink(@report) if File.exist?(@report) && (stage != 'report_validation' || !File.size?(@report))
+      { 'status' => 'not_completed', 'head' => @options[:head], 'reviewer' => @options[:reviewer],
+        'attempted' => attempted, 'failure_stage' => stage, 'reason' => reason,
+        'report' => stage == 'report_validation' && File.size?(@report) ? @report : nil,
+        'skip_evidence' => { 'executable_missing' => 'confirmed',
+                             'cli_failure' => 'requires_cause_review' }.fetch(stage, 'not_eligible'),
+        'usage' => @options[:usage] }.compact
     end
   end
 
   # The only path that may claim a local review process was actually launched.
   class LocalReviewCli
     include LocalReviewDiagnostic
+    include LocalReviewOpenrouter
+    include LocalReviewGemini
 
     def initialize(options, root:, report:, candidate_root:, path: nil)
       @options = options
@@ -70,6 +153,8 @@ module Shaka
       when 'openai/codex' then codex(prompt)
       when 'anthropic/claude' then claude(prompt)
       when 'xai/grok' then grok(prompt)
+      when 'deepseek/openrouter' then openrouter(prompt)
+      when 'google/gemini' then gemini(prompt)
       end
     end
 
@@ -79,14 +164,25 @@ module Shaka
       executable = reviewer_executable('codex')
       return missing('codex') unless executable
 
-      args = [executable, 'exec', '-s', 'read-only', '--ignore-rules', '--ignore-user-config',
-              '-c', 'skills.include_instructions=false',
-              '--skip-git-repo-check', '--json', '-o', @report, *codex_choices, '-']
-      stdout, stderr, status = reviewer_process(args, prompt)
+      stdout, stderr, status = codex_process(executable, prompt)
       return process_failure('codex exec', status, stderr, stdout) unless status&.success?
 
-      @options[:usage] = CodexUsage.announced_session(stdout) if @options.fetch(:capture_usage, true)
+      @options[:usage] = @codex_session if @options.fetch(:capture_usage, true)
+      @options[:commands] = LocalReviewCodexCommands.summary(stdout)
       invalid('codex exec returned no review', stdout) unless File.size?(@report)
+    end
+
+    def codex_process(executable, prompt)
+      args = [executable, 'exec', '-s', 'read-only', '--ignore-rules', '--ignore-user-config',
+              '-c', 'skills.include_instructions=false', *CodexExec::TOOL_RESTRICTIONS,
+              '--skip-git-repo-check', '--json', '-o', @report, *codex_choices, '-']
+      lookup = @options.fetch(:codex_usage_environment, ENV)
+      LocalReviewCodexHome.with_reviewer_home(@options.fetch(:codex_sign_in_environment, ENV)) do |home|
+        result = reviewer_process(args, prompt, env: home ? { 'CODEX_HOME' => home } : {})
+        @codex_session = LocalReviewCodexHome.session(result.first, home, environment: lookup) if
+          result.last&.success? && @options.fetch(:capture_usage, true)
+        result
+      end
     end
 
     # --ignore-user-config also drops the user's model, so the CLI default runs unless one is named.
@@ -113,10 +209,14 @@ module Shaka
     def claude_process(executable, prompt)
       args = [executable, '-p', '--permission-mode', 'plan', '--permission-prompts', 'none', '--restricted',
               '--safe-mode', '--strict-mcp-config']
+      # --safe-mode keeps CLAUDE.md, skills, commands, settings, hooks, and MCP files in the export from loading.
+      args.push('--add-dir', @options[:commit_export]) if @options[:commit_export]
       args.push('--model', @options[:model]) if @options[:model]
       args.push('--effort', effort) if effort
       args.push('--output-format', 'json', '-')
-      reviewer_process(args, prompt)
+      # In a Claude Code cloud session, a child claude adopts this ID and saves its transcript under the
+      # parent's session, so the parent's usage source is no longer one file.
+      reviewer_process(args, prompt, env: { 'CLAUDE_CODE_REMOTE_SESSION_ID' => nil })
     end
 
     def claude_result(output)
@@ -126,7 +226,7 @@ module Shaka
       return failure('claude -p reported an error', output) if result['is_error']
       return invalid('claude -p returned no review', output) unless valid_claude_result?(result)
 
-      @options[:usage] = save_usage(output) if @options.fetch(:capture_usage, true)
+      capture_claude_usage(result, output)
       File.write(@report, result.fetch('result'))
       nil
     end
@@ -163,24 +263,6 @@ module Shaka
     end
 
     def missing(name) = outcome("#{name} is not on PATH", 'executable_missing', false)
-
-    def failure(reason, diagnostic = nil)
-      outcome(reason, 'cli_failure', true).merge('diagnostic_path' => save_diagnostic(diagnostic)).compact
-    end
-
-    def invalid(reason, diagnostic = nil)
-      outcome(reason, 'report_validation', true).merge('diagnostic_path' => save_diagnostic(diagnostic)).compact
-    end
-
-    def outcome(reason, stage, attempted)
-      File.unlink(@report) if File.exist?(@report) && (stage != 'report_validation' || !File.size?(@report))
-      { 'status' => 'not_completed', 'head' => @options[:head], 'reviewer' => @options[:reviewer],
-        'attempted' => attempted, 'failure_stage' => stage, 'reason' => reason,
-        'report' => stage == 'report_validation' && File.size?(@report) ? @report : nil,
-        'skip_evidence' => { 'executable_missing' => 'confirmed',
-                             'cli_failure' => 'requires_cause_review' }.fetch(stage, 'not_eligible'),
-        'usage' => @options[:usage] }.compact
-    end
 
     def effort = @options[:effort]
   end

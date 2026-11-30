@@ -8,6 +8,14 @@ module Shaka
     ESCAPE = /\\[nrt]/
     IDENTITY_FIELDS = %w[agent provider model effort].freeze
 
+    # A cell's code spans, unclosed backtick runs, and the text between them.
+    CELL_PARTS = /(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)|`+|[^`]+/m
+
+    DISPLAY_NAMES = {
+      'agent' => { 'codex' => 'Codex', 'claude' => 'Claude', 'grok' => 'Grok', 'antigravity' => 'Antigravity' },
+      'provider' => { 'openai' => 'OpenAI', 'anthropic' => 'Anthropic', 'xai' => 'xAI', 'google' => 'Google' }
+    }.freeze
+
     module_function
 
     def required(value, field)
@@ -40,34 +48,26 @@ module Shaka
       text
     end
 
-    # A collapsed Usage and cost summary that omits the USD cells hides the total behind a click.
-    def usage_cost_summary(summary, body)
-      return summary unless summary.match?(/usage/i)
+    # Readers see a short commit; the link keeps the full SHA for anyone who needs it.
+    # Anything other than a full SHA, such as UNKNOWN, is shown as given.
+    def commit(sha, repository = nil)
+      return sha unless sha.to_s.match?(/\A\h{40}\z/)
 
-      totals = usd_estimate_cells(body).map { |cell| summary_text(cell, 'usage cost cell') }
-      leftover = unmatched_cost_cells(summary, totals)
-      return summary if leftover.empty?
-
-      "#{summary} · #{leftover.join(' · ')}"
+      short = "`#{sha[0, 7]}`"
+      repository ? "[#{short}](https://github.com/#{repository}/commit/#{sha})" : short
     end
 
-    def unmatched_cost_cells(summary, totals)
-      tokens = summary.split(' · ')
-      totals.reject do |cell|
-        index = tokens.index(cell)
-        next false unless index
-
-        tokens.delete_at(index)
-        true
+    # GitHub needs `\|` for a pipe anywhere in a cell. Outside code, escaping each backslash too
+    # keeps a cell's own `\|` visible; inside a code span backslashes are already literal.
+    def table_cell(text)
+      text.gsub(CELL_PARTS) do |part|
+        part.gsub(part.start_with?('`') ? '|' : /[\\|]/) { |character| "\\#{character}" }
       end
     end
 
-    # Each carried usage record keeps its own estimate; the summary lists them and adds no total.
-    def usd_estimate_cells(body)
-      lines = body.each_line.map(&:rstrip).grep(/\A\s*\|\s*USD estimate\s*\|/)
-      lines.flat_map do |line|
-        line.strip.delete_prefix('|').delete_suffix('|').split('|').map(&:strip).drop(1).reject(&:empty?)
-      end
+    # The text a table_cell came from. Escaping adds no backticks, so the cell splits into the same parts.
+    def table_cell_text(cell)
+      cell.gsub(CELL_PARTS) { |part| part.gsub(part.start_with?('`') ? /\\(\|)/ : /\\([\\|])/, '\\1') }
     end
 
     def checked(value, field)
@@ -76,14 +76,36 @@ module Shaka
       raise Error, "Publication #{field} contains a literal escape sequence; supply real line breaks."
     end
 
-    def identity(value)
+    def publisher_identity(content)
+      header = identity(content['identity'])
+      note = content['publisher_note']
+      note ? "#{header}\n\n_#{single_line(note, 'publisher note')}_" : header
+    end
+
+    # A description's first line keeps the agent and the known fields. Missing values, under
+    # Shaka metrics, records the full line and the publisher note. Comments and reviews keep all four
+    # fields, because AgentPost tells an agent's post from a person's by counting them.
+    # The agent keeps its place even when unread, so the line never names another field as the agent.
+    def description_identity(content)
+      return publisher_identity(content) unless unknown_identity?(content['identity'])
+
+      agent, *rest = identity_fields(content['identity'])
+      "🤖 #{[agent, *rest.reject { it == 'UNKNOWN' }].join(' · ')}"
+    end
+
+    def unknown_identity?(value) = identity_fields(value).include?('UNKNOWN')
+
+    def identity(value) = "🤖 #{identity_fields(value).join(' · ')}"
+
+    def identity_fields(value)
       raise Error, 'Publication identity must be supplied.' unless value.is_a?(Hash)
 
-      fields = IDENTITY_FIELDS.map do |field|
-        text = value[field]
-        text.is_a?(String) && !text.strip.empty? ? single_line(text.strip, "identity #{field}") : 'UNKNOWN'
-      end
-      "🤖 #{fields.join(' · ')}"
+      IDENTITY_FIELDS.map { |field| identity_field(value[field], field) }
+    end
+
+    def identity_field(value, field)
+      text = value.is_a?(String) && !value.strip.empty? ? single_line(value.strip, "identity #{field}") : 'UNKNOWN'
+      DISPLAY_NAMES.fetch(field, {}).fetch(text.downcase, text)
     end
   end
 end

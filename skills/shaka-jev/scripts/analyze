@@ -78,8 +78,14 @@ package=$(CDPATH= cd -P "$scripts/../../.." 2>/dev/null && pwd -P) || fail
 case "$package" in
   "$checkout"|"$checkout"/*) ;;
   *)
-    record=$package/../.shaka-ruby
-    if [ -f "$package/.shaka-install.json" ] && [ -f "$record" ]; then
+    record=
+    if [ -f "$package/.git/shaka-install.json" ]; then
+      record=$package/.git/shaka-ruby
+      [ -f "$record" ] || fail
+    elif [ -f "$package/.shaka-install.json" ] && [ -f "$package/../.shaka-ruby" ]; then
+      record=$package/../.shaka-ruby
+    fi
+    if [ -n "$record" ]; then
       IFS= read -r recorded < "$record" || fail
       [ -f "$recorded" ] && [ -x "$recorded" ] || fail
       selected=$(resolve_file "$recorded") || fail
