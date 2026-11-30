@@ -16,12 +16,12 @@ class WindowsWorkflowTest < Minitest::Test
     @steps = @job.fetch('steps')
   end
 
-  def test_runs_on_the_free_windows_runner_and_fails_when_a_step_fails
+  def test_runs_on_windows_server_2022_and_fails_when_a_step_fails
     on = @workflow['on'] || @workflow[true]
 
     assert_includes on.keys, 'pull_request'
     assert_equal ['main'], on.dig('push', 'branches')
-    assert_equal 'windows-latest', @job.fetch('runs-on')
+    assert_equal 'windows-2022', @job.fetch('runs-on')
     refute @job.key?('continue-on-error')
     assert_equal 'read', @workflow.dig('permissions', 'contents')
     refute @workflow.key?('services')
@@ -47,8 +47,8 @@ class WindowsWorkflowTest < Minitest::Test
     assert_match PIN, pin('ruby/setup-ruby')
   end
 
-  def test_installs_the_windows_ruby_patch_with_bundler_cache
-    assert_equal '3.4.13', ruby_step.dig('with', 'ruby-version')
+  def test_installs_the_repository_ruby_with_bundler_cache
+    assert_equal '.ruby-version', ruby_step.dig('with', 'ruby-version')
     assert ruby_step.dig('with', 'bundler-cache')
   end
 

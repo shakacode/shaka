@@ -1,6 +1,6 @@
 name: Windows
 
-# Free windows-latest runner. Pull requests and pushes run the quick steps, and a
+# Free Windows Server 2022 runner. Pull requests and pushes run the quick steps, and a
 # failing quick step fails this check. Once Ruby is set up, each later step runs even
 # when an earlier one failed, so one Windows bug does not hide the others. The full test
 # suite takes about 20 minutes and does not pass on Windows yet, so it runs nightly
@@ -25,7 +25,9 @@ permissions:
 
 jobs:
   windows:
-    runs-on: windows-latest
+    # The local review tests can crash on the Windows Server 2025 image.
+    # Restore windows-latest after those tests pass repeatedly on that image.
+    runs-on: windows-2022
     timeout-minutes: 45
     env:
       SHAKA_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before }}
@@ -63,8 +65,7 @@ jobs:
         uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1
         if: steps.changes.outputs.docs_only != 'true'
         with:
-          # RubyInstaller 3.4.6 intermittently crashes during the local review tests.
-          ruby-version: '3.4.13'
+          ruby-version: .ruby-version
           bundler-cache: true
 
       - name: Documentation navigation
