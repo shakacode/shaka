@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require_relative '../.github/windows/session'
 require 'fileutils'
 require 'shellwords'
 
@@ -35,7 +36,13 @@ class DocsOnlyChangeTestSupport < Minitest::Test
 
   # A developer's BASH_ENV can put the real git ahead of a fake one on PATH.
   def classify(base = @base, environment = {})
-    Open3.capture2e({ 'BASH_ENV' => nil }.merge(environment), SCRIPT, base, chdir: @root)
+    Open3.capture2e({ 'BASH_ENV' => nil }.merge(environment), *classifier_command, base, chdir: @root)
+  end
+
+  def classifier_command
+    return [SCRIPT] unless WINDOWS
+
+    [WindowsSession.new(@root).git_bash, '--noprofile', '--norc', SCRIPT]
   end
 
   def commit_change(path, content, message)
@@ -45,10 +52,16 @@ class DocsOnlyChangeTestSupport < Minitest::Test
   end
 
   def commit_executable_document
-    FileUtils.chmod(0o755, File.join(@root, 'docs/guide.md'))
-    git('add', 'docs/guide.md')
+    git('add', '--chmod=+x', '--', 'docs/guide.md')
     git('commit', '-qm', 'Make documentation executable')
     git('rev-parse', 'HEAD').strip
+  end
+
+  def mark_executable(path)
+    # Git for Windows can store the executable bit in its index, even though the fixture's file mode cannot.
+    return git('add', '--chmod=+x', '--', path) if WINDOWS
+
+    FileUtils.chmod(0o755, File.join(@root, path))
   end
 
   def git(*)
@@ -67,7 +80,9 @@ class DocsOnlyChangeTestSupport < Minitest::Test
   def fake_git_that_fails_diff
     directory = File.join(@root, '.git/fake-bin')
     ran = Shellwords.escape(File.join(@root, FAKE_RAN))
-    write('.git/fake-bin/git', "#!/bin/sh\n[ \"$1\" = diff ] && { : > #{ran}; exit 1; }\nexec \"#{REAL_GIT}\" \"$@\"\n")
+    FileUtils.mkdir_p(directory)
+    File.binwrite(File.join(directory, 'git'),
+                  "#!/bin/sh\n[ \"$1\" = diff ] && { : > #{ran}; exit 1; }\nexec \"#{REAL_GIT}\" \"$@\"\n")
     FileUtils.chmod(0o755, File.join(directory, 'git'))
     directory
   end
@@ -164,13 +179,13 @@ class DocsOnlyChangeTest < DocsOnlyChangeTestSupport
 
   def test_rejects_an_executable_figure
     write('docs/img/figure.svg', "<svg/>\n")
-    FileUtils.chmod(0o755, File.join(@root, 'docs/img/figure.svg'))
+    mark_executable('docs/img/figure.svg')
     _output, status = classify
     refute_predicate status, :success?
   end
 
   def test_rejects_executable_markdown
-    FileUtils.chmod(0o755, File.join(@root, 'docs/guide.md'))
+    mark_executable('docs/guide.md')
     _output, status = classify
     refute_predicate status, :success?
   end
@@ -185,7 +200,7 @@ end
 class DocsOnlyChangeBaseModeTest < DocsOnlyChangeTestSupport
   def test_rejects_an_incomplete_inventory
     write('docs/new.md', "New\n")
-    environment = { 'PATH' => "#{fake_git_that_fails_diff}:#{ENV.fetch('PATH')}" }
+    environment = { 'PATH' => [fake_git_that_fails_diff, ENV.fetch('PATH')].join(File::PATH_SEPARATOR) }
     _output, status = classify(@base, environment)
     assert_path_exists File.join(@root, FAKE_RAN), 'The fake git never ran; check PATH inside the script.'
     refute_predicate status, :success?
@@ -205,7 +220,7 @@ class DocsOnlyChangeBaseModeTest < DocsOnlyChangeTestSupport
 
   def test_rejects_normalizing_executable_markdown
     executable_base = commit_executable_document
-    FileUtils.chmod(0o644, File.join(@root, 'docs/guide.md'))
+    git('add', '--chmod=-x', '--', 'docs/guide.md')
     _output, status = classify(executable_base)
     refute_predicate status, :success?
   end
