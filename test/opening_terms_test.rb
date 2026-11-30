@@ -33,22 +33,24 @@ class OpeningTermsTest < Minitest::Test
     end
   end
 
-  def test_a_repeat_of_kept_terms_says_nothing_more_is_needed
+  def test_a_repeat_of_listed_terms_keeps_the_reason_and_terms_only_marker
     term = { term: 'that head', where: 'Why', plain_wording: 'that commit' }
     with_claude(parse('Pull requests', true).merge(unclear_terms: [term])) do |root, _trace|
-      check(OUTCOME, root:, prose: 'Why: that head failed.')
+      first = check(OUTCOME, root:, prose: 'Why: that head failed.')
       repeat = check(OUTCOME, root:, prose: 'Why: that head failed.')
       assert_equal 'flagged', repeat.fetch('status')
-      assert_includes repeat.fetch('reason'), 'found no first-sentence problem'
+      assert_equal first.fetch('reason'), repeat.fetch('reason')
+      assert repeat.fetch('terms_only')
     end
   end
 
   def test_a_repeat_with_a_first_sentence_problem_stays_a_plain_flag
     term = { term: 'that head', where: 'Why', plain_wording: 'that commit' }
     with_claude(parse('shaka merge', false).merge(unclear_terms: [term])) do |root, _trace|
-      check(COMMAND, root:, prose: 'Why: that head failed.')
-      assert_equal 'The unchanged text was previously flagged.',
-                   check(COMMAND, root:, prose: 'Why: that head failed.').fetch('reason')
+      first = check(COMMAND, root:, prose: 'Why: that head failed.')
+      repeat = check(COMMAND, root:, prose: 'Why: that head failed.')
+      assert_equal first.fetch('reason'), repeat.fetch('reason')
+      refute repeat.fetch('terms_only')
     end
   end
 
