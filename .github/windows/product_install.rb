@@ -49,9 +49,8 @@ module WindowsProductInstall
     puts "  inherited core.autocrlf: #{origin.split("\0").join(' ')}"
     raise 'Git did not read core.autocrlf=true from the fresh home' unless status.success? && from_home?(origin, home)
 
-    control = File.join(home, 'control')
-    cloned = system(environment, 'git', 'clone', '--quiet', '--branch', branch, root, control, chdir: home)
-    raise 'a plain clone under this home kept LF' unless cloned && launcher(control)&.include?("\r")
+    cloned = system(environment, 'git', 'clone', '--quiet', '--branch', branch, root, 'control', chdir: home)
+    raise 'a plain clone under this home kept LF' unless cloned && launcher(File.join(home, 'control'))&.include?("\r")
 
     puts "  plain clone converts #{HELPER}: true"
   end
@@ -138,7 +137,8 @@ module WindowsProductInstall
     repository = File.join(home, 'release.git')
     git_output('clone', '--quiet', '--bare', '--single-branch', '--no-tags', '--branch', branch, root, repository)
     version = Shaka::Install::Version.read(File.join(root, 'skills/shaka/lib/shaka/version.rb'))
-    fixture = ['-C', repository, '-c', 'user.name=Shaka Windows CI', '-c', 'user.email=ci@example.invalid']
+    fixture = ['-C', repository, '-c', 'user.name=Shaka Windows CI', '-c', 'user.email=ci@example.invalid',
+               '-c', 'tag.gpgSign=false', '-c', 'commit.gpgSign=false']
     git_output(*fixture, 'tag', '-a', "v#{version}", '-m', "Fixture release #{version}", branch)
     later = git_output(*fixture, 'commit-tree', "#{branch}^{tree}", '-p', branch, '-m', 'Later fixture commit')
     git_output('-C', repository, 'update-ref', "refs/heads/#{branch}", later)
