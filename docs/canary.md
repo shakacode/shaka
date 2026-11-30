@@ -1,5 +1,7 @@
 # Read a canary run
 
+The Canary workflow tests Shaka by asking it to open a sandbox pull request.
+
 Open the Actions job for the Shaka commit you want to verify. If **Notice
 when the canary is not configured** succeeded, preflight stopped the
 scenario even though the job is green. A cancelled run may have stopped
@@ -13,10 +15,11 @@ that each of these steps succeeded:
 - **Publish the summary and close old pull requests**
 - **Fail the run when a check failed**
 
-Look in the workflow summary for the Shaka commit, sandbox pull request,
-and previous-run comparison. The comparison covers the descriptions,
-elapsed time, and spend. Missing amounts appear as `UNKNOWN`. For a failed
-run, read the failed step's log and check any details in the summary.
+Look in the workflow summary for the Shaka commit and sandbox pull request.
+When Shaka finds a previous canary pull request, the summary compares
+descriptions, elapsed time, and spend. The first run in a new sandbox has
+no previous pull request to compare. Missing amounts appear as `UNKNOWN`.
+For a failed run, read the failed step's log and check any summary details.
 
 If you find a sandbox pull request, skim its description. The checks catch
 broken rendering. They do not decide whether the change was a good idea.
