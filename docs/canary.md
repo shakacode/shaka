@@ -1,16 +1,20 @@
 # Read a canary run
 
-After a merge to `main`, a configured canary opens a pull request in a
-sandbox repository and checks its description. To verify a green run,
-confirm that **Run the fixed task headless**, **Check the canary pull request
-and write the summary**, and **Publish the summary and close old pull
-requests** succeeded. The summary links the Shaka commit and the sandbox
-pull request.
+Open the Actions job for the Shaka commit you want to verify. If **Notice
+when the canary is not configured** succeeded, preflight stopped the
+scenario even though the job is green. A cancelled run may have stopped
+while waiting or after the scenario started.
 
-If **Notice when the canary is not configured** succeeded, the run ended
-before the fixed task. While a configured push run waits for its turn, a
-newer push can cancel it before the fixed task starts. For a red run,
-open the failed step in the job log and check the workflow summary.
+To verify a completed, passing scenario, check that the job succeeded and
+that each of these steps succeeded:
+
+- **Run the fixed task headless**
+- **Check the canary pull request and write the summary**
+- **Publish the summary and close old pull requests**
+- **Fail the run when a check failed**
+
+The workflow summary links the Shaka commit and sandbox pull request. For
+a failed run, read the failed step's log and check the summary if it exists.
 
 Open the canary pull request and skim it. The checks catch broken
 rendering. They do not decide whether the change was a good idea. The
@@ -23,8 +27,8 @@ current head's intervals in Timings, from
 
 Manual runs start immediately and test the selected ref; choose `main` to
 test merged code. A push waits until about an hour after the
-previous agent start, including failed or cancelled attempts. A newer push cancels the run still in progress,
-so the run that finishes uses the latest `main`.
+previous agent start, including failed or cancelled attempts. A newer run
+cancels the one still in progress.
 
 ## Set it up once
 
