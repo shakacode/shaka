@@ -195,6 +195,7 @@ class AntigravityPluginManifestTest < Minitest::Test
       update = Shaka::UpdateCheck.new(source: identity['source'], branch: 'main', helper: '/h').result
       assert_equal %w[custom antigravity_plugin], update.values_at('status', 'reason')
       assert_includes update['guidance'], 'agy plugin install https://github.com/shakacode/shaka'
+      assert_includes update['guidance'], 'repeat the original install command'
     end
   end
 
@@ -202,6 +203,15 @@ class AntigravityPluginManifestTest < Minitest::Test
     assert_equal 'antigravity_plugin',
                  Shaka::Evidence::PublicSettings.safe('installation.source', 'antigravity_plugin')
     assert_equal 'Antigravity plugin', Shaka::PublicationSettings::INSTALLATIONS['antigravity_plugin']
+  end
+
+  def test_healthy_plugin_status_gives_guidance_for_other_sources
+    with_temp_home do |home|
+      copy_real_plugin(home)
+      report = Shaka::Install::Status.new(source: REPO_ROOT, home:).call
+      assert_equal 'A10', report['state']
+      assert_includes report['detail'], 'repeat the original install command'
+    end
   end
 
   def test_plugin_session_start_returns_noop_even_with_copied_git_record
@@ -222,10 +232,10 @@ class AntigravityPluginManifestTest < Minitest::Test
       plugin = copy_real_plugin(home)
       out, status = run_plugin_helper(home, plugin, 'install', '--verify', shaka_ruby: nil)
       assert_predicate status, :success?, out
-      assert_equal 'A10', Shaka::Install::Status.new(source: REPO_ROOT, home:).call['state']
       out, status = run_plugin_helper(home, plugin, 'install', '--update', shaka_ruby: nil)
       refute_predicate status, :success?
       assert_includes out, 'agy plugin install https://github.com/shakacode/shaka'
+      assert_includes out, 'repeat the original install command'
       assert_copied_checkout_records_rejected(plugin, home)
     end
   end

@@ -154,8 +154,8 @@ has local changes or its history no longer matches the recorded branch.
 Set `SHAKA_NOTICES=off` if you want to silence Shaka's local reminders. Installing
 a checkout with `bin/install` for Claude Code or Antigravity also adds a reminder at chat start: a `SessionStart`
 hook in `~/.claude/settings.json` for Claude Code or `~/.gemini/config/hooks.json`
-for Antigravity. To update the native Antigravity plugin, run
-`agy plugin install https://github.com/shakacode/shaka` again. See
+for Antigravity. If you installed the native plugin from Shaka's GitHub repository,
+update with `agy plugin install https://github.com/shakacode/shaka`. See
 [Antigravity setup](coding-agents.md#antigravity).
 
 <details>

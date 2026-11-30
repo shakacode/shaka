@@ -17,7 +17,8 @@ module Shaka
       def finding
         return state(chosen, primary.root, command: "#{primary.helper} install --update") if primary
         if chosen == 'A10'
-          return state('A10', @inventory.antigravity_plugin['path'], command: AntigravityPlugin::UPDATE_HINT)
+          return state('A10', @inventory.antigravity_plugin['path'], AntigravityPlugin::UPDATE_NOTE,
+                       command: AntigravityPlugin::UPDATE_HINT)
         end
         return state('A8', @inventory.trial_directory, decision: TRIALS) if chosen == 'A8'
 

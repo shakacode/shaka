@@ -96,6 +96,7 @@ module Shaka
       RELATIVE = '.gemini/config/plugins/shaka'
       CONFIG_RELATIVE = '.gemini/config/config.json'
       UPDATE_HINT = 'agy plugin install https://github.com/shakacode/shaka'
+      UPDATE_NOTE = 'Use GitHub for official installs. For other sources, repeat the original install command'
       REINSTALL_HINT = "agy plugin uninstall shaka && #{UPDATE_HINT}".freeze
       VERSION_PATTERN = /\A\d+\.\d+\.\d+(?:[.-][A-Za-z0-9]+)*\z/
       CHAIN = ['.gemini', '.gemini/config', PLUGINS_RELATIVE, RELATIVE].freeze
