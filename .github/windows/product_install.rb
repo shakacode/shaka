@@ -41,28 +41,39 @@ module WindowsProductInstall
     [output, success && stored, source]
   end
 
+  # Run from the home, outside every repository, with the installer's own environment, so no
+  # checkout's local config can supply or override the setting.
   def check_inherited(home, branch)
-    origin, status = Open3.capture2(home_git(home), 'git', 'config', '--show-origin', 'core.autocrlf')
+    environment = home_environment(home)
+    origin, status = Open3.capture2(environment, 'git', 'config', '--show-origin', 'core.autocrlf', chdir: home)
     puts "  inherited core.autocrlf: #{origin.strip}"
-    raise 'Git did not read core.autocrlf=true from the fresh home' unless
-      status.success? && origin.match?(/\.gitconfig"?\s+true\s*\z/)
+    raise 'Git did not read core.autocrlf=true from the fresh home' unless status.success? && from_home?(origin, home)
 
     control = File.join(home, 'control')
-    cloned = system(home_git(home), 'git', 'clone', '--quiet', '--branch', branch, root, control)
-    raise 'control clone failed' unless cloned
-    raise 'a plain clone kept LF, so this home cannot show a conversion' unless carriage_return?(control)
+    cloned = system(environment, 'git', 'clone', '--quiet', '--branch', branch, root, control, chdir: home)
+    converted = cloned && launcher(control)&.include?("\r")
+    raise 'a plain clone kept LF, so this home cannot show a conversion' unless converted
 
     puts "  plain clone converts #{HELPER}: true"
   end
 
-  # A missing launcher counts as converted, so a failed install cannot pass the byte check.
-  def carriage_return?(checkout)
-    launcher = File.join(checkout, HELPER)
-    !File.file?(launcher) || File.binread(launcher).include?("\r")
+  # Compares files rather than spellings, since Git may print a short or differently cased path.
+  def from_home?(origin, home)
+    path, value = origin.strip.match(/\Afile:"?(.*?)"?\t(\S+)\z/)&.captures
+    value == 'true' && File.identical?(path.to_s, File.join(home, '.gitconfig'))
   end
 
-  # The fresh home's Git settings, with none of the runner's GIT_* variables pointing elsewhere.
-  def home_git(home) = git_environment.merge('HOME' => home, 'USERPROFILE' => home)
+  def launcher(checkout)
+    path = File.join(checkout, HELPER)
+    File.binread(path) if File.file?(path)
+  end
+
+  # A missing launcher counts as converted, so a failed install cannot pass the byte check.
+  def carriage_return?(checkout) = launcher(checkout)&.include?("\r") != false
+
+  # The fresh home's Git settings, with none of the runner's GIT_* variables pointing elsewhere,
+  # and the PATH a PowerShell user's installer gets.
+  def home_environment(home) = git_environment.merge(native_path).merge('HOME' => home, 'USERPROFILE' => home)
 
   # Cleanup reports a failed delete instead of hiding the install's own error.
   def delete_branch(branch)
@@ -100,7 +111,7 @@ module WindowsProductInstall
   # installer then runs.
   def documented_install(home, branch)
     directory = File.join(home, '.local/share/shaka/source')
-    cloned = system(home_git(home), 'git', 'clone', '--quiet',
+    cloned = system(home_environment(home), 'git', 'clone', '--quiet',
                     '--config', 'core.autocrlf=false', '--config', 'core.eol=lf', '--branch', branch, root, directory)
     raise 'git clone failed' unless cloned
 
@@ -109,21 +120,27 @@ module WindowsProductInstall
     [output, success, saved_source(home)]
   end
 
-  # A release install clones the tag vVERSION. The tag exists only in a bare copy inside the fresh
-  # home, made without this checkout's tags and deleted with the home, so nothing is tagged in this
-  # checkout or pushed anywhere, and a published tag of the same version cannot collide with it.
   def release_install(home, branch)
-    repository = File.join(home, 'release.git')
-    git_output('clone', '--quiet', '--bare', '--single-branch', '--no-tags', '--branch', branch, root, repository)
-    version = Shaka::Install::Version.read(File.join(root, 'skills/shaka/lib/shaka/version.rb'))
-    # Annotated, as a published release tag is.
-    git_output('-C', repository, '-c', 'user.name=Shaka Windows CI', '-c', 'user.email=ci@example.invalid', 'tag', '-a',
-               "v#{version}", '-m', "Fixture release #{version}", branch)
+    repository, version = release_fixture(home, branch)
     output, success = run_installer(home, '--agent', 'codex', '--repository', repository, '--release', version)
     detached = success && git_output('-C', File.join(home, '.local/share/shaka/source'), 'branch',
                                      '--show-current').empty?
     puts "  release #{version} checkout is detached: #{detached}"
     [output, detached, saved_source(home)]
+  end
+
+  # The release tag vVERSION exists only in a bare copy inside the fresh home, made without this
+  # checkout's tags and deleted with the home, so nothing is tagged in this checkout or pushed
+  # anywhere, and a published tag of the same version cannot collide with it. The tag is annotated,
+  # as a published one is, and the default branch moves off it, so installing the branch fails identity.
+  def release_fixture(home, branch)
+    repository = File.join(home, 'release.git')
+    git_output('clone', '--quiet', '--bare', '--single-branch', '--no-tags', '--branch', branch, root, repository)
+    version = Shaka::Install::Version.read(File.join(root, 'skills/shaka/lib/shaka/version.rb'))
+    git_output('-C', repository, '-c', 'user.name=Shaka Windows CI', '-c', 'user.email=ci@example.invalid', 'tag', '-a',
+               "v#{version}", '-m', "Fixture release #{version}", branch)
+    git_output('-C', repository, 'update-ref', "refs/heads/#{branch}", "#{branch}~1")
+    [repository, version]
   end
 
   # The record's source identity says whether the install counted as the exact revision.
@@ -134,7 +151,7 @@ module WindowsProductInstall
 
   # Bounded, so a hung install fails the record instead of holding the job.
   def run_installer(home, *arguments, installer: File.join(root, 'bin/install'))
-    environment = home_git(home).merge(native_path)
+    environment = home_environment(home)
     output, error, success = capture([environment, RbConfig.ruby, installer, *arguments], 600)
     ["#{output}#{error}", success]
   end
