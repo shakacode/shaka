@@ -196,10 +196,10 @@ CodeRabbit review.
 ## Run the same study on your repository
 
 ```text
-$shaka Replay our hosted review prompt before and after its last change on commits
+/shaka Replay our hosted review prompt before and after its last change on commits
 where another reviewer later found a bug. Use one model, freeze each PR as it stood,
 post nothing, and score without showing which prompt wrote each review. Show me the
 estimated cost before any paid run.
 ```
 
-In Claude Code, start the prompt with `/shaka` instead of `$shaka`.
+In Codex, use `$shaka` instead.

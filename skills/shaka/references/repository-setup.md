@@ -237,7 +237,7 @@ At handoff, offer this copyable prompt for a separate chat. Substitute the actua
 setup PR URL and use the host's Shaka invocation:
 
 ```text
-$shaka <task or issue link>
+/shaka <task or issue link>
 Use settings from <setup PR URL>. Keep merge preference Ask.
 ```
 

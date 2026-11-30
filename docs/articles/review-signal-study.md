@@ -249,9 +249,9 @@ rerun. The comment snapshot is not published, and a fresh download may differ. T
 run the study on your own repository, ask your agent:
 
 ```text
-$shaka Check whether this repository's fixed local review findings were real. Sample
+/shaka Check whether this repository's fixed local review findings were real. Sample
 about 30 fixed defects from the published review comments and test each one against
 its reviewed commit and fix.
 ```
 
-In Claude Code, start the prompt with `/shaka` instead of `$shaka`.
+In Codex, use `$shaka` instead.

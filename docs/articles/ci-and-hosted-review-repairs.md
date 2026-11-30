@@ -364,9 +364,9 @@ Shaka has no built-in command for this count. Ask your agent for it as an ordina
 task:
 
 ```text
-$shaka Count CI failures and hosted review findings that needed a push over the
+/shaka Count CI failures and hosted review findings that needed a push over the
 last 30 days. Read the logs and replies to separate real bugs from nits and flaky
 failures.
 ```
 
-In Claude Code, start the prompt with `/shaka` instead of `$shaka`.
+In Codex, use `$shaka` instead.

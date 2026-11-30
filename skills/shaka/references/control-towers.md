@@ -28,7 +28,7 @@ $rct
 
 This setup entry point requires the Codex app's native project and task tools.
 Claude Code desktop establishes its towers with its own skills, described below.
-Cursor, OpenCode, and terminal-only installs receive `$shaka` and use the
+Cursor, OpenCode, and terminal-only installs use the Shaka skill and the
 [role prompts](#role-prompts).
 
 The installed RCT skill verifies the task's project, current Git root, remotes,
@@ -182,11 +182,10 @@ recommendation does not mutate tracker state, create workers, start
 implementation, or change merge authority because it found work. Reconcile
 existing owners, explicit pauses, and active PRs before admitting new work.
 When that assignment or request arrives, refresh live ownership again where the
-host exposes it before starting `$shaka`.
+host exposes it before starting Shaka.
 If another owner now holds the candidate and the user has not explicitly transferred
 ownership to this task, report it and wait for the user's decision instead of starting
-a second writer. Each selected delivery continues through the installed `$shaka`
-skill with one accountable owner. Before starting it, follow
+a second writer. Each selected delivery continues through the installed Shaka skill with one accountable owner. Before starting it, follow
 [keep one owner per branch](#keep-one-owner-per-branch), in Claude Code also
 [start a delivery in Claude Code](#start-a-delivery-in-claude-code), and in Antigravity
 also [start a delivery in Antigravity](#start-a-delivery-in-antigravity).
@@ -351,7 +350,7 @@ Give an existing portfolio task this role and a bounded outcome:
 Act as the Master Control Tower for the repositories and outcome I name.
 Keep priorities, cross-repository dependencies, and decisions clear. Reuse
 existing repository towers and delivery owners. Route each implementation or
-PR repair through the installed $shaka skill in the verified target checkout.
+PR repair through the installed Shaka skill in the verified target checkout.
 Keep one delivery owner per task. Follow verified PR outcomes; do not become
 a second writer or merge executor for an owned PR. Preserve existing authority,
 pauses, work limits, and private context. Report material results and the next
@@ -367,9 +366,9 @@ existing task ownership. Refresh live issues, PRs, tracker relationships, and an
 native ownership the host exposes before each recommendation, and wait for the user
 in this task to assign it or explicitly request a start. Tracker assignee fields
 grant no start authority. When that assignment or request arrives, refresh live ownership again
-before starting `$shaka`.
+before starting Shaka.
 Finish useful existing work before admitting more.
-For each delivery, use the installed $shaka skill. Either own that bounded task
+For each delivery, use the installed Shaka skill. Either own that bounded task
 here or continue through its existing owner; do not split closeout responsibility.
 Preserve the repository's commands, review requirements, and merge authority.
 Use isolated worktrees for independent writers and never duplicate a target.
@@ -378,10 +377,11 @@ Preserve explicit pauses and limits. Create no background work except the read-o
 attention scan the user explicitly requests under this guide.
 ```
 
-Then supply an actual assignment, replacing the brackets with verified facts:
+Then supply an actual assignment. Replace the brackets with verified facts and use
+`$shaka` in Codex.
 
 ```text
-$shaka Complete [issue/PR URL or task description] in [owner/repository].
+/shaka Complete [issue/PR URL or task description] in [owner/repository].
 Checkout: [verified local path]. Success means [observable result].
 Existing owner: [task reference, or confirmed unowned].
 Merge authority: [existing decision and scope, or ask if unset].

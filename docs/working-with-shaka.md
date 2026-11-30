@@ -389,7 +389,7 @@ timing records and local logging controls.
 ## Find what slows delivery across many PRs
 
 ```text
-$shaka retrospective of PR timings since 2026-11-01: rank what to speed up
+/shaka retrospective of PR timings since 2026-11-01: rank what to speed up
 ```
 
 The agent adds up the timings that merged PRs carry in their descriptions. It ranks
@@ -402,7 +402,7 @@ left out, because their authors can edit those numbers.
 Give Shaka the repository and the PR numbers or range you want to review.
 
 ```text
-$shaka retrospective of review findings on shakacode/shaka PRs #556, #595, and #666
+/shaka retrospective of review findings on shakacode/shaka PRs #556, #595, and #666
 ```
 
 The agent groups published review findings by cause, links the evidence, and

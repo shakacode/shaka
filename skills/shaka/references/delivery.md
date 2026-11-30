@@ -115,7 +115,7 @@ state “waiting for GitHub merge” and the expected SHA. A failed merge also r
 | Stopped because | `running`, `awaiting merge approval`, `awaiting answer`, `paused`, or `interrupted` |
 | Merge authority | Previously established `ask` or `auto`, or `UNKNOWN`; this field grants no authority |
 | State | In progress, named check/review wait, blocker, decision, GitHub merge of a named head, or handoff to a named successor |
-| Next action | One step that continues the task; while `awaiting-resume`, the prompt that resumes it, such as `$shaka PR_URL` |
+| Next action | One step that continues the task; while `awaiting-resume`, the prompt that resumes it, using its host’s Shaka invocation and PR URL |
 
 The renderer and `handoff` check that Owner is `UNKNOWN` or contains three nonempty
 components separated by `·`. `description` also reads the calling session before it
@@ -224,7 +224,7 @@ Run `start OWNER/REPO ISSUE --content-file PATH --root DIR --ref TRUSTED_SHA` wi
 `identity`, a one-line `summary` of the outcome this task will deliver, and a `wip`
 object holding every field above as work begins: Revision is the new local branch at
 its base SHA, Unfinished work `branch not pushed yet`, Stopped because `running`, State
-the current step, and Next action the resume prompt, such as `$shaka ISSUE_URL`. Until
+the current step, and Next action the resume prompt, with the host’s Shaka invocation and issue URL. Until
 the first push, the branch exists only on the machine Owner names. The helper renders the
 fields as WIP Details, applies `wip.include_checkout_path`, refuses a PR number, and
 keys the comment by owner tag, so a rerun replaces it and a new owner posts its own.
