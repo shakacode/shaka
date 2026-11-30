@@ -1,14 +1,18 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'open3'
 require 'securerandom'
 require 'tmpdir'
+require_relative '../../skills/shaka/lib/shaka/install/version'
 
-# The Windows install scenarios: each installs this checkout's head into a fresh home and requires
-# the saved identity to be that exact revision.
+# The Windows install scenarios: each installs this checkout's head into a fresh home whose own Git
+# settings convert line endings, and requires the stored bytes and the saved identity of that exact revision.
 module WindowsProductInstall
   INSTALLS = { 'bin/install installs and verifies the helper' => :install_and_verify,
-               'documented Windows install of a cloned checkout' => :documented_install }.freeze
+               'documented Windows install of a cloned checkout' => :documented_install,
+               'bin/install pins a release from a local tag' => :release_install }.freeze
+  HELPER = 'skills/shaka/scripts/shaka'
 
   private
 
@@ -19,10 +23,56 @@ module WindowsProductInstall
     branch = "shaka-windows-candidate-#{SecureRandom.hex(6)}"
     git_output('branch', branch, 'HEAD')
     created = branch
-    check_install(head, *Dir.mktmpdir('shaka-windows-install') { |home| yield home, branch })
+    result = Dir.mktmpdir('shaka-windows-install') { |home| install_home(home, branch) { yield home, branch } }
+    check_install(head, *result)
   ensure
     delete_branch(created) if created
   end
+
+  # The home's global config asks Git to convert line endings, as a user's own setting can. Before the
+  # scenario runs, Git must report reading true from that file, and a plain clone under the home must
+  # give the launcher a carriage return, so a launcher that keeps LF afterwards shows the override worked.
+  def install_home(home, branch)
+    File.write(File.join(home, '.gitconfig'), "[core]\n\tautocrlf = true\n")
+    check_inherited(home, branch)
+    output, success, source = yield
+    stored = !carriage_return?(File.join(home, '.local/share/shaka/source'))
+    puts "  installed #{HELPER} keeps stored line endings: #{stored}"
+    [output, success && stored, source]
+  end
+
+  # Run from the home, outside every repository, with the installer's own environment, so no
+  # checkout's local config can supply or override the setting.
+  def check_inherited(home, branch)
+    environment = home_environment(home)
+    origin, status = Open3.capture2(environment, *%w[git config --show-origin -z core.autocrlf], chdir: home)
+    puts "  inherited core.autocrlf: #{origin.split("\0").join(' ')}"
+    raise 'Git did not read core.autocrlf=true from the fresh home' unless status.success? && from_home?(origin, home)
+
+    cloned = system(environment, 'git', 'clone', '--quiet', '--branch', branch, root, 'control', chdir: home)
+    raise 'a plain clone under this home kept LF' unless cloned && launcher(File.join(home, 'control'))&.include?("\r")
+
+    puts "  plain clone converts #{HELPER}: true"
+  end
+
+  # Git's NUL-separated output leaves the path unquoted. Compares files rather than spellings, since
+  # Git may print a short or differently cased path.
+  def from_home?(origin, home)
+    path, value = origin.dup.force_encoding(Encoding::UTF_8).match(/\Afile:([^\0]+)\0([^\0]*)\0\z/)&.captures
+    value == 'true' && File.identical?(path.to_s, File.join(home, '.gitconfig'))
+  end
+
+  def launcher(checkout)
+    path = File.join(checkout, HELPER)
+    File.binread(path) if File.file?(path)
+  end
+
+  # A missing launcher counts as converted, so a failed install cannot pass the byte check.
+  def carriage_return?(checkout) = launcher(checkout)&.include?("\r") != false
+
+  # The fresh home's Git settings, with none of the runner's GIT_* variables pointing elsewhere,
+  # and the PATH a PowerShell user's installer gets.
+  def home_environment(home) = git_environment.merge(native_path).merge('HOME' => home, 'USERPROFILE' => home)
 
   # Cleanup reports a failed delete instead of hiding the install's own error.
   def delete_branch(branch)
@@ -55,18 +105,44 @@ module WindowsProductInstall
 
   # The manual installation guide's Windows recipe: clone with stored line endings, then install that
   # checkout itself.
-  # The clone runs under the fresh home, so Git for Windows' own default, not the runner's global
+  # The clone runs under the fresh home, so that home's core.autocrlf=true, not the runner's global
   # core.autocrlf=false, decides line endings unless the documented options do; the clone's own
   # installer then runs.
   def documented_install(home, branch)
     directory = File.join(home, '.local/share/shaka/source')
-    cloned = system(git_environment.merge('HOME' => home, 'USERPROFILE' => home), 'git', 'clone', '--quiet',
+    cloned = system(home_environment(home), 'git', 'clone', '--quiet',
                     '--config', 'core.autocrlf=false', '--config', 'core.eol=lf', '--branch', branch, root, directory)
     raise 'git clone failed' unless cloned
 
     output, success = run_installer(home, '--directory', directory, '--repository', root, '--branch', branch,
                                     '--agent', 'codex', installer: File.join(directory, 'bin/install'))
     [output, success, saved_source(home)]
+  end
+
+  def release_install(home, branch)
+    repository, version = release_fixture(home, branch)
+    output, success = run_installer(home, '--agent', 'codex', '--repository', repository, '--release', version)
+    detached = success && git_output('-C', File.join(home, '.local/share/shaka/source'), 'branch',
+                                     '--show-current').empty?
+    puts "  release #{version} checkout is detached: #{detached}"
+    [output, detached, saved_source(home)]
+  end
+
+  # The release tag vVERSION exists only in a bare copy inside the fresh home, made without this
+  # checkout's tags and deleted with the home, so nothing is tagged in this checkout or pushed
+  # anywhere, and a published tag of the same version cannot collide with it. The tag is annotated,
+  # as a published one is. The default branch then moves to a new commit after it, which needs no
+  # earlier history, so installing the branch instead of the tag fails identity.
+  def release_fixture(home, branch)
+    repository = File.join(home, 'release.git')
+    git_output('clone', '--quiet', '--bare', '--single-branch', '--no-tags', '--branch', branch, root, repository)
+    version = Shaka::Install::Version.read(File.join(root, 'skills/shaka/lib/shaka/version.rb'))
+    fixture = ['-C', repository, '-c', 'user.name=Shaka Windows CI', '-c', 'user.email=ci@example.invalid',
+               '-c', 'tag.gpgSign=false', '-c', 'commit.gpgSign=false']
+    git_output(*fixture, 'tag', '-a', "v#{version}", '-m', "Fixture release #{version}", branch)
+    later = git_output(*fixture, 'commit-tree', "#{branch}^{tree}", '-p', branch, '-m', 'Later fixture commit')
+    git_output('-C', repository, 'update-ref', "refs/heads/#{branch}", later)
+    [repository, version]
   end
 
   # The record's source identity says whether the install counted as the exact revision.
@@ -77,7 +153,7 @@ module WindowsProductInstall
 
   # Bounded, so a hung install fails the record instead of holding the job.
   def run_installer(home, *arguments, installer: File.join(root, 'bin/install'))
-    environment = native_path.merge('HOME' => home, 'USERPROFILE' => home)
+    environment = home_environment(home)
     output, error, success = capture([environment, RbConfig.ruby, installer, *arguments], 600)
     ["#{output}#{error}", success]
   end
