@@ -1,14 +1,17 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'open3'
 require 'securerandom'
 require 'tmpdir'
 
-# The Windows install scenarios: each installs this checkout's head into a fresh home and requires
-# the saved identity to be that exact revision.
+# The Windows install scenarios: each installs this checkout's head into a fresh home whose own Git
+# settings convert line endings, and requires the stored bytes and the saved identity of that exact revision.
 module WindowsProductInstall
   INSTALLS = { 'bin/install installs and verifies the helper' => :install_and_verify,
-               'documented Windows install of a cloned checkout' => :documented_install }.freeze
+               'documented Windows install of a cloned checkout' => :documented_install,
+               'bin/install pins a release from a local tag' => :release_install }.freeze
+  HELPER = 'skills/shaka/scripts/shaka'
 
   private
 
@@ -19,9 +22,23 @@ module WindowsProductInstall
     branch = "shaka-windows-candidate-#{SecureRandom.hex(6)}"
     git_output('branch', branch, 'HEAD')
     created = branch
-    check_install(head, *Dir.mktmpdir('shaka-windows-install') { |home| yield home, branch })
+    check_install(head, *Dir.mktmpdir('shaka-windows-install') { |home| install_home(home) { yield home, branch } })
   ensure
     delete_branch(created) if created
+  end
+
+  # The home's global config asks Git to convert line endings, as a user's own setting can, and the
+  # log shows where Git read it. A launcher with a carriage return fails the scenario.
+  def install_home(home)
+    File.write(File.join(home, '.gitconfig'), "[core]\n\tautocrlf = true\n")
+    origin, = Open3.capture2(git_environment.merge('HOME' => home, 'USERPROFILE' => home),
+                             'git', 'config', '--show-origin', 'core.autocrlf')
+    puts "  inherited core.autocrlf: #{origin.strip}"
+    output, success, source = yield
+    launcher = File.join(home, '.local/share/shaka/source', HELPER)
+    stored = File.file?(launcher) && !File.binread(launcher).include?("\r")
+    puts "  #{HELPER} keeps stored line endings: #{stored}"
+    [output, success && stored, source]
   end
 
   # Cleanup reports a failed delete instead of hiding the install's own error.
@@ -55,7 +72,7 @@ module WindowsProductInstall
 
   # The manual installation guide's Windows recipe: clone with stored line endings, then install that
   # checkout itself.
-  # The clone runs under the fresh home, so Git for Windows' own default, not the runner's global
+  # The clone runs under the fresh home, so that home's core.autocrlf=true, not the runner's global
   # core.autocrlf=false, decides line endings unless the documented options do; the clone's own
   # installer then runs.
   def documented_install(home, branch)
@@ -67,6 +84,20 @@ module WindowsProductInstall
     output, success = run_installer(home, '--directory', directory, '--repository', root, '--branch', branch,
                                     '--agent', 'codex', installer: File.join(directory, 'bin/install'))
     [output, success, saved_source(home)]
+  end
+
+  # A release install clones the tag vVERSION. The tag exists only in a bare copy inside the fresh
+  # home, which is deleted with it, so nothing is tagged in this checkout or pushed anywhere.
+  def release_install(home, branch)
+    repository = File.join(home, 'release.git')
+    git_output('clone', '--quiet', '--bare', '--branch', branch, root, repository)
+    version = File.read(File.join(root, 'skills/shaka/lib/shaka/version.rb'))[/VERSION = '([^']+)'/, 1]
+    git_output('-C', repository, 'tag', "v#{version}", branch)
+    output, success = run_installer(home, '--agent', 'codex', '--repository', repository, '--release', version)
+    detached = success && git_output('-C', File.join(home, '.local/share/shaka/source'), 'branch',
+                                     '--show-current').empty?
+    puts "  release #{version} checkout is detached: #{detached}"
+    [output, detached, saved_source(home)]
   end
 
   # The record's source identity says whether the install counted as the exact revision.
