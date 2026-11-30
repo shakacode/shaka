@@ -16,12 +16,12 @@ class WindowsWorkflowTest < Minitest::Test
     @steps = @job.fetch('steps')
   end
 
-  def test_runs_on_windows_server_2022_and_fails_when_a_step_fails
+  def test_runs_on_the_free_windows_runner_and_fails_when_a_step_fails
     on = @workflow['on'] || @workflow[true]
 
     assert_includes on.keys, 'pull_request'
     assert_equal ['main'], on.dig('push', 'branches')
-    assert_equal 'windows-2022', @job.fetch('runs-on')
+    assert_equal 'windows-latest', @job.fetch('runs-on')
     refute @job.key?('continue-on-error')
     assert_equal 'read', @workflow.dig('permissions', 'contents')
     refute @workflow.key?('services')

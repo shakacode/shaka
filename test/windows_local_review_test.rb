@@ -141,13 +141,24 @@ module WindowsReviewCheckout
   def setup
     @windows = Shaka::LocalReviewProcess.windows
     Shaka::LocalReviewProcess.windows = true
+    use_native_test_path if Shaka::ExecutableFile.windows?
   end
 
   def teardown
+    ENV['PATH'] = @original_path if @original_path
     Shaka::LocalReviewProcess.windows = @windows
   end
 
   private
+
+  # Use the tools these checkout fixtures need. Scanning the hosted runner's
+  # unrelated tool directories has intermittently crashed Windows Ruby.
+  def use_native_test_path
+    @original_path = ENV.fetch('PATH')
+    system_root = ENV.fetch('SystemRoot')
+    directories = [File.dirname(TEST_GIT), File.dirname(RbConfig.ruby), File.join(system_root, 'System32'), system_root]
+    ENV['PATH'] = directories.uniq.join(File::PATH_SEPARATOR)
+  end
 
   def with_review_checkout
     Dir.mktmpdir('candidate checkout ') do |directory|

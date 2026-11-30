@@ -1,6 +1,6 @@
 name: Windows
 
-# Free Windows Server 2022 runner. Pull requests and pushes run the quick steps, and a
+# Free windows-latest runner. Pull requests and pushes run the quick steps, and a
 # failing quick step fails this check. Once Ruby is set up, each later step runs even
 # when an earlier one failed, so one Windows bug does not hide the others. The full test
 # suite takes about 20 minutes and does not pass on Windows yet, so it runs nightly
@@ -25,9 +25,7 @@ permissions:
 
 jobs:
   windows:
-    # The local review tests can crash on the Windows Server 2025 image.
-    # Restore windows-latest after those tests pass repeatedly on that image.
-    runs-on: windows-2022
+    runs-on: windows-latest
     timeout-minutes: 45
     env:
       SHAKA_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before }}
