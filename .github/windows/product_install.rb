@@ -4,6 +4,7 @@ require 'json'
 require 'open3'
 require 'securerandom'
 require 'tmpdir'
+require_relative '../../skills/shaka/lib/shaka/install/version'
 
 # The Windows install scenarios: each installs this checkout's head into a fresh home whose own Git
 # settings convert line endings, and requires the stored bytes and the saved identity of that exact revision.
@@ -22,24 +23,46 @@ module WindowsProductInstall
     branch = "shaka-windows-candidate-#{SecureRandom.hex(6)}"
     git_output('branch', branch, 'HEAD')
     created = branch
-    check_install(head, *Dir.mktmpdir('shaka-windows-install') { |home| install_home(home) { yield home, branch } })
+    result = Dir.mktmpdir('shaka-windows-install') { |home| install_home(home, branch) { yield home, branch } }
+    check_install(head, *result)
   ensure
     delete_branch(created) if created
   end
 
-  # The home's global config asks Git to convert line endings, as a user's own setting can, and the
-  # log shows where Git read it. A launcher with a carriage return fails the scenario.
-  def install_home(home)
+  # The home's global config asks Git to convert line endings, as a user's own setting can. Before the
+  # scenario runs, Git must report reading true from that file, and a plain clone under the home must
+  # give the launcher a carriage return, so a launcher that keeps LF afterwards shows the override worked.
+  def install_home(home, branch)
     File.write(File.join(home, '.gitconfig'), "[core]\n\tautocrlf = true\n")
-    origin, = Open3.capture2(git_environment.merge('HOME' => home, 'USERPROFILE' => home),
-                             'git', 'config', '--show-origin', 'core.autocrlf')
-    puts "  inherited core.autocrlf: #{origin.strip}"
+    check_inherited(home, branch)
     output, success, source = yield
-    launcher = File.join(home, '.local/share/shaka/source', HELPER)
-    stored = File.file?(launcher) && !File.binread(launcher).include?("\r")
-    puts "  #{HELPER} keeps stored line endings: #{stored}"
+    stored = !carriage_return?(File.join(home, '.local/share/shaka/source'))
+    puts "  installed #{HELPER} keeps stored line endings: #{stored}"
     [output, success && stored, source]
   end
+
+  def check_inherited(home, branch)
+    origin, status = Open3.capture2(home_git(home), 'git', 'config', '--show-origin', 'core.autocrlf')
+    puts "  inherited core.autocrlf: #{origin.strip}"
+    raise 'Git did not read core.autocrlf=true from the fresh home' unless
+      status.success? && origin.match?(/\.gitconfig"?\s+true\s*\z/)
+
+    control = File.join(home, 'control')
+    cloned = system(home_git(home), 'git', 'clone', '--quiet', '--branch', branch, root, control)
+    raise 'control clone failed' unless cloned
+    raise 'a plain clone kept LF, so this home cannot show a conversion' unless carriage_return?(control)
+
+    puts "  plain clone converts #{HELPER}: true"
+  end
+
+  # A missing launcher counts as converted, so a failed install cannot pass the byte check.
+  def carriage_return?(checkout)
+    launcher = File.join(checkout, HELPER)
+    !File.file?(launcher) || File.binread(launcher).include?("\r")
+  end
+
+  # The fresh home's Git settings, with none of the runner's GIT_* variables pointing elsewhere.
+  def home_git(home) = git_environment.merge('HOME' => home, 'USERPROFILE' => home)
 
   # Cleanup reports a failed delete instead of hiding the install's own error.
   def delete_branch(branch)
@@ -77,7 +100,7 @@ module WindowsProductInstall
   # installer then runs.
   def documented_install(home, branch)
     directory = File.join(home, '.local/share/shaka/source')
-    cloned = system(git_environment.merge('HOME' => home, 'USERPROFILE' => home), 'git', 'clone', '--quiet',
+    cloned = system(home_git(home), 'git', 'clone', '--quiet',
                     '--config', 'core.autocrlf=false', '--config', 'core.eol=lf', '--branch', branch, root, directory)
     raise 'git clone failed' unless cloned
 
@@ -87,12 +110,15 @@ module WindowsProductInstall
   end
 
   # A release install clones the tag vVERSION. The tag exists only in a bare copy inside the fresh
-  # home, which is deleted with it, so nothing is tagged in this checkout or pushed anywhere.
+  # home, made without this checkout's tags and deleted with the home, so nothing is tagged in this
+  # checkout or pushed anywhere, and a published tag of the same version cannot collide with it.
   def release_install(home, branch)
     repository = File.join(home, 'release.git')
-    git_output('clone', '--quiet', '--bare', '--branch', branch, root, repository)
-    version = File.read(File.join(root, 'skills/shaka/lib/shaka/version.rb'))[/VERSION = '([^']+)'/, 1]
-    git_output('-C', repository, 'tag', "v#{version}", branch)
+    git_output('clone', '--quiet', '--bare', '--single-branch', '--no-tags', '--branch', branch, root, repository)
+    version = Shaka::Install::Version.read(File.join(root, 'skills/shaka/lib/shaka/version.rb'))
+    # Annotated, as a published release tag is.
+    git_output('-C', repository, '-c', 'user.name=Shaka Windows CI', '-c', 'user.email=ci@example.invalid', 'tag', '-a',
+               "v#{version}", '-m', "Fixture release #{version}", branch)
     output, success = run_installer(home, '--agent', 'codex', '--repository', repository, '--release', version)
     detached = success && git_output('-C', File.join(home, '.local/share/shaka/source'), 'branch',
                                      '--show-current').empty?
@@ -108,7 +134,7 @@ module WindowsProductInstall
 
   # Bounded, so a hung install fails the record instead of holding the job.
   def run_installer(home, *arguments, installer: File.join(root, 'bin/install'))
-    environment = native_path.merge('HOME' => home, 'USERPROFILE' => home)
+    environment = home_git(home).merge(native_path)
     output, error, success = capture([environment, RbConfig.ruby, installer, *arguments], 600)
     ["#{output}#{error}", success]
   end
