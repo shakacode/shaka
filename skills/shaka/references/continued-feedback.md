@@ -42,8 +42,7 @@ after archiving. In the PR, WIP Details, and final handoff:
 - Say **Automatic feedback intake unavailable**.
 - Name the person responsible for checking later feedback.
 - Preserve the exact PR URL/head and the expiry or registration failure time.
-- Give the exact prompt to resume the chat, such as
-  `$shaka https://github.com/OWNER/REPO/pull/N`.
+- Give the exact prompt to resume the chat, using the host's Shaka invocation and the PR URL.
 
 This fallback needs no worker or scheduled automation. With no actionable feedback
 left, archive after the PR merges or closes, or after a confirmed task transfer.

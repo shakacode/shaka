@@ -91,7 +91,7 @@ lists the fixtures, commands, deviations and the run record with every verdict. 
 the pilot in this repository, ask your agent:
 
 ```text
-$shaka Rerun the review-scope Stage 1 pilot from eval/reports/review-scope-stage1-pilot.md with fresh fixtures
+/shaka Rerun the review-scope Stage 1 pilot from eval/reports/review-scope-stage1-pilot.md with fresh fixtures
 ```
 
-In Claude Code, start the prompt with `/shaka` instead of `$shaka`.
+In Codex, use `$shaka` instead.

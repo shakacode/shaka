@@ -151,9 +151,9 @@ blind key and the scores.
 To test a different checkpoint prompt change the same way, ask your agent:
 
 ```text
-$shaka Compare the checkpoint prompt before and after PR NUMBER on three merged
+/shaka Compare the checkpoint prompt before and after PR NUMBER on three merged
 PRs: a shared-helper fix, an irreversible change, and a docs edit. Score the
 reports blind and write up the result.
 ```
 
-In Claude Code, start the prompt with `/shaka` instead of `$shaka`.
+In Codex, use `$shaka` instead.
