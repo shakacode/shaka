@@ -45,8 +45,8 @@ module WindowsProductInstall
   # checkout's local config can supply or override the setting.
   def check_inherited(home, branch)
     environment = home_environment(home)
-    origin, status = Open3.capture2(environment, 'git', 'config', '--show-origin', 'core.autocrlf', chdir: home)
-    puts "  inherited core.autocrlf: #{origin.strip}"
+    origin, status = Open3.capture2(environment, *%w[git config --show-origin -z core.autocrlf], chdir: home)
+    puts "  inherited core.autocrlf: #{origin.split("\0").join(' ')}"
     raise 'Git did not read core.autocrlf=true from the fresh home' unless status.success? && from_home?(origin, home)
 
     control = File.join(home, 'control')
@@ -57,9 +57,10 @@ module WindowsProductInstall
     puts "  plain clone converts #{HELPER}: true"
   end
 
-  # Compares files rather than spellings, since Git may print a short or differently cased path.
+  # Git's NUL-separated output leaves the path unquoted. Compares files rather than spellings, since
+  # Git may print a short or differently cased path.
   def from_home?(origin, home)
-    path, value = origin.strip.match(/\Afile:"?(.*?)"?\t(\S+)\z/)&.captures
+    path, value = origin.dup.force_encoding(Encoding::UTF_8).match(/\Afile:([^\0]+)\0([^\0]*)\0\z/)&.captures
     value == 'true' && File.identical?(path.to_s, File.join(home, '.gitconfig'))
   end
 
