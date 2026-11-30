@@ -19,10 +19,10 @@ module Shaka
                  '--with-claude-towers' => %w[mct-claude rct-claude],
                  '--with-antigravity-towers' => %w[mct-antigravity rct-antigravity] }.freeze
 
-      def initialize(source, program: 'bin/install', packaged_release: nil)
+      def initialize(source, program: 'bin/install', packaged_release: nil, installer: File.join(source, 'bin/install'))
         @source = source
         @program = program
-        @options = { agents: [], names: ['shaka'] }
+        @options = { agents: [], names: ['shaka'], installer: }
         @actions = []
         @packaged_release = packaged_release
       end

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'refusal'
+
 module Shaka
   module Install
     # Finds the registered checkout that a take-over moves the host links away from.
@@ -8,9 +10,9 @@ module Shaka
 
       # The checkout whose `shaka` links the host skills directories point at, other than this one. A registered
       # checkout running the installer is a candidate too, so its own hint works for a custom skills directory.
-      def owning_checkout(selected, skills_dir, invoking)
-        directories = skills_dir ? [skills_dir] : host_directories
-        owners = candidates(directories, invoking) - [Checkout.new(selected).root]
+      def owning_checkout
+        directories = @skills_dir ? [@skills_dir] : host_directories
+        owners = candidates(directories, registered_source(@source)) - [Checkout.new(@selected).root]
         return Checkout.new(owners.first).tap(&:verify_directories) if owners.size == 1
         raise ArgumentError, no_owner_message(directories) if owners.empty?
 
@@ -21,8 +23,11 @@ module Shaka
       def host_directories = Official::HOSTS.values.uniq.map { |path| File.join(Dir.home, path) }
 
       def no_owner_message(directories)
-        "No other registered checkout owns the Shaka links in #{directories.join(', ')}; run --take-over " \
-          "with the owner's bin/install, or add --skills-dir DIR for links in a custom skills directory"
+        directory = ['--directory', @options[:directory]] if @options[:directory]
+        install = Refusal.command(@options.fetch(:installer), *directory, *selections(@options))
+        note = 'For a fresh install, use the next command. To move an existing install, run its installer with ' \
+               '--take-over and the new --directory, or pass --skills-dir for the folder that holds its Shaka link'
+        Refusal.message('No other registered checkout owns the Shaka links', directories.join(', '), install, note:)
       end
 
       def candidates(directories, invoking)

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'official_take_over_support'
+require 'shellwords'
 
 # A second checkout takes every host link from the registered one in one step.
 class OfficialTakeOverTest < Minitest::Test
@@ -50,10 +51,17 @@ class OfficialTakeOverTest < Minitest::Test
     assert_links_point_at(@root)
   end
 
-  def test_take_over_without_another_owner_refuses
-    output, status = invoke('--directory', @second, '--take-over')
+  def test_take_over_without_an_owner_prints_a_working_fresh_install_command
+    output, status = invoke('--directory', @second, '--repository', @remote, '--skills-dir', @skills_dir, '--take-over')
     refute_predicate status, :success?
     assert_includes output, 'No other registered checkout owns the Shaka links'
+    refute_path_exists @second
+
+    command = output[/Next: (.+)\s*\z/, 1]
+    refute_nil command, output
+    recovery, result = Open3.capture2e({ 'HOME' => @home }, RbConfig.ruby, *Shellwords.split(command))
+    assert_predicate result, :success?, recovery
+    assert_equal File.join(File.realpath(@second), 'skills/shaka'), File.realpath(@destination)
   end
 
   def test_take_over_rejects_maintenance_and_host_selection

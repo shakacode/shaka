@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'package_test_helpers'
+require 'shellwords'
 
 class PackageReleaseInstallTest < Minitest::Test
   include PackageTestHelpers
@@ -10,12 +11,23 @@ class PackageReleaseInstallTest < Minitest::Test
     prepare_release
     prepare_newer_main
     @skills = File.join(@environment.fetch('HOME'), '.agents/skills')
-    run_command(File.join(@home, 'bin/shaka-install'), '--skills-dir', @skills)
+    run_command(*fresh_install_recovery)
     assert_installed_release
     assert_development_override
   end
 
   private
+
+  def fresh_install_recovery
+    output, status = Bundler.with_unbundled_env do
+      Open3.capture2e(@environment, RbConfig.ruby, File.join(@home, 'bin/shaka-install'),
+                      '--take-over', '--skills-dir', @skills)
+    end
+    refute_predicate status, :success?, output
+    command = output[/Next: (.+)\s*\z/, 1]
+    refute_nil command, output
+    Shellwords.split(command)
+  end
 
   def prepare_release
     @source = File.join(@directory, 'source')
