@@ -32,7 +32,7 @@ module Shaka
 
     # Binding accepts a completed run whatever its exit, so the exit code decides the wording here.
     def line(verdict, review_url = nil, earlier = nil)
-      return [UNKNOWN, *earlier].join(' ') unless verdict
+      return earlier ? "#{LABEL} Local validation result unavailable. #{earlier}" : UNKNOWN unless verdict
       return "#{verdict['kept_line'].gsub(OLD_PASS, '')} #{KEPT}" if verdict.key?('kept_line')
 
       validation, reviews = results(verdict)
