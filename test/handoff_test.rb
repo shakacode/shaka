@@ -289,6 +289,15 @@ class QaHandoffPrecedenceTest < Minitest::Test
     assert(result.fetch('owed').any? { |item| item.include?('awaiting-qa is set on a draft') })
   end
 
+  def test_qa_wait_owes_required_checkpoint_and_walkthrough
+    result = handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'], post_implementation: {},
+                     reviews: [], walkthrough_publish: 'always')
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert(result.fetch('owed').any? { |item| item.include?('Publish a walkthrough') })
+    assert(result.fetch('owed').any? { |item| item.include?('Checkpoint is missing') })
+  end
+
   def test_qa_wait_names_all_pending_approval_labels
     result = handoff(labels: ['awaiting-qa'], required_labels: %w[qa-approved design-approved])
 

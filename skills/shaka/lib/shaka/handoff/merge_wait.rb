@@ -7,9 +7,11 @@ module Shaka
   module HandoffMergeWait
     private
 
+    def readiness_wait? = merge_requested? || qa_requested?
+
     # GitHub cannot merge a draft, so a person sent to merge one finds no button.
     def draft_fact(snapshot)
-      return if snapshot['isDraft'] == false || !(merge_requested? || qa_requested?)
+      return if snapshot['isDraft'] == false || !readiness_wait?
 
       label = merge_requested? ? Attention::LABELS.fetch('merge') : Attention::QA_LABEL
       owe('draft', "#{label} is set on a draft; mark the PR ready for review, or remove the label.")
@@ -18,7 +20,7 @@ module Shaka
     # Agent work with findings open is not a merge wait. No review may be a stated skip, which GitHub
     # cannot show, so that is reported rather than owed; `attention --state merge` asked for the reason.
     def review_fact(snapshot)
-      return unless @review && (merge_requested? || qa_requested?)
+      return unless @review && readiness_wait?
 
       @review.check!(snapshot)
       nil
@@ -32,7 +34,7 @@ module Shaka
     end
 
     def checkpoint_fact(live)
-      return unless @checkpoint && merge_requested?
+      return unless @checkpoint && readiness_wait?
 
       @checkpoint.call(live)
       "checkpoint #{live[0, Handoff::SHORT]}"

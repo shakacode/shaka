@@ -124,12 +124,13 @@ class MergeAutoTest < Minitest::Test
   private
 
   def record_qa_during_review
-    events = []
+    labels = { 'totalCount' => 1, 'nodes' => [{ 'name' => 'qa-required' }] }
+    flagged = snapshot.merge('labels' => labels)
     @client.define_singleton_method(:issue_comments) do
-      events << { 'event' => 'labeled', 'label' => { 'name' => 'qa-required' } }
+      self.snapshots = [flagged]
       comments
     end
-    @client.define_singleton_method(:api_list) { |_path| events.dup }
+    @client.define_singleton_method(:api_list) { |_path| [] }
   end
 
   def passing(name) = { 'name' => name, 'state' => 'SUCCESS', 'bucket' => 'pass' }

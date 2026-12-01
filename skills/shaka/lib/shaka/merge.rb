@@ -67,11 +67,11 @@ module Shaka
       return reconcile_queued_replay(initial, approved_snapshot(initial), head) if initial['isInMergeQueue']
 
       @submission.call(head, queue: initial.fetch('isMergeQueueEnabled')) do
-        current = approved_snapshot(initial)
+        current = @required_label_policy ? @github.snapshot : approved_snapshot(initial)
         @review_evidence.final_check(head)
         # Under Auto no person looked at the findings, so open ones stop it however late they were published.
         MergeWaitReview.new(@github).refuse_open_findings! if @auto
-        submission_snapshot(initial, current, head)
+        submission_snapshot(initial, (@required_label_policy ? approved_snapshot(initial) : current), head)
       end.merge({ 'merge_approval' => @approval }.compact)
     end
 

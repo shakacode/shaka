@@ -166,14 +166,18 @@ def required_task_labels(github, root, ref, hold: nil, snapshot: nil)
   Shaka::MergeRequiredLabels.new(github, labels)
 end
 
-def task_qa_attention?(github, root, ref)
-  if ref
+def description_qa_attention(github, root, ref, git:)
+  return -> { false } unless git && ref
+
+  managed = nil
+  lambda do
+    return managed unless managed.nil?
+
     seam, _source, kind = Shaka::Configuration.resolve_source(root:, ref:, candidate_commands: false)
-    hold = merge_hold(seam, kind)
+    managed = Shaka::TaskQa.manages_attention?(github, hold: merge_hold(seam, kind))
+  rescue Shaka::Error, SystemCallError
+    managed = false
   end
-  Shaka::TaskQa.manages_attention?(github, hold:)
-rescue Shaka::Error
-  false
 end
 
 # Reads effective limits through the opening check's guarded Git; unavailable settings are reported.
@@ -283,8 +287,7 @@ def resolved_description(content, github, options)
   with_human_comments(resolved, options[:comments])
 end
 
-def description_input(content, github, pull, options)
-  qa_wait = -> { task_qa_attention?(github, options[:root] || Dir.pwd, options[:ref]) }
+def description_input(content, github, pull, options, qa_wait:)
   timeline = Shaka::PullTimeline.new(github, qa_wait:).call
   timeline['fork'] = !Shaka::TimelineSteps.same_repository?(pull)
   Shaka::TaskTiming.attach_lifecycle(timeline, pull)
@@ -574,18 +577,19 @@ begin
              description_content = Shaka::DescriptionPreflight.new(supplied).call
              prose, prose_note = description_prose_limits(root, options[:ref])
              notes = prose_note.merge(description_pr_evidence(root, options[:ref]))
-             described = nil
+             described = lookup_note = usage_records = carried = kept = timeline = head = recommendation = nil
              writer = -> { described && Shaka::PublicationText.identity(described['identity']) }
              Shaka::OpeningPublication.with_safe_path(root:) do |candidate_root, gh, neutral|
                raise Shaka::Error, 'GitHub CLI is unavailable; install gh and authenticate.' unless gh
 
-               workflow_version = Shaka::WorkflowVersion.current(git: vetted_git(candidate_root))
+               git = vetted_git(candidate_root)
+               workflow_version = Shaka::WorkflowVersion.current(git:)
 
                github = publication_github(repository, number, gh, neutral)
-               manage_qa = -> { task_qa_attention?(github, candidate_root, options[:ref]) }
-               described = lookup_note = usage_records = carried = kept = timeline = head = recommendation = nil
+               manage_qa = description_qa_attention(github, candidate_root, options[:ref], git:)
                published = github.description(prose:, deferred: true, writer:, supplied: -> { described }) do |pull|
-                 described, lookup_note, timeline = description_input(description_content, github, pull, options)
+                 described, lookup_note, timeline = description_input(description_content, github, pull, options,
+                                                                      qa_wait: manage_qa)
                  rendered, carried, usage_records, kept, timeline = rendered_description(
                    described, github, pull, workflow_version, options.merge(root:, timeline:)
                  )

@@ -125,6 +125,35 @@ class CliDescriptionDecisionsTest < Minitest::Test
     end
   end
 
+  def test_an_empty_decisions_list_removes_the_section_and_the_label
+    prior = "<!-- shaka:begin -->\n<!-- shaka:decisions -->\n<!-- shaka:end -->\n"
+    env = { 'EXISTING_BODY' => prior, 'PR_LABEL' => 'awaiting-answer' }
+    with_repository do |root|
+      commit(root)
+      Dir.mktmpdir { |dir| assert_decisions_cleared(dir, root, env) }
+    end
+  end
+
+  private
+
+  def fake_gh = DESCRIPTION_GH
+end
+
+class CliDescriptionQaDecisionsTest < Minitest::Test
+  include RepositoryConfigTestHelpers
+  include CliOpeningCheckFakes
+  include CliDescriptionDecisionsRun
+
+  COMMAND = SHAKA_COMMAND
+  SUMMARY = 'Published decisions retain the QA hold when policy is unavailable.'
+
+  def test_description_keeps_qa_status_when_git_is_unavailable_to_publication
+    with_repository do |root|
+      commit(root)
+      Dir.mktmpdir { |dir| assert_qa_without_vetted_git(root, dir) }
+    end
+  end
+
   def test_an_unavailable_ref_leaves_the_qa_status_in_place_when_saving_the_body
     with_repository do |root|
       commit(root)
@@ -139,16 +168,20 @@ class CliDescriptionDecisionsTest < Minitest::Test
     end
   end
 
-  def test_an_empty_decisions_list_removes_the_section_and_the_label
-    prior = "<!-- shaka:begin -->\n<!-- shaka:decisions -->\n<!-- shaka:end -->\n"
-    env = { 'EXISTING_BODY' => prior, 'PR_LABEL' => 'awaiting-answer' }
-    with_repository do |root|
-      commit(root)
-      Dir.mktmpdir { |dir| assert_decisions_cleared(dir, root, env) }
-    end
-  end
-
   private
+
+  def assert_qa_without_vetted_git(root, dir)
+    write_executable(root, 'git-fixture', "File.write(File.join(ENV.fetch('HOME'), 'unvetted-git-used'), '')\nexit 1")
+    File.write(File.join(dir, 'git'), "#!#{File.join(root, 'git-fixture')}\n", perm: 0o755)
+    env = { 'PR_LABEL' => 'awaiting-qa', 'PR_QA_HISTORY' => '1', 'PR_TIMELINE_LABEL' => 'qa-required,awaiting-qa' }
+    _output, error, status = run_description(dir, root:, env:)
+
+    assert_predicate status, :success?, error
+    assert_equal 'awaiting-answer', File.read(File.join(dir, 'labeled'))
+    refute_includes File.read(File.join(dir, 'published.md')), 'Waiting on a person: QA'
+    refute_path_exists File.join(dir, 'unvetted-git-used')
+    refute_path_exists File.join(dir, 'released')
+  end
 
   def fake_gh = DESCRIPTION_GH
 end
