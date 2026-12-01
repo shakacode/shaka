@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative 'merge_test'
+require 'shaka/merge_required_labels'
+require 'shaka/task_qa'
 
 # Under Auto every check on the head must pass, not only the required ones, and a confirmed
 # merge carries the auto-merged label.
@@ -37,6 +39,17 @@ class MergeAutoTest < Minitest::Test
     assert_equal 'MERGED', result.fetch('state')
     assert_equal 'applied', result.fetch('auto_merged_label')
     assert_includes @client.api_calls, ['POST', LABELS, { labels: ['auto-merged'] }]
+  end
+
+  def test_qa_activated_during_the_final_findings_read_blocks_merge
+    @merge = Shaka::Merge.new(@client, review: { required: 'none' })
+    @merge.auto = true
+    record_qa_during_review
+    @merge.required_label_policy = lambda do |pull|
+      Shaka::MergeRequiredLabels.new(@client, ['qa-approved']) if Shaka::TaskQa.required?(@client, snapshot: pull)
+    end
+
+    assert_blocked(/Waiting for required labels.*qa-approved/)
   end
 
   def test_refuses_a_failing_or_pending_check_that_is_not_required
@@ -109,6 +122,15 @@ class MergeAutoTest < Minitest::Test
   end
 
   private
+
+  def record_qa_during_review
+    events = []
+    @client.define_singleton_method(:issue_comments) do
+      events << { 'event' => 'labeled', 'label' => { 'name' => 'qa-required' } }
+      comments
+    end
+    @client.define_singleton_method(:api_list) { |_path| events.dup }
+  end
 
   def passing(name) = { 'name' => name, 'state' => 'SUCCESS', 'bucket' => 'pass' }
 

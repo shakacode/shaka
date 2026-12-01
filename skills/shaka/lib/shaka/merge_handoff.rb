@@ -10,12 +10,12 @@ module Shaka
   # Where GitHub refuses GraphQL, it reads over REST and names the fields REST cannot read; GitHub still
   # enforces review approval and the merge queue when the maintainer clicks merge.
   class MergeHandoff
-    def initialize(github, seam_required_checks:, review:, required_labels: nil, hold: nil)
+    def initialize(github, seam_required_checks:, review:, required_label_policy:, hold: nil)
       @github = github
       @status = Status.new(github, seam_required_checks:, rest_fallback: true)
       @review = MergeWaitReview.new(github, **review)
-      @required_labels = required_labels
-      @hold = hold || MergeHold.new if required_labels
+      @required_label_policy = required_label_policy
+      @selected_hold = hold || MergeHold.new
     end
 
     def call(qa_only: false, head: nil)
@@ -60,6 +60,9 @@ module Shaka
 
       review = @review.check!(reviewed)
       snapshot = passing_snapshot(reviewed)
+      @required_labels = @required_label_policy.call(snapshot)
+      @hold = @selected_hold if @required_labels
+      @hold&.verify!(snapshot)
       [snapshot, { 'review' => review }.merge(snapshot.slice('readOver', 'unknownFields'))]
     end
 

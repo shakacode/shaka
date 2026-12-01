@@ -92,6 +92,17 @@ class CliQaTransitionsTest < Minitest::Test
     end
   end
 
+  def test_ask_handoff_waits_for_qa_when_the_visible_trigger_is_missing_from_history
+    with_gate do |root, ref, _mutation|
+      written = File.join(root, 'attention-label')
+      env = qa_env(labels: 'qa-required', required: false)
+
+      result = assert_attention(root, ref, written, 'awaiting-qa', env)
+
+      assert_equal ['qa-approved'], result.fetch('requiredLabelsPending')
+    end
+  end
+
   def test_qa_handoff_works_without_choosing_ask
     with_gate do |root, ref, _mutation|
       written = File.join(root, 'attention-label')
@@ -436,15 +447,41 @@ class CliQaActivationAtSubmitTest < Minitest::Test
     end
   GH
 
+  QUEUE_DEFAULTS = <<~GH
+    if request.fetch('query').include?('squashMergeCommitMessage')
+      File.write(ENV.fetch('QA_REAPPLIED'), ENV.fetch('QA_LATE_EVENT'))
+      queue = { 'mergeQueue' => { 'configuration' => { 'mergeMethod' => 'SQUASH' } } }
+      defaults = { 'squashMergeCommitTitle' => 'PR_TITLE', 'squashMergeCommitMessage' => 'BLANK',
+                   'pullRequest' => queue }
+      puts JSON.generate('data' => { 'repository' => defaults })
+      exit 0
+    end
+    if request.fetch('query').match?(/mergePullRequest|enqueuePullRequest/)
+  GH
+
   def test_a_requirement_recorded_while_other_merge_gates_run_still_blocks
     with_gate(prefix: DURING_CHECKS) do |root, ref, mutation|
-      env = late_requirement(root)
-      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
-
-      refute_predicate status, :success?
-      assert_includes error, 'qa-approved'
-      refute_path_exists mutation
+      assert_late_requirement_blocks(root, ref, mutation)
     end
+  end
+
+  def test_a_requirement_recorded_while_reading_queue_defaults_blocks_enqueue
+    with_gate do |root, ref, mutation|
+      fake = File.join(root, 'fake-bin', 'gh')
+      fixture = File.read(fake).sub("'isMergeQueueEnabled' => false", "'isMergeQueueEnabled' => true")
+      fixture = fixture.sub("  if request.fetch('query').include?('mergePullRequest')") { QUEUE_DEFAULTS }
+      File.write(fake, fixture)
+
+      assert_late_requirement_blocks(root, ref, mutation)
+    end
+  end
+
+  def assert_late_requirement_blocks(root, ref, mutation)
+    _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env: late_requirement(root))
+
+    refute_predicate status, :success?
+    assert_includes error, 'qa-approved'
+    refute_path_exists mutation
   end
 
   def late_requirement(root)

@@ -11,7 +11,7 @@ module CliAttentionFixture
     require 'json'
     path = ARGV[1].to_s
     pull = { 'number' => 1, 'headRefOid' => 'a' * 40, 'baseRefName' => 'main', 'state' => 'OPEN',
-             'isDraft' => ENV['PR_DRAFT'] == 'true' }
+             'isDraft' => ENV['PR_DRAFT'] == 'true', 'labels' => { 'totalCount' => 0, 'nodes' => [] } }
     if ENV['GRAPHQL_REFUSED'] && (ARGV[0, 2] == %w[api graphql] || ARGV[0, 2] == %w[pr checks])
       warn 'gh: GitHub GraphQL is not available from Claude Code sessions; use the REST API. (HTTP 403)'
       exit 1

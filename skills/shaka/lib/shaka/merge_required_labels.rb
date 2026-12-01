@@ -20,7 +20,10 @@ module Shaka
       fresh = @github.snapshot
       verify_same_branch!(pull, fresh)
       current = verify_current!(fresh, latest)
-      consent&.confirm_event!(current[MergeApprovalLabel::NAME])
+      if consent
+        consent.present!(fresh)
+        consent.confirm_event!(current[MergeApprovalLabel::NAME])
+      end
       fresh
     end
 

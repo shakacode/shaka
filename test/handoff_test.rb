@@ -262,6 +262,26 @@ class QaHandoffPrecedenceTest < Minitest::Test
     assert_includes result.fetch('owed'), 'awaiting-qa is set while required checks are not all passing.'
   end
 
+  def test_a_visible_qa_trigger_owes_a_history_record_on_resume
+    result = handoff(labels: %w[awaiting-resume qa-required], expected: nil)
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert(result.fetch('owed').any? { |item| item.include?('not recorded qa-required') })
+  end
+
+  def test_a_flagged_draft_owes_qa_history_until_github_records_it
+    result = handoff(draft: true, qa_expected: true)
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert(result.fetch('owed').any? { |item| item.include?('not recorded qa-required') })
+    refute result.key?('qaRequired')
+
+    recorded = handoff(draft: true, qa_expected: true, required_labels: ['qa-approved'])
+
+    assert recorded.fetch('qaRequired')
+    assert_empty recorded.fetch('owed')
+  end
+
   def test_a_draft_with_a_qa_wait_owes_action
     result = handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'], draft: true)
 

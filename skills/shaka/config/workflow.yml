@@ -490,7 +490,9 @@ phases:
       - For a task requiring QA, add the `qa-required` label to its pull request on GitHub
         when opening or adopting it, including drafts. If the repository has no such label,
         create it through GitHub with the description “This task requires QA”.
-        Check that the label is present before publishing the description or handing off.
+        Check that the label is present before publishing the description.
+        Confirm GitHub has recorded it using `handoff --qa-required --head SHA`
+        with trusted settings before stopping, including on drafts.
         Keep private tracker details out of the PR. GitHub label history retains the decision
         across new heads, description edits, and label removal. On resume, `handoff` reports `qaRequired`.
       - When a local review ran, publish it next with
@@ -942,10 +944,13 @@ phases:
         does not complete self-preview; a failed preview blocks handoff until resolved.
         Repeat after a new head or later publication.
       - Once the PR is out of draft, required checks and reviews pass, and maintainer decisions
-        and other blockers are resolved, read `handoff` for a task requiring QA.
+        and other blockers are resolved, run `handoff --qa-required --head SHA` for a task requiring QA.
         For `requiredLabelsPending`, run `attention --state qa --head SHA` with trusted settings.
         If merge or merge attention finds missing approvals, refresh the handoff and use the same QA wait.
-        Name the pending labels in WIP Details and hand off for QA. When a review waiver was
+        Name the pending labels in WIP Details. If no monitor can resume this session
+        after QA approves, name the person who will resume it and give them the
+        Shaka invocation with the PR URL. Keep `awaiting-qa` during that wait.
+        When a review waiver was
         authorized for this head, pass the same `--review-waiver REASON` with `--head SHA` to
         QA attention and the final handoff.
         After approval, refresh the head and clear the QA wait with `attention --state none --root DIR --ref SHA`
@@ -1048,7 +1053,8 @@ phases:
         `This chat is ready for archiving.`
     done_when: >-
       Checkpoint justifies the final result with no substantive concern
-      unresolved, and the PR is merged or handed to GitHub's merge control with the report sent.
+      unresolved, and the report was sent after merge, handoff to GitHub's
+      merge control, or a verified QA wait with a resumption path.
 always: |-
   Before implementing a material correction to the task plan, update its durable record
   through [keep the task plan recoverable](<{{package_root}}/skills/shaka/references/delivery.md#keep-the-task-plan-recoverable>).
@@ -1076,7 +1082,8 @@ always: |-
   list once the answer is in: the section is omitted and `awaiting-answer` is removed.
   Do not publish a non-empty `decisions` list while the PR waits for merge approval: that wait
   keeps `awaiting-merge-approval` as Finish describes. Run `attention` with `--state none`
-  when work resumes and no decision is still open. When the turn ends with work left and nothing
+  when work resumes and no decision is still open. Keep `awaiting-qa` when approval labels
+  are the next action. For other waits, when the turn ends with work left and nothing
   will wake this session, such as checks still running under a host monitor that reports only
   failures, a host without background commands, or a planned pause, run it with
   `--state resume` and make WIP Details `Next action` the resume prompt: the host's Shaka
@@ -1127,7 +1134,9 @@ always: |-
   adding `--rewrite` only for an intended rebase.
 
   Before ending any turn on a task that owns an open PR, run the saved helper's
-  `handoff OWNER/REPO NUMBER --head SHA --root DIR --ref SHA`. Exit status 2 lists owed work. For an Ask
+  `handoff OWNER/REPO NUMBER --head SHA --root DIR --ref SHA`. For a task known to
+  require QA, including on a draft, add `--qa-required` and confirm the report shows
+  `qaRequired`. Exit status 2 lists owed work. For an Ask
   handoff, follow [continued feedback intake](<{{package_root}}/skills/shaka/references/continued-feedback.md>):
   keep one time-limited monitor connected to a coding-tool feature that resumes this task,
   or name who checks new feedback and how they resume it manually. When work resumes for

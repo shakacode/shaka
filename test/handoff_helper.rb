@@ -240,5 +240,6 @@ module HandoffHarness
   def configure_handoff(item, github, trust_config, pull)
     item.thread_screen = screen(github, trust_config, pull[:trust_from_github])
     item.required_labels = Shaka::MergeRequiredLabels.new(github, pull[:required_labels]) if pull[:required_labels]
+    item.qa_expected = pull[:qa_expected]
   end
 end

@@ -33,7 +33,7 @@ module Shaka
       @checkpoint = checkpoint
     end
 
-    # Product evidence is read again after technical evidence and the last native snapshot.
+    # Product evidence is read again after the final native read and before the QA gate.
     # Such a verdict stops only this agent merge: readiness and the Ask handoff stay as published.
     def final_check(head)
       @checkpoint&.call(head)&.tap do |evidence|

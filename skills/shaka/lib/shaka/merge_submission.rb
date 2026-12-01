@@ -35,11 +35,15 @@ module Shaka
       @github = github
     end
 
-    def call(pull, head)
-      return queued_result(pull, head) if pull['isInMergeQueue']
-      return enqueue(pull, head) if pull['isMergeQueueEnabled']
+    # Queue defaults are read before the caller refreshes the gates for the mutation.
+    def call(head, queue:)
+      MergeQueueCommit.refuse_copying!(@github) if queue
+      current = yield
+      switched = current.values_at('isMergeQueueEnabled', 'isInMergeQueue') != [queue, false]
+      raise Error, 'Merge queue state changed before submission' if switched
+      return enqueue(current, head) if queue
 
-      noted(merge(pull.fetch('id'), head), 'applied')
+      noted(merge(current.fetch('id'), head), 'applied')
     rescue Error => e
       raise Error, "#{e.message}; inspect live PR state before retrying a merge"
     end
@@ -63,8 +67,7 @@ module Shaka
 
     def merge(id, head)
       result = @github.graphql(*merge_request(id, head))
-      payload = result['mergePullRequest']
-      pr = payload['pullRequest'] if payload.is_a?(Hash)
+      pr = Hash.try_convert(result['mergePullRequest'])&.fetch('pullRequest', nil)
       unless pr.is_a?(Hash) && pr['merged'] == true && pr['state'] == 'MERGED' && pr['headRefOid'] == head
         raise Error, 'GitHub did not confirm merging the expected head'
       end
@@ -81,10 +84,8 @@ module Shaka
     end
 
     def enqueue(pull, head)
-      MergeQueueCommit.refuse_copying!(@github)
       result = @github.graphql(ENQUEUE_MUTATION, { 'id' => pull.fetch('id'), 'head' => head }, feature: 'merge_queue')
-      payload = result['enqueuePullRequest']
-      entry = payload['mergeQueueEntry'] if payload.is_a?(Hash)
+      entry = Hash.try_convert(result['enqueuePullRequest'])&.fetch('mergeQueueEntry', nil)
       raise Error, 'GitHub did not confirm enqueueing the expected head' unless valid_entry?(entry, head)
 
       confirm_queue(head, pull.fetch('baseRefName'), entry)

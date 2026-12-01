@@ -172,6 +172,8 @@ def task_qa_attention?(github, root, ref)
     hold = merge_hold(seam, kind)
   end
   Shaka::TaskQa.manages_attention?(github, hold:)
+rescue Shaka::Error
+  false
 end
 
 # Reads effective limits through the opening check's guarded Git; unavailable settings are reported.
@@ -444,6 +446,7 @@ parser = OptionParser.new do |flags|
   settings_flags(flags, options)
   trust_flags(flags, options)
   opening_flags(flags, options)
+  flags.on('--qa-required', 'For handoff: confirm QA is recorded for this task') { options[:qa_required] = true }
   flags.on('--issue', 'Read issue comments instead of PR comments') { options[:issue_only] = true }
   flags.on('--merged', 'Read comments on a merged PR') { options[:merged] = true }
   flags.on('--state STATE', Shaka::Attention::STATES, "PR attention: #{Shaka::Attention::STATES.join(', ')}") do |value|
@@ -465,6 +468,10 @@ begin
     options.fetch(:head)
     require_merge_ref!(options)
   end
+  if options[:qa_required] && (command != 'handoff' || options[:head].to_s.empty?)
+    raise OptionParser::InvalidArgument, '--qa-required is only for handoff with --head'
+  end
+
   attention_handoff = command == 'attention' && %w[merge qa].include?(options[:state])
   if options[:review_waiver] && !(%w[merge handoff].include?(command) || attention_handoff)
     raise OptionParser::InvalidArgument, '--review-waiver is only for merge, handoff and attention --state merge or qa'
@@ -548,8 +555,8 @@ begin
     head = options.fetch(:head)
     Shaka::PostImplementationEvidence.new(github, **checkpoint).call(head)
   end
-  if command == 'handoff' || attention_handoff
-    required_labels = required_task_labels(github, options[:root] || Dir.pwd, options[:ref], hold:)
+  task_labels = lambda do |snapshot = nil|
+    required_task_labels(github, options[:root] || Dir.pwd, options[:ref], hold:, snapshot:)
   end
 
   result = case command
@@ -634,9 +641,7 @@ begin
              merge.walkthrough_due = Shaka::WalkthroughDue.new(github, publish: walkthrough_publish)
              merge.risk_gate = auto_merge_gate(seam, review.fetch(:checkpoint), options[:confirmed_head])
              merge.hold = hold
-             merge.required_label_policy = lambda do |snapshot|
-               required_task_labels(github, options[:root] || Dir.pwd, options[:ref], hold:, snapshot:)
-             end
+             merge.required_label_policy = task_labels
              merge.label_approval = options[:label_approval] && Shaka::MergeApprovalLabel.new(github)
              merge.call(head:, base: options.fetch(:base), walkthrough: options[:walkthrough],
                         limits: merge_limits(options, seam), squash_message:)
@@ -644,7 +649,8 @@ begin
              state = options.fetch(:state)
              if attention_handoff
                review = merge_wait.merge(waiver: options[:review_waiver])
-               Shaka::MergeHandoff.new(github, seam_required_checks:, review:, required_labels:, hold:)
+               Shaka::MergeHandoff.new(github, seam_required_checks:, review:, required_label_policy: task_labels,
+                                               hold:)
                                   .call(qa_only: state == 'qa', head: options[:head])
              else
                # Leaving the merge wait means the PR changes; a checkpoint for an older head must not look ready.
@@ -661,7 +667,8 @@ begin
                                         review: merge_wait.merge(waiver: options[:review_waiver]), walkthrough_publish:)
                            .tap do |handoff|
                              handoff.hold = hold
-                             handoff.required_labels = required_labels
+                             handoff.required_labels = task_labels.call
+                             handoff.qa_expected = options[:qa_required]
                              handoff.usage_gap = options[:usage_gap]
                            end
                            .call(head: options[:head], woken_by: options[:woken_by])

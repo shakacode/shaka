@@ -7,12 +7,12 @@ require 'json'
 require 'shaka/publication/merge_warning_region'
 
 module CliDescriptionDecisionsRun
-  def run_description(dir, root:, env: {}, decisions: true)
+  def run_description(dir, root:, env: {}, decisions: true, ref: fixture_ref(root))
     @decisions = decisions == true ? ['Which base?'] : decisions
     write_fake_commands(dir)
     content = File.join(dir, 'content.json')
     File.write(content, JSON.generate(description_content))
-    options = ['--root', root, '--content-file', content, '--ref', fixture_ref(root)]
+    options = ['--root', root, '--content-file', content, '--ref', ref]
     Open3.capture3({ 'PATH' => "#{dir}:#{ENV.fetch('PATH')}", 'HOME' => dir }.merge(env),
                    *self.class::COMMAND, 'description', 'owner/repo', '1', *options)
   end
@@ -121,6 +121,20 @@ class CliDescriptionDecisionsTest < Minitest::Test
         log = File.read(File.join(dir, 'gh-log'))
         refute_includes log, 'labels'
         refute_path_exists File.join(dir, 'labeled')
+      end
+    end
+  end
+
+  def test_an_unavailable_ref_leaves_the_qa_status_in_place_when_saving_the_body
+    with_repository do |root|
+      commit(root)
+      Dir.mktmpdir do |dir|
+        env = { 'PR_LABEL' => 'awaiting-qa', 'PR_QA_HISTORY' => '1' }
+        _output, error, status = run_description(dir, root:, decisions: [], env:, ref: 'missing-ref')
+
+        assert_predicate status, :success?, error
+        assert_path_exists File.join(dir, 'published.md')
+        refute_path_exists File.join(dir, 'released')
       end
     end
   end

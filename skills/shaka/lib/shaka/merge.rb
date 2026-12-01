@@ -45,7 +45,7 @@ module Shaka
       verify_snapshot(initial, head, @target)
       gate = verify_gate
       evidence = verify_reviews(head, base, walkthrough, gate).merge(excused_checks(gate, head))
-      merged = submit(initial, approved_snapshot(initial), head)
+      merged = submit(initial, head)
       AutoMergedLabel.new(@github, enabled: @auto).mark(merged).merge(evidence, base_failure_evidence)
     end
 
@@ -63,24 +63,26 @@ module Shaka
       @github.snapshot.tap { |fresh| @label_approval.present!(fresh) }
     end
 
-    def submit(initial, current, head)
-      return reconcile_queued_replay(initial, current, head) if initial['isInMergeQueue']
+    def submit(initial, head)
+      return reconcile_queued_replay(initial, approved_snapshot(initial), head) if initial['isInMergeQueue']
 
+      @submission.call(head, queue: initial.fetch('isMergeQueueEnabled')) do
+        current = approved_snapshot(initial)
+        @review_evidence.final_check(head)
+        # Under Auto no person looked at the findings, so open ones stop it however late they were published.
+        MergeWaitReview.new(@github).refuse_open_findings! if @auto
+        submission_snapshot(initial, current, head)
+      end.merge({ 'merge_approval' => @approval }.compact)
+    end
+
+    def submission_snapshot(initial, current, head)
       required_labels = @required_label_policy&.call(current)
       current = required_labels.verify_and_refresh!(current, consent: @label_approval) if required_labels
       verify_snapshot(current, head)
       @target.unchanged!(initial, current, @github)
-      @label_approval&.present!(current)
-      @review_evidence.final_check(head)
-      # Under Auto no person looked at the findings, so open ones stop it however late they were published.
-      MergeWaitReview.new(@github).refuse_open_findings! if @auto
-      finish_submission(current, head, required_labels:)
-    end
-
-    def finish_submission(current, head, required_labels:)
       # A check can change during label lookup, and UNSTABLE can hide an Auto failure.
       verify_gate if required_labels || (@auto && (@base_failures || @label_approval))
-      @submission.call(current, head).merge({ 'merge_approval' => @approval }.compact)
+      current
     end
 
     # The walkthrough explains the change; the attestation records that a separate review ran.

@@ -31,7 +31,7 @@ module Shaka
 
     OWED_EXIT = 2
     SHORT = 7
-    attr_writer :required_labels
+    attr_writer :required_labels, :qa_expected
 
     # A Stop hook or script can refuse to end the turn on this status without parsing the report.
     def self.exit_status(result) = result.fetch('owed').empty? ? 0 : OWED_EXIT
@@ -77,7 +77,7 @@ module Shaka
       [attention_fact(snapshot, live), draft_fact(snapshot), hold_fact,
        checks_fact(checks, snapshot['requiredChecksUnavailable']),
        threads_fact, comment_fact(snapshot), walkthrough_fact(live), review_fact(snapshot), checkpoint_fact(live),
-       *record_facts(snapshot, live)].compact
+       qa_record_fact, *record_facts(snapshot, live)].compact
     end
 
     # An unsubmitted review by this account outranks every other wait, because only its author can see it.
