@@ -128,7 +128,7 @@ search matches while WIP Details keeps the exact title. When neither
 block appears, read **WIP Details → Chat link** or **Chat name** inside the fold,
 or below Shaka metrics on PRs published before this layout.
 
-If you maintain the repository, tell the original chat who should continue the PR.
+If you maintain the repository and want a different chat to continue, name one recipient.
 Ask the agent to stop writing, cancel its monitors, and report the revision and
 remaining work. If the original chat is unavailable, verify it has stopped before
 designating a recipient.
