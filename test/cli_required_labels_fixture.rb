@@ -12,8 +12,8 @@ module CliRequiredLabelsFixture
   QA_GH = <<~'RUBY_SCRIPT'
     require 'uri'
 
-    if ARGV[0, 2] == %w[api repos/owner/repo/pulls/1] && ENV['QA_BODY_DENIED']
-      warn 'gh: cannot read PR description (HTTP 403)'
+    if ARGV[0] == 'api' && ARGV[1].start_with?('repos/owner/repo/issues/1/events?') && ENV['QA_EVENTS_DENIED']
+      warn 'gh: cannot read PR label history (HTTP 403)'
       exit 1
     elsif ARGV[0, 2] == %w[api repos/owner/repo/contents/.agents/shaka/config.yml]
       config = File.read(File.join(__dir__, '..', '.agents', 'shaka', 'config.yml'))
@@ -105,9 +105,8 @@ module CliRequiredLabelsFixture
 
   def qa_env(*events, labels: 'QA-Approved', head: HEAD, required: true)
     activity = { 'ref' => 'refs/heads/qa/feature', 'after' => head, 'timestamp' => PUSH }
-    env = { 'PR_LABELS' => labels, 'QA_EVENTS' => JSON.generate(events), 'QA_ACTIVITY' => JSON.generate([activity]) }
-    env['PR_BODY'] = "<!-- shaka:qa-required -->\n<!-- shaka:begin -->\nSummary.\n<!-- shaka:end -->" if required
-    env
+    events.unshift(event('task-writer').merge('label' => { 'name' => 'qa-required' })) if required
+    { 'PR_LABELS' => labels, 'QA_EVENTS' => JSON.generate(events), 'QA_ACTIVITY' => JSON.generate([activity]) }
   end
 
   def event(actor, at: CURRENT, action: 'labeled')

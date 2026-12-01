@@ -21,7 +21,7 @@ module Shaka
     def call(qa_only: false, head: nil)
       snapshot, result = review_snapshot(head)
       latest = nil
-      qa = @required_labels&.handoff(snapshot, confirm_events: !qa_only) { |events| latest = events } || {}
+      qa = @required_labels&.handoff(snapshot, confirm_events: true) { |events| latest = events } || {}
       if qa_only && qa.empty?
         raise Error, 'No required approval labels are pending. Continue the normal Ask or Auto handoff.'
       end

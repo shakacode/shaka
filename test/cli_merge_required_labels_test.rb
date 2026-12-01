@@ -119,10 +119,9 @@ class CliQaTransitionsTest < Minitest::Test
     with_gate do |root, ref, _mutation|
       written = File.join(root, 'attention-label')
       env = qa_env(labels: 'awaiting-answer').merge('ATTENTION_LABEL' => written)
-      _output, error, status = attention(root, ref, 'qa', env)
-
-      refute_predicate status, :success?
-      assert_includes error, 'awaiting-answer'
+      assert_unanswered(root, ref, 'qa', env)
+      fresh = qa_env(event('qa-writer'), labels: 'qa-approved,awaiting-answer')
+      assert_unanswered(root, ref, 'merge', env.merge(fresh))
       refute_path_exists written
       refute_path_exists "#{written}-deleted"
     end
@@ -152,6 +151,12 @@ class CliQaTransitionsTest < Minitest::Test
   end
 
   private
+
+  def assert_unanswered(root, ref, state, env)
+    _, error, status = attention(root, ref, state, env)
+    refute_predicate status, :success?
+    assert_includes error, 'awaiting-answer'
+  end
 
   def assert_attention_held(root, ref, state, env)
     _output, error, status = attention(root, ref, state, env)
@@ -310,39 +315,26 @@ class CliTaskQaActivationTest < Minitest::Test
     assert_task_without_qa_merges(comments: [comment])
   end
 
-  def test_an_unavailable_description_does_not_disable_qa
+  def test_an_unavailable_label_history_does_not_disable_qa
     with_gate do |root, ref, mutation|
-      env = qa_env(labels: '').merge('QA_BODY_DENIED' => '1')
+      env = qa_env(labels: '').merge('QA_EVENTS_DENIED' => '1')
       _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
 
       refute_predicate status, :success?
-      assert_includes error, 'gh api repos/owner/repo/pulls/1 failed'
+      assert_includes error, 'repos/owner/repo/issues/1/events'
       refute_path_exists mutation
     end
   end
 
-  def test_a_malformed_qa_record_cannot_disable_the_gate
+  def test_removing_the_trigger_label_does_not_remove_the_recorded_requirement
+    removed = event('task-writer', action: 'unlabeled').merge('label' => { 'name' => 'qa-required' })
     with_gate do |root, ref, mutation|
-      env = qa_env(labels: '')
-      env['PR_BODY'] = env.fetch('PR_BODY').sub("<!-- shaka:begin -->\n", '')
+      env = qa_env(removed, labels: '').merge('PR_BODY' => 'Edited by the PR author')
       _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
 
       refute_predicate status, :success?
-      assert_includes error, 'Repair the managed PR description'
+      assert_includes error, 'qa-approved'
       refute_path_exists mutation
-    end
-  end
-
-  def test_recorded_qa_survives_the_description_authors_role_change
-    with_gate do |root, ref, mutation|
-      %w[COLLABORATOR NONE].each do |association|
-        env = qa_env(labels: '').merge('PR_AUTHOR_ASSOCIATION' => association)
-        _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
-
-        refute_predicate status, :success?
-        assert_includes error, 'qa-approved'
-        refute_path_exists mutation
-      end
     end
   end
 
@@ -373,6 +365,16 @@ end
 class CliQaCleanupTest < Minitest::Test
   include CliRequiredLabelsFixture
 
+  NO_TEAM_SETTINGS = <<~GH
+    if ARGV[0, 2] == %w[api repos/owner/repo/contents/.agents/shaka/config.yml]
+      warn 'gh: team settings missing (HTTP 404)'
+      exit 1
+    elsif ARGV[0, 2] == %w[api repos/owner/repo/contents]
+      puts '[]'
+      exit 0
+    end
+  GH
+
   def test_ref_free_cleanup_clears_a_recorded_qa_wait
     with_gate do |root, _ref, _mutation|
       cleanup(root, qa_env(labels: 'awaiting-qa'), removed: 'awaiting-qa')
@@ -383,6 +385,13 @@ class CliQaCleanupTest < Minitest::Test
     with_merge_repository(merge_policy.merge('hold_labels' => ['awaiting-qa'])) do |root, _ref, _mutation|
       qa_github(root)
       cleanup(root, qa_env(labels: 'awaiting-qa'), removed: nil)
+    end
+  end
+
+  def test_ref_free_cleanup_preserves_an_unresolved_individual_hold
+    with_gate(prefix: NO_TEAM_SETTINGS) do |root, _ref, _mutation|
+      env = qa_env(labels: 'awaiting-qa')
+      cleanup(root, env, removed: nil)
     end
   end
 
@@ -444,9 +453,9 @@ class CliQaLateReapplicationTest < Minitest::Test
       counter = "#{reapply}-reads"
       reads = File.exist?(counter) ? File.read(counter).to_i : 0
       File.write(counter, reads + 1)
-      if reads < 2
+      if reads < 3
         puts ENV.fetch('QA_EVENTS')
-        File.write(reapply, ENV.fetch('QA_LATE_EVENT')) if reads == 1
+        File.write(reapply, ENV.fetch('QA_LATE_EVENT')) if reads == 2
         exit 0
       end
     end

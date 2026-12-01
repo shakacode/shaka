@@ -114,11 +114,8 @@ class PullTimelineTest < Minitest::Test
     assert_equal ['Between checkpoints', 'Waiting on a person: resume', 'Waiting on a person: answer'], names
   end
 
-  def test_unmanaged_qa_does_not_appear_as_a_person_wait
-    assert_empty qa_waits(read([page(qa_events)]))
-  end
-
   def test_managed_qa_appears_as_a_person_wait
+    assert_empty qa_waits(read([page(qa_events)]))
     flagged = read([page(qa_events)], qa_wait: true)
     qa_row, = qa_waits(flagged)
 
@@ -127,7 +124,9 @@ class PullTimelineTest < Minitest::Test
   end
 
   def qa_events
-    [event('LabeledEvent', 'awaiting-qa', '10'), event('UnlabeledEvent', 'awaiting-qa', '40')]
+    [event('LabeledEvent', 'awaiting-qa', '01'), event('UnlabeledEvent', 'awaiting-qa', '04'),
+     event('LabeledEvent', 'qa-required', '05'), event('UnlabeledEvent', 'qa-required', '06'),
+     event('LabeledEvent', 'awaiting-qa', '10'), event('UnlabeledEvent', 'awaiting-qa', '40')]
   end
 
   def qa_waits(timeline)

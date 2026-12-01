@@ -7,9 +7,8 @@ require 'json'
 require 'shaka/publication/merge_warning_region'
 
 module CliDescriptionDecisionsRun
-  def run_description(dir, root:, env: {}, decisions: true, qa_required: nil)
+  def run_description(dir, root:, env: {}, decisions: true)
     @decisions = decisions == true ? ['Which base?'] : decisions
-    @qa_required = qa_required
     write_fake_commands(dir)
     content = File.join(dir, 'content.json')
     File.write(content, JSON.generate(description_content))
@@ -29,7 +28,6 @@ module CliDescriptionDecisionsRun
   def description_content
     content = super
     content['decisions'] = @decisions if @decisions
-    content['qa_required'] = @qa_required unless @qa_required.nil?
     content
   end
 end
@@ -245,6 +243,9 @@ DESCRIPTION_GH = <<~'RUBY'
                          'merged' => ENV['PR_MERGED'] == 'true', 'draft' => ENV['PR_DRAFT'] == 'true')
     end
   when %r{pulls/1/files\?} then puts '[]'
+  when %r{issues/1/events\?}
+    events = ENV['PR_QA_HISTORY'] ? [{ 'event' => 'labeled', 'label' => { 'name' => 'qa-required' } }] : []
+    puts JSON.generate(events)
   when %r{issues/1/comments\?} then puts ENV.fetch('PR_COMMENTS', '[]')
   when 'user' then puts JSON.generate('login' => 'agent')
   when 'checks' then puts ENV.fetch('PR_CHECKS') { abort 'no checks' }
@@ -255,9 +256,12 @@ DESCRIPTION_GH = <<~'RUBY'
   when 'graphql'
     abort 'gh: GitHub GraphQL is not available from Claude Code sessions (HTTP 403)' if ENV['CLOUD']
     if request['query'].to_s.include?('timelineItems')
-      waited = { '__typename' => 'LabeledEvent', 'createdAt' => '2026-10-18T08:10:00Z',
-                 'label' => { 'name' => ENV.fetch('PR_TIMELINE_LABEL', 'awaiting-answer') } }
-      items = { 'pageInfo' => { 'hasNextPage' => false }, 'nodes' => [waited] }
+      names = ENV.fetch('PR_TIMELINE_LABEL', 'awaiting-answer').split(',')
+      labels = names.each_with_index.map do |name, index|
+        { '__typename' => 'LabeledEvent', 'createdAt' => "2026-10-18T08:#{10 + index}:00Z",
+          'label' => { 'name' => name } }
+      end
+      items = { 'pageInfo' => { 'hasNextPage' => false }, 'nodes' => labels }
       commits = JSON.parse(ENV.fetch('PR_COMMITS', '[]'))
       first = commits.first(1).map { |node| { 'commit' => node['commit'].slice('committedDate') } }
       pull = { 'createdAt' => ENV.fetch('PR_TIMELINE_OPENED', '2026-10-18T08:00:00Z'), 'firstCommit' => { 'nodes' => first },
@@ -284,33 +288,6 @@ DESCRIPTION_GH = <<~'RUBY'
     abort "unexpected gh request: #{ARGV.inspect} #{raw}"
   end
 RUBY
-
-class CliDraftQaDescriptionTest < Minitest::Test
-  include RepositoryConfigTestHelpers
-  include CliOpeningCheckFakes
-  include CliDescriptionDecisionsRun
-
-  COMMAND = SHAKA_COMMAND
-  ROOT = File.expand_path('..', __dir__)
-  SUMMARY = 'Publish an early draft.'
-
-  def test_first_draft_description_records_qa_before_waiting_on_a_decision
-    with_repository do |root|
-      commit(root)
-      Dir.mktmpdir do |dir|
-        output, error, status = run_description(dir, root:, env: { 'PR_DRAFT' => 'true' }, qa_required: true)
-
-        assert_predicate status, :success?, error
-        assert_includes File.read(File.join(dir, 'published.md')), "<!-- shaka:qa-required -->\n<!-- shaka:begin -->"
-        assert_equal ['awaiting-answer'], JSON.parse(output).dig('attention', 'labels')
-      end
-    end
-  end
-
-  private
-
-  def fake_gh = DESCRIPTION_GH
-end
 
 # Where GitHub refuses GraphQL and its renderer, as in Claude Code cloud sessions, decisions still label the PR.
 class CliDescriptionDecisionsCloudTest < Minitest::Test

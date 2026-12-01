@@ -85,17 +85,18 @@ module Shaka
         current.any? { |name| name.casecmp?(LABELS.fetch('merge')) }
     end
 
-    def refuse_qa_over_answer!(current, wanted)
-      return unless wanted == QA_LABEL && current.any? { |label| label.casecmp?(LABELS.fetch('answer')) }
+    def refuse_qa_or_merge_over_answer!(current, wanted)
+      return unless wanted == QA_LABEL || wanted == LABELS.fetch('merge')
+      return unless @manage_qa.call && current.any? { |label| label.casecmp?(LABELS.fetch('answer')) }
 
-      raise Error, 'Resolve awaiting-answer before waiting for QA.'
+      raise Error, 'Resolve awaiting-answer before waiting for QA or merge approval.'
     end
 
     # Deletes every other attention label, then adds the wanted one when it is missing.
     def keep_only(wanted, refuse_merge: false, expected: nil, &)
       current = current_labels
       refuse_merge_label(current) if refuse_merge
-      refuse_qa_over_answer!(current, wanted)
+      refuse_qa_or_merge_over_answer!(current, wanted)
       missing = wanted && current.none? { |name| name.casecmp?(wanted) }
       ensure_repository_label(wanted) if missing
       verify_open!(expected, &) if expected

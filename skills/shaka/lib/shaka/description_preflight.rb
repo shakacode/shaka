@@ -4,7 +4,6 @@ require_relative 'publication/intent_verification'
 require_relative 'publication/provenance'
 require_relative 'publication/skills_used'
 require_relative 'publication/text'
-require_relative 'task_qa'
 require_relative 'usage/publisher_attribution'
 
 module Shaka
@@ -30,7 +29,6 @@ module Shaka
     def prepare_identity
       prepared = PublisherAttribution.prepare(@content)
       PublicationText.publisher_identity(prepared)
-      TaskQa.requested?(prepared)
       prepared
     end
 

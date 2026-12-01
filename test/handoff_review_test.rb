@@ -45,6 +45,13 @@ class HandoffReviewTest < Minitest::Test
     assert_includes result.fetch('status'), 'local review owed'
   end
 
+  def test_a_qa_wait_without_current_review_owes_review
+    result = reviewed_handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'])
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert_includes result.fetch('status'), 'local review owed'
+  end
+
   def test_a_merge_wait_with_no_published_review_says_so_without_owing_it
     result = reviewed_handoff(**LABELED)
 

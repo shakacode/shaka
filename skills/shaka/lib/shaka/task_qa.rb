@@ -4,61 +4,29 @@ require 'yaml'
 require_relative 'configuration/paths'
 require_relative 'defaults'
 require_relative 'error'
-require_relative 'publication/managed_region'
+require_relative 'merge_approval_label'
 require_relative 'repository_config/duplicate_keys'
 
 module Shaka
-  # The managed PR description carries the task's QA requirement across authors and heads.
+  # GitHub records who can apply labels. Once applied, the server's history keeps QA required.
   module TaskQa
     KEY = 'qa-required'
-    MARK = '<!-- shaka:qa-required -->'
-    MARK_LINE = /^#{MARK}$/
-    RECORD = /^#{MARK}\n#{Publishing::OPEN_MARK}$/
     DEFAULT_APPROVALS = Defaults.fetch('runtime', 'qa_approval_labels')
 
-    def self.required?(github)
-      pull = github.api("repos/#{github.repository}/pulls/#{github.number}")
-      body = pull.fetch('body') { raise Error, 'GitHub did not return the PR description needed to check QA.' }
-      recorded?(body)
-    end
+    def self.required?(github) = MergeApprovalLabel.latest_changes(github).key?(KEY)
 
-    def self.recorded?(body)
-      raise Error, 'GitHub returned a malformed PR description.' unless body.nil? || body.is_a?(String)
-      return false unless body&.match?(MARK_LINE)
-      return true if body.match?(RECORD) && Publishing.managed_region(body)
+    # Ref-free cleanup can retire a QA wait when team settings exist and own the label.
+    def self.manages_attention?(github, hold:)
+      return false if hold ? hold.label(['awaiting-qa']) : team_holds_qa?(github)
 
-      raise Error, 'Repair the managed PR description before changing a recorded QA requirement.'
-    end
-
-    # Keep the marker just outside the rendered region so an older description writer preserves it.
-    def self.record(body)
-      return body if recorded?(body)
-
-      prefix, opening, rest = body.partition(Publishing::OPEN_MARK)
-      separator = prefix.empty? || prefix.end_with?("\n") ? '' : "\n"
-      "#{prefix}#{separator}#{MARK}\n#{opening}#{rest}"
-    end
-
-    def self.requested?(content)
-      value = content.fetch('qa_required', false)
-      return value if [true, false].include?(value)
-
-      raise Error, 'Publication qa_required must be true or false.'
-    end
-
-    # Ref-free cleanup may retire a managed QA wait but leaves a same-named team hold in place.
-    def self.manages_attention?(github, hold:, recorded: nil)
-      return false unless recorded.nil? ? required?(github) : recorded
-      return !hold.label(['awaiting-qa']) if hold
-
-      !team_holds_qa?(github)
+      required?(github)
     rescue Error
       false
     end
 
     def self.team_holds_qa?(github)
       source = team_config(github)
-      return false unless source
+      return true unless source
 
       RepositoryConfig::DuplicateKeys.check(source, filename: Configuration::Paths::CONTRACT)
       labels = configured_holds(YAML.safe_load(source, aliases: false))

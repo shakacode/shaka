@@ -21,7 +21,9 @@ module Shaka
 
       @review.check!(snapshot)
       nil
-    rescue MergeReviewEvidence::Missing
+    rescue MergeReviewEvidence::Missing => e
+      return owe('local review owed', e.message) if qa_requested?
+
       note('no local review', "No published local review covers #{snapshot['headRefOid']}; unless review was " \
                               'skipped on purpose, remove the label and publish it.')
     rescue Error => e

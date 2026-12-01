@@ -166,12 +166,12 @@ def required_task_labels(github, root, ref, hold: nil)
   Shaka::MergeRequiredLabels.new(github, labels)
 end
 
-def task_qa_attention?(github, root, ref, recorded: nil)
+def task_qa_attention?(github, root, ref)
   if ref
     seam, _source, kind = Shaka::Configuration.resolve_source(root:, ref:, candidate_commands: false)
     hold = merge_hold(seam, kind)
   end
-  Shaka::TaskQa.manages_attention?(github, hold:, recorded:)
+  Shaka::TaskQa.manages_attention?(github, hold:)
 end
 
 # Reads effective limits through the opening check's guarded Git; unavailable settings are reported.
@@ -282,8 +282,7 @@ def resolved_description(content, github, options)
 end
 
 def description_input(content, github, pull, options)
-  qa_wait = Shaka::TaskQa.recorded?(pull['body']) &&
-            task_qa_attention?(github, options[:root] || Dir.pwd, options[:ref], recorded: true)
+  qa_wait = -> { task_qa_attention?(github, options[:root] || Dir.pwd, options[:ref]) }
   timeline = Shaka::PullTimeline.new(github, qa_wait:).call
   timeline['fork'] = !Shaka::TimelineSteps.same_repository?(pull)
   Shaka::TaskTiming.attach_lifecycle(timeline, pull)

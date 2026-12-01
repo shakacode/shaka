@@ -54,6 +54,8 @@ module CliAttentionFixture
       puts '[]'
     elsif path == 'user'
       puts JSON.generate('login' => 'shaka-agent')
+    elsif path.start_with?('repos/owner/repo/issues/1/events?')
+      puts '[]'
     elsif path.include?('/issues/1/comments')
       File.write("#{ENV.fetch('LABEL_FILE')}.rerun", '') if ENV['PR_CHANGE'] == 'rerun'
       puts ENV.fetch('PR_COMMENTS', '[]')

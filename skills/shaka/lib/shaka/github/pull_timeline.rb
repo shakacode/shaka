@@ -3,6 +3,7 @@
 require 'time'
 require_relative '../error'
 require_relative '../attention'
+require_relative '../task_qa'
 require_relative '../publication/throughput_stats'
 
 module Shaka
@@ -45,11 +46,12 @@ module Shaka
 
     def initialize(github, qa_wait: false)
       @github = github
-      @labels = qa_wait ? Attention::QA_LABELS : Attention::LABELS
+      @qa_wait = qa_wait
     end
 
     # Returns the timeline, or why GitHub could not supply it, so a failed read never blocks publication.
     def call
+      @qa_recorded = false
       read_pages
     rescue Error, KeyError, TypeError, ArgumentError => e
       { 'unavailable' => e.message }
@@ -83,10 +85,20 @@ module Shaka
     def label_events(nodes)
       Array(nodes).grep(Hash).filter_map do |node|
         label = node.dig('label', 'name').to_s.downcase
-        next unless @labels.value?(label)
+        added = node['__typename'] == 'LabeledEvent'
+        @qa_recorded = true if label == TaskQa::KEY && added
+        next unless attention_label?(label)
 
-        { 'name' => label, 'added' => node['__typename'] == 'LabeledEvent', 'at' => Time.iso8601(node['createdAt']) }
+        { 'name' => label, 'added' => added, 'at' => Time.iso8601(node['createdAt']) }
       end
+    end
+
+    def attention_label?(label)
+      return true if Attention::LABELS.value?(label)
+      return false unless label == Attention::QA_LABEL && @qa_recorded
+
+      @qa_wait = @qa_wait.call if @qa_wait.respond_to?(:call)
+      @qa_wait
     end
 
     def timeline(pull, events)

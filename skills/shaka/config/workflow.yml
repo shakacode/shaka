@@ -487,10 +487,12 @@ phases:
       - Push the reviewed head, then open or adopt its PR. Open a new PR with an empty body
         (`gh pr create --body ''`) and let `description` fill it; any text outside the managed
         region stays in the body.
-      - For a task requiring QA, pass `qa_required: true` in the first `description` content
-        when opening or adopting its PR, including drafts. Finish that write before handing off.
-        The managed description retains the requirement across later edits and heads.
-        Keep private tracker details out of the description. On resume, `handoff` reports `qaRequired`.
+      - For a task requiring QA, add the `qa-required` label to its pull request on GitHub
+        when opening or adopting it, including drafts. If the repository has no such label,
+        create it through GitHub with the description “This task requires QA”.
+        Check that the label is present before publishing the description or handing off.
+        Keep private tracker details out of the PR. GitHub label history retains the decision
+        across new heads, description edits, and label removal. On resume, `handoff` reports `qaRequired`.
       - When a local review ran, publish it next with
         `review publish OWNER/REPO NUMBER --content-file PATH`, passing the ledger, or a content
         file for a fresh host review; nothing from the loop reaches GitHub before the push, and publishing again updates its one comment in place.
@@ -865,13 +867,6 @@ phases:
   - id: finish
     title: Finish
     body: |-
-      - Once required checks and reviews pass and other blockers, including maintainer decisions,
-        are resolved, read `handoff` for a task requiring QA.
-        For `requiredLabelsPending`, run `attention --state qa --head SHA` with trusted settings.
-        If merge or merge attention finds missing approvals, refresh the handoff and use the same QA wait.
-        Name the pending labels in WIP Details and hand off for QA.
-        After approval, refresh the head and clear the QA wait with `attention --state none --root DIR --ref SHA`
-        as work resumes. Continue under the existing Ask or Auto authority.
       - Before calling implementation merge-ready, perform
         [checkpoint evaluation](<{{package_root}}/skills/shaka/references/post-implementation-validation.md>):
         Use `post-implementation run` with this PR's description content file, adding
@@ -937,6 +932,13 @@ phases:
         for every named job in `review.ci_review_jobs` on the current head and do not merge while the state is
         UNSTABLE. Pass `merge --ref` from intake and `--ci-review-wait MODE` only for a this-task override. Read
         completed feedback before merge and report pending optional reviews.
+      - Once the PR is out of draft, required checks and reviews pass, and maintainer decisions
+        and other blockers are resolved, read `handoff` for a task requiring QA.
+        For `requiredLabelsPending`, run `attention --state qa --head SHA` with trusted settings.
+        If merge or merge attention finds missing approvals, refresh the handoff and use the same QA wait.
+        Name the pending labels in WIP Details and hand off for QA.
+        After approval, refresh the head and clear the QA wait with `attention --state none --root DIR --ref SHA`
+        as work resumes. Continue under the existing Ask or Auto authority.
       - After hosted checks and preview builds settle, republish the description before the
         final handoff, including an Ask handoff. Resolve `deployment: auto` again for the
         current head after the builds settle.
