@@ -209,11 +209,15 @@ or outdated note after a crash is a reason to inspect live state, not to abandon
 **Stop for a named handoff:** when the maintainer directs this chat to stop,
 cancel its monitors, preserve local work, and report the live revision, remaining
 work, and any unpushed changes to the maintainer. Honor that stop on a late wake.
+This stop takes precedence over the outgoing chat's ordinary end-of-turn WIP
+refresh, attention label, monitoring, and `handoff` steps. The recipient takes
+responsibility for those steps after accepting ownership.
 
 **Take over in a new task:** require direct confirmation from the maintainer
 that the live owner has stopped writing and that this chat is the one designated
-to continue. If a prior designation changed, confirm the replacement with the
-maintainer. An idle task, old timestamp, or missing note is insufficient.
+to continue. To designate a replacement, the maintainer first withdraws the
+earlier designation and confirms that chat has stopped. An idle task, old
+timestamp, or missing note is insufficient.
 Then, in a checkout whose `origin` holds the PR head, check it out under its
 own branch name, run `branch check`, bring the local branch up to the live head, and accept it
 with `branch accept --head SHA`. Then publish a complete note with a new owner tag before other
