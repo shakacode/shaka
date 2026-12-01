@@ -293,7 +293,8 @@ conversation, ask the user to steer or resume an active delivery chat via its
 ## Keep one owner per branch
 
 Each delivery's branch and PR have one writer: the session or delivery agent that
-owns them. The tower does not push to an owned PR, including in response to CI or
+owns them. An idle icon, old activity, or a title is insufficient evidence of
+abandonment. The tower does not push to an owned PR, including in response to CI or
 review events; it relays the event to the owner. Before relaying a maintainer
 decision, ask the owner for its current state, because the maintainer may already
 have answered there. When a chip session's review ledger needs a human decision
@@ -313,9 +314,9 @@ branch and PR.
 1. Verify the repository, live PR branch and head, and previous owner from WIP
    Details and any available host session records. Obtain maintainer confirmation
    that the prior owner has stopped or released the work before the new chat writes.
-   An idle icon, old timestamp, or missing note is insufficient. If the owner
-   tag must be withheld or the host cannot read the new chat's claim, stop
-   before launch and report the verification blocker.
+   A missing WIP note leaves ownership unverified. If the owner tag must be
+   withheld or the host cannot read the new chat's claim, stop before launch
+   and report the verification blocker.
 2. Prepare a standalone Shaka prompt with the verified repository and checkout,
    PR URL, branch and live head, release confirmation, unfinished work, evidence,
    and existing pauses and merge constraints. Tell the new chat to recheck the
@@ -335,18 +336,19 @@ branch and PR.
    session when one is published. If the link is unavailable or withheld under
    the WIP rules, use the report from the confirmed session and the live tag
    and revision.
-   If the head advances during readback, ask that chat for its current claim and
-   read WIP Details again. Record the verified assignment in the RCT chat. Give
-   the maintainer the delivery chat's native link or host locator and follow the PR.
+   If the head advances, get the current claim from the same chat and reread
+   WIP Details. In Antigravity, ask the maintainer to request the claim in that
+   chat because the tower cannot send it a message. Record the verified
+   assignment in the RCT chat. Give the maintainer the delivery chat's native
+   link or host locator and follow the PR.
 
-If the launch or session suggestion fails, or ownership cannot be verified,
-report the specific blocker and any pending session state. If starting a chat
-manually is the available fallback, give the maintainer the prepared prompt and
-wait for confirmation.
-If a launch result is uncertain, stop and check the host for a matching delivery.
-Report what you find and wait for confirmation before retrying. A queued launch
-or an unstarted chip does not establish ownership. Keep the RCT in its
-coordination role while blocked.
+If launch or verification fails, report the blocker and keep the RCT in its
+coordination role. If a successor started, recover its readback in that chat.
+If no launch was attempted or the host confirms no successor started, offer
+the prepared Shaka recovery prompt when manual start is available. Keep
+verification pending until the claim can be checked. If launch is uncertain,
+check the host for a matching delivery and wait for confirmation before retrying.
+A queued launch or unstarted chip leaves verification pending.
 
 ## Scan for attention only when asked
 
