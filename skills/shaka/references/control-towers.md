@@ -324,10 +324,13 @@ branch and PR.
    of that owner's release, unfinished work, evidence, and existing pauses and
    merge constraints. Tell the new chat to recheck the live head and follow
    [Shaka takeover](delivery.md#recover-an-unfinished-pr). Immediately before its
-   first branch or PR write, including the WIP claim, the new chat rereads live
-   WIP Details. Proceed only when the live tag matches the tag whose release
-   was confirmed. Otherwise report the blocker and obtain confirmation for
-   the current owner and tag before retrying, even if the head is unchanged.
+   first branch or PR write, the new chat rereads live WIP Details. After local
+   branch preparation, reread WIP Details again immediately before publishing
+   the claim. At each check, proceed only when the live owner matches the
+   verified owner and tag whose release the maintainer confirmed. If the owner
+   changed, is missing, or cannot be verified, stop without claiming and report
+   the blocker, even if the head is unchanged. The final read narrows the gap
+   before the write. It does not lock ownership between those operations.
    The delivery chat owns implementation, validation, review, and the PR. Tell
    it to leave WIP Details available and wait for verified transfer before
    submitting a merge, even under Auto. Preserve any merge hold. Under Ask,
