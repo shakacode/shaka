@@ -50,7 +50,7 @@ module Shaka
 
     def prompt(unresolved)
       defects = unresolved.map { |finding| "#{finding.id}: #{finding.summary}" }.join('; ')
-      PackagedText.render('review-reassessment-prompt.md', cap_name:, defects:).chomp
+      PackagedText.render('review-reassessment-prompt.md', cap_name:, defects:).gsub("\r\n", "\n").chomp
     end
   end
 end
