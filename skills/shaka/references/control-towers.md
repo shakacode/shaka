@@ -344,11 +344,11 @@ branch and PR.
 
 If launch or verification fails, report the blocker and keep the RCT in its
 coordination role. If a successor started, recover its readback in that chat.
-If no launch was attempted or the host confirms no successor started, offer
-the prepared Shaka recovery prompt when manual start is available. Keep
-verification pending until the claim can be checked. If launch is uncertain,
-check the host for a matching delivery and wait for confirmation before retrying.
-A queued launch or unstarted chip leaves verification pending.
+If all ownership and verification prechecks pass but the host cannot start or
+suggest a chat, offer the prepared Shaka recovery prompt for manual start once
+you confirm no successor started. If launch is uncertain, check for a matching
+delivery and wait for confirmation before retrying. A queued launch or
+unstarted chip leaves verification pending.
 
 ## Scan for attention only when asked
 
