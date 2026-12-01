@@ -39,9 +39,10 @@ module Shaka
       end
 
       # request is the --pr match, with repository and number.
-      # cli is [environment, path] for a GitHub CLI outside the checkout.
-      def initialize(request, cli)
+      # cli is [environment, path] for a GitHub CLI outside the checkout, run from directory, outside it too.
+      def initialize(request, cli, directory = nil)
         @cli = cli
+        @directory = directory
         @repository = request[:repository]
         @number = request[:number]
         @roles = {}
@@ -73,6 +74,9 @@ module Shaka
       # Whether the account gh runs as has the maintain or admin role, checked before a maintainer action posts.
       def maintainer? = MAINTAINERS.include?(role(gh('api', 'user', '--jq', '.login').strip).last)
 
+      # Each line jq prints for the repository REST path, every page read.
+      def api(path, filter) = gh('api', '--paginate', "repos/#{@repository}/#{path}", '--jq', filter)
+
       def post(body) = write("repos/#{@repository}/issues/#{@number}/comments", 'POST', body)
 
       def edit(id, body) = write("repos/#{@repository}/issues/comments/#{id}", 'PATCH', body)
@@ -94,9 +98,9 @@ module Shaka
       end
 
       def events
-        listing = gh('api', '--paginate', "repos/#{@repository}/issues/#{@number}/comments", '--jq',
-                     '.[] | select(.body | contains("<!-- shaka:ownership ")) | ' \
-                     '{id, url: .html_url, body, login: .user.login, type: .user.type}')
+        listing = api("issues/#{@number}/comments",
+                      '.[] | select(.body | contains("<!-- shaka:ownership ")) | ' \
+                      '{id, url: .html_url, body, login: .user.login, type: .user.type}')
         listing.lines.filter_map { |line| event(JSON.parse(line)) }.sort_by { it['id'] }
       rescue JSON::ParserError => e
         raise Error, "Cannot parse the ownership comments on #{@repository}##{@number}: #{e.message}"
@@ -124,7 +128,7 @@ module Shaka
 
       def gh(*arguments, missing: nil)
         argv = [*@cli, *arguments]
-        output, error, success = Doctor::BoundedCommand.new(timeout: SECONDS).call(argv)
+        output, error, success = Doctor::BoundedCommand.new(timeout: SECONDS).call(argv, @directory)
         return output if success
         return missing if missing && error.include?('HTTP 404')
 

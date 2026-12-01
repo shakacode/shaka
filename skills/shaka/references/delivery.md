@@ -201,8 +201,10 @@ A repository where even the owner alias is sensitive should not publish these no
 See [configuration](https://github.com/shakacode/shaka/blob/main/docs/settings.md#wipinclude_checkout_path).
 
 **Resume as the original owner:** read the live note before writing. If it names
-another owner or tag, preserve local work without pushing, report the transfer,
-and stop. Otherwise run `handoff OWNER/REPO NUMBER --root DIR --ref SHA` to read
+another owner or tag, run `handover status` with this chat's tag first: on `holds`, this
+chat's pickup counted before its note was written, so finish the pickup below with the same
+tag. Otherwise preserve local work without pushing, report the transfer, and stop. When the
+note names this chat, run `handoff OWNER/REPO NUMBER --root DIR --ref SHA` to read
 the live head, label, checks, and walkthrough and WIP heads, then continue. A missing
 or outdated note after a crash is a reason to inspect live state, not to abandon recovery.
 
@@ -212,9 +214,12 @@ what should travel with it, stop this chat's monitors and `pr watch`, and run `a
 content holds `identity`, `owner_tag` from this note's Owner, a one-line `remaining`, and
 `unpushed`: what this checkout holds that the PR head lacks after inspecting it, `none`, or
 omitted for `UNKNOWN`. The helper adds the live head and check counts. Release and pickup
-publish the owner tag, so ask the user first when WIP Details withholds it. A maintainer releasing for
-an owner who cannot adds `--maintainer`. A release refused before posting leaves this chat the owner, so restart its monitors.
-A release that did not count fails and says so on
+publish the owner tag, so ask the user first when WIP Details withholds it. When a release
+is refused before posting, run `handover status`: on `holds`, restore the attention label and
+monitors; otherwise follow its guidance. A maintainer releasing for an owner who cannot skips
+the push, monitor, and attention steps, which belong to the owner's chat, and runs only
+`handover release --maintainer` with its own tag, giving `unpushed` only from inspecting the
+owner's checkout. A release that did not count fails and says so on
 the PR. On success the command exits 2 because this chat now stops: report the release
 link and any local work, and end the task.
 
@@ -229,7 +234,9 @@ reachable local work from the old checkout; otherwise take the release's report.
 
 **Take over an unreleased PR:** require maintainer confirmation that the previous owner
 stopped. An idle task, old timestamp, or missing note is insufficient. Then pick it up as
-above with `--override` from an account with the maintain or admin role.
+above with `--override` from an account with the maintain or admin role. No release report
+exists, so inventory the old checkout's staged, unstaged, untracked, stashed, and unpushed
+work when it is reachable, and report that work as UNKNOWN when it is not.
 
 Each comment counts only against the state it was made on, so a stale release or pickup
 changes nothing.

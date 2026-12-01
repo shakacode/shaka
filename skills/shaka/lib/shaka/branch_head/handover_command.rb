@@ -20,8 +20,9 @@ module Shaka
       OPERATIONS = %w[release pickup status].freeze
       CONTINUE = %w[holds picked_up].freeze
       PR = %r{\A(?<repository>[\w.-]+/[\w.-]+)#(?<number>\d+)\z}
-      FIELDS = 'state,headRefOid,statusCheckRollup'
-      SECONDS = 30
+      # Check runs and commit statuses, each as conclusion and state, for the release report.
+      CHECKS = { 'check-runs' => '.check_runs[] | {conclusion, state: .status}',
+                 'status' => '.statuses[] | {state}' }.freeze
       FLAGS = { 'release' => ['--maintainer', 'Release for an owner who cannot (maintain or admin role)'],
                 'pickup' => ['--override', 'Take over an unreleased PR a maintainer confirmed abandoned'] }.freeze
 
@@ -35,27 +36,28 @@ module Shaka
         result = outcome(operation, options)
         puts JSON.pretty_generate(result)
         CONTINUE.include?(result['state']) ? 0 : 2
-      rescue OptionParser::ParseError, SystemCallError, Shaka::Error => e
+      rescue OptionParser::ParseError, SystemCallError, JSON::ParserError, Shaka::Error => e
         warn "shaka: #{BranchHead.redact(e.message)}"
         1
       end
 
+      # Reads go over REST, so a session where GraphQL is refused can still check and hand over ownership.
       def outcome(operation, options)
-        cli = gh_runtime(options[:root])
-        pull = pull_request(options[:pr], cli)
-        raise Error, "The PR is #{pull['state'].to_s.downcase}; nothing to hand over." unless pull['state'] == 'OPEN'
-
-        ownership = Ownership.new(options[:pr], cli)
+        ownership = Ownership.new(options[:pr], *gh_runtime)
         return status(ownership, options[:owner_tag]) if operation == 'status'
+
+        pull = JSON.parse(ownership.api("pulls/#{options[:pr][:number]}", '{state, head: .head.sha}'))
+        raise Error, "The PR is #{pull['state']}; nothing to hand over." unless pull['state'] == 'open'
 
         hand_over(operation, ownership, pull, options)
       end
 
       def hand_over(operation, ownership, pull, options)
         handover = Handover.new(ownership, content(options))
-        return handover.release(pull, maintainer: options[:maintainer]) if operation == 'release'
+        return handover.pickup(override: options[:override]) if operation == 'pickup'
 
-        handover.pickup(override: options[:override])
+        checks = CHECKS.flat_map { |path, filter| ownership.api("commits/#{pull['head']}/#{path}", filter).lines }
+        handover.release(pull.merge('checks' => checks.map { JSON.parse(it) }), maintainer: options[:maintainer])
       end
 
       # Whether the chat with this owner tag still holds the PR, as every turn's check asks once the task has one.
@@ -78,25 +80,20 @@ module Shaka
         raise Error, "Cannot parse the content file: #{e.message}"
       end
 
-      def pull_request(request, cli)
-        argv = [*cli, 'pr', 'view', request[:number], '--repo', request[:repository], '--json', FIELDS]
-        output, error, success = Doctor::BoundedCommand.new(timeout: SECONDS).call(argv)
-        raise Error, "Cannot read PR #{request}: #{error.strip}" unless success
-
-        pull = JSON.parse(output)
-        { 'state' => pull['state'], 'head' => pull['headRefOid'], 'checks' => pull['statusCheckRollup'] }
-      rescue JSON::ParserError => e
-        raise Error, "Cannot parse PR #{request}: #{e.message}"
-      end
-
-      # A PATH without the checkout's directories and a gh from it, so a gh committed in the checkout never runs.
-      def gh_runtime(root)
-        checkout = Destination.worktree_root(File.realpath(root))
+      # A PATH without the invoking checkout's directories, a gh from it, and the filesystem root to run it from, so a
+      # gh or configuration committed in the checkout never runs.
+      def gh_runtime
+        directory = File.realpath(Dir.pwd)
+        checkout = begin
+          Destination.worktree_root(directory)
+        rescue Error
+          directory
+        end
         path = LocalReviewPathGuard.safe_path(ENV.fetch('PATH', ''), candidate_root: checkout, drop_candidate: true)
         gh = LocalReviewPathGuard.safe_executable(path, 'gh', checkout)
         raise Error, 'gh is not on PATH outside the checkout' unless gh
 
-        [{ 'PATH' => path }, gh]
+        [[{ 'PATH' => path }, gh], File.expand_path('/')]
       end
 
       def parse(operation, arguments)
@@ -104,19 +101,18 @@ module Shaka
           raise OptionParser::InvalidArgument, "Usage: shaka handover #{OPERATIONS.join('|')}"
         end
 
-        options = { root: Dir.pwd }
+        options = {}
         parser = option_parser(operation, options)
         parser.parse!(arguments)
         return puts(parser) if options[:help]
         raise OptionParser::InvalidArgument, parser.to_s unless arguments.empty? && options[:pr]
 
-        options.merge(root: File.realpath(options[:root]))
+        options
       end
 
       def option_parser(operation, options)
         OptionParser.new do |flags|
-          flags.banner = "Usage: shaka handover #{operation} --pr OWNER/REPO#NUMBER [--root DIR]"
-          flags.on('--root DIR', 'Checkout whose directories gh must avoid') { |value| options[:root] = value }
+          flags.banner = "Usage: shaka handover #{operation} --pr OWNER/REPO#NUMBER"
           flags.on('--pr OWNER/REPO#NUMBER', 'The unfinished PR') do |value|
             options[:pr] = PR.match(value) || raise(OptionParser::InvalidArgument, '--pr needs OWNER/REPO#NUMBER')
           end
@@ -139,7 +135,7 @@ module Shaka
         flags.on(flag, text) { options[flag.delete_prefix('--').to_sym] = true }
       end
 
-      private_class_method :outcome, :hand_over, :content, :pull_request, :gh_runtime, :parse, :option_parser,
+      private_class_method :outcome, :hand_over, :content, :gh_runtime, :parse, :option_parser,
                            :operation_flags
     end
   end

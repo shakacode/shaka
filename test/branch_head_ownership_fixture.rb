@@ -9,30 +9,42 @@ module BranchHeadOwnershipFixture
   REQUEST = { repository: 'base/repo', number: '7' }.freeze
   IDENTITY = { 'agent' => 'Claude', 'provider' => 'Anthropic', 'model' => 'test-model', 'effort' => 'low' }.freeze
   HEAD = 'a' * 40
-  PULL = { 'state' => 'OPEN', 'headRefOid' => HEAD, 'statusCheckRollup' => [] }.freeze
 
   # Fake GitHub: marked comments, account roles, and a hook that runs once before the next comment is stored.
   class FakeGitHub
-    attr_accessor :login, :before_post
+    attr_accessor :login, :before_post, :checks
     attr_reader :comments
 
     def initialize(roles)
       @roles = roles
       @comments = []
+      @checks = []
     end
 
+    # GraphQL is refused, as in sessions that allow only REST.
     def call(argv, _chdir = nil)
-      return [JSON.generate(PULL), '', true] if argv.include?('pr')
+      return ['', 'HTTP 403 GraphQL refused', false] if argv.intersect?(%w[graphql pr])
       return ["#{login}\n", '', true] if argv.include?('user')
 
-      path = argv.find { |part| part.start_with?('repos/') }
+      route(argv, argv.find { |part| part.start_with?('repos/') })
+    end
+
+    private
+
+    def route(argv, path)
+      return read(path) if path.match?(%r{/(pulls|commits)/})
       return role(path.split('/')[-2]) if path.end_with?('/permission')
       return write(argv, path) if argv.include?('-X')
 
       [listing, '', true]
     end
 
-    private
+    # The PR over REST, and its checks as check runs; the commit status listing is empty.
+    def read(path)
+      return [JSON.generate('state' => 'open', 'head' => HEAD), '', true] if path.include?('/pulls/')
+
+      [path.end_with?('check-runs') ? checks.map { JSON.generate(it) }.join("\n") : '', '', true]
+    end
 
     def role(login)
       role = @roles[login]
@@ -78,7 +90,7 @@ module BranchHeadOwnershipFixture
     github = @github
     Shaka::Doctor::BoundedCommand.define_singleton_method(:new) { |**| github }
     @original_cli = Shaka::BranchHead::HandoverCommand.method(:gh_runtime)
-    Shaka::BranchHead::HandoverCommand.define_singleton_method(:gh_runtime) { |_root| ['gh'] }
+    Shaka::BranchHead::HandoverCommand.define_singleton_method(:gh_runtime) { [['gh']] }
   end
 
   def teardown

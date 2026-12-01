@@ -15,14 +15,15 @@ class BranchHeadHandoverTest < Minitest::Test
     assert_equal 'picked_up', pickup('newtag', as: 'maint', override: true)['state']
   end
 
+  # Through the command, over REST: a check run that has not completed counts as pending, whatever its status.
   def test_release_reports_head_checks_remaining_and_unpushed_work
-    checks = [{ 'conclusion' => 'SUCCESS' }, { 'conclusion' => 'FAILURE' },
-              { 'conclusion' => '', 'state' => 'PENDING' }]
+    @github.checks = [{ 'conclusion' => 'success', 'state' => 'completed' },
+                      { 'conclusion' => 'failure', 'state' => 'completed' },
+                      { 'conclusion' => nil, 'state' => 'waiting' }, { 'conclusion' => nil, 'state' => 'requested' }]
     @github.login = 'owner'
-    handover('origtag', unpushed: '1 commit on the laptop').release({ 'head' => HEAD, 'checks' => checks },
-                                                                    maintainer: false)
 
-    [HEAD, '1 passed, 1 failed, 1 pending', 'Write the docs', '1 commit on the laptop',
+    assert_equal 2, command('release', 'origtag', unpushed: '1 commit on the laptop')
+    [HEAD, '1 passed, 1 failed, 2 pending', 'Write the docs', '1 commit on the laptop',
      'owner `origtag`'].each do |text|
       assert_includes last_comment, text
     end
@@ -81,5 +82,44 @@ class BranchHeadHandoverTest < Minitest::Test
     end
 
     assert_equal 'taken_over', JSON.parse(output)['state']
+  end
+
+  # A gh committed in the checkout the command runs from is never chosen, and gh runs from outside it.
+  def test_gh_comes_from_outside_the_invoking_checkout
+    Dir.mktmpdir do |dir|
+      checkout, outside = fake_gh_directories(File.realpath(dir))
+      cli, directory = Dir.chdir(checkout) { with_path("#{checkout}/bin:#{outside}") { @original_cli.call } }
+
+      assert_equal File.join(outside, 'gh'), cli.last
+      refute directory.start_with?(File.realpath(dir))
+    end
+  end
+
+  private
+
+  # A checkout and a directory outside it, each holding an executable gh.
+  def fake_gh_directories(dir)
+    checkout, outside = %w[checkout outside].map { |name| File.join(dir, name) }
+    FileUtils.mkdir_p([File.join(checkout, '.git'), File.join(checkout, 'bin'), outside])
+    [File.join(checkout, 'bin'), outside].each { |bin| File.write(File.join(bin, 'gh'), '', perm: 0o755) }
+    [checkout, outside]
+  end
+
+  def with_path(path)
+    original = ENV.fetch('PATH')
+    ENV['PATH'] = path
+    yield
+  ensure
+    ENV['PATH'] = original
+  end
+
+  def command(operation, tag, **extra)
+    content = { 'identity' => IDENTITY, 'owner_tag' => tag, 'remaining' => 'Write the docs' }
+    Tempfile.create(%w[content .json]) do |file|
+      file.write(JSON.generate(content.merge(extra.transform_keys(&:to_s))))
+      file.close
+      capture_io { @exit = Shaka::BranchHead::HandoverCommand.run([operation, '--pr', 'base/repo#7', '--content-file', file.path]) }
+    end
+    @exit
   end
 end
