@@ -313,7 +313,9 @@ branch and PR.
 1. Verify the repository, live PR branch and head, and previous owner from WIP
    Details and any available host session records. Obtain maintainer confirmation
    that the prior owner has stopped or released the work before the new chat writes.
-   An idle icon, old timestamp, or missing note is insufficient.
+   An idle icon, old timestamp, or missing note is insufficient. If the owner
+   tag must be withheld or the host cannot read the new chat's claim, stop
+   before launch and report the verification blocker.
 2. Prepare a standalone Shaka prompt with the verified repository and checkout,
    PR URL, branch and live head, release confirmation, unfinished work, evidence,
    and existing pauses and merge constraints. Tell the new chat to recheck the
@@ -331,9 +333,11 @@ branch and PR.
    the launched session using the host's session tools. Match the tag and revision
    to the live PR's WIP Details and head. Match the chat link to the confirmed
    session when one is published. If the link is unavailable or withheld under
-   the WIP rules, use the report from the confirmed session and the live tag and revision.
-   Record the verified assignment in the RCT chat, give the maintainer the
-   delivery chat's native link or host locator, and follow its PR outcome.
+   the WIP rules, use the report from the confirmed session and the live tag
+   and revision.
+   If the head advances during readback, ask that chat for its current claim and
+   read WIP Details again. Record the verified assignment in the RCT chat. Give
+   the maintainer the delivery chat's native link or host locator and follow the PR.
 
 If the launch or session suggestion fails, or ownership cannot be verified,
 report the specific blocker and any pending session state. If starting a chat

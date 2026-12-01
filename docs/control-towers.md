@@ -113,7 +113,7 @@ Take over PR #123 in a fresh Shaka delivery chat. Keep Ask
 The RCT returns the new chat's link after verifying its ownership in the PR's
 **WIP Details**. If your host requires you to start the chat, follow the RCT's
 session prompt first. If the launch or ownership check fails, the RCT reports
-the blocker and the PR waits for a verified delivery owner.
+what blocked it and leaves its verification pending.
 
 ## Follow the work
 
