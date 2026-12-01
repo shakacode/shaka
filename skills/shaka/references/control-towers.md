@@ -250,10 +250,12 @@ assigns or requests that task. Before creating a conversation:
    without a work item) checks both open PRs and remote branches for that exact
    repository with trusted branch naming, full pagination, and capped-inventory
    refusal. If `origin` is absent or any of those values differs from the verified
-   default-branch settings, stop automatic launch and give the user the prepared
-   `/shaka` prompt so they can open and start the delivery chat themselves. If `claim` or `list` fails, `list` does not return `complete: true`,
-   or `claim` reports REST `unknownFields`, stop and report the unverified fields
-   rather than launching a conversation. If `claim` reports `collision: true` or
+   default-branch settings, stop automatic launch and report the mismatch.
+   For a new delivery, give the user the prepared `/shaka` prompt to start
+   the chat. For a takeover, the mismatch blocks manual start too.
+   If `claim` or `list` fails, `list` does not
+   return `complete: true`, or `claim` reports REST `unknownFields`, stop and
+   report the unverified fields. If `claim` reports `collision: true` or
    the host lists an existing owner, report the matching branch, PR, and conversation
    links and wait for a maintainer decision. For an authorized takeover after
    confirmed release, the expected PR, branch, and released conversation are

@@ -92,9 +92,11 @@ own PR and stops for your merge decision, even under `auto`.
 In Antigravity, when the checkout's `origin` remote and GitHub CLI default match
 the verified repository, the tower launches each approved delivery as its own
 tracked conversation and returns a clickable `conversation://` link alongside the
-PR link (otherwise it gives you the prepared `/shaka` prompt to start in a new
-chat). Each launched delivery works on its PR (opening a new PR or adopting an
-explicitly transferred one) and stops for your merge decision, even under `auto`.
+PR link. If those checks fail for a new delivery, the tower gives you a prepared
+`/shaka` prompt to start the chat. A takeover follows the
+[transfer checks](#transfer-an-open-pr-to-a-new-chat). Each launched delivery works
+on its PR (opening a new PR or adopting an explicitly transferred one) and
+stops for your merge decision, even under `auto`.
 Because Antigravity towers do not post into existing sibling chats, open a delivery
 chat via its `conversation://` link when it stops or needs your answer.
 
