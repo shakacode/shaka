@@ -129,9 +129,9 @@ block appears, read **WIP Details → Chat link** or **Chat name** inside the fo
 or below Shaka metrics on PRs published before this layout.
 
 If you maintain the repository, tell the original chat who should continue the PR.
-The agent stops its monitors and records the remaining work in WIP Details.
-The PR waits for you to confirm the stop in the recipient's chat. If the original
-chat is unavailable, verify it has stopped before designating a recipient.
+Ask the agent to stop writing, cancel its monitors, and report the revision and
+remaining work. If the original chat is unavailable, verify it has stopped before
+designating a recipient.
 
 Give Shaka the PR and confirm the stop directly in the recipient's chat.
 
