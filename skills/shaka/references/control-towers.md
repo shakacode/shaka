@@ -320,10 +320,14 @@ branch and PR.
    withheld, or the host cannot read the new chat's claim, stop before launch
    and report the verification blocker.
 2. Prepare a standalone Shaka prompt with the verified repository and checkout,
-   PR URL, branch and live head, release confirmation, unfinished work, evidence,
-   and existing pauses and merge constraints. Tell the new chat to recheck the
-   live head and claim the existing PR through
-   [Shaka takeover](delivery.md#recover-an-unfinished-pr) before implementation.
+   PR URL, branch and live head, verified previous owner's tag and confirmation
+   of that owner's release, unfinished work, evidence, and existing pauses and
+   merge constraints. Tell the new chat to recheck the live head and follow
+   [Shaka takeover](delivery.md#recover-an-unfinished-pr). Immediately before its
+   first branch or PR write, including the WIP claim, the new chat rereads live
+   WIP Details. Proceed only when the live tag matches the tag whose release
+   was confirmed. Otherwise report the blocker and obtain confirmation for
+   the current owner and tag before retrying, even if the head is unchanged.
    The delivery chat owns implementation, validation, review, and the PR. Tell
    it to leave WIP Details available and wait for verified transfer before
    submitting a merge, even under Auto. Preserve any merge hold. Under Ask,
