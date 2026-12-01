@@ -128,16 +128,16 @@ search matches while WIP Details keeps the exact title. When neither
 block appears, read **WIP Details → Chat link** or **Chat name** inside the fold,
 or below Shaka metrics on PRs published before this layout.
 
-To move an unfinished PR, the maintainer names one recipient in the original chat.
-The agent stops its monitors, records the remaining work in WIP Details, and pauses.
-The maintainer gives the recipient the PR and confirms the previous agent has stopped.
-If the original chat is unavailable, the maintainer verifies the stop before designating a recipient.
+If you maintain the repository, tell the original chat who should continue the PR.
+The agent stops its monitors and records the remaining work in WIP Details.
+The PR waits for you to confirm the stop in the recipient's chat. If the original
+chat is unavailable, verify it has stopped before designating a recipient.
 
-In the recipient's chat, give Shaka the PR and the maintainer's confirmation.
+Give Shaka the PR and confirm the stop directly in the recipient's chat.
 
 ```text
 /shaka take over https://github.com/OWNER/REPO/pull/N
-The maintainer confirmed the previous chat stopped and designated this chat to continue.
+I confirm the previous chat stopped writing and designate this chat to continue
 ```
 
 The recipient checks the live revision, records the new owner in WIP Details,

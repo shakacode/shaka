@@ -203,30 +203,39 @@ See [configuration](https://github.com/shakacode/shaka/blob/main/docs/settings.m
 **Resume as the original owner:** read the live note before writing, including
 after a monitor wake. If it names
 another owner or tag, preserve local work without pushing, report the transfer,
-and stop. Also stop if this chat left the PR paused for a named recipient and
-the maintainer has given no new direction. Otherwise run
+and stop. Also stop if the live State records that this chat is waiting for a
+named recipient to take over and the maintainer has given this chat no new direction.
+Otherwise run
 `handoff OWNER/REPO NUMBER --root DIR --ref SHA` to read
 the live head, label, checks, and walkthrough and WIP heads, then continue. A missing
 or outdated note after a crash is a reason to inspect live state, not to abandon recovery.
 
 **Hand off to a named recipient:** when the maintainer identifies one recipient,
-push the work that should travel, stop this chat's monitors, and clear its waiting
-label with `attention --state none`. Refresh WIP Details
-as the outgoing owner. Record the confirmed head, remaining and unpushed work,
-`paused` as the stop reason, and the recipient's public-safe identity in State.
-Use Next action to direct the maintainer to give the PR and stop confirmation to
-that recipient. Yield after publishing the note and leave the branch and PR alone.
+push the work that should travel and stop this chat's monitors. Clear the old
+waiting label with `attention --state none`. Publish WIP Details as the outgoing
+owner with the confirmed head, remaining and unpushed work, `awaiting answer` as the
+stop reason, and State naming the intended recipient using a public-safe identity.
+Set a description decision and Next action that direct the maintainer to give the PR
+and confirm the stop in the recipient's chat. The decision sets `awaiting-answer`.
+Run `handoff` for the current head, then yield and leave the branch and PR alone.
+If the note could not be published, report the revision and known local work to
+the maintainer and stop. The maintainer can direct recovery through the takeover
+procedure below.
 
-**Take over in a new task:** require maintainer confirmation that the previous
-owner has stopped writing and that this chat is the one designated to continue.
+**Take over in a new task:** require confirmation from the maintainer that the
+previous owner has stopped writing and that this chat is designated to continue.
+Get that confirmation from the maintainer if someone else relays the claim.
 Apply this confirmation when the old chat is unavailable, too. An idle task, old
 timestamp, or missing note is insufficient. Read the live note and pause if it
-shows a different recipient or a transfer the maintainer did not confirm.
+shows a different recipient or a transfer the maintainer did not confirm. When
+the maintainer explicitly supersedes a prior designation, follow the new one
+after verifying the stop of any intervening owner.
 Then, in a checkout whose `origin` holds
 the PR head, check it out under its own branch name, run `branch check`, bring the local
-branch up to the live head, and accept it
-with `branch accept --head SHA`. Then publish a complete note with a new owner tag before other
-work. Immediately after it, post a takeover comment with
+branch up to the live head, and accept it with `branch accept --head SHA`. Then
+publish a complete note with a new owner tag before other work. Pass an empty
+decisions list in that publication if the outgoing handoff decision is present.
+Immediately after publication, post a takeover comment with
 `reply --key takeover-OWNER_TAG` that names the new Owner and Revision and points
 to WIP Details for the rest; leave Chat link out. It grants no authority. A resume
 by the same owner posts none. Recheck checks, review, and merge authority. Inspect
