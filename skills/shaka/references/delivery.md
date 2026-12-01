@@ -221,8 +221,9 @@ monitors; otherwise follow its guidance. A maintainer releasing for an owner who
 the push, monitor, and attention steps, which belong to the owner's chat, and runs only
 `handover release --maintainer` with its own tag, giving `unpushed` only from inspecting the
 owner's checkout. A release that did not count fails and says so on
-the PR. On success the command exits 2 because this chat now stops: report the release
-link and any local work, and end the task.
+the PR. On success the command returns `released` and exits 2 because this chat now
+stops. Before reporting the release link and ending the task, sync the pickup label as
+described below. Report any local work left behind.
 
 **Pick up a released PR:** use a new random owner tag, never the previous chat's. In a
 checkout whose `origin` holds the PR head, check out its branch at the live head and run
@@ -230,8 +231,9 @@ checkout whose `origin` holds the PR head, check out its branch at the live head
 `owner_tag`. Its comment announces the new owner; the first pickup GitHub stores after
 the release wins, and a `lost` result names the owner, so report it and stop. On
 `picked_up`, accept the head with `branch accept --head SHA` and publish a complete note
-with the new tag before other work. Recheck checks, review, and merge authority. Preserve
-reachable local work from the old checkout; otherwise take the release's report.
+with the new tag before other work. Sync the pickup label, then recheck checks, review,
+and merge authority. Preserve reachable local work from the old checkout; otherwise
+take the release's report.
 
 **Take over an unreleased PR:** require maintainer confirmation that the previous owner
 stopped. An idle task, old timestamp, or missing note is insufficient. Then pick it up as
@@ -241,6 +243,17 @@ work when it is reachable, and report that work as UNKNOWN when it is not.
 
 Each comment counts only against the state it was made on, so a stale release or pickup
 changes nothing.
+
+**Sync the pickup label:** after a confirmed release, use the GitHub labels API to add
+`ready-for-pickup`. Create the repository label if it is missing, with the description
+“Released for another developer to pick up”. After a confirmed pickup or override,
+remove it if present. Before changing the label, rerun `handover status` with the same
+owner tag. Add the label when the status is `released` and `decided_by` matches the
+release link. Remove it when the status is `holds`, `owner` matches this chat's tag,
+and `decided_by` matches the pickup link. Verify the resulting label and rerun status
+after the write. If a label operation fails or ownership changes, report it so the
+current owner can reconcile the label. The label helps people find available PRs.
+Use the handover record to determine ownership.
 
 ### Announce the start on the issue
 

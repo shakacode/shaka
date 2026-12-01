@@ -136,15 +136,17 @@ Release this PR so a teammate can pick it up
 
 The agent pushes what should travel with the PR and stops its monitors. It then posts
 a release comment with the head commit, the check results, the remaining work, and any
-work it could not push. The next developer asks their own agent to pick it up:
+work it could not push. The `ready-for-pickup` label lets teammates find released PRs.
+The next developer asks their own agent to pick it up:
 
 ```text
 /shaka pick up https://github.com/OWNER/REPO/pull/N
 ```
 
-The agent posts a pickup comment that announces the new owner. It then checks the
-current state, explains what remains, and rechecks merge authority. If two developers
-pick up the same PR at once, the comment GitHub stores first wins. The other agent
+The agent posts a pickup comment that announces the new owner. After a successful
+pickup, it removes the `ready-for-pickup` label, explains what remains, and rechecks
+merge authority. If two developers pick up the same PR at once, the comment GitHub
+stores first wins. The other agent
 reports who owns the PR and stops. Only comments from accounts with write access count.
 
 Before anyone has picked up the PR, any account with write access can release it;
