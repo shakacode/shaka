@@ -39,11 +39,14 @@ module Shaka
     # Says the review covers the revision, not that it found nothing: its findings are in the comment.
     def describe(found, base)
       review = found['comment'].to_s.match?(URL) ? "[local review](#{found['comment']})" : 'local review'
-      covers = "The #{review} of `#{found['reviewed'].to_s[0, 7]}` covers this revision, which only"
+      reviewed = "`#{found['reviewed'].to_s[0, 7]}`"
+      covers = "The #{review} of #{reviewed} still covers this revision because"
       case found['basis']
-      when 'current_head' then "A #{review} of this revision is published, but its result was not passed in."
-      when 'unchanged_since_review' then "#{covers} updates it from #{base.match?(BRANCH) ? "`#{base}`" : 'the base'}."
-      when 'markdown_only_since_review' then "#{covers} changes Markdown since."
+      when 'current_head' then "A #{review} was published for #{reviewed}."
+      when 'unchanged_since_review'
+        branch = base.match?(BRANCH) ? "`#{base}`" : 'the base'
+        "#{covers} the only change since then is a clean update from #{branch}."
+      when 'markdown_only_since_review' then "#{covers} only Markdown changed since the review."
       end
     end
   end

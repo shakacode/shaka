@@ -16,14 +16,15 @@ class EarlierReviewTest < Minitest::Test
   def test_a_review_of_the_head_is_named
     @client.comments = [attestation(HEAD)]
 
-    assert_equal "A [local review](#{URL}) of this revision is published, but its result was not passed in.", sentence
+    assert_equal "A [local review](#{URL}) was published for `aaaaaaa`.", sentence
   end
 
   def test_an_earlier_review_with_only_markdown_since_still_applies
     @client.comments = [attestation(EARLIER)]
     @client.comparisons = { EARLIER => markdown_only('docs/guide.md') }
 
-    assert_equal "The [local review](#{URL}) of `ccccccc` covers this revision, which only changes Markdown since.",
+    assert_equal "The [local review](#{URL}) of `ccccccc` still covers this revision because " \
+                 'only Markdown changed since the review.',
                  sentence
   end
 
@@ -31,9 +32,10 @@ class EarlierReviewTest < Minitest::Test
   def test_a_clean_merge_of_the_base_names_the_branch_safely
     found = { 'reviewed' => EARLIER, 'comment' => 'javascript:alert(1)', 'basis' => 'unchanged_since_review' }
 
-    assert_equal 'The local review of `ccccccc` covers this revision, which only updates it from `main`.',
+    assert_equal 'The local review of `ccccccc` still covers this revision because ' \
+                 'the only change since then is a clean update from `main`.',
                  Shaka::EarlierReview.describe(found, 'main')
-    assert_includes Shaka::EarlierReview.describe(found, 'a`b'), 'updates it from the base.'
+    assert_includes Shaka::EarlierReview.describe(found, 'a`b'), 'a clean update from the base.'
   end
 
   def test_nothing_is_said_when_code_changed_since_or_github_fails
@@ -56,7 +58,7 @@ class EarlierReviewTest < Minitest::Test
     end
 
     assert_includes Shaka::EarlierReview.vetted_sentence(@client, PULL, root: '/checkout', safe_path: vetted),
-                    'of this revision is published'
+                    'was published for `aaaaaaa`.'
     assert_equal ['/checkout', false], asked
   end
 
@@ -66,7 +68,7 @@ class EarlierReviewTest < Minitest::Test
     refused = ->(**) { raise Shaka::Error, 'git resolves inside the candidate checkout' }
 
     assert_includes Shaka::EarlierReview.vetted_sentence(@client, PULL, root: '/checkout', safe_path: refused),
-                    'only changes Markdown since'
+                    'only Markdown changed since the review.'
   end
 
   def test_another_accounts_attestation_is_ignored
@@ -95,7 +97,9 @@ class EarlierReviewProofTest < Minitest::Test
     root = @root
     vetted = ->(**, &block) { block.call(root) }
 
-    assert_includes lookup(vetted), "of `#{@reviewed[0, 7]}` covers this revision, which only updates it from `main`."
+    expected = "of `#{@reviewed[0, 7]}` still covers this revision because " \
+               'the only change since then is a clean update from `main`.'
+    assert_includes lookup(vetted), expected
   end
 
   def test_a_refused_git_or_another_checkout_proves_nothing
