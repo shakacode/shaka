@@ -83,8 +83,11 @@ class CliDescriptionKeptResultsTest < Minitest::Test
                 'body' => "Review.\n\nREVIEWED #{'c' * 40} BY openai/codex EFFORT high FINDINGS 0\n" }
     published, = republish('', env: { 'PR_COMMENTS' => JSON.generate([comment]) })
 
-    line = "were supplied for this revision. A [local review](#{url}) of this revision is published"
-    assert_includes published, line
+    line = '**Validation and review:** Local validation result unavailable. ' \
+           "A [local review](#{url}) of this revision is published, but its result was not passed in."
+    assert_includes published, "#{line}\n\n"
+
+    assert_nil republish(published).last['evidence_kept']
   end
 
   # Issue #1187: a later publication cannot quietly replace the plan-time recommendation.
