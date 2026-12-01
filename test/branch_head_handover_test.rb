@@ -73,6 +73,25 @@ class BranchHeadHandoverTest < Minitest::Test
     assert_includes last_comment, 'UNKNOWN'
   end
 
+  # A marked comment from an outsider is ignored without a role lookup, so posting many costs the owner nothing.
+  def test_an_outsider_pickup_is_ignored_without_a_role_lookup
+    release('origtag')
+    @github.role_lookups.clear
+
+    assert_equal 'lost', pickup('stranger', as: 'outsider')['state']
+    assert_equal 'released', status('origtag')
+    refute_includes @github.role_lookups, 'outsider'
+  end
+
+  # A maintainer can override a PR another chat already picked up.
+  def test_an_override_replaces_a_held_pickup
+    release('origtag')
+    pickup('newtag')
+
+    assert_equal 'picked_up', pickup('maintag', as: 'maint', override: true)['state']
+    assert_equal %w[taken_over holds], [status('newtag'), status('maintag')]
+  end
+
   # A monitor wakes the old chat after the hand-over; its status check exits 2 with taken_over.
   def test_a_late_wake_reads_taken_over
     release('origtag')
@@ -93,33 +112,5 @@ class BranchHeadHandoverTest < Minitest::Test
       assert_equal File.join(outside, 'gh'), cli.last
       refute directory.start_with?(File.realpath(dir))
     end
-  end
-
-  private
-
-  # A checkout and a directory outside it, each holding an executable gh.
-  def fake_gh_directories(dir)
-    checkout, outside = %w[checkout outside].map { |name| File.join(dir, name) }
-    FileUtils.mkdir_p([File.join(checkout, '.git'), File.join(checkout, 'bin'), outside])
-    [File.join(checkout, 'bin'), outside].each { |bin| File.write(File.join(bin, 'gh'), '', perm: 0o755) }
-    [checkout, outside]
-  end
-
-  def with_path(path)
-    original = ENV.fetch('PATH')
-    ENV['PATH'] = path
-    yield
-  ensure
-    ENV['PATH'] = original
-  end
-
-  def command(operation, tag, **extra)
-    content = { 'identity' => IDENTITY, 'owner_tag' => tag, 'remaining' => 'Write the docs' }
-    Tempfile.create(%w[content .json]) do |file|
-      file.write(JSON.generate(content.merge(extra.transform_keys(&:to_s))))
-      file.close
-      capture_io { @exit = Shaka::BranchHead::HandoverCommand.run([operation, '--pr', 'base/repo#7', '--content-file', file.path]) }
-    end
-    @exit
   end
 end

@@ -13,12 +13,13 @@ module BranchHeadOwnershipFixture
   # Fake GitHub: marked comments, account roles, and a hook that runs once before the next comment is stored.
   class FakeGitHub
     attr_accessor :login, :before_post, :checks
-    attr_reader :comments
+    attr_reader :comments, :role_lookups
 
     def initialize(roles)
       @roles = roles
       @comments = []
       @checks = []
+      @role_lookups = []
     end
 
     # GraphQL is refused, as in sessions that allow only REST.
@@ -47,6 +48,7 @@ module BranchHeadOwnershipFixture
     end
 
     def role(login)
+      @role_lookups << login
       role = @roles[login]
       if role
         ["#{role == 'maintain' ? 'write' : role} #{role}\n", '', true]
@@ -78,7 +80,8 @@ module BranchHeadOwnershipFixture
 
     def listing
       @comments.map do |comment|
-        JSON.generate(comment.merge('url' => rest(comment)['html_url'], 'type' => 'User'))
+        association = @roles.key?(comment['login']) ? 'COLLABORATOR' : 'NONE'
+        JSON.generate(comment.merge('url' => rest(comment)['html_url'], 'type' => 'User', 'standing' => association))
       end.join("\n")
     end
   end
@@ -127,5 +130,31 @@ module BranchHeadOwnershipFixture
     yield
 
     assert_equal posted, @github.comments.size
+  end
+
+  # A checkout and a directory outside it, each holding an executable gh.
+  def fake_gh_directories(dir)
+    checkout, outside = %w[checkout outside].map { |name| File.join(dir, name) }
+    FileUtils.mkdir_p([File.join(checkout, '.git'), File.join(checkout, 'bin'), outside])
+    [File.join(checkout, 'bin'), outside].each { |bin| File.write(File.join(bin, 'gh'), '', perm: 0o755) }
+    [checkout, outside]
+  end
+
+  def with_path(path)
+    original = ENV.fetch('PATH')
+    ENV['PATH'] = path
+    yield
+  ensure
+    ENV['PATH'] = original
+  end
+
+  def command(operation, tag, **extra)
+    content = { 'identity' => IDENTITY, 'owner_tag' => tag, 'remaining' => 'Write the docs' }
+    Tempfile.create(%w[content .json]) do |file|
+      file.write(JSON.generate(content.merge(extra.transform_keys(&:to_s))))
+      file.close
+      capture_io { @exit = Shaka::BranchHead::HandoverCommand.run([operation, '--pr', 'base/repo#7', '--content-file', file.path]) }
+    end
+    @exit
   end
 end

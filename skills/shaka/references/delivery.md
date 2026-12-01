@@ -200,13 +200,14 @@ fields and public owner alias. Inspect all other supplied prose before publicati
 A repository where even the owner alias is sensitive should not publish these notes.
 See [configuration](https://github.com/shakacode/shaka/blob/main/docs/settings.md#wipinclude_checkout_path).
 
-**Resume as the original owner:** read the live note before writing. If it names
-another owner or tag, run `handover status` with this chat's tag first: on `holds`, this
-chat's pickup counted before its note was written, so finish the pickup below with the same
-tag. Otherwise preserve local work without pushing, report the transfer, and stop. When the
-note names this chat, run `handoff OWNER/REPO NUMBER --root DIR --ref SHA` to read
+**Resume as the original owner:** read the live note before writing. When it names
+this chat, run `handoff OWNER/REPO NUMBER --root DIR --ref SHA` to read
 the live head, label, checks, and walkthrough and WIP heads, then continue. A missing
 or outdated note after a crash is a reason to inspect live state, not to abandon recovery.
+When the note names another owner or tag, run `handover status` with this chat's tag. On
+`holds`, this chat's pickup counted before its note was written, so finish the pickup below
+with the same tag. On any other state, preserve local work without pushing, report the
+transfer, and stop.
 
 **Release for another owner:** when the user asks this owner to hand the PR over, push
 what should travel with it, stop this chat's monitors and `pr watch`, and run `attention

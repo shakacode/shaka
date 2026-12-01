@@ -18,6 +18,7 @@ module Shaka
       TAG = /\A[A-Za-z0-9][\w-]{0,39}\z/
       WRITERS = %w[admin write].freeze # GitHub reports maintain as write.
       MAINTAINERS = %w[admin maintain].freeze
+      INSIDERS = %w[OWNER MEMBER COLLABORATOR].freeze
       SECONDS = 30
       READS = 3
 
@@ -100,7 +101,7 @@ module Shaka
       def events
         listing = api("issues/#{@number}/comments",
                       '.[] | select(.body | contains("<!-- shaka:ownership ")) | ' \
-                      '{id, url: .html_url, body, login: .user.login, type: .user.type}')
+                      '{id, url: .html_url, body, login: .user.login, type: .user.type, standing: .author_association}')
         listing.lines.filter_map { |line| event(JSON.parse(line)) }.sort_by { it['id'] }
       rescue JSON::ParserError => e
         raise Error, "Cannot parse the ownership comments on #{@repository}##{@number}: #{e.message}"
@@ -118,7 +119,11 @@ module Shaka
         nil
       end
 
-      def writer?(comment) = comment['type'] == 'User' && WRITERS.include?(role(comment['login']).first)
+      # Only a member or collaborator can have write access, so other commenters cost no role lookup.
+      def writer?(comment)
+        comment['type'] == 'User' && INSIDERS.include?(comment['standing']) &&
+          WRITERS.include?(role(comment['login']).first)
+      end
 
       # [permission, role]; GitHub answers 404 for an account that is not a collaborator.
       def role(login)
