@@ -218,6 +218,18 @@ that the live owner has stopped writing and that this chat is the one designated
 to continue. For a replacement, verify that the maintainer withdrew the earlier
 designation and confirmed that chat stopped. An idle task, old timestamp, or
 missing note is insufficient.
+
+If the outgoing Cursor chat has or may have an outstanding Shaka usage refresh
+for this PR, defer takeover until the maintainer confirms it settled. On the
+outgoing host, verify that the known binding for this conversation and PR was
+cleared from the readable `pending/<conversation-id>.json` record under the
+[Cursor usage directory](usage-reporting.md#what-the-cursor-reader-includes)
+after the final stop. Shaka clears the `publication`
+entry after a successful refresh. A stop record or hook exit alone is
+insufficient. A binding that remains can retry. An unreachable chat can still
+be handed off if the host evidence is available. If the binding cannot be
+verified or the host evidence is unavailable, defer and report what is missing.
+
 Then, in a checkout whose `origin` holds the PR head, check it out under its
 own branch name, run `branch check`, bring the local branch up to the live head, and accept it
 with `branch accept --head SHA`. Then publish a complete note with a new owner tag before other
