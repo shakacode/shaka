@@ -101,6 +101,20 @@ chat via its `conversation://` link when it stops or needs your answer.
 See [merge policies](working-with-shaka.md#choose-a-merge-policy) for Ask and `auto`.
 Setting up towers or starting a batch does not authorize a deployment.
 
+## Transfer an open PR to a new chat
+
+Ask your RCT to coordinate the transfer when the current owner has stopped or is
+ready to hand over. Confirm the old owner's release when the RCT asks.
+
+```text
+Take over PR #123 in a fresh Shaka delivery chat. Keep Ask
+```
+
+The RCT returns the new chat's link after verifying its ownership in the PR's
+**WIP Details**. If your host requires you to start the chat, follow the RCT's
+session prompt first. If the launch or ownership check fails, the RCT reports
+the blocker and the PR waits for a verified delivery owner.
+
 ## Follow the work
 
 ```text
