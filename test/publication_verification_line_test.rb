@@ -89,6 +89,7 @@ class PublicationVerificationLineTest < Minitest::Test
     rendered = render(nil)
     assert_includes rendered, "#{VERIFIED}#{Shaka::VerificationLine::UNKNOWN}\n\n"
     refute_includes rendered, '**Setup gaps:**'
+    assert_nil read_back(rendered)
   end
 
   # https://github.com/shakacode/shaka/issues/887: a completed review folded even when fewer
@@ -110,17 +111,26 @@ class PublicationVerificationLineTest < Minitest::Test
     assert_includes rendered, "at `abcdef1`.\n\n**Setup gaps:** 1 of 2 configured reviewers completed.\n\n"
   end
 
-  # PR #1301: a review of the commit before main was merged in still covered the head, yet the line
-  # read as if nothing had been checked.
-  def test_without_results_a_sentence_about_a_review_that_still_covers_the_head_follows
-    covered = 'The local review of `e33df55` covers this revision, which only updates it from `main`.'
-    rendered = render(Shaka::PublicationSettings.new.with_earlier_review(covered))
+  def test_without_results_a_carried_review_names_the_clean_base_update
+    assert_carried_review('unchanged_since_review', 'updates it from `main`.')
+  end
 
-    assert_includes rendered, "#{VERIFIED}#{Shaka::VerificationLine::UNKNOWN} #{covered}\n\n"
-    assert_equal 1, rendered.scan(Shaka::VerificationLine::UNKNOWN).size
+  def test_without_results_a_carried_review_names_the_markdown_only_change
+    assert_carried_review('markdown_only_since_review', 'changes Markdown since.')
   end
 
   private
+
+  def assert_carried_review(basis, reason)
+    found = { 'basis' => basis, 'reviewed' => 'c' * 40, 'comment' => URL }
+    covered = Shaka::EarlierReview.describe(found, 'main')
+    rendered = render(Shaka::PublicationSettings.new.with_earlier_review(covered))
+
+    line = '**Validation and review:** Local validation result unavailable. ' \
+           "The [local review](#{URL}) of `ccccccc` covers this revision, which only #{reason}"
+    assert_includes rendered, "#{VERIFIED}#{line}\n\n"
+    assert_nil read_back(rendered)
+  end
 
   def read_back(body)
     pull = { 'body' => "<!-- shaka:begin -->\n#{body}<!-- shaka:end -->",
