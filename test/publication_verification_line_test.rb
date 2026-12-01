@@ -112,11 +112,11 @@ class PublicationVerificationLineTest < Minitest::Test
   end
 
   def test_without_results_a_carried_review_names_the_clean_base_update
-    assert_carried_review('unchanged_since_review', 'the only change since then is a clean update from `main`.')
+    assert_carried_review('unchanged_since_review', 'updates it from `main`.')
   end
 
   def test_without_results_a_carried_review_names_the_markdown_only_change
-    assert_carried_review('markdown_only_since_review', 'only Markdown changed since the review.')
+    assert_carried_review('markdown_only_since_review', 'changes Markdown since.')
   end
 
   private
@@ -127,7 +127,7 @@ class PublicationVerificationLineTest < Minitest::Test
     rendered = render(Shaka::PublicationSettings.new.with_earlier_review(covered))
 
     line = '**Validation and review:** Local validation result unavailable. ' \
-           "The [local review](#{URL}) of `ccccccc` still covers this revision because #{reason}"
+           "The [local review](#{URL}) of `ccccccc` covers this revision, which only #{reason}"
     assert_includes rendered, "#{VERIFIED}#{line}\n\n"
     assert_nil read_back(rendered)
   end

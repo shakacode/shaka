@@ -84,7 +84,7 @@ class CliDescriptionKeptResultsTest < Minitest::Test
     published, = republish('', env: { 'PR_COMMENTS' => JSON.generate([comment]) })
 
     line = '**Validation and review:** Local validation result unavailable. ' \
-           "A [local review](#{url}) was published for `ccccccc`."
+           "A [local review](#{url}) of this revision is published, but its result was not passed in."
     assert_includes published, "#{line}\n\n"
 
     assert_nil republish(published).last['evidence_kept']

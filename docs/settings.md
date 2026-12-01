@@ -376,8 +376,8 @@ A review of an earlier commit still counts in two cases:
 When Shaka has no bound validation and review results or verified line to keep
 for this commit, **Validation and review** uses the same review coverage check.
 
-- **Review of this commit.** The line says the local validation result is unavailable,
-  links the published review, and names the commit it covers.
+- **Review of this commit.** The line says the local validation result is unavailable
+  and links the published review of the current commit.
 - **Review that still covers this commit.** The line says the local validation result is
   unavailable, links the earlier review, and names the reviewed commit and why it still applies.
 - **No applicable review.** The line says `UNKNOWN`.
