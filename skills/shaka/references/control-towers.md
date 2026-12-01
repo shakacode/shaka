@@ -280,9 +280,9 @@ assigns or requests that task. Before creating a conversation:
   --title-file TITLE_FILE --project-id PROJECT_ID --tag shaka --tag issue-N
 ```
 
-Pass `--model MODEL` only when the user explicitly requested a model. If `create`
-returns an uncertain transport or parse error (`request_failed` or
-`invalid_response`), rerun `antigravity-towers list` to report any matching
+Pass `--model MODEL` only when the user explicitly requested a model. If a
+failed `create` leaves startup uncertain, including on `request_failed`,
+`invalid_response`, or a server error, rerun `antigravity-towers list` to report any matching
 conversation that may have been created, stop without automatically retrying
 `create`, and let the user verify before retrying. Report the
 created conversation's clickable `conversation://<id>` deep link, title, and live
@@ -316,8 +316,8 @@ branch and PR.
 1. Verify the repository, live PR branch and head, and previous owner from WIP
    Details and any available host session records. Obtain maintainer confirmation
    that the prior owner has stopped or released the work before the new chat writes.
-   A missing WIP note leaves ownership unverified. If the owner tag must be
-   withheld or the host cannot read the new chat's claim, stop before launch
+   If the previous owner's tag is unavailable, the successor's tag must be
+   withheld, or the host cannot read the new chat's claim, stop before launch
    and report the verification blocker.
 2. Prepare a standalone Shaka prompt with the verified repository and checkout,
    PR URL, branch and live head, release confirmation, unfinished work, evidence,
