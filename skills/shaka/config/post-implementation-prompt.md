@@ -6,9 +6,9 @@ outcome, and project constraints. Evaluate the finished change as a whole.
 - Does the result match the task as understood in Intent, when Intent states it?
   Say so when Intent does not record that a person confirmed it.
 - Did building it reveal an unnecessary, misguided, or poorly framed request?
-- Has scope drifted? Compare the final diff and review fixes with the stated
-  goal. Recommend removing unrelated work. Mark missing impact or frequency
-  evidence unknown.
+- Has scope drifted? Compare actual files, commits, review rounds, and repairs
+  with what the plan expected. Recommend removing work unrelated to the stated
+  goal. Mark missing impact or frequency evidence unknown.
 - Is the reported verification proportionate to what a failure would reach and
   to whether a revert undoes it? Weigh the evidence as given rather than
   re-reviewing code, and name paths that were not exercised.
@@ -41,9 +41,9 @@ assurances and claims of significance.
 For routine **Proceed** results, aim for 60–100 visible words. Give a short summary
 with the concrete reason and a concise next action. Supporting reasons and the
 alternative are published in collapsed details; keep them selective too.
-List substantive unresolved concerns about this PR in concerns. A pre-existing
-issue affects the verdict only if this PR worsens it or it prevents safe
-delivery of the stated goal. Mention other verified, material issues in reasons
-as follow-ups. Omit sensitive details and flag the need for private follow-up.
+List every substantive unresolved concern in concerns. An existing issue is
+substantive to this PR if the PR worsens it or it prevents safe delivery of the
+goal. Apply that test to earlier findings too. Report other verified, material
+issues in reasons as follow-ups. Omit sensitive details and flag private follow-up.
 Use more explanation when a blocker or consequential tradeoff needs it.
 Discuss revision or replacement only when the result calls for that decision.
