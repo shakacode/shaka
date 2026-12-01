@@ -187,6 +187,7 @@ class EvidenceRelevantCodeListTest < Minitest::Test
     assert_includes files, 'lib/shaka/repository_config/post_implementation_schema.rb'
     assert_includes files, 'config/review-prompt.md'
     assert_includes files, 'config/review-instructions-precedence.md'
+    assert_includes files, 'config/review-reassessment-prompt.md'
   end
 
   # A new require from evidence or review code fails here until it is listed or classified,
