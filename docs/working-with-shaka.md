@@ -128,43 +128,20 @@ search matches while WIP Details keeps the exact title. When neither
 block appears, read **WIP Details → Chat link** or **Chat name** inside the fold,
 or below Shaka metrics on PRs published before this layout.
 
-To hand the PR to someone else, ask that chat to release it:
+To move an unfinished PR, the maintainer names one recipient in the original chat.
+The agent stops its monitors, records the remaining work in WIP Details, and pauses.
+The maintainer gives the recipient the PR and confirms the previous agent has stopped.
+If the original chat is unavailable, the maintainer verifies the stop before designating a recipient.
+
+In the recipient's chat, give Shaka the PR and the maintainer's confirmation.
 
 ```text
-Release this PR so a teammate can pick it up
+/shaka take over https://github.com/OWNER/REPO/pull/N
+The maintainer confirmed the previous chat stopped and designated this chat to continue.
 ```
 
-The agent pushes what should travel with the PR and stops its monitors. It then posts
-a release comment with the head commit, the check results, the remaining work, and any
-work it could not push. The `ready-for-pickup` label lets teammates find released PRs.
-From a checkout of the same repository, the next developer can use the PR number:
-
-```text
-/shaka pick up PR #N
-```
-
-Use the full PR URL from a checkout of a different repository.
-The agent posts a pickup comment that announces the new owner. After a successful
-pickup, it removes the `ready-for-pickup` label, explains what remains, and rechecks
-merge authority. If two developers pick up the same PR at once, the comment GitHub
-stores first wins. The other agent
-reports who owns the PR and stops. Only comments from accounts with write access count.
-
-Before anyone has picked up the PR, any account with write access can release it;
-Shaka trusts the people who can push to the repository. After a pickup, only its new
-owner or a maintainer (an account with the maintain or admin role) can. A maintainer
-releasing for an owner says the unpushed work is unknown unless that owner reported it.
-A maintainer can also take over an unreleased PR after confirming the previous agent
-has stopped:
-
-```text
-/shaka take over https://github.com/OWNER/REPO/pull/N because the previous agent has stopped
-```
-
-The old chat checks ownership at the start of each turn, even when a monitor wakes it.
-After a release or pickup, it keeps its local work, leaves the branch and the PR alone,
-and tells you what it held. Once the new owner pushes, the old chat's branch check pauses it
-too.
+The recipient checks the live revision, records the new owner in WIP Details,
+and rechecks validation, review, and merge authority before continuing.
 
 You can push to the agent's branch yourself. At its next turn or push, the agent notices,
 stops editing and publishing, and tells you. It combines your commits with its own before it
