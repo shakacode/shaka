@@ -55,7 +55,11 @@ module Shaka
       def state(events = self.events)
         initial = { 'owner' => nil, 'released' => false, 'id' => 0, 'login' => nil, 'applied' => [] }
         events.each_with_object(initial) do |event, state|
-          apply(state, event) if event['trusted'] && event['after'] == state['id'] && allowed?(event, state)
+          next unless event['trusted']
+
+          after = event['after']
+          check_predecessor(event, state)
+          apply(state, event) if after == state['id'] && allowed?(event, state)
         end
       end
 
@@ -83,6 +87,14 @@ module Shaka
       def edit(id, body) = write("repos/#{@repository}/issues/comments/#{id}", 'PATCH', body)
 
       private
+
+      def check_predecessor(event, state)
+        after = event['after']
+        return if after.eql?(0) || state['applied'].include?(after)
+
+        raise Error, "Ownership paused: #{event['url']} names missing or unaccepted predecessor #{after.inspect}. " \
+                     'Ask a maintainer to verify the current owner and repair the handover history before continuing.'
+      end
 
       def apply(state, event)
         pickup = event['event'] == 'pickup'

@@ -22,6 +22,8 @@ module BranchHeadOwnershipFixture
       @role_lookups = []
     end
 
+    def revoke_write(login) = @roles[login] = 'read'
+
     # GraphQL is refused, as in sessions that allow only REST.
     def call(argv, _chdir = nil)
       return ['', 'HTTP 403 GraphQL refused', false] if argv.intersect?(%w[graphql pr])

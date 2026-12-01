@@ -205,9 +205,9 @@ this chat, run `handoff OWNER/REPO NUMBER --root DIR --ref SHA` to read
 the live head, label, checks, and walkthrough and WIP heads, then continue. A missing
 or outdated note after a crash is a reason to inspect live state, not to abandon recovery.
 When the note names another owner or tag, run `handover status` with this chat's tag. On
-`holds`, this chat's pickup counted before its note was written, so finish the pickup below
-with the same tag. On any other state, preserve local work without pushing, report the
-transfer, and stop.
+`holds` with an `owner` matching this chat's tag and a `decided_by` comment link, finish
+the recorded pickup below with the same tag. Otherwise preserve local work without
+pushing, report the ownership conflict, and stop.
 
 **Release for another owner:** when the user asks this owner to hand the PR over, push
 what should travel with it, stop this chat's monitors and `pr watch`, and run `attention
@@ -242,7 +242,9 @@ exists, so inventory the old checkout's staged, unstaged, untracked, stashed, an
 work when it is reachable, and report that work as UNKNOWN when it is not.
 
 Each comment counts only against the state it was made on, so a stale release or pickup
-changes nothing.
+after a previously accepted comment changes nothing. If a trusted comment's predecessor
+can no longer be accepted, handover commands stop and identify the affected comment.
+Ask a maintainer to verify the current owner and repair the handover history before resuming.
 
 **Sync the pickup label:** after a confirmed release, use the GitHub labels API to add
 `ready-for-pickup`. Create the repository label if it is missing, with the description

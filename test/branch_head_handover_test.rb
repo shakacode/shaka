@@ -33,8 +33,10 @@ class BranchHeadHandoverTest < Minitest::Test
     release('origtag')
 
     assert_equal 'released', status('origtag')
-    assert_equal 'picked_up', pickup('newtag')['state']
-    assert_equal %w[taken_over holds], [status('origtag'), status('newtag')]
+    picked_up = pickup('newtag')
+    assert_equal 'taken_over', status('origtag')
+    result = Shaka::BranchHead::HandoverCommand.status(ownership, 'newtag')
+    assert_equal ['holds', 'newtag', picked_up.fetch('pickup')], result.values_at('state', 'owner', 'decided_by')
     assert_no_new_comment { assert_equal 'picked_up', pickup('newtag')['state'] }
   end
 
@@ -112,5 +114,51 @@ class BranchHeadHandoverTest < Minitest::Test
       assert_equal File.join(outside, 'gh'), cli.last
       refute directory.start_with?(File.realpath(dir))
     end
+  end
+end
+
+# Distinguish an empty handover history from a broken one before allowing work to proceed.
+class BranchHeadHandoverHistoryTest < Minitest::Test
+  include BranchHeadOwnershipFixture
+
+  def test_empty_history_cannot_corroborate_a_pickup
+    result = Shaka::BranchHead::HandoverCommand.status(ownership, 'oldtag')
+
+    assert_equal ['holds', nil, nil], result.values_at('state', 'owner', 'decided_by')
+  end
+
+  def test_revoked_writer_leaves_a_trusted_pickup_without_its_release
+    release('origtag')
+    picked_up = pickup('newtag')
+    @github.revoke_write('owner')
+
+    assert_orphaned_pickup_pauses(picked_up.fetch('pickup'))
+  end
+
+  def test_deleted_release_leaves_a_trusted_pickup_without_its_release
+    release('origtag')
+    picked_up = pickup('newtag')
+    @github.comments.shift
+
+    assert_orphaned_pickup_pauses(picked_up.fetch('pickup'))
+  end
+
+  private
+
+  def assert_orphaned_pickup_pauses(pickup_url)
+    %w[origtag newtag rival].each { |tag| assert_status_pauses(tag, pickup_url) }
+    assert_no_new_comment do
+      assert_raises(Shaka::Error) { release('newtag', as: 'teammate') }
+      assert_raises(Shaka::Error) { pickup('maintag', as: 'maint', override: true) }
+    end
+  end
+
+  def assert_status_pauses(tag, pickup_url)
+    output, error = capture_io do
+      assert_equal 1, Shaka::BranchHead::HandoverCommand.run(['status', '--pr', 'base/repo#7', '--owner-tag', tag])
+    end
+    assert_empty output
+    assert_includes error, pickup_url
+    assert_includes error, 'predecessor 1'
   end
 end
