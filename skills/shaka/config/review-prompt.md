@@ -9,7 +9,7 @@ Report on:
 
 How to report:
 - To request a fix before merge, explain how the PR introduces or worsens the issue or why it prevents safe delivery of the goal. Use the diff and any available base evidence. State uncertainty when the evidence is incomplete.
-- Report verified, material pre-existing issues independent of safe delivery as unnumbered observations under `## Follow-ups`. Omit sensitive details and flag private follow-up.
+- When the PR leaves a verified, material issue unchanged and delivery remains safe, report it as an unnumbered observation under `## Follow-ups`. Omit sensitive details and flag private follow-up.
 - Before findings, include a `## Coverage` section naming inspected source, supplied verification results, and missing context. Distinguish source inspection from supplied execution evidence. Start findings with `## Findings`.
 - Anchor each finding to file:line and state its consequence and supporting evidence. Separate demonstrated failures or contract violations from untested hypotheses. A finding you cannot make concrete is an observation; label it as one.
 - If you find nothing, say "no findings". Do not invent findings to seem useful.

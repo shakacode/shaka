@@ -7,8 +7,9 @@ outcome, and project constraints. Evaluate the finished change as a whole.
   Say so when Intent does not record that a person confirmed it.
 - Did building it reveal an unnecessary, misguided, or poorly framed request?
 - Has scope drifted? Compare actual files, commits, review rounds, and repairs
-  with what the plan expected. Recommend removing work unrelated to the stated
-  goal. Mark missing impact or frequency evidence unknown.
+  with what the plan expected. Recommend removing unrelated work when removing
+  it preserves safe delivery of the goal. Mark missing impact or frequency
+  evidence unknown.
 - Is the reported verification proportionate to what a failure would reach and
   to whether a revert undoes it? Weigh the evidence as given rather than
   re-reviewing code, and name paths that were not exercised.
@@ -33,7 +34,8 @@ Focus on product fit, architecture, scope, and value. Another minor code nit is
 not a reason to run this review. Conclude **Proceed**, **Simplify/reframe**, or
 **Do not merge**, with concrete reasons and the smallest useful next action.
 
-Assess every question, but report only evidence that affects the decision. Do not
+Assess every question. Report only evidence that affects the decision and
+material follow-ups. Do not
 write a paragraph for each criterion, repeat the conclusion in the summary,
 reasons, and next action, or restate the summary in the reasons. Omit generic
 assurances and claims of significance.
