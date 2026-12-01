@@ -153,8 +153,8 @@ def merge_hold(seam, kind)
   kind == 'private/local' ? Shaka::MergeHold.individual(seam) : Shaka::MergeHold.from(seam)
 end
 
-def required_task_labels(github, root, ref, hold: nil)
-  return unless Shaka::TaskQa.required?(github)
+def required_task_labels(github, root, ref, hold: nil, snapshot: nil)
+  return unless Shaka::TaskQa.required?(github, snapshot:)
   raise Shaka::Error, 'Pass --ref with the trusted default-branch commit for a task requiring QA.' if ref.to_s.empty?
 
   labels = Shaka::Configuration.team_required_labels(root:, ref:)
@@ -348,7 +348,7 @@ def usage_banner
 end
 
 def merge_flags(flags, options)
-  flags.on('--review-waiver REASON', 'Merge or label merge-ready without review evidence') do |value|
+  flags.on('--review-waiver REASON', 'Carry an authorized review waiver into merge or handoff') do |value|
     options[:review_waiver] = value
   end
   flags.on('--squash-message PATH', 'Squash commit title and body as JSON') { |path| options[:squash_message] = path }
@@ -466,8 +466,11 @@ begin
     require_merge_ref!(options)
   end
   attention_handoff = command == 'attention' && %w[merge qa].include?(options[:state])
-  if options[:review_waiver] && !(command == 'merge' || attention_handoff)
-    raise OptionParser::InvalidArgument, '--review-waiver is only for merge and attention --state merge or qa'
+  if options[:review_waiver] && !(%w[merge handoff].include?(command) || attention_handoff)
+    raise OptionParser::InvalidArgument, '--review-waiver is only for merge, handoff and attention --state merge or qa'
+  end
+  if options[:review_waiver] && command == 'handoff' && options[:head].to_s.empty?
+    raise OptionParser::InvalidArgument, 'handoff --review-waiver requires --head'
   end
   if options[:empty_checks_confirmed_head] && command != 'merge'
     raise OptionParser::InvalidArgument, '--empty-checks-confirmed-head is only for merge'
@@ -545,7 +548,7 @@ begin
     head = options.fetch(:head)
     Shaka::PostImplementationEvidence.new(github, **checkpoint).call(head)
   end
-  if %w[merge handoff].include?(command) || attention_handoff
+  if command == 'handoff' || attention_handoff
     required_labels = required_task_labels(github, options[:root] || Dir.pwd, options[:ref], hold:)
   end
 
@@ -631,7 +634,9 @@ begin
              merge.walkthrough_due = Shaka::WalkthroughDue.new(github, publish: walkthrough_publish)
              merge.risk_gate = auto_merge_gate(seam, review.fetch(:checkpoint), options[:confirmed_head])
              merge.hold = hold
-             merge.required_labels = required_labels
+             merge.required_label_policy = lambda do |snapshot|
+               required_task_labels(github, options[:root] || Dir.pwd, options[:ref], hold:, snapshot:)
+             end
              merge.label_approval = options[:label_approval] && Shaka::MergeApprovalLabel.new(github)
              merge.call(head:, base: options.fetch(:base), walkthrough: options[:walkthrough],
                         limits: merge_limits(options, seam), squash_message:)
@@ -652,8 +657,8 @@ begin
              message = Shaka::SquashMessage.for(github, content(options.fetch(:content_file)))
              github.squash_comment(head: options.fetch(:head), message:).merge(message.reference_check)
            when 'handoff'
-             Shaka::Handoff.new(github, seam_required_checks:, post_implementation: checkpoint, review: merge_wait,
-                                        walkthrough_publish:)
+             Shaka::Handoff.new(github, seam_required_checks:, post_implementation: checkpoint,
+                                        review: merge_wait.merge(waiver: options[:review_waiver]), walkthrough_publish:)
                            .tap do |handoff|
                              handoff.hold = hold
                              handoff.required_labels = required_labels

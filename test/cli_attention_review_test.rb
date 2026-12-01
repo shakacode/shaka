@@ -172,7 +172,7 @@ class CliAttentionReviewTest < Minitest::Test
                                             '--review-waiver', 'Docs typo.')
 
     refute_predicate status, :success?
-    assert_includes error, '--review-waiver is only for merge and attention --state merge'
+    assert_includes error, '--review-waiver is only for merge, handoff and attention --state merge'
   end
 end
 

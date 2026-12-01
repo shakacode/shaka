@@ -20,11 +20,11 @@ class HandoffReviewTest < Minitest::Test
 
   def open_finding = { 'id' => 'f1', 'summary' => 'A defect.', 'class' => 'defect', 'disposition' => 'open' }
 
-  def reviewed_handoff(required: 'meaningful_changes', required_labels: nil, **pull)
+  def reviewed_handoff(required: 'meaningful_changes', required_labels: nil, waiver: nil, **pull)
     defaults = { state: 'OPEN', head: HEAD, labels: ['awaiting-resume'], body: description,
                  reviews: [walkthrough(HEAD)], checks: [check('pass')], comments: [] }
     github = HandoffFakeGitHub.new(defaults.merge(pull))
-    handoff = Shaka::Handoff.new(github, review: { required: })
+    handoff = Shaka::Handoff.new(github, review: { required:, waiver: })
     handoff.required_labels = Shaka::MergeRequiredLabels.new(github, required_labels) if required_labels
     handoff.call(head: HEAD)
   end
@@ -50,6 +50,15 @@ class HandoffReviewTest < Minitest::Test
 
     assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
     assert_includes result.fetch('status'), 'local review owed'
+  end
+
+  def test_a_qa_wait_respects_the_review_waiver_and_keeps_open_findings_owed
+    qa = { labels: ['awaiting-qa'], required_labels: ['qa-approved'], waiver: 'Authorized for this head' }
+    waived = reviewed_handoff(**qa)
+    refute_includes waived.fetch('status'), 'local review owed'
+
+    findings = reviewed_handoff(**qa, comments: [review([open_finding])])
+    assert_includes findings.fetch('status'), 'local review owed'
   end
 
   def test_a_merge_wait_with_no_published_review_says_so_without_owing_it

@@ -22,7 +22,7 @@ module Shaka
     # MergeRiskGate that sends PRs above merge.auto_merge_max_risk back to the user, the MergeHold
     # that stops a merge, whether the agent merges under Auto, where every head check must pass
     # and the merge is labeled, and the MergeBaseFailures Auto may merge past.
-    attr_writer :empty_checks_confirmed_head, :risk_gate, :hold, :required_labels, :auto, :base_failures
+    attr_writer :empty_checks_confirmed_head, :risk_gate, :hold, :required_label_policy, :auto, :base_failures
     # The WalkthroughDue that says whether this PR owes a walkthrough when none is named.
     # The MergeApprovalLabel that stands for the Auto choice under Ask, or nil when the user chose.
     attr_writer :walkthrough_due, :label_approval
@@ -66,19 +66,20 @@ module Shaka
     def submit(initial, current, head)
       return reconcile_queued_replay(initial, current, head) if initial['isInMergeQueue']
 
-      current = @required_labels.verify_and_refresh!(current, consent: @label_approval) if @required_labels
+      required_labels = @required_label_policy&.call(current)
+      current = required_labels.verify_and_refresh!(current, consent: @label_approval) if required_labels
       verify_snapshot(current, head)
       @target.unchanged!(initial, current, @github)
       @label_approval&.present!(current)
       @review_evidence.final_check(head)
       # Under Auto no person looked at the findings, so open ones stop it however late they were published.
       MergeWaitReview.new(@github).refuse_open_findings! if @auto
-      finish_submission(current, head)
+      finish_submission(current, head, required_labels:)
     end
 
-    def finish_submission(current, head)
+    def finish_submission(current, head, required_labels:)
       # A check can change during label lookup, and UNSTABLE can hide an Auto failure.
-      verify_gate if @required_labels || (@auto && (@base_failures || @label_approval))
+      verify_gate if required_labels || (@auto && (@base_failures || @label_approval))
       @submission.call(current, head).merge({ 'merge_approval' => @approval }.compact)
     end
 
@@ -133,11 +134,7 @@ module Shaka
       raise Error, 'Merge queue state is unknown' unless booleans.include?(queue_enabled) && booleans.include?(in_queue)
       raise Error, 'Merge queue state is inconsistent' if in_queue && !queue_enabled
 
-      verify_queue_entry_absence(pull) unless in_queue
-    end
-
-    def verify_queue_entry_absence(pull)
-      raise Error, 'Merge queue state is inconsistent' unless pull.fetch('mergeQueueEntry', false).nil?
+      raise Error, 'Merge queue state is inconsistent' unless in_queue || pull.fetch('mergeQueueEntry', false).nil?
     end
 
     def verify_native_state(pull)

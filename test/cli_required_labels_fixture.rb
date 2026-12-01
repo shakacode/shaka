@@ -15,10 +15,6 @@ module CliRequiredLabelsFixture
     if ARGV[0] == 'api' && ARGV[1].start_with?('repos/owner/repo/issues/1/events?') && ENV['QA_EVENTS_DENIED']
       warn 'gh: cannot read PR label history (HTTP 403)'
       exit 1
-    elsif ARGV[0, 2] == %w[api repos/owner/repo/contents/.agents/shaka/config.yml]
-      config = File.read(File.join(__dir__, '..', '.agents', 'shaka', 'config.yml'))
-      puts JSON.generate('type' => 'file', 'encoding' => 'base64', 'content' => [config].pack('m0'))
-      exit 0
     end
 
     if ARGV[0] == 'api' && ARGV[1].start_with?('repos/owner/repo/issues/1/events?')

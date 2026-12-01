@@ -9,9 +9,10 @@ module Shaka
 
     # GitHub cannot merge a draft, so a person sent to merge one finds no button.
     def draft_fact(snapshot)
-      return if snapshot['isDraft'] == false || !merge_requested?
+      return if snapshot['isDraft'] == false || !(merge_requested? || qa_requested?)
 
-      owe('draft', 'awaiting-merge-approval is set on a draft; mark the PR ready for review, or remove the label.')
+      label = merge_requested? ? Attention::LABELS.fetch('merge') : Attention::QA_LABEL
+      owe('draft', "#{label} is set on a draft; mark the PR ready for review, or remove the label.")
     end
 
     # Agent work with findings open is not a merge wait. No review may be a stated skip, which GitHub

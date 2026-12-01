@@ -338,6 +338,17 @@ class CliTaskQaActivationTest < Minitest::Test
     end
   end
 
+  def test_a_snapshot_with_the_trigger_requires_qa_before_the_history_catches_up
+    with_gate do |root, ref, mutation|
+      env = qa_env(labels: 'qa-required', required: false)
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+      refute_predicate status, :success?
+      assert_includes error, 'qa-approved'
+      refute_path_exists mutation
+    end
+  end
+
   def test_a_flagged_task_uses_qa_approved_without_any_team_override
     with_merge_repository do |root, ref, mutation|
       qa_github(root)
@@ -364,57 +375,86 @@ end
 
 class CliQaCleanupTest < Minitest::Test
   include CliRequiredLabelsFixture
+  include SettingsPreviewFixture
 
-  NO_TEAM_SETTINGS = <<~GH
-    if ARGV[0, 2] == %w[api repos/owner/repo/contents/.agents/shaka/config.yml]
-      warn 'gh: team settings missing (HTTP 404)'
-      exit 1
-    elsif ARGV[0, 2] == %w[api repos/owner/repo/contents]
-      puts '[]'
-      exit 0
-    end
-  GH
-
-  def test_ref_free_cleanup_clears_a_recorded_qa_wait
-    with_gate do |root, _ref, _mutation|
-      cleanup(root, qa_env(labels: 'awaiting-qa'), removed: 'awaiting-qa')
+  def test_cleanup_uses_the_selected_policy_before_removing_a_recorded_qa_wait
+    with_gate do |root, ref, _mutation|
+      env = qa_env(labels: 'awaiting-qa')
+      cleanup(root, env, ref:, removed: 'awaiting-qa')
     end
   end
 
-  def test_ref_free_cleanup_preserves_a_team_hold_with_the_same_name
-    with_merge_repository(merge_policy.merge('hold_labels' => ['awaiting-qa'])) do |root, _ref, _mutation|
-      qa_github(root)
+  def test_ref_free_cleanup_preserves_a_qa_label_until_the_policy_is_known
+    with_gate do |root, _ref, _mutation|
       cleanup(root, qa_env(labels: 'awaiting-qa'), removed: nil)
     end
   end
 
-  def test_ref_free_cleanup_preserves_an_unresolved_individual_hold
-    with_gate(prefix: NO_TEAM_SETTINGS) do |root, _ref, _mutation|
-      env = qa_env(labels: 'awaiting-qa')
-      cleanup(root, env, removed: nil)
+  def test_cleanup_preserves_a_team_hold_with_the_same_name
+    with_merge_repository(merge_policy.merge('hold_labels' => ['awaiting-qa'])) do |root, ref, _mutation|
+      qa_github(root)
+      cleanup(root, qa_env(labels: 'awaiting-qa'), ref:, removed: nil)
     end
   end
 
-  def test_ref_free_cleanup_preserves_a_legacy_label_without_a_qa_record
-    with_gate do |root, _ref, _mutation|
-      cleanup(root, qa_env(labels: 'awaiting-qa', required: false), removed: nil)
+  def test_cleanup_does_not_remove_a_selected_preview_hold
+    with_merge_repository do |root, ref, _mutation|
+      qa_github(root)
+      data = settings(root)
+      data.fetch('merge')['hold_labels'] = ['awaiting-qa']
+      select_preview(root, write_settings(root, data), default_ref: ref)
+
+      env = qa_env(labels: 'awaiting-qa')
+      cleanup(root, env, removed: nil)
+      cleanup(root, env, ref:, removed: nil)
     end
   end
 
   private
 
-  def cleanup(root, env, removed:)
+  def cleanup(root, env, removed:, ref: nil)
     written = File.join(root, 'attention-label')
     env = env.merge('ATTENTION_LABEL' => written)
-    _, error, status = run_command('attention', 'owner/repo', '1', '--state', 'none', '--root', root, root:, env:)
+    ref_flag = ref ? ['--ref', ref] : []
+    _, error, status = run_command('attention', 'owner/repo', '1', '--state', 'none', '--root', root, *ref_flag,
+                                   root:, env:)
 
     assert_predicate status, :success?, error
-    if removed
-      assert_equal removed, File.read("#{written}-deleted")
-    else
-      refute_path_exists "#{written}-deleted"
+    deleted = "#{written}-deleted"
+    return refute_path_exists deleted unless removed
+
+    assert_equal removed, File.read(deleted)
+  end
+end
+
+class CliQaActivationAtSubmitTest < Minitest::Test
+  include CliRequiredLabelsFixture
+
+  DURING_CHECKS = <<~GH
+    if ARGV[0, 2] == %w[pr checks]
+      File.write(ENV.fetch('QA_REAPPLIED'), ENV.fetch('QA_LATE_EVENT'))
+    end
+  GH
+
+  def test_a_requirement_recorded_while_other_merge_gates_run_still_blocks
+    with_gate(prefix: DURING_CHECKS) do |root, ref, mutation|
+      env = late_requirement(root)
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+      refute_predicate status, :success?
+      assert_includes error, 'qa-approved'
+      refute_path_exists mutation
     end
   end
+
+  def late_requirement(root)
+    qa_env(labels: '', required: false).merge(
+      'QA_REAPPLIED' => File.join(root, 'late-qa-trigger'), 'QA_LATE_EVENT' => JSON.generate(trigger),
+      'QA_FINAL_REAPPLICATION' => '1'
+    )
+  end
+
+  def trigger = event('task-writer').merge('label' => { 'name' => 'qa-required' })
 end
 
 class CliQaFinalSnapshotTest < Minitest::Test

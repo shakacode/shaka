@@ -262,6 +262,13 @@ class QaHandoffPrecedenceTest < Minitest::Test
     assert_includes result.fetch('owed'), 'awaiting-qa is set while required checks are not all passing.'
   end
 
+  def test_a_draft_with_a_qa_wait_owes_action
+    result = handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'], draft: true)
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert(result.fetch('owed').any? { |item| item.include?('awaiting-qa is set on a draft') })
+  end
+
   def test_qa_wait_names_all_pending_approval_labels
     result = handoff(labels: ['awaiting-qa'], required_labels: %w[qa-approved design-approved])
 
