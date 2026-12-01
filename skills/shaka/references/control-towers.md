@@ -323,18 +323,21 @@ branch and PR.
    PR URL, branch and live head, release confirmation, unfinished work, evidence,
    and existing pauses and merge constraints. Tell the new chat to recheck the
    live head and claim the existing PR through
-   [Shaka takeover](delivery.md#recover-an-unfinished-pr) before implementation. The delivery chat owns implementation, validation,
-   review, and the PR. Preserve any merge hold. Under Ask, merge requires a
-   separate maintainer decision.
+   [Shaka takeover](delivery.md#recover-an-unfinished-pr) before implementation.
+   The delivery chat owns implementation, validation, review, and the PR. Tell
+   it to leave WIP Details available and wait for verified transfer before
+   submitting a merge, even under Auto. Preserve any merge hold. Under Ask,
+   merge requires a separate maintainer decision.
 3. In Codex, use native chat creation in the verified repository and read back
    the new chat. In Claude Code, [offer a session chip](#start-a-delivery-in-claude-code)
    and wait for host confirmation that the maintainer started it. In Antigravity,
    follow [tracked conversation launch](#start-a-delivery-in-antigravity),
    including its authorized-takeover collision and uncertain-launch rules.
-4. Have the new chat report its owner tag and accepted revision in that session
-   after publishing WIP Details and the takeover comment. Read the report from
-   the launched session using the host's session tools. Match the tag and revision
-   to the live PR's WIP Details and head. Match the chat link to the confirmed
+4. Have the new chat report its new owner tag and accepted revision in that
+   session after publishing WIP Details and the takeover comment. Read the
+   report from the confirmed session. Verify that the tag differs from the
+   previous owner's tag and match it and the revision to live WIP Details and
+   the PR head. Match the chat link to the confirmed
    session when one is published. If the link is unavailable or withheld under
    the WIP rules, use the report from the confirmed session and the live tag
    and revision.
@@ -342,15 +345,17 @@ branch and PR.
    WIP Details. In Antigravity, ask the maintainer to request the claim in that
    chat because the tower cannot send it a message. Record the verified
    assignment in the RCT chat. Give the maintainer the delivery chat's native
-   link or host locator and follow the PR.
+   link or host locator. Relay the verified transfer to the delivery chat
+   through the host or the maintainer, and follow the PR.
 
 If launch or verification fails, report the blocker and keep the RCT in its
 coordination role. If a successor started, recover its readback in that chat.
 If all ownership and verification prechecks pass but the host cannot start or
 suggest a chat, offer the prepared Shaka recovery prompt for manual start once
-you confirm no successor started. If launch is uncertain, check for a matching
-delivery and wait for confirmation before retrying. A queued launch or
-unstarted chip leaves verification pending.
+you confirm no successor started. Ask the maintainer for the new chat's native
+locator and use the host to confirm startup before reading its claim. If launch
+is uncertain, check for a matching delivery and wait for confirmation before
+retrying. A queued launch or unstarted chip leaves verification pending.
 
 ## Scan for attention only when asked
 
