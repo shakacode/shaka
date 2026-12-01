@@ -8,6 +8,8 @@ Report on:
 - Simplicity: identify concrete maintenance costs or violations of supplied repository criteria. Ask whether each added feature, option, or mode needs to exist for the stated goal, and whether its benefit is shown or only expected. When fixes to one feature keep producing new findings across earlier rounds, judge whether the feature earns its repair cost, not only whether the latest fix works, and report that as a risk. Name a smaller alternative, including removing the feature, and any behavior or safeguard it loses.
 
 How to report:
+- For each blocker, explain how the change introduces or worsens the issue, or why the issue prevents safe delivery of the stated goal. Use the base revision to verify whether an issue predates the change when that matters.
+- Report verified, material pre-existing issues outside that scope as unnumbered follow-ups outside `## Findings`. Flag the need for private follow-up without including sensitive details.
 - Before findings, include a `## Coverage` section naming inspected source, supplied verification results, and missing context. Distinguish source inspection from supplied execution evidence. Start findings with `## Findings`.
 - Anchor each finding to file:line and state its consequence and supporting evidence. Separate demonstrated failures or contract violations from untested hypotheses. A finding you cannot make concrete is an observation; label it as one.
 - If you find nothing, say "no findings". Do not invent findings to seem useful.
