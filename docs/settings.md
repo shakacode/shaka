@@ -373,17 +373,18 @@ A review of an earlier commit still counts in two cases:
   files under `.agents/`, `.claude/`, `.cursor/`, `.github/`, or `skills/` need a
   new review.
 
-The PR description uses the same two cases. When the agent publishes without
-validation and review results, and the description holds no verified line that
-Shaka wrote for this commit, the Validation and review line says UNKNOWN. Shaka
-marks the line it writes with a hidden comment and keeps only that line, so a
-verification summary or check worded like it does not count. A description
-published before that marker existed keeps the line at the top of its Evidence and
-limitations section, where older versions of Shaka wrote it. It then names
-a local review published for this commit, or an earlier review that still covers
-it and why, for example: "The local review of `e33df55` covers this revision,
-which only updates it from `main`." The review's findings stay in its comment,
-and the line never says validation passed. When no review applies, it says UNKNOWN alone.
+When Shaka has no bound validation and review results or verified line to keep
+for this commit, **Validation and review** uses the same review coverage check.
+
+- **Review of this commit.** The line says the local validation result is unavailable,
+  links the published review, and names the commit it covers.
+- **Review that still covers this commit.** The line says the local validation result is
+  unavailable, links the earlier review, and names the reviewed commit and why it still applies.
+- **No applicable review.** The line says `UNKNOWN`.
+
+The review report contains its findings. On republish, Shaka keeps a verified
+line for the same commit by reading its hidden marker. Older versions wrote the
+line at the top of **Evidence and limitations**, where Shaka can still find it.
 
 When no review applies, `merge` stops before merging. A maintainer can record a
 waiver reason when review was skipped on purpose, a later commit only fixed nits,
