@@ -62,14 +62,22 @@ topics:
 
   - id: reviews
     group: review
-    title: Review PRs, walkthroughs, and docs
-    summary: Run a review-only pass, take an interactive code walkthrough, or review documentation one topic at a time.
+    title: Review PRs and walkthroughs
+    summary: Run a review-only pass or take an interactive code walkthrough.
     prompts:
       - "/shaka Review only: https://github.com/OWNER/REPO/pull/123"
       - "/shaka Walk me through https://github.com/OWNER/REPO/pull/123 one concept at a time"
-      - "/shaka Review docs with me: https://github.com/OWNER/REPO/pull/123"
     url: https://github.com/shakacode/shaka/blob/main/docs/pr-verification.md
-    aliases: [docs-review, tour, verification]
+    aliases: [tour, verification]
+
+  - id: docs-review
+    group: review
+    title: Review documentation together
+    summary: Review a pull request's documentation one topic at a time and keep the agreed wording.
+    prompts:
+      - "/shaka Review docs with me: https://github.com/OWNER/REPO/pull/123"
+    url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md#review-documentation-together
+    aliases: []
 
   - id: merging
     group: review
