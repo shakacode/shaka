@@ -92,6 +92,23 @@ class FinishCheckInputsTest < Minitest::Test
     assert_equal(%w[success success], [exempt, listed].map { Shaka::FinishCheck.new(it).call['state'] })
   end
 
+  def test_a_listed_finish_with_a_skip_line_never_waits_on_the_permission_lookup
+    github = FakeGitHub.new(pull: pull_data(body: "#{REGION}Shaka: skip — later"),
+                            comments: [checkpoint(author: 'maintainer')])
+    github.fail_permission = true
+
+    assert_equal 'success', Shaka::FinishCheck.new(github).call['state']
+  end
+
+  def test_the_authors_newer_blocked_checkpoint_overrides_a_listed_users_older_ready_one
+    comments = [checkpoint(author: 'maintainer', id: 1), checkpoint('blocked', author: 'dev', id: 2)]
+    newer_blocked, = check(comments:)
+    newer_ready, = check(comments: [checkpoint('blocked', author: 'dev', id: 1),
+                                    checkpoint(author: 'maintainer', id: 2)])
+
+    assert_equal %w[failure success], [newer_blocked['state'], newer_ready['state']]
+  end
+
   def test_an_app_bot_author_needs_a_listed_users_checkpoint
     own, = check(comments: [checkpoint(author: 'cursor[bot]')], author: 'cursor[bot]')
     listed, = check(comments: [checkpoint(author: 'maintainer')], author: 'cursor[bot]')

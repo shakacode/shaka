@@ -48,28 +48,44 @@ module Shaka
 
     private
 
-    # Each step reads only what it needs, so an exemption needs no read, a skip line needs only the author's
-    # permission, and a listed user's checkpoint never waits on that permission.
+    # Reads the comments once and judges the newest checkpoint from anyone who could count. The author's
+    # permission is read only when it can change the result: their own checkpoint is the newest, or a skip
+    # line would pass a PR that its checkpoints fail. An exemption needs no read at all.
     def evaluate(pull)
       outside = pull.with(same_repository: false)
-      self.class.without_finish(outside, @exempt) || skipped(pull) || checkpointed(pull, outside)
+      self.class.without_finish(outside, @exempt) || skip_or(pull, checkpoint_result(pull, outside))
     rescue Error => e
       failed(e)
     end
 
-    def skipped(pull)
-      return unless pull.same_repository && pull.body.match?(OVERRIDE) && writer?(pull.author)
+    # A skip line from a writer still passes when checkpoints cannot be read.
+    def checkpoint_result(pull, outside)
+      checkpointed(pull, outside)
+    rescue Error => e
+      failed(e)
+    end
 
-      self.class.without_finish(pull, [])
+    def skip_or(pull, result)
+      return result if result['state'] == 'success' || !(pull.same_repository && pull.body.match?(OVERRIDE))
+
+      writer?(pull.author) ? self.class.without_finish(pull, []) : result
     end
 
     def checkpointed(pull, outside)
       listed = listed_users
-      result = self.class.finished(outside, attested(listed))
-      return result if result['state'] == 'success' || !pull.same_repository || !writer?(pull.author)
-
-      self.class.finished(pull, attested(listed + [pull.author.downcase]))
+      snapshot = Snapshot.new(@github.issue_comments)
+      newest, by_listed = [listed | [pull.author.downcase], listed].map { attested(snapshot, it) }
+      newest == by_listed ? self.class.finished(outside, newest) : author_checkpoint(pull, newest, by_listed)
     end
+
+    # The newest checkpoint is the author's own, which counts only while they can write here.
+    def author_checkpoint(pull, newest, by_listed)
+      writer = pull.same_repository && writer?(pull.author)
+      self.class.finished(pull.with(same_repository: writer), writer ? newest : by_listed)
+    end
+
+    # The PR's comments as read once, so every choice below sees the same list.
+    Snapshot = Struct.new(:issue_comments)
 
     # A failed read must not leave an earlier success standing on this head.
     def failed(error)
@@ -121,7 +137,7 @@ module Shaka
       trust.load(base_oid: trust.default_base_oid)[:users].to_a
     end
 
-    def attested(accounts) = PostImplementationEvidence.new(@github, accounts:).attested
+    def attested(comments, accounts) = PostImplementationEvidence.new(comments, accounts:).attested
 
     def write(head, result, target_url)
       fields = { state: result['state'], description: result['description'], context: CONTEXT,
