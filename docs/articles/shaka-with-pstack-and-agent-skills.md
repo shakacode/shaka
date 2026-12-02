@@ -167,9 +167,9 @@ both. Both authors have since written about review and verification:
   code ([post](https://x.com/addyosmani/status/2114604912520921136)) and how to keep
   thinking critically when agents do the work
   ([post](https://x.com/addyosmani/status/2117512471930167377)). Several of the team's
-  choices match Shaka's. The team rates risk based on the change itself
-  ([#1081](https://github.com/shakacode/shaka/pull/1081)), caps review rounds
-  ([`review.local_max_rounds`](../settings.md#reviewlocal_max_rounds)), and asks what a
+  choices match Shaka's: risk set by the change rather than its author
+  ([#1081](https://github.com/shakacode/shaka/pull/1081)), a cap on review rounds
+  ([`review.local_max_rounds`](../settings.md#reviewlocal_max_rounds)), and asking what a
   passing check didn't prove, which Shaka's Not verified line records. Shaka has also
   preregistered a test of re-reviewing only the new diff
   ([#1072](https://github.com/shakacode/shaka/pull/1072)) and checked whether its
