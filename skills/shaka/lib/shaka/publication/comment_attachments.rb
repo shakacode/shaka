@@ -54,28 +54,21 @@ module Shaka
 
     # Mirrors gh's --attach: a body reference to a capture's path becomes its link, and a capture
     # the body does not reference is appended with its alt text. GitHub plays only uploaded videos
-    # inline, so a recording, placed or appended, is a link to its file.
+    # inline, so an appended recording is a link to its file; leave recordings unplaced.
     def link_captures(body, captures, commit)
       captures.reduce(body) do |text, capture|
         url = "https://github.com/#{@repository}/blob/#{commit}/#{capture[:name]}?raw=true"
-        image = capture[:path].match?(IMAGE)
         reference = "](#{capture[:path]})"
-        next "#{text}\n#{'!' if image}[#{escaped(capture[:alt])}](#{url})\n" unless text.include?(reference)
+        next text.gsub(reference, "](#{url})") if text.include?(reference)
 
-        text = unmark_recording(text, reference) unless image
-        text.gsub(reference, "](#{url})")
+        "#{text}\n#{'!' if capture[:path].match?(IMAGE)}[#{escaped(capture[:alt])}](#{url})\n"
       end
-    end
-
-    # The caption may hold escaped brackets, or a balanced pair, as Markdown allows.
-    def unmark_recording(text, reference)
-      text.gsub(/!(\[(?:\\.|\[(?:\\.|[^\\\[\]])*\]|[^\\\[\]])*#{Regexp.escape(reference)})/, '\1')
     end
 
     # A label goes into Markdown as one line of text, so it can neither end the link nor hold an HTML
     # comment, such as a UI check's own markers.
     def escaped(label)
-      label.gsub(/[\[\]\\]/) { |char| "\\#{char}" }.gsub('<', '&lt;').gsub(/\s*\n\s*/, ' ')
+      label.gsub(/[\[\]\\]/) { |char| "\\#{char}" }.gsub('<', '&lt;').gsub(/\s*[\r\n]+\s*/, ' ')
     end
 
     def capture_file(attachment, index)

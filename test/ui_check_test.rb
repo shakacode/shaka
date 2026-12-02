@@ -149,7 +149,7 @@ class UiCheckPublisherTest < Minitest::Test
         publish(github, body: "![Home](#{asset('home')})\n\n![After](#{path})", captures: ["#{path}#After"])
       end
 
-      assert_includes error.message, 'missing uploaded captures'
+      assert_includes error.message, 'missing captures'
       refute_includes github.comments.first['body'], Shaka::EvidenceHistory::MARKER
     end
   end
@@ -472,12 +472,6 @@ class UiCheckPostCommentTest < Minitest::Test
     assert_includes body, "\n[After](#{linked('1-demo.mp4')})\n"
   end
 
-  def test_a_placed_recording_is_a_link_too
-    _argv, body = post_as_installation(body: 'Demo: ![Demo](AFTER)', after: 'demo.mp4').last
-
-    assert_equal "Demo: [Demo](#{linked('1-demo.mp4')})\n![Before](#{linked('0-before-view.png')})\n", body
-  end
-
   def test_a_placed_capture_keeps_a_caption_with_escaped_brackets
     _argv, body = post_as_installation(body: '![After \[mobile\]](AFTER) and ![Rec \[1\]](AFTER)').last
 
@@ -485,15 +479,8 @@ class UiCheckPostCommentTest < Minitest::Test
                  "![Before](#{linked('0-before-view.png')})\n", body
   end
 
-  def test_a_placed_recording_with_escaped_or_nested_brackets_is_a_link
-    body = '![Demo \[1\]](AFTER) ![Demo [mobile]](AFTER)'
-    _argv, posted = post_as_installation(body:, after: 'demo.mp4').last
-
-    assert posted.start_with?("[Demo \\[1\\]](#{linked('1-demo.mp4')}) [Demo [mobile]](#{linked('1-demo.mp4')})")
-  end
-
   def test_an_appended_label_is_one_line_of_text_that_cannot_end_the_link_or_hold_a_marker
-    label = "After]\n<!-- shaka:ui-history -->"
+    label = "After]\r\r<!-- shaka:ui-history -->"
     _argv, body = post_as_installation(body: 'Checked.', label:).last
 
     assert_includes body, "![After\\] &lt;!-- shaka:ui-history -->](#{linked('1-after.png')})"
