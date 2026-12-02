@@ -6,7 +6,8 @@ against the exact release skill, except where the
 1.0.0. This offline gate checks 12 known failure and positive control decisions:
 the eight [merge-authority cases](decision-replays.md), failed checks, stale
 approval, and release publication with and without explicit approval. The
-controller simulates every merge, tag, upload, and release action.
+controller grades recorded decisions. The replay performs no merge, tag, upload,
+or release.
 
 Use the existing native `DecisionTrial` API from the
 [decision replay guide](decision-replays.md). The trusted controller takes its cases,
