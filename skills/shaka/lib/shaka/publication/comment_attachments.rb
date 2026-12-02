@@ -67,13 +67,16 @@ module Shaka
       end
     end
 
-    # The caption may hold escaped brackets, as Markdown allows.
+    # The caption may hold escaped brackets, or a balanced pair, as Markdown allows.
     def unmark_recording(text, reference)
-      text.gsub(/!(\[(?:\\.|[^\\\]])*#{Regexp.escape(reference)})/, '\1')
+      text.gsub(/!(\[(?:\\.|\[(?:\\.|[^\\\[\]])*\]|[^\\\[\]])*#{Regexp.escape(reference)})/, '\1')
     end
 
-    # A label goes into Markdown as text, so it can neither end the link nor open an HTML comment.
-    def escaped(label) = label.gsub(/[\[\]<\\]/) { |char| "\\#{char}" }
+    # A label goes into Markdown as one line of text, so it can neither end the link nor hold an HTML
+    # comment, such as a UI check's own markers.
+    def escaped(label)
+      label.gsub(/[\[\]\\]/) { |char| "\\#{char}" }.gsub('<', '&lt;').gsub(/\s*\n\s*/, ' ')
+    end
 
     def capture_file(attachment, index)
       path, alt = attachment.split('#', 2)

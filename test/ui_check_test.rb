@@ -485,16 +485,19 @@ class UiCheckPostCommentTest < Minitest::Test
                  "![Before](#{linked('0-before-view.png')})\n", body
   end
 
-  def test_a_placed_recording_with_escaped_brackets_is_a_link
-    _argv, body = post_as_installation(body: '![Demo \[1\]](AFTER)', after: 'demo.mp4').last
+  def test_a_placed_recording_with_escaped_or_nested_brackets_is_a_link
+    body = '![Demo \[1\]](AFTER) ![Demo [mobile]](AFTER)'
+    _argv, posted = post_as_installation(body:, after: 'demo.mp4').last
 
-    assert body.start_with?("[Demo \\[1\\]](#{linked('1-demo.mp4')})")
+    assert posted.start_with?("[Demo \\[1\\]](#{linked('1-demo.mp4')}) [Demo [mobile]](#{linked('1-demo.mp4')})")
   end
 
-  def test_an_appended_label_is_text_that_cannot_end_the_link_or_open_a_comment
-    _argv, body = post_as_installation(body: 'Checked.', label: 'After] <!-- shaka:ui-history -->').last
+  def test_an_appended_label_is_one_line_of_text_that_cannot_end_the_link_or_hold_a_marker
+    label = "After]\n<!-- shaka:ui-history -->"
+    _argv, body = post_as_installation(body: 'Checked.', label:).last
 
-    assert_includes body, "![After\\] \\<!-- shaka:ui-history -->](#{linked('1-after.png')})"
+    assert_includes body, "![After\\] &lt;!-- shaka:ui-history -->](#{linked('1-after.png')})"
+    refute_includes body, '<!--'
   end
 
   def test_a_refused_git_write_names_the_permission_it_needs
