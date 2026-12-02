@@ -15,22 +15,31 @@ module FinishCheckFixture
   class FakeGitHub
     attr_reader :repository, :number, :statuses
 
-    def initialize(pull:, comments:, number: 7, shared: [], fail_comments: false)
+    def initialize(pull:, comments:, number: 7, fail_comments: false)
       @repository = 'owner/repo'
       @number = number
       @pull = pull
       @comments = comments
-      @shared = shared
       @fail_comments = fail_comments
       @statuses = []
     end
 
     def api(path, method: 'GET', fields: {}, expected: Hash)
+      raise 'unexpected list read' unless expected == Hash
       return (@statuses << [path, fields]) && {} if method == 'POST'
-      return @shared if path == "repos/owner/repo/commits/#{HEAD}/pulls?per_page=100" && expected == Array
+      return { 'statuses' => latest_status } if path == "repos/owner/repo/commits/#{HEAD}/status"
       raise "unexpected read #{path}" unless path == "repos/owner/repo/pulls/#{@number}"
+      raise Shaka::Error, 'PR read failed.' unless @pull
 
       @pull
+    end
+
+    # The combined status lists the newest status for each context.
+    def latest_status
+      _, fields = @statuses.last
+      return [] unless fields
+
+      [{ 'context' => fields[:context], 'state' => fields[:state], 'description' => fields[:description] }]
     end
 
     def issue_comments

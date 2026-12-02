@@ -48,10 +48,12 @@ module Shaka
 
       # Shortens the reason, never the prompt that fixes it; `detail` keeps the whole text for the run summary.
       def failure(message, url)
-        prompt = " Run #{finish_prompt(url)}"
+        full = " Run #{finish_prompt(url)}"
+        # A long repository name would leave too little room for the reason; the run summary keeps the URL.
+        prompt = full.length > DESCRIPTION_LIMIT - 40 ? ' Run /shaka Finish on this PR.' : full
         room = DESCRIPTION_LIMIT - prompt.length
-        reason = message.length > room ? "#{message[0, [room - 1, 0].max]}…" : message
-        status('failure', "#{reason}#{prompt}", 'missing').merge('detail' => "#{message}#{prompt}")
+        reason = message.length > room ? "#{message[0, room - 1]}…" : message
+        status('failure', "#{reason}#{prompt}", 'missing').merge('detail' => "#{message}#{full}")
       end
 
       def status(state, description, basis)

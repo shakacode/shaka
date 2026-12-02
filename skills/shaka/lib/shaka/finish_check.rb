@@ -23,58 +23,28 @@ module Shaka
 
     extend Verdict
 
-    # `sibling` builds a client for another PR in the same repository.
-    def initialize(github, exempt: DEFAULT_EXEMPT, sibling: ->(number) { GitHub.new(github.repository, number) })
+    def initialize(github, exempt: DEFAULT_EXEMPT)
       @github = github
       @exempt = exempt
-      @sibling = sibling
     end
 
-    # GitHub keeps one status per commit, not per PR, so the status covers the open PRs whose newest commit
-    # this is (see commit_results): it shows the first failure among them, else success. Every run reaches the same
-    # answer whichever PR triggered it, so the order runs finish in cannot change the result.
-    def call(publish: false, target_url: nil)
-      pull = read_pull
-      results = commit_results(pull)
+    # Writes this PR's result on its newest commit. GitHub keeps one status per commit, so when two open PRs
+    # share that commit, the PR whose run finishes last sets it; the guide says so.
+    # `head` is the commit the triggering event names, when it names one, so a failed PR read can still
+    # replace an earlier success on that commit with an error.
+    def call(publish: false, target_url: nil, head: nil)
+      pull = read_pull(head, publish, target_url)
       base = { 'head' => pull.head, 'context' => CONTEXT }
-      return base.merge('basis' => 'no_open_pr', 'published' => false) if results.empty?
+      return base.merge('basis' => 'closed', 'published' => false) unless pull.open
 
-      result = chosen(results)
-      write(pull.head, result, target_url) if publish
-      result.merge(base).merge('published' => publish == true)
-    end
-
-    # This PR as read now, with its own result.
-    def verdict
-      pull = read_pull
-      [pull, evaluate(pull)]
+      result = evaluate(pull)
+      # GitHub accepts at most 1,000 statuses per commit and context, so an unchanged result is not written again.
+      published = publish == true && !current?(pull.head, result)
+      write(pull.head, result, target_url) if published
+      result.merge(base).merge('published' => published)
     end
 
     private
-
-    # When a same-repository PR has this commit as its head, only same-repository PRs decide it, so a fork's PR
-    # on the same commit cannot hold a teammate's PR at failure; it shares their result instead.
-    def commit_results(pull)
-      own = pull.open ? [[@github.number, evaluate(pull), pull.same_repository]] : []
-      results = own + shared_pulls(pull.head).filter_map { |number| sibling_result(number, pull.head) }
-      results.any?(&:last) ? results.select(&:last) : results
-    rescue Error => e
-      [[@github.number, failed(e), true]]
-    end
-
-    def sibling_result(number, head)
-      other, result = self.class.new(@sibling.call(number), exempt: @exempt, sibling: @sibling).verdict
-      [number, result, other.same_repository] if other.open && other.head == head
-    end
-
-    # The first failure among the PRs, else the first success, naming the PR when it is not this one.
-    def chosen(results)
-      number, result = results.find { |_, entry| entry['state'] != 'success' } || results.first
-      return result if number == @github.number
-
-      result.merge('description' => "PR ##{number}: #{result['description']}"[0, DESCRIPTION_LIMIT],
-                   'shared_with' => number)
-    end
 
     def evaluate(pull)
       self.class.without_finish(pull, @exempt) || self.class.finished(pull, attested(pull))
@@ -88,15 +58,14 @@ module Shaka
         'basis' => 'error' }
     end
 
-    def shared_pulls(head)
-      pulls = @github.api("repos/#{@github.repository}/commits/#{head}/pulls?per_page=100", expected: Array)
-      pulls.filter_map do |entry|
-        entry['number'] if entry['state'] == 'open' && entry.dig('head', 'sha') == head &&
-                           entry['number'] != @github.number
-      end
+    def read_pull(event_head, publish, target_url)
+      pull
+    rescue Error => e
+      write(event_head, failed(e), target_url) if publish && event_head
+      raise
     end
 
-    def read_pull
+    def pull
       data = @github.api("repos/#{@github.repository}/pulls/#{@github.number}")
       head = data.dig('head', 'sha').to_s
       raise Error, 'PR head is unavailable.' unless head.match?(/\A[0-9a-f]{40}\z/)
@@ -124,6 +93,12 @@ module Shaka
       fields = { state: result['state'], description: result['description'], context: CONTEXT,
                  target_url: }.compact
       @github.api("repos/#{@github.repository}/statuses/#{head}", method: 'POST', fields:)
+    end
+
+    def current?(head, result)
+      statuses = @github.api("repos/#{@github.repository}/commits/#{head}/status")['statuses']
+      latest = Array(statuses).find { it['context'] == CONTEXT }
+      latest && latest.values_at('state', 'description') == result.values_at('state', 'description')
     end
   end
 end

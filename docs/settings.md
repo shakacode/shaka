@@ -470,13 +470,10 @@ fork's PR and its author controls its body. Trusted bots and teams do not count:
 a bot can repeat text someone fed it, and the workflow's token cannot read team
 membership.
 
-The status is checked again when the PR opens, gets a new commit, or its body
-changes, and when a comment is added, edited, or deleted. A new commit makes the
-earlier checkpoint stale, so the status fails until someone finishes that commit.
-GitHub keeps one status per commit, so when several open PRs from branches in
-this repository share their newest commit, the status succeeds only when all of
-them pass. A PR from a fork on that same commit gets their result and cannot hold
-it at failure.
+The status is checked again when the PR opens, reopens, gets a new commit, or its
+body changes, and when a comment is added, edited, or deleted. A new commit makes
+the earlier checkpoint stale, so the status fails until someone finishes that
+commit. To recheck by hand, edit the PR body or add a comment.
 
 To add it, ask:
 
@@ -514,6 +511,13 @@ It does not prove the checkpoint was careful. The PR's author or a listed user
 could post a checkpoint comment by hand, and anyone who can edit a branch in this
 repository can add the skip line. Listing fewer users narrows the first, and the
 skip line's reason stays visible on the PR.
+
+GitHub keeps the status on a commit, not on a PR. When two open PRs share their
+newest commit, the one whose check ran last sets it for both: a teammate's skip
+line on one could pass the other, and a fork's PR on the same commit could fail
+it until someone rechecks. When a check started by a comment cannot read the PR,
+it writes nothing and an earlier result stays in place; the failed workflow run
+shows it. A check started by a PR event marks the commit with an error instead.
 
 ## `review.ci_review_wait`
 

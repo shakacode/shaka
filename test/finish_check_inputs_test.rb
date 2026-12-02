@@ -24,7 +24,7 @@ class FinishCheckInputsTest < Minitest::Test
   end
 
   def test_a_long_failure_shortens_the_reason_but_keeps_the_whole_prompt
-    url = "https://github.com/#{'o' * 40}/#{'r' * 40}/pull/12345"
+    url = "https://github.com/#{'o' * 20}/#{'r' * 20}/pull/12345"
     pull = Shaka::FinishCheck::Pull.new(url:, author: 'dev', head: HEAD, same_repository: false, open: true,
                                         body: 'Shaka: skip — please')
     result = Shaka::FinishCheck.decide(pull, attested: { 'head' => HEAD, 'state' => 'not_completed' })
@@ -33,5 +33,38 @@ class FinishCheckInputsTest < Minitest::Test
     assert result['description'].end_with?("… Run /shaka Finish #{url}"), result['description']
     assert_equal 'Skip line ignored on fork PRs. Checkpoint not completed and no Shaka description for aaaaaaa. ' \
                  "Run /shaka Finish #{url}", result['detail']
+  end
+
+  def test_an_unchanged_result_is_not_written_again
+    github = FakeGitHub.new(pull: pull_data, comments: [checkpoint])
+    check = Shaka::FinishCheck.new(github)
+
+    assert check.call(publish: true)['published']
+    refute check.call(publish: true)['published']
+    assert_equal 1, github.statuses.length
+  end
+
+  def test_a_closed_pr_writes_nothing
+    github = FakeGitHub.new(pull: pull_data(state: 'closed', body: ''), comments: [])
+
+    assert_equal 'closed', Shaka::FinishCheck.new(github).call(publish: true)['basis']
+    assert_empty github.statuses
+  end
+
+  def test_a_url_too_long_for_the_status_falls_back_to_a_short_prompt
+    url = "https://github.com/#{'o' * 39}/#{'r' * 100}/pull/1"
+    pull = Shaka::FinishCheck::Pull.new(url:, author: 'dev', head: HEAD, same_repository: true, open: true, body: '')
+    result = Shaka::FinishCheck.decide(pull, attested: nil)
+
+    assert result['description'].end_with?(' Run /shaka Finish on this PR.'), result['description']
+    assert result['detail'].end_with?("Run /shaka Finish #{url}")
+  end
+
+  def test_a_failed_pr_read_marks_the_event_head_with_an_error
+    github = FakeGitHub.new(pull: nil, comments: [])
+
+    assert_raises(Shaka::Error) { Shaka::FinishCheck.new(github).call(publish: true, head: HEAD) }
+    path, fields = github.statuses.fetch(0)
+    assert_equal ["repos/owner/repo/statuses/#{HEAD}", 'error'], [path, fields[:state]]
   end
 end
