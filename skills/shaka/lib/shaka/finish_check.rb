@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'uri'
 require_relative 'error'
 require_relative 'github'
 require_relative 'configuration/trust_config'
@@ -19,7 +20,8 @@ module Shaka
     # A whole line with a non-empty reason; a hyphen or en dash stands in for the em dash people rarely type.
     OVERRIDE = /^Shaka: skip [—–-] *(\S[^\n]*?)[ \t]*$/
 
-    # `same_repository` holds only when the branch is in this repository and its author can write here now.
+    # `same_repository` holds only when the branch is in this repository and, once evaluated, its author can
+    # write here now.
     Pull = Data.define(:url, :author, :head, :same_repository, :open, :body)
 
     extend Verdict
@@ -47,6 +49,7 @@ module Shaka
     private
 
     def evaluate(pull)
+      pull = pull.with(same_repository: pull.same_repository && writer?(pull.author))
       self.class.without_finish(pull, @exempt) || self.class.finished(pull, attested(pull))
     rescue Error => e
       failed(e)
@@ -76,7 +79,7 @@ module Shaka
 
       author = data.dig('user', 'login').to_s
       Pull.new(url: data['html_url'].to_s, author:, head:, open: data['state'] == 'open', body: body(data),
-               same_repository: same_repository?(data) && writer?(author))
+               same_repository: same_repository?(data))
     end
 
     # GitHub's web editor saves CRLF; the description markers are matched on LF.
@@ -85,15 +88,13 @@ module Shaka
     def same_repository?(data) = data.dig('head', 'repo', 'full_name') == data.dig('base', 'repo', 'full_name')
 
     # A branch in this repository does not prove its PR's author can write here: anyone who can read the
-    # repository can open a PR from an existing branch, and access can be revoked later. A failed lookup, such
-    # as for an app's bot account, counts as no write access, so that PR needs a listed user's checkpoint.
+    # repository can open a PR from an existing branch, and access can be revoked later. GitHub answers `none`
+    # for an app's bot account; a failed lookup becomes an error status rather than a guess.
     def writer?(login)
       return false if login.empty?
 
-      permission = @github.api("repos/#{@github.repository}/collaborators/#{login}/permission")['permission']
-      %w[admin maintain write].include?(permission)
-    rescue Error
-      false
+      path = "repos/#{@github.repository}/collaborators/#{URI.encode_www_form_component(login)}/permission"
+      %w[admin maintain write].include?(@github.api(path)['permission'])
     end
 
     # Checkpoints count from the default branch's trusted users, and from the author of a same-repository

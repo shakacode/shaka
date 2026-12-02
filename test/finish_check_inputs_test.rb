@@ -24,7 +24,7 @@ class FinishCheckInputsTest < Minitest::Test
   end
 
   def test_a_long_failure_shortens_the_reason_but_keeps_the_whole_prompt
-    url = "https://github.com/#{'o' * 20}/#{'r' * 20}/pull/12345"
+    url = "https://github.com/#{'o' * 10}/#{'r' * 10}/pull/12345"
     pull = Shaka::FinishCheck::Pull.new(url:, author: 'dev', head: HEAD, same_repository: false, open: true,
                                         body: 'Shaka: skip — please')
     result = Shaka::FinishCheck.decide(pull, attested: { 'head' => HEAD, 'state' => 'not_completed' })
@@ -77,11 +77,27 @@ class FinishCheckInputsTest < Minitest::Test
     assert_equal 'failure', github.statuses.fetch(0).last[:state]
   end
 
-  def test_a_failed_permission_lookup_counts_the_author_as_unable_to_write
+  def test_a_failed_permission_lookup_is_an_error_not_a_guess
     github = FakeGitHub.new(pull: pull_data, comments: [checkpoint])
     github.fail_permission = true
 
-    assert_equal 'failure', Shaka::FinishCheck.new(github).call['state']
+    assert_equal 'error', Shaka::FinishCheck.new(github).call['state']
+  end
+
+  def test_an_app_bot_author_needs_a_listed_users_checkpoint
+    own, = check(comments: [checkpoint(author: 'cursor[bot]')], author: 'cursor[bot]')
+    listed, = check(comments: [checkpoint(author: 'maintainer')], author: 'cursor[bot]')
+
+    assert_equal %w[failure success], [own['state'], listed['state']]
+  end
+
+  def test_an_intermediate_url_keeps_every_missing_item_in_the_status
+    url = "https://github.com/#{'o' * 30}/#{'r' * 30}/pull/1"
+    pull = Shaka::FinishCheck::Pull.new(url:, author: 'dev', head: HEAD, same_repository: true, open: true, body: '')
+    result = Shaka::FinishCheck.decide(pull, attested: { 'head' => 'c' * 40, 'state' => 'ready' })
+
+    assert result['description'].start_with?('Stale checkpoint from ccccccc and no Shaka description for aaaaaaa.'),
+           result['description']
   end
 
   def test_one_failed_status_write_is_retried

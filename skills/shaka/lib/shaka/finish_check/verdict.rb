@@ -30,8 +30,9 @@ module Shaka
         return status('success', "Shaka finished #{pull.head[0, 7]}.", 'finished') if missing.empty?
 
         # What is missing comes first, so shortening for the status cuts the note, never the items.
+        items = "#{missing.join(' and ')} for #{pull.head[0, 7]}."
         note = pull.body.match?(OVERRIDE) ? ' Skip line ignored: the author cannot write here.' : ''
-        failure("#{missing.join(' and ')} for #{pull.head[0, 7]}.#{note}", pull.url).merge('missing' => missing)
+        failure(items, note, pull.url).merge('missing' => missing)
       end
 
       private
@@ -47,11 +48,12 @@ module Shaka
         checkpoint ? [checkpoint, 'no Shaka description'] : ['No Shaka description']
       end
 
-      # Shortens the reason, never the prompt that fixes it; `detail` keeps the whole text for the run summary.
-      def failure(message, url)
+      # Keeps every missing item and a prompt in the status, shortening the note first and falling back to a
+      # prompt without the URL when the items need the room; `detail` keeps the whole text for the run summary.
+      def failure(items, note, url)
         full = " Run #{finish_prompt(url)}"
-        # A long repository name would leave too little room for the reason; the run summary keeps the URL.
-        prompt = full.length > DESCRIPTION_LIMIT - 40 ? ' Run /shaka Finish on this PR.' : full
+        prompt = items.length + full.length <= DESCRIPTION_LIMIT ? full : ' Run /shaka Finish on this PR.'
+        message = "#{items}#{note}"
         room = DESCRIPTION_LIMIT - prompt.length
         reason = message.length > room ? "#{message[0, room - 1]}…" : message
         status('failure', "#{reason}#{prompt}", 'missing').merge('detail' => "#{message}#{full}")

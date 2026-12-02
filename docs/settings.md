@@ -510,7 +510,8 @@ To merge without a finish, such as for an urgent fix, add a line like
 `Shaka: skip — production outage` to the PR body. Reviewers see the reason on the
 PR and in the status.
 
-The check proves that a checkpoint and Shaka's description exist for the commit.
+The check proves that a checkpoint exists for the commit and that the PR body
+holds Shaka's description section; the section itself is not tied to a commit.
 It does not prove the checkpoint was careful. The PR's author or a listed user
 could post a checkpoint comment by hand, and the author of a PR from a branch in
 this repository who can write here can add the skip line. Listing fewer users narrows the first, and the
@@ -525,6 +526,8 @@ line on one could pass the other, and a fork's PR on the same commit could fail
 it until someone rechecks. When a check started by a comment cannot read the PR,
 it writes nothing and an earlier result stays in place; the failed workflow run
 shows it. A check started by a PR event marks the commit with an error instead.
+A PR with more than 2,000 comments gets an error, because the check stops
+reading comments there.
 
 ## `review.ci_review_wait`
 
