@@ -215,18 +215,21 @@ responsibility for those steps after accepting ownership.
 
 **Take over in a new task:** require direct confirmation from the maintainer
 that the live owner has stopped writing and that this chat is the one designated
-to continue. For a replacement, verify that the maintainer withdrew the earlier
-designation and confirmed that chat stopped. An idle task, old timestamp, or
-missing note is insufficient.
+to continue. For a replacement, require the maintainer to confirm in this chat
+that the earlier designation is withdrawn and that the earlier recipient has
+stopped and will stay stopped. The maintainer should notify the earlier recipient
+when reachable. If it is unreachable, require affirmative evidence that it
+cannot resume work. An idle task, old timestamp, or missing note is insufficient.
 
 If the recipient will use Cursor, designate a fresh conversation and start it
 with the takeover request. A reused conversation can retry its own previous
 Shaka usage refresh for this PR when it stops, even while waiting to take over.
 
-If the outgoing Cursor chat may have a Shaka usage refresh for this PR, ask
-the maintainer to verify on its host that every `cursor-usage-hook` invocation
-for that chat, including the final stop, has ended and that any PR write it
-started has settled. Use Cursor's Hooks output to correlate starts and exits.
+If the outgoing owner or earlier recipient used Cursor and may have a Shaka
+usage refresh for this PR, ask the maintainer to verify on the affected host that
+every `cursor-usage-hook` invocation for that chat, including the final stop,
+has ended and that any PR write it started has settled. Use Cursor's Hooks
+output to correlate starts and exits.
 Confirm the chat will stay stopped and no hook remains queued. A usage record
 or binding alone cannot establish this. The maintainer can check host evidence
 even if the chat is unreachable. If evidence is missing or a write's outcome

@@ -149,8 +149,12 @@ I confirm the previous chat stopped writing and designate this chat to continue
 The recipient checks the live revision, records the new owner in WIP Details,
 and rechecks validation, review, and merge authority before continuing.
 
-To change recipients, withdraw the first designation in that chat and confirm
-that it has stopped before designating another chat.
+To change recipients, tell the replacement chat that you withdrew the earlier
+designation and verified that the earlier recipient has stopped and will stay
+stopped. Tell the earlier chat to stop if you can reach it. If you cannot reach
+it, designate a replacement only once you can verify it cannot resume work.
+Apply the same usage refresh check if the earlier recipient used Cursor and
+may have a refresh for this PR.
 
 You can push to the agent's branch yourself. At its next turn or push, the agent notices,
 stops editing and publishing, and tells you. It combines your commits with its own before it
