@@ -10,33 +10,50 @@ module Shaka
   # GitHub renders those links for anyone who can read the repository. Once uploads accept
   # installation tokens, delete this path and let every token use `--attach`.
   module CommentAttachments
+    LIMIT = 65_536 # GitHub's limit on a comment body, in characters.
     REF = 'refs/shaka/ui-checks'
+    FOLDER = 'ui-check' # The committed captures' folder, which tells their links from other file links.
 
     # gh uploads each "PATH#ALT TEXT" attachment, rewriting a body reference to the file;
-    # the REST API alone cannot upload images.
+    # the REST API alone cannot upload images. An installation token commits and links them instead.
     def post_comment(body, attachments: [])
       argv = %W[gh pr comment #{@number} --repo #{@repository} --body-file -]
-      return capture(argv, input: publishable(link_captures(body, attachments))) if
-        attachments.any? && installation_token?
+      unless attachments.any? && installation_token?
+        return capture(argv + attachments.flat_map { |attachment| ['--attach', attachment] }, input: publishable(body))
+      end
 
-      capture(argv + attachments.flat_map { |attachment| ['--attach', attachment] }, input: publishable(body))
+      capture(argv, input: committed_body(body, attachments))
     end
 
     private
 
-    # GitHub answers this listing only for an installation token, so the token itself is never read.
+    # GitHub refuses this listing with 403 to every other token, so the token itself is never read.
     def installation_token?
       api('installation/repositories')
       true
-    rescue Error
+    rescue Error => e
+      raise unless e.http_status == 403
+
       false
+    end
+
+    # The objects are unreachable until the ref names them, so a body over the limit leaves nothing behind.
+    def committed_body(body, attachments)
+      captures = attachments.each_with_index.map { |attachment, index| capture_file(attachment, index) }
+      commit = capture_commit(captures)
+      text = publishable(link_captures(body, captures, commit))
+      if text.length > LIMIT
+        raise Error, "The comment with its captures linked would be #{text.length} characters, over GitHub's " \
+                     "limit of #{LIMIT}."
+      end
+
+      git_write { git_data('refs', ref: "#{REF}/#{@number}/#{commit}", sha: commit, key: 'ref') }
+      text
     end
 
     # Mirrors gh's --attach: a body reference to a capture's path becomes its link, and a capture
     # the body does not reference is appended with its alt text.
-    def link_captures(body, attachments)
-      captures = attachments.each_with_index.map { |attachment, index| capture_file(attachment, index) }
-      commit = capture_commit(captures)
+    def link_captures(body, captures, commit)
       captures.reduce(body) do |text, capture|
         url = "https://github.com/#{@repository}/blob/#{commit}/#{capture[:name]}?raw=true"
         reference = "](#{capture[:path]})"
@@ -46,20 +63,29 @@ module Shaka
 
     def capture_file(attachment, index)
       path, alt = attachment.split('#', 2)
-      { path:, alt: alt || File.basename(path), name: "#{index}-#{File.basename(path).gsub(/[^\w.-]/, '-')}" }
+      { path:, alt: alt || File.basename(path), name: "#{FOLDER}/#{index}-#{File.basename(path).gsub(/[^\w.-]/, '-')}" }
     end
 
     def capture_commit(captures)
-      tree = captures.map do |capture|
-        content = [File.binread(capture[:path])].pack('m0')
-        { path: capture[:name], mode: '100644', type: 'blob', sha: git_data('blobs', content:, encoding: 'base64') }
+      git_write do
+        tree = captures.map do |capture|
+          content = [File.binread(capture[:path])].pack('m0')
+          { path: capture[:name], mode: '100644', type: 'blob', sha: git_data('blobs', content:, encoding: 'base64') }
+        end
+        git_data('commits', message: "UI captures for pull request ##{@number}", tree: git_data('trees', tree:),
+                            parents: [])
       end
-      commit = git_data('commits', message: "UI captures for pull request ##{@number}",
-                                   tree: git_data('trees', tree:), parents: [])
-      api("repos/#{@repository}/git/refs", method: 'POST', fields: { ref: "#{REF}/#{@number}/#{commit}", sha: commit })
-      commit
     end
 
-    def git_data(kind, **fields) = api("repos/#{@repository}/git/#{kind}", method: 'POST', fields:).fetch('sha')
+    def git_data(kind, key: 'sha', **fields)
+      api("repos/#{@repository}/git/#{kind}", method: 'POST', fields:).fetch(key)
+    end
+
+    def git_write
+      yield
+    rescue Error => e
+      raise Error, "Committing the captures under #{REF} failed; the GitHub App needs the Contents: write " \
+                   "permission on #{@repository}. #{e.message}"
+    end
   end
 end
