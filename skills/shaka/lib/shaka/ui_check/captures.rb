@@ -8,7 +8,7 @@ module Shaka
     # repository because its token could not upload (see CommentAttachments).
     module Captures
       URL = %r{https://github\.com/(?:(?:user-attachments/assets|[\w.-]+/[\w.-]+/assets/\d+)/[\w-]+|
-                [\w.-]+/[\w.-]+/blob/\h{40}/ui-check/[\w.-]+\?raw=true(?=[)\s>\]"']|\z))}x
+                [\w.-]+/[\w.-]+/blob/\h{40}/ui-check/[\w.-]+\?raw=true(?![\w%&=/-]))}x
 
       module_function
 

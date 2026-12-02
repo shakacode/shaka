@@ -16,7 +16,7 @@ module Shaka
     REF = 'refs/shaka/ui-checks'
     FOLDER = 'ui-check' # The committed captures' folder, which tells their links from other file links.
     IMAGE = /\.(?:png|jpe?g|gif|webp|svg)\z/i
-    UPLOAD_REFUSED = 'attaching files requires write access' # gh's report of GitHub's refusal.
+    UPLOAD_REFUSED = 'attaching files requires write access' # gh's report of GitHub's refusal, as of gh 2.105.
 
     # gh uploads each "PATH#ALT TEXT" attachment, rewriting a body reference to the file;
     # the REST API alone cannot upload images. gh uploads before it creates the comment, so a refused

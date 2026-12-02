@@ -577,4 +577,11 @@ class UiCheckRepositoryCaptureTest < Minitest::Test
     assert_empty Shaka::UiCheck::Captures.urls("#{UiCheckFixture.committed('0-home.png')}ish")
     assert_empty Shaka::UiCheck::Captures.urls("[x](#{UiCheckFixture.committed('0-home.png')}/extra)")
   end
+
+  def test_committed_links_listed_together_each_count
+    home = UiCheckFixture.committed('0-home.png')
+    people = UiCheckFixture.committed('1-people.png')
+
+    assert_equal [home, people], Shaka::UiCheck::Captures.urls("Replaced at `aaaaaaa`: #{home}, #{people}")
+  end
 end
