@@ -9,8 +9,9 @@ Use the PR's evidence to decide whether to request changes or merge. Run a
 retrospective to compare results across completed PRs.
 
 Shaka is mostly Ruby. About 84% of the installed skill's lines are tested Ruby
-code. Your agent runs that code without reading it. The agent starts each task
-with about 12,400 words of instructions and loads other procedures as needed.
+code. Your agent runs that code without reading it and gets the same checks each
+time. The agent starts each task with about 12,400 words of instructions and
+loads other procedures as needed.
 [See the numbers](architecture.md#most-of-shaka-is-ruby).
 
 Ask your coding agent to install Shaka:

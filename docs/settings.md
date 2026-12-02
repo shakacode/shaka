@@ -607,7 +607,8 @@ The same repository settings apply when you work in
 Cursor is the coding host. Reviewer entries identify the model provider and
 reviewer CLI, so use `xai` / `grok` for Grok, including when your implementation
 was written in Cursor. Shaka's local review runner supports the four CLIs and the
-OpenRouter API adapter in the table. Cursor acts as the coding host.
+OpenRouter API adapter in the table. When you use Cursor, choose a reviewer
+from that list.
 
 ### Understand a reviewer warning
 
@@ -1035,7 +1036,8 @@ the template itself. [Use your pull request template](pr-template.md) explains b
 
 Put anything a command can check in your [validate script](#standard-command-scripts)
 or CI, where a failure stops the PR. Use the guides to tell the agent what to
-look for when judging a preview or making another judgment call.
+look for when judging a preview or making another judgment call. The agent
+reports those judgments. The validation script verifies automated checks.
 
 Set any of them. Shaka reads the guides and the template from
 [the same place as prompt files](#where-shaka-reads-a-prompt-file), with the same file checks,

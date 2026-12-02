@@ -1,7 +1,7 @@
 # Fork Shaka and make it yours
 
 A fork is your own copy of Shaka on GitHub. Use it to change Shaka across
-projects. For example, you can reorder the sections in every PR description.
+projects. For example, you can reorder the sections in Shaka's PR descriptions.
 For checks, reviewers, or merge choices in one project, use
 [project settings](settings-guide.md). To try an upstream change on one task,
 [try a Shaka PR](trying-pr-versions.md).

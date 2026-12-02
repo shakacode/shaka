@@ -71,7 +71,8 @@ questions. You can use short replies (case-insensitive) as you go:
 - Use `n` or `next` to move to the next concept.
 - Use `p` or `previous` to go back. `b` and `back` also work.
 - Enter a number from the agenda to jump to that concept.
-- Use `s` or `skip` to skip the next concept. The agent summarizes if none remain.
+- Use `s` or `skip` to skip the next concept and advance to the one after it.
+  The agent summarizes if none remain.
 - Use `q` or `quit` to end early and get a summary of what the walkthrough covered.
 
 You can also ask questions or ask to go deeper, stay brief, or reorder at any pause.

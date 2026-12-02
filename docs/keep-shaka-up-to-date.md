@@ -15,7 +15,7 @@ instead.
 ## Get a reminder when a Claude Code or Antigravity chat starts
 
 Installing Shaka for Claude Code or Antigravity turns on a startup reminder.
-When a new chat starts, the reminder reads the last saved check result. It
+When a new chat starts, the reminder only reads the last saved check result. It
 shows the guidance if there's an update or another change to act on. If no
 check has run in the last day, it reminds you to run one.
 

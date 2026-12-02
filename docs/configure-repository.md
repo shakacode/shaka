@@ -19,8 +19,7 @@ Examples use `/shaka`. In Codex, use `$shaka` instead.
 Shaka uses the checks GitHub requires for the branch a PR targets, plus any you
 list in Shaka settings. If GitHub requires none, the agent can suggest checks to
 list. Shaka waits for listed checks on tasks using those settings, including an
-explicit preview. When merging directly on GitHub, check the separate list
-yourself.
+explicit preview. GitHub enforces only its own list when you merge there.
 
 You can use **Ask** without a required check. `auto` needs at least one.
 See [required-check settings](settings.md#mergerequired_checks) and

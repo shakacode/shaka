@@ -1,8 +1,8 @@
 # Repository catalog
 
 Use the local catalog to compare settings across projects and spot duplicate
-chat-title prefixes. Distinct prefixes help you tell a `SHOP` task from a
-`DOCS` task in chat search.
+chat-title prefixes. For example, a title like `SHOP PR #42 · Fix checkout`
+identifies the project before the task name.
 
 Ask your agent:
 

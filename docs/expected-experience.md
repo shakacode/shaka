@@ -33,10 +33,9 @@ to request revisions, provide missing access, or merge.
 Return to the original chat. Under **Shaka metrics** in the PR description, open
 **🤙 Shaka details**. When a **Chat link** block appears first, copy it and paste
 it into your browser's address bar on the machine that holds the chat. GitHub
-doesn't link app addresses. In Antigravity, Cursor, or when the agent withholds
-the link, copy the **Chat name** block into your app's chat search, such as
-`Cmd+K`. The labels name the machine when known, as in **Chat link on
-`laptop`**. **Chat name** also names the coding tool when known, as in
+doesn't link app addresses. If the PR shows a **Chat name** block, copy it into
+your app's chat search, such as `Cmd+K`. The labels name the machine when known,
+as in **Chat link on `laptop`**. **Chat name** also names the coding tool when known, as in
 **Chat name in `Antigravity` on `laptop`**. If neither block appears, read
 **WIP Details** inside that fold, or below Shaka metrics on PRs published before it.
 If you cannot find or continue that chat, make sure the previous agent

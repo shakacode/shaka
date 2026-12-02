@@ -45,8 +45,8 @@ Local settings do not override team settings. See
 
 ## Why did the agent stop to ask about model and effort?
 
-Shaka recommends a model and effort before implementation. It considers all the
-models your coding tool offers and records the recommendation in the PR. When
+Shaka recommends a model and effort before implementation. It can recommend any
+model your coding tool offers and records the recommendation in the PR. When
 your coding tool already uses those settings, the agent starts without asking.
 Otherwise it waits
 for your reply, unless you said "Go" without naming a model or effort; then it

@@ -1,8 +1,8 @@
 # Try a Shaka PR on real work
 
-If your candidate is still local, you can
-[test it before opening a PR](https://github.com/shakacode/shaka/blob/main/contributing/evaluating-changes.md#test-before-pushing-or-opening-a-pr),
-including from a fork checkout. A pinned trial needs an open PR.
+You can [test a candidate from your local checkout](https://github.com/shakacode/shaka/blob/main/contributing/evaluating-changes.md#test-before-pushing-or-opening-a-pr),
+including from a fork, before pushing or opening a PR. The preparation and
+reporting workflow on this page requires an open PR.
 
 Try an unmerged Shaka change on a real fix before deciding whether it belongs in
 the product. Ask your agent in a preparation chat:

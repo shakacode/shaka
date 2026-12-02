@@ -8,8 +8,8 @@ meaning of their settings and the standard `.agents/shaka/bin/` command paths.
 The YAML field `version: 1` identifies the configuration format. It stays `1` as
 you update between 1.x releases.
 
-Shaka 1.x preserves the documented options and behavior of `/shaka`
-(`$shaka` in Codex) and the commands you run directly or from CI and scripts.
+Shaka 1.x preserves the options and behavior documented in the public guides
+for `/shaka` (`$shaka` in Codex) and for the commands in this table.
 
 | Command | What you use it for |
 | --- | --- |

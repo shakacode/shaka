@@ -2,8 +2,8 @@
 
 [pstack](https://github.com/cursor/plugins/tree/main/pstack) is an optional set of
 engineering skills from Lauren Tan. Use a skill for one part of a Shaka task,
-such as checking how your app behaves. Shaka runs checks, gets review, and
-opens the PR under your merge policy. See [an example](working-with-shaka.md#use-pstack-for-verification).
+such as checking how your app behaves. Shaka still owns validation, review, and
+PR delivery. Your merge policy continues to apply. See [an example](working-with-shaka.md#use-pstack-for-verification).
 
 ## Install pstack
 
