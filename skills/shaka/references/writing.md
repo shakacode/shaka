@@ -7,39 +7,29 @@
 
 ## Plain language and organization
 
-- Prefer lists for instructions, findings, and explanations with multiple points.
-  Use numbered lists when order matters or readers need to refer to individual points.
-  Let the findings determine the number of items. Name the actual cases in a list
-  and use a range only when the endpoints share a scale.
-- Lead with the outcome its reader notices.
-- Back a claim with the observation, source, or measurement that supports it.
-  For example, replace "significantly faster" with the measured time when available.
-  If nobody measured it, say what changed and what remains unknown. Cut a trailing
-  claim such as "improving reliability" unless you can name the failure it prevents.
-- Make each sentence readable alone. Name its subject with a short noun, and start no
-  sentence with it, this, that, or such. Move a long qualifier into its own sentence.
-- Give each sentence one main idea and a clear subject and verb. Keep the articles
-  and verbs a reader needs. Spell out a sequence that arrows or shorthand obscure.
-- Make the subject a person who acts, or a thing doing what things do. Do not give
-  a repository, setting, or file a person's verb such as "see" or "know".
+- Lead with the outcome the reader notices. Support claims with a source or
+  observation. Give measured times for speed claims. If nobody measured the
+  effect, name what changed and what remains unknown.
+- List distinct findings. Number steps when order matters or readers need to
+  refer to them. A range needs endpoints on the same scale.
+- Give each sentence one idea, a short subject and a verb. Name the actor.
+  Open with a noun instead of "it", "this", "that", or "such". Keep articles
+  and verbs when shortening prose. Spell out sequences that arrows obscure.
+- Give the action to whoever performs it. A repository cannot "see" a result.
   - Instead of: “A repository can now name the providers whose reviewers read
     every commit, and see on the PR when one could not.”
   - Write: “Maintainers can now list the AI providers that review every commit.
     When one cannot review, the review comment says so.”
-- Put a condition before the instruction or behavior it limits: "When the base
-  is stale, rebase first," not "Rebase first when the base is stale."
-- Keep the space between sentences empty. Skip a lead-in that announces the next
-  sentence and a closing sentence that restates the last.
-- State the change directly. Drop stock contrasts, metaphors, and stacked hedges.
-  Keep qualifications that change when a claim holds.
-- When the order already shows the relation, drop "therefore", "thus", "so",
-  "however", and "but", and split the joined clauses into separate sentences.
-- Prefer a concrete verb such as "uses" or "runs". Explain unfamiliar project
-  terms through the behavior they name. Use the same name for the same thing.
-- In prose you supply, use sentence case for headings and straight quotation marks.
-  Split asides into sentences. Use colons for lists or examples. Skip decorative
-  emoji, bold labels that repeat their bullet, and emphasis on ordinary terms.
-  Preserve quotations, required fields, and formatting that Shaka supplies.
+- Put a condition before the action it limits. Split long qualifiers into their
+  own sentence. Keep uncertainty that affects a decision.
+- Cut announcements, repeated conclusions, stock contrasts, and transitions the
+  order already makes clear. Drop trailing claims such as "improving reliability"
+  unless you can name the failure prevented.
+- Use familiar words and consistent names. Explain project terms through the
+  behavior they name. Replace metaphors and filler with a concrete verb.
+- Use sentence case, straight quotes, and colons for lists or examples. Give an
+  aside its own sentence. Skip decorative emoji, redundant bold labels, and
+  needless emphasis. Preserve quoted text, required fields, and supplied formatting.
 - Write a question for a person by the
   [question rules](delivery.md#when-the-agent-asks-questions).
 - Explain a PR’s problem and benefit for a maintainer who has not read the issue or design.
