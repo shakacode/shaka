@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'securerandom'
+
 module Shaka
   # Posts a comment with files attached, such as a UI check's captures.
   #
@@ -38,18 +40,25 @@ module Shaka
       false
     end
 
-    # A commit SHA is always 40 characters, so the body is measured before anything is written.
     def committed_body(body, attachments)
       captures = attachments.each_with_index.map { |attachment, index| capture_file(attachment, index) }
-      length = publishable(link_captures(body, captures, '0' * 40)).length
-      if length > LIMIT
-        raise Error, "The comment with its captures linked would be #{length} characters, over GitHub's " \
-                     "limit of #{LIMIT}."
-      end
-
+      check_committable(body, captures)
       commit = capture_commit(captures)
       git_write { git_data('refs', ref: "#{REF}/#{@number}/#{commit}", sha: commit, key: 'ref') }
       publishable(link_captures(body, captures, commit))
+    end
+
+    # Everything is checked before any write. A commit SHA is always 40 characters, so a placeholder
+    # measures the linked body.
+    def check_committable(body, captures)
+      placed = captures.find { |capture| !capture[:path].match?(IMAGE) && body.include?("](#{capture[:path]})") }
+      raise Error, "Leave the recording #{placed[:path]} out of the body; it is appended as a link." if placed
+
+      length = publishable(link_captures(body, captures, '0' * 40)).length
+      return if length <= LIMIT
+
+      raise Error,
+            "The comment with its captures linked would be #{length} characters, over GitHub's limit of #{LIMIT}."
     end
 
     # Mirrors gh's --attach: a body reference to a capture's path becomes its link, and a capture
@@ -76,14 +85,15 @@ module Shaka
       { path:, alt: alt || File.basename(path), name: "#{FOLDER}/#{index}-#{File.basename(path).gsub(/[^\w.-]/, '-')}" }
     end
 
+    # The message is unique, so two checks with the same captures never contend for one ref.
     def capture_commit(captures)
       git_write do
         tree = captures.map do |capture|
           content = [File.binread(capture[:path])].pack('m0')
           { path: capture[:name], mode: '100644', type: 'blob', sha: git_data('blobs', content:, encoding: 'base64') }
         end
-        git_data('commits', message: "UI captures for pull request ##{@number}", tree: git_data('trees', tree:),
-                            parents: [])
+        message = "UI captures for pull request ##{@number} (#{SecureRandom.hex(4)})"
+        git_data('commits', message:, tree: git_data('trees', tree:), parents: [])
       end
     end
 

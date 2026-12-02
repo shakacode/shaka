@@ -487,6 +487,15 @@ class UiCheckPostCommentTest < Minitest::Test
     refute_includes body, '<!--'
   end
 
+  def test_a_placed_recording_is_refused_before_any_git_write
+    calls = []
+
+    error = assert_raises(Shaka::Error) { post_as_installation(body: '![Demo](AFTER)', after: 'demo.mp4', calls:) }
+
+    assert_match(/Leave the recording .*demo\.mp4 out of the body/, error.message)
+    assert_equal(['installation/repositories'], calls.map { |argv, _input| argv[2] })
+  end
+
   def test_a_refused_git_write_names_the_permission_it_needs
     error = assert_raises(Shaka::Error) { post_as_installation(refuse: 'git/blobs') }
 
