@@ -40,11 +40,12 @@ under its own name at the plan's `head`, run `branch check`, then `branch accept
 checkout and `evidence guard --root DIR --ref TRUSTED_SHA --repository OWNER/REPO --base BASE_SHA
 --head HEAD`, where `BASE_SHA` is the PR's base branch fetched from `https://github.com/OWNER/REPO`,
 and push with `branch push`, never `--rewrite`, only when `fixes.origin_matches` is true and the
-guard is clear. Never push to another branch or open a PR. When `fixes.push` is false, read the head
-from `pull/NUMBER/head`. When a push is refused or fails, run `branch check`: accept a head that
-landed, and otherwise treat the fix as unpushed. Keep an unpushed fix on a local branch, check out
-the live head again, and report the fix as a suggested change in the description. A fix starts no
-review, except a fix for a finding of the review step below.
+guard is clear. In a fork checkout, fetch `TRUSTED_SHA` from `https://github.com/OWNER/REPO` first.
+Never push to another branch or open a PR. When `fixes.push` is false, read the head from
+`pull/NUMBER/head`. When a push is refused or fails, run `branch check`: accept a head that landed,
+and otherwise treat the fix as unpushed. Keep an unpushed fix on a local branch, check out the live
+head again, and report the fix as a suggested change in the description. A fix starts no review,
+except a fix for a finding of the review step below.
 
 ## Run the optional steps
 
@@ -68,34 +69,37 @@ minutes and reread, for up to 30 minutes; then name each check still pending in
 
 Build the content with the keys the Explain phase of `shaka workflow` lists, and skip its other
 phases. Publish `description` with `--root DIR --ref TRUSTED_SHA` and no result flags, so its
-validation line stays UNKNOWN. When it returns `pr_evidence_guide`, follow it and publish again.
-Supply `checkpoint.head` as the full head on every write. Summarize `hosted_checks` in one to three
-`verification.checks`, such as each failure by name and link and the count of passes. With a `total`
-of zero, the one check says `shaka finish` reported no hosted checks for the head, and
-`verification.not_verified` names the claims nothing tested. Omit `wip`, since the finish does not
-own the PR. List the commits the finish added, if any, in a details item. Use `task_source:
-pull_request` with the PR number, `requested_model` and `requested_effort` as `UNKNOWN`, and report
-your own work with `usage --commit HEAD --contribution integration --since-time START`, where
-`START` is when this finish began in UTC. Say in `usage.note` that the author's share came from
-another coding tool and is unavailable.
+validation line stays UNKNOWN. When it returns `pr_evidence_guide`, gather what it asks for that a
+finish produces, name the rest as unverified, and publish again. Supply `checkpoint.head` as the
+full head on every write. Summarize `hosted_checks` in one to three `verification.checks`, such as
+each failure by name and link and the count of passes. With a `total` of zero, the one check says
+`shaka finish` reported no hosted checks for the head, and `verification.not_verified` names the
+claims nothing tested. Omit `wip`, since the finish does not own the PR. List the commits the finish
+added, if any, in a details item. Use `task_source: pull_request` with the PR number,
+`requested_model` and `requested_effort` as `UNKNOWN`, and report your own work with `usage --commit
+HEAD --contribution integration --since-time START`, where `START` is when this finish began in UTC.
+Say in `usage.note` that the author's share came from another coding tool and is unavailable.
 
 Then run the [checkpoint](post-implementation-validation.md) with that description content and
 `--base` set to the merge base of the PR's base branch and its head. When settings set
 `project_guidance.merge_readiness`, read it with `guidance merge_readiness --root DIR --ref
 TRUSTED_SHA` and list each requirement and its status in `checkpoint.evidence`, naming those the
 finish did not check as unverified. Add a `disposition` and, for a ready result, `--squash-message`.
-A blocked checkpoint converts the PR to a draft with its warning, as on any PR.
+For Merge after maintainer decision, put the question in description `decisions`, which labels the
+PR `awaiting-answer`. A blocked checkpoint converts the PR to a draft with its warning, as on any
+PR.
 
 A walkthrough is due when `walkthrough.publish` is `always`, this account published one on the PR,
 or a request was recorded on it with `reply --key walkthrough-request`. Record a request in the
 prompt, or one that `comments` admits, that way before treating it as due. Publish a due walkthrough
 for the head with `walkthrough` before a ready checkpoint, which refuses without it.
 
-Just before publishing either outcome, reread: when the head or base moved since the checkpoint ran,
-start this section again. Before a ready one, also run `finish` without `--reread`; when it refuses
-a draft, stop and report it, because publication would mark it ready. Republish the description with
-`post_implementation` set to the checkpoint's URL, then reread. When the head or base moved, or
-`post-implementation publish` refused a moved head, start this section again.
+Just before publishing either outcome, reread: when the head, base, or their merge base moved since
+the checkpoint ran, start this section again. Before a ready one, also run `finish` without
+`--reread`; when it refuses a draft, stop and report it, because publication would mark it ready.
+Republish the description with `post_implementation` set to the checkpoint's URL, then reread. When
+the head, base, or merge base moved, or `post-implementation publish` refused a moved head, start
+this section again.
 
 ## Hand back
 
