@@ -16,7 +16,7 @@ On native Windows, use the [PowerShell invocation](references/official-installat
 
 Once per chat, run the saved helper's `update-check`; relay its guidance for `available`, `drift`, and `uninstalled`. Continue with the saved helper; updating is a separate user action.
 
-With no task or with `doctor` alone, follow the [guided start](references/guided-start.md)
+With no arguments, or with `doctor` alone, follow the [guided start](references/guided-start.md)
 and stop after its welcome or diagnostic. For a requested `retrospective` of coding sessions, PR timings, or review findings across
 merged PRs, follow the [retrospective procedure](references/retrospective.md) and stop at its findings.
 For a request to review documentation together, one topic at a time, follow the

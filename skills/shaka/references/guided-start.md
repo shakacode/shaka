@@ -1,9 +1,9 @@
 # Welcome and setup diagnosis
 
-Use this path when Shaka is invoked without a task or with `doctor` alone.
+Use this path when Shaka is invoked with no arguments or with `doctor` alone.
 Resolve the trusted installed helper as the skill directs before running it.
 
-For an invocation with no task, run the saved helper without arguments for the
+For an invocation with no arguments, run the saved helper without arguments for the
 welcome guide, then run its `doctor` command. For `doctor` alone, run that
 diagnostic directly. Pass `--root` when the user names a checkout and `--host`
 when the current host is known. Doctor is read-only; it can report missing

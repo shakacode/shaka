@@ -36,8 +36,11 @@ If your agent doesn't recognize `/shaka` or `$shaka`, start a new chat and try a
 If Shaka still doesn't appear, restart your coding tool. Ask `/shaka help` anytime to
 browse topics, example prompts, and guides. From a terminal, run the installed helper
 with `help` (see [Verify and update](manual-installation.md#verify-and-update) for the
-helper path, or run `shaka help` if `shaka` is on `PATH`). On native Windows, use the
-PowerShell example in that section. The extensionless launcher does not start there.
+helper path, or run `shaka help` if `shaka` is on `PATH`). On native Windows, a checkout
+install uses the PowerShell example in that section, because the extensionless launcher
+does not start there. A native Antigravity plugin has no recorded Ruby; run its helper
+with `SHAKA_RUBY` or with `ruby` on `PATH`, as [Antigravity setup](coding-agents.md#antigravity)
+describes.
 
 Shaka never installs updates on its own. To keep a branch install current, ask your agent to
 set up a [daily update or update check](keep-shaka-up-to-date.md). For a pinned release,

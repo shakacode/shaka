@@ -174,7 +174,7 @@ shaka_helper="$shaka_source/skills/shaka/scripts/shaka"
 "$shaka_helper" install --status
 ```
 
-On native Windows, PowerShell does not run that extensionless launcher. Use the Ruby recorded at install, with gems and `RUBYOPT` disabled:
+On native Windows, PowerShell does not run that extensionless launcher. For this checkout, use the Ruby recorded at install, with gems and `RUBYOPT` disabled:
 
 ```powershell
 $shaka_source = "$HOME\.local\share\shaka\source"
@@ -182,7 +182,7 @@ $shaka_ruby = (Get-Content -LiteralPath "$shaka_source\.git\shaka-ruby" -TotalCo
 & $shaka_ruby --disable-gems --disable-rubyopt "$shaka_source\skills\shaka\scripts\shaka.rb" help
 ```
 
-If that Ruby is missing, rerun the installer with Ruby 3.4 or newer. To open one topic, run that same command and add the topic name after `help`. Use `install --status` in place of `help` to check the checkout.
+If that Ruby is missing, rerun the installer with Ruby 3.4 or newer. To open one topic, run that same command and add the topic name after `help`. Use `install --status` in place of `help` to check the checkout. A native Antigravity plugin does not record Ruby. Run its helper with `SHAKA_RUBY` or with `ruby` on `PATH`; see [Antigravity setup](coding-agents.md#antigravity).
 
 If you installed elsewhere, set `shaka_source` to the active checkout before
 setting `shaka_helper`. If the helper says its recorded Ruby is unavailable,
