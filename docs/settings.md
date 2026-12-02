@@ -473,8 +473,8 @@ membership.
 The status is checked again when the PR opens, gets a new commit, or its body
 changes, and when a comment is added, edited, or deleted. A new commit makes the
 earlier checkpoint stale, so the status fails until someone finishes that commit.
-GitHub keeps one status per commit, so when two open PRs share their newest
-commit, the status succeeds only when both pass.
+GitHub keeps one status per commit, so when two open PRs from branches in this
+repository share their newest commit, the status succeeds only when both pass.
 
 To add it, ask:
 

@@ -97,7 +97,9 @@ module Shaka
     end
 
     # A status belongs to a commit, not a PR, so another open PR on the same commit, such as one carrying a
-    # skip line, would share it. Show success only when every open PR on this commit passes.
+    # skip line, would share it. Show success only when every open same-repository PR on this commit passes.
+    # A fork's PR cannot lend a success, since its skip line is ignored, and counting it would let anyone hold
+    # a teammate's PR at failure; its own run still checks the same-repository PRs before it passes.
     def shared_head(pull, result)
       return result unless result['state'] == 'success'
 
@@ -116,8 +118,9 @@ module Shaka
     def shared_pulls(head)
       pulls = @github.api("repos/#{@github.repository}/commits/#{head}/pulls?per_page=100", expected: Array)
       pulls.filter_map do |entry|
-        entry['number'] if entry['state'] == 'open' && entry.dig('head', 'sha') == head &&
-                           entry['number'] != @github.number
+        next unless entry['state'] == 'open' && entry.dig('head', 'sha') == head && entry['number'] != @github.number
+
+        entry['number'] if entry.dig('head', 'repo', 'full_name') == @github.repository
       end
     end
 
