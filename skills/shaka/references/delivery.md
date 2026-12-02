@@ -221,8 +221,8 @@ missing note is insufficient.
 
 If the outgoing Cursor chat may have a Shaka usage refresh for this PR, ask
 the maintainer to verify on its host that every `cursor-usage-hook` invocation
-for that chat, including the final stop, finished normally with no pending
-PR write. Use Cursor's Hooks output to correlate starts and completions.
+for that chat, including the final stop, has ended and that any PR write it
+started has settled. Use Cursor's Hooks output to correlate starts and exits.
 Confirm the chat will stay stopped and no hook remains queued. A usage record
 or binding alone cannot establish this. The maintainer can check host evidence
 even if the chat is unreachable. If evidence is missing or a write's outcome
