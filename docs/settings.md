@@ -473,9 +473,10 @@ membership.
 The status is checked again when the PR opens, gets a new commit, or its body
 changes, and when a comment is added, edited, or deleted. A new commit makes the
 earlier checkpoint stale, so the status fails until someone finishes that commit.
-GitHub keeps one status per commit, so when several open PRs share their newest
-commit, including PRs from forks, the status succeeds only when all of them pass.
-Close an unwanted PR to stop it from holding the commit at failure.
+GitHub keeps one status per commit, so when several open PRs from branches in
+this repository share their newest commit, the status succeeds only when all of
+them pass. A PR from a fork on that same commit gets their result and cannot hold
+it at failure.
 
 To add it, ask:
 

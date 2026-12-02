@@ -30,8 +30,8 @@ module Shaka
       @sibling = sibling
     end
 
-    # GitHub keeps one status per commit, not per PR, so the status covers every open PR whose newest commit
-    # this is, forks included: it shows the first failure among them, else success. Every run reaches the same
+    # GitHub keeps one status per commit, not per PR, so the status covers the open PRs whose newest commit
+    # this is (see commit_results): it shows the first failure among them, else success. Every run reaches the same
     # answer whichever PR triggered it, so the order runs finish in cannot change the result.
     def call(publish: false, target_url: nil)
       pull = read_pull
@@ -52,16 +52,19 @@ module Shaka
 
     private
 
+    # When a same-repository PR has this commit as its head, only same-repository PRs decide it, so a fork's PR
+    # on the same commit cannot hold a teammate's PR at failure; it shares their result instead.
     def commit_results(pull)
-      own = pull.open ? [[@github.number, evaluate(pull)]] : []
-      own + shared_pulls(pull.head).filter_map { |number| sibling_result(number, pull.head) }
+      own = pull.open ? [[@github.number, evaluate(pull), pull.same_repository]] : []
+      results = own + shared_pulls(pull.head).filter_map { |number| sibling_result(number, pull.head) }
+      results.any?(&:last) ? results.select(&:last) : results
     rescue Error => e
-      [[@github.number, failed(e)]]
+      [[@github.number, failed(e), true]]
     end
 
     def sibling_result(number, head)
       other, result = self.class.new(@sibling.call(number), exempt: @exempt, sibling: @sibling).verdict
-      [number, result] if other.open && other.head == head
+      [number, result, other.same_repository] if other.open && other.head == head
     end
 
     # The first failure among the PRs, else the first success, naming the PR when it is not this one.

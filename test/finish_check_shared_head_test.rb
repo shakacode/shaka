@@ -38,11 +38,22 @@ class FinishCheckSharedHeadTest < Minitest::Test
     assert_equal 'success', run_from(@skipped, { 7 => @finished })['state']
   end
 
-  def test_an_unfinished_fork_pr_on_the_same_commit_also_holds_it
+  def test_a_fork_pr_on_a_teammates_commit_shares_its_result_instead_of_holding_it
     @shared << entry(10)
     fork = client(10, fork: true, body: '')
+    others = { 7 => @finished, 8 => @skipped, 10 => fork }
 
-    assert_equal ['failure', 10], run_from(@finished, { 8 => @skipped, 10 => fork }).values_at('state', 'shared_with')
+    assert_equal 'success', run_from(@finished, others)['state']
+    assert_equal ['success', 7], run_from(fork, others).values_at('state', 'shared_with')
+  end
+
+  def test_fork_prs_alone_on_a_commit_all_decide_it
+    @shared.replace([entry(10), entry(11)])
+    finished_fork = FakeGitHub.new(pull: pull_data(fork: true), comments: [checkpoint(author: 'maintainer')],
+                                   number: 10, shared: @shared)
+    unfinished_fork = FakeGitHub.new(pull: pull_data(fork: true, body: ''), comments: [], number: 11, shared: @shared)
+
+    assert_equal ['failure', 11], run_from(finished_fork, { 11 => unfinished_fork }).values_at('state', 'shared_with')
   end
 
   def test_a_closed_pr_writes_for_its_open_siblings_or_not_at_all
