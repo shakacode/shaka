@@ -174,14 +174,15 @@ shaka_helper="$shaka_source/skills/shaka/scripts/shaka"
 "$shaka_helper" install --status
 ```
 
-On native Windows, PowerShell does not run that extensionless launcher. Use Ruby and `scripts/shaka.rb`:
+On native Windows, PowerShell does not run that extensionless launcher. Use the Ruby recorded at install, with gems and `RUBYOPT` disabled:
 
 ```powershell
 $shaka_source = "$HOME\.local\share\shaka\source"
-ruby "$shaka_source\skills\shaka\scripts\shaka.rb" install --status
+$shaka_ruby = (Get-Content -Path "$shaka_source\.git\shaka-ruby" -TotalCount 1).Trim()
+& $shaka_ruby --disable-gems --disable-rubyopt "$shaka_source\skills\shaka\scripts\shaka.rb" help
 ```
 
-Use `help` in place of `install --status` to print topics.
+If that Ruby is missing, rerun the installer with Ruby 3.4 or newer. Use `install --status` in place of `help` to check the checkout.
 
 If you installed elsewhere, set `shaka_source` to the active checkout before
 setting `shaka_helper`. If the helper says its recorded Ruby is unavailable,

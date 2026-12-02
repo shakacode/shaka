@@ -21,12 +21,10 @@ merge. Stay in help mode until the user gives a task or asks for another route.
   file from the installed Shaka checkout so the answer comes from the authoritative guide
   rather than memory. When no local guide is packaged, answer from the `help` output and
   the installed references beside this file, and link the public guide URL.
-- For a question about a Shaka CLI command's options, run the saved helper with
-  `SHAKA_NOTICES=off` and `COMMAND --help` (for example
-  `SHAKA_NOTICES=off "$SHAKA" doctor --help`) so the lookup does not consume
-  startup notices. Summarize that command help. Do not treat `COMMAND OPERATION --help`
-  as that operation's contract: a shared parser can list flags the operation rejects.
-  Read the operation's guide before naming those flags.
+- For a question about a Shaka CLI command's options, read that command's guide
+  and summarize the flags it documents. Do not answer from `COMMAND --help`:
+  some commands reject `--help` as an unknown operation, and a shared parser can
+  list flags the command rejects.
 - For a question about this repository's active settings or what a reviewer receives, switch
   to the [configure procedure](configure.md). When the user asks to run a live setup or
   environment diagnosis, switch to [guided start](guided-start.md) and run `doctor`; when

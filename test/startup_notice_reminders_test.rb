@@ -113,7 +113,7 @@ end
 class HelpStartupNoticeTest < Minitest::Test
   include StartupNoticeSupport
 
-  # Help skips startup notices; merge --help with SHAKA_NOTICES=off guards the help.md lookup contract.
+  # Help skips startup notices. merge --help with SHAKA_NOTICES=off also leaves the update cache unchanged.
   def test_help_skips_startup_notices_and_preserves_update_cache
     script = install_registered_helper
     remember('available', at: Time.now)
