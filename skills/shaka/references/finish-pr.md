@@ -34,7 +34,7 @@ guessing it.
 Fix a failing hosted check or a demonstrated defect the finish found, within the PR's scope.
 When `fixes.push` is true, work in a checkout cloned from `fixes.clone_url`: check out
 `fixes.branch` under its own name at the plan's `head`, run `branch check`, then
-`branch accept --head` with that `head`. Add ordinary commits. Before pushing, run `finish` again
+`branch accept --head` with that `head`. Add ordinary commits. Before pushing, run `finish --reread`
 with `--root` set to that checkout, and push with `branch push`, never `--rewrite`, only when
 `fixes.origin_matches` is true. Never push to another branch or open a PR. When `fixes.push` is
 false, read the head from `pull/NUMBER/head`. When a push is refused or fails, run `branch check`:

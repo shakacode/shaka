@@ -8,8 +8,36 @@ require 'tmpdir'
 require 'shaka/finish/command'
 require_relative 'finish_test'
 
+# Swaps PATH and captures the command's output for these tests.
+module FinishCommandCapture
+  private
+
+  def with_path(path)
+    original = ENV.fetch('PATH')
+    ENV['PATH'] = path
+    yield
+  ensure
+    ENV['PATH'] = original
+  end
+
+  def capture
+    stdout = StringIO.new
+    original = $stdout
+    $stdout = stdout
+    stderr = $stderr
+    $stderr = StringIO.new
+    status = yield
+    [stdout.string, status]
+  ensure
+    $stdout = original
+    $stderr = stderr
+  end
+end
+
 # The finish command reads the live PR and its head's hosted checks through gh and prints the plan.
 class FinishCommandTest < Minitest::Test
+  include FinishCommandCapture
+
   STATUS = FinishTest::STATUS
   PULL = FinishTest::PULL
   HEAD = FinishTest::HEAD
@@ -53,6 +81,17 @@ class FinishCommandTest < Minitest::Test
              exception: true)
       refute origin_matches(checkout)
     end
+  end
+
+  # GH_HOST can point gh at an Enterprise host with the same owner, repository, and number.
+  def test_refuses_a_pr_from_another_host
+    enterprise = lambda do |_argv, stdin_data:|
+      [JSON.generate(PULL.merge('url' => 'https://ghe.example/acme/app/pull/7')), stdin_data, STATUS.new(0)]
+    end
+
+    _output, status = capture { Shaka::Finish::Command.run(['acme/app', '7'], runner: enterprise) }
+
+    assert_equal 1, status
   end
 
   def test_the_command_refuses_a_missing_pr_number
@@ -104,26 +143,5 @@ class FinishCommandTest < Minitest::Test
   def script(file, body)
     File.write(file, "#!/bin/sh\n#{body}\n")
     File.chmod(0o755, file)
-  end
-
-  def with_path(path)
-    original = ENV.fetch('PATH')
-    ENV['PATH'] = path
-    yield
-  ensure
-    ENV['PATH'] = original
-  end
-
-  def capture
-    stdout = StringIO.new
-    original = $stdout
-    $stdout = stdout
-    stderr = $stderr
-    $stderr = StringIO.new
-    status = yield
-    [stdout.string, status]
-  ensure
-    $stdout = original
-    $stderr = stderr
   end
 end

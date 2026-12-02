@@ -77,7 +77,11 @@ module Shaka
                                              '--json', FIELDS.join(',')], stdin_data: '')
         raise Error, "Cannot read #{repository}##{number}: #{error.strip}" unless status.success?
 
-        JSON.parse(output)
+        pull = JSON.parse(output)
+        expected = "https://github.com/#{repository}/pull/#{number}"
+        raise Error, "GitHub returned #{pull['url']}, not #{expected}." unless pull['url'].to_s.casecmp?(expected)
+
+        pull
       end
 
       # A fork's author controls the checkout, so gh comes from outside it and runs in a neutral directory.
@@ -85,7 +89,10 @@ module Shaka
         OpeningPublication.with_safe_path(root: options.fetch(:root, Dir.pwd)) do |_root, gh, neutral|
           raise Error, 'GitHub CLI is unavailable; install gh and authenticate.' unless gh
 
-          yield(->(argv, stdin_data:) { Open3.capture3(gh, *argv.drop(1), stdin_data:, chdir: neutral) })
+          # A finish targets github.com, whatever host GH_HOST names for other work.
+          yield(lambda do |argv, stdin_data:|
+            Open3.capture3({ 'GH_HOST' => 'github.com' }, gh, *argv.drop(1), stdin_data:, chdir: neutral)
+          end)
         end
       end
 
