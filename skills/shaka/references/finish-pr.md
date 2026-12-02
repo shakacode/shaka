@@ -55,13 +55,15 @@ A fix starts no review, except a fix for a finding of the review step below.
 
 Publish only for the PR's live head. Run `finish` again: when its `head` differs from the one you
 worked from, bring the checkout to it with `branch check` and `branch accept`, or fetch
-`pull/NUMBER/head` again when `fixes.push` is false, and repeat what that head changed. While `hosted_checks.pending` is above zero, wait a few minutes and run it again.
+`pull/NUMBER/head` again when `fixes.push` is false, and repeat what that head changed. While
+`hosted_checks.pending` is above zero, wait a few minutes and run it again, for up to 30 minutes;
+then publish with each check still pending named in `verification.not_verified`.
 
 Publish `description` with `--root DIR --ref TRUSTED_SHA` and no result flags, so its validation
 line stays UNKNOWN. Summarize `hosted_checks` in one to three `verification.checks`, such as each
-failure by name and link and the count of passes. With a `total` of zero, the one check says no
-hosted checks ran on the head, and `verification.not_verified` names the claims nothing tested.
-Omit `wip`, since the finish does not own the PR. List the commits the
+failure by name and link and the count of passes. With a `total` of zero, the one check says
+`shaka finish` reported no hosted checks for the head, and `verification.not_verified` names the
+claims nothing tested. Omit `wip`, since the finish does not own the PR. List the commits the
 finish added, if any, in a details item. Use `task_source: pull_request` with the PR number,
 `requested_model` and `requested_effort` as `UNKNOWN`, and report your own work with
 `usage --commit HEAD --contribution integration`. Say in `usage.note` that the author's share came
@@ -70,11 +72,14 @@ from another coding tool and is unavailable.
 Then run the [checkpoint](post-implementation-validation.md) with that description content and
 `--base` set to the merge base of the PR's base branch and its head. Add a `disposition`
 and, for a ready result, `--squash-message`. A blocked checkpoint converts the PR to a draft with
-its warning, as on any PR. Just before publishing a ready checkpoint, run `finish` again; when it
-refuses a draft, stop and report it, because publication would mark it ready. Republish the
-description with `post_implementation` set to the checkpoint's URL. Then run `finish` once more.
-When the head moved, or `post-implementation publish` refused a moved head, start this section
-again for the new head.
+its warning, as on any PR. A walkthrough is due when `walkthrough.publish` is `always`, someone asked
+for one on the PR, or this account already published one there. Publish a due one for the head
+with `walkthrough` before a ready checkpoint, which refuses without it. Just before
+publishing a ready checkpoint, run `finish` again; when it refuses a draft, stop and report it,
+because publication would mark it ready. Republish the description with `post_implementation` set
+to the checkpoint's URL. Then read the head with `pr OWNER/REPO NUMBER --root DIR --ref TRUSTED_SHA`,
+which also reads a draft. When the head moved, or `post-implementation publish` refused a moved
+head, start this section again for the new head.
 
 ## Hand back
 
