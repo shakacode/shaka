@@ -128,14 +128,15 @@ search matches while WIP Details keeps the exact title. When neither
 block appears, read **WIP Details → Chat link** or **Chat name** inside the fold,
 or below Shaka metrics on PRs published before this layout.
 
+If either chat uses Shaka’s usage stop hook, check the
+[Cursor handoff guidance](coding-agents.md#cursor-usage-hook-handoffs) before switching.
+
 If you need a new chat, make sure the previous agent has stopped,
 then give Shaka the PR:
 
 ```text
 /shaka take over https://github.com/OWNER/REPO/pull/N
 ```
-
-If either chat uses Shaka’s usage stop hook, check the [Cursor handoff guidance](coding-agents.md#cursor-usage-hook-handoffs) before switching.
 
 The agent checks the current state and explains what remains. It records the
 handover on the PR and rechecks merge authority before continuing.

@@ -127,10 +127,10 @@ for how Shaka selects local reviewers and handles provider coverage or fallback.
 
 ## Cursor usage-hook handoffs
 
-For chats using Shaka’s `cursor-usage-hook` in Grok Build desktop (formerly Cursor),
-check the outgoing machine before handing off. Confirm the chat will stay stopped,
-all its hook runs have ended, and any PR updates they started have settled. A successful
-hook exit alone can hide a failed update. Wait if you can’t verify these conditions.
+If the outgoing chat uses Shaka’s `cursor-usage-hook` in Grok Build desktop (formerly
+Cursor), verify on its machine that the chat will stay stopped, all its hook runs have
+ended, and any PR updates they started have settled. A successful hook exit alone can
+hide a failed update. Wait if you can’t verify these conditions.
 If the recipient uses the hook, start a fresh chat to avoid retrying an earlier update.
 
 ## GitHub Copilot
