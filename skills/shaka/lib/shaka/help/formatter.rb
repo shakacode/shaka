@@ -42,10 +42,8 @@ module Shaka
       def footer_lines
         [
           '',
-          'Next steps (repeat the command that printed this overview, then add the words below):',
-          '  shaka help TOPIC        Show prompts and the guide for a topic.',
-          '  shaka --help            List every CLI command. Read its guide before using a flag.',
-          '  shaka doctor            Check this machine and repository setup.'
+          'To open a topic, add its name after help. For example, add: merging',
+          'To run a different command, replace the word help. Read its guide before using a flag.'
         ]
       end
     end

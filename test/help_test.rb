@@ -15,8 +15,8 @@ class HelpTest < Minitest::Test
       assert_predicate status, :success?, error
       assert_empty error
       %w[setup tasks reviews settings].each { |topic| assert_includes output, topic }
-      assert_includes output, 'repeat the command that printed this overview'
-      assert_includes output, 'shaka --help'
+      assert_includes output, 'add its name after help'
+      assert_includes output, 'add: merging'
       refute_path_exists sentinel
       assert_only_call_log_written(home)
     end
