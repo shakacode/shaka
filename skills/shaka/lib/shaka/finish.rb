@@ -9,7 +9,7 @@ module Shaka
   # in place. It reads the live PR and decides which steps are due and where fix commits may go;
   # it writes nothing.
   class Finish
-    FIELDS = %w[number url state headRefName headRefOid baseRefName headRepository headRepositoryOwner
+    FIELDS = %w[number url state headRefName headRefOid baseRefName baseRefOid headRepository headRepositoryOwner
                 isCrossRepository maintainerCanModify isDraft labels body closingIssuesReferences changedFiles].freeze
     LABEL = 'ready-for-shaka'
     # A finish starts from another harness, so these stay unavailable instead of guessed.
@@ -30,7 +30,8 @@ module Shaka
     def plan
       refuse!
       { 'pull' => @pull['number'], 'url' => @pull['url'], 'head' => @pull['headRefOid'],
-        'base' => @pull['baseRefName'], 'draft' => @pull['isDraft'] == true, 'requested_by_label' => labelled?,
+        'base' => @pull['baseRefName'], 'base_head' => @pull['baseRefOid'],
+        'draft' => @pull['isDraft'] == true, 'requested_by_label' => labelled?,
         'steps' => steps, 'skipped' => skipped, 'hosted_checks' => hosted_checks, 'fixes' => fixes,
         'merge' => 'never', 'unavailable' => UNAVAILABLE,
         'linked_issues' => Array(@pull['closingIssuesReferences']).map { |issue| issue.slice('number', 'url') } }

@@ -11,9 +11,10 @@ class FinishTest < Minitest::Test
     def success? = exitstatus.zero?
   end
   HEAD = 'a' * 40
+  BASE = 'b' * 40
   ISSUE = 'https://github.com/other/tracker/issues/3'
   PULL = { 'number' => 7, 'url' => 'https://github.com/acme/app/pull/7', 'state' => 'OPEN',
-           'headRefName' => 'pi/fix-login', 'headRefOid' => HEAD, 'baseRefName' => 'main',
+           'headRefName' => 'pi/fix-login', 'headRefOid' => HEAD, 'baseRefName' => 'main', 'baseRefOid' => BASE,
            'headRepository' => { 'name' => 'app' }, 'headRepositoryOwner' => { 'login' => 'acme' },
            'isCrossRepository' => false, 'maintainerCanModify' => false, 'labels' => [], 'changedFiles' => 1,
            'body' => 'Fixes the login redirect.',
@@ -27,7 +28,7 @@ class FinishTest < Minitest::Test
     assert_equal %w[recover_task description checkpoint hand_back], result.fetch('steps')
     assert_equal %w[local_validation review screenshots], result.fetch('skipped').keys
     assert_equal 'never', result.fetch('merge')
-    assert_equal [HEAD, 'main', false], result.values_at('head', 'base', 'draft')
+    assert_equal [HEAD, 'main', BASE, false], result.values_at('head', 'base', 'base_head', 'draft')
     assert_equal [{ 'number' => 3, 'url' => ISSUE }], result.fetch('linked_issues')
     assert_includes result.fetch('unavailable'), 'original request'
   end
@@ -44,9 +45,6 @@ class FinishTest < Minitest::Test
 
     assert_equal %w[recover_task screenshots description checkpoint hand_back], result.fetch('steps')
     assert_equal %w[local_validation review], result.fetch('skipped').keys
-  end
-
-  def test_both_optional_steps_together
     assert_equal %w[recover_task review screenshots description checkpoint hand_back],
                  plan(review: true, screenshots: true).fetch('steps')
   end

@@ -49,11 +49,12 @@ except a fix for a finding of the review step below.
 
 ## Run the optional steps
 
-- **review:** select and run reviewers on the head as [local review](local-review.md) describes,
-  with one ledger. A fix for a finding gets its new head reviewed in that ledger, as the loop
-  requires before a fixed finding can publish. Publish the ledger with `review publish` and set
-  description `review` to that comment's URL. Do not pass `--review-result` to `description`:
-  without a local validation result it refuses.
+- **review:** first read the diff for credentials and handle any as the workflow's Verify phase
+  says. Then select and run reviewers on the head as [local review](local-review.md) describes,
+  with one ledger. After the base changes, review again in a new ledger. A fix for a finding gets
+  its new head reviewed in that ledger, as the loop requires before a fixed finding can publish.
+  Publish the ledger with `review publish` and set description `review` to that comment's URL. Do
+  not pass `--review-result` to `description`: without a local validation result it refuses.
 - **screenshots:** follow [UI verification](ui-verification.md). For a PR from a fork, run none of
   its code locally: capture its hosted preview deployment, or say in the description that captures
   were unavailable and why.
@@ -94,12 +95,12 @@ or a request was recorded on it with `reply --key walkthrough-request`. Record a
 prompt, or one that `comments` admits, that way before treating it as due. Publish a due walkthrough
 for the head with `walkthrough` before a ready checkpoint, which refuses without it.
 
-Just before publishing either outcome, reread: when the head, base, or their merge base moved since
-the checkpoint ran, start this section again. Before a ready one, also run `finish` without
-`--reread`; when it refuses a draft, stop and report it, because publication would mark it ready.
-Republish the description with `post_implementation` set to the checkpoint's URL, then reread. When
-the head, base, or merge base moved, or `post-implementation publish` refused a moved head, start
-this section again.
+Just before publishing either outcome, reread: when the head or base changed since the checkpoint
+ran, or the merge base of `head` and `base_head` did, start this section again. Before a ready one,
+also run `finish` without `--reread`; when it refuses a draft, stop and report it, because
+publication would mark it ready. Republish the description with `post_implementation` set to the
+checkpoint's URL, then reread. When the head, base, or merge base moved, or `post-implementation
+publish` refused a moved head, start this section again.
 
 ## Hand back
 
