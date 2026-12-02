@@ -78,6 +78,7 @@ module Shaka
         raise Error, "Cannot read #{repository}##{number}: #{error.strip}" unless status.success?
 
         pull = JSON.parse(output)
+        # Later publication commands use the same gh host, so a PR from any other host stops the finish here.
         expected = "https://github.com/#{repository}/pull/#{number}"
         raise Error, "GitHub returned #{pull['url']}, not #{expected}." unless pull['url'].to_s.casecmp?(expected)
 
@@ -89,10 +90,7 @@ module Shaka
         OpeningPublication.with_safe_path(root: options.fetch(:root, Dir.pwd)) do |_root, gh, neutral|
           raise Error, 'GitHub CLI is unavailable; install gh and authenticate.' unless gh
 
-          # A finish targets github.com, whatever host GH_HOST names for other work.
-          yield(lambda do |argv, stdin_data:|
-            Open3.capture3({ 'GH_HOST' => 'github.com' }, gh, *argv.drop(1), stdin_data:, chdir: neutral)
-          end)
+          yield(->(argv, stdin_data:) { Open3.capture3(gh, *argv.drop(1), stdin_data:, chdir: neutral) })
         end
       end
 

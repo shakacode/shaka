@@ -216,7 +216,8 @@ PR back for you to merge. When the checkpoint finds a problem that should hold t
 the PR into a draft and adds a warning that says what to do, as it does on any Shaka PR.
 
 A finish needs an open PR that is ready for review: a ready checkpoint would mark a draft ready, so
-the agent asks the author to do that first.
+the agent asks the author to do that first. A finish works on github.com and not on a PR that
+changes your Shaka settings; for those, use the full workflow.
 
 Teammates can request a finish by adding the `ready-for-shaka` label. The label only marks the
 request: someone still runs the prompt, and a finish works without it. The agent removes the label

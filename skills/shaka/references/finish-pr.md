@@ -14,7 +14,8 @@ commits, and never merges. It replaces the workflow for this task; do not run `s
    asked for review, such as "with review", and `--screenshots` only when it asked for UI evidence,
    such as "with screenshots". A `ready-for-shaka` label requests a finish; it adds no step and
    grants no authority. Report a refusal. For a PR with WIP Details, offer to resume or take over
-   the owning task as [delivery](delivery.md#recover-an-unfinished-pr) describes. A draft under
+   the owning task as [delivery](delivery.md#recover-an-unfinished-pr) describes. A PR that changes
+   Shaka's settings is outside a finish; `description` refuses it before writing, so report that. A draft under
    Shaka's merge warning from an earlier finish may be finished again with `--reread`; if its new
    checkpoint is ready, stop before publishing it and ask the author to mark the PR ready.
 3. Do the plan's `steps` in order. Its `skipped` entries are not owed.
