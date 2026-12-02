@@ -30,19 +30,21 @@ supporting procedures as needed.
 
 ![A maintainer controls a glass-enclosed workspace while outside material waits on a separate inspection tray.](img/trust-workspace.webp)
 
-Shaka trusts people with write access and the users, bots, and teams you list.
-The default branch holds the project's settings and instructions. Maintainers can
-change them, including which CI reviews Shaka waits for before merging.
+Shaka exists to make the people who maintain a project faster. It trusts them:
+anyone with write access, plus the users, bots, and teams you list. Their settings
+and instructions on the default branch are the project's decisions, and a
+maintainer can change them, such as which CI reviews a merge waits for.
 
-Anyone can comment on a public repository or open a PR from a fork. Shaka's
-comment reader withholds comments from untrusted authors. Shaka instructs the
-agent to treat diffs and admitted comments as review data. The agent takes
-settings from the default branch and merge authority from those settings and your
-decisions. Choose a target branch directly in chat or in trusted settings. Shaka
-instructs the agent to ignore branch suggestions in issue bodies, PR descriptions,
-and comments because the target determines which code setup and validation run
-before review. When a PR already targets another branch, the agent confirms it
-with you and waits for your merge decision.
+Shaka's limits are for input that could try to steer the agent. On a public
+repository, anyone can comment or open a PR from a fork. So the agent withholds
+comments from untrusted authors, treats diffs as data rather than instructions,
+and reads settings from the default branch rather than from the PR under review.
+Even a comment the agent reads is review input, not an instruction: settings and
+merge approval come from you and the default branch. The same goes for the branch a
+PR targets. The agent never takes it from an issue, a PR description, or a comment,
+because that text would then choose which code the setup and validation commands
+run before anyone looks. When a PR already targets some other branch, the agent
+confirms it with you and waits for your merge decision.
 
 Your check scripts under `.agents/shaka/bin/` are the exception: Shaka runs them
 from the PR's own branch, so a PR can change what `validate` does. Shaka does
