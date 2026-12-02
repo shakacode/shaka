@@ -24,7 +24,7 @@ module Shaka
       end
 
       def antigravity_plugin
-        answer('custom', "Antigravity plugin installation; update with `#{Install::AntigravityPlugin::UPDATE_HINT}`.",
+        answer('custom', "Antigravity plugin installation. #{Install::AntigravityPlugin::UPDATE_GUIDANCE}.",
                'antigravity_plugin')
       end
 

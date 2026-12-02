@@ -207,6 +207,19 @@ class LocalReviewCommitSizeTest < Minitest::Test
     assert_empty github.replies
   end
 
+  def test_an_exhausted_one_commit_review_still_publishes_at_the_limit
+    github = LocalReviewCommitPublishTest::Timeline.new
+    # This report filled a comment with the original reassessment prompt, including the reply marker.
+    entry = round(report: report(body: 'x' * 62_591), findings: [NIT.merge('class' => 'defect')])
+    budget = { 'used' => 3, 'limit' => 3, 'reason' => 'Approved continuation' }
+    Shaka::LocalReviewPublisher.new({ 'rounds' => [entry], 'task_budget' => budget }, github, 'o/r').publish
+
+    assert_equal 1, github.replies.length
+    body = github.replies.first.last
+    assert_includes body, 'Ready task-reassessment prompt'
+    assert_closes(body, HEAD, without: EARLIER)
+  end
+
   private
 
   def assert_closes(body, head, without:)

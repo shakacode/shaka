@@ -343,8 +343,9 @@ class LocalReviewDispositionTest < Minitest::Test
     assert_includes visible, '`F1`: defect F1 — rounds 1, 2'
     assert_includes visible, '`F2`: defect F2 — rounds 1'
     assert_includes visible, '**returned after being marked fixed**'
-    assert_includes visible, 'Reassess the task: is a requirement contradictory'
-    assert_includes visible, 'Propose a revised task definition or split.'
+    prompt = visible.split("**Ready task-reassessment prompt:**\n\n", 2).fetch(1).split("\n\n", 2).first
+    assert(prompt.lines.all? { |line| line.start_with?('>') })
+    assert_includes prompt, 'F1: defect F1; F2: defect F2'
   end
 
   def assert_cap_merge_evidence(body)

@@ -6,8 +6,10 @@ outcome, and project constraints. Evaluate the finished change as a whole.
 - Does the result match the task as understood in Intent, when Intent states it?
   Say so when Intent does not record that a person confirmed it.
 - Did building it reveal an unnecessary, misguided, or poorly framed request?
-- Has scope drifted? Compare actual files, commits, review rounds, and repairs
-  with what the plan expected. Mark missing impact or frequency evidence unknown.
+- Has scope drifted? Compare the final diff and review fixes with the original
+  task. Compare the actual files, commits, review rounds, and repairs with the
+  plan when supplied. Recommend removing unrelated work. Mark missing impact
+  or frequency evidence unknown.
 - Is the reported verification proportionate to what a failure would reach and
   to whether a revert undoes it? Weigh the evidence as given rather than
   re-reviewing code, and name paths that were not exercised.
@@ -40,6 +42,13 @@ assurances and claims of significance.
 For routine **Proceed** results, aim for 60–100 visible words. Give a short summary
 with the concrete reason and a concise next action. Supporting reasons and the
 alternative are published in collapsed details; keep them selective too.
-List every substantive unresolved concern in concerns so it remains visible.
+List every substantive unresolved concern about the change in `concerns`,
+including earlier findings that still affect the goal, the cost, or safe
+delivery. Treat a pre-existing issue as an independent follow-up only when the
+PR leaves it unaffected and resolving it is unnecessary for safe delivery.
+Summarize such follow-ups in `reasons` using public-safe wording. Share
+sensitive details only through an authorized private channel.
+When the assessment supports the change and only independent follow-ups
+remain, conclude **Proceed** through the existing gates.
 Use more explanation when a blocker or consequential tradeoff needs it.
 Discuss revision or replacement only when the result calls for that decision.

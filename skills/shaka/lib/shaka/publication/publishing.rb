@@ -10,6 +10,7 @@ require_relative 'managed_region'
 require_relative 'merge_warning_region'
 require_relative 'rendered_prose'
 require_relative 'deferred_rendering'
+require_relative 'comment_attachments'
 require_relative '../github/description_publishing'
 
 module Shaka
@@ -18,6 +19,7 @@ module Shaka
   module Publishing
     include DescriptionPublishing
     include DeferredRendering
+    include CommentAttachments
 
     VERBATIM = 'Quoted text.'
     REPLY_PAGES = 20
@@ -41,13 +43,6 @@ module Shaka
       return confirmed(written, content) if html
 
       checked_after_write(existing, written, target, Pending.new(content, stored_check))
-    end
-
-    # gh uploads each "PATH#ALT TEXT" attachment, rewriting a body reference to the file;
-    # the REST API alone cannot upload images.
-    def post_comment(body, attachments: [])
-      argv = %W[gh pr comment #{@number} --repo #{@repository} --body-file -]
-      capture(argv + attachments.flat_map { |attachment| ['--attach', attachment] }, input: publishable(body))
     end
 
     def prepared_reply(target, mark, trust_config, machine_path)

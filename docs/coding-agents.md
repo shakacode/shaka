@@ -69,7 +69,9 @@ does not load Shaka twice:
   reminders, or want only the core `shaka` skill without tower skills.
 - **Native Antigravity plugin:** For a quick Antigravity-only install, run
   `agy plugin install https://github.com/shakacode/shaka` (which installs into
-  `~/.gemini/config/plugins/shaka`) and update with `agy plugin update shaka`.
+  `~/.gemini/config/plugins/shaka`). With `agy` 1.5.20, running the same
+  command again replaces the existing plugin in place. If you installed from
+  another source, repeat your original install command to keep using that source.
   `agy plugin install` bundles every skill under `skills/` (including tower
   skills), uses `SHAKA_RUBY` or `ruby` on `PATH` instead of a pinned Ruby
   record, and ships no `SessionStart` hook, so switching between `bin/install`
@@ -122,6 +124,14 @@ Shaka reads Antigravity token usage from session transcripts and `agy` review
 output; see [usage and cost](reference/usage-and-cost.md) for pricing and
 unreported fields, and [reviewer settings](settings.md#reviewlocal_review_agents)
 for how Shaka selects local reviewers and handles provider coverage or fallback.
+
+## Cursor usage-hook handoffs
+
+If the outgoing chat uses Shaka’s `cursor-usage-hook` in Grok Build desktop (formerly
+Cursor), verify on its machine that the chat will stay stopped, all its hook runs have
+ended, and any PR updates they started have settled. A successful hook exit alone can
+hide a failed update. Wait if you can’t verify these conditions.
+If the recipient uses the hook, start a fresh chat to avoid retrying an earlier update.
 
 ## GitHub Copilot
 
