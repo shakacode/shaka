@@ -83,9 +83,9 @@ response can be published, as for a host without a reader or an aggregate-only s
 it `--usage-gap REASON`.
 
 Only the task owner puts `collect` output in the description `usage` object. Other contributors
-publish and leave the description alone. On a conflict `collect` names the response: inspect
-the comments holding it rather than choosing a total. Keep a legacy report until its source
-is published.
+publish and leave the description alone. On a conflict, inspect the comments for
+the response that `collect` names before reporting a total. Keep a legacy report
+until its source is published.
 
 ## Select the work being reported
 
@@ -308,7 +308,7 @@ because step numbers repeat across conversations. For selected turns, it follows
 to read child transcripts at `brain/CONVERSATION_ID/.system_generated/logs/transcript.jsonl`
 inside the same `brain` directory without retaining prose. Child responses count without a
 `USER_INPUT` step; missing, empty, unreadable, cyclic, symlinked, or non-regular child transcripts
-report a gap, and `--since-time` fails when any turn has one rather than undercounting.
+report a gap. `--since-time` fails when any turn has a gap.
 Passing a standalone subagent transcript directly still has no `USER_INPUT` step and reports
 no responses.
 
@@ -412,8 +412,8 @@ Publish through the description `usage` object described at the top of this guid
 Keep the coverage note visible; do not replace unknown reviewer usage with zero.
 
 Check task coverage before publishing. Sources can contain unrelated work even
-when a launcher began with a single task. Select relevant turns rather than using
-`--all-turns` in that case. The report prints aggregate metadata only and does not
+when a launcher began with a single task. Use `--all-turns` only if every turn
+belongs to the task. The report prints aggregate metadata only and does not
 modify sessions; only `usage publish` writes to GitHub. The Cursor stop hook can update a
 description this conversation already published, as the Cursor section describes.
 

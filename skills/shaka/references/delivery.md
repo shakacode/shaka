@@ -292,9 +292,9 @@ for an approving review as `comments` reports it from a GitHub login the user na
 in this task as a design approver. A design PR is not ready to merge until then;
 after approval, merging it follows the task's merge preference. Record the approval as a return point. If the user
 asks for changes, revise the design and wait again. Summarize and link the approved
-design in the implementation PR's description, and pass the description to every
-local review round with `--description-file`, so the reviewer compares the code with
-the design rather than with its own.
+design in the implementation PR's description. Pass the description to every
+local review round with `--description-file` so the reviewer assesses the code
+against the agreed design.
 
 Before implementing a material correction, update the current plan with what
 changed, why, and every affected PR, including one already awaiting review. Mark
@@ -358,8 +358,8 @@ identifier from `identity`.
 ### Make the PR description useful first
 
 Write for someone deciding whether to merge. State the outcome and why it
-matters, then send them to the walkthrough and the code rather than retelling
-the diff. Show blockers, decisions, and missing required review.
+matters. Link to the walkthrough and code for details. Show blockers, decisions,
+and missing required review.
 Show what the change is for and what was proved in `intent` and `verification`,
 as the Explain step defines them. Provenance, usage, and the WIP Details note are
 audit material the helper keeps collapsed.
@@ -495,10 +495,8 @@ whole-diff coverage; they rest on the writer and on review, and
 ### Keep one current walkthrough
 
 Edit wording at the same revision in place. For a new commit, write a walkthrough
-from the whole PR diff at that head (`git diff BASE...HEAD`), not only the new
-commit, and update the description's link. Extending the previous
-walkthrough carries its repair history into the new one. Keep review history in the
-description's details rather than appending it to the walkthrough.
+from the full PR diff at that head (`git diff BASE...HEAD`) and update the
+description's link. Keep review history in the description's details.
 
 The walkthrough command collapses your older walkthroughs after it confirms the new
 review. Each one leads with “Superseded — read the current walkthrough:” and that
