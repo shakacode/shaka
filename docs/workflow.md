@@ -65,6 +65,7 @@ They do not restrict maintainers.
 | Reviewed commit and required GitHub merge conditions | Ruby merge helper and GitHub protection |
 | Posted review evidence covering the merged commit, or a stated waiver | Ruby merge helper, when the agent merges and review is required |
 | PR size within [`merge.limits`](settings.md#mergelimits), or a person's confirmation of that commit | Ruby merge helper, when the agent merges |
+| A Shaka checkpoint and description for the PR's newest commit, or a stated skip, before any merge | The optional [`shaka/evidence` status](settings.md#require-a-shaka-finish-before-merge), when your ruleset requires it |
 | Sentence, paragraph, and total length of PR descriptions and walkthroughs | Ruby publication helpers, using [`prose_limits`](settings.md#prose_limits) |
 | Adequate tests, useful screenshots, and how thorough the review was | Agent judgment and review |
 | Keeping private information out of publications | Agent inspection; no automated privacy scan |
@@ -72,7 +73,8 @@ They do not restrict maintainers.
 The merge helper confirms that review posted on the PR covers the commit it
 merges; it cannot tell whether the review was careful or its findings were fixed.
 A merge you make yourself on GitHub skips this check, and so does
-`review.required: none`. See [`review.required`](settings.md#reviewrequired) for
+`review.required: none`; a required `shaka/evidence` status still blocks that
+merge until a checkpoint covers the commit. See [`review.required`](settings.md#reviewrequired) for
 what counts as review evidence.
 
 `shaka enforcement` lists rules enforced by code and those that rely on the agent.

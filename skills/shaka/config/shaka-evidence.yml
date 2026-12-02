@@ -1,0 +1,66 @@
+name: Shaka evidence
+
+# Sets the shaka/evidence commit status on each PR head. Require that status in a branch ruleset so a PR can
+# merge, by any route, only after Shaka has published a checkpoint and description for its head, or after
+# someone adds a `Shaka: skip — <reason>` line to the body of a same-repository PR.
+# Guide: https://github.com/shakacode/shaka/blob/main/docs/settings.md#require-a-shaka-finish-before-merge
+#
+# pull_request_target runs this file from the default branch with a token that can write statuses, also for
+# fork and Dependabot PRs. Never check out or run the PR's code in this workflow.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions: {}
+
+concurrency:
+  group: shaka-evidence-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  shaka-evidence:
+    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: write
+    env:
+      # A full commit of shakacode/shaka. Set it to the revision your team runs; the job refuses anything else.
+      SHAKA_REVISION: REPLACE_WITH_SHAKA_COMMIT_SHA
+    steps:
+      - name: Check the Shaka revision
+        run: |
+          if ! [[ "$SHAKA_REVISION" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Set SHAKA_REVISION in this workflow to a full shakacode/shaka commit SHA."
+            exit 1
+          fi
+
+      - name: Check out Shaka
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: shakacode/shaka
+          ref: ${{ env.SHAKA_REVISION }}
+          path: shaka
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        with:
+          ruby-version: '3.4'
+
+      - name: Set shaka/evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHAKA_NOTICES: 'off'
+          SHAKA_CALL_LOG: 'off'
+        # List each PR author that never needs a finish with its own --exempt.
+        run: |
+          set -euo pipefail
+          shaka/skills/shaka/scripts/shaka finish-check "$GITHUB_REPOSITORY" "$PR_NUMBER" \
+            --exempt 'dependabot[bot]' --publish --target-url "$RUN_URL" | tee result.json
+          jq -r '"## shaka/evidence\n\n**\(.state)** for \(.head): \(.description)"' result.json >> "$GITHUB_STEP_SUMMARY"

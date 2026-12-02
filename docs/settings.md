@@ -447,6 +447,68 @@ review before choosing the full review; edit `LOCAL_REVIEW_WAIT_SECONDS` in it t
 change that. Only the PR author's own comment selects the short pass, so another
 person's comment cannot weaken review of someone else's PR.
 
+## Require a Shaka finish before merge
+
+Shaka's merge helper checks evidence only when an agent merges, so a person who
+clicks Merge on GitHub skips it. To make every PR go through Shaka before it
+merges, including PRs written with other coding agents, add Shaka's
+[evidence workflow](https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml)
+and require the `shaka/evidence` status it sets on each PR's newest commit:
+
+| Status | When |
+| --- | --- |
+| Success | The newest Shaka checkpoint on the PR covers this commit and is not blocked, and the description holds Shaka's section |
+| Success | The PR body has a line `Shaka: skip — REASON` and the PR's branch is in this repository; the status repeats the reason |
+| Success | The PR's author is exempt; by default only `dependabot[bot]` |
+| Failure | Anything else; the status says what is missing and gives the prompt that fixes it |
+
+A checkpoint counts when the PR's author posted it, or a user listed under
+`trusted_users` in `.agents/shaka/trusted-github-actors.yml` on the default
+branch, so a teammate can finish someone else's PR. On a PR from a fork only the
+listed users count, and the skip line is ignored, because anyone can comment on a
+fork's PR and its author controls its body. Trusted bots and teams do not count:
+a bot can repeat text someone fed it, and the workflow's token cannot read team
+membership.
+
+The status is checked again when the PR opens, gets a new commit, or its body
+changes, and when a comment is added, edited, or deleted. A new commit makes the
+earlier checkpoint stale, so the status fails until someone finishes that commit.
+
+To add it, ask:
+
+```text
+/shaka Add the Shaka evidence workflow from
+https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml
+```
+
+In Codex, use `$shaka` instead of `/shaka`.
+
+The agent copies it to `.github/workflows/shaka-evidence.yml` and sets
+`SHAKA_REVISION` in it to the full commit of the Shaka it runs. The job runs that
+copy of Shaka and never checks out or runs the PR's code. Update `SHAKA_REVISION`
+when your team updates Shaka. The workflow's `finish-check` command lists exempt
+authors with `--exempt`; add one for another bot, such as a release bot.
+
+The status shows on PRs but blocks nothing until you require it. In the
+repository's **Settings → Rules → Rulesets**, edit the default branch's ruleset,
+turn on **Require status checks to pass**, and add `shaka/evidence`.
+
+When the status fails, ask your agent on that PR:
+
+```text
+/shaka Finish https://github.com/OWNER/REPO/pull/NUMBER
+```
+
+To merge without a finish, such as for an urgent fix, add a line like
+`Shaka: skip — production outage` to the PR body. Reviewers see the reason on the
+PR and in the status.
+
+The check proves that a checkpoint and Shaka's description exist for the commit.
+It does not prove the checkpoint was careful. The PR's author or a listed user
+could post a checkpoint comment by hand, and anyone who can edit a branch in this
+repository can add the skip line. Listing fewer users narrows the first, and the
+skip line's reason stays visible on the PR.
+
 ## `review.ci_review_wait`
 
 **Optional. Default: `one`.** Values: `none`, `one`, or `all`.
