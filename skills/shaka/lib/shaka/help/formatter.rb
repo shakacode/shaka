@@ -6,10 +6,12 @@ module Shaka
     module Formatter
       module_function
 
+      HOST_LINE = 'In Codex use $shaka; in Antigravity, Claude Code, Cursor, OpenCode, or Copilot use /shaka.'
+
       def overview(catalog)
         lines = [
           'Shaka help — browse topics, example prompts, and guides.',
-          'In Codex use $shaka; in Claude Code, Cursor, OpenCode, or Copilot use /shaka.'
+          HOST_LINE
         ]
         catalog.groups.each { |group| lines.concat(group_lines(catalog, group)) }
         lines.concat(footer_lines)
@@ -17,7 +19,8 @@ module Shaka
       end
 
       def topic(entry)
-        lines = ["#{entry.fetch('title')} (#{entry.fetch('id')})", entry.fetch('summary'), '', 'Example prompts:']
+        lines = ["#{entry.fetch('title')} (#{entry.fetch('id')})", entry.fetch('summary'), '', HOST_LINE, '',
+                 'Example prompts:']
         entry.fetch('prompts').each { |prompt| lines << "  #{prompt}" }
         lines << ''
         lines << "Guide: #{entry.fetch('url')}"

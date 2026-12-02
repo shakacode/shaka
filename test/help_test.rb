@@ -148,6 +148,14 @@ class HelpCatalogTest < Minitest::Test
     end
   end
 
+  def test_topic_card_names_each_hosts_invocation
+    card = Shaka::Help::Formatter.topic(Shaka::Help::Catalog.load.find('reviews'))
+
+    assert_includes card, 'Codex use $shaka'
+    assert_includes card, 'Antigravity, Claude Code, Cursor, OpenCode, or Copilot use /shaka'
+    assert_includes Shaka::Help::Formatter.overview(Shaka::Help::Catalog.load), Shaka::Help::Formatter::HOST_LINE
+  end
+
   def test_towers_topic_prints_each_hosts_command
     output, error, status = Open3.capture3(*SHAKA_COMMAND, 'help', 'towers')
 
