@@ -136,6 +136,8 @@ unavailable, verify it has stopped before designating a recipient.
 If the outgoing chat used Cursor, any Shaka usage refresh must finish before
 takeover. The recipient waits if completion cannot be verified on the outgoing
 host. You can inspect executed hooks in [Cursor's Hooks output](https://cursor.com/docs/hooks#troubleshooting).
+If the recipient will use Cursor, start a fresh conversation with the takeover
+request so its stop hook cannot retry a refresh from earlier work on this PR.
 
 Give Shaka the PR and confirm the stop directly in the recipient's chat.
 

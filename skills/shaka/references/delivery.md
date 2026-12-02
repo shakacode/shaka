@@ -219,6 +219,10 @@ to continue. For a replacement, verify that the maintainer withdrew the earlier
 designation and confirmed that chat stopped. An idle task, old timestamp, or
 missing note is insufficient.
 
+If the recipient will use Cursor, designate a fresh conversation and start it
+with the takeover request. A reused conversation can retry its own previous
+Shaka usage refresh for this PR when it stops, even while waiting to take over.
+
 If the outgoing Cursor chat may have a Shaka usage refresh for this PR, ask
 the maintainer to verify on its host that every `cursor-usage-hook` invocation
 for that chat, including the final stop, has ended and that any PR write it
