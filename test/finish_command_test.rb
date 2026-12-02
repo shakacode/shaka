@@ -37,7 +37,8 @@ class FinishCommandTest < Minitest::Test
 
     checks = JSON.parse(output).fetch('hosted_checks')
     assert_equal 0, status
-    assert_equal [HEAD, 3, 1], checks.values_at('head', 'total', 'pending')
+    assert_equal [HEAD, 3], checks.values_at('head', 'total')
+    assert_equal [{ 'name' => 'lint', 'link' => '' }], checks.fetch('pending')
     assert_equal({ 'fail' => 1, 'pending' => 1, 'pass' => 1 }, checks.fetch('counts'))
     assert_equal [{ 'name' => 'validate', 'link' => 'https://ci/1' }], checks.fetch('failed')
   end

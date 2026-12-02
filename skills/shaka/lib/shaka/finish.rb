@@ -15,18 +15,13 @@ module Shaka
     UNAVAILABLE = ['original request', 'task timing', "author's model, effort, and usage"].freeze
     BRANCH = %r{\A[A-Za-z0-9_][A-Za-z0-9._/-]*\z}
 
-    # True when a remote URL, HTTPS or SSH, names the repository; GitHub compares owner and name without case.
-    REMOTE = %r{\A(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+?)(?:\.git)?/?\z}
-
-    def self.same_repository?(url, repository)
-      named = url.to_s.strip[REMOTE, 1]
-      !named.nil? && named.casecmp?(repository)
-    end
-
-    # `checks` are the head's check runs and commit statuses as `GitHub#rest_checks` rows.
-    def initialize(pull, checks: [], review: false, screenshots: false)
+    # `checks` are the head's check runs and commit statuses as `GitHub#rest_checks` rows. A reread during
+    # publication accepts a draft, since a blocked checkpoint makes one; the first read and the read just before
+    # a ready checkpoint do not.
+    def initialize(pull, checks: [], review: false, screenshots: false, reread: false)
       @pull = pull
       @checks = checks
+      @reread = reread == true
       @review = review == true
       @screenshots = screenshots == true
     end
@@ -34,20 +29,19 @@ module Shaka
     def plan
       refuse!
       { 'pull' => @pull['number'], 'url' => @pull['url'], 'head' => @pull['headRefOid'],
-        'base' => @pull['baseRefName'], 'requested_by_label' => labelled?, 'steps' => steps,
-        'skipped' => skipped, 'hosted_checks' => hosted_checks, 'fixes' => fixes, 'merge' => 'never',
-        'linked_issues' => Array(@pull['closingIssuesReferences']).filter_map { |issue| issue['number'] },
-        'unavailable' => UNAVAILABLE }
+        'base' => @pull['baseRefName'], 'draft' => @pull['isDraft'] == true, 'requested_by_label' => labelled?,
+        'steps' => steps, 'skipped' => skipped, 'hosted_checks' => hosted_checks, 'fixes' => fixes,
+        'merge' => 'never', 'unavailable' => UNAVAILABLE,
+        'linked_issues' => Array(@pull['closingIssuesReferences']).map { |issue| issue.slice('number', 'url') } }
     end
 
     private
 
     # Counted for the head the plan names; a finish publishes once nothing is pending.
     def hosted_checks
-      counts = @checks.map { |row| row['bucket'] }.tally
-      { 'head' => @pull['headRefOid'], 'total' => @checks.size, 'pending' => counts.fetch('pending', 0),
-        'counts' => counts,
-        'failed' => @checks.select { |row| row['bucket'] == 'fail' }.map { |row| row.slice('name', 'link') } }
+      named = ->(bucket) { @checks.select { |row| row['bucket'] == bucket }.map { |row| row.slice('name', 'link') } }
+      { 'head' => @pull['headRefOid'], 'total' => @checks.size, 'counts' => @checks.map { |row| row['bucket'] }.tally,
+        'failed' => named.call('fail'), 'pending' => named.call('pending') }
     end
 
     # A finish adds to a PR a person can still merge; a PR a Shaka task owns already has its owner.
@@ -58,7 +52,7 @@ module Shaka
         raise Error, "#{@pull['url']} has WIP Details, so a Shaka task owns it; resume that task or take it over."
       end
       # Nothing in the body proves who made a draft, so every draft waits for a person to mark it ready.
-      return unless @pull['isDraft']
+      return unless @pull['isDraft'] && !@reread
 
       raise Error, "#{@pull['url']} is a draft, and a ready checkpoint would mark it ready; ask its author to " \
                    'mark it ready first.'

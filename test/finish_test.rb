@@ -11,11 +11,13 @@ class FinishTest < Minitest::Test
     def success? = exitstatus.zero?
   end
   HEAD = 'a' * 40
+  ISSUE = 'https://github.com/other/tracker/issues/3'
   PULL = { 'number' => 7, 'url' => 'https://github.com/acme/app/pull/7', 'state' => 'OPEN',
            'headRefName' => 'pi/fix-login', 'headRefOid' => HEAD, 'baseRefName' => 'main',
            'headRepository' => { 'name' => 'app' }, 'headRepositoryOwner' => { 'login' => 'acme' },
            'isCrossRepository' => false, 'maintainerCanModify' => false, 'labels' => [],
-           'body' => 'Fixes the login redirect.', 'closingIssuesReferences' => [{ 'number' => 3 }] }.freeze
+           'body' => 'Fixes the login redirect.',
+           'closingIssuesReferences' => [{ 'number' => 3, 'url' => ISSUE, 'id' => 'I_1' }] }.freeze
 
   def plan(pull = PULL, **) = Shaka::Finish.new(pull, **).plan
 
@@ -25,7 +27,8 @@ class FinishTest < Minitest::Test
     assert_equal %w[recover_task description checkpoint hand_back], result.fetch('steps')
     assert_equal %w[local_validation review screenshots], result.fetch('skipped').keys
     assert_equal 'never', result.fetch('merge')
-    assert_equal [HEAD, 'main', [3]], result.values_at('head', 'base', 'linked_issues')
+    assert_equal [HEAD, 'main', false], result.values_at('head', 'base', 'draft')
+    assert_equal [{ 'number' => 3, 'url' => ISSUE }], result.fetch('linked_issues')
     assert_includes result.fetch('unavailable'), 'original request'
   end
 
@@ -110,6 +113,13 @@ class FinishTest < Minitest::Test
     error = assert_raises(Shaka::Error) { plan(PULL.merge('body' => body)) }
 
     assert_includes error.message, 'take it over'
+  end
+
+  # A blocked checkpoint makes the PR a draft, so the finish's own rereads must still return its head.
+  def test_a_reread_during_publication_reports_a_draft_instead_of_refusing_it
+    result = plan(PULL.merge('isDraft' => true), reread: true)
+
+    assert_equal [HEAD, true], result.values_at('head', 'draft')
   end
 
   # A body marker could be pasted by the author, so even a draft under Shaka's warning waits for a person.

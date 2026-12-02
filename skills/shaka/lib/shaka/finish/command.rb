@@ -14,6 +14,11 @@ module Shaka
     # Reads the live PR named on the command line, with its head's hosted checks, and prints its finish plan.
     module Command
       PULL = %r{\Ahttps://github\.com/([^/]+/[^/]+)/pull/(\d+)/?\z}
+      SWITCHES = { 'review' => 'The prompt asked for review, such as "with review"',
+                   'screenshots' => 'The prompt asked for UI evidence, such as "with screenshots"',
+                   'reread' => 'A reread during publication; accepts a draft' }.freeze
+      # A remote URL, HTTPS or SSH, naming a GitHub repository.
+      REMOTE = %r{\A(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+?)(?:\.git)?/?\z}
 
       # `runner` takes (argv, stdin_data:) like GitHub's; without one, gh comes from outside the checkout.
       def self.run(arguments, runner: nil)
@@ -39,12 +44,10 @@ module Shaka
 
       def self.option_parser(options)
         OptionParser.new do |flags|
-          flags.banner = 'Usage: shaka finish OWNER/REPO NUMBER|PR_URL [--review] [--screenshots] [--root DIR]'
+          flags.banner = 'Usage: shaka finish OWNER/REPO NUMBER|PR_URL [--review] [--screenshots] [--reread] ' \
+                         '[--root DIR]'
           flags.on('--root DIR', 'Checkout kept off PATH; its origin is compared') { |value| options[:root] = value }
-          flags.on('--review', 'The prompt asked for review, such as "with review"') { options[:review] = true }
-          flags.on('--screenshots', 'The prompt asked for UI evidence, such as "with screenshots"') do
-            options[:screenshots] = true
-          end
+          SWITCHES.each { |name, text| flags.on("--#{name}", text) { options[name.to_sym] = true } }
           flags.on('-h', '--help', 'Show usage') { options[:help] = true }
         end
       end
@@ -65,7 +68,7 @@ module Shaka
         pull = read(repository, options.fetch(:number), runner)
         open = pull['state'] == 'OPEN'
         checks = open ? GitHub.new(repository, pull['number'], runner:).rest_checks(pull['headRefOid']) : []
-        plan = Finish.new(pull, checks:, review: options[:review], screenshots: options[:screenshots]).plan
+        plan = Finish.new(pull, checks:, **options.slice(:review, :screenshots, :reread)).plan
         with_origin(plan, options[:root])
       end
 
@@ -93,11 +96,17 @@ module Shaka
 
         env, git = BranchHead::Destination.runtime(root)
         url, _error, status = Open3.capture3(env, git, '-C', root, 'remote', 'get-url', '--push', 'origin')
-        matches = status.success? && Finish.same_repository?(url, fixes['repository'])
+        matches = status.success? && same_repository?(url, fixes['repository'])
         plan.merge('fixes' => fixes.merge('origin_matches' => matches))
       end
 
-      private_class_method :parse, :option_parser, :target, :plan_with, :read, :guarded, :with_origin
+      # GitHub compares owner and name without case.
+      def self.same_repository?(url, repository)
+        named = url.to_s.strip[REMOTE, 1]
+        !named.nil? && named.casecmp?(repository)
+      end
+
+      private_class_method :same_repository?, :parse, :option_parser, :target, :plan_with, :read, :guarded, :with_origin
     end
   end
 end
