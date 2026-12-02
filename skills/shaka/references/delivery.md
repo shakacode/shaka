@@ -216,9 +216,9 @@ responsibility for those steps after accepting ownership.
 **Take over in a new task:** require direct confirmation from the maintainer
 that the live owner has stopped and will stay stopped and that this chat is the
 one designated to continue. If the live owner is unreachable, require affirmative
-evidence that it cannot resume work. For a replacement, require confirmation in
-this chat that the maintainer withdrew the earlier designation and that the earlier
-recipient has stopped and will stay stopped. The maintainer should notify the
+evidence that it cannot resume work. In a replacement chat, the maintainer must
+also confirm directly that they withdrew the earlier designation and that the
+earlier recipient has stopped and will stay stopped. The maintainer should notify the
 earlier recipient when reachable. If it is unreachable, require affirmative evidence
 that it cannot resume work. An idle task, old timestamp, or missing note is insufficient.
 

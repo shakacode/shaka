@@ -118,7 +118,9 @@ must cite that evidence before claiming the pilot's real-use acceptance.
   for the named head. It records owner, current chat name, chat link, observed activity, revision,
   workspace, unfinished work, stop reason, authority, state, and next action.
   Apply the session-link rules and `wip.include_checkout_path` setting.
-  The maintainer names one recipient and confirms the prior owner has stopped writing.
+  The maintainer names one recipient and confirms the prior owner has stopped and
+  will stay stopped. Follow the linked recovery procedure to verify an unreachable
+  owner cannot resume and to handle earlier recipients and Cursor usage writes.
   The recipient publishes a new tag, refreshes evidence and authority, and preserves
   reachable local work. Unreachable work stays unknown. A resumed owner that finds
   a transfer stops with local work unpushed. The note grants no authority or lock.
