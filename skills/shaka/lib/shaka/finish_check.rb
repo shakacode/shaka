@@ -7,6 +7,7 @@ require_relative 'configuration/trust_config'
 require_relative 'post_implementation/evidence'
 require_relative 'publication/managed_region'
 require_relative 'finish_check/verdict'
+require_relative 'finish_check/status_writer'
 
 module Shaka
   # Sets the shaka/evidence commit status that a repository can require before any merge, including a click on
@@ -25,6 +26,7 @@ module Shaka
     Pull = Data.define(:url, :author, :head, :same_repository, :open, :body)
 
     extend Verdict
+    include StatusWriter
 
     def initialize(github, exempt: DEFAULT_EXEMPT)
       @github = github
@@ -65,10 +67,16 @@ module Shaka
       failed(e)
     end
 
+    # A writer's skip line wins so the status repeats its reason. When checkpoints already pass, a failed
+    # permission lookup keeps that success instead of blocking the PR.
     def skip_or(pull, result)
-      return result if result['state'] == 'success' || !(pull.same_repository && pull.body.match?(OVERRIDE))
+      return result unless pull.same_repository && pull.body.match?(OVERRIDE)
 
       writer?(pull.author) ? self.class.without_finish(pull, []) : result
+    rescue Error
+      raise unless result['state'] == 'success'
+
+      result
     end
 
     def checkpointed(pull, outside)
@@ -78,10 +86,14 @@ module Shaka
       newest == by_listed ? self.class.finished(outside, newest) : author_checkpoint(pull, newest, by_listed)
     end
 
-    # The newest checkpoint is the author's own, which counts only while they can write here.
+    # The newest checkpoint is the author's own, which counts only while they can write here. When a listed
+    # user's checkpoint and the author's both pass, the answer is the same either way, so no lookup runs.
     def author_checkpoint(pull, newest, by_listed)
-      writer = pull.same_repository && writer?(pull.author)
-      self.class.finished(pull.with(same_repository: writer), writer ? newest : by_listed)
+      listed = self.class.finished(pull.with(same_repository: false), by_listed)
+      own = self.class.finished(pull, newest)
+      return listed if [own, listed].all? { it['state'] == 'success' }
+
+      pull.same_repository && writer?(pull.author) ? own : listed
     end
 
     # The PR's comments as read once, so every choice below sees the same list.
@@ -138,28 +150,5 @@ module Shaka
     end
 
     def attested(comments, accounts) = PostImplementationEvidence.new(comments, accounts:).attested
-
-    def write(head, result, target_url)
-      fields = { state: result['state'], description: result['description'], context: CONTEXT,
-                 target_url: }.compact
-      post = -> { @github.api("repos/#{@github.repository}/statuses/#{head}", method: 'POST', fields:) }
-      # One retry: a lost write would leave the earlier result, perhaps a success, on a head that now fails.
-      begin
-        post.call
-      rescue Error
-        post.call
-      end
-    end
-
-    # GitHub accepts at most 1,000 statuses per commit and context, so an unchanged result is not written again.
-    # The combined status holds each context's newest status, 100 contexts a page. A failed lookup must not
-    # stop a changed result from being written.
-    def current?(head, result)
-      combined = @github.api("repos/#{@github.repository}/commits/#{head}/status?per_page=100")
-      latest = Array(combined['statuses']).find { it['context'] == CONTEXT }
-      latest && latest.values_at('state', 'description') == result.values_at('state', 'description')
-    rescue Error
-      false
-    end
   end
 end
