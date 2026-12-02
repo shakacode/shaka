@@ -8,10 +8,18 @@ require 'tmpdir'
 require 'shaka/finish/command'
 require_relative 'finish_test'
 
-# The finish command reads the live PR through gh and prints the plan.
+# The finish command reads the live PR and its head's hosted checks through gh and prints the plan.
 class FinishCommandTest < Minitest::Test
   STATUS = FinishTest::STATUS
   PULL = FinishTest::PULL
+  HEAD = FinishTest::HEAD
+  RUNS = { 'total_count' => 2, 'check_runs' => [
+    { 'name' => 'validate', 'status' => 'completed', 'conclusion' => 'failure', 'head_sha' => HEAD,
+      'details_url' => 'https://ci/1' },
+    { 'name' => 'lint', 'status' => 'in_progress', 'conclusion' => nil, 'head_sha' => HEAD, 'details_url' => '' }
+  ] }.freeze
+  STATUSES = { 'sha' => HEAD, 'total_count' => 1,
+               'statuses' => [{ 'context' => 'ci/legacy', 'state' => 'success', 'target_url' => '' }] }.freeze
 
   def test_a_gh_inside_the_checkout_never_runs
     Dir.mktmpdir do |directory|
@@ -19,23 +27,31 @@ class FinishCommandTest < Minitest::Test
 
       output, status = with_path(path) { capture { Shaka::Finish::Command.run(['acme/app', '7', '--root', checkout]) } }
 
-      assert_equal [0, FinishTest::HEAD], [status, JSON.parse(output).fetch('head')]
+      assert_equal [0, HEAD], [status, JSON.parse(output).fetch('head')]
       refute_path_exists File.join(directory, 'candidate-ran')
     end
   end
 
-  def test_the_command_reads_the_pr_named_by_url_and_prints_the_plan
-    calls = []
-    runner = lambda do |*argv|
-      calls << argv
-      [JSON.generate(PULL), '', STATUS.new(0)]
-    end
-
+  def test_hosted_checks_count_check_runs_and_commit_statuses_for_the_head
     output, status = capture { Shaka::Finish::Command.run(['https://github.com/acme/app/pull/7', '--review'], runner:) }
 
+    checks = JSON.parse(output).fetch('hosted_checks')
     assert_equal 0, status
-    assert_equal %w[gh pr view 7 --repo acme/app --json], calls.first.first(7)
-    assert_includes JSON.parse(output).fetch('steps'), 'review'
+    assert_equal [HEAD, 3, 1], checks.values_at('head', 'total', 'pending')
+    assert_equal({ 'fail' => 1, 'pending' => 1, 'pass' => 1 }, checks.fetch('counts'))
+    assert_equal [{ 'name' => 'validate', 'link' => 'https://ci/1' }], checks.fetch('failed')
+  end
+
+  def test_fixes_are_pushed_only_where_origin_pushes_to_the_head_repository
+    Dir.mktmpdir do |checkout|
+      system('git', 'init', '-q', checkout, exception: true)
+      system('git', '-C', checkout, 'remote', 'add', 'origin', 'https://github.com/acme/app.git', exception: true)
+
+      assert origin_matches(checkout)
+      system('git', '-C', checkout, 'remote', 'set-url', '--push', 'origin', 'git@github.com:other/app.git',
+             exception: true)
+      refute origin_matches(checkout)
+    end
   end
 
   def test_the_command_refuses_a_missing_pr_number
@@ -46,15 +62,42 @@ class FinishCommandTest < Minitest::Test
 
   private
 
-  # A checkout whose bin/gh comes first on PATH and would leave a sentinel, then a trusted gh that prints the PR.
+  def origin_matches(checkout)
+    output, = capture { Shaka::Finish::Command.run(['acme/app', '7', '--root', checkout], runner:) }
+    JSON.parse(output).dig('fixes', 'origin_matches')
+  end
+
+  def runner
+    lambda do |argv, stdin_data:|
+      assert_kind_of String, stdin_data
+      body = if argv[1] == 'pr' then PULL
+             elsif argv[2].include?('/check-runs') then RUNS
+             elsif argv[2].include?("/commits/#{HEAD}/status") then STATUSES
+             else flunk("Unexpected command: #{argv.inspect}")
+             end
+      [JSON.generate(body), '', STATUS.new(0)]
+    end
+  end
+
+  # A checkout whose bin/gh comes first on PATH and would leave a sentinel, then a trusted gh that answers.
   def two_gh_commands(directory)
     checkout = File.join(directory, 'checkout')
     trusted = File.join(directory, 'trusted')
     FileUtils.mkdir_p([File.join(checkout, 'bin'), trusted])
     system('git', 'init', '-q', checkout, exception: true)
     script(File.join(checkout, 'bin', 'gh'), "touch #{File.join(directory, 'candidate-ran')}\nexit 1")
-    script(File.join(trusted, 'gh'), "cat <<'JSON'\n#{JSON.generate(PULL)}\nJSON")
+    script(File.join(trusted, 'gh'), trusted_gh)
     [checkout, [File.join(checkout, 'bin'), trusted, ENV.fetch('PATH')].join(File::PATH_SEPARATOR)]
+  end
+
+  def trusted_gh
+    <<~SH
+      case "$1$2" in
+        pr*) echo '#{JSON.generate(PULL)}' ;;
+        *check-runs*) echo '{"total_count":0,"check_runs":[]}' ;;
+        *) echo '{"sha":"#{HEAD}","total_count":0,"statuses":[]}' ;;
+      esac
+    SH
   end
 
   def script(file, body)

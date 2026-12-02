@@ -3,22 +3,25 @@
 require 'json'
 require 'open3'
 require 'optparse'
+require_relative '../branch_head/destination'
 require_relative '../error'
 require_relative '../finish'
+require_relative '../github'
 require_relative '../opening_publication'
 
 module Shaka
   class Finish
-    # Reads the live PR named on the command line and prints its finish plan.
+    # Reads the live PR named on the command line, with its head's hosted checks, and prints its finish plan.
     module Command
       PULL = %r{\Ahttps://github\.com/([^/]+/[^/]+)/pull/(\d+)/?\z}
 
+      # `runner` takes (argv, stdin_data:) like GitHub's; without one, gh comes from outside the checkout.
       def self.run(arguments, runner: nil)
         options = parse(arguments)
         return 0 unless options
 
-        pull = runner ? read(options.fetch(:repository), options.fetch(:number), runner) : guarded_read(options)
-        puts JSON.pretty_generate(Finish.new(pull, review: options[:review], screenshots: options[:screenshots]).plan)
+        plan = runner ? plan_with(options, runner) : guarded(options) { |trusted| plan_with(options, trusted) }
+        puts JSON.pretty_generate(plan)
         0
       rescue OptionParser::ParseError, JSON::ParserError, SystemCallError, Shaka::Error => e
         warn "shaka: #{e.message}"
@@ -37,7 +40,7 @@ module Shaka
       def self.option_parser(options)
         OptionParser.new do |flags|
           flags.banner = 'Usage: shaka finish OWNER/REPO NUMBER|PR_URL [--review] [--screenshots] [--root DIR]'
-          flags.on('--root DIR', 'Checkout kept off PATH (default: .)') { |value| options[:root] = value }
+          flags.on('--root DIR', 'Checkout kept off PATH; its origin is compared') { |value| options[:root] = value }
           flags.on('--review', 'The prompt asked for review, such as "with review"') { options[:review] = true }
           flags.on('--screenshots', 'The prompt asked for UI evidence, such as "with screenshots"') do
             options[:screenshots] = true
@@ -57,25 +60,44 @@ module Shaka
         raise OptionParser::InvalidArgument, parser.banner
       end
 
+      def self.plan_with(options, runner)
+        repository = options.fetch(:repository)
+        pull = read(repository, options.fetch(:number), runner)
+        open = pull['state'] == 'OPEN'
+        checks = open ? GitHub.new(repository, pull['number'], runner:).rest_checks(pull['headRefOid']) : []
+        plan = Finish.new(pull, checks:, review: options[:review], screenshots: options[:screenshots]).plan
+        with_origin(plan, options[:root])
+      end
+
       def self.read(repository, number, runner)
-        output, error, status = runner.call('gh', 'pr', 'view', number.to_s, '--repo', repository,
-                                            '--json', FIELDS.join(','))
+        output, error, status = runner.call(['gh', 'pr', 'view', number.to_s, '--repo', repository,
+                                             '--json', FIELDS.join(',')], stdin_data: '')
         raise Error, "Cannot read #{repository}##{number}: #{error.strip}" unless status.success?
 
         JSON.parse(output)
       end
 
       # A fork's author controls the checkout, so gh comes from outside it and runs in a neutral directory.
-      def self.guarded_read(options)
+      def self.guarded(options)
         OpeningPublication.with_safe_path(root: options.fetch(:root, Dir.pwd)) do |_root, gh, neutral|
           raise Error, 'GitHub CLI is unavailable; install gh and authenticate.' unless gh
 
-          read(options.fetch(:repository), options.fetch(:number),
-               ->(*argv) { Open3.capture3(gh, *argv.drop(1), chdir: neutral) })
+          yield(->(argv, stdin_data:) { Open3.capture3(gh, *argv.drop(1), stdin_data:, chdir: neutral) })
         end
       end
 
-      private_class_method :parse, :option_parser, :target, :read, :guarded_read
+      # `branch push` sends to origin's push URL, so fixes go only where that URL names the PR's head repository.
+      def self.with_origin(plan, root)
+        fixes = plan['fixes']
+        return plan unless root && fixes['push']
+
+        env, git = BranchHead::Destination.runtime(root)
+        url, _error, status = Open3.capture3(env, git, '-C', root, 'remote', 'get-url', '--push', 'origin')
+        matches = status.success? && Finish.same_repository?(url, fixes['repository'])
+        plan.merge('fixes' => fixes.merge('origin_matches' => matches))
+      end
+
+      private_class_method :parse, :option_parser, :target, :plan_with, :read, :guarded, :with_origin
     end
   end
 end

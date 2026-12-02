@@ -15,8 +15,18 @@ module Shaka
     UNAVAILABLE = ['original request', 'task timing', "author's model, effort, and usage"].freeze
     BRANCH = %r{\A[A-Za-z0-9_][A-Za-z0-9._/-]*\z}
 
-    def initialize(pull, review: false, screenshots: false)
+    # True when a remote URL, HTTPS or SSH, names the repository; GitHub compares owner and name without case.
+    REMOTE = %r{\A(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+?)(?:\.git)?/?\z}
+
+    def self.same_repository?(url, repository)
+      named = url.to_s.strip[REMOTE, 1]
+      !named.nil? && named.casecmp?(repository)
+    end
+
+    # `checks` are the head's check runs and commit statuses as `GitHub#rest_checks` rows.
+    def initialize(pull, checks: [], review: false, screenshots: false)
       @pull = pull
+      @checks = checks
       @review = review == true
       @screenshots = screenshots == true
     end
@@ -25,12 +35,20 @@ module Shaka
       refuse!
       { 'pull' => @pull['number'], 'url' => @pull['url'], 'head' => @pull['headRefOid'],
         'base' => @pull['baseRefName'], 'requested_by_label' => labelled?, 'steps' => steps,
-        'skipped' => skipped, 'fixes' => fixes, 'merge' => 'never',
+        'skipped' => skipped, 'hosted_checks' => hosted_checks, 'fixes' => fixes, 'merge' => 'never',
         'linked_issues' => Array(@pull['closingIssuesReferences']).filter_map { |issue| issue['number'] },
         'unavailable' => UNAVAILABLE }
     end
 
     private
+
+    # Counted for the head the plan names; a finish publishes once nothing is pending.
+    def hosted_checks
+      counts = @checks.map { |row| row['bucket'] }.tally
+      { 'head' => @pull['headRefOid'], 'total' => @checks.size, 'pending' => counts.fetch('pending', 0),
+        'counts' => counts,
+        'failed' => @checks.select { |row| row['bucket'] == 'fail' }.map { |row| row.slice('name', 'link') } }
+    end
 
     # A finish adds to a PR a person can still merge; a PR a Shaka task owns already has its owner.
     def refuse!
