@@ -36,8 +36,9 @@ Fix a failing hosted check or a demonstrated defect the finish found, within the
 When `fixes.push` is true, work in a checkout cloned from `fixes.clone_url`: check out
 `fixes.branch` under its own name at the plan's `head`, run `branch check`, then
 `branch accept --head` with that `head`. Add ordinary commits. Before pushing, run `finish --reread`
-with `--root` set to that checkout, and push with `branch push`, never `--rewrite`, only when
-`fixes.origin_matches` is true. Never push to another branch or open a PR. When `fixes.push` is
+with `--root` set to that checkout and `evidence guard --root DIR --ref TRUSTED_SHA --repository
+OWNER/REPO --base BASE --head HEAD`, and push with `branch push`, never `--rewrite`, only when
+`fixes.origin_matches` is true and the guard is clear. Never push to another branch or open a PR. When `fixes.push` is
 false, read the head from `pull/NUMBER/head`. When a push is refused or fails, run `branch check`:
 accept a head that landed, and otherwise treat the fix as unpushed. Keep an unpushed fix on a local
 branch, check out the live head again, and report the fix as a suggested change in the description.
@@ -86,8 +87,8 @@ or a request was recorded on it with `reply --key walkthrough-request`. Record a
 
 Just before publishing a ready checkpoint, run `finish` without `--reread`; when it refuses a draft,
 stop and report it, because publication would mark it ready. Republish the description with
-`post_implementation` set to the checkpoint's URL, then reread. When the head moved, or
-`post-implementation publish` refused a moved head, start this section again for the new head.
+`post_implementation` set to the checkpoint's URL, then reread. When the head or base moved,
+or `post-implementation publish` refused a moved head, start this section again.
 
 ## Hand back
 
