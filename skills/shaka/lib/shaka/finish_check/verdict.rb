@@ -29,8 +29,9 @@ module Shaka
         missing = missing(pull, attested)
         return status('success', "Shaka finished #{pull.head[0, 7]}.", 'finished') if missing.empty?
 
-        note = pull.body.match?(OVERRIDE) ? 'Skip line ignored: the author cannot write here. ' : ''
-        failure("#{note}#{missing.join(' and ')} for #{pull.head[0, 7]}.", pull.url).merge('missing' => missing)
+        # What is missing comes first, so shortening for the status cuts the note, never the items.
+        note = pull.body.match?(OVERRIDE) ? ' Skip line ignored: the author cannot write here.' : ''
+        failure("#{missing.join(' and ')} for #{pull.head[0, 7]}.#{note}", pull.url).merge('missing' => missing)
       end
 
       private

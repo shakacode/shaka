@@ -474,7 +474,9 @@ workflow's token cannot read team membership.
 The status is checked again when the PR opens, reopens, gets a new commit, or its
 body changes, and when a comment is added, edited, or deleted. A new commit makes
 the earlier checkpoint stale, so the status fails until someone finishes that
-commit. To recheck by hand, edit the PR body or add a comment.
+commit. Each recheck runs as a workflow, so the earlier result stands until that
+run finishes, usually within a minute. To recheck by hand, edit the PR body or
+add a comment.
 
 To add it, ask:
 

@@ -79,7 +79,7 @@ class FinishCheckTest < Minitest::Test
     result, = check(comments: [checkpoint], body: "#{REGION}Shaka: skip — trust me", fork: true)
 
     assert_equal 'failure', result['state']
-    assert_match(/\ASkip line ignored: the author cannot write here\. No checkpoint for aaaaaaa\./,
+    assert_match(/\ANo checkpoint for aaaaaaa\. Skip line ignored: the author cannot write here\./,
                  result['description'])
     trusted, = check(comments: [checkpoint(author: 'maintainer')], body: REGION, fork: true)
     assert_equal 'success', trusted['state']
@@ -89,7 +89,7 @@ class FinishCheckTest < Minitest::Test
     result, = check(comments: [checkpoint(author: 'reader')], author: 'reader', body: "#{REGION}Shaka: skip — mine")
 
     assert_equal 'failure', result['state']
-    assert_match(/\ASkip line ignored: the author cannot write here\. No checkpoint/, result['description'])
+    assert_match(/\ANo checkpoint for aaaaaaa\. Skip line ignored/, result['description'])
   end
 
   def test_an_exempt_bot_pr_passes_with_its_reason
