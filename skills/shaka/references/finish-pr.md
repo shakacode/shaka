@@ -8,7 +8,8 @@ commits, and never merges. It replaces the workflow for this task; do not run `s
 ## Plan the finish
 
 1. Confirm the repository with `gh repo view OWNER/REPO --json owner,visibility,defaultBranchRef`,
-   resolve the default branch to `SHA`, and load settings with `seam check --root DIR --ref SHA`.
+   resolve the default branch to `TRUSTED_SHA`, and load settings with
+   `seam check --root DIR --ref TRUSTED_SHA`. Every `--ref` below is `TRUSTED_SHA`.
 2. Run the saved helper's `finish OWNER/REPO NUMBER --root DIR`. Add `--review` only when the prompt
    asked for review, such as "with review", and `--screenshots` only when it asked for UI evidence,
    such as "with screenshots". A `ready-for-shaka` label requests a finish; it adds no step and
@@ -31,7 +32,7 @@ guessing it.
 Fix a failing hosted check or a demonstrated defect the finish found, within the PR's scope.
 When `fixes.push` is true, work in a checkout whose `origin` is `fixes.clone_url`: check out
 `fixes.branch` under its own name at the plan's `head`, run `branch check`, then
-`branch accept --head SHA`. Add ordinary commits and push them with `branch push`, never
+`branch accept --head` with that `head`. Add ordinary commits and push them with `branch push`, never
 `--rewrite`. Never push to another branch or open a PR. When `fixes.push` is false, read the
 head from `pull/NUMBER/head`. When a push is refused or fails, run `branch check`: accept a head
 that landed, and otherwise treat the fix as unpushed. Report each unpushed fix as a suggested
@@ -51,15 +52,16 @@ below.
 
 ## Publish the description and checkpoint
 
-Publish only for the PR's live head: when `pr OWNER/REPO NUMBER --root DIR --ref SHA` reports a
-head other than the one you worked from, bring the checkout to it with `branch check` and
+Publish only for the PR's live head: when `pr OWNER/REPO NUMBER --root DIR --ref TRUSTED_SHA`
+reports a head other than the one you worked from, bring the checkout to it with `branch check` and
 `branch accept`, and repeat what that head changed. Wait for its checks with
-`pr watch OWNER/REPO NUMBER --head HEAD --root DIR --ref SHA --auto`.
+`pr watch OWNER/REPO NUMBER --head HEAD --root DIR --ref TRUSTED_SHA --auto`.
 
-Publish `description` with `--root DIR --ref SHA` and no result flags, so its validation line
-stays UNKNOWN. Summarize the hosted checks for the head in one to three `verification.checks`,
-such as each failure by name and a count of passes. With no hosted checks, say so in
-`verification.not_verified`. Omit `wip`, since the finish does not own the PR. List the commits the
+Publish `description` with `--root DIR --ref TRUSTED_SHA` and no result flags, so its validation
+line stays UNKNOWN. Summarize the hosted checks for the head in one to three `verification.checks`,
+such as each failure by name and a count of passes, citing `gh pr checks NUMBER`. With no hosted
+checks, the one check says that command reported none for the head, and `verification.not_verified`
+names the claims nothing tested. Omit `wip`, since the finish does not own the PR. List the commits the
 finish added, if any, in a details item. Use `task_source: pull_request` with the PR number,
 `requested_model` and `requested_effort` as `UNKNOWN`, and report your own work with
 `usage --commit HEAD --contribution integration`. Say in `usage.note` that the author's share came
@@ -69,7 +71,8 @@ Then run the [checkpoint](post-implementation-validation.md) with that descripti
 `--base` set to the merge base of the PR's base branch and its head. Add a `disposition`
 and, for a ready result, `--squash-message`. A blocked checkpoint converts the PR to a draft with
 its warning, as on any PR. Republish the description with `post_implementation` set to the
-checkpoint's URL.
+checkpoint's URL. Then read `pr` once more: when the head moved during publication, publish both
+again for the new head.
 
 ## Hand back
 

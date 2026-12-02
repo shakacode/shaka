@@ -2,7 +2,6 @@
 
 require_relative 'error'
 require_relative 'handoff/wip_note'
-require_relative 'publication/merge_warning_region'
 
 module Shaka
   # Plans a finish: Shaka's description region and checkpoint on an open PR written without Shaka,
@@ -40,14 +39,12 @@ module Shaka
       if Handoff::WipNote.extract(@pull['body'])
         raise Error, "#{@pull['url']} has WIP Details, so a Shaka task owns it; resume that task or take it over."
       end
-      return unless @pull['isDraft'] && !shaka_draft?
+      # Nothing in the body proves who made a draft, so every draft waits for a person to mark it ready.
+      return unless @pull['isDraft']
 
       raise Error, "#{@pull['url']} is a draft, and a ready checkpoint would mark it ready; ask its author to " \
                    'mark it ready first.'
     end
-
-    # A blocked checkpoint turns the PR into a draft under its warning, so finishing again may lift that draft.
-    def shaka_draft? = @pull['body'].to_s.include?(MergeWarningRegion::OPEN)
 
     def labelled? = Array(@pull['labels']).any? { |label| label['name'] == LABEL }
 

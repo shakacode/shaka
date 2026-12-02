@@ -112,12 +112,13 @@ class FinishTest < Minitest::Test
     assert_includes error.message, 'take it over'
   end
 
-  def test_refuses_an_authors_draft_but_not_one_a_blocked_checkpoint_made
-    error = assert_raises(Shaka::Error) { plan(PULL.merge('isDraft' => true)) }
-    assert_includes error.message, 'mark it ready first'
+  # A body marker could be pasted by the author, so even a draft under Shaka's warning waits for a person.
+  def test_refuses_every_draft
+    ['', "<!-- shaka:merge-warning:begin -->\n> **Do not merge yet**"].each do |body|
+      error = assert_raises(Shaka::Error) { plan(PULL.merge('isDraft' => true, 'body' => body)) }
 
-    blocked = PULL.merge('isDraft' => true, 'body' => "<!-- shaka:merge-warning:begin -->\n> **Do not merge yet**")
-    assert_equal HEAD, plan(blocked).fetch('head')
+      assert_includes error.message, 'mark it ready first'
+    end
   end
 
   def test_an_earlier_finish_region_without_wip_details_can_be_finished_again
