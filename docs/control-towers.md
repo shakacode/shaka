@@ -7,8 +7,8 @@ Try [a few Shaka tasks](getting-started.md) first.
 
 A **Repository Control Tower (RCT)** gives you one chat for choosing work and
 following PRs in a repository.
-A **Master Control Tower (MCT)** coordinates RCTs and dependencies—for example, a
-library fix needed before an application upgrade.
+A **Master Control Tower (MCT)** coordinates RCTs when their work depends on one
+another. For example, it can track a library fix that an application upgrade needs.
 
 ![A Master Control Tower coordinates Repository Control Towers. Each repository tower follows its delivery tasks, and each task has one owner.](img/control-towers.svg)
 

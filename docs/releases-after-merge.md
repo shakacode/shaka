@@ -1,9 +1,7 @@
 # Releases after merge
 
-Shaka carries a change through its PR. Promoting a release, watching it in
-production, and deciding whether to roll back belong to your project.
-This page shows where the PR record stops and how to pass what your release
-process needs through it.
+Shaka records release prerequisites and follow-up steps in the PR. Your
+project owns promotion, production monitoring, and rollback decisions.
 
 ## Keep three decisions separate
 

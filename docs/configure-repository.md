@@ -4,8 +4,8 @@
 <a id="use-shaka-across-projects"></a>
 
 Set up shared settings so people working in the same repository use the same
-checks, reviewers, and merge choices. Use one Shaka installation across projects;
-each repository keeps its own settings.
+checks, reviewers, and merge choices. Each repository keeps its own settings.
+You can use one Shaka installation for all of them.
 
 To try Shaka on your own first, choose **Just for me** in
 [Start here](getting-started.md#2-set-up-your-project).
@@ -18,8 +18,9 @@ Examples use `/shaka`. In Codex, use `$shaka` instead.
 
 Shaka uses the checks GitHub requires for the branch a PR targets, plus any you
 list in Shaka settings. If GitHub requires none, the agent can suggest checks to
-list. Shaka waits for listed checks on tasks using those settings, including an explicit preview. GitHub does not enforce that
-separate list when you merge there yourself.
+list. Shaka waits for listed checks on tasks using those settings, including an
+explicit preview. When merging directly on GitHub, check the separate list
+yourself.
 
 You can use **Ask** without a required check. `auto` needs at least one.
 See [required-check settings](settings.md#mergerequired_checks) and

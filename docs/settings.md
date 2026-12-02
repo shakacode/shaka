@@ -607,7 +607,7 @@ The same repository settings apply when you work in
 Cursor is the coding host. Reviewer entries identify the model provider and
 reviewer CLI, so use `xai` / `grok` for Grok, including when your implementation
 was written in Cursor. Shaka's local review runner supports the four CLIs and the
-OpenRouter API adapter in the table. Cursor supplies the coding host rather than a reviewer CLI.
+OpenRouter API adapter in the table. Cursor acts as the coding host.
 
 ### Understand a reviewer warning
 
@@ -1034,8 +1034,8 @@ the template can set where Shaka's own sections appear. You can point `pr_eviden
 the template itself. [Use your pull request template](pr-template.md) explains both.
 
 Put anything a command can check in your [validate script](#standard-command-scripts)
-or CI, where a failure stops the PR. Keep the guides for judgment calls, such as
-whether a preview looks right, which the agent reports rather than proves.
+or CI, where a failure stops the PR. Use the guides to tell the agent what to
+look for when judging a preview or making another judgment call.
 
 Set any of them. Shaka reads the guides and the template from
 [the same place as prompt files](#where-shaka-reads-a-prompt-file), with the same file checks,
@@ -1547,11 +1547,11 @@ the schema default.
   setting says, and reads `UNKNOWN` when the host has no supported OS locator. A Claude Code
   session link (`claude://claude.ai/epitaxy/local_` and a UUID) or Codex thread
   link (`codex://threads/` and a lowercase UUID) also leads the Shaka details fold
-  as a copyable **Chat link** block. When a PR has no supported chat link — as in
-  Antigravity or Cursor — and **Chat name** is known, a copyable **Chat name**
-  block leads the fold instead, naming the coding host and machine when known
-  (such as **Chat name in `Antigravity` on `m5`**), so you know which app to open
-  and can paste it into chat search (such as `Cmd+K`). For Antigravity, the copy
+  as a copyable **Chat link** block. When a PR has no supported chat link and
+  Shaka knows the chat name, a copyable **Chat name** block leads the fold. This
+  includes Antigravity and Cursor. The label names the coding host and machine
+  when known, as in **Chat name in `Antigravity` on `m5`**. Open that app and
+  paste the name into chat search, such as `Cmd+K`. For Antigravity, the copy
   block drops standalone punctuation tokens such as `·` so pasting into
   Antigravity's search matches, while WIP Details keeps the exact title. If the
   title contains an HTML comment (`<!--`, aside from Shaka markers that

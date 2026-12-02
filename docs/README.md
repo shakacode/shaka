@@ -5,13 +5,12 @@ request (PR) with checks and review results. By default, you decide whether it m
 
 ![A Shaka pull request opens with "Recommendation: Merge". Below it come what changed and why, the proof (tests passed, independent review, screenshots), the risk and what was not verified, and Merge or Revise buttons. Callouts read: starts with the answer, every claim has evidence, you decide.](img/pr-at-a-glance.webp)
 
-Use the PR's evidence to decide what to do next and improve the process through
-regular retrospectives.
+Use the PR's evidence to decide whether to request changes or merge. Run a
+retrospective to compare results across completed PRs.
 
 Shaka is mostly Ruby. About 84% of the installed skill's lines are tested Ruby
-code that your agent runs without reading. It starts each task with about 12,400
-words of instructions, loads other procedures only when needed, and gets the same
-checks every time.
+code. Your agent runs that code without reading it. The agent starts each task
+with about 12,400 words of instructions and loads other procedures as needed.
 [See the numbers](architecture.md#most-of-shaka-is-ruby).
 
 Ask your coding agent to install Shaka:

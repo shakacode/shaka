@@ -1,8 +1,8 @@
 # Repository catalog
 
-A local catalog helps compare settings across projects and spot duplicate chat-title
-prefixes. For example, `SHOP PR #42 · Fix checkout` is easy to distinguish from a
-`DOCS` task.
+Use the local catalog to compare settings across projects and spot duplicate
+chat-title prefixes. Distinct prefixes help you tell a `SHOP` task from a
+`DOCS` task in chat search.
 
 Ask your agent:
 
