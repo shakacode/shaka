@@ -38,9 +38,9 @@ Even with `auto`, large or risky changes need your merge decision.
 ### Mostly Ruby, so your agent reads less
 
 Ruby validates settings, filters untrusted comments, collects evidence, and
-checks merge conditions. The same code runs these checks on every task. The
-agent works from the commands' short output and loads instructions for decisions
-that require judgment.
+checks merge conditions. Each check follows the same rules whenever the agent
+calls it. The agent works from the commands' short output and loads instructions
+for decisions that require judgment.
 
 | Measured in November 2026 | Size |
 | --- | --- |

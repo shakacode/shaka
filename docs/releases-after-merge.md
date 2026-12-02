@@ -1,7 +1,7 @@
 # Releases after merge
 
-Shaka records release prerequisites and follow-up steps in the PR. Your
-project owns promotion, production monitoring, and rollback decisions.
+Use the PR to pass release steps to your project. Your project owns promotion,
+production monitoring, and rollback decisions.
 
 ## Keep three decisions separate
 
