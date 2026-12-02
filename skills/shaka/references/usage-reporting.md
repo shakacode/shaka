@@ -412,9 +412,8 @@ Publish through the description `usage` object described at the top of this guid
 Keep the coverage note visible; do not replace unknown reviewer usage with zero.
 
 Check task coverage before publishing. Sources can contain unrelated work even
-when a launcher began with a single task. If a source includes unrelated work,
-select the relevant turns. Use `--all-turns` for a source dedicated to the task.
-The report prints aggregate metadata only and does not
+when a launcher began with a single task. Select relevant turns rather than using
+`--all-turns` in that case. The report prints aggregate metadata only and does not
 modify sessions; only `usage publish` writes to GitHub. The Cursor stop hook can update a
 description this conversation already published, as the Cursor section describes.
 
