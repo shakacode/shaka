@@ -226,7 +226,9 @@ completes on the next installation or update run.
 
 For a native Antigravity plugin at `~/.gemini/config/plugins/shaka`, verify it offline from a trusted checkout with
 `ruby TRUSTED_DIR/bin/install --directory ~/.gemini/config/plugins/shaka --verify` (or `--status`) so unverified
-plugin code does not run first, and update it with `agy plugin update shaka`.
+plugin code does not run first. For an official GitHub install, update with
+`agy plugin install https://github.com/shakacode/shaka`. For other sources, repeat
+the original install command.
 
 Ask the user to finish active Shaka chats before updating the linked checkout. Doctor reads recorded identity;
 verification rechecks it. Project settings use [repository migration](migration.md).

@@ -25,12 +25,14 @@ module Shaka
         config/model-rates.yml
         config/review-prompt.md
         config/review-instructions-precedence.md
+        config/review-reassessment-prompt.md
         lib/shaka/evidence/*.rb
         lib/shaka/local_review.rb
         lib/shaka/local_review/*.rb
         lib/shaka/configuration/fingerprint.rb
         lib/shaka/configuration/fingerprint/*.rb
         lib/shaka/{call_log,defaults,error,executable_file,pr_template,prompt_section,repository_identity,stopwatch}.rb
+        lib/shaka/packaged_text.rb
         lib/shaka/publication/phases.rb
         lib/shaka/{review_prompt,reviewer_selection,reviewer_settings,subcommands,version,workflow_version}.rb
         lib/shaka/repository_config/{post_implementation_schema,prompt_files,review_limit,review_schema}.rb
