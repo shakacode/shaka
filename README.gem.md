@@ -20,10 +20,10 @@ ruby -rrubygems -e 'load Gem.activate_bin_path("shaka", "shaka", ARGV.shift)' \
 
 In CI, check out the proposed change, set up Ruby 3.4 or later, and run the same
 commands from the checkout root. If the job runs from another directory, pass
-the checkout path to `--root` (for example, `--root "$GITHUB_WORKSPACE"` in GitHub
-Actions).
+the checkout path to `--root`. In GitHub Actions, use
+`--root "$GITHUB_WORKSPACE"`.
 
-The check validates `.agents/shaka/config.yml` and the project’s required Shaka command scripts.
+The check validates `.agents/shaka/config.yml` and the project's required Shaka command scripts.
 It exits nonzero for invalid settings, unsafe paths, or missing or non-executable
 scripts. A passing result reports `local/candidate` mode with policy and merge
 authority both disabled.
