@@ -135,7 +135,7 @@ class HelpStartupNoticeTest < Minitest::Test
 
   def assert_quiet_help(script, notices, args, cache, before)
     env = { 'HOME' => @home, 'SHAKA_NOTICES' => notices, 'SHAKA_CALL_LOG' => 'off' }
-    _output, error, status = Open3.capture3(env, script, *args)
+    _output, error, status = Open3.capture3(env, *shaka_command(script), *args)
     assert_predicate status, :success?, error
     assert_empty error
     assert_equal before, File.read(cache)

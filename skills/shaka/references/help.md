@@ -36,7 +36,7 @@ merge. Stay in help mode until the user gives a task or asks for another route.
 - Lead with what the user can do and one minimal copyable prompt they can paste.
 - Distinguish enforced helper checks from agent instructions; never present a proposed
   feature as shipped.
-- When the user asks for a tour of Shaka, cover one topic per turn and wait for questions
-  or `next` before advancing.
+- A bare `tour`, or a request to walk through a pull request, is the walkthrough route in the skill.
+  `help tour` stays here: answer that topic and stop.
 - Offer the relevant public guide link when deeper reference helps, and end with one
   concrete next step or question.

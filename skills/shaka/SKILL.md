@@ -22,7 +22,7 @@ merged PRs, follow the [retrospective procedure](references/retrospective.md) an
 For a request to review documentation together, one topic at a time, follow the
 [guided documentation review](references/guided-documentation-review.md) and stop after each
 topic.
-For a requested interactive code walkthrough, including `tour`, follow the
+For a requested interactive code walkthrough, or a bare `tour` rather than `help tour`, follow the
 [interactive walkthrough](references/interactive-walkthrough.md) and stop after each concept.
 For a request to see what a reviewer receives, or to explain or change this repository's
 settings, follow the [configure procedure](references/configure.md).
@@ -31,7 +31,7 @@ Shaka itself, follow
 [the agent procedure for official installation](references/official-installation.md). For fork setup,
 updates, or switching between a fork and official Shaka, use the
 [the agent procedure for forks](references/installation.md#install-from-a-personal-fork). Stop after verification.
-With `help`, `help <topic>`, or another general question about Shaka (not a code task or one of the routes above),
+With `help`, `help <topic>` (including `help tour`), or another general question about Shaka (not a code task or one of the routes above),
 follow [interactive help](references/help.md) and stop after answering.
 For a task, continue below.
 

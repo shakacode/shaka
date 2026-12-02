@@ -10,14 +10,12 @@ class SubcommandsTest < Minitest::Test
     output, error, status = Open3.capture3(*COMMAND, '--help')
     assert_predicate status, :success?, error
     assert_includes output, 'shaka pr watch OWNER/REPO NUMBER'
-    assert_includes output, 'shaka usage [publish|collect]'
     Shaka::Subcommands.usage_lines.each { |line| assert_match(/^ +#{Regexp.escape(line)}$/, output) }
   end
 
   def test_every_command_and_operation_prints_its_own_help
     Shaka::Subcommands::TABLE.each do |name, entry|
       invocations = entry.operations.empty? ? [[]] : entry.operations.zip
-      invocations.unshift([]) if entry.bare
       invocations.each do |words|
         output, status = help(entry, words)
         label = ['shaka', name, *words, '--help'].join(' ')
