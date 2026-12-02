@@ -395,11 +395,11 @@ module UiCheckGhFake
 
   # Answers gh as GitHub would: `probe` is the installation listing's HTTP status, an upload fails as it does
   # for an installation token unless `upload`, and `refuse` names a Git data endpoint that answers 403.
-  def fake_gh(calls, probe: 200, refuse: nil, upload: probe != 200)
+  def fake_gh(calls, probe: 200, refuse: nil, upload: probe != 200, failure: UPLOAD_REFUSED)
     lambda do |argv, stdin_data:|
       calls << [argv, stdin_data]
       path = argv[2].to_s
-      return ['', UPLOAD_REFUSED, STATUS.new(1)] if argv.include?('--attach') && !upload
+      return ['', failure, STATUS.new(1)] if argv.include?('--attach') && !upload
       return ['', "gh: Refused. (HTTP #{probe})", STATUS.new(1)] if path == 'installation/repositories' && probe != 200
       return ['', 'gh: Not accessible by integration (HTTP 403)', STATUS.new(1)] if refuse && path.end_with?(refuse)
 
@@ -455,8 +455,18 @@ class UiCheckPostCommentTest < Minitest::Test
 
     error = assert_raises(Shaka::Error) { github.post_comment('Checked.', attachments: ['a.png#After']) }
 
-    assert_match(/gh pr comment failed/, error.message)
+    assert_match(/gh pr comment failed \(exit 1\): #{UPLOAD_REFUSED}/o, error.message)
     assert_equal(%w[comment installation/repositories], calls.map { |argv, _input| argv[2] })
+  end
+
+  def test_an_installation_token_whose_post_fails_for_another_reason_writes_nothing
+    calls = []
+    github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, failure: 'GraphQL: Could not resolve'))
+
+    error = assert_raises(Shaka::Error) { github.post_comment('Checked.', attachments: ['a.png#After']) }
+
+    assert_match(/Could not resolve/, error.message)
+    assert_equal(['comment'], calls.map { |argv, _input| argv[2] })
   end
 
   def test_an_installation_token_commits_the_captures_under_a_ref
@@ -565,5 +575,6 @@ class UiCheckRepositoryCaptureTest < Minitest::Test
 
     assert_empty Shaka::UiCheck::Captures.urls("See [config](#{link}).")
     assert_empty Shaka::UiCheck::Captures.urls("#{UiCheckFixture.committed('0-home.png')}ish")
+    assert_empty Shaka::UiCheck::Captures.urls("[x](#{UiCheckFixture.committed('0-home.png')}/extra)")
   end
 end

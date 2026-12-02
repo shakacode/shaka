@@ -16,6 +16,7 @@ module Shaka
     REF = 'refs/shaka/ui-checks'
     FOLDER = 'ui-check' # The committed captures' folder, which tells their links from other file links.
     IMAGE = /\.(?:png|jpe?g|gif|webp|svg)\z/i
+    UPLOAD_REFUSED = 'attaching files requires write access' # gh's report of GitHub's refusal.
 
     # gh uploads each "PATH#ALT TEXT" attachment, rewriting a body reference to the file;
     # the REST API alone cannot upload images. gh uploads before it creates the comment, so a refused
@@ -23,16 +24,26 @@ module Shaka
     # and linked instead. Once GitHub accepts those uploads, --attach succeeds and this path goes idle.
     def post_comment(body, attachments: [])
       argv = %W[gh pr comment #{@number} --repo #{@repository} --body-file -]
-      begin
-        capture(argv + attachments.flat_map { |attachment| ['--attach', attachment] }, input: publishable(body))
-      rescue Error
-        raise unless attachments.any? && installation_token?
+      return capture(argv, input: publishable(body)) if attachments.empty?
 
-        capture(argv, input: committed_body(body, attachments))
+      stdout, stderr, status = attach(argv, attachments, body)
+      return utf8(stdout) if status.exitstatus.zero?
+      unless stderr.include?(UPLOAD_REFUSED) && installation_token?
+        raise Error.from_gh("gh pr comment failed (exit #{status.exitstatus}): #{stderr.strip}", stderr)
       end
+
+      capture(argv, input: committed_body(body, attachments))
     end
 
     private
+
+    # Run directly, not through capture, because only gh's own words tell a refused upload from
+    # any other failure, after which nothing may be written.
+    def attach(argv, attachments, body)
+      @runner.call(argv + attachments.flat_map { |attachment| ['--attach', attachment] }, stdin_data: publishable(body))
+    rescue Errno::ENOENT
+      raise Error, 'GitHub CLI is unavailable; install gh and authenticate.'
+    end
 
     # GitHub answers this listing only for an installation token, so the token itself is never read.
     # Any other answer leaves the upload's own error to explain the failure.
