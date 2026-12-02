@@ -486,7 +486,8 @@ https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.
 In Codex, use `$shaka` instead of `/shaka`.
 
 The agent copies it to `.github/workflows/shaka-evidence.yml` and sets
-`SHAKA_REVISION` in it to the full commit of the Shaka it runs. The job runs that
+`SHAKA_REVISION` in it to the full commit of the Shaka it runs, updating Shaka
+first if that version lacks the `finish-check` command. The job runs that
 copy of Shaka and never checks out or runs the PR's code. Update `SHAKA_REVISION`
 when your team updates Shaka. The workflow's `finish-check` command lists exempt
 authors with `--exempt`; add one for another bot, such as a release bot.
@@ -509,8 +510,8 @@ PR and in the status.
 
 The check proves that a checkpoint and Shaka's description exist for the commit.
 It does not prove the checkpoint was careful. The PR's author or a listed user
-could post a checkpoint comment by hand, and anyone who can edit a branch in this
-repository can add the skip line. Listing fewer users narrows the first, and the
+could post a checkpoint comment by hand, and the author of a PR from a branch in
+this repository who can write here can add the skip line. Listing fewer users narrows the first, and the
 skip line's reason stays visible on the PR. A result reflects who could write and
 who was listed when the check ran: after you remove someone's write access or
 take a user off the list, recheck the open PRs they finished by editing the body

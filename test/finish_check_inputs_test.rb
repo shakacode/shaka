@@ -75,4 +75,19 @@ class FinishCheckInputsTest < Minitest::Test
     assert Shaka::FinishCheck.new(github).call(publish: true)['published']
     assert_equal 'failure', github.statuses.fetch(0).last[:state]
   end
+
+  def test_a_failed_permission_lookup_counts_the_author_as_unable_to_write
+    github = FakeGitHub.new(pull: pull_data, comments: [checkpoint])
+    github.fail_permission = true
+
+    assert_equal 'failure', Shaka::FinishCheck.new(github).call['state']
+  end
+
+  def test_one_failed_status_write_is_retried
+    github = FakeGitHub.new(pull: pull_data(body: ''), comments: [])
+    github.failing_posts = 1
+
+    Shaka::FinishCheck.new(github).call(publish: true)
+    assert_equal 'failure', github.statuses.fetch(0).last[:state]
+  end
 end

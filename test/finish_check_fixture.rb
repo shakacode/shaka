@@ -27,10 +27,9 @@ module FinishCheckFixture
     end
 
     def api(path, method: 'GET', fields: {})
-      return (@statuses << [path, fields]) && {} if method == 'POST'
+      return post(path, fields) if method == 'POST'
       return { 'statuses' => newest_statuses } if path == "repos/owner/repo/commits/#{HEAD}/status?per_page=100"
-      return { 'permission' => WRITERS.fetch(path[%r{collaborators/(.+)/permission}, 1], 'read') } if
-        path.include?('/collaborators/')
+      return permission(path[%r{collaborators/(.+)/permission}, 1]) if path.include?('/collaborators/')
       raise "unexpected read #{path}" unless path == "repos/owner/repo/pulls/#{@number}"
       raise Shaka::Error, 'PR read failed.' unless @pull
 
@@ -46,7 +45,21 @@ module FinishCheckFixture
       end
     end
 
-    attr_writer :fail_statuses
+    attr_writer :fail_statuses, :fail_permission, :failing_posts
+
+    def post(path, fields)
+      @failing_posts = @failing_posts.to_i - 1
+      raise Shaka::Error, 'Status write failed.' if @failing_posts >= 0
+
+      @statuses << [path, fields]
+      {}
+    end
+
+    def permission(login)
+      raise Shaka::Error, 'Permission lookup failed.' if @fail_permission
+
+      { 'permission' => WRITERS.fetch(login, 'read') }
+    end
 
     def issue_comments
       raise Shaka::Error, 'Comment listing failed.' if @fail_comments
