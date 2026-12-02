@@ -34,15 +34,15 @@ Shaka trusts people with write access and the users, bots, and teams you list.
 The default branch holds the project's settings and instructions. Maintainers can
 change them, including which CI reviews Shaka waits for before merging.
 
-Anyone can comment on a public repository or open a PR from a fork. Shaka
-limits that input so it can't redirect the agent. The agent withholds comments
-from untrusted authors. It reads diffs and admitted comments as data for review.
-The agent takes settings from the default branch and merge authority from those
-settings and your decisions. Choose a target branch directly in chat or in
-trusted settings. The agent ignores branch suggestions in issue bodies, PR
-descriptions, and comments because the target determines which code setup and
-validation run before review. When a PR already targets another branch, the agent
-confirms it with you and waits for your merge decision.
+Anyone can comment on a public repository or open a PR from a fork. Shaka's
+comment reader withholds comments from untrusted authors. Shaka instructs the
+agent to treat diffs and admitted comments as review data. The agent takes
+settings from the default branch and merge authority from those settings and your
+decisions. Choose a target branch directly in chat or in trusted settings. Shaka
+instructs the agent to ignore branch suggestions in issue bodies, PR descriptions,
+and comments because the target determines which code setup and validation run
+before review. When a PR already targets another branch, the agent confirms it
+with you and waits for your merge decision.
 
 Your check scripts under `.agents/shaka/bin/` are the exception: Shaka runs them
 from the PR's own branch, so a PR can change what `validate` does. Shaka does
