@@ -4,9 +4,11 @@ require_relative '../error'
 
 module Shaka
   module UiCheck
-    # The uploaded captures a UI check shows, read from its Markdown.
+    # The captures a UI check shows, read from its Markdown: uploads, or files a check committed to the
+    # repository because its token could not upload (see CommentAttachments).
     module Captures
-      URL = %r{https://github\.com/(?:user-attachments/assets|[\w.-]+/[\w.-]+/assets/\d+)/[\w-]+}
+      URL = %r{https://github\.com/(?:(?:user-attachments/assets|[\w.-]+/[\w.-]+/assets/\d+)/[\w-]+|
+                [\w.-]+/[\w.-]+/blob/\h{40}/[\w.-]+\?raw=true)}x
 
       module_function
 

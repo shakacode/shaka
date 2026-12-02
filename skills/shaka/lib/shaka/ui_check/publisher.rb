@@ -14,7 +14,7 @@ module Shaka
     class Publisher
       MARKER = /^<!-- shaka:ui-check-(\h{40})-(\h{8}) -->$/
       LIMIT = 65_536
-      UPLOAD_ROOM = 100
+      UPLOAD_ROOM = 200
 
       def initialize(github, nonce: SecureRandom.hex(4))
         @github = github
@@ -76,7 +76,7 @@ module Shaka
         marker ? body[marker.end(0)..].delete_prefix("\n") : body.sub(EvidenceHistory::KEY, '')
       end
 
-      # gh rewrites or appends each capture as an image link to its upload, so leave room for it.
+      # Each capture becomes an image link to its upload, or to its commit in the repository, so leave room for it.
       def check_length(body, captures)
         length = body.length + captures.sum { |capture| capture.length + UPLOAD_ROOM }
         return if length <= LIMIT

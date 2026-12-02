@@ -371,14 +371,82 @@ class UiCheckCommandTest < Minitest::Test
 end
 
 class UiCheckPostCommentTest < Minitest::Test
+  COMMIT = 'c' * 40
+  PNG = "\x89PNG"
+  STATUS = Struct.new(:exitstatus)
+
+  # Answers gh as GitHub would for a user token, or for an App installation token when `installation` is true.
+  def fake_gh(calls, installation:)
+    lambda do |argv, stdin_data:|
+      calls << [argv, stdin_data]
+      path = argv[2]
+      return ['', 'HTTP 403', STATUS.new(1)] if path == 'installation/repositories' && !installation
+
+      answer = { 'git/blobs' => 'b' * 40, 'git/trees' => 't' * 40, 'git/commits' => COMMIT }
+               .find { |suffix, _sha| path.to_s.end_with?(suffix) }&.last
+      out = argv[1] == 'pr' ? 'https://github.com/example/test/pull/1#issuecomment-9' : JSON.generate('sha' => answer)
+      [out, '', STATUS.new(0)]
+    end
+  end
+
   def test_gh_receives_the_body_on_stdin_and_each_capture_as_an_attachment
     calls = []
-    runner = lambda do |argv, stdin_data:|
-      calls << [argv, stdin_data]
-      ['https://github.com/example/test/pull/1#issuecomment-9', '', Struct.new(:exitstatus).new(0)]
-    end
-    Shaka::GitHub.new('example/test', '1', runner:).post_comment('Checked.', attachments: ['a.png#After'])
+    github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, installation: false))
+    github.post_comment('Checked.', attachments: ['a.png#After'])
 
-    assert_equal [%w[gh pr comment 1 --repo example/test --body-file - --attach a.png#After], 'Checked.'], calls.first
+    assert_equal [%w[gh pr comment 1 --repo example/test --body-file - --attach a.png#After], 'Checked.'], calls.last
+  end
+
+  # Posts two captures as an installation token: one the body references, one it leaves out.
+  def post_as_installation
+    calls = []
+    github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, installation: true))
+    Dir.mktmpdir do |dir|
+      before = File.join(dir, 'before view.png')
+      File.binwrite(before, PNG)
+      File.binwrite("#{dir}/after.png", 'after')
+      github.post_comment("Before: ![Before](#{before})", attachments: ["#{before}#Before", "#{dir}/after.png#After"])
+    end
+    calls
+  end
+
+  def test_an_installation_token_commits_the_captures_under_a_ref
+    calls = post_as_installation
+    git = %w[blobs blobs trees commits refs].map { |kind| "repos/example/test/git/#{kind}" }
+
+    assert_equal(['installation/repositories', *git, 'comment'], calls.map { |argv, _input| argv[2] })
+    assert_equal({ 'content' => [PNG].pack('m0'), 'encoding' => 'base64' }, JSON.parse(calls[1][1]))
+    assert_equal({ 'ref' => "refs/shaka/ui-checks/1/#{COMMIT}", 'sha' => COMMIT }, JSON.parse(calls[5][1]))
+  end
+
+  def test_an_installation_token_posts_without_attaching_and_links_each_capture_at_its_commit
+    argv, body = post_as_installation.last
+
+    assert_equal %w[gh pr comment 1 --repo example/test --body-file -], argv
+    assert_equal "Before: ![Before](https://github.com/example/test/blob/#{COMMIT}/0-before-view.png?raw=true)\n" \
+                 "![After](https://github.com/example/test/blob/#{COMMIT}/1-after.png?raw=true)\n", body
+  end
+
+  def test_a_comment_without_captures_never_asks_about_the_token
+    calls = []
+    Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, installation: true)).post_comment('Checked.')
+
+    assert_equal [%w[gh pr comment 1 --repo example/test --body-file -]], calls.map(&:first)
+  end
+end
+
+class UiCheckRepositoryCaptureTest < Minitest::Test
+  include UiCheckFixture
+
+  def committed(name) = "https://github.com/example/test/blob/#{'d' * 40}/0-#{name}.png?raw=true"
+
+  def test_a_repository_hosted_capture_is_carried_and_retired_like_an_upload
+    first = UiCheckFixture.row(1, "#{BYLINE}<!-- shaka:ui-check-#{OLD}-00000001 -->\n# Verification\n\n" \
+                                  "![Home](#{committed('home')})\n\n![People](#{committed('people')})\n")
+    github = GitHub.new([first])
+    publish(github, body: 'People redone.', retire: [committed('people')])
+
+    assert_includes carried(github), "![Home](#{committed('home')})"
+    assert_includes carried(github), "Replaced at `aaaaaaa`: #{committed('people')}"
   end
 end
