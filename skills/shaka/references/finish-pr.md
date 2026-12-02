@@ -7,15 +7,15 @@ commits, and never merges. It replaces the workflow for this task; do not run `s
 
 ## Plan the finish
 
-1. Confirm the repository with `gh repo view OWNER/REPO --json owner,visibility,defaultBranchRef`,
+1. Work in a checkout of the PR's github.com repository, and run every command below from it.
+   Confirm the repository with `gh repo view OWNER/REPO --json owner,visibility,defaultBranchRef`,
    resolve the default branch to `TRUSTED_SHA`, and load settings with
    `seam check --root DIR --ref TRUSTED_SHA`. Every `--ref` below is `TRUSTED_SHA`.
 2. Run the saved helper's `finish OWNER/REPO NUMBER --root DIR`. Add `--review` only when the prompt
    asked for review, such as "with review", and `--screenshots` only when it asked for UI evidence,
    such as "with screenshots". A `ready-for-shaka` label requests a finish; it adds no step and
    grants no authority. Report a refusal. For a PR with WIP Details, offer to resume or take over
-   the owning task as [delivery](delivery.md#recover-an-unfinished-pr) describes. A PR that changes
-   Shaka's settings is outside a finish; `description` refuses it before writing, so report that. A draft under
+   the owning task as [delivery](delivery.md#recover-an-unfinished-pr) describes. A draft under
    Shaka's merge warning from an earlier finish may be finished again with `--reread`; if its new
    checkpoint is ready, stop before publishing it and ask the author to mark the PR ready.
 3. Do the plan's `steps` in order. Its `skipped` entries are not owed.
@@ -57,7 +57,7 @@ A fix starts no review, except a fix for a finding of the review step below.
 ## Publish the description and checkpoint
 
 Publish only for the PR's live head. Rerun `finish` with `--reread`, which reports a draft instead
-of refusing it: when its `head` differs from the one you worked from, bring the checkout to it with
+of refusing it: when its `head` or `base` differs from the one you worked from, bring the checkout to it with
 `branch check` and `branch accept`, or fetch `pull/NUMBER/head` again when `fixes.push` is false,
 and repeat what that head changed. While `hosted_checks.pending` lists checks, wait a few minutes
 and reread, for up to 30 minutes; then name each check still pending in `verification.not_verified`.

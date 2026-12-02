@@ -15,7 +15,7 @@ class FinishTest < Minitest::Test
   PULL = { 'number' => 7, 'url' => 'https://github.com/acme/app/pull/7', 'state' => 'OPEN',
            'headRefName' => 'pi/fix-login', 'headRefOid' => HEAD, 'baseRefName' => 'main',
            'headRepository' => { 'name' => 'app' }, 'headRepositoryOwner' => { 'login' => 'acme' },
-           'isCrossRepository' => false, 'maintainerCanModify' => false, 'labels' => [],
+           'isCrossRepository' => false, 'maintainerCanModify' => false, 'labels' => [], 'changedFiles' => 1,
            'body' => 'Fixes the login redirect.',
            'closingIssuesReferences' => [{ 'number' => 3, 'url' => ISSUE, 'id' => 'I_1' }] }.freeze
 

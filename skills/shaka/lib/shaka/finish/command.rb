@@ -8,6 +8,7 @@ require_relative '../error'
 require_relative '../finish'
 require_relative '../github'
 require_relative '../opening_publication'
+require_relative '../publication/feature_guard'
 
 module Shaka
   class Finish
@@ -66,10 +67,18 @@ module Shaka
       def self.plan_with(options, runner)
         repository = options.fetch(:repository)
         pull = read(repository, options.fetch(:number), runner)
-        open = pull['state'] == 'OPEN'
-        checks = open ? GitHub.new(repository, pull['number'], runner:).rest_checks(pull['headRefOid']) : []
-        plan = Finish.new(pull, checks:, **options.slice(:review, :screenshots, :reread)).plan
+        github = GitHub.new(repository, pull['number'], runner:)
+        checks, settings = pull['state'] == 'OPEN' ? head_facts(github, pull) : []
+        plan = Finish.new(pull, checks:, settings_change: settings,
+                                **options.slice(:review, :screenshots, :reread)).plan
         with_origin(plan, options[:root])
+      end
+
+      # The head's hosted checks, and whether the PR changes Shaka's settings, which only a setup or migration
+      # publication may carry: a finish must know before it pushes a fix it could not then describe.
+      def self.head_facts(github, pull)
+        paths = FeaturePublication.paths(github, { 'changed_files' => pull['changedFiles'] })
+        [github.rest_checks(pull['headRefOid']), paths.any? { |path| Configuration::FeatureGuard.configuration?(path) }]
       end
 
       def self.read(repository, number, runner)
@@ -111,7 +120,8 @@ module Shaka
         !named.nil? && named.casecmp?(repository)
       end
 
-      private_class_method :same_repository?, :parse, :option_parser, :target, :plan_with, :read, :guarded, :with_origin
+      private_class_method :same_repository?, :head_facts, :parse, :option_parser, :target, :plan_with, :read,
+                           :guarded, :with_origin
     end
   end
 end

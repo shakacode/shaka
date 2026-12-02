@@ -10,7 +10,7 @@ module Shaka
   # it writes nothing.
   class Finish
     FIELDS = %w[number url state headRefName headRefOid baseRefName headRepository headRepositoryOwner
-                isCrossRepository maintainerCanModify isDraft labels body closingIssuesReferences].freeze
+                isCrossRepository maintainerCanModify isDraft labels body closingIssuesReferences changedFiles].freeze
     LABEL = 'ready-for-shaka'
     # A finish starts from another harness, so these stay unavailable instead of guessed.
     UNAVAILABLE = ['original request', 'task timing', "author's model, effort, and usage"].freeze
@@ -19,12 +19,12 @@ module Shaka
     # `checks` are the head's check runs and commit statuses as `GitHub#rest_checks` rows. A reread during
     # publication accepts a draft, since a blocked checkpoint makes one; the first read and the read just before
     # a ready checkpoint do not.
-    def initialize(pull, checks: [], review: false, screenshots: false, reread: false)
+    # `options` are the prompt's requests, `review` and `screenshots`, and `reread`.
+    def initialize(pull, checks: [], settings_change: false, **options)
       @pull = pull
       @checks = checks
-      @reread = reread == true
-      @review = review == true
-      @screenshots = screenshots == true
+      @settings_change = settings_change == true
+      @review, @screenshots, @reread = options.values_at(:review, :screenshots, :reread).map { |value| value == true }
     end
 
     def plan
@@ -56,6 +56,7 @@ module Shaka
       return "is #{@pull['state'].to_s.downcase}; a finish needs an open PR." unless @pull['state'] == 'OPEN'
       return 'has WIP Details, so a Shaka task owns it; resume that task or take it over.' if
         Handoff::WipNote.extract(body)
+      return "changes Shaka's settings, which a finish cannot describe; use the full workflow." if @settings_change
       return "quotes Shaka's description markers around the author's text; ask the author to remove them first." if
         foreign_region?(body)
 
