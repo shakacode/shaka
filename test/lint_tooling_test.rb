@@ -24,13 +24,16 @@ class LintToolingTest < Minitest::Test
     end
   end
 
-  def test_dependabot_schedules_bundler_updates_at_the_repository_root
+  def test_dependabot_applies_the_organization_schedule_and_limit
     updates = YAML.safe_load_file(File.join(ROOT, '.github', 'dependabot.yml')).fetch('updates')
-    bundler = updates.find { |update| update['package-ecosystem'] == 'bundler' }
+    %w[bundler github-actions].each do |ecosystem|
+      update = updates.find { |entry| entry['package-ecosystem'] == ecosystem }
 
-    refute_nil bundler, 'Dependabot must include a bundler ecosystem'
-    assert_equal '/', bundler.fetch('directory')
-    assert_equal 'weekly', bundler.fetch('schedule').fetch('interval')
+      refute_nil update, "Dependabot must include #{ecosystem}"
+      assert_equal '/', update.fetch('directory')
+      assert_equal 'monthly', update.dig('schedule', 'interval')
+      assert_equal 5, update.fetch('open-pull-requests-limit')
+    end
   end
 
   def test_minitest_cops_inspect_files_under_test
