@@ -537,5 +537,6 @@ class UiCheckRepositoryCaptureTest < Minitest::Test
     link = "https://github.com/example/test/blob/#{'d' * 40}/config.yml?raw=true"
 
     assert_empty Shaka::UiCheck::Captures.urls("See [config](#{link}).")
+    assert_empty Shaka::UiCheck::Captures.urls("#{UiCheckFixture.committed('0-home.png')}ish")
   end
 end
