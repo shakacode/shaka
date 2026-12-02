@@ -11,10 +11,10 @@
   observation. Give measured times for speed claims. If nobody measured the
   effect, name what changed and what remains unknown.
 - List distinct findings. Number steps when order matters or readers need to
-  refer to them. A range needs endpoints on the same scale.
+  refer to them.
 - Give each sentence one idea, a short subject and a verb. Name the actor.
-  Open with a noun instead of "it", "this", "that", or "such". Keep articles
-  and verbs when shortening prose. Spell out sequences that arrows obscure.
+  Open with a noun instead of "it", "this", "that", or "such". Keep the articles
+  and verbs a reader needs to follow a shortened instruction.
 - Give the action to whoever performs it. A repository cannot "see" a result.
   - Instead of: “A repository can now name the providers whose reviewers read
     every commit, and see on the PR when one could not.”
@@ -27,9 +27,7 @@
   unless you can name the failure prevented.
 - Use familiar words and consistent names. Explain project terms through the
   behavior they name. Replace metaphors and filler with a concrete verb.
-- Use sentence case, straight quotes, and colons for lists or examples. Give an
-  aside its own sentence. Skip decorative emoji, redundant bold labels, and
-  needless emphasis. Preserve quoted text, required fields, and supplied formatting.
+- When editing report prose, preserve quoted text, field names and required headings.
 - Write a question for a person by the
   [question rules](delivery.md#when-the-agent-asks-questions).
 - Explain a PR’s problem and benefit for a maintainer who has not read the issue or design.

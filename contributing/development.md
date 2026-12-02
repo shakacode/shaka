@@ -45,10 +45,11 @@ for parser and policy boundaries.
 
 ## Editing skill instructions
 
-When you change skill prose, use Lauren Tan's [Unslop checklist](https://github.com/cursor/plugins/blob/2d63484fd8cfee92618c79d2131d5e53822cb40f/pstack/skills/unslop/SKILL.md)
-to edit the changed passages. Read the old and new instructions against the same
-task. Can the agent still tell who acts, what triggers the step, which command
-to run, and when to stop or ask for approval? Keep a warning if it names a
+We recommend Lauren Tan's [Unslop checklist](https://github.com/cursor/plugins/blob/2d63484fd8cfee92618c79d2131d5e53822cb40f/pstack/skills/unslop/SKILL.md)
+as an optional editing pass on changed skill prose. Read the old and new
+instructions against the same task. Can the agent still tell who acts, what
+triggers the step, which command to run, and when to stop or ask for approval?
+Keep a warning if it names a
 plausible mistake. For example, a walkthrough of a merged PR needs the comparison
 recorded for that PR even if the default branch has moved.
 
