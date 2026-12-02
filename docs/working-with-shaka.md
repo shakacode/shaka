@@ -211,8 +211,12 @@ them. It never rewrites or force-pushes the author's commits. When it cannot pus
 whose author did not allow edits by maintainers, it describes the fix instead. It then hands the
 PR back for you to merge.
 
+A finish needs an open PR that is ready for review: a ready checkpoint would mark a draft ready, so
+the agent asks the author to do that first.
+
 Teammates can request a finish by adding the `ready-for-shaka` label. The label only marks the
-request: someone still runs the prompt, and a finish works without it.
+request: someone still runs the prompt, and a finish works without it. The agent removes the label
+when it hands the PR back.
 
 ### Review documentation together
 

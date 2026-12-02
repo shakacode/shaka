@@ -1,10 +1,8 @@
 # frozen_string_literal: true
 
-require 'json'
-require 'open3'
-require 'optparse'
 require_relative 'error'
 require_relative 'handoff/wip_note'
+require_relative 'publication/merge_warning_region'
 
 module Shaka
   # Plans a finish: Shaka's description region and checkpoint on an open PR written without Shaka,
@@ -12,65 +10,11 @@ module Shaka
   # it writes nothing.
   class Finish
     FIELDS = %w[number url state headRefName headRefOid baseRefName headRepository headRepositoryOwner
-                isCrossRepository maintainerCanModify labels body closingIssuesReferences].freeze
+                isCrossRepository maintainerCanModify isDraft labels body closingIssuesReferences].freeze
     LABEL = 'ready-for-shaka'
     # A finish starts from another harness, so these stay unavailable instead of guessed.
     UNAVAILABLE = ['original request', 'task timing', "author's model, effort, and usage"].freeze
     BRANCH = %r{\A[A-Za-z0-9_][A-Za-z0-9._/-]*\z}
-    PULL = %r{\Ahttps://github\.com/([^/]+/[^/]+)/pull/(\d+)/?\z}
-
-    def self.run(arguments, runner: Open3.method(:capture3))
-      options = parse(arguments)
-      return 0 unless options
-
-      pull = read(options.fetch(:repository), options.fetch(:number), runner)
-      puts JSON.pretty_generate(new(pull, review: options[:review], screenshots: options[:screenshots]).plan)
-      0
-    rescue OptionParser::ParseError, JSON::ParserError, SystemCallError, Shaka::Error => e
-      warn "shaka: #{e.message}"
-      1
-    end
-
-    def self.parse(arguments)
-      options = {}
-      parser = option_parser(options)
-      parser.parse!(arguments)
-      return puts(parser) if options[:help]
-
-      options.merge(target(arguments, parser))
-    end
-
-    def self.option_parser(options)
-      OptionParser.new do |flags|
-        flags.banner = 'Usage: shaka finish OWNER/REPO NUMBER|PR_URL [--review] [--screenshots]'
-        flags.on('--review', 'The prompt asked for review, such as "with review"') { options[:review] = true }
-        flags.on('--screenshots', 'The prompt asked for UI evidence, such as "with screenshots"') do
-          options[:screenshots] = true
-        end
-        flags.on('-h', '--help', 'Show usage') { options[:help] = true }
-      end
-    end
-
-    def self.target(arguments, parser)
-      if arguments.one? && (match = arguments.first.match(PULL))
-        return { repository: match[1], number: match[2] }
-      end
-      return { repository: arguments[0], number: arguments[1] } if arguments.length == 2 &&
-                                                                   arguments[0].match?(%r{\A[^/\s]+/[^/\s]+\z}) &&
-                                                                   arguments[1].match?(/\A\d+\z/)
-
-      raise OptionParser::InvalidArgument, parser.banner
-    end
-
-    def self.read(repository, number, runner)
-      output, error, status = runner.call('gh', 'pr', 'view', number.to_s, '--repo', repository,
-                                          '--json', FIELDS.join(','))
-      raise Error, "Cannot read #{repository}##{number}: #{error.strip}" unless status.success?
-
-      JSON.parse(output)
-    end
-
-    private_class_method :parse, :option_parser, :target, :read
 
     def initialize(pull, review: false, screenshots: false)
       @pull = pull
@@ -93,10 +37,17 @@ module Shaka
     def refuse!
       raise Error, "#{@pull['url']} is #{@pull['state'].to_s.downcase}; a finish needs an open PR." unless
         @pull['state'] == 'OPEN'
-      return unless Handoff::WipNote.extract(@pull['body'])
+      if Handoff::WipNote.extract(@pull['body'])
+        raise Error, "#{@pull['url']} has WIP Details, so a Shaka task owns it; resume that task or take it over."
+      end
+      return unless @pull['isDraft'] && !shaka_draft?
 
-      raise Error, "#{@pull['url']} has WIP Details, so a Shaka task owns it; resume that task or take it over."
+      raise Error, "#{@pull['url']} is a draft, and a ready checkpoint would mark it ready; ask its author to " \
+                   'mark it ready first.'
     end
+
+    # A blocked checkpoint turns the PR into a draft under its warning, so finishing again may lift that draft.
+    def shaka_draft? = @pull['body'].to_s.include?(MergeWarningRegion::OPEN)
 
     def labelled? = Array(@pull['labels']).any? { |label| label['name'] == LABEL }
 
