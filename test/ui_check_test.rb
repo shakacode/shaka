@@ -12,8 +12,11 @@ module UiCheckFixture
   BYLINE = "🤖 Claude Code · Anthropic · observed-model · high\n\n"
 
   def asset(name) = "https://github.com/user-attachments/assets/#{name}"
+  def committed(name) = "https://github.com/example/test/blob/#{'d' * 40}/ui-check/#{name}?raw=true"
+  module_function :asset, :committed
 
-  # Stands in for GitHub and gh: posting rewrites referenced files to uploads and appends the rest.
+  # Stands in for GitHub and gh: posting rewrites referenced files to uploads, or to committed files when
+  # `upload` is :committed, and appends the rest.
   class GitHub < Shaka::GitHub
     attr_reader :comments, :posts
     attr_accessor :head, :upload
@@ -38,7 +41,8 @@ module UiCheckFixture
     end
 
     def attach(body, path, index)
-      url = upload ? "https://github.com/user-attachments/assets/new-#{index}" : path
+      url = { true => UiCheckFixture.asset("new-#{index}"),
+              committed: UiCheckFixture.committed("#{index}-capture.png") }.fetch(upload, path)
       body.include?("](#{path})") ? body.gsub("](#{path})", "](#{url})") : "#{body}\n![](#{url})\n"
     end
 
@@ -109,6 +113,17 @@ class UiCheckPublisherTest < Minitest::Test
     end
   end
 
+  def test_captures_committed_for_an_app_token_confirm_and_fold_like_uploads
+    github = GitHub.new([earlier_check(1, 'home')])
+    github.upload = :committed
+    with_capture do |path|
+      result = publish(github, body: "![After](#{path})", captures: ["#{path}#After"])
+
+      assert_includes github.comments.last['body'], "![After](#{committed('0-capture.png')})"
+      assert_equal [1], result['collapsed']
+    end
+  end
+
   def test_naming_another_writers_comment_refuses_before_posting
     github = GitHub.new([legacy_check(1, 'examples', login: 'someone-else')])
     error = assert_raises(Shaka::Error) { publish(github, body: 'Checked.', earlier: [1]) }
@@ -134,7 +149,7 @@ class UiCheckPublisherTest < Minitest::Test
         publish(github, body: "![Home](#{asset('home')})\n\n![After](#{path})", captures: ["#{path}#After"])
       end
 
-      assert_includes error.message, 'missing uploaded captures'
+      assert_includes error.message, 'missing captures'
       refute_includes github.comments.first['body'], Shaka::EvidenceHistory::MARKER
     end
   end
@@ -370,15 +385,203 @@ class UiCheckCommandTest < Minitest::Test
   end
 end
 
+# Stands in for gh and GitHub at the command line, as a token of either kind meets them.
+module UiCheckGhFake
+  COMMIT = 'c' * 40
+  PNG = "\x89PNG"
+  STATUS = Struct.new(:exitstatus)
+  SHAS = { 'git/blobs' => 'b' * 40, 'git/trees' => 't' * 40, 'git/commits' => COMMIT }.freeze
+  UPLOAD_REFUSED = 'attaching files requires write access to the repository'
+
+  # Answers gh as GitHub would: `probe` is the installation listing's HTTP status, an upload fails as it does
+  # for an installation token unless `upload`, and `refuse` names a Git data endpoint that answers 403.
+  def fake_gh(calls, probe: 200, refuse: nil, upload: probe != 200, failure: UPLOAD_REFUSED)
+    lambda do |argv, stdin_data:|
+      calls << [argv, stdin_data]
+      path = argv[2].to_s
+      return ['', failure, STATUS.new(1)] if argv.include?('--attach') && !upload
+      return ['', "gh: Refused. (HTTP #{probe})", STATUS.new(1)] if path == 'installation/repositories' && probe != 200
+      return ['', 'gh: Not accessible by integration (HTTP 403)', STATUS.new(1)] if refuse && path.end_with?(refuse)
+
+      [answer(argv, path), '', STATUS.new(0)]
+    end
+  end
+
+  def answer(argv, path)
+    return 'https://github.com/example/test/pull/1#issuecomment-9' if argv[1] == 'pr'
+    return JSON.generate('ref' => 'refs/shaka/ui-checks/1') if path.end_with?('git/refs')
+
+    JSON.generate('sha' => SHAS.find { |suffix, _sha| path.end_with?(suffix) }&.last)
+  end
+
+  # Posts two captures as an installation token: one the body references, one it leaves out.
+  def post_as_installation(body: nil, calls: [], after: 'after.png', label: 'After', **fake)
+    github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, **fake))
+    Dir.mktmpdir do |dir|
+      before = File.join(dir, 'before view.png')
+      File.binwrite(before, PNG)
+      File.binwrite("#{dir}/#{after}", 'after')
+      github.post_comment(body&.gsub('AFTER', "#{dir}/#{after}") || "Before: ![Before](#{before})",
+                          attachments: ["#{before}#Before", "#{dir}/#{after}##{label}"])
+    end
+    calls
+  end
+
+  def linked(name) = "https://github.com/example/test/blob/#{COMMIT}/ui-check/#{name}?raw=true"
+end
+
 class UiCheckPostCommentTest < Minitest::Test
+  include UiCheckGhFake
+
   def test_gh_receives_the_body_on_stdin_and_each_capture_as_an_attachment
     calls = []
-    runner = lambda do |argv, stdin_data:|
-      calls << [argv, stdin_data]
-      ['https://github.com/example/test/pull/1#issuecomment-9', '', Struct.new(:exitstatus).new(0)]
-    end
-    Shaka::GitHub.new('example/test', '1', runner:).post_comment('Checked.', attachments: ['a.png#After'])
+    github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, probe: 403))
+    github.post_comment('Checked.', attachments: ['a.png#After'])
 
-    assert_equal [%w[gh pr comment 1 --repo example/test --body-file - --attach a.png#After], 'Checked.'], calls.first
+    assert_equal [[%w[gh pr comment 1 --repo example/test --body-file - --attach a.png#After], 'Checked.']], calls
+  end
+
+  def test_an_installation_token_whose_upload_succeeds_never_commits
+    calls = []
+    github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, upload: true))
+    github.post_comment('Checked.', attachments: ['a.png#After'])
+
+    assert_equal(['comment'], calls.map { |argv, _input| argv[2] })
+  end
+
+  def test_a_refused_upload_from_another_token_keeps_its_own_error
+    calls = []
+    github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, probe: 403, upload: false))
+
+    error = assert_raises(Shaka::Error) { github.post_comment('Checked.', attachments: ['a.png#After']) }
+
+    assert_match(/gh pr comment failed \(exit 1\): #{UPLOAD_REFUSED}/o, error.message)
+    assert_equal(%w[comment installation/repositories], calls.map { |argv, _input| argv[2] })
+  end
+
+  def test_an_installation_token_whose_post_fails_for_another_reason_writes_nothing
+    calls = []
+    github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, failure: 'GraphQL: Could not resolve'))
+
+    error = assert_raises(Shaka::Error) { github.post_comment('Checked.', attachments: ['a.png#After']) }
+
+    assert_match(/Could not resolve/, error.message)
+    assert_equal(['comment'], calls.map { |argv, _input| argv[2] })
+  end
+
+  def test_an_installation_token_commits_the_captures_under_a_ref
+    calls = post_as_installation
+    git = %w[blobs blobs trees commits refs].map { |kind| "repos/example/test/git/#{kind}" }
+
+    assert_equal(['comment', 'installation/repositories', *git, 'comment'], calls.map { |argv, _input| argv[2] })
+    assert_equal({ 'content' => [PNG].pack('m0'), 'encoding' => 'base64' }, JSON.parse(calls[2][1]))
+    assert_equal({ 'ref' => "refs/shaka/ui-checks/1/#{COMMIT}", 'sha' => COMMIT }, JSON.parse(calls[6][1]))
+  end
+
+  def test_the_captures_sit_in_their_own_folder_of_the_commit
+    tree = JSON.parse(post_as_installation[4][1]).fetch('tree')
+
+    assert_equal(%w[ui-check/0-before-view.png ui-check/1-after.png], tree.map { |entry| entry['path'] })
+  end
+
+  def test_an_installation_token_posts_without_attaching_and_links_each_capture_at_its_commit
+    argv, body = post_as_installation.last
+
+    assert_equal %w[gh pr comment 1 --repo example/test --body-file -], argv
+    assert_equal "Before: ![Before](#{linked('0-before-view.png')})\n![After](#{linked('1-after.png')})\n", body
+    assert_equal [linked('0-before-view.png'), linked('1-after.png')], Shaka::UiCheck::Captures.urls(body)
+  end
+
+  def test_a_body_over_the_limit_writes_nothing
+    calls = []
+
+    error = assert_raises(Shaka::Error) { post_as_installation(body: 'x' * 65_500, calls:) }
+
+    assert_match(/over GitHub's limit of 65536/, error.message)
+    assert_equal(%w[comment installation/repositories], calls.map { |argv, _input| argv[2] })
+  end
+
+  def test_an_appended_recording_is_a_link_since_github_plays_only_uploaded_videos
+    _argv, body = post_as_installation(after: 'demo.mp4').last
+
+    assert_includes body, "\n[After](#{linked('1-demo.mp4')})\n"
+  end
+
+  def test_a_placed_capture_keeps_a_caption_with_escaped_brackets
+    _argv, body = post_as_installation(body: '![After \[mobile\]](AFTER) and ![Rec \[1\]](AFTER)').last
+
+    assert_equal "![After \\[mobile\\]](#{linked('1-after.png')}) and ![Rec \\[1\\]](#{linked('1-after.png')})\n" \
+                 "![Before](#{linked('0-before-view.png')})\n", body
+  end
+
+  def test_an_appended_label_is_one_line_of_text_that_cannot_end_the_link_or_hold_a_marker
+    label = "After]\r\r<!-- shaka:ui-history -->"
+    _argv, body = post_as_installation(body: 'Checked.', label:).last
+
+    assert_includes body, "![After\\] &lt;!-- shaka:ui-history -->](#{linked('1-after.png')})"
+    refute_includes body, '<!--'
+  end
+
+  def test_a_placed_recording_is_refused_before_any_git_write
+    calls = []
+
+    error = assert_raises(Shaka::Error) { post_as_installation(body: '![Demo](AFTER)', after: 'demo.mp4', calls:) }
+
+    assert_match(/Leave the recording .*demo\.mp4 out of the body/, error.message)
+    assert_equal(%w[comment installation/repositories], calls.map { |argv, _input| argv[2] })
+  end
+
+  def test_a_refused_git_write_names_the_permission_it_needs
+    error = assert_raises(Shaka::Error) { post_as_installation(refuse: 'git/blobs') }
+
+    assert_match(%r{Contents: write permission on example/test}, error.message)
+  end
+
+  def test_a_failed_token_probe_after_a_refused_upload_reports_the_upload_and_commits_nothing
+    calls = []
+    github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, probe: 502, upload: false))
+
+    error = assert_raises(Shaka::Error) { github.post_comment('Checked.', attachments: ['a.png#After']) }
+
+    assert_match(/gh pr comment failed/, error.message)
+    assert_equal(%w[comment installation/repositories], calls.map { |argv, _input| argv[2] })
+  end
+
+  def test_a_comment_without_captures_never_asks_about_the_token
+    calls = []
+    Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls)).post_comment('Checked.')
+
+    assert_equal [%w[gh pr comment 1 --repo example/test --body-file -]], calls.map(&:first)
+  end
+end
+
+class UiCheckRepositoryCaptureTest < Minitest::Test
+  include UiCheckFixture
+
+  def committed(name) = UiCheckFixture.committed("0-#{name}.png")
+
+  def test_a_repository_hosted_capture_is_carried_and_retired_like_an_upload
+    first = UiCheckFixture.row(1, "#{BYLINE}<!-- shaka:ui-check-#{OLD}-00000001 -->\n# Verification\n\n" \
+                                  "![Home](#{committed('home')})\n\n![People](#{committed('people')})\n")
+    github = GitHub.new([first])
+    publish(github, body: 'People redone.', retire: [committed('people')])
+
+    assert_includes carried(github), "![Home](#{committed('home')})"
+    assert_includes carried(github), "Replaced at `aaaaaaa`: #{committed('people')}"
+  end
+
+  def test_an_ordinary_raw_file_link_is_not_a_capture
+    link = "https://github.com/example/test/blob/#{'d' * 40}/config.yml?raw=true"
+
+    assert_empty Shaka::UiCheck::Captures.urls("See [config](#{link}).")
+    assert_empty Shaka::UiCheck::Captures.urls("#{UiCheckFixture.committed('0-home.png')}ish")
+    assert_empty Shaka::UiCheck::Captures.urls("[x](#{UiCheckFixture.committed('0-home.png')}/extra)")
+  end
+
+  def test_committed_links_listed_together_each_count
+    home = UiCheckFixture.committed('0-home.png')
+    people = UiCheckFixture.committed('1-people.png')
+
+    assert_equal [home, people], Shaka::UiCheck::Captures.urls("Replaced at `aaaaaaa`: #{home}, #{people}")
   end
 end
