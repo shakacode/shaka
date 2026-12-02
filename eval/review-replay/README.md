@@ -2,10 +2,9 @@
 
 Before changing a local reviewer's model pin or repository prompt, run this
 manual comparison from a clean Shaka checkout. Use the same installed Shaka
-helper and CLI version for both arms. Supply both models explicitly. If you
-want to compare against a CLI default, identify the default model first and
-name it in the corresponding arm. A repository prompt comparison takes two
-criteria commits and the same model on both arms.
+helper and CLI version for both arms. Name both models explicitly, even when
+one is the CLI default. To compare repository prompts, supply two criteria
+commits and use the same model in both arms.
 
 ## When to rescore
 

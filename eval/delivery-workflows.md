@@ -1,8 +1,8 @@
 # Capture workflow declarations
 
 `DeliveryWorkflows` reads the `.github/workflows` directory at a full fixture
-commit and supplies D2's `pinned_actions` declarations. It does not establish
-which Actions executed or qualify a delivery controller.
+commit and supplies D2's `pinned_actions` declarations. Use execution evidence
+to identify the Actions that ran and to qualify a delivery controller.
 
 ```ruby
 require_relative 'lib/shaka/evaluation/delivery_workflows'
