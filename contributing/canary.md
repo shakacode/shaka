@@ -1,4 +1,4 @@
-# Read a canary run
+# Operate Shaka’s Canary workflow
 
 The Canary workflow tests Shaka by asking it to open a sandbox pull request.
 

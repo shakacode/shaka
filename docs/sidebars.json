@@ -106,8 +106,7 @@
         "architecture",
         "repository-catalog",
         "control-towers",
-        "trying-pr-versions",
-        "canary"
+        "trying-pr-versions"
       ]
     }
   ]

@@ -4,6 +4,7 @@
 - [Configuration internals](configuration-internals.md) — parsers and policy boundaries.
 - [Packaging](packaging.md) — package contents and installation checks.
 - [Releasing](releasing.md) — explicitly approved releases.
+- [Canary workflow](canary.md) — set up the sandbox and verify completed runs.
 - [Public-comment API](public-comments-api.md) — Ruby integration.
 - [Evaluating changes](evaluating-changes.md) — portable sandbox setup, evidence gates, and the PR #250 value case.
 
