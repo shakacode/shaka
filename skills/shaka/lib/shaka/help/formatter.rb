@@ -42,9 +42,9 @@ module Shaka
       def footer_lines
         [
           '',
-          'Next steps (use the installed helper path if `shaka` is not on PATH):',
-          '  shaka help TOPIC        Show prompts and guide link for a topic.',
-          '  shaka --help            List every CLI command and how to inspect its options.',
+          'Next steps (repeat the command that printed this overview, then add the words below):',
+          '  shaka help TOPIC        Show prompts and the guide for a topic.',
+          '  shaka --help            List every CLI command. Read its guide before using a flag.',
           '  shaka doctor            Check this machine and repository setup.'
         ]
       end

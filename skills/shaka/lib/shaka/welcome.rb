@@ -23,11 +23,11 @@ module Shaka
       The agent waits for your reply when your model or effort is unknown or differs from its recommendation.
       End a task with Go, naming no model or effort, to keep your settings and start right away.
 
-      Terminal commands (use the installed helper path if `shaka` is not on PATH):
+      Terminal commands (repeat the command that started Shaka, then add the words below):
         shaka help               Browse topics, example prompts, and guides.
         shaka doctor             Check this machine and repository; get setup advice.
         shaka doctor --root DIR  Check another checkout.
-        shaka --help             List commands; add --help to a command for its options.
+        shaka --help             List commands. Read a command's guide before using a flag.
 
       Doctor lists supported reviewer CLIs and their installation guidance.
       A second provider can give independent review; extra CLIs are optional.

@@ -182,7 +182,7 @@ $shaka_ruby = (Get-Content -Path "$shaka_source\.git\shaka-ruby" -TotalCount 1).
 & $shaka_ruby --disable-gems --disable-rubyopt "$shaka_source\skills\shaka\scripts\shaka.rb" help
 ```
 
-If that Ruby is missing, rerun the installer with Ruby 3.4 or newer. Use `install --status` in place of `help` to check the checkout.
+If that Ruby is missing, rerun the installer with Ruby 3.4 or newer. To open one topic, run that same command and add the topic name after `help`. Use `install --status` in place of `help` to check the checkout.
 
 If you installed elsewhere, set `shaka_source` to the active checkout before
 setting `shaka_helper`. If the helper says its recorded Ruby is unavailable,
