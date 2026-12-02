@@ -148,6 +148,17 @@ class HelpCatalogTest < Minitest::Test
     end
   end
 
+  def test_towers_topic_prints_each_hosts_command
+    output, error, status = Open3.capture3(*SHAKA_COMMAND, 'help', 'towers')
+
+    assert_predicate status, :success?, error
+    assert_empty error
+    assert_includes output, 'Codex: $rct'
+    assert_includes output, 'Claude Code: /rct-claude'
+    assert_includes output, 'Antigravity: /rct-antigravity'
+    refute_includes output.lines, "  /rct\n"
+  end
+
   def test_topic_keys_groups_fields_docs_and_anchors_are_valid
     catalog = Shaka::Help::Catalog.load
     group_ids = catalog.groups.map { it.fetch('id') }
