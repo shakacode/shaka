@@ -67,4 +67,12 @@ class FinishCheckInputsTest < Minitest::Test
     path, fields = github.statuses.fetch(0)
     assert_equal ["repos/owner/repo/statuses/#{HEAD}", 'error'], [path, fields[:state]]
   end
+
+  def test_a_failed_status_lookup_still_writes_a_changed_result
+    github = FakeGitHub.new(pull: pull_data(body: ''), comments: [])
+    github.fail_statuses = true
+
+    assert Shaka::FinishCheck.new(github).call(publish: true)['published']
+    assert_equal 'failure', github.statuses.fetch(0).last[:state]
+  end
 end

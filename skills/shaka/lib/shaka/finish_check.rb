@@ -38,7 +38,6 @@ module Shaka
       return base.merge('basis' => 'closed', 'published' => false) unless pull.open
 
       result = evaluate(pull)
-      # GitHub accepts at most 1,000 statuses per commit and context, so an unchanged result is not written again.
       published = publish == true && !current?(pull.head, result)
       write(pull.head, result, target_url) if published
       result.merge(base).merge('published' => published)
@@ -61,8 +60,12 @@ module Shaka
     def read_pull(event_head, publish, target_url)
       pull
     rescue Error => e
-      write(event_head, failed(e), target_url) if publish && event_head
-      raise
+      begin
+        write(event_head, failed(e), target_url) if publish && event_head && !current?(event_head, failed(e))
+      rescue Error
+        nil # The PR read's error explains the run; a refused status write would hide it.
+      end
+      raise e
     end
 
     def pull
@@ -95,10 +98,14 @@ module Shaka
       @github.api("repos/#{@github.repository}/statuses/#{head}", method: 'POST', fields:)
     end
 
+    # GitHub accepts at most 1,000 statuses per commit and context, so an unchanged result is not written again.
+    # The statuses list is newest first. A failed lookup must not stop a changed result from being written.
     def current?(head, result)
-      statuses = @github.api("repos/#{@github.repository}/commits/#{head}/status")['statuses']
-      latest = Array(statuses).find { it['context'] == CONTEXT }
+      statuses = @github.api("repos/#{@github.repository}/commits/#{head}/statuses?per_page=100", expected: Array)
+      latest = statuses.find { it['context'] == CONTEXT }
       latest && latest.values_at('state', 'description') == result.values_at('state', 'description')
+    rescue Error
+      false
     end
   end
 end

@@ -25,22 +25,24 @@ module FinishCheckFixture
     end
 
     def api(path, method: 'GET', fields: {}, expected: Hash)
-      raise 'unexpected list read' unless expected == Hash
       return (@statuses << [path, fields]) && {} if method == 'POST'
-      return { 'statuses' => latest_status } if path == "repos/owner/repo/commits/#{HEAD}/status"
+      return newest_statuses if path == "repos/owner/repo/commits/#{HEAD}/statuses?per_page=100" && expected == Array
       raise "unexpected read #{path}" unless path == "repos/owner/repo/pulls/#{@number}"
       raise Shaka::Error, 'PR read failed.' unless @pull
 
       @pull
     end
 
-    # The combined status lists the newest status for each context.
-    def latest_status
-      _, fields = @statuses.last
-      return [] unless fields
+    # Newest first, as GitHub lists them; `fail_statuses` makes the lookup fail.
+    def newest_statuses
+      raise Shaka::Error, 'Status listing failed.' if @fail_statuses
 
-      [{ 'context' => fields[:context], 'state' => fields[:state], 'description' => fields[:description] }]
+      @statuses.reverse.map do |_, fields|
+        { 'context' => fields[:context], 'state' => fields[:state], 'description' => fields[:description] }
+      end
     end
+
+    attr_writer :fail_statuses
 
     def issue_comments
       raise Shaka::Error, 'Comment listing failed.' if @fail_comments

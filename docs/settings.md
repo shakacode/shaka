@@ -457,7 +457,7 @@ and require the `shaka/evidence` status it sets on each PR's newest commit:
 
 | Status | When |
 | --- | --- |
-| Success | The newest Shaka checkpoint on the PR covers this commit and is `ready` (or the repository [opted out](#checkpoint) of checkpoints), and the description holds Shaka's section |
+| Success | The newest counted Shaka checkpoint comment on the PR covers this commit and is `ready`, or `opted_out` when the repository [turned checkpoints off](#checkpoint), and the description holds Shaka's section |
 | Success | The PR body has a line `Shaka: skip — REASON` and the PR's branch is in this repository; the status repeats the reason |
 | Success | The PR's author is exempt; by default only `dependabot[bot]` |
 | Failure | Anything else; the status says what is missing and gives the prompt that fixes it |
@@ -510,7 +510,10 @@ The check proves that a checkpoint and Shaka's description exist for the commit.
 It does not prove the checkpoint was careful. The PR's author or a listed user
 could post a checkpoint comment by hand, and anyone who can edit a branch in this
 repository can add the skip line. Listing fewer users narrows the first, and the
-skip line's reason stays visible on the PR.
+skip line's reason stays visible on the PR. A result reflects who could write and
+who was listed when the check ran: after you remove someone's write access or
+take a user off the list, recheck their open PRs by editing the body or adding a
+comment.
 
 GitHub keeps the status on a commit, not on a PR. When two open PRs share their
 newest commit, the one whose check ran last sets it for both: a teammate's skip

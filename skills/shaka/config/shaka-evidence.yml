@@ -29,7 +29,8 @@ jobs:
       pull-requests: read
       statuses: write
     env:
-      # A full commit of shakacode/shaka. Set it to the revision your team runs; the job refuses anything else.
+      # A full commit of shakacode/shaka; the job refuses anything else. When adding this file, use the Shaka
+      # your team runs: `git -C PATH rev-parse HEAD`, where PATH is the installation `shaka doctor` reports.
       SHAKA_REVISION: REPLACE_WITH_SHAKA_COMMIT_SHA
     steps:
       - name: Check the Shaka revision
