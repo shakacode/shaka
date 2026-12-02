@@ -12,4 +12,4 @@ merge set to `ask`, so the sandbox can open a pull request without reviewer
 CLIs. Validation runs `ruby test/greeting_test.rb`.
 
 Setup for the workflow that opens those pull requests is in
-[the canary guide](https://github.com/shakacode/shaka/blob/main/contributing/canary.md).
+[the canary guide](https://github.com/shakacode/shaka/blob/main/docs/canary.md).
