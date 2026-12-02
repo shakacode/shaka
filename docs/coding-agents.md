@@ -9,7 +9,7 @@ each coding agent you use. Each project keeps its own settings.
 | Antigravity | `/shaka` | Desktop app, IDE, or `agy` CLI; see [Antigravity setup](#antigravity) |
 | Codex | `$shaka` | Desktop app or CLI |
 | Claude Code | `/shaka` | Desktop app or CLI; on the web, see [cloud sessions](cloud-sessions.md#claude-code-on-the-web) |
-| Cursor | `/shaka` | Start a new Agent chat after installation |
+| Grok Build desktop (formerly Cursor) | `/shaka` | Start a new Agent chat after installation. See [Grok Build desktop](#grok-build-desktop) for handoffs. |
 | GitHub Copilot | `/shaka` | Copilot CLI or VS Code Agent chat; see [Copilot setup](#github-copilot) |
 | OpenCode | `/shaka` | Use the installed skill in a session; an optional launcher is available |
 | Pi | Load the installed Shaka skill | Uses Pi's existing permissions |
@@ -124,6 +124,13 @@ Shaka reads Antigravity token usage from session transcripts and `agy` review
 output; see [usage and cost](reference/usage-and-cost.md) for pricing and
 unreported fields, and [reviewer settings](settings.md#reviewlocal_review_agents)
 for how Shaka selects local reviewers and handles provider coverage or fallback.
+
+## Grok Build desktop
+
+If the outgoing chat uses Shaka’s `cursor-usage-hook`, wait for the hook and any
+PR update it started to finish before handing off. If you can’t verify completion
+on the outgoing machine, defer the handoff. Start in a fresh chat when the recipient
+uses the hook so it has no earlier refresh for the PR to retry.
 
 ## GitHub Copilot
 

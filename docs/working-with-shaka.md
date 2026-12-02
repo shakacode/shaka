@@ -128,34 +128,15 @@ search matches while WIP Details keeps the exact title. When neither
 block appears, read **WIP Details → Chat link** or **Chat name** inside the fold,
 or below Shaka metrics on PRs published before this layout.
 
-If you maintain the repository and want a different chat to continue, tell the
-original chat to stop for a handoff to one named recipient. Ask it to cancel its
-monitors and report the revision and remaining work. If the original chat is
-unavailable, designate a recipient only once you can verify that the original
-chat has stopped and cannot resume work.
-
-If the outgoing chat used Cursor, any Shaka usage refresh must finish before
-takeover. The recipient waits if completion cannot be verified on the outgoing
-host. You can inspect executed hooks in [Cursor's Hooks output](https://cursor.com/docs/hooks#troubleshooting).
-If the recipient will use Cursor, start a fresh conversation with the takeover
-request so its stop hook cannot retry a refresh from earlier work on this PR.
-
-Give Shaka the PR and confirm the stop directly in the recipient's chat.
+If you need a new chat, make sure the previous agent has stopped,
+then give Shaka the PR:
 
 ```text
 /shaka take over https://github.com/OWNER/REPO/pull/N
-I confirm the previous chat has stopped and will stay stopped, and designate this chat to continue
 ```
 
-The recipient checks the live revision, records the new owner in WIP Details,
-and rechecks validation, review, and merge authority before continuing.
-
-To change recipients, tell the replacement chat that you withdrew the earlier
-designation and verified that the earlier recipient has stopped and will stay
-stopped. Tell the earlier chat to stop if you can reach it. If you cannot reach
-it, designate a replacement only once you can verify it cannot resume work.
-Apply the same usage refresh check if the earlier recipient used Cursor and
-may have a refresh for this PR.
+The agent checks the current state and explains what remains. It records the
+handover on the PR and rechecks merge authority before continuing.
 
 You can push to the agent's branch yourself. At its next turn or push, the agent notices,
 stops editing and publishing, and tells you. It combines your commits with its own before it

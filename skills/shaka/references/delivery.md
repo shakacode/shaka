@@ -206,41 +206,9 @@ and stop. Otherwise run `handoff OWNER/REPO NUMBER --root DIR --ref SHA` to read
 the live head, label, checks, and walkthrough and WIP heads, then continue. A missing
 or outdated note after a crash is a reason to inspect live state, not to abandon recovery.
 
-**Stop for a named handoff:** when the maintainer directs this chat to stop for a handoff,
-cancel its monitors, preserve local work, and report the live revision, remaining
-work, and any unpushed changes to the maintainer. Honor that stop on a late wake.
-This stop takes precedence over the outgoing chat's ordinary end-of-turn WIP
-refresh, attention label, monitoring, and `handoff` steps. The recipient takes
-responsibility for those steps after accepting ownership.
-
-**Take over in a new task:** require direct confirmation from the maintainer
-that the live owner has stopped and will stay stopped and that this chat is the
-one designated to continue. If the live owner is unreachable, require affirmative
-evidence that it cannot resume work. In a replacement chat, the maintainer must
-also confirm directly that they withdrew the earlier designation and that the
-earlier recipient has stopped and will stay stopped. The maintainer should notify the
-earlier recipient when reachable. If it is unreachable, require affirmative evidence
-that it cannot resume work. An idle task, old timestamp, or missing note is insufficient.
-
-If the recipient will use Cursor, designate a fresh conversation and start it
-with the takeover request. A reused conversation can retry its own previous
-Shaka usage refresh for this PR when it stops, even while waiting to take over.
-
-If the outgoing owner or earlier recipient used Cursor and may have a Shaka
-usage refresh for this PR, ask the maintainer to verify on the affected host that
-every `cursor-usage-hook` invocation for that chat, including the final stop,
-has ended and that any PR write it started has settled. Use Cursor's Hooks
-output to correlate starts and exits.
-Confirm the chat will stay stopped and no hook remains queued. A usage record
-or binding alone cannot establish this. The maintainer can check host evidence
-even if the chat is unreachable. If evidence is missing or a write's outcome
-is uncertain, defer.
-
-While any takeover prerequisite is unresolved, report the blocker in chat.
-Leave the branch and PR untouched and keep monitors off. This overrides ordinary
-end-of-turn decision and resume publication for the waiting recipient.
-
-Then, in a checkout whose `origin` holds the PR head, check it out under its
+**Take over in a new task:** require maintainer confirmation that the previous
+owner stopped or is handing over. An idle task, old timestamp, or missing note
+is insufficient. Then, in a checkout whose `origin` holds the PR head, check it out under its
 own branch name, run `branch check`, bring the local branch up to the live head, and accept it
 with `branch accept --head SHA`. Then publish a complete note with a new owner tag before other
 work. Immediately after it, post a takeover comment with
@@ -262,8 +230,8 @@ fields as WIP Details, applies `wip.include_checkout_path`, refuses a PR number,
 keys the comment by owner tag, so a rerun replaces it and a new owner posts its own.
 Post it once; after the PR exists, its WIP Details is the record.
 
-The note records state. It is not a lock or authorization. The maintainer
-designates one recipient at a time because the read/write gap still allows a race.
+The note records state. It is not a lock or authorization, and the read/write gap
+still allows a race. Maintainer confirmation prevents competing owners.
 
 ## Reject an approach and restart
 
