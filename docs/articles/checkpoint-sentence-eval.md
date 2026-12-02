@@ -12,9 +12,9 @@ the problem, outcome, validation results, and diff to judge whether the change
 addresses the task. PRs
 [#547](https://github.com/shakacode/shaka/pull/547) and
 [#549](https://github.com/shakacode/shaka/pull/549) added one sentence to that
-reviewer's prompt. The sentence asks whether the tests cover what a failure
-would affect, whether a revert would undo the effects, and which paths nobody
-exercised.
+reviewer's prompt. The sentence asks whether the reported verification is
+proportionate to the impact of a failure and whether a revert could undo it.
+It also asks which paths nobody exercised.
 
 Tests can't show whether a sentence changes what a model writes. #547's own
 checkpoint called the effect unknown. This study measured it.
