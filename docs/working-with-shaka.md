@@ -135,6 +135,8 @@ then give Shaka the PR:
 /shaka take over https://github.com/OWNER/REPO/pull/N
 ```
 
+If either chat uses Shaka’s usage stop hook, check the [Cursor handoff guidance](coding-agents.md#cursor-usage-hook-handoffs) before switching.
+
 The agent checks the current state and explains what remains. It records the
 handover on the PR and rechecks merge authority before continuing.
 

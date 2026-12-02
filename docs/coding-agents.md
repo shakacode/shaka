@@ -9,7 +9,7 @@ each coding agent you use. Each project keeps its own settings.
 | Antigravity | `/shaka` | Desktop app, IDE, or `agy` CLI; see [Antigravity setup](#antigravity) |
 | Codex | `$shaka` | Desktop app or CLI |
 | Claude Code | `/shaka` | Desktop app or CLI; on the web, see [cloud sessions](cloud-sessions.md#claude-code-on-the-web) |
-| Grok Build desktop (formerly Cursor) | `/shaka` | Start a new Agent chat after installation. See [Grok Build desktop](#grok-build-desktop) for handoffs. |
+| Cursor | `/shaka` | Start a new Agent chat after installation |
 | GitHub Copilot | `/shaka` | Copilot CLI or VS Code Agent chat; see [Copilot setup](#github-copilot) |
 | OpenCode | `/shaka` | Use the installed skill in a session; an optional launcher is available |
 | Pi | Load the installed Shaka skill | Uses Pi's existing permissions |
@@ -125,12 +125,13 @@ output; see [usage and cost](reference/usage-and-cost.md) for pricing and
 unreported fields, and [reviewer settings](settings.md#reviewlocal_review_agents)
 for how Shaka selects local reviewers and handles provider coverage or fallback.
 
-## Grok Build desktop
+## Cursor usage-hook handoffs
 
-If the outgoing chat uses Shaka’s `cursor-usage-hook`, wait for the hook and any
-PR update it started to finish before handing off. If you can’t verify completion
-on the outgoing machine, defer the handoff. Start in a fresh chat when the recipient
-uses the hook so it has no earlier refresh for the PR to retry.
+For chats using Shaka’s `cursor-usage-hook` in Grok Build desktop (formerly Cursor),
+check the outgoing machine before handing off. Confirm the chat will stay stopped,
+all its hook runs have ended, and any PR updates they started have settled. A successful
+hook exit alone can hide a failed update. Wait if you can’t verify these conditions.
+If the recipient uses the hook, start a fresh chat to avoid retrying an earlier update.
 
 ## GitHub Copilot
 
