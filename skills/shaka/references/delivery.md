@@ -214,12 +214,13 @@ refresh, attention label, monitoring, and `handoff` steps. The recipient takes
 responsibility for those steps after accepting ownership.
 
 **Take over in a new task:** require direct confirmation from the maintainer
-that the live owner has stopped writing and that this chat is the one designated
-to continue. For a replacement, require the maintainer to confirm in this chat
-that the earlier designation is withdrawn and that the earlier recipient has
-stopped and will stay stopped. The maintainer should notify the earlier recipient
-when reachable. If it is unreachable, require affirmative evidence that it
-cannot resume work. An idle task, old timestamp, or missing note is insufficient.
+that the live owner has stopped and will stay stopped and that this chat is the
+one designated to continue. If the live owner is unreachable, require affirmative
+evidence that it cannot resume work. For a replacement, require confirmation in
+this chat that the maintainer withdrew the earlier designation and that the earlier
+recipient has stopped and will stay stopped. The maintainer should notify the
+earlier recipient when reachable. If it is unreachable, require affirmative evidence
+that it cannot resume work. An idle task, old timestamp, or missing note is insufficient.
 
 If the recipient will use Cursor, designate a fresh conversation and start it
 with the takeover request. A reused conversation can retry its own previous
