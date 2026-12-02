@@ -36,9 +36,7 @@ class PullTimelineTest < Minitest::Test
     { '__typename' => type, 'createdAt' => "2026-10-18T08:#{minute}:00Z", 'label' => { 'name' => name } }
   end
 
-  def read(pages, **)
-    Shaka::PullTimeline.new(FakeGitHub.new(pages), **).call
-  end
+  def read(pages) = Shaka::PullTimeline.new(FakeGitHub.new(pages)).call
 
   # The measured steps match call-log records to these commits and their trees.
   def test_reports_each_commit_and_its_tree
@@ -112,25 +110,6 @@ class PullTimelineTest < Minitest::Test
     projected = Shaka::PullTimeline.with_decisions(timeline, { 'decisions' => ['Which base?'] }, opened + 3600)
     names = Shaka::TimingStretches.new(projected, opened + 3600).rows.map { |row| row[:name] }
     assert_equal ['Between checkpoints', 'Waiting on a person: resume', 'Waiting on a person: answer'], names
-  end
-
-  def test_managed_qa_appears_as_a_person_wait
-    assert_empty qa_waits(read([page(qa_events)]))
-    flagged = read([page(qa_events)], qa_wait: true)
-    qa_row, = qa_waits(flagged)
-
-    assert_equal 'Waiting on a person: QA', qa_row[:name]
-    assert_equal 1800, qa_row[:to] - qa_row[:from]
-  end
-
-  def qa_events
-    [event('LabeledEvent', 'awaiting-qa', '01'), event('UnlabeledEvent', 'awaiting-qa', '04'),
-     event('LabeledEvent', 'qa-required', '05'), event('UnlabeledEvent', 'qa-required', '06'),
-     event('LabeledEvent', 'awaiting-qa', '10'), event('UnlabeledEvent', 'awaiting-qa', '40')]
-  end
-
-  def qa_waits(timeline)
-    Shaka::TimingStretches.new(timeline, timeline.fetch('merged')).rows.select { |row| row[:wait] }
   end
 
   def test_a_failed_read_is_reported_as_unavailable

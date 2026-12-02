@@ -7,8 +7,7 @@ module Shaka
   class TimingStretches
     BETWEEN = 'Between checkpoints'
     BEFORE = 'Before the pull request'
-    WAIT_NAMES = { 'merge' => 'merge approval', 'qa' => 'QA' }.freeze
-    WAITS = Attention::QA_LABELS.to_h { |state, label| [label, WAIT_NAMES.fetch(state, state)] }.freeze
+    WAITS = Attention::LABELS.to_h { |state, label| [label, state == 'merge' ? 'merge approval' : state] }.freeze
 
     def initialize(timeline, now)
       @timeline = timeline

@@ -47,7 +47,8 @@ A verified base failure permits the push despite that validation blocker only.
 Mark an adopted PR draft before pushing. Then push with `branch push --root DIR`; without an
 adopted PR, create one with `gh pr create --draft --body ''`. Publish the description without `--validation-result` or
 `--review-result`: the existing renderer requires ready evidence when those flags
-are supplied. If the task requires QA, add `qa-required` to the draft on GitHub before writing the description.
+are supplied. If intake decided this task requires QA, run `record-qa OWNER/REPO NUMBER --head SHA`
+for the draft before writing the description.
 Its UNKNOWN settings columns remain UNKNOWN. Publish the completed review separately
 through the normal review publication command.
 

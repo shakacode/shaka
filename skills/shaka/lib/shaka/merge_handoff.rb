@@ -60,7 +60,7 @@ module Shaka
 
       review = @review.check!(reviewed)
       snapshot = passing_snapshot(reviewed)
-      @required_labels = @required_label_policy.call(snapshot)
+      @required_labels = @required_label_policy.call
       @hold = @selected_hold if @required_labels
       @hold&.verify!(snapshot)
       [snapshot, { 'review' => review }.merge(snapshot.slice('readOver', 'unknownFields'))]

@@ -47,6 +47,8 @@ module CliMergeFixture
       puts JSON.generate([{ 'name' => 'checks', 'state' => 'SUCCESS', 'bucket' => 'pass' }])
     elsif ARGV[0, 2] == %w[api repos/owner/repo/pulls/1]
       puts JSON.generate('body' => ENV['PR_BODY'], 'author_association' => ENV['PR_AUTHOR_ASSOCIATION'])
+    elsif ARGV[0, 2] == %w[api repos/owner/repo/git/matching-refs/shaka/qa-required/1/decision]
+      puts '[]'
     elsif ARGV[0] == 'api' && ARGV[1].start_with?('repos/owner/repo/issues/1/events?')
       puts '[]'
     elsif ARGV[0, 2] == ['api', 'user']

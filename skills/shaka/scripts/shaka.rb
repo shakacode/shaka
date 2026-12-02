@@ -97,7 +97,8 @@ if Shaka::Subcommands::TABLE.key?(ARGV.first)
   exit subcommand.run.call(ARGV)
 end
 
-COMMANDS = %w[pr comments description reply start resolve walkthrough merge attention squash-message handoff].freeze
+COMMANDS = %w[pr comments description reply start resolve walkthrough merge
+              attention squash-message handoff record-qa].freeze
 
 def content(path)
   parsed = JSON.parse(File.read(path, encoding: 'UTF-8'))
@@ -153,8 +154,8 @@ def merge_hold(seam, kind)
   kind == 'private/local' ? Shaka::MergeHold.individual(seam) : Shaka::MergeHold.from(seam)
 end
 
-def required_task_labels(github, root, ref, hold: nil, snapshot: nil)
-  return unless Shaka::TaskQa.required?(github, snapshot:)
+def required_task_labels(github, root, ref, hold: nil)
+  return unless Shaka::TaskQa.new(github).required?
   raise Shaka::Error, 'Pass --ref with the trusted default-branch commit for a task requiring QA.' if ref.to_s.empty?
 
   labels = Shaka::Configuration.team_required_labels(root:, ref:)
@@ -174,7 +175,7 @@ def description_qa_attention(github, root, ref, git:)
     return managed unless managed.nil?
 
     seam, _source, kind = Shaka::Configuration.resolve_source(root:, ref:, candidate_commands: false)
-    managed = Shaka::TaskQa.manages_attention?(github, hold: merge_hold(seam, kind))
+    managed = Shaka::TaskQa.new(github).manages_attention?(hold: merge_hold(seam, kind))
   rescue Shaka::Error, SystemCallError
     managed = false
   end
@@ -287,8 +288,8 @@ def resolved_description(content, github, options)
   with_human_comments(resolved, options[:comments])
 end
 
-def description_input(content, github, pull, options, qa_wait:)
-  timeline = Shaka::PullTimeline.new(github, qa_wait:).call
+def description_input(content, github, pull, options)
+  timeline = Shaka::PullTimeline.new(github).call
   timeline['fork'] = !Shaka::TimelineSteps.same_repository?(pull)
   Shaka::TaskTiming.attach_lifecycle(timeline, pull)
   timing_content, note = Shaka::CodexTaskStart.resolve(content, opened: timeline['opened'])
@@ -558,9 +559,7 @@ begin
     head = options.fetch(:head)
     Shaka::PostImplementationEvidence.new(github, **checkpoint).call(head)
   end
-  task_labels = lambda do |snapshot = nil|
-    required_task_labels(github, options[:root] || Dir.pwd, options[:ref], hold:, snapshot:)
-  end
+  task_labels = -> { required_task_labels(github, options[:root] || Dir.pwd, options[:ref], hold:) }
 
   result = case command
            when 'pr' then Shaka::Status.new(github, seam_required_checks:, rest_fallback: true, base_checks: true).call
@@ -588,8 +587,7 @@ begin
                github = publication_github(repository, number, gh, neutral)
                manage_qa = description_qa_attention(github, candidate_root, options[:ref], git:)
                published = github.description(prose:, deferred: true, writer:, supplied: -> { described }) do |pull|
-                 described, lookup_note, timeline = description_input(description_content, github, pull, options,
-                                                                      qa_wait: manage_qa)
+                 described, lookup_note, timeline = description_input(description_content, github, pull, options)
                  rendered, carried, usage_records, kept, timeline = rendered_description(
                    described, github, pull, workflow_version, options.merge(root:, timeline:)
                  )
@@ -658,7 +656,7 @@ begin
                                   .call(qa_only: state == 'qa', head: options[:head])
              else
                # Leaving the merge wait means the PR changes; a checkpoint for an older head must not look ready.
-               manage_qa = -> { Shaka::TaskQa.manages_attention?(github, hold:) }
+               manage_qa = -> { Shaka::TaskQa.new(github).manages_attention?(hold:) }
                attention = Shaka::Attention.new(github, manage_qa:)
                labels = attention.call(state:)
                labels.merge('stale_checkpoint' => Shaka::PostImplementationStale.new(github).call)
@@ -666,6 +664,7 @@ begin
            when 'squash-message'
              message = Shaka::SquashMessage.for(github, content(options.fetch(:content_file)))
              github.squash_comment(head: options.fetch(:head), message:).merge(message.reference_check)
+           when 'record-qa' then Shaka::TaskQa.new(github).record!(options[:head])
            when 'handoff'
              Shaka::Handoff.new(github, seam_required_checks:, post_implementation: checkpoint,
                                         review: merge_wait.merge(waiver: options[:review_waiver]), walkthrough_publish:)

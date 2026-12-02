@@ -62,14 +62,6 @@ class CliDescriptionTimingsTest < Minitest::Test
     assert_match(/\| Waiting on a person: answer \| 2026-10-18 08:10 \| [^|]+ \(resumed\) \|/, published)
   end
 
-  def test_description_counts_only_managed_qa_waits
-    env = { 'PR_TIMELINE_LABEL' => 'awaiting-qa' }
-    refute_includes publish_timings(env), 'Waiting on a person: QA'
-
-    flagged = { 'PR_TIMELINE_LABEL' => 'awaiting-qa,qa-required,awaiting-qa', 'PR_QA_HISTORY' => '1' }
-    assert_match(/Waiting on a person: QA \| 2026-10-18 08:12/, publish_timings(flagged))
-  end
-
   def test_description_lists_logged_steps_and_keeps_the_carried_ones
     with_repository do |root|
       commit(root)

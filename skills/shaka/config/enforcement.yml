@@ -22,7 +22,7 @@ rules:
     phase: intake
     quote: Determine QA for this task at intake.
     enforced_by: agent
-    note: The agent reads the prompt and tracker and records a required task on the PR. Ruby reads the GitHub label history.
+    note: The agent reads the prompt and tracker and records a required task on the PR. Ruby confirms the PR-specific Git ref.
   - id: startup-task-readback
     phase: intake
     quote: >-

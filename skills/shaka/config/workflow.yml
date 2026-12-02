@@ -487,14 +487,12 @@ phases:
       - Push the reviewed head, then open or adopt its PR. Open a new PR with an empty body
         (`gh pr create --body ''`) and let `description` fill it; any text outside the managed
         region stays in the body.
-      - For a task requiring QA, add the `qa-required` label to its pull request on GitHub
-        when opening or adopting it, including drafts. If the repository has no such label,
-        create it through GitHub with the description “This task requires QA”.
-        Check that the label is present before publishing the description.
-        Confirm GitHub has recorded it using `handoff --qa-required --head SHA`
-        with trusted settings before stopping, including on drafts.
-        Keep private tracker details out of the PR. GitHub label history retains the decision
-        across new heads, description edits, and label removal. On resume, `handoff` reports `qaRequired`.
+      - After opening or adopting a PR for a task known to require QA, including a draft,
+        run `record-qa OWNER/REPO NUMBER --head SHA` before publishing its description.
+        Use the confirmed intake decision. The command stores a PR-specific Git ref in
+        the base repository and confirms it. GitHub requires repository Contents write.
+        The record survives later pushes and PR label changes. Preserve the issue or
+        prompt decision in the task plan. On resume, `handoff` reports `qaRequired`.
       - When a local review ran, publish it next with
         `review publish OWNER/REPO NUMBER --content-file PATH`, passing the ledger, or a content
         file for a fresh host review; nothing from the loop reaches GitHub before the push, and publishing again updates its one comment in place.

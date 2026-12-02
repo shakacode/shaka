@@ -45,8 +45,8 @@ class MergeAutoTest < Minitest::Test
     @merge = Shaka::Merge.new(@client, review: { required: 'none' })
     @merge.auto = true
     record_qa_during_review
-    @merge.required_label_policy = lambda do |pull|
-      Shaka::MergeRequiredLabels.new(@client, ['qa-approved']) if Shaka::TaskQa.required?(@client, snapshot: pull)
+    @merge.required_label_policy = lambda do
+      Shaka::MergeRequiredLabels.new(@client, ['qa-approved']) if Shaka::TaskQa.new(@client).required?
     end
 
     assert_blocked(/Waiting for required labels.*qa-approved/)
@@ -124,13 +124,13 @@ class MergeAutoTest < Minitest::Test
   private
 
   def record_qa_during_review
-    labels = { 'totalCount' => 1, 'nodes' => [{ 'name' => 'qa-required' }] }
-    flagged = snapshot.merge('labels' => labels)
+    refs = []
+    record = { 'ref' => 'refs/shaka/qa-required/42/decision', 'object' => { 'type' => 'commit', 'sha' => 'b' * 40 } }
     @client.define_singleton_method(:issue_comments) do
-      self.snapshots = [flagged]
+      refs.replace([record])
       comments
     end
-    @client.define_singleton_method(:api_list) { |_path| [] }
+    @client.define_singleton_method(:api_list) { |_path| refs.dup }
   end
 
   def passing(name) = { 'name' => name, 'state' => 'SUCCESS', 'bucket' => 'pass' }

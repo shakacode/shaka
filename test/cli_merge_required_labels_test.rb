@@ -92,14 +92,14 @@ class CliQaTransitionsTest < Minitest::Test
     end
   end
 
-  def test_ask_handoff_waits_for_qa_when_the_visible_trigger_is_missing_from_history
+  def test_ask_handoff_ignores_a_direct_pr_trigger_without_a_record
     with_gate do |root, ref, _mutation|
       written = File.join(root, 'attention-label')
       env = qa_env(labels: 'qa-required', required: false)
 
-      result = assert_attention(root, ref, written, 'awaiting-qa', env)
+      result = assert_attention(root, ref, written, 'awaiting-merge-approval', env)
 
-      assert_equal ['qa-approved'], result.fetch('requiredLabelsPending')
+      refute result.key?('requiredLabelsPending')
     end
   end
 
@@ -326,13 +326,13 @@ class CliTaskQaActivationTest < Minitest::Test
     assert_task_without_qa_merges(comments: [comment])
   end
 
-  def test_an_unavailable_label_history_does_not_disable_qa
+  def test_an_unavailable_qa_record_blocks_submission
     with_gate do |root, ref, mutation|
-      env = qa_env(labels: '').merge('QA_EVENTS_DENIED' => '1')
+      env = qa_env(labels: '', required: false).merge('QA_RECORD_DENIED' => '1')
       _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
 
       refute_predicate status, :success?
-      assert_includes error, 'repos/owner/repo/issues/1/events'
+      assert_includes error, 'Cannot read the QA decision record'
       refute_path_exists mutation
     end
   end
@@ -349,14 +349,15 @@ class CliTaskQaActivationTest < Minitest::Test
     end
   end
 
-  def test_a_snapshot_with_the_trigger_requires_qa_before_the_history_catches_up
+  def test_a_triage_application_and_removal_do_not_record_a_requirement
     with_gate do |root, ref, mutation|
-      env = qa_env(labels: 'qa-required', required: false)
+      trigger = event('qa-triage').merge('label' => { 'name' => 'qa-required' })
+      removed = trigger.merge('event' => 'unlabeled')
+      env = qa_env(trigger, removed, labels: 'qa-required', required: false)
       _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
 
-      refute_predicate status, :success?
-      assert_includes error, 'qa-approved'
-      refute_path_exists mutation
+      assert_predicate status, :success?, error
+      assert_path_exists mutation
     end
   end
 
@@ -443,13 +444,13 @@ class CliQaActivationAtSubmitTest < Minitest::Test
 
   DURING_CHECKS = <<~GH
     if ARGV[0, 2] == %w[pr checks]
-      File.write(ENV.fetch('QA_REAPPLIED'), ENV.fetch('QA_LATE_EVENT'))
+      File.write(ENV.fetch('QA_LATE_RECORD'), 'recorded')
     end
   GH
 
   QUEUE_DEFAULTS = <<~GH
     if request.fetch('query').include?('squashMergeCommitMessage')
-      File.write(ENV.fetch('QA_REAPPLIED'), ENV.fetch('QA_LATE_EVENT'))
+      File.write(ENV.fetch('QA_LATE_RECORD'), 'recorded')
       queue = { 'mergeQueue' => { 'configuration' => { 'mergeMethod' => 'SQUASH' } } }
       defaults = { 'squashMergeCommitTitle' => 'PR_TITLE', 'squashMergeCommitMessage' => 'BLANK',
                    'pullRequest' => queue }
@@ -485,13 +486,8 @@ class CliQaActivationAtSubmitTest < Minitest::Test
   end
 
   def late_requirement(root)
-    qa_env(labels: '', required: false).merge(
-      'QA_REAPPLIED' => File.join(root, 'late-qa-trigger'), 'QA_LATE_EVENT' => JSON.generate(trigger),
-      'QA_FINAL_REAPPLICATION' => '1'
-    )
+    qa_env(labels: '', required: false).merge('QA_LATE_RECORD' => File.join(root, 'late-qa-trigger'))
   end
-
-  def trigger = event('task-writer').merge('label' => { 'name' => 'qa-required' })
 end
 
 class CliQaFinalSnapshotTest < Minitest::Test
@@ -530,9 +526,10 @@ class CliQaLateReapplicationTest < Minitest::Test
       counter = "#{reapply}-reads"
       reads = File.exist?(counter) ? File.read(counter).to_i : 0
       File.write(counter, reads + 1)
-      if reads < 3
+      if reads < 2
         puts ENV.fetch('QA_EVENTS')
-        File.write(reapply, ENV.fetch('QA_LATE_EVENT')) if reads == 2
+        # Activation uses its own lookup. The second event read finishes the approval proof.
+        File.write(reapply, ENV.fetch('QA_LATE_EVENT')) if reads == 1
         exit 0
       end
     end

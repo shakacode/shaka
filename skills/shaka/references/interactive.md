@@ -19,8 +19,9 @@ proof once at the end. Intake and Plan run as the workflow says.
    before every push. Push with `branch push --root DIR` and open the PR as a draft with
    `gh pr create --draft --body ''`.
 3. Publish `description` without validation or review results, with `wip`, and with one
-   `decisions` item asking whether the direction is right. If the task requires QA, add
-   `qa-required` to the draft on GitHub before writing the description. Report which quick checks ran.
+   `decisions` item asking whether the direction is right. If intake decided the task requires QA, record
+   the task's QA decision with `record-qa OWNER/REPO NUMBER --head SHA` before writing the description.
+   Report which quick checks ran.
 4. Stop for the person's answer. For each round of feedback, change the code, run the
    quick checks, push, and publish `description` again with the next question. Read
    completed hosted reviews through `comments` and bring material findings to the person.

@@ -158,7 +158,7 @@ class CliDescriptionQaDecisionsTest < Minitest::Test
     with_repository do |root|
       commit(root)
       Dir.mktmpdir do |dir|
-        env = { 'PR_LABEL' => 'awaiting-qa', 'PR_QA_HISTORY' => '1' }
+        env = { 'PR_LABEL' => 'awaiting-qa', 'PR_QA_RECORDED' => '1' }
         _output, error, status = run_description(dir, root:, decisions: [], env:, ref: 'missing-ref')
 
         assert_predicate status, :success?, error
@@ -173,12 +173,12 @@ class CliDescriptionQaDecisionsTest < Minitest::Test
   def assert_qa_without_vetted_git(root, dir)
     write_executable(root, 'git-fixture', "File.write(File.join(ENV.fetch('HOME'), 'unvetted-git-used'), '')\nexit 1")
     File.write(File.join(dir, 'git'), "#!#{File.join(root, 'git-fixture')}\n", perm: 0o755)
-    env = { 'PR_LABEL' => 'awaiting-qa', 'PR_QA_HISTORY' => '1', 'PR_TIMELINE_LABEL' => 'qa-required,awaiting-qa' }
+    env = { 'PR_LABEL' => 'awaiting-qa', 'PR_QA_RECORDED' => '1' }
     _output, error, status = run_description(dir, root:, env:)
 
     assert_predicate status, :success?, error
     assert_equal 'awaiting-answer', File.read(File.join(dir, 'labeled'))
-    refute_includes File.read(File.join(dir, 'published.md')), 'Waiting on a person: QA'
+    assert_path_exists File.join(dir, 'published.md')
     refute_path_exists File.join(dir, 'unvetted-git-used')
     refute_path_exists File.join(dir, 'released')
   end
@@ -290,9 +290,9 @@ DESCRIPTION_GH = <<~'RUBY'
                          'merged' => ENV['PR_MERGED'] == 'true', 'draft' => ENV['PR_DRAFT'] == 'true')
     end
   when %r{pulls/1/files\?} then puts '[]'
-  when %r{issues/1/events\?}
-    events = ENV['PR_QA_HISTORY'] ? [{ 'event' => 'labeled', 'label' => { 'name' => 'qa-required' } }] : []
-    puts JSON.generate(events)
+  when 'repos/owner/repo/git/matching-refs/shaka/qa-required/1/decision'
+    record = { 'ref' => 'refs/shaka/qa-required/1/decision', 'object' => { 'type' => 'commit', 'sha' => 'b' * 40 } }
+    puts JSON.generate(ENV['PR_QA_RECORDED'] ? [record] : [])
   when %r{issues/1/comments\?} then puts ENV.fetch('PR_COMMENTS', '[]')
   when 'user' then puts JSON.generate('login' => 'agent')
   when 'checks' then puts ENV.fetch('PR_CHECKS') { abort 'no checks' }

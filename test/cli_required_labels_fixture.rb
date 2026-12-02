@@ -12,9 +12,15 @@ module CliRequiredLabelsFixture
   QA_GH = <<~'RUBY_SCRIPT'
     require 'uri'
 
-    if ARGV[0] == 'api' && ARGV[1].start_with?('repos/owner/repo/issues/1/events?') && ENV['QA_EVENTS_DENIED']
-      warn 'gh: cannot read PR label history (HTTP 403)'
-      exit 1
+    if ARGV[0, 2] == %w[api repos/owner/repo/git/matching-refs/shaka/qa-required/1/decision]
+      if ENV['QA_RECORD_DENIED']
+        warn 'gh: cannot read the QA record (HTTP 404)'
+        exit 1
+      end
+
+      record = { 'ref' => 'refs/shaka/qa-required/1/decision', 'object' => { 'type' => 'commit', 'sha' => 'b' * 40 } }
+      puts JSON.generate(ENV['QA_RECORDED'] || File.exist?(ENV.fetch('QA_LATE_RECORD', '')) ? [record] : [])
+      exit 0
     end
 
     if ARGV[0] == 'api' && ARGV[1].start_with?('repos/owner/repo/issues/1/events?')
@@ -101,8 +107,8 @@ module CliRequiredLabelsFixture
 
   def qa_env(*events, labels: 'QA-Approved', head: HEAD, required: true)
     activity = { 'ref' => 'refs/heads/qa/feature', 'after' => head, 'timestamp' => PUSH }
-    events.unshift(event('task-writer').merge('label' => { 'name' => 'qa-required' })) if required
-    { 'PR_LABELS' => labels, 'QA_EVENTS' => JSON.generate(events), 'QA_ACTIVITY' => JSON.generate([activity]) }
+    { 'PR_LABELS' => labels, 'QA_EVENTS' => JSON.generate(events), 'QA_ACTIVITY' => JSON.generate([activity]),
+      'QA_RECORDED' => ('1' if required) }
   end
 
   def event(actor, at: CURRENT, action: 'labeled')

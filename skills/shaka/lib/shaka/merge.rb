@@ -76,7 +76,7 @@ module Shaka
     end
 
     def submission_snapshot(initial, current, head)
-      required_labels = @required_label_policy&.call(current)
+      required_labels = @required_label_policy&.call
       current = required_labels.verify_and_refresh!(current, consent: @label_approval) if required_labels
       verify_snapshot(current, head)
       @target.unchanged!(initial, current, @github)

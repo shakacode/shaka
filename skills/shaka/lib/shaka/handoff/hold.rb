@@ -2,7 +2,6 @@
 
 require_relative '../attention'
 require_relative '../merge_hold'
-require_relative '../task_qa'
 
 module Shaka
   # Reports the pull request's attention label alongside any label-based merge gates.
@@ -29,10 +28,9 @@ module Shaka
     end
 
     def qa_record_fact
-      return if @required_labels
-      return unless @qa_expected || @names.any? { |label| label.casecmp?(TaskQa::KEY) }
+      return unless @qa_expected && !@required_labels
 
-      owe('QA record pending', 'GitHub has not recorded qa-required in PR label history. Verify it before stopping.')
+      owe('QA record pending', 'GitHub has no QA decision record for this PR. Run record-qa before stopping.')
     end
 
     def qa_details(snapshot)
