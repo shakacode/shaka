@@ -418,7 +418,7 @@ class UiCheckPostCommentTest < Minitest::Test
       before = File.join(dir, 'before view.png')
       File.binwrite(before, PNG)
       File.binwrite("#{dir}/#{after}", 'after')
-      github.post_comment(body || "Before: ![Before](#{before})",
+      github.post_comment(body&.sub('AFTER', "#{dir}/#{after}") || "Before: ![Before](#{before})",
                           attachments: ["#{before}#Before", "#{dir}/#{after}#After"])
     end
     calls
@@ -457,19 +457,25 @@ class UiCheckPostCommentTest < Minitest::Test
     assert_equal [linked('0-before-view.png'), linked('1-after.png')], Shaka::UiCheck::Captures.urls(body)
   end
 
-  def test_a_body_over_the_limit_names_no_ref_and_posts_nothing
+  def test_a_body_over_the_limit_writes_nothing
     calls = []
 
     error = assert_raises(Shaka::Error) { post_as_installation(body: 'x' * 65_500, calls:) }
 
     assert_match(/over GitHub's limit of 65536/, error.message)
-    refute(calls.any? { |argv, _input| argv[2].to_s.end_with?('git/refs') || argv[1] == 'pr' })
+    assert_equal(['installation/repositories'], calls.map { |argv, _input| argv[2] })
   end
 
   def test_an_appended_recording_is_a_link_since_github_plays_only_uploaded_videos
     _argv, body = post_as_installation(after: 'demo.mp4').last
 
     assert_includes body, "\n[After](#{linked('1-demo.mp4')})\n"
+  end
+
+  def test_a_placed_recording_is_a_link_too
+    _argv, body = post_as_installation(body: 'Demo: ![Demo](AFTER)', after: 'demo.mp4').last
+
+    assert_equal "Demo: [Demo](#{linked('1-demo.mp4')})\n![Before](#{linked('0-before-view.png')})\n", body
   end
 
   def test_a_refused_git_write_names_the_permission_it_needs

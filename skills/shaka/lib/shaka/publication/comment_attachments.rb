@@ -38,30 +38,31 @@ module Shaka
       false
     end
 
-    # The objects are unreachable until the ref names them, so a body over the limit leaves nothing behind.
+    # A commit SHA is always 40 characters, so the body is measured before anything is written.
     def committed_body(body, attachments)
       captures = attachments.each_with_index.map { |attachment, index| capture_file(attachment, index) }
-      commit = capture_commit(captures)
-      text = publishable(link_captures(body, captures, commit))
-      if text.length > LIMIT
-        raise Error, "The comment with its captures linked would be #{text.length} characters, over GitHub's " \
+      length = publishable(link_captures(body, captures, '0' * 40)).length
+      if length > LIMIT
+        raise Error, "The comment with its captures linked would be #{length} characters, over GitHub's " \
                      "limit of #{LIMIT}."
       end
 
+      commit = capture_commit(captures)
       git_write { git_data('refs', ref: "#{REF}/#{@number}/#{commit}", sha: commit, key: 'ref') }
-      text
+      publishable(link_captures(body, captures, commit))
     end
 
     # Mirrors gh's --attach: a body reference to a capture's path becomes its link, and a capture
     # the body does not reference is appended with its alt text. GitHub plays only uploaded videos
-    # inline, so an appended recording is a link to its file.
+    # inline, so a recording, placed or appended, is a link to its file.
     def link_captures(body, captures, commit)
       captures.reduce(body) do |text, capture|
         url = "https://github.com/#{@repository}/blob/#{commit}/#{capture[:name]}?raw=true"
-        reference = "](#{capture[:path]})"
-        next text.gsub(reference, "](#{url})") if text.include?(reference)
+        mark = capture[:path].match?(IMAGE) ? '!' : ''
+        reference = /!?\[([^\]]*)\]\(#{Regexp.escape(capture[:path])}\)/
+        next text.gsub(reference) { "#{mark}[#{Regexp.last_match(1)}](#{url})" } if text.match?(reference)
 
-        "#{text}\n#{'!' if capture[:path].match?(IMAGE)}[#{capture[:alt]}](#{url})\n"
+        "#{text}\n#{mark}[#{capture[:alt]}](#{url})\n"
       end
     end
 
