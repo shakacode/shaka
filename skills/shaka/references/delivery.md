@@ -219,15 +219,18 @@ to continue. For a replacement, verify that the maintainer withdrew the earlier
 designation and confirmed that chat stopped. An idle task, old timestamp, or
 missing note is insufficient.
 
-If the outgoing Cursor chat may have a Shaka usage refresh for this PR, confirm
-on its host that all of that chat's usage hooks have finished, their PR writes
-have settled, and no further hook is queued or can start for that chat.
-The [usage record](usage-reporting.md#what-the-cursor-reader-includes) can help
-identify the refresh. Clearing its binding can leave another hook in flight.
-A binding can also remain when there is no work to replay, so rely on the host
-confirmation even when the binding remains. The chat can be unreachable if
-the maintainer can still verify the host. If any of these facts is unknown,
-defer takeover and report what is missing.
+If the outgoing Cursor chat may have a Shaka usage refresh for this PR, ask
+the maintainer to verify on its host that every `cursor-usage-hook` invocation
+for that chat, including the final stop, finished normally with no pending
+PR write. Use Cursor's Hooks output to correlate starts and completions.
+Confirm the chat will stay stopped and no hook remains queued. A usage record
+or binding alone cannot establish this. The maintainer can check host evidence
+even if the chat is unreachable. If evidence is missing or a write's outcome
+is uncertain, defer.
+
+While any takeover prerequisite is unresolved, report the blocker in chat.
+Leave the branch and PR untouched and keep monitors off. This overrides ordinary
+end-of-turn decision and resume publication for the waiting recipient.
 
 Then, in a checkout whose `origin` holds the PR head, check it out under its
 own branch name, run `branch check`, bring the local branch up to the live head, and accept it

@@ -133,6 +133,10 @@ original chat to stop for a handoff to one named recipient. Ask it to cancel its
 monitors and report the revision and remaining work. If the original chat is
 unavailable, verify it has stopped before designating a recipient.
 
+If the outgoing chat used Cursor, any Shaka usage refresh must finish before
+takeover. The recipient waits if completion cannot be verified on the outgoing
+host. You can inspect executed hooks in [Cursor's Hooks output](https://cursor.com/docs/hooks#troubleshooting).
+
 Give Shaka the PR and confirm the stop directly in the recipient's chat.
 
 ```text
