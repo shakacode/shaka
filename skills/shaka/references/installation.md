@@ -116,6 +116,12 @@ Verify the installed revision before starting a new chat. Contribute improvement
 and PR to upstream when the user authorizes that publication. Never overwrite
 local customizations to make an update succeed.
 
+## Install the optional Jev companion
+
+Add `--with-jev` to the install command to include experimental PR analysis.
+The companion needs a TypeSafe API key when used. Screen every PR excerpt before
+sending it to TypeSafe.
+
 ## Configure a repository
 
 After installing, follow [repository setup](repository-setup.md), then run
@@ -151,7 +157,8 @@ unlink "$HOME/.agents/skills/shaka"
 
 Use the appropriate directory for other environments. If the installation includes tower skills,
 inspect and remove their links too: `mct` and `rct`, `mct-claude` and `rct-claude`,
-or `mct-antigravity` and `rct-antigravity`.
+or `mct-antigravity` and `rct-antigravity`. If installed with `--with-jev`, inspect
+and remove the `shaka-jev` link too.
 Preserve unrelated files. Removing skill links leaves repositories and PRs intact.
 After every Shaka link in that skills directory is removed and no install is
 running, remove its `.shaka-install.lock` file too.

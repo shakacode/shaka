@@ -52,6 +52,7 @@ module Shaka
         agents = Official::HOSTS.keys.join(', ')
         options.on('--agent NAME', "#{agents}; repeat for several") { |value| @options[:agents] << value }
         TOWERS.each { |flag, names| options.on(flag) { @options[:names].concat(names) } }
+        options.on('--with-jev', 'Also install optional Jev PR analysis') { @options[:names] << 'shaka-jev' }
         options.on('--[no-]session-hook',
                    'Show saved update checks in new Claude or Antigravity chats (default)') do |value|
           @options[:session_hook] = value

@@ -12,7 +12,7 @@ module Shaka
     module SettingsLocation
       TOWERS = { 'rct' => '--with-rct', 'mct' => '--with-mct', 'mct-claude' => '--with-claude-towers',
                  'rct-claude' => '--with-claude-towers', 'mct-antigravity' => '--with-antigravity-towers',
-                 'rct-antigravity' => '--with-antigravity-towers' }.freeze
+                 'rct-antigravity' => '--with-antigravity-towers', 'shaka-jev' => '--with-jev' }.freeze
 
       module_function
 

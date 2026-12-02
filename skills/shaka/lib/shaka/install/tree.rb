@@ -11,10 +11,42 @@ module Shaka
     ANTIGRAVITY_TOWERS = %w[mct-antigravity rct-antigravity].freeze
     TOWER_FILES = %w[.rb /actions.rb /client.rb /format.rb /transcript.rb].freeze
 
+    # Validates the files required by the selected skills before copying or linking them.
+    module SkillEntryPoints
+      private
+
+      def validate_skill_entry_points(skill, name, selection)
+        return validate_jev_entry_points(skill, selection) if name == 'shaka-jev'
+
+        helpers = name == 'shaka' ? shaka_helpers(selection) : []
+        (['SKILL.md'] + helpers + tower_libs(helpers)).each { |entry| require_file(File.join(skill, entry)) }
+        helpers.each { |entry| require_executable(File.join(skill, entry)) }
+      end
+
+      def validate_jev_entry_points(skill, selection)
+        raise ArgumentError, 'shaka-jev requires shaka in the same package' unless selection.include?('shaka')
+
+        %w[SKILL.md scripts/analyze scripts/analyze.rb].each { |entry| require_file(File.join(skill, entry)) }
+        require_executable(File.join(skill, 'scripts/analyze'))
+      end
+
+      def shaka_helpers(sel) = ['scripts/shaka', *('scripts/antigravity-towers' if sel.intersect?(ANTIGRAVITY_TOWERS))]
+      def tower_libs(helpers) = helpers.length > 1 ? TOWER_FILES.map { "lib/shaka/hosts/antigravity_towers#{it}" } : []
+
+      def require_file(path) = (raise ArgumentError, "Missing skill entry point: #{path}" unless File.file?(path))
+
+      def require_executable(helper)
+        return if ExecutableFile.mode_bit_or_shebang?(helper)
+
+        raise ArgumentError, "Skill helper is not executable: #{helper}"
+      end
+    end
+
     # Enumerates and hashes only regular package files and directories.
     class Tree
       include CheckoutReference
       include GitIgnore
+      include SkillEntryPoints
 
       def initialize(names, source_root: nil, source_alias: nil)
         @names = names
@@ -88,23 +120,6 @@ module Shaka
       end
 
       def contains?(entries, directory) = entries.any? { |entry| entry.start_with?("#{directory}/") }
-
-      def validate_skill_entry_points(skill, name, selection)
-        helpers = name == 'shaka' ? shaka_helpers(selection) : []
-        (['SKILL.md'] + helpers + tower_libs(helpers)).each { |entry| require_file(File.join(skill, entry)) }
-        helpers.each { |entry| require_executable(File.join(skill, entry)) }
-      end
-
-      def shaka_helpers(sel) = ['scripts/shaka', *('scripts/antigravity-towers' if sel.intersect?(ANTIGRAVITY_TOWERS))]
-      def tower_libs(helpers) = helpers.length > 1 ? TOWER_FILES.map { "lib/shaka/hosts/antigravity_towers#{it}" } : []
-
-      def require_file(path) = (raise ArgumentError, "Missing skill entry point: #{path}" unless File.file?(path))
-
-      def require_executable(helper)
-        return if ExecutableFile.mode_bit_or_shebang?(helper)
-
-        raise ArgumentError, "Skill helper is not executable: #{helper}"
-      end
 
       def copy_entry(path, source, target, directories)
         destination = File.join(target, path.delete_prefix("#{source}/"))

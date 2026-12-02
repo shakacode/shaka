@@ -17,14 +17,11 @@ class PackageTest < Minitest::Test
 
   def test_built_gem_installs_the_official_checkout
     install_gem
-    remote = File.join(@directory, 'remote.git')
-    assert system('git', 'clone', '-q', '--bare', ROOT, remote)
-    # CI checks out a detached head, so the clone needs main named explicitly.
-    assert system('git', '-C', remote, 'update-ref', 'refs/heads/main', `git -C #{ROOT} rev-parse HEAD`.strip)
     skills = File.join(@directory, 'pilot skills')
-    run_executable('shaka-install', '--repository', remote, '--skills-dir', skills)
+    run_executable('shaka-install', '--repository', candidate_remote, '--skills-dir', skills)
     source = File.realpath(File.join(@environment.fetch('HOME'), '.local/share/shaka/source'))
     assert_equal File.join(source, 'skills/shaka'), File.realpath(File.join(skills, 'shaka'))
+    check_optional_jev_install(skills, source)
   end
 
   def test_built_gem_distributes_the_declared_license
@@ -45,7 +42,8 @@ class PackageTest < Minitest::Test
 
     %w[README.gem.md CHANGELOG.md skills/shaka/SKILL.md skills/shaka/config/workflow.yml
        skills/shaka/references/review.md skills/shaka/references/writing.md
-       skills/shaka/references/publication.md].each do |path|
+       skills/shaka/references/publication.md skills/shaka-jev/SKILL.md
+       skills/shaka-jev/scripts/analyze skills/shaka-jev/scripts/analyze.rb].each do |path|
       assert_includes files, path
     end
     assert_empty files.grep(%r{\A(?:docs/|contributing/|(?:CONTRIBUTING|README)\.md\z)})
@@ -76,6 +74,23 @@ class PackageTest < Minitest::Test
   end
 
   private
+
+  def candidate_remote
+    remote = File.join(@directory, 'remote.git')
+    assert system('git', 'clone', '-q', '--bare', ROOT, remote)
+    # CI checks out a detached head, so the clone needs main named explicitly.
+    assert system('git', '-C', remote, 'update-ref', 'refs/heads/main', `git -C #{ROOT} rev-parse HEAD`.strip)
+    remote
+  end
+
+  def check_optional_jev_install(skills, source)
+    refute_path_exists File.join(skills, 'shaka-jev')
+    run_executable('shaka-install', '--skills-dir', skills, '--with-jev')
+    jev = File.realpath(File.join(skills, 'shaka-jev'))
+    assert_equal File.join(source, 'skills/shaka-jev'), jev
+    assert File.file?(File.join(jev, 'scripts/analyze.rb'))
+    run_executable('shaka-install', '--verify')
+  end
 
   def run_public_comments_consumer
     consumer = File.join(ROOT, 'test', 'fixtures', 'public_comments_consumer.rb')
