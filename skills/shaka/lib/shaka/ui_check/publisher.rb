@@ -4,6 +4,7 @@ require 'securerandom'
 require_relative '../error'
 require_relative '../publication/evidence_history'
 require_relative '../publication/text'
+require_relative '../publication/comment_attachments'
 require_relative 'captures'
 require_relative 'history'
 
@@ -13,7 +14,7 @@ module Shaka
     # collapsed history, then folds this account's earlier checks under it.
     class Publisher
       MARKER = /^<!-- shaka:ui-check-(\h{40})-(\h{8}) -->$/
-      LIMIT = 65_536
+      LIMIT = CommentAttachments::LIMIT
       UPLOAD_ROOM = 100
 
       def initialize(github, nonce: SecureRandom.hex(4))
@@ -76,7 +77,7 @@ module Shaka
         marker ? body[marker.end(0)..].delete_prefix("\n") : body.sub(EvidenceHistory::KEY, '')
       end
 
-      # gh rewrites or appends each capture as an image link to its upload, so leave room for it.
+      # Each capture becomes a link to its upload, or to its committed file, so leave room for it.
       def check_length(body, captures)
         length = body.length + captures.sum { |capture| capture.length + UPLOAD_ROOM }
         return if length <= LIMIT
@@ -130,7 +131,7 @@ module Shaka
                         .select { |path| published['body'].include?("](#{path})") }
         return published if added.length >= captures.length && local.empty?
 
-        raise Error, "UI check #{published['html_url']} is missing uploaded captures; inspect and edit it."
+        raise Error, "UI check #{published['html_url']} is missing captures; inspect and edit it."
       end
 
       def report(published, earlier)
