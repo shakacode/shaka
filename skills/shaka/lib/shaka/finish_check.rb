@@ -62,25 +62,64 @@ module Shaka
 
     private_class_method :passing_without_finish, :missing, :status
 
-    def initialize(github, exempt: DEFAULT_EXEMPT)
+    # `sibling` builds a client for another PR in the same repository.
+    def initialize(github, exempt: DEFAULT_EXEMPT, sibling: ->(number) { GitHub.new(github.repository, number) })
       @github = github
       @exempt = exempt
+      @sibling = sibling
     end
 
     def call(publish: false, target_url: nil)
       pull = read_pull
-      result = begin
-        self.class.decide(pull, attested: attested(pull), exempt: @exempt)
-      rescue Error => e
-        # A failed read must not leave an earlier success standing on this head.
-        { 'state' => 'error', 'description' => "Could not check: #{e.message}"[0, DESCRIPTION_LIMIT],
-          'basis' => 'error' }
-      end
+      result = shared_head(pull, evaluate(pull))
       write(pull.head, result, target_url) if publish
       result.merge('head' => pull.head, 'context' => CONTEXT, 'published' => publish == true)
     end
 
+    # This PR's own result, before other PRs on the same commit are considered.
+    def verdict
+      pull = read_pull
+      [pull.head, evaluate(pull)]
+    end
+
     private
+
+    def evaluate(pull)
+      self.class.decide(pull, attested: attested(pull), exempt: @exempt)
+    rescue Error => e
+      failed(e)
+    end
+
+    # A failed read must not leave an earlier success standing on this head.
+    def failed(error)
+      { 'state' => 'error', 'description' => "Could not check: #{error.message}"[0, DESCRIPTION_LIMIT],
+        'basis' => 'error' }
+    end
+
+    # A status belongs to a commit, not a PR, so another open PR on the same commit, such as one carrying a
+    # skip line, would share it. Show success only when every open PR on this commit passes.
+    def shared_head(pull, result)
+      return result unless result['state'] == 'success'
+
+      shared_pulls(pull.head).each do |number|
+        head, other = self.class.new(@sibling.call(number), exempt: @exempt, sibling: @sibling).verdict
+        next if head != pull.head || other['state'] == 'success'
+
+        return other.merge('description' => "PR ##{number}: #{other['description']}"[0, DESCRIPTION_LIMIT],
+                           'shared_with' => number)
+      end
+      result
+    rescue Error => e
+      failed(e)
+    end
+
+    def shared_pulls(head)
+      pulls = @github.api("repos/#{@github.repository}/commits/#{head}/pulls?per_page=100", expected: Array)
+      pulls.filter_map do |entry|
+        entry['number'] if entry['state'] == 'open' && entry.dig('head', 'sha') == head &&
+                           entry['number'] != @github.number
+      end
+    end
 
     def read_pull
       data = @github.api("repos/#{@github.repository}/pulls/#{@github.number}")
