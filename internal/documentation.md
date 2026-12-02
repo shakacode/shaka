@@ -25,8 +25,7 @@ Run the check in a Git checkout to exclude ignored dependencies. A source export
 without Git metadata checks every Markdown file, including vendored dependencies.
 Keep `docs/` and `skills/` complete, with no skip-worktree paths or sparse omissions.
 Ignored local files cannot satisfy link targets under `docs/`.
-Use canonical repository paths in relative links. The checker resolves those
-paths against the repository.
+Relative links use checked repository paths; use canonical paths rather than aliases.
 Scanned source files must have real directory ancestors, including skill sources.
 Use regular files for parsed sources; other documentation locations are classified by path.
 Untracked dangling aliases under `skills/` are ignored.
@@ -135,7 +134,7 @@ in their authoritative guides when condensing an introduction.
 Put execution instructions and helper syntax under `skills/shaka/`. Keep
 development records and evaluation history under `internal/`. A product guide can
 explain a limitation established by a trial without recounting the trial session.
-Keep one copy of each rule or procedure, in its current location.
+Use the existing location for a rule or procedure rather than adding a second copy.
 
 ## Review the path to a useful result
 
@@ -146,8 +145,8 @@ home and remove repetition.
 
 Check that the reader can find installation, a first task, and help without
 opening every linked guide. The resulting PR should explain the change, its
-verification, and what needs the user's attention. Tell users where to find those
-answers on the PR. Keep the publishing procedure in the agent reference.
+verification, and what needs the user's attention. Describe where to look for
+those answers rather than teaching the publication machinery.
 
 Preserve existing URLs and heading anchors when reorganizing content. Check
 navigation on GitHub as well as the docs site, where a sidebar may supply links

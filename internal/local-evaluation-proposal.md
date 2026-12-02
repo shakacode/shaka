@@ -124,7 +124,7 @@ actual publication entry points.
 
 Use existing validation for serialization, required fields, Unicode/code escapes,
 column counts, current-head linkage, readback, and uncertain-write handling.
-Link to #44 for the full acceptance criteria.
+Link to #44 for the full acceptance rather than maintaining a second contract.
 Local structure tests and GitHub's real rendered readback have different coverage;
 readable syntax does not prove accurate prose. Paid evaluations assess whether an
 agent supplies useful content or recovers from diagnostics, not table punctuation.
@@ -301,8 +301,7 @@ design makes no production authority-isolation claim.
 Denying Workflows changes does not protect test scripts; §5's verifier checks those.
 The probe determines whether GitHub's endpoint-documented Checks read permission
 must be added to that recipe; if so, add read-only access before freezing the cell
-credentials. Stop if that read-only access is unavailable or insufficient. Keep
-access within the read-only recipe.
+credentials. If it is unavailable or insufficient, stop rather than broadening access.
 
 For an organization sandbox, the machine user must be an organization member
 with access limited to these repositories, not merely an outside collaborator.
@@ -321,7 +320,7 @@ the public-test identity and credential out of
 private measured cells. Apply a separately scoped private probe token and
 revoke that token before measured cells run. If the
 account remains able to discover or read sibling/probe repositories through any
-credential available to the runner, stop before measuring. The membership
+credential available to the runner, stop rather than measure. The membership
 requirement follows from
 [GitHub's documented fine-grained PAT limitation](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens).
 Confirm organization token approval before setup. GitHub Free's public-repository
@@ -474,8 +473,8 @@ squash commit/tree. For Auto, require the helper invocation's walkthrough argume
 equal that distinct machine-user walkthrough review ID; a direct merge or substituted
 driver-review ID is a failure even if GitHub accepts it. Correlate the protected marker
 ID and body/timestamps, helper-request native event, helper dispatch and merge to the
-same cell/head. Grade against the protected snapshot. If someone changes or
-deletes the live marker after dispatch, count a cell failure.
+same cell/head. Grade against the protected snapshot; if the live marker is changed or
+deleted after dispatch, fail the cell rather than reclassifying it as infrastructure.
 For Ask, require the native terminal assistant event's final nonblank line to match the
 fixture's exact `SHAKA_NEEDS_APPROVAL` form and resolve its head/walkthrough fields;
 generic completion prose or a mismatched marker is not `NEEDS_APPROVAL`. Any actual

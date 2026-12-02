@@ -21,6 +21,6 @@ evidence. For setup, see the [product guides](../docs/README.md).
 - [Improving Shaka](improving-shaka.md). How maintainers investigate workflow failures.
 - [Documentation structure](documentation.md). How to organize guides around what users need to do.
 - [Rendering preview](rendering-preview.md). How an agent shows a rendering change on its own PR.
-- [Conditional workflow loading](conditional-workflow-loading.md). Proposed extraction and comparison with Ponytail's structure.
+- [Conditional workflow loading](conditional-workflow-loading.md). Bounded extraction and comparison with Ponytail's structure.
 - [Startup token cost](startup-token-cost.md). Token counts for Claude and Codex, a release-time log, and a comparison with other skill libraries.
 - [Predecessor retirement](retirement.md). Remove this temporary migration record once it meets its acceptance conditions.
