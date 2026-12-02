@@ -1,6 +1,6 @@
 # Shared writing rules
 
-- Use these rules for publication prose and checkpoint reports.
+- Use these rules for PR descriptions, checkpoint reports, and other publication prose.
 - When trusted `AGENTS.md` exists, read its writing preferences and any Markdown
   style file it explicitly points to. Those preferences take precedence; current
   task instructions can refine them.
@@ -9,10 +9,17 @@
 
 - Prefer lists for instructions, findings, and explanations with multiple points.
   Use numbered lists when order matters or readers need to refer to individual points.
+  Let the findings determine the number of items. Name the actual cases in a list
+  and use a range only when the endpoints share a scale.
 - Lead with the outcome its reader notices.
+- Back a claim with the observation, source, or measurement that supports it.
+  For example, replace "significantly faster" with the measured time when available.
+  If nobody measured it, say what changed and what remains unknown. Cut a trailing
+  claim such as "improving reliability" unless you can name the failure it prevents.
 - Make each sentence readable alone. Name its subject with a short noun, and start no
   sentence with it, this, that, or such. Move a long qualifier into its own sentence.
-- Give each sentence one main idea and a clear subject and verb.
+- Give each sentence one main idea and a clear subject and verb. Keep the articles
+  and verbs a reader needs. Spell out a sequence that arrows or shorthand obscure.
 - Make the subject a person who acts, or a thing doing what things do. Do not give
   a repository, setting, or file a person's verb such as "see" or "know".
   - Instead of: “A repository can now name the providers whose reviewers read
@@ -23,9 +30,16 @@
   is stale, rebase first," not "Rebase first when the base is stale."
 - Keep the space between sentences empty. Skip a lead-in that announces the next
   sentence and a closing sentence that restates the last.
+- State the change directly. Drop stock contrasts, metaphors, and stacked hedges.
+  Keep qualifications that change when a claim holds.
 - When the order already shows the relation, drop "therefore", "thus", "so",
   "however", and "but", and split the joined clauses into separate sentences.
-- Use familiar words; explain unfamiliar project terms through the behavior they name.
+- Prefer a concrete verb such as "uses" or "runs". Explain unfamiliar project
+  terms through the behavior they name. Use the same name for the same thing.
+- In prose you supply, use sentence case for headings and straight quotation marks.
+  Split asides into sentences. Use colons for lists or examples. Skip decorative
+  emoji, bold labels that repeat their bullet, and emphasis on ordinary terms.
+  Preserve quotations, required fields, and formatting that Shaka supplies.
 - Write a question for a person by the
   [question rules](delivery.md#when-the-agent-asks-questions).
 - Explain a PR’s problem and benefit for a maintainer who has not read the issue or design.
