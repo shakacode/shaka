@@ -48,11 +48,27 @@ module Shaka
 
     private
 
+    # Each step reads only what it needs, so an exemption needs no read, a skip line needs only the author's
+    # permission, and a listed user's checkpoint never waits on that permission.
     def evaluate(pull)
-      pull = pull.with(same_repository: pull.same_repository && writer?(pull.author))
-      self.class.without_finish(pull, @exempt) || self.class.finished(pull, attested(pull))
+      outside = pull.with(same_repository: false)
+      self.class.without_finish(outside, @exempt) || skipped(pull) || checkpointed(pull, outside)
     rescue Error => e
       failed(e)
+    end
+
+    def skipped(pull)
+      return unless pull.same_repository && pull.body.match?(OVERRIDE) && writer?(pull.author)
+
+      self.class.without_finish(pull, [])
+    end
+
+    def checkpointed(pull, outside)
+      listed = listed_users
+      result = self.class.finished(outside, attested(listed))
+      return result if result['state'] == 'success' || !pull.same_repository || !writer?(pull.author)
+
+      self.class.finished(pull, attested(listed + [pull.author.downcase]))
     end
 
     # A failed read must not leave an earlier success standing on this head.
@@ -92,19 +108,20 @@ module Shaka
     # for an app's bot account; a failed lookup becomes an error status rather than a guess.
     def writer?(login)
       return false if login.empty?
+      return @writer if defined?(@writer)
 
       path = "repos/#{@github.repository}/collaborators/#{URI.encode_www_form_component(login)}/permission"
-      %w[admin maintain write].include?(@github.api(path)['permission'])
+      @writer = %w[admin maintain write].include?(@github.api(path)['permission'])
     end
 
     # Checkpoints count from the default branch's trusted users, and from the author of a same-repository
     # branch, who already has write access. A fork's author can comment but not push, so theirs does not count.
-    def attested(pull)
+    def listed_users
       trust = PublicComments::TrustConfig.new(@github, machine_path: nil)
-      accounts = trust.load(base_oid: trust.default_base_oid)[:users].to_a
-      accounts << pull.author.downcase if pull.same_repository
-      PostImplementationEvidence.new(@github, accounts:).attested
+      trust.load(base_oid: trust.default_base_oid)[:users].to_a
     end
+
+    def attested(accounts) = PostImplementationEvidence.new(@github, accounts:).attested
 
     def write(head, result, target_url)
       fields = { state: result['state'], description: result['description'], context: CONTEXT,

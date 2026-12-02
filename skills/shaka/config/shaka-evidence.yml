@@ -1,8 +1,9 @@
 name: Shaka evidence
 
 # Sets the shaka/evidence commit status on each PR head. Require that status in a branch ruleset so a PR can
-# merge, by any route, only after Shaka has published a checkpoint and description for its head, or after a
-# `Shaka: skip — <reason>` line appears in the body of a PR whose author can write to this repository.
+# merge, by any route, only after Shaka has published a checkpoint for its head and its description section,
+# or after a `Shaka: skip — <reason>` line appears in the body of a PR whose author can write to this
+# repository.
 # Guide: https://github.com/shakacode/shaka/blob/main/docs/settings.md#require-a-shaka-finish-before-merge
 #
 # pull_request_target runs this file from the default branch with a token that can write statuses, also for
