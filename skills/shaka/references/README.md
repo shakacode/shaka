@@ -11,7 +11,7 @@ the workflow reaches that decision:
 
 | Task | Reference |
 | --- | --- |
-| Start with no arguments or diagnose setup | [Guided start](guided-start.md) |
+| Start with no arguments, no task, or diagnose setup | [Guided start](guided-start.md) |
 | Browse topics or answer how-to questions | [Interactive help](help.md) |
 | Try an unmerged Shaka version on real work | [PR trials](pr-trials.md) |
 | Install, update, or verify Shaka | [Official installation](official-installation.md) |

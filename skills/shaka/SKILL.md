@@ -33,6 +33,7 @@ updates, or switching between a fork and official Shaka, use the
 [the agent procedure for forks](references/installation.md#install-from-a-personal-fork). Stop after verification.
 With `help`, `help <topic>` (including `help tour`), or another general question about Shaka (not a code task or one of the routes above),
 follow [interactive help](references/help.md) and stop after answering.
+When the words are not a task and match no route above, follow the [guided start](references/guided-start.md) and stop.
 For a task, continue below.
 
 Run the trusted helper's `workflow` command now and follow the complete validated procedure it
