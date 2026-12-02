@@ -30,7 +30,7 @@ module ConfigurationBoundaryFileIO
     publication/comment_attachments.rb
     doctor/companion_skills.rb evidence/trusted_command.rb packaged_text.rb local_review/codex_home.rb
     local_review/gemini.rb usage/antigravity_print_result.rb install/antigravity_plugin.rb
-    install/antigravity_plugin_verification.rb
+    install/antigravity_plugin_verification.rb writing_style.rb
   ].freeze
 end
 
@@ -41,10 +41,11 @@ class ConfigurationBoundaryTest < Minitest::Test
   ROOT = File.expand_path('../skills/shaka/lib/shaka', __dir__)
   INTERNAL = %w[configuration.rb repository_config.rb trusted_config_source.rb].freeze
   OTHER_PATHS = %w[install/locations.rb install/official.rb install/official_links.rb install/status_inventory.rb
-                   merge_review_comparison.rb seam/initializer_readme.rb seam/pointer.rb canary/run.rb].freeze
+                   merge_review_comparison.rb seam/initializer_readme.rb seam/pointer.rb canary/run.rb
+                   writing_style.rb].freeze
   # Preview reads pinned renderer source; configuration still goes through its existing owner.
   OTHER_GIT_READ = %w[local_review/criteria.rb local_review/commit_export.rb
-                      publication/rendering_preview.rb].freeze
+                      publication/rendering_preview.rb writing_style.rb].freeze
 
   def test_public_paths_remain_concrete_and_independent
     paths = Shaka::Configuration::Paths

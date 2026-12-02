@@ -143,6 +143,7 @@ its own. You can schedule `install --update` or a daily check.
 | What you want to record | Where it belongs |
 | --- | --- |
 | Project standards, constraints, and writing preferences | `AGENTS.md` |
+| Repository writing defaults | [Writing preferences](writing-preferences.md) in `.agents/writing-style.md` |
 | Check commands, reviewers, and merge choices | [Shaka settings](settings-guide.md) |
 
 Keep each rule in one place. Shaka reads `AGENTS.md` from the trusted Git revision,

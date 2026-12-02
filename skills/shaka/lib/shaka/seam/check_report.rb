@@ -23,7 +23,9 @@ module Shaka
       def self.from_ref(root:, ref:)
         config = TrustedConfigSource.from_ref(root:, ref:)
         mode = Configuration::SettingsPreview.ref(root:) ? 'preview/local' : TRUSTED_MODE
-        new(config:, mode:, ref:)
+        sha = Configuration.resolve_commit(root:, ref:, label: 'writing style ref')
+        writing_style, warning = WritingStyle.optional { WritingStyle.load(root:, sha:) }
+        new(config:, mode:, ref:, writing_style:, warning:)
       end
 
       def self.private_settings(root:, ref:)
@@ -41,15 +43,21 @@ module Shaka
         0
       end
 
-      def initialize(config:, mode:, ref: nil)
+      def initialize(config:, mode:, ref: nil, writing_style: nil, warning: nil)
         @config = config
         @mode = mode
         @ref = ref
+        @writing_style = writing_style
+        @writing_style_warning = warning
       end
 
       def to_h
         warnings = @config.warnings
-        @config.to_h.merge('validation' => validation).merge(warnings.empty? ? {} : { 'warnings' => warnings })
+        payload = @config.to_h.merge('validation' => validation)
+        payload['warnings'] = warnings unless warnings.empty?
+        payload['writing_style'] = @writing_style if @writing_style
+        payload['writing_style_warning'] = @writing_style_warning if @writing_style_warning
+        payload
       end
 
       private
