@@ -1,8 +1,8 @@
 # Coding agents
 
-Your coding agent supplies the model, tools, and permissions. Shaka supplies the
-workflow that checks, reviews, and explains your pull request. Install it for
-each coding agent you use. Each project keeps its own settings.
+Your coding agent uses its own model, tools, and permissions to follow Shaka's
+workflow for checking, reviewing, and explaining a pull request. Install Shaka
+for each agent you use. Each project keeps its own settings.
 
 | Coding agent | Start a task | Where to use it |
 | --- | --- | --- |

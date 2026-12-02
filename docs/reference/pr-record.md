@@ -1,7 +1,7 @@
 # PR record details
 
-Use the [decision guide](../pr-verification.md) for the main reading path.
-This reference explains fields and exceptions you may encounter.
+Start with the [decision guide](../pr-verification.md) when deciding what to
+do with a PR.
 
 ## Verification results
 
