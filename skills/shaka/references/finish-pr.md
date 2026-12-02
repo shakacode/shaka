@@ -37,7 +37,8 @@ When `fixes.push` is true, work in a checkout cloned from `fixes.clone_url`: che
 `fixes.branch` under its own name at the plan's `head`, run `branch check`, then
 `branch accept --head` with that `head`. Add ordinary commits. Before pushing, run `finish --reread`
 with `--root` set to that checkout and `evidence guard --root DIR --ref TRUSTED_SHA --repository
-OWNER/REPO --base BASE --head HEAD`, and push with `branch push`, never `--rewrite`, only when
+OWNER/REPO --base BASE_SHA --head HEAD`, where `BASE_SHA` is the PR's base branch fetched from
+`https://github.com/OWNER/REPO`, and push with `branch push`, never `--rewrite`, only when
 `fixes.origin_matches` is true and the guard is clear. Never push to another branch or open a PR. When `fixes.push` is
 false, read the head from `pull/NUMBER/head`. When a push is refused or fails, run `branch check`:
 accept a head that landed, and otherwise treat the fix as unpushed. Keep an unpushed fix on a local
@@ -81,12 +82,13 @@ finish did not check as unverified. Add a `disposition` and, for a ready result,
 A blocked checkpoint converts the PR to a draft with its warning, as on any PR.
 
 A walkthrough is due when `walkthrough.publish` is `always`, this account published one on the PR,
-or a request was recorded on it with `reply --key walkthrough-request`. Record a request that
-`comments` admits that way before treating it as due. Publish a due walkthrough for the head with
+or a request was recorded on it with `reply --key walkthrough-request`. Record a request in the
+prompt, or one that `comments` admits, that way before treating it as due. Publish a due walkthrough for the head with
 `walkthrough` before a ready checkpoint, which refuses without it.
 
-Just before publishing a ready checkpoint, run `finish` without `--reread`; when it refuses a draft,
-stop and report it, because publication would mark it ready. Republish the description with
+Just before publishing either outcome, reread: when the head or base moved since the checkpoint
+ran, start this section again. Before a ready one, also run `finish` without `--reread`; when it
+refuses a draft, stop and report it, because publication would mark it ready. Republish the description with
 `post_implementation` set to the checkpoint's URL, then reread. When the head or base moved,
 or `post-implementation publish` refused a moved head, start this section again.
 

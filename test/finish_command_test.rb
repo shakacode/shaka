@@ -50,6 +50,7 @@ class FinishCommandTest < Minitest::Test
                'statuses' => [{ 'context' => 'ci/legacy', 'state' => 'success', 'target_url' => '' }] }.freeze
 
   def test_a_gh_inside_the_checkout_never_runs
+    skip 'The stand-in gh commands are POSIX shell scripts' if Gem.win_platform?
     Dir.mktmpdir do |directory|
       checkout, path = two_gh_commands(directory)
 
