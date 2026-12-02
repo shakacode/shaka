@@ -209,7 +209,8 @@ issues, and its commits, and says what it could not recover, such as the origina
 timing. When something needs a fix, it adds ordinary commits on top of the PR's branch and lists
 them. It never rewrites or force-pushes the author's commits. When it cannot push, as on a fork
 whose author did not allow edits by maintainers, it describes the fix instead. It then hands the
-PR back for you to merge.
+PR back for you to merge. When the checkpoint finds a problem that should hold the merge, it turns
+the PR into a draft and adds a warning that says what to do, as it does on any Shaka PR.
 
 A finish needs an open PR that is ready for review: a ready checkpoint would mark a draft ready, so
 the agent asks the author to do that first.

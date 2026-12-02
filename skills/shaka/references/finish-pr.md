@@ -35,8 +35,8 @@ When `fixes.push` is true, work in a checkout whose `origin` is `fixes.clone_url
 `branch accept --head` with that `head`. Add ordinary commits and push them with `branch push`, never
 `--rewrite`. Never push to another branch or open a PR. When `fixes.push` is false, read the
 head from `pull/NUMBER/head`. When a push is refused or fails, run `branch check`: accept a head
-that landed, and otherwise treat the fix as unpushed. Report each unpushed fix as a suggested
-change in the description. A fix starts no review, except a fix for a finding of the review step
+that landed, and otherwise treat the fix as unpushed. Keep an unpushed fix on a local branch, check
+out the live head again, and report the fix as a suggested change in the description. A fix starts no review, except a fix for a finding of the review step
 below.
 
 ## Run the optional steps
@@ -54,14 +54,14 @@ below.
 
 Publish only for the PR's live head: when `pr OWNER/REPO NUMBER --root DIR --ref TRUSTED_SHA`
 reports a head other than the one you worked from, bring the checkout to it with `branch check` and
-`branch accept`, and repeat what that head changed. Wait for its checks with
+`branch accept`, and repeat what that head changed. List the head's check runs with
+`gh api repos/OWNER/REPO/commits/HEAD/check-runs`. When there are some, wait for them with
 `pr watch OWNER/REPO NUMBER --head HEAD --root DIR --ref TRUSTED_SHA --auto`.
 
 Publish `description` with `--root DIR --ref TRUSTED_SHA` and no result flags, so its validation
-line stays UNKNOWN. Summarize the hosted checks for the head in one to three `verification.checks`,
-such as each failure by name and a count of passes, citing `gh pr checks NUMBER`. With no hosted
-checks, the one check says that command reported none for the head, and `verification.not_verified`
-names the claims nothing tested. Omit `wip`, since the finish does not own the PR. List the commits the
+line stays UNKNOWN. Summarize the head's check runs in one to three `verification.checks`, such as
+each failure by name and a count of passes, citing that `gh api` call. With no check runs, the one
+check says so, and `verification.not_verified` names the claims nothing tested. Omit `wip`, since the finish does not own the PR. List the commits the
 finish added, if any, in a details item. Use `task_source: pull_request` with the PR number,
 `requested_model` and `requested_effort` as `UNKNOWN`, and report your own work with
 `usage --commit HEAD --contribution integration`. Say in `usage.note` that the author's share came
@@ -70,9 +70,11 @@ from another coding tool and is unavailable.
 Then run the [checkpoint](post-implementation-validation.md) with that description content and
 `--base` set to the merge base of the PR's base branch and its head. Add a `disposition`
 and, for a ready result, `--squash-message`. A blocked checkpoint converts the PR to a draft with
-its warning, as on any PR. Republish the description with `post_implementation` set to the
-checkpoint's URL. Then read `pr` once more: when the head moved during publication, publish both
-again for the new head.
+its warning, as on any PR. Just before publishing a ready checkpoint, confirm with `pr` that the
+author has not made the PR a draft; if they have, stop and report it, because publication would
+mark it ready. Republish the description with `post_implementation` set to the checkpoint's URL.
+Then read `pr` once more. When the head moved, or `post-implementation publish` refused a moved
+head, start this section again for the new head.
 
 ## Hand back
 
