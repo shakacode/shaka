@@ -43,8 +43,7 @@
 - Keep explanations proportional to the change. Keep the average sentence under
   about 15 words; no sentence should need more than 25. Keep paragraphs to about
   four sentences when prose is useful.
-- Revise by deleting first. Check whether the intended reader can follow each
-  sentence on the first reading.
+- Revise by deleting first. Ask whether the intended reader will follow each sentence.
 
 ## Squash commit messages
 

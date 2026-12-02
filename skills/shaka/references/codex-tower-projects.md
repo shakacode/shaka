@@ -16,6 +16,6 @@ Perform filesystem and Git resolution on the task's host. Require exactly one
 registered filesystem project with that host ID whose real path equals that
 canonical root. Compare resolved filesystem paths, not labels or textual path
 prefixes. Zero or multiple matches stop as ambiguous; a matching
-parent folder is insufficient for this fallback. Record the project's ID and path.
-Say that the fallback found the project by path.
+parent folder is insufficient for this fallback. Record the project's ID, path,
+and that the fallback found it by path.
 This fallback does not change the task's saved project association.

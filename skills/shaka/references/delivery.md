@@ -494,9 +494,10 @@ whole-diff coverage; they rest on the writer and on review, and
 
 ### Keep one current walkthrough
 
-Edit wording at the same revision in place. For a new commit, write a walkthrough
-from the full PR diff at that head (`git diff BASE...HEAD`) and update the
-description's link. Keep review history in the description's details.
+Edit wording at the same revision in place. For a new commit, write a fresh
+walkthrough from the full PR diff at that head (`git diff BASE...HEAD`) and
+update the description's link. Keep review and repair history in the
+description's details.
 
 The walkthrough command collapses your older walkthroughs after it confirms the new
 review. Each one leads with “Superseded — read the current walkthrough:” and that
