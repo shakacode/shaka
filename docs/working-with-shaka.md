@@ -102,6 +102,7 @@ Open your repository's **Pull requests** tab on GitHub and search:
 | `is:open label:awaiting-answer` | Answer **Decisions to make** in the PR description. |
 | `is:open label:awaiting-merge-approval` | Review the PR, then merge on GitHub or tell the agent, "You can merge." |
 | `is:open label:awaiting-resume` | Open the original chat as [Resume unfinished work](#resume-unfinished-work) describes, and paste **Next action** from **WIP Details** there. |
+| `is:open label:ready-for-shaka` | A teammate asked for a finish. [Finish the PR](#finish-a-teammates-pr). |
 
 A label does not wake the agent. See [merge and queue details](reference/pr-record.md#merge-messages).
 
@@ -179,6 +180,39 @@ implementation; the finished work still follows your merge choice.
 ```
 
 The agent reports findings and verification gaps without changing or merging the PR.
+
+### Finish a teammate's PR
+
+When a teammate wrote a PR with another coding agent, a finish gives it the same Shaka
+description and checkpoint your own PRs have, so every PR reaches merge with the same record.
+It is lighter than [taking the PR over](#resume-unfinished-work), which reruns the whole
+workflow and treats the PR as Shaka's own work.
+
+```text
+/shaka Finish https://github.com/OWNER/REPO/pull/N
+```
+
+Add "with review" or "with screenshots" to the prompt for those steps.
+
+| | Finish | Takeover |
+| --- | --- | --- |
+| Description region | Written | Written |
+| Checkpoint | Published for the head | Published for the head |
+| Local validation | No; reads hosted check results | Yes |
+| Adversarial review | Only when asked, such as "with review" | Yes |
+| UI evidence (screenshots, visual diff) | Only when asked, such as "with screenshots" | When the change needs it |
+| Merge | Never | Per merge preference |
+
+The agent works on the original PR. It keeps the author's commits, text, and discussion, and
+writes only its own region of the description. It recovers the task from the PR, its linked
+issues, and its commits, and says what it could not recover, such as the original prompt or
+timing. When something needs a fix, it adds ordinary commits on top of the PR's branch and lists
+them. It never rewrites or force-pushes the author's commits. When it cannot push, as on a fork
+whose author did not allow edits by maintainers, it describes the fix instead. It then hands the
+PR back for you to merge.
+
+Teammates can request a finish by adding the `ready-for-shaka` label. The label only marks the
+request: someone still runs the prompt, and a finish works without it.
 
 ### Review documentation together
 
