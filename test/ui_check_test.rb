@@ -12,8 +12,11 @@ module UiCheckFixture
   BYLINE = "🤖 Claude Code · Anthropic · observed-model · high\n\n"
 
   def asset(name) = "https://github.com/user-attachments/assets/#{name}"
+  def committed(name) = "https://github.com/example/test/blob/#{'d' * 40}/ui-check/#{name}?raw=true"
+  module_function :asset, :committed
 
-  # Stands in for GitHub and gh: posting rewrites referenced files to uploads and appends the rest.
+  # Stands in for GitHub and gh: posting rewrites referenced files to uploads, or to committed files when
+  # `upload` is :committed, and appends the rest.
   class GitHub < Shaka::GitHub
     attr_reader :comments, :posts
     attr_accessor :head, :upload
@@ -38,7 +41,8 @@ module UiCheckFixture
     end
 
     def attach(body, path, index)
-      url = upload ? "https://github.com/user-attachments/assets/new-#{index}" : path
+      url = { true => UiCheckFixture.asset("new-#{index}"),
+              committed: UiCheckFixture.committed("#{index}-capture.png") }.fetch(upload, path)
       body.include?("](#{path})") ? body.gsub("](#{path})", "](#{url})") : "#{body}\n![](#{url})\n"
     end
 
@@ -106,6 +110,17 @@ class UiCheckPublisherTest < Minitest::Test
       assert_posted(github.comments.last['body'])
       assert_equal [1], result['collapsed']
       assert_includes github.comments.first['body'], Shaka::EvidenceHistory::MARKER
+    end
+  end
+
+  def test_captures_committed_for_an_app_token_confirm_and_fold_like_uploads
+    github = GitHub.new([earlier_check(1, 'home')])
+    github.upload = :committed
+    with_capture do |path|
+      result = publish(github, body: "![After](#{path})", captures: ["#{path}#After"])
+
+      assert_includes github.comments.last['body'], "![After](#{committed('0-capture.png')})"
+      assert_equal [1], result['collapsed']
     end
   end
 
@@ -397,15 +412,14 @@ class UiCheckPostCommentTest < Minitest::Test
   end
 
   # Posts two captures as an installation token: one the body references, one it leaves out.
-  def post_as_installation(body: nil, **fake)
-    calls = []
+  def post_as_installation(body: nil, calls: [], after: 'after.png', **fake)
     github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, **fake))
     Dir.mktmpdir do |dir|
       before = File.join(dir, 'before view.png')
       File.binwrite(before, PNG)
-      File.binwrite("#{dir}/after.png", 'after')
+      File.binwrite("#{dir}/#{after}", 'after')
       github.post_comment(body || "Before: ![Before](#{before})",
-                          attachments: ["#{before}#Before", "#{dir}/after.png#After"])
+                          attachments: ["#{before}#Before", "#{dir}/#{after}#After"])
     end
     calls
   end
@@ -446,10 +460,16 @@ class UiCheckPostCommentTest < Minitest::Test
   def test_a_body_over_the_limit_names_no_ref_and_posts_nothing
     calls = []
 
-    error = assert_raises(Shaka::Error) { calls = post_as_installation(body: 'x' * 65_500) }
+    error = assert_raises(Shaka::Error) { post_as_installation(body: 'x' * 65_500, calls:) }
 
     assert_match(/over GitHub's limit of 65536/, error.message)
     refute(calls.any? { |argv, _input| argv[2].to_s.end_with?('git/refs') || argv[1] == 'pr' })
+  end
+
+  def test_an_appended_recording_is_a_link_since_github_plays_only_uploaded_videos
+    _argv, body = post_as_installation(after: 'demo.mp4').last
+
+    assert_includes body, "\n[After](#{linked('1-demo.mp4')})\n"
   end
 
   def test_a_refused_git_write_names_the_permission_it_needs
@@ -477,7 +497,7 @@ end
 class UiCheckRepositoryCaptureTest < Minitest::Test
   include UiCheckFixture
 
-  def committed(name) = "https://github.com/example/test/blob/#{'d' * 40}/ui-check/0-#{name}.png?raw=true"
+  def committed(name) = UiCheckFixture.committed("0-#{name}.png")
 
   def test_a_repository_hosted_capture_is_carried_and_retired_like_an_upload
     first = UiCheckFixture.row(1, "#{BYLINE}<!-- shaka:ui-check-#{OLD}-00000001 -->\n# Verification\n\n" \

@@ -13,6 +13,7 @@ module Shaka
     LIMIT = 65_536 # GitHub's limit on a comment body, in characters.
     REF = 'refs/shaka/ui-checks'
     FOLDER = 'ui-check' # The committed captures' folder, which tells their links from other file links.
+    IMAGE = /\.(?:png|jpe?g|gif|webp|svg)\z/i
 
     # gh uploads each "PATH#ALT TEXT" attachment, rewriting a body reference to the file;
     # the REST API alone cannot upload images. An installation token commits and links them instead.
@@ -52,12 +53,15 @@ module Shaka
     end
 
     # Mirrors gh's --attach: a body reference to a capture's path becomes its link, and a capture
-    # the body does not reference is appended with its alt text.
+    # the body does not reference is appended with its alt text. GitHub plays only uploaded videos
+    # inline, so an appended recording is a link to its file.
     def link_captures(body, captures, commit)
       captures.reduce(body) do |text, capture|
         url = "https://github.com/#{@repository}/blob/#{commit}/#{capture[:name]}?raw=true"
         reference = "](#{capture[:path]})"
-        text.include?(reference) ? text.gsub(reference, "](#{url})") : "#{text}\n![#{capture[:alt]}](#{url})\n"
+        next text.gsub(reference, "](#{url})") if text.include?(reference)
+
+        "#{text}\n#{'!' if capture[:path].match?(IMAGE)}[#{capture[:alt]}](#{url})\n"
       end
     end
 
@@ -81,9 +85,12 @@ module Shaka
       api("repos/#{@repository}/git/#{kind}", method: 'POST', fields:).fetch(key)
     end
 
+    # GitHub answers a missing permission with 403, or with 404 where it hides the repository.
     def git_write
       yield
     rescue Error => e
+      raise unless [403, 404].include?(e.http_status)
+
       raise Error, "Committing the captures under #{REF} failed; the GitHub App needs the Contents: write " \
                    "permission on #{@repository}. #{e.message}"
     end
