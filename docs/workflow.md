@@ -74,8 +74,9 @@ The merge helper confirms that review posted on the PR covers the commit it
 merges; it cannot tell whether the review was careful or its findings were fixed.
 A merge you make yourself on GitHub skips this check, and so does
 `review.required: none`; a required `shaka/evidence` status still blocks that
-merge until a checkpoint covers the commit or the PR states a skip. See [`review.required`](settings.md#reviewrequired) for
-what counts as review evidence.
+merge until a checkpoint covers the commit, the PR states a skip, or its author
+is exempt. See [`review.required`](settings.md#reviewrequired) for what counts as
+review evidence.
 
 `shaka enforcement` lists rules enforced by code and those that rely on the agent.
 Its [source map](../skills/shaka/config/enforcement.yml) describes enforcement;

@@ -9,6 +9,8 @@ module FinishCheckFixture
   BASE = 'b' * 40
   URL = 'https://github.com/owner/repo/pull/7'
   REGION = "Author text\n<!-- shaka:begin -->\nShaka description\n<!-- shaka:end -->\n"
+  # Current repository permissions; anyone else reads.
+  WRITERS = { 'dev' => 'write', 'maintainer' => 'admin' }.freeze
   TRUSTED = "trusted_users: [Maintainer]\ntrusted_bots: [claude]\n"
 
   # Answers the reads FinishCheck makes and records the statuses it writes.
@@ -24,9 +26,11 @@ module FinishCheckFixture
       @statuses = []
     end
 
-    def api(path, method: 'GET', fields: {}, expected: Hash)
+    def api(path, method: 'GET', fields: {})
       return (@statuses << [path, fields]) && {} if method == 'POST'
-      return newest_statuses if path == "repos/owner/repo/commits/#{HEAD}/statuses?per_page=100" && expected == Array
+      return { 'statuses' => newest_statuses } if path == "repos/owner/repo/commits/#{HEAD}/status?per_page=100"
+      return { 'permission' => WRITERS.fetch(path[%r{collaborators/(.+)/permission}, 1], 'read') } if
+        path.include?('/collaborators/')
       raise "unexpected read #{path}" unless path == "repos/owner/repo/pulls/#{@number}"
       raise Shaka::Error, 'PR read failed.' unless @pull
 
@@ -37,7 +41,7 @@ module FinishCheckFixture
     def newest_statuses
       raise Shaka::Error, 'Status listing failed.' if @fail_statuses
 
-      @statuses.reverse.map do |_, fields|
+      @statuses.reverse.uniq { it.last[:context] }.map do |_, fields|
         { 'context' => fields[:context], 'state' => fields[:state], 'description' => fields[:description] }
       end
     end

@@ -19,6 +19,7 @@ module Shaka
     # A whole line with a non-empty reason; a hyphen or en dash stands in for the em dash people rarely type.
     OVERRIDE = /^Shaka: skip [—–-] *(\S[^\n]*?)[ \t]*$/
 
+    # `same_repository` holds only when the branch is in this repository and its author can write here now.
     Pull = Data.define(:url, :author, :head, :same_repository, :open, :body)
 
     extend Verdict
@@ -73,15 +74,27 @@ module Shaka
       head = data.dig('head', 'sha').to_s
       raise Error, 'PR head is unavailable.' unless head.match?(/\A[0-9a-f]{40}\z/)
 
-      Pull.new(url: data['html_url'].to_s, author: data.dig('user', 'login').to_s, head:,
-               same_repository: same_repository?(data), open: data['state'] == 'open',
-               body: body(data))
+      author = data.dig('user', 'login').to_s
+      Pull.new(url: data['html_url'].to_s, author:, head:, open: data['state'] == 'open', body: body(data),
+               same_repository: same_repository?(data) && writer?(author))
     end
 
     # GitHub's web editor saves CRLF; the description markers are matched on LF.
     def body(data) = data['body'].to_s.gsub("\r\n", "\n")
 
     def same_repository?(data) = data.dig('head', 'repo', 'full_name') == data.dig('base', 'repo', 'full_name')
+
+    # A branch in this repository does not prove its PR's author can write here: anyone who can read the
+    # repository can open a PR from an existing branch, and access can be revoked later. A failed lookup, such
+    # as for an app's bot account, counts as no write access, so that PR needs a listed user's checkpoint.
+    def writer?(login)
+      return false if login.empty?
+
+      permission = @github.api("repos/#{@github.repository}/collaborators/#{login}/permission")['permission']
+      %w[admin maintain write].include?(permission)
+    rescue Error
+      false
+    end
 
     # Checkpoints count from the default branch's trusted users, and from the author of a same-repository
     # branch, who already has write access. A fork's author can comment but not push, so theirs does not count.
@@ -99,10 +112,11 @@ module Shaka
     end
 
     # GitHub accepts at most 1,000 statuses per commit and context, so an unchanged result is not written again.
-    # The statuses list is newest first. A failed lookup must not stop a changed result from being written.
+    # The combined status holds each context's newest status, 100 contexts a page. A failed lookup must not
+    # stop a changed result from being written.
     def current?(head, result)
-      statuses = @github.api("repos/#{@github.repository}/commits/#{head}/statuses?per_page=100", expected: Array)
-      latest = statuses.find { it['context'] == CONTEXT }
+      combined = @github.api("repos/#{@github.repository}/commits/#{head}/status?per_page=100")
+      latest = Array(combined['statuses']).find { it['context'] == CONTEXT }
       latest && latest.values_at('state', 'description') == result.values_at('state', 'description')
     rescue Error
       false

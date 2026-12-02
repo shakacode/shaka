@@ -457,18 +457,19 @@ and require the `shaka/evidence` status it sets on each PR's newest commit:
 
 | Status | When |
 | --- | --- |
-| Success | The newest counted Shaka checkpoint comment on the PR covers this commit and is `ready`, or `opted_out` when the repository [turned checkpoints off](#checkpoint), and the description holds Shaka's section |
-| Success | The PR body has a line `Shaka: skip — REASON` and the PR's branch is in this repository; the status repeats the reason |
+| Success | The newest counted Shaka checkpoint comment on the PR covers this commit and is `ready` or `opted_out` (Shaka posts `opted_out` when [checkpoints are off](#checkpoint)), and the description holds Shaka's section |
+| Success | The PR body has a line `Shaka: skip — REASON`, the PR's branch is in this repository, and its author can write here; the status repeats the reason |
 | Success | The PR's author is exempt; by default only `dependabot[bot]` |
 | Failure | Anything else; the status says what is missing and gives the prompt that fixes it |
 
-A checkpoint counts when the PR's author posted it, or a user listed under
-`trusted_users` in `.agents/shaka/trusted-github-actors.yml` on the default
-branch, so a teammate can finish someone else's PR. On a PR from a fork only the
-listed users count, and the skip line is ignored, because anyone can comment on a
-fork's PR and its author controls its body. Trusted bots and teams do not count:
-a bot can repeat text someone fed it, and the workflow's token cannot read team
-membership.
+A checkpoint counts when a user listed under `trusted_users` in
+`.agents/shaka/trusted-github-actors.yml` on the default branch posted it, so a
+teammate can finish someone else's PR. The PR's author counts too when the branch
+is in this repository and the author can write here when the check runs. Anyone
+who can read the repository can comment on a PR or open one, so for other authors,
+including PRs from forks, only the listed users count and the skip line is ignored.
+Trusted bots and teams do not count: a bot can repeat text someone fed it, and the
+workflow's token cannot read team membership.
 
 The status is checked again when the PR opens, reopens, gets a new commit, or its
 body changes, and when a comment is added, edited, or deleted. A new commit makes
@@ -512,8 +513,8 @@ could post a checkpoint comment by hand, and anyone who can edit a branch in thi
 repository can add the skip line. Listing fewer users narrows the first, and the
 skip line's reason stays visible on the PR. A result reflects who could write and
 who was listed when the check ran: after you remove someone's write access or
-take a user off the list, recheck their open PRs by editing the body or adding a
-comment.
+take a user off the list, recheck the open PRs they finished by editing the body
+or adding a comment.
 
 GitHub keeps the status on a commit, not on a PR. When two open PRs share their
 newest commit, the one whose check ran last sets it for both: a teammate's skip

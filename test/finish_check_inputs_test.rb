@@ -31,8 +31,8 @@ class FinishCheckInputsTest < Minitest::Test
 
     assert_operator result['description'].length, :<=, 140
     assert result['description'].end_with?("… Run /shaka Finish #{url}"), result['description']
-    assert_equal 'Skip line ignored on fork PRs. Checkpoint not completed and no Shaka description for aaaaaaa. ' \
-                 "Run /shaka Finish #{url}", result['detail']
+    assert_equal 'Skip line ignored: the author cannot write here. Checkpoint not completed and no Shaka ' \
+                 "description for aaaaaaa. Run /shaka Finish #{url}", result['detail']
   end
 
   def test_an_unchanged_result_is_not_written_again

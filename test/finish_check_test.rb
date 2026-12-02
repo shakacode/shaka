@@ -79,9 +79,17 @@ class FinishCheckTest < Minitest::Test
     result, = check(comments: [checkpoint], body: "#{REGION}Shaka: skip — trust me", fork: true)
 
     assert_equal 'failure', result['state']
-    assert_match(/\ASkip line ignored on fork PRs\. No checkpoint for aaaaaaa\./, result['description'])
+    assert_match(/\ASkip line ignored: the author cannot write here\. No checkpoint for aaaaaaa\./,
+                 result['description'])
     trusted, = check(comments: [checkpoint(author: 'maintainer')], body: REGION, fork: true)
     assert_equal 'success', trusted['state']
+  end
+
+  def test_a_read_only_author_on_a_branch_in_this_repository_counts_as_outside_input
+    result, = check(comments: [checkpoint(author: 'reader')], author: 'reader', body: "#{REGION}Shaka: skip — mine")
+
+    assert_equal 'failure', result['state']
+    assert_match(/\ASkip line ignored: the author cannot write here\. No checkpoint/, result['description'])
   end
 
   def test_an_exempt_bot_pr_passes_with_its_reason
