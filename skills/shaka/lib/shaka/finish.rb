@@ -2,6 +2,7 @@
 
 require_relative 'error'
 require_relative 'handoff/wip_note'
+require_relative 'publication/verification_line'
 
 module Shaka
   # Plans a finish: Shaka's description region and checkpoint on an open PR written without Shaka,
@@ -46,16 +47,27 @@ module Shaka
 
     # A finish adds to a PR a person can still merge; a PR a Shaka task owns already has its owner.
     def refuse!
-      raise Error, "#{@pull['url']} is #{@pull['state'].to_s.downcase}; a finish needs an open PR." unless
-        @pull['state'] == 'OPEN'
-      if Handoff::WipNote.extract(@pull['body'])
-        raise Error, "#{@pull['url']} has WIP Details, so a Shaka task owns it; resume that task or take it over."
-      end
-      # Nothing in the body proves who made a draft, so every draft waits for a person to mark it ready.
-      return unless @pull['isDraft'] && !@reread
+      reason = refusal
+      raise Error, "#{@pull['url']} #{reason}" if reason
+    end
 
-      raise Error, "#{@pull['url']} is a draft, and a ready checkpoint would mark it ready; ask its author to " \
-                   'mark it ready first.'
+    def refusal
+      body = @pull['body'].to_s.gsub("\r\n", "\n")
+      return "is #{@pull['state'].to_s.downcase}; a finish needs an open PR." unless @pull['state'] == 'OPEN'
+      return 'has WIP Details, so a Shaka task owns it; resume that task or take it over.' if
+        Handoff::WipNote.extract(body)
+      return "quotes Shaka's description markers around the author's text; ask the author to remove them first." if
+        foreign_region?(body)
+
+      # Nothing in the body proves who made a draft, so every draft waits for a person to mark it ready.
+      'is a draft, and a ready checkpoint would mark it ready; ask its author to mark it ready first.' if
+        @pull['isDraft'] && !@reread
+    end
+
+    # Publication replaces whatever sits between the markers, so they must enclose a region Shaka wrote.
+    def foreign_region?(body)
+      region = Publishing.managed_region(body)
+      region && !region.include?(VerificationLine::MARKER)
     end
 
     def labelled? = Array(@pull['labels']).any? { |label| label['name'] == LABEL }

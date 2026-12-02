@@ -132,8 +132,17 @@ class FinishTest < Minitest::Test
   end
 
   def test_an_earlier_finish_region_without_wip_details_can_be_finished_again
-    body = "Author text\n<!-- shaka:begin -->\nShaka's description\n<!-- shaka:end -->"
+    body = "Author text\r\n<!-- shaka:begin -->\r\n<!-- shaka:verification-line -->\r\nLine\r\n<!-- shaka:end -->"
 
     assert_equal HEAD, plan(PULL.merge('body' => body)).fetch('head')
+  end
+
+  # Publication would replace the author's text between quoted markers.
+  def test_refuses_markers_around_text_shaka_did_not_write
+    body = "```\n<!-- shaka:begin -->\nexample\n<!-- shaka:end -->\n```"
+
+    error = assert_raises(Shaka::Error) { plan(PULL.merge('body' => body)) }
+
+    assert_includes error.message, 'remove them first'
   end
 end
