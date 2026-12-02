@@ -457,7 +457,7 @@ and require the `shaka/evidence` status it sets on each PR's newest commit:
 
 | Status | When |
 | --- | --- |
-| Success | The newest Shaka checkpoint on the PR covers this commit and is not blocked, and the description holds Shaka's section |
+| Success | The newest Shaka checkpoint on the PR covers this commit and is `ready` (or the repository [opted out](#checkpoint) of checkpoints), and the description holds Shaka's section |
 | Success | The PR body has a line `Shaka: skip — REASON` and the PR's branch is in this repository; the status repeats the reason |
 | Success | The PR's author is exempt; by default only `dependabot[bot]` |
 | Failure | Anything else; the status says what is missing and gives the prompt that fixes it |
@@ -473,8 +473,9 @@ membership.
 The status is checked again when the PR opens, gets a new commit, or its body
 changes, and when a comment is added, edited, or deleted. A new commit makes the
 earlier checkpoint stale, so the status fails until someone finishes that commit.
-GitHub keeps one status per commit, so when two open PRs from branches in this
-repository share their newest commit, the status succeeds only when both pass.
+GitHub keeps one status per commit, so when several open PRs share their newest
+commit, including PRs from forks, the status succeeds only when all of them pass.
+Close an unwanted PR to stop it from holding the commit at failure.
 
 To add it, ask:
 
@@ -493,7 +494,9 @@ authors with `--exempt`; add one for another bot, such as a release bot.
 
 The status shows on PRs but blocks nothing until you require it. In the
 repository's **Settings → Rules → Rulesets**, edit the default branch's ruleset,
-turn on **Require status checks to pass**, and add `shaka/evidence`.
+turn on **Require status checks to pass**, and add `shaka/evidence`. Don't
+require it on a branch that uses a merge queue: the workflow does not report on
+the queue's commits, so queued PRs would wait for it forever.
 
 When the status fails, ask your agent on that PR:
 

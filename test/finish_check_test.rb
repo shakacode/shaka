@@ -102,7 +102,7 @@ class FinishCheckTest < Minitest::Test
   end
 
   def test_descriptions_fit_githubs_limit
-    pull = Shaka::FinishCheck::Pull.new(url: URL, author: 'dev', head: HEAD, same_repository: true,
+    pull = Shaka::FinishCheck::Pull.new(url: URL, author: 'dev', head: HEAD, same_repository: true, open: true,
                                         body: "Shaka: skip — #{'x' * 300}")
 
     assert_equal 140, Shaka::FinishCheck.decide(pull, attested: nil)['description'].length

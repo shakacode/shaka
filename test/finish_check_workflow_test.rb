@@ -14,7 +14,7 @@ class FinishCheckWorkflowTest < Minitest::Test
 
   def test_it_reruns_on_pr_changes_and_comment_changes
     events = @workflow.fetch(true) # YAML 1.1 reads the bare key `on` as true.
-    assert_equal %w[opened synchronize reopened edited], events.dig('pull_request_target', 'types')
+    assert_equal %w[opened synchronize reopened edited closed], events.dig('pull_request_target', 'types')
     assert_equal %w[created edited deleted], events.dig('issue_comment', 'types')
   end
 

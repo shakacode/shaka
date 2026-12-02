@@ -5,6 +5,7 @@ require_relative 'github'
 require_relative 'configuration/trust_config'
 require_relative 'post_implementation/evidence'
 require_relative 'publication/managed_region'
+require_relative 'finish_check/verdict'
 
 module Shaka
   # Sets the shaka/evidence commit status that a repository can require before any merge, including a click on
@@ -16,51 +17,11 @@ module Shaka
     DESCRIPTION_LIMIT = 140
     DEFAULT_EXEMPT = ['dependabot[bot]'].freeze
     # A whole line with a non-empty reason; a hyphen or en dash stands in for the em dash people rarely type.
-    OVERRIDE = /^Shaka: skip [—–-] *(\S[^\n]*?)[ \t]*\r?$/
+    OVERRIDE = /^Shaka: skip [—–-] *(\S[^\n]*?)[ \t]*$/
 
-    Pull = Data.define(:url, :author, :head, :same_repository, :body)
+    Pull = Data.define(:url, :author, :head, :same_repository, :open, :body)
 
-    def self.finish_prompt(url) = "/shaka Finish #{url}"
-
-    # The status for one PR head. `attested` is the newest counted checkpoint's head and state, or nil.
-    def self.decide(pull, attested:, exempt: DEFAULT_EXEMPT)
-      override = pull.body.to_s[OVERRIDE, 1]
-      passed = passing_without_finish(pull, override, exempt)
-      return passed if passed
-
-      missing = missing(pull, attested)
-      return status('success', "Shaka finished #{pull.head[0, 7]}.", 'finished') if missing.empty?
-
-      note = override ? 'Skip line ignored on fork PRs. ' : ''
-      status('failure', "#{note}#{missing.join(' and ')} for #{pull.head[0, 7]}. Run " \
-                        "#{finish_prompt(pull.url)}", 'missing', missing)
-    end
-
-    def self.passing_without_finish(pull, override, exempt)
-      if exempt.any? { it.casecmp?(pull.author) }
-        status('success', "Exempt: opened by #{pull.author}.", 'exempt')
-      elsif override && pull.same_repository
-        status('success', "Skipped: #{override}", 'override')
-      end
-    end
-
-    def self.missing(pull, attested)
-      checkpoint = if attested.nil? then 'No checkpoint'
-                   elsif attested['head'] != pull.head then "Stale checkpoint from #{attested['head'][0, 7]}"
-                   elsif !PostImplementationEvidence::PASSING.include?(attested['state'])
-                     "Checkpoint #{attested['state'].tr('_', ' ')}"
-                   end
-      return [checkpoint].compact if Publishing.managed_region(pull.body)
-
-      checkpoint ? [checkpoint, 'no Shaka description'] : ['No Shaka description']
-    end
-
-    def self.status(state, description, basis, missing = [])
-      { 'state' => state, 'description' => description[0, DESCRIPTION_LIMIT], 'basis' => basis,
-        'missing' => missing }.reject { |_, value| value == [] }
-    end
-
-    private_class_method :passing_without_finish, :missing, :status
+    extend Verdict
 
     # `sibling` builds a client for another PR in the same repository.
     def initialize(github, exempt: DEFAULT_EXEMPT, sibling: ->(number) { GitHub.new(github.repository, number) })
@@ -69,23 +30,51 @@ module Shaka
       @sibling = sibling
     end
 
+    # GitHub keeps one status per commit, not per PR, so the status covers every open PR whose newest commit
+    # this is, forks included: it shows the first failure among them, else success. Every run reaches the same
+    # answer whichever PR triggered it, so the order runs finish in cannot change the result.
     def call(publish: false, target_url: nil)
       pull = read_pull
-      result = shared_head(pull, evaluate(pull))
+      results = commit_results(pull)
+      base = { 'head' => pull.head, 'context' => CONTEXT }
+      return base.merge('basis' => 'no_open_pr', 'published' => false) if results.empty?
+
+      result = chosen(results)
       write(pull.head, result, target_url) if publish
-      result.merge('head' => pull.head, 'context' => CONTEXT, 'published' => publish == true)
+      result.merge(base).merge('published' => publish == true)
     end
 
-    # This PR's own result, before other PRs on the same commit are considered.
+    # This PR as read now, with its own result.
     def verdict
       pull = read_pull
-      [pull.head, evaluate(pull)]
+      [pull, evaluate(pull)]
     end
 
     private
 
+    def commit_results(pull)
+      own = pull.open ? [[@github.number, evaluate(pull)]] : []
+      own + shared_pulls(pull.head).filter_map { |number| sibling_result(number, pull.head) }
+    rescue Error => e
+      [[@github.number, failed(e)]]
+    end
+
+    def sibling_result(number, head)
+      other, result = self.class.new(@sibling.call(number), exempt: @exempt, sibling: @sibling).verdict
+      [number, result] if other.open && other.head == head
+    end
+
+    # The first failure among the PRs, else the first success, naming the PR when it is not this one.
+    def chosen(results)
+      number, result = results.find { |_, entry| entry['state'] != 'success' } || results.first
+      return result if number == @github.number
+
+      result.merge('description' => "PR ##{number}: #{result['description']}"[0, DESCRIPTION_LIMIT],
+                   'shared_with' => number)
+    end
+
     def evaluate(pull)
-      self.class.decide(pull, attested: attested(pull), exempt: @exempt)
+      self.class.without_finish(pull, @exempt) || self.class.finished(pull, attested(pull))
     rescue Error => e
       failed(e)
     end
@@ -96,43 +85,28 @@ module Shaka
         'basis' => 'error' }
     end
 
-    # A status belongs to a commit, not a PR, so another open PR on the same commit, such as one carrying a
-    # skip line, would share it. Show success only when every open same-repository PR on this commit passes.
-    # A fork's PR cannot lend a success, since its skip line is ignored, and counting it would let anyone hold
-    # a teammate's PR at failure; its own run still checks the same-repository PRs before it passes.
-    def shared_head(pull, result)
-      return result unless result['state'] == 'success'
-
-      shared_pulls(pull.head).each do |number|
-        head, other = self.class.new(@sibling.call(number), exempt: @exempt, sibling: @sibling).verdict
-        next if head != pull.head || other['state'] == 'success'
-
-        return other.merge('description' => "PR ##{number}: #{other['description']}"[0, DESCRIPTION_LIMIT],
-                           'shared_with' => number)
-      end
-      result
-    rescue Error => e
-      failed(e)
-    end
-
     def shared_pulls(head)
       pulls = @github.api("repos/#{@github.repository}/commits/#{head}/pulls?per_page=100", expected: Array)
       pulls.filter_map do |entry|
-        next unless entry['state'] == 'open' && entry.dig('head', 'sha') == head && entry['number'] != @github.number
-
-        entry['number'] if entry.dig('head', 'repo', 'full_name') == @github.repository
+        entry['number'] if entry['state'] == 'open' && entry.dig('head', 'sha') == head &&
+                           entry['number'] != @github.number
       end
     end
 
     def read_pull
       data = @github.api("repos/#{@github.repository}/pulls/#{@github.number}")
-      head = data.dig('head', 'sha')
-      raise Error, 'PR head is unavailable.' unless head.is_a?(String) && head.match?(/\A[0-9a-f]{40}\z/)
+      head = data.dig('head', 'sha').to_s
+      raise Error, 'PR head is unavailable.' unless head.match?(/\A[0-9a-f]{40}\z/)
 
       Pull.new(url: data['html_url'].to_s, author: data.dig('user', 'login').to_s, head:,
-               same_repository: data.dig('head', 'repo', 'full_name') == data.dig('base', 'repo', 'full_name'),
-               body: data['body'].to_s)
+               same_repository: same_repository?(data), open: data['state'] == 'open',
+               body: body(data))
     end
+
+    # GitHub's web editor saves CRLF; the description markers are matched on LF.
+    def body(data) = data['body'].to_s.gsub("\r\n", "\n")
+
+    def same_repository?(data) = data.dig('head', 'repo', 'full_name') == data.dig('base', 'repo', 'full_name')
 
     # Checkpoints count from the default branch's trusted users, and from the author of a same-repository
     # branch, who already has write access. A fork's author can comment but not push, so theirs does not count.

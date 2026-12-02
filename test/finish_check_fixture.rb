@@ -48,8 +48,8 @@ module FinishCheckFixture
     end
   end
 
-  def pull_data(author: 'dev', body: REGION, fork: false, head: HEAD)
-    { 'html_url' => URL, 'body' => body, 'user' => { 'login' => author },
+  def pull_data(author: 'dev', body: REGION, fork: false, head: HEAD, state: 'open')
+    { 'html_url' => URL, 'state' => state, 'body' => body, 'user' => { 'login' => author },
       'head' => { 'sha' => head, 'repo' => { 'full_name' => fork ? 'dev/repo' : 'owner/repo' } },
       'base' => { 'repo' => { 'full_name' => 'owner/repo' } } }
   end

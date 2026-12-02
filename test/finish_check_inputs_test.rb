@@ -1,0 +1,37 @@
+# frozen_string_literal: true
+
+require_relative 'finish_check_fixture'
+
+# Bodies and failures FinishCheck meets on real PRs.
+class FinishCheckInputsTest < Minitest::Test
+  include FinishCheckFixture
+
+  def test_a_skip_line_or_exemption_passes_even_when_checkpoints_cannot_be_read
+    [pull_data(body: 'Shaka: skip — outage'), pull_data(author: 'dependabot[bot]', body: '')].each do |pull|
+      github = FakeGitHub.new(pull:, comments: [], fail_comments: true)
+      assert_equal 'success', Shaka::FinishCheck.new(github).call['state']
+    end
+  end
+
+  def test_a_body_saved_with_windows_line_endings_still_counts
+    # A description that archived its usage carries a second opening marker behind the guard.
+    archived = Shaka::Publishing.with_archive_guard(REGION)
+    region, = check(comments: [checkpoint], body: archived.gsub("\n", "\r\n"))
+    skip, = check(comments: [], body: "Text\r\nShaka: skip — outage\r\nMore")
+
+    assert_equal 'success', region['state']
+    assert_equal 'Skipped: outage', skip['description']
+  end
+
+  def test_a_long_failure_shortens_the_reason_but_keeps_the_whole_prompt
+    url = "https://github.com/#{'o' * 40}/#{'r' * 40}/pull/12345"
+    pull = Shaka::FinishCheck::Pull.new(url:, author: 'dev', head: HEAD, same_repository: false, open: true,
+                                        body: 'Shaka: skip — please')
+    result = Shaka::FinishCheck.decide(pull, attested: { 'head' => HEAD, 'state' => 'not_completed' })
+
+    assert_operator result['description'].length, :<=, 140
+    assert result['description'].end_with?("… Run /shaka Finish #{url}"), result['description']
+    assert_equal 'Skip line ignored on fork PRs. Checkpoint not completed and no Shaka description for aaaaaaa. ' \
+                 "Run /shaka Finish #{url}", result['detail']
+  end
+end

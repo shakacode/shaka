@@ -9,7 +9,8 @@ name: Shaka evidence
 # fork and Dependabot PRs. Never check out or run the PR's code in this workflow.
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened, edited]
+    # A closed PR stops holding a commit it shares with another open PR, so recheck that commit.
+    types: [opened, synchronize, reopened, edited, closed]
   issue_comment:
     types: [created, edited, deleted]
 
@@ -63,4 +64,4 @@ jobs:
           set -euo pipefail
           shaka/skills/shaka/scripts/shaka finish-check "$GITHUB_REPOSITORY" "$PR_NUMBER" \
             --exempt 'dependabot[bot]' --publish --target-url "$RUN_URL" | tee result.json
-          jq -r '"## shaka/evidence\n\n**\(.state)** for \(.head): \(.description)"' result.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"## shaka/evidence\n\n**\(.state // "not written")** for \(.head): \(.detail // .description // .basis)"' result.json >> "$GITHUB_STEP_SUMMARY"
