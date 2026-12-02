@@ -385,18 +385,21 @@ class UiCheckCommandTest < Minitest::Test
   end
 end
 
-class UiCheckPostCommentTest < Minitest::Test
+# Stands in for gh and GitHub at the command line, as a token of either kind meets them.
+module UiCheckGhFake
   COMMIT = 'c' * 40
   PNG = "\x89PNG"
   STATUS = Struct.new(:exitstatus)
   SHAS = { 'git/blobs' => 'b' * 40, 'git/trees' => 't' * 40, 'git/commits' => COMMIT }.freeze
+  UPLOAD_REFUSED = 'attaching files requires write access to the repository'
 
-  # Answers gh as GitHub would: `probe` is the installation listing's HTTP status, and `refuse` a Git data
-  # endpoint that answers 403.
-  def fake_gh(calls, probe: 200, refuse: nil)
+  # Answers gh as GitHub would: `probe` is the installation listing's HTTP status, an upload fails as it does
+  # for an installation token unless `upload`, and `refuse` names a Git data endpoint that answers 403.
+  def fake_gh(calls, probe: 200, refuse: nil, upload: probe != 200)
     lambda do |argv, stdin_data:|
       calls << [argv, stdin_data]
       path = argv[2].to_s
+      return ['', UPLOAD_REFUSED, STATUS.new(1)] if argv.include?('--attach') && !upload
       return ['', "gh: Refused. (HTTP #{probe})", STATUS.new(1)] if path == 'installation/repositories' && probe != 200
       return ['', 'gh: Not accessible by integration (HTTP 403)', STATUS.new(1)] if refuse && path.end_with?(refuse)
 
@@ -425,26 +428,48 @@ class UiCheckPostCommentTest < Minitest::Test
   end
 
   def linked(name) = "https://github.com/example/test/blob/#{COMMIT}/ui-check/#{name}?raw=true"
+end
+
+class UiCheckPostCommentTest < Minitest::Test
+  include UiCheckGhFake
 
   def test_gh_receives_the_body_on_stdin_and_each_capture_as_an_attachment
     calls = []
     github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, probe: 403))
     github.post_comment('Checked.', attachments: ['a.png#After'])
 
-    assert_equal [%w[gh pr comment 1 --repo example/test --body-file - --attach a.png#After], 'Checked.'], calls.last
+    assert_equal [[%w[gh pr comment 1 --repo example/test --body-file - --attach a.png#After], 'Checked.']], calls
+  end
+
+  def test_an_installation_token_whose_upload_succeeds_never_commits
+    calls = []
+    github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, upload: true))
+    github.post_comment('Checked.', attachments: ['a.png#After'])
+
+    assert_equal(['comment'], calls.map { |argv, _input| argv[2] })
+  end
+
+  def test_a_refused_upload_from_another_token_keeps_its_own_error
+    calls = []
+    github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, probe: 403, upload: false))
+
+    error = assert_raises(Shaka::Error) { github.post_comment('Checked.', attachments: ['a.png#After']) }
+
+    assert_match(/gh pr comment failed/, error.message)
+    assert_equal(%w[comment installation/repositories], calls.map { |argv, _input| argv[2] })
   end
 
   def test_an_installation_token_commits_the_captures_under_a_ref
     calls = post_as_installation
     git = %w[blobs blobs trees commits refs].map { |kind| "repos/example/test/git/#{kind}" }
 
-    assert_equal(['installation/repositories', *git, 'comment'], calls.map { |argv, _input| argv[2] })
-    assert_equal({ 'content' => [PNG].pack('m0'), 'encoding' => 'base64' }, JSON.parse(calls[1][1]))
-    assert_equal({ 'ref' => "refs/shaka/ui-checks/1/#{COMMIT}", 'sha' => COMMIT }, JSON.parse(calls[5][1]))
+    assert_equal(['comment', 'installation/repositories', *git, 'comment'], calls.map { |argv, _input| argv[2] })
+    assert_equal({ 'content' => [PNG].pack('m0'), 'encoding' => 'base64' }, JSON.parse(calls[2][1]))
+    assert_equal({ 'ref' => "refs/shaka/ui-checks/1/#{COMMIT}", 'sha' => COMMIT }, JSON.parse(calls[6][1]))
   end
 
   def test_the_captures_sit_in_their_own_folder_of_the_commit
-    tree = JSON.parse(post_as_installation[3][1]).fetch('tree')
+    tree = JSON.parse(post_as_installation[4][1]).fetch('tree')
 
     assert_equal(%w[ui-check/0-before-view.png ui-check/1-after.png], tree.map { |entry| entry['path'] })
   end
@@ -463,7 +488,7 @@ class UiCheckPostCommentTest < Minitest::Test
     error = assert_raises(Shaka::Error) { post_as_installation(body: 'x' * 65_500, calls:) }
 
     assert_match(/over GitHub's limit of 65536/, error.message)
-    assert_equal(['installation/repositories'], calls.map { |argv, _input| argv[2] })
+    assert_equal(%w[comment installation/repositories], calls.map { |argv, _input| argv[2] })
   end
 
   def test_an_appended_recording_is_a_link_since_github_plays_only_uploaded_videos
@@ -493,7 +518,7 @@ class UiCheckPostCommentTest < Minitest::Test
     error = assert_raises(Shaka::Error) { post_as_installation(body: '![Demo](AFTER)', after: 'demo.mp4', calls:) }
 
     assert_match(/Leave the recording .*demo\.mp4 out of the body/, error.message)
-    assert_equal(['installation/repositories'], calls.map { |argv, _input| argv[2] })
+    assert_equal(%w[comment installation/repositories], calls.map { |argv, _input| argv[2] })
   end
 
   def test_a_refused_git_write_names_the_permission_it_needs
@@ -502,12 +527,14 @@ class UiCheckPostCommentTest < Minitest::Test
     assert_match(%r{Contents: write permission on example/test}, error.message)
   end
 
-  def test_a_failed_token_probe_stops_instead_of_trying_an_upload
+  def test_a_failed_token_probe_after_a_refused_upload_reports_the_upload_and_commits_nothing
     calls = []
-    github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, probe: 502))
+    github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, probe: 502, upload: false))
 
-    assert_raises(Shaka::Error) { github.post_comment('Checked.', attachments: ['a.png#After']) }
-    assert_equal(['installation/repositories'], calls.map { |argv, _input| argv[2] })
+    error = assert_raises(Shaka::Error) { github.post_comment('Checked.', attachments: ['a.png#After']) }
+
+    assert_match(/gh pr comment failed/, error.message)
+    assert_equal(%w[comment installation/repositories], calls.map { |argv, _input| argv[2] })
   end
 
   def test_a_comment_without_captures_never_asks_about_the_token

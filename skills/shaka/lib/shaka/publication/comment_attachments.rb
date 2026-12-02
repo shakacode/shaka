@@ -18,25 +18,28 @@ module Shaka
     IMAGE = /\.(?:png|jpe?g|gif|webp|svg)\z/i
 
     # gh uploads each "PATH#ALT TEXT" attachment, rewriting a body reference to the file;
-    # the REST API alone cannot upload images. An installation token commits and links them instead.
+    # the REST API alone cannot upload images. gh uploads before it creates the comment, so a refused
+    # upload posts nothing; only then, and only for an installation token, are the captures committed
+    # and linked instead. Once GitHub accepts those uploads, --attach succeeds and this path goes idle.
     def post_comment(body, attachments: [])
       argv = %W[gh pr comment #{@number} --repo #{@repository} --body-file -]
-      unless attachments.any? && installation_token?
-        return capture(argv + attachments.flat_map { |attachment| ['--attach', attachment] }, input: publishable(body))
-      end
+      begin
+        capture(argv + attachments.flat_map { |attachment| ['--attach', attachment] }, input: publishable(body))
+      rescue Error
+        raise unless attachments.any? && installation_token?
 
-      capture(argv, input: committed_body(body, attachments))
+        capture(argv, input: committed_body(body, attachments))
+      end
     end
 
     private
 
-    # GitHub refuses this listing with 403 to every other token, so the token itself is never read.
+    # GitHub answers this listing only for an installation token, so the token itself is never read.
+    # Any other answer leaves the upload's own error to explain the failure.
     def installation_token?
       api('installation/repositories')
       true
-    rescue Error => e
-      raise unless e.http_status == 403
-
+    rescue Error
       false
     end
 

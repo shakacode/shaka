@@ -36,9 +36,10 @@ and optional `retire` and `earlier`. List in `earlier` the comment IDs of this P
 checks posted before this command, which it cannot recognize alone. To place a capture, reference its path in `body` as a Markdown image; an unreferenced one
 is appended. The command adds the writer line and the heading that links
 the head, confirms each capture is linked, and folds this account's earlier UI checks.
-GitHub refuses uploads from a GitHub App installation token, so for one the command commits the captures
-under `refs/shaka/ui-checks/` and links them instead, appending recordings as links, so leave recordings unplaced; publish with `ui-check` either way. That needs the App
-to have Contents: write, and the captures stay in the repository until someone deletes those refs.
+Publish with `ui-check` whatever the token. When GitHub refuses the upload to a GitHub App installation
+token, the command commits the captures under `refs/shaka/ui-checks/` and links them instead. Leave
+recordings unplaced there; each is appended as a link. That needs the App to have Contents: write, and the
+captures stay in the repository until someone deletes those refs.
 Label captures with the tested revision.
 For a newer head, `body` covers only what you checked at that head. When an earlier
 check shows a capture `body` leaves out, the command carries that check's text into a
