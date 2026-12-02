@@ -174,6 +174,15 @@ shaka_helper="$shaka_source/skills/shaka/scripts/shaka"
 "$shaka_helper" install --status
 ```
 
+On native Windows, PowerShell does not run that extensionless launcher. Use Ruby and `scripts/shaka.rb`:
+
+```powershell
+$shaka_source = "$HOME\.local\share\shaka\source"
+ruby "$shaka_source\skills\shaka\scripts\shaka.rb" install --status
+```
+
+Use `help` in place of `install --status` to print topics.
+
 If you installed elsewhere, set `shaka_source` to the active checkout before
 setting `shaka_helper`. If the helper says its recorded Ruby is unavailable,
 use Ruby 3.4 or later and run `ruby "$shaka_source/bin/install" --status`.
