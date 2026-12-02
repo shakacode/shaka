@@ -412,14 +412,14 @@ class UiCheckPostCommentTest < Minitest::Test
   end
 
   # Posts two captures as an installation token: one the body references, one it leaves out.
-  def post_as_installation(body: nil, calls: [], after: 'after.png', **fake)
+  def post_as_installation(body: nil, calls: [], after: 'after.png', label: 'After', **fake)
     github = Shaka::GitHub.new('example/test', '1', runner: fake_gh(calls, **fake))
     Dir.mktmpdir do |dir|
       before = File.join(dir, 'before view.png')
       File.binwrite(before, PNG)
       File.binwrite("#{dir}/#{after}", 'after')
-      github.post_comment(body&.sub('AFTER', "#{dir}/#{after}") || "Before: ![Before](#{before})",
-                          attachments: ["#{before}#Before", "#{dir}/#{after}#After"])
+      github.post_comment(body&.gsub('AFTER', "#{dir}/#{after}") || "Before: ![Before](#{before})",
+                          attachments: ["#{before}#Before", "#{dir}/#{after}##{label}"])
     end
     calls
   end
@@ -476,6 +476,25 @@ class UiCheckPostCommentTest < Minitest::Test
     _argv, body = post_as_installation(body: 'Demo: ![Demo](AFTER)', after: 'demo.mp4').last
 
     assert_equal "Demo: [Demo](#{linked('1-demo.mp4')})\n![Before](#{linked('0-before-view.png')})\n", body
+  end
+
+  def test_a_placed_capture_keeps_a_caption_with_escaped_brackets
+    _argv, body = post_as_installation(body: '![After \[mobile\]](AFTER) and ![Rec \[1\]](AFTER)').last
+
+    assert_equal "![After \\[mobile\\]](#{linked('1-after.png')}) and ![Rec \\[1\\]](#{linked('1-after.png')})\n" \
+                 "![Before](#{linked('0-before-view.png')})\n", body
+  end
+
+  def test_a_placed_recording_with_escaped_brackets_is_a_link
+    _argv, body = post_as_installation(body: '![Demo \[1\]](AFTER)', after: 'demo.mp4').last
+
+    assert body.start_with?("[Demo \\[1\\]](#{linked('1-demo.mp4')})")
+  end
+
+  def test_an_appended_label_is_text_that_cannot_end_the_link_or_open_a_comment
+    _argv, body = post_as_installation(body: 'Checked.', label: 'After] <!-- shaka:ui-history -->').last
+
+    assert_includes body, "![After\\] \\<!-- shaka:ui-history -->](#{linked('1-after.png')})"
   end
 
   def test_a_refused_git_write_names_the_permission_it_needs

@@ -58,13 +58,22 @@ module Shaka
     def link_captures(body, captures, commit)
       captures.reduce(body) do |text, capture|
         url = "https://github.com/#{@repository}/blob/#{commit}/#{capture[:name]}?raw=true"
-        mark = capture[:path].match?(IMAGE) ? '!' : ''
-        reference = /!?\[([^\]]*)\]\(#{Regexp.escape(capture[:path])}\)/
-        next text.gsub(reference) { "#{mark}[#{Regexp.last_match(1)}](#{url})" } if text.match?(reference)
+        image = capture[:path].match?(IMAGE)
+        reference = "](#{capture[:path]})"
+        next "#{text}\n#{'!' if image}[#{escaped(capture[:alt])}](#{url})\n" unless text.include?(reference)
 
-        "#{text}\n#{mark}[#{capture[:alt]}](#{url})\n"
+        text = unmark_recording(text, reference) unless image
+        text.gsub(reference, "](#{url})")
       end
     end
+
+    # The caption may hold escaped brackets, as Markdown allows.
+    def unmark_recording(text, reference)
+      text.gsub(/!(\[(?:\\.|[^\\\]])*#{Regexp.escape(reference)})/, '\1')
+    end
+
+    # A label goes into Markdown as text, so it can neither end the link nor open an HTML comment.
+    def escaped(label) = label.gsub(/[\[\]<\\]/) { |char| "\\#{char}" }
 
     def capture_file(attachment, index)
       path, alt = attachment.split('#', 2)

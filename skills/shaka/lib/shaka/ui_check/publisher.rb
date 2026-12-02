@@ -4,6 +4,7 @@ require 'securerandom'
 require_relative '../error'
 require_relative '../publication/evidence_history'
 require_relative '../publication/text'
+require_relative '../publication/comment_attachments'
 require_relative 'captures'
 require_relative 'history'
 

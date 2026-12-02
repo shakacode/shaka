@@ -35,7 +35,7 @@ content JSON holds `identity`, the Explain writer fields; `body`, the verificati
 and optional `retire` and `earlier`. List in `earlier` the comment IDs of this PR's open UI
 checks posted before this command, which it cannot recognize alone. To place a capture, reference its path in `body` as a Markdown image; an unreferenced one
 is appended. The command adds the writer line and the heading that links
-the head, confirms each capture uploaded, and folds this account's earlier UI checks.
+the head, confirms each capture is linked, and folds this account's earlier UI checks.
 GitHub refuses uploads from a GitHub App installation token, so for one the command commits the captures
 under `refs/shaka/ui-checks/` and links them instead; publish with `ui-check` either way. That needs the App
 to have Contents: write, and the captures stay in the repository until someone deletes those refs.
