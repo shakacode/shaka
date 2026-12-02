@@ -13,7 +13,7 @@ findings, and drafted the text. A second agent classified the CodeRabbit, Grepti
   ready PRs from the same repository, except Dependabot's.
 
 The study covers 2026-10-02 to 2026-10-31 UTC. CI and repair counts cover
-`shakacode/shaka`. The hosted-review comparison uses `shakacode/react_on_rails`
+`shakacode/shaka`. The three-reviewer comparison uses `shakacode/react_on_rails`
 because Greptile does not run on `shaka`. All sources are public GitHub data,
 including Actions runs and logs, PR comments, and review threads.
 

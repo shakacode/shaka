@@ -6,7 +6,7 @@ Ask your agent what applies before changing a setting:
 Tell me about the Shaka configuration
 ```
 
-Ask the agent which settings apply, where they live, and what they change. See
+For details and examples, see
 the [settings reference](settings.md),
 [built-in defaults](../skills/shaka/config/defaults.yml), and
 [Shaka's own overrides](https://github.com/shakacode/shaka/blob/main/.agents/shaka/config.yml) for a working example.
