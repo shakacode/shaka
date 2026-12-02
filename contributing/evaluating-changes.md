@@ -60,9 +60,8 @@ next decision. Leave private project details out of public feedback.
 ## Compare the behavior that matters
 
 For a writing change, start with a small, fixed set of descriptions or
-walkthroughs. Use a full implementation replay only if the writing change needs
-it. Give baseline and candidate the same source material, task, model, effort and
-output requirements.
+walkthroughs. Give baseline and candidate the same source material, task, model,
+effort and output requirements.
 Define the rubric and time/cost limits before generating outputs. Hide which
 version produced each output when judging accuracy, clarity and required
 maintainer corrections. Retain both outputs, including ties and regressions.

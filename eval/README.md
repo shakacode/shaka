@@ -11,11 +11,11 @@ You can run a real-work trial, a focused comparison, or a full isolated evaluati
 by [PR #367](https://github.com/shakacode/shaka/pull/367); post authorized feedback
 on the candidate PR instead of duplicating each trial here.
 
-When a maintainer acts on a new comparison report, include an article under
-[`docs/articles/`](../docs/articles/) in the same PR. List it under AI evals in
-`docs/sidebars.json`. Keep the full evidence in the report. Write the article
-for a reader new to Shaka and explain the findings, limits, method, and how to
-rerun the comparison. Follow the
+The maintainer requires an article for each new comparison report they act on.
+Put the article under [`docs/articles/`](../docs/articles/) in the same PR and
+list it under AI evals in `docs/sidebars.json`. Keep the full evidence in the
+report. Write the article for a reader new to Shaka. Include the main results,
+findings, limits, method, and instructions for rerunning the comparison. Follow the
 [review process study](../docs/articles/review-process-study.md) for its shape. Harness attempts and reports that predate this rule have none.
 
 This index links comparison reports and harness attempts. It prevents a harness failure from being mistaken for a

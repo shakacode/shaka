@@ -315,7 +315,8 @@ Shaka procedure as [optional operating roles](../docs/control-towers.md). The fo
 `$rct` setup skill establishes one repository tower and registers it with an
 existing master; it adds no coordination service or multi-repository owner. The
 `/mct-claude` and `/rct-claude` skills establish the same two roles on Claude Code
-desktop under the same limits. They find towers in the host's live session list.
+desktop under the same limits. They find towers only through the host's live
+session list. They add no registry file, database, or scheduler.
 Each delivery retains one owner and the same repository gates. This does not restore predecessor fleet
 machinery; claim adoption only after a real tower-to-delivery trial.
 
