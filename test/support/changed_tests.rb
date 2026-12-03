@@ -58,8 +58,9 @@ class ChangedTests
   # Read the classifier from the configured validation base. The positional
   # comparison ref can name any commit and supplies only the diff boundary.
   def documentation_only?(base)
-    trusted = ENV.fetch('SHAKA_BASE_REF', 'origin/main')
-    classifier = @files.git('show', "#{trusted}:bin/docs-only-change")
+    trusted = ENV['SHAKA_BASE_REF'].to_s
+    trusted = 'origin/main' if trusted.empty?
+    classifier = @files.git('show', "#{@files.commit_id(trusted)}:bin/docs-only-change")
     system({ 'BASH_ENV' => nil }, 'bash', '--noprofile', '--norc', '-c', classifier, 'docs-only-change', base,
            chdir: @root, out: File::NULL, err: File::NULL)
   rescue RuntimeError, SystemCallError
@@ -184,6 +185,8 @@ class ChangedTests
     end
 
     def merge_base(base) = git('merge-base', base, 'HEAD').strip
+
+    def commit_id(ref) = git('rev-parse', '--verify', '--end-of-options', "#{ref}^{commit}").strip
 
     def git(*args, input: nil)
       output, status = Open3.capture2('git', '-C', @root, *args, stdin_data: input, binmode: true)

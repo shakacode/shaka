@@ -41,6 +41,18 @@ class RunTestsChangedTest < Minitest::Test
     end
   end
 
+  def test_the_runner_uses_the_default_commit_when_the_validation_ref_is_empty
+    Dir.mktmpdir('run-tests-prose') do |root|
+      prepare_guidance_fixture(root)
+      stage_untrusted_classifier(root)
+      output, status = run_guidance_checks(root, 'main', trusted: '')
+
+      assert_predicate status, :success?, output
+      assert_includes output, 'Running the whole suite'
+      refute_path_exists File.join(root, 'comparison-executed')
+    end
+  end
+
   private
 
   def prepare_guidance_fixture(root)
@@ -49,6 +61,7 @@ class RunTestsChangedTest < Minitest::Test
     File.write(File.join(root, 'test/guidance_test.rb'), "require 'minitest/autorun'\n# AGENTS.md\n")
     File.write(File.join(root, 'test/unrelated_test.rb'), "require 'minitest/autorun'\n")
     commit_base(root)
+    git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
   end
 
   def create_comparison_with_untrusted_classifier(root)
@@ -58,8 +71,14 @@ class RunTestsChangedTest < Minitest::Test
     git(root, 'checkout', '--quiet', 'main')
   end
 
-  def run_guidance_checks(root, comparison = 'comparison')
-    Open3.capture2e({ 'SHAKA_BASE_REF' => 'main', 'SHAKA_TEST_WORKERS' => '1' },
+  def stage_untrusted_classifier(root)
+    File.write(File.join(root, 'AGENTS.md'), "# Updated guidance\n")
+    File.write(File.join(root, 'bin/docs-only-change'), ": > comparison-executed\n")
+    git(root, 'add', 'bin/docs-only-change')
+  end
+
+  def run_guidance_checks(root, comparison = 'comparison', trusted: 'main')
+    Open3.capture2e({ 'SHAKA_BASE_REF' => trusted, 'SHAKA_TEST_WORKERS' => '1' },
                     RbConfig.ruby, File.join(root, 'bin/run-tests'), '--changed', comparison, chdir: root)
   end
 
