@@ -59,6 +59,7 @@ require_relative '../lib/shaka/recommendation'
 require_relative '../lib/shaka/repos'
 require_relative '../lib/shaka/review_prompt'
 require_relative '../lib/shaka/local_review'
+require_relative '../lib/shaka/usage/review_cost_history'
 require_relative '../lib/shaka/post_implementation'
 require_relative '../lib/shaka/reviewer'
 require_relative '../lib/shaka/seam'
@@ -187,7 +188,7 @@ end
 # Returns the description body with the content and usage records it carried from the pull request.
 def rendered_description(described, github, pull, workflow_version, options)
   root = options.fetch(:root)
-  carried, usage_records = Shaka::UsageRecords.carry_from(described, pull)
+  carried, usage_records = Shaka::ReviewCostHistory.carry(described, pull, github:)
   settings = publication_settings(root, pull, options, github)
   timeline = description_timeline(options.fetch(:timeline), carried, github, pull, settings)
   rendered = render_description(carried, workflow_version, pull, settings, timeline, options, github)

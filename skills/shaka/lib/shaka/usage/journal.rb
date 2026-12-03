@@ -191,6 +191,8 @@ module Shaka
       @writers.fetch(login) { @writers[login] = write_permission?(login) }
     end
 
+    public :writer?
+
     # An account GitHub cannot resolve holds no verified access; any other failure stops the read,
     # because dropping a real writer's comments would undercount silently.
     def write_permission?(login)

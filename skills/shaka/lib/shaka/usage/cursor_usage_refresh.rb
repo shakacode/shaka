@@ -9,7 +9,7 @@ require_relative '../publication/throughput_stats'
 require_relative '../publication/rendering_preview'
 require_relative 'cursor_usage'
 require_relative 'cursor_usage_store'
-require_relative 'usage_records'
+require_relative 'review_cost_history'
 
 module Shaka
   # Renders the usage details block the stop hook swaps into a published description.
@@ -297,12 +297,12 @@ module Shaka
 
       def publish(publication, usage)
         github = GitHub.new(publication['repository'], publication['number'])
-        github.description { |pull| refreshed_region(pull['body'], usage_for(pull, usage)) }
+        github.description { |pull| refreshed_region(pull['body'], usage_for(pull, usage, github)) }
       end
 
-      def usage_for(pull, usage)
+      def usage_for(pull, usage, github)
         fresh = usage.merge('records' => cursor_records(usage))
-        updated, = UsageRecords.carry_from({ 'usage' => fresh.except('carried') }, pull)
+        updated, = ReviewCostHistory.carry({ 'usage' => fresh.except('carried') }, pull, github:)
         updated.fetch('usage')
       end
 

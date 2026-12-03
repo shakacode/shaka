@@ -10,6 +10,10 @@ from working is a major version.
 
 ## [Unreleased]
 
+### Fixed
+
+- PR cost estimates include earlier published review ledgers. The usage section shows the review subtotal and flags unpriced rounds.
+
 ## [1.0.0] - 2026-11-27
 
 Shaka 1.0 is the first stable release of the Shaka skill for AI coding agents.

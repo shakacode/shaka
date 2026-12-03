@@ -103,13 +103,19 @@ module CursorUsageRefreshFixture
     bin
   end
 
+  def review_comments = []
+
   def gh_script(pull, log)
     <<~RUBY
       #!/usr/bin/env ruby
       require 'json'
       raw = STDIN.read
       File.open(#{log.dump}, 'a') { |file| file.puts JSON.generate('argv' => ARGV, 'stdin' => raw) }
-      if ARGV.include?('markdown')
+      if ARGV.any? { |arg| arg.include?('/issues/42/comments?') }
+        puts #{JSON.generate(review_comments).dump}
+      elsif ARGV.include?('repos/owner/repo/collaborators/writer/permission')
+        puts '{"user":{"login":"writer"},"permission":"write"}'
+      elsif ARGV.include?('markdown')
         text = JSON.parse(raw).fetch('text')
         tables = text.lines.count { |line| line.match?(/\\A\\s*\\|[\\s|:-]*-{3}[\\s|:-]*\\|\\s*\\z/) }
         puts '<p>Short.</p>' + ('<table></table>' * tables)

@@ -14,7 +14,14 @@ metrics then lists all four, with `UNKNOWN` in each missing place and the reason
 when Shaka recorded one.
 Comments and reviews always show all four.
 
+A same-repository PR can have several local review ledgers. When the description is
+republished, Shaka checks their execution tables and reports a review subtotal.
+Native records keep their original precision. An earlier review found only in a ledger
+can contribute its rounded estimate. When Shaka cannot establish a separate price,
+the report flags the gap and the known subtotal remains partial.
+
 ## What the columns mean
+
 
 | Column | Meaning |
 | --- | --- |

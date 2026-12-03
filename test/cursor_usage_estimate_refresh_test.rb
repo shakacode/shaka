@@ -46,3 +46,22 @@ class CursorUsageEstimateRefreshTest < Minitest::Test
     assert_includes updated, '<summary>Shaka metrics</summary>'
   end
 end
+
+# A stop-hook rewrite reads the same earlier ledger as normal description publication.
+class CursorReviewCostHistoryTest < Minitest::Test
+  include CursorUsageRefreshFixture
+
+  def review_comments
+    path = File.join(__dir__, 'fixtures/review_cost_history/pr-1253.txt')
+    body = File.read(path).partition('</details>').first.gsub('shakacode/shaka', 'owner/repo')
+    [{ 'body' => "#{body}</details>", 'user' => { 'login' => 'writer' } }]
+  end
+
+  def test_review_only_prices_and_gaps_survive_the_hook
+    Dir.mktmpdir do |directory|
+      body = refreshed_body(directory)
+      assert_includes body, 'Review subtotal: $0.31+ estimated'
+      assert_includes body, '4 rounds. 2 have unknown'
+    end
+  end
+end

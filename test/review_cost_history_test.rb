@@ -1,0 +1,95 @@
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+require_relative '../skills/shaka/lib/shaka/usage/review_cost_history'
+
+class ReviewCostHistoryTest < Minitest::Test
+  REPO = 'shakacode/shaka'
+  Github = Struct.new(:repository, :issue_comments) do
+    def api(path)
+      login = path.split('/')[-2]
+      { 'permission' => login == 'writer' ? 'write' : 'read', 'user' => { 'login' => login } }
+    end
+  end
+
+  # Public execution tables and usage columns from these PRs. Only the native source
+  # and response identifiers and time intervals are replaced with fixture-local values.
+  def historical(number)
+    File.read(File.join(__dir__, "fixtures/review_cost_history/pr-#{number}.txt"))
+  end
+
+  def client(text)
+    comments = text.scan(%r{<!-- shaka:reply:.*?</details>}m).map { |body| comment(body, 'writer') }
+    Github.new(REPO, comments)
+  end
+
+  def comment(body, login) = { 'user' => { 'login' => login }, 'body' => body }
+  def managed(body) = [Shaka::Publishing::OPEN_MARK, body, Shaka::Publishing::CLOSE_MARK].join("\n")
+
+  def input(native)
+    block, identity = native.last
+    record = identity.merge('columns' => JSON.parse(block[Shaka::UsageDetails::HIDDEN, 1]))
+    { 'usage' => { 'records' => [record], 'note' => '' } }
+  end
+
+  def replays(number)
+    data = historical(number)
+    github = client(data)
+    yield github if block_given?
+    native = Shaka::UsageRecords.parsed_blocks(data)
+    repo = { 'repo' => { 'full_name' => REPO } }
+    pull = { 'head' => repo, 'base' => repo, 'body' => managed(native.map(&:first).join("\n\n")) }
+    Array.new(2) { publish(input(native), pull, github) }
+  end
+
+  def publish(content, pull, github)
+    merged, = Shaka::ReviewCostHistory.carry(content, pull, github:)
+    detail = Shaka::UsageDetails.new(merged.fetch('usage')).detail
+    pull['body'] = managed(detail.fetch('body'))
+    detail
+  end
+
+  def test_1276_includes_an_earlier_ledger_but_does_not_recount_eight_native_reviews
+    first, second = replays(1276)
+    assert_equal '$7.13', first.fetch('estimate')
+    assert_includes first.fetch('body'), '$5.48 estimated'
+    assert_includes first.fetch('body'), '30 rounds'
+    assert_equal first, second
+  end
+
+  def test_1253_keeps_both_unpriced_codex_reviews
+    first, second = replays(1253)
+    assert_equal '$4.32+', first.fetch('estimate')
+    assert_includes first.fetch('body'), '$0.31+ estimated'
+    assert_includes first.fetch('body'), '4 rounds. 2 have unknown'
+    assert_equal first, second
+  end
+
+  def test_an_unreadable_table_is_visible_without_inventing_a_round
+    detail = replays(1253) do |github|
+      github.issue_comments.first['body'].sub!('Execution metadata', 'Unavailable')
+    end.first
+    assert_includes detail.fetch('body'), 'Unreadable ledgers: 1'
+    assert_includes detail.fetch('body'), '0 rounds'
+    assert_equal '$4.32+', detail.fetch('estimate')
+  end
+
+  def test_a_fork_cannot_supply_carry_or_trigger_a_comment_read
+    data = historical(1253)
+    content = input(Shaka::UsageRecords.parsed_blocks(data))
+    pull = { 'base' => { 'repo' => { 'full_name' => REPO } }, 'head' => { 'repo' => { 'full_name' => 'fork/shaka' } } }
+    fresh, stats = Shaka::ReviewCostHistory.carry(content, pull, github: nil)
+    assert_equal content, fresh
+    assert_equal 'fork', stats.fetch('skipped')
+  end
+
+  def test_public_replies_and_continuations_cannot_add_rounds
+    original = replays(1276)
+    altered = replays(1276) do |github|
+      body = github.issue_comments.first.fetch('body').gsub('$0.24', '$9.99')
+      github.issue_comments << comment(body, 'outside')
+      github.issue_comments << comment(body.sub(' -->', '-1 -->'), 'writer')
+    end
+    assert_equal original, altered
+  end
+end

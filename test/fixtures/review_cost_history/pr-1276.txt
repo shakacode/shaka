@@ -1,0 +1,93 @@
+<!-- shaka:reply:local-review-loop-2d4ec3dfe535-b0b5804f26c1 -->
+
+<details>
+<summary>Findings, assessments, and execution metadata</summary>
+
+### Execution metadata
+
+| Round | Commit | Reviewer | Findings | Tokens | Cost |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [`2d4ec3d`](https://github.com/shakacode/shaka/commit/2d4ec3dfe5358a959f21b6a1ef2da44d722e8e5f) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 6 (3 fixed, 1 dismissed, 2 documented) | 14 input<br>326,143 cached input<br>35,749 cache writes<br>6,396 output<br>2,703 reasoning output | $0.24 estimated |
+| 2 | [`2d4ec3d`](https://github.com/shakacode/shaka/commit/2d4ec3dfe5358a959f21b6a1ef2da44d722e8e5f) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 2 (2 fixed) | 375,203 input<br>301,696 cached input<br>0 cache writes<br>2,635 output<br>198 reasoning output | $0.20 estimated |
+| 3 | [`a69ada6`](https://github.com/shakacode/shaka/commit/a69ada63ac225d15afc214faf8841e2969d6e623) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 3 (1 fixed, 2 dismissed) | 12 input<br>272,585 cached input<br>32,714 cache writes<br>4,227 output<br>1,318 reasoning output | $0.20 estimated |
+| 4 | [`a69ada6`](https://github.com/shakacode/shaka/commit/a69ada63ac225d15afc214faf8841e2969d6e623) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 1 (1 fixed) | 311,075 input<br>235,776 cached input<br>0 cache writes<br>2,642 output<br>251 reasoning output | $0.20 estimated |
+| 5 | [`bb0fad6`](https://github.com/shakacode/shaka/commit/bb0fad6e5c3c64fc830bf3e87b494b7d17a1df44) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 2 (1 dismissed, 1 documented) | 12 input<br>264,329 cached input<br>29,922 cache writes<br>3,189 output<br>1,027 reasoning output | $0.18 estimated |
+| 6 | [`bb0fad6`](https://github.com/shakacode/shaka/commit/bb0fad6e5c3c64fc830bf3e87b494b7d17a1df44) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 1 (1 fixed) | 339,351 input<br>285,824 cached input<br>0 cache writes<br>2,852 output<br>480 reasoning output | $0.16 estimated |
+| 7 | [`8a5adfa`](https://github.com/shakacode/shaka/commit/8a5adfadd71457035ff217c9a5c0672be4441401) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 1 (1 fixed) | 8 input<br>167,480 cached input<br>27,987 cache writes<br>2,833 output<br>640 reasoning output | $0.16 estimated |
+| 8 | [`8a5adfa`](https://github.com/shakacode/shaka/commit/8a5adfadd71457035ff217c9a5c0672be4441401) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 1 (1 fixed) | 228,720 input<br>158,464 cached input<br>0 cache writes<br>2,524 output<br>366 reasoning output | $0.18 estimated |
+| 9 | [`f978e8f`](https://github.com/shakacode/shaka/commit/f978e8fdc3397173535ea086682456447ffd1d5e) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 0 | 6 input<br>119,244 cached input<br>27,728 cache writes<br>2,522 output<br>932 reasoning output | $0.15 estimated |
+| 10 | [`f978e8f`](https://github.com/shakacode/shaka/commit/f978e8fdc3397173535ea086682456447ffd1d5e) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 1 (1 fixed) | 398,411 input<br>349,568 cached input<br>0 cache writes<br>2,902 output<br>259 reasoning output | $0.16 estimated |
+| 11 | [`45b5e8c`](https://github.com/shakacode/shaka/commit/45b5e8ccd242e2de5d2db2b22bfbe5be5d966676) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 4 (2 dismissed, 2 documented) | 8 input<br>171,249 cached input<br>28,884 cache writes<br>2,691 output<br>335 reasoning output | $0.16 estimated |
+| 12 | [`45b5e8c`](https://github.com/shakacode/shaka/commit/45b5e8ccd242e2de5d2db2b22bfbe5be5d966676) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 1 (1 fixed) | 618,190 input<br>550,784 cached input<br>0 cache writes<br>3,237 output<br>337 reasoning output | $0.22 estimated |
+| 13 | [`8631526`](https://github.com/shakacode/shaka/commit/863152624df820f391c48d0ce925f7499f98503b) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 2 (1 accepted, 1 documented) | 6 input<br>120,284 cached input<br>27,764 cache writes<br>2,069 output<br>683 reasoning output | $0.14 estimated |
+| 14 | [`8631526`](https://github.com/shakacode/shaka/commit/863152624df820f391c48d0ce925f7499f98503b) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 1 (1 accepted) | 861,244 input<br>782,720 cached input<br>0 cache writes<br>4,527 output<br>956 reasoning output | $0.28 estimated |
+| 15 | [`d91c3ae`](https://github.com/shakacode/shaka/commit/d91c3aef13db68472bb832ed87e3a271bb219964) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 2 (1 dismissed, 1 documented) | 10 input<br>218,249 cached input<br>28,201 cache writes<br>3,339 output<br>782 reasoning output | $0.17 estimated |
+| 16 | [`d91c3ae`](https://github.com/shakacode/shaka/commit/d91c3aef13db68472bb832ed87e3a271bb219964) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 1 (1 fixed) | 351,963 input<br>265,728 cached input<br>0 cache writes<br>2,754 output<br>370 reasoning output | $0.23 estimated |
+| 17 | [`9c655de`](https://github.com/shakacode/shaka/commit/9c655de7b4612b05b872e3868d4643dc34f741d8) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 1 (1 documented) | 8 input<br>145,343 cached input<br>50,839 cache writes<br>2,737 output<br>1,217 reasoning output | $0.25 estimated |
+| 18 | [`9c655de`](https://github.com/shakacode/shaka/commit/9c655de7b4612b05b872e3868d4643dc34f741d8) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 3 (3 fixed) | 225,851 input<br>175,488 cached input<br>0 cache writes<br>2,462 output<br>262 reasoning output | $0.14 estimated |
+| 19 | [`e9f7a3e`](https://github.com/shakacode/shaka/commit/e9f7a3edd75348f7d40d27ad3739f0f7d8c5365d) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 3 (1 fixed, 2 documented) | 12 input<br>269,022 cached input<br>32,413 cache writes<br>4,193 output<br>1,759 reasoning output | $0.20 estimated |
+| 20 | [`e9f7a3e`](https://github.com/shakacode/shaka/commit/e9f7a3edd75348f7d40d27ad3739f0f7d8c5365d) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 2 (2 fixed) | 347,421 input<br>301,056 cached input<br>0 cache writes<br>2,780 output<br>312 reasoning output | $0.15 estimated |
+| 21 | [`a39119e`](https://github.com/shakacode/shaka/commit/a39119ee0fffc3cbb076e2d9573404dce78c6567) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 3 (1 dismissed, 1 accepted, 1 documented) | 10 input<br>232,403 cached input<br>34,690 cache writes<br>4,557 output<br>1,790 reasoning output | $0.21 estimated |
+| 22 | [`a39119e`](https://github.com/shakacode/shaka/commit/a39119ee0fffc3cbb076e2d9573404dce78c6567) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 2 (2 open) | 254,811 input<br>216,448 cached input<br>0 cache writes<br>2,656 output<br>243 reasoning output | $0.12 estimated |
+
+</details>
+
+<!-- shaka:reply:local-review-loop-a646208c0464-a60e88d7adb1 -->
+
+<details>
+<summary>Findings, assessments, and execution metadata</summary>
+
+### Execution metadata
+
+| Round | Commit | Reviewer | Findings | Tokens | Cost |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [`a646208`](https://github.com/shakacode/shaka/commit/a646208c0464c2457168ba101b503617a3d9c6ab) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 5 (2 fixed, 3 dismissed) | 12 input<br>298,778 cached input<br>40,007 cache writes<br>5,777 output<br>2,011 reasoning output | $0.25 estimated |
+| 2 | [`a646208`](https://github.com/shakacode/shaka/commit/a646208c0464c2457168ba101b503617a3d9c6ab) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 3 (3 fixed) | 292,558 input<br>249,216 cached input<br>0 cache writes<br>2,774 output<br>369 reasoning output | $0.14 estimated |
+| 3 | [`13439b1`](https://github.com/shakacode/shaka/commit/13439b1a8c2954da96d9072fb61fcc4cec7ba224) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 3 (1 dismissed, 2 documented) | 6 input<br>118,743 cached input<br>28,736 cache writes<br>3,021 output<br>854 reasoning output | $0.16 estimated |
+| 4 | [`13439b1`](https://github.com/shakacode/shaka/commit/13439b1a8c2954da96d9072fb61fcc4cec7ba224) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 1 (1 fixed) | 322,536 input<br>282,112 cached input<br>0 cache writes<br>2,465 output<br>206 reasoning output | $0.13 estimated |
+| 5 | [`c059cc9`](https://github.com/shakacode/shaka/commit/c059cc9fd92c8c5fcbef381b9f79a96e26a6bea4) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 0 | 10 input<br>228,141 cached input<br>32,271 cache writes<br>3,394 output<br>914 reasoning output | $0.19 estimated |
+| 6 | [`c059cc9`](https://github.com/shakacode/shaka/commit/c059cc9fd92c8c5fcbef381b9f79a96e26a6bea4) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 1 (1 fixed) | 348,269 input<br>289,664 cached input<br>0 cache writes<br>2,753 output<br>352 reasoning output | $0.17 estimated |
+| 7 | [`cb8c8e2`](https://github.com/shakacode/shaka/commit/cb8c8e23a9731859b943ceecc67a7f58b0017601) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 1 (1 dismissed) | 6 input<br>126,104 cached input<br>33,170 cache writes<br>4,279 output<br>2,045 reasoning output | $0.19 estimated |
+| 8 | [`cb8c8e2`](https://github.com/shakacode/shaka/commit/cb8c8e23a9731859b943ceecc67a7f58b0017601) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 0 | 341,547 input<br>289,152 cached input<br>0 cache writes<br>2,174 output<br>321 reasoning output | $0.16 estimated |
+
+</details>
+
+<!-- shaka:usage {"host":"claude-code","sources":["source-0"],"responses":["response-0"],"contribution":"implementation","commits":["e6324811fbf6e0907288bd7af5038c1ef4628e8b"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"claude-opus-5-5 implementation","provider":"anthropic","model":"UNKNOWN","routed":"claude-opus-5-5","effort":"medium","credits":"UNKNOWN","usd":"$0.627231","input":"12","cached_input":"2517936","output":"3447","reasoning_output":"1006","cache_writes":"6832"}] -->
+<!-- shaka:usage:end -->
+
+<!-- shaka:usage {"host":"claude-code","sources":["source-1"],"responses":["response-1"],"contribution":"review","commits":["a646208c0464c2457168ba101b503617a3d9c6ab"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"claude-sonnet-5-5 review","provider":"anthropic","model":"UNKNOWN","routed":"claude-sonnet-5-5","effort":"UNKNOWN","credits":"UNKNOWN","usd":"$0.247700","input":"12","cached_input":"298778","output":"5777","reasoning_output":"2011","cache_writes":"40007"}] -->
+<!-- shaka:usage:end -->
+
+<!-- shaka:usage {"host":"codex","sources":["source-2"],"responses":["response-2"],"contribution":"review","commits":["a646208c0464c2457168ba101b503617a3d9c6ab"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"gpt-6.2-sol review","provider":"openai","model":"gpt-6.2-sol","routed":"UNKNOWN","effort":"UNKNOWN","credits":"3.483640","usd":"$0.139346","input":"292558","cached_input":"249216","output":"2774","reasoning_output":"369","cache_writes":"0"}] -->
+<!-- shaka:usage:end -->
+
+<!-- shaka:usage {"host":"claude-code","sources":["source-3"],"responses":["response-3"],"contribution":"review","commits":["13439b1a8c2954da96d9072fb61fcc4cec7ba224"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"claude-sonnet-5-5 review","provider":"anthropic","model":"UNKNOWN","routed":"claude-sonnet-5-5","effort":"UNKNOWN","credits":"UNKNOWN","usd":"$0.157040","input":"6","cached_input":"118743","output":"3021","reasoning_output":"854","cache_writes":"28736"}] -->
+<!-- shaka:usage:end -->
+
+<!-- shaka:usage {"host":"codex","sources":["source-4"],"responses":["response-4"],"contribution":"review","commits":["13439b1a8c2954da96d9072fb61fcc4cec7ba224"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"gpt-6.2-sol review","provider":"openai","model":"gpt-6.2-sol","routed":"UNKNOWN","effort":"UNKNOWN","credits":"3.342730","usd":"$0.133709","input":"322536","cached_input":"282112","output":"2465","reasoning_output":"206","cache_writes":"0"}] -->
+<!-- shaka:usage:end -->
+
+<!-- shaka:usage {"host":"claude-code","sources":["source-5"],"responses":["response-5"],"contribution":"review","commits":["c059cc9fd92c8c5fcbef381b9f79a96e26a6bea4"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"claude-sonnet-5-5 review","provider":"anthropic","model":"UNKNOWN","routed":"claude-sonnet-5-5","effort":"UNKNOWN","credits":"UNKNOWN","usd":"$0.185858","input":"10","cached_input":"228141","output":"3394","reasoning_output":"914","cache_writes":"32271"}] -->
+<!-- shaka:usage:end -->
+
+<!-- shaka:usage {"host":"codex","sources":["source-6"],"responses":["response-6"],"contribution":"review","commits":["c059cc9fd92c8c5fcbef381b9f79a96e26a6bea4"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"gpt-6.2-sol review","provider":"openai","model":"gpt-6.2-sol","routed":"UNKNOWN","effort":"UNKNOWN","credits":"4.342660","usd":"$0.173706","input":"348269","cached_input":"289664","output":"2753","reasoning_output":"352","cache_writes":"0"}] -->
+<!-- shaka:usage:end -->
+
+<!-- shaka:usage {"host":"claude-code","sources":["source-7"],"responses":["response-7"],"contribution":"review","commits":["cb8c8e23a9731859b943ceecc67a7f58b0017601"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"claude-sonnet-5-5 review","provider":"anthropic","model":"UNKNOWN","routed":"claude-sonnet-5-5","effort":"UNKNOWN","credits":"UNKNOWN","usd":"$0.188092","input":"6","cached_input":"126104","output":"4279","reasoning_output":"2045","cache_writes":"33170"}] -->
+<!-- shaka:usage:end -->
+
+<!-- shaka:usage {"host":"codex","sources":["source-8"],"responses":["response-8"],"contribution":"review","commits":["cb8c8e23a9731859b943ceecc67a7f58b0017601"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"gpt-6.2-sol review","provider":"openai","model":"gpt-6.2-sol","routed":"UNKNOWN","effort":"UNKNOWN","credits":"3.886130","usd":"$0.155445","input":"341547","cached_input":"289152","output":"2174","reasoning_output":"321","cache_writes":"0"}] -->
+<!-- shaka:usage:end -->
+
+<!-- shaka:usage {"host":"claude-code","sources":["source-9"],"responses":["response-9"],"contribution":"implementation","commits":["cb8c8e23a9731859b943ceecc67a7f58b0017601"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"claude-opus-5-5 implementation","provider":"anthropic","model":"UNKNOWN","routed":"claude-opus-5-5","effort":"medium","credits":"UNKNOWN","usd":"$1.026799","input":"16","cached_input":"4265195","output":"6102","reasoning_output":"949","cache_writes":"6457"}] -->
+<!-- shaka:usage:end -->
