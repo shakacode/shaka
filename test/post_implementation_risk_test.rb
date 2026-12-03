@@ -68,10 +68,11 @@ class PostImplementationRiskTest < Minitest::Test
     assert_equal %w[medium medium], assessment.values_at('rating', 'level')
     section = REVIEW.checkpoint_section(assessment, ['Changes a shared model.'])
     visible, guidance = section.split("\n\n<details>\n", 2)
-    assert_equal "**Risk:** Medium.\n- Changes a shared model.", visible
+    assert_includes visible, "**Risk:** Medium.\n- Changes a shared model."
+    assert_includes visible, '_With `merge.auto_merge_max_risk: low`, an agent merges a low rating; a person merges'
+    refute_includes visible, 'meant for a person to merge after a skim'
     assert_includes guidance.to_s, '<summary>What this risk rating means</summary>'
     assert_includes guidance.to_s, 'meant for a person to merge after a skim'
-    assert_includes section, '_With `merge.auto_merge_max_risk: low`, an agent merges a low rating; a person merges'
   end
 
   def test_unreadable_changed_files_count_as_unread

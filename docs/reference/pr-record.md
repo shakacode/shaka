@@ -62,8 +62,8 @@ the rating and the information specific to this PR:
 - Your repository's own risk record, folded, when your
   [PR evidence guide](../settings.md#project_guidance) asks for one.
 
-Expand **What this risk rating means** for review guidance. The checkpoint's
-version also shows the auto-merge risk limit.
+Expand **What this risk rating means** for review guidance. The checkpoint
+shows the configured auto-merge risk limit beside the rating.
 
 Until the checkpoint rates the current commit, the level reads **not rated yet**.
 When Shaka reads no repository settings, because the repository has none or the agent

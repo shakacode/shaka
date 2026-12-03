@@ -51,11 +51,11 @@ module Shaka
     def checkpoint_section(rated, reasons)
       lines = ["**Risk:** #{PostImplementationRisk.heading(rated)}", *reasons.map { |reason| "- #{reason}" }]
       lines << "- #{PostImplementationRisk::UNREAD_FILES}" unless rated['paths_read']
-      "#{lines.join("\n")}\n\n#{guidance(rated, PostImplementationRisk.footnote(rated))}"
+      [lines.join("\n"), PostImplementationRisk.footnote(rated), guidance(rated)].join("\n\n")
     end
 
-    def guidance(rated, *extra)
-      [GUIDANCE_OPEN, PostImplementationRisk.action(rated), *extra, '</details>'].join("\n\n")
+    def guidance(rated)
+      [GUIDANCE_OPEN, PostImplementationRisk.action(rated), '</details>'].join("\n\n")
     end
 
     def level_lines(rated)
