@@ -27,9 +27,10 @@ class PostImplementationRiskTest < Minitest::Test
   end
 
   def test_settings_safeguard_is_visible_alongside_a_custom_shaka_area
-    rated = RISK.assess('low', { 'shaka' => ['lib/release.rb'] }, %w[lib/release.rb .agents/shaka/config.yml])
+    path = '.agents/shaka/config.yml'
+    rated = RISK.assess('low', { 'shaka' => [path] }, [path])
     explanation = REVIEW.checkpoint_rating(rated, ['Edits release and settings code.'])
-    assert_includes explanation, '`lib/release.rb` matches the `shaka` high-risk rule.'
+    assert_includes explanation, '`.agents/shaka/config.yml` matches the `shaka` high-risk rule.'
     assert_includes explanation, '`.agents/shaka/config.yml` changes Shaka settings.'
   end
 
@@ -113,6 +114,16 @@ class PostImplementationRiskTest < Minitest::Test
       error = assert_raises(Shaka::Error) { Shaka::RepositoryConfig::HighRiskAreasSchema.new(areas).validate }
       assert_includes error.message, message
     end
+  end
+end
+
+class PostImplementationRiskPreviewTest < Minitest::Test
+  def test_an_older_assessment_can_explain_a_settings_hit_without_claiming_where_the_rule_came_from
+    hit = { 'area' => 'shaka', 'path' => '.agents/shaka/config.yml' }
+    rated = { 'level' => 'high', 'rating' => 'low', 'areas_hit' => [hit], 'paths_read' => true }
+    explanation = Shaka::RiskReview.checkpoint_rating(rated, ['Edits settings.'])
+    assert_includes explanation, 'Shaka always rates settings changes high.'
+    refute_includes explanation, 'matches the `shaka` high-risk rule.'
   end
 end
 

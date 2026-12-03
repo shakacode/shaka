@@ -72,7 +72,7 @@ module Shaka
       found = area_hits(areas, paths)
       return found if !settings_path || found.any? { |hit| hit['area'] == 'shaka' }
 
-      found + [{ 'area' => 'shaka', 'path' => settings_path }]
+      found + [{ 'area' => 'shaka', 'path' => settings_path, 'built_in' => true }]
     end
 
     def area_hits(areas, paths)

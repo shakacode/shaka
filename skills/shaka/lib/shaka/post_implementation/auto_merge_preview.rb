@@ -39,7 +39,7 @@ module Shaka
 
       level = assessment.fetch('level')
       limit = MergeRiskGate.max_risk(seam)
-      return if PostImplementationRisk.within?(level, limit)
+      return unless MergeRiskGate.reason(assessment, limit)
 
       "the #{level} rating exceeds the configured #{limit} risk limit"
     end

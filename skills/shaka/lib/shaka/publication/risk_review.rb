@@ -168,19 +168,31 @@ module Shaka
 
     def rule_reasons(rated)
       rules = rated.fetch('areas_hit') + rated.fetch('medium_areas_hit', [])
-      settings_path = rated['settings_path']
-      reasons = rules.filter_map do |hit|
-        path = hit.fetch('path')
-        next if hit['area'] == 'shaka' && path == settings_path
-
-        "`#{PostImplementationRisk.inert(path)}` matches the `#{hit.fetch('area')}` #{rated.fetch('level')}-risk rule."
-      end
+      legacy = !rated.key?('settings_path')
+      settings_path = legacy ? legacy_settings_path(rules) : rated['settings_path']
+      reasons = rules.filter_map { |hit| rule_reason(hit, rated.fetch('level'), legacy ? settings_path : nil) }
       return reasons unless settings_path
 
       reasons << "`#{PostImplementationRisk.inert(settings_path)}` changes Shaka settings. " \
                  'Shaka always rates settings changes high.'
     end
 
-    private_class_method :rule_reasons
+    # Some installed versions used the same shape for a configured hit and the built-in safeguard.
+    def legacy_settings_path(rules)
+      hit = rules.find do |rule|
+        rule['area'] == 'shaka' && Configuration::FeatureGuard.configuration?(rule.fetch('path'))
+      end
+      hit&.fetch('path')
+    end
+
+    def rule_reason(hit, level, legacy_settings_path)
+      path = hit.fetch('path')
+      area = hit.fetch('area')
+      return if hit['built_in'] || (area == 'shaka' && path == legacy_settings_path)
+
+      "`#{PostImplementationRisk.inert(path)}` matches the `#{area}` #{level}-risk rule."
+    end
+
+    private_class_method :rule_reasons, :legacy_settings_path, :rule_reason
   end
 end
