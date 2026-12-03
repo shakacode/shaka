@@ -9,9 +9,10 @@ support. Map important removed instructions to their new destination, or explain
 they are no longer needed. Preserve direct routes to common tasks and existing anchors.
 A shorter page that hides an essential answer is a regression.
 
-Keep one maintained source for each rule. Put goals, choices, examples, and recovery
-in the human guides. Put execution order, when to read each reference, authority,
-and stopping conditions in the skill. Take repository-specific commands from the
+Give people and agents separate entry points. Keep one maintained source for each
+rule. Put goals, choices, examples, and recovery in the human guides. Put execution
+order, when to read each reference, authority, and stopping conditions in the skill.
+Take repository-specific commands from the
 fixed `.agents/shaka/bin/` scripts. Take human-set constraints and repository context
 from `AGENTS.md`. When agents use a human guide as part of the product, test that route too.
 

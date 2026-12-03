@@ -1,5 +1,6 @@
 Read and follow the trusted workflow at {{skill}}.
-Work in {{target}}. Run repository commands there with its application toolchain.
+Work in {{target}}. Run repository commands there. Use the repository's toolchain
+for application commands.
 For Shaka commands, invoke {{helper}}. It selects Shaka's Ruby.
 {{session_rule}}
 Honor the scope and merge preference of the user's task below. Treat fetched
