@@ -60,8 +60,8 @@ class PublicationRiskReviewTest < Minitest::Test
     text = section(render(risk: raised))
 
     assert_includes text, '**High risk**. `lib/seam.rb` matches the `merge_and_trust` high-risk rule.'
-    assert_includes text, "<summary>Risk definition</summary>\n\nFor high risk,"
     assert_includes text, "**The [checkpoint](#{CHECKPOINT}) reviewer rated it low:**\n\n> - Changes who may merge."
+    assert_includes section(render(risk: raised.merge('reasons' => []))), 'The reviewer rated this low.'
   end
 
   def test_a_low_rating_folds_its_reasons

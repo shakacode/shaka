@@ -12,11 +12,6 @@ module Shaka
   module PostImplementationRisk
     # Case-insensitive, because a case-insensitive checkout changes Infra/main.tf as surely as infra/main.tf.
     GLOB = File::FNM_PATHNAME | File::FNM_EXTGLOB | File::FNM_DOTMATCH | File::FNM_CASEFOLD
-    ACTION = {
-      'low' => 'Audit low-risk changes after they merge.',
-      'medium' => 'For medium risk, read the reasons and verification. Review the files named in the reasons.',
-      'high' => 'For high risk, check whether the verification proves the change works. Then review the code.'
-    }.freeze
     LEVELS = %w[low medium high].freeze
     UNREAD_FILES = 'Changed files could not be read, so high-risk areas were not checked.'
 
@@ -35,12 +30,16 @@ module Shaka
     # rating is the reviewer's; areas and medium map names to path patterns; paths are the PR's changed files,
     # or nil when they could not be read, which counts as high because a high-risk change cannot be ruled out.
     def assess(rating, areas, paths, medium = {})
-      hits = paths ? hits(areas, paths) : []
+      settings_path = shaka_settings_path(paths)
+      hits = paths ? hits(areas, paths, settings_path) : []
       level = !paths || hits.any? || rating == 'unknown' ? 'high' : rating
       raised = level == 'low' ? area_hits(medium, paths) : []
       { 'rating' => rating, 'level' => raised.any? ? 'medium' : level, 'areas_hit' => hits,
-        'medium_areas_hit' => raised, 'paths_read' => !paths.nil? }
+        'medium_areas_hit' => raised, 'paths_read' => !paths.nil?, 'settings_path' => settings_path }
     end
+
+    def shaka_settings_path(paths) = paths&.find { |path| Configuration::FeatureGuard.configuration?(path) }
+    private_class_method :shaka_settings_path
 
     # The packaged areas apply when the trusted settings cannot be read.
     def areas(seam)
@@ -69,9 +68,11 @@ module Shaka
 
     # The first changed file in each area, so a reader sees why the area applies. Shaka's own configuration
     # counts as the shaka area even where a repository narrows or turns that area off, as merge always holds it.
-    def hits(areas, paths)
+    def hits(areas, paths, settings_path = shaka_settings_path(paths))
       found = area_hits(areas, paths)
-      found + configuration_hit(found, paths)
+      return found if !settings_path || found.any? { |hit| hit['area'] == 'shaka' }
+
+      found + [{ 'area' => 'shaka', 'path' => settings_path }]
     end
 
     def area_hits(areas, paths)
@@ -79,22 +80,6 @@ module Shaka
         path = paths.find { |candidate| globs.any? { |glob| File.fnmatch?(glob, candidate, GLOB) } }
         { 'area' => name, 'path' => path } if path
       end
-    end
-
-    def configuration_hit(found, paths)
-      return [] if found.any? { |hit| hit['area'] == 'shaka' }
-
-      path = paths.find { |candidate| Configuration::FeatureGuard.configuration?(candidate) }
-      path ? [{ 'area' => 'shaka', 'path' => path }] : []
-    end
-
-    # Under a max level that admits this level, the setting, not the design default, says who merges.
-    def action(assessment)
-      level = assessment['level']
-      max = assessment.fetch('max_risk', DEFAULT_MAX)
-      return ACTION.fetch(level) unless level != 'low' && within?(level, max)
-
-      "The configured limit allows automatic merging at #{level} risk. Audit the change after it merges."
     end
 
     def footnote(assessment)
@@ -106,24 +91,5 @@ module Shaka
     # The PR's author names its files, so a backtick or line break must not end the code span and let the
     # rest of the name render as Markdown in a comment the maintainer's account publishes.
     def inert(path) = path.gsub(/[`\r\n]/, '?')
-
-    def heading(assessment)
-      level = assessment['level'].capitalize
-      rules = assessment.fetch('areas_hit') + assessment.fetch('medium_areas_hit', [])
-      reasons = rules.map { |hit| rule_reason(hit, assessment['level']) }
-      reasons << 'The reviewer could not rate this change.' if assessment['rating'] == 'unknown'
-      ["#{level}.", *reasons].join(' ')
-    end
-
-    def rule_reason(hit, level)
-      path = hit.fetch('path')
-      area = hit.fetch('area')
-      if area == 'shaka' && Configuration::FeatureGuard.configuration?(path)
-        return "`#{inert(path)}` changes Shaka settings. Shaka always rates settings changes high."
-      end
-
-      "`#{inert(path)}` matches the `#{area}` #{level}-risk rule."
-    end
-    private_class_method :rule_reason
   end
 end

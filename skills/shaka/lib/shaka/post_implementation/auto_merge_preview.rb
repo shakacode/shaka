@@ -35,8 +35,13 @@ module Shaka
     # The rating decides against merge.auto_merge_max_risk, as MergeRiskGate does.
     def gate_hold(seam, assessment)
       return 'the checkpoint has no risk rating' unless assessment
+      return 'Shaka could not check the changed files' unless assessment['paths_read']
 
-      MergeRiskGate.reason(assessment, MergeRiskGate.max_risk(seam))
+      level = assessment.fetch('level')
+      limit = MergeRiskGate.max_risk(seam)
+      return if PostImplementationRisk.within?(level, limit)
+
+      "the #{level} rating exceeds the configured #{limit} risk limit"
     end
 
     def verdict_hold(verdict)

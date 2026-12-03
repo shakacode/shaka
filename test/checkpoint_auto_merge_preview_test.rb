@@ -102,11 +102,11 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
     assert_includes body_for([MIGRATION], settings: { 'high_risk_areas' => { 'database' => [] } }), '**Risk:** Low.'
   end
 
-  def test_names_the_file_that_would_hand_the_pr_back
+  def test_preview_reports_the_limit_without_repeating_the_file
     assert_includes body_for(['lib/fix.rb', MIGRATION]),
-                    "would hand this PR back: `#{MIGRATION}` is in high-risk area `database`."
+                    'would hand this PR back: the high rating exceeds the configured low risk limit.'
     assert_includes body_for(%w[lib/fix.rb], report: { rating: 'medium' }),
-                    'would hand this PR back: the checkpoint rates this head medium risk.'
+                    'would hand this PR back: the medium rating exceeds the configured low risk limit.'
   end
 
   def test_names_a_hold_label_whatever_the_files
@@ -126,15 +126,15 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
     assert_includes body_for(files), 'would hand this PR back: it is past `merge.limits` (changed_files 30 > 29).'
   end
 
-  def test_names_both_limits_and_the_held_file
+  def test_names_both_size_and_risk_limits
     files = [*(1..29).map { |n| "lib/f#{n}.rb" }, MIGRATION]
 
-    assert_includes body_for(files), "(changed_files 30 > 29); `#{MIGRATION}` is in high-risk area `database`"
+    assert_includes body_for(files), '(changed_files 30 > 29); the high rating exceeds the configured low risk limit'
   end
 
   def test_an_unreadable_file_list_is_named_plainly
     assert_includes body_for(%w[lib/fix.rb], changed_files: 2),
-                    "would hand this PR back: Shaka could not read this PR's changed files."
+                    'would hand this PR back: Shaka could not check the changed files.'
   end
 
   def test_no_preview_under_auto

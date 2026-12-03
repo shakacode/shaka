@@ -26,6 +26,13 @@ class PostImplementationRiskTest < Minitest::Test
     assert_includes section, '`db/migrate/x? [click](https://example.invalid) ??@someone.rb` matches'
   end
 
+  def test_settings_safeguard_is_visible_alongside_a_custom_shaka_area
+    rated = RISK.assess('low', { 'shaka' => ['lib/release.rb'] }, %w[lib/release.rb .agents/shaka/config.yml])
+    explanation = REVIEW.checkpoint_rating(rated, ['Edits release and settings code.'])
+    assert_includes explanation, '`lib/release.rb` matches the `shaka` high-risk rule.'
+    assert_includes explanation, '`.agents/shaka/config.yml` changes Shaka settings.'
+  end
+
   def test_default_areas_cover_persistence_infrastructure_and_ci
     { 'config/storage.yml' => 'persistence', 'deploy/main.tf' => 'infrastructure',
       'services/api/Dockerfile' => 'infrastructure', '.github/workflows/ci.yml' => 'ci_and_trust',

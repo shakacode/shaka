@@ -49,11 +49,7 @@ module Shaka
     end
 
     def checkpoint_rating(rated, reasons)
-      heading = PostImplementationRisk.heading(rated)
-      reviewer_rating = rated.fetch('rating')
-      if reviewer_rating != rated.fetch('level') && reviewer_rating != 'unknown'
-        heading += " The reviewer rated this #{reviewer_rating}."
-      end
+      heading = "#{rated.fetch('level').capitalize}.#{RiskExplanation.reason(rated)}#{reviewer_rating_note(rated)}"
       lines = ["**Risk:** #{heading}", *reasons.map { |reason| "- #{reason}" }]
       lines << "- #{PostImplementationRisk::UNREAD_FILES}" unless rated['paths_read']
       # Older readers use the configured limit line to mark the end of the reasons.
@@ -67,7 +63,7 @@ module Shaka
         .join("\n\n")
     end
 
-    def guidance(rated) = [GUIDANCE_OPEN, PostImplementationRisk.action(rated), '</details>'].join("\n\n")
+    def guidance(rated) = [GUIDANCE_OPEN, RiskExplanation.definition(rated), '</details>'].join("\n\n")
 
     def level_lines(rated)
       ["#{MARK.fetch(rated['level'])} #{level_line(rated)}", *(rated['default_areas'] ? [DEFAULT_AREAS] : [])]
@@ -86,8 +82,14 @@ module Shaka
 
     def level_line(rated)
       level = rated.fetch('level').capitalize
-      explanation = PostImplementationRisk.heading(rated).delete_prefix("#{level}.")
-      "**#{level} risk**#{".#{explanation}" unless explanation.empty?}"
+      note = RiskExplanation.reason(rated)
+      note += reviewer_rating_note(rated).to_s if Array(rated['reasons']).empty?
+      "**#{level} risk**#{".#{note}" unless note.empty?}"
+    end
+
+    def reviewer_rating_note(rated)
+      rating = rated.fetch('rating')
+      " The reviewer rated this #{rating}." unless [rated.fetch('level'), 'unknown'].include?(rating)
     end
 
     def notes(rated)
@@ -135,7 +137,50 @@ module Shaka
       ["<details>\n<summary>#{summary}</summary>\n\n#{body}\n\n</details>"]
     end
 
-    private_class_method :assessment, :unrated, :level_lines, :level_line, :notes, :guidance, :reasons, :reasons_label,
+    private_class_method :assessment, :unrated, :level_lines, :level_line, :reviewer_rating_note,
+                         :notes, :guidance, :reasons, :reasons_label,
                          :checkpoint, :record
+  end
+
+  # Shared risk copy for the description preview and the checkpoint.
+  module RiskExplanation
+    DEFINITIONS = {
+      'low' => 'Audit low-risk changes after they merge.',
+      'medium' => 'For medium risk, read the reasons and verification. Review the files named in the reasons.',
+      'high' => 'For high risk, check whether the verification proves the change works. Then review the code.'
+    }.freeze
+
+    module_function
+
+    def definition(rated)
+      level = rated.fetch('level')
+      limit = rated.fetch('max_risk', PostImplementationRisk::DEFAULT_MAX)
+      return DEFINITIONS.fetch(level) unless level != 'low' && PostImplementationRisk.within?(level, limit)
+
+      "The configured limit allows automatic merging at #{level} risk. Audit the change after it merges."
+    end
+
+    def reason(rated)
+      reasons = rule_reasons(rated)
+      reasons << 'The reviewer could not rate this change.' if rated['rating'] == 'unknown'
+      reasons.map { |reason| " #{reason}" }.join
+    end
+
+    def rule_reasons(rated)
+      rules = rated.fetch('areas_hit') + rated.fetch('medium_areas_hit', [])
+      settings_path = rated['settings_path']
+      reasons = rules.filter_map do |hit|
+        path = hit.fetch('path')
+        next if hit['area'] == 'shaka' && path == settings_path
+
+        "`#{PostImplementationRisk.inert(path)}` matches the `#{hit.fetch('area')}` #{rated.fetch('level')}-risk rule."
+      end
+      return reasons unless settings_path
+
+      reasons << "`#{PostImplementationRisk.inert(settings_path)}` changes Shaka settings. " \
+                 'Shaka always rates settings changes high.'
+    end
+
+    private_class_method :rule_reasons
   end
 end
