@@ -21,7 +21,12 @@ workflow for this task: read `shaka workflow` only for the parts named below.
    Shaka's merge warning from an earlier finish may be finished again with `--reread`; if its new
    checkpoint is ready, stop before publishing it and ask the author to mark the PR ready. `finish`
    refuses a PR that changes Shaka's settings, which `description` cannot publish.
-3. Do the plan's `steps` in order. Its `skipped` entries are not owed.
+3. Do the plan's `steps` in order. Its `skipped` entries are not owed. Before each publication, a
+   review comment, captures, the description, or the checkpoint, rerun `finish` with `--reread`,
+   which reports a draft instead of refusing it. When it refuses the PR, or its `head`, `base`,
+   `hosted_checks`, or the merge base of `head` and `base_head` (fetch `base_head` first) differ
+   from the read your evidence came from, start the finish again from step 1. Evidence already
+   published for the old revision stays, labeled with that revision.
 4. The checkpoint, the opening checks of the description and of a due walkthrough, and review when
    due send PR content to providers. Resolve [review consent](review-consent.md) for each of those
    providers first, and before each sends a new diff, read it for credentials and handle any as the
@@ -45,9 +50,7 @@ details item of the description, for the author to apply. A finish changes no co
 - **review:** select and run reviewers on the head as [local review](local-review.md) describes,
   with one ledger, and record each finding with its suggested fix for the author. Publish the
   ledger with `review publish` and set description `review` to that comment's URL. Do not pass
-  `--review-result` to `description`: without a local validation result it refuses. Keep the
-  review while its head and merge base still match; when either changes, review the new diff in a
-  new ledger, carry its open findings into that report, and link the new comment instead.
+  `--review-result` to `description`: without a local validation result it refuses.
 - **screenshots:** take only the capture and publication steps of [UI
   verification](ui-verification.md); the finish's own gates still apply. For a PR from a fork, run
   none of its code locally: capture its hosted preview deployment, or say in the description that
@@ -55,9 +58,8 @@ details item of the description, for the author to apply. A finish changes no co
 
 ## Publish the description and checkpoint
 
-Publish only for the PR's live head. Rerun `finish` with `--reread`, which reports a draft instead
-of refusing it. While `hosted_checks.pending` lists checks, wait a few minutes and reread, for up to
-30 minutes; then name each check still pending in `verification.not_verified`.
+While `hosted_checks.pending` lists checks, wait a few minutes and reread, for up to 30 minutes;
+then name each check still pending in `verification.not_verified`.
 
 Build the content with the keys the Explain phase of `shaka workflow` lists. Publish `description`
 with `--root DIR --ref TRUSTED_SHA` and no result flags, so it adds no local validation evidence.
@@ -72,8 +74,8 @@ HEAD --contribution integration --since-time START`, where `START` is when this 
 Say in `usage.note` that the author's share came from another coding tool and is unavailable.
 
 Then run the [checkpoint](post-implementation-validation.md) with that description content and
-`--base` set to the merge base of `head` and `base_head`, fetching `base_head` first. When settings
-set `project_guidance.merge_readiness`, read it with `guidance merge_readiness --root DIR --ref
+`--base` set to the merge base of `head` and `base_head`. When settings set
+`project_guidance.merge_readiness`, read it with `guidance merge_readiness --root DIR --ref
 TRUSTED_SHA` and list each requirement and its status in `checkpoint.evidence`, naming those the
 finish did not check as unverified; an unmet requirement blocks a Merge recommendation. For a
 `completed` result, add a `disposition`, and for a ready one, `--squash-message`; publish other
@@ -86,13 +88,11 @@ or a request was recorded on it with `reply --key walkthrough-request`. Record a
 prompt, or one that `comments` admits, that way before treating it as due. Publish a due walkthrough
 for the head with `walkthrough` before a ready checkpoint, which refuses without it.
 
-Just before publishing either outcome, reread. Before a ready one, also run `finish` without
-`--reread`; when it refuses a draft, stop and report it, because publication would mark it ready.
-When the plan reports `merge_warning`, stop before a ready publication and ask a maintainer to
-resolve and remove that warning. Republish the description with `post_implementation` set to the
-checkpoint's URL, then reread. When a reread shows a new `head`, a new `base`, or a different merge
-base of `head` and `base_head`, or `post-implementation publish` refused a moved head, fetch the new
-head and start again from the first optional step that ran, or from this section when none did.
+Before a ready checkpoint, also run `finish` without `--reread`; when it refuses a draft, stop and
+report it, because publication would mark it ready. When the plan reports `merge_warning`, stop
+before a ready publication and ask a maintainer to resolve and remove that warning. Republish the
+description with `post_implementation` set to the checkpoint's URL. When `post-implementation
+publish` refuses a moved head, start the finish again from step 1.
 
 ## Hand back
 
