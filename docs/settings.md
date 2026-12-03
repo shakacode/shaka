@@ -273,9 +273,10 @@ To let the agent merge one of them anyway, approve it as you would a PR past
 [`merge.limits`](#mergelimits). The agent labels each PR it merges under `auto` `auto-merged`, so you
 can review them later ([exceptions](reference/pr-record.md#merge-approval)).
 
-When a checkpoint recommends merging under `ask`, expand **What automatic merging would do**
-to see why automatic merging may hold the PR. When a rule determines the rating,
-the **Risk** line names the rule and a matching file.
+Shaka reads the repository's merge preference from the default branch. When that setting is `ask`
+and the checkpoint recommends merging, expand **What automatic merging would do** to see whether
+automatic merging would hold the PR. When a rule determines the rating, the **Risk** line names
+the rule and a matching file.
 
 ## `merge.hold_labels`
 
