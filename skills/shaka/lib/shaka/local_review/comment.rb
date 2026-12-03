@@ -162,6 +162,10 @@ module Shaka
 
       def usage_record = @spec['usage_record']
 
+      def commands = @spec['commands']
+
+      def review_policy = @spec['review_policy']
+
       # A supplied single-line value, or nil when the round leaves it out.
       def value(name) = (field(name) unless @spec[name].nil? || @spec[name].to_s.strip.empty?)
 

@@ -116,17 +116,19 @@ names the pending review.
 
 ## Resume unfinished work
 
-Return to the original chat: in the PR description, open **🤙 Shaka details**.
+To return to the original chat, open **🤙 Shaka details** in the PR description.
 When a **Chat link** block appears first, copy it and paste it into your browser's
-address bar on the machine that holds the chat; the label names it when known, such
-as **Chat link on `laptop`**. When a **Chat name** block appears instead — such as
-in Antigravity, Cursor, or when a chat link is withheld — its label names the
-coding tool and machine when known (such as **Chat name in `Antigravity` on
-`laptop`**). Copy that block into the app's chat search (such as `Cmd+K`); for
-Antigravity, Shaka omits standalone punctuation like `·` from the copy block so
-search matches while WIP Details keeps the exact title. When neither
+address bar on the machine that holds the chat. When Shaka knows the machine, the
+label names it, as in **Chat link on `laptop`**. If the PR shows a **Chat name**
+block, its label names the coding tool and machine when known, as in
+**Chat name in `Antigravity` on `laptop`**. Paste it into the app's chat search, such as `Cmd+K`. For
+Antigravity, Shaka omits standalone punctuation like `·` so search matches.
+WIP Details keeps the exact title. When neither
 block appears, read **WIP Details → Chat link** or **Chat name** inside the fold,
 or below Shaka metrics on PRs published before this layout.
+
+If either chat uses Shaka’s usage stop hook, check the
+[Cursor handoff guidance](coding-agents.md#cursor-usage-hook-handoffs) before switching.
 
 If you need a new chat, make sure the previous agent has stopped,
 then give Shaka the PR:

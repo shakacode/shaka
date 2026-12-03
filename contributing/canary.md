@@ -1,42 +1,43 @@
-# Operate Shaka’s Canary workflow
+# Run Shaka's canary
 
-The Canary workflow tests Shaka by asking it to open a sandbox pull request.
+Canary tests Shaka by opening and checking a pull request in a sandbox repository.
 
 Open the Actions job for the Shaka commit you want to verify. If **Notice
-when the canary is not configured** succeeded, preflight stopped the
-scenario even though the job is green. A cancelled run may have stopped
-while waiting or after the scenario started.
+when the canary is not configured** succeeded, the job can pass without
+running the test. For a cancelled job, check whether the
+headless task started.
 
-To verify a completed, passing scenario, check that the job succeeded and
-that each of these steps succeeded:
+Verify that the job and all four steps passed.
 
 - **Run the fixed task headless**
 - **Check the canary pull request and write the summary**
 - **Publish the summary and close old pull requests**
 - **Fail the run when a check failed**
 
-Look in the workflow summary for the Shaka commit and sandbox pull request.
-When Shaka finds a previous canary pull request, the summary compares
-descriptions, elapsed time, and spend. The first run in a new sandbox has
-no previous pull request to compare. Missing amounts appear as `UNKNOWN`.
-For a failed run, read the failed step's log and check any summary details.
+The workflow summary reports the Shaka commit, failed checks, and a link to
+the sandbox pull request when available. For a step that failed to run or
+publish, inspect that step's log.
 
-If you find a sandbox pull request, skim its description. The checks catch
-broken rendering. They do not decide whether the change was a good idea.
+If Shaka finds a previous canary pull request, the workflow summary compares
+the descriptions, elapsed time, and spend. Shaka also posts the summary on
+the pull request when publication succeeds. The first run has no comparison.
+Missing amounts appear as `UNKNOWN`.
+
+The checks catch rendering failures. Open the sandbox pull request to judge
+the description yourself.
 
 The description check requires the AI spend on the model line and the
 current head's intervals in Timings, from
 [issue 899](https://github.com/shakacode/shaka/issues/899).
 
-Manual runs start immediately and test the selected ref; choose `main` to
-test merged code. A push waits until about an hour after the
-previous agent start, including failed or cancelled attempts. A newer run
-cancels the one still in progress.
+A manual run starts immediately and tests the selected ref. Choose `main`
+to test merged code. A push waits until about an hour after the previous
+agent start, even if that attempt failed or was cancelled. A newer run
+cancels the one in progress.
 
 ## Set it up once
 
-Do this in the GitHub settings. This repository does not create the sandbox,
-set secrets, or change organization settings.
+Use GitHub to create the sandbox and set the Actions variable and secrets.
 
 1. Create an empty repository. `shakacode/shaka-canary` is a clear name.
    Set the default branch to `main`. Keep other work out of it.
@@ -53,20 +54,21 @@ set secrets, or change organization settings.
    the sandbox write token.
 5. Set the secret `SHAKA_CANARY_TOKEN` to a user-owned personal access token that can clone the
    sandbox, push branches, and open and close pull requests.
-   `gh repo view OWNER/REPO --json viewerPermission` must report `WRITE`
-   or `ADMIN`. A blank permission fails `doctor --brief` and the canary
+   `gh repo view OWNER/REPO --json viewerPermission` must report `WRITE`,
+   `MAINTAIN`, or `ADMIN`. A blank permission fails `doctor --brief` and the canary
    goes red. GitHub App installation tokens are unsupported here.
    If the token's user identity cannot be read, previous elapsed time stays
    `UNKNOWN`. Reviewer CLIs on the runner are a separate gap,
    [issue 796](https://github.com/shakacode/shaka/issues/796).
 6. Optionally set `SHAKA_CANARY_KEEP` to how many open canary pull
-   requests to keep. The default is 5. Older open pull requests are closed.
+   requests to keep. The default is 5. The workflow closes older eligible pull requests.
 7. Use Actions → Canary → Run workflow to try it. Do not merge the canary
    pull requests. `main` should stay the template so every run repeats the
    same task: add `farewell`, its test, and one docs line. Each Actions
    attempt uses the branch Shaka's claim command names for `run-ID-ATTEMPT`,
-   currently `shaka-canary/ad-hoc-run-ID-ATTEMPT`. Checks and
-   cleanup ignore fork pull requests and branches outside that pattern.
+   currently `shaka-canary/ad-hoc-run-ID-ATTEMPT`. Checks and cleanup consider
+   only pull requests from the sandbox itself with that branch format or
+   the older `shaka-canary/run-ID-ATTEMPT` format.
 
 Review is `none` in the template so the sandbox can finish without
 reviewer CLIs. Turn review on after a reviewer key exists if you want the

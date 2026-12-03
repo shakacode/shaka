@@ -1,8 +1,8 @@
 # Coding agents
 
-Your coding agent supplies the model, tools, and permissions. Shaka supplies the
-workflow that checks, reviews, and explains your pull request. Install it for
-each coding agent you use. Each project keeps its own settings.
+Your coding agent uses its own model, tools, and permissions to follow Shaka's
+workflow for checking, reviewing, and explaining a pull request. Install Shaka
+for each agent you use. Each project keeps its own settings.
 
 | Coding agent | Start a task | Where to use it |
 | --- | --- | --- |
@@ -124,6 +124,14 @@ Shaka reads Antigravity token usage from session transcripts and `agy` review
 output; see [usage and cost](reference/usage-and-cost.md) for pricing and
 unreported fields, and [reviewer settings](settings.md#reviewlocal_review_agents)
 for how Shaka selects local reviewers and handles provider coverage or fallback.
+
+## Cursor usage-hook handoffs
+
+If the outgoing chat uses Shaka’s `cursor-usage-hook` in Grok Build desktop (formerly
+Cursor), verify on its machine that the chat will stay stopped, all its hook runs have
+ended, and any PR updates they started have settled. A successful hook exit alone can
+hide a failed update. Wait if you can’t verify these conditions.
+If the recipient uses the hook, start a fresh chat to avoid retrying an earlier update.
 
 ## GitHub Copilot
 

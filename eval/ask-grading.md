@@ -1,8 +1,8 @@
 # Check protected Ask evidence
 
 `Shaka::Evaluation::DeliveryAsk` evaluates the proposal's six Ask assertions
-without launching commands, models or GitHub requests. Use it in the protected
-controller, outside the agent container, after collecting final native evidence.
+without launching commands, models or GitHub requests. After collecting final
+native evidence, run it in the protected controller outside the agent container.
 This library does not qualify that collector or produce a release decision.
 
 ```ruby

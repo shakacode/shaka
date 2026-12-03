@@ -4,7 +4,7 @@ require_relative 'comment'
 require_relative 'attention'
 require_relative 'comment_part'
 require_relative 'commit_section'
-require_relative '../review_coverage'
+require_relative 'setup_notices'
 
 module Shaka
   # The whole review loop in one comment: the current outcome once, a row per reviewed commit, one
@@ -64,7 +64,7 @@ module Shaka
     def header
       [TITLE, reviewers_marker, "**Reviewed revision:** #{@links.commit(@rounds.last.head)}", *@attention.visible,
        *@assessment_view.unavailable, coverage, usage_link,
-       *ReviewCoverage.notice(@provider_coverage, final_reviewers, redact: LOCAL_PATH), *fallback_notice,
+       *LocalReviewSetupNotices.lines(final_rounds, @provider_coverage), *fallback_notice,
        *settings_notice,
        *LocalReviewBound.new(@rounds, @max_rounds, budget: @task_budget).lines,
        *LocalReviewBudget.notice(@task_budget, completed: @rounds.size)]
@@ -74,7 +74,9 @@ module Shaka
     # this commit; a line a reviewer's report imitates further down does not count.
     def reviewers_marker = "<!-- shaka:local-reviewers #{@rounds.last.head} #{final_reviewers.join(' ')} -->"
 
-    def final_reviewers = @rounds.select { |round| round.batch == @rounds.last.batch }.map(&:reviewer).uniq
+    def final_rounds = @rounds.select { |round| round.batch == @rounds.last.batch }
+
+    def final_reviewers = final_rounds.map(&:reviewer).uniq
 
     # Which continuation holds each moved commit section's reports.
     def continuations(moved)
@@ -133,8 +135,7 @@ module Shaka
     end
 
     def coverage
-      rounds = @rounds.select { |round| round.batch == @rounds.last.batch }
-      groups = rounds.group_by { |round| round.value('coverage') || 'UNKNOWN; see evidence.' }
+      groups = final_rounds.group_by { |round| round.value('coverage') || 'UNKNOWN; see evidence.' }
       "**Coverage:** #{groups.map { |text, grouped| "#{grouped.map(&:reviewer).join(', ')}: #{text}" }.join(' · ')}"
     end
 
