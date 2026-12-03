@@ -65,6 +65,26 @@ class LocalReviewCoverageGapTest < Minitest::Test
     assert body.start_with?("# Local Adversarial Review\n\n#{marker}\n\n"), body
   end
 
+  def test_current_batch_reports_count_shortfall_and_sandbox_gap
+    earlier = round(EARLIER, reviewer: 'anthropic/claude', report: report(EARLIER, reviewer: 'anthropic/claude'))
+    current = round(HEAD, findings: []).merge(
+      'report' => report(HEAD, findings: 0),
+      'review_policy' => { 'local_review_count' => 2, 'provider_coverage' => [] },
+      'commands' => { 'ran' => 2, 'sandbox_failed' => 2 }
+    )
+    header = loop_body('rounds' => [earlier, current]).split('**Reviewed commits:**').first
+
+    assert_includes header, "shaka:local-reviewers #{HEAD} openai/codex -->"
+    assert_includes header, '**Setup gaps:** 1 of 2 configured reviewers completed.'
+    assert_includes header, '`openai/codex` could not start its sandbox'
+  end
+
+  def test_saved_provider_policy_names_missing_provider_without_selection_metadata
+    current = round.merge('review_policy' => { 'provider_coverage' => BOTH, 'local_review_count' => 2 })
+
+    assert_includes loop_body('rounds' => [current]), 'no local review of this commit from `anthropic`'
+  end
+
   private
 
   def coverage(gaps) = { 'providers' => BOTH, 'gaps' => gaps }

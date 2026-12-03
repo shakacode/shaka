@@ -34,8 +34,14 @@ checkout path, and new individual setups hide it. You can
 [change either](../settings.md#wipinclude_checkout_path).
 
 The **Code Review** link opens the review record. Check coverage, unresolved
-findings, and the number of rounds; repeated rounds can signal work worth
+findings, and the number of rounds. Repeated rounds can signal work worth
 investigating. Detailed findings remain available for later agent analysis.
+
+After a documentation-only update on a same-repository PR, find the original
+validation result and tested commit under **Evidence and limitations**. Open
+**Code Review** for the reviewers of the new commit, any configured coverage or
+sandbox gaps, and the review findings. A permitted review skip appears in the
+PR evidence with its reason.
 
 <a id="human-review"></a>
 
@@ -159,9 +165,13 @@ hold the merge. Failed optional checks return work to you, except one the agent 
 as failing on the PR's target branch too ([failures the target branch shares](../working-with-shaka.md#choose-a-merge-policy)). An `auto` merge normally
 gets the `auto-merged` label; queued merges and failed label writes are exceptions.
 
-If GitHub needs a branch update, the agent revalidates and reviews the new commit.
-Your decision carries forward if the approved behavior is preserved. A branch
-rule may still require fresh GitHub approval. Changed behavior returns to you.
+If GitHub needs a branch update, the agent refreshes the PR's evidence and
+review. On a same-repository PR, prior local results and accepted limitations
+can still apply when a changelog or other documentation edit is the only change
+to the PR's patch.
+Required checks apply to the new commit. Your decision carries forward if the
+approved behavior is preserved. A branch rule may still require fresh GitHub
+approval. Changed behavior returns to you.
 
 ## Fixes after review
 
@@ -174,7 +184,8 @@ required checks; the other rows rely on the agent. See
 | Part | After the fix |
 | --- | --- |
 | The finding's thread | A reply with how the problem was reproduced, and the fix commit |
-| Repository validation and required checks | Run again on the new commit |
+| Local validation | Rerun affected checks. A documentation-only fix on a same-repository PR can reuse prior local results. |
+| Required checks | Apply to the new commit |
 | Local review | The configured reviewers review the new commit |
 | Checkpoint | Run again; merging needs a checkpoint, or your explicit skip, for that commit |
 | Code walkthrough | Reused, with only the affected steps rewritten, when the commit repairs specific findings and leaves the goal, scope, dependencies, and settings unchanged |

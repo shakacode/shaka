@@ -39,9 +39,9 @@ with the task owner and does not delay that handoff.
    verified final report appears. This ownership delays task completion, not merge:
    existing merge authority may merge after its required gates pass, but the owner
    remains active and handles a later optional result under [Reviews after merge](review.md#reviews-after-merge).
-4. If a fix changes the head, discard stale review and validation evidence. Re-run
-   affected checks and repository validation, obtain or verify required review for
-   the new head, reread native threads, and refresh the walkthrough. Return to step 1
+4. If a fix changes the head, follow Verify to select validation and handle earlier
+   evidence. Obtain or verify required review for the new head, reread native
+   threads, and refresh the walkthrough. Return to step 1
    and repeat this procedure for the new head, starting a new wait budget, before
    completing the task.
 
