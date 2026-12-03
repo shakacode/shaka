@@ -7,9 +7,8 @@ Install Shaka from https://github.com/shakacode/shaka for this coding agent
 Use the latest published stable release (1.0.0 or later). If none is published, install from source
 ```
 
-Use [Start here](getting-started.md) for your first task. This page also explains
-how to check, update, or repair the installation. To inspect and run the installer
-yourself, see [Install](#install).
+Use [Start here](getting-started.md) for your first task. To inspect and run the
+installer yourself, see [Install](#install).
 
 ## What the installer changes
 

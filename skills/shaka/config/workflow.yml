@@ -40,11 +40,12 @@ phases:
       - Run the saved helper's `doctor --brief --root ROOT` and show its output to the user in
         your first reply. When it opens by saying Shaka is not set up, start that reply with
         those first two lines, unchanged.
-      - Ask for a missing issue number, URL, or description. Resolve bare issue numbers against
-        the verified repository. After intake, confirm the task matches the checkout; if it does
-        not, resolve the target checkout, reread its trusted instructions, and reassess
-        repository-scoped authority. Ask for the path whenever the target checkout is missing or
-        ambiguous, whatever the task format. Obtain the task and its checkout before implementing.
+      - Obtain the task and its checkout before implementing. Ask for an issue number, URL,
+        or description if the task is missing. Resolve bare issue numbers against the verified
+        repository. Ask for the path if the target checkout is missing or ambiguous.
+        Before claiming work, confirm the checkout matches the task you read. If the
+        checkout does not match the task, resolve the target checkout. Reread the
+        target checkout's trusted instructions and reassess repository-scoped authority.
       - Read the task through an available connection; if it is inaccessible, ask for its
         description and acceptance criteria. Keep requirements in the original tracker and
         delivery state on GitHub. Reading a tracker does not authorize updating it beyond the
@@ -179,15 +180,15 @@ phases:
         PR to the planned base and revalidate, or replan on the PR's base and revalidate. Never
         merge across the mismatch, and never resolve it by preferring whichever branch is
         established. Pass that base to `merge --base`. Read the `baseRefName` the merge mutation reports and treat a surprise there as a post-merge finding.
-      - Assess scope and risk, then select a specific model the host offers, judged apart from
-        the one this session runs, and an effort, and explain how the assessment led there.
-        Choose neither more nor less effort than the task justifies; waiting
-        and tool failures do not by themselves justify more. Minimize total work: effort is not
-        priced per token, input volume dominates spend, and avoiding rework is the saving. Honor explicit
-        settings. Render the checkpoint with `recommendation --content-file PATH`,
-        supplying one-line `value`, `scope`, `risk`, `model`, `effort`, and `reason`; the helper
-        chooses no settings and judges no claim. `value` follows the packaged
-        [planning guide](<{{package_root}}/skills/shaka/references/delivery.md#say-what-the-work-is-worth>).
+      - Recommend a specific model the host offers and an effort based on the task's scope
+        and risk. Assess the recommendation independently of this session's settings. Honor
+        the user's explicit settings. Choose effort neither above nor below what scope and risk
+        justify. Minimize total work, including rework. Effort is not priced per token, and
+        input volume dominates spend. Waiting and tool failures alone do not justify raising effort. Run
+        `recommendation --content-file PATH` with one line each for `value`, `scope`, `risk`,
+        `model`, `effort`, and `reason`. In `reason`, explain how scope and risk led to the
+        settings. Follow the [planning guide](<{{package_root}}/skills/shaka/references/delivery.md#say-what-the-work-is-worth>)
+        for `value`. The helper renders your inputs without choosing settings or evaluating claims.
       - When that assessment finds design choices the request leaves open, such as several
         components that depend on one design or more than one reasonable approach, name those
         choices and offer to agree on the design first beside implementing directly, with a
@@ -206,6 +207,9 @@ phases:
         recommendation, and wait for the answers. Planning is complete when every touched path has an assigned area; every retired setting has an upgrade path.
         First team setup skips this step and follows
         [its own procedure](<{{package_root}}/skills/shaka/references/repository-setup.md#publish-team-configuration>).
+      - When planning a substantial documentation rewrite or a change to an agent
+        procedure, use [documentation verification](<{{package_root}}/skills/shaka/references/documentation-verification.md>)
+        to identify the reader's tasks and decide how to check them.
       - For a planning-only request, include the rendered recommendation in a compact execution
         prompt with the usage report. Follow
         [keep the task plan recoverable](<{{package_root}}/skills/shaka/references/delivery.md#keep-the-task-plan-recoverable>)
@@ -321,14 +325,17 @@ phases:
         withholding any credential or private content in it, and say what is still
         unverified. Continue the checks without waiting; a reply redirects the work once
         read. This adds no gate and skips none.
-      - Before review run the resolved `validate_local` command when present in the trusted seam,
+      - When a head update only changes documentation and earlier validation evidence exists, follow
+        [documentation-only validation](<{{package_root}}/skills/shaka/references/documentation-verification.md#skip-code-validation-for-documentation-only-changes>).
+        Otherwise, before review run the resolved `validate_local` command when present in the trusted seam,
         otherwise its resolved `validate` command, plus focused checks. Run each fixed command through
         `shaka evidence run --root DIR --ref TRUSTED_SHA --repository OWNER/REPO --command NAME --base BASE_BRANCH [-- ARGS]`
         and retain its JSON result outside the candidate checkout. A `behind_base` result ran
         nothing: update the branch from the base first, then rerun. Defer full validation and
         the resolved `trigger_hosted_ci` command when local validation exists until the repair batch is
-        complete. For an asynchronous check, wait for completion
-        and inspect its final exit status and output before reporting a pass; a running session or
+        complete.
+      - For any asynchronous check, wait for completion and inspect its final exit status and output
+        before reporting a pass; a running session or
         partial green output is not a completed check. Recover missing completion evidence or report
         it as unknown. Keep the task open while local validation or local review runs: wait in the
         foreground or through a host feature that resumes this session when the command exits.
@@ -339,14 +346,16 @@ phases:
       - Record commands, results, and the tested revision. After committing, use `shaka evidence bind
         --root DIR --ref TRUSTED_SHA --repository OWNER/REPO --head SHA --result PATH` for each
         earlier result. Only an exact candidate tree and unchanged material settings components
-        bind it; retain the original tested tree in the result. Rerun an affected check when binding
-        reports superseded evidence. Fix failures and reverify changed heads. When the same
-        failure is reproduced on the immutable trusted base and the task leaves its affected
+        bind it; retain the original tested tree in the result. Apply documentation-only validation
+        to identify applicable prior validation. Rerun affected checks whose evidence is superseded,
+        including focused checks. Address validation failures
+        without applicable explicit acceptance, including failures reported before the head changed.
+        When the same failure is reproduced on the immutable trusted base and the task leaves its affected
         inputs unchanged, follow [publish a draft blocked by a base failure](<{{package_root}}/skills/shaka/references/base-validation-failure.md>).
         That verified comparison permits committing and publishing a blocked draft while the
         separate repair proceeds; it does not turn failed validation into passing evidence.
-      - Commit the validated change, or the change with that verified base-failure comparison,
-        before reviewing it. The reviewer reads `git diff BASE...HEAD`; the push waits for Explain.
+      - Commit after validation, the documentation-only checks, or the verified base-failure comparison,
+        then review. The reviewer reads `git diff BASE...HEAD`; the push waits for Explain.
         Pass `--settings-ref TRUSTED_SHA --repository OWNER/REPO` to `review run`, and also
         `--root DIR` to `review check`. A `review check` from a dirty checkout stays provisional
         because the reviewer did not see those edits.
@@ -357,15 +366,14 @@ phases:
         repository, also ask the user to rotate it. Until they do or accept the exposure, keep its
         location out of public artifacts; a review report that names it holds `review publish` and
         merge readiness.
-      - Before push and publication, use `shaka evidence verify --root DIR --ref TRUSTED_SHA
+      - Before push, follow the documentation-only validation procedure through
+        validation applicability and current review binding when it applies. Otherwise, use `shaka evidence verify --root DIR --ref TRUSTED_SHA
         --repository OWNER/REPO --head SHA --validation PATH --review PATH` with the actual
-        repository validation and review JSON results. Missing or superseded results need the affected
-        operation rerun; the helper does not infer earlier execution from current settings.
+        validation and review JSON results. Rerun operations with missing or superseded results.
         Supply those results to `description` with `--validation-result PATH --review-result PATH`,
         plus `--root DIR --ref TRUSTED_SHA`.
         For a separate configuration PR, also pass `--publication-flow setup` or `migration`.
-        A description published without results cannot establish readiness. A wording-only
-        republish at the same head needs no rerun: `description` keeps a verified line from a
+        A wording-only republish at the same head needs no rerun: `description` keeps a verified line from a
         same-repository description and reports `evidence_kept`. For the
         verified base-failure draft path, retain the nonzero verification result and publish
         without those result flags, recording the failed check and comparison in the PR.
@@ -376,7 +384,7 @@ phases:
         change is a valid reviewer, including one running the implementation model. Trivial prose
         or no-op work may omit review with a recorded reason, unless the trusted seam sets
         `review.required: always`. Fixing a finding changes the head, so
-        revalidate and review the new one.
+        apply this phase’s validation and review steps to the new one.
       - Run the loop locally and keep it in one ledger: pass `review run --ledger PATH` with a
         path outside the checkout. Pass every round the task's goal file as `--description-file
         PATH` and keep each fix inside its scope, as the
@@ -384,7 +392,7 @@ phases:
         describes. The prompt asks the reviewer to class each finding as a
         `defect`, `risk`, or `nit`. After a round with findings, record each one's class and
         disposition with `review record`. Fix every reviewer's defects, and risks whose
-        fix is clearly correct, in one repair commit, validate it once, then review the new head;
+        fix is clearly correct, in one repair commit. Apply this phase’s validation steps once, then review the new head;
         `review run` refuses that head while a finding of the round is `open` or a `documented` defect.
         Document optional nits.
         Use `open` for unfinished agent work,
@@ -460,9 +468,9 @@ phases:
         this step. The procedure owns comparison coverage, result validity, and the repair or
         maintainer-acceptance path for regressions, ambiguous results, and unsuccessful speedups.
     done_when: >-
-      The change is committed; validation passed on that exact head or the verified base-failure
-      procedure permits a blocked draft only; a UI change was used by hand and captured on that head; a speed-affecting change has either a current comparison
-      result, one that reaches the changed behavior, covers the head's runtime behavior and
+      The change is committed; validation passed on that exact head, the documentation-only procedure
+      accounts for local validation, or the verified base-failure procedure permits a blocked draft only;
+      a UI change was used by hand and captured on that head; a speed-affecting change has either a current comparison result, one that reaches the changed behavior, covers the head's runtime behavior and
       comparison setup, and that the step above did not send back or the maintainer accepted, or,
       when no comparison could run or reach the changed behavior, a recorded unmeasured gap; and
       the local adversarial review ran with its findings handled or its missing result and
@@ -481,13 +489,17 @@ phases:
         managed section carries the writer identifier, keeping surrounding human text intact.
       - Push the reviewed head, then open or adopt its PR. Open a new PR with an empty body
         (`gh pr create --body ''`) and let `description` fill it; any text outside the managed
-        region stays in the body. When a local review ran, publish it right after that with
+        region stays in the body. When carrying validation forward, confirm the live PR points
+        to the pushed head before publishing the review or description. When a local review ran,
+        publish it with
         `review publish OWNER/REPO NUMBER --content-file PATH`, passing the ledger, or a content
         file for a fresh host review; nothing from the loop reaches GitHub before the push, and publishing again updates its one comment in place.
         Publication then collapses older owned review comments from its ledger, including earlier
         per-commit comments; other reports stay visible for assessment. Inspect reported cleanup
         failures before retrying. Copy the returned loop summary into the description's review
-        history details; keep native usage in `usage.records`. Use trusted `gh` for authorized
+        history details; keep native usage in `usage.records`. When carrying validation
+        forward, use the documentation-only procedure for the description and readiness.
+        Use trusted `gh` for authorized
         issue and PR reads and for publication. Publish only within the task's scope; without a PR,
         put supporting tables and checks in the final report, and link from chats that cannot
         collapse details.
@@ -836,8 +848,9 @@ phases:
         Remaining demonstrated defects still block until fixed, declined with evidence, or the
         maintainer decides. Follow the packaged
         [review guide](<{{package_root}}/skills/shaka/references/review.md>).
-      - After repairs, run the deferred resolved `validate` command, then
-        the resolved `trigger_hosted_ci` command when present. Later fixes need fresh evidence.
+      - After repairs, apply Verify’s documentation-only procedure before repeating full
+        validation. Run any still-owed deferred resolved `validate`, then the resolved
+        `trigger_hosted_ci` when present. Later fixes need fresh evidence when Verify requires it.
         A check the saved helper's `pr` reports as required replaces that deferred run when a
         workflow at the trusted base defines it and runs that full `validate`: validate the repaired
         head as Verify does, push, run the trigger when present, and count the check's passing run
@@ -984,17 +997,23 @@ phases:
         named in this task as a merge approver is `APPROVED`; a later review from that login
         withdraws it. Comment trust alone grants no approval. That
         approval covers the reviewed change, so a moved base does not send it back.
-        When GitHub needs the branch updated, rebase onto this task's base. If the rebased change
-        keeps the behavior the walkthrough, or without one the description's Intent, describes, whether
-        or not Git reported conflicts, revalidate, complete review for the new head, publish any due
-        walkthrough for it, and run `merge` for
+        When GitHub needs the branch updated, rebase onto this task's base. Refresh the verified
+        default-branch commit and trusted settings before Verify. Use that ref for the rebased
+        head. If review settings changed, repeat reviewer selection. Before invoking a new
+        recipient, resolve [review consent](<{{package_root}}/skills/shaka/references/review-consent.md>).
+        Complete Verify and Explain on the rebased head. Follow Review's deferred validation
+        step for any full validation still owed. If required checks or CI review need
+        `trigger_hosted_ci`, dispatch it before waiting for them. Reuse a dispatch already
+        confirmed for this head. Wait for required hosted checks to pass and refresh the description
+        and any required rendering preview before making either approval request.
+        If the rebased change keeps the behavior the walkthrough, or without one the description's Intent, describes, whether
+        or not Git reported conflicts, publish any due walkthrough and run `merge` for
         that head without asking again. When a native branch rule requires an approval of the new
         head, as stale-approval dismissal and last-push approval do, request a fresh one and merge
         once it arrives; that request repeats the repository's gate, not the user's decision. If
         the rebased change behaves differently, explain the difference on the PR and hand the new
-        head back for approval. Before either request, wait for the rebased head's required hosted
-        checks to pass, then refresh the description and any required rendering preview. Run
-        `attention` with `--state merge` so the PR stays in the approval queue while it waits.
+        head back for approval. Run `attention` with `--state merge` so the PR stays in the
+        approval queue while it waits.
         Any other new commit ends the approval.
       - Leave repository queue settings and delayed auto-merge unchanged. When the helper submits
         merge, on a queue-disabled base merge immediately while the task is active. On a
@@ -1100,7 +1119,7 @@ always: |-
   publication, including PR writes this workflow otherwise requires: preserve local work and
   report in the conversation what changed or what could not be read. Reconcile a `moved` or
   `unrecorded` head with local work, record it with `branch accept --root DIR --head SHA`, and
-  rerun head-specific validation and review. Accepting a head transfers no ownership; the
+  apply Verify’s validation and review steps to the new head. Accepting a head transfers no ownership; the
   [takeover procedure](<{{package_root}}/skills/shaka/references/delivery.md#recover-an-unfinished-pr>)
   governs that and orders its own check. Push the task branch with `branch push --root DIR`,
   adding `--rewrite` only for an intended rebase.

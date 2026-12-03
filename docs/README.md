@@ -5,13 +5,12 @@ request (PR) with checks and review results. By default, you decide whether it m
 
 ![A Shaka pull request opens with "Recommendation: Merge". Below it come what changed and why, the proof (tests passed, independent review, screenshots), the risk and what was not verified, and Merge or Revise buttons. Callouts read: starts with the answer, every claim has evidence, you decide.](img/pr-at-a-glance.webp)
 
-Use the PR's evidence to decide what to do next and improve the process through
-regular retrospectives.
+Use the PR's evidence to decide whether to request changes or merge. Run a
+retrospective to compare results across completed PRs.
 
 Shaka is mostly Ruby. About 84% of the installed skill's lines are tested Ruby
-code that your agent runs without reading. It starts each task with about 12,400
-words of instructions, loads other procedures only when needed, and gets the same
-checks every time.
+code that your agent runs without reading. The agent starts each task with about
+12,400 words of instructions and loads other procedures as needed.
 [See the numbers](architecture.md#most-of-shaka-is-ruby).
 
 Ask your coding agent to install Shaka:
@@ -70,7 +69,7 @@ Explain what I need to check before merging this PR: <PR link>
 - [Settings reference](settings.md), [workflow and safeguards](workflow.md), and [writing preferences](writing-preferences.md)
 - [Releases after merge](releases-after-merge.md)
 - [Control towers](control-towers.md) and [repository catalog](repository-catalog.md)
-- [How Shaka is built](architecture.md), [PR trials](trying-pr-versions.md), [canary runs](canary.md), and [Contributing](../CONTRIBUTING.md)
+- [How Shaka is built](architecture.md), [PR trials](trying-pr-versions.md), and [Contributing](../CONTRIBUTING.md)
 - [AI evals](articles/review-process-study.md) that measure AI review, and
   [AI comparisons](articles/claude-code-team-review.md) of Shaka with other people's advice
 
