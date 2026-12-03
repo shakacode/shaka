@@ -95,21 +95,6 @@ module Shaka
       new(ledgers, ReviewCostSnapshot.marker(pull, ledgers))
     end
 
-    # A reviewed preview can load an older renderer. Give it its native usage shape,
-    # then restore the installed publisher's accounting without changing other sections.
-    def self.preview(content, root)
-      usage = content['usage']
-      return yield(content) unless root && usage.is_a?(Hash) && usage[:review_history]
-
-      detail = UsageDetails.new(usage).detail
-      plain = usage.except(:review_history)
-      rendered = yield(content.merge('usage' => plain))
-      updated = UsageDetailsBlock.replace(rendered, UsageDetailsBlock.from_detail(detail))
-      raise Error, 'The preview could not locate its usage section.' unless updated
-
-      ThroughputStats.refresh_spend(UsageEstimate.refresh(updated, detail), detail.fetch('estimate'))
-    end
-
     def self.recovered_counts(ledgers)
       unreadable = ledgers.values.count(nil)
       "readable ledgers: #{ledgers.size - unreadable}, unreadable: #{unreadable}"
@@ -178,7 +163,12 @@ module Shaka
       return false unless entry['columns'].any? { |col| [round.provider, 'UNKNOWN'].include?(col['provider']) }
 
       commits = entry['identity']['commits']
-      commits.empty? || commits.include?(round.commit) || same_tokens?(entry, round)
+      commits.empty? || commits.include?(round.commit) || uncertain_counters?(entry, round)
+    end
+
+    def uncertain_counters?(entry, round)
+      native = ReviewCostSnapshot.fingerprint(LocalReviewUsage.tokens(entry))
+      !native || !round.tokens || native == round.tokens
     end
 
     def same_tokens?(entry, round)

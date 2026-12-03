@@ -13,7 +13,7 @@ shaka usage --commit FULL_COMMIT_SHA --contribution implementation --format json
 `--format json` prints `note`, `columns`, and `record`. Markdown stays the default.
 Put each report's `record`, which includes its `columns` and its `note`, into the description
 `usage.records` list, and one report's `note` into `usage.note`. The table is built
-from those records, so everything it shows can be carried by a later publish. A
+from those records and any saved historical review estimates. Both carry forward. A
 `details` item whose summary names usage is refused.
 
 The description renders one table with a row per report label. Reports with the

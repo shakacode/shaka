@@ -14,8 +14,11 @@ metrics then lists all four, with `UNKNOWN` in each missing place and the reason
 when Shaka recorded one.
 Comments and reviews always show all four.
 
-If an earlier local review ledger is missing from a PR estimate, ask your agent to
-recover its costs once. On a same-repository PR the agent runs its usual
+Before recovering costs, update each publishing host. Check that each installed Shaka CLI lists `--recover-review-costs` in
+`shaka description --help`, and that Cursor uses that installation.
+
+If an earlier local review ledger is missing from a PR estimate, ask your agent,
+“Recover the missing review estimates on this PR once.” On a same-repository PR the agent runs its usual
 `shaka description` command with `--recover-review-costs`. Shaka reads the
 published review tables from verified repository writers and saves the accounting
 data in the managed description. Later descriptions and Cursor refreshes reuse
@@ -25,10 +28,8 @@ Native records keep their original precision. Ledger-only estimates keep their
 published rounding. Unpriced reviews and uncertain overlaps keep the subtotal
 partial. A rebased or unpublished commit without its original full SHA also stays
 unresolved, as do estimates printed as less than one cent or outside the supported
-plain-dollar format. Recovery covers the ledgers present at that time. Update all publishing
-hosts first. Check that each installed Shaka CLI lists `--recover-review-costs` in
-`shaka description --help`, and that Cursor uses that installation. An older description publisher or Cursor hook can discard the saved
-snapshot. If that happens, run recovery again with an updated publisher.
+plain-dollar format. Recovery covers the ledgers present at that time.
+An older publisher or Cursor hook can discard the saved snapshot. If that happens, run recovery again with an updated publisher.
 
 Recovery does not change the review comments or contact a model.
 

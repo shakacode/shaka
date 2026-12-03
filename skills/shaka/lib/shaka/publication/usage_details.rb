@@ -179,7 +179,7 @@ module Shaka
       fresh + carried
     end
 
-    # Every row comes from a record, so a later publish can carry what this one showed.
+    # Outside recovered ledgers, every row comes from a record, so a later publish can carry what this one showed.
     def records
       value = @spec['records']
       unless value.is_a?(Array) && !value.empty?

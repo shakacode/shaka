@@ -13,19 +13,45 @@ module Shaka
     MARKER = /^<!-- shaka:review-costs:v1 (.+) -->$/
     LEDGER = /\Alocal-review-loop-[a-f0-9]{12}-[a-f0-9]{12}\z/
     INVALID = 'Saved review costs are malformed or belong to another PR. Restore the original usage section.'
-    COUNTER = /(?:\A|<br>)[0-9][0-9,]* (?:input|output|cached input|cache writes|reasoning output)(?:<br>|\z)/
+    METRICS = %w[input cached_input cache_writes output reasoning_output].map { |key| key.tr('_', ' ') }.freeze
     FIELDS = [/\A[a-f0-9]{40}\z/, /\A[a-z0-9_-]+\z/, /\A[a-f0-9]{64}\z/, /\A\$\d+\.\d{2}(?: \(partial\))?\z/].freeze
 
     module_function
 
+    # Never attest to a preview whose usage section was silently replaced or dropped.
+    def preview(content, root)
+      history = content['usage'][:review_history] if content['usage'].is_a?(Hash)
+      return yield(content) unless root && history
+
+      rendered = yield(content)
+      return rendered if rendered.include?(history.marker)
+
+      raise Error, PREVIEW_GAP
+    rescue Error => e
+      raise unless e.message.include?('unknown fields: review_history')
+
+      raise Error, PREVIEW_GAP
+    end
+
+    PREVIEW_GAP = 'This rendering preview cannot carry recovered review costs. Update the preview branch ' \
+                  'and retry. No description was published.'
+
     def fingerprint(text)
-      Digest::SHA256.hexdigest(text) if COUNTER.match?(text.to_s)
+      cells = text.to_s.split('<br>')
+      return unless cells.size == METRICS.size
+      return unless cells.zip(METRICS).all? { |cell, metric| cell.match?(/\A[0-9][0-9,]* #{metric}\z/) }
+
+      Digest::SHA256.hexdigest(text)
     end
 
     def load(pull)
       region = Publishing.managed_region(pull['body'].to_s.gsub("\r\n", "\n")).to_s
       bounds = UsageDetailsBlock.range(region)
-      return unless bounds
+      unless bounds
+        raise Error, INVALID if region.include?(UsageDetailsBlock::OPENING) && region.match?(MARKER)
+
+        return
+      end
 
       region = region[bounds]
       return unless region.include?(PREFIX)

@@ -117,14 +117,20 @@ end
 class ReviewCostPreviewTest < Minitest::Test
   include ReviewCostFixtures
 
-  def test_older_previews_receive_only_their_supported_usage_fields
-    rendered = Shaka::ReviewCostHistory.preview(recovered_content, 'preview-root') do |plain|
-      refute plain.fetch('usage').key?(:review_history)
+  def test_supported_previews_keep_the_candidate_rendering_and_the_recovered_costs
+    rendered = Shaka::ReviewCostSnapshot.preview(recovered_content, 'preview-root') do |plain|
+      assert plain.fetch('usage').key?(:review_history)
       detail = Shaka::UsageDetails.new(plain.fetch('usage')).detail
-      [Shaka::UsageEstimate.markdown(detail), Shaka::UsageDetailsBlock.from_detail(detail)].join("\n")
+      ['Candidate usage table', Shaka::UsageEstimate.markdown(detail), Shaka::UsageDetailsBlock.from_detail(detail)].join("\n")
     end
+    assert_includes rendered, 'Candidate usage table'
     assert_includes rendered, '**Estimated token costs:** $7.13'
     assert_includes rendered, '$5.48 estimated'
+  end
+
+  def test_an_old_preview_cannot_claim_coverage_after_dropping_the_snapshot
+    error = assert_raises(Shaka::Error) { Shaka::ReviewCostSnapshot.preview(recovered_content, '.') { 'older output' } }
+    assert_includes error.message, 'No description was published'
   end
 
   def recovered_content
