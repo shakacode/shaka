@@ -5,6 +5,7 @@ require_relative '../workflow_version'
 require_relative '../local_review/path_guard'
 require_relative '../configuration/machine_reviewers'
 require_relative '../reviewer_selection'
+require_relative '../review_coverage'
 require_relative 'candidate_tree'
 require_relative 'inputs'
 require_relative 'result'
@@ -23,9 +24,7 @@ module Shaka
         ref = reviewed_ref(options, action)
         root = safe_root(options[:root])
         new(root:, ref:, repository: options[:repository], action:, options:).tap do |capture|
-          capture.capture_before
-          # A ledger round records it, so a settings change can permit a review of the same commit.
-          options[:ledger_settings] = capture.ledger_settings
+          options.merge!(capture.capture_before)
         end
       end
 
@@ -82,8 +81,6 @@ module Shaka
       # The ledger's identity of the settings that make earlier review evidence superseded: the
       # components `evidence verify` compares, without this reviewer's own choices, so every
       # reviewer of a commit under the same settings shares it.
-      attr_reader :ledger_settings
-
       def capture_before
         @candidate_before = CandidateTree.capture(root: @root)
         @dirty_before = dirty?
@@ -91,8 +88,7 @@ module Shaka
         @task_overrides.merge!(machine_values(config.to_h['review']))
         _config, @settings_before, @source_kind, @public_settings =
           Inputs.capture(root: @root, ref: @ref, repository: @repository, task_overrides: @task_overrides)
-        @ledger_settings = Configuration::FingerprintCanonical.digest('ledger-settings',
-                                                                      shared['components'].except('source'))
+        ledger_options(config.review, shared)
       end
 
       def finish(result)
@@ -108,6 +104,13 @@ module Shaka
       end
 
       private
+
+      def ledger_options(review, shared)
+        { ledger_settings: Configuration::FingerprintCanonical.digest('ledger-settings',
+                                                                      shared['components'].except('source')),
+          review_policy: { ReviewCoverage::KEY => ReviewCoverage.setting(review, ReviewCoverage::KEY),
+                           ReviewCoverage::COUNT => ReviewCoverage.count(review) } }
+      end
 
       def result_fields(candidate_after, settings_after, commit_tree, changed)
         { 'public_settings' => @public_settings, 'kind' => 'review', 'tested_tree' => commit_tree,

@@ -216,17 +216,3 @@ class RenderingPreviewNoPathTest < Minitest::Test
     assert_includes error.message, 'does not name the live head'
   end
 end
-
-class RenderingPreviewValidationNoticeTest < Minitest::Test
-  def test_review_only_preview_requires_the_validation_notice_in_the_verification_line
-    line = Shaka::VerificationLine
-    old_body = "#{line::MARKER}\n#{line::LABEL} Local review at `aaaaaaa`.\n"
-    notice = "#{line::MARKER}\n#{line::LABEL} #{line::VALIDATION_UNAVAILABLE} Local review at `aaaaaaa`.\n"
-    body = "## Verification\n\n#{notice}"
-    options = { rendering_preview_root: '.', review: ['review.json'] }
-
-    assert_raises(Shaka::Error) { Shaka::PublishedResults.verify_validation_notice(old_body, options) }
-    assert_raises(Shaka::Error) { Shaka::PublishedResults.verify_validation_notice(notice, options) }
-    assert_equal body, Shaka::PublishedResults.verify_validation_notice(body, options)
-  end
-end

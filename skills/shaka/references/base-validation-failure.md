@@ -45,10 +45,10 @@ Run the normal evidence verification and retain its nonzero `not_ready` result.
 Failed validation stays failed; binding or copying it cannot establish readiness.
 A verified base failure permits the push despite that validation blocker only.
 Mark an adopted PR draft before pushing. Then push with `branch push --root DIR`; without an
-adopted PR, create one with `gh pr create --draft --body ''`. Publish the
-blocked draft description without result flags. Its UNKNOWN settings columns
-remain UNKNOWN. Publish the completed review separately through the normal
-review publication command.
+adopted PR, create one with `gh pr create --draft --body ''`. Publish the description without `--validation-result` or
+`--review-result`: the existing renderer requires ready evidence when those flags
+are supplied. Its UNKNOWN settings columns remain UNKNOWN. Publish the completed
+review separately through the normal review publication command.
 
 Lead the description with the blocked status and reason. Record the failed check
 in `verification.merge_limitations` and put the comparison evidence in details. Keep WIP Details

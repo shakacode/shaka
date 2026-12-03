@@ -3,29 +3,8 @@
 require_relative 'evidence_fixture'
 require 'shaka/publication/settings'
 
-module PublicationSettingsGitHubFixture
-  private
-
-  def prepare(root, ref, options, head: ref, published: {})
-    repository = published.fetch(:repository, 'shakacode/shaka')
-    pull = { 'changed_files' => 0, 'head' => { 'sha' => head, 'repo' => { 'full_name' => repository } },
-             'base' => { 'sha' => ref }, 'body' => published[:body] }
-    Shaka::PublicationSettings.prepare(root:, ref:, pull:,
-                                       options: options.merge(root:), github: empty_diff)
-  end
-
-  def empty_diff
-    Object.new.tap do |github|
-      def github.repository = 'shakacode/shaka'
-      def github.number = 1
-      def github.api_list(_path) = []
-    end
-  end
-end
-
 class PublicationSettingsTest < Minitest::Test
   include EvidenceFixture
-  include PublicationSettingsGitHubFixture
 
   def test_bound_results_render_snapshots_without_exposing_fingerprints
     with_checkout do |root, ref|
@@ -47,13 +26,13 @@ class PublicationSettingsTest < Minitest::Test
       head = changed_candidate(root)
       with_results(validation, review) do |options|
         original = File.read(options.fetch(:review).first)
-        assert_raises(Shaka::Error) { prepare(root, ref, options.except(:validation), head:) }
+        assert_raises(Shaka::Error) { prepare(root, ref, options, head:) }
         assert_equal original, File.read(options.fetch(:review).first)
       end
     end
   end
 
-  def test_settings_mismatch_requires_rerun
+  def test_settings_mismatch_and_missing_validation_require_rerun
     with_checkout do |root, ref|
       validation = run_check(root, ref, command: 'validate')
       with_results(validation, review_check(root, ref)) do |options|
@@ -110,6 +89,20 @@ class PublicationSettingsTest < Minitest::Test
     git(root, 'rev-parse', 'HEAD')
   end
 
+  def prepare(root, ref, options, head: ref)
+    pull = { 'changed_files' => 0, 'head' => { 'sha' => head }, 'base' => { 'sha' => ref } }
+    Shaka::PublicationSettings.prepare(root:, ref:, pull:,
+                                       options: options.merge(root:), github: empty_diff)
+  end
+
+  def empty_diff
+    Object.new.tap do |github|
+      def github.repository = 'shakacode/shaka'
+      def github.number = 1
+      def github.api_list(_path) = []
+    end
+  end
+
   def with_results(validation, review)
     Tempfile.create(['validation-', '.json']) do |first|
       Tempfile.create(['review-', '.json']) do |second|
@@ -120,65 +113,6 @@ class PublicationSettingsTest < Minitest::Test
         yield validation: [first.path], review: [second.path]
       end
     end
-  end
-end
-
-class PublicationValidationPreservationTest < Minitest::Test
-  include EvidenceFixture
-  include PublicationSettingsGitHubFixture
-
-  def test_review_only_republish_cannot_erase_validation_already_published_for_this_head
-    with_review do |root, ref, paths|
-      body = published_body("`validate_local` passed; local review by openai/codex at `#{ref[0, 7]}`.")
-      error = assert_raises(Shaka::Error) { prepare(root, ref, paths, published: { body: }) }
-
-      assert_includes error.message, 'Include --validation-result'
-    end
-  end
-
-  def test_review_only_publication_on_a_fork_uses_the_separate_review_path
-    with_review do |root, ref, paths|
-      published = { repository: 'contributor/shaka' }
-      error = assert_raises(Shaka::Error) { prepare(root, ref, paths, published:) }
-
-      assert_includes error.message, 'Publish the review separately'
-    end
-  end
-
-  def test_review_only_publication_names_the_missing_validation_and_reviewed_head
-    with_review do |root, ref, paths|
-      body = published_body('`validate` passed; local review by openai/codex at `aaaaaaa`.')
-      settings = prepare(root, ref, paths, published: { body: })
-      line = Shaka::VerificationLine.render(settings.verdict)
-
-      assert_includes line, 'Local validation result unavailable for this commit.'
-      assert_includes line, "local review by openai/codex at `#{ref[0, 7]}`."
-    end
-  end
-
-  private
-
-  def with_review
-    with_checkout do |root, ref|
-      Tempfile.create(['review-ledger-', '.json']) do |ledger|
-        with_results(validation: nil, review: ledger_review(root, ref, ledger)) do |paths|
-          yield root, ref, paths.except(:validation)
-        end
-      end
-    end
-  end
-
-  def ledger_review(root, ref, ledger)
-    review = review_check(root, ref)
-    round = review.slice('head', 'reviewer').merge('findings' => [])
-    ledger.write(JSON.generate('id' => 'original', 'rounds' => [round]))
-    ledger.flush
-    review.merge('status' => 'completed', 'ledger' => ledger.path, 'ledger_id' => 'original', 'round' => 1)
-  end
-
-  def published_body(line)
-    "<!-- shaka:begin -->\n#{Shaka::VerificationLine::MARKER}\n#{Shaka::VerificationLine::LABEL} #{line}\n" \
-      '<!-- shaka:end -->'
   end
 end
 

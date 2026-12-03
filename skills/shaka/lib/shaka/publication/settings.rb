@@ -34,7 +34,7 @@ module Shaka
                elsif @verdict
                  ['Recorded checks match this PR’s current commit.', *review_not_required].join(' ')
                else
-                 'No matching check records supplied.'
+                 'No matching check records supplied. Rerun missing validation or review to record them.'
                end
       { 'summary' => SUMMARY, 'body' => [status, NOTE, current_line, *operations_table, *values].join("\n\n") }
     end

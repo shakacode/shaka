@@ -20,8 +20,8 @@ coverage limits. The agent reports these limits; Shaka does not prove the report
 are complete. See [what is enforced](../workflow.md#what-is-enforced).
 
 Under **Shaka metrics → 🤙 Shaka details** (**Details** on PRs published before
-that fold), **Shaka settings used** shows run time and machine details when
-matching check records include them, such as
+that fold), **Shaka settings used** shows how long each
+check ran and on what kind of machine, such as
 `27m on m5 (Apple M5 Max, 18 cores, 128 GB RAM, 3 GB free, load 140→450)`.
 The hardware and the load at start and end help you tell a busy machine from slower
 hardware; they are context, not proof of the cause. For the machine, this table
@@ -33,13 +33,11 @@ doesn't identify you, such as `m5`. WIP Details is separate: team setup shows yo
 checkout path, and new individual setups hide it. You can
 [change either](../settings.md#wipinclude_checkout_path).
 
-After a documentation-only update on a same-repository PR, look
-under **Evidence and limitations** for the original result and tested commit.
-When the description includes a complete CLI review batch, **Validation and review**
-names the current reviewers and shows gaps in configured coverage. Use the
-**Code Review** link to see the findings, rounds, and any coverage notes. When
-the batch results are unavailable, use that linked review or the recorded reason
-for a review skip.
+After a documentation-only update on a same-repository PR, find the original
+validation result and tested commit under **Evidence and limitations**. Open
+**Code Review** for the reviewers of the new commit, any configured coverage or
+sandbox gaps, and the review findings. A permitted review skip appears in the
+PR evidence with its reason.
 
 <a id="human-review"></a>
 

@@ -48,7 +48,7 @@ class PublicationVerificationLineTest < Minitest::Test
 
   # A wording-only republish keeps the line it reads back from the body the helper rendered.
   def test_a_rendered_line_and_its_gaps_read_back_and_render_unchanged
-    [bound, bound(shortfall: SHORTFALL), bound(validation: [], shortfall: SHORTFALL)].each do |settings|
+    [bound, bound(shortfall: SHORTFALL)].each do |settings|
       kept = read_back(render(settings, 'review' => URL))
       verification = Shaka::VerificationLine.render(settings.verdict, URL, settings.reviewer_shortfall)
       assert_equal verification.sub('`abcdef1`.', "`abcdef1`. #{Shaka::VerificationLine::KEPT}"),

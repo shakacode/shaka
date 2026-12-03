@@ -73,28 +73,14 @@ use normal Verify, including its base-failure procedure when applicable.
    original result, rationale, and any remaining limits on the PR. An expressly
    head-limited decision or a changed acceptance condition follows the
    [base-failure procedure](base-validation-failure.md).
-4. Record the docs-only finding, the original validation outcome and tested
-   revision, and the documentation checks that ran. Use Verify's normal
-   publication when validation binds to the current head. When carrying
-   forward validation, put the earlier result and revision in the description's
-   evidence.
-   - For a CLI review batch with every original result, finish `review
-     record` before verifying. Keep every result from the same recorded batch.
-     For a clean batch, pass `{"findings":[]}`
-     in its content file. Run `evidence verify` with the complete batch
-     and omit `--validation`. Expect `not_ready` with only `validation`
-     missing and every review `bound`. Replace superseded results.
-     After pushing, publish the review normally and pass the complete batch
-     to `description` with `--review-result`. Omit `--validation-result`.
-   - If a result went missing, look for the original in the
-     [review records](local-review.md#recover-review-results). When reviews
-     are otherwise current but the complete original result batch is
-     unavailable, verify the available results with `evidence bind` before
-     pushing. Publish the current-head review comment and link it from the
-     description without result flags. Use this route for report-only host
-     reviews too.
-   - For a permitted review skip, record the reason and publish without
-     result flags.
+4. When validation binds to the current head, use Verify's normal publication.
+   When carrying it forward, record the original outcome and tested revision
+   and the documentation checks in the description's evidence. Before pushing,
+   use `evidence bind` for each current review or record a permitted skip.
+   Recover missing reviews using the [review guide](local-review.md#run-the-review-loop-with-a-ledger).
+   Publish the current review with `review publish` and link its comment as
+   **Code Review**. Publish the description without result flags. The comment
+   shows current reviewers and setup gaps from the review records.
    Readiness requires applicable prior validation, current review evidence or a
    permitted skip, and required hosted checks for the current head. Always-on
    security and trust checks and merge authority still apply.

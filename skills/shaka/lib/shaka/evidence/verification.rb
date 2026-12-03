@@ -4,7 +4,6 @@ require 'json'
 require_relative 'inputs'
 require_relative 'result'
 require_relative '../configuration/paths'
-require_relative '../local_review/result_batch'
 
 module Shaka
   module Evidence
@@ -26,7 +25,6 @@ module Shaka
         config, = Inputs.capture(root: @root, ref: @ref, repository: @repository)
         @accepted = config.commands.key?('validate_local') ? %w[validate_local validate] : ['validate']
         checks = %w[validation review].to_h { |kind| [kind, entries(kind)] }
-        require_complete_reviews!(checks.fetch('review'))
         required = required_kinds(config)
         missing = required.select { |kind| checks[kind].empty? }
         { 'status' => ready?(checks, missing) ? 'ready' : 'not_ready', 'head' => @head,
@@ -34,12 +32,6 @@ module Shaka
       end
 
       private
-
-      def require_complete_reviews!(reviews)
-        return unless Array(@paths[:validation]).empty? && reviews.all? { |entry| entry['status'] == 'bound' }
-
-        LocalReviewResultBatch.require_complete!(reviews, root: @root, require_ledger: true)
-      end
 
       def ready?(checks, missing) = missing.empty? && checks.values.flatten.all? { |entry| entry['status'] == 'bound' }
 

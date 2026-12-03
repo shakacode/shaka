@@ -8,7 +8,6 @@ module Shaka
     # Written on its own line above the line, so a republish reads back only the line the helper wrote.
     MARKER = '<!-- shaka:verification-line -->'
     UNKNOWN = "#{LABEL} UNKNOWN: no validation or review results were supplied for this revision.".freeze
-    VALIDATION_UNAVAILABLE = 'Local validation result unavailable for this commit.'
     GAPS = '**Setup gaps:**'
     # Verification reaches ready without a review only when the trusted review.required is none.
     NOT_REQUIRED = 'review not required by this repository’s settings'
@@ -25,8 +24,14 @@ module Shaka
     def render(verdict, review_url = nil, shortfall = nil, earlier = nil)
       return kept(verdict) if verdict&.key?('kept_line')
 
-      gaps = setup_gaps(shortfall, blind_reviewers(verdict), review_url)
+      reviews = verdict ? results(verdict).last : []
+      gaps = review_setup_gaps(reviews, shortfall:, review_url:)
       [line(verdict, review_url, earlier), *gaps].join("\n\n")
+    end
+
+    # Both PR publishers render these warnings from the review execution data.
+    def review_setup_gaps(reviews, shortfall: nil, review_url: nil)
+      setup_gaps(shortfall, blind_reviewers(reviews), review_url)
     end
 
     def kept(verdict) = [line(verdict), *verdict['kept_gaps']].join("\n\n")
@@ -38,11 +43,6 @@ module Shaka
 
       validation, reviews = results(verdict)
       reviewed = reviews.empty? && verdict['review_required'] == false ? NOT_REQUIRED : review(reviews, review_url)
-      if validation.empty?
-        return "#{LABEL} #{VALIDATION_UNAVAILABLE} " \
-               "Shaka recorded #{reviewed} at `#{short_head(verdict)}`."
-      end
-
       "#{LABEL} #{[*validations(validation), reviewed].join('; ')} at `#{short_head(verdict)}`."
     end
 
@@ -73,11 +73,10 @@ module Shaka
     # A Codex reviewer whose sandbox refused every command, as in a container without user
     # namespaces, answered from the diff in its prompt alone. Only a run of that reviewer whose
     # sandbox ran a command clears it; a run that issued none shows nothing about the sandbox.
-    def blind_reviewers(verdict)
-      return [] unless verdict
-
-      reviews = results(verdict).last.group_by { |result| result['reviewer'] }
-      reviews.filter_map { |reviewer, runs| reviewer if blind?(runs.map { |result| result['commands'] }) }
+    def blind_reviewers(reviews)
+      reviews.group_by { |result| result['reviewer'] }.filter_map do |reviewer, runs|
+        reviewer if blind?(runs.map { |result| result['commands'] })
+      end
     end
 
     # Runs that recorded commands decide, and each of them must have had every command refused.

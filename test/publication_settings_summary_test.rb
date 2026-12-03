@@ -10,7 +10,7 @@ class PublicationSettingsSummaryTest < Minitest::Test
 
   def test_the_block_opens_on_its_status_then_the_current_settings
     status, _note, current = settings_block(current: snapshot).split("\n\n")
-    assert_equal 'No matching check records supplied.', status
+    assert_equal 'No matching check records supplied. Rerun missing validation or review to record them.', status
     assert_equal "Current settings: #{COMMITTED}; Shaka installation: version 0.1.0, installed revision " \
                  "(#{POINTER})", current
   end

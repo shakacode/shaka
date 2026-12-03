@@ -70,24 +70,6 @@ module KeptResultsFixture
   end
 end
 
-class PublicationReviewOnlyDriftTest < Minitest::Test
-  include EvidenceFixture
-  include KeptResultsFixture
-
-  def test_review_only_description_cannot_hide_current_validation_when_its_review_is_stale
-    with_checkout do |root, ref|
-      review = review_check(root, ref)
-      unavailable = Shaka::VerificationLine::VALIDATION_UNAVAILABLE
-      line = "#{Shaka::VerificationLine::LABEL} #{unavailable} Local review at `#{ref[0, 7]}`."
-      changed_relevant_code do
-        with_results(run_check(root, ref, command: 'validate'), review) do |options|
-          assert_raises(Shaka::Error) { prepare(root, ref, options, body: body(ref, line)) }
-        end
-      end
-    end
-  end
-end
-
 # PR #998: after full validation, a wording-only rewrite of the description was refused as stale
 # when the install had moved, and the PR finally went out showing validation as UNKNOWN.
 class PublicationKeptResultsTest < Minitest::Test

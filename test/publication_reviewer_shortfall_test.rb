@@ -40,21 +40,8 @@ class PublicationReviewerShortfallTest < Minitest::Test
     error = assert_raises(Shaka::Error) { prepared_shortfall(COVERAGE, rounds:) }
 
     assert_includes error.message, 'anthropic/claude'
-    assert_includes error.message, 'review result recovery'
+    assert_includes error.message, '`review check`'
     assert_nil prepared_shortfall(COVERAGE, rounds:, supplied: %w[openai/codex anthropic/claude])
-  end
-
-  def test_publication_applies_coverage_and_batch_checks_when_only_reviews_are_supplied
-    codex_only = [['openai/codex', :head, 'now']]
-    assert_equal shortfall(2, 1, ['anthropic']), prepared_shortfall(COVERAGE, rounds: codex_only, validation: false)
-
-    rounds = [['anthropic/claude', :head, 'now'], ['openai/codex', :head, 'now']]
-    error = assert_raises(Shaka::Error) do
-      prepared_shortfall(COVERAGE, rounds:, validation: false) { |root, ref, paths| verify_reviews(root, ref, paths) }
-    end
-
-    assert_includes error.message, 'anthropic/claude'
-    assert_nil prepared_shortfall(COVERAGE, rounds:, supplied: %w[openai/codex anthropic/claude], validation: false)
   end
 
   # A lost result rebuilt with `review check` names no ledger round, yet still covers its reviewer.
@@ -79,38 +66,31 @@ class PublicationReviewerShortfallTest < Minitest::Test
     { 'configured' => configured, 'completed' => completed, 'missing' => missing }
   end
 
-  def verify_reviews(root, ref, options)
-    Shaka::Evidence::Verification.new(root:, ref:, repository: 'shakacode/shaka', head: ref,
-                                      paths: options).run
-  end
-
   # Each round is [reviewer, head, settings]; a supplied reviewer's result names its round at :head
   # unless it was rebuilt.
-  def prepared_shortfall(review, rounds: [], supplied: ['openai/codex'], rebuilt: [], validation: true)
+  def prepared_shortfall(review, rounds: [], supplied: ['openai/codex'], rebuilt: [])
     with_checkout('review' => review_policy(review)) do |root, ref|
       Dir.mktmpdir do |directory|
         ledger = ledger_file(directory, rounds, ref)
         reviews = supplied.map { |reviewer| in_ledger(review_check(root, ref, reviewer:), ledger, ref, rebuilt) }
         with_results(directory, run_check(root, ref, command: 'validate'), reviews) do |options|
-          paths = validation ? options : options.except(:validation)
-          return block_given? ? yield(root, ref, paths) : prepare(root, ref, paths).reviewer_shortfall
+          return prepare(root, ref, options).reviewer_shortfall
         end
       end
     end
   end
 
   def prepare(root, ref, options)
-    pull = { 'changed_files' => 0, 'head' => { 'sha' => ref, 'repo' => { 'full_name' => 'shakacode/shaka' } },
-             'base' => { 'sha' => ref } }
+    pull = { 'changed_files' => 0, 'head' => { 'sha' => ref }, 'base' => { 'sha' => ref } }
     Shaka::PublicationSettings.prepare(root:, ref:, pull:, options: options.merge(root:), github: empty_diff)
   end
 
   def ledger_file(directory, rounds, ref)
     path = File.join(directory, 'ledger.json')
     entries = rounds.map do |reviewer, head, settings|
-      { 'head' => head == :head ? ref : head, 'reviewer' => reviewer, 'settings' => settings, 'findings' => [] }
+      { 'head' => head == :head ? ref : head, 'reviewer' => reviewer, 'settings' => settings }
     end
-    File.write(path, JSON.generate('version' => 3, 'id' => 'test-ledger', 'rounds' => entries))
+    File.write(path, JSON.generate('version' => 3, 'rounds' => entries))
     path
   end
 
@@ -118,9 +98,8 @@ class PublicationReviewerShortfallTest < Minitest::Test
     return result if rebuilt.include?(result['reviewer'])
 
     rounds = JSON.parse(File.read(ledger)).fetch('rounds')
-    key = [head, result['reviewer'], 'now']
-    index = rounds.index { |round| round.values_at('head', 'reviewer', 'settings') == key }
-    index ? result.merge('ledger' => ledger, 'ledger_id' => 'test-ledger', 'round' => index + 1) : result
+    index = rounds.index { |round| round == { 'head' => head, 'reviewer' => result['reviewer'], 'settings' => 'now' } }
+    index ? result.merge('ledger' => ledger, 'round' => index + 1) : result
   end
 
   def empty_diff
@@ -136,45 +115,5 @@ class PublicationReviewerShortfallTest < Minitest::Test
       File.join(directory, "result-#{index}.json").tap { |path| File.write(path, JSON.generate(result)) }
     end
     yield validation: paths.take(1), review: paths.drop(1)
-  end
-end
-
-class BlockedDraftReviewEvidenceTest < Minitest::Test
-  include EvidenceFixture
-
-  def test_blocked_draft_returns_failed_validation_when_only_one_review_result_remains
-    with_checkout do |root, _ref|
-      ref = commit_failing_validation(root)
-      validation = run_check(root, ref, command: 'validate', expected_exit: 1)
-      Tempfile.create(['blocked-draft-ledger-', '.json']) do |ledger|
-        with_results(validation:, review: incomplete_review(root, ref, ledger)) do |paths|
-          assert_blocked(verify(root, ref, **paths))
-        end
-      end
-    end
-  end
-
-  private
-
-  def assert_blocked(result)
-    assert_equal 'not_ready', result['status']
-    assert_equal 17, result.dig('checks', 'validation', 0, 'original', 'exit_code')
-    assert_equal 'bound', result.dig('checks', 'review', 0, 'status')
-  end
-
-  def commit_failing_validation(root)
-    File.write(File.join(root, '.agents/shaka/bin/validate'), "#!/bin/sh\nexit 17\n")
-    git(root, 'add', '.agents/shaka/bin/validate')
-    commit(root)
-    git(root, 'rev-parse', 'HEAD')
-  end
-
-  def incomplete_review(root, ref, ledger)
-    rounds = %w[openai/codex anthropic/claude].map do |reviewer|
-      { 'head' => ref, 'reviewer' => reviewer, 'findings' => [] }
-    end
-    ledger.write(JSON.generate('id' => 'original', 'rounds' => rounds))
-    ledger.flush
-    review_check(root, ref).merge('ledger' => ledger.path, 'ledger_id' => 'original', 'round' => 1)
   end
 end

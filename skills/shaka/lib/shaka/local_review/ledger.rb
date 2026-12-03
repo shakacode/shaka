@@ -63,10 +63,6 @@ module Shaka
 
     def rounds = data.fetch('rounds')
 
-    # Names this ledger's PR comment and ties saved reviews to their ledger.
-    # A ledger begun before ids existed keeps its first-report key.
-    def identity = data['id'] || LocalReviewBundle.ledger_id(rounds)
-
     def recorded_batch_fixes(source = rounds)
       batch.flat_map do |index|
         LocalReviewFinding.list(source[index]['findings'], "round #{index + 1} finding").select(&:fixed?)
@@ -142,6 +138,10 @@ module Shaka
                        'id' => identity, 'rounds' => rounds + [kept]))
       clear_running
     end
+
+    # Names this ledger's PR comment, so two ledgers never share one. A ledger begun before ids
+    # existed keeps the first-report key it already published under.
+    def identity = data['id'] || LocalReviewBundle.ledger_id(rounds)
 
     def data
       @data ||= if File.exist?(@path)
