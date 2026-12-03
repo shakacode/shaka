@@ -23,7 +23,12 @@ that snapshot without looking up those tables again.
 
 Native records keep their original precision. Ledger-only estimates keep their
 published rounding. Unpriced reviews and uncertain overlaps keep the subtotal
-partial. Recovery does not change the review comments or contact a model.
+partial. A rebased or unpublished commit without its original full SHA also stays
+unresolved. Recovery covers the ledgers present at that time. Update all publishing
+hosts first. An older description publisher or Cursor hook can discard the saved
+snapshot. If that happens, run recovery again with an updated publisher.
+
+Recovery does not change the review comments or contact a model.
 
 ## What the columns mean
 

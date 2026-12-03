@@ -462,6 +462,9 @@ begin
   raise Shaka::Error, '--woken-by is only for handoff.' if options[:woken_by] && command != 'handoff'
   raise Shaka::Error, '--usage-gap is only for handoff.' if options[:usage_gap] && command != 'handoff'
   raise Shaka::Error, '--comments is only for description.' if options[:comments] && command != 'description'
+  if options[:recover_review_costs] && command != 'description'
+    raise Shaka::Error, '--recover-review-costs is only for description.'
+  end
   if options[:rendering_preview_root] && command != 'description'
     raise Shaka::Error, '--rendering-preview-root is only for description.'
   end

@@ -12,7 +12,7 @@ module Shaka
     TABLE = "### Execution metadata\n\n| Round | Commit | Reviewer | Findings | Tokens | Cost |\n" \
             "| --- | --- | --- | --- | --- | --- |\n"
     Round = Data.define(:commit, :provider, :tokens, :cost) do
-      def signature = [commit, provider, tokens]
+      def subject = [commit, provider]
     end
 
     module_function
@@ -25,9 +25,7 @@ module Shaka
         next unless key && journal.writer?(comment)
 
         rows = ledger(body, github.repository)
-        raise Error, "Conflicting published review tables for #{key}." if ledgers.key?(key) && ledgers[key] != rows
-
-        ledgers[key] = rows
+        ledgers[key] = rows == ledgers.fetch(key, rows) ? rows : nil
       end
     end
 
@@ -59,7 +57,7 @@ module Shaka
     end
 
     def amount(price)
-      match = /\A(\$[0-9]+\.[0-9]{2})([+])? estimated\z/.match(price.to_s)
+      match = /\A(\$[0-9]+\.[0-9]{2})([+])? (?:estimated|est\.)\z/.match(price.to_s)
       match && (match[2] ? "#{match[1]} (partial)" : match[1])
     end
   end
@@ -77,14 +75,21 @@ module Shaka
 
         return [updated, stats]
       end
-      history = from_pull(pull, recover_from)
+      history = from_pull(pull, recover_from, stats)
       return [updated, stats] unless history
 
       [updated.merge('usage' => usage.merge(review_history: history)), stats]
     end
 
-    def self.from_pull(pull, recover_from)
-      ledgers = ReviewCostSnapshot.load(pull) || (ReviewCostTables.read(recover_from) if recover_from)
+    def self.from_pull(pull, recover_from, stats)
+      ledgers = ReviewCostSnapshot.load(pull)
+      if recover_from
+        stats['review_cost_recovery'] = ledgers ? 'saved snapshot kept' : 'no eligible ledgers found'
+        unless ledgers
+          ledgers = ReviewCostTables.read(recover_from)
+          stats['review_cost_recovery'] = "recovered #{ledgers.size} ledgers" unless ledgers.empty?
+        end
+      end
       return if !ledgers || ledgers.empty?
 
       new(ledgers, ReviewCostSnapshot.marker(pull, ledgers))
@@ -129,7 +134,7 @@ module Shaka
     end
 
     def repeated?(round, key)
-      @ledgers.any? { |other, rounds| other != key && rounds.any? { |r| r.signature == round.signature } }
+      @ledgers.any? { |other, rounds| other != key && rounds.any? { |r| r.subject == round.subject } }
     end
 
     def priced?(entry)
@@ -158,6 +163,8 @@ module Shaka
     end
 
     def matches?(entry, round)
+      return false unless round.tokens
+
       entry['identity']['contribution'] == 'review' && entry['identity']['commits'] == [round.commit] &&
         entry['columns'].any? { |col| col['provider'] == round.provider } &&
         ReviewCostSnapshot.fingerprint(LocalReviewUsage.tokens(entry)) == round.tokens

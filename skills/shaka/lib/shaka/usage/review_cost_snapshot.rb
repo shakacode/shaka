@@ -12,11 +12,14 @@ module Shaka
     MARKER = /^<!-- shaka:review-costs:v1 (.+) -->$/
     LEDGER = /\Alocal-review-loop-[a-f0-9]{12}-[a-f0-9]{12}\z/
     INVALID = 'Saved review costs are malformed or belong to another PR. Restore the original usage section.'
+    COUNTER = /(?:\A|<br>)[0-9][0-9,]* (?:input|output|cached input|cache writes|reasoning output)(?:<br>|\z)/
     FIELDS = [/\A[a-f0-9]{40}\z/, /\A[a-z0-9_-]+\z/, /\A[a-f0-9]{64}\z/, /\A\$\d+\.\d{2}(?: \(partial\))?\z/].freeze
 
     module_function
 
-    def fingerprint(text) = Digest::SHA256.hexdigest(text.to_s)
+    def fingerprint(text)
+      Digest::SHA256.hexdigest(text) if COUNTER.match?(text.to_s)
+    end
 
     def load(pull)
       region = Publishing.managed_region(pull['body'].to_s.gsub("\r\n", "\n")).to_s
@@ -66,7 +69,7 @@ module Shaka
     end
 
     def valid?(row)
-      return false unless row.is_a?(Array) && row.size == FIELDS.size && row[2]
+      return false unless row.is_a?(Array) && row.size == FIELDS.size
 
       row.zip(FIELDS).all? { |value, pattern| value.nil? || (value.is_a?(String) && pattern.match?(value)) }
     end

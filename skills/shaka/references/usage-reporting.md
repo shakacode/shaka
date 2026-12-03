@@ -1,5 +1,9 @@
 # Model, token, and cost reporting
 
+When asked to recover missing historical review costs on a same-repository PR, add
+`--recover-review-costs` to the usual `shaka description` command once. Check
+`usage_records.review_cost_recovery` in the result. Later publications use the saved snapshot.
+
 Report available usage for each task's commits and contributions:
 
 ```text
