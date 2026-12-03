@@ -30,7 +30,7 @@ class ChangedTests
   # Places whose Markdown, YAML, and JSON files tests read only by naming them. A key ending in /
   # covers a directory. Skill and settings files stay out: tests reach them through the helper,
   # installs, and globs, so nearly every test reads them anyway.
-  DATA_PLACES = %w[docs/ internal/ contributing/ README.md CHANGELOG.md CONTRIBUTING.md].freeze
+  DATA_PLACES = %w[AGENTS.md docs/ internal/ contributing/ README.md CHANGELOG.md CONTRIBUTING.md].freeze
   # Tests read figures only by naming them; bin/check-docs-navigation, which every validation runs, parses them all.
   FIGURES = 'docs/img/'
 
@@ -53,6 +53,16 @@ class ChangedTests
 
       selected.concat(found)
     end.uniq.sort
+  end
+
+  # AGENTS.md only maps to focused tests after the base classifier admits the
+  # whole diff. This also checks staged changes that a worktree diff can hide.
+  def documentation_only?(base)
+    classifier = @files.git('show', "#{base}:bin/docs-only-change")
+    system({ 'BASH_ENV' => nil }, 'bash', '--noprofile', '--norc', '-c', classifier, 'docs-only-change', base,
+           chdir: @root, out: File::NULL, err: File::NULL)
+  rescue RuntimeError, SystemCallError
+    false
   end
 
   # Tests that reach the Ruby file PATH, or nil when none does.

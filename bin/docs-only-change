@@ -9,7 +9,7 @@ git rev-parse --verify "${base}^{commit}" >/dev/null 2>&1 || exit 1
 comparison=$(git merge-base "$base" HEAD 2>/dev/null) || exit 1
 
 inventory=$(mktemp)
-trap 'rm -f -- "$inventory"' EXIT
+trap 'rm -f -- "$inventory" "$inventory.guidance"' EXIT
 git diff --name-only --no-renames -z "$comparison" HEAD -- > "$inventory"
 git diff --cached --name-only --no-renames -z "$comparison" -- >> "$inventory"
 git diff --name-only --no-renames -z -- >> "$inventory"
@@ -22,22 +22,46 @@ done < "$inventory"
 
 ((${#paths[@]} > 0)) || exit 1
 
+# Root contributor guidance is eligible only as ordinary prose. Check every
+# snapshot separately so staged content hidden by the worktree still counts.
+# These markers conservatively exclude block code and raw HTML.
+ordinary_guidance() {
+  LC_ALL=C awk '
+    /```|~~~|^([ ]{4}|[ ]*\t)|^[ ]*</ { unsupported = 1 }
+    END { exit (!NR || unsupported) }
+  ' "$1" && LC_ALL=C grep -Iq . "$1"
+}
+
+root_guidance_only() {
+  local revision
+  [[ -f AGENTS.md ]] || return 1
+  ordinary_guidance AGENTS.md || return 1
+  for revision in "$comparison:AGENTS.md" "HEAD:AGENTS.md" ":AGENTS.md"; do
+    git show "$revision" > "$inventory.guidance" || return 1
+    ordinary_guidance "$inventory.guidance" || return 1
+  done
+}
+
 for path in "${paths[@]}"; do
   case "$path" in
-    README.md | docs/*.md | docs/sidebars.json | docs/img/* | internal/*.md) ;;
+    AGENTS.md) ;;
+    README.md | CONTRIBUTING.md | contributing/*.md | docs/*.md | docs/sidebars.json | docs/img/* | internal/*.md) ;;
     *) exit 1 ;;
   esac
 
-  unmerged=$(git ls-files -u -- "$path")
+  unmerged=$(git --literal-pathspecs ls-files -u -- "$path")
   [[ -z "$unmerged" ]] || exit 1
-  base_mode=$(git ls-tree "$comparison" -- "$path" | awk 'NR == 1 { print $1 }')
+  base_mode=$(git --literal-pathspecs ls-tree "$comparison" -- "$path" | awk 'NR == 1 { print $1 }')
   [[ -z "$base_mode" || "$base_mode" == 100644 ]] || exit 1
-  head_mode=$(git ls-tree HEAD -- "$path" | awk 'NR == 1 { print $1 }')
+  head_mode=$(git --literal-pathspecs ls-tree HEAD -- "$path" | awk 'NR == 1 { print $1 }')
   [[ -z "$head_mode" || "$head_mode" == 100644 ]] || exit 1
-  mode=$(git ls-files -s -- "$path" | awk 'NR == 1 { print $1 }')
+  mode=$(git --literal-pathspecs ls-files -s -- "$path" | awk 'NR == 1 { print $1 }')
   [[ -z "$mode" || "$mode" == 100644 ]] || exit 1
   [[ ! -L "$path" ]] || exit 1
   [[ ! -e "$path" || (-f "$path" && ! -L "$path" && ! -x "$path") ]] || exit 1
+  if [[ "$path" == AGENTS.md ]]; then
+    root_guidance_only || exit 1
+  fi
 done
 
-printf 'Documentation-only change; RuboCop is not needed, and only the tests that name a changed page run.\n'
+printf 'Documentation-only change (including eligible contributor prose). Run documentation checks and tests that name a changed file. Skip RuboCop.\n'
