@@ -161,38 +161,24 @@ module Shaka
     end
 
     def reason(rated)
-      reasons = rule_reasons(rated)
-      reasons << 'The reviewer could not rate this change.' if rated['rating'] == 'unknown'
-      reasons.map { |reason| " #{reason}" }.join
+      hit = rated.fetch('areas_hit').first || rated.fetch('medium_areas_hit', []).first
+      return " #{rule_reason(hit, rated.fetch('level'))}" if hit
+      return ' The reviewer could not rate this change.' if rated['rating'] == 'unknown'
+
+      ''
     end
 
-    def rule_reasons(rated)
-      rules = rated.fetch('areas_hit') + rated.fetch('medium_areas_hit', [])
-      legacy = !rated.key?('settings_path')
-      settings_path = legacy ? legacy_settings_path(rules) : rated['settings_path']
-      reasons = rules.filter_map { |hit| rule_reason(hit, rated.fetch('level'), legacy ? settings_path : nil) }
-      return reasons unless settings_path
-
-      reasons << "`#{PostImplementationRisk.inert(settings_path)}` changes Shaka settings. " \
-                 'Shaka always rates settings changes high.'
-    end
-
-    # Some installed versions used the same shape for a configured hit and the built-in safeguard.
-    def legacy_settings_path(rules)
-      hit = rules.find do |rule|
-        rule['area'] == 'shaka' && Configuration::FeatureGuard.configuration?(rule.fetch('path'))
-      end
-      hit&.fetch('path')
-    end
-
-    def rule_reason(hit, level, legacy_settings_path)
-      path = hit.fetch('path')
+    def rule_reason(hit, level)
+      file = hit.fetch('path')
+      path = "`#{PostImplementationRisk.inert(file)}`"
       area = hit.fetch('area')
-      return if hit['built_in'] || (area == 'shaka' && path == legacy_settings_path)
+      if area == 'shaka' && Configuration::FeatureGuard.configuration?(file)
+        return "#{path} changes Shaka settings. Shaka always rates settings changes high."
+      end
 
-      "`#{PostImplementationRisk.inert(path)}` matches the `#{area}` #{level}-risk rule."
+      "#{path} matches the `#{area}` #{level}-risk rule."
     end
 
-    private_class_method :rule_reasons, :legacy_settings_path, :rule_reason
+    private_class_method :rule_reason
   end
 end

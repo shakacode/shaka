@@ -30,16 +30,12 @@ module Shaka
     # rating is the reviewer's; areas and medium map names to path patterns; paths are the PR's changed files,
     # or nil when they could not be read, which counts as high because a high-risk change cannot be ruled out.
     def assess(rating, areas, paths, medium = {})
-      settings_path = shaka_settings_path(paths)
-      hits = paths ? hits(areas, paths, settings_path) : []
+      hits = paths ? hits(areas, paths) : []
       level = !paths || hits.any? || rating == 'unknown' ? 'high' : rating
       raised = level == 'low' ? area_hits(medium, paths) : []
       { 'rating' => rating, 'level' => raised.any? ? 'medium' : level, 'areas_hit' => hits,
-        'medium_areas_hit' => raised, 'paths_read' => !paths.nil?, 'settings_path' => settings_path }
+        'medium_areas_hit' => raised, 'paths_read' => !paths.nil? }
     end
-
-    def shaka_settings_path(paths) = paths&.find { |path| Configuration::FeatureGuard.configuration?(path) }
-    private_class_method :shaka_settings_path
 
     # The packaged areas apply when the trusted settings cannot be read.
     def areas(seam)
@@ -68,11 +64,9 @@ module Shaka
 
     # The first changed file in each area, so a reader sees why the area applies. Shaka's own configuration
     # counts as the shaka area even where a repository narrows or turns that area off, as merge always holds it.
-    def hits(areas, paths, settings_path = shaka_settings_path(paths))
+    def hits(areas, paths)
       found = area_hits(areas, paths)
-      return found if !settings_path || found.any? { |hit| hit['area'] == 'shaka' }
-
-      found + [{ 'area' => 'shaka', 'path' => settings_path, 'built_in' => true }]
+      found + configuration_hit(found, paths)
     end
 
     def area_hits(areas, paths)
@@ -80,6 +74,13 @@ module Shaka
         path = paths.find { |candidate| globs.any? { |glob| File.fnmatch?(glob, candidate, GLOB) } }
         { 'area' => name, 'path' => path } if path
       end
+    end
+
+    def configuration_hit(found, paths)
+      return [] if found.any? { |hit| hit['area'] == 'shaka' }
+
+      path = paths.find { |candidate| Configuration::FeatureGuard.configuration?(candidate) }
+      path ? [{ 'area' => 'shaka', 'path' => path }] : []
     end
 
     def footnote(assessment)

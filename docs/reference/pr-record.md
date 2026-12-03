@@ -56,8 +56,8 @@ The **Risk and review** section follows Intent and precedes Verification. It sho
 the rating and the information specific to this PR:
 
 - **Flagged by the implementer**: code needing particular attention, each with its reason.
-- The checkpoint reviewer's reasons, quoted. When a repository rule determines the
-  rating, the matching file and rule appear beside it. Low-risk reasons are folded.
+- The checkpoint reviewer's reasons, quoted. When a rule determines the rating,
+  the first matching rule and file appear beside it. Low-risk reasons are folded.
 - Your repository's own risk record, folded, when your
   [PR evidence guide](../settings.md#project_guidance) asks for one.
 

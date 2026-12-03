@@ -16,7 +16,7 @@ class PostImplementationRiskTest < Minitest::Test
     assert_equal 'high', assessment['level']
     rating = REVIEW.checkpoint_rating(assessment, ['Adds an index.'])
     assert_includes rating, '`db/migrate/20260101_add_index.rb` matches the `database` high-risk rule.'
-    assert_includes rating, '`.github/workflows/ci.yml` matches the `ci_and_trust` high-risk rule.'
+    refute_includes rating, '`.github/workflows/ci.yml`'
     assert_includes rating, 'The reviewer rated this low.'
   end
 
@@ -26,11 +26,11 @@ class PostImplementationRiskTest < Minitest::Test
     assert_includes section, '`db/migrate/x? [click](https://example.invalid) ??@someone.rb` matches'
   end
 
-  def test_settings_safeguard_is_visible_alongside_a_custom_shaka_area
+  def test_settings_safeguard_explains_high_even_if_a_configured_rule_also_matches
     path = '.agents/shaka/config.yml'
     rated = RISK.assess('low', { 'shaka' => [path] }, [path])
     explanation = REVIEW.checkpoint_rating(rated, ['Edits release and settings code.'])
-    assert_includes explanation, '`.agents/shaka/config.yml` matches the `shaka` high-risk rule.'
+    refute_includes explanation, 'matches the `shaka` high-risk rule.'
     assert_includes explanation, '`.agents/shaka/config.yml` changes Shaka settings.'
   end
 
