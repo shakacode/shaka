@@ -45,7 +45,8 @@ class PublicationReviewerShortfallTest < Minitest::Test
   end
 
   def test_publication_applies_coverage_and_batch_checks_when_only_reviews_are_supplied
-    assert_equal shortfall(2, 1, ['anthropic']), prepared_shortfall(COVERAGE, validation: false)
+    codex_only = [['openai/codex', :head, 'now']]
+    assert_equal shortfall(2, 1, ['anthropic']), prepared_shortfall(COVERAGE, rounds: codex_only, validation: false)
 
     rounds = [['anthropic/claude', :head, 'now'], ['openai/codex', :head, 'now']]
     error = assert_raises(Shaka::Error) do
