@@ -44,6 +44,28 @@ class LocalReviewResultBatchTest < Minitest::Test
     with_ledger { |root, _ledger, reviews| assert_nil verify(root, reviews) }
   end
 
+  def test_review_only_evidence_refuses_to_combine_different_ledgers
+    with_ledger do |root, ledger, _reviews|
+      first = recorded_reviews(ledger, 'original', ['same'])
+      other_ledger = File.join(File.dirname(ledger), 'other.json')
+      second = recorded_reviews(other_ledger, 'other', ['same'])
+
+      error = assert_raises(Shaka::Error) { verify(root, [first.first, second.last]) }
+
+      assert_includes error.message, 'one recorded review batch'
+      assert_nil verify(root, first)
+    end
+  end
+
+  def test_review_only_evidence_refuses_to_combine_settings_batches_in_one_ledger
+    with_ledger do |root, ledger, _reviews|
+      first, second = recorded_reviews(ledger, 'original', %w[earlier current]).each_slice(2).to_a
+
+      assert_raises(Shaka::Error) { verify(root, [first.first, second.last]) }
+      assert_nil verify(root, second)
+    end
+  end
+
   def test_an_external_ledger_symlink_into_the_checkout_is_refused_before_parsing
     with_ledger do |root, ledger, reviews|
       candidate = File.join(root, 'ledger.json')
@@ -62,6 +84,19 @@ class LocalReviewResultBatchTest < Minitest::Test
 
   def verify(root, reviews)
     Shaka::LocalReviewResultBatch.require_complete!(reviews, root:, require_ledger: true)
+  end
+
+  def recorded_reviews(ledger, id, settings)
+    reviewers = %w[openai/codex anthropic/claude]
+    rounds = settings.flat_map do |setting|
+      reviewers.map do |reviewer|
+        { 'head' => 'a' * 40, 'reviewer' => reviewer, 'settings' => setting, 'findings' => [] }
+      end
+    end
+    File.write(ledger, JSON.generate('id' => id, 'rounds' => rounds))
+    rounds.map.with_index(1) do |round, number|
+      { 'original' => round.merge('ledger' => ledger, 'ledger_id' => id, 'round' => number) }
+    end
   end
 
   def with_ledger(id: 'original', recorded: true)

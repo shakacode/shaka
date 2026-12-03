@@ -35,9 +35,11 @@ checkout path, and new individual setups hide it. You can
 
 After a documentation-only update on a same-repository PR, look
 under **Evidence and limitations** for the original result and tested commit.
-**Validation and review** names the reviewers whose results cover the current
-commit and shows gaps in configured coverage. The **Code Review** link opens
-the findings and rounds.
+When the description includes a complete CLI review batch, **Validation and review**
+names the current reviewers and shows gaps in configured coverage. Use the
+**Code Review** link to see the findings, rounds, and any coverage notes. When
+the batch results are unavailable, use that linked review or the recorded reason
+for a review skip.
 
 <a id="human-review"></a>
 

@@ -79,7 +79,8 @@ use normal Verify, including its base-failure procedure when applicable.
    forward validation, put the earlier result and revision in the description's
    evidence.
    - For a CLI review batch with every original result, finish `review
-     record` before verifying. For a clean batch, pass `{"findings":[]}`
+     record` before verifying. Keep every result from the same recorded batch.
+     For a clean batch, pass `{"findings":[]}`
      in its content file. Run `evidence verify` with the complete batch
      and omit `--validation`. Expect `not_ready` with only `validation`
      missing and every review `bound`. Replace superseded results.
@@ -94,5 +95,6 @@ use normal Verify, including its base-failure procedure when applicable.
      reviews too.
    - For a permitted review skip, record the reason and publish without
      result flags.
-   Always-on security and trust checks, current-head required checks and
-   reviews, and merge authority still apply.
+   Readiness requires applicable prior validation, current review evidence or a
+   permitted skip, and required hosted checks for the current head. Always-on
+   security and trust checks and merge authority still apply.
