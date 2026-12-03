@@ -53,7 +53,7 @@ module Shaka
 
     def commit_sha(cell, repository)
       url = "https://github.com/#{repository}/commit/"
-      cell.to_s[/\A\[`([a-f0-9]{7})`\]\(#{Regexp.escape(url)}(\1[a-f0-9]{33})\)\z/, 2]
+      cell.to_s[/\A\[`([a-f0-9]{7})`\]\((?i:#{Regexp.escape(url)})(\1[a-f0-9]{33})\)\z/, 2]
     end
 
     def amount(price)
@@ -87,12 +87,32 @@ module Shaka
         stats['review_cost_recovery'] = ledgers ? 'saved snapshot kept' : 'no eligible ledgers found'
         unless ledgers
           ledgers = ReviewCostTables.read(recover_from)
-          stats['review_cost_recovery'] = "recovered #{ledgers.size} ledgers" unless ledgers.empty?
+          stats['review_cost_recovery'] = recovered_counts(ledgers) unless ledgers.empty?
         end
       end
       return if !ledgers || ledgers.empty?
 
       new(ledgers, ReviewCostSnapshot.marker(pull, ledgers))
+    end
+
+    # A reviewed preview can load an older renderer. Give it its native usage shape,
+    # then restore the installed publisher's accounting without changing other sections.
+    def self.preview(content, root)
+      usage = content['usage']
+      return yield(content) unless root && usage.is_a?(Hash) && usage[:review_history]
+
+      detail = UsageDetails.new(usage).detail
+      plain = usage.except(:review_history)
+      rendered = yield(content.merge('usage' => plain))
+      updated = UsageDetailsBlock.replace(rendered, UsageDetailsBlock.from_detail(detail))
+      raise Error, 'The preview could not locate its usage section.' unless updated
+
+      ThroughputStats.refresh_spend(UsageEstimate.refresh(updated, detail), detail.fetch('estimate'))
+    end
+
+    def self.recovered_counts(ledgers)
+      unreadable = ledgers.values.count(nil)
+      "readable ledgers: #{ledgers.size - unreadable}, unreadable: #{unreadable}"
     end
 
     def initialize(ledgers, marker)
@@ -155,19 +175,22 @@ module Shaka
     end
 
     def overlaps?(entry, round)
-      return false unless %w[review shared-planning].include?(entry['identity']['contribution'])
+      return false unless entry['columns'].any? { |col| [round.provider, 'UNKNOWN'].include?(col['provider']) }
 
       commits = entry['identity']['commits']
-      (commits.empty? || commits.include?(round.commit)) &&
-        entry['columns'].any? { |col| [round.provider, 'UNKNOWN'].include?(col['provider']) }
+      commits.empty? || commits.include?(round.commit) || same_tokens?(entry, round)
+    end
+
+    def same_tokens?(entry, round)
+      round.tokens && ReviewCostSnapshot.fingerprint(LocalReviewUsage.tokens(entry)) == round.tokens
     end
 
     def matches?(entry, round)
-      return false unless round.tokens
+      return false if !round.cost && priced?(entry)
 
       entry['identity']['contribution'] == 'review' && entry['identity']['commits'] == [round.commit] &&
         entry['columns'].any? { |col| col['provider'] == round.provider } &&
-        ReviewCostSnapshot.fingerprint(LocalReviewUsage.tokens(entry)) == round.tokens
+        same_tokens?(entry, round)
     end
   end
 end

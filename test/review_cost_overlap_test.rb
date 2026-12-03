@@ -38,6 +38,26 @@ class ReviewCostOverlapTest < Minitest::Test
     end
   end
 
+  def test_a_sparse_native_charge_cannot_close_an_unpriced_round
+    entry = native
+    entry['columns'].first['input'] = '300'
+    tokens = Shaka::LocalReviewUsage.tokens(entry)
+    _, note = Shaka::ReviewCostHistory.new({ 'a' => [round(tokens, nil)] }, '').reconcile([entry])
+    assert_includes note, '1 have unknown'
+  end
+
+  def test_the_same_native_counters_on_a_rebased_commit_cannot_add_a_second_charge
+    entry = native(commits: ['b' * 40], tokens: '300')
+    tokens = Shaka::LocalReviewUsage.tokens(entry)
+    _, note = Shaka::ReviewCostHistory.new({ 'a' => [round(tokens, '$0.24')] }, '').reconcile([entry])
+    assert_includes note, '$1.00+ estimated'
+  end
+
+  def test_a_snapshot_example_outside_the_usage_disclosure_cannot_supply_costs
+    body = "<!-- shaka:begin -->\n```text\n<!-- shaka:review-costs:v1 {} -->\n```\n<!-- shaka:end -->"
+    assert_nil Shaka::ReviewCostSnapshot.load('body' => body)
+  end
+
   def test_round_accepts_the_publishers_abbreviated_estimate
     assert_equal '$0.24', Shaka::ReviewCostTables.amount('$0.24 est.')
   end

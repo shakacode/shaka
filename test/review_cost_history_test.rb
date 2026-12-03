@@ -2,8 +2,9 @@
 
 require_relative 'test_helper'
 require_relative '../skills/shaka/lib/shaka/usage/review_cost_history'
+require_relative '../skills/shaka/lib/shaka/publication/throughput_stats'
 
-class ReviewCostHistoryTest < Minitest::Test
+module ReviewCostFixtures
   REPO = 'shakacode/shaka'
   Github = Struct.new(:repository, :issue_comments) do
     def api(path)
@@ -32,6 +33,11 @@ class ReviewCostHistoryTest < Minitest::Test
     { 'usage' => { 'records' => [record], 'note' => '' } }
   end
 
+  def same_repo_pull(number, data)
+    repo = { 'repo' => { 'full_name' => REPO } }
+    { 'number' => number, 'head' => repo, 'base' => repo, 'body' => managed(data) }
+  end
+
   def replays(number)
     data = historical(number)
     github = client(data)
@@ -44,9 +50,13 @@ class ReviewCostHistoryTest < Minitest::Test
   def publish(content, pull, github)
     merged, = Shaka::ReviewCostHistory.carry(content, pull, recover_from: github)
     detail = Shaka::UsageDetails.new(merged.fetch('usage')).detail
-    pull['body'] = managed(detail.fetch('body'))
+    pull['body'] = managed("<details>\n<summary>Usage and cost</summary>\n\n#{detail.fetch('body')}\n\n</details>")
     detail
   end
+end
+
+class ReviewCostHistoryTest < Minitest::Test
+  include ReviewCostFixtures
 
   def test_1276_includes_an_earlier_ledger_but_does_not_recount_eight_native_reviews
     first, second = replays(1276)
@@ -62,11 +72,6 @@ class ReviewCostHistoryTest < Minitest::Test
     assert_includes first.fetch('body'), '$0.31+ estimated'
     assert_includes first.fetch('body'), '4 rounds. 2 have unknown'
     assert_equal first, second
-  end
-
-  def same_repo_pull(number, data)
-    repo = { 'repo' => { 'full_name' => REPO } }
-    { 'number' => number, 'head' => repo, 'base' => repo, 'body' => managed(data) }
   end
 
   def test_recovery_is_explicit_and_a_saved_snapshot_never_queries_github
@@ -106,5 +111,26 @@ class ReviewCostHistoryTest < Minitest::Test
       github.issue_comments << comment(body.sub(' -->', '-1 -->'), 'writer')
     end
     assert_equal original, altered
+  end
+end
+
+class ReviewCostPreviewTest < Minitest::Test
+  include ReviewCostFixtures
+
+  def test_older_previews_receive_only_their_supported_usage_fields
+    rendered = Shaka::ReviewCostHistory.preview(recovered_content, 'preview-root') do |plain|
+      refute plain.fetch('usage').key?(:review_history)
+      detail = Shaka::UsageDetails.new(plain.fetch('usage')).detail
+      [Shaka::UsageEstimate.markdown(detail), Shaka::UsageDetailsBlock.from_detail(detail)].join("\n")
+    end
+    assert_includes rendered, '**Estimated token costs:** $7.13'
+    assert_includes rendered, '$5.48 estimated'
+  end
+
+  def recovered_content
+    text = historical(1276)
+    native = Shaka::UsageRecords.parsed_blocks(text)
+    pull = same_repo_pull(1276, native.map(&:first).join("\n"))
+    Shaka::ReviewCostHistory.carry(input(native), pull, recover_from: client(text)).first
   end
 end

@@ -4,6 +4,7 @@ require 'digest'
 require 'json'
 require_relative '../publication/managed_region'
 require_relative '../error'
+require_relative 'usage_details_block'
 
 module Shaka
   # Only stable cost inputs ride in the PR. Raw comments and token descriptions never do.
@@ -23,8 +24,16 @@ module Shaka
 
     def load(pull)
       region = Publishing.managed_region(pull['body'].to_s.gsub("\r\n", "\n")).to_s
+      bounds = UsageDetailsBlock.range(region)
+      return unless bounds
+
+      region = region[bounds]
       return unless region.include?(PREFIX)
 
+      parse(region, pull)
+    end
+
+    def parse(region, pull)
       json = region[MARKER, 1]
       raise Error, INVALID unless region.scan(PREFIX).one? && json
 

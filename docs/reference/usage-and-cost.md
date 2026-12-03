@@ -24,8 +24,10 @@ that snapshot without looking up those tables again.
 Native records keep their original precision. Ledger-only estimates keep their
 published rounding. Unpriced reviews and uncertain overlaps keep the subtotal
 partial. A rebased or unpublished commit without its original full SHA also stays
-unresolved. Recovery covers the ledgers present at that time. Update all publishing
-hosts first. An older description publisher or Cursor hook can discard the saved
+unresolved, as do estimates printed as less than one cent or outside the supported
+plain-dollar format. Recovery covers the ledgers present at that time. Update all publishing
+hosts first. Check that each installed Shaka CLI lists `--recover-review-costs` in
+`shaka description --help`, and that Cursor uses that installation. An older description publisher or Cursor hook can discard the saved
 snapshot. If that happens, run recovery again with an updated publisher.
 
 Recovery does not change the review comments or contact a model.
