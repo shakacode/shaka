@@ -24,9 +24,10 @@ done < "$inventory"
 
 # Contributor guidance is eligible only as ordinary prose. Check every
 # snapshot separately so staged content hidden by the worktree still counts.
-# These markers conservatively exclude block code and raw HTML.
+# These markers conservatively exclude scripts, block code, and raw HTML.
 ordinary_guidance() {
   LC_ALL=C awk '
+    NR == 1 && /^#!/ { unsupported = 1 }
     /```|~~~|[ ]{4}|\t|<[[:alpha:]!\/?]/ { unsupported = 1 }
     END { exit (!NR || unsupported) }
   ' "$1" && LC_ALL=C grep -Iq . "$1"

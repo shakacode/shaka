@@ -245,8 +245,8 @@ class DocsOnlyChangeGuidanceTest < DocsOnlyChangeTestSupport
     end
   end
 
-  def test_rejects_indented_code_after_list_markers_or_a_byte_order_mark
-    ["\uFEFF    git status\n", "-     git status\n"].each do |example|
+  def test_rejects_code_markers_in_committed_contributor_guides
+    ["\uFEFF    git status\n", "-     git status\n", "#!/usr/bin/env ruby\ndef\n"].each do |example|
       commit_change('contributing/setup.md', example, 'Change setup example')
       _output, status = classify
 
