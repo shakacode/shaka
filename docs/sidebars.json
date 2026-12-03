@@ -107,7 +107,11 @@
         "repository-catalog",
         "control-towers",
         "trying-pr-versions",
-        "canary"
+        {
+          "type": "doc",
+          "id": "canary",
+          "label": "Canary guide moved"
+        }
       ]
     }
   ]
