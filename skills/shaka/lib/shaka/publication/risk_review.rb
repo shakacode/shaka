@@ -16,7 +16,6 @@ module Shaka
     CHECKPOINT_URL = %r{\Ahttps://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/\d+#issuecomment-\d+\z}
     # A record body folds inside details, so it must not open or close one.
     FOLD_TAG = %r{</?(?:details|summary)\b}i
-    BLOCK_MARKUP = /<|```|~~~/
     # A colored mark beside each level lets a reader see it at a glance; the word stays beside it for anyone who
     # cannot tell the colors apart and for plain-text views. Every unrated state shares the blank mark.
     MARK = { 'low' => '🟢', 'medium' => '🟡', 'high' => '🔴' }.freeze
@@ -51,6 +50,10 @@ module Shaka
 
     def checkpoint_rating(rated, reasons)
       heading = PostImplementationRisk.heading(rated)
+      reviewer_rating = rated.fetch('rating')
+      if reviewer_rating != rated.fetch('level') && reviewer_rating != 'unknown'
+        heading += " The reviewer rated this #{reviewer_rating}."
+      end
       lines = ["**Risk:** #{heading}", *reasons.map { |reason| "- #{reason}" }]
       lines << "- #{PostImplementationRisk::UNREAD_FILES}" unless rated['paths_read']
       # Older readers use the configured limit line to mark the end of the reasons.
@@ -65,9 +68,6 @@ module Shaka
     end
 
     def guidance(rated) = [GUIDANCE_OPEN, PostImplementationRisk.action(rated), '</details>'].join("\n\n")
-
-    # Keep markup in reviewer prose as written and outside new disclosures.
-    def foldable?(text) = !text.match?(BLOCK_MARKUP)
 
     def level_lines(rated)
       ["#{MARK.fetch(rated['level'])} #{level_line(rated)}", *(rated['default_areas'] ? [DEFAULT_AREAS] : [])]

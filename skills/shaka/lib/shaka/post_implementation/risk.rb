@@ -109,11 +109,21 @@ module Shaka
 
     def heading(assessment)
       level = assessment['level'].capitalize
-      hit = (assessment.fetch('areas_hit') + assessment.fetch('medium_areas_hit', [])).first
-      reasons = []
+      rules = assessment.fetch('areas_hit') + assessment.fetch('medium_areas_hit', [])
+      reasons = rules.map { |hit| rule_reason(hit, assessment['level']) }
       reasons << 'The reviewer could not rate this change.' if assessment['rating'] == 'unknown'
-      reasons << "`#{inert(hit['path'])}` matches the repository's `#{hit['area']}` #{level.downcase}-risk rule." if hit
       ["#{level}.", *reasons].join(' ')
     end
+
+    def rule_reason(hit, level)
+      path = hit.fetch('path')
+      area = hit.fetch('area')
+      if area == 'shaka' && Configuration::FeatureGuard.configuration?(path)
+        return "`#{inert(path)}` changes Shaka settings. Shaka always rates settings changes high."
+      end
+
+      "`#{inert(path)}` matches the `#{area}` #{level}-risk rule."
+    end
+    private_class_method :rule_reason
   end
 end

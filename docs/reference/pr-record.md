@@ -96,10 +96,7 @@ to review and starts any automated review that skips drafts. Shaka never asks yo
 merge a draft.
 
 The reviewer's conclusion is **Proceed**, **Simplify/reframe**, or **Do not merge**.
-When the reviewer rates verification **Adequate**, expand **Verification notes**
-for the weakest claim and suggested check. Other verdicts show those notes directly.
-If the verification notes contain an opening angle bracket or a code fence
-delimiter, they stay in the main comment so GitHub can render them as written.
+The verification verdict names the weakest claim and the suggested check.
 Substantive unresolved concerns hold readiness and `auto` even when checks pass.
 With **Proceed**, you can explicitly accept a listed concern; the agent records
 it under **Concerns recorded as accepted by the maintainer**. Shaka checks that

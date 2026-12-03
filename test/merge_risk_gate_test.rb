@@ -192,6 +192,6 @@ class AutoMergeLowPreviewTest < Minitest::Test
     turned_off = body_for(%w[.agents/shaka/config.yml], merge: LOW,
                                                         settings: { 'high_risk_areas' => { 'shaka' => [] } })
     assert_includes turned_off,
-                    "**Risk:** High. `.agents/shaka/config.yml` matches the repository's `shaka` high-risk rule."
+                    '`.agents/shaka/config.yml` changes Shaka settings. Shaka always rates settings changes high.'
   end
 end

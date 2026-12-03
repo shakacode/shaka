@@ -97,7 +97,7 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
   def test_the_risk_rating_comes_from_the_reviewer_and_high_risk_areas
     assert_includes body_for(%w[lib/fix.rb]), "**Risk:** Low.\n"
     migration = body_for(['lib/fix.rb', MIGRATION])
-    assert_includes migration, "**Risk:** High. `#{MIGRATION}` matches the repository's `database` high-risk rule."
+    assert_includes migration, "**Risk:** High. `#{MIGRATION}` matches the `database` high-risk rule."
     refute_includes migration, 'The risk rating above'
     assert_includes body_for([MIGRATION], settings: { 'high_risk_areas' => { 'database' => [] } }), '**Risk:** Low.'
   end

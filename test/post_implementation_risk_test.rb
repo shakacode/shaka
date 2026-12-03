@@ -11,11 +11,13 @@ class PostImplementationRiskTest < Minitest::Test
   MEDIUM = Shaka::RepositoryConfig::MediumRiskAreasSchema.effective(nil)
 
   def test_a_high_risk_area_raises_any_rating_to_high
-    assessment = RISK.assess('low', AREAS, ['app/models/user.rb', 'db/migrate/20260101_add_index.rb'])
+    paths = %w[app/models/user.rb db/migrate/20260101_add_index.rb .github/workflows/ci.yml]
+    assessment = RISK.assess('low', AREAS, paths)
     assert_equal 'high', assessment['level']
-    assert_equal [{ 'area' => 'database', 'path' => 'db/migrate/20260101_add_index.rb' }], assessment['areas_hit']
-    assert_includes REVIEW.checkpoint_rating(assessment, ['Adds an index.']),
-                    "matches the repository's `database` high-risk rule."
+    rating = REVIEW.checkpoint_rating(assessment, ['Adds an index.'])
+    assert_includes rating, '`db/migrate/20260101_add_index.rb` matches the `database` high-risk rule.'
+    assert_includes rating, '`.github/workflows/ci.yml` matches the `ci_and_trust` high-risk rule.'
+    assert_includes rating, 'The reviewer rated this low.'
   end
 
   def test_a_file_name_cannot_end_its_code_span
@@ -48,7 +50,7 @@ class PostImplementationRiskTest < Minitest::Test
     assert_equal 'medium', raised['level']
     assert_equal [{ 'area' => 'agent_instructions', 'path' => 'AGENTS.md' }], raised['medium_areas_hit']
     assert_includes REVIEW.checkpoint_rating(raised, ['Edits instructions.']),
-                    "`AGENTS.md` matches the repository's `agent_instructions` medium-risk rule."
+                    '`AGENTS.md` matches the `agent_instructions` medium-risk rule.'
     assert_equal 'high', RISK.assess('high', AREAS, %w[AGENTS.md], MEDIUM)['level']
     assert_equal 'high', RISK.assess('low', AREAS, %w[AGENTS.md db/migrate/1_x.rb], MEDIUM)['level']
     assert_equal 'low', RISK.assess('low', AREAS, %w[README.md], MEDIUM)['level']

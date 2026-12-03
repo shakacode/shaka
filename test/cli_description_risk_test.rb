@@ -73,7 +73,7 @@ class CliDescriptionRiskTest < Minitest::Test
       assert_predicate status, :success?, error
       body = File.read(File.join(dir, 'published.md'))
       assert_includes body, '**Recommendation: Merge** · 🔴 **Risk: High** · '
-      assert_includes body, "`#{CHANGED}` matches the repository's `merge_and_trust` high-risk rule."
+      assert_includes body, "`#{CHANGED}` matches the `merge_and_trust` high-risk rule."
       assert_includes body, '**The [checkpoint](https://github.com/owner/repo/pull/1#issuecomment-7) reviewer ' \
                             "rated it low:**\n\n> - Prints text only."
     end

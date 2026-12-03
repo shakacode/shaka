@@ -59,7 +59,7 @@ class PublicationRiskReviewTest < Minitest::Test
     raised = HIGH.merge('rating' => 'low', 'areas_hit' => [{ 'area' => 'merge_and_trust', 'path' => 'lib/seam.rb' }])
     text = section(render(risk: raised))
 
-    assert_includes text, "**High risk**. `lib/seam.rb` matches the repository's `merge_and_trust` high-risk rule."
+    assert_includes text, '**High risk**. `lib/seam.rb` matches the `merge_and_trust` high-risk rule.'
     assert_includes text, "<summary>Risk definition</summary>\n\nFor high risk,"
     assert_includes text, "**The [checkpoint](#{CHECKPOINT}) reviewer rated it low:**\n\n> - Changes who may merge."
   end
