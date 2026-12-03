@@ -36,10 +36,9 @@ module Shaka
       private
 
       def require_complete_reviews!(reviews)
-        return unless reviews.all? { |entry| entry['status'] == 'bound' }
+        return unless Array(@paths[:validation]).empty? && reviews.all? { |entry| entry['status'] == 'bound' }
 
-        review_only = Array(@paths[:validation]).empty?
-        LocalReviewResultBatch.require_complete!(reviews, root: @root, require_ledger: review_only)
+        LocalReviewResultBatch.require_complete!(reviews, root: @root, require_ledger: true)
       end
 
       def ready?(checks, missing) = missing.empty? && checks.values.flatten.all? { |entry| entry['status'] == 'bound' }

@@ -53,14 +53,16 @@ module Shaka
       verdict = Evidence::Verification.new(root:, ref:, repository:, head: pull.dig('head', 'sha'), paths:).run
       return kept if PublishedResults.keep_on_settings_drift?(kept, verdict)
 
-      verify_supplied_results!(verdict, pull:, repository:)
+      verify_supplied_results!(verdict, root:, pull:, repository:)
       verdict
     end
 
-    def self.verify_supplied_results!(verdict, pull:, repository:)
+    def self.verify_supplied_results!(verdict, root:, pull:, repository:)
       if bound_reviews_without_validation?(verdict)
         PublishedResults.preserve_validation!(pull, repository)
-      elsif verdict['status'] != 'ready'
+      elsif verdict['status'] == 'ready'
+        LocalReviewResultBatch.require_complete!(verdict.dig('checks', 'review'), root:, require_ledger: false)
+      else
         raise Error, 'Settings evidence is missing or stale; rerun affected validation/review'
       end
     end

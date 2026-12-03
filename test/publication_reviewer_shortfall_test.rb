@@ -138,3 +138,43 @@ class PublicationReviewerShortfallTest < Minitest::Test
     yield validation: paths.take(1), review: paths.drop(1)
   end
 end
+
+class BlockedDraftReviewEvidenceTest < Minitest::Test
+  include EvidenceFixture
+
+  def test_blocked_draft_returns_failed_validation_when_only_one_review_result_remains
+    with_checkout do |root, _ref|
+      ref = commit_failing_validation(root)
+      validation = run_check(root, ref, command: 'validate', expected_exit: 1)
+      Tempfile.create(['blocked-draft-ledger-', '.json']) do |ledger|
+        with_results(validation:, review: incomplete_review(root, ref, ledger)) do |paths|
+          assert_blocked(verify(root, ref, **paths))
+        end
+      end
+    end
+  end
+
+  private
+
+  def assert_blocked(result)
+    assert_equal 'not_ready', result['status']
+    assert_equal 17, result.dig('checks', 'validation', 0, 'original', 'exit_code')
+    assert_equal 'bound', result.dig('checks', 'review', 0, 'status')
+  end
+
+  def commit_failing_validation(root)
+    File.write(File.join(root, '.agents/shaka/bin/validate'), "#!/bin/sh\nexit 17\n")
+    git(root, 'add', '.agents/shaka/bin/validate')
+    commit(root)
+    git(root, 'rev-parse', 'HEAD')
+  end
+
+  def incomplete_review(root, ref, ledger)
+    rounds = %w[openai/codex anthropic/claude].map do |reviewer|
+      { 'head' => ref, 'reviewer' => reviewer, 'findings' => [] }
+    end
+    ledger.write(JSON.generate('id' => 'original', 'rounds' => rounds))
+    ledger.flush
+    review_check(root, ref).merge('ledger' => ledger.path, 'ledger_id' => 'original', 'round' => 1)
+  end
+end

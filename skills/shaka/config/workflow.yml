@@ -361,15 +361,14 @@ phases:
         repository, also ask the user to rotate it. Until they do or accept the exposure, keep its
         location out of public artifacts; a review report that names it holds `review publish` and
         merge readiness.
-      - Before push and publication, follow the evidence publication steps in documentation-only
-        validation if that procedure applies. Otherwise, use `shaka evidence verify --root DIR --ref TRUSTED_SHA
+      - Before push and publication, follow the documentation-only validation procedure for
+        verification, publication, and readiness when it applies. Otherwise, use `shaka evidence verify --root DIR --ref TRUSTED_SHA
         --repository OWNER/REPO --head SHA --validation PATH --review PATH` with the actual
         validation and review JSON results. Rerun operations with missing or superseded results.
         Supply those results to `description` with `--validation-result PATH --review-result PATH`,
         plus `--root DIR --ref TRUSTED_SHA`.
         For a separate configuration PR, also pass `--publication-flow setup` or `migration`.
-        A description published without results cannot establish readiness. A wording-only
-        republish at the same head needs no rerun: `description` keeps a verified line from a
+        A wording-only republish at the same head needs no rerun: `description` keeps a verified line from a
         same-repository description and reports `evidence_kept`. For the
         verified base-failure draft path, retain the nonzero verification result and publish
         without those result flags, recording the failed check and comparison in the PR.
