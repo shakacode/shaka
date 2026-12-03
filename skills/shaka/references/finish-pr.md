@@ -45,8 +45,9 @@ details item of the description, for the author to apply. A finish changes no co
 - **review:** select and run reviewers on the head as [local review](local-review.md) describes,
   with one ledger, and record each finding with its suggested fix for the author. Publish the
   ledger with `review publish` and set description `review` to that comment's URL. Do not pass
-  `--review-result` to `description`: without a local validation result it refuses. When the merge
-  base changes, review the new diff in a new ledger and link that comment instead.
+  `--review-result` to `description`: without a local validation result it refuses. Keep the
+  review while its head and merge base still match; when either changes, review the new diff in a
+  new ledger, carry its open findings into that report, and link the new comment instead.
 - **screenshots:** take only the capture and publication steps of [UI
   verification](ui-verification.md); the finish's own gates still apply. For a PR from a fork, run
   none of its code locally: capture its hosted preview deployment, or say in the description that
@@ -86,14 +87,14 @@ for the head with `walkthrough` before a ready checkpoint, which refuses without
 
 Just before publishing either outcome, reread. Before a ready one, also run `finish` without
 `--reread`; when it refuses a draft, stop and report it, because publication would mark it ready.
-Republish the description with `post_implementation` set to the checkpoint's URL, then reread. When
-a reread shows a new `head`, a new `base`, or a different merge base of `head` and `base_head`, or
-`post-implementation publish` refused a moved head, fetch the new head and start again from the
-first optional step that ran, or from this section when none did.
+When the body still carries Shaka's warning for this head, stop before a ready publication and ask a
+maintainer to resolve and remove it. Republish the description with `post_implementation` set to the
+checkpoint's URL, then reread. When a reread shows a new `head`, a new `base`, or a different merge
+base of `head` and `base_head`, or `post-implementation publish` refused a moved head, fetch the new
+head and start again from the first optional step that ran, or from this section when none did.
 
 ## Hand back
 
 Remove the `ready-for-shaka` label when present. Do not run `merge`, `attention`, or `handoff`, and
-apply no merge label. When a ready checkpoint leaves an earlier warning for the same head, say that
-a maintainer removes it in GitHub. Report the PR link, which steps ran, the fixes suggested, what
-could not be recovered, and the checkpoint's recommendation. A person decides whether to merge.
+apply no merge label. Report the PR link, which steps ran, the fixes suggested, what could not be
+recovered, and the checkpoint's recommendation. A person decides whether to merge.
