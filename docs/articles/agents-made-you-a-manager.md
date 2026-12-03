@@ -7,14 +7,14 @@ The agent read the post and Shaka's docs, workflow, and enforcement map at
 [`04a6773`](https://github.com/shakacode/shaka/tree/04a6773281b0). No experiment was run.
 Codex and a fresh Claude session reviewed it before publication.*
 
-Addy Osmani argues that an engineer working with coding agents is already managing.
-The habits that help are a good manager's habits: give work a check it can run, brief
-it well, plan first, and keep the decisions yourself. His post names twelve habits, ordered
-roughly by impact.
+Addy Osmani argues that engineers manage when they work with coding agents.
+He recommends briefing the agent, planning first, giving each task a check the
+agent can run, and keeping decisions with the engineer. His post lists twelve
+habits in rough order of impact.
 
-Shaka is a skill that takes one task to a reviewed pull request (PR). This article checks
-each habit against what Shaka does, and says what backs it: a command that refuses, or
-an instruction the agent follows.
+Shaka is a skill that takes one task to a reviewed pull request (PR). For each
+habit, the comparison identifies what Shaka does and whether a command enforces
+it or the agent follows it as an instruction.
 
 ## Main results
 

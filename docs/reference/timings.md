@@ -1,11 +1,7 @@
 # Understanding PR timings
 
-A PR's **Timings** section, just below **Usage and cost**, shows where the
-PR's time went. It separates the stretches when the agent was working from
-the stretches when the PR was waiting for you. Use it to see how long each
-checkpoint took to reach and how long each one waited for a person to respond.
-
-Here is an example:
+Open **Timings** below **Usage and cost** to see how long the PR spent between
+checkpoints and how long it waited for a person to respond.
 
 | Stretch | From | To | Time |
 | --- | --- | --- | ---: |
