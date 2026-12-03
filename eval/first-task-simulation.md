@@ -1,8 +1,8 @@
 # Rehearse a first Shaka task
 
-Run this rehearsal on demand before a release or after changing onboarding.
-A fresh environment tests the installation and delivery path. Only a person new
-to Shaka can supply the separate new-user evidence for [#277][acceptance].
+Run this rehearsal manually in a fresh environment before a release or after changing
+onboarding. It tests installation and delivery. Only a person new to Shaka can
+supply the separate new-user evidence for [#277][acceptance].
 
 ## Prepare a run
 
