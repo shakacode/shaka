@@ -3,6 +3,7 @@
 require_relative 'error'
 require_relative 'merge_target'
 require_relative 'merge_submission'
+require_relative 'merge_queue_commit'
 require_relative 'ci_review_wait'
 require_relative 'required_checks'
 require_relative 'merge_review_evidence'
@@ -66,7 +67,9 @@ module Shaka
     def submit(initial, head)
       return reconcile_queued_replay(initial, approved_snapshot(initial), head) if initial['isInMergeQueue']
 
-      @submission.call(head, queue: initial.fetch('isMergeQueueEnabled')) do
+      queue = initial.fetch('isMergeQueueEnabled')
+      MergeQueueCommit.refuse_copying!(@github) if queue
+      @submission.call(head, queue:) do
         submission_snapshot(initial, head)
       end.merge({ 'merge_approval' => @approval }.compact)
     end
@@ -75,13 +78,11 @@ module Shaka
       current = approved_snapshot(initial)
       verify_snapshot(current, head)
       @target.unchanged!(initial, current, @github)
-      verify_final_review(head)
-      labels = @required_label_policy&.call
-      return verify_qa_submission(labels, current, head) if labels
-
       # Base failures let Auto accept UNSTABLE, and the consent label lookup takes time.
       verify_gate if @auto && (@base_failures || @label_approval)
-      current
+      verify_final_review(head)
+      labels = @required_label_policy&.call
+      labels ? verify_qa_submission(labels, current, head) : current
     end
 
     def verify_final_review(head)
@@ -94,6 +95,7 @@ module Shaka
       labels.verify_and_refresh!(current, consent: @label_approval) { verify_gate }.tap do |fresh|
         verify_snapshot(fresh, head)
         @target.verify_hold!(fresh)
+        verify_final_review(head) if @auto
       end
     end
 

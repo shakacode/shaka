@@ -35,15 +35,12 @@ module Shaka
       @github = github
     end
 
-    # Queue defaults are read before the caller refreshes the gates for the mutation.
     def call(head, queue:)
-      MergeQueueCommit.refuse_copying!(@github) if queue
       current = yield
-      switched = current.values_at('isMergeQueueEnabled', 'isInMergeQueue') != [queue, false]
-      raise Error, 'Merge queue state changed before submission' if switched
-      return enqueue(current, head) if queue
+      raise Error, 'Merge queue state changed before submission' unless current['isMergeQueueEnabled'] == queue
+      return noted(merge(current.fetch('id'), head), 'applied') unless queue
 
-      noted(merge(current.fetch('id'), head), 'applied')
+      current['isInMergeQueue'] ? queued_result(current, head) : enqueue(current, head)
     rescue Error => e
       raise Error, "#{e.message}; inspect live PR state before retrying a merge"
     end
@@ -84,6 +81,7 @@ module Shaka
     end
 
     def enqueue(pull, head)
+      MergeQueueCommit.refuse_copying!(@github)
       result = @github.graphql(ENQUEUE_MUTATION, { 'id' => pull.fetch('id'), 'head' => head }, feature: 'merge_queue')
       entry = Hash.try_convert(result['enqueuePullRequest'])&.fetch('mergeQueueEntry', nil)
       raise Error, 'GitHub did not confirm enqueueing the expected head' unless valid_entry?(entry, head)

@@ -4,18 +4,28 @@ require_relative 'cli_required_labels_fixture'
 
 # The merge command reads the merge-approved label before Auto's gates when --label-approval chose Auto,
 # and merges under every Auto gate once a write-access account added it.
-class CliMergeLabelApprovalTest < Minitest::Test
+module CliMergeLabelApprovalFixture
   include CliRequiredLabelsFixture
 
   MARK = 'shaka:post-implementation'
   # Answers the label, checkpoint, and changed-file reads; every other call falls through to the merge fake.
   LABEL_GH = <<~RUBY_SCRIPT
     path = ARGV[1].to_s
-    if ARGV[0] == 'api' && path == "repos/owner/repo/collaborators/\#{ENV.fetch('LABELER')}/permission"
+    if ARGV[0, 2] == %w[pr checks] && ARGV.include?('--required') && ENV['QA_LATE_RECORD']
+      count = ENV.fetch('QA_LATE_RECORD') + '-checks'
+      File.write(ENV.fetch('QA_LATE_RECORD'), 'recorded') if File.exist?(count)
+      File.write(count, 'checked')
+    elsif ARGV[0] == 'api' && path.start_with?('repos/fork/repo/activity?') && ENV['QA_LATE_FINDING']
+      File.write(ENV.fetch('QA_LATE_FINDING'), 'published')
+    elsif ARGV[0] == 'api' && path == "repos/owner/repo/collaborators/\#{ENV.fetch('LABELER')}/permission"
       puts JSON.generate('user' => { 'login' => ENV.fetch('LABELER') }, 'permission' => ENV.fetch('PERMISSION'))
       exit 0
     elsif ARGV[0] == 'api' && path.start_with?('repos/owner/repo/issues/1/comments?')
-      puts(path.end_with?('page=1') ? ENV.fetch('CHECKPOINT_COMMENTS') : '[]')
+      comments = JSON.parse(ENV.fetch('CHECKPOINT_COMMENTS'))
+      if File.exist?(ENV.fetch('QA_LATE_FINDING', ''))
+        comments << JSON.parse(ENV.fetch('QA_FINDING_COMMENT'))
+      end
+      puts JSON.generate(path.end_with?('page=1') ? comments : [])
       exit 0
     elsif ARGV[0] == 'api' && path.start_with?('repos/owner/repo/pulls/1/files?')
       puts JSON.generate(path.end_with?('page=1') ? [{ 'filename' => 'lib/fix.rb', 'status' => 'modified' }] : [])
@@ -25,6 +35,61 @@ class CliMergeLabelApprovalTest < Minitest::Test
       exit 0
     end
   RUBY_SCRIPT
+
+  private
+
+  # A trusted Ask repository whose PR carries merge-approved, added by labeler with permission.
+  def labeled(labeler, permission, labels: 'merge-approved', required: false, late: nil)
+    policy = merge_policy.merge('preference' => 'ask', 'auto_merge_max_risk' => 'low')
+    policy['required_labels'] = ['qa-approved'] if required
+    policy['required_checks'] = ['seam'] if late == :check
+    with_merge_repository(policy) do |root, ref, mutation|
+      qa_github(root, prefix: LABEL_GH)
+      env = label_env(labeler, permission, labels, required:)
+      apply_late_change(env, root, late)
+      yield(*run_merge(root, ref, mutation, '--auto', '--label-approval', env:), mutation)
+    end
+  end
+
+  def apply_late_change(env, root, late)
+    case late
+    when :check then env['QA_LATE_FAILURE'] = File.join(root, 'seam-failed')
+    when :record then env['QA_LATE_RECORD'] = File.join(root, 'qa-record')
+    when :finding
+      env.merge!('QA_LATE_FINDING' => File.join(root, 'new-finding'), 'QA_FINDING_COMMENT' => JSON.generate(finding))
+    when :consent
+      env['QA_REAPPLIED'] = File.join(root, 'consent-reapplied')
+      env['QA_LATE_EVENT'] = JSON.generate(event('qa-triage').merge('label' => { 'name' => 'merge-approved' }))
+    end
+  end
+
+  def label_env(labeler, permission, labels, required:)
+    event = { 'event' => 'labeled', 'actor' => { 'login' => labeler }, 'label' => { 'name' => 'merge-approved' },
+              'created_at' => '2026-11-27T20:00:00Z' }
+    qa = event.merge('label' => { 'name' => 'qa-approved' }, 'created_at' => '2026-11-28T12:02:00Z')
+    qa_env(event, qa, labels:, required:).merge(
+      'LABELER' => labeler, 'PERMISSION' => permission,
+      'CHECKPOINT_COMMENTS' => JSON.generate([checkpoint])
+    )
+  end
+
+  def finding
+    body = "# Local Adversarial Review\n\n<!-- shaka:local-reviewers #{HEAD} openai/codex -->\n\n" \
+           "**Reviewed revision:** #{HEAD}\n\n**Outcome:** 1 finding needs attention.\n\n" \
+           "REVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS 1\n"
+    { 'id' => 2, 'user' => { 'login' => 'agent' }, 'body' => body }
+  end
+
+  def checkpoint
+    body = "<!-- shaka:reply:post-implementation-abcdef0-0123abcd -->\nReport.\n" \
+           "<!-- #{MARK}-risk low -->\n<!-- #{MARK}-adequacy adequate -->\n" \
+           "<!-- #{MARK}-disposition Merge -->\n<!-- #{MARK} #{HEAD} ready -->\n"
+    { 'id' => 1, 'user' => { 'login' => 'agent' }, 'body' => body, 'created_at' => '2026-11-07T00:00:00Z' }
+  end
+end
+
+class CliMergeLabelApprovalTest < Minitest::Test
+  include CliMergeLabelApprovalFixture
 
   def test_a_pr_without_the_label_is_handed_back_under_ask
     labeled('maint', 'write', labels: 'bug') do |_output, error, status, mutation|
@@ -64,6 +129,23 @@ class CliMergeLabelApprovalTest < Minitest::Test
     end
   end
 
+  def test_auto_refuses_findings_posted_during_qa_proof
+    labels = 'merge-approved,qa-approved'
+    labeled('maint', 'write', required: true, labels:, late: :finding) do |_, err, status, mutation|
+      refute_predicate status, :success?
+      assert_includes err, '1 finding needing attention'
+      refute_path_exists mutation
+    end
+  end
+
+  def test_auto_checks_qa_activation_after_final_consent_checks
+    labeled('maint', 'write', late: :record) do |_, err, status, mutation|
+      refute_predicate status, :success?
+      assert_includes err, 'qa-approved'
+      refute_path_exists mutation
+    end
+  end
+
   def test_a_seam_required_check_can_fail_during_qa_verification
     labels = 'merge-approved,qa-approved'
     labeled('maint', 'write', required: true, labels:, late: :check) do |_, err, status, mutation|
@@ -80,45 +162,5 @@ class CliMergeLabelApprovalTest < Minitest::Test
       assert_includes error, 'merge-approved'
       refute_path_exists mutation
     end
-  end
-
-  private
-
-  # A trusted Ask repository whose PR carries merge-approved, added by labeler with permission.
-  def labeled(labeler, permission, labels: 'merge-approved', required: false, late: nil)
-    policy = merge_policy.merge('preference' => 'ask', 'auto_merge_max_risk' => 'low')
-    policy['required_labels'] = ['qa-approved'] if required
-    policy['required_checks'] = ['seam'] if late == :check
-    with_merge_repository(policy) do |root, ref, mutation|
-      qa_github(root, prefix: LABEL_GH)
-      env = label_env(labeler, permission, labels, required:)
-      apply_late_change(env, root, late)
-      yield(*run_merge(root, ref, mutation, '--auto', '--label-approval', env:), mutation)
-    end
-  end
-
-  def apply_late_change(env, root, late)
-    env['QA_LATE_FAILURE'] = File.join(root, 'seam-failed') if late == :check
-    return unless late == :consent
-
-    env['QA_REAPPLIED'] = File.join(root, 'consent-reapplied')
-    env['QA_LATE_EVENT'] = JSON.generate(event('qa-triage').merge('label' => { 'name' => 'merge-approved' }))
-  end
-
-  def label_env(labeler, permission, labels, required:)
-    event = { 'event' => 'labeled', 'actor' => { 'login' => labeler }, 'label' => { 'name' => 'merge-approved' },
-              'created_at' => '2026-11-27T20:00:00Z' }
-    qa = event.merge('label' => { 'name' => 'qa-approved' }, 'created_at' => '2026-11-28T12:02:00Z')
-    qa_env(event, qa, labels:, required:).merge(
-      'LABELER' => labeler, 'PERMISSION' => permission,
-      'CHECKPOINT_COMMENTS' => JSON.generate([checkpoint])
-    )
-  end
-
-  def checkpoint
-    body = "<!-- shaka:reply:post-implementation-abcdef0-0123abcd -->\nReport.\n" \
-           "<!-- #{MARK}-risk low -->\n<!-- #{MARK}-adequacy adequate -->\n" \
-           "<!-- #{MARK}-disposition Merge -->\n<!-- #{MARK} #{HEAD} ready -->\n"
-    { 'id' => 1, 'user' => { 'login' => 'agent' }, 'body' => body, 'created_at' => '2026-11-07T00:00:00Z' }
   end
 end

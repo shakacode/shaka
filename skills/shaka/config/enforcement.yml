@@ -733,8 +733,8 @@ rules:
       merge-ready handoff until the feedback is assessed
     enforced_by: reported
     detector: >-
-      While `awaiting-merge-approval` is set and `handoff` owes an answer on a review thread,
-      it exits 2 with an item telling the agent to run `attention --state none` and
+      While `awaiting-merge-approval` or managed `awaiting-qa` is set and `handoff` owes an answer on a review thread,
+      it exits 2 with an item telling the agent to run `attention --state none` with trusted settings and
       withdraw the handoff before working on actionable feedback, even when no code changes, or to
       settle non-actionable feedback with a reply alone. Ruby does not judge which feedback is actionable. It counts the threads the
       settled-resolution entry describes, and in a public repository only those whose authors

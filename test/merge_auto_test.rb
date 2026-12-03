@@ -148,7 +148,34 @@ class MergeAutoFinalReviewTest < Minitest::Test
     assert_blocked(/The local review still has 1 finding/)
   end
 
+  def test_enqueue_reports_an_independently_queued_head_without_resubmitting
+    ready = snapshot.merge('isMergeQueueEnabled' => true)
+    @client.snapshots = [ready, ready.merge('isInMergeQueue' => true, 'mergeQueueEntry' => queue_entry)]
+
+    result = @merge.call(head: HEAD, base: BASE, walkthrough: 17)
+
+    assert_equal 'merge_queue', result.fetch('submission')
+    assert_equal HEAD, result.fetch('headRefOid')
+    assert_empty @client.mutations
+  end
+
+  def test_enqueue_refuses_queue_defaults_that_change_during_final_preparation
+    @client.snapshots = [snapshot.merge('isMergeQueueEnabled' => true)]
+    @merge.risk_gate = risk_gate_that_changes_queue_defaults
+
+    assert_blocked(/merge queue copies the PR description/)
+  end
+
   private
+
+  def risk_gate_that_changes_queue_defaults
+    reads = 0
+    risk_gate = Object.new
+    risk_gate.define_singleton_method(:verify!) do |client, _head|
+      client.queue_settings['squashMergeCommitMessage'] = 'PR_BODY' if (reads += 1) == 2
+    end
+    risk_gate
+  end
 
   def risk_gate_that_publishes_findings
     body = "<!-- shaka:reply:local-review-loop-abc-def -->\n# Local Adversarial Review\n\n" \
