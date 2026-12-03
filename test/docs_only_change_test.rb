@@ -245,11 +245,13 @@ class DocsOnlyChangeGuidanceTest < DocsOnlyChangeTestSupport
     end
   end
 
-  def test_rejects_indented_code_after_a_byte_order_mark_in_a_committed_guide
-    commit_change('contributing/setup.md', "\uFEFF    git status\n", 'Change setup example')
-    _output, status = classify
+  def test_rejects_indented_code_after_list_markers_or_a_byte_order_mark
+    ["\uFEFF    git status\n", "-     git status\n"].each do |example|
+      commit_change('contributing/setup.md', example, 'Change setup example')
+      _output, status = classify
 
-    refute_predicate status, :success?
+      refute_predicate status, :success?, example.inspect
+    end
   end
 
   def test_rejects_prose_mixed_with_tests_ci_or_packaged_instructions
