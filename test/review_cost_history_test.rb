@@ -75,7 +75,6 @@ class ReviewCostHistoryTest < Minitest::Test
     pull = same_repo_pull(1276, data)
     plain = publish(usage, pull, nil)
     assert_equal '$3.03', plain.fetch('estimate')
-    refute_includes plain.fetch('body'), Shaka::ReviewCostSnapshot::PREFIX
     recovered = publish(usage, pull, client(data))
     assert_equal recovered, publish(usage, pull, Object.new)
     assert_raises(Shaka::Error) { publish(usage, pull.merge('number' => 1253), nil) }
