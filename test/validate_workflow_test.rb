@@ -233,6 +233,22 @@ class ValidateWorkflowTest < Minitest::Test
     FileUtils.remove_entry(root) if root && File.exist?(root)
   end
 
+  def test_prose_only_agents_edit_selects_focused_local_and_hosted_validation
+    root = validation_fixture
+    File.write(File.join(root, 'AGENTS.md'), "# Updated contributor guidance\n")
+    output, status = run_local_validation(root)
+
+    assert_predicate status, :success?, output
+    assert_includes output, 'RUN_TESTS --changed'
+
+    output, status, decision = run_detector(root, 'HEAD')
+
+    assert_predicate status, :success?, output
+    assert_equal "docs_only=true\n", decision
+  ensure
+    FileUtils.remove_entry(root) if root && File.exist?(root)
+  end
+
   def test_detector_ignores_a_candidate_classifier_that_allows_code
     root = validation_fixture
     base = git(root, 'rev-parse', 'HEAD').strip
@@ -312,6 +328,7 @@ class ValidateWorkflowTest < Minitest::Test
     FileUtils.mkdir_p([File.join(root, '.agents/shaka/bin'), File.join(root, 'bin'), File.join(root, 'docs'),
                        File.join(root, 'lib')])
     install_validation_scripts(root)
+    File.write(File.join(root, 'AGENTS.md'), "# Contributor guidance\n")
     File.write(File.join(root, 'README.md'), "[Guide](docs/guide.md)\n")
     File.write(File.join(root, 'docs/guide.md'), "# Guide\n")
     initialize_repository(root)

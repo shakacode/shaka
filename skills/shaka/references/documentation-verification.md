@@ -40,6 +40,15 @@ result, corrections, and evidence gaps on the existing PR. Treat token savings a
 secondary to correct task completion and human attention. Do not add wording tests
 or infer success from the document's length.
 
+## Choose checks from the diff
+
+For a prose-only edit, inspect the diff, check links and examples, and run tests
+that consume the changed text. If the text changes an agent decision, rehearse
+that decision from its normal entry point. Check the diff for executable content,
+configuration, test inputs, and CI changes before treating it as prose. Use the
+repository's configured validation commands and add checks for behavior they do
+not cover. A suggested check list does not change required validation.
+
 ## Skip code validation for documentation-only changes
 
 Use this procedure for later documentation-only updates on an existing

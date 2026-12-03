@@ -29,7 +29,9 @@ if ARGV.first == '--changed'
   require_relative '../test/support/changed_tests'
   selector = ChangedTests.new(File.expand_path('..', __dir__))
   base = ARGV[1] || 'origin/main'
-  selected = selector.tests_for(selector.files.changes(base), base: selector.files.merge_base(base))
+  changes = selector.files.changes(base)
+  selected = selector.tests_for(changes, base: selector.files.merge_base(base)) if
+    changes.none? { |_, path| path == 'AGENTS.md' } || selector.documentation_only?(base)
   if selected == []
     puts 'No test reads the changed files'
     exit
