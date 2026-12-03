@@ -20,7 +20,7 @@ module Shaka
 
     def batch_reviewers(result, root:, require_ledger:)
       ledger = result['ledger']
-      return ledgerless_reviewers(result, require_ledger:) unless ledger
+      return ledgerless_reviewers(require_ledger:) unless ledger
 
       reviewers = read_reviewers(ledger, result, root:, require_ledger:)
       if require_ledger && reviewers.empty?
@@ -30,10 +30,10 @@ module Shaka
       reviewers.map(&:downcase)
     end
 
-    def ledgerless_reviewers(result, require_ledger:)
-      return [] unless require_ledger && result['status'] != 'reported'
+    def ledgerless_reviewers(require_ledger:)
+      return [] unless require_ledger
 
-      raise Error, 'Review-only verification needs a result from review run --ledger or a host report.'
+      raise Error, 'Review-only verification needs the original review run --ledger results for the complete batch.'
     end
 
     def read_reviewers(ledger, result, root:, require_ledger:)

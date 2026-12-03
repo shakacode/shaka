@@ -18,10 +18,12 @@ class LocalReviewResultBatchTest < Minitest::Test
     end
   end
 
-  def test_report_only_evidence_has_no_ledger_to_restore
+  def test_report_only_evidence_cannot_stand_in_for_a_complete_ledger_batch
     original = { 'reviewer' => 'openai/codex', 'status' => 'reported' }
+    reviews = [{ 'original' => original }]
 
-    assert_nil verify(Dir.pwd, [{ 'original' => original }])
+    assert_raises(Shaka::Error) { verify(Dir.pwd, reviews) }
+    assert_nil Shaka::LocalReviewResultBatch.require_complete!(reviews, root: Dir.pwd, require_ledger: false)
   end
 
   def test_a_completed_cli_review_requires_a_ledger_in_review_only_verification

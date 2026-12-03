@@ -57,7 +57,7 @@ class PublicationSettingsTest < Minitest::Test
     with_checkout do |root, ref|
       validation = run_check(root, ref, command: 'validate')
       with_results(validation, review_check(root, ref)) do |options|
-        assert_equal 'not_ready', prepare(root, ref, options.except(:validation)).verdict.fetch('status')
+        assert_raises(Shaka::Error) { prepare(root, ref, options.except(:validation)) }
         File.write(File.join(root, '.agents/shaka/bin/validate'), "#!/bin/sh\nexit 0\n# changed\n")
         assert_raises(Shaka::Error) { prepare(root, ref, options) }
       end
@@ -152,7 +152,7 @@ class PublicationValidationPreservationTest < Minitest::Test
       line = Shaka::VerificationLine.render(settings.verdict)
 
       assert_includes line, 'Local validation result unavailable for this commit.'
-      assert_includes line, "local review by openai/codex (host-reported) at `#{ref[0, 7]}`."
+      assert_includes line, "local review by openai/codex at `#{ref[0, 7]}`."
     end
   end
 
@@ -160,10 +160,20 @@ class PublicationValidationPreservationTest < Minitest::Test
 
   def with_review
     with_checkout do |root, ref|
-      with_results(validation: nil, review: review_check(root, ref)) do |paths|
-        yield root, ref, paths.except(:validation)
+      Tempfile.create(['review-ledger-', '.json']) do |ledger|
+        with_results(validation: nil, review: ledger_review(root, ref, ledger)) do |paths|
+          yield root, ref, paths.except(:validation)
+        end
       end
     end
+  end
+
+  def ledger_review(root, ref, ledger)
+    review = review_check(root, ref)
+    round = review.slice('head', 'reviewer').merge('findings' => [])
+    ledger.write(JSON.generate('id' => 'original', 'rounds' => [round]))
+    ledger.flush
+    review.merge('status' => 'completed', 'ledger' => ledger.path, 'ledger_id' => 'original', 'round' => 1)
   end
 
   def published_body(line)

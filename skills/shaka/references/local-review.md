@@ -474,19 +474,13 @@ shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
 
 ## Recover review results
 
-Pass report-only host reviews directly as saved results. For a ledger batch,
-restore a relocated ledger directory to the path recorded in the results.
-Review-only verification matches the saved ledger identity. If older saved
-results lack that identity, retain them and obtain a fresh batch.
-Compare the completed rounds with the result files. Recover a missing result
-with `review check` and the saved report only when a surviving result from
-that batch binds to the current head and trusted settings.
-If settings changed, follow the same-ledger re-review above.
-If no result survives, restore the originals from backup or run fresh reviews
-after recording the previous batch and settling its open findings. Use the
-existing ledger when it can start a new batch. If it already reviewed this
-head under the current settings, retain it and use a fresh ledger. Carry
-forward the findings and only the unused review starts to the fresh ledger.
+Restore a relocated ledger directory to the path recorded in the results.
+Compare the recorded batch with the original result files, including backups.
+If settings changed, follow the same-ledger re-review above. With a current
+validation result, `review check` can rebuild a missing review result from
+its saved report when a surviving result from the same batch still binds.
+For [publication with carried validation](documentation-verification.md#skip-code-validation-for-documentation-only-changes),
+pass a complete batch of original CLI results or link the verified review comment.
 
 ## Publish content
 
