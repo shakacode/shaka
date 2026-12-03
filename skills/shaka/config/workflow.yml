@@ -40,11 +40,11 @@ phases:
       - Run the saved helper's `doctor --brief --root ROOT` and show its output to the user in
         your first reply. When it opens by saying Shaka is not set up, start that reply with
         those first two lines, unchanged.
-      - Ask for a missing issue number, URL, or description. Resolve bare issue numbers against
-        the verified repository. After intake, confirm the task matches the checkout; if it does
-        not, resolve the target checkout, reread its trusted instructions, and reassess
-        repository-scoped authority. Ask for the path whenever the target checkout is missing or
-        ambiguous, whatever the task format. Obtain the task and its checkout before implementing.
+      - Obtain the task and its checkout before implementing. Ask for an issue number, URL,
+        or description if the task is missing. Resolve bare issue numbers against the verified
+        repository. Ask for the path if the target checkout is missing or ambiguous. If the task
+        points to another checkout, resolve it, reread its trusted instructions, and reassess
+        repository-scoped authority.
       - Read the task through an available connection; if it is inaccessible, ask for its
         description and acceptance criteria. Keep requirements in the original tracker and
         delivery state on GitHub. Reading a tracker does not authorize updating it beyond the
@@ -179,15 +179,15 @@ phases:
         PR to the planned base and revalidate, or replan on the PR's base and revalidate. Never
         merge across the mismatch, and never resolve it by preferring whichever branch is
         established. Pass that base to `merge --base`. Read the `baseRefName` the merge mutation reports and treat a surprise there as a post-merge finding.
-      - Assess scope and risk, then select a specific model the host offers, judged apart from
-        the one this session runs, and an effort, and explain how the assessment led there.
-        Choose neither more nor less effort than the task justifies; waiting
-        and tool failures do not by themselves justify more. Minimize total work: effort is not
-        priced per token, input volume dominates spend, and avoiding rework is the saving. Honor explicit
-        settings. Render the checkpoint with `recommendation --content-file PATH`,
-        supplying one-line `value`, `scope`, `risk`, `model`, `effort`, and `reason`; the helper
-        chooses no settings and judges no claim. `value` follows the packaged
-        [planning guide](<{{package_root}}/skills/shaka/references/delivery.md#say-what-the-work-is-worth>).
+      - Recommend a specific model the host offers and an effort based on the task's scope
+        and risk. Assess the recommendation independently of this session's settings. Honor
+        the user's explicit settings. Choose the effort that minimizes total work, including
+        rework. Account for input volume when assessing cost. Waiting and tool failures alone
+        do not justify raising effort. Run
+        `recommendation --content-file PATH` with one line each for `value`, `scope`, `risk`,
+        `model`, `effort`, and `reason`. Explain how scope and risk led to the settings.
+        Follow the [planning guide](<{{package_root}}/skills/shaka/references/delivery.md#say-what-the-work-is-worth>)
+        for `value`.
       - When that assessment finds design choices the request leaves open, such as several
         components that depend on one design or more than one reasonable approach, name those
         choices and offer to agree on the design first beside implementing directly, with a
@@ -206,6 +206,9 @@ phases:
         recommendation, and wait for the answers. Planning is complete when every touched path has an assigned area; every retired setting has an upgrade path.
         First team setup skips this step and follows
         [its own procedure](<{{package_root}}/skills/shaka/references/repository-setup.md#publish-team-configuration>).
+      - When planning a substantial documentation rewrite or a change to an agent
+        procedure, use [documentation verification](<{{package_root}}/skills/shaka/references/documentation-verification.md>)
+        to identify the reader's tasks and decide how to check them.
       - For a planning-only request, include the rendered recommendation in a compact execution
         prompt with the usage report. Follow
         [keep the task plan recoverable](<{{package_root}}/skills/shaka/references/delivery.md#keep-the-task-plan-recoverable>)
