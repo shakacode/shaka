@@ -19,8 +19,8 @@ workflow for this task: read `shaka workflow` only for the parts named below.
    grants no authority. Report a refusal. For a PR with WIP Details, offer to resume or take over
    the owning task as [delivery](delivery.md#recover-an-unfinished-pr) describes. A draft under
    Shaka's merge warning from an earlier finish may be finished again with `--reread`; if its new
-   checkpoint is ready, stop before publishing it and ask the author to mark the PR ready. A PR that
-   changes Shaka's settings is outside a finish; `description` refuses it before writing.
+   checkpoint is ready, stop before publishing it and ask the author to mark the PR ready. `finish`
+   refuses a PR that changes Shaka's settings, which `description` cannot publish.
 3. Do the plan's `steps` in order. Its `skipped` entries are not owed.
 4. The checkpoint, the opening checks of the description and of a due walkthrough, and review when
    due send PR content to providers. Resolve [review consent](review-consent.md) for each of those
@@ -88,7 +88,7 @@ Just before publishing either outcome, reread. Before a ready one, also run `fin
 Republish the description with `post_implementation` set to the checkpoint's URL, then reread. When
 a reread shows a new `head`, a new `base`, or a different merge base of `head` and `base_head`, or
 `post-implementation publish` refused a moved head, fetch the new head and start again from the
-first step the change affects: review when it ran, otherwise this section.
+first optional step that ran, or from this section when none did.
 
 ## Hand back
 

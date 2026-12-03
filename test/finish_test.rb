@@ -83,7 +83,9 @@ class FinishTest < Minitest::Test
 
   # A body marker could be pasted by the author, so even a draft under Shaka's warning waits for a person.
   def test_refuses_every_draft
-    ['', "<!-- shaka:merge-warning:begin -->\n> **Do not merge yet**"].each do |body|
+    blocked = "<!-- shaka:merge-warning:begin -->\n> **Do not merge yet**\n<!-- shaka:merge-warning:end -->\n\n" \
+              "<!-- shaka:begin -->\n<!-- shaka:verification-line -->\n<!-- shaka:end -->"
+    ['', blocked].each do |body|
       error = assert_raises(Shaka::Error) { plan(PULL.merge('isDraft' => true, 'body' => body)) }
 
       assert_includes error.message, 'mark it ready first'
@@ -110,5 +112,16 @@ class FinishTest < Minitest::Test
     error = assert_raises(Shaka::Error) { plan(PULL.merge('body' => "Notes\n<!-- shaka:begin -->\nmore")) }
 
     assert_includes error.message, 'remove them first'
+  end
+
+  # A blocked checkpoint replaces the text between merge-warning markers; Shaka's own warning comes with its region.
+  def test_refuses_quoted_merge_warning_markers_without_a_shaka_region
+    quoted = "```\n<!-- shaka:merge-warning:begin -->\nexample\n<!-- shaka:merge-warning:end -->\n```"
+    error = assert_raises(Shaka::Error) { plan(PULL.merge('body' => quoted)) }
+    assert_includes error.message, 'remove them first'
+
+    ours = "<!-- shaka:merge-warning:begin -->\n> warn\n<!-- shaka:merge-warning:end -->\n\n" \
+           "<!-- shaka:begin -->\n<!-- shaka:verification-line -->\n<!-- shaka:end -->"
+    assert_equal HEAD, plan(PULL.merge('body' => ours)).fetch('head')
   end
 end

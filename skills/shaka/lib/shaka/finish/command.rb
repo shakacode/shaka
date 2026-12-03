@@ -7,6 +7,7 @@ require_relative '../error'
 require_relative '../finish'
 require_relative '../github'
 require_relative '../opening_publication'
+require_relative '../publication/feature_guard'
 
 module Shaka
   class Finish
@@ -63,9 +64,16 @@ module Shaka
       def self.plan_with(options, runner)
         repository = options.fetch(:repository)
         pull = read(repository, options.fetch(:number), runner)
-        open = pull['state'] == 'OPEN'
-        checks = open ? GitHub.new(repository, pull['number'], runner:).rest_checks(pull['headRefOid']) : []
-        Finish.new(pull, checks:, **options.slice(:review, :screenshots, :reread)).plan
+        github = GitHub.new(repository, pull['number'], runner:)
+        checks, settings = pull['state'] == 'OPEN' ? head_facts(github, pull) : []
+        Finish.new(pull, checks:, settings_change: settings, **options.slice(:review, :screenshots, :reread)).plan
+      end
+
+      # The head's hosted checks, and whether the PR changes Shaka's settings, which `description` refuses: a
+      # finish must know before an optional step publishes anything.
+      def self.head_facts(github, pull)
+        paths = FeaturePublication.paths(github, { 'changed_files' => pull['changedFiles'] })
+        [github.rest_checks(pull['headRefOid']), paths.any? { |path| Configuration::FeatureGuard.configuration?(path) }]
       end
 
       def self.read(repository, number, runner)
@@ -90,7 +98,7 @@ module Shaka
         end
       end
 
-      private_class_method :parse, :option_parser, :target, :plan_with, :read, :guarded
+      private_class_method :parse, :option_parser, :target, :plan_with, :head_facts, :read, :guarded
     end
   end
 end
