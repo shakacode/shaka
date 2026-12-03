@@ -201,9 +201,10 @@ Explain necessary larger changes; split independent work instead of hiding size.
 Required evidence is the PR's current commit, actual validation results, and review.
 For local evidence on the head you push, run `validate_local`, which runs the tests the change
 can reach and RuboCop on the changed files. The base branch's documentation classifier
-selects focused checks locally and on hosted CI. It covers contributor guides and regular
-root `AGENTS.md` prose edits. Adding or deleting `AGENTS.md`, changing its file type, or
-using block code or raw HTML keeps full validation. Focused checks include documentation
+selects focused checks locally and on hosted CI. It covers prose edits to existing regular
+`AGENTS.md`, `CONTRIBUTING.md`, and Markdown under `contributing/`. Adding or deleting one
+of those files, changing its file type, or editing a file with block code or raw HTML keeps
+full validation. Focused checks include documentation
 navigation and tests that name a changed file. For other local changes, `test/support/changed_tests.rb` chooses
 the tests, running the whole suite for a change it cannot map. A change to RuboCop's settings
 or gems lints every file. Run the full `validate` locally only when the trusted settings lack

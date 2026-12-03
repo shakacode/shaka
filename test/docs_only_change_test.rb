@@ -33,6 +33,7 @@ class DocsOnlyChangeTestSupport < Minitest::Test
     git('config', 'user.email', 'test@example.com')
     git('config', 'user.name', 'Test User')
     write('AGENTS.md', "# Agent guidance\n\nRead the source before editing.\n")
+    write('contributing/setup.md', "# Contributor setup\n\nCheck your Git version.\n")
     write('README.md', "Hello\n")
     write('docs/guide.md', "Guide\n")
     write('lib/example.rb', "puts :example\n")
@@ -229,6 +230,19 @@ class DocsOnlyChangeGuidanceTest < DocsOnlyChangeTestSupport
     _output, status = classify
 
     refute_predicate status, :success?
+  end
+
+  def test_rejects_embedded_code_and_markup_in_contributor_prose
+    changes = {
+      'AGENTS.md' => "> <details>\n> Nested HTML\n> </details>\n",
+      'contributing/setup.md' => "# Setup\n\n~~~bash\ngit status\n~~~\n"
+    }
+    changes.each do |path, content|
+      write(path, content)
+      _output, status = classify
+      refute_predicate status, :success?, path
+      git('restore', '--', path)
+    end
   end
 
   def test_rejects_prose_mixed_with_tests_ci_or_packaged_instructions
