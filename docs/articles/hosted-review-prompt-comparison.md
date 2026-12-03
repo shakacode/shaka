@@ -15,7 +15,8 @@ compared the prompts to see whether the stricter wording explained them.
 
 ## The short answer
 
-Both prompts missed most bugs on the newer model. The study ran only on that model.
+The study couldn't establish whether the strict prompt caused the misses. Both
+prompts missed most bugs on the newer model, the only model we tested.
 
 - I picked the 17 commits where hosted Claude said "no issues" and CodeRabbit later
   found a bug, 21 bugs in all. The old prompt caught 3 of them. The current prompt
