@@ -30,10 +30,10 @@ if ARGV.first == '--changed'
   selector = ChangedTests.new(File.expand_path('..', __dir__))
   base = ARGV[1] || 'origin/main'
   changes = selector.files.changes(base)
-  contributor_files = %r{\A(?:AGENTS\.md|CONTRIBUTING\.md|contributing/.*\.md)\z}m
-  contributor_guidance = changes.any? { |_, path| path.match?(contributor_files) }
+  # A rejected AGENTS.md edit retains its previous full-suite fallback.
+  root_guidance = changes.any? { |_, path| path == 'AGENTS.md' }
   selected = selector.tests_for(changes, base: selector.files.merge_base(base)) if
-    !contributor_guidance || selector.documentation_only?(base)
+    !root_guidance || selector.documentation_only?(base)
   if selected == []
     puts 'No test reads the changed files'
     exit

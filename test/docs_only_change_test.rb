@@ -245,6 +245,13 @@ class DocsOnlyChangeGuidanceTest < DocsOnlyChangeTestSupport
     end
   end
 
+  def test_rejects_indented_code_after_a_byte_order_mark_in_a_committed_guide
+    commit_change('contributing/setup.md', "\uFEFF    git status\n", 'Change setup example')
+    _output, status = classify
+
+    refute_predicate status, :success?
+  end
+
   def test_rejects_prose_mixed_with_tests_ci_or_packaged_instructions
     write('AGENTS.md', "# Updated guidance\n")
     %w[test/fixtures/new.md .github/workflows/validate.yml skills/shaka/references/new.md].each do |path|
