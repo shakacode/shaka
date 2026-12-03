@@ -273,9 +273,9 @@ To let the agent merge one of them anyway, approve it as you would a PR past
 [`merge.limits`](#mergelimits). The agent labels each PR it merges under `auto` `auto-merged`, so you
 can review them later ([exceptions](reference/pr-record.md#merge-approval)).
 
-While `preference` is `ask`, expand **What automatic merging would do** in the
-checkpoint to see which limits the PR exceeds. The **Risk** line above it names
-the matching rule and file, such as a database migration.
+When a checkpoint recommends merging under `ask`, expand **What automatic merging would do**
+to see why automatic merging may hold the PR. When a file matches a risk rule, the
+**Risk** line names the rule and file.
 
 ## `merge.hold_labels`
 

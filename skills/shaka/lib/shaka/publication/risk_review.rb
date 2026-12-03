@@ -162,10 +162,9 @@ module Shaka
 
     def reason(rated)
       hit = rated.fetch('areas_hit').first || rated.fetch('medium_areas_hit', []).first
-      return " #{rule_reason(hit, rated.fetch('level'))}" if hit
-      return ' The reviewer could not rate this change.' if rated['rating'] == 'unknown'
-
-      ''
+      matched_rule = " #{rule_reason(hit, rated.fetch('level'))}" if hit
+      unknown = ' The reviewer could not rate this change.' if rated['rating'] == 'unknown'
+      [matched_rule, unknown].join
     end
 
     def rule_reason(hit, level)
