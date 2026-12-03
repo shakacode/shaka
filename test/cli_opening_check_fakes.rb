@@ -82,6 +82,7 @@ module CliOpeningCheckFakes
         else
           puts JSON.generate('body' => '', 'head' => { 'sha' => 'c' * 40 }, 'changed_files' => 0)
         end
+      when %r{issues/1/comments[?]} then puts '[]'
       when %r{pulls/1/files?} then puts '[]'
       when 'markdown' then puts JSON.generate('<table></table>' * 10)
       when 'graphql'
