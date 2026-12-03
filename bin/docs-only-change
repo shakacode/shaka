@@ -27,6 +27,7 @@ done < "$inventory"
 # These markers conservatively exclude block code and raw HTML.
 ordinary_guidance() {
   LC_ALL=C awk '
+    NR == 1 { sub(/^\357\273\277/, "") }
     /```|~~~|^([ ]*>[ ]?)*([ ]{4}|[ ]*\t)|<[[:alpha:]!\/?]/ { unsupported = 1 }
     END { exit (!NR || unsupported) }
   ' "$1" && LC_ALL=C grep -Iq . "$1"

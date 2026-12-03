@@ -9,8 +9,7 @@ class RunTestsChangedTest < Minitest::Test
       FileUtils.mkdir_p(File.join(root, 'test'))
       File.write(File.join(root, 'test/sentinel_test.rb'), "abort 'the runner started a test'\n")
       commit_base(root)
-      FileUtils.mkdir_p(File.join(root, 'internal'))
-      File.write(File.join(root, 'internal/notes.md'), "# Notes\n")
+      File.write(File.join(root, 'CONTRIBUTING.md'), "# Contributor documentation\n")
       output, status = Open3.capture2e(RbConfig.ruby, File.join(root, 'bin/run-tests'), '--changed', 'main')
 
       assert_predicate status, :success?, output
