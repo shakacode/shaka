@@ -30,12 +30,12 @@
 - When editing report prose, preserve quoted text, field names and required headings.
 - Write a question for a person by the
   [question rules](delivery.md#when-the-agent-asks-questions).
-- Explain a PR’s problem and benefit for a maintainer who has not read the issue or design.
+- Explain a PR's problem and benefit for a maintainer who has not read the issue or design.
   For preparatory work, connect this part to the later user outcome.
 - Keep exact commands, identifiers, risks, and evidence intact.
 - Delete greetings, praise, and claims of significance that add no information.
   State each visible conclusion once; different wording or labels do not add meaning.
-- Describe observable behavior rather than implementation jargon. For example:
+- Describe observable behavior in plain terms. For example:
   - Instead of: “Tier 3 needs a bounded reader for native events.”
   - Write: “We need to test whether agents follow the PR workflow, including waiting
     for merge permission. The PR reads Codex’s reported activity for those tests.
@@ -43,8 +43,7 @@
 - Keep explanations proportional to the change. Keep the average sentence under
   about 15 words; no sentence should need more than 25. Keep paragraphs to about
   four sentences when prose is useful.
-- Revise by deleting first. Ask whether the reader will follow each sentence,
-  not whether they could.
+- Revise by deleting first. Ask whether the intended reader will follow each sentence.
 
 ## Squash commit messages
 
