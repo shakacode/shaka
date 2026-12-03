@@ -108,9 +108,10 @@ shaka reviewer [--root DIR] [--ref REF] --implementer PROVIDER/FAMILY [--impleme
 ```
 
 Pass `--implementer` once per provider and model family that produced part of the change, counting
-a delegated worker. Pass `--ref` with the immutable commit that intake resolved and that `seam check` used, so the
-preference order comes from that snapshot rather than from the branch under review or a ref that
-has since moved. Pass `--unavailable` only with recorded evidence that the selected local path
+a delegated worker. Pass `--ref` with the verified default-branch commit currently
+used by `seam check`. If a rebase refreshes trusted review settings, repeat
+reviewer selection before reviewing the new head. Pass `--unavailable` only with
+recorded evidence that the selected local path
 cannot run. For every listed CLI (`anthropic/claude`, `openai/codex`, `xai/grok`, and `google/gemini`), the only qualifying evidence is that the
 documented CLI is missing from `PATH`, or that the documented reviewer command ran with its shown
 flags and itself reported a failure such as missing credentials, exhausted quota, or a provider
@@ -184,14 +185,12 @@ subagent a CLI attempt.
 
 During planning, check whether each reviewer needed to satisfy the gate runs on draft pull
 requests, reading its trusted workflow rather than the seam: the standard reviewer workflow
-guards on `draft == false`, so the review-ready path is the usual one. Run the
-trusted seam's `validate_local` command before review when it is available; otherwise
-run its `validate` command. Obtain both executable paths from
-`shaka seam check --root ROOT --ref TRUSTED_SHA` and run those paths from the candidate checkout.
-The optional `trigger_hosted_ci` command requires `validate_local`; after batching fixes,
-run the full `validate` script and then the trigger, or skip that local run when the workflow's
-Review step lets a required hosted check stand in for it. This follows the React on Rails pattern: draft
-creation and review do not request its broad hosted matrix.
+guards on `draft == false`, so the review-ready path is the usual one. Follow Verify
+to select local checks before review, including
+[documentation-only validation](documentation-verification.md#skip-code-validation-for-documentation-only-changes).
+After batching fixes, follow Review to run any deferred full validation and
+`trigger_hosted_ci` from the candidate checkout. Review also says when a
+required hosted check can supply full validation.
 
 This ordering applies only to optional staged suites. Never suppress an always-on
 required, security, or trust check. A later fix invalidates affected review and CI
@@ -240,7 +239,7 @@ It covers late reports, bounded waits, and the remaining owner's handoff.
    `shaka reply`, adding `--comment ROOT_ID` for an inline thread. Briefly explain
    declined findings; do not implement speculative requests or create follow-up
    issues merely because a bot suggested them.
-3. After changes, run the affected checks and the repository's validation. Obtain review
+3. After changes, use Verify to select checks for the new head. Obtain review
    of the fix and affected behavior on the new commit, using the existing workflow
    or its documented re-review mechanism. A stale finding may still apply; check it
    before resolving the thread with `shaka resolve`. Do not call an unreviewed fix independently reviewed.

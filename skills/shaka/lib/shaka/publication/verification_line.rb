@@ -8,6 +8,7 @@ module Shaka
     # Written on its own line above the line, so a republish reads back only the line the helper wrote.
     MARKER = '<!-- shaka:verification-line -->'
     UNKNOWN = "#{LABEL} UNKNOWN: no validation or review results were supplied for this revision.".freeze
+    VALIDATION_UNAVAILABLE = 'Local validation result unavailable for this commit.'
     GAPS = '**Setup gaps:**'
     # Verification reaches ready without a review only when the trusted review.required is none.
     NOT_REQUIRED = 'review not required by this repository’s settings'
@@ -37,6 +38,11 @@ module Shaka
 
       validation, reviews = results(verdict)
       reviewed = reviews.empty? && verdict['review_required'] == false ? NOT_REQUIRED : review(reviews, review_url)
+      if validation.empty?
+        return "#{LABEL} #{VALIDATION_UNAVAILABLE} " \
+               "Shaka recorded #{reviewed} at `#{short_head(verdict)}`."
+      end
+
       "#{LABEL} #{[*validations(validation), reviewed].join('; ')} at `#{short_head(verdict)}`."
     end
 

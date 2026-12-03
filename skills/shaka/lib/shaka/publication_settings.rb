@@ -9,7 +9,6 @@ require_relative 'opening_publication'
 require_relative 'pr_template'
 require_relative 'review_coverage'
 require_relative 'ready_time'
-require_relative 'local_review/ledger'
 require_relative 'configuration'
 require_relative 'configuration/personal_privacy'
 require_relative 'earlier_review'
@@ -52,39 +51,30 @@ module Shaka
       raise Error, 'Settings publication requires --ref and --root' unless ref && options[:root]
 
       verdict = Evidence::Verification.new(root:, ref:, repository:, head: pull.dig('head', 'sha'), paths:).run
-      return kept if kept && PublishedResults.settings_drift?(verdict)
-      raise Error, 'Settings evidence is missing or stale; rerun affected validation/review' unless
-        verdict['status'] == 'ready'
+      return kept if PublishedResults.keep_on_settings_drift?(kept, verdict)
 
-      omitted_reviewers!(verdict)
+      verify_supplied_results!(verdict, pull:, repository:)
       verdict
+    end
+
+    def self.verify_supplied_results!(verdict, pull:, repository:)
+      if bound_reviews_without_validation?(verdict)
+        PublishedResults.preserve_validation!(pull, repository)
+      elsif verdict['status'] != 'ready'
+        raise Error, 'Settings evidence is missing or stale; rerun affected validation/review'
+      end
+    end
+
+    # A description can report current reviews while validation is recorded under an earlier head.
+    # Leave the verdict's missing validation intact so it cannot establish readiness.
+    def self.bound_reviews_without_validation?(verdict)
+      reviews = verdict.dig('checks', 'review')
+      verdict['missing'] == ['validation'] && reviews.any? && reviews.all? { |entry| entry['status'] == 'bound' }
     end
 
     # A rendering preview loads the head's renderers, and one older than this code cannot render a kept line.
     def self.kept_results(pull, repository, options)
       PublishedResults.read(pull, repository) unless options[:rendering_preview_root]
-    end
-
-    # A review run's result names its ledger round. Every reviewer of that round's batch read the same
-    # commit under the same settings, so leaving one's result out would publish it as not reviewing.
-    def self.omitted_reviewers!(verdict)
-      results = Array(verdict.dig('checks', 'review')).map { |entry| entry['original'] }
-      omitted = results.flat_map { |result| batch_reviewers(result) }.uniq -
-                results.map { |result| result['reviewer'].to_s.downcase }
-      return if omitted.empty?
-
-      raise Error, "#{omitted.join(', ')} also reviewed this commit in the review ledger; pass each " \
-                   "reviewer's saved result with its own --review-result. For a lost result, run " \
-                   '`review check` with that reviewer and its report from the ledger.'
-    end
-
-    # Reviewer ids fold case, as the ledger compares them.
-    def self.batch_reviewers(result)
-      ledger = result['ledger']
-      return [] unless ledger.is_a?(String) && File.file?(ledger)
-
-      LocalReviewLedger.new(ledger).batch_reviewers(result['round'], head: result['head'],
-                                                                     reviewer: result['reviewer']).map(&:downcase)
     end
 
     # Returns the public settings snapshot, the trusted review settings, and the loaded settings. A bad personal

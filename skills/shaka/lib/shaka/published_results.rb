@@ -4,9 +4,7 @@ require_relative 'publication/managed_region'
 require_relative 'publication/verification_line'
 
 module Shaka
-  # The results a description already shows for its head. Only `description` reads this, to
-  # repeat that text; `evidence bind` and `evidence verify` still compare the results themselves.
-  # It stays outside evidence/ so a change here supersedes no earlier result.
+  # Reads back evidence published for the same head. Verification checks the results themselves.
   module PublishedResults
     SETTINGS_DRIFT = /\A(?:settings components differ: |public settings snapshot differs)/
     # Helpers before #1325 wrote the full line first in the first Evidence and limitations fold, even
@@ -23,14 +21,48 @@ module Shaka
 
     module_function
 
+    # Older preview renderers can omit the validation gap when the installed policy accepts reviews alone.
+    def verify_validation_notice(body, options)
+      return body unless options[:rendering_preview_root]
+      return body if Array(options[:validation]).any? || Array(options[:review]).empty?
+
+      notice = "## Verification\n\n#{VerificationLine::MARKER}\n" \
+               "#{VerificationLine::LABEL} #{VerificationLine::VALIDATION_UNAVAILABLE}"
+      return body if body.match?(/^#{Regexp.escape(notice)}/)
+
+      raise Error, 'Rendering preview must show missing local validation when publishing review results alone.'
+    end
+
+    # Only same-repository descriptions can establish which validation this head already shows.
+    def preserve_validation!(pull, repository)
+      unless same_repository?(pull, repository)
+        raise Error, 'Review-only descriptions require a same-repository PR. Publish the review separately.'
+      end
+
+      return unless validation_recorded?(read(pull, repository))
+
+      raise Error, 'Include --validation-result to preserve the validation already published for this commit.'
+    end
+
+    def validation_recorded?(kept)
+      line = kept&.fetch('kept_line')
+      line&.start_with?("#{VerificationLine::LABEL} `validate` ", "#{VerificationLine::LABEL} `validate_local` ")
+    end
+
+    def keep_on_settings_drift?(kept, verdict) = validation_recorded?(kept) && settings_drift?(verdict)
+
     # A fork's author can edit its description, so only a same-repository one counts.
     def read(pull, repository)
-      return unless pull.dig('head', 'repo', 'full_name').to_s.casecmp?(repository)
+      return unless same_repository?(pull, repository)
 
       # A person who saved the description in GitHub's editor may have left CRLF line endings.
       region = Publishing.managed_region(pull['body'].to_s.gsub("\r\n", "\n"))
       line, gaps = region && own_line(region, pull.dig('head', 'sha'))
       line && { 'kept_line' => line, 'kept_gaps' => gaps }
+    end
+
+    def same_repository?(pull, repository)
+      pull.dig('head', 'repo', 'full_name').to_s.casecmp?(repository)
     end
 
     # Supplied text cannot carry a Shaka marker, so only the line after the helper's one marker, which
@@ -85,6 +117,7 @@ module Shaka
     def verified_line(head)
       /#{Regexp.escape(VerificationLine::LABEL)} (?!UNKNOWN)[^\n]* at `#{Regexp.escape(head.to_s[0, 7])}`\./
     end
-    private_class_method :own_line, :marked_line, :legacy_line, :legacy_gaps, :verified_line, :passed?, :drifted_only?
+    private_class_method :same_repository?, :own_line, :marked_line, :legacy_line, :legacy_gaps, :verified_line,
+                         :passed?, :drifted_only?, :validation_recorded?
   end
 end

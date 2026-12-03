@@ -321,14 +321,17 @@ phases:
         withholding any credential or private content in it, and say what is still
         unverified. Continue the checks without waiting; a reply redirects the work once
         read. This adds no gate and skips none.
-      - Before review run the resolved `validate_local` command when present in the trusted seam,
+      - When a head update only changes documentation and earlier validation evidence exists, follow
+        [documentation-only validation](<{{package_root}}/skills/shaka/references/documentation-verification.md#skip-code-validation-for-documentation-only-changes>).
+        Otherwise, before review run the resolved `validate_local` command when present in the trusted seam,
         otherwise its resolved `validate` command, plus focused checks. Run each fixed command through
         `shaka evidence run --root DIR --ref TRUSTED_SHA --repository OWNER/REPO --command NAME --base BASE_BRANCH [-- ARGS]`
         and retain its JSON result outside the candidate checkout. A `behind_base` result ran
         nothing: update the branch from the base first, then rerun. Defer full validation and
         the resolved `trigger_hosted_ci` command when local validation exists until the repair batch is
-        complete. For an asynchronous check, wait for completion
-        and inspect its final exit status and output before reporting a pass; a running session or
+        complete.
+      - For any asynchronous check, wait for completion and inspect its final exit status and output
+        before reporting a pass; a running session or
         partial green output is not a completed check. Recover missing completion evidence or report
         it as unknown. Keep the task open while local validation or local review runs: wait in the
         foreground or through a host feature that resumes this session when the command exits.
@@ -339,14 +342,15 @@ phases:
       - Record commands, results, and the tested revision. After committing, use `shaka evidence bind
         --root DIR --ref TRUSTED_SHA --repository OWNER/REPO --head SHA --result PATH` for each
         earlier result. Only an exact candidate tree and unchanged material settings components
-        bind it; retain the original tested tree in the result. Rerun an affected check when binding
-        reports superseded evidence. Fix failures and reverify changed heads. When the same
-        failure is reproduced on the immutable trusted base and the task leaves its affected
+        bind it; retain the original tested tree in the result. Apply documentation-only validation
+        before deciding whether superseded local validation needs a rerun. Address validation failures
+        without applicable explicit acceptance, including failures reported before the head changed.
+        When the same failure is reproduced on the immutable trusted base and the task leaves its affected
         inputs unchanged, follow [publish a draft blocked by a base failure](<{{package_root}}/skills/shaka/references/base-validation-failure.md>).
         That verified comparison permits committing and publishing a blocked draft while the
         separate repair proceeds; it does not turn failed validation into passing evidence.
-      - Commit the validated change, or the change with that verified base-failure comparison,
-        before reviewing it. The reviewer reads `git diff BASE...HEAD`; the push waits for Explain.
+      - Commit after validation, the documentation-only checks, or the verified base-failure comparison,
+        then review. The reviewer reads `git diff BASE...HEAD`; the push waits for Explain.
         Pass `--settings-ref TRUSTED_SHA --repository OWNER/REPO` to `review run`, and also
         `--root DIR` to `review check`. A `review check` from a dirty checkout stays provisional
         because the reviewer did not see those edits.
@@ -357,10 +361,10 @@ phases:
         repository, also ask the user to rotate it. Until they do or accept the exposure, keep its
         location out of public artifacts; a review report that names it holds `review publish` and
         merge readiness.
-      - Before push and publication, use `shaka evidence verify --root DIR --ref TRUSTED_SHA
+      - Before push and publication, follow the evidence publication steps in documentation-only
+        validation if that procedure applies. Otherwise, use `shaka evidence verify --root DIR --ref TRUSTED_SHA
         --repository OWNER/REPO --head SHA --validation PATH --review PATH` with the actual
-        repository validation and review JSON results. Missing or superseded results need the affected
-        operation rerun; the helper does not infer earlier execution from current settings.
+        validation and review JSON results. Rerun operations with missing or superseded results.
         Supply those results to `description` with `--validation-result PATH --review-result PATH`,
         plus `--root DIR --ref TRUSTED_SHA`.
         For a separate configuration PR, also pass `--publication-flow setup` or `migration`.
@@ -376,7 +380,7 @@ phases:
         change is a valid reviewer, including one running the implementation model. Trivial prose
         or no-op work may omit review with a recorded reason, unless the trusted seam sets
         `review.required: always`. Fixing a finding changes the head, so
-        revalidate and review the new one.
+        apply this phase’s validation and review steps to the new one.
       - Run the loop locally and keep it in one ledger: pass `review run --ledger PATH` with a
         path outside the checkout. Pass every round the task's goal file as `--description-file
         PATH` and keep each fix inside its scope, as the
@@ -384,7 +388,7 @@ phases:
         describes. The prompt asks the reviewer to class each finding as a
         `defect`, `risk`, or `nit`. After a round with findings, record each one's class and
         disposition with `review record`. Fix every reviewer's defects, and risks whose
-        fix is clearly correct, in one repair commit, validate it once, then review the new head;
+        fix is clearly correct, in one repair commit. Apply this phase’s validation steps once, then review the new head;
         `review run` refuses that head while a finding of the round is `open` or a `documented` defect.
         Document optional nits.
         Use `open` for unfinished agent work,
@@ -460,9 +464,9 @@ phases:
         this step. The procedure owns comparison coverage, result validity, and the repair or
         maintainer-acceptance path for regressions, ambiguous results, and unsuccessful speedups.
     done_when: >-
-      The change is committed; validation passed on that exact head or the verified base-failure
-      procedure permits a blocked draft only; a UI change was used by hand and captured on that head; a speed-affecting change has either a current comparison
-      result, one that reaches the changed behavior, covers the head's runtime behavior and
+      The change is committed; validation passed on that exact head, the documentation-only procedure
+      accounts for local validation, or the verified base-failure procedure permits a blocked draft only;
+      a UI change was used by hand and captured on that head; a speed-affecting change has either a current comparison result, one that reaches the changed behavior, covers the head's runtime behavior and
       comparison setup, and that the step above did not send back or the maintainer accepted, or,
       when no comparison could run or reach the changed behavior, a recorded unmeasured gap; and
       the local adversarial review ran with its findings handled or its missing result and
@@ -815,7 +819,7 @@ phases:
         The [current public guide](https://github.com/shakacode/shaka/blob/main/docs/settings.md#reviewci_review_wait)
         explains the setting; this installed workflow and the trusted seam govern if the guide
         differs. A task override may increase the wait, but cannot
-        lower the trusted setting. Pass `merge --ref` from intake and add
+        lower the trusted setting. Pass the current verified default-branch commit to `merge --ref` and add
         `--ci-review-wait MODE` only for a recorded task override.
       - With `ci_review_wait: none`, do not wait for `review.ci_review_jobs`.
         Complete independent review locally. Leave CI jobs running; findings that arrive after merge
@@ -836,8 +840,12 @@ phases:
         Remaining demonstrated defects still block until fixed, declined with evidence, or the
         maintainer decides. Follow the packaged
         [review guide](<{{package_root}}/skills/shaka/references/review.md>).
-      - After repairs, run the deferred resolved `validate` command, then
-        the resolved `trigger_hosted_ci` command when present. Later fixes need fresh evidence.
+      - After repairs, apply Verify’s documentation-only procedure to any later edits before
+        deciding whether to repeat full validation. Complete any still-owed deferred
+        `validate`. Run the resolved `trigger_hosted_ci` when present for the pushed head,
+        including documentation-only updates. When required checks or gated CI reviews
+        depend on the trigger, run it before waiting for those results. Reuse any dispatch
+        already confirmed for that head.
         A check the saved helper's `pr` reports as required replaces that deferred run when a
         workflow at the trusted base defines it and runs that full `validate`: validate the repaired
         head as Verify does, push, run the trigger when present, and count the check's passing run
@@ -918,7 +926,7 @@ phases:
         whether or not a local review already ran. With `ci_review_wait: none` or `one`, do not wait for optional checks to make
         merge state CLEAN outside Auto; `merge` accepts UNSTABLE once required checks pass. With `ci_review_wait: all`, wait
         for every named job in `review.ci_review_jobs` on the current head and do not merge while the state is
-        UNSTABLE. Pass `merge --ref` from intake and `--ci-review-wait MODE` only for a this-task override. Read
+        UNSTABLE. Pass the current verified default-branch commit to `merge --ref`. Pass `--ci-review-wait MODE` only for a this-task override. Read
         completed feedback before merge and report pending optional reviews.
       - After hosted checks and preview builds settle, republish the description before the
         final handoff, including an Ask handoff. Resolve `deployment: auto` again for the
@@ -984,16 +992,22 @@ phases:
         named in this task as a merge approver is `APPROVED`; a later review from that login
         withdraws it. Comment trust alone grants no approval. That
         approval covers the reviewed change, so a moved base does not send it back.
-        When GitHub needs the branch updated, rebase onto this task's base. If the rebased change
+        When GitHub needs the branch updated, rebase onto this task's base. Refresh the verified
+        default-branch commit and trusted settings before Verify. Repeat reviewer selection
+        when review settings change. Before invoking a new recipient, resolve
+        [review consent](<{{package_root}}/skills/shaka/references/review-consent.md>).
+        If the rebased change
         keeps the behavior the walkthrough, or without one the description's Intent, describes, whether
-        or not Git reported conflicts, revalidate, complete review for the new head, publish any due
-        walkthrough for it, and run `merge` for
+        or not Git reported conflicts, complete Verify and Explain on the rebased head.
+        Follow Review's CI trigger step
+        before waiting for checks and review. Publish any due walkthrough and run `merge` for
         that head without asking again. When a native branch rule requires an approval of the new
         head, as stale-approval dismissal and last-push approval do, request a fresh one and merge
         once it arrives; that request repeats the repository's gate, not the user's decision. If
         the rebased change behaves differently, explain the difference on the PR and hand the new
-        head back for approval. Before either request, wait for the rebased head's required hosted
-        checks to pass, then refresh the description and any required rendering preview. Run
+        head back for approval. Before either request, complete Verify and Explain on the rebased
+        head. Follow Review's CI trigger step before waiting for required hosted checks
+        to pass, then refresh the description and any required rendering preview. Run
         `attention` with `--state merge` so the PR stays in the approval queue while it waits.
         Any other new commit ends the approval.
       - Leave repository queue settings and delayed auto-merge unchanged. When the helper submits
@@ -1100,7 +1114,7 @@ always: |-
   publication, including PR writes this workflow otherwise requires: preserve local work and
   report in the conversation what changed or what could not be read. Reconcile a `moved` or
   `unrecorded` head with local work, record it with `branch accept --root DIR --head SHA`, and
-  rerun head-specific validation and review. Accepting a head transfers no ownership; the
+  apply Verify’s validation and review steps to the new head. Accepting a head transfers no ownership; the
   [takeover procedure](<{{package_root}}/skills/shaka/references/delivery.md#recover-an-unfinished-pr>)
   governs that and orders its own check. Push the task branch with `branch push --root DIR`,
   adding `--rewrite` only for an intended rebase.

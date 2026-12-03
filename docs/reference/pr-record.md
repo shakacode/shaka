@@ -20,8 +20,8 @@ coverage limits. The agent reports these limits; Shaka does not prove the report
 are complete. See [what is enforced](../workflow.md#what-is-enforced).
 
 Under **Shaka metrics → 🤙 Shaka details** (**Details** on PRs published before
-that fold), **Shaka settings used** shows how long each
-check ran and on what kind of machine, such as
+that fold), **Shaka settings used** shows run time and machine details when
+matching check records include them, such as
 `27m on m5 (Apple M5 Max, 18 cores, 128 GB RAM, 3 GB free, load 140→450)`.
 The hardware and the load at start and end help you tell a busy machine from slower
 hardware; they are context, not proof of the cause. For the machine, this table
@@ -33,9 +33,11 @@ doesn't identify you, such as `m5`. WIP Details is separate: team setup shows yo
 checkout path, and new individual setups hide it. You can
 [change either](../settings.md#wipinclude_checkout_path).
 
-The **Code Review** link opens the review record. Check coverage, unresolved
-findings, and the number of rounds; repeated rounds can signal work worth
-investigating. Detailed findings remain available for later agent analysis.
+After a documentation-only update on a same-repository PR, look
+under **Evidence and limitations** for the original result and tested commit.
+**Validation and review** names the reviewers whose results cover the current
+commit and shows gaps in configured coverage. The **Code Review** link opens
+the findings and rounds.
 
 <a id="human-review"></a>
 
@@ -159,9 +161,13 @@ hold the merge. Failed optional checks return work to you, except one the agent 
 as failing on the PR's target branch too ([failures the target branch shares](../working-with-shaka.md#choose-a-merge-policy)). An `auto` merge normally
 gets the `auto-merged` label; queued merges and failed label writes are exceptions.
 
-If GitHub needs a branch update, the agent revalidates and reviews the new commit.
-Your decision carries forward if the approved behavior is preserved. A branch
-rule may still require fresh GitHub approval. Changed behavior returns to you.
+If GitHub needs a branch update, the agent refreshes the PR's evidence and
+review. On a same-repository PR, prior local results and accepted limitations
+can still apply when a changelog or other documentation edit is the only change
+to the PR's patch.
+Required checks apply to the new commit. Your decision carries forward if the
+approved behavior is preserved. A branch rule may still require fresh GitHub
+approval. Changed behavior returns to you.
 
 ## Fixes after review
 
@@ -174,7 +180,8 @@ required checks; the other rows rely on the agent. See
 | Part | After the fix |
 | --- | --- |
 | The finding's thread | A reply with how the problem was reproduced, and the fix commit |
-| Repository validation and required checks | Run again on the new commit |
+| Local validation | Rerun affected checks. A documentation-only fix on a same-repository PR can reuse prior local results. |
+| Required checks | Apply to the new commit |
 | Local review | The configured reviewers review the new commit |
 | Checkpoint | Run again; merging needs a checkpoint, or your explicit skip, for that commit |
 | Code walkthrough | Reused, with only the affected steps rewritten, when the commit repairs specific findings and leaves the goal, scope, dependencies, and settings unchanged |

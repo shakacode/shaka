@@ -472,6 +472,22 @@ pull request, then publish right away:
 shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
 ```
 
+## Recover review results
+
+Pass report-only host reviews directly as saved results. For a ledger batch,
+restore a relocated ledger directory to the path recorded in the results.
+Review-only verification matches the saved ledger identity. If older saved
+results lack that identity, retain them and obtain a fresh batch.
+Compare the completed rounds with the result files. Recover a missing result
+with `review check` and the saved report only when a surviving result from
+that batch binds to the current head and trusted settings.
+If settings changed, follow the same-ledger re-review above.
+If no result survives, restore the originals from backup or run fresh reviews
+after recording the previous batch and settling its open findings. Use the
+existing ledger when it can start a new batch. If it already reviewed this
+head under the current settings, retain it and use a fresh ledger. Carry
+forward the findings and only the unused review starts to the fresh ledger.
+
 ## Publish content
 
 The ledger is the content file. Without one, the content JSON lists `rounds`. Copy each
@@ -483,8 +499,8 @@ fix recorded in the commit its round reviewed. A
 content file without a ledger gets only these checks: publishing does not read Git history, so
 use `--ledger` when fixes must be proven to follow and reach the reviewed head.
 `review run` captures a redacted `usage_record` from supported native sources and keeps it
-with the ledger round. Supply the saved review results through description's `--review-result`
-inputs to include every ledger round in the canonical PR usage table automatically, even after
+with the ledger round. When Verify calls for description result flags, supply the saved
+review results through `--review-result` to include every ledger round in the PR usage table automatically, even after
 temporary source cleanup. Retain saved results for description publication; keep the ledger
 for findings and reports.
 Earlier rounds without captured records still accept `model`, `tokens`, `cost`, and

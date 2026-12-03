@@ -40,8 +40,20 @@ class PublicationReviewerShortfallTest < Minitest::Test
     error = assert_raises(Shaka::Error) { prepared_shortfall(COVERAGE, rounds:) }
 
     assert_includes error.message, 'anthropic/claude'
-    assert_includes error.message, '`review check`'
+    assert_includes error.message, 'review result recovery'
     assert_nil prepared_shortfall(COVERAGE, rounds:, supplied: %w[openai/codex anthropic/claude])
+  end
+
+  def test_publication_applies_coverage_and_batch_checks_when_only_reviews_are_supplied
+    assert_equal shortfall(2, 1, ['anthropic']), prepared_shortfall(COVERAGE, validation: false)
+
+    rounds = [['anthropic/claude', :head, 'now'], ['openai/codex', :head, 'now']]
+    error = assert_raises(Shaka::Error) do
+      prepared_shortfall(COVERAGE, rounds:, validation: false) { |root, ref, paths| verify_reviews(root, ref, paths) }
+    end
+
+    assert_includes error.message, 'anthropic/claude'
+    assert_nil prepared_shortfall(COVERAGE, rounds:, supplied: %w[openai/codex anthropic/claude], validation: false)
   end
 
   # A lost result rebuilt with `review check` names no ledger round, yet still covers its reviewer.
@@ -66,31 +78,38 @@ class PublicationReviewerShortfallTest < Minitest::Test
     { 'configured' => configured, 'completed' => completed, 'missing' => missing }
   end
 
+  def verify_reviews(root, ref, options)
+    Shaka::Evidence::Verification.new(root:, ref:, repository: 'shakacode/shaka', head: ref,
+                                      paths: options).run
+  end
+
   # Each round is [reviewer, head, settings]; a supplied reviewer's result names its round at :head
   # unless it was rebuilt.
-  def prepared_shortfall(review, rounds: [], supplied: ['openai/codex'], rebuilt: [])
+  def prepared_shortfall(review, rounds: [], supplied: ['openai/codex'], rebuilt: [], validation: true)
     with_checkout('review' => review_policy(review)) do |root, ref|
       Dir.mktmpdir do |directory|
         ledger = ledger_file(directory, rounds, ref)
         reviews = supplied.map { |reviewer| in_ledger(review_check(root, ref, reviewer:), ledger, ref, rebuilt) }
         with_results(directory, run_check(root, ref, command: 'validate'), reviews) do |options|
-          return prepare(root, ref, options).reviewer_shortfall
+          paths = validation ? options : options.except(:validation)
+          return block_given? ? yield(root, ref, paths) : prepare(root, ref, paths).reviewer_shortfall
         end
       end
     end
   end
 
   def prepare(root, ref, options)
-    pull = { 'changed_files' => 0, 'head' => { 'sha' => ref }, 'base' => { 'sha' => ref } }
+    pull = { 'changed_files' => 0, 'head' => { 'sha' => ref, 'repo' => { 'full_name' => 'shakacode/shaka' } },
+             'base' => { 'sha' => ref } }
     Shaka::PublicationSettings.prepare(root:, ref:, pull:, options: options.merge(root:), github: empty_diff)
   end
 
   def ledger_file(directory, rounds, ref)
     path = File.join(directory, 'ledger.json')
     entries = rounds.map do |reviewer, head, settings|
-      { 'head' => head == :head ? ref : head, 'reviewer' => reviewer, 'settings' => settings }
+      { 'head' => head == :head ? ref : head, 'reviewer' => reviewer, 'settings' => settings, 'findings' => [] }
     end
-    File.write(path, JSON.generate('version' => 3, 'rounds' => entries))
+    File.write(path, JSON.generate('version' => 3, 'id' => 'test-ledger', 'rounds' => entries))
     path
   end
 
@@ -98,8 +117,9 @@ class PublicationReviewerShortfallTest < Minitest::Test
     return result if rebuilt.include?(result['reviewer'])
 
     rounds = JSON.parse(File.read(ledger)).fetch('rounds')
-    index = rounds.index { |round| round == { 'head' => head, 'reviewer' => result['reviewer'], 'settings' => 'now' } }
-    index ? result.merge('ledger' => ledger, 'round' => index + 1) : result
+    key = [head, result['reviewer'], 'now']
+    index = rounds.index { |round| round.values_at('head', 'reviewer', 'settings') == key }
+    index ? result.merge('ledger' => ledger, 'ledger_id' => 'test-ledger', 'round' => index + 1) : result
   end
 
   def empty_diff

@@ -226,9 +226,10 @@ def render_description(carried, version, pull, settings, timeline, options, gith
   pull = pull.merge('shaka_changed_files' => Shaka::FeaturePublication.files(github, pull))
   pull = pull.merge('shaka_review_focus' => Shaka::ReviewFocus.resolve(carried, github, pull))
   pull = pull.merge('shaka_risk' => described_risk(carried, github, pull, settings))
-  Shaka::RenderingPreview.publish(options, pull, github) do
+  rendered = Shaka::RenderingPreview.publish(options, pull, github) do
     Shaka::Publication.description(carried, version, pull, settings, timeline, environment: ENV)
   end
+  Shaka::PublishedResults.verify_validation_notice(rendered, options)
 end
 
 # The risk level comes from this head's checkpoint and the trusted areas, as merge reads them. A description
