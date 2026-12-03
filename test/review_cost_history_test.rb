@@ -37,13 +37,12 @@ class ReviewCostHistoryTest < Minitest::Test
     github = client(data)
     yield github if block_given?
     native = Shaka::UsageRecords.parsed_blocks(data)
-    repo = { 'repo' => { 'full_name' => REPO } }
-    pull = { 'head' => repo, 'base' => repo, 'body' => managed(native.map(&:first).join("\n\n")) }
-    Array.new(2) { publish(input(native), pull, github) }
+    pull = same_repo_pull(number, native.map(&:first).join("\n\n"))
+    [publish(input(native), pull, github), publish(input(native), pull, nil)]
   end
 
   def publish(content, pull, github)
-    merged, = Shaka::ReviewCostHistory.carry(content, pull, github:)
+    merged, = Shaka::ReviewCostHistory.carry(content, pull, recover_from: github)
     detail = Shaka::UsageDetails.new(merged.fetch('usage')).detail
     pull['body'] = managed(detail.fetch('body'))
     detail
@@ -65,6 +64,23 @@ class ReviewCostHistoryTest < Minitest::Test
     assert_equal first, second
   end
 
+  def same_repo_pull(number, data)
+    repo = { 'repo' => { 'full_name' => REPO } }
+    { 'number' => number, 'head' => repo, 'base' => repo, 'body' => managed(data) }
+  end
+
+  def test_recovery_is_explicit_and_a_saved_snapshot_never_queries_github
+    data = historical(1276)
+    usage = input(Shaka::UsageRecords.parsed_blocks(data))
+    pull = same_repo_pull(1276, data)
+    plain = publish(usage, pull, nil)
+    assert_equal '$3.03', plain.fetch('estimate')
+    refute_includes plain.fetch('body'), Shaka::ReviewCostSnapshot::PREFIX
+    recovered = publish(usage, pull, client(data))
+    assert_equal recovered, publish(usage, pull, Object.new)
+    assert_raises(Shaka::Error) { publish(usage, pull.merge('number' => 1253), nil) }
+  end
+
   def test_an_unreadable_table_is_visible_without_inventing_a_round
     detail = replays(1253) do |github|
       github.issue_comments.first['body'].sub!('Execution metadata', 'Unavailable')
@@ -78,7 +94,7 @@ class ReviewCostHistoryTest < Minitest::Test
     data = historical(1253)
     content = input(Shaka::UsageRecords.parsed_blocks(data))
     pull = { 'base' => { 'repo' => { 'full_name' => REPO } }, 'head' => { 'repo' => { 'full_name' => 'fork/shaka' } } }
-    fresh, stats = Shaka::ReviewCostHistory.carry(content, pull, github: nil)
+    fresh, stats = Shaka::ReviewCostHistory.carry(content, pull)
     assert_equal content, fresh
     assert_equal 'fork', stats.fetch('skipped')
   end

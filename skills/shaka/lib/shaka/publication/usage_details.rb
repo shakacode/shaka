@@ -113,6 +113,7 @@ module Shaka
       parts << UsagePricing.concise(@note) unless @note.empty?
       parts.concat(earlier_reports)
       parts.concat(record_blocks) if include_records
+      parts << @history.marker if include_records && @history
       parts.compact.join("\n\n")
     end
 

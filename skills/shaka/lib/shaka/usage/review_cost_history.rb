@@ -2,6 +2,7 @@
 
 require_relative '../local_review/usage'
 require_relative 'journal'
+require_relative 'review_cost_snapshot'
 
 module Shaka
   # Older review ledgers have execution tables but no native response IDs.
@@ -49,7 +50,7 @@ module Shaka
     def round(line, repository)
       _, commit, reviewer, _, tokens, price = line.strip.delete_prefix('| ').delete_suffix(' |').split(' | ', 6)
       provider = reviewer.to_s[%r{\A([a-z0-9_-]+)/[a-z0-9_-]+(?:<br>|\z)}, 1]
-      Round.new(commit_sha(commit, repository), provider, tokens, amount(price))
+      Round.new(commit_sha(commit, repository), provider, ReviewCostSnapshot.fingerprint(tokens), amount(price))
     end
 
     def commit_sha(cell, repository)
@@ -66,16 +67,31 @@ module Shaka
   # Only add rounded estimates for work disjoint from the native records. An
   # ambiguous overlap leaves a visible gap. No synthetic response enters a snapshot.
   class ReviewCostHistory
-    def self.carry(content, pull, github:)
+    attr_reader :marker
+
+    def self.carry(content, pull, recover_from: nil)
       updated, stats = UsageRecords.carry_from(content, pull)
       usage = UsageRecordCarry.structured_usage(updated)
-      return [updated, stats] if !usage || stats['skipped'] || pull['comments']&.zero?
+      unless usage && !stats['skipped']
+        raise Error, 'Review cost recovery needs structured usage on a same-repository PR.' if recover_from
 
-      history = new(ReviewCostTables.read(github))
+        return [updated, stats]
+      end
+      history = from_pull(pull, recover_from)
+      return [updated, stats] unless history
+
       [updated.merge('usage' => usage.merge(review_history: history)), stats]
     end
 
-    def initialize(ledgers)
+    def self.from_pull(pull, recover_from)
+      ledgers = ReviewCostSnapshot.load(pull) || (ReviewCostTables.read(recover_from) if recover_from)
+      return if !ledgers || ledgers.empty?
+
+      new(ledgers, ReviewCostSnapshot.marker(pull, ledgers))
+    end
+
+    def initialize(ledgers, marker)
+      @marker = marker
       # Separate ledgers may include copies of the same round but lack a shared ID.
       @unreadable = ledgers.values.count(nil)
       @ledgers = ledgers.compact
@@ -144,7 +160,7 @@ module Shaka
     def matches?(entry, round)
       entry['identity']['contribution'] == 'review' && entry['identity']['commits'] == [round.commit] &&
         entry['columns'].any? { |col| col['provider'] == round.provider } &&
-        LocalReviewUsage.tokens(entry) == round.tokens
+        ReviewCostSnapshot.fingerprint(LocalReviewUsage.tokens(entry)) == round.tokens
     end
   end
 end

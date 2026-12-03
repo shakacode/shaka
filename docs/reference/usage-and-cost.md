@@ -14,14 +14,18 @@ metrics then lists all four, with `UNKNOWN` in each missing place and the reason
 when Shaka recorded one.
 Comments and reviews always show all four.
 
-A same-repository PR can have several local review ledgers. When the description is
-republished, Shaka checks their execution tables and reports a review subtotal.
-Native records keep their original precision. An earlier review found only in a ledger
-can contribute its rounded estimate. When Shaka cannot establish a separate price,
-the report flags the gap and the known subtotal remains partial.
+If an earlier local review ledger is missing from a PR estimate, ask your agent to
+recover its costs once. On a same-repository PR the agent runs its usual
+`shaka description` command with `--recover-review-costs`. Shaka reads the
+published review tables from verified repository writers and saves the accounting
+data in the managed description. Later descriptions and Cursor refreshes reuse
+that snapshot without looking up those tables again.
+
+Native records keep their original precision. Ledger-only estimates keep their
+published rounding. Unpriced reviews and uncertain overlaps keep the subtotal
+partial. Recovery does not change the review comments or contact a model.
 
 ## What the columns mean
-
 
 | Column | Meaning |
 | --- | --- |

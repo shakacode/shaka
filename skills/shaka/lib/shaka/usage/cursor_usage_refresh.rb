@@ -297,12 +297,12 @@ module Shaka
 
       def publish(publication, usage)
         github = GitHub.new(publication['repository'], publication['number'])
-        github.description { |pull| refreshed_region(pull['body'], usage_for(pull, usage, github)) }
+        github.description { |pull| refreshed_region(pull['body'], usage_for(pull, usage)) }
       end
 
-      def usage_for(pull, usage, github)
+      def usage_for(pull, usage)
         fresh = usage.merge('records' => cursor_records(usage))
-        updated, = ReviewCostHistory.carry({ 'usage' => fresh.except('carried') }, pull, github:)
+        updated, = ReviewCostHistory.carry({ 'usage' => fresh.except('carried') }, pull)
         updated.fetch('usage')
       end
 
