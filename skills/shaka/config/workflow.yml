@@ -42,8 +42,9 @@ phases:
         those first two lines, unchanged.
       - Obtain the task and its checkout before implementing. Ask for an issue number, URL,
         or description if the task is missing. Resolve bare issue numbers against the verified
-        repository. Ask for the path if the target checkout is missing or ambiguous. If the task
-        points to another checkout, resolve it, reread its trusted instructions, and reassess
+        repository. Ask for the path if the target checkout is missing or ambiguous.
+        After intake, confirm the task matches the checkout before claiming work. If they
+        differ, resolve the target checkout, reread its trusted instructions, and reassess
         repository-scoped authority.
       - Read the task through an available connection; if it is inaccessible, ask for its
         description and acceptance criteria. Keep requirements in the original tracker and
@@ -181,11 +182,12 @@ phases:
         established. Pass that base to `merge --base`. Read the `baseRefName` the merge mutation reports and treat a surprise there as a post-merge finding.
       - Recommend a specific model the host offers and an effort based on the task's scope
         and risk. Assess the recommendation independently of this session's settings. Honor
-        the user's explicit settings. Choose the effort that minimizes total work, including
-        rework. Account for input volume when assessing cost. Waiting and tool failures alone
-        do not justify raising effort. Run
+        the user's explicit settings. Choose effort neither above nor below what scope and risk
+        justify. Minimize total work, including rework. Effort is not priced per token, and
+        input volume dominates spend. Waiting and tool failures alone do not justify raising effort. Run
         `recommendation --content-file PATH` with one line each for `value`, `scope`, `risk`,
-        `model`, `effort`, and `reason`. Explain how scope and risk led to the settings.
+        `model`, `effort`, and `reason`. The helper renders the values you supply without
+        selecting settings or evaluating your claims. Explain how scope and risk led to the settings.
         Follow the [planning guide](<{{package_root}}/skills/shaka/references/delivery.md#say-what-the-work-is-worth>)
         for `value`.
       - When that assessment finds design choices the request leaves open, such as several
