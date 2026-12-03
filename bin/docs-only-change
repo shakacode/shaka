@@ -42,12 +42,16 @@ contributor_prose_only() {
   done
 }
 
+scope=
 for path in "${paths[@]}"; do
   case "$path" in
-    AGENTS.md | CONTRIBUTING.md | contributing/*.md) ;;
-    README.md | docs/*.md | docs/sidebars.json | docs/img/* | internal/*.md) ;;
+    AGENTS.md | CONTRIBUTING.md | contributing/*.md) path_scope=contributor ;;
+    README.md | docs/*.md | docs/sidebars.json | docs/img/* | internal/*.md) path_scope=documentation ;;
     *) exit 1 ;;
   esac
+  # Keep the existing document route separate from prose-only contributor edits.
+  [[ -z "$scope" || "$scope" == "$path_scope" ]] || exit 1
+  scope=$path_scope
 
   unmerged=$(git --literal-pathspecs ls-files -u -- "$path")
   [[ -z "$unmerged" ]] || exit 1
@@ -59,9 +63,9 @@ for path in "${paths[@]}"; do
   [[ -z "$mode" || "$mode" == 100644 ]] || exit 1
   [[ ! -L "$path" ]] || exit 1
   [[ ! -e "$path" || (-f "$path" && ! -L "$path" && ! -x "$path") ]] || exit 1
-  case "$path" in
-    AGENTS.md | CONTRIBUTING.md | contributing/*.md) contributor_prose_only "$path" || exit 1 ;;
-  esac
+  if [[ "$scope" == contributor ]]; then
+    contributor_prose_only "$path" || exit 1
+  fi
 done
 
 printf 'Documentation-only change (including eligible contributor prose). Run documentation checks and tests that name a changed file. Skip RuboCop.\n'

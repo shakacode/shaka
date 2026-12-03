@@ -263,6 +263,14 @@ class DocsOnlyChangeGuidanceTest < DocsOnlyChangeTestSupport
       FileUtils.rm(File.join(@root, path))
     end
   end
+
+  def test_rejects_a_committed_contributor_edit_mixed_with_a_legacy_doc_example
+    write('AGENTS.md', "# Updated guidance\n")
+    commit_change('docs/guide.md', "# Guide\n\n```sh\ngit status\n```\n", 'Update guide example')
+    _output, status = classify
+
+    refute_predicate status, :success?
+  end
 end
 
 class DocsOnlyChangeBaseModeTest < DocsOnlyChangeTestSupport
