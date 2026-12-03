@@ -42,3 +42,17 @@ relative links and packaged references when moving documentation. A passing
 link check does not establish usability; use a representative reader task for
 a substantial rewrite. See [configuration internals](configuration-internals.md)
 for parser and policy boundaries.
+
+## Editing skill instructions
+
+We recommend Lauren Tan's [Unslop checklist](https://github.com/cursor/plugins/blob/2d63484fd8cfee92618c79d2131d5e53822cb40f/pstack/skills/unslop/SKILL.md)
+as an optional editing pass on changed skill prose. Read the old and new
+instructions against the same task. Can the agent still tell who acts, what
+triggers the step, which command to run, and when to stop or ask for approval?
+Keep a warning if it names a
+plausible mistake. For example, a walkthrough of a merged PR needs the comparison
+recorded for that PR even if the default branch has moved.
+
+Shaka adapts parts of the checklist for PR descriptions and checkpoint reports.
+The packaged [writing guide](../skills/shaka/references/writing.md) contains
+those defaults. Contributors can use the upstream checklist without installing it.

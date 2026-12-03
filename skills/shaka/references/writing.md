@@ -1,31 +1,33 @@
 # Shared writing rules
 
-- Use these rules for publication prose and checkpoint reports.
+- Use these rules for PR descriptions, checkpoint reports, and other publication prose.
 - When trusted `AGENTS.md` exists, read its writing preferences and any Markdown
   style file it explicitly points to. Those preferences take precedence; current
   task instructions can refine them.
 
 ## Plain language and organization
 
-- Prefer lists for instructions, findings, and explanations with multiple points.
-  Use numbered lists when order matters or readers need to refer to individual points.
-- Lead with the outcome its reader notices.
-- Make each sentence readable alone. Name its subject with a short noun, and start no
-  sentence with it, this, that, or such. Move a long qualifier into its own sentence.
-- Give each sentence one main idea and a clear subject and verb.
-- Make the subject a person who acts, or a thing doing what things do. Do not give
-  a repository, setting, or file a person's verb such as "see" or "know".
+- Lead with the outcome the reader notices. Support claims with a source or
+  observation. Give measured times for speed claims. If nobody measured the
+  effect, name what changed and what remains unknown.
+- List distinct findings. Number steps when order matters or readers need to
+  refer to them.
+- Give each sentence one idea, a short subject and a verb. Name the actor.
+  Open with a noun instead of "it", "this", "that", or "such". Keep the articles
+  and verbs a reader needs to follow a shortened instruction.
+- Give the action to whoever performs it. A repository cannot "see" a result.
   - Instead of: “A repository can now name the providers whose reviewers read
     every commit, and see on the PR when one could not.”
   - Write: “Maintainers can now list the AI providers that review every commit.
     When one cannot review, the review comment says so.”
-- Put a condition before the instruction or behavior it limits: "When the base
-  is stale, rebase first," not "Rebase first when the base is stale."
-- Keep the space between sentences empty. Skip a lead-in that announces the next
-  sentence and a closing sentence that restates the last.
-- When the order already shows the relation, drop "therefore", "thus", "so",
-  "however", and "but", and split the joined clauses into separate sentences.
-- Use familiar words; explain unfamiliar project terms through the behavior they name.
+- Put a condition before the action it limits. Split long qualifiers into their
+  own sentence. Keep uncertainty that affects a decision.
+- Cut announcements, repeated conclusions, stock contrasts, and transitions the
+  order already makes clear. Drop trailing claims such as "improving reliability"
+  unless you can name the failure prevented.
+- Use familiar words and consistent names. Explain project terms through the
+  behavior they name. Replace metaphors and filler with a concrete verb.
+- When editing report prose, preserve quoted text, field names and required headings.
 - Write a question for a person by the
   [question rules](delivery.md#when-the-agent-asks-questions).
 - Explain a PR’s problem and benefit for a maintainer who has not read the issue or design.
