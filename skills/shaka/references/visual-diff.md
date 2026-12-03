@@ -27,8 +27,8 @@ or how spacing changed. Otherwise, lead with an annotated after capture.
 - Give each callout a specific explanation: “1: Added expected-experience guide”
   or “2: Unexpected footer shift.” Label unresolved differences as unresolved.
 - Use arrows for movement or spacing changes.
-- Choose regions from the inspected comparison, rather than boxing every cluster
-  of changed pixels. Keep captions and markers clear of important UI content.
+- Mark the regions that matter after inspecting the comparison. Keep captions
+  and markers clear of important UI content.
 - Work on a copy or a separate overlay. Preserve the captured pixels beneath the
   annotation; use an editor, SVG/browser overlay, or an existing image tool rather
   than regenerating the screenshot. Flatten overlays into an image for PR upload.
