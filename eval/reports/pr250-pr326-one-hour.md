@@ -4,7 +4,8 @@ Both agents delivered the multiple-local-reviewer feature and passed the tested
 behaviors. The harness qualified with limitations. PR250's incremental value is
 **inconclusive**. The writing comparison had mixed results, and the study did
 not measure maintainer correction time. The evidence comes from one public pair
-run in a fixed order. A repeatable performance claim needs more evidence.
+run in a fixed order. The replay used no hidden test data. A repeatable
+performance claim needs more evidence.
 
 ## What was compared
 
