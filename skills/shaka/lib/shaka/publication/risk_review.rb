@@ -61,7 +61,14 @@ module Shaka
        (fold_text(auto_merge) if auto_merge), '</details>'].compact.join("\n\n")
     end
 
-    def fold_text(text) = text.gsub(FOLD_BREAK, '&lt;')
+    def fold_text(text)
+      # Check each list item's code spans separately. Escaped backticks make the span uncertain.
+      text.lines.map do |line|
+        next line.gsub(FOLD_BREAK, '&lt;') if line.include?('\\`')
+
+        line.gsub(PublicationText::CELL_PARTS) { |part| part.start_with?('`') ? part : part.gsub(FOLD_BREAK, '&lt;') }
+      end.join
+    end
 
     def guidance(rated)
       detail = PostImplementationRisk.heading(rated) if matching_rules?(rated)
