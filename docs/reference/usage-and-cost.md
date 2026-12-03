@@ -4,8 +4,9 @@ Use a PR's **Usage and cost** section to see the reported model work and its
 estimated cost. Read the coverage note before comparing totals: a report may
 cover part of a session, omit tools, or lack attribution to individual commits.
 
-The model line at the top of the description ends with that USD total. This
-section keeps the full table and does not repeat the total in its title. A missing total says `UNKNOWN`, which is not zero.
+The model line at the top of the description ends with the estimated USD
+total. Find the full table in the PR's **Usage and cost** section. Treat an
+`UNKNOWN` total as missing when comparing costs.
 
 That line names the agent, then the provider, model, and effort. When Shaka could not
 find a provider, model, or effort, the line leaves it out; a missing agent still shows

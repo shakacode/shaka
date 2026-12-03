@@ -465,8 +465,9 @@ the rounds they appeared in, returned defects, and a ready task-reassessment pro
 If the cap prevents review of a last-round fix, stop before pushing and tell the user.
 Publication still refuses that fix because no later round reviewed it; reassess the task.
 
-Otherwise, settle open findings and obtain any needed maintainer decisions. Document optional nits. Push, open or adopt the
-pull request, then publish right away:
+Otherwise, settle open findings and obtain any needed maintainer decisions. Document optional nits.
+In Explain, push and open or adopt the pull request. When carrying validation forward, confirm
+the live PR points to the pushed head. Then publish:
 
 ```bash
 shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
@@ -474,10 +475,13 @@ shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
 
 ## Publish content
 
-The ledger is the content file. Without one, the content JSON lists `rounds`. Copy each
-round's `head`, `reviewer`, `report`, `prompt_source`, and `criteria_ref` from its
-`shaka review run` result, and add its `findings` in the shape above. Publishing refuses a
-round whose findings do not match its report's `FINDINGS n`, so every finding has a disposition.
+The ledger is the content file. Without one, the content JSON lists `rounds`.
+Copy each round's `head`, `reviewer`, and `report` from its `review run` or
+`review check` result and add its `findings`. Copy `prompt_source` and
+`criteria_ref` when supplied. Include
+`review_policy` and `commands` when the result supplies them so the comment
+can report configured shortfalls and sandbox failures. Publishing checks that
+the findings match the report's `FINDINGS n`.
 It also refuses one reviewer reading a commit twice, rounds of one commit listed apart, and a
 fix recorded in the commit its round reviewed. A
 content file without a ledger gets only these checks: publishing does not read Git history, so

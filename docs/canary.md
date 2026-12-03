@@ -6,10 +6,9 @@ request and the automatic checks passed. A red run names the failed check
 in the job log and the workflow summary, and links the Shaka commits it
 covered.
 
-Open the canary pull request and skim it. The checks catch broken
-rendering. They do not decide whether the change was a good idea. The
-pull request comment shows the body diff against the previous canary pull
-request, plus time and spend. A missing amount stays `UNKNOWN`.
+The automatic checks catch rendering failures. Open the canary PR to judge the
+description yourself. The PR comment shows what changed in the body
+since the previous canary PR, plus time and spend. A missing amount stays `UNKNOWN`.
 
 The description check requires the AI spend on the model line and the
 current head's intervals in Timings, from

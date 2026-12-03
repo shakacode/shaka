@@ -10,12 +10,11 @@ Codex and a fresh Claude session reviewed it before publication. Updated on 2026
 against [`5ffb304`](https://github.com/shakacode/shaka/tree/5ffb3041a382), after main raised
 the review round limit and made walkthroughs optional.*
 
-Addy Osmani writes as a member of Anthropic's Claude Code team. His
-[post](https://x.com/addyosmani/status/2114604912520921136) of 2026-10-25 describes how that
-team reviews code now that Claude writes about 90% of it. From June to September, the team
-more than doubled its merged pull requests (PRs). Over the same months, the share of PRs it
-reverted fell by more than 40%. The post credits layers of checks before
-each merge and fast rollback after it.
+Addy Osmani's [post](https://x.com/addyosmani/status/2114604912520921136) of
+2026-10-25 describes how his team at Anthropic reviews code when Claude writes
+about 90% of it. From June to September, the Claude Code team more than doubled
+its merged pull requests (PRs), and its revert rate fell by more than 40%.
+Osmani credits several checks before merging and fast rollback afterward.
 
 Shaka is a skill that takes one task to a reviewed PR. Nine of the post's practices apply to
 that work. For each, this article lists what Shaka has, what it lacks, and the evidence in

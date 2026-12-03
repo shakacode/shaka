@@ -1,9 +1,9 @@
 # Guided documentation review replay, #485
 
-These are five agent trials of the
+The agent ran five trials of the
 [guided documentation review](../../skills/shaka/references/guided-documentation-review.md),
-reached through the skill entry point. None is an observed maintainer session, so
-none shows that a person finds the pacing or the explanations readable.
+through the skill entry point. A maintainer session is still needed to assess
+the pacing and readability for a person.
 [Issue #485](https://github.com/shakacode/shaka/issues/485) still asks for that session.
 
 ## Setup
