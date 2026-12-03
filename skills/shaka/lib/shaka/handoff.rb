@@ -86,7 +86,7 @@ module Shaka
       read_labels(snapshot)
       return ready_attention_fact(snapshot) unless walkthrough_reader.pending?
       if merge_requested? && walkthrough_reader.revision == live
-        return note(label_fact(snapshot['requiredChecks']), PendingReview::MESSAGE)
+        return note(ready_attention_fact(snapshot), PendingReview::MESSAGE)
       end
 
       pending_review_fact

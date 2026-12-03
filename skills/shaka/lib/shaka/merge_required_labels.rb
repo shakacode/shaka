@@ -7,6 +7,7 @@ require_relative 'merge_approval_label'
 module Shaka
   # A required label is an approval of the most recent update to the PR's head branch.
   class MergeRequiredLabels
+    Proof = Data.define(:events, :activity)
     REPOSITORY = %r{\A[\w-]+/(?!\.{1,2}\z)[\w.-]+\z}
 
     def initialize(github, labels)
@@ -15,21 +16,20 @@ module Shaka
     end
 
     def verify_and_refresh!(pull, consent: nil)
-      missing, latest = evidence(pull, confirm_events: true)
+      missing, proof = evidence(pull, confirm_events: true)
       refuse_pending!(missing)
+      yield
       fresh = @github.snapshot
       verify_same_branch!(pull, fresh)
-      current = verify_current!(fresh, latest)
-      if consent
-        consent.present!(fresh)
-        consent.confirm_event!(current[MergeApprovalLabel::NAME])
-      end
+      current = verify_current!(fresh, proof)
+      consent&.present!(fresh)
+      consent&.confirm_event!(current[MergeApprovalLabel::NAME])
       fresh
     end
 
     def handoff(pull, confirm_events: false)
-      missing, latest = evidence(pull, confirm_events:)
-      yield latest if missing.empty? && block_given?
+      missing, proof = evidence(pull, confirm_events:)
+      yield proof if missing.empty? && block_given?
       missing.empty? ? {} : { 'requiredLabelsPending' => missing }
     rescue Error => e
       { 'requiredLabelsPending' => @labels, 'requiredLabelsUnavailable' => e.message }
@@ -39,11 +39,13 @@ module Shaka
     def unapplied_labels(pull) = @labels - present_labels(pull)
 
     # GitHub binds the action to the head. Label presence and event history need separate reads.
-    def verify_current!(pull, previous)
+    def verify_current!(pull, proof)
       refuse_pending!(unapplied_labels(pull))
       latest = label_changes
-      changed = @labels.reject { |label| previous[label.downcase] == latest[label.downcase] }
+      changed = @labels.reject { |label| proof.events[label.downcase] == latest[label.downcase] }
       refuse_pending!(changed)
+      raise Error, 'GitHub branch activity changed; retry.' unless proof.activity == head_activity(pull).first
+
       latest
     end
 
@@ -65,10 +67,9 @@ module Shaka
 
     def evidence(pull, confirm_events:)
       present = present_labels(pull)
-      return [@labels, {}] if present.empty?
+      return [@labels, nil] if present.empty?
 
-      approved, latest = approved_labels(pull, present, confirm_events:)
-      [@labels - approved, latest]
+      approved_labels(pull, present, confirm_events:)
     rescue Error => e
       raise Error, "Cannot verify required labels (#{@labels.join(', ')}): #{e.message}"
     end
@@ -82,12 +83,11 @@ module Shaka
       latest = label_changes
       activity, pushed_at = head_activity(pull)
       approved = writer_approvals(present, latest, pushed_at)
-      return [approved, latest] unless confirm_events && approved.size == @labels.size
-
-      raise Error, 'GitHub branch activity changed; retry.' unless activity == head_activity(pull).first
+      return [@labels - approved, nil] unless confirm_events && approved.size == @labels.size
 
       current = label_changes
-      [approved.select { |label| latest[label.downcase] == current[label.downcase] }, current]
+      missing = approved.reject { |label| latest[label.downcase] == current[label.downcase] }
+      [missing, Proof.new(events: current, activity:)]
     end
 
     def writer_approvals(present, latest, pushed_at)

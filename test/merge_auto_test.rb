@@ -137,3 +137,29 @@ class MergeAutoTest < Minitest::Test
 
   def merge = @merge.call(head: HEAD, base: BASE, walkthrough: 17)
 end
+
+class MergeAutoFinalReviewTest < Minitest::Test
+  include MergeFixtures
+
+  def test_auto_refuses_findings_published_during_the_final_risk_check
+    @merge.auto = true
+    @merge.risk_gate = risk_gate_that_publishes_findings
+
+    assert_blocked(/The local review still has 1 finding/)
+  end
+
+  private
+
+  def risk_gate_that_publishes_findings
+    body = "<!-- shaka:reply:local-review-loop-abc-def -->\n# Local Adversarial Review\n\n" \
+           "<!-- shaka:local-reviewers #{HEAD} openai/codex -->\n\n" \
+           "**Reviewed revision:** #{HEAD}\n\n**Outcome:** 1 finding needs attention.\n\n" \
+           "REVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS 1\n"
+    reads = 0
+    risk_gate = Object.new
+    risk_gate.define_singleton_method(:verify!) do |client, _head|
+      client.comments << { 'body' => body, 'user' => { 'login' => 'shaka-agent' } } if (reads += 1) == 2
+    end
+    risk_gate
+  end
+end

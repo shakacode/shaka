@@ -1,0 +1,86 @@
+# frozen_string_literal: true
+
+require_relative 'cli_required_labels_fixture'
+
+class CliQaSubmissionTest < Minitest::Test
+  include CliRequiredLabelsFixture
+
+  REPUSH_AT = '2026-11-28T12:03:00Z'
+  REAPPROVED_AT = '2026-11-28T12:04:00Z'
+
+  FINAL_ACTIVITY = <<~GH
+    seen = ENV.fetch('QA_ACTIVITY_READ')
+    repushed = ENV.fetch('QA_FINAL_REPUSH')
+    if ARGV[0, 2] == %w[pr checks] && File.exist?(seen)
+      File.write(repushed, 'pushed')
+    elsif ARGV[0] == 'api' && ARGV[1].start_with?('repos/fork/repo/activity?')
+      activity = JSON.parse(ENV.fetch('QA_ACTIVITY')).first
+      activity.merge!('id' => 2, 'timestamp' => ENV.fetch('QA_REPUSH_AT')) if File.exist?(repushed)
+      File.write(seen, 'read')
+      puts JSON.generate([activity])
+      exit 0
+    end
+  GH
+
+  QUEUE_RESPONSE = <<~GH
+    query = request.fetch('query')
+    entry = { 'id' => 'queue-fixture', 'headCommit' => { 'oid' => head } }
+    if query.include?('squashMergeCommitMessage')
+      queue = { 'mergeQueue' => { 'configuration' => { 'mergeMethod' => 'SQUASH' } } }
+      defaults = { 'squashMergeCommitTitle' => 'PR_TITLE', 'squashMergeCommitMessage' => 'BLANK',
+                   'pullRequest' => queue }
+      puts JSON.generate('data' => { 'repository' => defaults })
+      exit 0
+    elsif query.include?('enqueuePullRequest')
+      File.write(ENV.fetch('MUTATION_FILE'), JSON.generate(request))
+      puts JSON.generate('data' => { 'enqueuePullRequest' => { 'mergeQueueEntry' => entry } })
+      exit 0
+    elsif File.exist?(ENV.fetch('MUTATION_FILE'))
+      pull.merge!('isInMergeQueue' => true, 'mergeQueueEntry' => entry)
+    end
+    if request.fetch('query').include?('mergePullRequest')
+  GH
+
+  def test_a_same_sha_repush_during_final_checks_needs_new_approval_for_merge_or_enqueue
+    [false, true].each do |queue|
+      with_gate(prefix: FINAL_ACTIVITY) do |root, ref, mutation|
+        enable_queue(root) if queue
+        assert_repush_refused(root, ref, mutation)
+        assert_reapproved(root, ref, mutation, queue:)
+      end
+    end
+  end
+
+  private
+
+  def assert_repush_refused(root, ref, mutation)
+    env = activity_env(root, qa_env(event('qa-writer')))
+    _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+    refute_predicate status, :success?
+    assert_includes error, 'branch activity changed'
+    assert_path_exists env.fetch('QA_FINAL_REPUSH')
+    refute_path_exists mutation
+  end
+
+  def assert_reapproved(root, ref, mutation, queue:)
+    env = activity_env(root, qa_env(event('qa-writer', at: REAPPROVED_AT)))
+    _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+    assert_predicate status, :success?, error
+    request = JSON.parse(File.read(mutation))
+    assert_includes request.fetch('query'), queue ? 'enqueuePullRequest' : 'mergePullRequest'
+    assert_equal HEAD, request.dig('variables', 'head')
+  end
+
+  def activity_env(root, env)
+    env.merge('QA_ACTIVITY_READ' => File.join(root, 'activity-read'), 'QA_REPUSH_AT' => REPUSH_AT,
+              'QA_FINAL_REPUSH' => File.join(root, 'repushed'))
+  end
+
+  def enable_queue(root)
+    path = File.join(root, 'fake-bin', 'gh')
+    fake = File.read(path).sub("'isMergeQueueEnabled' => false", "'isMergeQueueEnabled' => true")
+    File.write(path, fake.sub("  if request.fetch('query').include?('mergePullRequest')") { QUEUE_RESPONSE })
+  end
+end

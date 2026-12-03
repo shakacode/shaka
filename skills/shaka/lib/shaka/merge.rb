@@ -67,22 +67,34 @@ module Shaka
       return reconcile_queued_replay(initial, approved_snapshot(initial), head) if initial['isInMergeQueue']
 
       @submission.call(head, queue: initial.fetch('isMergeQueueEnabled')) do
-        current = @required_label_policy ? @github.snapshot : approved_snapshot(initial)
-        @review_evidence.final_check(head)
-        # Under Auto no person looked at the findings, so open ones stop it however late they were published.
-        MergeWaitReview.new(@github).refuse_open_findings! if @auto
-        submission_snapshot(initial, (@required_label_policy ? approved_snapshot(initial) : current), head)
+        submission_snapshot(initial, head)
       end.merge({ 'merge_approval' => @approval }.compact)
     end
 
-    def submission_snapshot(initial, current, head)
-      required_labels = @required_label_policy&.call
-      current = required_labels.verify_and_refresh!(current, consent: @label_approval) if required_labels
+    def submission_snapshot(initial, head)
+      current = approved_snapshot(initial)
       verify_snapshot(current, head)
       @target.unchanged!(initial, current, @github)
-      # A check can change during label lookup, and UNSTABLE can hide an Auto failure.
-      verify_gate if required_labels || (@auto && (@base_failures || @label_approval))
+      verify_final_review(head)
+      labels = @required_label_policy&.call
+      return verify_qa_submission(labels, current, head) if labels
+
+      # Base failures let Auto accept UNSTABLE, and the consent label lookup takes time.
+      verify_gate if @auto && (@base_failures || @label_approval)
       current
+    end
+
+    def verify_final_review(head)
+      @review_evidence.final_check(head)
+      # A person has not seen the findings in Auto, so open findings stop submission.
+      MergeWaitReview.new(@github).refuse_open_findings! if @auto
+    end
+
+    def verify_qa_submission(labels, current, head)
+      labels.verify_and_refresh!(current, consent: @label_approval) { verify_gate }.tap do |fresh|
+        verify_snapshot(fresh, head)
+        @target.verify_hold!(fresh)
+      end
     end
 
     # The walkthrough explains the change; the attestation records that a separate review ran.
@@ -137,26 +149,6 @@ module Shaka
       raise Error, 'Merge queue state is inconsistent' if in_queue && !queue_enabled
 
       raise Error, 'Merge queue state is inconsistent' unless in_queue || pull.fetch('mergeQueueEntry', false).nil?
-    end
-
-    def verify_native_state(pull)
-      unless pull['isInMergeQueue']
-        verify_merge_state(pull, CiReviewWait.allowed_merge_states(merge_state_wait, pull['isMergeQueueEnabled']))
-      end
-
-      verify_review_state(pull)
-    end
-
-    def verify_merge_state(pull, allowed)
-      return if allowed.include?(pull['mergeStateStatus'])
-
-      raise Error, "GitHub merge state is not #{allowed.join(' or ')}: #{pull['mergeStateStatus'].inspect}"
-    end
-
-    def verify_review_state(pull)
-      return if pull.key?('reviewDecision') && [nil, 'APPROVED'].include?(pull['reviewDecision'])
-
-      raise Error, 'Required reviews are not satisfied or their state is unknown'
     end
   end
 end

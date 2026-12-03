@@ -60,6 +60,8 @@ module Shaka
       gates!(current, github)
     end
 
+    def verify_hold!(pull) = @hold.verify!(pull)
+
     private
 
     # One confirmation passes both gates, so a refusal names every reason the user would be confirming.

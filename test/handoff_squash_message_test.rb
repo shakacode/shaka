@@ -48,6 +48,16 @@ class HandoffSquashMessageTest < Minitest::Test
     assert_includes result['status'], "squash message #{HEAD[0, 7]}"
   end
 
+  def test_a_pending_review_cannot_hide_pending_qa_from_a_merge_wait
+    pending_review = { 'id' => 9, 'state' => 'PENDING', 'user' => { 'login' => 'shaka-agent' } }
+    result = awaiting_merge(reviews: [walkthrough(HEAD), pending_review], required_labels: ['qa-approved'],
+                            comments: [squash_comment(HEAD)])
+
+    assert_equal ['qa-approved'], result.fetch('requiredLabelsPending')
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert(owed?(result, 'attention --state qa'))
+  end
+
   def test_a_merge_wait_names_the_issues_the_merge_closes
     assert_includes awaiting_merge(closes: [839, 840])['status'], 'closes #839, #840'
     assert_includes awaiting_merge['status'], 'closes no issues'

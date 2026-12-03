@@ -78,6 +78,26 @@ module Shaka
     # What the last check read excused as base failures, so the result names the base commit it verified.
     def base_failure_evidence = @base_failures ? @base_failures.evidence : {}
 
+    def verify_native_state(pull)
+      unless pull['isInMergeQueue']
+        verify_merge_state(pull, CiReviewWait.allowed_merge_states(merge_state_wait, pull['isMergeQueueEnabled']))
+      end
+
+      verify_review_state(pull)
+    end
+
+    def verify_merge_state(pull, allowed)
+      return if allowed.include?(pull['mergeStateStatus'])
+
+      raise Error, "GitHub merge state is not #{allowed.join(' or ')}: #{pull['mergeStateStatus'].inspect}"
+    end
+
+    def verify_review_state(pull)
+      return if pull.key?('reviewDecision') && [nil, 'APPROVED'].include?(pull['reviewDecision'])
+
+      raise Error, 'Required reviews are not satisfied or their state is unknown'
+    end
+
     def passing_check?(check) = RequiredChecks.passing?(check)
   end
 end
