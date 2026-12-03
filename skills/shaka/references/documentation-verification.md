@@ -79,8 +79,9 @@ use normal Verify, including its base-failure procedure when applicable.
    use `evidence bind` for each current review or record a permitted skip.
    Recover missing reviews using the [review guide](local-review.md#run-the-review-loop-with-a-ledger).
    Publish the current review with `review publish` and link its comment as
-   **Code Review**. Publish the description without result flags. The comment
-   shows current reviewers and setup gaps from the review records.
+   **Code Review**. Publish the description without result flags. Include the
+   saved review usage records in `usage.records`. The comment shows the
+   current reviewers and setup gaps from the review records.
    Readiness requires applicable prior validation, current review evidence or a
    permitted skip, and required hosted checks for the current head. Always-on
    security and trust checks and merge authority still apply.

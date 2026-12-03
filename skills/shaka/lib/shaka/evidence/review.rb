@@ -78,9 +78,6 @@ module Shaka
         end
       end
 
-      # The ledger's identity of the settings that make earlier review evidence superseded: the
-      # components `evidence verify` compares, without this reviewer's own choices, so every
-      # reviewer of a commit under the same settings shares it.
       def capture_before
         @candidate_before = CandidateTree.capture(root: @root)
         @dirty_before = dirty?
@@ -105,15 +102,18 @@ module Shaka
 
       private
 
+      # Rounds on one commit share a settings identity and a snapshot of configured coverage.
       def ledger_options(review, shared)
-        { ledger_settings: Configuration::FingerprintCanonical.digest('ledger-settings',
-                                                                      shared['components'].except('source')),
-          review_policy: { ReviewCoverage::KEY => ReviewCoverage.setting(review, ReviewCoverage::KEY),
-                           ReviewCoverage::COUNT => ReviewCoverage.count(review) } }
+        @review_policy = { ReviewCoverage::KEY => ReviewCoverage.setting(review, ReviewCoverage::KEY),
+                           ReviewCoverage::COUNT => ReviewCoverage.count(review) }
+        components = shared['components'].except('source')
+        { ledger_settings: Configuration::FingerprintCanonical.digest('ledger-settings', components),
+          review_policy: @review_policy }
       end
 
       def result_fields(candidate_after, settings_after, commit_tree, changed)
-        { 'public_settings' => @public_settings, 'kind' => 'review', 'tested_tree' => commit_tree,
+        { 'public_settings' => @public_settings, 'review_policy' => @review_policy,
+          'kind' => 'review', 'tested_tree' => commit_tree,
           'settings' => @settings_before,
           'candidate_tree_before' => @candidate_before, 'candidate_tree_after' => candidate_after,
           'settings_after' => settings_after, 'inputs_changed' => changed,

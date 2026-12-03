@@ -992,7 +992,8 @@ phases:
         default-branch commit and trusted settings before Verify. Use that ref for the rebased
         head. If review settings changed, repeat reviewer selection. Before invoking a new
         recipient, resolve [review consent](<{{package_root}}/skills/shaka/references/review-consent.md>).
-        Complete Verify and Explain on the rebased head. If required checks or CI review need
+        Complete Verify and Explain on the rebased head. Follow Review's deferred validation
+        step for any full validation still owed. If required checks or CI review need
         `trigger_hosted_ci`, dispatch it before waiting for them. Reuse a dispatch already
         confirmed for this head. Wait for required hosted checks and refresh the description
         and any required rendering preview before making either approval request.

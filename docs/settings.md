@@ -680,8 +680,9 @@ On Linux, Codex's read-only sandbox needs unprivileged user namespaces. A contai
 without them, such as a default Docker container, fails every command the Codex
 reviewer tries with `bwrap: No permissions to create a new namespace`. The reviewer
 still answers from the diff in its prompt, so it reads no callers, tests, or
-configuration. The PR description's [Verification](reference/pr-record.md#verification-results)
-then names it on the Setup gaps line.
+configuration. **Code Review** names the reviewer on the Setup gaps line when
+the review records the sandbox failure. A description backed by current
+results also shows that warning under [Verification](reference/pr-record.md#verification-results).
 
 Run Codex reviews where its sandbox can start, such as on the host instead of in the
 container.
@@ -714,8 +715,10 @@ can run, here Codex. The others follow the list order, so the second is Claude i
 fresh session, without the implementation conversation. If Codex had written the
 change, the order would be Claude, then Codex. When the agent finds a reviewer's CLI
 missing or signed out, fewer reviewers read that commit, and from the next commit the next
-listed reviewer takes its place. The PR description's [Verification](reference/pr-record.md#verification-results)
-says how many completed.
+listed reviewer takes its place. **Code Review** says how many of the configured
+reviewers completed when the review records include the policy. The PR
+description also shows this count when it includes current validation and
+review results.
 
 Each extra reviewer adds cost and may increase elapsed time. The PR's
 review comment shows every reviewer's rounds, and one review of the final commit is
@@ -749,9 +752,11 @@ in `local_review_agents` from other providers run only when a task asks for one 
 Shaka does not warn when one of them is not set up on your machine; `shaka doctor` lists it as
 optional.
 
-When a listed provider cannot review, the agent copies Shaka's gap report into the published
-review, which shows it near the top with the reason: that provider is not listed in `local_review_agents`, not set up on the machine, or
-unavailable. The PR description's [Verification](reference/pr-record.md#verification-results) names the provider too. Shaka does not substitute another provider, and the gap never blocks merging.
+**Code Review** names missing providers when the review records or reviewer
+selection include the configured providers. The selection can also supply a
+reason for the gap. A description with current check results names the missing
+provider under [Verification](reference/pr-record.md#verification-results).
+Shaka does not substitute another provider, and the gap never blocks merging.
 Writing the change does not count as reviewing it.
 
 To pay for one local review instead, leave this unset and set `local_review_count: 1`. With

@@ -6,8 +6,9 @@ class EvidenceReviewTest < Minitest::Test
   include EvidenceFixture
 
   def test_review_check_records_committed_content_and_settings
-    with_checkout do |root, ref|
+    with_checkout('review' => review_policy('local_review_count' => 2)) do |root, ref|
       result = review_check(root, ref)
+      assert_equal({ 'local_review_count' => 2, 'provider_coverage' => [] }, result.fetch('review_policy'))
       assert_equal git(root, 'rev-parse', "#{ref}^{tree}"), result.fetch('tested_tree')
       assert_equal 'observed_at_review_check', result.fetch('settings_basis')
       refute result.fetch('review_provisional')
