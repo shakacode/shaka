@@ -23,10 +23,12 @@ workflow for this task: read `shaka workflow` only for the parts named below.
    refuses a PR that changes Shaka's settings, which `description` cannot publish.
 3. Do the plan's `steps` in order. Its `skipped` entries are not owed. Before each publication, a
    review comment, captures, the description, or the checkpoint, rerun `finish` with `--reread`,
-   which reports a draft instead of refusing it. When it refuses the PR, or its `head`, `base`,
-   `hosted_checks`, or the merge base of `head` and `base_head` (fetch `base_head` first) differ
-   from the read your evidence came from, start the finish again from step 1. Evidence already
-   published for the old revision stays, labeled with that revision.
+   which reports a draft instead of refusing it. When it refuses the PR, or its `head`, `base`, or
+   the merge base of `head` and `base_head` (fetch `base_head` first) differ from the read your
+   evidence came from, start the finish again from step 1, carrying still-applicable open review
+   findings into the new review. When only `hosted_checks.states` changed, redo the description
+   and checkpoint and keep the optional evidence. Evidence already published for an old revision
+   stays, labeled with that revision.
 4. The checkpoint, the opening checks of the description and of a due walkthrough, and review when
    due send PR content to providers. Resolve [review consent](review-consent.md) for each of those
    providers first, and before each sends a new diff, read it for credentials and handle any as the
@@ -96,6 +98,7 @@ publish` refuses a moved head, start the finish again from step 1.
 
 ## Hand back
 
-Remove the `ready-for-shaka` label when present. Do not run `merge`, `attention`, or `handoff`, and
-apply no merge label. Report the PR link, which steps ran, the fixes suggested, what could not be
-recovered, and the checkpoint's recommendation. A person decides whether to merge.
+Reread once more; on any change step 3 names, continue the finish as it says. Remove the
+`ready-for-shaka` label when present. Do not run `merge`, `attention`, or `handoff`, and apply no
+merge label. Report the PR link, which steps ran, the fixes suggested, what could not be recovered,
+and the checkpoint's recommendation. A person decides whether to merge.

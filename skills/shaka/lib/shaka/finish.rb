@@ -46,12 +46,15 @@ module Shaka
         'requested_by_label' => labelled? }
     end
 
-    # Counted for the head the plan names; a finish publishes once nothing is pending.
+    # Counted for the head the plan names; a finish publishes once nothing is pending. `states` lets a reread
+    # notice a check that changed outcome without changing the counts.
     def hosted_checks
-      named = ->(bucket) { @checks.select { |row| row['bucket'] == bucket }.map { |row| row.slice('name', 'link') } }
-      { 'head' => @pull['headRefOid'], 'total' => @checks.size, 'counts' => @checks.map { |row| row['bucket'] }.tally,
-        'failed' => named.call('fail'), 'pending' => named.call('pending') }
+      states = @checks.map { |row| [row['name'], row['bucket']] }
+      { 'head' => @pull['headRefOid'], 'total' => @checks.size, 'counts' => states.map(&:last).tally,
+        'failed' => checks_in('fail'), 'pending' => checks_in('pending'), 'states' => states.sort }
     end
+
+    def checks_in(bucket) = @checks.select { |row| row['bucket'] == bucket }.map { |row| row.slice('name', 'link') }
 
     # A finish adds to a PR a person can still merge; a PR a Shaka task owns already has its owner.
     def refuse!
