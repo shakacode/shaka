@@ -9,7 +9,7 @@ module Shaka
   # Reads back what a published checkpoint printed about risk, so the description shows the same rating with the
   # assessment merge would make from it.
   module PostImplementationPublishedRisk
-    # PostImplementationRisk.section's reasons: the bullets between its Risk line and its footnote.
+    # Both checkpoint layouts put the reasons between the detailed rating and the policy line.
     REASONS = /^\*\*Risk:\*\* [^\n]*\n((?:- [^\n]*\n)+)\n_With `merge\.auto_merge_max_risk: /
     # Markup that could end a description's folded block or plant a marker in it.
     UNSAFE = %r{<!--|</?(?:details|summary)\b}i

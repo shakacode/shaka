@@ -26,14 +26,18 @@ module Shaka
       rating = report.fetch('risk')
       rate = @previews[:risk] || ->(value) { PostImplementationRisk.assess(value, {}, nil) }
       @risk_assessment = rate.call(rating.fetch('rating'))
-      RiskReview.checkpoint_section(@risk_assessment, rating.fetch('reasons'))
+      RiskReview.checkpoint_section(@risk_assessment, rating.fetch('reasons'),
+                                    auto_merge: (@state == 'ready' ? auto_merge_line : nil))
     end
 
     def adequacy(report)
       @adequacy = report.fetch('verification_adequacy')
       verdict = @adequacy.fetch('verdict')
-      "**Verification:** #{DISPLAYED.fetch(verdict) { verdict.capitalize }}.\n\n" \
-        "- Weakest claim: #{@adequacy.fetch('weakest_claim')}\n- Next check: #{@adequacy.fetch('next_check')}"
+      summary = "**Verification:** #{DISPLAYED.fetch(verdict) { verdict.capitalize }}."
+      notes = "- Weakest claim: #{@adequacy.fetch('weakest_claim')}\n- Next check: #{@adequacy.fetch('next_check')}"
+      return "#{summary}\n\n#{notes}" unless verdict == 'adequate'
+
+      "#{summary}\n\n<details>\n<summary>Verification notes</summary>\n\n#{notes}\n\n</details>"
     end
 
     # The rating and verdict markers let merge and the description read them without trusting free text. They

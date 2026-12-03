@@ -48,14 +48,19 @@ module Shaka
       ["#{HEADING}\n\n#{[*opening, *focus, *(rated ? notes(rated) : []), *record].join("\n\n")}"]
     end
 
-    def checkpoint_section(rated, reasons)
+    def checkpoint_section(rated, reasons, auto_merge: nil)
       lines = ["**Risk:** #{PostImplementationRisk.heading(rated)}", *reasons.map { |reason| "- #{reason}" }]
       lines << "- #{PostImplementationRisk::UNREAD_FILES}" unless rated['paths_read']
-      [lines.join("\n"), PostImplementationRisk.footnote(rated), guidance(rated)].join("\n\n")
+      # Older readers copy the bullets from the detailed rating through the policy line.
+      ["**Risk rating:** #{rated.fetch('level').capitalize}#{sentence_suffix(rated)}",
+       "<details>\n<summary>Risk details</summary>",
+       lines.join("\n"), PostImplementationRisk.footnote(rated), PostImplementationRisk.action(rated),
+       auto_merge, '</details>'].compact.join("\n\n")
     end
 
     def guidance(rated)
-      [GUIDANCE_OPEN, PostImplementationRisk.action(rated), '</details>'].join("\n\n")
+      detail = PostImplementationRisk.heading(rated) if matching_rules?(rated)
+      [GUIDANCE_OPEN, detail, PostImplementationRisk.action(rated), '</details>'].compact.join("\n\n")
     end
 
     def level_lines(rated)
@@ -73,14 +78,18 @@ module Shaka
       risk if risk.is_a?(Hash) && PostImplementationRisk::LEVELS.include?(risk['level'])
     end
 
-    # Keep the changed area beside the bold level when it raised the rating.
     def level_line(rated)
-      level = rated['level'].capitalize
-      heading = PostImplementationRisk.heading(rated)
-      return "**#{level} risk**" if heading == "#{level}."
-
-      "**#{level}**#{heading.delete_prefix(level)}"
+      "**#{rated.fetch('level').capitalize} risk**#{sentence_suffix(rated)}"
     end
+
+    def sentence_suffix(rated)
+      return '. The reviewer could not rate this change.' if rated['rating'] == 'unknown'
+      return '. Shaka could not check the changed files.' if rated['paths_read'] == false
+
+      '. Repository rules raised the rating.' if rated['rating'] != rated['level'] && matching_rules?(rated)
+    end
+
+    def matching_rules?(rated) = rated.fetch('areas_hit').any? || rated.fetch('medium_areas_hit', []).any?
 
     def notes(rated)
       unread = rated['paths_read'] == false ? [PostImplementationRisk::UNREAD_FILES] : []
@@ -127,7 +136,8 @@ module Shaka
       ["<details>\n<summary>#{summary}</summary>\n\n#{body}\n\n</details>"]
     end
 
-    private_class_method :assessment, :unrated, :level_lines, :level_line, :notes, :guidance, :reasons, :reasons_label,
+    private_class_method :assessment, :unrated, :level_lines, :level_line, :sentence_suffix, :matching_rules?,
+                         :notes, :guidance, :reasons, :reasons_label,
                          :checkpoint, :record
   end
 end

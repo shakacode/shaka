@@ -42,9 +42,22 @@ class PostImplementationAdequacyTest < Minitest::Test
       github, = publish(result, path)
       body = github.bodies.first.first
       assert_includes body, '**Verification:** Adequate, with gaps the reviewer judged acceptable.'
+      assert_includes body, "\n\n- Weakest claim: #{ADEQUACY['weakest_claim']}"
       refute_match(/accepted/i, body)
       assert_includes body, '<!-- shaka:post-implementation-adequacy adequate_with_named_gaps -->'
       assert_equal 'adequate with named gaps', Shaka::PostImplementationEvidence.new(github).adequacy(HEAD)
+    end
+  end
+
+  def test_adequate_verification_folds_the_notes
+    with_result do |result, path|
+      with_verdict(result, ADEQUACY.merge('verdict' => 'adequate'))
+      github, = publish(result, path)
+      body = github.bodies.first.first
+      notes = body[%r{<details>\n<summary>Verification notes</summary>.*?</details>}m]
+      assert_includes notes, ADEQUACY['weakest_claim']
+      assert_includes notes, ADEQUACY['next_check']
+      refute_includes body.sub(notes, ''), 'Weakest claim:'
     end
   end
 

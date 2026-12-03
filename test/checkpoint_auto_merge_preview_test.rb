@@ -86,10 +86,12 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
   # With no merge.auto_merge_max_risk in the settings, the default low applies.
   def test_says_a_low_rated_pr_passes_without_promising_a_merge
     body = body_for(%w[lib/fix.rb test/fix_test.rb README.md])
-    assert_includes body, '**Auto merge preview:** this PR passes the risk rating and size checks Auto applies; ' \
+    risk = body[%r{<details>\n<summary>Risk details</summary>.*?</details>}m]
+    assert_includes risk, '**Auto merge preview:** this PR passes the risk rating and size checks Auto applies; ' \
                           'the agent would still judge its risk and compatibility before merging.'
-    assert_includes body, '_With `merge.auto_merge_max_risk: low`, an agent merges a low rating; a person merges ' \
+    assert_includes risk, '_With `merge.auto_merge_max_risk: low`, an agent merges a low rating; a person merges ' \
                           'the rest._'
+    refute_includes body.sub(risk, ''), '**Auto merge preview:**'
   end
 
   # The fixture's reviewer rates low; the changed files can raise it.

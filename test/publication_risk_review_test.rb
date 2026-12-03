@@ -59,9 +59,10 @@ class PublicationRiskReviewTest < Minitest::Test
     raised = HIGH.merge('rating' => 'low', 'areas_hit' => [{ 'area' => 'merge_and_trust', 'path' => 'lib/seam.rb' }])
     text = section(render(risk: raised))
 
-    assert_includes text, "**High**, raised from the reviewer's low by `merge_and_trust` (`lib/seam.rb`).\n\n"
+    assert_includes text, '**High risk**. Repository rules raised the rating.'
+    assert_includes text, "<summary>What this risk rating means</summary>\n\n" \
+                          "High, raised from the reviewer's low by `merge_and_trust` (`lib/seam.rb`)."
     assert_includes text, "**The [checkpoint](#{CHECKPOINT}) reviewer rated it low:**\n\n> - Changes who may merge."
-    refute_includes text, 'Why high'
   end
 
   def test_a_low_rating_folds_its_reasons
@@ -85,7 +86,7 @@ class PublicationRiskReviewTest < Minitest::Test
     unknown = HIGH.merge('rating' => 'unknown')
     text = section(render(risk: unknown))
 
-    assert_includes text, "**High**; the reviewer could not judge it, so it counts as high.\n\n"
+    assert_includes text, '**High risk**. The reviewer could not rate this change.'
     assert_includes text, "**The [checkpoint](#{CHECKPOINT}) reviewer could not rate it:**"
   end
 

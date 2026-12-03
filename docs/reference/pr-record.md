@@ -56,14 +56,14 @@ The **Risk and review** section follows Intent and precedes Verification. It sho
 the rating and the information specific to this PR:
 
 - **Flagged by the implementer**: code needing particular attention, each with its reason.
-- The checkpoint reviewer's reasons, quoted. When a high-risk area raised the level, the
-  section names the file and area and shows the reviewer's own rating. Low-risk
-  reasons are folded.
+- The checkpoint reviewer's reasons, quoted. When repository rules raise the level,
+  the section says so and shows the reviewer's own rating. Low-risk reasons are folded.
 - Your repository's own risk record, folded, when your
   [PR evidence guide](../settings.md#project_guidance) asks for one.
 
-Expand **What this risk rating means** for review guidance. The checkpoint
-shows the configured auto-merge risk limit beside the rating.
+Expand **What this risk rating means** for review guidance and any matching rule
+and file. In the checkpoint, **Risk details** also holds the reviewer's reasons,
+the configured auto-merge limit, and the Auto preview when available.
 
 Until the checkpoint rates the current commit, the level reads **not rated yet**.
 When Shaka reads no repository settings, because the repository has none or the agent
@@ -95,6 +95,8 @@ to review and starts any automated review that skips drafts. Shaka never asks yo
 merge a draft.
 
 The reviewer's conclusion is **Proceed**, **Simplify/reframe**, or **Do not merge**.
+When the reviewer rates verification **Adequate**, expand **Verification notes**
+for the weakest claim and suggested check. Other verdicts show those notes directly.
 Substantive unresolved concerns hold readiness and `auto` even when checks pass.
 With **Proceed**, you can explicitly accept a listed concern; the agent records
 it under **Concerns recorded as accepted by the maintainer**. Shaka checks that
