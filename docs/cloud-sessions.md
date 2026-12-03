@@ -7,9 +7,8 @@ review or check, it should report what remains and stop before calling the PR
 ready.
 
 Once a PR exists, you can [resume it locally](working-with-shaka.md#resume-unfinished-work).
-Before the first push, the work lives only in the cloud chat and its checkout, so
-continue it there. [Reviewers in the cloud](#reviewers-in-the-cloud) explains
-which reviews a cloud machine can run.
+Before the first push, continue in the cloud chat and its checkout. See
+[reviewers in the cloud](#reviewers-in-the-cloud) for the reviews that can run there.
 
 ## Claude Code on the web
 
