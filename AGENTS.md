@@ -67,6 +67,12 @@ is the reusable default.
 
 ## Skill architecture and review
 
+- When editing agent-facing text in skills, references, workflows, or embedded
+  prompts, use `writing-for-agents` for structure and routing. Use pstack's
+  `technical-writing` and `unslop` skills for prose. Follow the host's invocation
+  rules and use this section if a skill is unavailable. Compare the revision with
+  the original to verify that triggers, required actions, authority, and stopping
+  conditions still apply.
 - Keep agent instructions to non-obvious decisions, constraints, and routing.
   Evidence interpretation, scope, and human acceptance require agent judgment.
 - Load conditional procedures only when their condition applies. Moving text
