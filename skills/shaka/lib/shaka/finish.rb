@@ -47,10 +47,10 @@ module Shaka
     end
 
     # Counted for the head the plan names; a finish publishes once nothing is pending. `states` lets a reread
-    # notice a check that changed outcome without changing the counts.
+    # notice a check that changed outcome, or which same-named run failed, without changing the counts.
     def hosted_checks
-      states = @checks.map { |row| [row['name'], row['bucket']] }
-      { 'head' => @pull['headRefOid'], 'total' => @checks.size, 'counts' => states.map(&:last).tally,
+      states = @checks.map { |row| row.values_at('name', 'bucket', 'link') }
+      { 'head' => @pull['headRefOid'], 'total' => @checks.size, 'counts' => states.map { |state| state[1] }.tally,
         'failed' => checks_in('fail'), 'pending' => checks_in('pending'), 'states' => states.sort }
     end
 
