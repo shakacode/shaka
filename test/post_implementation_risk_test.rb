@@ -67,9 +67,9 @@ class PostImplementationRiskTest < Minitest::Test
     assessment = RISK.assess('medium', AREAS, ['app/models/user.rb', 'README.md'])
     assert_equal %w[medium medium], assessment.values_at('rating', 'level')
     assert_equal '**Risk rating:** Medium', REVIEW.checkpoint_rating(assessment)
-    guidance = REVIEW.checkpoint_details(assessment, ['Compare </details> with `</details>`.'])
+    guidance = REVIEW.checkpoint_details(assessment, ['Changes a shared model.'])
     assert_includes guidance, '<summary>Risk details</summary>'
-    assert_includes guidance, '- Compare &lt;/details> with `</details>`.'
+    assert_includes guidance, '- Changes a shared model.'
     assert_includes guidance, '_With `merge.auto_merge_max_risk: low`'
     assert_includes guidance, 'meant for a person to merge after a skim'
   end

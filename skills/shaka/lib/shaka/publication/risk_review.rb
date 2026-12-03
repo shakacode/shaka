@@ -16,7 +16,7 @@ module Shaka
     CHECKPOINT_URL = %r{\Ahttps://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/\d+#issuecomment-\d+\z}
     # A record body folds inside details, so it must not open or close one.
     FOLD_TAG = %r{</?(?:details|summary)\b}i
-    FOLD_BREAK = %r{<(?=!--|/?(?:details|summary)\b)}i
+    BLOCK_MARKUP = /<|```|~~~/
     # A colored mark beside each level lets a reader see it at a glance; the word stays beside it for anyone who
     # cannot tell the colors apart and for plain-text views. Every unrated state shares the blank mark.
     MARK = { 'low' => '🟢', 'medium' => '🟡', 'high' => '🔴' }.freeze
@@ -52,27 +52,33 @@ module Shaka
     def checkpoint_rating(rated) = "**Risk rating:** #{rated.fetch('level').capitalize}#{sentence_suffix(rated)}"
 
     def checkpoint_details(rated, reasons, auto_merge: nil)
-      lines = ["**Risk:** #{PostImplementationRisk.heading(rated)}",
-               *reasons.map { |reason| "- #{fold_text(reason)}" }]
+      return unfolded_reasons(rated, reasons, auto_merge) if reasons.any? { |reason| !foldable?(reason) }
+
+      recorded = checkpoint_reasons(PostImplementationRisk.heading(rated), rated, reasons)
+      ["<details>\n<summary>Risk details</summary>", recorded,
+       PostImplementationRisk.footnote(rated), PostImplementationRisk.action(rated), auto_merge, '</details>']
+        .compact.join("\n\n")
+    end
+
+    # Keep markup in reviewer prose as written and outside new disclosures.
+    def foldable?(text) = !text.match?(BLOCK_MARKUP)
+
+    def unfolded_reasons(rated, reasons, auto_merge)
+      heading = "#{rated.fetch('level').capitalize}#{sentence_suffix(rated)}"
+      [checkpoint_reasons(heading, rated, reasons), PostImplementationRisk.footnote(rated),
+       guidance(rated, auto_merge)].join("\n\n")
+    end
+
+    def checkpoint_reasons(heading, rated, reasons)
+      lines = ["**Risk:** #{heading}", *reasons.map { |reason| "- #{reason}" }]
       lines << "- #{PostImplementationRisk::UNREAD_FILES}" unless rated['paths_read']
       # Older readers copy the bullets from the detailed rating through the policy line.
-      ["<details>\n<summary>Risk details</summary>",
-       lines.join("\n"), PostImplementationRisk.footnote(rated), PostImplementationRisk.action(rated),
-       (fold_text(auto_merge) if auto_merge), '</details>'].compact.join("\n\n")
+      lines.join("\n")
     end
 
-    def fold_text(text)
-      # Check each list item's code spans separately. Escaped backticks make the span uncertain.
-      text.lines.map do |line|
-        next line.gsub(FOLD_BREAK, '&lt;') if line.include?('\\`')
-
-        line.gsub(PublicationText::CELL_PARTS) { |part| part.start_with?('`') ? part : part.gsub(FOLD_BREAK, '&lt;') }
-      end.join
-    end
-
-    def guidance(rated)
+    def guidance(rated, auto_merge = nil)
       detail = PostImplementationRisk.heading(rated) if matching_rules?(rated)
-      [GUIDANCE_OPEN, detail, PostImplementationRisk.action(rated), '</details>'].compact.join("\n\n")
+      [GUIDANCE_OPEN, detail, PostImplementationRisk.action(rated), auto_merge, '</details>'].compact.join("\n\n")
     end
 
     def level_lines(rated)
@@ -149,7 +155,7 @@ module Shaka
     end
 
     private_class_method :assessment, :unrated, :level_lines, :level_line, :sentence_suffix, :matching_rules?,
-                         :notes, :guidance, :reasons, :reasons_label,
+                         :unfolded_reasons, :checkpoint_reasons, :notes, :guidance, :reasons, :reasons_label,
                          :checkpoint, :record
   end
 end

@@ -39,9 +39,9 @@ module Shaka
       verdict = @adequacy.fetch('verdict')
       summary = "**Verification:** #{DISPLAYED.fetch(verdict) { verdict.capitalize }}."
       notes = "- Weakest claim: #{@adequacy.fetch('weakest_claim')}\n- Next check: #{@adequacy.fetch('next_check')}"
-      return "#{summary}\n\n#{notes}" unless verdict == 'adequate'
+      return "#{summary}\n\n#{notes}" unless verdict == 'adequate' && RiskReview.foldable?(notes)
 
-      "#{summary}\n\n<details>\n<summary>Verification notes</summary>\n\n#{RiskReview.fold_text(notes)}\n\n</details>"
+      "#{summary}\n\n<details>\n<summary>Verification notes</summary>\n\n#{notes}\n\n</details>"
     end
 
     # The rating and verdict markers let merge and the description read them without trusting free text. They

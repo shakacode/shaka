@@ -97,6 +97,8 @@ merge a draft.
 The reviewer's conclusion is **Proceed**, **Simplify/reframe**, or **Do not merge**.
 When the reviewer rates verification **Adequate**, expand **Verification notes**
 for the weakest claim and suggested check. Other verdicts show those notes directly.
+Reviewer text containing HTML or code fences stays in the main comment so GitHub
+can render it as written.
 Substantive unresolved concerns hold readiness and `auto` even when checks pass.
 With **Proceed**, you can explicitly accept a listed concern; the agent records
 it under **Concerns recorded as accepted by the maintainer**. Shaka checks that

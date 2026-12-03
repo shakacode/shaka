@@ -47,7 +47,7 @@ module Shaka
     def label_hold(seam, pull)
       hold = MergeHold.from(seam)
       label = hold.label(hold.names(pull))
-      "it carries the hold label `#{label}`" if label
+      "it carries the hold label `#{PostImplementationRisk.inert(label)}`" if label
     rescue Error
       'Shaka could not read its labels from GitHub'
     end

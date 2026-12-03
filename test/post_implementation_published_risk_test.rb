@@ -97,7 +97,7 @@ class PostImplementationPublishedRiskTest < Minitest::Test
 
   def test_a_reason_with_folding_or_marker_markup_drops_them_all
     ['Ends </details> early.', 'Plants <!-- shaka:begin -->.', 'Opens <summary>x</summary>.'].each do |hostile|
-      assert_empty READER.reasons_in(section(['Fine.', 'Placeholder.']).sub('Placeholder.', hostile)), hostile
+      assert_empty READER.reasons_in(section(['Fine.', hostile])), hostile
     end
     assert_equal ['Renders `<Component>`.'], READER.reasons_in(section(['Renders `<Component>`.']))
   end
