@@ -86,11 +86,10 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
   # With no merge.auto_merge_max_risk in the settings, the default low applies.
   def test_says_a_low_rated_pr_passes_without_promising_a_merge
     body = body_for(%w[lib/fix.rb test/fix_test.rb README.md])
-    risk = body[%r{<details>\n<summary>Risk details</summary>.*?</details>}m]
+    risk = body[%r{<details>\n<summary>What automatic merging would do</summary>.*?</details>}m]
     assert_includes risk, '**Auto merge preview:** this PR passes the risk rating and size checks Auto applies; ' \
                           'the agent would still judge its risk and compatibility before merging.'
-    assert_includes risk, '_With `merge.auto_merge_max_risk: low`, an agent merges a low rating; a person merges ' \
-                          'the rest._'
+    assert_includes body, 'this PR is within the automatic merge risk limit.'
     refute_includes body.sub(risk, ''), '**Auto merge preview:**'
   end
 
@@ -98,7 +97,7 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
   def test_the_risk_rating_comes_from_the_reviewer_and_high_risk_areas
     assert_includes body_for(%w[lib/fix.rb]), "**Risk:** Low.\n"
     migration = body_for(['lib/fix.rb', MIGRATION])
-    assert_includes migration, "**Risk:** High, raised from the reviewer's low by `database` (`#{MIGRATION}`)."
+    assert_includes migration, "**Risk:** High. `#{MIGRATION}` matches the repository's `database` high-risk rule."
     refute_includes migration, 'The risk rating above'
     assert_includes body_for([MIGRATION], settings: { 'high_risk_areas' => { 'database' => [] } }), '**Risk:** Low.'
   end

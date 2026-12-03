@@ -88,7 +88,7 @@ class PostImplementationPublishedRiskTest < Minitest::Test
 
   def section(reasons, paths_read: true)
     assessment = RISK_MODULE.assess('low', {}, paths_read ? ['README.md'] : nil)
-    "Before\n\n#{Shaka::RiskReview.checkpoint_details(assessment, reasons)}\n\nAfter"
+    "Before\n\n#{Shaka::RiskReview.checkpoint_rating(assessment, reasons)}\n\nAfter"
   end
 
   def test_the_line_ruby_adds_is_not_read_as_the_reviewers

@@ -44,7 +44,7 @@ class PublicationRiskReviewTest < Minitest::Test
                "\n\n**Why high**, from the [checkpoint](#{CHECKPOINT}):\n\n> - Changes who may merge."
     visible, guidance = section(render(risk: HIGH)).split("\n\n<details>\n", 2)
     assert_equal expected, visible
-    assert_match(%r{\A<summary>What this risk rating means</summary>\n\nHigh risk is meant.*</details>\z}m, guidance)
+    assert_match(%r{\A<summary>Risk definition</summary>\n\nFor high risk, .*?</details>\z}m, guidance)
   end
 
   def test_the_flagged_code_leaves_intent
@@ -59,9 +59,8 @@ class PublicationRiskReviewTest < Minitest::Test
     raised = HIGH.merge('rating' => 'low', 'areas_hit' => [{ 'area' => 'merge_and_trust', 'path' => 'lib/seam.rb' }])
     text = section(render(risk: raised))
 
-    assert_includes text, '**High risk**. Repository rules raised the rating.'
-    assert_includes text, "<summary>What this risk rating means</summary>\n\n" \
-                          "High, raised from the reviewer's low by `merge_and_trust` (`lib/seam.rb`)."
+    assert_includes text, "**High risk**. `lib/seam.rb` matches the repository's `merge_and_trust` high-risk rule."
+    assert_includes text, "<summary>Risk definition</summary>\n\nFor high risk,"
     assert_includes text, "**The [checkpoint](#{CHECKPOINT}) reviewer rated it low:**\n\n> - Changes who may merge."
   end
 
@@ -79,7 +78,7 @@ class PublicationRiskReviewTest < Minitest::Test
     medium = HIGH.merge('rating' => 'medium', 'level' => 'medium', 'max_risk' => 'medium')
 
     assert_includes section(render(risk: medium)),
-                    'Medium risk is at or below `merge.auto_merge_max_risk: medium`, so an agent may merge it'
+                    'The configured limit allows automatic merging at medium risk.'
   end
 
   def test_an_unknown_rating_counts_as_high_and_says_why

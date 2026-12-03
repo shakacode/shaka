@@ -17,7 +17,7 @@ module Shaka
     def checks(report)
       verdict = adequacy(report)
       preview = auto_merge_line if @state == 'ready'
-      risk = RiskReview.checkpoint_details(@risk_assessment, report.fetch('risk').fetch('reasons'), auto_merge: preview)
+      risk = RiskReview.checkpoint_guidance(@risk_assessment, auto_merge: preview)
       "#{verdict}\n\n#{risk}"
     end
 
@@ -31,7 +31,7 @@ module Shaka
       rating = report.fetch('risk')
       rate = @previews[:risk] || ->(value) { PostImplementationRisk.assess(value, {}, nil) }
       @risk_assessment = rate.call(rating.fetch('rating'))
-      RiskReview.checkpoint_rating(@risk_assessment)
+      RiskReview.checkpoint_rating(@risk_assessment, rating.fetch('reasons'))
     end
 
     def adequacy(report)

@@ -158,7 +158,7 @@ class AutoMergeLowPreviewTest < Minitest::Test
   def test_auto_merge_low_previews_the_risk_rating
     passing = body_for(%w[lib/fix.rb README.md], merge: LOW)
     assert_includes passing, 'this PR passes the risk rating and size checks Auto applies'
-    assert_includes passing, 'an agent merges a low rating; a person merges the rest.'
+    assert_includes passing, 'this PR is within the automatic merge risk limit.'
     assert_includes passing, "\n<!-- shaka:post-implementation-risk low -->\n<!-- shaka:post-implementation-adequacy "
     migration = body_for(%w[db/migrate/1_add_index.rb], merge: LOW)
     assert_includes migration, 'would hand this PR back: `db/migrate/1_add_index.rb` is in high-risk area `database`.'
@@ -170,8 +170,8 @@ class AutoMergeLowPreviewTest < Minitest::Test
     medium = body_for(%w[lib/fix.rb], merge: MEDIUM, report: { rating: 'medium' })
     assert_includes medium, 'this PR passes the risk rating and size checks Auto applies'
     assert_includes medium,
-                    'Medium risk is at or below `merge.auto_merge_max_risk: medium`, so an agent may merge it'
-    assert_includes medium, 'an agent merges a low or medium rating; a person merges the rest.'
+                    'The configured limit allows automatic merging at medium risk.'
+    assert_includes medium, 'this PR is within the automatic merge risk limit.'
     high = body_for(%w[lib/fix.rb], merge: MEDIUM, report: { rating: 'high' })
     assert_includes high, 'would hand this PR back: the checkpoint rates this head high risk.'
   end
@@ -191,6 +191,7 @@ class AutoMergeLowPreviewTest < Minitest::Test
                     'would hand this PR back: `.agents/shaka.md` is in high-risk area `shaka`.'
     turned_off = body_for(%w[.agents/shaka/config.yml], merge: LOW,
                                                         settings: { 'high_risk_areas' => { 'shaka' => [] } })
-    assert_includes turned_off, "**Risk:** High, raised from the reviewer's low by `shaka`"
+    assert_includes turned_off,
+                    "**Risk:** High. `.agents/shaka/config.yml` matches the repository's `shaka` high-risk rule."
   end
 end

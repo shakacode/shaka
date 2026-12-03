@@ -26,7 +26,7 @@ class CliDescriptionRiskTest < Minitest::Test
 
   def checkpoint_body
     assessment = Shaka::PostImplementationRisk.assess('low', {}, [CHANGED])
-    section = Shaka::RiskReview.checkpoint_details(assessment, ['Prints text only.'])
+    section = Shaka::RiskReview.checkpoint_rating(assessment, ['Prints text only.'])
     "<!-- shaka:reply:post-implementation-ccccccc-abc12345 -->\n# Checkpoint\n\n#{section}\n\n" \
       "#{EVIDENCE.risk('low')}\n#{EVIDENCE.adequacy('adequate')}\n#{EVIDENCE.disposition('Merge')}\n" \
       "#{EVIDENCE.attestation(HEAD, 'ready')}"
@@ -73,7 +73,7 @@ class CliDescriptionRiskTest < Minitest::Test
       assert_predicate status, :success?, error
       body = File.read(File.join(dir, 'published.md'))
       assert_includes body, '**Recommendation: Merge** · 🔴 **Risk: High** · '
-      assert_includes body, "## Risk and review\n\n🔴 **High risk**. Repository rules raised the rating."
+      assert_includes body, "`#{CHANGED}` matches the repository's `merge_and_trust` high-risk rule."
       assert_includes body, '**The [checkpoint](https://github.com/owner/repo/pull/1#issuecomment-7) reviewer ' \
                             "rated it low:**\n\n> - Prints text only."
     end

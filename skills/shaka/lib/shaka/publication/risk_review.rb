@@ -12,7 +12,7 @@ module Shaka
   # reads it; only a description is rendered with a pull.
   module RiskReview
     HEADING = '## Risk and review'
-    GUIDANCE_OPEN = "<details>\n<summary>What this risk rating means</summary>"
+    GUIDANCE_OPEN = "<details>\n<summary>Risk definition</summary>"
     CHECKPOINT_URL = %r{\Ahttps://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/\d+#issuecomment-\d+\z}
     # A record body folds inside details, so it must not open or close one.
     FOLD_TAG = %r{</?(?:details|summary)\b}i
@@ -49,37 +49,25 @@ module Shaka
       ["#{HEADING}\n\n#{[*opening, *focus, *(rated ? notes(rated) : []), *record].join("\n\n")}"]
     end
 
-    def checkpoint_rating(rated) = "**Risk rating:** #{rated.fetch('level').capitalize}#{sentence_suffix(rated)}"
-
-    def checkpoint_details(rated, reasons, auto_merge: nil)
-      return unfolded_reasons(rated, reasons, auto_merge) if reasons.any? { |reason| !foldable?(reason) }
-
-      recorded = checkpoint_reasons(PostImplementationRisk.heading(rated), rated, reasons)
-      ["<details>\n<summary>Risk details</summary>", recorded,
-       PostImplementationRisk.footnote(rated), PostImplementationRisk.action(rated), auto_merge, '</details>']
-        .compact.join("\n\n")
+    def checkpoint_rating(rated, reasons)
+      heading = PostImplementationRisk.heading(rated)
+      lines = ["**Risk:** #{heading}", *reasons.map { |reason| "- #{reason}" }]
+      lines << "- #{PostImplementationRisk::UNREAD_FILES}" unless rated['paths_read']
+      # Older readers use the configured limit line to mark the end of the reasons.
+      [lines.join("\n"), PostImplementationRisk.footnote(rated)].join("\n\n")
     end
+
+    def checkpoint_guidance(rated, auto_merge: nil)
+      return guidance(rated) unless auto_merge
+
+      [guidance(rated), "<details>\n<summary>What automatic merging would do</summary>\n\n#{auto_merge}\n\n</details>"]
+        .join("\n\n")
+    end
+
+    def guidance(rated) = [GUIDANCE_OPEN, PostImplementationRisk.action(rated), '</details>'].join("\n\n")
 
     # Keep markup in reviewer prose as written and outside new disclosures.
     def foldable?(text) = !text.match?(BLOCK_MARKUP)
-
-    def unfolded_reasons(rated, reasons, auto_merge)
-      heading = "#{rated.fetch('level').capitalize}#{sentence_suffix(rated)}"
-      [checkpoint_reasons(heading, rated, reasons), PostImplementationRisk.footnote(rated),
-       guidance(rated, auto_merge)].join("\n\n")
-    end
-
-    def checkpoint_reasons(heading, rated, reasons)
-      lines = ["**Risk:** #{heading}", *reasons.map { |reason| "- #{reason}" }]
-      lines << "- #{PostImplementationRisk::UNREAD_FILES}" unless rated['paths_read']
-      # Older readers copy the bullets from the detailed rating through the policy line.
-      lines.join("\n")
-    end
-
-    def guidance(rated, auto_merge = nil)
-      detail = PostImplementationRisk.heading(rated) if matching_rules?(rated)
-      [GUIDANCE_OPEN, detail, PostImplementationRisk.action(rated), auto_merge, '</details>'].compact.join("\n\n")
-    end
 
     def level_lines(rated)
       ["#{MARK.fetch(rated['level'])} #{level_line(rated)}", *(rated['default_areas'] ? [DEFAULT_AREAS] : [])]
@@ -97,17 +85,10 @@ module Shaka
     end
 
     def level_line(rated)
-      "**#{rated.fetch('level').capitalize} risk**#{sentence_suffix(rated)}"
+      level = rated.fetch('level').capitalize
+      explanation = PostImplementationRisk.heading(rated).delete_prefix("#{level}.")
+      "**#{level} risk**#{".#{explanation}" unless explanation.empty?}"
     end
-
-    def sentence_suffix(rated)
-      return '. The reviewer could not rate this change.' if rated['rating'] == 'unknown'
-      return '. Shaka could not check the changed files.' if rated['paths_read'] == false
-
-      '. Repository rules raised the rating.' if rated['rating'] != rated['level'] && matching_rules?(rated)
-    end
-
-    def matching_rules?(rated) = rated.fetch('areas_hit').any? || rated.fetch('medium_areas_hit', []).any?
 
     def notes(rated)
       unread = rated['paths_read'] == false ? [PostImplementationRisk::UNREAD_FILES] : []
@@ -154,8 +135,7 @@ module Shaka
       ["<details>\n<summary>#{summary}</summary>\n\n#{body}\n\n</details>"]
     end
 
-    private_class_method :assessment, :unrated, :level_lines, :level_line, :sentence_suffix, :matching_rules?,
-                         :unfolded_reasons, :checkpoint_reasons, :notes, :guidance, :reasons, :reasons_label,
+    private_class_method :assessment, :unrated, :level_lines, :level_line, :notes, :guidance, :reasons, :reasons_label,
                          :checkpoint, :record
   end
 end

@@ -56,14 +56,15 @@ The **Risk and review** section follows Intent and precedes Verification. It sho
 the rating and the information specific to this PR:
 
 - **Flagged by the implementer**: code needing particular attention, each with its reason.
-- The checkpoint reviewer's reasons, quoted. When repository rules raise the level,
-  the section says so and shows the reviewer's own rating. Low-risk reasons are folded.
+- The checkpoint reviewer's reasons, quoted. When a repository rule determines the
+  rating, the matching file and rule appear beside it. Low-risk reasons are folded.
 - Your repository's own risk record, folded, when your
   [PR evidence guide](../settings.md#project_guidance) asks for one.
 
-Expand **What this risk rating means** for review guidance and any matching rule
-and file. In the checkpoint, **Risk details** also holds the reviewer's reasons,
-the configured auto-merge limit, and the Auto preview when available.
+Expand **Risk definition** for general review guidance. The checkpoint shows the
+matching rule, the reviewer's reasons, and whether the rating exceeds the
+repository's automatic merge risk limit. Expand **What automatic merging would do**
+for the preview when available.
 
 Until the checkpoint rates the current commit, the level reads **not rated yet**.
 When Shaka reads no repository settings, because the repository has none or the agent
@@ -97,8 +98,8 @@ merge a draft.
 The reviewer's conclusion is **Proceed**, **Simplify/reframe**, or **Do not merge**.
 When the reviewer rates verification **Adequate**, expand **Verification notes**
 for the weakest claim and suggested check. Other verdicts show those notes directly.
-Reviewer text containing HTML or code fences stays in the main comment so GitHub
-can render it as written.
+If the verification notes contain an opening angle bracket or a code fence
+delimiter, they stay in the main comment so GitHub can render them as written.
 Substantive unresolved concerns hold readiness and `auto` even when checks pass.
 With **Proceed**, you can explicitly accept a listed concern; the agent records
 it under **Concerns recorded as accepted by the maintainer**. Shaka checks that

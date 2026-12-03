@@ -14,14 +14,14 @@ class PostImplementationRiskTest < Minitest::Test
     assessment = RISK.assess('low', AREAS, ['app/models/user.rb', 'db/migrate/20260101_add_index.rb'])
     assert_equal 'high', assessment['level']
     assert_equal [{ 'area' => 'database', 'path' => 'db/migrate/20260101_add_index.rb' }], assessment['areas_hit']
-    assert_includes REVIEW.checkpoint_details(assessment, ['Adds an index.']),
-                    "raised from the reviewer's low by `database`"
+    assert_includes REVIEW.checkpoint_rating(assessment, ['Adds an index.']),
+                    "matches the repository's `database` high-risk rule."
   end
 
   def test_a_file_name_cannot_end_its_code_span
     hostile = "db/migrate/x` [click](https://example.invalid) `\n@someone.rb"
-    section = REVIEW.checkpoint_details(RISK.assess('low', AREAS, [hostile]), ['Adds a migration.'])
-    assert_includes section, '(`db/migrate/x? [click](https://example.invalid) ??@someone.rb`)'
+    section = REVIEW.checkpoint_rating(RISK.assess('low', AREAS, [hostile]), ['Adds a migration.'])
+    assert_includes section, '`db/migrate/x? [click](https://example.invalid) ??@someone.rb` matches'
   end
 
   def test_default_areas_cover_persistence_infrastructure_and_ci
@@ -47,8 +47,8 @@ class PostImplementationRiskTest < Minitest::Test
     raised = RISK.assess('low', AREAS, %w[lib/fix.rb AGENTS.md], MEDIUM)
     assert_equal 'medium', raised['level']
     assert_equal [{ 'area' => 'agent_instructions', 'path' => 'AGENTS.md' }], raised['medium_areas_hit']
-    assert_includes REVIEW.checkpoint_details(raised, ['Edits instructions.']),
-                    "raised from the reviewer's low by `agent_instructions`"
+    assert_includes REVIEW.checkpoint_rating(raised, ['Edits instructions.']),
+                    "`AGENTS.md` matches the repository's `agent_instructions` medium-risk rule."
     assert_equal 'high', RISK.assess('high', AREAS, %w[AGENTS.md], MEDIUM)['level']
     assert_equal 'high', RISK.assess('low', AREAS, %w[AGENTS.md db/migrate/1_x.rb], MEDIUM)['level']
     assert_equal 'low', RISK.assess('low', AREAS, %w[README.md], MEDIUM)['level']
@@ -66,12 +66,12 @@ class PostImplementationRiskTest < Minitest::Test
   def test_the_rating_stands_outside_high_risk_areas
     assessment = RISK.assess('medium', AREAS, ['app/models/user.rb', 'README.md'])
     assert_equal %w[medium medium], assessment.values_at('rating', 'level')
-    assert_equal '**Risk rating:** Medium', REVIEW.checkpoint_rating(assessment)
-    guidance = REVIEW.checkpoint_details(assessment, ['Changes a shared model.'])
-    assert_includes guidance, '<summary>Risk details</summary>'
-    assert_includes guidance, '- Changes a shared model.'
-    assert_includes guidance, '_With `merge.auto_merge_max_risk: low`'
-    assert_includes guidance, 'meant for a person to merge after a skim'
+    rating = REVIEW.checkpoint_rating(assessment, ['Changes a shared model.'])
+    assert_includes rating, "**Risk:** Medium.\n- Changes a shared model."
+    refute_includes rating, '<details>'
+    guidance = REVIEW.checkpoint_guidance(assessment)
+    assert_includes guidance, '<summary>Risk definition</summary>'
+    refute_includes guidance, 'Changes a shared model.'
   end
 
   def test_unreadable_changed_files_count_as_unread
@@ -89,7 +89,7 @@ class PostImplementationRiskTest < Minitest::Test
     assert_equal 'high', RISK.assess('unknown', AREAS, ['README.md'])['level']
     unread = RISK.assess('low', AREAS, nil)
     assert_equal 'high', unread['level']
-    assert_includes REVIEW.checkpoint_details(unread, ['Docs only.']), 'high-risk areas were not checked'
+    assert_includes REVIEW.checkpoint_rating(unread, ['Docs only.']), 'high-risk areas were not checked'
   end
 
   def test_a_repository_list_replaces_an_area_and_an_empty_list_turns_it_off

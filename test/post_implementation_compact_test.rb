@@ -8,7 +8,7 @@ class PostImplementationCompactTest < Minitest::Test
   def test_routine_report_keeps_the_decision_visible_and_states_the_conclusion_once
     visible = routine_report.split('<details>', 2).first
 
-    assert_includes visible, "## Reviewer recommendation: Merge if CI passes\n\n**Risk rating:**"
+    assert_includes visible, "## Reviewer recommendation: Merge if CI passes\n\n**Risk:**"
     assert_match(%r{# Checkpoint for \[`aaaaaaa`\]\(https://github.com/example/test/commit/a{40}\)}, visible)
     assert_includes visible, '**Reviewer verdict:** Proceed, no unresolved concerns. ' \
                              'The label is clearer and older notes remain readable.'

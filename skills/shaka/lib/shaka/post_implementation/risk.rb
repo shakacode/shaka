@@ -13,11 +13,9 @@ module Shaka
     # Case-insensitive, because a case-insensitive checkout changes Infra/main.tf as surely as infra/main.tf.
     GLOB = File::FNM_PATHNAME | File::FNM_EXTGLOB | File::FNM_DOTMATCH | File::FNM_CASEFOLD
     ACTION = {
-      'low' => 'Low risk is meant for auto-merge, with a later audit.',
-      'medium' => 'Medium risk is meant for a person to merge after a skim: the description, these reasons, ' \
-                  'and the verification, then only the files the reasons name.',
-      'high' => 'High risk is meant for a person to merge after a careful review that starts with the ' \
-                'verification: does the evidence prove the change works, before the code?'
+      'low' => 'Audit low-risk changes after they merge.',
+      'medium' => 'For medium risk, read the reasons and verification. Review the files named in the reasons.',
+      'high' => 'For high risk, check whether the verification proves the change works. Then review the code.'
     }.freeze
     LEVELS = %w[low medium high].freeze
     UNREAD_FILES = 'Changed files could not be read, so high-risk areas were not checked.'
@@ -96,14 +94,13 @@ module Shaka
       max = assessment.fetch('max_risk', DEFAULT_MAX)
       return ACTION.fetch(level) unless level != 'low' && within?(level, max)
 
-      "#{level.capitalize} risk is at or below `merge.auto_merge_max_risk: #{max}`, so an agent may merge it, " \
-        'with a later audit.'
+      "The configured limit allows automatic merging at #{level} risk. Audit the change after it merges."
     end
 
     def footnote(assessment)
       max = assessment.fetch('max_risk', DEFAULT_MAX)
-      "_With `merge.auto_merge_max_risk: #{max}`, an agent merges a #{allowed(max)} rating; a person merges the " \
-        'rest._'
+      outcome = within?(assessment.fetch('level'), max) ? 'within' : 'above'
+      "_With `merge.auto_merge_max_risk: #{max}`, this PR is #{outcome} the automatic merge risk limit._"
     end
 
     # The PR's author names its files, so a backtick or line break must not end the code span and let the
@@ -112,15 +109,11 @@ module Shaka
 
     def heading(assessment)
       level = assessment['level'].capitalize
-      rated = assessment['rating']
-      raised = (assessment['areas_hit'] + assessment.fetch('medium_areas_hit', [])).map do |hit|
-        "`#{hit['area']}` (`#{inert(hit['path'])}`)"
-      end
-      return "#{level}, raised from the reviewer's #{rated} by #{raised.join(', ')}." if raised.any? && rated != 'high'
-      return "#{level}, inside #{raised.join(', ')}." if raised.any?
-      return "#{level}; the reviewer could not judge it, so it counts as high." if rated == 'unknown'
-
-      "#{level}."
+      hit = (assessment.fetch('areas_hit') + assessment.fetch('medium_areas_hit', [])).first
+      reasons = []
+      reasons << 'The reviewer could not rate this change.' if assessment['rating'] == 'unknown'
+      reasons << "`#{inert(hit['path'])}` matches the repository's `#{hit['area']}` #{level.downcase}-risk rule." if hit
+      ["#{level}.", *reasons].join(' ')
     end
   end
 end
