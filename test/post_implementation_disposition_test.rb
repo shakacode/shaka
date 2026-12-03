@@ -133,7 +133,7 @@ class PostImplementationDispositionValidationTest < Minitest::Test
 
       assert_equal 0, status
       refute_includes body, '**Next:**'
-      assert_includes visible, "## Recommendation: Merge\n\n**Risk:**"
+      assert_includes visible, "## Recommendation: Merge\n\n#{result['disposition']['reason']}\n\n**Reviewer verdict:**"
     end
   end
 

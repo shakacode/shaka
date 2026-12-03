@@ -16,9 +16,9 @@ module Shaka
 
     def checks(report)
       verdict = adequacy(report)
+      rating = risk_rating(report)
       preview = auto_merge_line if @state == 'ready'
-      risk = RiskReview.checkpoint_guidance(@risk_assessment, auto_merge: preview)
-      "#{verdict}\n\n#{risk}"
+      [verdict, rating, RiskReview.checkpoint_guidance(@risk_assessment, auto_merge: preview)].join("\n\n")
     end
 
     # The preview reads the same risk rating merge.auto_merge_max_risk does.

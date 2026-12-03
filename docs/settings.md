@@ -274,8 +274,8 @@ To let the agent merge one of them anyway, approve it as you would a PR past
 can review them later ([exceptions](reference/pr-record.md#merge-approval)).
 
 When a checkpoint recommends merging under `ask`, expand **What automatic merging would do**
-to see why automatic merging may hold the PR. When a file matches a risk rule, the
-**Risk** line names the rule and file.
+to see why automatic merging may hold the PR. When a rule determines the rating,
+the **Risk** line names the rule and a matching file.
 
 ## `merge.hold_labels`
 
