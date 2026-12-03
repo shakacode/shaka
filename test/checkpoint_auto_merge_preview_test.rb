@@ -113,9 +113,10 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
   def test_names_a_hold_label_whatever_the_files
     assert_includes body_for(%w[lib/fix.rb], labels: %w[bug Hold]),
                     'would hand this PR back: it carries the hold label `Hold`.'
-    assert_includes body_for(%w[lib/fix.rb], labels: ['do-not-merge'],
-                                             merge: { 'preference' => 'ask', 'hold_labels' => ['do-not-merge'] }),
-                    'it carries the hold label `do-not-merge`'
+    label = 'hold `` until review'
+    assert_includes body_for(%w[lib/fix.rb], labels: [label],
+                                             merge: { 'preference' => 'ask', 'hold_labels' => [label] }),
+                    "it carries the hold label ``` #{label} ```"
     assert_includes body_for(%w[README.md], labels: ['hold']),
                     'would hand this PR back: it carries the hold label `hold`.'
   end
