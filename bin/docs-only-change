@@ -22,21 +22,21 @@ done < "$inventory"
 
 ((${#paths[@]} > 0)) || exit 1
 
-# Root contributor guidance is eligible only as ordinary prose. Check every
+# Contributor guidance is eligible only as ordinary prose. Check every
 # snapshot separately so staged content hidden by the worktree still counts.
 # These markers conservatively exclude block code and raw HTML.
 ordinary_guidance() {
   LC_ALL=C awk '
-    /```|~~~|^([ ]{4}|[ ]*\t)|^[ ]*</ { unsupported = 1 }
+    /```|~~~|^([ ]*>[ ]?)*([ ]{4}|[ ]*\t)|<[[:alpha:]!\/?]/ { unsupported = 1 }
     END { exit (!NR || unsupported) }
   ' "$1" && LC_ALL=C grep -Iq . "$1"
 }
 
-root_guidance_only() {
-  local revision
-  [[ -f AGENTS.md ]] || return 1
-  ordinary_guidance AGENTS.md || return 1
-  for revision in "$comparison:AGENTS.md" "HEAD:AGENTS.md" ":AGENTS.md"; do
+contributor_prose_only() {
+  local file=$1 revision
+  [[ -f "$file" ]] || return 1
+  ordinary_guidance "$file" || return 1
+  for revision in "$comparison:$file" "HEAD:$file" ":$file"; do
     git show "$revision" > "$inventory.guidance" || return 1
     ordinary_guidance "$inventory.guidance" || return 1
   done
@@ -44,8 +44,8 @@ root_guidance_only() {
 
 for path in "${paths[@]}"; do
   case "$path" in
-    AGENTS.md) ;;
-    README.md | CONTRIBUTING.md | contributing/*.md | docs/*.md | docs/sidebars.json | docs/img/* | internal/*.md) ;;
+    AGENTS.md | CONTRIBUTING.md | contributing/*.md) ;;
+    README.md | docs/*.md | docs/sidebars.json | docs/img/* | internal/*.md) ;;
     *) exit 1 ;;
   esac
 
@@ -59,9 +59,9 @@ for path in "${paths[@]}"; do
   [[ -z "$mode" || "$mode" == 100644 ]] || exit 1
   [[ ! -L "$path" ]] || exit 1
   [[ ! -e "$path" || (-f "$path" && ! -L "$path" && ! -x "$path") ]] || exit 1
-  if [[ "$path" == AGENTS.md ]]; then
-    root_guidance_only || exit 1
-  fi
+  case "$path" in
+    AGENTS.md | CONTRIBUTING.md | contributing/*.md) contributor_prose_only "$path" || exit 1 ;;
+  esac
 done
 
 printf 'Documentation-only change (including eligible contributor prose). Run documentation checks and tests that name a changed file. Skip RuboCop.\n'

@@ -18,16 +18,64 @@ class RunTestsChangedTest < Minitest::Test
     end
   end
 
+  def test_the_runner_uses_the_trusted_classifier_for_contributor_prose
+    Dir.mktmpdir('run-tests-prose') do |root|
+      prepare_guidance_fixture(root)
+      create_comparison_with_untrusted_classifier(root)
+      File.write(File.join(root, 'AGENTS.md'), "# Updated guidance\n")
+      output, status = run_guidance_checks(root)
+
+      assert_predicate status, :success?, output
+      assert_includes output, 'Running 1 test files the change can reach'
+      refute_path_exists File.join(root, 'comparison-executed')
+    end
+  end
+
+  def test_the_runner_keeps_code_examples_on_the_full_path
+    Dir.mktmpdir('run-tests-prose') do |root|
+      prepare_guidance_fixture(root)
+      File.write(File.join(root, 'AGENTS.md'), "# Guidance\n\n```sh\ngit status\n```\n")
+      output, status = run_guidance_checks(root, 'main')
+
+      assert_predicate status, :success?, output
+      assert_includes output, 'Running the whole suite'
+    end
+  end
+
   private
 
+  def prepare_guidance_fixture(root)
+    FileUtils.mkdir_p(File.join(root, 'test'))
+    File.write(File.join(root, 'AGENTS.md'), "# Guidance\n")
+    File.write(File.join(root, 'test/guidance_test.rb'), "require 'minitest/autorun'\n# AGENTS.md\n")
+    File.write(File.join(root, 'test/unrelated_test.rb'), "require 'minitest/autorun'\n")
+    commit_base(root)
+  end
+
+  def create_comparison_with_untrusted_classifier(root)
+    git(root, 'checkout', '--quiet', '-b', 'comparison')
+    File.write(File.join(root, 'bin/docs-only-change'), ": > comparison-executed\n")
+    git(root, 'commit', '--quiet', '-am', 'Different classifier on comparison ref')
+    git(root, 'checkout', '--quiet', 'main')
+  end
+
+  def run_guidance_checks(root, comparison = 'comparison')
+    Open3.capture2e({ 'SHAKA_BASE_REF' => 'main', 'SHAKA_TEST_WORKERS' => '1' },
+                    RbConfig.ruby, File.join(root, 'bin/run-tests'), '--changed', comparison, chdir: root)
+  end
+
   def commit_base(root)
-    %w[bin/run-tests test/support/changed_tests.rb].each do |path|
+    %w[bin/docs-only-change bin/run-tests test/support/changed_tests.rb test/support/worker_plan.rb].each do |path|
       FileUtils.mkdir_p(File.join(root, File.dirname(path)))
       FileUtils.cp(File.expand_path("../#{path}", __dir__), File.join(root, path))
     end
     [%w[init --quiet --initial-branch=main], %w[add .], %w[commit --quiet -m base]].each do |args|
-      system('git', '-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
-             '-c', 'commit.gpgsign=false', *args, exception: true)
+      git(root, *args)
     end
+  end
+
+  def git(root, *)
+    system('git', '-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
+           '-c', 'commit.gpgsign=false', *, exception: true)
   end
 end

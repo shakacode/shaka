@@ -55,10 +55,11 @@ class ChangedTests
     end.uniq.sort
   end
 
-  # AGENTS.md only maps to focused tests after the base classifier admits the
-  # whole diff. This also checks staged changes that a worktree diff can hide.
+  # Read the classifier from the configured validation base. The positional
+  # comparison ref can name any commit and supplies only the diff boundary.
   def documentation_only?(base)
-    classifier = @files.git('show', "#{base}:bin/docs-only-change")
+    trusted = ENV.fetch('SHAKA_BASE_REF', 'origin/main')
+    classifier = @files.git('show', "#{trusted}:bin/docs-only-change")
     system({ 'BASH_ENV' => nil }, 'bash', '--noprofile', '--norc', '-c', classifier, 'docs-only-change', base,
            chdir: @root, out: File::NULL, err: File::NULL)
   rescue RuntimeError, SystemCallError
