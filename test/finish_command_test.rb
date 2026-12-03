@@ -72,25 +72,6 @@ class FinishCommandTest < Minitest::Test
     assert_equal [{ 'name' => 'validate', 'link' => 'https://ci/1' }], checks.fetch('failed')
   end
 
-  def test_fixes_are_pushed_only_where_origin_pushes_to_the_head_repository
-    Dir.mktmpdir do |checkout|
-      system('git', 'init', '-q', checkout, exception: true)
-      system('git', '-C', checkout, 'remote', 'add', 'origin', 'https://github.com/acme/app.git', exception: true)
-
-      assert origin_matches(checkout)
-      system('git', '-C', checkout, 'remote', 'set-url', '--push', 'origin', 'git@github.com:other/app.git',
-             exception: true)
-      refute origin_matches(checkout)
-    end
-  end
-
-  # Only a setup or migration publication may carry settings, so a finish stops before any fix it could not describe.
-  def test_refuses_a_pr_that_changes_shaka_settings
-    _output, status = capture { Shaka::Finish::Command.run(['acme/app', '7'], runner: runner('.agents/shaka/config.yml')) }
-
-    assert_equal 1, status
-  end
-
   # GH_HOST can point gh at an Enterprise host with the same owner, repository, and number.
   def test_refuses_a_pr_from_another_host
     enterprise = lambda do |_argv, stdin_data:|
@@ -110,18 +91,12 @@ class FinishCommandTest < Minitest::Test
 
   private
 
-  def origin_matches(checkout)
-    output, = capture { Shaka::Finish::Command.run(['acme/app', '7', '--root', checkout], runner:) }
-    JSON.parse(output).dig('fixes', 'origin_matches')
-  end
-
-  def runner(file = 'app.rb')
+  def runner
     lambda do |argv, stdin_data:|
       assert_kind_of String, stdin_data
       body = if argv[1] == 'pr' then PULL
              elsif argv[2].include?('/check-runs') then RUNS
              elsif argv[2].include?("/commits/#{HEAD}/status") then STATUSES
-             elsif argv[2].include?('/pulls/7/files') then [{ 'filename' => file, 'status' => 'modified' }]
              else flunk("Unexpected command: #{argv.inspect}")
              end
       [JSON.generate(body), '', STATUS.new(0)]
@@ -143,7 +118,6 @@ class FinishCommandTest < Minitest::Test
     <<~SH
       case "$1$2" in
         pr*) echo '#{JSON.generate(PULL)}' ;;
-        *files*) echo '[{"filename":"app.rb","status":"modified"}]' ;;
         *check-runs*) echo '{"total_count":0,"check_runs":[]}' ;;
         *) echo '{"sha":"#{HEAD}","total_count":0,"statuses":[]}' ;;
       esac

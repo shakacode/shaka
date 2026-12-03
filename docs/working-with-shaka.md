@@ -204,17 +204,17 @@ Add "with review" or "with screenshots" to the prompt for those steps.
 | Local validation | No; reads hosted check results | Yes |
 | Adversarial review | Only when asked, such as "with review" | Yes |
 | UI evidence (screenshots, visual diff) | Only when asked, such as "with screenshots" | When the change needs it |
+| Code fixes | Described for the author to apply | Committed |
 | Merge | Never | Per merge preference |
 
-The agent works on the original PR. It keeps the author's commits, text, and discussion, and
-writes only its own region of the description. It recovers the task from the PR, its linked
-issues, and its commits, and says what it could not recover, such as the original prompt or
-timing. When something needs a fix, it adds ordinary commits on top of the PR's branch and lists
-them. It never rewrites or force-pushes the author's commits. When it cannot push, as on a fork
-whose author did not allow edits by maintainers, it describes the fix instead. It then hands the
-PR back for you to merge. When the checkpoint finds a problem that should hold the merge, it turns
-the PR into a draft and adds a warning that says what to do, as it does on any Shaka PR. When it
-needs your decision first, it asks under **Decisions to make** and adds the `awaiting-answer` label.
+The agent works on the original PR. It keeps the author's commits, text, and discussion, and writes
+only its own region of the description. It recovers the task from the PR, its linked issues, and its
+commits, and says what it could not recover, such as the original prompt or timing. When something
+needs a fix, it describes the fix in the description and leaves the branch to the author. It then
+hands the PR back for you to merge. When the checkpoint finds a problem that should hold the merge,
+it turns the PR into a draft and adds a warning that says what to do, as it does on any Shaka PR.
+When it needs your decision first, it asks under **Decisions to make** and adds the
+`awaiting-answer` label.
 
 A finish needs an open PR that is ready for review: a ready checkpoint would mark a draft ready, so
 the agent asks the author to do that first. A finish works on github.com and not on a PR that

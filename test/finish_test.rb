@@ -26,7 +26,7 @@ class FinishTest < Minitest::Test
     result = plan
 
     assert_equal %w[recover_task description checkpoint hand_back], result.fetch('steps')
-    assert_equal %w[local_validation review screenshots], result.fetch('skipped').keys
+    assert_equal %w[local_validation fix_commits review screenshots], result.fetch('skipped').keys
     assert_equal 'never', result.fetch('merge')
     assert_equal [HEAD, 'main', BASE, false], result.values_at('head', 'base', 'base_head', 'draft')
     assert_equal [{ 'number' => 3, 'url' => ISSUE }], result.fetch('linked_issues')
@@ -44,48 +44,9 @@ class FinishTest < Minitest::Test
     result = plan(screenshots: true)
 
     assert_equal %w[recover_task screenshots description checkpoint hand_back], result.fetch('steps')
-    assert_equal %w[local_validation review], result.fetch('skipped').keys
+    assert_equal %w[local_validation fix_commits review], result.fetch('skipped').keys
     assert_equal %w[recover_task review screenshots description checkpoint hand_back],
                  plan(review: true, screenshots: true).fetch('steps')
-  end
-
-  def test_fixes_go_on_top_of_the_branch_of_a_same_repository_pr
-    fixes = plan.fetch('fixes')
-
-    assert_equal({ 'push' => true, 'repository' => 'acme/app', 'branch' => 'pi/fix-login',
-                   'clone_url' => 'https://github.com/acme/app.git', 'rewrite' => false }, fixes)
-  end
-
-  def test_fixes_go_to_the_fork_branch_when_its_author_allows_maintainer_edits
-    pull = PULL.merge('isCrossRepository' => true, 'maintainerCanModify' => true,
-                      'headRepositoryOwner' => { 'login' => 'teammate' })
-
-    fixes = plan(pull).fetch('fixes')
-
-    assert_equal ['teammate/app', 'pi/fix-login', false], fixes.values_at('repository', 'branch', 'rewrite')
-  end
-
-  def test_a_fork_without_maintainer_edits_gets_fixes_reported_instead_of_pushed
-    pull = PULL.merge('isCrossRepository' => true, 'maintainerCanModify' => false)
-
-    fixes = plan(pull).fetch('fixes')
-
-    refute fixes.fetch('push')
-    assert_includes fixes.fetch('reason'), 'Report each fix'
-    refute fixes.key?('branch')
-  end
-
-  def test_a_branch_name_with_shell_characters_gets_fixes_reported
-    ['x$(touch pwned)', '-upload-pack=evil', 'a..b', "a\nb"].each do |name|
-      fixes = plan(PULL.merge('headRefName' => name)).fetch('fixes')
-
-      refute fixes.fetch('push'), name
-      refute_includes fixes.to_json, name
-    end
-  end
-
-  def test_a_deleted_head_repository_gets_fixes_reported
-    refute plan(PULL.merge('headRepository' => nil)).dig('fixes', 'push')
   end
 
   def test_the_label_requests_a_finish_but_is_not_required
@@ -140,6 +101,13 @@ class FinishTest < Minitest::Test
     body = "```\n<!-- shaka:begin -->\nexample\n<!-- shaka:end -->\n```"
 
     error = assert_raises(Shaka::Error) { plan(PULL.merge('body' => body)) }
+
+    assert_includes error.message, 'remove them first'
+  end
+
+  # Publication refuses a body whose markers do not pair, so the finish stops before any write.
+  def test_refuses_a_lone_description_marker
+    error = assert_raises(Shaka::Error) { plan(PULL.merge('body' => "Notes\n<!-- shaka:begin -->\nmore")) }
 
     assert_includes error.message, 'remove them first'
   end
