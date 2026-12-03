@@ -75,10 +75,11 @@ Then run the [checkpoint](post-implementation-validation.md) with that descripti
 `--base` set to the merge base of `head` and `base_head`, fetching `base_head` first. When settings
 set `project_guidance.merge_readiness`, read it with `guidance merge_readiness --root DIR --ref
 TRUSTED_SHA` and list each requirement and its status in `checkpoint.evidence`, naming those the
-finish did not check as unverified. Add a `disposition` and, for a ready result, `--squash-message`.
-For Merge after maintainer decision, put the question in description `decisions`, which labels the
-PR `awaiting-answer`. A blocked checkpoint converts the PR to a draft with its warning, as on any
-PR.
+finish did not check as unverified; an unmet requirement blocks a Merge recommendation. For a
+`completed` result, add a `disposition`, and for a ready one, `--squash-message`; publish other
+results as they are. For Merge after maintainer decision, put the question in description
+`decisions`, which labels the PR `awaiting-answer`. A blocked checkpoint converts the PR to a draft
+with its warning, as on any PR.
 
 A walkthrough is due when `walkthrough.publish` is `always`, this account published one on the PR,
 or a request was recorded on it with `reply --key walkthrough-request`. Record a request in the
@@ -87,8 +88,8 @@ for the head with `walkthrough` before a ready checkpoint, which refuses without
 
 Just before publishing either outcome, reread. Before a ready one, also run `finish` without
 `--reread`; when it refuses a draft, stop and report it, because publication would mark it ready.
-When the body still carries Shaka's warning for this head, stop before a ready publication and ask a
-maintainer to resolve and remove it. Republish the description with `post_implementation` set to the
+When the plan reports `merge_warning`, stop before a ready publication and ask a maintainer to
+resolve and remove that warning. Republish the description with `post_implementation` set to the
 checkpoint's URL, then reread. When a reread shows a new `head`, a new `base`, or a different merge
 base of `head` and `base_head`, or `post-implementation publish` refused a moved head, fetch the new
 head and start again from the first optional step that ran, or from this section when none did.

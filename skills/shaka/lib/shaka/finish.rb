@@ -32,14 +32,19 @@ module Shaka
     def plan
       refuse!
       { 'pull' => @pull['number'], 'url' => @pull['url'], 'head' => @pull['headRefOid'],
-        'base' => @pull['baseRefName'], 'base_head' => @pull['baseRefOid'],
-        'draft' => @pull['isDraft'] == true, 'requested_by_label' => labelled?,
+        'base' => @pull['baseRefName'], 'base_head' => @pull['baseRefOid'], **state,
         'steps' => steps, 'skipped' => skipped, 'hosted_checks' => hosted_checks,
         'merge' => 'never', 'unavailable' => UNAVAILABLE,
         'linked_issues' => Array(@pull['closingIssuesReferences']).map { |issue| issue.slice('number', 'url') } }
     end
 
     private
+
+    # A retained Shaka warning holds any ready publication until a maintainer clears it.
+    def state
+      { 'draft' => @pull['isDraft'] == true, 'merge_warning' => leading_warning?(normalized_body),
+        'requested_by_label' => labelled? }
+    end
 
     # Counted for the head the plan names; a finish publishes once nothing is pending.
     def hosted_checks
@@ -54,8 +59,10 @@ module Shaka
       raise Error, "#{@pull['url']} #{reason}" if reason
     end
 
+    def normalized_body = @pull['body'].to_s.gsub("\r\n", "\n")
+
     def refusal
-      body = @pull['body'].to_s.gsub("\r\n", "\n")
+      body = normalized_body
       return "is #{@pull['state'].to_s.downcase}; a finish needs an open PR." unless @pull['state'] == 'OPEN'
       return 'has WIP Details, so a Shaka task owns it; resume that task or take it over.' if
         Handoff::WipNote.extract(body)
