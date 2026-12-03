@@ -33,6 +33,10 @@ doesn't identify you, such as `m5`. WIP Details is separate: team setup shows yo
 checkout path, and new individual setups hide it. You can
 [change either](../settings.md#wipinclude_checkout_path).
 
+The **Code Review** link opens the review record. Check coverage, unresolved
+findings, and the number of rounds. Repeated rounds can signal work worth
+investigating. Detailed findings remain available for later agent analysis.
+
 After a documentation-only update on a same-repository PR, find the original
 validation result and tested commit under **Evidence and limitations**. Open
 **Code Review** for the reviewers of the new commit, any configured coverage or

@@ -12,7 +12,7 @@ proof once at the end. Intake and Plan run as the workflow says.
 
 ## Iterate on a draft PR
 
-1. Implement the first version. Run the trusted `validate_local` command
+1. Implement the first version. For quick checks, run the trusted `validate_local` command
    when the seam names one. Otherwise run the affected tests and linter. Commit.
 2. Read the diff for credentials and run `shaka evidence guard` as the workflow says
    before every push. Push with `branch push --root DIR` and open the PR as a draft with
