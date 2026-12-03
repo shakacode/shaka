@@ -92,7 +92,7 @@ module Shaka
       @state = PostImplementationReport.ready?(report) ? 'ready' : 'blocked'
       action, next_action = recommendation(report)
       summary = @summary = report.fetch('summary', report.fetch('reasons').first)
-      ["## Reviewer recommendation: #{action}", "**Next:** #{owner_action(report, next_action)}",
+      ["## Reviewer recommendation: #{action}", risk_rating(report), "**Next:** #{owner_action(report, next_action)}",
        verdict(report, summary), checks(report), supporting_analysis(report, summary)].join("\n\n")
     end
 

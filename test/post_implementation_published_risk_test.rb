@@ -88,7 +88,7 @@ class PostImplementationPublishedRiskTest < Minitest::Test
 
   def section(reasons, paths_read: true)
     assessment = RISK_MODULE.assess('low', {}, paths_read ? ['README.md'] : nil)
-    "Before\n\n#{Shaka::RiskReview.checkpoint_section(assessment, reasons)}\n\nAfter"
+    "Before\n\n#{Shaka::RiskReview.checkpoint_details(assessment, reasons)}\n\nAfter"
   end
 
   def test_the_line_ruby_adds_is_not_read_as_the_reviewers
@@ -97,7 +97,7 @@ class PostImplementationPublishedRiskTest < Minitest::Test
 
   def test_a_reason_with_folding_or_marker_markup_drops_them_all
     ['Ends </details> early.', 'Plants <!-- shaka:begin -->.', 'Opens <summary>x</summary>.'].each do |hostile|
-      assert_empty READER.reasons_in(section(['Fine.', hostile])), hostile
+      assert_empty READER.reasons_in(section(['Fine.', 'Placeholder.']).sub('Placeholder.', hostile)), hostile
     end
     assert_equal ['Renders `<Component>`.'], READER.reasons_in(section(['Renders `<Component>`.']))
   end

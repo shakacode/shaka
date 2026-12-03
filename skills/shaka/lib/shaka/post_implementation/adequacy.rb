@@ -14,7 +14,12 @@ module Shaka
 
     private
 
-    def checks(report) = "#{adequacy(report)}\n\n#{risk(report)}"
+    def checks(report)
+      verdict = adequacy(report)
+      preview = auto_merge_line if @state == 'ready'
+      risk = RiskReview.checkpoint_details(@risk_assessment, report.fetch('risk').fetch('reasons'), auto_merge: preview)
+      "#{verdict}\n\n#{risk}"
+    end
 
     # The preview reads the same risk rating merge.auto_merge_max_risk does.
     def auto_merge_line
@@ -22,12 +27,11 @@ module Shaka
     end
 
     # Without a risk preview, as in a test, changed files count as unread and the rating as high.
-    def risk(report)
+    def risk_rating(report)
       rating = report.fetch('risk')
       rate = @previews[:risk] || ->(value) { PostImplementationRisk.assess(value, {}, nil) }
       @risk_assessment = rate.call(rating.fetch('rating'))
-      RiskReview.checkpoint_section(@risk_assessment, rating.fetch('reasons'),
-                                    auto_merge: (@state == 'ready' ? auto_merge_line : nil))
+      RiskReview.checkpoint_rating(@risk_assessment)
     end
 
     def adequacy(report)
@@ -37,7 +41,7 @@ module Shaka
       notes = "- Weakest claim: #{@adequacy.fetch('weakest_claim')}\n- Next check: #{@adequacy.fetch('next_check')}"
       return "#{summary}\n\n#{notes}" unless verdict == 'adequate'
 
-      "#{summary}\n\n<details>\n<summary>Verification notes</summary>\n\n#{notes}\n\n</details>"
+      "#{summary}\n\n<details>\n<summary>Verification notes</summary>\n\n#{RiskReview.fold_text(notes)}\n\n</details>"
     end
 
     # The rating and verdict markers let merge and the description read them without trusting free text. They

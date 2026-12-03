@@ -16,6 +16,7 @@ module Shaka
     CHECKPOINT_URL = %r{\Ahttps://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/\d+#issuecomment-\d+\z}
     # A record body folds inside details, so it must not open or close one.
     FOLD_TAG = %r{</?(?:details|summary)\b}i
+    FOLD_BREAK = %r{<(?=!--|/?(?:details|summary)\b)}i
     # A colored mark beside each level lets a reader see it at a glance; the word stays beside it for anyone who
     # cannot tell the colors apart and for plain-text views. Every unrated state shares the blank mark.
     MARK = { 'low' => '🟢', 'medium' => '🟡', 'high' => '🔴' }.freeze
@@ -48,15 +49,19 @@ module Shaka
       ["#{HEADING}\n\n#{[*opening, *focus, *(rated ? notes(rated) : []), *record].join("\n\n")}"]
     end
 
-    def checkpoint_section(rated, reasons, auto_merge: nil)
-      lines = ["**Risk:** #{PostImplementationRisk.heading(rated)}", *reasons.map { |reason| "- #{reason}" }]
+    def checkpoint_rating(rated) = "**Risk rating:** #{rated.fetch('level').capitalize}#{sentence_suffix(rated)}"
+
+    def checkpoint_details(rated, reasons, auto_merge: nil)
+      lines = ["**Risk:** #{PostImplementationRisk.heading(rated)}",
+               *reasons.map { |reason| "- #{fold_text(reason)}" }]
       lines << "- #{PostImplementationRisk::UNREAD_FILES}" unless rated['paths_read']
       # Older readers copy the bullets from the detailed rating through the policy line.
-      ["**Risk rating:** #{rated.fetch('level').capitalize}#{sentence_suffix(rated)}",
-       "<details>\n<summary>Risk details</summary>",
+      ["<details>\n<summary>Risk details</summary>",
        lines.join("\n"), PostImplementationRisk.footnote(rated), PostImplementationRisk.action(rated),
-       auto_merge, '</details>'].compact.join("\n\n")
+       (fold_text(auto_merge) if auto_merge), '</details>'].compact.join("\n\n")
     end
+
+    def fold_text(text) = text.gsub(FOLD_BREAK, '&lt;')
 
     def guidance(rated)
       detail = PostImplementationRisk.heading(rated) if matching_rules?(rated)

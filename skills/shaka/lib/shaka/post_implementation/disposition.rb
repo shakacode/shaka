@@ -88,9 +88,13 @@ module Shaka
       @state = PostImplementationDisposition.merge?(disposition) ? 'ready' : 'blocked'
       @summary = disposition.fetch('reason')
       verification = report.fetch('summary', report.fetch('reasons').first)
-      ["## Recommendation: #{disposition.fetch('recommendation')}", @summary, *next_line(disposition),
-       evidence_lines(report, disposition), checks(report),
+      [owner_opening(disposition, report), evidence_lines(report, disposition), checks(report),
        supporting_analysis(report, verification, lead: "Reviewer summary: #{verification}")].join("\n\n")
+    end
+
+    def owner_opening(disposition, report)
+      ["## Recommendation: #{disposition.fetch('recommendation')}", risk_rating(report), @summary,
+       *next_line(disposition)].join("\n\n")
     end
 
     def next_line(disposition)

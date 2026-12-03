@@ -26,7 +26,7 @@ class CliDescriptionRiskTest < Minitest::Test
 
   def checkpoint_body
     assessment = Shaka::PostImplementationRisk.assess('low', {}, [CHANGED])
-    section = Shaka::RiskReview.checkpoint_section(assessment, ['Prints text only.'])
+    section = Shaka::RiskReview.checkpoint_details(assessment, ['Prints text only.'])
     "<!-- shaka:reply:post-implementation-ccccccc-abc12345 -->\n# Checkpoint\n\n#{section}\n\n" \
       "#{EVIDENCE.risk('low')}\n#{EVIDENCE.adequacy('adequate')}\n#{EVIDENCE.disposition('Merge')}\n" \
       "#{EVIDENCE.attestation(HEAD, 'ready')}"

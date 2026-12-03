@@ -51,11 +51,11 @@ class PostImplementationAdequacyTest < Minitest::Test
 
   def test_adequate_verification_folds_the_notes
     with_result do |result, path|
-      with_verdict(result, ADEQUACY.merge('verdict' => 'adequate'))
+      with_verdict(result, ADEQUACY.merge('verdict' => 'adequate', 'weakest_claim' => 'Quote </details> here.'))
       github, = publish(result, path)
       body = github.bodies.first.first
       notes = body[%r{<details>\n<summary>Verification notes</summary>.*?</details>}m]
-      assert_includes notes, ADEQUACY['weakest_claim']
+      assert_includes notes, 'Quote &lt;/details> here.'
       assert_includes notes, ADEQUACY['next_check']
       refute_includes body.sub(notes, ''), 'Weakest claim:'
     end
