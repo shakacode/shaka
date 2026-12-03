@@ -52,8 +52,8 @@ one of the repository's [`high_risk_areas`](../settings.md#high_risk_areas) alwa
 counts as high. Under `auto`, [`merge.auto_merge_max_risk`](../settings.md#mergeauto_merge_max_risk)
 sets the highest rating the agent merges without you; the default is low.
 
-The **Risk and review** section follows Intent and precedes Verification. It says what the level asks
-of you, then lists:
+The **Risk and review** section follows Intent and precedes Verification. It shows
+the rating and the information specific to this PR:
 
 - **Flagged by the implementer**: code needing particular attention, each with its reason.
 - The checkpoint reviewer's reasons, quoted. When a high-risk area raised the level, the
@@ -61,6 +61,9 @@ of you, then lists:
   reasons are folded.
 - Your repository's own risk record, folded, when your
   [PR evidence guide](../settings.md#project_guidance) asks for one.
+
+Expand **What this risk rating means** for review guidance. The checkpoint's
+version also shows the auto-merge risk limit.
 
 Until the checkpoint rates the current commit, the level reads **not rated yet**.
 When Shaka reads no repository settings, because the repository has none or the agent

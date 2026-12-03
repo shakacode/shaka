@@ -88,7 +88,7 @@ class PostImplementationPublishedRiskTest < Minitest::Test
 
   def section(reasons, paths_read: true)
     assessment = RISK_MODULE.assess('low', {}, paths_read ? ['README.md'] : nil)
-    "Before\n\n#{RISK_MODULE.section(assessment, reasons)}\n\nAfter"
+    "Before\n\n#{Shaka::RiskReview.checkpoint_section(assessment, reasons)}\n\nAfter"
   end
 
   def test_the_line_ruby_adds_is_not_read_as_the_reviewers
@@ -125,8 +125,11 @@ class PostImplementationPublishedRiskTest < Minitest::Test
     end
   end
 
-  def test_windows_line_endings_and_missing_sections_are_handled
+  def test_windows_line_endings_legacy_comments_and_missing_sections_are_handled
     assert_equal ['Docs only.'], READER.reasons_in(section(['Docs only.']).gsub("\n", "\r\n"))
+    legacy = "**Risk:** Low. Low risk is meant for auto-merge.\n- Docs only.\n\n" \
+             '_With `merge.auto_merge_max_risk: low`, an agent merges a low rating._'
+    assert_equal ['Docs only.'], READER.reasons_in(legacy)
     assert_empty READER.reasons_in('No risk section here.')
   end
 end

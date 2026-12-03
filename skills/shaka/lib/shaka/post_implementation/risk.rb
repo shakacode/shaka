@@ -90,13 +90,6 @@ module Shaka
       path ? [{ 'area' => 'shaka', 'path' => path }] : []
     end
 
-    def section(assessment, reasons)
-      lines = ["**Risk:** #{heading(assessment)} #{action(assessment)}"]
-      lines.concat(reasons.map { |reason| "- #{reason}" })
-      lines << "- #{UNREAD_FILES}" unless assessment['paths_read']
-      "#{lines.join("\n")}\n\n#{footnote(assessment)}"
-    end
-
     # Under a max level that admits this level, the setting, not the design default, says who merges.
     def action(assessment)
       level = assessment['level']

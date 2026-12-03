@@ -2,6 +2,7 @@
 
 require_relative '../error'
 require_relative '../publication/text'
+require_relative '../publication/risk_review'
 require_relative '../pull_changed_files'
 require_relative 'risk'
 
@@ -9,8 +10,9 @@ module Shaka
   # Reads back what a published checkpoint printed about risk, so the description shows the same rating with the
   # assessment merge would make from it.
   module PostImplementationPublishedRisk
-    # PostImplementationRisk.section's reasons: the bullets between its Risk line and its footnote.
-    REASONS = /^\*\*Risk:\*\* [^\n]*\n((?:- [^\n]*\n)+)\n_With `merge\.auto_merge_max_risk: /
+    # Older checkpoints printed the footnote directly after the reasons.
+    REASONS_END = /(?:#{Regexp.escape(RiskReview::GUIDANCE_OPEN)}\n|_With `merge\.auto_merge_max_risk: )/
+    REASONS = /^\*\*Risk:\*\* [^\n]*\n((?:- [^\n]*\n)+)\n#{REASONS_END}/
     # Markup that could end a description's folded block or plant a marker in it.
     UNSAFE = %r{<!--|</?(?:details|summary)\b}i
 

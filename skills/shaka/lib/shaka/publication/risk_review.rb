@@ -12,6 +12,7 @@ module Shaka
   # reads it; only a description is rendered with a pull.
   module RiskReview
     HEADING = '## Risk and review'
+    GUIDANCE_OPEN = "<details>\n<summary>What this risk rating means</summary>"
     CHECKPOINT_URL = %r{\Ahttps://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/\d+#issuecomment-\d+\z}
     # A record body folds inside details, so it must not open or close one.
     FOLD_TAG = %r{</?(?:details|summary)\b}i
@@ -47,6 +48,16 @@ module Shaka
       ["#{HEADING}\n\n#{[*opening, *focus, *(rated ? notes(rated) : []), *record].join("\n\n")}"]
     end
 
+    def checkpoint_section(rated, reasons)
+      lines = ["**Risk:** #{PostImplementationRisk.heading(rated)}", *reasons.map { |reason| "- #{reason}" }]
+      lines << "- #{PostImplementationRisk::UNREAD_FILES}" unless rated['paths_read']
+      "#{lines.join("\n")}\n\n#{guidance(rated, PostImplementationRisk.footnote(rated))}"
+    end
+
+    def guidance(rated, *extra)
+      [GUIDANCE_OPEN, PostImplementationRisk.action(rated), *extra, '</details>'].join("\n\n")
+    end
+
     def level_lines(rated)
       ["#{MARK.fetch(rated['level'])} #{level_line(rated)}", *(rated['default_areas'] ? [DEFAULT_AREAS] : [])]
     end
@@ -62,21 +73,18 @@ module Shaka
       risk if risk.is_a?(Hash) && PostImplementationRisk::LEVELS.include?(risk['level'])
     end
 
-    # Reuses the checkpoint's own sentences. A plain rating bolds the level where the action names it; a raised
-    # one keeps the area that raised it beside the bold level.
+    # Keep the changed area beside the bold level when it raised the rating.
     def level_line(rated)
       level = rated['level'].capitalize
       heading = PostImplementationRisk.heading(rated)
-      action = PostImplementationRisk.action(rated)
-      prefix = "#{level} risk"
-      return "**#{prefix}**#{action.delete_prefix(prefix)}" if heading == "#{level}." && action.start_with?(prefix)
+      return "**#{level} risk**" if heading == "#{level}."
 
-      "**#{level}**#{heading.delete_prefix(level)} #{action}"
+      "**#{level}**#{heading.delete_prefix(level)}"
     end
 
     def notes(rated)
       unread = rated['paths_read'] == false ? [PostImplementationRisk::UNREAD_FILES] : []
-      [*unread, *reasons(rated)]
+      [*unread, *reasons(rated), guidance(rated)]
     end
 
     # The reasons are the checkpoint reviewer's, labeled as theirs; when an area raised the level, the label says
@@ -119,7 +127,7 @@ module Shaka
       ["<details>\n<summary>#{summary}</summary>\n\n#{body}\n\n</details>"]
     end
 
-    private_class_method :assessment, :unrated, :level_lines, :level_line, :notes, :reasons, :reasons_label,
+    private_class_method :assessment, :unrated, :level_lines, :level_line, :notes, :guidance, :reasons, :reasons_label,
                          :checkpoint, :record
   end
 end

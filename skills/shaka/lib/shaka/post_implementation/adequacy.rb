@@ -2,6 +2,7 @@
 
 require_relative 'evidence'
 require_relative 'risk'
+require_relative '../publication/risk_review'
 
 module Shaka
   # A separate judgment from the verdict: whether the description's checks prove what its intent rests on,
@@ -25,7 +26,7 @@ module Shaka
       rating = report.fetch('risk')
       rate = @previews[:risk] || ->(value) { PostImplementationRisk.assess(value, {}, nil) }
       @risk_assessment = rate.call(rating.fetch('rating'))
-      PostImplementationRisk.section(@risk_assessment, rating.fetch('reasons'))
+      RiskReview.checkpoint_section(@risk_assessment, rating.fetch('reasons'))
     end
 
     def adequacy(report)
