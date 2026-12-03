@@ -818,7 +818,7 @@ phases:
         The [current public guide](https://github.com/shakacode/shaka/blob/main/docs/settings.md#reviewci_review_wait)
         explains the setting; this installed workflow and the trusted seam govern if the guide
         differs. A task override may increase the wait, but cannot
-        lower the trusted setting. Pass the current verified default-branch commit to `merge --ref` and add
+        lower the trusted setting. Pass `merge --ref` from intake and add
         `--ci-review-wait MODE` only for a recorded task override.
       - With `ci_review_wait: none`, do not wait for `review.ci_review_jobs`.
         Complete independent review locally. Leave CI jobs running; findings that arrive after merge
@@ -839,12 +839,9 @@ phases:
         Remaining demonstrated defects still block until fixed, declined with evidence, or the
         maintainer decides. Follow the packaged
         [review guide](<{{package_root}}/skills/shaka/references/review.md>).
-      - After repairs, apply Verify’s documentation-only procedure to any later edits before
-        deciding whether to repeat full validation. Complete any still-owed deferred
-        `validate`. Run the resolved `trigger_hosted_ci` when present for the pushed head,
-        including documentation-only updates. When required checks or gated CI reviews
-        depend on the trigger, run it before waiting for those results. Reuse any dispatch
-        already confirmed for that head.
+      - After repairs, apply Verify’s documentation-only procedure before repeating full
+        validation. Run any still-owed deferred resolved `validate`, then the resolved
+        `trigger_hosted_ci` when present. Later fixes need fresh evidence when Verify requires it.
         A check the saved helper's `pr` reports as required replaces that deferred run when a
         workflow at the trusted base defines it and runs that full `validate`: validate the repaired
         head as Verify does, push, run the trigger when present, and count the check's passing run
@@ -925,7 +922,7 @@ phases:
         whether or not a local review already ran. With `ci_review_wait: none` or `one`, do not wait for optional checks to make
         merge state CLEAN outside Auto; `merge` accepts UNSTABLE once required checks pass. With `ci_review_wait: all`, wait
         for every named job in `review.ci_review_jobs` on the current head and do not merge while the state is
-        UNSTABLE. Pass the current verified default-branch commit to `merge --ref`. Pass `--ci-review-wait MODE` only for a this-task override. Read
+        UNSTABLE. Pass `merge --ref` from intake and `--ci-review-wait MODE` only for a this-task override. Read
         completed feedback before merge and report pending optional reviews.
       - After hosted checks and preview builds settle, republish the description before the
         final handoff, including an Ask handoff. Resolve `deployment: auto` again for the
@@ -992,20 +989,21 @@ phases:
         withdraws it. Comment trust alone grants no approval. That
         approval covers the reviewed change, so a moved base does not send it back.
         When GitHub needs the branch updated, rebase onto this task's base. Refresh the verified
-        default-branch commit and trusted settings before Verify. Repeat reviewer selection
-        when review settings change. Before invoking a new recipient, resolve
-        [review consent](<{{package_root}}/skills/shaka/references/review-consent.md>).
-        Complete Verify and Explain on the rebased head. Follow Review's CI trigger
-        step before waiting for checks and review.
+        default-branch commit and trusted settings before Verify. Use that ref for the rebased
+        head. If review settings changed, repeat reviewer selection. Before invoking a new
+        recipient, resolve [review consent](<{{package_root}}/skills/shaka/references/review-consent.md>).
+        Complete Verify and Explain on the rebased head. If required checks or CI review need
+        `trigger_hosted_ci`, dispatch it before waiting for them. Reuse a dispatch already
+        confirmed for this head. Wait for required hosted checks and refresh the description
+        and any required rendering preview before making either approval request.
         If the rebased change keeps the behavior the walkthrough, or without one the description's Intent, describes, whether
         or not Git reported conflicts, publish any due walkthrough and run `merge` for
         that head without asking again. When a native branch rule requires an approval of the new
         head, as stale-approval dismissal and last-push approval do, request a fresh one and merge
         once it arrives; that request repeats the repository's gate, not the user's decision. If
         the rebased change behaves differently, explain the difference on the PR and hand the new
-        head back for approval. First wait for required hosted checks to pass, then refresh
-        the description and any required rendering preview. Run
-        `attention` with `--state merge` so the PR stays in the approval queue while it waits.
+        head back for approval. Run `attention` with `--state merge` so the PR stays in the
+        approval queue while it waits.
         Any other new commit ends the approval.
       - Leave repository queue settings and delayed auto-merge unchanged. When the helper submits
         merge, on a queue-disabled base merge immediately while the task is active. On a
