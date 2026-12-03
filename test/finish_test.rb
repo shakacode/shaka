@@ -123,5 +123,8 @@ class FinishTest < Minitest::Test
     ours = "<!-- shaka:merge-warning:begin -->\n> warn\n<!-- shaka:merge-warning:end -->\n\n" \
            "<!-- shaka:begin -->\n<!-- shaka:verification-line -->\n<!-- shaka:end -->"
     assert_equal HEAD, plan(PULL.merge('body' => ours)).fetch('head')
+
+    later = "#{ours}\n\n#{quoted}".sub(/\A.*?\n\n/m, '')
+    assert_raises(Shaka::Error) { plan(PULL.merge('body' => later)) }
   end
 end

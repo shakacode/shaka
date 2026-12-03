@@ -45,7 +45,8 @@ details item of the description, for the author to apply. A finish changes no co
 - **review:** select and run reviewers on the head as [local review](local-review.md) describes,
   with one ledger, and record each finding with its suggested fix for the author. Publish the
   ledger with `review publish` and set description `review` to that comment's URL. Do not pass
-  `--review-result` to `description`: without a local validation result it refuses.
+  `--review-result` to `description`: without a local validation result it refuses. When the merge
+  base changes, review the new diff in a new ledger and link that comment instead.
 - **screenshots:** take only the capture and publication steps of [UI
   verification](ui-verification.md); the finish's own gates still apply. For a PR from a fork, run
   none of its code locally: capture its hosted preview deployment, or say in the description that
@@ -93,5 +94,6 @@ first optional step that ran, or from this section when none did.
 ## Hand back
 
 Remove the `ready-for-shaka` label when present. Do not run `merge`, `attention`, or `handoff`, and
-apply no merge label. Report the PR link, which steps ran, the fixes suggested, what could not be
-recovered, and the checkpoint's recommendation. A person decides whether to merge.
+apply no merge label. When a ready checkpoint leaves an earlier warning for the same head, say that
+a maintainer removes it in GitHub. Report the PR link, which steps ran, the fixes suggested, what
+could not be recovered, and the checkpoint's recommendation. A person decides whether to merge.

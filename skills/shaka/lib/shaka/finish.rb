@@ -69,14 +69,21 @@ module Shaka
     end
 
     # Publication replaces whatever sits between Shaka's markers and refuses a body whose markers do not pair.
-    # A description region must be one Shaka wrote, and a merge warning comes only with such a region.
+    # A description region must be one Shaka wrote, and a merge warning is Shaka's only as the one pair that opens
+    # a body holding such a region, where publication puts it.
     def foreign_markers?(body)
-      described = [Publishing::OPEN_MARK, Publishing::CLOSE_MARK].any? { |mark| body.include?(mark) }
-      warned = [MergeWarningRegion::OPEN, MergeWarningRegion::CLOSE].any? { |mark| body.include?(mark) }
-      return false unless described || warned
+      warned = marked?(body, MergeWarningRegion::OPEN, MergeWarningRegion::CLOSE)
+      return false unless warned || marked?(body, Publishing::OPEN_MARK, Publishing::CLOSE_MARK)
+      return true unless Publishing.managed_region(body)&.include?(VerificationLine::MARKER)
 
-      region = Publishing.managed_region(body)
-      region.nil? || !region.include?(VerificationLine::MARKER)
+      warned && !leading_warning?(body)
+    end
+
+    def marked?(body, *marks) = marks.any? { |mark| body.include?(mark) }
+
+    def leading_warning?(body)
+      body.start_with?(MergeWarningRegion::OPEN) &&
+        [MergeWarningRegion::OPEN, MergeWarningRegion::CLOSE].all? { |mark| body.scan(mark).one? }
     end
 
     def labelled? = Array(@pull['labels']).any? { |label| label['name'] == LABEL }
