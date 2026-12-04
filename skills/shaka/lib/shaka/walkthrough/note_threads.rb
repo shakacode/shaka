@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative '../error'
-require_relative '../github/publisher_login'
 require_relative '../public_comments/threads'
 require_relative 'notes'
 
@@ -15,7 +14,7 @@ module Shaka
       # Rereads one thread, so a reply posted after the pull request's threads were listed still keeps its note.
       ALONE = <<~GRAPHQL
         query($id: ID!) {
-          node(id: $id) { ... on PullRequestReviewThread { comments(first: 2) { totalCount nodes { author { login __typename } } } } }
+          node(id: $id) { ... on PullRequestReviewThread { comments(first: 2) { totalCount nodes { author { login } } } } }
         }
       GRAPHQL
 
@@ -80,8 +79,7 @@ module Shaka
         comments = @github.graphql(ALONE, id: thread_id).dig('node', 'comments')
         raise Error, "Note thread #{thread_id} is unavailable." unless comments.is_a?(Hash)
 
-        author = comments['nodes']&.first&.dig('author')
-        comments['totalCount'] == 1 && GitHub::PublisherLogin.author(author) == @account
+        comments['totalCount'] == 1 && comments['nodes']&.first&.dig('author', 'login') == @account
       end
     end
   end

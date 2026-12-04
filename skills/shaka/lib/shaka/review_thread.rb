@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative 'error'
-require_relative 'github/publisher_login'
 require_relative 'review_thread/lookup'
 
 module Shaka
@@ -30,7 +29,6 @@ module Shaka
     def resolve
       check_id
       @account = @github.viewer_login
-      refuse_shared_account
       thread = Lookup.new(@github, @thread_id).call
       refuse_resolved(thread)
       check_reply(thread)
@@ -44,14 +42,6 @@ module Shaka
       return if @thread_id.is_a?(String) && @thread_id.match?(THREAD_ID)
 
       raise Error, 'Expected a review-thread ID.'
-    end
-
-    # Another run of the same app may have written the marked reply, so a bot cannot show this run answered.
-    def refuse_shared_account
-      return unless GitHub::PublisherLogin.shared?(@account)
-
-      raise Error, "#{@account} is shared by every run of its app, so Shaka leaves resolving review threads " \
-                   'to the maintainer.'
     end
 
     def refuse_resolved(thread)

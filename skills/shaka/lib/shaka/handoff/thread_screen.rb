@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative '../configuration/trust_config'
-require_relative '../github/publisher_login'
 require_relative '../public_comments/authors'
 require_relative '../public_comments/trust_lookup'
 
@@ -27,9 +26,7 @@ module Shaka
 
       # posts maps each thread ID to its comments as [login, body], as PublicComments::Threads reads
       # them. unscreened maps a thread ID to the error that stopped its screen.
-      # A bot account is shared by every run of its app, so none of its comments count as this account's.
       def call(posts, account)
-        account = nil if GitHub::PublisherLogin.shared?(account)
         result = Result.new([], [], {})
         return result if posts.empty? || !public?
 

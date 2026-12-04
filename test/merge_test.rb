@@ -415,13 +415,6 @@ class MergeWalkthroughTest < Minitest::Test
     end
   end
 
-  # Every run of an app posts as its bot account, so a bot's walkthrough cannot vouch for this task.
-  def test_a_walkthrough_from_a_shared_bot_account_does_not_count
-    @client.define_singleton_method(:viewer_login) { 'cursor[bot]' }
-    @client.review_result = walkthrough_review(login: 'cursor[bot]')
-    assert_blocked(/submitted walkthrough for the expected head/)
-  end
-
   def test_merges_without_a_walkthrough_when_none_is_due
     @merge.walkthrough_due = Struct.new(:due?).new(false)
 

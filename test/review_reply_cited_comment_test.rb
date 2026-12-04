@@ -54,14 +54,6 @@ class ReviewReplyCitedCommentTest < Minitest::Test
     refute(@paths.any? { |path| path.include?('collaborators') })
   end
 
-  # A bot account is shared by every run of its app, so its comments are screened like anyone else's.
-  def test_a_shared_bot_accounts_comment_is_screened
-    @login = 'cursor[bot]'
-    bot = comment(7, 'cursor[bot]').merge('user' => { 'login' => 'cursor[bot]', 'type' => 'Bot' })
-
-    refute_match ATTESTED, cited("#{PULL}#issuecomment-7", issue_comments: [bot])
-  end
-
   # The screen needs GitHub's answer. Without one the author stays excluded.
   def test_an_author_whose_permission_is_unavailable_is_not_read
     line = cited("#{PULL}#issuecomment-7", issue_comments: [comment(7, 'unverified')])
@@ -109,7 +101,7 @@ class ReviewReplyCitedCommentTest < Minitest::Test
   def answer(path, answers)
     case path
     when 'repos/owner/repo' then { 'visibility' => answers.fetch(:visibility) }
-    when 'user' then { 'login' => @login || 'shaka-agent' }
+    when 'user' then { 'login' => 'shaka-agent' }
     when %r{issues/42/comments} then answers.fetch(:issue_comments)
     when %r{pulls/42/reviews/} then answers.fetch(:review)
     when %r{pulls/comments/} then answers.fetch(:inline)

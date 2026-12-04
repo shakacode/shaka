@@ -4,7 +4,6 @@ require_relative 'error'
 require_relative 'reviewer_selection'
 require_relative 'merge_review_comparison'
 require_relative 'merge_tree_proof'
-require_relative 'github/publisher_login'
 require_relative 'post_implementation_report'
 
 module Shaka
@@ -86,8 +85,6 @@ module Shaka
     # Newest first, so the latest review of a revision is the one reported.
     def published_attestations
       account = @github.viewer_login
-      return [] if GitHub::PublisherLogin.shared?(account)
-
       @github.issue_comments.reverse.filter_map do |comment|
         next unless comment.is_a?(Hash) && comment.dig('user', 'login') == account
 

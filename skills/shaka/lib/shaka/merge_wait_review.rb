@@ -2,7 +2,6 @@
 
 require_relative 'error'
 require_relative 'local_review/evidence'
-require_relative 'github/publisher_login'
 require_relative 'merge_review_evidence'
 
 module Shaka
@@ -51,10 +50,7 @@ module Shaka
         count = LocalReviewEvidence.pending_count(comment['body'].to_s) if comment.dig('user', 'login') == account
         [comment['updated_at'].to_s, count] if count
       end
-      newest_count(reviews, GitHub::PublisherLogin.shared?(account))
+      reviews.max&.last.to_i
     end
-
-    # A shared bot cannot tell its newest review from another run's, so its largest count stands.
-    def newest_count(reviews, shared) = (shared ? reviews.map(&:last).max : reviews.max&.last).to_i
   end
 end

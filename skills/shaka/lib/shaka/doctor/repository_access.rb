@@ -19,8 +19,8 @@ module Shaka
                          "GraphQL works; Shaka's pull request commands other than `shaka pr` still need it."
 
       INSTALLATION_READ = 'installation/repositories?per_page=1'
-      INSTALLATION_GUIDANCE = 'Grant the app write access to pull requests, issues, and contents. A write GitHub ' \
-                              'refuses names the permission it wanted.'
+      INSTALLATION_GUIDANCE = 'Shaka does not publish with an app token, because every run of the app shares its ' \
+                              'bot account. Push the branch and publish from gh signed in as a person.'
 
       # `run` takes an argv and a chdir keyword and returns stdout, stderr, and success, like Checks#run.
       def initialize(root:, run:)

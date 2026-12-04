@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative 'authors'
-require_relative '../github/publisher_login'
 require_relative 'trust_lookup'
 
 module Shaka
@@ -46,9 +45,7 @@ module Shaka
       # them when the account cannot write to the repository, but their text is the account's own.
       def own?(comment)
         user = comment['user']
-        account = @github.viewer_login
-        user.is_a?(Hash) && user['login'].is_a?(String) && user['login'] == account &&
-          !GitHub::PublisherLogin.shared?(account)
+        user.is_a?(Hash) && user['login'].is_a?(String) && user['login'] == @github.viewer_login
       end
 
       # The screen removes an excluded item's body, so it gets a copy.
