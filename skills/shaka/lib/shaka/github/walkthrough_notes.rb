@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
+require 'uri'
 require_relative '../error'
+require_relative '../graphql_refusal'
 require_relative '../pending_review'
 require_relative '../public_comments/bounded_list'
 require_relative '../walkthrough/notes'
@@ -22,8 +24,10 @@ module Shaka
     private
 
     # GitHub refuses the whole review when one note's lines are outside the diff, so nothing is posted.
-    def create_walkthrough(head, body, notes)
-      fields = { event: 'COMMENT', commit_id: head, body: body }
+    # Without `submit`, the review stays pending, visible only to this account, until it is submitted.
+    def create_walkthrough(head, body, notes, submit: true)
+      fields = { commit_id: head, body: body }
+      fields = { event: 'COMMENT' }.merge(fields) if submit
       return post_review(fields) if notes.empty?
 
       refuse_blocking_notes
@@ -61,14 +65,37 @@ module Shaka
 
     # The current notes stay open until a newer walkthrough, so they would block such a merge.
     def refuse_blocking_notes
-      owner, name = @repository.split('/')
-      pull = graphql(RESOLUTION_QUERY, { owner:, name:, number: @number }).dig('repository', 'pullRequest')
-      branch = pull['baseRefName'] if pull.is_a?(Hash)
-      raise Error, 'GitHub did not report the pull request base branch.' unless branch.is_a?(String)
-      return unless pull.dig('baseRef', 'refUpdateRule', 'requiresConversationResolution') ||
-                    branch_rules(branch).any? { |rule| resolution_rule?(rule) }
+      branch, classic = classic_resolution
+      return unless classic || branch_rules(branch).any? { |rule| resolution_rule?(rule) }
 
       raise Error, "#{branch} requires conversation resolution before merging; publish the walkthrough without notes."
+    end
+
+    # The base branch and whether its classic protection requires conversation resolution.
+    def classic_resolution
+      owner, name = @repository.split('/')
+      pull = graphql(RESOLUTION_QUERY, { owner:, name:, number: @number }).dig('repository', 'pullRequest')
+      [base_branch(pull.is_a?(Hash) ? pull['baseRefName'] : nil),
+       pull.dig('baseRef', 'refUpdateRule', 'requiresConversationResolution')]
+    rescue GraphqlRefused
+      branch = base_branch(api(pull_path).dig('base', 'ref'))
+      [branch, rest_classic_resolution(branch)]
+    end
+
+    def base_branch(name)
+      name.is_a?(String) ? name : raise(Error, 'GitHub did not report the pull request base branch.')
+    end
+
+    # Over REST, only an account that administers the repository can read classic protection's
+    # settings, so a classic rule that cannot be read refuses the notes rather than counting as off.
+    def rest_classic_resolution(branch)
+      path = "repos/#{@repository}/branches/#{URI.encode_uri_component(branch)}"
+      return false unless api(path).dig('protection', 'enabled') == true
+
+      api("#{path}/protection").dig('required_conversation_resolution', 'enabled') == true
+    rescue Error
+      raise Error, "GitHub would not show whether #{branch} requires conversation resolution; " \
+                   'publish the walkthrough without notes.'
     end
 
     def resolution_rule?(rule)
