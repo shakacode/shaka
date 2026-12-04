@@ -16,20 +16,20 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: shaka-evidence-${{ github.event.pull_request.number || github.event.issue.number }}
-  # Let a running check finish so a burst of comments cannot keep cancelling the run that would write a
-  # changed result; GitHub keeps one newer run waiting.
-  cancel-in-progress: false
-
 jobs:
   shaka-evidence:
-    # Only owners', members', and collaborators' comments can change the result, so only theirs recheck it.
-    # Skipping the rest keeps a stranger's comment flood from using up GitHub's 1,000 statuses per commit.
+    # Only comments from owners, members, and collaborators recheck, so a stranger's comment flood cannot use
+    # up GitHub's 1,000 statuses per commit. A listed user outside those needs a manual recheck.
     if: >-
       github.event_name == 'pull_request_target' ||
       (github.event.issue.pull_request &&
        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association))
+    # On the job, not the workflow, so a skipped comment run never replaces a queued recheck.
+    concurrency:
+      group: shaka-evidence-${{ github.event.pull_request.number || github.event.issue.number }}
+      # Let a running check finish so a burst of comments cannot keep cancelling the run that would write a
+      # changed result; GitHub keeps one newer run waiting.
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: read

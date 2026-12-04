@@ -474,8 +474,8 @@ workflow's token cannot read team membership.
 The status is checked again when the PR opens, reopens, gets a new commit, or its
 body changes, and when a repository owner, member, or collaborator adds, edits,
 or deletes a comment. Other people's comments start no check, so a flood of them
-cannot use up the commit's statuses; a listed user who is not a collaborator
-needs someone to recheck after posting a checkpoint. A new commit makes the
+cannot use up the commit's statuses; when a listed user who is not a collaborator
+posts or deletes a checkpoint, someone needs to recheck. A new commit makes the
 earlier checkpoint stale, so the status fails until someone finishes that commit.
 Each recheck runs as a workflow, so the earlier result stands until that run
 finishes, usually within a minute. To recheck by hand, edit the PR body.
