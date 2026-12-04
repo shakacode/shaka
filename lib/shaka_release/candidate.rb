@@ -50,8 +50,7 @@ module ShakaRelease
       # fetch objects during a dry run on Git versions that ignore GIT_NO_LAZY_FETCH.
       refuse 'the release checkout is shallow; run git fetch --unshallow and rerun' if
         git('rev-parse', '--is-shallow-repository').strip == 'true'
-      refuse 'the release checkout is a partial clone; release from a full clone' if
-        git?('config', '--get', 'extensions.partialClone')
+      refuse 'the release checkout is a partial clone; release from a full clone' if partial_clone?
       refuse "candidate #{@name} is not on remote main" unless
         git?('merge-base', '--is-ancestor', commit, main_tip(fetch))
     end
@@ -75,6 +74,17 @@ module ShakaRelease
       refuse 'remote main is not in this checkout; fetch main and rerun' unless fetch
       git('fetch', '--quiet', '--no-tags', '--no-write-fetch-head', REMOTE, main)
       main
+    end
+
+    # Git treats a checkout as partial when it sets extensions.partialClone or marks a remote as a
+    # promisor.
+    def partial_clone?
+      settings, = Open3.capture2(@env, 'git', '-C', @root, 'config', '--get-regexp',
+                                 '^(extensions\\.partialclone|remote\\..*\\.promisor)$')
+      settings.lines.any? do |line|
+        key, value = line.split(' ', 2)
+        key == 'extensions.partialclone' || value.to_s.strip.match?(/\A(?:true|yes|on|1)\z/i)
+      end
     end
 
     def git(*) = run!(@env, 'git', '-C', @root, *)

@@ -70,11 +70,19 @@ class ReleasePublishCandidateTest < Minitest::Test
     assert_refused 'is not on remote main'
   end
 
-  def test_refuses_a_shallow_or_partial_checkout_with_a_way_to_recover
+  def test_refuses_a_partial_clone_however_git_marks_it
     push_annotated_tag(name: 'v1.2.0.rc.1')
     git('config', 'extensions.partialClone', 'origin')
     assert_refused 'release from a full clone'
     git('config', '--unset', 'extensions.partialClone')
+    git('config', 'remote.origin.promisor', 'true')
+    assert_refused 'release from a full clone'
+    git('config', 'remote.origin.promisor', 'false')
+    assert_equal %i[push_tag push_gem create_release], publish(dry_run: true)
+  end
+
+  def test_refuses_a_shallow_checkout_with_a_way_to_recover
+    push_annotated_tag(name: 'v1.2.0.rc.1')
     File.write(File.join(@root, '.git/shallow'), "#{@commit}\n")
     assert_refused 'git fetch --unshallow'
   end
