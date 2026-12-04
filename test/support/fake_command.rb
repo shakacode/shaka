@@ -27,19 +27,21 @@ module FakeCommand
   def windows? = RUBY_PLATFORM.match?(/mswin|mingw/)
 
   # Compiled once per test process into a directory only this process uses, so no launcher
-  # left by another run or user is ever copied into a fixture.
+  # left by another run or user is ever copied into a fixture. The launcher runs this Ruby.
   def launcher
     @launcher ||= begin
       directory = Dir.mktmpdir('shaka-fake-command')
       at_exit { FileUtils.rm_rf(directory) }
-      compile(File.join(directory, 'fake-command.exe'))
+      source = File.join(directory, 'fake_command.cs')
+      File.write(source, File.read(SOURCE).sub('RUBY_EXECUTABLE', windows_path(RbConfig.ruby).gsub('"', '""')))
+      compile(source, File.join(directory, 'fake-command.exe'))
     end
   end
 
-  def compile(destination)
+  def compile(source, destination)
     # csc reads a / inside a path as the start of an option, so it gets backslashes.
     output, status = Open3.capture2e(compiler, '/nologo', '/target:exe', "/out:#{windows_path(destination)}",
-                                     windows_path(SOURCE))
+                                     windows_path(source))
     raise "Could not compile the fake command launcher:\n#{output}" unless status.success?
 
     destination

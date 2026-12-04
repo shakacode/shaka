@@ -112,7 +112,7 @@ class CliOpeningPathTest < Minitest::Test
 
   def with_candidate_path(bin)
     original = ENV.fetch('PATH')
-    ENV['PATH'] = "#{bin}::#{original}"
+    ENV['PATH'] = [bin, '', original].join(File::PATH_SEPARATOR)
     yield
   ensure
     ENV['PATH'] = original
