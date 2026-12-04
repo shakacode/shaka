@@ -66,10 +66,10 @@ from a fresh checkout with any editor.
    entry point. Report which decisions the trial exercised.
 
 For more detail, read Matt Pocock's
-[Writing for agents](https://github.com/mattpocock/skills/blob/fe3b143d813e0d9f0b22531e4e4c5f239745d643/skills/productivity/writing-for-agents/SKILL.md)
+[Writing for agents](https://github.com/mattpocock/skills/blob/main/skills/productivity/writing-for-agents/SKILL.md)
 for structure and routing, and pstack's
-[Technical writing](https://github.com/cursor/plugins/blob/2f87c854fe3e2fcda44ca86b46ede35aad3c46b7/pstack/skills/technical-writing/SKILL.md)
-and [Unslop](https://github.com/cursor/plugins/blob/2d63484fd8cfee92618c79d2131d5e53822cb40f/pstack/skills/unslop/SKILL.md)
+[Technical writing](https://github.com/cursor/plugins/blob/main/pstack/skills/technical-writing/SKILL.md)
+and [Unslop](https://github.com/cursor/plugins/blob/main/pstack/skills/unslop/SKILL.md)
 for a prose pass. The links open the source files without installing skills.
 For PR descriptions and checkpoint reports, use
 [Shaka's writing guide](../skills/shaka/references/writing.md).
