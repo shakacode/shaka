@@ -8,6 +8,7 @@ require_relative 'checkout_owned_worktree'
 require_relative 'checkout_record'
 require_relative 'checkout_validation'
 require_relative 'directory_safety'
+require_relative 'line_endings'
 require_relative 'locations'
 require_relative 'package'
 require_relative 'release_checkout'
@@ -24,6 +25,7 @@ module Shaka
       include CheckoutRecord
       include CheckoutValidation
       include ReleaseCheckout
+      include LineEndings
 
       REPOSITORY = 'https://github.com/shakacode/shaka.git'
       RECORD = Locations::RECORD
@@ -50,6 +52,7 @@ module Shaka
         raise ArgumentError, 'Register this installation first with bin/install' if action != :install && !@record
 
         select_source
+        refuse_line_ending_conversion(clone: false) if action == :update && !release?
         validate
       end
 
@@ -108,6 +111,7 @@ module Shaka
 
       def clone
         @repository ||= REPOSITORY
+        refuse_line_ending_conversion(clone: true)
         return clone_release if release?
 
         @branch ||= 'main'

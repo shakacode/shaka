@@ -93,9 +93,10 @@ module Shaka
         output.strip
       end
 
-      # For a caller that reads Git's answer from its exit status.
-      def run_git(*arguments)
-        preserved = %w[clone fetch ls-remote].include?(arguments.first) ? AUTHENTICATION_ENV : []
+      # For a caller that reads Git's answer from its exit status. like names the Git command whose
+      # environment a settings read shares.
+      def run_git(*arguments, like: nil)
+        preserved = %w[clone fetch ls-remote].include?(like || arguments.first) ? AUTHENTICATION_ENV : []
         environment = (ENV.keys.grep(/\AGIT_/) - preserved).to_h { |key| [key, nil] }
         Open3.capture3(environment, 'git', '-c', "core.hooksPath=#{File::NULL}",
                        '-c', 'submodule.recurse=false', '-C', @root, *arguments, umask: 0o022)
