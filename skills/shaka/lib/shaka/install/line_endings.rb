@@ -19,10 +19,10 @@ module Shaka
         raise ArgumentError, Refusal.message(STATE, found, line_ending_step(clone))
       end
 
-      # A clone inherits the account's and the system's settings, read with clone's environment; an update
-      # reads this checkout's own, as its merge does.
+      # A clone inherits the account's and the system's settings and the files they include, read with clone's
+      # environment; an update reads this checkout's own, as its merge does.
       def line_ending_setting(clone)
-        (clone ? [['--global'], ['--system']] : [[]]).each do |scope|
+        (clone ? [%w[--global --includes], %w[--system --includes]] : [[]]).each do |scope|
           output, _, status = run_git('config', *scope, '--type=bool-or-str', '--get', 'core.autocrlf',
                                       like: clone ? 'clone' : 'config')
           return output.strip if status.success?
