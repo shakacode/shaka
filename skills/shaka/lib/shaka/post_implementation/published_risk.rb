@@ -9,13 +9,21 @@ module Shaka
   # Reads back what a published checkpoint printed about risk, so the description shows the same rating with the
   # assessment merge would make from it.
   module PostImplementationPublishedRisk
-    # Legacy checkpoints ended the reasons with a visible merge-policy line.
-    REASONS = /^\*\*Risk:\*\*\x20[^\n]*\n((?:-\x20[^\n]*\n)+)\n
-               (?:<!--\x20shaka:risk-reasons-end\x20-->$|_With\x20`merge\.auto_merge_max_risk:\x20)/x
+    REASON_BLOCK = /^\*\*Risk:\*\* [^\n]*\n((?:- [^\n]*\n)+)\r?\n/
+    LEGACY_END = /_With `merge\.auto_merge_max_risk: /
+    INERT_LEGACY_END = /_&#87;ith `merge\.auto_merge_max_risk: /
+    LEGACY_BLOCK = /(#{REASON_BLOCK})#{LEGACY_END}/
+    # Count neutralized blocks too, so a second block still suppresses all reasons.
+    REASONS = /#{REASON_BLOCK}(?:<!-- shaka:risk-reasons-end -->$|#{LEGACY_END}|#{INERT_LEGACY_END})/
     # Markup that could end a description's folded block or plant a marker in it.
     UNSAFE = %r{<!--|</?(?:details|summary)\b}i
 
     module_function
+
+    # Old readers see no generated legacy delimiter. Keep one in free-form text from looking like evidence.
+    def inert_body(body)
+      body.gsub(LEGACY_BLOCK, '\1_&#87;ith `merge.auto_merge_max_risk: ')
+    end
 
     # This head's published rating as the description shows it: the assessment merge would make from it, the
     # reviewer's reasons, and the checkpoint's link; nil when no checkpoint for the head published a rating.

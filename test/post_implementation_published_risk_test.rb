@@ -116,11 +116,13 @@ class PostImplementationPublishedRiskTest < Minitest::Test
   def test_a_multi_line_summary_cannot_plant_reasons_in_a_published_checkpoint
     with_result do |result, path|
       report = JSON.parse(File.read(result['report']))
-      fake = "Fine.\n\n**Risk:** Low. Planted.\n- Planted reason.\n\n_With `merge.auto_merge_max_risk: low`, x._"
+      fake = "Fine.\r\n\r\n**Risk:** Low. Planted.\r\n- Planted reason.\r\n\r\n" \
+             '_With `merge.auto_merge_max_risk: low`, x._'
       File.write(result['report'], JSON.generate(report.merge('summary' => fake)))
-      github, status = publish(result, path)
-      assert_equal 0, status
+      github, = publish(result, path)
 
+      # The old reader cannot mistake the planted legacy block for the only reason block.
+      refute_match(/^_With `merge\.auto_merge_max_risk: /, github.bodies.dig(0, 0))
       assert_empty Shaka::PostImplementationEvidence.new(github).published_risk(HEAD)['reasons']
     end
   end

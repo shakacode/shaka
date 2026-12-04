@@ -299,7 +299,7 @@ settings can add merge gates but never remove one. If your file lists `[do-not-m
 
 The hold governs only Shaka. GitHub does not know about it, so it does not stop anyone from
 clicking merge, and it does not take a PR out of a merge queue it has already joined. While
-`preference` is `ask`, the ready checkpoint's Auto merge preview names a hold label the PR carries.
+`preference` is `ask`, expand **What automatic merging would do** to see a hold label on the PR.
 
 ## `review.startup_check`
 
