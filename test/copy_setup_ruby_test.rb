@@ -2,10 +2,12 @@
 
 require_relative 'test_helper'
 require 'fileutils'
+require 'rbconfig'
 require 'tmpdir'
 require 'shaka/copy_setup'
 
-# Every later project runs the Ruby that setup records, so setup refuses one from this project.
+# Every later project runs the copy and the Ruby that setup records, so setup refuses either one
+# when it belongs to the project being worked in, and says how to finish when it cannot write.
 class CopySetupRubyTest < Minitest::Test
   def setup
     @root = File.realpath(Dir.mktmpdir('shaka-copy-ruby'))
@@ -32,5 +34,29 @@ class CopySetupRubyTest < Minitest::Test
     assert_equal 1, status
     assert_includes error, "The Ruby running setup, #{ruby}, is inside #{@project}"
     refute_path_exists File.join(@skill, '.shaka-ruby')
+  end
+
+  def test_setup_refuses_a_copy_that_is_the_checkout_root
+    FileUtils.mkdir_p(File.join(@skill, '.git'))
+    status, error = run_setup(directory: @skill)
+    assert_equal 1, status
+    assert_includes error, "This Shaka copy is inside #{@skill}"
+  end
+
+  def test_a_protected_skill_folder_names_the_terminal_command
+    File.chmod(0o555, @skill)
+    status, error = run_setup(directory: @root)
+    assert_equal 1, status
+    assert_includes error, "Run `#{@skill}/scripts/shaka setup` in your own terminal"
+  ensure
+    File.chmod(0o755, @skill)
+  end
+
+  private
+
+  def run_setup(directory:)
+    status = nil
+    _, error = capture_io { status = Shaka::CopySetup.run([], skill: @skill, ruby: RbConfig.ruby, directory:) }
+    [status, error]
   end
 end

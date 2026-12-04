@@ -29,12 +29,20 @@ module Shaka
       ruby = File.realpath(ruby)
       refusal(File.realpath(skill), directory, ruby)&.then { |text| raise Error, text }
 
-      write(File.join(skill, RECORD), "#{ruby}\n")
+      record(skill, ruby)
       puts JSON.generate('status' => 'ready', 'skill' => skill, 'ruby' => ruby, 'guidance' => UPDATE)
       0
     rescue Error, SystemCallError => e
       warn "shaka: #{e.message}"
       1
+    end
+
+    # A host sandbox may protect the skill folder; the user can still run setup in a terminal.
+    def record(skill, ruby)
+      write(File.join(skill, RECORD), "#{ruby}\n")
+    rescue SystemCallError => e
+      raise Error, "Could not save Shaka's Ruby beside #{skill}/SKILL.md (#{e.message}). Run `#{command(skill)}` " \
+                   'in your own terminal, then start the task again.'
     end
 
     def set_up?(skill = SKILL) = File.file?(File.join(skill, RECORD)) && copy?(skill)
@@ -54,10 +62,10 @@ module Shaka
       checkout = git_checkout(File.realpath(directory))
       return unless checkout
 
-      if real.start_with?("#{checkout}/")
+      if real == checkout || real.start_with?("#{checkout}/")
         "This Shaka copy is inside #{checkout}, the Git checkout you are working in, where its files could " \
           'replace the helper. Install it for your user instead: `npx skills add shakacode/shaka --skill shaka -g`.'
-      elsif ruby.start_with?("#{checkout}/")
+      elsif ruby == checkout || ruby.start_with?("#{checkout}/")
         "The Ruby running setup, #{ruby}, is inside #{checkout}, the Git checkout you are working in. " \
           'Run setup with a Ruby 3.4 installed for your user, or set SHAKA_RUBY to one.'
       end

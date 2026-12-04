@@ -168,8 +168,8 @@ without checking for newer releases.
 ### Run the helper in PowerShell
 
 Use absolute paths to the trusted helper and the Ruby that installed Shaka.
-Read `.git/shaka-ruby` in an official checkout or `.shaka-ruby` in a managed
-package's parent directory. If you use `SHAKA_RUBY`, use that Ruby's absolute path.
+Read `.git/shaka-ruby` in an official checkout, `.shaka-ruby` in a managed
+package's parent directory, or `.shaka-ruby` beside `SKILL.md` in a copied skill. If you use `SHAKA_RUBY`, use that Ruby's absolute path.
 
 In PowerShell, replace both example paths and double any single quote inside a path.
 
