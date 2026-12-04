@@ -31,8 +31,8 @@ class FinishCheckInputsTest < Minitest::Test
 
     assert_operator result['description'].length, :<=, 140
     assert result['description'].end_with?("… Run /shaka Finish #{url}"), result['description']
-    assert_equal 'Checkpoint not completed and no Shaka description for aaaaaaa. Skip line ignored: the author ' \
-                 "cannot write here. Run /shaka Finish #{url}", result['detail']
+    assert_equal 'Checkpoint not completed and no Shaka description for aaaaaaa. Skip line ignored for ' \
+                 "this PR. Run /shaka Finish #{url}", result['detail']
     assert result['description'].start_with?('Checkpoint not completed and no Shaka description')
   end
 

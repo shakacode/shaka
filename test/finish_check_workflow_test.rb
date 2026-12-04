@@ -48,6 +48,6 @@ class FinishCheckWorkflowTest < Minitest::Test
 
   def test_concurrency_queues_eligible_runs_on_the_job
     refute @workflow.key?('concurrency'), 'a skipped comment run would replace a queued recheck'
-    assert_equal false, @job.dig('concurrency', 'cancel-in-progress')
+    refute @job.dig('concurrency', 'cancel-in-progress')
   end
 end

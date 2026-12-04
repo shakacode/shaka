@@ -31,7 +31,7 @@ module Shaka
 
         # What is missing comes first, so shortening for the status cuts the note, never the items.
         items = "#{missing.join(' and ')} for #{pull.head[0, 7]}."
-        note = pull.body.match?(OVERRIDE) ? ' Skip line ignored: the author cannot write here.' : ''
+        note = pull.body.match?(OVERRIDE) ? ' Skip line ignored for this PR.' : ''
         failure(items, note, pull.url).merge('missing' => missing)
       end
 

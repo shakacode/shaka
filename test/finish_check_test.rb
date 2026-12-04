@@ -79,7 +79,7 @@ class FinishCheckTest < Minitest::Test
     result, = check(comments: [checkpoint], body: "#{REGION}Shaka: skip — trust me", fork: true)
 
     assert_equal 'failure', result['state']
-    assert_match(/\ANo checkpoint for aaaaaaa\. Skip line ignored: the author cannot write here\./,
+    assert_match(/\ANo checkpoint for aaaaaaa\. Skip line ignored for this PR\./,
                  result['description'])
     trusted, = check(comments: [checkpoint(author: 'maintainer')], body: REGION, fork: true)
     assert_equal 'success', trusted['state']
