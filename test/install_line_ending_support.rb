@@ -47,7 +47,7 @@ module InstallLineEndingSupport
 
   def push_new_commit
     clone = File.join(@directory, 'upstream')
-    git('clone', '-q', @remote, clone)
+    git('clone', '-q', '--branch', 'main', @remote, clone)
     File.write(File.join(clone, 'NEW.md'), "new\n")
     git('-C', clone, 'add', '.')
     git('-C', clone, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'next')
