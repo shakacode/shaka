@@ -497,6 +497,15 @@ when your team updates Shaka. The workflow's `finish-check` command lists exempt
 authors, one `--exempt` each. The list replaces the default, so keep
 `--exempt 'dependabot[bot]'` when you add another bot, such as a release bot.
 
+On a public repository, GitHub blocks the workflow's `pull_request_target`
+trigger until an Actions policy allows it, and every PR run fails to start. In
+the repository's **Settings → Actions → Policies**, add a policy that allows the
+`pull_request_target` and `issue_comment` events for
+`.github/workflows/shaka-evidence.yml` only. Private and internal repositories
+need no policy. The trigger runs the copy of the workflow on your base branch,
+with a token that can write statuses even for PRs from forks, which is why the
+workflow never runs the PR's code.
+
 The status shows on PRs but blocks nothing until you require it. In the
 repository's **Settings → Rules → Rulesets**, edit the default branch's ruleset,
 turn on **Require status checks to pass**, and add `shaka/evidence` with

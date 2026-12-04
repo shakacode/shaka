@@ -7,7 +7,8 @@ name: Shaka evidence
 #
 # pull_request_target runs this file from the PR's base branch, and issue_comment from the default branch,
 # with a token that can write statuses, also for fork and Dependabot PRs. Keep the copies on both branches
-# current. Never check out or run the PR's code in this workflow.
+# current. Never check out or run the PR's code in this workflow. On a public repository, add an Actions
+# policy that allows pull_request_target and issue_comment for this file, or PR runs fail to start.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, edited]
