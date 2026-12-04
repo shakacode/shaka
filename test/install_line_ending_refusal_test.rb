@@ -3,8 +3,8 @@
 require_relative 'release_install_support'
 
 # Outside Windows the installer's clone keeps the user's Git settings, so core.autocrlf=true would check the
-# helper launcher out with a carriage return. The installer refuses before Git writes files, and the command
-# it prints turns conversion off where Git found it.
+# helper launcher out with a carriage return. The installer refuses before its checkout writes files, and the
+# command it prints turns conversion off where Git found it.
 class InstallLineEndingRefusalTest < Minitest::Test
   include ReleaseInstallSupport
 
@@ -34,16 +34,15 @@ class InstallLineEndingRefusalTest < Minitest::Test
     assert_predicate status, :success?, output
   end
 
-  # A branch clone reads GIT_CONFIG_GLOBAL, but a release's checkout clears it and reads ~/.gitconfig.
-  def test_each_install_reads_the_settings_its_own_checkout_uses
-    add_setting(gitconfig, 'true')
-    add_setting(alternate = File.join(@home, 'alternate.gitconfig'), 'input')
-    environment = { 'HOME' => @home, 'GIT_CONFIG_GLOBAL' => alternate }
-    output, status = Open3.capture2e(environment, RbConfig.ruby, @installer, '--directory', @installed,
-                                     '--repository', @remote, '--release', '0.1.0.pre.1', '--skills-dir', @skills_dir)
-    assert_clone_refused(output, status)
-    output, status = Open3.capture2e(environment, RbConfig.ruby, @installer, '--directory', @installed,
-                                     '--repository', @remote, '--skills-dir', @skills_dir)
+  # The setting is read inside the new repository, where an include for that repository applies, and the
+  # printed command replaces every entry in the file that set it.
+  def test_an_include_for_the_new_repository_is_read_and_cleared
+    add_setting(gitconfig, 'false')
+    repository = File.join(File.realpath(@directory), 'released/')
+    File.write(gitconfig, "[includeIf \"gitdir:#{repository}\"]\n\tpath = conversion.gitconfig\n", mode: 'a')
+    File.write(File.join(@home, 'conversion.gitconfig'), "[core]\n\tautocrlf = false\n\tautocrlf = true\n")
+    run_printed_step(assert_clone_refused(*install_release))
+    output, status = install_release
     assert_predicate status, :success?, output
   end
 
@@ -82,15 +81,16 @@ class InstallLineEndingRefusalTest < Minitest::Test
   def refused_update
     output, status = invoke('--update')
     refute_predicate status, :success?, output
-    assert_includes output, "rerun the update: git -C #{File.realpath(@root)} config core.autocrlf false"
+    assert_includes output, "rerun the update: git -C #{File.realpath(@root)} config --local --replace-all " \
+                            'core.autocrlf false'
     output
   end
 
   def assert_clone_refused(output, status)
     refute_predicate status, :success?, output
     assert_includes output, 'Installation would check out Shaka with Windows line endings'
-    assert_includes output, 'Found: core.autocrlf=true in your Git settings'
-    assert(!File.exist?(@installed) || Dir.empty?(@installed), 'the refusal left files behind')
+    assert_includes output, 'Found: core.autocrlf=true for '
+    assert_empty Dir.children(@installed), 'the refusal left files behind'
     refute_path_exists @destination
     output
   end

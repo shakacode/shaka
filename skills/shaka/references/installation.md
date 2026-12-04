@@ -130,7 +130,7 @@ world-writable. Windows reports no execute bit, so there the execute modes are n
 A Git-clean checkout with converted line endings can therefore record a development
 installation. On Windows the installer's own clones set `core.autocrlf=false` and `core.eol=lf`, which keep
 stored line endings unless an attribute sets eol=crlf or a filter rewrites the files. Elsewhere the
-installer refuses to clone, or to update a branch installation, while `core.autocrlf` is true.
+installer refuses to check Shaka out, or to merge an update, while `core.autocrlf` is true.
 Development installations record a base
 revision when available and a content hash.
 Doctor reports the identity recorded at install time; it does not recheck the

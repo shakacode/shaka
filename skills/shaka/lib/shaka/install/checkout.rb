@@ -113,13 +113,15 @@ module Shaka
 
       def clone
         @repository ||= REPOSITORY
-        refuse_line_ending_conversion(release? ? :checkout : :clone)
         return clone_release if release?
 
         @branch ||= 'main'
         reaching(@repository) do
-          git('clone', *ReleaseCheckout.clone_config, '--quiet', '--branch', @branch, '--', @repository, @root)
+          git('clone', *ReleaseCheckout.clone_config, '--quiet', '--no-checkout', '--branch', @branch, '--',
+              @repository, @root)
         end
+        refuse_line_ending_conversion(:install)
+        git('checkout', '--quiet', @branch)
       end
     end
   end

@@ -1,36 +1,35 @@
 # frozen_string_literal: true
 
+require 'fileutils'
 require_relative '../executable_file'
 require_relative 'refusal'
 
 module Shaka
   module Install
     # Outside Windows a clone keeps the user's Git settings, so core.autocrlf=true would check the helper
-    # launcher out with a carriage return it cannot start with. The installer refuses before Git writes files.
+    # launcher out with a carriage return it cannot start with. An install clones without checking out and
+    # reads the setting inside the new repository, where conditional includes apply as they will for the
+    # checkout; an update reads its checkout's before merging.
     module LineEndings
       STATE = 'Installation would check out Shaka with Windows line endings, and its helper could not start'
 
       private
 
-      # writer names the command that writes the files: a branch :clone, a release's :checkout after its
-      # --no-checkout clone, or an :update's merge.
-      def refuse_line_ending_conversion(writer)
+      def refuse_line_ending_conversion(action)
         return if ExecutableFile.windows?
 
-        file, value = line_ending_setting(writer)
+        file, value = line_ending_setting
         return unless value == 'true'
 
-        found = "core.autocrlf=true #{writer == :update ? "for #{@root}" : 'in your Git settings'}"
-        found += " (#{file})" if file
-        raise ArgumentError, Refusal.message(STATE, found, line_ending_step(writer, file))
+        # The destination was empty before this clone, so removing its .git leaves it ready for a rerun.
+        FileUtils.rm_rf(File.join(@root, '.git')) if action == :install
+        found = "core.autocrlf=true for #{@root}#{" in #{file}" if file}"
+        raise ArgumentError, Refusal.message(STATE, found, line_ending_step(action, file))
       end
 
-      # Read with that command's environment. Before a clone the empty destination is no repository, and the
-      # ceiling keeps Git from reading a repository around it, so the read sees what the new clone inherits.
-      def line_ending_setting(writer)
-        env = writer == :update ? {} : { 'GIT_CEILING_DIRECTORIES' => File.dirname(@root) }
-        output, _, status = run_git('config', '--show-origin', '-z', '--type=bool-or-str', '--get', 'core.autocrlf',
-                                    like: writer == :clone ? 'clone' : 'config', env:)
+      # Read as the checkout or merge that follows reads it.
+      def line_ending_setting
+        output, _, status = run_git('config', '--show-origin', '-z', '--type=bool-or-str', '--get', 'core.autocrlf')
         return unless status.success?
 
         origin, value = output.split("\0")
@@ -38,19 +37,20 @@ module Shaka
         [file && File.expand_path(file, @root), value]
       end
 
-      # The command changes the file whose value Git used, so a later file or include cannot keep it on. An
-      # update changes only this checkout, unless the value already comes from the checkout's own files.
-      def line_ending_step(writer, file)
-        update = writer == :update
+      # --replace-all clears every entry in the file that won, and an explicit file or scope keeps GIT_CONFIG
+      # from redirecting the write. An update changes only this checkout.
+      def line_ending_step(action, file)
+        update = action == :update
         "turn conversion on checkout off, then rerun #{update ? 'the update' : 'the installer'}: " \
-          "#{Refusal.command(*line_ending_command(update, file), 'core.autocrlf', update ? 'false' : 'input')}"
+          "#{Refusal.command(*line_ending_command(update, file), '--replace-all', 'core.autocrlf',
+                             update ? 'false' : 'input')}"
       end
 
       def line_ending_command(update, file)
-        if file && (!update || file.start_with?(File.join(@root, '.git', '')))
+        if file && (update ? file.start_with?(File.join(@root, '.git', '')) : File.writable?(file))
           ['git', 'config', '--file', file]
         elsif update
-          ['git', '-C', @root, 'config']
+          ['git', '-C', @root, 'config', '--local']
         else
           %w[git config --global]
         end

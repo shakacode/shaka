@@ -11,7 +11,7 @@ module Shaka
       # no revision and an sh launcher with carriage returns. There the checkout keeps the stored
       # bytes, also when a global attributes file marks files as text; an attribute that sets
       # eol=crlf still converts. Elsewhere a clone keeps the user's own Git settings, and the installer
-      # refuses core.autocrlf=true before Git writes files (LineEndings).
+      # refuses core.autocrlf=true before the checkout writes files (LineEndings).
       WINDOWS_CLONE_CONFIG = %w[--config core.autocrlf=false --config core.eol=lf].freeze
 
       def self.clone_config(windows: ExecutableFile.windows?) = windows ? WINDOWS_CLONE_CONFIG : []
@@ -60,6 +60,7 @@ module Shaka
       def clone_release
         git('clone', *ReleaseCheckout.clone_config, '--quiet', '--no-checkout', '--branch', "v#{@release}", '--',
             @repository, @root)
+        refuse_line_ending_conversion(:install)
         # A branch named vVERSION must never stand in for the release tag.
         git('checkout', '--quiet', '--detach', release_ref)
       end
