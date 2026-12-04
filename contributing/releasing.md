@@ -92,8 +92,8 @@ cannot be replaced. A version change does not close pilot acceptance or qualify 
    result, each behavior result, and `approval.json`, which names the commit, version,
    candidate tag, and their digests. Nothing remote changes. A pass does not establish host compatibility or
    grant publication authority.
-6. Ask the maintainer to approve the commit, version, and digests in `approval.json`, and
-   stop until the approval is recorded.
+6. Ask the maintainer to approve the commit, version, candidate, comparison baseline, and
+   digests in `approval.json`, and stop until the approval is recorded.
 7. Check what publication will do, then publish:
 
    ```bash
@@ -159,9 +159,11 @@ tested commit. There is no release branch.
    }
    ```
 
-   `prepare` refuses a result for another commit, a baseline other than the previous
-   release (the newest annotated `vX.Y.Z` tag older than the candidate), a result with no
-   regression check, and any check that did not pass or has no `https` evidence link. It does not judge the evidence or confirm that every changelog
+   The baseline is the last good release: usually the newest release, or an earlier one
+   when the newest is broken or was never fully published. `prepare` refuses a result for
+   another commit, a baseline that is not an annotated `vX.Y.Z` tag older than the
+   candidate, a result with no regression check, and any check that did not pass or has
+   no `https` evidence link. It does not judge the evidence or confirm that every changelog
    note has a row; the maintainer does that when approving.
 
 When a check fails, do not release the candidate. Fix the problem on `main`, update the

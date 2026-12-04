@@ -20,6 +20,10 @@ module ShakaRelease
       @name = name
       # Clears inherited repository overrides, as preflight does, so Git reads only this checkout.
       @env = env.merge(Shaka::WorkflowVersion::GIT_ENVIRONMENT)
+      # Local history checks ignore grafts and replacement refs, which could give commits parents that
+      # remote main lacks, and never fetch missing objects on their own.
+      @history_env = @env.merge('GIT_GRAFT_FILE' => File::NULL, 'GIT_NO_REPLACE_OBJECTS' => '1',
+                                'GIT_NO_LAZY_FETCH' => '1')
     end
 
     def version = @name[NAME, :version]
@@ -34,9 +38,8 @@ module ShakaRelease
       tagged = remote_tag(@name)
       refuse "remote candidate tag #{@name} is missing or not annotated" unless tagged
       refuse "candidate tag #{@name} names #{tagged}, not #{commit}" unless tagged == commit
-      # Replacement refs could give the local history parents that remote main does not have.
       refuse "candidate #{@name} is not on remote main" unless
-        git?('--no-replace-objects', 'merge-base', '--is-ancestor', commit, main_tip(fetch))
+        git?('merge-base', '--is-ancestor', commit, main_tip(fetch))
     end
 
     # The commit an annotated tag on the remote names, or nil when there is no such annotated tag.
@@ -45,17 +48,7 @@ module ShakaRelease
       refs["refs/tags/#{name}^{}"]
     end
 
-    # The newest annotated release tag vX.Y.Z on the remote that is older than this candidate. Only an
-    # annotated tag has a peeled ^{} row.
-    def previous_release
-      refs = git('ls-remote', '--tags', REMOTE, 'refs/tags/v*').lines.map { it.split.last }
-      releases = refs.filter_map { it[%r{\Arefs/tags/(v\d+\.\d+\.\d+)\^\{\}\z}, 1] }
-      releases.select { release_version(it) < release_version(@name) }.max_by { release_version(it) }
-    end
-
     private
-
-    def release_version(tag) = Gem::Version.new(tag.delete_prefix('v')[/\A\d+\.\d+\.\d+/])
 
     # Remote main's commit, read from the row named exactly refs/heads/main so no other ref ending in
     # main stands in for it. A merge that landed after this checkout last fetched is fetched by its
@@ -71,6 +64,6 @@ module ShakaRelease
     end
 
     def git(*) = run!(@env, 'git', '-C', @root, *)
-    def git?(*) = system(@env, 'git', '-C', @root, *, out: File::NULL, err: File::NULL)
+    def git?(*) = system(@history_env, 'git', '-C', @root, *, out: File::NULL, err: File::NULL)
   end
 end

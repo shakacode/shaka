@@ -45,16 +45,20 @@ class ReleasePrepareCandidateTest < Minitest::Test
     end
   end
 
-  # v0.1.1 is newer than v0.1.0 but lightweight, so it is no release; v0.0.9 is older.
-  def test_refuses_any_baseline_but_the_previous_annotated_release
-    %w[v0.0.9 v0.1.1 v0.2.0].each do |baseline|
-      assert_refused_prepare('baseline must be the previous release, v0.1.0', '--skip-behavior-gate',
-                             '--candidate-result', write_result('baseline' => baseline))
+  # The maintainer chooses the last good release, which may be older than the newest one.
+  def test_accepts_an_older_annotated_baseline_and_refuses_others
+    approval = prepare('--skip-behavior-gate', '--candidate-result', write_result('baseline' => 'v0.0.9'))
+    assert_equal 'v0.0.9', approval.dig('candidate_comparison', 'baseline')
+    { 'v0.1.1' => 'v0.1.1 is not an annotated release tag', 'v0.2.0' => 'older than the candidate',
+      'v0.0.8' => 'v0.0.8 is not an annotated release tag' }.each do |baseline, message|
+      assert_refused_prepare(message, '--skip-behavior-gate', '--candidate-result',
+                             write_result('baseline' => baseline))
     end
   end
 
   def test_refuses_evidence_that_is_not_an_https_link
-    ['see the notes', 'https://...', 'https://example.com:bad/evidence'].each do |evidence|
+    ['see the notes', 'https://...', 'https://example.com:bad/evidence', 'https://example.com:65536/x',
+     'http://example.com/evidence'].each do |evidence|
       assert_refused_prepare('needs an https link', '--skip-behavior-gate', '--candidate-result',
                              write_result('checks' => [check('regression', evidence:)]))
     end

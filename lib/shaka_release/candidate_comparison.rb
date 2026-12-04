@@ -57,9 +57,11 @@ module ShakaRelease
 
     def check_baseline
       baseline = @result['baseline']
-      previous = @candidate.previous_release
-      refuse "candidate result baseline must be the previous release, #{previous || 'none found'}" unless
-        baseline.is_a?(String) && baseline.match?(RELEASE) && baseline == previous
+      refuse 'candidate result baseline must be a release tag vX.Y.Z older than the candidate' unless
+        baseline.is_a?(String) && baseline.match?(RELEASE) &&
+        Gem::Version.new(baseline.delete_prefix('v')) < Gem::Version.new(@candidate.version)
+      refuse "candidate result baseline #{baseline} is not an annotated release tag on shakacode/shaka" unless
+        @candidate.remote_tag(baseline)
     end
 
     def check_checks
@@ -69,10 +71,11 @@ module ShakaRelease
       checks.each { check_entry(it) }
     end
 
-    # A parsed https URL whose host has a dot, so a placeholder such as https://... is refused.
+    # A parsed https URL with a usable port and a host that names something, so a placeholder such as
+    # https://... is refused. The maintainer judges what the link shows.
     def link?(text)
       uri = URI.parse(text.to_s)
-      uri.is_a?(URI::HTTPS) && uri.host.to_s.match?(/\A[^.]+(?:\.[^.]+)+\z/)
+      uri.is_a?(URI::HTTPS) && uri.host.to_s.match?(/[[:alnum:]]/) && uri.port.between?(1, 65_535)
     rescue URI::InvalidURIError
       false
     end
