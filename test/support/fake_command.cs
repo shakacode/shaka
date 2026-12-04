@@ -1,6 +1,10 @@
 // A test stand-in for a Windows command such as gh.exe. Shaka accepts only NAME.exe on Windows,
 // so FakeCommand copies this launcher beside the extensionless Ruby fake NAME. It runs that fake
-// with the test run's Ruby, passes every argument through, and returns the fake's exit status.
+// with the test run's Ruby and returns the fake's exit status.
+//
+// Ruby on Windows expands * and ? in its command-line arguments, even quoted ones, so the
+// arguments travel in SHAKA_FAKE_ARGS instead: each one base64-encoded UTF-8 followed by a
+// comma. The prelude FakeCommand writes into every fake restores ARGV from it.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -16,37 +20,16 @@ class FakeCommand
     {
         string launcher = Assembly.GetEntryAssembly().Location;
         string script = Path.Combine(Path.GetDirectoryName(launcher), Path.GetFileNameWithoutExtension(launcher));
-        StringBuilder line = new StringBuilder(Quote(script));
-        foreach (string arg in args) line.Append(' ').Append(Quote(arg));
-        ProcessStartInfo start = new ProcessStartInfo(Ruby, line.ToString());
+        StringBuilder encoded = new StringBuilder();
+        foreach (string arg in args) encoded.Append(Convert.ToBase64String(Encoding.UTF8.GetBytes(arg))).Append(',');
+
+        ProcessStartInfo start = new ProcessStartInfo(Ruby, "\"" + script + "\"");
         start.UseShellExecute = false;
+        start.EnvironmentVariables["SHAKA_FAKE_ARGS"] = encoded.ToString();
         using (Process child = Process.Start(start))
         {
             child.WaitForExit();
             return child.ExitCode;
         }
-    }
-
-    // Quotes ARG so the child's command-line parser reads it back unchanged: backslashes are
-    // literal unless they precede a quote, and a quote is escaped with one backslash. Every
-    // argument is quoted, because Ruby on Windows expands an unquoted ? or * as a file glob.
-    static string Quote(string arg)
-    {
-        StringBuilder quoted = new StringBuilder("\"");
-        int backslashes = 0;
-        foreach (char c in arg)
-        {
-            if (c == '\\')
-            {
-                backslashes++;
-                continue;
-            }
-            quoted.Append('\\', c == '"' ? backslashes * 2 + 1 : backslashes);
-            quoted.Append(c);
-            backslashes = 0;
-        }
-        quoted.Append('\\', backslashes * 2);
-        quoted.Append('"');
-        return quoted.ToString();
     }
 }

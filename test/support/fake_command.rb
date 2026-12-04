@@ -10,12 +10,15 @@ require 'tmpdir'
 # there each fake also gets NAME.exe: the launcher in fake_command.cs, which runs the Ruby fake.
 module FakeCommand
   SOURCE = File.expand_path('fake_command.cs', __dir__)
+  # Restores the arguments the Windows launcher passed in SHAKA_FAKE_ARGS; elsewhere it does nothing.
+  PRELUDE = "ARGV.replace(ENV.delete('SHAKA_FAKE_ARGS').split(',', -1)[0...-1].map { |arg| " \
+            "arg.unpack1('m').force_encoding(Encoding::UTF_8) }) if ENV.key?('SHAKA_FAKE_ARGS')\n"
 
   module_function
 
   def write(dir, name, source)
     path = File.join(dir, name)
-    File.binwrite(path, "#!#{RbConfig.ruby}\n#{source}")
+    File.binwrite(path, "#!#{RbConfig.ruby}\n#{PRELUDE}#{source}")
     File.chmod(0o755, path)
     FileUtils.cp(launcher, "#{path}.exe") if windows?
     path
