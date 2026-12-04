@@ -19,17 +19,6 @@ module Shaka
           post.call
         end
       end
-
-      # GitHub accepts at most 1,000 statuses per commit and context, so an unchanged result is not written again.
-      # The combined status holds each context's newest status, 100 contexts a page. A failed lookup must not
-      # stop a changed result from being written.
-      def current?(head, result)
-        combined = @github.api("repos/#{@github.repository}/commits/#{head}/status?per_page=100")
-        latest = Array(combined['statuses']).find { it['context'] == CONTEXT }
-        latest && latest.values_at('state', 'description') == result.values_at('state', 'description')
-      rescue Error
-        false
-      end
     end
   end
 end

@@ -43,9 +43,8 @@ module Shaka
       return base.merge('basis' => 'closed', 'published' => false) unless pull.open
 
       result = evaluate(pull)
-      published = publish == true && !current?(pull.head, result)
-      write(pull.head, result, target_url) if published
-      result.merge(base).merge('published' => published)
+      write(pull.head, result, target_url) if publish
+      result.merge(base).merge('published' => publish == true)
     end
 
     private
@@ -109,7 +108,7 @@ module Shaka
       pull
     rescue Error => e
       begin
-        write(event_head, failed(e), target_url) if publish && event_head && !current?(event_head, failed(e))
+        write(event_head, failed(e), target_url) if publish && event_head
       rescue Error
         nil # The PR read's error explains the run; a refused status write would hide it.
       end

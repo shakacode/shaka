@@ -11,11 +11,12 @@ module Shaka
       BANNER = 'Usage: shaka finish-check OWNER/REPO NUMBER ' \
                '[--publish] [--target-url URL] [--head SHA] [--exempt LOGIN]'
 
-      def self.run(arguments)
+      # `client` builds the GitHub client; tests pass a fake.
+      def self.run(arguments, client: ->(repository, number) { GitHub.new(repository, number) })
         options = parse(arguments)
         return 0 unless options
 
-        check = FinishCheck.new(GitHub.new(options[:repository], options[:number]), **options.slice(:exempt))
+        check = FinishCheck.new(client.call(options[:repository], options[:number]), **options.slice(:exempt))
         puts JSON.pretty_generate(check.call(**options.slice(:publish, :target_url, :head)))
         0
       rescue OptionParser::ParseError, Shaka::Error => e

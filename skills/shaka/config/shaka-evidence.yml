@@ -18,7 +18,9 @@ permissions: {}
 
 concurrency:
   group: shaka-evidence-${{ github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: true
+  # Let a running check finish so a burst of comments cannot keep cancelling the run that would write a
+  # changed result; GitHub keeps one newer run waiting.
+  cancel-in-progress: false
 
 jobs:
   shaka-evidence:
@@ -63,7 +65,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SHAKA_NOTICES: 'off'
           SHAKA_CALL_LOG: 'off'
-        # List each PR author that never needs a finish with its own --exempt.
+        # Each --exempt replaces the default list, so repeat it for every author that never needs a finish,
+        # keeping dependabot[bot].
         run: |
           set -euo pipefail
           shaka/skills/shaka/scripts/shaka finish-check "$GITHUB_REPOSITORY" "$PR_NUMBER" ${EVENT_HEAD:+--head "$EVENT_HEAD"} \

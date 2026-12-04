@@ -492,7 +492,8 @@ The agent copies it to `.github/workflows/shaka-evidence.yml` and sets
 first if that version lacks the `finish-check` command. The job runs that
 copy of Shaka and never checks out or runs the PR's code. Update `SHAKA_REVISION`
 when your team updates Shaka. The workflow's `finish-check` command lists exempt
-authors with `--exempt`; add one for another bot, such as a release bot.
+authors, one `--exempt` each. The list replaces the default, so keep
+`--exempt 'dependabot[bot]'` when you add another bot, such as a release bot.
 
 The status shows on PRs but blocks nothing until you require it. In the
 repository's **Settings → Rules → Rulesets**, edit the default branch's ruleset,

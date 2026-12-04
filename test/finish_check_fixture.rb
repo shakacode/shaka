@@ -28,7 +28,6 @@ module FinishCheckFixture
 
     def api(path, method: 'GET', fields: {})
       return post(path, fields) if method == 'POST'
-      return { 'statuses' => newest_statuses } if path == "repos/owner/repo/commits/#{HEAD}/status?per_page=100"
       return permission(URI.decode_www_form_component(path[%r{collaborators/(.+)/permission}, 1])) if
         path.include?('/collaborators/')
       raise "unexpected read #{path}" unless path == "repos/owner/repo/pulls/#{@number}"
@@ -37,16 +36,7 @@ module FinishCheckFixture
       @pull
     end
 
-    # Newest first, as GitHub lists them; `fail_statuses` makes the lookup fail.
-    def newest_statuses
-      raise Shaka::Error, 'Status listing failed.' if @fail_statuses
-
-      @statuses.reverse.uniq { it.last[:context] }.map do |_, fields|
-        { 'context' => fields[:context], 'state' => fields[:state], 'description' => fields[:description] }
-      end
-    end
-
-    attr_writer :fail_statuses, :fail_permission, :failing_posts
+    attr_writer :fail_permission, :failing_posts
 
     def post(path, fields)
       @failing_posts = @failing_posts.to_i - 1

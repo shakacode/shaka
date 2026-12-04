@@ -36,15 +36,6 @@ class FinishCheckInputsTest < Minitest::Test
     assert result['description'].start_with?('Checkpoint not completed and no Shaka description')
   end
 
-  def test_an_unchanged_result_is_not_written_again
-    github = FakeGitHub.new(pull: pull_data, comments: [checkpoint])
-    check = Shaka::FinishCheck.new(github)
-
-    assert check.call(publish: true)['published']
-    refute check.call(publish: true)['published']
-    assert_equal 1, github.statuses.length
-  end
-
   def test_a_closed_pr_writes_nothing
     github = FakeGitHub.new(pull: pull_data(state: 'closed', body: ''), comments: [])
 
@@ -67,14 +58,6 @@ class FinishCheckInputsTest < Minitest::Test
     assert_raises(Shaka::Error) { Shaka::FinishCheck.new(github).call(publish: true, head: HEAD) }
     path, fields = github.statuses.fetch(0)
     assert_equal ["repos/owner/repo/statuses/#{HEAD}", 'error'], [path, fields[:state]]
-  end
-
-  def test_a_failed_status_lookup_still_writes_a_changed_result
-    github = FakeGitHub.new(pull: pull_data(body: ''), comments: [])
-    github.fail_statuses = true
-
-    assert Shaka::FinishCheck.new(github).call(publish: true)['published']
-    assert_equal 'failure', github.statuses.fetch(0).last[:state]
   end
 
   def test_an_intermediate_url_keeps_every_missing_item_in_the_status
