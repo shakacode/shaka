@@ -52,8 +52,7 @@ module Shaka
       heading = "#{rated.fetch('level').capitalize}.#{RiskExplanation.reason(rated)}#{reviewer_rating_note(rated)}"
       lines = ["**Risk:** #{heading}", *reasons.map { |reason| "- #{reason}" }]
       lines << "- #{PostImplementationRisk::UNREAD_FILES}" unless rated['paths_read']
-      # Older readers use the configured limit line to mark the end of the reasons.
-      [lines.join("\n"), PostImplementationRisk.footnote(rated)].join("\n\n")
+      "#{lines.join("\n")}\n\n<!-- shaka:risk-reasons-end -->"
     end
 
     def checkpoint_guidance(rated, auto_merge: nil)

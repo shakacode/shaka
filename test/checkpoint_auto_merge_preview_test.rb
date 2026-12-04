@@ -71,26 +71,23 @@ module AutoMergePreviewFixture
   end
 end
 
-# A ready checkpoint on Ask says whether merge.auto_merge_max_risk, low by default, would have let Auto merge the PR.
+# A ready checkpoint on Ask folds additional reasons Auto would hold the PR.
 class CheckpointAutoMergePreviewTest < Minitest::Test
   include AutoMergePreviewFixture
 
   MIGRATION = 'db/migrate/1_add_index.rb'
+  PREVIEW = '<summary>What automatic merging would do</summary>'
 
   def test_a_verdict_that_stops_auto_hands_the_pr_back
     assert_includes body_for(%w[lib/fix.rb], report: { verdict: 'cannot judge' }),
-                    "would hand this PR back: the checkpoint's verdict on its verification is cannot judge."
-    refute_includes body_for(%w[lib/fix.rb], report: { verdict: 'adequate with named gaps' }), 'hand this PR back'
+                    'The verification verdict is cannot judge.'
+    refute_includes body_for(%w[lib/fix.rb], report: { verdict: 'adequate with named gaps' }), PREVIEW
   end
 
-  # With no merge.auto_merge_max_risk in the settings, the default low applies.
-  def test_says_a_low_rated_pr_passes_without_promising_a_merge
+  def test_omits_the_preview_and_limit_line_when_there_are_no_additional_holds
     body = body_for(%w[lib/fix.rb test/fix_test.rb README.md])
-    risk = body[%r{<details>\n<summary>What automatic merging would do</summary>.*?</details>}m]
-    assert_includes risk, '**Auto merge preview:** this PR passes the risk rating and size checks Auto applies; ' \
-                          'the agent would still judge its risk and compatibility before merging.'
-    assert_includes body, 'this PR is within the automatic merge risk limit.'
-    refute_includes body.sub(risk, ''), '**Auto merge preview:**'
+    refute_includes body, PREVIEW
+    refute_includes body, 'automatic merge risk limit'
   end
 
   # The fixture's reviewer rates low; the changed files can raise it.
@@ -102,52 +99,56 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
     assert_includes body_for([MIGRATION], settings: { 'high_risk_areas' => { 'database' => [] } }), '**Risk:** Low.'
   end
 
-  def test_preview_reports_the_limit_without_repeating_the_file
-    assert_includes body_for(['lib/fix.rb', MIGRATION]),
-                    'would hand this PR back: the high rating exceeds the configured low risk limit.'
-    assert_includes body_for(%w[lib/fix.rb], report: { rating: 'medium' }),
-                    'would hand this PR back: the medium rating exceeds the configured low risk limit.'
+  def test_risk_alone_does_not_add_an_automatic_merge_preview
+    [body_for(['lib/fix.rb', MIGRATION]), body_for(%w[lib/fix.rb], report: { rating: 'medium' })].each do |body|
+      refute_includes body, PREVIEW
+      refute_includes body, 'automatic merge risk limit'
+    end
   end
 
   def test_names_a_hold_label_whatever_the_files
     assert_includes body_for(%w[lib/fix.rb], labels: %w[bug Hold]),
-                    'would hand this PR back: it carries the hold label `Hold`.'
+                    'This PR has the hold label `Hold`.'
     label = 'hold `` until review'
     assert_includes body_for(%w[lib/fix.rb], labels: [label],
                                              merge: { 'preference' => 'ask', 'hold_labels' => [label] }),
-                    "it carries the hold label ``` #{label} ```"
+                    "This PR has the hold label ``` #{label} ```"
     assert_includes body_for(%w[README.md], labels: ['hold']),
-                    'would hand this PR back: it carries the hold label `hold`.'
+                    'This PR has the hold label `hold`.'
   end
 
   def test_counts_merge_limits
     files = (1..30).map { |n| "lib/f#{n}.rb" }
 
-    assert_includes body_for(files), 'would hand this PR back: it is past `merge.limits` (changed_files 30 > 29).'
+    assert_includes body_for(files), 'This PR exceeds `merge.limits` (changed_files 30 > 29).'
   end
 
-  def test_names_both_size_and_risk_limits
+  def test_the_disclosure_shows_the_size_hold_without_repeating_risk
     files = [*(1..29).map { |n| "lib/f#{n}.rb" }, MIGRATION]
 
-    assert_includes body_for(files), '(changed_files 30 > 29); the high rating exceeds the configured low risk limit'
+    body = body_for(files)
+    assert_includes body, "#{PREVIEW}\n\n- This PR exceeds `merge.limits` (changed_files 30 > 29)."
+    refute_includes body, 'exceeds the configured low risk limit'
   end
 
   def test_an_unreadable_file_list_is_named_plainly
-    assert_includes body_for(%w[lib/fix.rb], changed_files: 2),
-                    'would hand this PR back: Shaka could not check the changed files.'
+    body = body_for(%w[lib/fix.rb], changed_files: 2)
+    assert_includes body, Shaka::PostImplementationRisk::UNREAD_FILES
+    refute_includes body, PREVIEW
   end
 
   def test_no_preview_under_auto
-    refute_includes body_for(%w[lib/fix.rb], merge: { 'preference' => 'auto' }), 'Auto merge preview'
+    refute_includes body_for(%w[lib/fix.rb], merge: { 'preference' => 'auto' }, labels: ['hold']), PREVIEW
   end
 
   def test_unreadable_settings_leave_the_preview_out_and_still_publish
     with_result do |result, path|
       github = PreviewGitHub.new('a' * 40)
       github.files = %w[lib/fix.rb]
+      github.labels = ['hold']
       Dir.mktmpdir { |empty| publish_at(empty, result, path, github) }
 
-      refute_includes github.bodies.first.first, 'Auto merge preview'
+      refute_includes github.bodies.first.first, PREVIEW
     end
   end
 end

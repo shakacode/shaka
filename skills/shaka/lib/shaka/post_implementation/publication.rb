@@ -41,8 +41,8 @@ module Shaka
     SCOPE = 'Ruby checked this report\'s format and commit; the reviewer judged value, not correctness. ' \
             'Required checks, reviews, and merge authority still apply.'
 
-    # message and previews[:auto_merge] are called only for a ready checkpoint; auto_merge takes the
-    # verification verdict and risk assessment as verdict: and assessment:, and returns a line or nil.
+    # message and previews[:auto_merge] are called only for a ready checkpoint. The preview takes
+    # the verification verdict and returns Markdown for additional holds, or nil.
     # previews[:risk] takes the reviewer's rating and returns PostImplementationRisk's assessment;
     # without it, changed files count as unread.
     def initialize(result, head:, repository:, message: nil, previews: {})

@@ -147,33 +147,29 @@ class PostImplementationRiskEvidenceTest < Minitest::Test
   end
 end
 
-# Under merge.auto_merge_max_risk the Auto merge preview on Ask reads the risk rating.
+# The checkpoint keeps merge evidence and explains the rating without repeating the automatic merge decision.
 class AutoMergeLowPreviewTest < Minitest::Test
   include AutoMergePreviewFixture
 
   LOW = { 'preference' => 'ask', 'auto_merge_max_risk' => 'low' }.freeze
   MEDIUM = LOW.merge('auto_merge_max_risk' => 'medium').freeze
 
-  # At low the preview reads the rating, and the marker carries it for merge.
-  def test_auto_merge_low_previews_the_risk_rating
+  def test_low_rating_keeps_the_merge_evidence
     passing = body_for(%w[lib/fix.rb README.md], merge: LOW)
-    assert_includes passing, 'this PR passes the risk rating and size checks Auto applies'
-    assert_includes passing, 'this PR is within the automatic merge risk limit.'
     assert_includes passing, "\n<!-- shaka:post-implementation-risk low -->\n<!-- shaka:post-implementation-adequacy "
     migration = body_for(%w[db/migrate/1_add_index.rb], merge: LOW)
-    assert_includes migration, 'would hand this PR back: the high rating exceeds the configured low risk limit.'
+    refute_includes migration, 'What automatic merging would do'
+    assert_includes migration, 'matches the `database` high-risk rule.'
     refute_includes migration, 'The risk rating above'
   end
 
-  # At medium, the comment says low and medium both merge, and a medium rating reads as the agent's to merge.
-  def test_medium_previews_low_or_medium
+  def test_the_definition_explains_when_medium_is_within_the_limit
     medium = body_for(%w[lib/fix.rb], merge: MEDIUM, report: { rating: 'medium' })
-    assert_includes medium, 'this PR passes the risk rating and size checks Auto applies'
     assert_includes medium,
                     'The configured limit allows automatic merging at medium risk.'
-    assert_includes medium, 'this PR is within the automatic merge risk limit.'
     high = body_for(%w[lib/fix.rb], merge: MEDIUM, report: { rating: 'high' })
-    assert_includes high, 'would hand this PR back: the high rating exceeds the configured medium risk limit.'
+    refute_includes high, 'What automatic merging would do'
+    assert_includes high, '**Risk:** High.'
   end
 
   def test_a_file_name_cannot_add_markdown_to_the_risk_explanation
@@ -184,10 +180,7 @@ class AutoMergeLowPreviewTest < Minitest::Test
                           '?[click](https://example.invalid)?` matches the `database` high-risk rule.'
   end
 
-  # Shaka's configuration goes to a person under the preview exactly as under merge.
-  def test_the_preview_holds_shaka_configuration_like_merge
-    assert_includes body_for(%w[.agents/shaka.md], merge: LOW),
-                    'would hand this PR back: the high rating exceeds the configured low risk limit.'
+  def test_the_checkpoint_explains_the_settings_safeguard
     turned_off = body_for(%w[.agents/shaka/config.yml], merge: LOW,
                                                         settings: { 'high_risk_areas' => { 'shaka' => [] } })
     assert_includes turned_off,

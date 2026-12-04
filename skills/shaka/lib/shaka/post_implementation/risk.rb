@@ -43,10 +43,10 @@ module Shaka
        seam&.medium_risk_areas || RepositoryConfig::MediumRiskAreasSchema.effective(nil)]
     end
 
-    # The checkpoint's two Ruby-computed previews; the caller loads AutoMergePreview, which requires this file.
+    # The checkpoint's two Ruby-computed previews. The caller loads AutoMergePreview.
     # seam reads the trusted settings when a completed checkpoint renders; an incomplete one reads none.
     def previews(seam, github, pull, head)
-      { auto_merge: ->(checkpoint) { AutoMergePreview.line(seam.call, pull, checkpoint) },
+      { auto_merge: ->(verdict:) { AutoMergePreview.line(seam.call, pull, verdict:) },
         risk: ->(rating) { from(seam.call, github, head, rating) } }
     end
 
@@ -81,12 +81,6 @@ module Shaka
 
       path = paths.find { |candidate| Configuration::FeatureGuard.configuration?(candidate) }
       path ? [{ 'area' => 'shaka', 'path' => path }] : []
-    end
-
-    def footnote(assessment)
-      max = assessment.fetch('max_risk', DEFAULT_MAX)
-      outcome = within?(assessment.fetch('level'), max) ? 'within' : 'above'
-      "_With `merge.auto_merge_max_risk: #{max}`, this PR is #{outcome} the automatic merge risk limit._"
     end
 
     # The PR's author names its files, so a backtick or line break must not end the code span and let the
