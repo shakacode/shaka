@@ -475,8 +475,8 @@ The status is checked again when the PR opens, reopens, gets a new commit, or it
 body changes, and when a repository owner, member, or collaborator adds, edits,
 or deletes a comment. Other people's comments start no check, so a flood of them
 cannot use up the commit's statuses; when a listed user who is not a collaborator
-posts or deletes a checkpoint, someone needs to recheck. A new commit makes the
-earlier checkpoint stale, so the status fails until someone finishes that commit.
+posts or deletes a checkpoint, edit the PR body to recheck. A new commit makes the
+earlier checkpoint stale, so the status fails until that commit is finished.
 Each recheck runs as a workflow, so the earlier result stands until that run
 finishes, usually within a minute. To recheck by hand, edit the PR body.
 
@@ -533,8 +533,8 @@ it writes nothing and an earlier result stays in place; the failed workflow run
 shows it. A check started by a PR event marks the commit with an error instead.
 A run that fails before Shaka starts, such as during checkout, or whose status
 write GitHub refuses twice, also leaves the earlier result in place.
-A PR with more than 2,000 comments gets an error, because the check stops
-reading comments there.
+A PR that needs a checkpoint to pass gets an error once it has more than 2,000
+comments, because the check stops reading comments there.
 
 ## `review.ci_review_wait`
 

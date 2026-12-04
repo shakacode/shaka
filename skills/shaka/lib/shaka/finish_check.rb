@@ -18,8 +18,8 @@ module Shaka
     # GitHub rejects a longer commit status description.
     DESCRIPTION_LIMIT = 140
     DEFAULT_EXEMPT = ['dependabot[bot]'].freeze
-    # A whole line whose reason starts with a visible character, so no-break spaces cannot pass for one. A
-    # hyphen or en dash stands in for the em dash people rarely type.
+    # A whole skip line; Verdict#skip_reason also requires a letter or digit in the reason. A hyphen or en
+    # dash stands in for the em dash people rarely type.
     OVERRIDE = /^Shaka: skip [—–-] *([[:graph:]][^\n]*?)[ \t]*$/
 
     # `same_repository` holds only when the branch is in this repository and, once evaluated, its author can
@@ -70,7 +70,7 @@ module Shaka
     # A writer's skip line wins so the status repeats its reason. When checkpoints already pass, a failed
     # permission lookup keeps that success instead of blocking the PR.
     def skip_or(pull, result)
-      return result unless pull.same_repository && pull.body.match?(OVERRIDE)
+      return result unless pull.same_repository && self.class.skip_reason(pull.body)
 
       writer?(pull.author) ? self.class.without_finish(pull, []) : result
     rescue Error

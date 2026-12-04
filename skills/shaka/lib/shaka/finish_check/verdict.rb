@@ -7,6 +7,12 @@ module Shaka
   class FinishCheck
     # Decides one PR's shaka/evidence status from data already read; FinishCheck extends it.
     module Verdict
+      # The reason on a skip line, when it has a letter or digit; invisible characters alone are no reason.
+      def skip_reason(body)
+        reason = body[OVERRIDE, 1]
+        reason if reason&.match?(/[\p{L}\p{N}]/)
+      end
+
       def finish_prompt(url) = "/shaka Finish #{url}"
 
       # The status for one PR head. `attested` is the newest counted checkpoint's head and state, or nil.
@@ -16,7 +22,7 @@ module Shaka
 
       # Success for an exempt author or a same-repository skip line, which need no checkpoint read; otherwise nil.
       def without_finish(pull, exempt)
-        override = pull.body[OVERRIDE, 1]
+        override = skip_reason(pull.body)
         if exempt.any? { it.casecmp?(pull.author) }
           status('success', "Exempt: opened by #{pull.author}.", 'exempt')
         elsif override && pull.same_repository
@@ -31,7 +37,7 @@ module Shaka
 
         # What is missing comes first, so shortening for the status cuts the note, never the items.
         items = "#{missing.join(' and ')} for #{pull.head[0, 7]}."
-        note = pull.body.match?(OVERRIDE) ? ' Skip line ignored for this PR.' : ''
+        note = skip_reason(pull.body) ? ' Skip line ignored for this PR.' : ''
         failure(items, note, pull.url).merge('missing' => missing)
       end
 

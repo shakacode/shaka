@@ -7,6 +7,7 @@ class FinishCheckInputsTest < Minitest::Test
   include FinishCheckFixture
 
   NO_BREAK_SPACE = "\u00A0"
+  ZERO_WIDTH_SPACE = "\u200B"
 
   def test_a_skip_line_or_exemption_passes_even_when_checkpoints_cannot_be_read
     [pull_data(body: 'Shaka: skip — outage'), pull_data(author: 'dependabot[bot]', body: '')].each do |pull|
@@ -80,8 +81,9 @@ class FinishCheckInputsTest < Minitest::Test
   end
 
   def test_a_skip_reason_needs_a_visible_character
-    blank, = check(comments: [], body: "Shaka: skip — #{NO_BREAK_SPACE}")
-
-    assert_equal 'failure', blank['state']
+    [NO_BREAK_SPACE, ZERO_WIDTH_SPACE].each do |space|
+      blank, = check(comments: [], body: "Shaka: skip — #{space}")
+      assert_equal 'failure', blank['state'], space.inspect
+    end
   end
 end
