@@ -24,7 +24,7 @@ module ShakaRelease
       @registry = context.fetch(:registry) { Registry.new }
       @env = context.fetch(:env, {})
       @out = context.fetch(:out, $stdout)
-      @tag = ReleaseTag.new(root:, commit:, version:, env: @env)
+      @tag = ReleaseTag.new(root:, commit:, version:, candidate: @approval.candidate, env: @env)
     end
 
     def run

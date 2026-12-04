@@ -68,6 +68,14 @@ class ReleasePublishTest < Minitest::Test
     assert_equal "Fixes things.\n\n#{ShakaRelease::Approval::SKIPPED_GATE}\n", release_record.fetch('body')
   end
 
+  def test_a_skipped_candidate_comparison_is_stated_after_a_skipped_gate
+    @approval = write_approval('1.2.0', gate: { 'status' => 'skipped' },
+                                        'candidate_comparison' => { 'status' => 'skipped' })
+    publish
+    skipped = [ShakaRelease::Approval::SKIPPED_GATE, ShakaRelease::Approval::SKIPPED_COMPARISON]
+    assert_equal "Fixes things.\n\n#{skipped.join("\n\n")}\n", release_record.fetch('body')
+  end
+
   private
 
   def publish_with_failure(flag, message)
