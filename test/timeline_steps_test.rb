@@ -16,6 +16,7 @@ class TimelineStepsTest < Minitest::Test
     steps = logged(validation, review, checkpoint)
 
     assert_equal(['evidence run', 'review run', 'post-implementation run'], steps.map { |step| step['command'] })
+    assert_equal([nil, HEAD[0, 12], HEAD[0, 12]], steps.map { |step| step['commit'] })
     assert_equal %w[gpt-6.1-sol medium m5], steps.last.values_at('model', 'effort', 'machine')
   end
 
@@ -65,10 +66,10 @@ class TimelineStepsTest < Minitest::Test
     good = logged(review).first
     bad = [good.merge('id' => 'x'), good.merge('command' => 'claim'), good.merge('duration_ms' => -1),
            good.merge('at' => 'yesterday'), good.merge('check' => 'validate'), 'text']
-    cleaned = good.merge('id' => 'f' * 16, 'model' => 'a | b', 'machine' => '<script>')
+    cleaned = good.merge('id' => 'f' * 16, 'commit' => 'main', 'model' => 'a | b', 'machine' => '<script>')
     carried = Shaka::TimelineSteps.carried(body([*bad, cleaned]))
 
-    assert_equal [good.merge('id' => 'f' * 16).except('machine')], carried
+    assert_equal [good.merge('id' => 'f' * 16).except('commit', 'machine')], carried
   end
 
   def test_only_the_managed_region_is_read

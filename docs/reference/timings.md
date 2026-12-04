@@ -144,7 +144,10 @@ description still publishes. The next update tries again.
 ## Measured steps
 
 Below the stretches, the section adds up each kind of step, for example
-`Measured steps: Validation 13m (1 run) · Local review 58s (1 run)`. With the bars,
+`Measured steps: Validation 13m (1 run) · Local review 6m 20s (8 runs on 4 commits)`.
+The commit count shows how many review rounds the changes needed: here, two
+reviewers on each of four commits. It is left out when an earlier update recorded a
+review or checkpoint without its commit. With the bars,
 a second line names the models and machines that ran them. The machine reads
 `UNKNOWN` when `SHAKA_MACHINE_ALIAS` is not set; setting it is described in
 [Name your machines](../coding-agents.md#name-your-machines).
