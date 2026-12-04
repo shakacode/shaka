@@ -13,11 +13,12 @@ module Shaka
         @system = system
       end
 
-      # The installer never ran for a copy, so its install state has nothing to report.
+      # The installer never ran for a copy, so the copy's own setup is its install state.
       def call
-        return check('Install state', 'healthy', 'copied skill, not managed by the installer') if CopySetup.copy?
+        return installer_state unless CopySetup.copy?
+        return check('Install state', 'healthy', 'copied skill, set up') if CopySetup.set_up?
 
-        installer_state
+        check('Install state', 'degraded', 'copied skill, setup not finished', guidance: CopySetup.unfinished)
       end
 
       private

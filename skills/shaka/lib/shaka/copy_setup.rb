@@ -25,7 +25,7 @@ module Shaka
       return puts(USAGE) || 0 if arguments == ['--help']
       raise Error, USAGE unless arguments.empty?
 
-      refusal = refusal(File.realpath(skill), directory)
+      refusal = refusal(File.realpath(skill), directory, File.realpath(ruby))
       raise Error, refusal if refusal
 
       write(File.join(skill, RECORD), "#{ruby}\n")
@@ -46,14 +46,20 @@ module Shaka
       false
     end
 
-    def refusal(real, directory)
+    # The copy and its recorded Ruby both run in every later project, so neither may belong to this one.
+    def refusal(real, directory, ruby)
       return 'This Shaka was not copied by a skills tool, so it needs no setup.' unless copy?(real)
 
       checkout = git_checkout(File.realpath(directory))
-      return unless checkout && real.start_with?("#{checkout}/")
+      return unless checkout
 
-      "This Shaka copy is inside #{checkout}, the Git checkout you are working in, where its files could " \
-        'replace the helper. Install it for your user instead: `npx skills add shakacode/shaka --skill shaka -g`.'
+      if real.start_with?("#{checkout}/")
+        "This Shaka copy is inside #{checkout}, the Git checkout you are working in, where its files could " \
+          'replace the helper. Install it for your user instead: `npx skills add shakacode/shaka --skill shaka -g`.'
+      elsif ruby.start_with?("#{checkout}/")
+        "The Ruby running setup, #{ruby}, is inside #{checkout}, the Git checkout you are working in. " \
+          'Run setup with a Ruby 3.4 installed for your user, or set SHAKA_RUBY to one.'
+      end
     end
 
     def installer_managed?(package)
