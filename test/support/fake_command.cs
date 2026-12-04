@@ -18,7 +18,7 @@ class FakeCommand
         // Only an interpreter named by full path runs, so a fixture that rewrites its shebang
         // to a bare name such as node cannot start whatever that name finds on PATH.
         string interpreter = shebang.StartsWith("#!") ? shebang.Substring(2).Trim() : "";
-        if (!Path.IsPathRooted(interpreter) || !File.Exists(interpreter))
+        if (!FullPath(interpreter) || !File.Exists(interpreter))
         {
             Console.Error.WriteLine("fake command " + script + " does not name an interpreter by full path");
             return 127;
@@ -33,6 +33,13 @@ class FakeCommand
             child.WaitForExit();
             return child.ExitCode;
         }
+    }
+
+    // A drive letter followed by a separator, such as C:\ or C:/. Path.IsPathRooted also accepts
+    // \ruby.exe and C:ruby.exe, which resolve against the current drive or directory.
+    static bool FullPath(string path)
+    {
+        return path.Length > 3 && char.IsLetter(path[0]) && path[1] == ':' && (path[2] == '\\' || path[2] == '/');
     }
 
     // Quotes ARG so the child's command-line parser reads it back unchanged: backslashes are
