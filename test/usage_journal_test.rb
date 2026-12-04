@@ -251,6 +251,24 @@ class UsageJournalRecoveryTest < Minitest::Test
     assert_equal shared['note'], Shaka::UsageJournalRecords.combine([shared, shared])[0]['note']
   end
 
+  # Break: a record published as shared planning gained a roles paragraph on retry and posted again.
+  def test_a_directly_shared_record_keeps_its_note
+    shared = record('r1').merge('contribution' => 'shared-planning')
+    assert_equal 'Native sample.', Shaka::UsageJournalRecords.combine([shared, shared])[0]['note']
+  end
+
+  # Break: a priced note listing only some roles replaced the full list.
+  def test_repricing_with_a_partial_role_list_keeps_every_role
+    unpriced = record('r1')
+    unpriced['columns'] = [unpriced['columns'][0].merge('usd' => 'UNKNOWN', 'credits' => 'UNKNOWN')]
+    shared = Shaka::UsageJournalRecords.combine(%w[implementation integration review].map do |role|
+      unpriced.merge('contribution' => role)
+    end)
+    partial = record('r1').merge('note' => "Priced.\n\nAttribution categories: implementation, review.")
+    note = Shaka::UsageJournalRecords.combine([*shared, partial])[0]['note']
+    assert_equal "Priced.\n\nAttribution categories: implementation, integration, review.", note
+  end
+
   private
 
   def existing_body(original)

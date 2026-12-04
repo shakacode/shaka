@@ -168,8 +168,7 @@ module Shaka
     def attribution(old, record)
       categories = (categories(old) + categories(record)).uniq.sort
       note = pricing_note(old, record)
-      # A shared record restates its roles only when an adopted pricing note dropped them.
-      if categories == categories(old).sort && (old['contribution'] != 'shared-planning' || note.to_s.match?(ROLES))
+      if categories == categories(old).sort && roles_kept?(old, note, categories)
         return { 'note' => note, 'contribution' => old['contribution'] }
       end
 
@@ -182,6 +181,11 @@ module Shaka
     def pricing_note(old, record)
       adopted = !UsageJournalColumns.priced?(old) && UsageJournalColumns.priced?(record)
       adopted ? record['note'] : old['note'] || record['note']
+    end
+
+    # A note adopted for its price must still list every role a merged record already listed.
+    def roles_kept?(old, note, categories)
+      !old['note'].to_s.match?(ROLES) || note.to_s[ROLES, 1] == categories.join(', ')
     end
 
     def categories(record)
