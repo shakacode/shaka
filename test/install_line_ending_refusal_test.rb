@@ -3,8 +3,8 @@
 require_relative 'release_install_support'
 
 # Outside Windows the installer's clone keeps the user's Git settings, so core.autocrlf=true would check the
-# helper launcher out with a carriage return. The installer refuses before its checkout writes files. Its step
-# is a command when one is sure to win over the value Git read, and otherwise names the file that set it.
+# helper launcher out with a carriage return. The installer refuses before its checkout writes files and names
+# the file Git read the setting from; turning it off there lets the rerun succeed.
 class InstallLineEndingRefusalTest < Minitest::Test
   include ReleaseInstallSupport
 
@@ -14,11 +14,10 @@ class InstallLineEndingRefusalTest < Minitest::Test
     skip 'Windows clones turn line-ending conversion off themselves' if Shaka::ExecutableFile.windows?
   end
 
-  def test_a_branch_install_is_refused_until_the_printed_command_runs
+  def test_a_branch_install_is_refused_until_the_named_file_turns_it_off
     add_setting(gitconfig, 'true')
     install = ['--directory', @installed, '--repository', @remote, '--skills-dir', @skills_dir]
-    run_printed_command(assert_clone_refused(*invoke(*install)),
-                        'git config --global --replace-all core.autocrlf input')
+    turn_off_named_file(assert_clone_refused(*invoke(*install)))
     output, status = invoke(*install)
     assert_predicate status, :success?, output
   end
@@ -69,7 +68,7 @@ class InstallLineEndingRefusalTest < Minitest::Test
     add_setting(gitconfig, 'true')
     output = refused_update
     assert_equal installed, git('-C', @root, 'rev-parse', 'HEAD').strip
-    run_printed_command(output, "git -C #{File.realpath(@root)} config --local --replace-all core.autocrlf false")
+    turn_off_named_file(output)
     output, status = invoke('--update')
     assert_predicate status, :success?, output
   end
@@ -80,14 +79,6 @@ class InstallLineEndingRefusalTest < Minitest::Test
   def gitconfig = File.join(FileUtils.mkdir_p(@home).first, '.gitconfig')
 
   def add_setting(file, value) = File.write(file, "[core]\n\tautocrlf = #{value}\n", mode: 'a')
-
-  # The test process's shared global config stays out of the command, so it writes the fixture home's file.
-  def run_printed_command(output, expected)
-    command = output[/rerun (?:the installer|the update): (.+)$/, 1]
-    assert_equal expected, command, output
-    _, status = Open3.capture2e({ 'HOME' => @home, 'GIT_CONFIG_GLOBAL' => nil }, 'sh', '-c', command)
-    assert_predicate status, :success?, command
-  end
 
   # Does what the refusal says, in the file it names; --replace-all clears a file with several entries.
   def turn_off_named_file(output)
