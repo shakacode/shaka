@@ -74,12 +74,13 @@ class PublisherLoginTest < Minitest::Test
     assert_nil Shaka::GitHub::PublisherLogin.author(nil)
   end
 
-  # Resolving a review thread needs this account's reply, which GraphQL lists under the bot's short name.
-  def test_a_review_thread_reply_from_this_bot_counts_as_its_own
-    github = client(refused_user, installation, viewer('cursor[bot]'), thread_with_bot_reply, resolved_thread)
+  # Another run of the same app may have written the marked reply, so a bot leaves resolving to the maintainer.
+  def test_a_shared_bot_account_does_not_resolve_review_threads
+    github = client(refused_user, installation, viewer('cursor[bot]'))
 
-    assert_equal({ 'thread_id' => THREAD, 'is_resolved' => true }, github.resolve_thread(THREAD))
-    assert_includes JSON.parse(@calls[3].last)['query'], '__typename'
+    error = assert_raises(Shaka::Error) { github.resolve_thread(THREAD) }
+    assert_includes error.message, 'maintainer'
+    assert_equal 3, @calls.size
   end
 
   private
@@ -87,19 +88,6 @@ class PublisherLoginTest < Minitest::Test
   def refused_user = failed(403, INTEGRATION)
   def installation = response({ 'total_count' => 1, 'repositories' => [{ 'full_name' => 'owner/repo' }] })
   def viewer(login) = response({ 'data' => { 'viewer' => { 'login' => login } } })
-
-  def thread_with_bot_reply
-    reply = { 'author' => { 'login' => 'cursor', '__typename' => 'Bot' }, 'body' => "<!-- shaka:reply:fix -->\nFixed." }
-    comments = { 'nodes' => [{ 'author' => { 'login' => 'reviewer' }, 'body' => 'Fix' }, reply],
-                 'pageInfo' => { 'hasNextPage' => false } }
-    threads = { 'nodes' => [{ 'id' => THREAD, 'isResolved' => false, 'comments' => comments }],
-                'pageInfo' => { 'hasNextPage' => false } }
-    response({ 'data' => { 'repository' => { 'pullRequest' => { 'reviewThreads' => threads } } } })
-  end
-
-  def resolved_thread
-    response({ 'data' => { 'resolveReviewThread' => { 'thread' => { 'id' => THREAD, 'isResolved' => true } } } })
-  end
 
   def failed(_status, stderr) = ['{"message":"refused"}', stderr, STATUS.new(1)]
 end

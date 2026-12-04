@@ -30,6 +30,7 @@ module Shaka
     def resolve
       check_id
       @account = @github.viewer_login
+      refuse_shared_account
       thread = Lookup.new(@github, @thread_id).call
       refuse_resolved(thread)
       check_reply(thread)
@@ -43,6 +44,14 @@ module Shaka
       return if @thread_id.is_a?(String) && @thread_id.match?(THREAD_ID)
 
       raise Error, 'Expected a review-thread ID.'
+    end
+
+    # Another run of the same app may have written the marked reply, so a bot cannot show this run answered.
+    def refuse_shared_account
+      return unless GitHub::PublisherLogin.shared?(@account)
+
+      raise Error, "#{@account} is shared by every run of its app, so Shaka leaves resolving review threads " \
+                   'to the maintainer.'
     end
 
     def refuse_resolved(thread)
@@ -67,7 +76,7 @@ module Shaka
     # The first comment opens the thread. A later comment from this account is a reply.
     def own_replies(thread)
       thread.dig('comments', 'nodes').drop(1).select do |comment|
-        comment.is_a?(Hash) && GitHub::PublisherLogin.author(comment['author']) == @account
+        comment.is_a?(Hash) && comment.dig('author', 'login') == @account
       end
     end
 

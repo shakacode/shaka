@@ -32,13 +32,24 @@ class HandoffReplyParityTest < Minitest::Test
     end
   end
 
+  # A bot account is shared by every run of its app, so a reply from another run is screened, not trusted.
+  def test_a_shared_bot_accounts_other_comments_are_screened_by_both
+    github = HandoffFakeGitHub.new(visibility: 'public')
+    logins = %w[reviewer cursor[bot]]
+    result = Shaka::Handoff::ThreadScreen.new(github, trust_config: TRUST).call({ 'T1' => posts(logins) },
+                                                                                'cursor[bot]')
+
+    assert refused?(github, logins, account: 'cursor[bot]')
+    assert_includes result.excluded + result.unverified, 'T1'
+  end
+
   private
 
   def posts(logins) = logins.map { |login| [login, 'Body.'] }
 
-  def refused?(github, logins)
+  def refused?(github, logins, account: ACCOUNT)
     guard = Shaka::PublicComments::ReplyGuard.new(github, trust_config: TRUST, machine_path: '/nonexistent')
-    guard.check(rest_comments(logins), 1, ACCOUNT)
+    guard.check(rest_comments(logins), 1, account)
     false
   rescue Shaka::Error => e
     raise unless e.message.include?('excluded author')

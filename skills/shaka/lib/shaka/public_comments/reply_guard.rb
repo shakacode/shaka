@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../error'
+require_relative '../github/publisher_login'
 require_relative 'authors'
 require_relative 'trust_lookup'
 
@@ -53,9 +54,10 @@ module Shaka
         ).fetch('excluded_interactions')
       end
 
+      # A bot account is shared by every run of its app, so its other comments are screened like anyone's.
       def own_comment?(item, account)
         user = item['user']
-        user.is_a?(Hash) && user['login'] == account
+        user.is_a?(Hash) && user['login'] == account && !GitHub::PublisherLogin.shared?(account)
       end
 
       def index(participants, target)
