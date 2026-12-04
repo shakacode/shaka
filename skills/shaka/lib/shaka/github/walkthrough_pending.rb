@@ -60,11 +60,12 @@ module Shaka
     end
 
     # A lost answer may hide a submission that landed, so the review is left for the person to inspect.
+    # Its head check is already spent, so a review still pending is deleted rather than submitted by hand.
     def submit_pending(id)
       api("#{reviews_path}/#{id}/events", method: 'POST', fields: { event: 'COMMENT' })
     rescue Error => e
-      raise Error, "#{e.message} Review #{id} passed its checks but may still be pending; inspect the pull request " \
-                   'and submit or delete it before retrying.'
+      raise Error, "#{e.message} Review #{id} passed its checks but may still be pending; if it is, delete it on " \
+                   'the pull request and publish the walkthrough again.'
     end
 
     def stored_body(id, head, body)

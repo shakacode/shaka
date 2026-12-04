@@ -84,8 +84,8 @@ class GitHubRestReadsTest < Minitest::Test
   end
 
   def test_unreadable_classic_protection_is_refused_rather_than_read_as_empty
-    [{ 'protected' => true }, { 'protected' => true, 'protection' => { 'required_status_checks' => {} } }].each do |b|
-      error = assert_raises(Shaka::Error) { client(response(b)).rest_configured_required_checks('main') }
+    [{}, { 'protected' => true, 'protection' => { 'required_status_checks' => {} } }].each do |r|
+      error = assert_raises(Shaka::Error) { client(response(r)).rest_configured_required_checks('main') }
       assert_includes error.message, 'branch protection'
     end
   end
