@@ -147,3 +147,13 @@ def write_personal_wip(home, wip)
   File.write(path, YAML.dump('version' => 1, 'wip' => wip))
   path
 end
+
+# The argv that starts the extensionless sh or Ruby SCRIPT. Windows ignores its shebang, so there
+# Git for Windows' sh execs it, as evidence run starts a repository command; elsewhere it is SCRIPT.
+def script_command(script) = Shaka::ExecutableFile.script_command(script, shell: -> { test_git_shell })
+
+# Git for Windows keeps git.exe under GIT/cmd or GIT/bin and its sh under GIT/bin.
+def test_git_shell
+  shell = File.expand_path('../bin/sh.exe', File.dirname(TEST_GIT))
+  File.file?(shell) ? shell : raise("Git for Windows' sh.exe not found at #{shell}")
+end
