@@ -49,8 +49,9 @@ class UsageCustomProviderTest < Minitest::Test
   # Break: a Codex gateway named cursor took Cursor's price for a model with no OpenAI list rate.
   def test_a_codex_gateway_never_takes_cursor_prices
     cursor = GATEWAY.merge(payload: GATEWAY[:payload].merge(model_provider: 'cursor'))
-    column = gateway_report(provider: cursor, model: 'gemini-3.1-pro').fetch('columns').first
-    assert_equal %w[cursor UNKNOWN UNKNOWN], column.values_at('provider', 'usd', 'credits')
+    report = gateway_report(provider: cursor, model: 'gemini-3.1-pro')
+    assert_equal %w[cursor UNKNOWN UNKNOWN], report.fetch('columns').first.values_at('provider', 'usd', 'credits')
+    refute_includes report['note'], 'Cursor on-demand list prices'
   end
 
   # Break: the note claimed list-rate pricing for a column it left UNKNOWN.
@@ -93,7 +94,7 @@ class UsageCustomProviderTest < Minitest::Test
 
   # Break: the issue's second scenario showed `$0.16` with no sign that implementation was missing.
   def test_a_missing_implementation_report_is_named_in_the_headline
-    assert_equal '$0.16+ (implementation usage not reported)', estimate(record('review', REVIEW))
+    assert_equal '$0.16+ (implementation cost UNKNOWN)', estimate(record('review', REVIEW))
   end
 
   # Break: a carried report from before the table hid that implementation was not counted.
@@ -105,26 +106,11 @@ class UsageCustomProviderTest < Minitest::Test
     assert_equal '$0.16+ (implementation cost UNKNOWN)', shown
   end
 
-  def shared(roles, usd)
-    column = IMPLEMENTATION.merge('label' => 'gpt-6.2-sol shared-planning', 'usd' => usd)
-    record('shared-planning', column).merge('note' => "Rate card: installed.\n\nAttribution categories: #{roles}.")
-  end
-
-  # The journal files a response shared by implementation and review as shared planning.
-  def test_shared_planning_with_implementation_counts_as_reported_implementation
-    assert_equal '$0.36', estimate(shared('implementation, review', '$0.200000'), record('review', REVIEW))
-  end
-
-  # Break: an unpriced shared response hid that implementation cost was missing.
-  def test_unpriced_shared_implementation_is_named_in_the_headline
-    shown = estimate(shared('implementation, review', 'UNKNOWN'), record('review', REVIEW))
-    assert_equal '$0.16+ (implementation cost UNKNOWN)', shown
-  end
-
-  # Break: a response shared by review and integration passed for implementation.
-  def test_shared_planning_without_implementation_is_not_implementation
-    shown = estimate(shared('integration, review', '$0.200000'), record('review', REVIEW))
-    assert_equal '$0.36+ (implementation usage not reported)', shown
+  # Shared planning may hold implementation, but its roles are not read, so the total stays flagged.
+  def test_shared_planning_alone_leaves_implementation_flagged
+    shared = IMPLEMENTATION.merge('label' => 'gpt-6.2-sol shared-planning', 'usd' => '$0.200000')
+    shown = estimate(record('shared-planning', shared), record('review', REVIEW))
+    assert_equal '$0.36+ (implementation cost UNKNOWN)', shown
   end
 
   def test_a_wholly_unpriced_pr_stays_unknown

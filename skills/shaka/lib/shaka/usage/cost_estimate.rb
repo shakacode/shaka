@@ -90,7 +90,7 @@ module Shaka
     def billed_mode(record)
       billing = record['billing_mode']
       configuration = record['configuration']
-      return billing unless configuration.is_a?(Array) && configuration[0] == 'cursor'
+      return billing unless !@custom_providers && configuration.is_a?(Array) && configuration[0] == 'cursor'
 
       published_billing(configuration[1], billing)
     end

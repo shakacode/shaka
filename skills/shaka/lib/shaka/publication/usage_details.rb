@@ -65,52 +65,27 @@ module Shaka
     def self.metrics(region) = region.split(BOUNDARY, 2)[1]
   end
 
-  # Names a missing or unpriced implementation beside the total, from each report's identity and note.
+  # Flags a total that does not count a fully priced implementation report.
   module UsageImplementationGap
-    # The journal files a response shared by several roles as shared planning and lists them in its note.
-    SHARED_ROLES = /Attribution categories: ([^\n]*)\.\z/
-
     private
 
-    # Review spend alone must not read as the PR's total, so a missing or unpriced
-    # implementation is named beside the sum; a sum of nothing stays UNKNOWN, never $0.
-    def estimate(rows)
+    # Review spend alone must not read as the PR's total, so a total without a priced
+    # implementation report says so; a sum of nothing stays UNKNOWN, never $0. Shared
+    # planning may hold implementation work, but its roles are not read, so it is flagged too.
+    def estimate(rows, columns)
       total = rows.summary&.delete_suffix(' estimated')
       return 'UNKNOWN' unless total
 
-      gap = implementation_gap
-      gap ? "#{total.delete_suffix('+')}+ (#{gap})" : total
+      implementation_counted?(columns) ? total : "#{total.delete_suffix('+')}+ (implementation cost UNKNOWN)"
     end
 
     # A report from before the table is listed below it and not counted in the total.
-    def implementation_gap
-      reports = implementation_reports
-      earlier = earlier_reports.any? { |block| implementation?(UsageRecords.text_records(block).first, nil) }
-      return 'implementation usage not reported' if reports.empty? && !earlier
-
-      priced = reports.flatten.all? { |column| column['usd'].match?(UsageRows::PRICED) }
-      'implementation cost UNKNOWN' unless priced && !earlier
-    end
-
-    # The columns of every table report that holds implementation work.
-    def implementation_reports
-      fresh = @records.map { |entry| [entry['identity'], entry['note'], entry['columns']] }
-      (fresh + carried_reports).filter_map { |identity, note, columns| columns if implementation?(identity, note) }
-    end
-
-    # A carried note may sit in another record and be referenced by digest.
-    def carried_reports
-      UsagePricing.inline(@carried.grep(UsageDetails::HIDDEN), @carried).map do |block|
-        [UsageRecords.text_records(block).first, UsagePricing.from_block(block),
-         columns(parse_hidden(block[UsageDetails::HIDDEN, 1]))]
+    def implementation_counted?(columns)
+      implementation = columns.select { |column| column['contribution'] == 'implementation' }
+      earlier = earlier_reports.any? do |block|
+        UsageRecords.text_records(block).first&.fetch('contribution', nil) == 'implementation'
       end
-    end
-
-    def implementation?(identity, note)
-      contribution = identity&.fetch('contribution', nil)
-      return true if contribution == 'implementation'
-
-      contribution == 'shared-planning' && note.to_s[SHARED_ROLES, 1].to_s.split(', ').include?('implementation')
+      implementation.any? && implementation.all? { |column| column['usd'].match?(UsageRows::PRICED) } && !earlier
     end
   end
 
@@ -141,9 +116,9 @@ module Shaka
 
     def detail(include_records: true)
       checked
-      fresh = @records.flat_map { |entry| hosted(entry['columns'], entry['identity']) }
-      rows = UsageRows.new(fresh + carried_columns, earlier: earlier_reports.any?)
-      { 'summary' => SUMMARY, 'body' => body(rows, include_records:), 'estimate' => estimate(rows) }
+      columns = @records.flat_map { |entry| hosted(entry['columns'], entry['identity']) } + carried_columns
+      rows = UsageRows.new(columns, earlier: earlier_reports.any?)
+      { 'summary' => SUMMARY, 'body' => body(rows, include_records:), 'estimate' => estimate(rows, columns) }
     end
 
     private

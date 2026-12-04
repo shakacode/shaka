@@ -93,7 +93,7 @@ module Shaka
 
     def cursor_rated?(column)
       model = column[:model].to_s.delete_suffix('-fast')
-      column[:provider] == 'cursor' && @rate_card.cursor_model?(model, column[:billing])
+      !@custom_providers && column[:provider] == 'cursor' && @rate_card.cursor_model?(model, column[:billing])
     end
 
     # Rate-card copy describes the provider and model pair's rate card, as it does for every
