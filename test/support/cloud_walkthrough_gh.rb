@@ -30,7 +30,9 @@ result = case ARGV[1].to_s
            repo = { 'full_name' => 'owner/repo' }
            { 'number' => 1, 'state' => 'open', 'draft' => false, 'merged' => false, 'node_id' => 'PR_1',
              'html_url' => 'https://github.com/owner/repo/pull/1', 'user' => { 'login' => 'shaka-agent' },
-             'head' => { 'sha' => head, 'repo' => repo }, 'base' => { 'ref' => 'main', 'repo' => repo },
+             # `moved_head` names a commit the PR moves to once a review exists.
+             'head' => { 'sha' => (review && pull['moved_head']) || head, 'repo' => repo },
+             'base' => { 'ref' => 'main', 'repo' => repo },
              'labels' => [], 'changed_files' => 1, 'additions' => 1, 'deletions' => 0, 'commits' => 1 }
          when %r{/pulls/1/files} then [{ 'filename' => 'feature' }]
          when %r{/contents\?ref=} then [{ 'name' => 'feature', 'type' => 'file' }]
@@ -51,7 +53,11 @@ result = case ARGV[1].to_s
          when %r{/reviews/7/events\z}
            refuse('gh: Server Error (HTTP 502)') if pull['submit_fails']
            review.merge!('state' => 'COMMENTED', 'submitted_at' => '2026-12-01T00:00:00Z')
-         when %r{/reviews/7/comments} then Array(review&.fetch('comments', nil)).map(&with_html)
+         when %r{/reviews/7/comments}
+           # `note_html` gives each stored note its own rendering, in order.
+           Array(review&.fetch('comments', nil)).each_with_index.map do |note, index|
+             full ? note.merge('body_html' => pull.fetch('note_html', [])[index] || pull.fetch('html')) : note
+           end
          when %r{/reviews/7\z}
            if method == 'DELETE'
              refuse('gh: Server Error (HTTP 502)') if pull['delete_fails']

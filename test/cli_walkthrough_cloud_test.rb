@@ -50,6 +50,33 @@ class CliWalkthroughCloudTest < Minitest::Test
     end
   end
 
+  def test_a_head_that_moves_while_the_review_is_pending_deletes_it
+    with_cloud do
+      alter_pull { |pull| pull['moved_head'] = 'b' * 40 }
+      invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file,
+             exit_code: 1, error: 'The pending review was deleted; nothing was published.')
+      assert_nil posted('repos/owner/repo/pulls/1/reviews/7/events')
+    end
+  end
+
+  # Two notes with the same text in one file are each checked against their own stored note.
+  def test_a_repeated_note_whose_second_copy_renders_wrong_deletes_the_review
+    with_cloud do
+      alter_pull { |pull| pull['note_html'] = ['<p>Start here.</p>', '<p>Start\nhere.</p>'] }
+      invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file(notes: [NOTE, NOTE]),
+             exit_code: 1, error: 'The pending review was deleted; nothing was published.')
+    end
+  end
+
+  def test_a_protection_response_without_the_resolution_setting_refuses_notes
+    with_cloud do
+      alter_pull { |pull| pull['protection'] = {} }
+      invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file(notes: [NOTE]),
+             exit_code: 1, error: 'would not show whether main requires conversation resolution')
+      assert_nil posted('repos/owner/repo/pulls/1/reviews')
+    end
+  end
+
   def test_a_failed_submission_leaves_the_review_for_the_person_to_inspect
     with_cloud do
       alter_pull { |pull| pull['submit_fails'] = true }

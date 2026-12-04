@@ -88,15 +88,20 @@ module Shaka
 
     # Over REST, only an account that administers the repository can read classic protection's
     # settings, so a classic rule that cannot be read refuses the notes rather than counting as off.
+    # A field GitHub leaves out counts as unreadable, never as off.
     def rest_classic_resolution(branch)
       path = "repos/#{@repository}/branches/#{URI.encode_uri_component(branch)}"
-      return false unless api(path).dig('protection', 'enabled') == true
+      branch_data = api(path)
+      return false if branch_data['protected'] == false
 
-      api("#{path}/protection").dig('required_conversation_resolution', 'enabled') == true
+      classic = boolean!(branch_data.dig('protection', 'enabled'))
+      classic && boolean!(api("#{path}/protection").dig('required_conversation_resolution', 'enabled'))
     rescue Error
       raise Error, "GitHub would not show whether #{branch} requires conversation resolution; " \
                    'publish the walkthrough without notes.'
     end
+
+    def boolean!(value) = [true, false].include?(value) ? value : raise(Error, 'GitHub left out a protection setting.')
 
     def resolution_rule?(rule)
       rule.is_a?(Hash) && rule['type'] == 'pull_request' &&

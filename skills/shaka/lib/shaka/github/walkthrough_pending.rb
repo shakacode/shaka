@@ -2,6 +2,7 @@
 
 require_relative '../error'
 require_relative '../publication/deferred_rendering'
+require_relative '../publication/publishing'
 require_relative '../publication/rendered_prose'
 require_relative '../publication/stored_rendering'
 require_relative '../walkthrough/notes'
@@ -31,25 +32,31 @@ module Shaka
       [create_walkthrough(head, body, notes), nil]
     end
 
-    # GitHub's rendering of each text, or nil when the renderer is refused. A source escape check then
-    # stops the plain cases before anything is created.
+    # GitHub's rendering of each text, or nil when the renderer is refused and the stored rendering is checked instead.
     def rendered_texts(texts)
       texts.map { |text| verify_rendering(text) }
     rescue DeferredRendering::Refused
-      texts.each { |text| RenderedProse.source_escapes!(text) }
       nil
     end
 
-    # Yields the stored rendering of the body and notes, joined, for the prose limits.
+    # Yields the stored rendering of the body and notes, joined, for the prose limits. The head is read
+    # again just before submission, so a walkthrough for a commit the PR has moved past is deleted, not published.
     def pending_walkthrough(head, body, notes)
-      pending = create_walkthrough(head, body, notes, submit: false)
-      id = positive_integer(pending['id'])
+      id = pending_id(create_walkthrough(head, body, notes, submit: false))
       begin
-        yield stored_texts(id, body, notes).join("\n")
+        yield stored_texts(id, head, body, notes).join("\n")
+        verify_head(head)
       rescue StandardError => e # any failure before submission, not only a check's, deletes the pending review
         discard_pending(id, e)
       end
       submit_pending(id)
+    end
+
+    def pending_id(pending)
+      id = pending['id'] if pending.is_a?(Hash)
+      return id if id.is_a?(Integer) && id.positive?
+
+      raise Error, 'GitHub created a pending walkthrough review without a usable ID; delete it on the pull request.'
     end
 
     # A lost answer may hide a submission that landed, so the review is left for the person to inspect.
@@ -60,16 +67,17 @@ module Shaka
                    'and submit or delete it before retrying.'
     end
 
-    def stored_texts(id, body, notes)
+    def stored_texts(id, head, body, notes)
       review = api("#{reviews_path}/#{id}", headers: [DeferredRendering::FULL])
-      unless review.values_at('state', 'body') == ['PENDING', body]
-        raise Error, 'The pending walkthrough review did not keep its body.'
+      unless review.values_at('state', 'commit_id') == ['PENDING', head] && kept?(review['body'], body)
+        raise Error, 'The pending walkthrough review did not keep its commit or body.'
       end
 
       [checked_stored(body, review['body_html']), *stored_notes(id, notes)]
     end
 
-    # Each note's stored rendering, matched to the note by its file and text.
+    # Each note's stored rendering. Each stored note answers one note, so two notes with the same text
+    # in one file are both checked.
     def stored_notes(id, notes)
       return [] if notes.empty?
 
@@ -78,13 +86,17 @@ module Shaka
         raise Error, "The pending walkthrough review did not keep its #{notes.size} notes."
       end
 
-      notes.map { |note| checked_stored(note['body'], stored_note(stored, note)['body_html']) }
+      notes.map { |note| checked_stored(note['body'], take_note(stored, note)['body_html']) }
     end
 
-    def stored_note(stored, note)
-      found = stored.find { |comment| comment.values_at('path', 'body') == note.values_at('path', 'body') }
-      found || raise(Error, "The pending walkthrough review lost #{Walkthrough::Notes.location(note)}.")
+    def take_note(stored, note)
+      index = stored.index { |comment| comment['path'] == note['path'] && kept?(comment['body'], note['body']) }
+      raise Error, "The pending walkthrough review lost #{Walkthrough::Notes.location(note)}." unless index
+
+      stored.delete_at(index)
     end
+
+    def kept?(stored, text) = [text, Publishing.as_stored(text)].include?(stored)
 
     def checked_stored(source, html)
       raise Error, 'GitHub returned no stored rendering to check.' unless html.is_a?(String)

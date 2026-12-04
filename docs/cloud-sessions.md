@@ -103,11 +103,14 @@ Labeling a ready PR for your merge approval also reads over REST. The label's re
 fields it could not read, such as the review decision and merge queue state; GitHub still
 enforces both when you click merge. Over REST, a required check that a rule ties to one app
 matches any check with that name.
+
 A walkthrough is created as a pending review, which only you can see. Shaka checks how GitHub
-stores it and its notes, then submits it; if a check fails, Shaka deletes it and nothing is
-published. Earlier walkthroughs are not collapsed there. Notes are refused when GitHub will not
-show whether the base branch's classic protection requires conversation resolution, because
-only a repository administrator can read that setting over REST.
+stores it and its notes, then submits it; if a check fails or the PR moves to a newer commit,
+Shaka deletes it and nothing is published. Earlier walkthroughs are not collapsed, and their
+notes stay. When the base branch has classic protection and the session's GitHub account cannot
+administer the repository, GitHub will not show whether conversations must be resolved, so Shaka
+refuses notes; ask your agent to publish the walkthrough without notes.
+
 Other PR actions still need GraphQL.
 
 The opt-in [DeepSeek reviewer](settings.md#reviewlocal_review_agents) runs through
