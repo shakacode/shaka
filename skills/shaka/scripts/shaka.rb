@@ -59,6 +59,7 @@ require_relative '../lib/shaka/recommendation'
 require_relative '../lib/shaka/repos'
 require_relative '../lib/shaka/review_prompt'
 require_relative '../lib/shaka/local_review'
+require_relative '../lib/shaka/usage/review_cost_history'
 require_relative '../lib/shaka/post_implementation'
 require_relative '../lib/shaka/reviewer'
 require_relative '../lib/shaka/seam'
@@ -187,7 +188,8 @@ end
 # Returns the description body with the content and usage records it carried from the pull request.
 def rendered_description(described, github, pull, workflow_version, options)
   root = options.fetch(:root)
-  carried, usage_records = Shaka::UsageRecords.carry_from(described, pull)
+  recover_from = github if options[:recover_review_costs]
+  carried, usage_records = Shaka::ReviewCostHistory.carry(described, pull, recover_from:)
   settings = publication_settings(root, pull, options, github)
   timeline = description_timeline(options.fetch(:timeline), carried, github, pull, settings)
   rendered = render_description(carried, workflow_version, pull, settings, timeline, options, github)
@@ -226,8 +228,10 @@ def render_description(carried, version, pull, settings, timeline, options, gith
   pull = pull.merge('shaka_changed_files' => Shaka::FeaturePublication.files(github, pull))
   pull = pull.merge('shaka_review_focus' => Shaka::ReviewFocus.resolve(carried, github, pull))
   pull = pull.merge('shaka_risk' => described_risk(carried, github, pull, settings))
-  Shaka::RenderingPreview.publish(options, pull, github) do
-    Shaka::Publication.description(carried, version, pull, settings, timeline, environment: ENV)
+  Shaka::ReviewCostSnapshot.preview(carried, options[:rendering_preview_root]) do |content|
+    Shaka::RenderingPreview.publish(options, pull, github) do
+      Shaka::Publication.description(content, version, pull, settings, timeline, environment: ENV)
+    end
   end
 end
 
@@ -372,7 +376,7 @@ def trust_flags(flags, options)
 end
 
 def settings_flags(flags, options)
-  rendering_preview_flag(flags, options)
+  description_flags(flags, options)
   flags.on('--base BRANCH', 'Base branch the change was validated against') { |value| options[:base] = value }
   %w[validation review].each do |kind|
     flags.on("--#{kind}-result PATH", 'Existing settings-bound result') { |path| (options[kind.to_sym] ||= []) << path }
@@ -384,7 +388,10 @@ def settings_flags(flags, options)
   end
 end
 
-def rendering_preview_flag(flags, options)
+def description_flags(flags, options)
+  flags.on('--recover-review-costs', 'For description: recover older review prices once') do
+    options[:recover_review_costs] = true
+  end
   flags.on('--rendering-preview-root DIR', 'Preview reviewed Shaka description renderers') do |value|
     options[:rendering_preview_root] = value
   end
@@ -457,6 +464,9 @@ begin
   raise Shaka::Error, '--woken-by is only for handoff.' if options[:woken_by] && command != 'handoff'
   raise Shaka::Error, '--usage-gap is only for handoff.' if options[:usage_gap] && command != 'handoff'
   raise Shaka::Error, '--comments is only for description.' if options[:comments] && command != 'description'
+  if options[:recover_review_costs] && command != 'description'
+    raise Shaka::Error, '--recover-review-costs is only for description.'
+  end
   if options[:rendering_preview_root] && command != 'description'
     raise Shaka::Error, '--rendering-preview-root is only for description.'
   end

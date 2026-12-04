@@ -46,3 +46,25 @@ class CursorUsageEstimateRefreshTest < Minitest::Test
     assert_includes updated, '<summary>Shaka metrics</summary>'
   end
 end
+
+# The stop hook has no need for read access to earlier review comments.
+class CursorReviewCostHistoryTest < Minitest::Test
+  include CursorUsageRefreshFixture
+
+  def published_pull(...)
+    pull = super.merge('number' => 42)
+    fixture = File.read(File.join(__dir__, 'fixtures/review_cost_history/pr-1253.txt'))
+    rows = Shaka::ReviewCostTables.ledger(fixture, 'shakacode/shaka')
+    marker = Shaka::ReviewCostSnapshot.marker(pull, { fixture[Shaka::ReviewCostTables::MAIN, 1] => rows })
+    pull.merge('body' => pull['body'].sub("\n</details>") { "\n#{marker}\n</details>" })
+  end
+
+  def test_saved_prices_and_gaps_survive_the_hook_without_a_comments_endpoint
+    Dir.mktmpdir do |directory|
+      body = refreshed_body(directory)
+      assert_includes body, 'Review subtotal: $0.31+ estimated'
+      assert_includes body, '4 rounds. 2 have unknown'
+      assert_equal 1, body.scan(Shaka::ReviewCostSnapshot::PREFIX).size
+    end
+  end
+end

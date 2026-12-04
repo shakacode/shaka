@@ -9,19 +9,9 @@ require_relative '../publication/throughput_stats'
 require_relative '../publication/rendering_preview'
 require_relative 'cursor_usage'
 require_relative 'cursor_usage_store'
-require_relative 'usage_records'
+require_relative 'review_cost_history'
 
 module Shaka
-  # Renders the usage details block the stop hook swaps into a published description.
-  module UsageDetailsBlock
-    def self.markdown(spec) = from_detail(UsageDetails.new(spec).detail)
-
-    def self.from_detail(rendered)
-      summary = PublicationText.summary_text(rendered['summary'], 'details summary')
-      "<details>\n<summary>#{summary}</summary>\n\n#{rendered['body']}\n\n</details>"
-    end
-  end
-
   # Stores the Cursor selection and pull request until the stop hook writes the record.
   class CursorUsageRequest
     MAX_SELECTIONS = 20
@@ -221,8 +211,6 @@ module Shaka
 
   # Fills a published Cursor usage row once the stop hook has written the working turn.
   class CursorUsageRefresh
-    OPENING = "<details>\n<summary>#{UsageDetails::SUMMARY}".freeze
-
     def self.remember(options, inferred:) = CursorUsageRequest.remember(options, inferred:)
     def self.bind(repository, number, usage) = CursorUsageRequest.bind(repository, number, usage)
 
@@ -302,7 +290,7 @@ module Shaka
 
       def usage_for(pull, usage)
         fresh = usage.merge('records' => cursor_records(usage))
-        updated, = UsageRecords.carry_from({ 'usage' => fresh.except('carried') }, pull)
+        updated, = ReviewCostHistory.carry({ 'usage' => fresh.except('carried') }, pull)
         updated.fetch('usage')
       end
 
@@ -315,32 +303,12 @@ module Shaka
         raise Error, 'Cursor usage refresh found no managed description.' unless region
 
         detail = UsageDetails.new(usage).detail
-        updated = replace_block(region, UsageDetailsBlock.from_detail(detail))
+        updated = UsageDetailsBlock.replace(region, UsageDetailsBlock.from_detail(detail))
         raise Error, 'Cursor usage refresh found no usage section.' unless updated
 
         updated = UsageEstimate.refresh(updated, detail)
         updated = ThroughputStats.refresh_spend(updated, detail.fetch('estimate'))
         updated == region ? updated : RenderingPreview.invalidate(updated)
-      end
-
-      def replace_block(region, block)
-        start = region.index(OPENING)
-        return unless start && region.index(OPENING, start + OPENING.length).nil?
-
-        finish = details_end(region, start)
-        "#{region[0...start]}#{block}#{region[finish..]}" if finish
-      end
-
-      def details_end(text, start)
-        depth = 0
-        index = start
-        while (match = text.match(%r{<details>|</details>}, index))
-          depth += match[0] == '<details>' ? 1 : -1
-          return match.end(0) if depth.zero?
-
-          index = match.end(0)
-        end
-        nil
       end
     end
   end

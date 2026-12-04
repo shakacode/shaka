@@ -15,6 +15,12 @@ module Shaka
 
     private
 
+    def parse_hidden(text)
+      JSON.parse(text)
+    rescue JSON::ParserError
+      raise Error, 'A carried usage record has unreadable columns; restore or remove it in the PR body.'
+    end
+
     def columns(value)
       raise Error, 'Publication usage record columns must be a list.' unless value.is_a?(Array)
       raise Error, 'Publication usage record columns must include at least one column.' if value.empty?
@@ -86,13 +92,16 @@ module Shaka
     def self.usage_summary?(summary) = summary.to_s.match?(/usage/i)
 
     def initialize(spec)
-      @spec = spec
+      @history = spec[:review_history] if spec.is_a?(Hash)
+      @spec = @history ? spec.except(:review_history) : spec
     end
 
     def detail(include_records: true)
       checked
-      fresh = @records.flat_map { |entry| hosted(entry['columns'], entry['identity']) }
-      rows = UsageRows.new(fresh + carried_columns, earlier: earlier_reports.any?)
+      entries = @records + carried_entries
+      extra, @review_note = @history ? @history.reconcile(entries) : [[], nil]
+      fresh = entries.flat_map { |entry| hosted(entry['columns'], entry['identity']) }
+      rows = UsageRows.new(fresh + extra, earlier: earlier_reports.any?)
       { 'summary' => SUMMARY, 'body' => body(rows, include_records:),
         'estimate' => rows.summary&.delete_suffix(' estimated') || 'UNKNOWN' }
     end
@@ -100,10 +109,11 @@ module Shaka
     private
 
     def body(rows, include_records: true)
-      parts = [rows.table, rows.legend, GUIDE, UsagePricing.details(pricing_pairs)]
+      parts = [rows.table, rows.legend, @review_note, GUIDE, UsagePricing.details(pricing_pairs)]
       parts << UsagePricing.concise(@note) unless @note.empty?
       parts.concat(earlier_reports)
       parts.concat(record_blocks) if include_records
+      parts << @history.marker if include_records && @history
       parts.compact.join("\n\n")
     end
 
@@ -140,10 +150,9 @@ module Shaka
       text.to_enum(:scan, UsageRecords::BLOCK).map { Regexp.last_match[0] }
     end
 
-    def carried_columns
-      @carried.flat_map do |block|
-        hidden = block[HIDDEN, 1]
-        hidden ? hosted(columns(parse_hidden(hidden)), UsageRecords.text_records(block).first) : []
+    def carried_entries
+      @carried.grep(HIDDEN).map do |block|
+        { 'columns' => columns(parse_hidden(block[HIDDEN, 1])), 'identity' => UsageRecords.text_records(block).first }
       end
     end
 
@@ -158,12 +167,6 @@ module Shaka
       columns.map { |column| column.merge(identity.slice('host', 'contribution')) }
     end
 
-    def parse_hidden(text)
-      JSON.parse(text)
-    rescue JSON::ParserError
-      raise Error, 'A carried usage record has unreadable columns; restore or remove it in the PR body.'
-    end
-
     def earlier_reports = @carried.grep_v(HIDDEN)
 
     # One [label, note] pair per shown report, fresh and carried alike.
@@ -176,7 +179,7 @@ module Shaka
       fresh + carried
     end
 
-    # Every row comes from a record, so a later publish can carry what this one showed.
+    # Outside recovered ledgers, every row comes from a record, so a later publish can carry what this one showed.
     def records
       value = @spec['records']
       unless value.is_a?(Array) && !value.empty?

@@ -1,0 +1,35 @@
+<!-- shaka:reply:local-review-loop-d36522b81bdf-5a7cd41800c0 -->
+
+<details>
+<summary>Findings, assessments, and execution metadata</summary>
+
+### Execution metadata
+
+| Round | Commit | Reviewer | Findings | Tokens | Cost |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [`d36522b`](https://github.com/shakacode/shaka/commit/d36522b81bdf6e314e22b59171c892cbff371795) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 2 (1 dismissed, 1 documented) | 10 input<br>132,249 cached input<br>27,346 cache writes<br>4,157 output<br>1,330 reasoning output | $0.16 estimated |
+| 2 | [`d36522b`](https://github.com/shakacode/shaka/commit/d36522b81bdf6e314e22b59171c892cbff371795) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 1 (1 fixed) | 262,012 input<br>215,808 cached input<br>0 cache writes<br>2,071 output<br>77 reasoning output | cost UNKNOWN |
+| 3 | [`6533331`](https://github.com/shakacode/shaka/commit/653333149e98090100682883b2e263bc4cc2feb4) | anthropic/claude<br>model claude-sonnet-5-5<br>effort UNKNOWN | 0 | 8 input<br>112,668 cached input<br>28,300 cache writes<br>2,380 output<br>488 reasoning output | $0.15 estimated |
+| 4 | [`6533331`](https://github.com/shakacode/shaka/commit/653333149e98090100682883b2e263bc4cc2feb4) | openai/codex<br>model UNKNOWN<br>effort UNKNOWN | 0 | 227,554 input<br>190,976 cached input<br>0 cache writes<br>1,848 output<br>23 reasoning output | cost UNKNOWN |
+
+</details>
+
+<!-- shaka:usage {"host":"claude-code","sources":["source-0"],"responses":["response-0"],"contribution":"review","commits":["d36522b81bdf6e314e22b59171c892cbff371795"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"claude-sonnet-5-5 review","provider":"anthropic","model":"UNKNOWN","routed":"claude-sonnet-5-5","effort":"UNKNOWN","credits":"UNKNOWN","usd":"$0.164199","input":"10","cached_input":"132249","output":"4157","reasoning_output":"1330","cache_writes":"27346"}] -->
+<!-- shaka:usage:end -->
+
+<!-- shaka:usage {"host":"codex","sources":["source-1"],"responses":["response-1"],"contribution":"review","commits":["d36522b81bdf6e314e22b59171c892cbff371795"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"gpt-6.2-sol review","provider":"openai","model":"gpt-6.2-sol","routed":"UNKNOWN","effort":"UNKNOWN","credits":"UNKNOWN","usd":"UNKNOWN","input":"262012","cached_input":"215808","output":"2071","reasoning_output":"77","cache_writes":"0"}] -->
+<!-- shaka:usage:end -->
+
+<!-- shaka:usage {"host":"claude-code","sources":["source-2"],"responses":["response-2"],"contribution":"review","commits":["653333149e98090100682883b2e263bc4cc2feb4"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"claude-sonnet-5-5 review","provider":"anthropic","model":"UNKNOWN","routed":"claude-sonnet-5-5","effort":"UNKNOWN","credits":"UNKNOWN","usd":"$0.148283","input":"8","cached_input":"112668","output":"2380","reasoning_output":"488","cache_writes":"28300"}] -->
+<!-- shaka:usage:end -->
+
+<!-- shaka:usage {"host":"codex","sources":["source-3"],"responses":["response-3"],"contribution":"review","commits":["653333149e98090100682883b2e263bc4cc2feb4"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"gpt-6.2-sol review","provider":"openai","model":"gpt-6.2-sol","routed":"UNKNOWN","effort":"UNKNOWN","credits":"UNKNOWN","usd":"UNKNOWN","input":"227554","cached_input":"190976","output":"1848","reasoning_output":"23","cache_writes":"0"}] -->
+<!-- shaka:usage:end -->
+
+<!-- shaka:usage {"host":"codex","sources":["source-4"],"responses":["response-4"],"contribution":"implementation","commits":["d36522b81bdf6e314e22b59171c892cbff371795","653333149e98090100682883b2e263bc4cc2feb4"],"complete":true,"from":"UNKNOWN","to":"UNKNOWN"} -->
+<!-- usage-columns [{"label":"gpt-6.2-sol implementation","provider":"openai","model":"gpt-6.2-sol","routed":"UNKNOWN","effort":"medium","credits":"100.158570","usd":"$4.006343","input":"32139686","cached_input":"31914368","output":"36427","reasoning_output":"7806","cache_writes":"0"}] -->
+<!-- shaka:usage:end -->
