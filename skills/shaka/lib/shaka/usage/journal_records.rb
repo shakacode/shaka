@@ -67,7 +67,7 @@ module Shaka
   module UsageJournalRecords
     # The paragraph that lists the roles a shared record merged.
     ROLES = /Attribution categories: ([^\n]*)\.\z/
-    ROLES_PARAGRAPH = /\n\n#{ROLES}/
+    ROLES_PARAGRAPH = /(?:\A|\n\n)#{ROLES}/
 
     module_function
 

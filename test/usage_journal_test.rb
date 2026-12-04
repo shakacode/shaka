@@ -234,6 +234,19 @@ class UsageJournalRecoveryTest < Minitest::Test
     refute content['usage'].key?('carried')
   end
 
+  private
+
+  def existing_body(original)
+    old = Shaka::UsageDetails.new('note' => '', 'records' => [original]).detail
+    "<!-- shaka:begin -->\nS\n<details>\n<summary>Usage and cost</summary>\n\n#{old['body']}\n" \
+      "</details>\n<!-- shaka:end -->"
+  end
+end
+
+# Issue #1448 made a journal response priced after it was saved unpriced, so merges keep its roles.
+class UsageJournalRepricingTest < Minitest::Test
+  include UsageJournalFixture
+
   # Break: pricing a response the journal held unpriced and shared dropped its roles from the note (#1448).
   def test_repricing_a_shared_response_keeps_its_roles
     unpriced = record('r1')
@@ -277,12 +290,15 @@ class UsageJournalRecoveryTest < Minitest::Test
     assert_equal %w[implementation Priced.], repriced[0].values_at('contribution', 'note')
   end
 
-  private
-
-  def existing_body(original)
-    old = Shaka::UsageDetails.new('note' => '', 'records' => [original]).detail
-    "<!-- shaka:begin -->\nS\n<details>\n<summary>Usage and cost</summary>\n\n#{old['body']}\n" \
-      "</details>\n<!-- shaka:end -->"
+  # Break: a note holding only its roles kept them beside the full list it gained.
+  def test_a_roles_only_note_is_replaced_by_the_full_list
+    unpriced = record('r1').merge('contribution' => 'shared-planning',
+                                  'note' => 'Attribution categories: implementation, integration, review.')
+    unpriced['columns'] = [unpriced['columns'][0].merge('usd' => 'UNKNOWN', 'credits' => 'UNKNOWN')]
+    partial = record('r1').merge('note' => 'Attribution categories: implementation, review.')
+    note = Shaka::UsageJournalRecords.combine([unpriced, partial])[0]['note']
+    assert_equal 1, note.scan('Attribution categories').size
+    assert_includes note, 'implementation, integration, review.'
   end
 end
 

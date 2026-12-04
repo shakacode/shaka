@@ -83,7 +83,7 @@ module Shaka
     def implementation_counted?(columns)
       implementation = columns.select { |column| column['contribution'] == 'implementation' }
       earlier = earlier_reports.any? do |block|
-        UsageRecords.text_records(block).first&.fetch('contribution', nil) == 'implementation'
+        UsageRecords.text_records(block).any? { |record| record['contribution'] == 'implementation' }
       end
       implementation.any? && implementation.all? { |column| UsageRows.priced?(column['usd']) } && !earlier
     end
