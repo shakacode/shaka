@@ -20,7 +20,10 @@ module Shaka
         path = CallLog.path(env)
         return unless path
 
-        last = File.mtime(path)
+        stat = File.stat(path)
+        return unless stat.file?
+
+        last = stat.mtime
         last if (0...WINDOW).cover?((now || Time.now) - last)
       rescue SystemCallError
         nil

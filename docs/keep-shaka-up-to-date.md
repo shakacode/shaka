@@ -59,8 +59,9 @@ the stop steps below still apply.
 
 `--if-idle` skips the update when Shaka ran in the last hour. Updating while a
 chat is open can mix old and new instructions in that chat. Shaka knows it was
-used from the local [call log](reference/timings.md), which records each call
-as it ends, so a call still running does not count yet. With the call log
+used from the local [call log](reference/timings.md), which records each helper
+call as it ends. A call still running leaves no record yet, and neither does
+starting a chat with `shaka work`, which hands its process to the coding agent. With the call log
 turned off, the update always runs. The job does not read your shell profile,
 so if you set `SHAKA_CALL_LOG`, set the same value in the job: `off`, or the
 same path written as an absolute path. Choose a time when you usually don't use

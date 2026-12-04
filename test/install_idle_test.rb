@@ -35,8 +35,8 @@ class InstallIdleTest < Minitest::Test
     end
   end
 
-  def test_a_missing_or_disabled_call_log_reads_as_quiet
-    [File.join(@directory, 'none'), 'off'].each do |path|
+  def test_a_missing_disabled_or_directory_call_log_reads_as_quiet
+    [File.join(@directory, 'none'), 'off', @directory].each do |path|
       assert_nil Shaka::Install::Idle.recent_call(env: { 'SHAKA_CALL_LOG' => path }, now: NOW)
     end
   end
