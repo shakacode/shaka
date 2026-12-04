@@ -92,14 +92,30 @@ own PR and stops for your merge decision, even under `auto`.
 In Antigravity, when the checkout's `origin` remote and GitHub CLI default match
 the verified repository, the tower launches each approved delivery as its own
 tracked conversation and returns a clickable `conversation://` link alongside the
-PR link (otherwise it gives you the prepared `/shaka` prompt to start in a new
-chat). Each launched delivery works on its PR (opening a new PR or adopting an
-explicitly transferred one) and stops for your merge decision, even under `auto`.
+PR link. If those checks fail for a new delivery, the tower gives you a prepared
+`/shaka` prompt to start the chat. A takeover follows the
+[transfer checks](#transfer-an-open-pr-to-a-new-chat). Each launched delivery works
+on its PR (opening a new PR or adopting an explicitly transferred one) and
+stops for your merge decision, even under `auto`.
 Because Antigravity towers do not post into existing sibling chats, open a delivery
 chat via its `conversation://` link when it stops or needs your answer.
 
 See [merge policies](working-with-shaka.md#choose-a-merge-policy) for Ask and `auto`.
 Setting up towers or starting a batch does not authorize a deployment.
+
+## Transfer an open PR to a new chat
+
+Ask your RCT to coordinate the transfer when the current owner has stopped or is
+ready to hand over. Confirm the old owner's release when the RCT asks.
+
+```text
+Take over PR #123 in a fresh Shaka delivery chat. Keep Ask
+```
+
+The RCT returns the new chat's link after verifying its ownership in the PR's
+**WIP Details**. If your host requires you to start the chat, follow the RCT's
+session prompt first. If the launch or ownership check fails, the RCT reports
+what blocked it and leaves its verification pending.
 
 ## Follow the work
 

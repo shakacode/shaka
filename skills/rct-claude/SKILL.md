@@ -153,3 +153,6 @@ from this trusted source.
 Use `/shaka` for every selected delivery. Keep one accountable owner per issue or
 PR and preserve existing authority. Do not start a delivery until the user in this
 task assigns or requests it.
+
+When the maintainer asks this RCT to take over an open PR, follow
+[transfer an open PR](../shaka/references/control-towers.md#transfer-an-open-pr).
