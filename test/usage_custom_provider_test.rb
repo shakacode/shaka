@@ -118,6 +118,12 @@ class UsageCustomProviderTest < Minitest::Test
     assert_equal 'UNKNOWN', estimate(record('implementation', IMPLEMENTATION), record('review', unpriced))
   end
 
+  # Break: the headline read `0.20` as unpriced while the table counted it.
+  def test_the_headline_reads_amounts_as_the_table_does
+    plain = IMPLEMENTATION.merge('usd' => '0.20')
+    assert_equal '$0.36', estimate(record('implementation', plain), record('review', REVIEW))
+  end
+
   def test_a_priced_implementation_keeps_the_plain_total
     priced = IMPLEMENTATION.merge('usd' => '$0.200000')
     assert_equal '$0.36', estimate(record('implementation', priced), record('review', REVIEW))

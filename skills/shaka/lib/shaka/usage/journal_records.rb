@@ -164,7 +164,10 @@ module Shaka
     def attribution(old, record)
       categories = (categories(old) + categories(record)).uniq.sort
       note = pricing_note(old, record)
-      return { 'note' => note, 'contribution' => old['contribution'] } if categories == categories(old).sort
+      # A shared record always restates its roles, since an adopted pricing note does not carry them.
+      if categories == categories(old).sort && old['contribution'] != 'shared-planning'
+        return { 'note' => note, 'contribution' => old['contribution'] }
+      end
 
       note = note.to_s.sub(/\n\nAttribution categories: [^\n]*\.\z/, '')
       { 'contribution' => 'shared-planning',

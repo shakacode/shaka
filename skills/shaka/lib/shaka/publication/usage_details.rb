@@ -85,7 +85,7 @@ module Shaka
       earlier = earlier_reports.any? do |block|
         UsageRecords.text_records(block).first&.fetch('contribution', nil) == 'implementation'
       end
-      implementation.any? && implementation.all? { |column| column['usd'].match?(UsageRows::PRICED) } && !earlier
+      implementation.any? && implementation.all? { |column| UsageRows.priced?(column['usd']) } && !earlier
     end
   end
 

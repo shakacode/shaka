@@ -234,6 +234,16 @@ class UsageJournalRecoveryTest < Minitest::Test
     refute content['usage'].key?('carried')
   end
 
+  # Break: pricing a response the journal held unpriced and shared dropped its roles from the note (#1448).
+  def test_repricing_a_shared_response_keeps_its_roles
+    unpriced = record('r1')
+    unpriced['columns'] = [unpriced['columns'][0].merge('usd' => 'UNKNOWN', 'credits' => 'UNKNOWN')]
+    shared = Shaka::UsageJournalRecords.combine([unpriced, unpriced.merge('contribution' => 'review')])
+    repriced = Shaka::UsageJournalRecords.combine([*shared, record('r1').merge('note' => 'List-rate estimate.')])
+    assert_equal ['shared-planning', "List-rate estimate.\n\nAttribution categories: implementation, review."],
+                 repriced[0].values_at('contribution', 'note')
+  end
+
   private
 
   def existing_body(original)
