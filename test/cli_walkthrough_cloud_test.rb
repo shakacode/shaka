@@ -50,12 +50,12 @@ class CliWalkthroughCloudTest < Minitest::Test
     end
   end
 
-  def test_notes_are_checked_with_the_pending_review
+  # Earlier walkthroughs cannot be collapsed there, so new notes would stand beside the old ones.
+  def test_notes_are_refused_before_anything_is_created
     with_cloud do
-      published = invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file(notes: [NOTE]))
-
-      assert_equal 'COMMENTED', published['state']
-      assert_includes posted('repos/owner/repo/pulls/1/reviews')['comments'].first['body'], 'Start here.'
+      invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file(notes: [NOTE]),
+             exit_code: 1, error: 'publish the walkthrough without notes')
+      assert_nil posted('repos/owner/repo/pulls/1/reviews')
     end
   end
 
@@ -102,48 +102,6 @@ class CliWalkthroughCloudTest < Minitest::Test
       alter_pull { |pull| pull['submit_fails'] = true }
       invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file,
              exit_code: 1, error: 'Review 7 passed its checks but may still be pending')
-    end
-  end
-end
-
-# Walkthrough notes in a cloud session: each is checked, and branch protection that cannot be read refuses them.
-class CliWalkthroughCloudNotesTest < Minitest::Test
-  include CloudWalkthroughFixture
-
-  # Two notes with the same text in one file are each checked against their own stored note.
-  def test_a_repeated_note_whose_second_copy_renders_wrong_deletes_the_review
-    with_cloud do
-      alter_pull { |pull| pull['note_html'] = ['<p>Start here.</p>', '<p>Start\nhere.</p>'] }
-      invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file(notes: [NOTE, NOTE]),
-             exit_code: 1, error: 'The pending review was deleted; nothing was published.')
-    end
-  end
-
-  def test_a_protection_response_without_the_resolution_setting_refuses_notes
-    with_cloud do
-      alter_pull { |pull| pull['protection'] = {} }
-      invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file(notes: [NOTE]),
-             exit_code: 1, error: 'would not show whether main requires conversation resolution')
-      assert_nil posted('repos/owner/repo/pulls/1/reviews')
-    end
-  end
-
-  # Over REST only an administrator can read classic protection, so an unreadable rule keeps notes off.
-  def test_unreadable_classic_protection_refuses_notes_before_anything_is_created
-    with_cloud do
-      alter_pull { |pull| pull['classic_unreadable'] = true }
-      invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file(notes: [NOTE]),
-             exit_code: 1, error: 'requires conversation resolution')
-      assert_nil posted('repos/owner/repo/pulls/1/reviews')
-    end
-  end
-
-  def test_classic_protection_that_requires_resolution_refuses_notes
-    with_cloud do
-      alter_pull { |pull| pull['protection'] = { 'required_conversation_resolution' => { 'enabled' => true } } }
-      invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file(notes: [NOTE]),
-             exit_code: 1, error: 'main requires conversation resolution before merging')
-      assert_nil posted('repos/owner/repo/pulls/1/reviews')
     end
   end
 end

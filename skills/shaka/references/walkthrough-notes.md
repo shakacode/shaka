@@ -19,9 +19,9 @@ PR diff shows; GitHub refuses the whole review otherwise, and the command names
 each note's location in its error. Notes count toward the walkthrough's prose limits.
 
 The command refuses notes when the base branch requires conversation resolution,
-or when a cloud session cannot read whether it does,
-because the current notes stay open until a newer walkthrough deletes them;
-publish that walkthrough without notes. Do the same when no changed line in the
+because the current notes stay open until a newer walkthrough deletes them, and in a
+cloud session, which cannot delete earlier notes. Publish that walkthrough without
+notes. Do the same when no changed line in the
 diff can hold a note, such as a change of only binary or deleted files.
 
 A newer walkthrough deletes the older notes that have no reply, unless its result lists the older

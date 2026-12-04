@@ -42,38 +42,27 @@ result = case ARGV[1].to_s
            run = { 'name' => 'validate', 'status' => 'completed', 'conclusion' => 'success', 'head_sha' => head }
            { 'total_count' => 1, 'check_runs' => [run] }
          when %r{/status\?} then { 'sha' => head, 'total_count' => 0, 'statuses' => [] }
-         when %r{/branches/main/protection\z}
-           refuse('gh: Not Found (HTTP 404)') unless pull['protection']
-           pull['protection']
          when %r{/branches/main\z}
-           classic = pull['protection'] || pull['classic_unreadable']
-           protection = { 'enabled' => classic ? true : false, 'required_status_checks' => { 'contexts' => [] } }
-           { 'protected' => true, 'protection' => protection }
+           { 'protected' => false }
          when %r{/rules/branches/} then []
          when %r{/reviews/7/events\z}
            refuse('gh: Server Error (HTTP 502)') if pull['submit_fails']
            review.merge!('state' => 'COMMENTED', 'submitted_at' => '2026-12-01T00:00:00Z')
-         when %r{/reviews/7/comments}
-           # `note_html` gives each stored note its own rendering, in order.
-           Array(review&.fetch('comments', nil)).each_with_index.map do |note, index|
-             full ? note.merge('body_html' => pull.fetch('note_html', [])[index] || pull.fetch('html')) : note
-           end
          when %r{/reviews/7\z}
            if method == 'DELETE'
              refuse('gh: Server Error (HTTP 502)') if pull['delete_fails']
              pull['review'] = nil
              pull['deleted'] = true
            end
-           with_html.call(review.except('comments'))
+           with_html.call(review)
          when %r{/reviews}
            if method == 'POST'
-             notes = Array(request['comments']).map { |note| note.slice('path', 'body') }
-             pull['review'] = request.except('event', 'comments').merge(
-               'id' => 7, 'state' => request['event'] ? 'COMMENTED' : 'PENDING', 'comments' => notes,
+             pull['review'] = request.except('event').merge(
+               'id' => 7, 'state' => request['event'] ? 'COMMENTED' : 'PENDING',
                'user' => { 'login' => 'shaka-agent' }
              )
            else
-             [review&.except('comments')].compact
+             [review].compact
            end
          else refuse("Unexpected request #{ARGV.inspect}")
          end

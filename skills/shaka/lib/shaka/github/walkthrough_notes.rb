@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
-require 'uri'
 require_relative '../error'
-require_relative '../graphql_refusal'
 require_relative '../pending_review'
 require_relative '../public_comments/bounded_list'
 require_relative '../walkthrough/notes'
@@ -65,43 +63,15 @@ module Shaka
 
     # The current notes stay open until a newer walkthrough, so they would block such a merge.
     def refuse_blocking_notes
-      branch, classic = classic_resolution
-      return unless classic || branch_rules(branch).any? { |rule| resolution_rule?(rule) }
+      owner, name = @repository.split('/')
+      pull = graphql(RESOLUTION_QUERY, { owner:, name:, number: @number }).dig('repository', 'pullRequest')
+      branch = pull['baseRefName'] if pull.is_a?(Hash)
+      raise Error, 'GitHub did not report the pull request base branch.' unless branch.is_a?(String)
+      return unless pull.dig('baseRef', 'refUpdateRule', 'requiresConversationResolution') ||
+                    branch_rules(branch).any? { |rule| resolution_rule?(rule) }
 
       raise Error, "#{branch} requires conversation resolution before merging; publish the walkthrough without notes."
     end
-
-    # The base branch and whether its classic protection requires conversation resolution.
-    def classic_resolution
-      owner, name = @repository.split('/')
-      pull = graphql(RESOLUTION_QUERY, { owner:, name:, number: @number }).dig('repository', 'pullRequest')
-      [base_branch(pull.is_a?(Hash) ? pull['baseRefName'] : nil),
-       pull.dig('baseRef', 'refUpdateRule', 'requiresConversationResolution')]
-    rescue GraphqlRefused
-      branch = base_branch(api(pull_path).dig('base', 'ref'))
-      [branch, rest_classic_resolution(branch)]
-    end
-
-    def base_branch(name)
-      name.is_a?(String) ? name : raise(Error, 'GitHub did not report the pull request base branch.')
-    end
-
-    # Over REST, only an account that administers the repository can read classic protection's
-    # settings, so a classic rule that cannot be read refuses the notes rather than counting as off.
-    # A field GitHub leaves out counts as unreadable, never as off.
-    def rest_classic_resolution(branch)
-      path = "repos/#{@repository}/branches/#{URI.encode_uri_component(branch)}"
-      branch_data = api(path)
-      return false if branch_data['protected'] == false
-
-      classic = boolean!(branch_data.dig('protection', 'enabled'))
-      classic && boolean!(api("#{path}/protection").dig('required_conversation_resolution', 'enabled'))
-    rescue Error
-      raise Error, "GitHub would not show whether #{branch} requires conversation resolution; " \
-                   'publish the walkthrough without notes.'
-    end
-
-    def boolean!(value) = [true, false].include?(value) ? value : raise(Error, 'GitHub left out a protection setting.')
 
     def resolution_rule?(rule)
       rule.is_a?(Hash) && rule['type'] == 'pull_request' &&
