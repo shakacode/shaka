@@ -12,9 +12,7 @@ module Shaka
     # checkout; an update reads its checkout's before merging.
     module LineEndings
       STATE = 'Installation would check out Shaka with Windows line endings, and its helper could not start'
-      # A new repository's own config comes from the Git template, and it outranks every other file.
-      TEMPLATE_STEP = 'remove core.autocrlf from the config file in your Git template directory ' \
-                      '(git config --get init.templateDir names it), then rerun the installer'
+      TEMPLATE = 'git config --get init.templateDir names its directory'
 
       private
 
@@ -41,24 +39,14 @@ module Shaka
         [file && File.expand_path(file, @root), value]
       end
 
-      # --replace-all clears every entry in the file that won, and an explicit file or scope keeps GIT_CONFIG
-      # from redirecting the write. An update changes only this checkout.
+      # Name the file Git read the value from: a command aimed at another file can lose to it. A new
+      # repository's own config came from the Git template, which outranks every user file.
       def line_ending_step(action, file)
-        update = action == :update
-        return TEMPLATE_STEP if !update && file&.start_with?(File.join(@root, '.git', ''))
-
-        "turn conversion on checkout off, then rerun #{update ? 'the update' : 'the installer'}: " \
-          "#{Refusal.command(*line_ending_command(update, file), '--replace-all', 'core.autocrlf',
-                             update ? 'false' : 'input')}"
-      end
-
-      def line_ending_command(update, file)
-        if file && (update ? file.start_with?(File.join(@root, '.git', '')) : File.writable?(file))
-          ['git', 'config', '--file', file]
-        elsif update
-          ['git', '-C', @root, 'config', '--local']
+        rerun = action == :update ? 'the update' : 'the installer'
+        if action == :install && file&.start_with?(File.join(@root, '.git', ''))
+          "remove core.autocrlf from your Git template (#{TEMPLATE}), then rerun #{rerun}"
         else
-          %w[git config --global]
+          "set core.autocrlf to input or false in #{file || 'your Git settings'}, then rerun #{rerun}"
         end
       end
     end

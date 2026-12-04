@@ -121,7 +121,8 @@ module Shaka
               @repository, @root)
         end
         refuse_line_ending_conversion(:install, like: 'clone')
-        git('checkout', '--quiet', '--end-of-options', @branch, like: 'clone')
+        # The clone already pointed HEAD at the branch, so no branch name is parsed here.
+        git('checkout', '--quiet', 'HEAD', like: 'clone')
       end
     end
   end
