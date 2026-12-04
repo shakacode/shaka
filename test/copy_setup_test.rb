@@ -76,7 +76,39 @@ class CopySetupTest < Minitest::Test
     assert_equal 'ready', json(helper('setup', directory: project)).fetch('status')
   end
 
+  def test_setup_refuses_an_installer_package_and_a_shaka_source_checkout
+    package = File.dirname(@skill, 2)
+    # The launcher itself refuses an installed package that has no Ruby record.
+    File.write(File.join(package, '.shaka-install.json'), '{}')
+    refute_predicate helper('setup').last, :success?
+    refute_path_exists File.join(@skill, '.shaka-ruby')
+    File.unlink(File.join(package, '.shaka-install.json'))
+
+    FileUtils.mkdir_p(File.join(package, 'bin'))
+    File.write(File.join(package, 'bin', 'install'), "require_relative '../skills/shaka/lib/shaka/installer'\n")
+    assert_refused
+  end
+
+  def test_doctor_asks_for_setup_then_reports_the_copy
+    project = File.join(@home, 'project')
+    FileUtils.mkdir_p(project)
+    output, = helper('doctor', '--brief', '--root', project, directory: project)
+    assert_includes output, "/.agents/skills/shaka is a copy whose setup is not finished\n    Next: This copy"
+
+    helper('setup')
+    output, = helper('doctor', '--brief', '--root', project, directory: project)
+    assert_includes output, '[HEALTHY] Installation — '
+    assert_includes output, 'a copy updated by the tool that installed it'
+  end
+
   private
+
+  def assert_refused
+    output, status = helper('setup')
+    refute_predicate status, :success?
+    assert_includes output, 'was not copied by a skills tool'
+    refute_path_exists File.join(@skill, '.shaka-ruby')
+  end
 
   def helper(*, path: nil, helper: File.join(@skill, 'scripts', 'shaka'), directory: @home)
     search = [path, File.dirname(RbConfig.ruby), '/usr/bin', '/bin'].compact.join(File::PATH_SEPARATOR)
