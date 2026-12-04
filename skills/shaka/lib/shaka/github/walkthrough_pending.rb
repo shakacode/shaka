@@ -43,13 +43,15 @@ module Shaka
     # submission, so a walkthrough for a commit the PR has moved past is deleted, not published.
     def pending_walkthrough(head, body)
       id = pending_id(create_walkthrough(head, body, [], submit: false))
+      submitting = false
       begin
         yield stored_body(id, head, body)
         verify_head(head)
-      rescue StandardError, Interrupt => e # any failure before submission, even an interrupt, deletes it
-        discard_pending(id, e)
+        submitting = true
+        submit_pending(id)
+      rescue StandardError, Interrupt => e # any failure before submission starts, even an interrupt, deletes it
+        submitting ? raise : discard_pending(id, e)
       end
-      submit_pending(id)
     end
 
     def pending_id(pending)
@@ -84,15 +86,14 @@ module Shaka
     end
 
     def discard_pending(id, error)
+      reason = error.is_a?(Interrupt) ? 'Interrupted.' : error.message
       begin
         api("#{reviews_path}/#{id}", method: 'DELETE')
       rescue Error => e
-        raise Error, "#{error.message} Deleting pending review #{id} failed (#{e.message}); only you can see it, " \
+        raise Error, "#{reason} Deleting pending review #{id} failed (#{e.message}); only you can see it, " \
                      'and GitHub allows one pending review per person, so delete it on the pull request.'
       end
-      raise error if error.is_a?(Interrupt)
-
-      raise Error, "#{error.message} The pending review was deleted; nothing was published."
+      raise Error, "#{reason} The pending review was deleted; nothing was published."
     end
   end
 end
