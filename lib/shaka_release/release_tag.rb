@@ -31,9 +31,9 @@ module ShakaRelease
 
     # The tag is the first step users can see, so the approved commit must still be main, or the
     # commit the approved candidate tag names on main, and a local tag of the same name must not
-    # point elsewhere. Dry runs check this too.
-    def check_source
-      check_main
+    # point elsewhere. Dry runs check this too, with `fetch: false` so they write nothing.
+    def check_source(fetch: true)
+      check_main(fetch)
       refuse "local tag #{@name} points at another commit; delete it and rerun" unless [nil, @commit].include?(local)
       refuse "local tag #{@name} is not annotated; delete it and rerun" if local && !annotated?
       refuse 'the approved commit is not in this checkout; fetch main and rerun' unless
@@ -52,8 +52,8 @@ module ShakaRelease
 
     private
 
-    def check_main
-      return @candidate.check(@commit) if @candidate
+    def check_main(fetch)
+      return @candidate.check(@commit, fetch:) if @candidate
 
       main = git('ls-remote', '--exit-code', Preflight::REMOTE, 'refs/heads/main').lines.map(&:split)
       refuse 'remote main moved after approval; prepare and approve again' unless

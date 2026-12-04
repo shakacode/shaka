@@ -40,12 +40,23 @@ class ReleasePrepareCandidateTest < Minitest::Test
   def test_refuses_a_failed_unproven_or_mismatched_comparison
     { 'a check that did not pass' => { 'checks' => [check('regression', result: 'fail')] },
       'no regression check' => { 'checks' => [check('change')] },
-      'https link' => { 'checks' => [check('regression', evidence: 'see the notes')] },
-      'must be the previous release' => { 'baseline' => 'v0.0.9' },
-      'another commit' => { 'commit' => '0' * 40 },
-      'needs an https link' => { 'checks' => [check('regression', evidence: 'https://...')] },
-      'baseline must be the previous release, v0.1.0' => { 'baseline' => 'v0.2.0' } }.each do |message, change|
+      'another commit' => { 'commit' => '0' * 40 } }.each do |message, change|
       assert_refused_prepare(message, '--skip-behavior-gate', '--candidate-result', write_result(**change))
+    end
+  end
+
+  # v0.1.1 is newer than v0.1.0 but lightweight, so it is no release; v0.0.9 is older.
+  def test_refuses_any_baseline_but_the_previous_annotated_release
+    %w[v0.0.9 v0.1.1 v0.2.0].each do |baseline|
+      assert_refused_prepare('baseline must be the previous release, v0.1.0', '--skip-behavior-gate',
+                             '--candidate-result', write_result('baseline' => baseline))
+    end
+  end
+
+  def test_refuses_evidence_that_is_not_an_https_link
+    ['see the notes', 'https://...', 'https://example.com:bad/evidence'].each do |evidence|
+      assert_refused_prepare('needs an https link', '--skip-behavior-gate', '--candidate-result',
+                             write_result('checks' => [check('regression', evidence:)]))
     end
   end
 
@@ -70,10 +81,15 @@ class ReleasePrepareCandidateTest < Minitest::Test
     commit('Version 0.2.0')
     @head = execute('git', 'rev-parse', 'HEAD').strip
     execute('git', 'push', '-q', 'origin', 'HEAD:refs/heads/main')
+    tag_releases
+    write_validation
+  end
+
+  def tag_releases
     tag('v0.0.9', 'HEAD~1')
     tag('v0.1.0', 'HEAD~1')
+    tag('v0.1.1', 'HEAD~1', annotated: false)
     tag(CANDIDATE, @head)
-    write_validation
   end
 
   def advance_main
@@ -82,9 +98,9 @@ class ReleasePrepareCandidateTest < Minitest::Test
     execute('git', 'checkout', '-q', @head)
   end
 
-  def tag(name, target, force: false)
-    execute('git', '-c', 'user.name=T', '-c', 'user.email=t@example.com', 'tag', *('-f' if force), '-a', name,
-            target, '-m', 'Candidate')
+  def tag(name, target, force: false, annotated: true)
+    execute('git', '-c', 'user.name=T', '-c', 'user.email=t@example.com', 'tag', *('-f' if force),
+            *(['-a', '-m', 'Candidate'] if annotated), name, target)
     execute('git', 'push', '-q', *('-f' if force), 'origin', "refs/tags/#{name}")
   end
 

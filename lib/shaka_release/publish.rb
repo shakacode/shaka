@@ -53,7 +53,7 @@ module ShakaRelease
       refuse "v#{version} on GitHub points at #{tagged}, not the approved commit" unless [nil, commit].include?(tagged)
       refuse "RubyGems has a different shaka #{version}; prepare a new version" unless
         [nil, @approval.gem_sha256].include?(published)
-      @tag.check_source unless tagged
+      @tag.check_source(fetch: !@dry_run) unless tagged
       [(:push_tag unless tagged), (:push_gem unless published), (:create_release unless release?)].compact
     end
 

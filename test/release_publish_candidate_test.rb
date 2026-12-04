@@ -20,14 +20,15 @@ class ReleasePublishCandidateTest < Minitest::Test
     assert_equal "Fixes things.\n", release_record.fetch('body')
   end
 
-  # A merge another checkout pushed during preparation is not in this checkout yet.
+  # A merge another checkout pushed during preparation is not in this checkout yet. A dry run
+  # refuses rather than fetch it; publication fetches it.
   def test_publishes_after_a_merge_this_checkout_has_not_fetched
     push_annotated_tag(name: 'v1.2.0.rc.1')
-    other = File.join(@directory, 'other')
-    git('clone', '-q', File.join(@directory, 'origin.git'), other)
-    git('-C', other, '-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty',
-        '-m', 'Merge')
-    git('-C', other, 'push', '-q', 'origin', 'HEAD:refs/heads/main')
+    merge_from_another_checkout
+    objects = git('count-objects', '-v')
+    error = assert_raises(Shaka::Error) { publish(dry_run: true) }
+    assert_includes error.message, 'fetch main and rerun'
+    assert_equal objects, git('count-objects', '-v')
     assert_equal %i[push_tag push_gem create_release], publish
   end
 
@@ -69,6 +70,14 @@ class ReleasePublishCandidateTest < Minitest::Test
   end
 
   private
+
+  def merge_from_another_checkout
+    other = File.join(@directory, 'other')
+    git('clone', '-q', File.join(@directory, 'origin.git'), other)
+    git('-C', other, '-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty',
+        '-m', 'Merge')
+    git('-C', other, 'push', '-q', 'origin', 'HEAD:refs/heads/main')
+  end
 
   def candidate_approval(**change)
     write_approval('1.2.0', 'candidate' => 'v1.2.0.rc.1', 'candidate_comparison' => { 'status' => 'passed' },

@@ -104,7 +104,9 @@ cannot be replaced. A version change does not close pilot acceptance or qualify 
    `publish` rechecks the gem and notes against the approved digests. While the tag does
    not exist yet, it also requires the approved candidate tag to still name the approved
    commit on remote `main`, or, without a candidate, remote `main` to still be that commit,
-   because the tag is the first step users see: `install --release` pins to it. It then pushes the
+   because the tag is the first step users see: `install --release` pins to it. For a
+   candidate, a dry run that finds `main` commits this checkout lacks asks you to fetch
+   `main` and rerun, so it writes nothing; `publish` itself fetches them. It then pushes the
    annotated tag `vVERSION`, pushes the gem (type the RubyGems MFA code when `gem push`
    asks), and creates the GitHub release from the notes. GitHub appends the merged PRs,
    grouped by label as `.github/release.yml` defines, and a prerelease version is marked

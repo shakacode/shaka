@@ -2,6 +2,7 @@
 
 require 'digest'
 require 'json'
+require 'uri'
 require_relative 'candidate'
 
 module ShakaRelease
@@ -12,8 +13,6 @@ module ShakaRelease
     include Shell
 
     RELEASE = /\Av\d+\.\d+\.\d+\z/
-    # An https URL whose host has at least one dot, so a placeholder such as https://... is refused.
-    LINK = %r{\Ahttps://[^/\s.]+(?:\.[^/\s.]+)+(?:/\S*)?\z}
     KINDS = %w[regression change].freeze
 
     attr_reader :candidate
@@ -61,8 +60,6 @@ module ShakaRelease
       previous = @candidate.previous_release
       refuse "candidate result baseline must be the previous release, #{previous || 'none found'}" unless
         baseline.is_a?(String) && baseline.match?(RELEASE) && baseline == previous
-      refuse "candidate result baseline #{baseline} is not an annotated release tag on shakacode/shaka" unless
-        @candidate.remote_tag(baseline)
     end
 
     def check_checks
@@ -72,12 +69,19 @@ module ShakaRelease
       checks.each { check_entry(it) }
     end
 
+    # A parsed https URL whose host has a dot, so a placeholder such as https://... is refused.
+    def link?(text)
+      uri = URI.parse(text.to_s)
+      uri.is_a?(URI::HTTPS) && uri.host.to_s.match?(/\A[^.]+(?:\.[^.]+)+\z/)
+    rescue URI::InvalidURIError
+      false
+    end
+
     def check_entry(check)
       name = check['name'].to_s.inspect
       refuse "candidate check #{name} must be a #{KINDS.join(' or ')} check" unless KINDS.include?(check['kind'])
       refuse "candidate result has a check that did not pass: #{name}" unless check['result'] == 'pass'
-      refuse "candidate check #{name} needs an https link to its evidence" unless
-        check['evidence'].is_a?(String) && check['evidence'].match?(LINK)
+      refuse "candidate check #{name} needs an https link to its evidence" unless link?(check['evidence'])
     end
   end
 end
