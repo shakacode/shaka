@@ -35,7 +35,7 @@ module Shaka
       fresh = logged(CallLog.path(env), github.repository, Array(timeline['commits']),
                      Doctor::MachineAlias.publishable(env))
       carried, dropped = same_repository?(pull) ? read(pull['body']) : [[], 0]
-      kept, dropped = retain(merge(carried, unseen(fresh, carried, dropped)), dropped)
+      kept, dropped = retain(merge(unseen(fresh, carried, dropped), carried), dropped)
       timeline.merge('steps' => kept, 'dropped_steps' => dropped)
     end
 
@@ -59,7 +59,8 @@ module Shaka
       head.is_a?(String) && head == base
     end
 
-    # Steps are sorted by start time, and a step both carried and logged again appears once.
+    # Steps are sorted by start time, and a step both carried and logged again appears once. The first list
+    # wins, so a step logged again replaces a copy carried before rows kept their commit.
     # The id breaks ties, so the same steps are cut at the limit on every update.
     def merge(*lists) = lists.flatten.uniq { |step| step['id'] }.sort_by { |step| step.values_at('at', 'id') }
 

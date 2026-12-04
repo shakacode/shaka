@@ -100,6 +100,14 @@ class TimelineStepsTest < Minitest::Test
     end
   end
 
+  # A row carried before rows kept their commit gets it back once this machine logs the same step again.
+  def test_a_step_logged_again_replaces_its_carried_copy_without_a_commit
+    legacy = logged(review).first.except('commit')
+    steps = with_log(review) { |log| attached(log, pull(body([legacy]))) }
+
+    assert_equal([[legacy['id'], HEAD[0, 12]]], steps.map { |step| step.values_at('id', 'commit') })
+  end
+
   # A fork's author can edit its body, so only this machine's own log counts there.
   def test_a_fork_carries_no_steps_from_its_body
     Dir.mktmpdir do |directory|
