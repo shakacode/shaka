@@ -18,7 +18,7 @@ module Shaka
       GRAPHQL_GUIDANCE = 'Fix the cause GitHub names, or finish pull requests from a session where GitHub ' \
                          "GraphQL works; Shaka's pull request commands other than `shaka pr` still need it."
 
-      INSTALLATION_READ = 'installation/repositories?per_page=1'
+      INSTALLATION_READ = 'installation/repositories?per_page=100'
       INSTALLATION_GUIDANCE = 'Commands that find their own comments refuse an app token, because every run of the ' \
                               'app shares its bot account. Push the branch and publish from gh signed in as a person.'
 
@@ -65,13 +65,21 @@ module Shaka
         permission(repository, level)
       end
 
+      # The installation must list this repository, so a token for another host or repository proves nothing.
       def installation_access(repository)
-        _, _, ok = @run.call(['gh', 'api', '--hostname', 'github.com', INSTALLATION_READ], chdir: @root)
-        return permission(repository, nil) unless ok
+        out, _, ok = @run.call(['gh', 'api', '--hostname', 'github.com', INSTALLATION_READ], chdir: @root)
+        return permission(repository, nil) unless ok && installed?(out, repository)
 
         check('Repository access', 'degraded',
               "#{repository} is readable with a GitHub App installation token; GitHub does not report its write access",
               guidance: INSTALLATION_GUIDANCE)
+      end
+
+      def installed?(out, repository)
+        listed = JSON.parse(out)['repositories']
+        listed.is_a?(Array) && listed.any? { |item| item.is_a?(Hash) && item['full_name'].to_s.casecmp?(repository) }
+      rescue JSON::ParserError
+        false
       end
 
       def rest_permission(parsed)

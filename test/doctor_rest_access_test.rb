@@ -94,20 +94,23 @@ class DoctorRestAccessTest < Minitest::Test
     in_checkout do |root|
       calls = []
       unstated = ['{"nameWithOwner":"owner/repo","viewerPermission":""}', '', true]
-      report, = doctor(root:, runner: rest_runner(calls, view: unstated, rest: ['{"total_count":1}', '', true]))
+      listed = ['{"repositories":[{"full_name":"Owner/Repo"}]}', '', true]
+      report, = doctor(root:, runner: rest_runner(calls, view: unstated, rest: listed))
       assert_includes line(report, 'Repository access'), '[DEGRADED]'
       assert_includes line(report, 'Repository access'), 'owner/repo'
-      assert_includes calls, [*REST, 'installation/repositories?per_page=1']
+      assert_includes calls, [*REST, 'installation/repositories?per_page=100']
     end
   end
 
-  # An empty permission from a token that is not an installation token still establishes nothing.
-  def test_an_empty_permission_without_an_installation_fails
+  # An empty permission establishes nothing unless an installation token lists this very repository.
+  def test_an_empty_permission_without_this_repositorys_installation_fails
     in_checkout do |root|
       unstated = ['{"nameWithOwner":"owner/repo","viewerPermission":""}', '', true]
-      refused = ['', "gh: You must authenticate with an installation access token (HTTP 403)\n", false]
-      report, = doctor(root:, runner: rest_runner([], view: unstated, rest: refused))
-      assert_includes line(report, 'Repository access'), '[FAILED]'
+      [['', "gh: You must authenticate with an installation access token (HTTP 403)\n", false],
+       ['{"repositories":[{"full_name":"other/repo"}]}', '', true], ['not json', '', true]].each do |rest|
+        report, = doctor(root:, runner: rest_runner([], view: unstated, rest:))
+        assert_includes line(report, 'Repository access'), '[FAILED]', rest.first
+      end
     end
   end
 
