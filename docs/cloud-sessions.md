@@ -95,8 +95,9 @@ token instead of your account. Every run of that app posts as the same bot
 account, such as `cursor[bot]`, so Shaka cannot tell its own comments from
 another run's. A Shaka command that needs to find its own comments stops with
 an error that explains this, naming the bot when GitHub reports it. A PR
-description or a walkthrough can still be written first; the walkthrough then
-leaves earlier walkthroughs in place and lists the error among its results.
+description or a walkthrough can still be written first. When a PR already has
+a walkthrough, the new one leaves it in place and lists the error among its
+results.
 [Issue #971](https://github.com/shakacode/shaka/issues/971) tracks support for
 app tokens.
 

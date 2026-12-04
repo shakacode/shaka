@@ -17,6 +17,8 @@ module Shaka
     def self.head(body) = body.to_s.gsub("\r\n", "\n")[HEAD, 1]
 
     def squash_comment(head:, message:)
+      raise Error, 'Expected a full commit SHA.' unless head.is_a?(String) && head.match?(/\A[0-9a-f]{40}\z/)
+
       account = viewer # An app token stops here, before the comment exists.
       verify_head(head)
       body = squash_comment_body(head, message)

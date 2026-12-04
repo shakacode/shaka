@@ -151,6 +151,13 @@ class SquashCommentTest < Minitest::Test
     assert_includes body, "````text\n#{'a' * 72}\n```\n#{'b' * 72}\n````"
   end
 
+  def test_refuses_a_malformed_head_before_any_request
+    error = assert_raises(Shaka::Error) { client.squash_comment(head: 'abc', message: squash_message) }
+
+    assert_equal 'Expected a full commit SHA.', error.message
+    assert_empty @calls
+  end
+
   def test_refuses_a_moved_head_before_posting
     github = client(response({ 'login' => 'shaka-agent' }), snapshot_response(head: 'c' * 40))
 
