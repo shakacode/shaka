@@ -5,8 +5,9 @@ name: Shaka evidence
 # author is in the guide.
 # Guide: https://github.com/shakacode/shaka/blob/main/docs/settings.md#require-a-shaka-finish-before-merge
 #
-# pull_request_target runs this file from the default branch with a token that can write statuses, also for
-# fork and Dependabot PRs. Never check out or run the PR's code in this workflow.
+# pull_request_target runs this file from the PR's base branch, and issue_comment from the default branch,
+# with a token that can write statuses, also for fork and Dependabot PRs. Keep the copies on both branches
+# current. Never check out or run the PR's code in this workflow.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, edited]

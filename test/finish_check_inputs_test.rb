@@ -86,4 +86,10 @@ class FinishCheckInputsTest < Minitest::Test
       assert_equal 'failure', blank['state'], space.inspect
     end
   end
+
+  def test_an_unusable_skip_line_does_not_hide_a_later_valid_one
+    result, = check(comments: [], body: "Shaka: skip — ...\nShaka: skip — production outage")
+
+    assert_equal 'Skipped: production outage', result['description']
+  end
 end

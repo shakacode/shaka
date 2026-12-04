@@ -7,10 +7,9 @@ module Shaka
   class FinishCheck
     # Decides one PR's shaka/evidence status from data already read; FinishCheck extends it.
     module Verdict
-      # The reason on a skip line, when it has a letter or digit; invisible characters alone are no reason.
+      # The first skip line's reason that has a letter or digit; invisible characters alone are no reason.
       def skip_reason(body)
-        reason = body[OVERRIDE, 1]
-        reason if reason&.match?(/[\p{L}\p{N}]/)
+        body.scan(OVERRIDE).flatten.find { it.match?(/[\p{L}\p{N}]/) }
       end
 
       def finish_prompt(url) = "/shaka Finish #{url}"
