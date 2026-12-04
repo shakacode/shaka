@@ -50,7 +50,7 @@ module Shaka
     def delete_earlier_squash_comments(kept)
       earlier_squash_comments(kept).map do |comment|
         id = positive_integer(comment['id'])
-        capture(['gh', 'api', "repos/#{@repository}/issues/comments/#{id}", '--method', 'DELETE'])
+        capture(['gh', 'api', "repos/#{@repository}/issues/comments/#{id}", '--method', 'DELETE', '--include'])
         id
       end
     end

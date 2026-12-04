@@ -161,7 +161,7 @@ class SquashCommentTest < Minitest::Test
   private
 
   def verify_posted_blocks
-    assert_equal ['repos/owner/repo/issues/comments/7', 'DELETE'], @calls.last[0].values_at(2, 4)
+    assert_equal ['repos/owner/repo/issues/comments/7', 'DELETE', '--include'], @calls.last[0].values_at(2, 4, 5)
     posted = JSON.parse(@calls[1][1]).fetch('body')
     assert posted.start_with?(MARK)
     assert_includes posted, "```text\nT (#42)\n```"

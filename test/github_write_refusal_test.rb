@@ -21,6 +21,18 @@ class GitHubWriteRefusalTest < Minitest::Test
     assert_includes error.message, 'issues=write; pull_requests=write'
   end
 
+  # A note deletion answers 204 with no body. GitHub sends the permission header only when gh asks for headers.
+  def test_a_refused_note_deletion_names_the_permissions
+    runner = lambda do |argv, **|
+      [argv.include?('--include') ? REFUSED : '', 'gh: Resource not accessible by integration (HTTP 403)',
+       STATUS.new(1)]
+    end
+    github = Shaka::GitHub.new('owner/repo', 42, runner:)
+
+    error = assert_raises(Shaka::Error) { github.delete_comment(55) }
+    assert_includes error.message, 'issues=write; pull_requests=write'
+  end
+
   def test_a_write_reads_the_body_after_the_response_headers
     ok = "HTTP/2.0 201 Created\r\nContent-Type: application/json\r\n\r\n{\"id\":7}"
     github = client([ok, '', STATUS.new(0)])
