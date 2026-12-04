@@ -115,6 +115,29 @@ The installer links `shaka` inside each selected directory and reports which
 checkout and skill links it uses. Start a new chat, check the installation, and
 [set up your project](getting-started.md#2-set-up-your-project).
 
+## Install with the Skills CLI
+
+If you manage skills with the [Skills CLI](https://github.com/vercel-labs/skills),
+install Shaka globally:
+
+```sh
+npx skills add shakacode/shaka --skill shaka -g -a codex
+```
+
+Replace `codex` with your agent's Skills CLI name, such as `claude-code`. Keep `-g`:
+Shaka refuses to set up a copy inside a project, where that project's files could
+replace it.
+
+The first time you run `/shaka` (`$shaka` in Codex), the agent finishes setup and
+then continues your task. Setup records the Ruby that ran it, so Shaka stops using
+whichever Ruby a project puts first on `PATH`. Have Ruby 3.4 or later first on
+`PATH` for that first run.
+
+The Skills CLI owns updates for this copy. Run `npx skills update shaka -g`; the
+next Shaka run sets up the new copy again. Shaka's update check does not report
+new versions for this copy, and you get whatever `main` held when the Skills CLI
+copied it. Use the installer above for a pinned release or update notices.
+
 ## Install your own fork
 
 See [create and install a fork](fork-and-hack.md#fork-and-install) or

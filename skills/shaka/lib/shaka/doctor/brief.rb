@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../copy_setup'
 require_relative '../error'
 require_relative 'check'
 require_relative 'checks'
@@ -67,10 +68,19 @@ module Shaka
         installed = installed(identity.fetch('source'))
         return [check('Installation', 'healthy', "#{place}, #{installed}"), *recovery_warnings] if installed
 
-        [check('Installation', 'degraded', "#{place} was not set up by the Shaka installer and gets no update checks",
-               guidance: "Install Shaka with the official installer: #{GUIDE}")]
+        [not_installed(place)]
       rescue Shaka::Error, KeyError, TypeError, SystemCallError => e
         [check('Installation', 'failed', first_line(e.message), guidance: "Reinstall Shaka: #{GUIDE}")]
+      end
+
+      def not_installed(place)
+        if CopySetup.copy?
+          return check('Installation', 'degraded', "#{place} is a copy whose setup is not finished",
+                       guidance: CopySetup.unfinished)
+        end
+
+        check('Installation', 'degraded', "#{place} was not set up by the Shaka installer and gets no update checks",
+              guidance: "Install Shaka with the official installer: #{GUIDE}")
       end
 
       def recovery_warnings
@@ -83,6 +93,7 @@ module Shaka
         when 'revision' then "revision #{source.fetch('revision')[0, 12]}"
         when 'development' then 'a development package'
         when 'antigravity_plugin' then 'Antigravity plugin'
+        when 'copy' then 'a copy updated by the tool that installed it'
         end
       end
 

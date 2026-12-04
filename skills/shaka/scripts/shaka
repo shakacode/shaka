@@ -58,6 +58,20 @@ if [ -z "$ruby" ] && [ -f "$package/.shaka-install.json" ]; then
   fi
 fi
 
+# A copied skill records its Ruby beside SKILL.md when `shaka setup` runs. Setup may start
+# from PATH, so a Ruby that has since disappeared can be recorded again.
+if [ -z "$ruby" ] && [ -f "$scripts/../.shaka-ruby" ]; then
+  IFS= read -r ruby < "$scripts/../.shaka-ruby" || true
+  if [ ! -x "$ruby" ]; then
+    if [ "${1:-}" != setup ]; then
+      echo "Shaka cannot run the Ruby its setup recorded (${ruby:-no record found})." \
+        "Put Ruby 3.4 first on PATH and run \"$scripts/shaka\" setup, or set SHAKA_RUBY to a Ruby 3.4 interpreter." >&2
+      exit 1
+    fi
+    ruby=
+  fi
+fi
+
 # Without a locale, the helper and the Ruby, git and gh commands it starts read text as
 # US-ASCII and fail on UTF-8. Only then set LANG; those commands inherit it, as does the agent
 # `shaka work` starts. A chosen locale, even C, is kept. Older macOS lacks C.UTF-8 among the

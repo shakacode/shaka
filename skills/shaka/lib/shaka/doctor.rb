@@ -135,7 +135,7 @@ module Shaka
     def source_summary(source)
       return "revision #{source.fetch('revision')}" if source['kind'] == 'revision'
       return 'Antigravity plugin' if source['kind'] == 'antigravity_plugin'
-      return 'uninstalled' if source['kind'] == 'uninstalled'
+      return source['kind'] if %w[uninstalled copy].include?(source['kind'])
 
       "development base #{source['base_revision'] || 'UNKNOWN'} " \
         "content #{source.fetch('content_sha256')}"
