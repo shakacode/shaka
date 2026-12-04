@@ -21,10 +21,11 @@ module Shaka
     include CostTable
     include CostColumns
 
-    def initialize(responses, inclusive_input: true, google_counters: false, rate_card: nil)
+    def initialize(responses, inclusive_input: true, google_counters: false, custom_providers: false, rate_card: nil)
       @responses = responses
       @inclusive_input = inclusive_input
       @google_counters = google_counters
+      @custom_providers = custom_providers
       @rate_card = rate_card || RateCard.installed
       @cursor_threshold_models = []
     end
@@ -97,11 +98,13 @@ module Shaka
     def configured_price(record, mode)
       provider, model = record['configuration']
       return exclusive_price(provider, record, mode) unless @inclusive_input
-      return [nil, 'Unsupported provider or configured model'] unless %w[openai cursor].include?(provider)
+
+      custom = custom_provider?(provider, model)
+      return [nil, 'Unsupported provider or configured model'] unless %w[openai cursor].include?(provider) || custom
 
       tokens, reason = categories(record['usage'])
       return [nil, reason] if reason
-
+      return custom_price(model, mode, tokens) if custom
       return openai_price(model, mode, tokens) if provider == 'openai'
 
       cursor_price(model, billed_mode(record), mode, tokens)

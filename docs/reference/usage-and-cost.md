@@ -6,7 +6,15 @@ cover part of a session, omit tools, or lack attribution to individual commits.
 
 The model line at the top of the description ends with the estimated USD
 total. Find the full table in the PR's **Usage and cost** section. Treat an
-`UNKNOWN` total as missing when comparing costs.
+`UNKNOWN` total as missing when comparing costs. When the implementation report
+is missing or its cost is unknown, the total is a minimum and says so, as in
+`$0.16+ (implementation cost UNKNOWN)`, so review spend is not mistaken for the
+whole PR.
+
+When Codex sends a request through a custom provider, such as a company gateway, the
+row keeps that provider's name. If the configured model has OpenAI list rates, Shaka
+prices the row at those rates and the pricing note says so; the gateway may bill
+differently, and Codex credits stay unknown. A model without list rates stays `UNKNOWN`.
 
 That line names the agent, then the provider, model, and effort. When Shaka could not
 find a provider, model, or effort, the line leaves it out; a missing agent still shows

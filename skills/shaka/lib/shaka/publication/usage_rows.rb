@@ -50,6 +50,8 @@ module Shaka
       [:earlier?, 'reports from before this table are listed below and not counted']
     ].freeze
     AMOUNT = /\A(\$)?(\d+(?:\.\d+)?)( \(partial\))?\z/
+    # A complete USD estimate: neither unreported nor marked partial.
+    PRICED = /\A\$\d+(?:\.\d+)?\z/
 
     # A sum over values some of which went unreported, or an estimate marked partial.
     Amount = Struct.new(:value, :lower_bound)
