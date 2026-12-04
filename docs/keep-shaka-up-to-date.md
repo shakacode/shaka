@@ -2,8 +2,8 @@
 
 When you install from a GitHub branch, Shaka checks for updates about once a day.
 It checks on the first use in a chat and leaves installation to you.
-If you want to update daily, schedule `install --update`, or schedule a daily
-check and update between chats.
+If you want to update daily, schedule `install --update --if-idle`, or schedule a
+daily check and update between chats.
 
 For a pinned release, the check reports only the pinned version and
 `install --update` keeps it; ask your agent about
