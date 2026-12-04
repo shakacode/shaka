@@ -93,8 +93,9 @@ module Shaka
       end
 
       'This copy of Shaka has no recorded Ruby, so it ran the first ruby on PATH, which the current project ' \
-        "or system selects. Put Ruby #{MINIMUM} first on PATH and run this copy's `scripts/shaka setup`, which " \
-        "records that Ruby, or set SHAKA_RUBY to a Ruby #{MINIMUM} interpreter. Installation guide: #{GUIDE}"
+        "or system selects. Set SHAKA_RUBY to a Ruby #{MINIMUM} interpreter. For a copy made by `npx skills add`, " \
+        "you can instead put Ruby #{MINIMUM} first on PATH and run its `scripts/shaka setup`, which records that " \
+        "Ruby. Installation guide: #{GUIDE}"
     end
   end
 end

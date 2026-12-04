@@ -13,7 +13,7 @@ class CopySetupTest < Minitest::Test
     assert_equal %w[uninstalled setup_needed], before.values_at('status', 'reason')
     assert_includes before.fetch('guidance'), "#{@skill}/scripts/shaka setup"
 
-    assert_includes json(helper('setup')).fetch('guidance'), 'npx skills update shaka'
+    assert_includes json(helper('setup')).fetch('guidance'), 'npx skills update shaka -g'
     assert_equal %w[custom copy], json(helper('update-check')).values_at('status', 'reason')
   end
 

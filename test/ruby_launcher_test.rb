@@ -83,7 +83,7 @@ class RubyLauncherTest < Minitest::Test
     refute_predicate status, :success?, output
     assert_includes output, 'this Ruby is 3.3.7. This copy of Shaka has no recorded Ruby'
     assert_includes output, 'docs/getting-started.md#1-install-shaka'
-    assert_includes output, "run this copy's `scripts/shaka setup`"
+    assert_includes output, 'Set SHAKA_RUBY to a Ruby 3.4 interpreter. For a copy made by `npx skills add`'
     refute_includes output, 'Rerun bin/install'
   end
 

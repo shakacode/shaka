@@ -16,7 +16,7 @@ module Shaka
     SKILL = File.expand_path('../..', __dir__)
     RECORD = '.shaka-ruby'
     USAGE = 'Usage: shaka setup (finishes setup for a skill copied without the installer)'
-    UPDATE = 'Update it with the tool that copied it, such as `npx skills update shaka`; ' \
+    UPDATE = 'Update it with the tool that copied it, such as `npx skills update shaka -g`; ' \
              'Shaka sets it up again on its next run.'
 
     module_function
