@@ -36,10 +36,14 @@ module FakeCommand
       directory = Dir.mktmpdir('shaka-fake-command')
       at_exit { FileUtils.rm_rf(directory) }
       source = File.join(directory, 'fake_command.cs')
-      File.write(source, File.read(SOURCE).sub('RUBY_EXECUTABLE', windows_path(RbConfig.ruby).gsub('"', '""')))
+      File.write(source, launcher_source(RbConfig.ruby))
       compile(source, File.join(directory, 'fake-command.exe'))
     end
   end
+
+  # The launcher source with RUBY in its verbatim string. The block keeps sub from reading a
+  # backslash and digit in a path such as Ruby\3.4.6 as a capture reference.
+  def launcher_source(ruby) = File.read(SOURCE).sub('RUBY_EXECUTABLE') { windows_path(ruby).gsub('"', '""') }
 
   def compile(source, destination)
     # csc reads a / inside a path as the start of an option, so it gets backslashes.

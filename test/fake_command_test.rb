@@ -21,4 +21,10 @@ class FakeCommandTest < Minitest::Test
       assert_equal [ARGUMENTS, "line one\nline two\n"], JSON.parse(output)
     end
   end
+
+  def test_the_launcher_names_a_ruby_path_with_version_directories_literally
+    source = FakeCommand.launcher_source('C:/hostedtoolcache/windows/Ruby/3.4.6/x64/bin/ruby.exe')
+
+    assert_includes source, '@"C:\hostedtoolcache\windows\Ruby\3.4.6\x64\bin\ruby.exe"'
+  end
 end
