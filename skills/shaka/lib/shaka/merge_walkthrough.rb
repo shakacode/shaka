@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'error'
+require_relative 'github/publisher_login'
 require_relative 'walkthrough/history'
 
 module Shaka
@@ -35,7 +36,10 @@ module Shaka
 
     def published?(review, head)
       body = review['body'].to_s
-      review['state'] == 'COMMENTED' && review.dig('user', 'login') == @github.viewer_login &&
+      account = @github.viewer_login
+      return false if GitHub::PublisherLogin.shared?(account)
+
+      review['state'] == 'COMMENTED' && review.dig('user', 'login') == account &&
         WalkthroughText.rendered?(body) && WalkthroughText.revision(body) == head
     end
   end

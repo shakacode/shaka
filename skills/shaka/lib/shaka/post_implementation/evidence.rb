@@ -3,6 +3,7 @@
 require_relative '../error'
 require_relative '../post_implementation_report'
 require_relative 'history'
+require_relative '../github/publisher_login'
 require_relative 'published_risk'
 
 module Shaka
@@ -95,6 +96,8 @@ module Shaka
 
     def latest
       account = @github.viewer_login
+      return if GitHub::PublisherLogin.shared?(account)
+
       checkpoints = @github.issue_comments.select do |entry|
         entry.dig('user', 'login') == account && entry['body'].to_s.match?(PostImplementationHistory::KEY)
       end

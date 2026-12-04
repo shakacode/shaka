@@ -65,6 +65,14 @@ class MergeReviewEvidenceTest < Minitest::Test
     assert_empty @client.compared
   end
 
+  # Every run of an app, and its other features, post as the same bot account, so a bot's attestation proves nothing.
+  def test_ignores_attestations_when_this_account_is_a_shared_bot
+    @client.define_singleton_method(:viewer_login) { 'cursor[bot]' }
+    @client.comments = [attestation(HEAD, author: 'cursor[bot]')]
+
+    assert_raises(Shaka::Error) { evidence }
+  end
+
   def test_accepts_a_same_model_review
     @client.comments = [attestation(HEAD, reviewer: 'anthropic/claude')]
 

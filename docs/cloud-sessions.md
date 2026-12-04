@@ -92,7 +92,11 @@ pushed branch before it opens the PR:
 
 Some cloud agents, such as Cursor's, reach GitHub with their app's installation
 token instead of your account. Shaka then publishes as the app's bot account,
-such as `cursor[bot]`, and treats only that account's comments as its own.
+such as `cursor[bot]`.
+
+Every run of that app posts under the same account, so Shaka does not count
+the bot's comments as review or checkpoint evidence. Finish the PR from a
+local session: it reviews the pushed branch and hands the PR to you for merge.
 
 GitHub does not report what an installation token may write, so doctor shows
 **Repository access** as degraded rather than healthy. Give the app write access

@@ -140,6 +140,16 @@ class MergeWaitReviewTest < Minitest::Test
     assert_raises(Shaka::MergeReviewEvidence::Missing) { gate.check!(snapshot) }
   end
 
+  # Another run of the same app may have posted the newer clean review, so a bot keeps every open count.
+  def test_a_shared_bot_account_keeps_open_findings_a_newer_review_omits
+    @client.define_singleton_method(:viewer_login) { 'cursor[bot]' }
+    bot = { 'user' => { 'login' => 'cursor[bot]' } }
+    @client.comments = [published([finding('open')]).merge(bot, 'updated_at' => '2026-12-01T00:00:00Z'),
+                        published([]).merge(bot, 'updated_at' => '2026-12-02T00:00:00Z')]
+
+    assert_raises(Shaka::MergeWaitReview::OpenFindings) { gate(waiver: 'Cloud agent.').check!(snapshot) }
+  end
+
   def test_a_comment_without_an_outcome_line_is_read_as_a_review
     body = "# Local Adversarial Review\n\nREVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS 2"
     @client.comments = [{ 'user' => { 'login' => ACCOUNT }, 'html_url' => 'https://example.test/c/1', 'body' => body }]

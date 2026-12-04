@@ -29,6 +29,13 @@ class PostImplementationEvidenceTest < Minitest::Test
     end
   end
 
+  # Every run of an app posts as its bot account, so a bot's checkpoint cannot vouch for this head.
+  def test_a_checkpoint_from_a_shared_bot_account_does_not_count
+    bot = Shaka::PostImplementationEvidence.new(Client.new([comment('ready', author: 'cursor[bot]')], 'cursor[bot]'))
+
+    assert_raises(Shaka::Error) { bot.call(HEAD) }
+  end
+
   def test_the_latest_failed_or_malformed_execution_overrides_a_ready_one
     %w[blocked not_completed invalid].each do |state|
       assert_raises(Shaka::Error) { gate([comment('ready'), comment(state)]).call(HEAD) }

@@ -21,6 +21,10 @@ module Shaka
         author['__typename'] == 'Bot' && login ? "#{login}[bot]" : login
       end
 
+      # Every run of an app, and every other feature it has, posts as the same bot account, so a
+      # bot's comment proves nothing about this task. Trust checks pass over its comments.
+      def self.shared?(login) = login.to_s.match?(BOT)
+
       def initialize(github) = @github = github
 
       def call
