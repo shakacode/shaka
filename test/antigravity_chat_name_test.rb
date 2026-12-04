@@ -430,7 +430,7 @@ class AntigravityChatNameLauncherTest < Minitest::Test
   def assert_broken_install_refuses_sentinel(marker, empty_record)
     Dir.mktmpdir do |dir|
       script, bin_dir, sentinel = prepare_broken_install(dir, marker, empty_record)
-      env = { 'SHAKA_RUBY' => nil, 'PATH' => "#{bin_dir}:#{ENV.fetch('PATH', '')}" }
+      env = { 'SHAKA_RUBY' => nil, 'PATH' => [bin_dir, ENV.fetch('PATH', '')].join(File::PATH_SEPARATOR) }
       out, err, status = Open3.capture3(env, *script_command(script), '--get')
       assert_equal 1, status.exitstatus
       assert_equal '', err
