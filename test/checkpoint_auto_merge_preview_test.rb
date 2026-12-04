@@ -108,15 +108,11 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
     end
   end
 
-  def test_names_a_hold_label_whatever_the_files
+  def test_reports_a_hold_label_whatever_the_files
     assert_includes body_for(%w[lib/fix.rb], labels: %w[bug Hold]),
-                    'This PR has the hold label `Hold`.'
-    label = 'hold `` until review'
-    assert_includes body_for(%w[lib/fix.rb], labels: [label],
-                                             merge: { 'preference' => 'ask', 'hold_labels' => [label] }),
-                    "This PR has the hold label ``` #{label} ```"
+                    'A hold label blocks automatic merging.'
     assert_includes body_for(%w[README.md], labels: ['hold']),
-                    'This PR has the hold label `hold`.'
+                    'A hold label blocks automatic merging.'
   end
 
   def test_counts_merge_limits
@@ -125,12 +121,13 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
     assert_includes body_for(files), 'This PR exceeds `merge.limits` (changed_files 30 > 29).'
   end
 
-  def test_a_long_backtick_run_uses_a_short_code_span
-    label = "hold #{'`' * 32} <review>"
+  def test_reports_a_configured_hold_without_rendering_label_markup
+    label = "a#{'`' * 30}#{'&' * 10} **x**"
     merge = { 'preference' => 'ask', 'hold_labels' => [label] }
+    body = body_for(%w[lib/fix.rb], merge:, labels: [label])
 
-    assert_includes body_for(%w[lib/fix.rb], merge:, labels: [label]),
-                    "hold label <code>hold #{'`' * 32} &lt;review&gt;</code>"
+    assert_includes body, "A hold label blocks automatic merging. Check the PR's labels."
+    refute_includes body, label
   end
 
   def test_the_disclosure_shows_the_size_hold_without_repeating_risk
