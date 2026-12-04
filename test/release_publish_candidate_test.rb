@@ -46,7 +46,8 @@ class ReleasePublishCandidateTest < Minitest::Test
 
   def test_refuses_an_approval_whose_comparison_does_not_fit_its_candidate
     { 'invalid candidate comparison' => { 'candidate_comparison' => 'passed' },
-      'pair a candidate' => { 'candidate_comparison' => { 'status' => 'skipped' } } }.each do |message, change|
+      'pair a candidate' => { 'candidate_comparison' => { 'status' => 'skipped' } },
+      'invalid candidate' => { 'candidate' => false } }.each do |message, change|
       @approval = candidate_approval(**change)
       assert_refused message
     end
@@ -62,6 +63,17 @@ class ReleasePublishCandidateTest < Minitest::Test
     @approval = candidate_approval
     push_annotated_tag(name: 'v1.2.0.rc.1')
     assert_refused 'is not on remote main'
+    # A local graft that makes the side commit a parent of main's tip does not count.
+    main = git('rev-parse', 'main').strip
+    File.write(File.join(@root, '.git/info/grafts'), "#{main} #{@commit}\n")
+    git('merge-base', '--is-ancestor', @commit, main) # plain Git follows the graft
+    assert_refused 'is not on remote main'
+  end
+
+  def test_refuses_a_shallow_checkout_with_a_way_to_recover
+    push_annotated_tag(name: 'v1.2.0.rc.1')
+    File.write(File.join(@root, '.git/shallow'), "#{@commit}\n")
+    assert_refused 'git fetch --unshallow'
   end
 
   def test_refuses_a_candidate_for_another_version

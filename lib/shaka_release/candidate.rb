@@ -38,6 +38,9 @@ module ShakaRelease
       tagged = remote_tag(@name)
       refuse "remote candidate tag #{@name} is missing or not annotated" unless tagged
       refuse "candidate tag #{@name} names #{tagged}, not #{commit}" unless tagged == commit
+      # A shallow history can hide the path from the candidate to main's tip.
+      refuse 'the release checkout is shallow; run git fetch --unshallow and rerun' if
+        git('rev-parse', '--is-shallow-repository').strip == 'true'
       refuse "candidate #{@name} is not on remote main" unless
         git?('merge-base', '--is-ancestor', commit, main_tip(fetch))
     end

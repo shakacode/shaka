@@ -26,7 +26,8 @@ parser = OptionParser.new do |cli|
     cli.on('--skip-behavior-gate', 'Publish without the behavior gate and say so in the notes') do
       options[:skip_behavior_gate] = true
     end
-    cli.on('--candidate-result FILE', 'A passed comparison of a vX.Y.Z.rc.N candidate with the last release') do |file|
+    cli.on('--candidate-result FILE',
+           "A vX.Y.Z.rc.N candidate's passed comparison with the last good release") do |file|
       options[:candidate_result] = file
     end
     cli.on('--skip-candidate-comparison', 'Release main without a candidate test and say so in the notes') do
