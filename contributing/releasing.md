@@ -138,7 +138,9 @@ tested commit. There is no release branch.
    Your normal installation is untouched.
 3. Run the same fixed tasks on both and compare the results. Start from the
    [first-task rehearsal](../eval/first-task-simulation.md) and the
-   [decision replays](../eval/decision-replays.md). Each comparison is a `regression` check.
+   [decision replays](../eval/decision-replays.md), pointing each run at its clone's skill
+   instead of the rehearsal's installation step. Record each run's skill revision with its
+   evidence, so the record shows which tag ran. Each comparison is a `regression` check.
 4. For each user-visible change in the version's changelog entry, check that the
    candidate does what the note says. Each is a `change` check.
 5. Write the result outside the checkout:
@@ -156,8 +158,8 @@ tested commit. There is no release branch.
    ```
 
    `prepare` refuses a result for another commit, a baseline that is not an earlier
-   `vX.Y.Z` release, a result with no regression check, and any check that did not pass
-   or has no evidence link. It does not judge the evidence or confirm that every changelog
+   annotated `vX.Y.Z` release tag, a result with no regression check, and any check that
+   did not pass or has no `https` evidence link. It does not judge the evidence or confirm that every changelog
    note has a row; the maintainer does that when approving.
 
 When a check fails, do not release the candidate. Fix the problem on `main`, update the

@@ -55,8 +55,9 @@ module ShakaRelease
     def check_main
       return @candidate.check(@commit) if @candidate
 
-      main = git('ls-remote', '--exit-code', Preflight::REMOTE, 'refs/heads/main').split.first
-      refuse 'remote main moved after approval; prepare and approve again' unless main == @commit
+      main = git('ls-remote', '--exit-code', Preflight::REMOTE, 'refs/heads/main').lines.map(&:split)
+      refuse 'remote main moved after approval; prepare and approve again' unless
+        main.include?([@commit, 'refs/heads/main'])
     end
 
     def local

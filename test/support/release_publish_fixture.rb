@@ -44,6 +44,7 @@ end
 # A release checkout with a local bare remote, and stand-in `gh`, `gem`, and RubyGems that
 # record what publication did in a state directory.
 module ReleasePublishFixture
+  SKIPPED = { 'status' => 'skipped' }.freeze
   # Reads what the stand-in `gem push` recorded, as the RubyGems API would.
   class FakeRegistry
     def initialize(state) = @state = state
@@ -106,7 +107,8 @@ module ReleasePublishFixture
     git('push', '-q', 'origin', 'HEAD:refs/heads/main')
   end
 
-  def write_approval(version, gate: { 'status' => 'passed', 'records' => [] }, notes_text: "Fixes things.\n", **extra)
+  def write_approval(version, gate: { 'status' => 'passed', 'records' => [] }, notes_text: "Fixes things.\n",
+                     **extra)
     @gem = File.join(@directory, "shaka-#{version}.gem")
     notes = File.join(@directory, 'RELEASE_NOTES.md')
     File.write(@gem, "gem #{version}")
@@ -115,12 +117,13 @@ module ReleasePublishFixture
     File.write(path, JSON.generate('status' => 'ready_for_approval', 'commit' => @commit, 'version' => version,
                                    'gem' => @gem, 'gem_sha256' => Digest::SHA256.file(@gem).hexdigest,
                                    'notes' => notes, 'notes_sha256' => Digest::SHA256.file(notes).hexdigest,
-                                   'behavior_gate' => gate, **extra))
+                                   'behavior_gate' => gate, 'candidate_comparison' => SKIPPED, **extra))
     path
   end
 
-  def push_annotated_tag(target = 'HEAD', name: 'v1.2.0')
-    git('-c', 'user.name=T', '-c', 'user.email=t@example.com', 'tag', '-a', name, target, '-m', 'Tag')
+  def push_annotated_tag(target = 'HEAD', name: 'v1.2.0', annotated: true)
+    git('-c', 'user.name=T', '-c', 'user.email=t@example.com', 'tag', *('-a' if annotated), name, target,
+        *(['-m', 'Tag'] if annotated))
     git('push', '-q', 'origin', "refs/tags/#{name}")
   end
 

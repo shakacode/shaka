@@ -40,7 +40,8 @@ class ReleasePrepareCandidateTest < Minitest::Test
   def test_refuses_a_failed_unproven_or_mismatched_comparison
     { 'a check that did not pass' => { 'checks' => [check('regression', result: 'fail')] },
       'no regression check' => { 'checks' => [check('change')] },
-      'evidence' => { 'checks' => [check('regression', evidence: '')] },
+      'https link' => { 'checks' => [check('regression', evidence: 'see the notes')] },
+      'v0.0.9 is not an annotated release tag' => { 'baseline' => 'v0.0.9' },
       'another commit' => { 'commit' => '0' * 40 },
       'baseline must be an earlier release' => { 'baseline' => 'v0.2.0' } }.each do |message, change|
       assert_refused_prepare(message, '--skip-behavior-gate', '--candidate-result', write_result(**change))
@@ -68,6 +69,7 @@ class ReleasePrepareCandidateTest < Minitest::Test
     commit('Version 0.2.0')
     @head = execute('git', 'rev-parse', 'HEAD').strip
     execute('git', 'push', '-q', 'origin', 'HEAD:refs/heads/main')
+    tag('v0.1.0', 'HEAD~1')
     tag(CANDIDATE, @head)
     write_validation
   end

@@ -30,17 +30,26 @@ module ShakaRelease
 
     # The tag must name the commit, and remote main must contain that commit.
     def check(commit)
-      refs = git('ls-remote', REMOTE, "refs/tags/#{@name}", "refs/tags/#{@name}^{}").lines.to_h { it.split.reverse }
-      tagged = refs["refs/tags/#{@name}^{}"]
+      tagged = remote_tag(@name)
       refuse "remote candidate tag #{@name} is missing or not annotated" unless tagged
       refuse "candidate tag #{@name} names #{tagged}, not #{commit}" unless tagged == commit
-      main = git('ls-remote', '--exit-code', REMOTE, 'refs/heads/main').split.first
-      refuse 'remote main is not in this checkout; fetch main and rerun' unless git?('rev-parse', '--verify',
-                                                                                     '--quiet', "#{main}^{commit}")
-      refuse "candidate #{@name} is not on remote main" unless git?('merge-base', '--is-ancestor', commit, main)
+      refuse "candidate #{@name} is not on remote main" unless git?('merge-base', '--is-ancestor', commit, main_tip)
+    end
+
+    # The commit an annotated tag on the remote names, or nil when there is no such annotated tag.
+    def remote_tag(name)
+      refs = git('ls-remote', REMOTE, "refs/tags/#{name}", "refs/tags/#{name}^{}").lines.to_h { it.split.reverse }
+      refs["refs/tags/#{name}^{}"]
     end
 
     private
+
+    # Fetches remote main by its full name, so no other ref ending in main stands in for it and merges
+    # that land while prepare runs are present. The checkout's files and branches stay unchanged.
+    def main_tip
+      git('fetch', '--quiet', '--no-tags', REMOTE, 'refs/heads/main')
+      git('rev-parse', '--verify', 'FETCH_HEAD^{commit}').strip
+    end
 
     def git(*) = run!(@env, 'git', '-C', @root, *)
     def git?(*) = system(@env, 'git', '-C', @root, *, out: File::NULL, err: File::NULL)

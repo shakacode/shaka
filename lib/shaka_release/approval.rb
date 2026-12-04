@@ -10,7 +10,7 @@ module ShakaRelease
   class Approval
     include Shell
 
-    REQUIRED = %w[commit version gem gem_sha256 notes notes_sha256 behavior_gate].freeze
+    REQUIRED = %w[commit version gem gem_sha256 notes notes_sha256 behavior_gate candidate_comparison].freeze
     SKIPPED_GATE = 'The release behavior gate did not run for this release.'
     SKIPPED_COMPARISON = 'This release was not tested as a candidate against the previous release.'
 
@@ -57,7 +57,13 @@ module ShakaRelease
         gate.is_a?(Hash) && %w[passed skipped].include?(gate['status'])
     end
 
+    # A passed comparison belongs to a candidate and a skipped one to a release of main's tip.
     def check_candidate
+      comparison = @values['candidate_comparison']
+      refuse 'approval file has an invalid candidate comparison' unless
+        comparison.is_a?(Hash) && %w[passed skipped].include?(comparison['status'])
+      refuse 'approval file must pair a candidate with a passed comparison' unless
+        candidate.nil? == comparison_skipped?
       Candidate.new(root: nil, name: candidate).check_version(version) if candidate
     end
 

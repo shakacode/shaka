@@ -12,6 +12,7 @@ module ShakaRelease
     include Shell
 
     RELEASE = /\Av\d+\.\d+\.\d+\z/
+    LINK = %r{\Ahttps://\S+\z}
     KINDS = %w[regression change].freeze
 
     attr_reader :candidate
@@ -59,6 +60,8 @@ module ShakaRelease
       refuse 'candidate result baseline must be an earlier release tag vX.Y.Z' unless
         baseline.is_a?(String) && baseline.match?(RELEASE) &&
         Gem::Version.new(baseline.delete_prefix('v')) < Gem::Version.new(@candidate.version)
+      refuse "candidate result baseline #{baseline} is not an annotated release tag on shakacode/shaka" unless
+        @candidate.remote_tag(baseline)
     end
 
     def check_checks
@@ -72,9 +75,8 @@ module ShakaRelease
       name = check['name'].to_s.inspect
       refuse "candidate check #{name} must be a #{KINDS.join(' or ')} check" unless KINDS.include?(check['kind'])
       refuse "candidate result has a check that did not pass: #{name}" unless check['result'] == 'pass'
-      evidence = check['evidence']
-      refuse "candidate check #{name} needs a link to its evidence" unless
-        evidence.is_a?(String) && !evidence.strip.empty?
+      refuse "candidate check #{name} needs an https link to its evidence" unless
+        check['evidence'].is_a?(String) && check['evidence'].match?(LINK)
     end
   end
 end
