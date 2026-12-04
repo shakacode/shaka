@@ -70,13 +70,13 @@ class ReleasePublishCandidateTest < Minitest::Test
     assert_refused 'is not on remote main'
   end
 
+  # Git reads a bare promisor key and any nonzero number as true; false is a full clone.
   def test_refuses_a_partial_clone_however_git_marks_it
     push_annotated_tag(name: 'v1.2.0.rc.1')
     git('config', 'extensions.partialClone', 'origin')
     assert_refused 'release from a full clone'
     git('config', '--unset', 'extensions.partialClone')
-    git('config', 'remote.origin.promisor', 'true')
-    assert_refused 'release from a full clone'
+    ["\tpromisor\n", "\tpromisor = 2\n"].each { assert_refused_with_promisor(it) }
     git('config', 'remote.origin.promisor', 'false')
     assert_equal %i[push_tag push_gem create_release], publish(dry_run: true)
   end
@@ -93,6 +93,12 @@ class ReleasePublishCandidateTest < Minitest::Test
   end
 
   private
+
+  def assert_refused_with_promisor(setting)
+    File.write(File.join(@root, '.git/config'), "[remote \"promisor\"]\n#{setting}", mode: 'a')
+    assert_refused 'release from a full clone'
+    git('config', '--remove-section', 'remote.promisor')
+  end
 
   def merge_from_another_checkout
     other = File.join(@directory, 'other')

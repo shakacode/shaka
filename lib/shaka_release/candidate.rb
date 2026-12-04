@@ -77,14 +77,13 @@ module ShakaRelease
     end
 
     # Git treats a checkout as partial when it sets extensions.partialClone or marks a remote as a
-    # promisor.
+    # promisor. Git's own boolean parsing reads every spelling of a true promisor value.
     def partial_clone?
-      settings, = Open3.capture2(@env, 'git', '-C', @root, 'config', '--get-regexp',
-                                 '^(extensions\\.partialclone|remote\\..*\\.promisor)$')
-      settings.lines.any? do |line|
-        key, value = line.split(' ', 2)
-        key == 'extensions.partialclone' || value.to_s.strip.match?(/\A(?:true|yes|on|1)\z/i)
-      end
+      return true if git?('config', '--get', 'extensions.partialClone')
+
+      promisors, = Open3.capture2(@env, 'git', '-C', @root, 'config', '--type=bool', '--get-regexp',
+                                  '^remote\\..*\\.promisor$')
+      promisors.lines.any? { it.split.last == 'true' }
     end
 
     def git(*) = run!(@env, 'git', '-C', @root, *)
