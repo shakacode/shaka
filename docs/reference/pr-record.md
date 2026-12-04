@@ -67,8 +67,8 @@ the rating and the information specific to this PR:
 - Your repository's own risk record, folded, when your
   [PR evidence guide](../settings.md#project_guidance) asks for one.
 
-The checkpoint shows the matching rule and the reviewer's reasons. Expand
-**Risk definition** for general review guidance. If the checkpoint lists
+The checkpoint shows the matching rule and the reviewer's reasons. Open
+**Risk definition** in the checkpoint for general review guidance. If the checkpoint lists
 **What automatic merging would do**, expand it to see additional reasons the PR
 would be held, such as a hold label or a size limit.
 

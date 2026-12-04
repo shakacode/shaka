@@ -95,7 +95,7 @@ module Shaka
 
     def notes(rated)
       unread = rated['paths_read'] == false ? [PostImplementationRisk::UNREAD_FILES] : []
-      [*unread, *reasons(rated), guidance(rated)]
+      [*unread, *reasons(rated)]
     end
 
     # The reasons are the checkpoint reviewer's, labeled as theirs; when an area raised the level, the label says

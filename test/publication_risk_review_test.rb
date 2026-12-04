@@ -38,13 +38,11 @@ class PublicationRiskReviewTest < Minitest::Test
     assert_operator risk, :<, verification
   end
 
-  def test_the_rating_and_review_reasons_precede_the_folded_guidance
+  def test_the_description_shows_the_rating_and_reasons_with_a_checkpoint_link
     expected = "## Risk and review\n\n🔴 **High risk**" \
                "\n\n**Flagged by the implementer:**\n- `lib/merge.rb`, compares the queue base before submitting." \
                "\n\n**Why high**, from the [checkpoint](#{CHECKPOINT}):\n\n> - Changes who may merge."
-    visible, guidance = section(render(risk: HIGH)).split("\n\n<details>\n", 2)
-    assert_equal expected, visible
-    assert_match(%r{\A<summary>Risk definition</summary>\n\nFor high risk, .*?</details>\z}m, guidance)
+    assert_equal expected, section(render(risk: HIGH))
   end
 
   def test_the_flagged_code_leaves_intent
@@ -72,14 +70,6 @@ class PublicationRiskReviewTest < Minitest::Test
     assert_includes section(rendered), "## Risk and review\n\n🟢 **Low risk**\n\n" \
                                        "<details>\n<summary>Why low, from the checkpoint</summary>\n\n" \
                                        "- Only tests change.\n\n</details>"
-  end
-
-  def test_the_definition_gives_review_guidance_when_the_setting_allows_auto
-    medium = HIGH.merge('rating' => 'medium', 'level' => 'medium', 'max_risk' => 'medium')
-
-    text = section(render(risk: medium))
-    assert_includes text, 'For medium risk, read the reasons and verification.'
-    refute_includes text, 'The configured limit allows automatic merging'
   end
 
   def test_an_unknown_rating_counts_as_high_and_says_why

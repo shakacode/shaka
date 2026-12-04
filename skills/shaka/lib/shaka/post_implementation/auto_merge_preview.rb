@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'cgi'
 require_relative '../error'
 require_relative '../merge_hold'
 require_relative '../merge_limits'
@@ -30,12 +31,20 @@ module Shaka
       label = hold.label(hold.names(pull))
       return unless label
 
-      ticks = '`' * (label.scan(/`+/).map(&:length).max.to_i + 1)
-      label = " #{label} " if ticks.size > 1
-      "This PR has the hold label #{ticks}#{label}#{ticks}"
+      "This PR has the hold label #{code_label(label)}"
     rescue Error
       'Shaka could not read its labels from GitHub'
     end
+
+    def code_label(label)
+      fence = '`' * (label.scan(/`+/).map(&:length).max.to_i + 1)
+      text = fence.size > 1 ? " #{label} " : label
+      markdown = "#{fence}#{text}#{fence}"
+      html = "<code>#{CGI.escapeHTML(label)}</code>"
+      html.length < markdown.length ? html : markdown
+    end
+
+    private_class_method :code_label
 
     def limits_hold(seam, pull)
       exceeded = MergeLimits.new(seam.merge.fetch('limits')).exceeded(pull)

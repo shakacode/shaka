@@ -125,6 +125,14 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
     assert_includes body_for(files), 'This PR exceeds `merge.limits` (changed_files 30 > 29).'
   end
 
+  def test_a_long_backtick_run_uses_a_short_code_span
+    label = "hold #{'`' * 32} <review>"
+    merge = { 'preference' => 'ask', 'hold_labels' => [label] }
+
+    assert_includes body_for(%w[lib/fix.rb], merge:, labels: [label]),
+                    "hold label <code>hold #{'`' * 32} &lt;review&gt;</code>"
+  end
+
   def test_the_disclosure_shows_the_size_hold_without_repeating_risk
     files = [*(1..29).map { |n| "lib/f#{n}.rb" }, MIGRATION]
 
