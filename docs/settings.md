@@ -531,8 +531,8 @@ line on one could pass the other, and a fork's PR on the same commit could fail
 it until someone rechecks. When a check started by a comment cannot read the PR,
 it writes nothing and an earlier result stays in place; the failed workflow run
 shows it. A check started by a PR event marks the commit with an error instead.
-A run that fails before Shaka starts, such as during checkout, also leaves the
-earlier result in place.
+A run that fails before Shaka starts, such as during checkout, or whose status
+write GitHub refuses twice, also leaves the earlier result in place.
 A PR with more than 2,000 comments gets an error, because the check stops
 reading comments there.
 

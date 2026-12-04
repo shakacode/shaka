@@ -18,8 +18,9 @@ module Shaka
     # GitHub rejects a longer commit status description.
     DESCRIPTION_LIMIT = 140
     DEFAULT_EXEMPT = ['dependabot[bot]'].freeze
-    # A whole line with a non-empty reason; a hyphen or en dash stands in for the em dash people rarely type.
-    OVERRIDE = /^Shaka: skip [—–-] *(\S[^\n]*?)[ \t]*$/
+    # A whole line whose reason starts with a visible character, so no-break spaces cannot pass for one. A
+    # hyphen or en dash stands in for the em dash people rarely type.
+    OVERRIDE = /^Shaka: skip [—–-] *([[:graph:]][^\n]*?)[ \t]*$/
 
     # `same_repository` holds only when the branch is in this repository and, once evaluated, its author can
     # write here now.
