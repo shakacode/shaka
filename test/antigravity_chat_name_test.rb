@@ -257,7 +257,8 @@ class AntigravityChatNameTest < Minitest::Test
       prev_file = write_temp_file(dir, 'prev.txt', "#{previous}\n")
       isolated = env.merge('RUBYOPT' => '-rnonexistent_shaka_test_gem',
                            'LC_ALL' => nil, 'LC_CTYPE' => nil, 'LANG' => nil)
-      out, err, status = Open3.capture3(isolated, SCRIPT, '--title-file', title_file, '--previous-file', prev_file)
+      out, err, status = Open3.capture3(isolated, *script_command(SCRIPT), '--title-file', title_file,
+                                        '--previous-file', prev_file)
       assert_equal '', err
       [out, status]
     end
@@ -280,8 +281,9 @@ class AntigravityChatNameFallbackTest < Minitest::Test
   end
 
   def test_fallbacks_on_missing_env_through_script
-    out, err, status = Open3.capture3({ 'ANTIGRAVITY_LS_ADDRESS' => nil, 'ANTIGRAVITY_CSRF_TOKEN' => nil,
-                                        'RUBYOPT' => '-rnonexistent_shaka_test_gem' }, SCRIPT, '--get')
+    env = { 'ANTIGRAVITY_LS_ADDRESS' => nil, 'ANTIGRAVITY_CSRF_TOKEN' => nil,
+            'RUBYOPT' => '-rnonexistent_shaka_test_gem' }
+    out, err, status = Open3.capture3(env, *script_command(SCRIPT), '--get')
     assert_equal 1, status.exitstatus
     assert_equal '', err
     assert_equal({ 'status' => 'fallback', 'reason' => 'missing_env' }, JSON.parse(out))
@@ -290,7 +292,8 @@ class AntigravityChatNameFallbackTest < Minitest::Test
   def test_fallbacks_on_malformed_csrf_without_requests_or_leak
     with_server do |server, env|
       bad_csrf = "secret\r\nInjected: 1"
-      out, err, status = Open3.capture3(env.merge('ANTIGRAVITY_CSRF_TOKEN' => bad_csrf), SCRIPT, '--get')
+      bad = env.merge('ANTIGRAVITY_CSRF_TOKEN' => bad_csrf)
+      out, err, status = Open3.capture3(bad, *script_command(SCRIPT), '--get')
       assert_equal 1, status.exitstatus
       assert_equal '', err
       assert_equal({ 'status' => 'fallback', 'reason' => 'invalid_env' }, JSON.parse(out))
@@ -393,7 +396,7 @@ class AntigravityChatNameLauncherTest < Minitest::Test
       old_ruby = File.join(dir, 'old-ruby')
       File.write(old_ruby, "#!/bin/sh\nexit 1\n")
       File.chmod(0o755, old_ruby)
-      out, err, status = Open3.capture3({ 'SHAKA_RUBY' => old_ruby }, SCRIPT, '--get')
+      out, err, status = Open3.capture3({ 'SHAKA_RUBY' => old_ruby }, *script_command(SCRIPT), '--get')
       assert_equal 1, status.exitstatus
       assert_equal '', err
       assert_equal({ 'status' => 'fallback', 'reason' => 'ruby_unavailable' }, JSON.parse(out))
@@ -403,7 +406,7 @@ class AntigravityChatNameLauncherTest < Minitest::Test
   def test_script_ignores_rubylib_sentinel_and_bypasses_child_process_http_proxy
     with_server(annotations: { 'title' => 'SHAKA #1392 · Direct' }) do |_server, env|
       with_rubylib_and_proxy(env) do |proxied, hits|
-        out, err, status = Open3.capture3(proxied, SCRIPT, '--get')
+        out, err, status = Open3.capture3(proxied, *script_command(SCRIPT), '--get')
         assert_predicate status, :success?, err
         assert_equal({ 'status' => 'ok', 'title' => 'SHAKA #1392 · Direct' }, JSON.parse(out))
         assert_empty hits
@@ -427,8 +430,8 @@ class AntigravityChatNameLauncherTest < Minitest::Test
   def assert_broken_install_refuses_sentinel(marker, empty_record)
     Dir.mktmpdir do |dir|
       script, bin_dir, sentinel = prepare_broken_install(dir, marker, empty_record)
-      env = { 'SHAKA_RUBY' => nil, 'PATH' => "#{bin_dir}:#{ENV.fetch('PATH', '')}" }
-      out, err, status = Open3.capture3(env, script, '--get')
+      env = { 'SHAKA_RUBY' => nil, 'PATH' => [bin_dir, ENV.fetch('PATH', '')].join(File::PATH_SEPARATOR) }
+      out, err, status = Open3.capture3(env, *script_command(script), '--get')
       assert_equal 1, status.exitstatus
       assert_equal '', err
       assert_equal({ 'status' => 'fallback', 'reason' => 'ruby_unavailable' }, JSON.parse(out))
