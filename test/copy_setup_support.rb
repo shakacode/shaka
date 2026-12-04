@@ -32,9 +32,9 @@ module CopySetupSupport
     refute_path_exists File.join(@skill, '.shaka-ruby')
   end
 
-  def helper(*, path: nil, helper: File.join(@skill, 'scripts', 'shaka'), directory: @home)
+  def helper(*, path: nil, helper: File.join(@skill, 'scripts', 'shaka'), directory: @home, ruby: nil)
     search = [path, File.dirname(RbConfig.ruby), '/usr/bin', '/bin'].compact.join(File::PATH_SEPARATOR)
-    environment = { 'HOME' => @home, 'PATH' => search, 'SHAKA_RUBY' => nil, 'RUBYOPT' => nil }
+    environment = { 'HOME' => @home, 'PATH' => search, 'SHAKA_RUBY' => ruby, 'RUBYOPT' => nil }
     Open3.capture2e(environment, helper, *, chdir: directory)
   end
 

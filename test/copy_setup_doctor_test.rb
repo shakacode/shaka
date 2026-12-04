@@ -27,4 +27,11 @@ class CopySetupDoctorTest < Minitest::Test
     assert_includes output, 'Install state — copied skill, set up'
     assert_includes output, '· copy ·'
   end
+
+  # SHAKA_RUBY lets doctor start even though ordinary launches would stop at the missing Ruby.
+  def test_doctor_reports_a_recorded_ruby_that_is_gone
+    File.write(File.join(@skill, '.shaka-ruby'), "#{File.join(@home, 'gone')}\n")
+    output, = helper('doctor', '--root', @home, ruby: RbConfig.ruby)
+    assert_includes output, 'Install state — copied skill, setup not finished'
+  end
 end

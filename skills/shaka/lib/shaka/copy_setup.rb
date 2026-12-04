@@ -45,7 +45,11 @@ module Shaka
                    'in your own terminal, then start the task again.'
     end
 
-    def set_up?(skill = SKILL) = File.file?(File.join(skill, RECORD)) && copy?(skill)
+    # The launcher stops when the recorded Ruby is gone, so a record naming one is not setup.
+    def set_up?(skill = SKILL)
+      record = File.join(skill, RECORD)
+      File.file?(record) && File.executable?(File.read(record).strip) && copy?(skill)
+    end
 
     # A copy is not installed by Shaka's installer or Antigravity, nor part of a Shaka source checkout.
     def copy?(skill = SKILL)
