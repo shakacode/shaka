@@ -61,8 +61,14 @@ the stop steps below still apply.
 chat is open can mix old and new instructions in that chat. Shaka knows it was
 used from the local [call log](reference/timings.md), which records each call
 as it ends, so a call still running does not count yet. With the call log
-turned off, the update always runs. Choose a time when you usually don't use
-Shaka, or the job will skip most days.
+turned off, the update always runs. If you set `SHAKA_CALL_LOG` to another
+path, set the same absolute path in the job, which does not read your shell
+profile. Choose a time when you usually don't use Shaka, or the job will skip
+most days.
+
+A Shaka installed before `--if-idle` existed refuses the flag with
+`invalid option: --if-idle`. Update once between chats before you schedule the
+job.
 
 The job exits 0 when the update succeeds or skips; otherwise, check its log for
 the error. A skipped run logs `Skipped the update` with the time Shaka last ran.
