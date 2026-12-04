@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'github_helper'
+require 'shaka/publication/squash_message'
 
 # A GitHub App installation token, such as a Cursor cloud agent's, gets 403 from GET /user. Every
 # run of the app posts as one bot account, so Shaka cannot tell its own comments from another
@@ -64,6 +65,15 @@ class PublisherLoginTest < Minitest::Test
     error = assert_raises(Shaka::Error) { github.resolve_thread('PRRT_kwDOExample') }
     assert_includes error.message, 'cursor[bot]'
     assert_equal 3, @calls.size
+  end
+
+  # The squash message is a new comment, so an app token stops before posting it.
+  def test_a_squash_message_from_an_installation_token_is_refused_before_posting
+    message = Shaka::SquashMessage.new({ 'title' => 'T', 'body' => 'B' }, number: 42)
+    github = client(snapshot_response, refused_user, installation, viewer('cursor[bot]'))
+
+    assert_raises(Shaka::Error) { github.squash_comment(head: HEAD, message:) }
+    refute(@calls.any? { |argv, _| argv.include?('POST') && argv[2].end_with?('/comments') })
   end
 
   private
