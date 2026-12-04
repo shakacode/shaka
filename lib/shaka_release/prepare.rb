@@ -44,6 +44,7 @@ module ShakaRelease
                                                skip: @options.fetch(:skip_candidate_comparison, false))
       Preflight.new(root: @root, shaka: @shaka, commit:, gem: nil, validation: nil, notes: nil,
                     candidate: @comparison&.candidate).check_source
+      @comparison&.candidate&.check_checkout_version
     end
 
     def preflight(commit, validation)

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../../skills/shaka/lib/shaka/install/version'
 require_relative '../../skills/shaka/lib/shaka/workflow_version'
 require_relative 'shell'
 
@@ -32,15 +33,25 @@ module ShakaRelease
       refuse "candidate #{@name} does not match version #{version}" unless self.version == version
     end
 
+    # Compares with the checkout's version, read without running its code, before slow checks run.
+    def check_checkout_version
+      check_version(Shaka::Install::Version.read(File.join(@root, 'skills/shaka/lib/shaka/version.rb')))
+    rescue ArgumentError => e
+      refuse "checkout version: #{e.message}"
+    end
+
     # The tag must name the commit, and remote main must contain that commit. Without `fetch`, a
     # remote main commit this checkout lacks is refused instead of fetched, so the check writes nothing.
     def check(commit, fetch: true)
       tagged = remote_tag(@name)
       refuse "remote candidate tag #{@name} is missing or not annotated" unless tagged
       refuse "candidate tag #{@name} names #{tagged}, not #{commit}" unless tagged == commit
-      # A shallow history can hide the path from the candidate to main's tip.
+      # A shallow history can hide the path from the candidate to main's tip, and a partial clone can
+      # fetch objects during a dry run on Git versions that ignore GIT_NO_LAZY_FETCH.
       refuse 'the release checkout is shallow; run git fetch --unshallow and rerun' if
         git('rev-parse', '--is-shallow-repository').strip == 'true'
+      refuse 'the release checkout is a partial clone; release from a full clone' if
+        git?('config', '--get', 'extensions.partialClone')
       refuse "candidate #{@name} is not on remote main" unless
         git?('merge-base', '--is-ancestor', commit, main_tip(fetch))
     end

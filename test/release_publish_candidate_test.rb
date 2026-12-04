@@ -70,8 +70,11 @@ class ReleasePublishCandidateTest < Minitest::Test
     assert_refused 'is not on remote main'
   end
 
-  def test_refuses_a_shallow_checkout_with_a_way_to_recover
+  def test_refuses_a_shallow_or_partial_checkout_with_a_way_to_recover
     push_annotated_tag(name: 'v1.2.0.rc.1')
+    git('config', 'extensions.partialClone', 'origin')
+    assert_refused 'release from a full clone'
+    git('config', '--unset', 'extensions.partialClone')
     File.write(File.join(@root, '.git/shallow'), "#{@commit}\n")
     assert_refused 'git fetch --unshallow'
   end
