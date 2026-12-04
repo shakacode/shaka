@@ -2,7 +2,6 @@
 
 require_relative '../error'
 require_relative '../publication/deferred_rendering'
-require_relative '../publication/publishing'
 require_relative '../publication/rendered_prose'
 require_relative '../publication/stored_rendering'
 require_relative '../walkthrough/notes'
@@ -69,7 +68,7 @@ module Shaka
 
     def stored_texts(id, head, body, notes)
       review = api("#{reviews_path}/#{id}", headers: [DeferredRendering::FULL])
-      unless review.values_at('state', 'commit_id') == ['PENDING', head] && kept?(review['body'], body)
+      unless review.values_at('state', 'commit_id', 'body') == ['PENDING', head, body]
         raise Error, 'The pending walkthrough review did not keep its commit or body.'
       end
 
@@ -90,16 +89,14 @@ module Shaka
     end
 
     def take_note(stored, note)
-      index = stored.index { |comment| comment['path'] == note['path'] && kept?(comment['body'], note['body']) }
+      index = stored.index { |comment| comment.values_at('path', 'body') == note.values_at('path', 'body') }
       raise Error, "The pending walkthrough review lost #{Walkthrough::Notes.location(note)}." unless index
 
       stored.delete_at(index)
     end
 
-    def kept?(stored, text) = [text, Publishing.as_stored(text)].include?(stored)
-
     def checked_stored(source, html)
-      raise Error, 'GitHub returned no stored rendering to check.' unless html.is_a?(String)
+      raise Error, 'GitHub returned no stored rendering to check.' unless html.is_a?(String) && !html.strip.empty?
 
       normalized = StoredRendering.normalize(html, source)
       RenderedProse.tables!(source, normalized)

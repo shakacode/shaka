@@ -105,9 +105,9 @@ enforces both when you click merge. Over REST, a required check that a rule ties
 matches any check with that name.
 
 A walkthrough is created as a pending review, which only you can see. Shaka checks how GitHub
-stores it and its notes, then submits it; if a check fails or the PR moves to a newer commit,
-Shaka deletes it and nothing is published. Earlier walkthroughs are not collapsed, and their
-notes stay. When the base branch has classic protection and the session's GitHub account cannot
+stores it and its notes, then submits it; if a check fails or the PR moves to a newer commit
+before it is submitted, Shaka deletes it and nothing is published. Earlier walkthroughs are not
+collapsed, and their notes stay. When the base branch has classic protection and the session's GitHub account cannot
 administer the repository, GitHub will not show whether conversations must be resolved, so Shaka
 refuses notes; ask your agent to publish the walkthrough without notes.
 
