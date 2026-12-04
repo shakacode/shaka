@@ -1,0 +1,57 @@
+// A test stand-in for a Windows command such as gh.exe. Shaka accepts only NAME.exe on Windows,
+// so FakeCommand copies this launcher beside the extensionless Ruby fake NAME. It starts the Ruby
+// that the fake's shebang names, passes the fake and every argument through, and returns its exit status.
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Text;
+
+class FakeCommand
+{
+    static int Main(string[] args)
+    {
+        string launcher = Assembly.GetEntryAssembly().Location;
+        string script = Path.Combine(Path.GetDirectoryName(launcher), Path.GetFileNameWithoutExtension(launcher));
+        string shebang;
+        using (StreamReader reader = new StreamReader(script)) shebang = reader.ReadLine() ?? "";
+        if (!shebang.StartsWith("#!"))
+        {
+            Console.Error.WriteLine("fake command " + script + " has no shebang");
+            return 127;
+        }
+
+        StringBuilder line = new StringBuilder(Quote(script));
+        foreach (string arg in args) line.Append(' ').Append(Quote(arg));
+        ProcessStartInfo start = new ProcessStartInfo(shebang.Substring(2).Trim(), line.ToString());
+        start.UseShellExecute = false;
+        using (Process child = Process.Start(start))
+        {
+            child.WaitForExit();
+            return child.ExitCode;
+        }
+    }
+
+    // Quotes ARG so the child's command-line parser reads it back unchanged: backslashes are
+    // literal unless they precede a quote, and a quote is escaped with one backslash. Every
+    // argument is quoted, because Ruby on Windows expands an unquoted ? or * as a file glob.
+    static string Quote(string arg)
+    {
+        StringBuilder quoted = new StringBuilder("\"");
+        int backslashes = 0;
+        foreach (char c in arg)
+        {
+            if (c == '\\')
+            {
+                backslashes++;
+                continue;
+            }
+            quoted.Append('\\', c == '"' ? backslashes * 2 + 1 : backslashes);
+            quoted.Append(c);
+            backslashes = 0;
+        }
+        quoted.Append('\\', backslashes * 2);
+        quoted.Append('"');
+        return quoted.ToString();
+    }
+}
