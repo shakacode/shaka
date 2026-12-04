@@ -18,7 +18,7 @@ module Shaka
       GRAPHQL_GUIDANCE = 'Fix the cause GitHub names, or finish pull requests from a session where GitHub ' \
                          "GraphQL works; Shaka's pull request commands other than `shaka pr` still need it."
 
-      INSTALLATION_READ = 'installation/repositories?per_page=100'
+      INSTALLATION_READ = 'installation/repositories?per_page=1'
       INSTALLATION_GUIDANCE = 'Commands that find their own comments refuse an app token, because every run of the ' \
                               'app shares its bot account. Push the branch and publish from gh signed in as a person.'
 
@@ -34,7 +34,7 @@ module Shaka
       # not establish. When GitHub refuses GraphQL, a second check reports the refusal, which
       # still stops the commands that need GraphQL.
       def call
-        out, error, ok = @run.call(['gh', 'repo', 'view', '--json', 'nameWithOwner,viewerPermission'], chdir: @root)
+        out, error, ok = @run.call(['gh', 'repo', 'view', '--json', 'nameWithOwner,url,viewerPermission'], chdir: @root)
         return [graphql_permission(JSON.parse(out))] if ok
         return [rest_repository_access, graphql_refused(error)] if GraphqlRefused.refusal?(error)
 
@@ -60,27 +60,23 @@ module Shaka
       def graphql_permission(parsed)
         repository = stated(parsed, 'nameWithOwner')
         level = stated(parsed, 'viewerPermission')
-        return installation_access(repository) if repository && !level && parsed['viewerPermission'] == ''
+        return installation_access(repository) if repository && !level && parsed['viewerPermission'] == '' &&
+                                                  github_com?(parsed)
 
         permission(repository, level)
       end
 
-      # The installation must list this repository, so a token for another host or repository proves nothing.
+      # The probe runs on github.com, so it speaks for the checkout only when gh resolved it there.
       def installation_access(repository)
-        out, _, ok = @run.call(['gh', 'api', '--hostname', 'github.com', INSTALLATION_READ], chdir: @root)
-        return permission(repository, nil) unless ok && installed?(out, repository)
+        _, _, ok = @run.call(['gh', 'api', '--hostname', 'github.com', INSTALLATION_READ], chdir: @root)
+        return permission(repository, nil) unless ok
 
         check('Repository access', 'degraded',
               "#{repository} is readable with a GitHub App installation token; GitHub does not report its write access",
               guidance: INSTALLATION_GUIDANCE)
       end
 
-      def installed?(out, repository)
-        listed = JSON.parse(out)['repositories']
-        listed.is_a?(Array) && listed.any? { |item| item.is_a?(Hash) && item['full_name'].to_s.casecmp?(repository) }
-      rescue JSON::ParserError
-        false
-      end
+      def github_com?(parsed) = stated(parsed, 'url').to_s.start_with?('https://github.com/')
 
       def rest_permission(parsed)
         permission(stated(parsed, 'full_name'), rest_role(parsed), source: ' (read over REST)')
