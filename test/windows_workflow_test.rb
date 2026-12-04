@@ -38,6 +38,12 @@ class WindowsWorkflowTest < Minitest::Test
     assert suite['continue-on-error']
   end
 
+  def test_gives_only_full_suite_runs_a_longer_job_timeout
+    nightly = "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
+
+    assert_equal "${{ (#{nightly}) && 120 || 45 }}", @job.fetch('timeout-minutes')
+  end
+
   def test_pins_the_same_checkout_and_ruby_actions_as_validate
     validate_steps = @validate.dig('jobs', 'validate', 'steps')
 
