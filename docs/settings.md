@@ -459,7 +459,7 @@ and require the `shaka/evidence` status it sets on each PR's newest commit:
 | --- | --- |
 | Success | The newest counted Shaka checkpoint comment on the PR covers this commit and is `ready` or `opted_out` (Shaka posts `opted_out` when [checkpoints are off](#checkpoint)), and the description holds Shaka's section |
 | Success | The PR body has a line `Shaka: skip — REASON`, the PR's branch is in this repository, and its author can write here; the status repeats the reason |
-| Success | The PR's author is exempt; by default only `dependabot[bot]` |
+| Success | The PR's author is exempt; the template lists only `dependabot[bot]` |
 | Failure | Anything else; the status says what is missing and gives the prompt that fixes it |
 
 A checkpoint counts when a user listed under `trusted_users` in
@@ -494,8 +494,8 @@ The agent copies it to `.github/workflows/shaka-evidence.yml` and sets
 first if that version lacks the `finish-check` command. The job runs that
 copy of Shaka and never checks out or runs the PR's code. Update `SHAKA_REVISION`
 when your team updates Shaka. The workflow's `finish-check` command lists exempt
-authors, one `--exempt` each. The list replaces the default, so keep
-`--exempt 'dependabot[bot]'` when you add another bot, such as a release bot.
+authors, one `--exempt` each, starting with `--exempt 'dependabot[bot]'`; add
+another for a bot such as a release bot.
 
 On a public repository, GitHub blocks the workflow's `pull_request_target`
 trigger until an Actions policy allows it, and every PR run fails to start. In

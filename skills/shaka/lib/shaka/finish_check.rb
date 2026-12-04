@@ -17,7 +17,6 @@ module Shaka
     CONTEXT = 'shaka/evidence'
     # GitHub rejects a longer commit status description.
     DESCRIPTION_LIMIT = 140
-    DEFAULT_EXEMPT = ['dependabot[bot]'].freeze
     # A whole skip line; Verdict#skip_reason also requires a letter or digit in the reason. A hyphen or en
     # dash stands in for the em dash people rarely type.
     OVERRIDE = /^Shaka: skip [—–-] *([[:graph:]][^\n]*?)[ \t]*$/
@@ -29,7 +28,8 @@ module Shaka
     extend Verdict
     include StatusWriter
 
-    def initialize(github, exempt: DEFAULT_EXEMPT)
+    # `exempt` lists PR authors that pass without a finish; the workflow template names them.
+    def initialize(github, exempt: [])
       @github = github
       @exempt = exempt
     end

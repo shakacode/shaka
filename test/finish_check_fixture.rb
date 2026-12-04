@@ -11,6 +11,8 @@ module FinishCheckFixture
   REGION = "Author text\n<!-- shaka:begin -->\nShaka description\n<!-- shaka:end -->\n"
   # Current repository permissions; anyone else reads.
   WRITERS = { 'dev' => 'write', 'maintainer' => 'admin' }.freeze
+  # The template's exempt authors.
+  EXEMPT = ['dependabot[bot]'].freeze
   TRUSTED = "trusted_users: [Maintainer]\ntrusted_bots: [claude]\n"
 
   # Answers the reads FinishCheck makes and records the statuses it writes.
@@ -82,6 +84,6 @@ module FinishCheckFixture
 
   def check(comments:, **)
     github = FakeGitHub.new(pull: pull_data(**), comments:)
-    [Shaka::FinishCheck.new(github).call(publish: true, target_url: 'https://run'), github]
+    [Shaka::FinishCheck.new(github, exempt: EXEMPT).call(publish: true, target_url: 'https://run'), github]
   end
 end

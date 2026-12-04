@@ -14,7 +14,7 @@ class FinishCheckCommandTest < Minitest::Test
     [@status, JSON.parse(out)]
   end
 
-  def test_publish_writes_the_status_and_exempt_replaces_the_default
+  def test_publish_writes_the_status_and_only_named_authors_are_exempt
     github = FakeGitHub.new(pull: pull_data(author: 'dependabot[bot]', body: ''), comments: [])
     status, result = run_command(github, '--publish', '--exempt', 'release-bot', '--target-url', 'https://run')
 

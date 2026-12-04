@@ -71,8 +71,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SHAKA_NOTICES: 'off'
           SHAKA_CALL_LOG: 'off'
-        # Each --exempt replaces the default list, so repeat it for every author that never needs a finish,
-        # keeping dependabot[bot].
+        # Repeat --exempt for every author that never needs a finish.
         run: |
           set -euo pipefail
           shaka/skills/shaka/scripts/shaka finish-check "$GITHUB_REPOSITORY" "$PR_NUMBER" ${EVENT_HEAD:+--head "$EVENT_HEAD"} \

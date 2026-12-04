@@ -18,7 +18,7 @@ class FinishCheckPermissionTest < Minitest::Test
     listed = FakeGitHub.new(pull: pull_data, comments: [checkpoint(author: 'maintainer')])
     [exempt, listed].each { it.fail_permission = true }
 
-    assert_equal(%w[success success], [exempt, listed].map { Shaka::FinishCheck.new(it).call['state'] })
+    assert_equal(%w[success success], [exempt, listed].map { Shaka::FinishCheck.new(it, exempt: EXEMPT).call['state'] })
   end
 
   def test_a_listed_finish_with_a_skip_line_never_waits_on_the_permission_lookup

@@ -48,8 +48,7 @@ module Shaka
         flags.on('--head SHA', /\A[0-9a-f]{40}\z/, 'Commit to mark with an error if the PR read fails') do |sha|
           options[:head] = sha
         end
-        flags.on('--exempt LOGIN', 'PR author that passes without a finish; repeat for each, replacing ' \
-                                   "the default #{DEFAULT_EXEMPT.join(', ')}") do |login|
+        flags.on('--exempt LOGIN', 'PR author that passes without a finish; repeat for each') do |login|
           (options[:exempt] ||= []) << login
         end
       end

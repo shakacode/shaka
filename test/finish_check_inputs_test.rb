@@ -12,7 +12,7 @@ class FinishCheckInputsTest < Minitest::Test
   def test_a_skip_line_or_exemption_passes_even_when_checkpoints_cannot_be_read
     [pull_data(body: 'Shaka: skip — outage'), pull_data(author: 'dependabot[bot]', body: '')].each do |pull|
       github = FakeGitHub.new(pull:, comments: [], fail_comments: true)
-      assert_equal 'success', Shaka::FinishCheck.new(github).call['state']
+      assert_equal 'success', Shaka::FinishCheck.new(github, exempt: EXEMPT).call['state']
     end
   end
 

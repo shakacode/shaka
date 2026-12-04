@@ -15,7 +15,7 @@ module Shaka
       def finish_prompt(url) = "/shaka Finish #{url}"
 
       # The status for one PR head. `attested` is the newest counted checkpoint's head and state, or nil.
-      def decide(pull, attested:, exempt: DEFAULT_EXEMPT)
+      def decide(pull, attested:, exempt: [])
         without_finish(pull, exempt) || finished(pull, attested)
       end
 
