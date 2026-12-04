@@ -46,7 +46,7 @@ module Shaka
       def line_ending_step(action, scope, file)
         rerun = action == :update ? 'the update' : 'the installer'
         if action == :install && file&.start_with?(File.join(@root, '.git', ''))
-          "remove core.autocrlf from your Git template (#{TEMPLATE}), then rerun #{rerun}"
+          "set core.autocrlf to input or false in your Git template (#{TEMPLATE}), then rerun #{rerun}"
         else
           "set core.autocrlf to input or false in #{file || "your #{scope} Git settings"}, then rerun #{rerun}"
         end

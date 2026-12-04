@@ -45,13 +45,18 @@ class InstallLineEndingRefusalTest < Minitest::Test
   end
 
   # A value the new repository copies from the Git template outranks every user file, so the step names it.
+  # Setting the template's value, not removing it, keeps an account-wide true from taking over on the rerun.
   def test_a_template_setting_points_at_the_template
     template = File.join(@home, 'template')
     FileUtils.mkdir_p(template)
+    add_setting(gitconfig, 'true')
     add_setting(File.join(template, 'config'), 'true')
     File.write(gitconfig, "[init]\n\ttemplateDir = #{template}\n", mode: 'a')
     output = assert_clone_refused(*install_release)
-    assert_includes output, 'remove core.autocrlf from your Git template'
+    assert_includes output, 'set core.autocrlf to input or false in your Git template'
+    git('config', '--file', File.join(template, 'config'), '--replace-all', 'core.autocrlf', 'input')
+    output, status = install_release
+    assert_predicate status, :success?, output
   end
 
   # A file the template includes outlives the removed .git, so the refusal names it instead of the template.
