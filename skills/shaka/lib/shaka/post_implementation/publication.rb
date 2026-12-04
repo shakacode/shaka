@@ -60,7 +60,7 @@ module Shaka
       @state = @result['status'] == 'opted_out' ? 'opted_out' : 'not_completed'
       body = @result['status'] == 'completed' ? completed_body : incomplete_body
       body += "\n\n#{merge_text}" if @state == 'ready'
-      [identity, "# Checkpoint for #{@revision}", PostImplementationPublishedRisk.inert_body(body), footer].join("\n\n")
+      "#{identity}\n\n# Checkpoint for #{@revision}\n\n#{body}\n\n#{footer}"
     end
 
     private

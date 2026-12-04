@@ -74,11 +74,12 @@ class PublicationRiskReviewTest < Minitest::Test
                                        "- Only tests change.\n\n</details>"
   end
 
-  def test_a_level_the_setting_lets_an_agent_merge_says_so
+  def test_the_definition_gives_review_guidance_when_the_setting_allows_auto
     medium = HIGH.merge('rating' => 'medium', 'level' => 'medium', 'max_risk' => 'medium')
 
-    assert_includes section(render(risk: medium)),
-                    'The configured limit allows automatic merging at medium risk.'
+    text = section(render(risk: medium))
+    assert_includes text, 'For medium risk, read the reasons and verification.'
+    refute_includes text, 'The configured limit allows automatic merging'
   end
 
   def test_an_unknown_rating_counts_as_high_and_says_why

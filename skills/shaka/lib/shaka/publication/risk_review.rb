@@ -50,9 +50,18 @@ module Shaka
 
     def checkpoint_rating(rated, reasons)
       heading = "#{rated.fetch('level').capitalize}.#{RiskExplanation.reason(rated)}#{reviewer_rating_note(rated)}"
-      lines = ["**Risk:** #{heading}", *reasons.map { |reason| "- #{reason}" }]
-      lines << "- #{PostImplementationRisk::UNREAD_FILES}" unless rated['paths_read']
-      "#{lines.join("\n")}\n\n<!-- shaka:risk-reasons-end -->"
+      bullets = reasons.map { |reason| "- #{reason}" }
+      bullets << "- #{PostImplementationRisk::UNREAD_FILES}" unless rated['paths_read']
+      ["**Risk:** #{heading}", *bullets, '', legacy_risk_block(rated, bullets)].join("\n")
+    end
+
+    # The installed reader matches the old policy line. Keep that format inside an HTML comment.
+    # If a reason could break the comment, still emit a block so a competing block is never read alone.
+    def legacy_risk_block(rated, bullets)
+      bullets = ["- #{PostImplementationRisk::UNREAD_FILES}"] if bullets.any? { |line| line.match?(/<!--|--!?>/) }
+      max = rated.fetch('max_risk', PostImplementationRisk::DEFAULT_MAX)
+      ending = "_With `merge.auto_merge_max_risk: #{max}`._"
+      ['<!--', '**Risk:** Checkpoint reasons', *bullets, '', ending, '-->'].join("\n")
     end
 
     def checkpoint_guidance(rated, auto_merge: nil)
@@ -62,7 +71,9 @@ module Shaka
         .join("\n\n")
     end
 
-    def guidance(rated) = [GUIDANCE_OPEN, RiskExplanation.definition(rated), '</details>'].join("\n\n")
+    def guidance(rated)
+      [GUIDANCE_OPEN, RiskExplanation::DEFINITIONS.fetch(rated.fetch('level')), '</details>'].join("\n\n")
+    end
 
     def level_lines(rated)
       ["#{MARK.fetch(rated['level'])} #{level_line(rated)}", *(rated['default_areas'] ? [DEFAULT_AREAS] : [])]
@@ -136,7 +147,7 @@ module Shaka
       ["<details>\n<summary>#{summary}</summary>\n\n#{body}\n\n</details>"]
     end
 
-    private_class_method :assessment, :unrated, :level_lines, :level_line, :reviewer_rating_note,
+    private_class_method :assessment, :unrated, :level_lines, :level_line, :reviewer_rating_note, :legacy_risk_block,
                          :notes, :guidance, :reasons, :reasons_label,
                          :checkpoint, :record
   end
@@ -150,14 +161,6 @@ module Shaka
     }.freeze
 
     module_function
-
-    def definition(rated)
-      level = rated.fetch('level')
-      limit = rated.fetch('max_risk', PostImplementationRisk::DEFAULT_MAX)
-      return DEFINITIONS.fetch(level) unless level != 'low' && PostImplementationRisk.within?(level, limit)
-
-      "The configured limit allows automatic merging at #{level} risk. Audit the change after it merges."
-    end
 
     def reason(rated)
       hit = rated.fetch('areas_hit').first || rated.fetch('medium_areas_hit', []).first

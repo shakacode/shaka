@@ -80,7 +80,9 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
 
   def test_a_verdict_that_stops_auto_hands_the_pr_back
     assert_includes body_for(%w[lib/fix.rb], report: { verdict: 'cannot judge' }),
-                    'The verification verdict is cannot judge.'
+                    'The reviewer could not judge the verification.'
+    assert_includes body_for(%w[lib/fix.rb], report: { verdict: 'inadequate' }),
+                    'The reviewer found the verification inadequate.'
     refute_includes body_for(%w[lib/fix.rb], report: { verdict: 'adequate with named gaps' }), PREVIEW
   end
 

@@ -3,7 +3,6 @@
 require_relative '../error'
 require_relative '../merge_hold'
 require_relative '../merge_limits'
-require_relative '../post_implementation_report'
 
 module Shaka
   # Shows additional reasons Auto would hold a ready PR when the repository uses Ask.
@@ -20,8 +19,10 @@ module Shaka
     end
 
     def verdict_hold(verdict)
-      "The verification verdict is #{verdict}" if
-        PostImplementationReport::STOPS_AGENT_MERGE.include?(verdict)
+      case verdict
+      when 'inadequate' then 'The reviewer found the verification inadequate'
+      when 'cannot judge' then 'The reviewer could not judge the verification'
+      end
     end
 
     def label_hold(seam, pull)

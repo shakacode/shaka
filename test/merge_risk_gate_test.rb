@@ -163,10 +163,11 @@ class AutoMergeLowPreviewTest < Minitest::Test
     refute_includes migration, 'The risk rating above'
   end
 
-  def test_the_definition_explains_when_medium_is_within_the_limit
+  def test_the_definition_explains_medium_risk_without_comparing_it_to_the_limit
     medium = body_for(%w[lib/fix.rb], merge: MEDIUM, report: { rating: 'medium' })
     assert_includes medium,
-                    'The configured limit allows automatic merging at medium risk.'
+                    'For medium risk, read the reasons and verification.'
+    refute_includes medium, 'The configured limit allows automatic merging'
     high = body_for(%w[lib/fix.rb], merge: MEDIUM, report: { rating: 'high' })
     refute_includes high, 'What automatic merging would do'
     assert_includes high, '**Risk:** High.'
