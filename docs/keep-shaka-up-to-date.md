@@ -49,8 +49,9 @@ Turn on daily Shaka updates
 
 The agent runs `install --schedule daily` with your installed helper. That adds
 a launchd agent on macOS or a systemd user timer on Linux, which runs
-`install --update` at 4 a.m. local time. A run missed while the computer slept
-starts when it wakes.
+`install --update` at 4 a.m. local time. On a Mac, a run missed during sleep
+starts when it wakes. On Linux, a missed run starts the next time your user's
+systemd manager runs, usually when you log in.
 
 The update skips a day when Shaka ran in the last hour. Updating while a chat
 is open can mix old and new instructions in that chat, and the local
@@ -251,7 +252,6 @@ installation inside that distribution.
 
 These steps stop a job you made by hand. For daily updates you turned on with
 `install --schedule daily`, run `install --schedule off`.
-
 
 - On macOS, unload the LaunchAgent with
   `launchctl bootout "gui/$(id -u)/com.shakacode.update-check"` and move its plist

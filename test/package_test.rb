@@ -45,7 +45,8 @@ class PackageTest < Minitest::Test
 
     %w[README.gem.md CHANGELOG.md skills/shaka/SKILL.md skills/shaka/config/workflow.yml
        skills/shaka/references/review.md skills/shaka/references/writing.md
-       skills/shaka/references/publication.md].each do |path|
+       skills/shaka/references/publication.md skills/shaka/config/schedule-launchd.plist
+       skills/shaka/config/schedule-systemd.service skills/shaka/config/schedule-systemd.timer].each do |path|
       assert_includes files, path
     end
     assert_empty files.grep(%r{\A(?:docs/|contributing/|(?:CONTRIBUTING|README)\.md\z)})

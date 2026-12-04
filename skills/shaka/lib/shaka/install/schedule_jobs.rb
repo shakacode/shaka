@@ -17,7 +17,7 @@ module Shaka
       class Launchd
         LABEL = 'com.shakacode.shaka-update'
 
-        def initialize(home)
+        def initialize(home, _env = {})
           @plist = File.join(home, 'Library/LaunchAgents', "#{LABEL}.plist")
         end
 
@@ -36,6 +36,7 @@ module Shaka
 
         def start = [['launchctl', 'bootstrap', domain, @plist]]
         def stop = [['launchctl', 'bootout', "#{domain}/#{LABEL}"]]
+        def loaded = ['launchctl', 'print', "#{domain}/#{LABEL}"]
         def after_stop = []
 
         private
@@ -48,8 +49,11 @@ module Shaka
       class Systemd
         NAME = 'shaka-update'
 
-        def initialize(home)
-          @directory = File.join(home, '.config/systemd/user')
+        # The user manager reads units from $XDG_CONFIG_HOME/systemd/user when that is an absolute path.
+        def initialize(home, env = {})
+          config = env['XDG_CONFIG_HOME'].to_s
+          config = File.join(home, '.config') unless File.absolute_path?(config)
+          @directory = File.join(config, 'systemd/user')
         end
 
         def location = timer
@@ -57,14 +61,15 @@ module Shaka
 
         def files(command, environment, log)
           environment = environment.map { |key, value| "Environment=#{quote("#{key}=#{value}")}" }.join("\n")
-          service_text = ScheduleJobs.render('schedule-systemd.service', log: escape(log), environment:,
-                                                                         command: command.map { quote(it) }.join(' '))
+          words = command.map { |word| quote(word.gsub('$', '$$')) }.join(' ')
+          service_text = ScheduleJobs.render('schedule-systemd.service', log: escape(log), environment:, command: words)
           { service => service_text,
             timer => ScheduleJobs.render('schedule-systemd.timer', hour: format('%02d', HOUR)) }
         end
 
         def start = [%w[systemctl --user daemon-reload], %W[systemctl --user enable --now #{NAME}.timer]]
         def stop = [%W[systemctl --user disable --now #{NAME}.timer]]
+        def loaded = %W[systemctl --user is-active --quiet #{NAME}.timer]
         def after_stop = [%w[systemctl --user daemon-reload]]
 
         private
@@ -72,7 +77,8 @@ module Shaka
         def service = File.join(@directory, "#{NAME}.service")
         def timer = File.join(@directory, "#{NAME}.timer")
 
-        # systemd expands % specifiers everywhere and reads backslash escapes inside quotes.
+        # systemd expands % specifiers everywhere and reads backslash escapes inside quotes; ExecStart also
+        # expands $VARIABLE, so its words double each $ first.
         def escape(text) = text.gsub('%', '%%')
         def quote(text) = "\"#{escape(text).gsub('\\', '\\\\\\\\').gsub('"', '\\"')}\""
       end

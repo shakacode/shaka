@@ -1,3 +1,4 @@
+# Managed by shaka install --schedule; turn it off with install --schedule off.
 [Unit]
 Description=Daily Shaka update
 
