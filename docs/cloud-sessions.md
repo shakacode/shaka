@@ -88,6 +88,17 @@ pushed branch before it opens the PR:
 /shaka Continue the pushed branch BRANCH and open its PR
 ```
 
+## Agents that sign in as a GitHub App
+
+Some cloud agents, such as Cursor's, reach GitHub with their app's installation
+token instead of your account. Shaka then publishes as the app's bot account,
+such as `cursor[bot]`, and treats only that account's comments as its own.
+
+GitHub does not report what an installation token may write, so doctor shows
+**Repository access** as degraded rather than healthy. Give the app write access
+to pull requests, issues, and contents. When GitHub refuses a write, Shaka's
+error lists the permissions GitHub accepts for it.
+
 ## Reviewers in the cloud
 
 Local review requires a reviewer the cloud environment can run. If none is

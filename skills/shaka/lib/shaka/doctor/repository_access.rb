@@ -18,6 +18,10 @@ module Shaka
       GRAPHQL_GUIDANCE = 'Fix the cause GitHub names, or finish pull requests from a session where GitHub ' \
                          "GraphQL works; Shaka's pull request commands other than `shaka pr` still need it."
 
+      INSTALLATION_READ = 'installation/repositories?per_page=1'
+      INSTALLATION_GUIDANCE = 'Grant the app write access to pull requests, issues, and contents. A write GitHub ' \
+                              'refuses names the permission it wanted.'
+
       # `run` takes an argv and a chdir keyword and returns stdout, stderr, and success, like Checks#run.
       def initialize(root:, run:)
         @root = root
@@ -51,7 +55,24 @@ module Shaka
         unreachable_repository('gh returned a response that is not repository JSON')
       end
 
-      def graphql_permission(parsed) = permission(stated(parsed, 'nameWithOwner'), stated(parsed, 'viewerPermission'))
+      # GitHub leaves viewerPermission empty for an app installation token. REST reports push false for
+      # one even when it can write, so its access stays unknown: degraded, never healthy.
+      def graphql_permission(parsed)
+        repository = stated(parsed, 'nameWithOwner')
+        level = stated(parsed, 'viewerPermission')
+        return installation_access(repository) if repository && !level && parsed['viewerPermission'] == ''
+
+        permission(repository, level)
+      end
+
+      def installation_access(repository)
+        _, _, ok = @run.call(['gh', 'api', '--hostname', 'github.com', INSTALLATION_READ], chdir: @root)
+        return permission(repository, nil) unless ok
+
+        check('Repository access', 'degraded',
+              "#{repository} is readable with a GitHub App installation token; GitHub does not report its write access",
+              guidance: INSTALLATION_GUIDANCE)
+      end
 
       def rest_permission(parsed)
         permission(stated(parsed, 'full_name'), rest_role(parsed), source: ' (read over REST)')

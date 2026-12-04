@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'error'
+require_relative 'github/publisher_login'
 require_relative 'review_thread/lookup'
 
 module Shaka
@@ -28,7 +29,7 @@ module Shaka
 
     def resolve
       check_id
-      @account = account
+      @account = @github.viewer_login
       thread = Lookup.new(@github, @thread_id).call
       refuse_resolved(thread)
       check_reply(thread)
@@ -42,13 +43,6 @@ module Shaka
       return if @thread_id.is_a?(String) && @thread_id.match?(THREAD_ID)
 
       raise Error, 'Expected a review-thread ID.'
-    end
-
-    def account
-      login = @github.api('user')['login']
-      return login if login.is_a?(String) && !login.empty?
-
-      raise Error, 'GitHub did not return the authenticated account.'
     end
 
     def refuse_resolved(thread)
@@ -73,7 +67,7 @@ module Shaka
     # The first comment opens the thread. A later comment from this account is a reply.
     def own_replies(thread)
       thread.dig('comments', 'nodes').drop(1).select do |comment|
-        comment.is_a?(Hash) && comment.dig('author', 'login') == @account
+        comment.is_a?(Hash) && GitHub::PublisherLogin.author(comment['author']) == @account
       end
     end
 

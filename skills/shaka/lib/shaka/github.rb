@@ -11,6 +11,7 @@ require_relative 'review_thread'
 require_relative 'walkthrough/evidence'
 require_relative 'walkthrough/history'
 require_relative 'github/check_list'
+require_relative 'github/included_response'
 require_relative 'github/required_check_rules'
 require_relative 'github/rest_reads'
 require_relative 'github/review_evidence_reads'
@@ -111,7 +112,7 @@ module Shaka
     def api(path, method: 'GET', fields: {}, expected: Hash, headers: [])
       argv = ['gh', 'api', path]
       headers.each { |header| argv.push('-H', header) }
-      argv.push('--method', method, '--input', '-')
+      argv.push('--method', method, '--input', '-', *IncludedResponse.flags(method, path))
       result = execute(argv, input: JSON.generate(fields))
       raise Error, 'GitHub API response has an unexpected type.' unless result.is_a?(expected)
 
@@ -159,13 +160,12 @@ module Shaka
       raise Error, 'Published walkthrough review did not match its commit, body, or COMMENT state.'
     end
 
-    def execute(argv, input: '', accepted: [0]) = parse_json(capture(argv, input: input, accepted: accepted))
+    def execute(argv, input: '', accepted: [0]) = parse_json(IncludedResponse.body(capture(argv, input:, accepted:)))
 
     def capture(argv, input: '', accepted: [0])
       stdout, stderr, status = @runner.call(argv, stdin_data: input)
-      detail = argv[1] == 'api' ? argv.drop(2).find { |arg| !arg.start_with?('-') } : argv[2]
       unless accepted.include?(status.exitstatus)
-        raise GraphqlRefused.for_gh(argv, "gh #{argv[1]} #{detail} failed (exit #{status.exitstatus}).", stderr)
+        raise GraphqlRefused.for_gh(argv, IncludedResponse.failure(argv, status.exitstatus, stdout), stderr)
       end
 
       utf8(stdout)

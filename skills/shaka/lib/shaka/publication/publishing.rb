@@ -12,6 +12,7 @@ require_relative 'rendered_prose'
 require_relative 'deferred_rendering'
 require_relative 'comment_attachments'
 require_relative '../github/description_publishing'
+require_relative '../github/publisher_login'
 
 module Shaka
   # Publishes rendered Markdown, checking GitHub's own rendering before anything is written
@@ -84,7 +85,7 @@ module Shaka
       comment['body'].to_s.start_with?(mark) && comment.dig('user', 'login') == account
     end
 
-    def viewer = @viewer ||= api('user')['login']
+    def viewer = @viewer ||= GitHub::PublisherLogin.new(self).call
 
     # Only the marked region is ours; anything a person or another bot added stays.
     def merge(existing, body)
