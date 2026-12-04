@@ -52,18 +52,14 @@ module Shaka
         raise ArgumentError, 'Register this installation first with bin/install' if action != :install && !@record
 
         select_source
-        refuse_line_ending_conversion(clone: false) if action == :update && !release?
         validate
       end
 
       def update(&)
         return check_release if release?
 
-        reaching('origin') do
-          git('fetch', '--quiet', 'origin', @branch)
-        end
-        validate
-        candidate = git('rev-parse', "refs/remotes/origin/#{@branch}")
+        refuse_line_ending_conversion(:update)
+        candidate = fetch_candidate
         refuse_rewrite(candidate)
         stage(candidate, &)
         write_record(@record.merge('pending_revision' => candidate))
@@ -71,6 +67,12 @@ module Shaka
       end
 
       def pending? = @record['pending_revision'] == revision
+
+      def fetch_candidate
+        reaching('origin') { git('fetch', '--quiet', 'origin', @branch) }
+        validate
+        git('rev-parse', "refs/remotes/origin/#{@branch}")
+      end
 
       def save(targets, identity)
         data = { 'schema_version' => 1, 'directory' => @root, 'repository' => @repository,
@@ -111,7 +113,7 @@ module Shaka
 
       def clone
         @repository ||= REPOSITORY
-        refuse_line_ending_conversion(clone: true)
+        refuse_line_ending_conversion(release? ? :checkout : :clone)
         return clone_release if release?
 
         @branch ||= 'main'
