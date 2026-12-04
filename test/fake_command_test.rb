@@ -20,4 +20,18 @@ class FakeCommandTest < Minitest::Test
       assert_equal [ARGUMENTS, "line one\nline two\n"], JSON.parse(output)
     end
   end
+
+  # A fixture that rewrites its fake to a bare interpreter name must not start that name from PATH.
+  def test_the_windows_launcher_refuses_an_interpreter_without_a_full_path
+    skip 'The launcher exists only on Windows' unless FakeCommand.windows?
+
+    Dir.mktmpdir('shaka-fake-command') do |dir|
+      path = FakeCommand.write(dir, 'bare-fake', "exit 0\n")
+      File.binwrite(path, "#!ruby\nexit 0\n")
+      _output, error, status = Open3.capture3({ 'PATH' => FakeCommand.path(dir) }, 'bare-fake')
+
+      assert_equal 127, status.exitstatus
+      assert_includes error, 'does not name an interpreter by full path'
+    end
+  end
 end

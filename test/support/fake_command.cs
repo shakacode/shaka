@@ -15,15 +15,18 @@ class FakeCommand
         string script = Path.Combine(Path.GetDirectoryName(launcher), Path.GetFileNameWithoutExtension(launcher));
         string shebang;
         using (StreamReader reader = new StreamReader(script)) shebang = reader.ReadLine() ?? "";
-        if (!shebang.StartsWith("#!"))
+        // Only an interpreter named by full path runs, so a fixture that rewrites its shebang
+        // to a bare name such as node cannot start whatever that name finds on PATH.
+        string interpreter = shebang.StartsWith("#!") ? shebang.Substring(2).Trim() : "";
+        if (!Path.IsPathRooted(interpreter) || !File.Exists(interpreter))
         {
-            Console.Error.WriteLine("fake command " + script + " has no shebang");
+            Console.Error.WriteLine("fake command " + script + " does not name an interpreter by full path");
             return 127;
         }
 
         StringBuilder line = new StringBuilder(Quote(script));
         foreach (string arg in args) line.Append(' ').Append(Quote(arg));
-        ProcessStartInfo start = new ProcessStartInfo(shebang.Substring(2).Trim(), line.ToString());
+        ProcessStartInfo start = new ProcessStartInfo(interpreter, line.ToString());
         start.UseShellExecute = false;
         using (Process child = Process.Start(start))
         {

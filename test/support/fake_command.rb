@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'digest'
 require 'fileutils'
 require 'open3'
 require 'rbconfig'
@@ -27,28 +26,23 @@ module FakeCommand
 
   def windows? = RUBY_PLATFORM.match?(/mswin|mingw/)
 
-  # Each test file runs in its own process, several at once, so the compiled launcher is cached
-  # under the source's digest and renamed into place; a copy another process placed first is kept.
+  # Compiled once per test process into a directory only this process uses, so no launcher
+  # left by another run or user is ever copied into a fixture.
   def launcher
     @launcher ||= begin
-      cached = File.join(Dir.tmpdir, "shaka-fake-command-#{Digest::SHA256.file(SOURCE).hexdigest[0, 16]}.exe")
-      compile(cached) unless File.file?(cached)
-      cached
+      directory = Dir.mktmpdir('shaka-fake-command')
+      at_exit { FileUtils.rm_rf(directory) }
+      compile(File.join(directory, 'fake-command.exe'))
     end
   end
 
-  def compile(cached)
-    staging = "#{cached}.#{Process.pid}.tmp"
+  def compile(destination)
     # csc reads a / inside a path as the start of an option, so it gets backslashes.
-    output, status = Open3.capture2e(compiler, '/nologo', '/target:exe', "/out:#{windows_path(staging)}",
+    output, status = Open3.capture2e(compiler, '/nologo', '/target:exe', "/out:#{windows_path(destination)}",
                                      windows_path(SOURCE))
     raise "Could not compile the fake command launcher:\n#{output}" unless status.success?
 
-    File.rename(staging, cached)
-  rescue SystemCallError
-    raise unless File.file?(cached)
-  ensure
-    FileUtils.rm_f(staging) if staging
+    destination
   end
 
   def windows_path(path) = path.tr('/', '\\')
