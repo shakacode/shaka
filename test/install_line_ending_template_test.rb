@@ -15,8 +15,19 @@ class InstallLineEndingTemplateTest < Minitest::Test
     add_setting(File.join(template, 'config'), 'true')
     File.write(gitconfig, "[init]\n\ttemplateDir = #{template}\n", mode: 'a')
     output = assert_clone_refused(*install_release)
-    assert_includes output, 'set core.autocrlf to input or false in the config of your Git template'
+    assert_includes output, 'set core.autocrlf to input or false in config in your Git template'
     git('config', '--file', File.join(template, 'config'), '--replace-all', 'core.autocrlf', 'input')
+    output, status = install_release
+    assert_predicate status, :success?, output
+  end
+
+  # A template file the template's config includes is copied too, and the step names that file.
+  def test_a_template_file_the_template_config_includes_is_named
+    template = template_with('config' => "[core]\n\tautocrlf = false\n[include]\n\tpath = conversion.gitconfig\n",
+                             'conversion.gitconfig' => "[core]\n\tautocrlf = true\n")
+    output = assert_clone_refused(*install_release)
+    assert_includes output, 'in conversion.gitconfig in your Git template'
+    git('config', '--file', File.join(template, 'conversion.gitconfig'), '--replace-all', 'core.autocrlf', 'input')
     output, status = install_release
     assert_predicate status, :success?, output
   end
@@ -56,5 +67,16 @@ class InstallLineEndingTemplateTest < Minitest::Test
     turn_off_named_file(assert_clone_refused(*install_release))
     output, status = install_release
     assert_predicate status, :success?, output
+  end
+
+  private
+
+  # A Git template directory holding these files, named by the fixture home's init.templateDir.
+  def template_with(files)
+    template = File.join(@home, 'template')
+    FileUtils.mkdir_p(template)
+    files.each { |name, text| File.write(File.join(template, name), text) }
+    File.write(gitconfig, "[init]\n\ttemplateDir = #{template}\n", mode: 'a')
+    template
   end
 end

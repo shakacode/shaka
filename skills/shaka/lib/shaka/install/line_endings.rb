@@ -48,9 +48,10 @@ module Shaka
       # template includes from elsewhere is named like any other.
       def line_ending_step(action, scope, file)
         rerun = action == :update ? 'the update' : 'the installer'
-        if action == :install && file&.start_with?(File.join(@root, '.git', ''))
-          'set core.autocrlf to input or false in the config of your Git template, which the new repository ' \
-            "copied, then rerun #{rerun}"
+        copied = File.join(@root, '.git', '')
+        if action == :install && file&.start_with?(copied)
+          "set core.autocrlf to input or false in #{file.delete_prefix(copied)} in your Git template, which the " \
+            "new repository copied, then rerun #{rerun}"
         else
           "set core.autocrlf to input or false in #{file || "your #{scope} Git settings"}, then rerun #{rerun}"
         end
