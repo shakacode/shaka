@@ -10,7 +10,7 @@ module Shaka
     # Codex names the provider its configuration routes to; a gateway serving a rate-carded
     # OpenAI model is estimated at that model's API list rates, and earns no Codex credits.
     def custom_provider?(provider, model)
-      @custom_providers && !%w[openai cursor UNKNOWN].include?(provider) && !UsageValue.token(provider).nil? &&
+      @custom_providers && !%w[openai UNKNOWN].include?(provider) && !UsageValue.token(provider).nil? &&
         @rate_card.openai_model?(model)
     end
 

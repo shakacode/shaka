@@ -15,8 +15,8 @@ class UsageCustomProviderTest < Minitest::Test
   IMPLEMENTATION = REVIEW.merge('label' => 'gpt-6.2-sol implementation', 'provider' => 'office-gateway',
                                 'usd' => 'UNKNOWN').freeze
 
-  def gateway_report(provider: GATEWAY)
-    records = [priced_context('t', 'gpt-6.2-sol'),
+  def gateway_report(provider: GATEWAY, model: 'gpt-6.2-sol')
+    records = [priced_context('t', model),
                priced_usage('r1', 't', 100_000, cached: 40_000, output: 20_000),
                priced_usage('r2', 't', 100_000, cached: 40_000, output: 20_000)]
     JSON.parse(run_report(records, '--format', 'json', metadata: provider))
@@ -37,6 +37,20 @@ class UsageCustomProviderTest < Minitest::Test
     assert_equal format('$%.6f', openai_estimate), column['usd']
     assert_equal 'UNKNOWN', column['credits']
     assert_includes report['note'], 'Usage through office-gateway is priced at OpenAI API list rates'
+  end
+
+  # A Codex gateway may take any name, including another host's.
+  def test_a_gateway_named_like_another_host_gets_the_same_list_rates
+    cursor = GATEWAY.merge(payload: GATEWAY[:payload].merge(model_provider: 'cursor'))
+    column = gateway_report(provider: cursor).fetch('columns').first
+    assert_equal ['cursor', format('$%.6f', openai_estimate), 'UNKNOWN'], column.values_at('provider', 'usd', 'credits')
+  end
+
+  # Break: the note claimed list-rate pricing for a column it left UNKNOWN.
+  def test_a_model_without_list_rates_stays_unpriced_and_unexplained
+    report = gateway_report(model: 'gateway-only-model')
+    assert_equal 'UNKNOWN', report.fetch('columns').first['usd']
+    refute_includes report['note'], 'priced at OpenAI API list rates'
   end
 
   def test_a_session_without_a_provider_stays_unpriced
@@ -73,6 +87,21 @@ class UsageCustomProviderTest < Minitest::Test
   # Break: the issue's second scenario showed `$0.16` with no sign that implementation was missing.
   def test_a_missing_implementation_report_is_named_in_the_headline
     assert_equal '$0.16+ (implementation usage not reported)', estimate(record('review', REVIEW))
+  end
+
+  # Break: a carried report from before the table hid that implementation was not counted.
+  def test_an_earlier_implementation_report_is_named_in_the_headline
+    earlier = "#{Shaka::UsageRecords.begin_mark(USAGE_RECORD)}\n| Metric | codex |\n| --- | --- |\n" \
+              "| USD estimate | UNKNOWN |\n#{Shaka::UsageRecords::END_MARK}"
+    shown = Shaka::UsageDetails.new('note' => '', 'records' => [record('review', REVIEW)], 'carried' => earlier)
+                               .detail.fetch('estimate')
+    assert_equal '$0.16+ (implementation cost UNKNOWN)', shown
+  end
+
+  # The journal files a response shared by implementation and review as shared planning.
+  def test_shared_planning_counts_as_reported_implementation
+    shared = IMPLEMENTATION.merge('label' => 'gpt-6.2-sol shared-planning', 'usd' => '$0.200000')
+    assert_equal '$0.36', estimate(record('shared-planning', shared), record('review', REVIEW))
   end
 
   def test_a_wholly_unpriced_pr_stays_unknown

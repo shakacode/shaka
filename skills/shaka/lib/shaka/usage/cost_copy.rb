@@ -44,7 +44,8 @@ module Shaka
 
     # The gateway's own charge is not recorded, so the estimate says what it assumed.
     def custom_intro(columns)
-      providers = priced_columns(columns).select { |column| column[:custom] }.map { |column| safe(column[:provider]) }
+      providers = priced_columns(columns).select { |column| gateway_priced?(column) }
+                                         .map { |column| safe(column[:provider]) }
       return if providers.empty?
 
       "Usage through #{providers.uniq.join(', ')} is priced at OpenAI API list rates for its configured model; " \
@@ -84,8 +85,11 @@ module Shaka
     end
 
     def openai_rated?(column)
-      (column[:provider] == 'openai' || column[:custom]) && @rate_card.openai_model?(column[:model])
+      (column[:provider] == 'openai' || gateway_priced?(column)) && @rate_card.openai_model?(column[:model])
     end
+
+    # A gateway column is described at list rates only when some of its responses were priced.
+    def gateway_priced?(column) = column[:custom] && !column[:api].nil?
 
     def cursor_rated?(column)
       model = column[:model].to_s.delete_suffix('-fast')

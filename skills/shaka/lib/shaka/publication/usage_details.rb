@@ -67,6 +67,9 @@ module Shaka
 
   # Names a missing or unpriced implementation beside the total, from the record identities.
   module UsageImplementationGap
+    # The journal files a response shared by implementation and another role as shared planning.
+    COVERING = %w[implementation shared-planning].freeze
+
     private
 
     # Review spend alone must not read as the PR's total, so a missing or unpriced
@@ -80,16 +83,18 @@ module Shaka
     end
 
     def implementation_gap(columns)
-      implementation = columns.select { |column| column['contribution'] == 'implementation' }
-      return 'implementation usage not reported' if implementation.empty? && !implementation_reported?
-      return if implementation.all? { |column| column['usd'].match?(UsageRows::PRICED) }
+      contributions = columns.map { |column| column['contribution'] } + earlier_contributions
+      return 'implementation usage not reported' unless contributions.intersect?(COVERING)
 
-      'implementation cost UNKNOWN'
+      implementation = columns.select { |column| column['contribution'] == 'implementation' }
+      # A report from before the table is listed below it and not counted in the total.
+      counted = implementation.all? { |column| column['usd'].match?(UsageRows::PRICED) }
+      'implementation cost UNKNOWN' unless counted && !earlier_contributions.include?('implementation')
     end
 
     # A report from before the table keeps its identity but not its columns.
-    def implementation_reported?
-      @carried.any? { |block| UsageRecords.text_records(block).first&.fetch('contribution', nil) == 'implementation' }
+    def earlier_contributions
+      earlier_reports.filter_map { |block| UsageRecords.text_records(block).first&.fetch('contribution', nil) }
     end
   end
 
