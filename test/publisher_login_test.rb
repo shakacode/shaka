@@ -72,7 +72,8 @@ class PublisherLoginTest < Minitest::Test
     message = Shaka::SquashMessage.new({ 'title' => 'T', 'body' => 'B' }, number: 42)
     github = client(refused_user, installation, viewer('cursor[bot]'))
 
-    assert_raises(Shaka::Error) { github.squash_comment(head: HEAD, message:) }
+    error = assert_raises(Shaka::Error) { github.squash_comment(head: HEAD, message:) }
+    assert_includes error.message, 'cursor[bot]'
     refute(@calls.any? { |argv, _| argv.include?('POST') && argv[2].end_with?('/comments') })
   end
 
