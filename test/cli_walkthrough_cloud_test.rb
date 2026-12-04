@@ -103,7 +103,7 @@ class CliWalkthroughCloudTest < Minitest::Test
       invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file,
              exit_code: 1, error: 'may still be pending; if it is, delete it on the pull request')
       invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file,
-             exit_code: 1, error: 'Walkthrough review 7 from an earlier run is still pending; delete it')
+             exit_code: 1, error: 'If an earlier run left it, delete it on the pull request')
     end
   end
 end

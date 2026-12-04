@@ -56,8 +56,9 @@ module Shaka
       return unless review
       raise Error, PendingReview::MESSAGE unless WalkthroughText.rendered?(review['body'].to_s)
 
-      raise Error, "Walkthrough review #{review['id']} from an earlier run is still pending; delete it on the pull " \
-                   'request and publish the walkthrough again.'
+      raise Error, "Review #{review['id']} is pending and looks like a walkthrough. If an earlier run left it, " \
+                   'delete it on the pull request and publish the walkthrough again rather than submit it; if it ' \
+                   'is your own draft, submit or discard it.'
     end
 
     # A failed lookup leaves GitHub's own refusal as the report.
