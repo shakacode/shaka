@@ -36,7 +36,10 @@ module Shaka
 
         scope, origin, value = output.split("\0")
         file = origin.delete_prefix('file:') if origin.start_with?('file:')
-        [scope, file && File.expand_path(file, @root), value]
+        # Git opened the path through the filesystem, so .. after a symlink stays as written; only a relative
+        # path, which Git reports from this checkout, gains the checkout in front.
+        file = File.join(@root, file) if file && !File.absolute_path?(file)
+        [scope, file, value]
       end
 
       # The step names the file Git read rather than printing a command: where a write in the person's shell
