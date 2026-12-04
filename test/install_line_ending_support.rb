@@ -14,15 +14,18 @@ module InstallLineEndingSupport
 
   private
 
-  # The test's global config includes ~/.gitconfig, and the installer runs with HOME set to the fixture home.
+  # The fixture home's own file is the installer's global config, so neither the installer nor a test edit can
+  # reach the developer's settings through an inherited GIT_CONFIG_GLOBAL.
   def gitconfig = File.join(FileUtils.mkdir_p(@home).first, '.gitconfig')
+
+  def invoke(*) = Open3.capture2e({ 'HOME' => @home, 'GIT_CONFIG_GLOBAL' => gitconfig }, RbConfig.ruby, @installer, *)
 
   def add_setting(file, value) = File.write(file, "[core]\n\tautocrlf = #{value}\n", mode: 'a')
 
   # Does what the refusal says, in the file it names; --replace-all clears a file with several entries.
   def turn_off_named_file(output)
     file = output[/set core\.autocrlf to input or false in (.+), then rerun/, 1]
-    assert file, output
+    assert file&.start_with?(File.join(File.realpath(@directory), '')), "outside the fixture: #{output}"
     git('config', '--file', file, '--replace-all', 'core.autocrlf', 'input')
   end
 

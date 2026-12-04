@@ -12,7 +12,6 @@ module Shaka
     # checkout; an update reads its checkout's before merging.
     module LineEndings
       STATE = 'Installation would check out Shaka with Windows line endings, and its helper could not start'
-      TEMPLATE = 'git config --get init.templateDir names its directory'
 
       private
 
@@ -50,7 +49,8 @@ module Shaka
       def line_ending_step(action, scope, file)
         rerun = action == :update ? 'the update' : 'the installer'
         if action == :install && file&.start_with?(File.join(@root, '.git', ''))
-          "set core.autocrlf to input or false in your Git template (#{TEMPLATE}), then rerun #{rerun}"
+          'set core.autocrlf to input or false in the config of your Git template, which the new repository ' \
+            "copied, then rerun #{rerun}"
         else
           "set core.autocrlf to input or false in #{file || "your #{scope} Git settings"}, then rerun #{rerun}"
         end

@@ -15,7 +15,7 @@ class InstallLineEndingTemplateTest < Minitest::Test
     add_setting(File.join(template, 'config'), 'true')
     File.write(gitconfig, "[init]\n\ttemplateDir = #{template}\n", mode: 'a')
     output = assert_clone_refused(*install_release)
-    assert_includes output, 'set core.autocrlf to input or false in your Git template'
+    assert_includes output, 'set core.autocrlf to input or false in the config of your Git template'
     git('config', '--file', File.join(template, 'config'), '--replace-all', 'core.autocrlf', 'input')
     output, status = install_release
     assert_predicate status, :success?, output
