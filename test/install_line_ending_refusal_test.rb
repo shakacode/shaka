@@ -54,6 +54,18 @@ class InstallLineEndingRefusalTest < Minitest::Test
     assert_includes output, 'remove core.autocrlf from your Git template'
   end
 
+  # A file the template includes outlives the removed .git, so the refusal names it instead of the template.
+  def test_a_file_the_template_includes_is_named
+    template = File.join(@home, 'template')
+    FileUtils.mkdir_p(template)
+    add_setting(conversion = File.join(@home, 'conversion.gitconfig'), 'true')
+    File.write(File.join(template, 'config'), "[include]\n\tpath = #{conversion}\n")
+    File.write(gitconfig, "[init]\n\ttemplateDir = #{template}\n", mode: 'a')
+    turn_off_named_file(assert_clone_refused(*install_release))
+    output, status = install_release
+    assert_predicate status, :success?, output
+  end
+
   def test_input_converts_only_on_commit_and_installs
     add_setting(gitconfig, 'input')
     output, status = install_release

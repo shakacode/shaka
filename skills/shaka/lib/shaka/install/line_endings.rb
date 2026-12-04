@@ -41,10 +41,11 @@ module Shaka
 
       # The step names the file Git read rather than printing a command: where a write in the person's shell
       # lands depends on their environment, and a write to another file can lose to this one. A new
-      # repository's own settings come from the Git template.
+      # repository's own .git files were copied from the Git template and are removed with it; a file the
+      # template includes from elsewhere is named like any other.
       def line_ending_step(action, scope, file)
         rerun = action == :update ? 'the update' : 'the installer'
-        if action == :install && %w[local worktree].include?(scope)
+        if action == :install && file&.start_with?(File.join(@root, '.git', ''))
           "remove core.autocrlf from your Git template (#{TEMPLATE}), then rerun #{rerun}"
         else
           "set core.autocrlf to input or false in #{file || "your #{scope} Git settings"}, then rerun #{rerun}"
