@@ -46,6 +46,13 @@ class UsageCustomProviderTest < Minitest::Test
     assert_equal ['cursor', format('$%.6f', openai_estimate), 'UNKNOWN'], column.values_at('provider', 'usd', 'credits')
   end
 
+  # Break: a Codex gateway named cursor took Cursor's price for a model with no OpenAI list rate.
+  def test_a_codex_gateway_never_takes_cursor_prices
+    cursor = GATEWAY.merge(payload: GATEWAY[:payload].merge(model_provider: 'cursor'))
+    column = gateway_report(provider: cursor, model: 'gemini-3.1-pro').fetch('columns').first
+    assert_equal %w[cursor UNKNOWN UNKNOWN], column.values_at('provider', 'usd', 'credits')
+  end
+
   # Break: the note claimed list-rate pricing for a column it left UNKNOWN.
   def test_a_model_without_list_rates_stays_unpriced_and_unexplained
     report = gateway_report(model: 'gateway-only-model')
@@ -98,10 +105,26 @@ class UsageCustomProviderTest < Minitest::Test
     assert_equal '$0.16+ (implementation cost UNKNOWN)', shown
   end
 
+  def shared(roles, usd)
+    column = IMPLEMENTATION.merge('label' => 'gpt-6.2-sol shared-planning', 'usd' => usd)
+    record('shared-planning', column).merge('note' => "Rate card: installed.\n\nAttribution categories: #{roles}.")
+  end
+
   # The journal files a response shared by implementation and review as shared planning.
-  def test_shared_planning_counts_as_reported_implementation
-    shared = IMPLEMENTATION.merge('label' => 'gpt-6.2-sol shared-planning', 'usd' => '$0.200000')
-    assert_equal '$0.36', estimate(record('shared-planning', shared), record('review', REVIEW))
+  def test_shared_planning_with_implementation_counts_as_reported_implementation
+    assert_equal '$0.36', estimate(shared('implementation, review', '$0.200000'), record('review', REVIEW))
+  end
+
+  # Break: an unpriced shared response hid that implementation cost was missing.
+  def test_unpriced_shared_implementation_is_named_in_the_headline
+    shown = estimate(shared('implementation, review', 'UNKNOWN'), record('review', REVIEW))
+    assert_equal '$0.16+ (implementation cost UNKNOWN)', shown
+  end
+
+  # Break: a response shared by review and integration passed for implementation.
+  def test_shared_planning_without_implementation_is_not_implementation
+    shown = estimate(shared('integration, review', '$0.200000'), record('review', REVIEW))
+    assert_equal '$0.36+ (implementation usage not reported)', shown
   end
 
   def test_a_wholly_unpriced_pr_stays_unknown

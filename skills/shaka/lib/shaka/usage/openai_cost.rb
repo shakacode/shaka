@@ -14,6 +14,9 @@ module Shaka
         @rate_card.openai_model?(model)
     end
 
+    # A reader that names its own providers never bills at Cursor's rates.
+    def listed_provider?(provider) = (@custom_providers ? %w[openai] : %w[openai cursor]).include?(provider)
+
     def custom_price(model, mode, tokens)
       return [nil, 'Codex credits unpriced for a custom provider'] if mode == :credits
 

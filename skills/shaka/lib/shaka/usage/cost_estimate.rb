@@ -100,7 +100,7 @@ module Shaka
       return exclusive_price(provider, record, mode) unless @inclusive_input
 
       custom = custom_provider?(provider, model)
-      return [nil, 'Unsupported provider or configured model'] unless %w[openai cursor].include?(provider) || custom
+      return [nil, 'Unsupported provider or configured model'] unless custom || listed_provider?(provider)
 
       tokens, reason = categories(record['usage'])
       return [nil, reason] if reason
