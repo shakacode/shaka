@@ -16,6 +16,14 @@ class CopySetupRubyTest < Minitest::Test
 
   def teardown = FileUtils.remove_entry(@root)
 
+  # A link inside the project could later point somewhere else, so setup records its target.
+  def test_setup_records_the_target_of_a_ruby_link_inside_the_checkout
+    link = File.join(@project, 'bin', 'ruby')
+    File.symlink(RbConfig.ruby, link)
+    capture_io { assert_equal 0, Shaka::CopySetup.run([], skill: @skill, ruby: link, directory: @project) }
+    assert_equal "#{File.realpath(RbConfig.ruby)}\n", File.read(File.join(@skill, '.shaka-ruby'))
+  end
+
   def test_setup_refuses_a_ruby_inside_the_checkout_being_worked_in
     ruby = File.join(@project, 'bin', 'ruby')
     File.write(ruby, '')

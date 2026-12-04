@@ -21,8 +21,10 @@ class CopySetupDoctorTest < Minitest::Test
   def test_full_doctor_reports_the_copy_setup
     output, = helper('doctor', '--root', @home)
     assert_includes output, 'Install state — copied skill, setup not finished'
+    assert_includes output, '· copy, setup not finished ·'
     helper('setup')
     output, = helper('doctor', '--root', @home)
     assert_includes output, 'Install state — copied skill, set up'
+    assert_includes output, '· copy ·'
   end
 end

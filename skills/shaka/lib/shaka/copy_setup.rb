@@ -25,8 +25,9 @@ module Shaka
       return puts(USAGE) || 0 if arguments == ['--help']
       raise Error, USAGE unless arguments.empty?
 
-      refusal = refusal(File.realpath(skill), directory, File.realpath(ruby))
-      raise Error, refusal if refusal
+      # Later projects run the recorded path, so it must not depend on a link inside this one.
+      ruby = File.realpath(ruby)
+      refusal(File.realpath(skill), directory, ruby)&.then { |text| raise Error, text }
 
       write(File.join(skill, RECORD), "#{ruby}\n")
       puts JSON.generate('status' => 'ready', 'skill' => skill, 'ruby' => ruby, 'guidance' => UPDATE)

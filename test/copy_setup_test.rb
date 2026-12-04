@@ -35,7 +35,7 @@ class CopySetupTest < Minitest::Test
     assert_includes output, "Put Ruby 3.4 first on PATH and run \"#{@skill}/scripts/shaka\" setup"
 
     assert_equal 'ready', json(helper('setup')).fetch('status')
-    assert_equal "#{RbConfig.ruby}\n", File.read(File.join(@skill, '.shaka-ruby'))
+    assert_equal "#{File.realpath(RbConfig.ruby)}\n", File.read(File.join(@skill, '.shaka-ruby'))
   end
 
   def test_setup_works_through_a_linked_host_skill
