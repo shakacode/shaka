@@ -41,9 +41,10 @@ class ReleasePrepareCandidateTest < Minitest::Test
     { 'a check that did not pass' => { 'checks' => [check('regression', result: 'fail')] },
       'no regression check' => { 'checks' => [check('change')] },
       'https link' => { 'checks' => [check('regression', evidence: 'see the notes')] },
-      'v0.0.9 is not an annotated release tag' => { 'baseline' => 'v0.0.9' },
+      'must be the previous release' => { 'baseline' => 'v0.0.9' },
       'another commit' => { 'commit' => '0' * 40 },
-      'baseline must be an earlier release' => { 'baseline' => 'v0.2.0' } }.each do |message, change|
+      'needs an https link' => { 'checks' => [check('regression', evidence: 'https://...')] },
+      'baseline must be the previous release, v0.1.0' => { 'baseline' => 'v0.2.0' } }.each do |message, change|
       assert_refused_prepare(message, '--skip-behavior-gate', '--candidate-result', write_result(**change))
     end
   end
@@ -69,6 +70,7 @@ class ReleasePrepareCandidateTest < Minitest::Test
     commit('Version 0.2.0')
     @head = execute('git', 'rev-parse', 'HEAD').strip
     execute('git', 'push', '-q', 'origin', 'HEAD:refs/heads/main')
+    tag('v0.0.9', 'HEAD~1')
     tag('v0.1.0', 'HEAD~1')
     tag(CANDIDATE, @head)
     write_validation

@@ -157,9 +157,9 @@ tested commit. There is no release branch.
    }
    ```
 
-   `prepare` refuses a result for another commit, a baseline that is not an earlier
-   annotated `vX.Y.Z` release tag, a result with no regression check, and any check that
-   did not pass or has no `https` evidence link. It does not judge the evidence or confirm that every changelog
+   `prepare` refuses a result for another commit, a baseline other than the previous
+   release (the newest annotated `vX.Y.Z` tag older than the candidate), a result with no
+   regression check, and any check that did not pass or has no `https` evidence link. It does not judge the evidence or confirm that every changelog
    note has a row; the maintainer does that when approving.
 
 When a check fails, do not release the candidate. Fix the problem on `main`, update the

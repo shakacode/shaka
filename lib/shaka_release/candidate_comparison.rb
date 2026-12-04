@@ -12,7 +12,8 @@ module ShakaRelease
     include Shell
 
     RELEASE = /\Av\d+\.\d+\.\d+\z/
-    LINK = %r{\Ahttps://\S+\z}
+    # An https URL whose host has at least one dot, so a placeholder such as https://... is refused.
+    LINK = %r{\Ahttps://[^/\s.]+(?:\.[^/\s.]+)+(?:/\S*)?\z}
     KINDS = %w[regression change].freeze
 
     attr_reader :candidate
@@ -57,9 +58,9 @@ module ShakaRelease
 
     def check_baseline
       baseline = @result['baseline']
-      refuse 'candidate result baseline must be an earlier release tag vX.Y.Z' unless
-        baseline.is_a?(String) && baseline.match?(RELEASE) &&
-        Gem::Version.new(baseline.delete_prefix('v')) < Gem::Version.new(@candidate.version)
+      previous = @candidate.previous_release
+      refuse "candidate result baseline must be the previous release, #{previous || 'none found'}" unless
+        baseline.is_a?(String) && baseline.match?(RELEASE) && baseline == previous
       refuse "candidate result baseline #{baseline} is not an annotated release tag on shakacode/shaka" unless
         @candidate.remote_tag(baseline)
     end

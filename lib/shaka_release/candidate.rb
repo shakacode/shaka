@@ -42,13 +42,26 @@ module ShakaRelease
       refs["refs/tags/#{name}^{}"]
     end
 
+    # The newest final release tag vX.Y.Z on the remote that is older than this candidate.
+    def previous_release
+      refs = git('ls-remote', '--tags', REMOTE, 'refs/tags/v*').lines.map { it.split.last }
+      releases = refs.filter_map { it[%r{\Arefs/tags/(v\d+\.\d+\.\d+)\z}, 1] }
+      releases.select { release_version(it) < release_version(@name) }.max_by { release_version(it) }
+    end
+
     private
 
-    # Fetches remote main by its full name, so no other ref ending in main stands in for it and merges
-    # that land while prepare runs are present. The checkout's files and branches stay unchanged.
+    def release_version(tag) = Gem::Version.new(tag.delete_prefix('v')[/\A\d+\.\d+\.\d+/])
+
+    # Remote main's commit, read from the row named exactly refs/heads/main so no other ref ending in
+    # main stands in for it. A merge that landed after this checkout last fetched is fetched by its
+    # commit, without touching the checkout's files, branches, or FETCH_HEAD.
     def main_tip
-      git('fetch', '--quiet', '--no-tags', REMOTE, 'refs/heads/main')
-      git('rev-parse', '--verify', 'FETCH_HEAD^{commit}').strip
+      rows = git('ls-remote', '--exit-code', REMOTE, 'refs/heads/main').lines.map(&:split)
+      main = rows.find { it.last == 'refs/heads/main' }&.first || refuse('remote main is missing')
+      git('fetch', '--quiet', '--no-tags', '--no-write-fetch-head', REMOTE, main) unless
+        git?('rev-parse', '--verify', '--quiet', "#{main}^{commit}")
+      main
     end
 
     def git(*) = run!(@env, 'git', '-C', @root, *)
