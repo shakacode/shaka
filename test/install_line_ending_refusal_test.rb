@@ -46,6 +46,16 @@ class InstallLineEndingRefusalTest < Minitest::Test
     assert_predicate status, :success?, output
   end
 
+  # A value the new repository copies from the Git template outranks every user file, so the step names it.
+  def test_a_template_setting_points_at_the_template
+    template = File.join(@home, 'template')
+    FileUtils.mkdir_p(template)
+    add_setting(File.join(template, 'config'), 'true')
+    File.write(gitconfig, "[init]\n\ttemplateDir = #{template}\n", mode: 'a')
+    output = assert_clone_refused(*install_release)
+    assert_includes output, 'remove core.autocrlf from the config file in your Git template directory'
+  end
+
   def test_input_converts_only_on_commit_and_installs
     add_setting(gitconfig, 'input')
     output, status = install_release

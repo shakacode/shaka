@@ -120,8 +120,8 @@ module Shaka
           git('clone', *ReleaseCheckout.clone_config, '--quiet', '--no-checkout', '--branch', @branch, '--',
               @repository, @root)
         end
-        refuse_line_ending_conversion(:install)
-        git('checkout', '--quiet', @branch)
+        refuse_line_ending_conversion(:install, like: 'clone')
+        git('checkout', '--quiet', '--end-of-options', @branch, like: 'clone')
       end
     end
   end

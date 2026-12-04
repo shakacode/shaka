@@ -12,13 +12,17 @@ module Shaka
     # checkout; an update reads its checkout's before merging.
     module LineEndings
       STATE = 'Installation would check out Shaka with Windows line endings, and its helper could not start'
+      # A new repository's own config comes from the Git template, and it outranks every other file.
+      TEMPLATE_STEP = 'remove core.autocrlf from the config file in your Git template directory ' \
+                      '(git config --get init.templateDir names it), then rerun the installer'
 
       private
 
-      def refuse_line_ending_conversion(action)
+      # like names the command whose environment the checkout or merge that follows uses.
+      def refuse_line_ending_conversion(action, like: nil)
         return if ExecutableFile.windows?
 
-        file, value = line_ending_setting
+        file, value = line_ending_setting(like)
         return unless value == 'true'
 
         # The destination was empty before this clone, so removing its .git leaves it ready for a rerun.
@@ -27,9 +31,9 @@ module Shaka
         raise ArgumentError, Refusal.message(STATE, found, line_ending_step(action, file))
       end
 
-      # Read as the checkout or merge that follows reads it.
-      def line_ending_setting
-        output, _, status = run_git('config', '--show-origin', '-z', '--type=bool-or-str', '--get', 'core.autocrlf')
+      def line_ending_setting(like)
+        output, _, status = run_git('config', '--show-origin', '-z', '--type=bool-or-str', '--get', 'core.autocrlf',
+                                    like:)
         return unless status.success?
 
         origin, value = output.split("\0")
@@ -41,6 +45,8 @@ module Shaka
       # from redirecting the write. An update changes only this checkout.
       def line_ending_step(action, file)
         update = action == :update
+        return TEMPLATE_STEP if !update && file&.start_with?(File.join(@root, '.git', ''))
+
         "turn conversion on checkout off, then rerun #{update ? 'the update' : 'the installer'}: " \
           "#{Refusal.command(*line_ending_command(update, file), '--replace-all', 'core.autocrlf',
                              update ? 'false' : 'input')}"
