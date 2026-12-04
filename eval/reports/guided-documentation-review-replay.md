@@ -154,4 +154,4 @@ after the clarification linked the diff.
   skip were not exercised.
 - The five trials named a skill copy in the prompt. Only the #1433 replays used the
   installed entry point, and #1433 does not record which host ran them.
-- No session ran the entry point's `update-check`.
+- None of the five trials ran the entry point's `update-check`; #1433 does not say whether its replays did.
