@@ -4,6 +4,7 @@ require 'optparse'
 require_relative 'official'
 require_relative 'session_hook'
 require_relative 'repair'
+require_relative 'schedule_flags'
 require_relative 'status'
 
 module Shaka
@@ -12,6 +13,7 @@ module Shaka
     class Command
       include StatusFlags
       include RepairFlags
+      include ScheduleFlags
 
       VALUES = { '--directory DIR' => :directory, '--repository URL' => :repository,
                  '--branch NAME' => :branch, '--release VERSION' => :release, '--skills-dir DIR' => :skills_dir }.freeze
@@ -60,8 +62,7 @@ module Shaka
 
       def actions(options)
         %i[update verify].each { |action| options.on("--#{action}") { @actions << action } }
-        status_options(options)
-        repair_options(options)
+        %i[status_options repair_options schedule_options].each { |name| send(name, options) }
         options.on('--take-over', 'Move every host link from the checkout that owns them to this one') do
           @options[:take_over] = true
         end
@@ -82,6 +83,7 @@ module Shaka
         validate_action
         validate_take_over
         validate_release
+        validate_schedule
       end
 
       def validate_release

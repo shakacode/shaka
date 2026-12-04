@@ -134,9 +134,10 @@ For an installation problem, use [manual installation and repair](manual-install
 
 ## Can Shaka update itself every day?
 
-Not by itself: Shaka has no auto-update setting and never installs an update on
-its own. You can schedule `install --update` or a daily check.
-[Keep Shaka up to date](keep-shaka-up-to-date.md) shows how.
+Yes, once you turn it on. On macOS and Linux, ask your agent to turn on daily
+Shaka updates; until you do, Shaka never installs an update on its own.
+[Keep Shaka up to date](keep-shaka-up-to-date.md#turn-on-daily-updates) explains how
+the update waits for a quiet hour, and how to schedule a daily check instead.
 
 ## Where do I put project rules?
 

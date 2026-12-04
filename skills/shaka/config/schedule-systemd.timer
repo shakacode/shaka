@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily Shaka update
+
+[Timer]
+OnCalendar=*-*-* {{hour}}:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

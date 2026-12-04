@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Shaka update
+
+[Service]
+Type=oneshot
+WorkingDirectory=/
+UMask=0077
+{{environment}}
+ExecStart={{command}}
+StandardOutput=append:{{log}}
+StandardError=inherit
