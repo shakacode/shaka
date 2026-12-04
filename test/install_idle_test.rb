@@ -22,6 +22,12 @@ class InstallIdleTest < Minitest::Test
     assert_equal NOW - 600, recent_call
   end
 
+  # The clock is read after the log, so a call that just ended counts even without a fixed now.
+  def test_a_log_written_just_now_counts
+    File.write(@log, "{}\n")
+    refute_nil Shaka::Install::Idle.recent_call(env: { 'SHAKA_CALL_LOG' => @log })
+  end
+
   def test_an_older_or_future_log_reads_as_quiet
     [NOW - 3600, NOW + 600].each do |time|
       touch(time)

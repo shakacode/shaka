@@ -12,15 +12,16 @@ module Shaka
       module_function
 
       # Returns when the last call ended, or nil when none ended within the window. A time after now, from a
-      # changed clock, reads as idle so a skewed log cannot hold updates back.
-      def recent_call(env: ENV, now: Time.now)
+      # changed clock, reads as idle so a skewed log cannot hold updates back. The clock is read after the log,
+      # so a call that ends while this runs is not mistaken for a future time.
+      def recent_call(env: ENV, now: nil)
         # Loaded here because the installer's own files must load without the rest of the helper.
         require_relative '../call_log'
         path = CallLog.path(env)
         return unless path
 
         last = File.mtime(path)
-        last if (0...WINDOW).cover?(now - last)
+        last if (0...WINDOW).cover?((now || Time.now) - last)
       rescue SystemCallError
         nil
       end
