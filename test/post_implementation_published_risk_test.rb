@@ -96,7 +96,7 @@ class PostImplementationPublishedRiskTest < Minitest::Test
   end
 
   def test_a_reason_with_folding_or_marker_markup_drops_them_all
-    ['</details>', '<!-- shaka:begin -->', '<summary>', '-->', '--!>'].each do |text|
+    ['</details>', '<!-- shaka:begin -->', '<summary>'].each do |text|
       assert_empty READER.reasons_in(section(['Fine.', text])), text
     end
     assert_equal ['Renders `<Component>`.'], READER.reasons_in(section(['Renders `<Component>`.']))
@@ -131,5 +131,16 @@ class PostImplementationPublishedRiskTest < Minitest::Test
              '_With `merge.auto_merge_max_risk: low`, an agent merges a low rating._'
     assert_equal ['Docs only.'], READER.reasons_in(legacy)
     assert_empty READER.reasons_in('No risk section here.')
+  end
+end
+
+class CheckpointRiskReadbackFormatTest < Minitest::Test
+  def test_a_long_reason_is_written_once
+    assessment = Shaka::PostImplementationRisk.assess('medium', {}, ['README.md'])
+    reason = 'a' * 34_000
+    body = Shaka::RiskReview.checkpoint_rating(assessment, [reason])
+
+    assert_operator body.length, :<, 35_000
+    assert_equal [reason], Shaka::PostImplementationPublishedRisk.reasons_in(body)
   end
 end

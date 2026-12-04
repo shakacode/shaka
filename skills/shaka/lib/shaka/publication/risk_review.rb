@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../error'
-require_relative '../post_implementation/risk'
+require_relative '../post_implementation/published_risk'
 require_relative 'text'
 require_relative 'review_focus_list'
 
@@ -52,16 +52,7 @@ module Shaka
       heading = "#{rated.fetch('level').capitalize}.#{RiskExplanation.reason(rated)}#{reviewer_rating_note(rated)}"
       bullets = reasons.map { |reason| "- #{reason}" }
       bullets << "- #{PostImplementationRisk::UNREAD_FILES}" unless rated['paths_read']
-      ["**Risk:** #{heading}", *bullets, '', legacy_risk_block(rated, bullets)].join("\n")
-    end
-
-    # The installed reader matches the old policy line. Keep that format inside an HTML comment.
-    # If a reason could break the comment, still emit a block so a competing block is never read alone.
-    def legacy_risk_block(rated, bullets)
-      bullets = ["- #{PostImplementationRisk::UNREAD_FILES}"] if bullets.any? { |line| line.match?(/<!--|--!?>/) }
-      max = rated.fetch('max_risk', PostImplementationRisk::DEFAULT_MAX)
-      ending = "_With `merge.auto_merge_max_risk: #{max}`._"
-      ['<!--', '**Risk:** Checkpoint reasons', *bullets, '', ending, '-->'].join("\n")
+      ["**Risk:** #{heading}", *bullets, '', PostImplementationPublishedRisk::COMPATIBLE_END].join("\n")
     end
 
     def checkpoint_guidance(rated, auto_merge: nil)
@@ -147,7 +138,7 @@ module Shaka
       ["<details>\n<summary>#{summary}</summary>\n\n#{body}\n\n</details>"]
     end
 
-    private_class_method :assessment, :unrated, :level_lines, :level_line, :reviewer_rating_note, :legacy_risk_block,
+    private_class_method :assessment, :unrated, :level_lines, :level_line, :reviewer_rating_note,
                          :notes, :guidance, :reasons, :reasons_label,
                          :checkpoint, :record
   end
