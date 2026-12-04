@@ -92,12 +92,16 @@ pushed branch before it opens the PR:
 
 Some cloud agents, such as Cursor's, reach GitHub with their app's installation
 token instead of your account. Every run of that app posts as the same bot
-account, such as `cursor[bot]`, so Shaka could not tell its own comments from
-another run's. Shaka stops with an error that explains this, naming the bot
-when GitHub reports it, instead of publishing. Make and validate the change in the cloud agent, push the branch,
-and open the PR from a local session.
+account, such as `cursor[bot]`, so Shaka cannot tell its own comments from
+another run's. A Shaka command that needs to find its own comments stops with
+an error that explains this, naming the bot when GitHub reports it. A few
+writes, such as a PR description or a first walkthrough, can still land before
+that check.
 [Issue #971](https://github.com/shakacode/shaka/issues/971) tracks support for
 app tokens.
+
+To finish the work, make and validate the change in the cloud agent and push
+the branch. Then open the PR from a local session signed in as you.
 
 GitHub does not report what an installation token may write, so doctor shows
 **Repository access** as degraded rather than healthy.
