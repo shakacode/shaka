@@ -135,7 +135,7 @@ class SquashCommentTest < Minitest::Test
   end
 
   def test_posts_a_new_comment_and_deletes_only_this_accounts_earlier_ones
-    github = client(snapshot_response, response({ 'login' => 'shaka-agent' }), stored(expected_body),
+    github = client(response({ 'login' => 'shaka-agent' }), snapshot_response, stored(expected_body),
                     listing, ['', '', STATUS.new(0)])
 
     result = github.squash_comment(head: HEAD, message: squash_message)
@@ -152,10 +152,10 @@ class SquashCommentTest < Minitest::Test
   end
 
   def test_refuses_a_moved_head_before_posting
-    github = client(snapshot_response(head: 'c' * 40))
+    github = client(response({ 'login' => 'shaka-agent' }), snapshot_response(head: 'c' * 40))
 
     assert_raises(Shaka::Error) { github.squash_comment(head: HEAD, message: squash_message) }
-    assert_equal 1, @calls.length
+    assert_equal 2, @calls.length
   end
 
   private

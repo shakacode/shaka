@@ -70,7 +70,7 @@ class PublisherLoginTest < Minitest::Test
   # The squash message is a new comment, so an app token stops before posting it.
   def test_a_squash_message_from_an_installation_token_is_refused_before_posting
     message = Shaka::SquashMessage.new({ 'title' => 'T', 'body' => 'B' }, number: 42)
-    github = client(snapshot_response, refused_user, installation, viewer('cursor[bot]'))
+    github = client(refused_user, installation, viewer('cursor[bot]'))
 
     assert_raises(Shaka::Error) { github.squash_comment(head: HEAD, message:) }
     refute(@calls.any? { |argv, _| argv.include?('POST') && argv[2].end_with?('/comments') })
