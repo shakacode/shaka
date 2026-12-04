@@ -135,7 +135,7 @@ class SquashCommentTest < Minitest::Test
   end
 
   def test_posts_a_new_comment_and_deletes_only_this_accounts_earlier_ones
-    github = client(response({ 'login' => 'shaka-agent' }), snapshot_response, stored(expected_body),
+    github = client(snapshot_response, response({ 'login' => 'shaka-agent' }), snapshot_response, stored(expected_body),
                     listing, ['', '', STATUS.new(0)])
 
     result = github.squash_comment(head: HEAD, message: squash_message)
@@ -159,17 +159,17 @@ class SquashCommentTest < Minitest::Test
   end
 
   def test_refuses_a_moved_head_before_posting
-    github = client(response({ 'login' => 'shaka-agent' }), snapshot_response(head: 'c' * 40))
+    github = client(snapshot_response(head: 'c' * 40))
 
     assert_raises(Shaka::Error) { github.squash_comment(head: HEAD, message: squash_message) }
-    assert_equal 2, @calls.length
+    assert_equal 1, @calls.length
   end
 
   private
 
   def verify_posted_blocks
     assert_equal ['repos/owner/repo/issues/comments/7', 'DELETE', '--include'], @calls.last[0].values_at(2, 4, 5)
-    posted = JSON.parse(@calls[2][1]).fetch('body')
+    posted = JSON.parse(@calls[3][1]).fetch('body')
     assert posted.start_with?(MARK)
     assert_includes posted, "```text\nT (#42)\n```"
     assert_includes posted, "```text\nB\n```"

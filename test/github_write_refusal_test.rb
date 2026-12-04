@@ -13,24 +13,25 @@ class GitHubWriteRefusalTest < Minitest::Test
             "X-Accepted-Github-Permissions: issues=write; pull_requests=write\r\n\r\n" \
             '{"message":"Resource not accessible by integration","status":"403"}'
 
+  # gh prints the permission header only when asked for headers, so this fixture does the same.
   def test_a_refused_write_names_the_permissions_github_accepts
-    github = client([REFUSED, 'gh: Resource not accessible by integration (HTTP 403)', STATUS.new(1)])
-
-    error = assert_raises(Shaka::Error) { github.api('repos/owner/repo/issues/42/comments', method: 'POST') }
+    error = assert_raises(Shaka::Error) { refusing.api('repos/owner/repo/issues/42/comments', method: 'POST') }
     assert_equal 403, error.http_status
     assert_includes error.message, 'issues=write; pull_requests=write'
   end
 
-  # A note deletion answers 204 with no body. GitHub sends the permission header only when gh asks for headers.
+  # A note deletion answers 204 with no body, so it reads gh's raw output.
   def test_a_refused_note_deletion_names_the_permissions
+    error = assert_raises(Shaka::Error) { refusing.delete_comment(55) }
+    assert_includes error.message, 'issues=write; pull_requests=write'
+  end
+
+  def refusing
     runner = lambda do |argv, **|
-      [argv.include?('--include') ? REFUSED : '', 'gh: Resource not accessible by integration (HTTP 403)',
+      [argv.include?('--include') ? REFUSED : '{}', 'gh: Resource not accessible by integration (HTTP 403)',
        STATUS.new(1)]
     end
-    github = Shaka::GitHub.new('owner/repo', 42, runner:)
-
-    error = assert_raises(Shaka::Error) { github.delete_comment(55) }
-    assert_includes error.message, 'issues=write; pull_requests=write'
+    Shaka::GitHub.new('owner/repo', 42, runner:)
   end
 
   def test_a_write_reads_the_body_after_the_response_headers

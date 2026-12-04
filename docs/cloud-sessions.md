@@ -105,8 +105,9 @@ To finish the work, make and validate the change in the cloud agent and push
 the branch. Then open the PR from a local session signed in as you.
 
 GitHub does not report what an installation token may write. For a repository
-on github.com, when GitHub GraphQL answers, doctor shows **Repository access**
-as degraded rather than healthy.
+on github.com, when GitHub GraphQL answers and the token reads
+`installation/repositories`, doctor shows **Repository access** as degraded
+rather than healthy.
 
 ## Reviewers in the cloud
 
