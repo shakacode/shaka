@@ -1,8 +1,9 @@
 # Keep Shaka up to date
 
 When you install from a GitHub branch, Shaka checks for updates about once a day.
-It checks on the first use in a chat and leaves installation to you unless you
-[turn on daily updates](#turn-on-daily-updates).
+It checks on the first use in a chat and leaves installation to you.
+If you want to update daily, schedule `install --update`, or schedule a daily
+check and update between chats.
 
 For a pinned release, the check reports only the pinned version and
 `install --update` keeps it; ask your agent about
@@ -39,62 +40,32 @@ The agent reruns the installer for that coding agent, which adds the hook. To tu
 the reminder off or run the command yourself, see
 [verify and update](manual-installation.md#verify-and-update).
 
-## Turn on daily updates
-
-On macOS and Linux, ask your agent:
+## Schedule a daily update or check
 
 ```text
-Turn on daily Shaka updates
+Schedule a daily Shaka update using https://shaka.shakacode.com/docs/keep-shaka-up-to-date
 ```
 
-The agent runs `install --schedule daily` with your installed helper. That adds
-a launchd agent on macOS or a systemd user timer on Linux, which runs
-`install --update` at 4 a.m. local time. On a Mac, a run missed during sleep
-starts when it wakes. On Linux, a missed run starts the next time your user's
-systemd manager runs, usually when you log in.
-
-The update skips a day when Shaka ran in the last hour. Updating while a chat
-is open can mix old and new instructions in that chat, and the local
-[call log](reference/timings.md) is how Shaka knows it was used. A call still
-running has no record yet, so finish long tasks before the scheduled time if
-you can. With the call log turned off, the update always runs.
-
-Each run appends to `~/.local/state/shaka/scheduled-update.log`. If an update
-fails, the daily check keeps reporting that an update is available.
-
-To stop daily updates, ask your agent to turn them off. It runs
-`install --schedule off`, which removes only this job. A job you made by hand
-from the steps below stays as it is. If another job already uses the same name,
-Shaka leaves it alone and asks you to remove it yourself.
-
-The job keeps the installation folder and the `PATH` from when you turned it
-on. After you move Shaka or change where `git`, `gh`, or Ruby live, turn daily
-updates off, then on again with the new helper.
-
-On Linux, systemd would change a path or `PATH` entry that contains `$`, `%`,
-a quote, or a backslash, so Shaka refuses to turn on daily updates there. Use
-the steps below for a job you write by hand.
-
-## Schedule a daily check or update by hand
-
-For a notice without the update, on Windows, or when Shaka refuses to turn on
-daily updates, schedule the job yourself.
-
-```text
-Schedule a daily Shaka update check using https://shaka.shakacode.com/docs/keep-shaka-up-to-date
-```
-
-To update instead of checking, ask for a daily update. Ask your agent to
+To get only a notice, ask for a daily update check instead. Ask your agent to
 identify the installed helper and follow the steps for your system, then run the
 job once and read its log. You can also follow the steps yourself.
 
 The steps below schedule a check. To schedule the update itself, change only
 the command. On macOS, replace `<string>update-check</string>` with
-`<string>install</string>` and `<string>--update</string>`. On Linux and in the
-WSL command, replace `update-check` with `install --update`. Keep the example
-job names so the stop steps below still apply.
+`<string>install</string>`, `<string>--update</string>`, and
+`<string>--if-idle</string>`. On Linux and in the WSL command, replace
+`update-check` with `install --update --if-idle`. Keep the example job names so
+the stop steps below still apply.
 
-The job exits 0 when the update succeeds; otherwise, check its log for the error.
+`--if-idle` skips the update when Shaka ran in the last hour. Updating while a
+chat is open can mix old and new instructions in that chat. Shaka knows it was
+used from the local [call log](reference/timings.md), which records each call
+as it ends, so a call still running does not count yet. With the call log
+turned off, the update always runs. Choose a time when you usually don't use
+Shaka, or the job will skip most days.
+
+The job exits 0 when the update succeeds or skips; otherwise, check its log for
+the error. A skipped run logs `Skipped the update` with the time Shaka last ran.
 
 For a check, read the job's log for `status` and `guidance`. If the guidance
 recommends an update, finish your active Shaka chats first. Then ask your agent to
@@ -257,9 +228,6 @@ These steps cover a Shaka installation inside WSL. The task checks the Shaka
 installation inside that distribution.
 
 ## Stop a scheduled check
-
-These steps stop a job you made by hand. For daily updates you turned on with
-`install --schedule daily`, run `install --schedule off`.
 
 - On macOS, unload the LaunchAgent with
   `launchctl bootout "gui/$(id -u)/com.shakacode.update-check"` and move its plist

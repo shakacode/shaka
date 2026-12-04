@@ -77,9 +77,10 @@ The maintainer changed decision 3 on 2026-11-17, in review of
   [Keep Shaka up to date](../../docs/keep-shaka-up-to-date.md) guide shows
   how to schedule an update. It leaves this risk out, because a scheduler cannot
   tell whether a task is running and the warning would only confuse readers.
-- **Built-in opt-in updates (decision 3), 2026-12-03.** `install --schedule daily`
-  writes a launchd agent or systemd user timer that runs `install --update --if-idle`;
-  `install --schedule off` removes it. The run skips when the local call log shows a
-  Shaka call ending in the last hour. That narrows the risk above without removing it,
-  because a call still running has no record yet. Versioned install folders remain on
+- **Quiet-hour updates (decision 3), 2026-12-03.** `install --update --if-idle`
+  skips the update when the local call log was written in the last hour, and the
+  guide's scheduled update uses it. That narrows the risk above without removing it,
+  because a call still running has no record yet. Shaka still installs no job itself:
+  a built-in `install --schedule` was built and set aside after review kept finding
+  scheduler ownership and state edge cases. Versioned install folders remain on
   [#682](https://github.com/shakacode/shaka/issues/682).

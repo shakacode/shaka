@@ -192,11 +192,9 @@ the recorded revision, and the compared branch stay the same.
 `bin/install --agent claude` and `--agent antigravity` add a `SessionStart` hook that reports the saved `update-check`
 answer when each chat starts (`~/.claude/settings.json` or `~/.gemini/config/hooks.json`); `--no-session-hook` removes
 it, and `install --update` leaves it unchanged.
-For a request to update Shaka automatically or every day on macOS or Linux, run the registered helper's
-`install --schedule daily`, adding `--directory DIR` for a checkout outside the default, and relay its output;
-`install --schedule off` removes that job. On Windows, or for a daily check only, follow
-[keep Shaka up to date](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md),
-which also covers this hook in Claude Code or Antigravity.
+For a request to update Shaka automatically or every day, say that Shaka never
+installs updates on its own, then follow [keep Shaka up to date](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md)
+to offer a scheduled `install --update`, a daily check, or this hook in Claude Code or Antigravity.
 Use the registered helper at its literal absolute path. On native Windows,
 use the [PowerShell invocation above](#run-the-helper-in-powershell). See
 [Antigravity setup](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity) for Antigravity

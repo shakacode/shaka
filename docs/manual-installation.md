@@ -145,8 +145,8 @@ Which Shaka version am I using, and is an update available?
 ```
 
 The agent can check the source checkout, skill links, and Ruby. Shaka never
-installs updates unless you [turn on daily updates](keep-shaka-up-to-date.md#turn-on-daily-updates);
-that guide also shows how to schedule a daily update check. Finish active
+installs updates on its own; [keep Shaka up to date](keep-shaka-up-to-date.md)
+shows how to schedule a daily update or update check. Finish active
 Shaka chats before updating. Then ask the agent to update and verify the
 installation, and start a new chat. Updates can stop if the installed checkout
 has local changes or its history no longer matches the recorded branch.
@@ -253,7 +253,7 @@ and local changes. Verify the installation afterward
 ```
 
 If you scheduled a daily check, [point it to the new checkout](keep-shaka-up-to-date.md#move-an-installation-with-a-scheduled-check)
-after moving the installation. If you turned on daily updates, turn them off, then on again with the new helper.
+after moving the installation.
 
 The agent checks which copy is installed and explains what it needs to move.
 Ask it to confirm your development work is still available before removing any

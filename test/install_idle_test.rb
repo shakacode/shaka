@@ -1,13 +1,21 @@
 # frozen_string_literal: true
 
-require_relative 'install_schedule_support'
+require_relative 'test_helper'
+require 'fileutils'
 require 'shaka/install/idle'
 
 # Each helper call appends to the call log as it ends, so the log's modification time is the last call's end.
 class InstallIdleTest < Minitest::Test
-  include InstallScheduleSupport
-
   NOW = Time.utc(2026, 12, 1, 12)
+
+  def setup
+    @directory = Dir.mktmpdir('shaka-idle')
+    @log = File.join(@directory, 'calls.jsonl')
+  end
+
+  def teardown
+    FileUtils.remove_entry(@directory)
+  end
 
   def test_a_call_that_ended_within_the_hour_is_recent
     touch(NOW - 600)
