@@ -82,6 +82,14 @@ class TimelineStepsTest < Minitest::Test
     assert_equal([HEAD[0, 12], nil, nil, nil], carried.map { |step| step['commit'] })
   end
 
+  # Ruby's bundled JSON can decode an unpaired surrogate into an invalid string, which a regex raises on.
+  def test_a_carried_commit_with_an_invalid_encoding_is_dropped_and_the_row_kept
+    good = logged(review).first
+    invalid = "\xFF#{'a' * 11}".force_encoding(Encoding::UTF_8)
+
+    assert_equal good.except('commit'), Shaka::TimelineSteps.checked(good.merge('commit' => invalid))
+  end
+
   def test_only_the_managed_region_is_read
     line = Shaka::TimelineSteps.hidden(logged(review))
     assert_empty Shaka::TimelineSteps.carried("#{line}\n<!-- shaka:begin -->\n<!-- shaka:end -->\n")

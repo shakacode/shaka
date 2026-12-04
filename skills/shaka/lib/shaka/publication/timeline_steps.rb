@@ -94,8 +94,7 @@ module Shaka
     def run_lines(path) = File.foreach(path, encoding: 'UTF-8').select { |line| line.include?(' run"') }
 
     def owned_by(repository, commits)
-      heads = commits.map { |commit| commit['oid'] }
-      trees = commits.map { |commit| commit['tree'] }
+      heads, trees = %w[oid tree].map { |key| commits.map { |commit| commit[key] } }
       ->(record) { ours?(record, repository, heads, trees) }
     end
 
@@ -147,7 +146,10 @@ module Shaka
     def tags(step) = %w[provider model effort].to_h { |key| [key, CallLog.shaped(key, step[key])] }.merge(judged(step))
 
     # A review or checkpoint keeps the commit it judged, abbreviated; a validation run has a check and matches by tree.
-    def judged(step) = step['check'].nil? && (step['commit'] in COMMIT) ? { 'commit' => step['commit'] } : {}
+    def judged(step) = step['check'] ? {} : { 'commit' => commit(step['commit']) }
+
+    # A carried value can be any JSON, including a string with an invalid encoding, so only a matchable string is tried.
+    def commit(value) = (value if CallLog.matchable?(value) && COMMIT.match?(value))
 
     def machine(value) = (value if value.is_a?(String) && ExecutionProvenance::SAFE_VALUE.match?(value))
 
