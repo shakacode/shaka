@@ -244,6 +244,13 @@ class UsageJournalRecoveryTest < Minitest::Test
                  repriced[0].values_at('contribution', 'note')
   end
 
+  # Break: rebuilding every shared note doubled a note that held only its roles, so a retry posted again.
+  def test_an_unchanged_shared_record_keeps_its_note
+    shared = record('r1').merge('contribution' => 'shared-planning',
+                                'note' => 'Attribution categories: implementation, review.')
+    assert_equal shared['note'], Shaka::UsageJournalRecords.combine([shared, shared])[0]['note']
+  end
+
   private
 
   def existing_body(original)
