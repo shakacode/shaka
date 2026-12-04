@@ -72,6 +72,16 @@ class TimelineStepsTest < Minitest::Test
     assert_equal [good.merge('id' => 'f' * 16).except('commit', 'machine')], carried
   end
 
+  # Only a review or checkpoint keeps a commit, and only as 12 lowercase hex characters, so a number that
+  # looks the same cannot count as a second commit.
+  def test_a_carried_commit_must_be_an_abbreviated_sha_on_a_review_or_checkpoint
+    good, checked = logged(review, validation)
+    rows = [['1', 123_456_789_012], ['2', 'A' * 12]].map { |id, sha| good.merge('id' => id * 16, 'commit' => sha) }
+    carried = Shaka::TimelineSteps.carried(body([good, *rows, checked.merge('commit' => 'a' * 12)]))
+
+    assert_equal([HEAD[0, 12], nil, nil, nil], carried.map { |step| step['commit'] })
+  end
+
   def test_only_the_managed_region_is_read
     line = Shaka::TimelineSteps.hidden(logged(review))
     assert_empty Shaka::TimelineSteps.carried("#{line}\n<!-- shaka:begin -->\n<!-- shaka:end -->\n")

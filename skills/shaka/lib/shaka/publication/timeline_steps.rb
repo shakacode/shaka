@@ -147,7 +147,7 @@ module Shaka
     def tags(step) = %w[provider model effort].to_h { |key| [key, CallLog.shaped(key, step[key])] }.merge(judged(step))
 
     # A review or checkpoint keeps the commit it judged, abbreviated; a validation run has a check and matches by tree.
-    def judged(step) = step['check'].nil? && COMMIT.match?(step['commit'].to_s) ? { 'commit' => step['commit'] } : {}
+    def judged(step) = step['check'].nil? && (step['commit'] in COMMIT) ? { 'commit' => step['commit'] } : {}
 
     def machine(value) = (value if value.is_a?(String) && ExecutionProvenance::SAFE_VALUE.match?(value))
 
