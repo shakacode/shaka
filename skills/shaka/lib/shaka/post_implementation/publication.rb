@@ -38,8 +38,7 @@ module Shaka
                          'Bring the close-or-replace decision to the maintainer.']
     }.freeze
     CONCERNS = ['Resolve concerns before merging', 'Resolve substantive concerns, then repeat affected review.'].freeze
-    SCOPE = 'Ruby checked this report\'s format and commit; the reviewer judged value, not correctness. ' \
-            'Required checks, reviews, and merge authority still apply.'
+    SCOPE = 'This review assesses value. Merge checks still apply.'
 
     # message and previews[:auto_merge] are called only for a ready checkpoint. The preview takes
     # the verification verdict and returns Markdown for additional holds, or nil.
