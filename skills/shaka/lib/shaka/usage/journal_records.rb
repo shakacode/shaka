@@ -183,9 +183,11 @@ module Shaka
       adopted ? record['note'] : old['note'] || record['note']
     end
 
-    # A note adopted for its price must still list every role a merged record already listed.
+    # A note adopted for its price must still list every role a shared record already listed.
     def roles_kept?(old, note, categories)
-      !old['note'].to_s.match?(ROLES) || note.to_s[ROLES, 1] == categories.join(', ')
+      return true unless old['contribution'] == 'shared-planning' && old['note'].to_s.match?(ROLES)
+
+      note.to_s[ROLES, 1] == categories.join(', ')
     end
 
     def categories(record)

@@ -36,7 +36,7 @@ class UsageCustomProviderTest < Minitest::Test
     assert_equal 'office-gateway', column['provider']
     assert_equal format('$%.6f', openai_estimate), column['usd']
     assert_equal 'UNKNOWN', column['credits']
-    assert_includes report['note'], 'Usage through office-gateway is priced at OpenAI API list rates'
+    assert_includes report['note'], 'USD amounts shown for usage through office-gateway use OpenAI API list rates'
   end
 
   # A Codex gateway may take any name, including another host's.
@@ -58,7 +58,7 @@ class UsageCustomProviderTest < Minitest::Test
   def test_a_model_without_list_rates_stays_unpriced_and_unexplained
     report = gateway_report(model: 'gateway-only-model')
     assert_equal 'UNKNOWN', report.fetch('columns').first['usd']
-    refute_includes report['note'], 'priced at OpenAI API list rates'
+    refute_includes report['note'], 'use OpenAI API list rates'
   end
 
   def test_a_session_without_a_provider_stays_unpriced

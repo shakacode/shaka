@@ -48,8 +48,8 @@ module Shaka
                                          .map { |column| safe(column[:provider]) }
       return if providers.empty?
 
-      "Usage through #{providers.uniq.join(', ')} is priced at OpenAI API list rates for its configured model; " \
-        'that provider may bill differently, and Codex credits do not apply.'
+      "USD amounts shown for usage through #{providers.uniq.join(', ')} use OpenAI API list rates for the " \
+        'configured model; that provider may bill differently, and Codex credits do not apply.'
     end
 
     def cursor_sentence

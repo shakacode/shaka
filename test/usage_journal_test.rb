@@ -269,6 +269,14 @@ class UsageJournalRecoveryTest < Minitest::Test
     assert_equal "Priced.\n\nAttribution categories: implementation, integration, review.", note
   end
 
+  # Break: a priced copy of an implementation record whose note named its role became shared planning.
+  def test_repricing_an_implementation_record_keeps_its_contribution
+    unpriced = record('r1').merge('note' => "Unpriced.\n\nAttribution categories: implementation.")
+    unpriced['columns'] = [unpriced['columns'][0].merge('usd' => 'UNKNOWN', 'credits' => 'UNKNOWN')]
+    repriced = Shaka::UsageJournalRecords.combine([unpriced, record('r1').merge('note' => 'Priced.')])
+    assert_equal %w[implementation Priced.], repriced[0].values_at('contribution', 'note')
+  end
+
   private
 
   def existing_body(original)
