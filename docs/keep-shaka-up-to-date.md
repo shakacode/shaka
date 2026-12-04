@@ -64,30 +64,34 @@ fails, the daily check keeps reporting that an update is available.
 
 To stop daily updates, ask your agent to turn them off. It runs
 `install --schedule off`, which removes only this job. A job you made by hand
-from the steps below stays as it is.
+from the steps below stays as it is. If another job already uses the same name,
+Shaka leaves it alone and asks you to remove it yourself.
 
 The job keeps the installation folder and the `PATH` from when you turned it
 on. After you move Shaka or change where `git`, `gh`, or Ruby live, turn daily
-updates on again with the new helper.
+updates off, then on again with the new helper.
 
 On Linux, systemd would change a path or `PATH` entry that contains `$`, `%`,
 a quote, or a backslash, so Shaka refuses to turn on daily updates there. Use
 the steps below for a job you write by hand.
 
-## Schedule a daily check or a Windows update
+## Schedule a daily check or update by hand
 
-For a notice without the update, or on Windows, schedule the job yourself.
+For a notice without the update, on Windows, or when Shaka refuses to turn on
+daily updates, schedule the job yourself.
 
 ```text
 Schedule a daily Shaka update check using https://shaka.shakacode.com/docs/keep-shaka-up-to-date
 ```
 
-On Windows, ask for a daily update instead. Ask your agent to
+To update instead of checking, ask for a daily update. Ask your agent to
 identify the installed helper and follow the steps for your system, then run the
 job once and read its log. You can also follow the steps yourself.
 
-The steps below schedule a check. To schedule a Windows update, replace
-`update-check` with `install --update` in the WSL command. Keep the example
+The steps below schedule a check. To schedule the update itself, change only
+the command. On macOS, replace `<string>update-check</string>` with
+`<string>install</string>` and `<string>--update</string>`. On Linux and in the
+WSL command, replace `update-check` with `install --update`. Keep the example
 job names so the stop steps below still apply.
 
 The job exits 0 when the update succeeds; otherwise, check its log for the error.

@@ -253,7 +253,7 @@ and local changes. Verify the installation afterward
 ```
 
 If you scheduled a daily check, [point it to the new checkout](keep-shaka-up-to-date.md#move-an-installation-with-a-scheduled-check)
-after moving the installation. If you turned on daily updates, turn them on again with the new helper.
+after moving the installation. If you turned on daily updates, turn them off, then on again with the new helper.
 
 The agent checks which copy is installed and explains what it needs to move.
 Ask it to confirm your development work is still available before removing any

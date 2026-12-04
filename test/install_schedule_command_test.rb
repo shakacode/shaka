@@ -11,6 +11,17 @@ class InstallScheduleCommandTest < Minitest::Test
   include InstallScheduleSupport
 
   HELPER = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
+  STAND_IN = <<~'SH'
+    #!/bin/sh
+    echo "$*" >> '{{log}}'
+    case "$*" in
+      *show*) test -f '{{state}}' && printf 'ActiveState=active\nFragmentPath=%s\n' "$(cat '{{state}}')" || echo ActiveState=inactive ;;
+      print*) test -f '{{state}}' || { echo 'Could not find service'; exit 113; }; echo "path = $(cat '{{state}}')" ;;
+      bootstrap*) echo "$3" > '{{state}}' ;;
+      *enable*) echo '{{timer}}' > '{{state}}' ;;
+      bootout*|*disable*) rm -f '{{state}}' ;;
+    esac
+  SH
 
   def test_a_scheduled_update_skips_after_recent_use
     File.write(@log, "{}\n")
@@ -47,18 +58,12 @@ class InstallScheduleCommandTest < Minitest::Test
 
   private
 
-  # Logs each call and keeps a state file while the job is loaded, as launchctl print and is-enabled report.
+  # Logs each call and keeps the loaded job's file in a state file, reporting it as launchctl print and
+  # systemctl show do.
   def stand_in
-    state = File.join(@directory, 'loaded')
-    <<~SH
-      #!/bin/sh
-      echo "$*" >> '#{File.join(@directory, 'scheduler.log')}'
-      case "$*" in
-        *print*|*is-enabled*) test -f '#{state}' ;;
-        *bootstrap*|*enable*) touch '#{state}' ;;
-        *bootout*|*disable*) rm -f '#{state}' ;;
-      esac
-    SH
+    values = { 'log' => File.join(@directory, 'scheduler.log'), 'state' => File.join(@directory, 'loaded'),
+               'timer' => File.join(@home, '.config/systemd/user/shaka-update.timer') }
+    STAND_IN.gsub(/\{\{(\w+)\}\}/) { values.fetch(Regexp.last_match(1)) }
   end
 
   def helper(*)

@@ -4,6 +4,8 @@ module Shaka
   module Install
     # The scheduler files and commands for each supported platform, filled from skills/shaka/config templates.
     # Names differ from the update guide's hand-made examples, so turning this job off never removes one of those.
+    # Each job's state query reports whether the scheduler has the job and which file it came from, so Shaka acts
+    # only on a job loaded from its own file. A query that fails for any other reason is an error, never absence.
     module ScheduleJobs
       HOUR = 4
       MARKER = 'Managed by shaka install --schedule'
@@ -28,18 +30,23 @@ module Shaka
 
         def files(command, environment, log)
           arguments = command.map { |word| "    <string>#{xml(word)}</string>" }.join("\n")
-          environment = environment.map do |key, value|
-            "    <key>#{key}</key><string>#{xml(value)}</string>"
-          end.join("\n")
+          environment = environment.map { |key, value| "    <key>#{key}</key><string>#{xml(value)}</string>" }
           text = ScheduleJobs.render('schedule-launchd.plist', label: LABEL, hour: HOUR.to_s, log: xml(log),
-                                                               arguments:, environment:)
+                                                               arguments:, environment: environment.join("\n"))
           { @plist => text }
         end
 
         def start = [['launchctl', 'bootstrap', domain, @plist]]
         def stop = [['launchctl', 'bootout', "#{domain}/#{LABEL}"]]
-        def loaded = ['launchctl', 'print', "#{domain}/#{LABEL}"]
         def after_stop = []
+        def query = ['launchctl', 'print', "#{domain}/#{LABEL}"]
+
+        def state(output, success)
+          return { loaded: false } if !success && output.include?('Could not find service')
+          raise ArgumentError, "#{query.join(' ')} failed: #{output.strip}" unless success
+
+          { loaded: true, path: output[/^\s*path = (.+)$/, 1]&.strip }
+        end
 
         private
 
@@ -52,6 +59,7 @@ module Shaka
         NAME = 'shaka-update'
         # systemd expands $ and % and reads escapes inside quotes, so values holding these are refused, not escaped.
         UNSAFE = /[$%"\\[:cntrl:]]/
+        RUNNING = %w[active activating reloading deactivating].freeze
 
         # The user manager reads units from $XDG_CONFIG_HOME/systemd/user when that is an absolute path.
         def initialize(home, env = {})
@@ -73,12 +81,24 @@ module Shaka
             timer => ScheduleJobs.render('schedule-systemd.timer', hour: format('%02d', HOUR)) }
         end
 
-        def start = [%w[systemctl --user daemon-reload], %W[systemctl --user enable --now #{NAME}.timer]]
-        def stop = [%W[systemctl --user disable --now #{NAME}.timer]]
-        def loaded = %W[systemctl --user is-enabled --quiet #{NAME}.timer]
+        def start = [%w[systemctl --user daemon-reload], %W[systemctl --user enable --now #{name}]]
+        def stop = [%W[systemctl --user disable --now #{name}]]
         def after_stop = [%w[systemctl --user daemon-reload]]
+        def query = %W[systemctl --user show --property=ActiveState,UnitFileState,FragmentPath #{name}]
+
+        # A timer counts while it runs or is enabled, so a disabled timer that is still active is not missed.
+        def state(output, success)
+          raise ArgumentError, "#{query.join(' ')} failed: #{output.strip}" unless success
+
+          values = output.lines.to_h { |line| line.chomp.split('=', 2) }
+          { loaded: running?(values), path: (values['FragmentPath'] unless values['FragmentPath'].to_s.empty?) }
+        end
 
         private
+
+        def running?(values)
+          RUNNING.include?(values['ActiveState']) || values['UnitFileState'].to_s.start_with?('enabled')
+        end
 
         def service = File.join(@directory, "#{NAME}.service")
         def timer = File.join(@directory, "#{NAME}.timer")
