@@ -46,7 +46,7 @@ module Shaka
       begin
         yield stored_body(id, head, body)
         verify_head(head)
-      rescue StandardError => e # any failure before submission, not only a check's, deletes the pending review
+      rescue StandardError, Interrupt => e # any failure before submission, even an interrupt, deletes it
         discard_pending(id, e)
       end
       submit_pending(id)
@@ -90,6 +90,8 @@ module Shaka
         raise Error, "#{error.message} Deleting pending review #{id} failed (#{e.message}); only you can see it, " \
                      'and GitHub allows one pending review per person, so delete it on the pull request.'
       end
+      raise error if error.is_a?(Interrupt)
+
       raise Error, "#{error.message} The pending review was deleted; nothing was published."
     end
   end

@@ -102,6 +102,8 @@ class CliWalkthroughCloudTest < Minitest::Test
       alter_pull { |pull| pull['submit_fails'] = true }
       invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file,
              exit_code: 1, error: 'may still be pending; if it is, delete it on the pull request')
+      invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file,
+             exit_code: 1, error: 'Walkthrough review 7 from an earlier run is still pending; delete it')
     end
   end
 end

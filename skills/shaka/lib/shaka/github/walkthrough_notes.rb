@@ -49,16 +49,23 @@ module Shaka
 
     # GitHub allows one pending review per person, so this account's unsubmitted review refuses the
     # walkthrough. Looking only after a refusal keeps a normal publication to its usual requests.
+    # A walkthrough an earlier run left pending passed checks for a head that may have moved, so it is
+    # deleted and published again rather than submitted.
     def refuse_pending_review
-      raise Error, PendingReview::MESSAGE if pending_review?
+      review = own_pending_review
+      return unless review
+      raise Error, PendingReview::MESSAGE unless WalkthroughText.rendered?(review['body'].to_s)
+
+      raise Error, "Walkthrough review #{review['id']} from an earlier run is still pending; delete it on the pull " \
+                   'request and publish the walkthrough again.'
     end
 
     # A failed lookup leaves GitHub's own refusal as the report.
-    def pending_review?
+    def own_pending_review
       reviews = PublicComments::BoundedList.new(self, max_pages: 5, label: 'Review listing').call(reviews_path)
-      !PendingReview.find(reviews, viewer).nil?
+      PendingReview.find(reviews, viewer)
     rescue Error
-      false
+      nil
     end
 
     # The current notes stay open until a newer walkthrough, so they would block such a merge.

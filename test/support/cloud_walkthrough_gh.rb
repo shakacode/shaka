@@ -57,6 +57,8 @@ result = case ARGV[1].to_s
            with_html.call(review)
          when %r{/reviews}
            if method == 'POST'
+             # GitHub allows one pending review per person.
+             refuse('gh: Unprocessable Entity (HTTP 422)') if review&.fetch('state') == 'PENDING'
              pull['review'] = request.except('event').merge(
                'id' => 7, 'state' => request['event'] ? 'COMMENTED' : 'PENDING',
                'user' => { 'login' => 'shaka-agent' }
