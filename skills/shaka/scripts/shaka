@@ -62,7 +62,7 @@ fi
 # starts from PATH, so it can replace a recorded Ruby that is gone or too old.
 if [ -z "$ruby" ] && [ "${1:-}" != setup ] && [ -f "$scripts/../.shaka-ruby" ]; then
   IFS= read -r ruby < "$scripts/../.shaka-ruby" || true
-  if [ ! -x "$ruby" ]; then
+  if [ ! -f "$ruby" ] || [ ! -x "$ruby" ]; then
     echo "Shaka cannot run the Ruby its setup recorded (${ruby:-no record found})." \
       "Put Ruby 3.4 first on PATH and run \"$scripts/shaka\" setup, or set SHAKA_RUBY to a Ruby 3.4 interpreter." >&2
     exit 1

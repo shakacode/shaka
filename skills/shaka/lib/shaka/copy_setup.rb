@@ -48,7 +48,8 @@ module Shaka
     # The launcher stops when the recorded Ruby is gone, so a record naming one is not setup.
     def set_up?(skill = SKILL)
       record = File.join(skill, RECORD)
-      File.file?(record) && File.executable?(File.read(record).strip) && copy?(skill)
+      ruby = File.file?(record) && File.read(record).strip
+      ruby && File.file?(ruby) && File.executable?(ruby) && copy?(skill)
     end
 
     # A copy is not installed by Shaka's installer or Antigravity, nor part of a Shaka source checkout.

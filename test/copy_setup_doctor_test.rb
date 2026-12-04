@@ -28,6 +28,17 @@ class CopySetupDoctorTest < Minitest::Test
     assert_includes output, '· copy ·'
   end
 
+  # A directory left where the recorded Ruby was is no Ruby either.
+  def test_a_directory_at_the_recorded_ruby_path_is_not_setup
+    FileUtils.mkdir_p(gone = File.join(@home, 'gone'))
+    File.write(File.join(@skill, '.shaka-ruby'), "#{gone}\n")
+    output, = helper('doctor', '--root', @home, ruby: RbConfig.ruby)
+    assert_includes output, 'Install state — copied skill, setup not finished'
+    output, status = helper('workflow')
+    refute_predicate status, :success?
+    assert_includes output, "Shaka cannot run the Ruby its setup recorded (#{gone})"
+  end
+
   # SHAKA_RUBY lets doctor start even though ordinary launches would stop at the missing Ruby.
   def test_doctor_reports_a_recorded_ruby_that_is_gone
     File.write(File.join(@skill, '.shaka-ruby'), "#{File.join(@home, 'gone')}\n")

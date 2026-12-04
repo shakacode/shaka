@@ -8,7 +8,8 @@ Require Ruby 3.4 or later, Git, and authenticated GitHub CLI; see
 and ignore project Ruby and Bundler settings; native Antigravity plugins use `SHAKA_RUBY` or `ruby` on `PATH`
 (see [Antigravity setup](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity)).
 Never edit the dedicated checkout. When `update-check` reports reason `copy` or `setup_needed`,
-the Skills CLI manages this copy: relay its update command instead of following this procedure.
+the Skills CLI manages this copy and this procedure does not apply. For an update, relay the update
+command that `setup` or `update-check` gives; for status or verification, report the saved helper's `doctor --brief`.
 
 ## Install
 
