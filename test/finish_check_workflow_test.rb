@@ -37,4 +37,12 @@ class FinishCheckWorkflowTest < Minitest::Test
     refute_match(/\$\{\{/, scripts)
     refute_match(/github\.event\.(pull_request|issue|comment)\.(body|title)|head\.ref/, File.read(PATH))
   end
+
+  def test_only_comments_from_people_with_repository_access_recheck
+    condition = @job.fetch('if')
+
+    assert_includes condition, 'github.event.comment.author_association'
+    %w[OWNER MEMBER COLLABORATOR].each { assert_includes condition, it }
+    refute_includes condition, 'CONTRIBUTOR'
+  end
 end

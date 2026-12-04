@@ -24,7 +24,12 @@ concurrency:
 
 jobs:
   shaka-evidence:
-    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request
+    # Only owners', members', and collaborators' comments can change the result, so only theirs recheck it.
+    # Skipping the rest keeps a stranger's comment flood from using up GitHub's 1,000 statuses per commit.
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      (github.event.issue.pull_request &&
+       contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association))
     runs-on: ubuntu-latest
     permissions:
       contents: read
