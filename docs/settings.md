@@ -514,13 +514,18 @@ satisfy it. Don't
 require it on a branch that uses a merge queue: the workflow does not report on
 the queue's commits, so queued PRs would wait for it forever.
 
-When the status fails, ask your agent on that PR:
+When the status fails, someone whose checkpoint counts asks their agent on that PR:
 
 ```text
 /shaka Finish https://github.com/OWNER/REPO/pull/NUMBER
 ```
 
-To merge without a finish, such as for an urgent fix, add a line like
+That is a listed user, or the PR's author when the branch is in this repository
+and they can write here. A contributor from a fork, or one without write access,
+asks a listed teammate to run it.
+
+To merge without a finish, such as for an urgent fix, the author of a PR from a
+branch in this repository who can write here adds a line like
 `Shaka: skip — production outage` to the PR body. Reviewers see the reason on the
 PR and in the status.
 
