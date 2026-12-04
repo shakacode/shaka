@@ -46,7 +46,7 @@ class CliPrRestFallbackTest < Minitest::Test
 
   def run_pr
     Dir.mktmpdir do |bin|
-      FakeCommand.write(bin, 'gh', FAKE_GH)
+      FakeCommand.write(bin, 'gh', FAKE_GH, interpreter: '/usr/bin/env ruby')
       Open3.capture3({ 'PATH' => FakeCommand.path(bin) }, *COMMAND, 'pr', 'owner/repo', '1')
     end
   end

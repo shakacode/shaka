@@ -16,9 +16,10 @@ module FakeCommand
 
   module_function
 
-  def write(dir, name, source)
+  # INTERPRETER is the fake's shebang elsewhere; the Windows launcher always runs this test run's Ruby.
+  def write(dir, name, source, interpreter: RbConfig.ruby)
     path = File.join(dir, name)
-    File.binwrite(path, "#!#{RbConfig.ruby}\n#{PRELUDE}#{source}")
+    File.binwrite(path, "#!#{interpreter}\n#{PRELUDE}#{source}")
     File.chmod(0o755, path)
     FileUtils.cp(launcher, "#{path}.exe") if windows?
     path
