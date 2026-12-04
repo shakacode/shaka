@@ -21,19 +21,28 @@ class FakeCommandTest < Minitest::Test
     end
   end
 
-  # A fixture that rewrites its fake to a bare or drive-relative interpreter must not start it.
+  # A fixture that rewrites its fake to a bare or drive-relative interpreter must not start it. Run from
+  # Ruby's own directory, both names reach a real ruby.exe, so only the launcher's check refuses them.
   def test_the_windows_launcher_refuses_an_interpreter_without_a_full_path
     skip 'The launcher exists only on Windows' unless FakeCommand.windows?
 
-    %w[ruby C:ruby.exe].each do |interpreter|
-      Dir.mktmpdir('shaka-fake-command') do |dir|
-        path = FakeCommand.write(dir, 'bare-fake', "exit 0\n")
-        File.binwrite(path, "#!#{interpreter}\nexit 0\n")
-        _output, error, status = Open3.capture3({ 'PATH' => FakeCommand.path(dir) }, 'bare-fake')
+    ['ruby', "#{RbConfig.ruby[0, 2]}#{File.basename(RbConfig.ruby)}"].each do |interpreter|
+      error, status = run_with_interpreter(interpreter)
 
-        assert_equal 127, status.exitstatus, interpreter
-        assert_includes error, 'does not name an interpreter by full path'
-      end
+      assert_equal 127, status.exitstatus, interpreter
+      assert_includes error, 'does not name an interpreter by full path'
+    end
+  end
+
+  private
+
+  def run_with_interpreter(interpreter)
+    Dir.mktmpdir('shaka-fake-command') do |dir|
+      path = FakeCommand.write(dir, 'bare-fake', "exit 0\n")
+      File.binwrite(path, "#!#{interpreter}\nexit 0\n")
+      _output, error, status = Open3.capture3({ 'PATH' => FakeCommand.path(dir) }, 'bare-fake',
+                                              chdir: File.dirname(RbConfig.ruby))
+      [error, status]
     end
   end
 end
