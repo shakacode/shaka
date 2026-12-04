@@ -5,6 +5,7 @@ require 'open3'
 require 'rbconfig'
 require_relative 'checkout'
 require_relative 'schedule_jobs'
+require_relative 'schedule_state'
 
 module Shaka
   module Install
@@ -12,14 +13,13 @@ module Shaka
     # agent on macOS or a systemd user timer on Linux. It writes and removes only its own job, so a job
     # made by hand from the update guide under another name stays untouched.
     class Schedule
+      include ScheduleState
+
       CHOICES = %w[daily off].freeze
       LOG = '.local/state/shaka/scheduled-update.log'
       JOBS = { 'darwin' => ScheduleJobs::Launchd, 'linux' => ScheduleJobs::Systemd }.freeze
       # The job starts with almost no environment, so it keeps the PATH that finds git and gh now.
       KEPT = %w[PATH SHAKA_CALL_LOG SHAKA_RUBY].freeze
-      PAUSE = 2
-      # Every file the job writes carries this line; a file at the same path without it belongs to someone else.
-      MARKER = 'Managed by shaka install --schedule'
 
       def self.platform(host_os = RbConfig::CONFIG['host_os'])
         case host_os
@@ -51,20 +51,29 @@ module Shaka
       def start
         checkout = installed_checkout
         refuse_foreign
+        refuse_unknown_loaded_job
         log = File.join(@home, LOG)
         FileUtils.mkdir_p(File.dirname(log), mode: 0o700)
-        write_job(checkout.root, log)
-        # Unloading first makes a repeated --schedule daily load the rewritten job; it fails harmlessly when none ran.
-        @job.stop.each { |command| @runner.call(command) }
-        run_all(@job.start, retry_once: true)
+        activate(checkout.root, log)
         puts "Scheduled a daily Shaka update in #{@job.location}. It skips a run when Shaka was used in the last " \
              "hour and logs to #{log}. Turn it off with install --schedule off."
       end
 
+      # Unloading first makes a repeated --schedule daily load the rewritten job; it fails harmlessly when none ran.
+      # A job that cannot start leaves no files behind for a scheduler that does not know them.
+      def activate(root, log)
+        written = write_job(root, log)
+        @job.stop.each { |command| @runner.call(command) }
+        run_all(@job.start, retry_once: true)
+      rescue ArgumentError
+        FileUtils.rm_f(written) if written
+        raise
+      end
+
       def write_job(root, log)
-        command = [File.join(root, 'skills/shaka/scripts/shaka'), 'install', '--update', '--if-idle',
-                   '--directory', root]
-        @job.files(command, kept, log).each { |path, text| write(path, text) }
+        command = [File.join(root, 'skills/shaka/scripts/shaka'), 'install', '--update', '--if-idle', '--directory',
+                   root]
+        @job.files(command, kept, log).each { |path, text| write(path, text) }.keys
       end
 
       # The same checks every installer action makes: a safe directory and a record that matches it.
@@ -80,31 +89,16 @@ module Shaka
         checkout
       end
 
+      # Off asks the scheduler, not the files, so it also stops a job whose files moved or disappeared.
       def stop
         refuse_foreign
         present = @job.paths.select { |path| File.exist?(path) }
-        return puts 'No scheduled Shaka update to turn off.' if present.empty?
+        return puts 'No scheduled Shaka update to turn off.' if present.empty? && !loaded?
 
         unload
         FileUtils.rm_f(present)
         run_all(@job.after_stop)
-        puts "Turned off the scheduled Shaka update and removed #{present.join(', ')}."
-      end
-
-      # A stop that fails while the job stays loaded keeps the files, so off can be retried.
-      def unload
-        failures = @job.stop.filter_map do |command|
-          output, success = @runner.call(command)
-          "#{command.join(' ')} failed: #{output.strip}" unless success
-        end
-        raise ArgumentError, failures.join('; ') if failures.any? && @runner.call(@job.loaded).last
-      end
-
-      def refuse_foreign
-        foreign = @job.paths.select { |path| File.exist?(path) && !File.read(path).include?(MARKER) }
-        return if foreign.empty?
-
-        raise ArgumentError, "#{foreign.join(', ')} was not written by install --schedule; move it aside first"
+        puts ['Turned off the scheduled Shaka update', (" and removed #{present.join(', ')}" if present.any?), '.'].join
       end
 
       # A relative call-log path would resolve against the job's working directory, /, so it is saved absolute.
@@ -114,20 +108,6 @@ module Shaka
         values['SHAKA_CALL_LOG'] = File.expand_path(log) if log && log != 'off'
         values
       end
-
-      # launchd can refuse a bootstrap that follows a bootout of the same job too closely, so start retries once.
-      def run_all(commands, retry_once: false)
-        commands.each do |command|
-          output, success = @runner.call(command)
-          if !success && retry_once
-            sleep PAUSE
-            output, success = @runner.call(command)
-          end
-          raise ArgumentError, "#{command.join(' ')} failed: #{output.strip}" unless success
-        end
-      end
-
-      def run(command) = Open3.capture2e(*command).then { |output, status| [output, status.success?] }
 
       def write(path, text)
         FileUtils.mkdir_p(File.dirname(path))

@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 require_relative 'install_schedule_support'
-require 'shaka/install/schedule'
+require 'shaka/install/command'
 
-# The scheduler runner is injected, so these tests only record the commands launchd or systemd would get.
+# The scheduler is a stand-in, so these tests only record the commands launchd or systemd would get.
 class InstallScheduleTest < Minitest::Test
   include InstallScheduleSupport
 
@@ -16,10 +16,10 @@ class InstallScheduleTest < Minitest::Test
 
     assert_includes out, 'Scheduled a daily Shaka update'
     [installed_helper, 'install', '--update', '--if-idle', '--directory', @install].each do |word|
-      assert_includes plist, "<string>#{word}</string>"
+      assert_includes plist, "<string>#{word.gsub('&', '&amp;')}</string>"
     end
     assert_includes plist, '<key>PATH</key><string>/opt/bin:/usr/bin</string>'
-    assert_equal(%w[bootout bootstrap], @calls.map { |command| command[1] })
+    assert_equal(%w[print bootout bootstrap], @calls.map { |command| command[1] })
   end
 
   def test_launchd_off_removes_only_its_own_job
@@ -28,36 +28,40 @@ class InstallScheduleTest < Minitest::Test
 
     assert_includes capture_io { schedule('darwin').apply('off') }.first, 'Turned off the scheduled Shaka update'
     assert_equal ['com.shakacode.update-check.plist'], Dir.children(File.join(@home, LAUNCH_AGENTS))
-    assert_equal 'bootout', @calls.last[1]
+    refute @loaded
   end
 
   def test_off_without_a_job_changes_nothing
     assert_includes capture_io { schedule('darwin').apply('off') }.first, 'No scheduled Shaka update'
-    assert_empty @calls
+    assert_equal(%w[print], @calls.map { |command| command[1] })
   end
 
-  def test_systemd_units_quote_special_characters_in_paths
+  # A job whose file moved, for example after XDG_CONFIG_HOME changed, is still stopped by name.
+  def test_off_stops_a_loaded_job_whose_files_are_gone
+    capture_io { schedule('linux').apply('daily') }
+    FileUtils.rm_r(File.join(@home, UNITS))
+
+    assert_includes capture_io { schedule('linux').apply('off') }.first, 'Turned off the scheduled Shaka update.'
+    refute @loaded
+  end
+
+  def test_systemd_units_quote_paths_with_spaces
     capture_io { schedule('linux').apply('daily') }
     service = File.read(File.join(@home, UNITS, 'shaka-update.service'))
-    # The install folder is `install 100%"\$x`; systemd needs each of those four characters escaped.
-    escaped = '/install 100%%\"\\\\$$x'
-    quoted = %("#{@directory}#{escaped}")
 
-    assert_includes service, %(ExecStart=#{quoted.delete_suffix('"')}/skills/shaka/scripts/shaka" "install")
-    assert_includes service, %("--directory" #{quoted}\n)
+    assert_includes service,
+                    %(ExecStart="#{installed_helper}" "install" "--update" "--if-idle" "--directory" "#{@install}"\n)
     assert_includes service, 'Environment="PATH=/opt/bin:/usr/bin"'
     assert_includes File.read(File.join(@home, UNITS, 'shaka-update.timer')), 'OnCalendar=*-*-* 04:00:00'
   end
 
   def test_systemd_on_and_off_enable_then_remove_both_units
     capture_io { schedule('linux').apply('daily') }
-    assert_equal([%w[disable --now shaka-update.timer], %w[daemon-reload], %w[enable --now shaka-update.timer]],
-                 @calls.map { |command| command.drop(2) })
-    @calls.clear
+    assert @loaded
     capture_io { schedule('linux').apply('off') }
 
     assert_empty Dir.children(File.join(@home, UNITS))
-    assert_equal([%w[disable --now shaka-update.timer], %w[daemon-reload]], @calls.map { |command| command.drop(2) })
+    assert_equal(%w[disable is-enabled daemon-reload], @calls.last(3).map { |command| command[2] })
   end
 
   def test_relative_call_log_is_saved_absolute_and_systemd_follows_xdg_config_home
@@ -84,9 +88,35 @@ class InstallScheduleSafetyTest < Minitest::Test
     assert_match(/Task Scheduler/, refusal { schedule(nil) })
   end
 
-  def test_a_failed_scheduler_command_reports_its_output
-    failing = ->(command) { command[1] == 'bootstrap' ? ['Bootstrap failed: 5', false] : ['', true] }
-    assert_includes refusal { schedule('darwin', runner: failing).apply('daily') }, 'Bootstrap failed: 5'
+  def test_systemd_refuses_paths_it_would_rewrite
+    %w[$x 100% a"b a\\b].each do |name|
+      @install = File.join(@directory, name)
+      write_install
+      assert_match(/systemd would change/, refusal { schedule('linux').apply('daily') }, name)
+    end
+    refute_path_exists File.join(@home, '.config/systemd/user/shaka-update.service')
+  end
+
+  def test_a_failed_start_reports_its_output_and_leaves_no_files
+    assert_includes refusal { schedule('darwin', runner: scheduler(failing: 'bootstrap', times: 2)).apply('daily') },
+                    'bootstrap failed'
+    assert_empty Dir.children(File.join(@home, LAUNCH_AGENTS))
+  end
+
+  # The real runner with an empty PATH, so no scheduler program can be found or started.
+  def test_a_missing_scheduler_program_is_reported_without_files
+    schedule = Shaka::Install::Schedule.new(directory: @install, home: @home, platform: 'linux', env: default_env)
+    assert_match(/systemctl/, refusal { with_path(File.join(@directory, 'empty')) { schedule.apply('daily') } })
+    assert_empty Dir.children(File.join(@home, '.config/systemd/user'))
+  end
+
+  def test_without_directory_the_registered_checkout_running_the_helper_is_scheduled
+    command = Shaka::Install::Command.new(@install)
+    command.send(:parser).parse!(%w[--schedule daily])
+    assert_equal @install, command.send(:schedule_directory)
+    assert_equal File.join(Dir.home, '.local/share/shaka/source'),
+                 Shaka::Install::Command.new(@directory).tap { |other| other.send(:parser).parse!(%w[--schedule off]) }
+                                        .send(:schedule_directory)
   end
 
   def test_a_job_file_it_did_not_write_is_refused_and_kept
@@ -102,17 +132,30 @@ class InstallScheduleSafetyTest < Minitest::Test
     assert_equal 'mine', File.read(plist)
   end
 
-  def test_off_keeps_a_job_that_stays_loaded_and_removes_one_already_unloaded
-    capture_io { schedule('darwin').apply('daily') }
-    assert_includes refusal { schedule('darwin', runner: runner_failing('bootout')).apply('off') }, 'bootout failed'
-    assert_path_exists File.join(@home, LAUNCH_AGENTS, 'com.shakacode.shaka-update.plist')
+  def test_daily_refuses_a_loaded_job_it_has_no_file_for
+    @loaded = true
+    assert_match(/run install --schedule off first/, refusal { schedule('darwin').apply('daily') })
+    refute_path_exists File.join(@home, LAUNCH_AGENTS)
+  end
 
-    capture_io { schedule('darwin', runner: runner_failing('bootout', loaded: false)).apply('off') }
-    assert_empty Dir.children(File.join(@home, LAUNCH_AGENTS))
+  def test_off_keeps_a_job_that_stays_loaded
+    capture_io { schedule('darwin').apply('daily') }
+    assert_includes refusal { schedule('darwin', runner: scheduler(failing: 'bootout')).apply('off') }, 'bootout failed'
+    assert_path_exists File.join(@home, LAUNCH_AGENTS, 'com.shakacode.shaka-update.plist')
   end
 
   def test_a_refused_bootstrap_is_retried_once
-    capture_io { schedule('darwin', runner: runner_failing('bootstrap')).apply('daily') }
-    assert_equal(%w[bootout bootstrap bootstrap], @calls.map { |command| command[1] })
+    capture_io { schedule('darwin', runner: scheduler(failing: 'bootstrap')).apply('daily') }
+    assert_equal(%w[print bootout bootstrap bootstrap], @calls.map { |command| command[1] })
+  end
+
+  private
+
+  def with_path(path)
+    saved = ENV.fetch('PATH', nil)
+    ENV['PATH'] = path
+    yield
+  ensure
+    ENV['PATH'] = saved
   end
 end

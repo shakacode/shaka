@@ -25,7 +25,7 @@ module Shaka
 
       def perform
         if @options[:schedule]
-          Schedule.new(directory: @options[:directory] || File.join(Dir.home, Locations::SOURCE))
+          Schedule.new(directory: schedule_directory)
                   .apply(@options[:schedule])
         elsif @options[:if_idle] && (busy = Idle.recent_call)
           puts "Skipped the update: Shaka ran at #{busy.utc.iso8601}, within the last hour."
@@ -33,6 +33,12 @@ module Shaka
           return super
         end
         true
+      end
+
+      # Like --update: the named checkout, else the one this helper runs from when registered, else the default.
+      def schedule_directory
+        registered = File.exist?(File.join(@source, '.git', Locations::RECORD))
+        @options[:directory] || (@source if registered) || File.join(Dir.home, Locations::SOURCE)
       end
 
       private

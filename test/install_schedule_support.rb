@@ -7,11 +7,13 @@ require 'shaka/install/schedule'
 
 # A temporary HOME and a stand-in installation, so no test reaches the real install, launchd, or systemd.
 module InstallScheduleSupport
+  LOADS = { 'bootstrap' => true, 'enable' => true, 'bootout' => false, 'disable' => false }.freeze
+
   def setup
     skip 'install --schedule writes launchd and systemd jobs, never Windows tasks' if Gem.win_platform?
     @directory = File.realpath(Dir.mktmpdir('shaka-schedule'))
     @home = File.join(@directory, 'home')
-    @install = File.join(@directory, 'install 100%"\\$x')
+    @install = File.join(@directory, 'install & copy')
     write_install
     @log = File.join(@directory, 'calls.jsonl')
   end
@@ -24,26 +26,24 @@ module InstallScheduleSupport
 
   def default_env = { 'SHAKA_CALL_LOG' => @log, 'PATH' => '/opt/bin:/usr/bin' }
 
-  def runner_failing(name, times: 1, loaded: true)
+  # A stand-in scheduler: it records each command, remembers whether the job is loaded, and fails the named
+  # action the given number of times.
+  def scheduler(failing: nil, times: 1)
+    @calls ||= []
     lambda { |command|
       @calls << command
-      fail_now = command[1] == name && (times -= 1) >= 0
-      if command[1] == 'print'
-        ['', loaded]
-      else
-        [fail_now ? "#{name} failed" : '', !fail_now]
-      end
+      action = command[1] == '--user' ? command[2] : command[1]
+      next ['', @loaded == true] if %w[print is-enabled].include?(action)
+      next ["#{action} failed", false] if action == failing && (times -= 1) >= 0
+
+      @loaded = LOADS.fetch(action, @loaded)
+      ['', true]
     }
   end
 
   def refusal(&) = assert_raises(ArgumentError, &).message
 
-  def schedule(platform, directory: @install, runner: nil, env: default_env)
-    @calls ||= []
-    runner ||= lambda { |command|
-      @calls << command
-      ['', true]
-    }
+  def schedule(platform, directory: @install, runner: scheduler, env: default_env)
     Shaka::Install::Schedule.new(directory:, home: @home, platform:, env:, runner:)
   end
 
@@ -59,10 +59,5 @@ module InstallScheduleSupport
     { 'schema_version' => 1, 'directory' => @install, 'repository' => 'https://github.com/shakacode/shaka.git',
       'revision' => '0' * 40, 'branch' => 'main',
       'targets' => [{ 'directory' => File.join(@home, '.claude/skills'), 'names' => ['shaka'] }] }
-  end
-
-  def write_calls(records)
-    lines = records.map { |record| record.is_a?(String) ? record : JSON.generate(record) }
-    File.write(@log, "#{lines.join("\n")}\n")
   end
 end

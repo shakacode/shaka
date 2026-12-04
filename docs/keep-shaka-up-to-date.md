@@ -70,6 +70,10 @@ The job keeps the installation folder and the `PATH` from when you turned it
 on. After you move Shaka or change where `git`, `gh`, or Ruby live, turn daily
 updates on again with the new helper.
 
+On Linux, systemd would change a path or `PATH` entry that contains `$`, `%`,
+a quote, or a backslash, so Shaka refuses to turn on daily updates there. Use
+the steps below for a job you write by hand.
+
 ## Schedule a daily check or a Windows update
 
 For a notice without the update, or on Windows, schedule the job yourself.
