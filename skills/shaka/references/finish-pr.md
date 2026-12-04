@@ -34,8 +34,8 @@ Before each publication (a review comment, captures, the description, or the che
 `finish --reread`. A reread reports a draft instead of refusing it. Compare it with the read your
 evidence came from:
 
-- It reports `draft: true` and this finish has published no blocked checkpoint: the author made the
-  PR a draft, so stop and report it.
+- It reports `draft: true` where that read reported `draft: false`, and no checkpoint this finish
+  published made the draft: the author made the PR a draft, so stop and report it.
 - It refuses the PR, or `head`, `base`, or the merge base of `head` and `base_head` changed (fetch
   `base_head` first): start again from step 1 of the plan. Review the new head in a new ledger,
   carrying still-applicable open findings into it.
@@ -111,7 +111,9 @@ for the head with `walkthrough` before a ready checkpoint, which refuses without
 
 Before a ready publication, run `finish` without `--reread`, and stop in two cases: when it refuses
 a draft, report it, because publication would mark the draft ready; when the plan reports
-`merge_warning`, ask a maintainer to resolve and remove that warning. When `post-implementation
+`merge_warning`, ask a maintainer to resolve and remove that warning. Also read `pr OWNER/REPO
+NUMBER --root DIR --ref TRUSTED_SHA`: while a required check, native or from trusted settings, is
+missing, pending, or failing, choose Revise before merge instead of Merge. When `post-implementation
 publish` refuses a moved head, start again from step 1 of the plan. After publishing, republish the
 description with `post_implementation` set to the checkpoint's URL.
 
