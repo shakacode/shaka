@@ -216,8 +216,9 @@ description and turns the PR into a draft, as on any Shaka PR. When it needs you
 asks under **Decisions to make** and adds the `awaiting-answer` label.
 
 The PR must be open and ready for review. A ready checkpoint would mark a draft ready, so the agent
-asks the author to mark it ready first. A finish works only on github.com. For a PR that changes
-your Shaka settings, use the full workflow.
+asks the author to mark it ready first. The one exception is a draft that an earlier finish's
+blocked checkpoint made, which a new finish can update. A finish works only on github.com. For a PR
+that changes your Shaka settings, use the full workflow.
 
 Teammates can ask for a finish by adding the `ready-for-shaka` label. Someone still runs the prompt,
 and a finish works without the label. The agent removes the label when it hands the PR back.

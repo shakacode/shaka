@@ -34,9 +34,11 @@ Before each publication (a review comment, captures, the description, or the che
 `finish --reread`. A reread reports a draft instead of refusing it. Compare it with the read your
 evidence came from:
 
+- It reports `draft: true` and this finish has published no blocked checkpoint: the author made the
+  PR a draft, so stop and report it.
 - It refuses the PR, or `head`, `base`, or the merge base of `head` and `base_head` changed (fetch
-  `base_head` first): start again from step 1 of the plan. Carry still-applicable open review
-  findings into the new review.
+  `base_head` first): start again from step 1 of the plan. Review the new head in a new ledger,
+  carrying still-applicable open findings into it.
 - Only `hosted_checks.states` changed: redo the description and checkpoint, and keep the optional
   evidence.
 
@@ -58,8 +60,8 @@ description for the author to apply. A finish changes no code.
 
 - **review:** select and run reviewers on the head as [local review](local-review.md) describes,
   with one ledger. Record each finding with its suggested fix for the author. Publish the ledger
-  with `review publish` and set description `review` to that comment's URL. Leave `--review-result` off
-  `description`, which refuses it without a local validation result.
+  with `review publish` and set description `review` to that comment's URL. Leave
+  `--review-result` off `description`, which refuses it without a local validation result.
 - **screenshots:** take only the capture and publication steps of [UI
   verification](ui-verification.md); the finish's own gates still apply. For a PR from a fork, run
   none of its code locally: capture its hosted preview deployment, or say in the description that
@@ -93,7 +95,9 @@ Run the [checkpoint](post-implementation-validation.md) with the description con
 set to the merge base of `head` and `base_head`. When settings set
 `project_guidance.merge_readiness`, read it with `guidance merge_readiness --root DIR --ref
 TRUSTED_SHA`. List each requirement and its status in `checkpoint.evidence`, naming those the
-finish did not check as unverified; an unmet requirement blocks a Merge recommendation.
+finish did not check as unverified; an unmet requirement blocks a Merge recommendation. When review
+ran, list each of its open findings in `checkpoint.evidence` too, and weigh them before choosing the
+disposition.
 
 For a `completed` result, add a `disposition`, and for a ready one, `--squash-message`; publish
 other results as they are. For Merge after maintainer decision, put the question in description
