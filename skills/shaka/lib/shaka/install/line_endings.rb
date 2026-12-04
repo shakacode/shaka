@@ -36,9 +36,10 @@ module Shaka
 
         scope, origin, value = output.split("\0")
         file = origin.delete_prefix('file:') if origin.start_with?('file:')
-        # Git opened the path through the filesystem, so .. after a symlink stays as written; only a relative
-        # path, which Git reports from this checkout, gains the checkout in front.
+        # Resolved through the filesystem while .git still exists, as Git opened it: .. after a symlink, or a
+        # template include that climbs out of .git, then names the file that survives the cleanup.
         file = File.join(@root, file) if file && !File.absolute_path?(file)
+        file = File.realpath(file) if file && File.exist?(file)
         [scope, file, value]
       end
 

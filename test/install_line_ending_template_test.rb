@@ -21,6 +21,20 @@ class InstallLineEndingTemplateTest < Minitest::Test
     assert_predicate status, :success?, output
   end
 
+  # Git reports a relative include that climbs out of .git through .git itself; the refusal names the real file.
+  def test_a_relative_template_include_outside_git_is_named
+    template = File.join(@home, 'template')
+    FileUtils.mkdir_p(template)
+    File.write(File.join(template, 'config'), "[include]\n\tpath = ../../shared.gitconfig\n")
+    add_setting(File.join(@directory, 'shared.gitconfig'), 'true')
+    File.write(gitconfig, "[init]\n\ttemplateDir = #{template}\n", mode: 'a')
+    output = assert_clone_refused(*install_release)
+    assert_includes output, "in #{File.realpath(File.join(@directory, 'shared.gitconfig'))}, then rerun"
+    turn_off_named_file(output)
+    output, status = install_release
+    assert_predicate status, :success?, output
+  end
+
   # A file the template includes outlives the removed .git, so the refusal names it instead of the template.
   def test_a_file_the_template_includes_is_named
     template = File.join(@home, 'template')
