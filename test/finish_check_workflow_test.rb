@@ -48,6 +48,9 @@ class FinishCheckWorkflowTest < Minitest::Test
 
   def test_concurrency_queues_eligible_runs_on_the_job
     refute @workflow.key?('concurrency'), 'a skipped comment run would replace a queued recheck'
-    refute @job.dig('concurrency', 'cancel-in-progress')
+    concurrency = @job.fetch('concurrency')
+    assert_equal 'shaka-evidence-${{ github.event.pull_request.number || github.event.issue.number }}',
+                 concurrency['group']
+    refute concurrency.fetch('cancel-in-progress')
   end
 end
