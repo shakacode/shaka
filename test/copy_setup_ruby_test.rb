@@ -44,12 +44,12 @@ class CopySetupRubyTest < Minitest::Test
   end
 
   def test_a_protected_skill_folder_names_the_terminal_command
+    skip('root and Windows ACLs ignore the folder mode') if Process.uid.zero? || Gem.win_platform?
     File.chmod(0o555, @skill)
     status, error = run_setup(directory: @root)
+    File.chmod(0o755, @skill)
     assert_equal 1, status
     assert_includes error, "Run `#{@skill}/scripts/shaka setup` in your own terminal"
-  ensure
-    File.chmod(0o755, @skill)
   end
 
   private

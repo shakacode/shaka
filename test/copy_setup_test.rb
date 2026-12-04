@@ -38,6 +38,13 @@ class CopySetupTest < Minitest::Test
     assert_equal "#{File.realpath(RbConfig.ruby)}\n", File.read(File.join(@skill, '.shaka-ruby'))
   end
 
+  # Setup starts from PATH, so it also replaces a recorded Ruby that still exists but no longer works.
+  def test_setup_replaces_a_recorded_ruby_that_no_longer_runs
+    File.write(File.join(@skill, '.shaka-ruby'), "#{File.join(project_ruby, 'ruby')}\n")
+    assert_equal 'ready', json(helper('setup')).fetch('status')
+    assert_equal "#{File.realpath(RbConfig.ruby)}\n", File.read(File.join(@skill, '.shaka-ruby'))
+  end
+
   def test_setup_works_through_a_linked_host_skill
     link = File.join(@home, '.claude', 'skills', 'shaka')
     FileUtils.mkdir_p(File.dirname(link))

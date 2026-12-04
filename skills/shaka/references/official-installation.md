@@ -7,7 +7,8 @@ Require Ruby 3.4 or later, Git, and authenticated GitHub CLI; see
 [prerequisite details](installation.md#prerequisites). Checkout installs (`bin/install`) record their own Ruby
 and ignore project Ruby and Bundler settings; native Antigravity plugins use `SHAKA_RUBY` or `ruby` on `PATH`
 (see [Antigravity setup](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity)).
-Never edit the dedicated checkout.
+Never edit the dedicated checkout. When `update-check` reports reason `copy`, the Skills CLI
+manages this copy: relay its update command instead of following this procedure.
 
 ## Install
 
