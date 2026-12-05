@@ -32,9 +32,11 @@ module Shaka
       status
     end
 
-    def initialize(runner: ClaudeStopHookProcess::RUNNER, runtime: ClaudeStopHookProcess::RUNTIME)
+    def initialize(runner: ClaudeStopHookProcess::RUNNER, runtime: ClaudeStopHookProcess::RUNTIME,
+                   push_url: ClaudeStopHookProcess::PUSH_URL)
       @runner = runner
       @runtime = runtime
+      @resolve_push_url = push_url
     end
 
     # Returns [exit status, message for Claude Code or nil].
@@ -76,16 +78,19 @@ module Shaka
       local && (items + local)
     end
 
-    # The repository `branch push` sends the branch to, so a GH_REPO or gh default never points the lookup elsewhere.
+    # The repository `branch push` sends the branch to, resolved and checked as it does, so a GH_REPO, gh default,
+    # or URL rewrite never points the lookup or the fetch elsewhere.
     def origin_repository
-      @push_url = git('remote', 'get-url', '--push', BranchHead::Destination::REMOTE)
+      @push_url = @resolve_push_url.call(@root, @branch, @env, @git)
       match = @push_url&.match(GITHUB)
       "#{match[1]}/#{match[2]}" if match
     end
 
     def open_pull(repository)
-      found = parse(command(@gh, 'pr', 'view', @branch, '--repo', repository,
-                            '--json', 'number,url,state,headRefName,headRepository,headRepositoryOwner'))
+      # By head branch, since gh pr view reads a numeric branch name as a PR number.
+      list = parse(command(@gh, 'pr', 'list', '--repo', repository, '--head', @branch, '--state', 'open',
+                           '--json', 'number,url,state,headRefName,headRepository,headRepositoryOwner'))
+      found = list.first if list.is_a?(Array) && list.one?
       return unless found.is_a?(Hash) && found['state'] == 'OPEN' && found['headRefName'] == @branch
 
       head = "#{found.dig('headRepositoryOwner', 'login')}/#{found.dig('headRepository', 'name')}"

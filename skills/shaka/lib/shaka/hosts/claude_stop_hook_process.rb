@@ -31,6 +31,11 @@ module Shaka
       [root, env.merge('GH_HOST' => 'github.com', 'GH_REPO' => nil), git, gh] if gh
     end
 
+    # origin's push URL, refused when it is ambiguous or a rewrite would send the branch elsewhere.
+    PUSH_URL = lambda do |root, branch, env, git|
+      BranchHead::Destination.new(root:, branch:, runtime: [env, git]).url
+    end
+
     # Command output as JSON, or nil when it is missing or unreadable.
     def self.parse(text)
       JSON.parse(text) if text && !text.empty?

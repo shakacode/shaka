@@ -4,8 +4,8 @@ require_relative 'test_helper'
 require 'json'
 require 'shaka/hosts/claude_stop_hook'
 
-# The Stop hook must remind an agent that owes PR work, and let every other turn end.
-class ClaudeStopHookTest < Minitest::Test
+# Builds a hook whose git, gh, and handoff answers come from a table.
+module ClaudeStopHookFixtures
   PUSHED = 'a' * 40
   BASE = 'b' * 40
   URL = 'https://github.com/acme/widgets/pull/7'
@@ -38,20 +38,22 @@ class ClaudeStopHookTest < Minitest::Test
   end
 
   def pull(state: 'OPEN', owner: 'acme', branch: 'task')
-    JSON.generate('number' => 7, 'url' => URL, 'state' => state, 'headRefName' => branch,
-                  'headRepository' => { 'name' => 'widgets' }, 'headRepositoryOwner' => { 'login' => owner })
+    JSON.generate([{ 'number' => 7, 'url' => URL, 'state' => state, 'headRefName' => branch,
+                     'headRepository' => { 'name' => 'widgets' }, 'headRepositoryOwner' => { 'login' => owner } }])
   end
 
   def runner(owed: ['Publish the description for the current head.'], local: PUSHED, marker: PUSHED, pull: self.pull)
     default = { 'data' => { 'repository' => { 'defaultBranchRef' => { 'name' => 'main',
                                                                       'target' => { 'oid' => BASE } } } } }
     FakeRunner.new('git HEAD' => local, 'git symbolic-ref' => "refs/heads/task\n", 'git config' => marker,
-                   'git remote' => "git@github.com:acme/widgets.git\n", "git verify #{BASE}^{commit}" => BASE,
-                   'gh pr view' => pull, 'gh api graphql' => JSON.generate(default),
+                   "git verify #{BASE}^{commit}" => BASE,
+                   'gh pr list' => pull, 'gh api graphql' => JSON.generate(default),
                    'handoff' => JSON.generate('state' => 'OPEN', 'owed' => owed))
   end
 
-  def hook(runner) = Shaka::ClaudeStopHook.new(runner:, runtime: RUNTIME)
+  PUSH_URL = ->(*) { 'git@github.com:acme/widgets.git' }
+
+  def hook(runner, push_url: PUSH_URL) = Shaka::ClaudeStopHook.new(runner:, runtime: RUNTIME, push_url:)
 
   def stop(runner, payload = { 'stop_hook_active' => false, 'cwd' => '/work' })
     hook(runner).call(JSON.generate(payload))
@@ -63,6 +65,11 @@ class ClaudeStopHookTest < Minitest::Test
   def command_named(fake, *words)
     fake.calls.map(&:first).find { |call| call[3] == words.first || call.take(words.size) == words }
   end
+end
+
+# The Stop hook must remind an agent that owes PR work, and let every other turn end.
+class ClaudeStopHookTest < Minitest::Test
+  include ClaudeStopHookFixtures
 
   # Break: ignoring handoff's owed list lets the agent end the turn with the description stale.
   def test_owed_work_blocks_the_turn_with_the_list
@@ -73,51 +80,12 @@ class ClaudeStopHookTest < Minitest::Test
   end
 
   # Break: dropping --head or --ref makes handoff refuse or miss a teammate's push.
-  def test_handoff_runs_for_the_pushed_head_against_the_default_branch_commit
-    fake = runner
-    stop(fake)
-    assert_equal(['handoff', 'acme/widgets', '7', '--head', PUSHED, '--root', '/repo', '--ref', BASE],
-                 handoff_command(fake).drop_while { it != 'handoff' })
-    assert(fake.calls.all? { |_, chdir| chdir == '/repo' })
-  end
-
   # Break: a live default-branch commit this checkout never fetched makes handoff fail, silently allowing the stop.
   # An older default-branch commit could apply superseded policy, so handoff waits for the live one.
-  def test_an_unfetched_default_commit_is_fetched_before_handoff
-    fetched = false
-    fake = runner
-    fake.answers.merge!("git verify #{BASE}^{commit}" => -> { BASE if fetched },
-                        'git fetch' => -> { (fetched = true) && '' })
-    assert_equal Shaka::ClaudeStopHook::BLOCK, stop(fake).first
-    assert_equal BASE, handoff_command(fake).last
-    assert_equal ['git@github.com:acme/widgets.git', BASE], command_named(fake, 'fetch').last(2)
-  end
-
-  def test_an_unavailable_default_commit_lets_the_turn_end
-    fake = runner
-    fake.answers.delete("git verify #{BASE}^{commit}")
-    assert_equal [0, nil], stop(fake)
-    assert_nil handoff_command(fake)
-  end
-
-  # Break: trusting GH_REPO or gh's default repository can remind the agent about another repository's PR.
-  def test_only_an_open_pull_from_origins_own_branch_counts
-    fake = runner
-    stop(fake)
-    assert_equal %w[task --repo acme/widgets], command_named(fake, 'gh', 'pr', 'view')[3, 3]
-    assert_includes command_named(fake, 'remote'), '--push'
-    [pull(owner: 'someone-else'), pull(branch: 'other'), pull(state: 'MERGED'), nil].each do |answer|
-      assert_equal [0, nil], stop(runner(pull: answer)), answer.inspect
-    end
-  end
-
+  # Break: trusting GH_REPO or gh's default repository can remind the agent about another repository's PR, and
+  # gh pr view reads a numeric branch name as a PR number.
+  # Break: a push URL the branch-head guard refuses, such as one a rewrite redirects, must not be looked up.
   # Break: --short spells a branch shadowed by a same-named tag as heads/task, so its marker is never found.
-  def test_the_marker_is_read_for_the_full_branch_name
-    fake = runner
-    stop(fake)
-    assert_equal 'branch.task.shakaAcceptedHead', command_named(fake, 'config').last
-  end
-
   # Break: without the once-per-turn rule an item the agent cannot settle traps it until the host's cap.
   def test_a_turn_already_continued_by_a_stop_hook_ends_without_any_lookup
     fake = runner
@@ -134,7 +102,7 @@ class ClaudeStopHookTest < Minitest::Test
 
   # Break: a failed lookup counted as nothing owed lets the unpushed check alone block while GitHub is down.
   def test_failed_lookups_fail_open_even_with_unpushed_commits
-    ['handoff', 'gh api graphql', 'git remote', 'git HEAD'].each do |failing|
+    ['handoff', 'gh api graphql', 'git HEAD'].each do |failing|
       fake = runner(local: 'c' * 40)
       fake.answers.delete(failing)
       assert_equal [0, nil], stop(fake), failing
@@ -159,6 +127,58 @@ class ClaudeStopHookTest < Minitest::Test
   def test_unreadable_input_lets_the_turn_end
     assert_equal [0, nil], hook(runner).call('{')
     assert_equal [0, nil], hook(runner).call('[]')
+  end
+end
+
+# The hook must ask about the checkout's own PR, under the default branch's current policy.
+class ClaudeStopHookLookupTest < Minitest::Test
+  include ClaudeStopHookFixtures
+
+  def test_handoff_runs_for_the_pushed_head_against_the_default_branch_commit
+    fake = runner
+    stop(fake)
+    assert_equal(['handoff', 'acme/widgets', '7', '--head', PUSHED, '--root', '/repo', '--ref', BASE],
+                 handoff_command(fake).drop_while { it != 'handoff' })
+    assert(fake.calls.all? { |_, chdir| chdir == '/repo' })
+  end
+
+  def test_an_unfetched_default_commit_is_fetched_before_handoff
+    fetched = false
+    fake = runner
+    fake.answers.merge!("git verify #{BASE}^{commit}" => -> { BASE if fetched },
+                        'git fetch' => -> { (fetched = true) && '' })
+    assert_equal Shaka::ClaudeStopHook::BLOCK, stop(fake).first
+    assert_equal BASE, handoff_command(fake).last
+    assert_equal ['git@github.com:acme/widgets.git', BASE], command_named(fake, 'fetch').last(2)
+  end
+
+  def test_an_unavailable_default_commit_lets_the_turn_end
+    fake = runner
+    fake.answers.delete("git verify #{BASE}^{commit}")
+    assert_equal [0, nil], stop(fake)
+    assert_nil handoff_command(fake)
+  end
+
+  def test_only_an_open_pull_from_origins_own_branch_counts
+    fake = runner
+    stop(fake)
+    assert_equal %w[--repo acme/widgets --head task], command_named(fake, 'gh', 'pr', 'list')[3, 4]
+    [pull(owner: 'someone-else'), pull(branch: 'other'), pull(state: 'MERGED'), '[]', nil].each do |answer|
+      assert_equal [0, nil], stop(runner(pull: answer)), answer.inspect
+    end
+  end
+
+  def test_a_refused_push_url_lets_the_turn_end
+    fake = runner
+    refused = ->(*) { raise Shaka::Error, 'insteadOf rewrites the origin push URL again' }
+    assert_equal [0, nil], hook(fake, push_url: refused).call(JSON.generate('cwd' => '/work'))
+    assert(fake.calls.none? { |command, _| command.first == 'gh' })
+  end
+
+  def test_the_marker_is_read_for_the_full_branch_name
+    fake = runner
+    stop(fake)
+    assert_equal 'branch.task.shakaAcceptedHead', command_named(fake, 'config').last
   end
 end
 
