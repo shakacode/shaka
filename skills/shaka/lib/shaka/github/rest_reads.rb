@@ -130,7 +130,7 @@ module Shaka
       # Branch protection whose contexts cannot be read must not count as requiring nothing.
       def classic_contexts(branch)
         data = api("repos/#{@repository}/branches/#{URI.encode_uri_component(branch)}")
-        return [] if data['protected'] == false
+        return [] unless data['protected']
 
         checks = data['protection']['required_status_checks'] if data['protection'].is_a?(Hash)
         contexts = checks['contexts'] if checks.is_a?(Hash)

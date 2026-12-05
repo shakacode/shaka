@@ -102,7 +102,7 @@ module Shaka
     def walkthrough(head:, body:, notes: [], seam_required_checks: nil, prose: ProseLimits.new)
       body = publishable(body)
       WalkthroughText.verify_recognizable!(body, head)
-      pull = verify_head(head)
+      pull = verify_head(head, rest: true)
       WalkthroughEvidence.new(self, seam_required_checks:, pull:).verify(head, body)
       published = record_walkthrough(head, body, notes) do |html|
         prose.verify!(html, kind: :walkthrough, changed_lines: ProseLimits.changed_lines(pull))
@@ -140,14 +140,15 @@ module Shaka
       published = review(created['id'])
       verify_review(published, created['id'], head, body)
       verify_notes(created['id'], notes)
-      verify_head(head, review_id: created['id'])
+      verify_head(head, review_id: created['id'], rest: true)
       rendering ? published.merge('rendering' => rendering) : published
     end
 
-    def verify_head(head, review_id: nil)
+    # Only a walkthrough opts in to `rest`, which reads the head over REST where GitHub refuses GraphQL.
+    def verify_head(head, review_id: nil, rest: false)
       raise Error, 'Expected a full commit SHA.' unless head.is_a?(String) && head.match?(/\A[0-9a-f]{40}\z/)
 
-      pr = state_snapshot
+      pr = rest ? state_snapshot : snapshot
       return pr if pr['state'] == 'OPEN' && pr['headRefOid'] == head
 
       detail = review_id ? " Review #{review_id} was created; inspect the PR before retrying." : ''

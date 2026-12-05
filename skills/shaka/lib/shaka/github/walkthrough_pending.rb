@@ -46,7 +46,7 @@ module Shaka
       submitting = false
       begin
         yield stored_body(id, head, body)
-        verify_head(head)
+        verify_head(head, rest: true)
         submitting = true
         submit_pending(id)
       rescue StandardError, Interrupt => e # any failure before submission starts, even an interrupt, deletes it

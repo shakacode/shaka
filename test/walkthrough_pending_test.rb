@@ -26,7 +26,7 @@ class WalkthroughPendingTest < Minitest::Test
 
     def create_walkthrough(*, **) = { 'id' => 7 }
 
-    def verify_head(_head) = (raise Interrupt if @interrupt == :head_check)
+    def verify_head(_head, **) = (raise Interrupt if @interrupt == :head_check)
 
     def stored_body(*) = '<p>Body.</p>'
   end
