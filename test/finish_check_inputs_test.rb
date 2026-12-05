@@ -92,4 +92,12 @@ class FinishCheckInputsTest < Minitest::Test
 
     assert_equal 'Skipped: production outage', result['description']
   end
+
+  def test_a_pr_a_shaka_task_owns_points_to_resuming_it
+    wip = "<!-- shaka:begin -->\n<details>\n<summary>WIP Details</summary>\n\n" \
+          "| Field | Value |\n| --- | --- |\n\n</details>\n<!-- shaka:end -->"
+    result, = check(comments: [], body: wip)
+
+    assert result['description'].end_with?(" Run /shaka #{URL}"), result['description']
+  end
 end

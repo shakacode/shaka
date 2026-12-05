@@ -2,6 +2,7 @@
 
 require_relative '../post_implementation/evidence'
 require_relative '../publication/managed_region'
+require_relative '../handoff/wip_note'
 
 module Shaka
   class FinishCheck
@@ -12,7 +13,10 @@ module Shaka
         body.scan(OVERRIDE).flatten.find { it.match?(/[\p{L}\p{N}]/) }
       end
 
-      def finish_prompt(url) = "/shaka Finish #{url}"
+      # A PR a Shaka task still owns, shown by WIP Details, resumes that task; a finish would refuse it.
+      def finish_prompt(url, body = '')
+        Handoff::WipNote.extract(body) ? "/shaka #{url}" : "/shaka Finish #{url}"
+      end
 
       # The status for one PR head. `attested` is the newest counted checkpoint's head and state, or nil.
       def decide(pull, attested:, exempt: [])
@@ -37,7 +41,7 @@ module Shaka
         # What is missing comes first, so shortening for the status cuts the note, never the items.
         items = "#{missing.join(' and ')} for #{pull.head[0, 7]}."
         note = skip_reason(pull.body) ? ' Skip line ignored for this PR.' : ''
-        failure(items, note, pull.url).merge('missing' => missing)
+        failure(items, note, pull).merge('missing' => missing)
       end
 
       private
@@ -55,9 +59,10 @@ module Shaka
 
       # Keeps every missing item and a prompt in the status, shortening the note first and falling back to a
       # prompt without the URL when the items need the room; `detail` keeps the whole text for the run summary.
-      def failure(items, note, url)
-        full = " Run #{finish_prompt(url)}"
-        prompt = items.length + full.length <= DESCRIPTION_LIMIT ? full : ' Run /shaka Finish on this PR.'
+      def failure(items, note, pull)
+        full = " Run #{finish_prompt(pull.url, pull.body)}"
+        short = Handoff::WipNote.extract(pull.body) ? ' Resume its Shaka task.' : ' Run /shaka Finish on this PR.'
+        prompt = items.length + full.length <= DESCRIPTION_LIMIT ? full : short
         message = "#{items}#{note}"
         room = DESCRIPTION_LIMIT - prompt.length
         reason = message.length > room ? "#{message[0, room - 1]}…" : message
