@@ -88,6 +88,27 @@ pushed branch before it opens the PR:
 /shaka Continue the pushed branch BRANCH and open its PR
 ```
 
+## Agents that sign in as a GitHub App
+
+Some cloud agents, such as Cursor's, reach GitHub with their app's installation
+token instead of your account. Every run of that app posts as the same bot
+account, such as `cursor[bot]`, so Shaka cannot tell its own comments from
+another run's. A Shaka command that needs to find its own comments stops with
+an error that explains this, naming the bot when GitHub reports it. A PR
+description or a walkthrough can still be written first. When a PR already has
+a walkthrough, the new one leaves it in place and lists the error among its
+results.
+[Issue #971](https://github.com/shakacode/shaka/issues/971) tracks support for
+app tokens.
+
+To finish the work, make and validate the change in the cloud agent and push
+the branch. Then open the PR from a local session signed in as you.
+
+GitHub does not report what an installation token may write. For a repository
+on github.com, when GitHub GraphQL answers and the token reads
+`installation/repositories`, doctor shows **Repository access** as degraded
+rather than healthy.
+
 ## Reviewers in the cloud
 
 Local review requires a reviewer the cloud environment can run. If none is
