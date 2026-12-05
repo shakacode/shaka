@@ -21,7 +21,7 @@ Write one JSON line per observation, with these keys:
 | `event` | A short name for the kind of event, such as `review_finding` or `ci_failure` |
 | `time` | UTC time of the event in ISO 8601, or `null` when the source does not show it |
 | `result` | What the source shows, in one sentence |
-| `pointer` | A public URL, or a chat locator with the machine alias and, when known, the transcript line, as `LOCATOR on m5, line 120`; for a chat with no supported locator, the same value as `source` |
+| `pointer` | A public URL, or a chat locator with the machine alias and, when known, the transcript line, as `LOCATOR on m5, line 120`; for a chat with no supported locator, its `source` value and, when known, the line |
 | `source` | The source's ID: a chat locator, or the public URL of the comment or page |
 | `state` | `observed`, `none_found`, `not_looked_for`, or `unknown` |
 | `scope` | With `none_found` only: what was searched |
