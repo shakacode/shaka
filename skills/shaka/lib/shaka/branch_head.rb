@@ -33,7 +33,7 @@ module Shaka
                       'preserve local work, and report the error.'
     }.freeze
 
-    attr_reader :branch
+    attr_reader :branch, :destination
 
     def initialize(root:)
       @root = root

@@ -20,13 +20,13 @@ class FinishTest < Minitest::Test
            'body' => 'Fixes the login redirect.',
            'closingIssuesReferences' => [{ 'number' => 3, 'url' => ISSUE, 'id' => 'I_1' }] }.freeze
 
-  def plan(pull = PULL, **) = Shaka::Finish.new(pull, **).plan
+  def plan(pull = PULL, default_branch: 'main', **) = Shaka::Finish.new(pull, default_branch:, **).plan
 
   def test_a_default_finish_writes_the_description_and_checkpoint_without_local_validation_or_review
     result = plan
 
     assert_equal %w[recover_task description checkpoint hand_back], result.fetch('steps')
-    assert_equal %w[local_validation fix_commits review screenshots], result.fetch('skipped').keys
+    assert_equal %w[local_validation review screenshots], result.fetch('skipped').keys
     assert_equal 'never', result.fetch('merge')
     assert_equal [HEAD, 'main', BASE, false], result.values_at('head', 'base', 'base_head', 'draft')
     assert_equal [{ 'number' => 3, 'url' => ISSUE }], result.fetch('linked_issues')
@@ -44,7 +44,7 @@ class FinishTest < Minitest::Test
     result = plan(screenshots: true)
 
     assert_equal %w[recover_task screenshots description checkpoint hand_back], result.fetch('steps')
-    assert_equal %w[local_validation fix_commits review], result.fetch('skipped').keys
+    assert_equal %w[local_validation review], result.fetch('skipped').keys
     assert_equal %w[recover_task review screenshots description checkpoint hand_back],
                  plan(review: true, screenshots: true).fetch('steps')
   end

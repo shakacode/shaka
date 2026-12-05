@@ -8,9 +8,30 @@ require 'tmpdir'
 require 'shaka/finish/command'
 require_relative 'finish_test'
 
-# Swaps PATH and captures the command's output for these tests.
+# Swaps PATH, captures the command's output, and answers gh for the finish command tests.
 module FinishCommandCapture
+  NO_CHECKS = { 'check-runs' => { 'total_count' => 0, 'check_runs' => [] }, 'status' => { 'statuses' => [] } }.freeze
+
   private
+
+  # Answers each gh call the finish makes; `checks` holds the check-runs and status pages for the head.
+  def finish_runner(pull, file: 'app.rb', checks: NO_CHECKS)
+    lambda do |argv, stdin_data:|
+      assert_kind_of String, stdin_data
+      [JSON.generate(gh_answer(argv.values_at(1, 2).join(' '), pull, file, checks)), '', FinishTest::STATUS.new(0)]
+    end
+  end
+
+  def gh_answer(call, pull, file, checks)
+    case call
+    when /\Apr / then pull
+    when /\Arepo / then { 'defaultBranchRef' => { 'name' => 'main' } }
+    when %r{/check-runs} then checks['check-runs']
+    when %r{/status} then { 'sha' => pull['headRefOid'], 'total_count' => 0 }.merge(checks['status'])
+    when %r{/pulls/\d+/files} then [{ 'filename' => file, 'status' => 'modified' }]
+    else flunk("Unexpected command: #{call}")
+    end
+  end
 
   def with_path(path)
     original = ENV.fetch('PATH')
@@ -100,18 +121,7 @@ class FinishCommandTest < Minitest::Test
 
   private
 
-  def runner(file = 'app.rb')
-    lambda do |argv, stdin_data:|
-      assert_kind_of String, stdin_data
-      body = if argv[1] == 'pr' then PULL
-             elsif argv[2].include?('/check-runs') then RUNS
-             elsif argv[2].include?("/commits/#{HEAD}/status") then STATUSES
-             elsif argv[2].include?('/pulls/7/files') then [{ 'filename' => file, 'status' => 'modified' }]
-             else flunk("Unexpected command: #{argv.inspect}")
-             end
-      [JSON.generate(body), '', STATUS.new(0)]
-    end
-  end
+  def runner(file = 'app.rb') = finish_runner(PULL, file:, checks: { 'check-runs' => RUNS, 'status' => STATUSES })
 
   # A checkout whose bin/gh comes first on PATH and would leave a sentinel, then a trusted gh that answers.
   def two_gh_commands(directory)
@@ -128,6 +138,7 @@ class FinishCommandTest < Minitest::Test
     <<~SH
       case "$1$2" in
         pr*) echo '#{JSON.generate(PULL)}' ;;
+        repo*) echo '{"defaultBranchRef":{"name":"main"}}' ;;
         *files*) echo '[{"filename":"app.rb","status":"modified"}]' ;;
         *check-runs*) echo '{"total_count":0,"check_runs":[]}' ;;
         *) echo '{"sha":"#{HEAD}","total_count":0,"statuses":[]}' ;;
