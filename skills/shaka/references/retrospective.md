@@ -9,7 +9,7 @@ plus evidence records the user asks to save.
 When the user asks to save the retrospective's evidence, or to combine saved
 record files from other chats, machines, or hosts, also follow
 [retrospective evidence records](retrospective-records.md). For a combine request,
-the named record files are the only sources: skip the session, companion, and
+the named record files are the only evidence: skip the session, companion, and
 call-log steps below, combine the files, then [choose a remedy](#choose-a-remedy)
 and report.
 
@@ -151,7 +151,7 @@ working in another repository, follows the
 
 ## Keep session content private
 
-Keep transcripts, prompts, private paths, and operational details out of issues,
-PRs, and commits. Publish only a reviewed, public-safe summary of the finding.
+Keep transcripts, prompts, private paths, operational details, and saved evidence
+records out of issues, PRs, and commits. Publish only a reviewed, public-safe summary of the finding.
 Write a reproducible example fresh, with invented data; do not paste session
 excerpts.

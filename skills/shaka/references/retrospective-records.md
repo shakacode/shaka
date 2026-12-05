@@ -9,6 +9,7 @@ In any retrospective mode, write evidence records only when the user asks to sav
 the retrospective's evidence. Otherwise report in chat and write nothing. Write to
 the file the user names when it is private to them and outside every checkout. If
 it is in a checkout or a directory other people can read, ask for another path.
+[Keep the records out of issues, PRs, and commits](retrospective.md#keep-session-content-private).
 Append to an existing file unless the user asks to replace it.
 
 Write one JSON line per observation, with these keys:
@@ -29,7 +30,8 @@ Write one JSON line per observation, with these keys:
 Use the source where the evidence lives. A finding relayed through another chat's
 summary keeps the original chat's ID, so two summaries of one chat match. When a
 chat has no supported locator, use its host, machine alias, and exact title, as in
-`Cursor on m5: Fix login retry`. Never use a label for this run.
+`Cursor on m5: Fix login retry`, and add the chat's start time when two chats would
+share that ID. Never use a label for this run.
 
 Use `none_found` when you searched a named source and it showed no such event,
 `not_looked_for` when you did not search it, and `unknown` when you could not read
