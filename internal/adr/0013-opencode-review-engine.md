@@ -31,6 +31,12 @@ to end every reply with a marker and whose `.opencode/plugins/` file writes a ma
   `provider.no-route` for an unknown model or variant, and exits 1. Every event names the
   session, and `opencode api session.get` reads that session afterward with its model.
 - The prompt can arrive on standard input, so a large diff never meets the argument-length limit.
+- A global configuration that allows every action and defines its own `shaka-review` agent
+  with every action allowed did not override the agent from `OPENCODE_CONFIG_CONTENT`: the
+  model still had no shell tool. Without that variable, the same global agent ran `touch`.
+- After a standalone run exits, `shaka usage --host opencode --session ID` read its session
+  through the existing reader: the model and token counts, with USD `UNKNOWN` because the
+  rate card does not price that model.
 
 `shakacode/agent-workflows` has no OpenCode reviewer, so nothing is reused.
 
@@ -64,7 +70,9 @@ to end every reply with a marker and whose `.opencode/plugins/` file writes a ma
    That denies shell, edit, web, MCP, subagent, skill, and `external_directory` access.
    The working directory is the export of the reviewed commit, so file reads stay inside
    it. The user's global configuration still loads, which keeps their providers and
-   credentials working. Global plugins run in the reviewer's server too.
+   credentials working. Global plugins run in the reviewer's server, and global instruction
+   files reach the reviewer's context, so they can shape a review. Global permission rules
+   and agents cannot widen `shaka-review`, as the probe above shows.
 
 4. **Effort is the OpenCode variant.** `effort: high` becomes `MODEL#high`. Effort keeps
    the existing level-name format. OpenCode refuses a variant the model lacks, and Shaka
@@ -86,7 +94,8 @@ to end every reply with a marker and whose `.opencode/plugins/` file writes a ma
 
 7. **Usage comes from the existing OpenCode reader.** Shaka takes the session ID from the
    events and reads the session with `OpencodeUsage` (`session:ID`), as `shaka usage --host
-   opencode` does. The rate card prices known models; others stay `UNKNOWN`.
+   opencode` does. The rate card prices known models; others stay `UNKNOWN`, even when
+   OpenCode reports its own cost estimate.
 
 8. **The opening check and the checkpoint accept the engine too.** `opening_check` and
    `checkpoint` take `engine: opencode` with the same rules, so one machine can run every
@@ -94,9 +103,10 @@ to end every reply with a marker and whose `.opencode/plugins/` file writes a ma
 
 9. **Doctor and defaults follow the engine.** For an OpenCode entry, `doctor` checks
    `opencode` on `PATH`, and the startup probe runs the same isolated command.
-   `runtime.review_timeout_seconds` gains an `opencode: 600` key, which an OpenCode entry
-   uses before `default`. The evidence projection records `overrides.engine` and redacts
-   an identity outside the CLI list rather than publishing an arbitrary string.
+   `runtime.review_timeout_seconds` gains an `opencode: 600` key. An OpenCode entry looks
+   up `opencode`, then `default`, and never its identity's key, which times that vendor's
+   own CLI. The evidence projection records `overrides.engine` and redacts an identity
+   outside the CLI list rather than publishing an arbitrary string.
 
 ## Alternatives considered
 
@@ -117,6 +127,12 @@ to end every reply with a marker and whose `.opencode/plugins/` file writes a ma
 - High-risk files change: `review_schema.rb`, `opening_schema.rb`,
   `post_implementation_schema.rb`, `evidence/public_settings.rb`, `defaults.yml`, and the
   `.agents/shaka/config.yml` example. Those PRs merge under Ask.
+- Every check against `SUPPORTED_REVIEWERS` or dispatch on identity learns the engine:
+  `local_review/runner.rb` (option validation, timeout lookup, usage host, coverage text,
+  and source lookup instructions), `local_review/cli.rb`, `opening_publication.rb`,
+  `prompt_show/views.rb`, `doctor/cli_inventory.rb`, `doctor/reviewer_probe.rb`, and
+  `reviewer_settings.rb`. `defaults_test.rb` and `repository_configuration_example_test.rb`
+  read the timeout map and cover the new key.
 - Each review starts a private server, which took about four seconds per probe.
 - Reviews are stored as archived sessions in the user's OpenCode database, where usage is read.
 - A global plugin can observe review prompts. That is the user's own trusted code.
