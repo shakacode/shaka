@@ -5,6 +5,7 @@ require_relative '../reviewer_selection'
 require_relative 'validation'
 require_relative 'review_limit'
 require_relative 'post_implementation_schema'
+require_relative 'review_agent_settings'
 
 module Shaka
   class RepositoryConfig
@@ -133,11 +134,10 @@ module Shaka
       def entry!(entry, index)
         label = "review.#{LOCAL_REVIEW_AGENTS}[#{index}]"
         mapping!(entry, label)
-        keys!(entry, IDENTITY, [PROMPT_FILE, MODEL, EFFORT], label)
+        keys!(entry, IDENTITY, [PROMPT_FILE, MODEL, EFFORT, ReviewAgentSettings::ENGINE], label)
         IDENTITY.each { |key| component!(entry[key], "#{label}.#{key}") }
         prompt_path!(entry[PROMPT_FILE], "#{label}.#{PROMPT_FILE}") if entry.key?(PROMPT_FILE)
-        self.class.model_name!(entry[MODEL], "#{label}.#{MODEL}") if entry.key?(MODEL)
-        self.class.effort_level!(entry[EFFORT], "#{label}.#{EFFORT}") if entry.key?(EFFORT)
+        ReviewAgentSettings.validate!(entry, label)
       end
 
       # `shaka reviewer` reads identities as PROVIDER/MODEL_FAMILY and strips each part, so a

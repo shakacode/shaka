@@ -582,6 +582,39 @@ OpenRouter's response records token counts and account cost; missing usage stays
 UNKNOWN. See [usage and cost](reference/usage-and-cost.md) for how to interpret
 the PR's reported cost and coverage.
 
+### Run a reviewer through OpenCode
+
+Add `engine: opencode` to an entry to review with a model your machine reaches
+through [OpenCode](https://opencode.ai/docs/) instead of the vendor's own CLI.
+Any provider and family work, including ones the table above leaves out. Keep
+`provider` as the model's vendor: Shaka still prefers a provider that did not
+write the change, so an Anthropic model through OpenCode counts as Anthropic.
+
+```yaml
+- provider: moonshot
+  model_family: kimi
+  engine: opencode
+  model: moonshotai/kimi-k3
+  effort: high
+```
+
+`model` is required and takes the OpenCode model ID that `opencode models` lists.
+`effort` becomes the model's variant, as in `moonshotai/kimi-k3#high`; omit it for
+the model's default variant. OpenCode refuses a model or variant your account cannot
+use, and Shaka reports that without trying another. A provider and family pair
+appears once in the list, so `anthropic/claude` runs through either its CLI or
+OpenCode; give the OpenCode entry another family name to keep both.
+
+Shaka runs `opencode run --standalone` in a private server that loads none of the
+checkout's OpenCode settings, plugins, or instructions. The reviewer can only read,
+search, and list files in an export of the reviewed commit; shell, edit, web, and MCP
+tools are denied. Your global OpenCode configuration still loads, so your providers
+and credentials work, and global plugins and instructions apply to the review.
+Reviews time out after 600 seconds by default.
+
+The review records OpenCode's token counts. Shaka does not yet price OpenCode
+sessions, so the cost shows as UNKNOWN.
+
 Choose a `model` available to that reviewer. The CLI example names above are
 examples, not a closed list: newer names can run with a warning. Model names
 cannot contain spaces. Effort names use lowercase.
@@ -607,8 +640,9 @@ The same repository settings apply when you work in
 Cursor is the coding host. Reviewer entries identify the model provider and
 reviewer CLI, so use `xai` / `grok` for Grok, including when your implementation
 was written in Cursor. Shaka's local review runner supports the four CLIs and the
-OpenRouter API adapter in the table. When you use Cursor, choose a reviewer
-from that list.
+OpenRouter API adapter in the table, and any model through
+[OpenCode](#run-a-reviewer-through-opencode). When you use Cursor, choose a reviewer
+from those.
 
 ### Understand a reviewer warning
 
@@ -644,6 +678,9 @@ with the account that should pay for reviews:
 - Gemini (Antigravity): follow the [Antigravity setup](https://antigravity.google/docs/get-started),
   then run `agy` and sign in. Shaka runs `agy` with shell, write, MCP, and URL actions denied
   and a default 600-second review timeout (file reads are not confined to the commit export).
+- OpenCode: follow the [OpenCode docs](https://opencode.ai/docs/), then run
+  `opencode auth login` for the model's provider, and give the entry
+  [`engine: opencode`](#run-a-reviewer-through-opencode).
 
 Then list that provider in `local_review_agents`. The next review picks it, and the
 published review names it in its summary table instead of the fallback notice.

@@ -77,6 +77,15 @@ class RepositoryConfigurationExampleTest < Minitest::Test
     end
   end
 
+  # The engine's key wins over the identity's, which times that vendor's own CLI.
+  def test_an_opencode_reviewer_takes_the_engine_deadline
+    options = { reviewer: 'openai/codex', engine: 'opencode' }
+    Shaka::LocalReviewRunner.new(options).send(:validate_timeout!)
+
+    assert_equal 600, options.fetch(:timeout_seconds)
+    assert_equal 600, Shaka::Defaults.fetch('runtime', 'review_timeout_seconds', 'opencode')
+  end
+
   def test_instruction_token_defaults_applied_outside_repository_config
     expected = { 'claude' => 'claude-opus-5-5', 'codex' => 'gpt-6.1-sol', 'agy' => 'gemini-4-neon' }
     models = Shaka::Defaults.fetch('runtime', 'instruction_tokens', 'models')

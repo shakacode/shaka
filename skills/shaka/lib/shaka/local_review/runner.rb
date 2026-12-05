@@ -29,7 +29,7 @@ module Shaka
               'deepseek/openrouter' => 'openrouter', 'google/gemini' => 'antigravity' }.freeze
 
     def self.capture(round)
-      host = HOSTS[round['reviewer']]
+      host = round['engine'] == LocalReviewOpencode::ENGINE ? 'opencode' : HOSTS[round['reviewer']]
       return unless host && round['usage']
 
       Usage.new(host:, files: [round['usage']], turns: [], all_turns: true,
@@ -50,10 +50,17 @@ module Shaka
     }.freeze
     DEFAULT_COVERAGE = 'Read-only source lookup permitted; actual inspection coverage is UNKNOWN. ' \
                        'Test execution is prohibited.'
+    OPENCODE_COVERAGE = 'Read-only file lookup in an export of the reviewed commit through OpenCode; actual ' \
+                        'inspection coverage is UNKNOWN. Git history and test execution are unavailable.'
 
     private
 
-    def coverage = COVERAGE.fetch(reviewer, DEFAULT_COVERAGE)
+    def coverage = opencode? ? OPENCODE_COVERAGE : COVERAGE.fetch(reviewer, DEFAULT_COVERAGE)
+
+    def opencode? = LocalReviewOpencode.engine?(@options)
+
+    # An engine runs any identity, so support is known only once trusted settings name the engine.
+    def supported_reviewer? = ReviewerSelection.supported?(reviewer, engine: @options[:engine])
 
     # Where the reviewer may look, then the PR description when one was supplied.
     def source_context(marker)
@@ -70,7 +77,8 @@ module Shaka
 
     def source_lookup_instruction
       return 'The API has no filesystem or tools; review the supplied diff and report missing context.' if
-        reviewer == 'deepseek/openrouter'
+        reviewer == 'deepseek/openrouter' && !opencode?
+      return opencode_lookup_instruction if opencode?
 
       return claude_lookup_instruction if reviewer == 'anthropic/claude'
       return gemini_lookup_instruction if reviewer == 'google/gemini'
@@ -85,6 +93,13 @@ module Shaka
       'Restricted Claude cannot run Git or other commands. For unchanged callers, contracts, and tests, read ' \
         "the pinned commit's files at #{export} with the Read, Grep, and Glob tools; it holds no untracked " \
         'files, history, or symbolic links. Report missing context.'
+    end
+
+    def opencode_lookup_instruction
+      export = @options[:commit_export]&.to_json || 'a temporary export of the pinned commit'
+      'This OpenCode reviewer cannot run Git or shell commands. For unchanged callers, contracts, and tests, ' \
+        "read the pinned commit's files at #{export} with the read, glob, and grep tools; it holds no " \
+        'untracked files, history, or symbolic links. Report missing context.'
     end
 
     def gemini_lookup_instruction
@@ -144,8 +159,10 @@ module Shaka
       @validated_timeout_seconds = @options[:timeout_seconds] = timeout.to_i
     end
 
+    # An identity's own key times that vendor's CLI, so an engine looks up its own key instead.
     def default_timeout_seconds
       identity = @options[:reviewer].to_s.split('/').map { |part| part.strip.downcase }.join('/')
+      identity = @options[:engine] if @options[:engine]
       timeouts = Defaults.fetch('runtime', 'review_timeout_seconds')
       timeouts.fetch(identity) { timeouts.fetch('default') }
     end
@@ -269,8 +286,8 @@ module Shaka
     end
 
     def ledger_round(result)
-      round = result.slice('head', 'reviewer', 'report', 'prompt_source', 'criteria_ref', 'model', 'usage', 'coverage',
-                           'started_at', 'duration_ms', 'timeout_seconds', 'usage_record', 'commands')
+      round = result.slice('head', 'reviewer', 'engine', 'report', 'prompt_source', 'criteria_ref', 'model', 'usage',
+                           'coverage', 'started_at', 'duration_ms', 'timeout_seconds', 'usage_record', 'commands')
       # The observed model comes from Claude's result or native usage, never from the request.
       round.merge('effort' => effort, 'requested_model' => @options[:model],
                   'review_policy' => @options[:review_policy]).compact
@@ -459,12 +476,13 @@ module Shaka
       raise Shaka::Error, '--reviewer is required' if @options[:reviewer].to_s.empty?
 
       @options[:reviewer] = ReviewerSelection.parse(@options.fetch(:reviewer)).values.map(&:downcase).join('/')
-      raise Shaka::Error, 'Unsupported local reviewer' unless ReviewerSelection::SUPPORTED_REVIEWERS.include?(reviewer)
-
       apply_reviewer_settings!
+      raise Shaka::Error, 'Unsupported local reviewer' unless supported_reviewer?
     end
 
     def validate_model!
+      return LocalReviewOpencode.validate!(@options) if opencode?
+
       OpenrouterReview.validate!(@options) if reviewer == 'deepseek/openrouter'
       raise Shaka::Error, '--model is required for xai/grok' if reviewer == 'xai/grok' && @options[:model].to_s.empty?
 
@@ -479,13 +497,13 @@ module Shaka
       { 'status' => 'completed', 'head' => head, 'reviewer' => reviewer, 'report' => path,
         'prompt_source' => prompt_source, 'criteria_ref' => (@options[:criteria_ref] if @criteria_supplied),
         'model' => @options[:observed_model], 'usage' => @options[:usage], 'coverage' => coverage,
-        'commands' => @options[:commands] }.compact
+        'commands' => @options[:commands], 'engine' => @options[:engine] }.compact
     end
 
     def incomplete(reason, report)
       { 'status' => 'not_completed', 'head' => head, 'reviewer' => reviewer,
         'attempted' => true, 'failure_stage' => 'report_validation', 'skip_evidence' => 'not_eligible',
-        'reason' => reason, 'report' => report, 'usage' => @options[:usage] }.compact
+        'reason' => reason, 'report' => report, 'usage' => @options[:usage], 'engine' => @options[:engine] }.compact
     end
 
     def head = @options[:head]

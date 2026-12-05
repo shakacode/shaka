@@ -16,7 +16,7 @@ module Shaka
   # Compact terminal attempts stay beside the ledger without rewriting protected history.
   module LocalReviewAttemptHistory
     # Keep attribution and terminal state, never prompt, report, diagnostic or error prose.
-    ATTEMPT_FIELDS = %w[head reviewer status attempted failure_stage failure_cause started_at
+    ATTEMPT_FIELDS = %w[head reviewer engine status attempted failure_stage failure_cause started_at
                         duration_ms timeout_seconds requested_model requested_effort model prompt_source
                         criteria_ref coverage].freeze
 

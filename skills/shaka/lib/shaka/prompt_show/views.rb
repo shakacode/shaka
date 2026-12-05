@@ -78,9 +78,8 @@ module Shaka
         @options[:reviewer] = (@options[:reviewer] || default_reviewer).then do |identity|
           ReviewerSelection.parse(identity).values.map(&:downcase).join('/')
         end
-        raise Error, 'Unsupported local reviewer' unless ReviewerSelection::SUPPORTED_REVIEWERS.include?(reviewer)
-
         apply_trusted_settings!
+        raise Error, 'Unsupported local reviewer' unless supported_reviewer?
       end
 
       # The first reviewer the settings list, as `shaka reviewer` would try it.

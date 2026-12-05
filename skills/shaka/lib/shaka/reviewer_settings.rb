@@ -65,8 +65,9 @@ module Shaka
       notices&.any? ? result.merge('config_notices' => notices) : result
     end
 
-    def self.notices(identity, model: nil, effort: nil)
-      entry = ReviewerCatalog.entry(identity)
+    # An engine names its own model IDs and variants, which this vendor-CLI catalog cannot check.
+    def self.notices(identity, model: nil, effort: nil, engine: nil)
+      entry = ReviewerCatalog.entry(identity) unless engine
       return [] unless entry
 
       new(identity, entry, model, effort).notices

@@ -14,6 +14,8 @@ module Shaka
   class ReviewerSelection
     IDENTITY = %w[provider model_family].freeze
     SUPPORTED_REVIEWERS = %w[openai/codex anthropic/claude xai/grok deepseek/openrouter google/gemini].freeze
+    # An engine runs any identity's model itself, so the identity names only the vendor.
+    ENGINES = %w[opencode].freeze
     AVAILABLE = 'available'
     UNAVAILABLE = 'unavailable'
     NOT_SET_UP = 'not set up on this machine'
@@ -35,6 +37,8 @@ module Shaka
 
       { 'provider' => provider.strip, 'model_family' => family.strip }
     end
+
+    def self.supported?(identity, engine: nil) = ENGINES.include?(engine) || SUPPORTED_REVIEWERS.include?(identity)
 
     # not_set_up lists reviewers whose CLI or API key this machine lacks; they are skipped like
     # unavailable ones but reported under their own reason so the gap stays visible.

@@ -84,6 +84,7 @@ runtime:
     anthropic/claude: 600 # Large diffs took 264-289 s in reviews that passed.
     deepseek/openrouter: 600
     google/gemini: 600
+    opencode: 600 # Any reviewer entry with engine: opencode, whatever its identity.
   pr_watch: # shaka pr watch --interval, --timeout, and --settle.
     interval_seconds: 60
     timeout_seconds: 3600

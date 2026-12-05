@@ -16,8 +16,11 @@ module Shaka
         'openai/codex' => ['codex', 'https://github.com/openai/codex', 'run `codex login`'],
         'anthropic/claude' => ['claude', 'https://code.claude.com/docs/en/setup', 'run `claude` and sign in'],
         'xai/grok' => ['grok', 'https://docs.x.ai/build/overview', 'run `grok` and sign in'],
-        'google/gemini' => ['agy', 'https://antigravity.google/docs/get-started', 'run `agy` and sign in']
+        'google/gemini' => ['agy', 'https://antigravity.google/docs/get-started', 'run `agy` and sign in'],
+        'opencode' => ['opencode', 'https://opencode.ai/docs/', 'run `opencode auth login` for the model\'s provider']
       }.freeze
+
+      CLIS = (SETUP.keys - ReviewerSelection::ENGINES).freeze
 
       def initialize(root:, environment:, system: nil)
         @root = root
@@ -31,11 +34,10 @@ module Shaka
       def machine = Configuration::MachineReviewers.load(home: @home)
 
       def call(review, machine: self.machine)
-        configured = review && Array(review['local_review_agents']).map do |entry|
-          entry.values_at('provider', 'model_family').join('/').downcase
-        end
+        @engines = review && engines(review)
+        configured = @engines&.keys
         covered = review ? ReviewCoverage.names(ReviewCoverage.setting(review, ReviewCoverage::KEY)) : []
-        (SETUP.keys | Array(configured)).map { |identity| entry(identity, configured, covered, machine) }
+        (CLIS | Array(configured)).map { |identity| entry(identity, configured, covered, machine) }
       end
 
       # Notices cover the reviewers this machine needs: without a machine list, those selection can
@@ -57,6 +59,13 @@ module Shaka
       end
 
       private
+
+      # Each configured identity and the engine that runs it, if any, in list order.
+      def engines(review)
+        Array(review['local_review_agents']).grep(Hash).to_h do |entry|
+          [entry.values_at('provider', 'model_family').join('/').downcase, entry['engine']]
+        end
+      end
 
       def executable(name, path, root)
         LocalReviewPathGuard.safe_executable(path, name, root)
@@ -80,15 +89,18 @@ module Shaka
         entry[:optional] ? 'optional: runs only when a task names it' : 'configured'
       end
 
+      # An entry that names an engine needs that engine's CLI, whatever its identity.
       def lookup(identity, role)
+        engine = @engines&.fetch(identity, nil)
+        return cli_lookup(identity, role, engine) if engine
         return openrouter(role) if identity == 'deepseek/openrouter'
-        return { installed: false, summary: "#{identity}: no supported CLI adapter." } unless SETUP.key?(identity)
+        return { installed: false, summary: "#{identity}: no supported CLI adapter." } unless CLIS.include?(identity)
 
-        cli_lookup(identity, role)
+        cli_lookup(identity, role, identity)
       end
 
-      def cli_lookup(identity, role)
-        command, url, sign_in = SETUP.fetch(identity)
+      def cli_lookup(identity, role, adapter)
+        command, url, sign_in = SETUP.fetch(adapter)
         path = @executable.call(command, @path, @root)
         state = path ? "on PATH#{" at #{path}" if path.is_a?(String)}" : 'missing from PATH'
         { installed: !path.nil? && path != false, summary: "#{identity}: #{command} #{state} (#{role}).",

@@ -37,6 +37,9 @@ module Shaka
 
     def apply_repository_settings!(agent)
       schema = RepositoryConfig::ReviewSchema
+      # Only trusted settings choose an engine; this read skips the schema, so it checks the entry here.
+      RepositoryConfig::ReviewAgentSettings.engine!(agent, 'review.local_review_agents entry')
+      @options[:engine] ||= agent[RepositoryConfig::ReviewAgentSettings::ENGINE]
       { model: [schema::MODEL, :model_name!], effort: [schema::EFFORT, :effort_level!] }
         .each do |option, (key, check)|
           next if @options[option] || !agent.key?(key)
@@ -50,7 +53,8 @@ module Shaka
     def apply_reviewer_settings!
       apply_trusted_settings!
       validate_model!
-      @config_notices = ReviewerSettings.notices(reviewer, model: @options[:model], effort: @options[:effort])
+      @config_notices = ReviewerSettings.notices(reviewer, model: @options[:model], effort: @options[:effort],
+                                                           engine: @options[:engine])
       ReviewerSettings.refuse!(@config_notices)
     end
 

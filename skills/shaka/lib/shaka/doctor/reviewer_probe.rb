@@ -93,7 +93,7 @@ module Shaka
         identity = entry.values_at('provider', 'model_family').join('/').downcase
         label = entry_label(identity, entry)
         return ['degraded', "#{label}: unverified; unsupported CLI adapter."] unless
-          ReviewerSelection::SUPPORTED_REVIEWERS.include?(identity)
+          ReviewerSelection.supported?(identity, engine: entry['engine'])
 
         validate_settings!(identity, entry)
         result = launch(identity, entry)
@@ -103,10 +103,14 @@ module Shaka
       end
 
       def entry_label(identity, entry)
-        "#{identity} model #{entry.fetch('model', 'CLI default')} effort #{entry.fetch('effort', 'CLI default')}"
+        engine = " engine #{entry['engine']}" if entry['engine']
+        settings = "model #{entry.fetch('model', 'CLI default')} effort #{entry.fetch('effort', 'CLI default')}"
+        "#{identity}#{engine} #{settings}"
       end
 
       def validate_settings!(identity, entry)
+        return LocalReviewOpencode.validate!(entry.transform_keys(&:to_sym)) if entry['engine']
+
         OpenrouterReview.validate!(entry.transform_keys(&:to_sym)) if identity == 'deepseek/openrouter'
         ReviewerSettings.refuse!(ReviewerSettings.notices(identity, model: entry['model'], effort: entry['effort']))
         raise Shaka::Error, 'model is required for Grok; not launched' if identity == 'xai/grok' && !entry['model']
@@ -126,7 +130,7 @@ module Shaka
 
       def launch(identity, entry)
         validate_tempdir!
-        options = { reviewer: identity, model: entry['model'], effort: entry['effort'],
+        options = { reviewer: identity, model: entry['model'], effort: entry['effort'], engine: entry['engine'],
                     timeout_seconds: @timeout, capture_usage: false }.compact
         Dir.mktmpdir('shaka-doctor-probe-') do |neutral|
           Tempfile.create(['shaka-doctor-probe-', '.txt']) do |report|

@@ -41,7 +41,9 @@ module Shaka
 
       def labeled(label, identity, settings)
         identity = ReviewerSelection.parse(identity).values.map(&:downcase).join('/')
-        ReviewerSettings.notices(identity, model: settings['model'], effort: settings['effort']).map do |notice|
+        notices = ReviewerSettings.notices(identity, model: settings['model'], effort: settings['effort'],
+                                                     engine: settings['engine'])
+        notices.map do |notice|
           notice.merge('summary' => "#{label}: #{notice.fetch('summary')}")
         end
       end

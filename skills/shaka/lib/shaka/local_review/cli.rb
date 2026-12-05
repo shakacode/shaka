@@ -13,6 +13,7 @@ require_relative 'path_guard'
 require_relative 'process'
 require_relative 'openrouter'
 require_relative 'gemini'
+require_relative 'opencode'
 
 module Shaka
   # Keeps process diagnostics outside the candidate checkout.
@@ -26,6 +27,13 @@ module Shaka
       file.write(text)
       file.close
       file.path
+    end
+
+    def prompt_file(prompt)
+      file = Tempfile.create('shaka-review-prompt-')
+      file.write(prompt)
+      file.close
+      file
     end
 
     def save_usage(output)
@@ -62,9 +70,9 @@ module Shaka
       status.signaled? ? "killed by signal #{status.termsig}" : "exited #{status.exitstatus}"
     end
 
-    def reviewer_process(args, input = nil, env: {})
+    def reviewer_process(args, input = nil, env: {}, chdir: @root)
       environment = @options.fetch(:reviewer_environment, {}).merge(env)
-      LocalReviewProcess.capture(args, stdin_data: input, chdir: @root,
+      LocalReviewProcess.capture(args, stdin_data: input, chdir:,
                                        timeout: @options.fetch(:timeout_seconds),
                                        env: (@path ? { 'PATH' => @path } : {}).merge(environment))
     rescue LocalReviewProcess::CleanupError => e
@@ -89,7 +97,7 @@ module Shaka
 
     # Codex --json separates native errors from candidate output; stderr is only diagnostic.
     def provider_error_messages(stdout)
-      return [] unless @options[:reviewer] == 'openai/codex'
+      return [] unless @options[:reviewer] == 'openai/codex' && !@options[:engine]
 
       stdout.lines.filter_map { |line| error_event_message(line) }
     end
@@ -130,7 +138,7 @@ module Shaka
         'report' => stage == 'report_validation' && File.size?(@report) ? @report : nil,
         'skip_evidence' => { 'executable_missing' => 'confirmed',
                              'cli_failure' => 'requires_cause_review' }.fetch(stage, 'not_eligible'),
-        'usage' => @options[:usage] }.compact
+        'usage' => @options[:usage], 'engine' => @options[:engine] }.compact
     end
   end
 
@@ -139,6 +147,7 @@ module Shaka
     include LocalReviewDiagnostic
     include LocalReviewOpenrouter
     include LocalReviewGemini
+    include LocalReviewOpencode
 
     def initialize(options, root:, report:, candidate_root:, path: nil)
       @options = options
@@ -149,6 +158,8 @@ module Shaka
     end
 
     def run(prompt)
+      return opencode(prompt) if LocalReviewOpencode.engine?(@options)
+
       case @options.fetch(:reviewer)
       when 'openai/codex' then codex(prompt)
       when 'anthropic/claude' then claude(prompt)
@@ -245,13 +256,6 @@ module Shaka
       invalid('grok returned no review') if output.empty?
     ensure
       File.unlink(file.path) if file && File.exist?(file.path)
-    end
-
-    def prompt_file(prompt)
-      file = Tempfile.create('shaka-review-prompt-')
-      file.write(prompt)
-      file.close
-      file
     end
 
     def grok_process(executable, prompt_path)

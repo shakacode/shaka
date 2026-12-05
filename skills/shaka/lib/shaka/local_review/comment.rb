@@ -153,7 +153,8 @@ module Shaka
       # Line breaks keep each setting whole when GitHub narrows the column.
       def cells(links)
         effort, = @report.match(CLOSING).captures
-        [@number.to_s, links.commit(@head), "#{@reviewer}<br>model #{optional('model')}<br>effort #{effort}",
+        settings = "#{engine_line}<br>model #{optional('model')}<br>effort #{effort}"
+        [@number.to_s, links.commit(@head), "#{@reviewer}#{settings}",
          finding_count, usage_record ? LocalReviewUsage.tokens(usage_record) : optional('tokens'), cost]
       end
 
@@ -211,11 +212,13 @@ module Shaka
       end
 
       def setting_summaries
-        ReviewerSettings.notices(@reviewer, model: notice_model, effort: notice_effort)
+        ReviewerSettings.notices(@reviewer, model: notice_model, effort: notice_effort, engine: value('engine'))
                         .map { |notice| notice.fetch('summary') }
       end
 
       private
+
+      def engine_line = (engine = value('engine')) ? "<br>engine #{engine}" : ''
 
       # Every finding the report counts needs its disposition before the comment can go out.
       def check_count!

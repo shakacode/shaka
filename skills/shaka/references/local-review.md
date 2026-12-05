@@ -64,6 +64,9 @@ launches no reviewer. A successful probe establishes access now, not future host
 For `deepseek/openrouter`, read [OpenRouter reviews](openrouter.md#review-execution)
 only when that reviewer is selected.
 
+An entry with `engine: opencode` runs through `opencode run`. `review run` takes the engine
+only from the trusted entry `--criteria-ref` names, so without that flag the reviewer is unsupported.
+
 ### CLI reviewers
 
 Render the prompt for the selected reviewer:
@@ -117,7 +120,7 @@ Report `duration_ms` as elapsed runner setup, reviewer invocation and report val
 terminal timing from the returned `attempt_log`; failed attempts remain separate from completed
 rounds. Report `timing_retention: not_retained` as a measurement gap. Keep missing durations UNKNOWN.
 
-Claude, Gemini, and DeepSeek/OpenRouter reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
+Claude, Gemini, DeepSeek/OpenRouter, and OpenCode reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
 `--timeout-seconds 1..3600`
 sets a task-specific bound. A timeout returns `cli_failure` with a reason and requires cause
 review; it never proves the provider unavailable by itself.

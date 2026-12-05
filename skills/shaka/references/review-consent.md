@@ -6,7 +6,8 @@ probe sends no repository content. Disabling the probe leaves this step in place
 
 1. Look for consent the user gave in this task's chat or in trusted `AGENTS.md`
    or host instructions. Consent must name the selected provider, any service that
-   relays the request to it (OpenRouter for `deepseek/openrouter`), this repository,
+   relays the request to it (OpenRouter for `deepseek/openrouter`; for an `engine: opencode`
+   entry, the OpenCode provider its model ID names), this repository,
    and the payload: review instructions, the committed diff, checkout path and
    head commit with its files, trusted criteria and prompt, any PR description, and earlier findings
    ([recovery checklist](host-denied-review.md) step 1 owns this list). Consent that names

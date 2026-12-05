@@ -285,6 +285,40 @@ class DoctorProbeTest < Minitest::Test
   end
 end
 
+# OpenCode entries probe OpenCode, isolated, whatever vendor they name.
+class DoctorOpencodeProbeTest < Minitest::Test
+  include RepositoryConfigTestHelpers
+  include DoctorProbeFixture
+
+  # Break caught: an OpenCode entry for a vendor with its own CLI probes that CLI instead of OpenCode.
+  def test_an_opencode_entry_probes_opencode_isolated
+    with_probe do |root, path, trace|
+      write_opencode(path, trace)
+      item = probe(root, path, agent: AGENT.merge('engine' => 'opencode', 'model' => 'openai/gpt-6-sol'))
+      invocation = JSON.parse(File.read(trace))
+
+      assert_equal 'healthy', item.fetch(:status), item.fetch(:summary)
+      assert_includes item.fetch(:summary), 'openai/codex engine opencode model openai/gpt-6-sol'
+      assert_equal ['--standalone', 'openai/gpt-6-sol#medium', 'true'],
+                   [*invocation.fetch('args').values_at(1, -1), invocation.fetch('isolated')]
+    end
+  end
+
+  private
+
+  def write_opencode(path, trace)
+    File.write(File.join(path, 'opencode'), <<~RUBY)
+      #!#{RbConfig.ruby}
+      require 'json'
+      STDIN.read
+      File.write(#{trace.inspect}, JSON.generate(args: ARGV, isolated: ENV['OPENCODE_DISABLE_PROJECT_CONFIG']))
+      puts JSON.generate(type: 'text', sessionID: 'ses_probe', part: { messageID: 'msg_1', text: 'OK' })
+      puts JSON.generate(type: 'step_finish', sessionID: 'ses_probe', part: { messageID: 'msg_1', reason: 'stop' })
+    RUBY
+    File.chmod(0o700, File.join(path, 'opencode'))
+  end
+end
+
 # Covers configuration reads before any potentially billable launch.
 class DoctorProbeTrustTest < Minitest::Test
   include DoctorHelper
