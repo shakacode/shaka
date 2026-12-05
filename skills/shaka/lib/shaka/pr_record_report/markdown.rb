@@ -22,7 +22,7 @@ module Shaka
       def heading(report, claims, proved, unknown)
         "## Not verified in #{report['repository']}, #{report['since']} to #{report['until'] || 'now'}\n\n" \
           "Of #{report['merged_pull_requests']} merged pull requests, #{claims} left a claim unproven, " \
-          "#{proved} proved every claim, #{unknown} had no Verification section Shaka published (UNKNOWN), " \
+          "#{proved} proved every claim, #{unknown} could not be read (UNKNOWN), " \
           "and #{report['forks_skipped']} came from forks and were skipped.#{truncated(report)} " \
           'Each claim is quoted from its description; a later change may already have proved it.'
       end

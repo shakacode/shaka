@@ -19,8 +19,9 @@ module Shaka
 
       # Whether the description names a claim, proved every claim, or cannot be read, with the claim's text.
       # A proved pull request published no line, or "Nothing." in the earliest layout. UNKNOWN means the
-      # description has no helper region or no Verification section, as from before descriptions carried
-      # one or from a pull request Shaka did not publish; a claim whose text is UNKNOWN stays a claim.
+      # description has no helper region or not exactly one Verification heading, as from before descriptions
+      # carried one, from a pull request Shaka did not publish, or when the author wrote another such heading;
+      # a claim whose text is UNKNOWN stays a claim.
       def read(body)
         published, text = scan(plain(Publishing.managed_region(body).to_s.lines.map(&:chomp)))
         return { 'status' => UNKNOWN, 'not_verified' => nil } unless published
@@ -36,8 +37,8 @@ module Shaka
 
       # The helper writes the line under the Verification heading, or, from late October to early November,
       # directly inside the Evidence and limitations fold, which then followed any custom sections. A details
-      # item nested in that fold is the author's text. Text in the summary comes before the helper's line, so
-      # the last line found is the helper's.
+      # item nested in that fold is the author's text. In that layout's last week, merge limitations shared the
+      # label above the fold, so the last line found is the claim.
       def scan(lines)
         folds = []
         section = nil
@@ -47,7 +48,7 @@ module Shaka
           section = line if folds.empty? && line.start_with?('## ')
           line.start_with?(LABEL) && helper_place?(folds, section)
         end
-        [lines.include?(HEADING), found.last]
+        [lines.count(HEADING) == 1, found.last]
       end
 
       def helper_place?(folds, section) = (folds.empty? && section == HEADING) || folds == [EVIDENCE]
