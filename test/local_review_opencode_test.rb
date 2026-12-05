@@ -18,6 +18,7 @@ module OpencodeReviewFixture
     if ARGV == ['--version']
       puts 'opencode v2.4.4'
     elsif ARGV.first == 'api'
+      File.write(ENV.fetch('API_TRACE'), Dir.pwd)
       exit 1 unless ARGV == ['api', 'get', "/api/experimental/session/#{session}/export"]
       provider, model = ENV.fetch('FAKE_MODEL').split('/', 2)
       reply = { type: 'assistant', id: 'msg_reply', model: { id: model, providerID: provider, variant: 'high' },
@@ -54,7 +55,7 @@ module OpencodeReviewFixture
 
   def with_opencode_repository(entry = KIMI)
     with_repository({ 'local_review_agents' => [entry] }) do |root, base, head, bin|
-      File.write(File.join(root, '.git/info/exclude'), "untracked.txt\ntrace.json\n", mode: 'a')
+      File.write(File.join(root, '.git/info/exclude'), "untracked.txt\ntrace.json\napi-cwd\n", mode: 'a')
       File.write(File.join(root, 'untracked.txt'), "not committed\n")
       write_executable(bin, 'opencode', "#!#{RbConfig.ruby}\n#{OPENCODE}")
       yield [root, base, head, bin]
@@ -68,7 +69,7 @@ module OpencodeReviewFixture
       output, error, = Open3.capture3(opencode_environment(repo, home, settings), *COMMAND, 'review', 'run',
                                       '--root', root, '--base', base, '--head', head,
                                       '--reviewer', settings.fetch(:reviewer, 'moonshot/kimi'),
-                                      '--criteria-ref', base, *settings.fetch(:extra, []))
+                                      '--criteria-ref', base, *settings.fetch(:extra, []), chdir: root)
       JSON.parse(output.empty? ? error : output)
     end
   end
@@ -76,7 +77,8 @@ module OpencodeReviewFixture
   def opencode_environment(repo, home, settings)
     root, _base, _head, bin = repo
     { 'PATH' => settings.fetch(:path, "#{bin}:#{ENV.fetch('PATH')}"), 'REVIEW_TRACE' => File.join(root, 'trace.json'),
-      'HOME' => home, 'FAKE_MODE' => settings.fetch(:mode, 'ok'), 'FAKE_SESSION' => SESSION,
+      'HOME' => home, 'API_TRACE' => File.join(root, 'api-cwd'), 'FAKE_MODE' => settings.fetch(:mode, 'ok'),
+      'FAKE_SESSION' => SESSION,
       'FAKE_MODEL' => settings.fetch(:model, KIMI['model']), 'OPENCODE_SESSION_ID' => 'ses_parentsession' }
   end
 
@@ -119,6 +121,15 @@ class LocalReviewOpencodeTest < Minitest::Test
       assert_equal ["session:#{SESSION}", 'moonshotai/kimi-k3'], result.values_at('usage', 'model')
       assert_equal %w[opencode UNKNOWN], [result.dig('usage_record', 'host'), column.fetch('usd')]
       assert_equal %w[1000 200], column.values_at('input', 'output')
+    end
+  end
+
+  # Break caught: the session read starts OpenCode in the checkout, whose settings it may load.
+  def test_reads_the_session_from_outside_the_checkout
+    with_opencode_repository do |repo|
+      assert_equal 'completed', run_opencode_review(repo).fetch('status')
+
+      refute File.read(File.join(repo.first, 'api-cwd')).start_with?(repo.first)
     end
   end
 

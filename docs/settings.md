@@ -582,6 +582,20 @@ OpenRouter's response records token counts and account cost; missing usage stays
 UNKNOWN. See [usage and cost](reference/usage-and-cost.md) for how to interpret
 the PR's reported cost and coverage.
 
+Choose a `model` available to that reviewer. The CLI example names above are
+examples, not a closed list: newer names can run with a warning. Model names
+cannot contain spaces. Effort names use lowercase.
+
+Claude and Gemini accept only their listed effort values in Shaka. Codex and Grok values
+outside the table produce a warning and still reach the CLI, which decides
+whether they are supported.
+
+Set `model` and `effort` to control review cost. Omit either to use the reviewer's
+default for that setting; Grok requires a model from the configuration or the
+task. A task can request a different model or effort for one review. Without a
+reviewer list, Shaka uses a fresh review context with the model that implemented
+the change.
+
 ### Run a reviewer through OpenCode
 
 Add `engine: opencode` to an entry to review with a model your machine reaches
@@ -601,7 +615,8 @@ write the change, so an Anthropic model through OpenCode counts as Anthropic.
 `model` is required and takes the OpenCode model ID that `opencode models` lists.
 `effort` becomes the model's variant, as in `moonshotai/kimi-k3#high`; omit it for
 the model's default variant. OpenCode refuses a model or variant your account cannot
-use, and Shaka reports that without trying another. A provider and family pair
+use, and Shaka reports that without trying another; Shaka itself does not warn
+about OpenCode model or variant names. A provider and family pair
 appears once in the list, so `anthropic/claude` runs through either its CLI or
 OpenCode; give the OpenCode entry another family name to keep both.
 
@@ -614,20 +629,6 @@ Reviews time out after 600 seconds by default.
 
 The review records OpenCode's token counts. Shaka does not yet price OpenCode
 sessions, so the cost shows as UNKNOWN.
-
-Choose a `model` available to that reviewer. The CLI example names above are
-examples, not a closed list: newer names can run with a warning. Model names
-cannot contain spaces. Effort names use lowercase.
-
-Claude and Gemini accept only their listed effort values in Shaka. Codex and Grok values
-outside the table produce a warning and still reach the CLI, which decides
-whether they are supported.
-
-Set `model` and `effort` to control review cost. Omit either to use the reviewer's
-default for that setting; Grok requires a model from the configuration or the
-task. A task can request a different model or effort for one review. Without a
-reviewer list, Shaka uses a fresh review context with the model that implemented
-the change.
 
 ### Use these settings from Cursor
 

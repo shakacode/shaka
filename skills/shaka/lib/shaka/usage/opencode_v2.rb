@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'open3'
+require 'tmpdir'
 
 module Shaka
   # OpenCode 2 support for the OpenCode reader, observed on 2.0.32.
@@ -16,7 +17,7 @@ module Shaka
     end
 
     def installed_major
-      output, status = Open3.capture2('opencode', '--version', err: File::NULL)
+      output, status = Open3.capture2('opencode', '--version', err: File::NULL, chdir: Dir.tmpdir)
       output[/(\d+)\.\d+/, 1]&.to_i if status.success?
     end
 

@@ -53,11 +53,12 @@ module Shaka
 
     # Both commands truncate their JSON when stdout is a pipe, so redirect to a file
     # first. capture3 cannot take an `out:` redirect, hence system with an argument
-    # vector instead of shell interpolation.
+    # vector instead of shell interpolation. OpenCode loads settings from the directory it
+    # starts in, which may be a candidate checkout, so it starts in the empty export directory.
     def run_export(*)
       Dir.mktmpdir('shaka-opencode-export') do |directory|
         target = File.join(directory, 'export.json')
-        return nil unless system('opencode', *, out: target, err: File::NULL)
+        return nil unless system('opencode', *, out: target, err: File::NULL, chdir: directory)
 
         parse(File.read(target, encoding: 'UTF-8'))
       end
