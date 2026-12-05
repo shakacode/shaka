@@ -70,6 +70,17 @@ end
 
 require 'json'
 case arm
+when 'list_trace'
+  $stdout.sync = true
+  listing.each_key do |directory|
+    $stdout.write("#{directory}\t#{GC.count}\n")
+    Dir.children(directory)
+  rescue SystemCallError
+    nil
+  end
+when 'list_synth'
+  root = ENV.fetch('SEGV_SYNTH')
+  iterations.times { Dir.children(root).each { |name| Dir.children(File.join(root, name)) } }
 when 'replay' then (data = listing) && iterations.times { replay(data) }
 when 'lstat_only' then (data = listing) && iterations.times { lstat_only(data) }
 when 'list_only' then iterations.times { list_only(entries) }

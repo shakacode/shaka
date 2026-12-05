@@ -16,12 +16,14 @@ class SegvProbe
     @control = control
     @lock = Mutex.new
     @deadline = now + seconds
+    @last_lines = Hash.new(0)
     @stats = Hash.new { |hash, key| hash[key] = { runs: 0, signaled: 0, failed: 0, seconds: 0.0, shown: 0 } }
   end
 
   def call
     inventory
     save_listing
+    build_synthetic
     queue = Queue.new
     threads = Array.new(@workers) do |worker|
       Thread.new do
@@ -40,7 +42,27 @@ class SegvProbe
     queue.close
   end
 
+  # Plain empty files named like the PATH listing, one directory per PATH directory.
+  def build_synthetic
+    require 'json'
+    @synthetic = File.join(Dir.tmpdir, 'segv-synth')
+    return if Dir.exist?(@synthetic)
+
+    JSON.parse(File.read(@listing)).each_with_index do |(_directory, names), index|
+      directory = File.join(@synthetic, format('d%02d', index))
+      Dir.mkdir(File.dirname(directory)) unless Dir.exist?(File.dirname(directory))
+      Dir.mkdir(directory)
+      names.each do |name|
+        File.write(File.join(directory, name), '')
+      rescue SystemCallError
+        nil
+      end
+    end
+    puts "synthetic: #{Dir.children(@synthetic).size} directories"
+  end
+
   def save_listing
+    return if @listing
     require 'json'
     listing = {}
     ENV.fetch('PATH').split(File::PATH_SEPARATOR).each do |entry|
@@ -89,7 +111,7 @@ class SegvProbe
       out = File.join(dir, 'out.txt')
       err = File.join(dir, 'err.txt')
       started = now
-      env = { 'SEGV_LISTING' => @listing }
+      env = { 'SEGV_LISTING' => @listing, 'SEGV_SYNTH' => @synthetic }
       env['BUNDLE_GEMFILE'] = File.join(@root, 'Gemfile') if arm == 'control_test'
       pid = Process.spawn(env, *command, chdir: @root, out: out, err: err)
       status = wait(pid)
@@ -101,6 +123,10 @@ class SegvProbe
         stats[:seconds] += now - started
         stats[:signaled] += 1 if crashed
         stats[:failed] += 1 if !crashed && !status.success?
+        if crashed && arm == 'list_trace'
+          last = File.read(out).lines.last.to_s.strip
+          @last_lines[last] += 1
+        end
         show(arm, status, text, stats) if crashed || (!status.success? && stats[:failed] <= 1)
       end
     end
@@ -135,6 +161,7 @@ class SegvProbe
 
   def report(label)
     puts "== #{label}"
+    @last_lines.sort_by { |_line, count| -count }.first(12).each { |line, count| puts "  last line before crash x#{count}: #{line}" }
     @stats.each do |arm, s|
       puts format('  %-18s runs=%4d crashed=%3d other_failures=%3d avg=%.1fs', arm, s[:runs], s[:signaled], s[:failed],
                   s[:seconds] / [s[:runs], 1].max)
