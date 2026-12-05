@@ -5,6 +5,7 @@ require_relative 'checkpoint'
 require_relative 'claim'
 require_relative 'companions/command'
 require_relative 'configure_settings'
+require_relative 'copy_setup'
 require_relative 'doctor'
 require_relative 'enforcement'
 require_relative 'evidence/command'
@@ -64,6 +65,7 @@ module Shaka
       'review-prompt' => entry { |arguments| ReviewPrompt.run(arguments) },
       'reviewer' => entry { |arguments| Reviewer.run(arguments) },
       'seam' => entry(Seam::OPERATIONS) { |arguments| Seam.run(arguments) },
+      'setup' => entry { |arguments| CopySetup.run(arguments) },
       'timings' => entry(TimingsReport::OPERATIONS) { |arguments| TimingsReport.run(arguments) },
       'trial' => entry(Trial::Command::ACTIONS) { |arguments| Trial::Command.run(arguments) },
       'ui-check' => entry { |arguments| UiCheck.run(arguments) },

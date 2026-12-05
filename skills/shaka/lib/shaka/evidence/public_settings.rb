@@ -10,7 +10,7 @@ module Shaka
     module PublicSettings
       ENUMS = {
         'source' => %w[private/local preview/local trusted/team],
-        'installation.source' => %w[revision development antigravity_plugin uninstalled],
+        'installation.source' => %w[revision development antigravity_plugin copy uninstalled],
         'merge.preference' => %w[ask auto],
         'merge.auto_merge_max_risk' => %w[low medium],
         'merge.private_trial_default' => %w[ask],

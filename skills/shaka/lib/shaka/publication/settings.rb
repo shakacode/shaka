@@ -12,7 +12,7 @@ module Shaka
                  'Private trials default to asking before merge. A local merge preference cannot authorize merging; ' \
                  'user authorization and required GitHub checks still apply.'
     INSTALLATIONS = { 'revision' => 'installed revision', 'development' => 'development install',
-                      'antigravity_plugin' => 'Antigravity plugin',
+                      'antigravity_plugin' => 'Antigravity plugin', 'copy' => 'copied skill',
                       'uninstalled' => 'no installation record', 'UNKNOWN' => 'installation source unavailable' }.freeze
     OPERATIONS = { 'validation' => 'Validation', 'review' => 'Review' }.freeze
     CURRENT = 'Current settings'

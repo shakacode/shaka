@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'shellwords'
+require_relative '../copy_setup'
 require_relative '../install/antigravity_plugin'
 require_relative '../install/status_healthy'
 require_relative '../install/status_inventory'
@@ -17,7 +18,7 @@ module Shaka
       def evaluate_source
         case @source['kind']
         when 'antigravity_plugin' then antigravity_plugin
-        when 'uninstalled' then uninstalled
+        when 'uninstalled', 'copy' then CopySetup.update_answer(@source['kind']) || uninstalled
         when 'revision' then @release ? pinned_release : compare(@source['repository'].to_s[GITHUB, 1])
         else development
         end

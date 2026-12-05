@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../copy_setup'
 require_relative 'check'
 
 module Shaka
@@ -12,7 +13,17 @@ module Shaka
         @system = system
       end
 
+      # The installer never ran for a copy, so the copy's own setup is its install state.
       def call
+        return installer_state unless CopySetup.copy?
+        return check('Install state', 'healthy', 'copied skill, set up') if CopySetup.set_up?
+
+        check('Install state', 'degraded', 'copied skill, setup not finished', guidance: CopySetup.unfinished)
+      end
+
+      private
+
+      def installer_state
         report = @system.installation_status.call
         summary = "#{report.fetch('state')} #{report.fetch('title')} at #{report.fetch('location')}"
         return check('Install state', 'healthy', summary) if report.fetch('severity') == 'ok'

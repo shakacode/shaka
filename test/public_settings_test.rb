@@ -6,6 +6,13 @@ require 'shaka/evidence/public_settings'
 class PublicSettingsTest < Minitest::Test
   include EvidenceFixture
 
+  # A skill copied by `npx skills add` and set up with `shaka setup`.
+  def test_a_copied_skill_keeps_its_installation_label
+    require 'shaka/publication/settings'
+    assert_equal 'copy', Shaka::Evidence::PublicSettings.safe('installation.source', 'copy')
+    assert_equal 'copied skill', Shaka::PublicationSettings::INSTALLATIONS['copy']
+  end
+
   def test_arbitrary_strings_markup_links_and_private_hashes_are_redacted
     secret = 'https://private.example/credential</details>'
     snapshot = Shaka::Evidence::PublicSettings::FIELDS.to_h { |field| [field, secret] }
