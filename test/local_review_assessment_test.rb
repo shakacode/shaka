@@ -458,9 +458,19 @@ class LocalReviewTriageChangesTest < Minitest::Test
 
   def test_triage_text_stays_literal_and_does_not_grow
     reviewed_finding
-    note = '</details> [merge](https://example.com) **now** & `tick`'
+    note = '</details> [merge](https://example.com) **now** & `tick` end'
     record([NIT.merge('reported_as' => '1', 'note' => note)])
-    assert_includes triage_changes(view(EARLIER)), "note: (none) → `` #{note} ``"
+    assert_includes triage_changes(view(EARLIER)), "note: (none) → ``#{note}``"
+  end
+
+  def test_text_a_code_span_cannot_hold_exactly_is_encoded
+    reviewed_finding
+    record([NIT.merge('reported_as' => '1', 'note' => ' same ')])
+    record([NIT.merge('reported_as' => '1', 'note' => "*x* #{'`' * 80}")])
+    section = triage_changes(view(EARLIER))
+    assert_includes plain(section), 'note: (none) →  same '
+    assert_includes plain(section), "*x* #{'`' * 80}"
+    refute_match(/`{3,}\*x\*/, section)
   end
 
   def test_an_omitted_finding_and_the_word_none_are_shown_distinctly
@@ -493,11 +503,11 @@ class LocalReviewTriageChangesTest < Minitest::Test
 
   def test_history_past_the_section_budget_is_counted_and_newest_lines_stay_whole
     reviewed_finding
-    12.times { |step| record([NIT.merge('reported_as' => '1', 'note' => "#{step}#{'`' * 999}")]) }
+    12.times { |step| record([NIT.merge('reported_as' => '1', 'note' => "#{step}#{'x' * 4_999}")]) }
     record([NIT.merge('reported_as' => '1', 'note' => 'Short')])
     section = triage_changes(view(EARLIER))
     assert_operator section.size, :<=, Shaka::LocalReviewPublicTriage::SECTION_BUDGET
-    assert_includes section, "11#{'`' * 999}"
+    assert_includes section, "11#{'x' * 4_999}"
     assert_includes section, ': changed: note (values in the private ledger)'
   end
 

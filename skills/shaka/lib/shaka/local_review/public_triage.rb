@@ -33,13 +33,14 @@ module Shaka
     end
 
     # A Markdown code span shows its text as written: no links, emphasis or HTML, and no entity growth.
-    # Its fence outruns any backticks inside, and line breaks from older records become spaces.
+    # Line breaks from older records become spaces. Text a span cannot hold exactly, with a run of
+    # backticks, or a space or backtick at either end, takes the encoded form instead, which is longer but exact.
     def code(value)
       text = text(value).gsub(/\s*[\r\n]\s*/, ' ')
-      text = ' ' if text.empty?
-      fence = '`' * ((text.scan(/`+/).map(&:size).max || 0) + 1)
-      pad = text.start_with?('`') || text.end_with?('`') ? ' ' : ''
-      "#{fence}#{pad}#{text}#{pad}#{fence}"
+      return literal(text) if text.empty? || text.match?(/``|\A[\s`]|[\s`]\z/)
+
+      fence = text.include?('`') ? '``' : '`'
+      "#{fence}#{text}#{fence}"
     end
 
     # Each entry lists its full line, then a shorter one. Newest first, each entry takes the longest
