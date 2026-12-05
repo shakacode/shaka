@@ -11,6 +11,8 @@ module Shaka
     # enough, and one next step.
     module Messages
       SIGNED_OUT = /gh auth login|not logged in|authentication required|HTTP 401|bad credentials/i
+      # A copy cannot tell whether the Skills CLI made it, so its guidance names both routes.
+      SKILLS_CLI = 'Update a Skills CLI copy with `npx skills update shaka -g`; otherwise'
 
       private
 
@@ -32,13 +34,12 @@ module Shaka
       def uninstalled
         registered = registered_helper
         unless registered
-          return answer('uninstalled', 'This copy is not a registered installation. Update a Skills CLI copy with ' \
-                                       "`npx skills update shaka -g`; otherwise install Shaka through #{GUIDE} " \
-                                       'to receive update guidance.')
+          return answer('uninstalled', "This copy is not a registered installation. #{SKILLS_CLI} install Shaka " \
+                                       "through #{GUIDE} to receive update guidance.")
         end
 
         answer('uninstalled', "This copy at #{Shellwords.escape(@helper)} is not the registered installation. " \
-                              "Run #{registered} update-check for update guidance.", 'unregistered_copy')
+                              "#{SKILLS_CLI} run #{registered} update-check for update guidance.", 'unregistered_copy')
       end
 
       # The registered helper install --status names for this copy (A9). Nil when host links use this copy,

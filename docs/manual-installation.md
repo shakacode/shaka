@@ -130,14 +130,16 @@ a copy inside a project could be replaced by that project's files.
 
 A copy has no installer to record its Ruby, so it runs the first `ruby` on `PATH`. A
 project or a login shell may put an older Ruby there; macOS ships Ruby 2.6. Point
-Shaka at Ruby 3.4 or later in your shell profile, such as `~/.zprofile`:
+Shaka at Ruby 3.4 or later where your coding agent inherits it, such as your shell
+profile (`~/.zprofile`):
 
 ```sh
 export SHAKA_RUBY="$HOME/.local/share/mise/installs/ruby/3.4.6/bin/ruby"
 ```
 
-Use your Ruby's absolute path; `command -v ruby` in a shell where Ruby 3.4 is active
-shows it.
+Use the Ruby binary itself, not a version manager's shim, which can pick an older Ruby
+again inside a project. In a shell where Ruby 3.4 is active,
+`ruby -e 'puts RbConfig.ruby'` prints that path. Start a new agent session afterward.
 
 The Skills CLI owns updates for this copy. Run `npx skills update shaka -g`. Shaka's
 update check does not report new versions for a copy, and you get whatever `main` held
