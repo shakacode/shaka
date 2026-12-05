@@ -75,9 +75,9 @@ Run this project's Ruby commands with /opt/rbenv/versions/3.4.10/bin first on PA
 Claude sets `PATH` on each command, so shells it does not start that way keep
 Ruby 3.3.
 
-A cloud session cannot yet open or finish a Shaka PR. Claude Code blocks GitHub's
-GraphQL API there, and Shaka uses it to create the PR, publish its
-walkthrough, and merge. Shaka's doctor reports a
+A cloud session can open a Shaka PR but cannot yet finish one. Claude Code blocks GitHub's
+GraphQL API there, and Shaka uses it to publish the walkthrough, run the final
+checkpoint, and merge. Shaka's doctor reports a
 failed **GitHub GraphQL** check. See [reviewers in the cloud](#reviewers-in-the-cloud)
 for what still works. Make and validate the change in the cloud session, ask it
 to push the branch, then continue in a local session. Validation and review
@@ -113,7 +113,7 @@ rather than healthy.
 
 Local review requires a reviewer the cloud environment can run. If none is
 available, resume the PR in a local session. Cloud machines may lack the
-local reviewer CLI, its sign-in, or Ruby 3.4. If GitHub GraphQL is blocked, Doctor and PR status can fall back to REST.
+local reviewer CLI, its sign-in, or Ruby 3.4. If GitHub GraphQL is blocked, Doctor, PR status, and opening the PR can fall back to REST.
 A review decision, merge queue state, or issue link in GitHub's Development
 sidebar may be unknown. Where GitHub's Markdown preview is blocked too, publishing a local
 review checks each comment after GitHub stores it and takes back one that renders wrong,
