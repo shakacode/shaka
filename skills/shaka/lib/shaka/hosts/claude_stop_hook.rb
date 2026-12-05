@@ -3,6 +3,8 @@
 require 'json'
 require 'open3'
 require 'rbconfig'
+require_relative '../error'
+require_relative 'claude_stop_hook_process'
 
 module Shaka
   # A Claude Code Stop hook. When the session's checkout is on a branch Shaka pushed and that branch has
@@ -12,22 +14,12 @@ module Shaka
   class ClaudeStopHook
     ALLOW = 0
     BLOCK = 2
-    HELPER = File.expand_path('../../../scripts/shaka.rb', __dir__)
-    PULL = %r{\Ahttps://[^/]+/([^/]+/[^/]+)/pull/(\d+)\z}
-    SHA = /\A\h{40}\z/
-
-    # Commands run with the hook's own Ruby, git, and gh; a failure returns nil.
-    Runner = lambda do |*command, chdir:|
-      output, status = Open3.capture2(*command, chdir:, err: File::NULL)
-      # handoff exits 2 when work is owed and still prints its report.
-      # A hook process may have no UTF-8 locale, and handoff's report is UTF-8.
-      output.force_encoding(Encoding::UTF_8).scrub if status.success? ||
-                                                      (command.include?(HELPER) && status.exitstatus == BLOCK)
-    rescue SystemCallError
-      nil
-    end
-
+    HELPER = ClaudeStopHookProcess::HELPER
     USAGE = 'Usage: shaka claude-stop-hook < STOP_HOOK_INPUT_JSON'
+    GITHUB = %r{\A(?:https://|ssh://git@|git@)github\.com[:/]([^/\s]+)/([^/\s]+?)(?:\.git)?/?\z}
+    SHA = /\A\h{40}\z/
+    DEFAULT = 'query($owner:String!,$name:String!){repository(owner:$owner,name:$name)' \
+              '{defaultBranchRef{name target{oid}}}}'
 
     def self.run(arguments, input: $stdin, error: $stderr)
       if arguments.include?('--help')
@@ -40,8 +32,9 @@ module Shaka
       status
     end
 
-    def initialize(runner: Runner)
+    def initialize(runner: ClaudeStopHookProcess::RUNNER, runtime: ClaudeStopHookProcess::RUNTIME)
       @runner = runner
+      @runtime = runtime
     end
 
     # Returns [exit status, message for Claude Code or nil].
@@ -50,69 +43,90 @@ module Shaka
       return [ALLOW, nil] unless payload.is_a?(Hash) && payload['stop_hook_active'] != true
 
       check(payload['cwd'].is_a?(String) ? payload['cwd'] : Dir.pwd)
-    rescue JSON::ParserError
+    rescue JSON::ParserError, SystemCallError, Error
       [ALLOW, nil]
     end
 
     private
 
     def check(cwd)
-      root = run('git', '-C', cwd, 'rev-parse', '--show-toplevel')
-      branch = root && run('git', '-C', root, 'symbolic-ref', '--quiet', '--short', 'HEAD')
-      # The head `branch push` records marks a Shaka task branch; without it no network call runs.
-      pushed = branch && run('git', '-C', root, 'config', '--local', '--get', "branch.#{branch}.shakaAcceptedHead")
-      return [ALLOW, nil] unless pushed&.match?(SHA)
+      @root, @env, @git, @gh = @runtime.call(cwd)
+      pushed = @gh && marker
+      return [ALLOW, nil] unless pushed
 
-      pull = open_pull(root, branch)
-      return [ALLOW, nil] unless pull
-
-      owed = owed(root, pull, pushed)
-      owed.empty? ? [ALLOW, nil] : [BLOCK, message(pull, owed)]
+      owed = owed(pushed)
+      owed.nil? || owed.empty? ? [ALLOW, nil] : [BLOCK, message(owed)]
     end
 
-    def open_pull(root, branch)
-      found = parse(run('gh', 'pr', 'view', branch, '--json', 'url,state', chdir: root))
-      match = found['url'].to_s.match(PULL) if found.is_a?(Hash) && found['state'] == 'OPEN'
-      { repository: match[1], number: match[2], url: found['url'] } if match
+    # The head `branch push` records marks a Shaka task branch; without it no network call runs.
+    def marker
+      # The full ref, since --short spells a branch shadowed by a same-named tag as heads/NAME.
+      @branch = git('symbolic-ref', '--quiet', 'HEAD')&.delete_prefix('refs/heads/')
+      pushed = @branch && git('config', '--local', '--get', "branch.#{@branch}.shakaAcceptedHead")
+      pushed if pushed&.match?(SHA)
     end
 
-    def owed(root, pull, pushed) = handoff_items(root, pull, pushed) + unpushed(root, pushed)
-
-    def handoff_items(root, pull, pushed)
-      ref = default_head(pull.fetch(:repository))
-      return [] unless ref
-
-      report = parse(run(RbConfig.ruby, '--disable-gems', '--disable-rubyopt', HELPER, 'handoff',
-                         pull.fetch(:repository), pull.fetch(:number), '--head', pushed,
-                         '--root', root, '--ref', ref, chdir: root))
-      report.is_a?(Hash) && report['owed'].is_a?(Array) ? report['owed'].map(&:to_s) : []
+    # nil when a lookup fails, so the turn ends.
+    def owed(pushed)
+      repository = origin_repository
+      @pull = repository && open_pull(repository)
+      ref = @pull && default_head(repository)
+      items = ref && handoff_items(repository, pushed, ref)
+      items && (items + unpushed(pushed))
     end
 
-    def unpushed(root, pushed)
-      local = run('git', '-C', root, 'rev-parse', 'HEAD')
+    # The repository origin names, so a GH_REPO or gh default never points the lookup elsewhere.
+    def origin_repository
+      match = git('remote', 'get-url', BranchHead::Destination::REMOTE)&.match(GITHUB)
+      "#{match[1]}/#{match[2]}" if match
+    end
+
+    def open_pull(repository)
+      found = parse(command(@gh, 'pr', 'view', @branch, '--repo', repository,
+                            '--json', 'number,url,state,headRefName,headRepository,headRepositoryOwner'))
+      return unless found.is_a?(Hash) && found['state'] == 'OPEN' && found['headRefName'] == @branch
+
+      head = "#{found.dig('headRepositoryOwner', 'login')}/#{found.dig('headRepository', 'name')}"
+      found if head.casecmp?(repository)
+    end
+
+    # The default branch's live commit when this checkout has it, otherwise the newest one it fetched.
+    def default_head(repository)
+      owner, name = repository.split('/', 2)
+      found = parse(command(@gh, 'api', 'graphql', '-f', "query=#{DEFAULT}", '-f', "owner=#{owner}",
+                            '-f', "name=#{name}"))
+      branch = found.is_a?(Hash) && found.dig('data', 'repository', 'defaultBranchRef')
+      return unless branch.is_a?(Hash)
+
+      live = branch.dig('target', 'oid').to_s
+      return live if live.match?(SHA) && git('rev-parse', '--verify', '--quiet', "#{live}^{commit}")
+
+      git('rev-parse', '--verify', '--quiet', "refs/remotes/#{BranchHead::Destination::REMOTE}/#{branch['name']}")
+    end
+
+    def handoff_items(repository, pushed, ref)
+      report = parse(command(RbConfig.ruby, '--disable-gems', '--disable-rubyopt', HELPER, 'handoff', repository,
+                             @pull.fetch('number').to_s, '--head', pushed, '--root', @root, '--ref', ref))
+      report['owed'].map(&:to_s) if report.is_a?(Hash) && report['owed'].is_a?(Array)
+    end
+
+    def unpushed(pushed)
+      local = git('rev-parse', 'HEAD')
       return [] if local.nil? || local == pushed
 
       ["Local commit #{local[0, 7]} is not the head this checkout pushed; push or reconcile it."]
     end
 
-    def default_head(repository)
-      owner, name = repository.split('/', 2)
-      query = 'query($owner:String!,$name:String!){repository(owner:$owner,name:$name)' \
-              '{defaultBranchRef{target{oid}}}}'
-      found = run('gh', 'api', 'graphql', '-f', "query=#{query}", '-f', "owner=#{owner}", '-f', "name=#{name}",
-                  '--jq', '.data.repository.defaultBranchRef.target.oid')
-      found if found&.match?(SHA)
-    end
-
-    def message(pull, owed)
-      ["Shaka: #{pull.fetch(:url)} still owes work before this turn ends:", *owed.map { "- #{it}" },
+    def message(owed)
+      ["Shaka: #{@pull.fetch('url')} still owes work before this turn ends:", *owed.map { "- #{it}" },
        'Settle each item and run handoff again before stopping.',
        'If an item does not apply, such as a monitor that will wake this session, say why and stop.'].join("\n")
     end
 
-    def run(*command, chdir: Dir.pwd)
-      output = @runner.call(*command, chdir:)
-      output&.strip
+    def git(*) = command(@git, '-C', @root, *)
+
+    def command(*command)
+      @runner.call(@env, *command, chdir: @root)&.strip
     end
 
     def parse(text)

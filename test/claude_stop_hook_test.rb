@@ -8,7 +8,9 @@ require 'shaka/hosts/claude_stop_hook'
 class ClaudeStopHookTest < Minitest::Test
   PUSHED = 'a' * 40
   BASE = 'b' * 40
+  FETCHED = 'd' * 40
   URL = 'https://github.com/acme/widgets/pull/7'
+  RUNTIME = ->(_cwd) { ['/repo', { 'PATH' => '/safe' }, 'git', 'gh'] }
 
   # Answers each command the hook runs by name; a nil answer is a failed command.
   class FakeRunner
@@ -19,7 +21,7 @@ class ClaudeStopHookTest < Minitest::Test
       @calls = []
     end
 
-    def call(*command, chdir:)
+    def call(_env, *command, chdir:)
       @calls << [command, chdir]
       @answers[name(command)]
     end
@@ -29,22 +31,33 @@ class ClaudeStopHookTest < Minitest::Test
     def name(command)
       return 'handoff' if command.include?(Shaka::ClaudeStopHook::HELPER)
       return command.take(3).join(' ') if command.first == 'gh'
+      return "git #{command[3]}" unless command[3] == 'rev-parse'
 
-      command[3] == 'rev-parse' ? "git #{command[4]}" : "git #{command[3]}"
+      command[4] == '--verify' ? "git verify #{command[6]}" : 'git HEAD'
     end
   end
 
-  def runner(owed: ['Publish the description for the current head.'], state: 'OPEN', local: PUSHED, marker: PUSHED)
-    FakeRunner.new('git --show-toplevel' => "/repo\n", 'git HEAD' => local, 'git symbolic-ref' => "task\n",
-                   'git config' => marker, 'gh pr view' => JSON.generate('url' => URL, 'state' => state),
-                   'gh api graphql' => BASE, 'handoff' => JSON.generate('owed' => owed))
+  def pull(state: 'OPEN', owner: 'acme', branch: 'task')
+    JSON.generate('number' => 7, 'url' => URL, 'state' => state, 'headRefName' => branch,
+                  'headRepository' => { 'name' => 'widgets' }, 'headRepositoryOwner' => { 'login' => owner })
   end
 
-  def hook(runner) = Shaka::ClaudeStopHook.new(runner:)
+  def runner(owed: ['Publish the description for the current head.'], local: PUSHED, marker: PUSHED, pull: self.pull)
+    default = { 'data' => { 'repository' => { 'defaultBranchRef' => { 'name' => 'main',
+                                                                      'target' => { 'oid' => BASE } } } } }
+    FakeRunner.new('git HEAD' => local, 'git symbolic-ref' => "refs/heads/task\n", 'git config' => marker,
+                   'git remote' => "git@github.com:acme/widgets.git\n", "git verify #{BASE}^{commit}" => BASE,
+                   'git verify refs/remotes/origin/main' => FETCHED, 'gh pr view' => pull,
+                   'gh api graphql' => JSON.generate(default), 'handoff' => JSON.generate('owed' => owed))
+  end
+
+  def hook(runner) = Shaka::ClaudeStopHook.new(runner:, runtime: RUNTIME)
 
   def stop(runner, payload = { 'stop_hook_active' => false, 'cwd' => '/work' })
     hook(runner).call(JSON.generate(payload))
   end
+
+  def handoff_command(fake) = fake.calls.find { |call, _| call.include?(Shaka::ClaudeStopHook::HELPER) }&.first
 
   # Break: ignoring handoff's owed list lets the agent end the turn with the description stale.
   def test_owed_work_blocks_the_turn_with_the_list
@@ -58,10 +71,36 @@ class ClaudeStopHookTest < Minitest::Test
   def test_handoff_runs_for_the_pushed_head_against_the_default_branch_commit
     fake = runner
     stop(fake)
-    command, chdir = fake.calls.find { |call, _| call.include?(Shaka::ClaudeStopHook::HELPER) }
-    assert_equal '/repo', chdir
     assert_equal(['handoff', 'acme/widgets', '7', '--head', PUSHED, '--root', '/repo', '--ref', BASE],
-                 command.drop_while { it != 'handoff' })
+                 handoff_command(fake).drop_while { it != 'handoff' })
+    assert(fake.calls.all? { |_, chdir| chdir == '/repo' })
+  end
+
+  # Break: a live default-branch commit this checkout never fetched makes handoff fail, silently allowing the stop.
+  def test_an_unfetched_default_commit_falls_back_to_the_fetched_default_branch
+    fake = runner
+    fake.answers.delete("git verify #{BASE}^{commit}")
+    assert_equal Shaka::ClaudeStopHook::BLOCK, stop(fake).first
+    assert_equal FETCHED, handoff_command(fake).last
+  end
+
+  # Break: trusting GH_REPO or gh's default repository can remind the agent about another repository's PR.
+  def test_only_an_open_pull_from_origins_own_branch_counts
+    fake = runner
+    stop(fake)
+    view = fake.calls.find { |call, _| call.take(3) == %w[gh pr view] }.first
+    assert_equal %w[task --repo acme/widgets], view[3, 3]
+    [pull(owner: 'someone-else'), pull(branch: 'other'), pull(state: 'MERGED'), nil].each do |answer|
+      assert_equal [0, nil], stop(runner(pull: answer)), answer.inspect
+    end
+  end
+
+  # Break: --short spells a branch shadowed by a same-named tag as heads/task, so its marker is never found.
+  def test_the_marker_is_read_for_the_full_branch_name
+    fake = runner
+    stop(fake)
+    config = fake.calls.find { |call, _| call[3] == 'config' }.first
+    assert_equal 'branch.task.shakaAcceptedHead', config.last
   end
 
   def test_nothing_owed_lets_the_turn_end
@@ -82,21 +121,13 @@ class ClaudeStopHookTest < Minitest::Test
     assert(fake.calls.none? { |command, _| command.first == 'gh' })
   end
 
-  def test_a_closed_or_missing_pull_request_lets_the_turn_end
-    assert_equal [0, nil], stop(runner(state: 'MERGED'))
-    fake = runner
-    fake.answers.delete('gh pr view')
-    assert_equal [0, nil], stop(fake)
-  end
-
-  # Break: treating a failed handoff or base lookup as owed work would trap sessions when GitHub is down.
-  def test_failed_lookups_fail_open
-    fake = runner
-    fake.answers.delete('handoff')
-    assert_equal [0, nil], stop(fake)
-    fake = runner
-    fake.answers['gh api graphql'] = 'not a sha'
-    assert_equal [0, nil], stop(fake)
+  # Break: a failed lookup counted as nothing owed lets the unpushed check alone block while GitHub is down.
+  def test_failed_lookups_fail_open_even_with_unpushed_commits
+    ['handoff', 'gh api graphql', 'git remote'].each do |failing|
+      fake = runner(local: 'c' * 40)
+      fake.answers.delete(failing)
+      assert_equal [0, nil], stop(fake), failing
+    end
   end
 
   # Break: unpushed commits leave the PR description describing an older head.
@@ -110,7 +141,7 @@ class ClaudeStopHookTest < Minitest::Test
   def test_the_runner_reads_command_output_as_utf8
     external = Encoding.default_external
     Encoding.default_external = Encoding::US_ASCII
-    output = Shaka::ClaudeStopHook::Runner.call(RbConfig.ruby, '-e', 'print "PR · open"', chdir: Dir.pwd)
+    output = Shaka::ClaudeStopHookProcess::RUNNER.call({}, RbConfig.ruby, '-e', 'print "PR · open"', chdir: Dir.pwd)
     assert_equal 'PR · open', output.strip
   ensure
     Encoding.default_external = external
@@ -120,15 +151,36 @@ class ClaudeStopHookTest < Minitest::Test
     assert_equal [0, nil], hook(runner).call('{')
     assert_equal [0, nil], hook(runner).call('[]')
   end
+end
 
-  # The subcommand reads stdin and writes the reminder to stderr, which Claude Code returns to the agent.
-  def test_the_helper_subcommand_allows_a_checkout_without_a_shaka_branch
+# The hook runs at every turn end, often in a checkout under review, so it must not run that checkout's tools.
+class ClaudeStopHookPathTest < Minitest::Test
+  # Break: running git from the inherited PATH executes a git committed in the checkout at every turn end.
+  def test_the_subcommand_never_runs_a_git_committed_in_the_checkout
     Dir.mktmpdir do |dir|
       system('git', 'init', '-q', dir, exception: true)
-      payload = JSON.generate('stop_hook_active' => false, 'cwd' => dir)
-      helper = File.expand_path('../skills/shaka/scripts/shaka.rb', __dir__)
-      _output, error, status = Open3.capture3(RbConfig.ruby, helper, 'claude-stop-hook', stdin_data: payload)
-      assert_equal 0, status.exitstatus, error
+      sentinel = File.join(dir, 'ran')
+      bin = planted_git(dir, sentinel)
+      status = helper_stop(dir, 'PATH' => [bin, ENV.fetch('PATH')].join(File::PATH_SEPARATOR))
+      assert_equal 0, status.exitstatus
+      refute_path_exists sentinel
     end
+  end
+
+  private
+
+  def planted_git(dir, sentinel)
+    bin = File.join(dir, 'bin')
+    FileUtils.mkdir_p(bin)
+    File.write(File.join(bin, 'git'), "#!/bin/sh\ntouch '#{sentinel}'\nexit 1\n")
+    File.chmod(0o755, File.join(bin, 'git'))
+    bin
+  end
+
+  # The subcommand reads stdin and writes any reminder to stderr, which Claude Code returns to the agent.
+  def helper_stop(dir, env)
+    payload = JSON.generate('stop_hook_active' => false, 'cwd' => dir)
+    helper = File.expand_path('../skills/shaka/scripts/shaka.rb', __dir__)
+    Open3.capture3(env, RbConfig.ruby, helper, 'claude-stop-hook', stdin_data: payload).last
   end
 end

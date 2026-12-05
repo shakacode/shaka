@@ -1,0 +1,32 @@
+# frozen_string_literal: true
+
+require 'open3'
+require_relative '../branch_head/destination'
+
+module Shaka
+  # How the Claude Code Stop hook finds its tools and runs them: git and gh come from a PATH without the
+  # checkout's directories, so a git or gh committed in a checkout never runs at turn end.
+  module ClaudeStopHookProcess
+    HELPER = File.expand_path('../../../scripts/shaka.rb', __dir__)
+
+    # Commands run with an environment whose PATH leaves out the checkout; a failure returns nil.
+    RUNNER = lambda do |env, *command, chdir:|
+      output, status = Open3.capture2(env, *command, chdir:, err: File::NULL)
+      # handoff exits 2 when work is owed and still prints its report.
+      owed = command.include?(HELPER) && status.exitstatus == 2
+      # A hook process may have no UTF-8 locale, and handoff's report is UTF-8.
+      output.force_encoding(Encoding::UTF_8).scrub if status.success? || owed
+    rescue SystemCallError
+      nil
+    end
+
+    # The checkout root, an environment, and absolute git and gh found outside the checkout, so a git or gh
+    # committed in a checkout never runs at turn end. The root is found without running git.
+    RUNTIME = lambda do |cwd|
+      root = BranchHead::Destination.worktree_root(File.realpath(cwd))
+      env, git = BranchHead::Destination.runtime(root)
+      gh = LocalReviewPathGuard.safe_executable(env.fetch('PATH'), 'gh', root)
+      [root, env, git, gh] if gh
+    end
+  end
+end
