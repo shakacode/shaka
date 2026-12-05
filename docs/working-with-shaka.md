@@ -470,11 +470,13 @@ Copy the files to one machine, then ask one agent to combine them:
 Pasted summaries lose track of where each result came from, so the same chat can
 be counted twice. Each record names its source chat or page, links back to it, and
 says whether a search found nothing or never ran. When combining, the agent counts
-each chat or page once however many files mention it, and lists chats it cannot
+each source ID once however many files mention it, and lists chats it cannot
 identify as unresolved instead of counting them. It keeps every record visible,
 marks repeats and disagreements, and keeps unsearched sources apart from searches
-that found nothing. The files can hold chat links and private findings, so the
-procedure tells the agent never to put them in a PR, issue, or commit.
+that found nothing. Two spellings of one link still count as two sources, and
+evidence that exists only in Shaka's call log stays in the chat report. The files
+can hold chat links and private findings, so the procedure tells the agent never
+to put them in a PR, issue, or commit.
 
 ## Suggest improvements to Shaka
 
