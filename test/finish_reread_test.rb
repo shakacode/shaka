@@ -100,7 +100,8 @@ class FinishRereadCommandTest < Minitest::Test
   end
 
   def test_reread_flags_need_a_reread_and_push_takes_none
-    [%w[--since plan.json], %w[--drafted], %w[--reread --drafted], %w[--reread --push x]].each do |flags|
+    [%w[--since plan.json], %w[--drafted], %w[--reread --drafted], %w[--push],
+     %w[--reread --since p --push]].each do |flags|
       _output, status = capture { Shaka::Finish::Command.run(['acme/app', '7', *flags], runner: ->(*) { flunk }) }
 
       assert_equal 1, status, flags.join(' ')

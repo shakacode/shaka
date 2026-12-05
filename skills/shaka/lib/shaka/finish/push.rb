@@ -10,8 +10,8 @@ module Shaka
     # sent only when origin's push URL names the PR's head repository, leased on that head, and never rewriting.
     # The destination check and the push share one BranchHead, whose push checks the URL again.
     class Push
-      # `plan` is a fresh plan of the live PR, read without accepting a draft; `head` is the plan head the fix
-      # commits build on.
+      # `plan` is a fresh plan of the live PR, read without accepting a draft; `head` is the saved plan's head, which
+      # the fix commits build on.
       def initialize(plan, head:, root:, names: Finish.method(:names_repository?))
         @plan = plan
         @head = head
@@ -34,23 +34,26 @@ module Shaka
       private
 
       # The push leases on the plan head and sends the tip the settings guard inspected; a branch whose check moved
-      # off either since stays unpushed. A push that landed but could not be recorded comes back with pushed: true.
+      # off either since stays unpushed. A push that landed, or may have, comes back as a pause instead.
       def pushed!(branch, local, fixes)
         result = landed(branch, local)
-        return result if result['pushed'] == true || result.values_at('local', 'accepted') == [local, @head]
+        return result unless result['pushed'] == false
 
-        raise Error, "#{fixes['branch']} moved after its checks; nothing pushed."
+        raise Error, "#{fixes['branch']} or its accepted head moved after the finish checked them; nothing pushed."
       end
 
-      # A push that fails or times out may still have landed. When origin holds the fix, it pauses with the pushed
-      # head for the agent to reconcile, instead of reading as unpushed.
+      # A push that fails or times out may still have landed. Only origin still at the plan head shows it did not;
+      # origin at the fix pauses with the pushed head, and anything else pauses with the attempted one.
       def landed(branch, local)
         branch.push(expect: { 'local' => local, 'accepted' => @head })
       rescue Error
-        raise unless branch.check['live'] == local
+        live = branch.check['live']
+        raise if live == @head
 
-        { 'state' => 'unconfirmed', 'branch' => branch.branch, 'pushed' => true, 'pushed_head' => local,
-          'guidance' => BranchHead::GUIDANCE.fetch('unconfirmed') }
+        pause = { 'branch' => branch.branch, 'guidance' => BranchHead::GUIDANCE.fetch('unconfirmed') }
+        return pause.merge('state' => 'unconfirmed', 'pushed' => true, 'pushed_head' => local) if live == local
+
+        pause.merge('state' => 'unknown', 'pushed' => nil, 'attempted' => local, 'live' => live)
       end
 
       def destination!

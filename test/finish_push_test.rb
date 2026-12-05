@@ -15,15 +15,16 @@ module FinishPushFixture
   def setup
     super
     git(@task, 'switch', '--quiet', '-c', 'pi/fix-login')
+    @base = git(@task, 'rev-parse', 'main').strip
     @head = push_branch('author work')
+    @plan = save_plan
   end
 
   private
 
   def finish_push(pull: {}, names: ->(url, repository) { url == @origin && repository == 'acme/app' })
-    output, status = capture do
-      Shaka::Finish::Command.run(['acme/app', '7', '--push', @head, '--root', @task], runner: runner(pull), names:)
-    end
+    arguments = ['acme/app', '7', '--push', '--since', @plan, '--root', @task]
+    output, status = capture { Shaka::Finish::Command.run(arguments, runner: runner(pull), names:) }
     [output.empty? ? {} : JSON.parse(output), status]
   end
 
@@ -35,7 +36,17 @@ module FinishPushFixture
     assert_equal @head, remote_head if remote
   end
 
-  def runner(overrides) = finish_runner(FinishTest::PULL.merge('headRefOid' => @head).merge(overrides))
+  def runner(overrides)
+    finish_runner(FinishTest::PULL.merge('headRefOid' => @head, 'baseRefOid' => @base).merge(overrides))
+  end
+
+  # The read the fix builds on, as the finish saves it before committing.
+  def save_plan
+    output, status = capture { Shaka::Finish::Command.run(['acme/app', '7', '--root', @task], runner: runner({})) }
+    raise "finish plan failed: #{@stderr.string}" unless status.zero? && JSON.parse(output)['merge_base'] == @base
+
+    File.join(@dir, 'plan.json').tap { |path| File.write(path, output) }
+  end
 
   def push_branch(message)
     commit(@task, message)
@@ -90,6 +101,13 @@ class FinishPushTest < Minitest::Test
     fix_commit('Fix')
 
     assert_refused
+  end
+
+  # A fix may depend on the base it was made for, so a retarget means a new finish, not a push.
+  def test_refuses_a_retarget_since_the_read
+    fix_commit('Fix')
+
+    assert_refused(pull: { 'baseRefName' => 'release' })
   end
 
   def test_refuses_when_the_pr_moved_since_the_read
@@ -170,6 +188,19 @@ class FinishPushRecoveryTest < Minitest::Test
 
     assert_equal [2, true, fix, 'unconfirmed'], [status, result['pushed'], result['pushed_head'], result['state']]
     assert_equal fix, remote_head
+  end
+
+  # When origin is neither at the plan head nor at the fix, nobody can tell whether the fix landed.
+  def test_a_push_that_errors_with_origin_elsewhere_pauses_with_the_attempt
+    fix = fix_commit('Fix')
+    elsewhere = lambda do |*|
+      git(@task, 'push', '--quiet', 'origin', "#{@base}:refs/heads/pi/fix-login", '--force')
+      raise Shaka::Error, 'git push timed out, so it may have landed'
+    end
+
+    result, status = replacing_push(elsewhere) { finish_push }
+
+    assert_equal [2, nil, 'unknown', fix], [status, result['pushed'], result['state'], result['attempted']]
   end
 
   def test_a_push_that_errors_without_landing_is_refused

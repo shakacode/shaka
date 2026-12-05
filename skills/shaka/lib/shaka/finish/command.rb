@@ -21,6 +21,8 @@ module Shaka
                    'reread' => 'A reread during publication; accepts a draft' }.freeze
 
       PAUSE_EXIT = 2
+      FLAGS = %i[reread since drafted push].freeze
+      COMBINATIONS = [[], %i[reread], %i[reread since], %i[reread since drafted], %i[since push]].freeze
 
       # `runner` takes (argv, stdin_data:) like GitHub's; without one, gh comes from outside the checkout.
       # `names` checks a push URL against the head repository; tests replace it to push to a local origin.
@@ -44,18 +46,21 @@ module Shaka
         parser.parse!(arguments)
         return puts(parser) if options[:help]
 
-        if options[:since] ? !options[:reread] : options[:drafted]
-          raise OptionParser::InvalidArgument, '--since needs --reread; --drafted needs --since'
-        end
-        raise OptionParser::InvalidArgument, '--push takes no --reread' if options[:push] && options[:reread]
+        error = flag_error(options)
+        raise OptionParser::InvalidArgument, error if error
 
         options.merge(target(arguments, parser))
+      end
+
+      def self.flag_error(options)
+        used = FLAGS.select { |flag| options[flag] }
+        'Use --reread [--since PLAN [--drafted]] or --push --since PLAN.' unless COMBINATIONS.include?(used)
       end
 
       def self.option_parser(options)
         OptionParser.new do |flags|
           flags.banner = 'Usage: shaka finish OWNER/REPO NUMBER|PR_URL [--review] [--screenshots] [--root DIR] ' \
-                         '[--reread [--since PLAN [--drafted]] | --push HEAD]'
+                         '[--reread [--since PLAN [--drafted]] | --push --since PLAN]'
           flags.on('--root DIR', 'Checkout kept off PATH (default: .)') { |value| options[:root] = value }
           SWITCHES.each { |name, text| flags.on("--#{name}", text) { options[name.to_sym] = true } }
           reread_flags(flags, options)
@@ -64,12 +69,12 @@ module Shaka
       end
 
       def self.reread_flags(flags, options)
-        flags.on('--since PLAN', 'With --reread: compare with this earlier plan') { |value| options[:since] = value }
+        flags.on('--since PLAN', 'The saved plan to compare with or build on') { |value| options[:since] = value }
         flags.on('--drafted', 'With --since: this finish published a blocked checkpoint since that plan') do
           options[:drafted] = true
         end
-        flags.on('--push HEAD', "Push fix commits built on HEAD, the plan's head, to the PR's own branch") do |value|
-          options[:push] = value
+        flags.on('--push', "Push fix commits built on the saved plan's head to the PR's own branch") do
+          options[:push] = true
         end
       end
 
@@ -86,11 +91,15 @@ module Shaka
 
       def self.perform(options, runner, names)
         plan = plan_with(options, runner) # without --reread, refuses a draft, which may be the author's
-        return Push.new(plan, head: options[:push], root: root(options), names:).run if options[:push]
         return plan unless options[:since]
 
         before = saved_plan(options[:since], plan)
-        plan.merge('reread' => Reread.decide(before, plan, **options.slice(:drafted)))
+        decision = Reread.decide(before, plan, **options.slice(:drafted))
+        return plan.merge('reread' => decision) unless options[:push]
+        # A fix rests on the saved read: a new head, base, or merge base means a new finish, not a push.
+        raise Error, "Nothing pushed: #{decision['reason']}" unless %w[continue refresh].include?(decision['action'])
+
+        Push.new(plan, head: before['head'], root: root(options), names:).run
       end
 
       def self.saved_plan(path, plan)
@@ -120,8 +129,8 @@ module Shaka
         end
       end
 
-      private_class_method :parse, :option_parser, :reread_flags, :target, :perform, :saved_plan, :plan_with, :root,
-                           :guarded
+      private_class_method :parse, :flag_error, :option_parser, :reread_flags, :target, :perform, :saved_plan,
+                           :plan_with, :root, :guarded
     end
   end
 end

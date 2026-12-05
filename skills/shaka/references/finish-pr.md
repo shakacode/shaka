@@ -64,15 +64,18 @@ details item of the description for the author to apply, with `fixes.reason`.
 
 When `fixes.push` is true, check out `fixes.branch` under its own name at the plan's `head` and add
 ordinary commits. A finish runs no local validation; hosted checks on the new head test the fix.
-Then run `finish OWNER/REPO NUMBER --push HEAD --root DIR` with the plan's `head`; it never
-rewrites and refuses a draft. On a refusal or a result without `pushed: true`, keep the commits on a
-side branch, check out the live head again, and describe the fix instead. A result with `pushed:
-true` in a state other than `unchanged` landed without being recorded: follow its `guidance` first.
+Then run `finish OWNER/REPO NUMBER --push --since PLAN --root DIR`. It refuses a draft and anything
+that would make a reread restart, and it never rewrites. Act on its exit status:
 
-After a push, rerun `finish` each minute. When its `head` is `pushed_head`, start again from step 1
-of the plan with that head, as a `restart` does. When it reports another head, or five minutes pass,
-stop and report the pushed commit. List the pushed commits in a details item. Captures from the old
-head stay labeled with that revision.
+- 1: nothing was pushed. Keep the commits on a side branch, check out the live head again, and
+  describe the fix instead.
+- 2: the push landed without being recorded, or may have. Stop, report `pushed_head` or `attempted`
+  with its `guidance`, and never describe that fix as unapplied.
+- 0: rerun `finish` each minute for up to five minutes. While it reports the saved plan's head,
+  keep waiting. When it reports `pushed_head`, start again from step 1 of the plan with that head,
+  as a `restart` does. On any other head, or at the deadline, stop and report the pushed commit.
+
+List pushed commits in a details item. Captures from the old head stay labeled with that revision.
 
 ## Run the optional steps
 
