@@ -33,21 +33,24 @@ module Shaka
 
       private
 
-      # A push that landed but could not be recorded comes back with pushed: true and no local tip, and stays.
+      # The push leases on the plan head and sends the tip the settings guard inspected; a branch whose check moved
+      # off either since stays unpushed. A push that landed but could not be recorded comes back with pushed: true.
       def pushed!(branch, local, fixes)
         result = landed(branch, local)
-        return result if result['pushed'] == true || result['local'] == local
+        return result if result['pushed'] == true || result.values_at('local', 'accepted') == [local, @head]
 
-        raise Error, "#{fixes['branch']} moved after its settings check; nothing pushed."
+        raise Error, "#{fixes['branch']} moved after its checks; nothing pushed."
       end
 
-      # A push that fails or times out may still have landed; origin holding the fix decides, never the error alone.
+      # A push that fails or times out may still have landed. When origin holds the fix, it pauses with the pushed
+      # head for the agent to reconcile, instead of reading as unpushed.
       def landed(branch, local)
-        branch.push(tip: local)
+        branch.push(expect: { 'local' => local, 'accepted' => @head })
       rescue Error
         raise unless branch.check['live'] == local
 
-        branch.accept(local).merge('pushed' => true, 'pushed_head' => local)
+        { 'state' => 'unconfirmed', 'branch' => branch.branch, 'pushed' => true, 'pushed_head' => local,
+          'guidance' => BranchHead::GUIDANCE.fetch('unconfirmed') }
       end
 
       def destination!

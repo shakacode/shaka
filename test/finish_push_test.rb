@@ -134,46 +134,48 @@ class FinishPushTest < Minitest::Test
   end
 end
 
-# A local branch that moves after its check, or a landed push that cannot be recorded, never misreports the remote.
+# A branch that moves during the push, or a push whose outcome is uncertain, never misreports the remote.
 class FinishPushRecoveryTest < Minitest::Test
   include FinishPushFixture
 
   # The settings guard inspected one commit; a branch that moves after it pushes nothing.
   def test_pushes_only_the_tip_the_settings_guard_inspected
     fix_commit('Fix')
-    guard = Shaka::Configuration::FeatureGuard.method(:check)
-    add_commit = -> { fix_commit('Added after the check') }
-    Shaka::Configuration::FeatureGuard.define_singleton_method(:check) { |**arguments| guard.call(**arguments).tap { add_commit.call } }
 
-    assert_refused
-  ensure
-    Shaka::Configuration::FeatureGuard.define_singleton_method(:check, guard)
+    after_guard(-> { fix_commit('Added after the check') }) { assert_refused }
   end
 
-  # A push whose acknowledgement is lost may still have landed; origin holding the fix makes it a pushed fix.
-  def test_a_push_that_errors_after_landing_counts_as_pushed
+  # Another process in this checkout pushes and accepts a later commit mid-push; the lease stays on the plan head.
+  def test_pushes_only_on_the_plan_head
+    middle = fix_commit('Middle')
+    fix_commit('Fix')
+    advance = lambda do
+      git(@task, 'push', '--quiet', 'origin', "#{middle}:refs/heads/pi/fix-login")
+      branch_head.accept(middle)
+    end
+
+    after_guard(advance) { assert_refused(remote: false) }
+    assert_equal middle, remote_head
+  end
+
+  # A push whose acknowledgement is lost may still have landed; origin holding the fix pauses with its head.
+  def test_a_push_that_errors_after_landing_pauses_with_its_head
     fix = fix_commit('Fix')
-    push = Shaka::BranchHead::Destination.instance_method(:push)
-    Shaka::BranchHead::Destination.define_method(:push) do |*arguments|
-      push.bind_call(self, *arguments)
+    lost_reply = lambda do |push, *arguments|
+      push.call(*arguments)
       raise Shaka::Error, 'git push timed out, so it may have landed'
     end
 
-    result, status = finish_push
+    result, status = replacing_push(lost_reply) { finish_push }
 
-    assert_equal [0, true, fix, 'unchanged'], [status, result['pushed'], result['pushed_head'], result['state']]
-  ensure
-    Shaka::BranchHead::Destination.define_method(:push, push)
+    assert_equal [2, true, fix, 'unconfirmed'], [status, result['pushed'], result['pushed_head'], result['state']]
+    assert_equal fix, remote_head
   end
 
   def test_a_push_that_errors_without_landing_is_refused
     fix_commit('Fix')
-    push = Shaka::BranchHead::Destination.instance_method(:push)
-    Shaka::BranchHead::Destination.define_method(:push) { |*| raise Shaka::Error, 'git push was refused' }
 
-    assert_refused
-  ensure
-    Shaka::BranchHead::Destination.define_method(:push, push)
+    replacing_push(->(*) { raise Shaka::Error, 'git push was refused' }) { assert_refused }
   end
 
   # A push that landed but could not be recorded keeps its pushed head and pauses instead of reading as unpushed.
@@ -189,5 +191,25 @@ class FinishPushRecoveryTest < Minitest::Test
     assert_equal fix, remote_head
   ensure
     Shaka::BranchHead.define_method(:accept, accept)
+  end
+
+  private
+
+  # Runs `after` once the settings guard passes, then restores the guard.
+  def after_guard(after)
+    guard = Shaka::Configuration::FeatureGuard.method(:check)
+    Shaka::Configuration::FeatureGuard.define_singleton_method(:check) { |**options| guard.call(**options).tap { after.call } }
+    yield
+  ensure
+    Shaka::Configuration::FeatureGuard.define_singleton_method(:check, guard)
+  end
+
+  # Replaces the Git push with `replacement`, which receives the real push first.
+  def replacing_push(replacement)
+    push = Shaka::BranchHead::Destination.instance_method(:push)
+    Shaka::BranchHead::Destination.define_method(:push) { |*arguments| replacement.call(push.bind(self), *arguments) }
+    yield
+  ensure
+    Shaka::BranchHead::Destination.define_method(:push, push)
   end
 end

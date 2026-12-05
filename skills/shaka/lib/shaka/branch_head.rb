@@ -68,10 +68,11 @@ module Shaka
     # Pushes the task branch tip read at the check, only from a safe state and leased on the accepted head, then
     # accepts it. Dropping the accepted head from history needs rewrite: true, as an intended rebase does.
     # A push that lands but cannot be accepted reports the pushed commit and keeps the pausing state.
-    # `tip`, when given, is the only local commit to push: a branch that moved since the caller inspected it stays.
-    def push(rewrite: false, tip: nil)
+    # `expect` holds check fields the caller inspected, such as `local` and `accepted`: a branch whose check differs
+    # stays unpushed.
+    def push(rewrite: false, expect: {})
       before = check
-      return before.merge('pushed' => false) unless pushable?(before, tip)
+      return before.merge('pushed' => false) unless pushable?(before, expect)
       raise Error, "Missing #{before['accepted']}; use --rewrite for a rebase." if before['rewrites'] && !rewrite
 
       # Git leaves an up-to-date branch alone, so the commit got there by someone else's push.
@@ -82,7 +83,7 @@ module Shaka
 
     private
 
-    def pushable?(state, tip) = SAFE.include?(state['state']) && [nil, state['local']].include?(tip)
+    def pushable?(state, expect) = SAFE.include?(state['state']) && expect.all? { |key, value| state[key] == value }
 
     # A failed acceptance after a landed push pauses as unconfirmed, without another read that could fail too.
     def record_push(sha)

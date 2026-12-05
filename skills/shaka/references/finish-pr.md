@@ -69,9 +69,10 @@ rewrites and refuses a draft. On a refusal or a result without `pushed: true`, k
 side branch, check out the live head again, and describe the fix instead. A result with `pushed:
 true` in a state other than `unchanged` landed without being recorded: follow its `guidance` first.
 
-After a push, rerun `finish` each minute until its `head` is `pushed_head`, for up to five minutes,
-then start again from step 1 of the plan with that head, as a `restart` does. List the pushed commits
-in a details item. Captures from the old head stay labeled with that revision.
+After a push, rerun `finish` each minute. When its `head` is `pushed_head`, start again from step 1
+of the plan with that head, as a `restart` does. When it reports another head, or five minutes pass,
+stop and report the pushed commit. List the pushed commits in a details item. Captures from the old
+head stay labeled with that revision.
 
 ## Run the optional steps
 
