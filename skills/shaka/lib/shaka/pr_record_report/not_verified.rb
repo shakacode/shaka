@@ -9,9 +9,11 @@ module Shaka
     # own region counts, so a person's text elsewhere in the description cannot add a claim.
     module NotVerified
       UNKNOWN = 'UNKNOWN'
-      HEADING = '## Verification'
+      # As in Markdown, closing hashes and surrounding spaces do not change the heading.
+      HEADING = /\A {0,3}##[ \t]+Verification(?:[ \t]+#+)?[ \t]*\z/
       LABEL = '**Not verified:** '
-      FENCE = /\A {0,3}(`{3,}|~{3,})/
+      # A backtick fence's info string has no backtick, so a line opening with inline code is not a fence.
+      FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
       SUMMARY = %r{\A<summary>(.*)</summary>\z}
       EVIDENCE = 'Evidence and limitations'
 
@@ -48,11 +50,11 @@ module Shaka
           sections << line if folds.empty? && line.start_with?('## ')
           line.start_with?(LABEL) && helper_place?(folds, sections)
         end
-        [lines.count(HEADING) == 1, found]
+        [lines.grep(HEADING).one?, found]
       end
 
       def helper_place?(folds, sections)
-        (folds.empty? && sections.last == HEADING) || (folds == [EVIDENCE] && sections.include?(HEADING))
+        (folds.empty? && sections.last&.match?(HEADING)) || (folds == [EVIDENCE] && sections.any?(HEADING))
       end
 
       # Tracks which folds a line sits in, by each fold's summary; false for a line of content.

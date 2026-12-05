@@ -129,7 +129,15 @@ class PrRecordReportAuthorTextTest < Minitest::Test
 
   # A heading the author wrote outside code makes the region ambiguous, so the report says it cannot read it.
   def test_a_second_verification_heading_is_unknown
+    assert_equal 'UNKNOWN', only_record(published(not_verified: CLAIM, summary: "## Verification ##\n\n"))['status']
     assert_equal 'UNKNOWN', only_record(published(not_verified: CLAIM, summary: "#{EXAMPLE}\n"))['status']
+  end
+
+  # A line that opens with inline code is a sentence, not a fence.
+  def test_inline_code_at_the_start_of_a_line_is_not_a_fence
+    summary = "``` `gh pr list` ``` still needs checking.\n\n"
+
+    assert_equal [CLAIM], only_record(published(not_verified: CLAIM, summary:))['not_verified']
   end
 
   # A shorter fence line inside a longer fence is content, not the end of the block.
