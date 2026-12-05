@@ -28,13 +28,18 @@ module Shaka
 
         # A fix that adds Shaka settings needs the setup or migration flow, which a finish does not run.
         Configuration::FeatureGuard.check(root: @root, base: @head, head: local)
-        result = branch.push(tip: local)
-        raise Error, "#{fixes['branch']} moved after its settings check; nothing pushed." if result['local'] != local
-
-        result.merge('fixes' => fixes)
+        pushed!(branch, local, fixes).merge('fixes' => fixes)
       end
 
       private
+
+      # A push that landed but could not be recorded comes back with pushed: true and no local tip, and stays.
+      def pushed!(branch, local, fixes)
+        result = branch.push(tip: local)
+        return result if result['pushed'] == true || result['local'] == local
+
+        raise Error, "#{fixes['branch']} moved after its settings check; nothing pushed."
+      end
 
       def destination!
         fixes = @plan.fetch('fixes')

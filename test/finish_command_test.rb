@@ -46,7 +46,7 @@ module FinishCommandCapture
     original = $stdout
     $stdout = stdout
     stderr = $stderr
-    $stderr = StringIO.new
+    $stderr = @stderr = StringIO.new
     status = yield
     [stdout.string, status]
   ensure

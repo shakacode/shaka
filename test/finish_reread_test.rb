@@ -54,6 +54,13 @@ class FinishRereadTest < Minitest::Test
     assert_equal 'restart', Shaka::Finish::Reread.decide(unknown, BEFORE.merge('base_head' => 'd' * 40))['action']
   end
 
+  # Recovering the merge base would save the new plan as the baseline, so the draft must stop first.
+  def test_a_draft_stops_even_while_the_merge_base_is_recovered
+    unknown = BEFORE.merge('merge_base' => nil)
+
+    assert_equal 'stop', Shaka::Finish::Reread.decide(unknown, BEFORE.merge('draft' => true))['action']
+  end
+
   def test_a_draft_the_finish_did_not_make_stops
     assert_equal 'stop', decide({ 'draft' => true })
     assert_equal 'continue', decide({ 'draft' => true }, drafted: true)
@@ -91,6 +98,16 @@ class FinishRereadCommandTest < Minitest::Test
 
       assert_equal 1, status
     end
+  end
+
+  def test_errors_never_print_url_credentials
+    failing = ->(*, **) { ['', 'fatal: https://user:token-123@github.com/acme/app.git refused', FinishTest::STATUS.new(1)] }
+
+    _output, status = capture { Shaka::Finish::Command.run(['acme/app', '7'], runner: failing) }
+
+    assert_equal 1, status
+    refute_includes @stderr.string, 'token-123'
+    assert_includes @stderr.string, 'github.com/acme/app'
   end
 
   def test_reread_flags_need_a_reread_and_push_takes_none

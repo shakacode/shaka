@@ -41,7 +41,8 @@ blocked checkpoint. Act on its `reread.action`:
   report](#fix-or-report) says for them; otherwise only hosted checks changed or the merge base became
   known. Then redo the description and checkpoint for the new plan's head.
 - `wait`: GitHub has not reported your push yet. Reread each minute; after five minutes, restart.
-- `fetch_base`: fetch the head and `base_head`, then reread.
+- `fetch_base`: fetch the head and `base_head`, with `--unshallow` in a shallow clone, then reread.
+  If it still says `fetch_base`, stop and report that the merge base cannot be found.
 - `restart`: start again from step 1 of the plan. Review the new head in a new ledger, carrying
   still-applicable open findings into it.
 - `stop`: the author made the PR a draft; report it.
@@ -67,8 +68,9 @@ When `fixes.push` is true, check out `fixes.branch` under its own name at the pl
 ordinary commits. A finish runs no local validation; hosted checks on the new head test the fix.
 Then run `finish OWNER/REPO NUMBER --push HEAD --root DIR` with the plan's `head`; it never
 rewrites and refuses a draft. On a refusal or a result without `pushed: true`, keep the commits on a
-side branch, check out the live head again, and describe the fix instead. List pushed commits in a
-details item.
+side branch, check out the live head again, and describe the fix instead. A result with `pushed:
+true` in a state other than `unchanged` landed without being recorded: follow its `guidance` first.
+List pushed commits in a details item.
 
 When review ran, review the new head in the same ledger before publishing it. Captures from the old
 head stay labeled with that revision, and the description names the new head as not captured.

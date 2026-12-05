@@ -11,8 +11,15 @@ module Shaka
       # checkpoint, which makes the PR a draft, since `before` was read.
       def decide(before, now, pushed: nil, drafted: false)
         own_push = now['head'] != before['head'] && !pushed.nil? && now['head'] == pushed
-        moved_reason(before, now, own_push, pushed) || base_reason(before, now) ||
-          unchanged_reason(before, now, own_push, drafted)
+        draft_reason(before, now, drafted) || moved_reason(before, now, own_push, pushed) ||
+          base_reason(before, now) || unchanged_reason(before, now, own_push)
+      end
+
+      # A draft the author made stops before anything else, so no refresh can save it into a later baseline.
+      def draft_reason(before, now, drafted)
+        return unless now['draft'] && !before['draft'] && !drafted
+
+        action('stop', 'The PR became a draft, and no checkpoint of this finish made it one.')
       end
 
       def moved_reason(before, now, own_push, pushed)
@@ -37,10 +44,7 @@ module Shaka
         action('restart', 'The base moved under the PR.')
       end
 
-      def unchanged_reason(before, now, own_push, drafted)
-        if now['draft'] && !before['draft'] && !drafted
-          return action('stop', 'The PR became a draft, and no checkpoint of this finish made it one.')
-        end
+      def unchanged_reason(before, now, own_push)
         return action('refresh', 'The finish pushed fix commits; describe and check the new head.') if own_push
         if now.dig('hosted_checks', 'states') != before.dig('hosted_checks', 'states')
           return action('refresh', 'Only hosted check results changed.')
@@ -51,7 +55,7 @@ module Shaka
 
       def action(name, reason) = { 'action' => name, 'reason' => reason }
 
-      private_class_method :moved_reason, :base_reason, :unchanged_reason, :action
+      private_class_method :draft_reason, :moved_reason, :base_reason, :unchanged_reason, :action
     end
   end
 end

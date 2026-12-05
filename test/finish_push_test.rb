@@ -6,9 +6,9 @@ require_relative 'finish_command_test'
 require 'json'
 require 'shaka/finish/command'
 
-# `shaka finish --push` against real Git: a bare origin standing in for the PR's repository, the finish's clone
-# on the PR branch, and a teammate who pushes to it. GitHub's answers come from a stub runner.
-class FinishPushTest < Minitest::Test
+# Real Git for `shaka finish --push`: a bare origin standing in for the PR's repository, the finish's clone on
+# the PR branch, and a teammate who pushes to it. GitHub's answers come from a stub runner.
+module FinishPushFixture
   include BranchHeadFixture
   include FinishCommandCapture
 
@@ -17,6 +17,50 @@ class FinishPushTest < Minitest::Test
     git(@task, 'switch', '--quiet', '-c', 'pi/fix-login')
     @head = push_branch('author work')
   end
+
+  private
+
+  def finish_push(pull: {}, names: ->(url, repository) { url == @origin && repository == 'acme/app' })
+    output, status = capture do
+      Shaka::Finish::Command.run(['acme/app', '7', '--push', @head, '--root', @task], runner: runner(pull), names:)
+    end
+    [output.empty? ? {} : JSON.parse(output), status]
+  end
+
+  def assert_refused(remote: true, **)
+    result, status = finish_push(**)
+
+    refute_equal 0, status
+    refute result['pushed']
+    assert_equal @head, remote_head if remote
+  end
+
+  def runner(overrides) = finish_runner(FinishTest::PULL.merge('headRefOid' => @head).merge(overrides))
+
+  def push_branch(message)
+    commit(@task, message)
+    git(@task, 'push', '--quiet', 'origin', 'HEAD:refs/heads/pi/fix-login')
+    git(@task, 'rev-parse', 'HEAD').strip
+  end
+
+  def fix_commit(message)
+    commit(@task, message)
+    git(@task, 'rev-parse', 'HEAD').strip
+  end
+
+  def teammate_push_to(branch, message)
+    git(@dir, 'clone', '--quiet', '--branch', branch, @origin, @teammate)
+    commit(@teammate, message)
+    git(@teammate, 'push', '--quiet', 'origin', branch)
+    git(@teammate, 'rev-parse', 'HEAD').strip
+  end
+
+  def remote_head = git(@task, 'ls-remote', @origin, 'refs/heads/pi/fix-login').split("\t").first
+end
+
+# Where `shaka finish --push` sends fix commits, and every case where it refuses.
+class FinishPushTest < Minitest::Test
+  include FinishPushFixture
 
   def test_pushes_one_ordinary_descendant_onto_the_prs_own_branch
     fix = fix_commit('Fix the redirect')
@@ -85,6 +129,15 @@ class FinishPushTest < Minitest::Test
     assert_refused(pull: { 'isDraft' => true })
   end
 
+  def test_refuses_without_a_fix_commit
+    assert_refused
+  end
+end
+
+# A local branch that moves after its check, or a landed push that cannot be recorded, never misreports the remote.
+class FinishPushRecoveryTest < Minitest::Test
+  include FinishPushFixture
+
   # The settings guard inspected one commit; a branch that moves after it pushes nothing.
   def test_pushes_only_the_tip_the_settings_guard_inspected
     fix_commit('Fix')
@@ -97,46 +150,18 @@ class FinishPushTest < Minitest::Test
     Shaka::Configuration::FeatureGuard.define_singleton_method(:check, guard)
   end
 
-  def test_refuses_without_a_fix_commit
-    assert_refused
+  # A push that landed but could not be recorded keeps its pushed head and pauses instead of reading as unpushed.
+  def test_a_landed_push_that_cannot_be_recorded_pauses_with_its_head
+    branch_head.accept(@head)
+    fix = fix_commit('Fix')
+    accept = Shaka::BranchHead.instance_method(:accept)
+    Shaka::BranchHead.define_method(:accept) { |*| raise Shaka::Error, 'config is locked' }
+
+    result, status = finish_push
+
+    assert_equal [2, true, 'unconfirmed', fix], [status, result['pushed'], result['state'], result['pushed_head']]
+    assert_equal fix, remote_head
+  ensure
+    Shaka::BranchHead.define_method(:accept, accept)
   end
-
-  private
-
-  def finish_push(pull: {}, names: ->(url, repository) { url == @origin && repository == 'acme/app' })
-    output, status = capture do
-      Shaka::Finish::Command.run(['acme/app', '7', '--push', @head, '--root', @task], runner: runner(pull), names:)
-    end
-    [output.empty? ? {} : JSON.parse(output), status]
-  end
-
-  def assert_refused(remote: true, **)
-    result, status = finish_push(**)
-
-    refute_equal 0, status
-    refute result['pushed']
-    assert_equal @head, remote_head if remote
-  end
-
-  def runner(overrides) = finish_runner(FinishTest::PULL.merge('headRefOid' => @head).merge(overrides))
-
-  def push_branch(message)
-    commit(@task, message)
-    git(@task, 'push', '--quiet', 'origin', 'HEAD:refs/heads/pi/fix-login')
-    git(@task, 'rev-parse', 'HEAD').strip
-  end
-
-  def fix_commit(message)
-    commit(@task, message)
-    git(@task, 'rev-parse', 'HEAD').strip
-  end
-
-  def teammate_push_to(branch, message)
-    git(@dir, 'clone', '--quiet', '--branch', branch, @origin, @teammate)
-    commit(@teammate, message)
-    git(@teammate, 'push', '--quiet', 'origin', branch)
-    git(@teammate, 'rev-parse', 'HEAD').strip
-  end
-
-  def remote_head = git(@task, 'ls-remote', @origin, 'refs/heads/pi/fix-login').split("\t").first
 end

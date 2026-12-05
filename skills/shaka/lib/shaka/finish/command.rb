@@ -32,9 +32,9 @@ module Shaka
                  else guarded(options) { |trusted| perform(options, trusted, names) }
                  end
         puts JSON.pretty_generate(result)
-        options[:push] && result['pushed'] != true ? PAUSE_EXIT : 0
+        options[:push] && !(result['pushed'] == true && BranchHead::SAFE.include?(result['state'])) ? PAUSE_EXIT : 0
       rescue OptionParser::ParseError, JSON::ParserError, SystemCallError, Shaka::Error => e
-        warn "shaka: #{e.message}"
+        warn "shaka: #{BranchHead.redact(e.message)}"
         1
       end
 
