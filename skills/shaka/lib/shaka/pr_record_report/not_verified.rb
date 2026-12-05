@@ -9,10 +9,11 @@ module Shaka
     # Only the helper's own region counts, so a person's text elsewhere in the description cannot add a claim.
     module NotVerified
       UNKNOWN = 'UNKNOWN'
-      INTENT = '## Intent'
       HEADING = '## Verification'
       LABEL = '**Not verified:** '
       FENCE = /\A {0,3}(`{3,}|~{3,})/
+      SUMMARY = %r{\A<summary>(.*)</summary>\z}
+      EVIDENCE = 'Evidence and limitations'
 
       module_function
 
@@ -28,18 +29,33 @@ module Shaka
         text ? { 'status' => 'claim', 'not_verified' => text } : { 'status' => 'proved', 'not_verified' => nil }
       end
 
+      # From late October to early November the line sat inside the Evidence and limitations fold, so
+      # that fold is read too; a details item nested in it is the author's text, not the helper's line.
       def claim(section)
-        text = section.find { |line| line.start_with?(LABEL) }&.delete_prefix(LABEL)&.strip
+        text = own(section).find { |line| line.start_with?(LABEL) }&.delete_prefix(LABEL)&.strip
         text unless text.nil? || IntentVerification.proved?(text)
       end
 
-      # The section's lines, from its heading to the next heading of the same level. The helper writes it
-      # right after Intent, whose fields are single lines, so a heading quoted in the summary above is skipped,
-      # as is any line inside a fenced code block.
+      def own(section)
+        folds = []
+        section.select { |line| !fold_marker?(folds, line.strip) && (folds.empty? || folds == [EVIDENCE]) }
+      end
+
+      # Tracks which folds a line sits in, by each fold's summary; false for a line of content.
+      def fold_marker?(folds, text)
+        if text == '<details>' then folds.push(nil)
+        elsif text == '</details>' then folds.pop
+        elsif text.match?(SUMMARY) && !folds.empty? then folds[-1] ||= text[SUMMARY, 1]
+        else return false
+        end
+        true
+      end
+
+      # The section's lines, from its heading to the next heading of the same level. A fenced code block, such
+      # as an example quoted in the summary above the section, is skipped.
       def verification(region)
         lines = unfenced(region.to_s.lines.map(&:chomp))
-        intent = lines.index(INTENT)
-        start = intent && lines.each_index.find { |index| index > intent && lines[index] == HEADING }
+        start = lines.index(HEADING)
         return unless start
 
         lines[(start + 1)..].take_while { |line| !line.start_with?('## ') }

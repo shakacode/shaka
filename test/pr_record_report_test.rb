@@ -20,7 +20,7 @@ class PrRecordReportTest < Minitest::Test
     body = published(not_verified: 'Nothing.')
 
     refute_includes body, '**Not verified:**'
-    assert_nil only_record(body)['not_verified']
+    assert_equal(['proved', nil], only_record(body).values_at('status', 'not_verified'))
   end
 
   # Between #553 and #810 the line was always published, even to say nothing went unproven.
@@ -28,7 +28,16 @@ class PrRecordReportTest < Minitest::Test
     body = "<!-- shaka:begin -->\n## Intent\n\n**Why:** A reason.\n\n## Verification\n\n- Ran `bin/validate`.\n\n" \
            "**Not verified:** Nothing.\n<!-- shaka:end -->"
 
-    assert_nil only_record(body)['not_verified']
+    assert_equal 'proved', only_record(body)['status']
+  end
+
+  # From late October to early November the line sat inside the Evidence and limitations fold.
+  def test_the_folded_layout_still_yields_its_claim
+    body = "<!-- shaka:begin -->\n## Intent\n\n**Why:** A reason.\n\n## Verification\n\n<details>\n" \
+           "<summary>Evidence and limitations</summary>\n\n- Ran `bin/validate`.\n\n**Not verified:** #{CLAIM}\n\n" \
+           "</details>\n<!-- shaka:end -->"
+
+    assert_equal CLAIM, only_record(body)['not_verified']
   end
 
   # The summary comes before Intent; an example in it must not stand in for the real claim.
@@ -67,7 +76,16 @@ class PrRecordReportTest < Minitest::Test
     body = published(not_verified: 'Nothing.').sub('<!-- shaka:end -->',
                                                    "## Detail\n\n**Not verified:** Not a claim.\n<!-- shaka:end -->")
 
-    assert_nil only_record(body)['not_verified']
+    assert_equal 'proved', only_record(body)['status']
+  end
+
+  # A details item the author supplied folds inside the evidence; its text is not the helper's line.
+  def test_an_authors_details_item_is_not_the_claim
+    item = "<details>\n<summary>Example</summary>\n\n**Not verified:** Example only.\n\n</details>"
+    fold = "<details>\n<summary>Evidence and limitations</summary>\n\n- Ran it.\n\n#{item}\n\n</details>\n"
+    body = published(not_verified: 'Nothing.').sub('<!-- shaka:end -->', "#{fold}<!-- shaka:end -->")
+
+    assert_equal 'proved', only_record(body)['status']
   end
 
   def test_markdown_lists_claims_and_names_what_it_could_not_read
