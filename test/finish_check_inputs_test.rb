@@ -104,7 +104,8 @@ class FinishCheckInputsTest < Minitest::Test
   def test_a_skip_line_in_a_comment_or_code_fence_does_not_skip
     ["<!--\nShaka: skip — template example\n-->", "```text\nShaka: skip — documented example\n```",
      "````\n```\nShaka: skip — nested fence\n````",
-     "<!--\nx\n--> text <!-- note\nShaka: skip — reopened\n-->"].each do |body|
+     "<!--\nx\n--> text <!-- note\nShaka: skip — reopened\n-->",
+     "~~~text <!-- example -->\nShaka: skip — in a fence\n~~~"].each do |body|
       result, = check(comments: [], body:)
       assert_equal 'failure', result['state'], body
     end

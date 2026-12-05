@@ -27,10 +27,12 @@ module Shaka
           state[:fence] = nil if fence_closes?(line, fence)
           return true
         end
+        # A fence opener wins over comment markers in its info string.
+        return true if !state[:comment] && (state[:fence] = line[/\A {0,3}(`{3,}|~{3,})/, 1])
+
         hidden = state[:comment] || line.include?('<!--')
         state[:comment] = comment_open_after?(line, state[:comment])
-        state[:fence] = line[/\A {0,3}(`{3,}|~{3,})/, 1] unless hidden
-        hidden || !state[:fence].nil?
+        hidden
       end
 
       # A fence closes on a run of its own character at least as long as the one that opened it.

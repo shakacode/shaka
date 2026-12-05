@@ -508,7 +508,12 @@ need no policy. The trigger runs the copy of the workflow on your base branch,
 with a token that can write statuses even for PRs from forks, which is why the
 workflow never runs the PR's code.
 
-The status shows on PRs but blocks nothing until you require it. In the
+The status shows on PRs but blocks no merge on GitHub until you require it.
+Shaka's own Auto merges wait for every check on the PR, so a failing
+`shaka/evidence` holds them back as soon as the workflow is installed. Before
+you require it, recheck each open PR by editing its body, so every head has a
+result; otherwise PRs opened before the workflow wait for a status that never
+comes. In the
 repository's **Settings → Rules → Rulesets**, edit the default branch's ruleset,
 turn on **Require status checks to pass**, and add `shaka/evidence` with
 **GitHub Actions** as its source, so a status from another integration cannot
