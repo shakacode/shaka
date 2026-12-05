@@ -36,7 +36,12 @@ module Shaka
     def gate_hold(seam, assessment)
       return 'the checkpoint has no risk rating' unless assessment
 
-      MergeRiskGate.reason(assessment, MergeRiskGate.max_risk(seam))
+      level = assessment.fetch('level')
+      limit = MergeRiskGate.max_risk(seam)
+      return unless MergeRiskGate.reason(assessment, limit)
+      return 'Shaka could not check the changed files' unless assessment['paths_read']
+
+      "the #{level} rating exceeds the configured #{limit} risk limit"
     end
 
     def verdict_hold(verdict)
@@ -47,7 +52,11 @@ module Shaka
     def label_hold(seam, pull)
       hold = MergeHold.from(seam)
       label = hold.label(hold.names(pull))
-      "it carries the hold label `#{label}`" if label
+      return unless label
+
+      ticks = '`' * (label.scan(/`+/).map(&:length).max.to_i + 1)
+      label = " #{label} " if ticks.size > 1
+      "it carries the hold label #{ticks}#{label}#{ticks}"
     rescue Error
       'Shaka could not read its labels from GitHub'
     end

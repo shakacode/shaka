@@ -58,15 +58,19 @@ one of the repository's [`high_risk_areas`](../settings.md#high_risk_areas) alwa
 counts as high. Under `auto`, [`merge.auto_merge_max_risk`](../settings.md#mergeauto_merge_max_risk)
 sets the highest rating the agent merges without you; the default is low.
 
-The **Risk and review** section follows Intent and precedes Verification. It says what the level asks
-of you, then lists:
+The **Risk and review** section follows Intent and precedes Verification. It shows
+the rating and the information specific to this PR:
 
 - **Flagged by the implementer**: code needing particular attention, each with its reason.
-- The checkpoint reviewer's reasons, quoted. When a high-risk area raised the level, the
-  section names the file and area and shows the reviewer's own rating. Low-risk
-  reasons are folded.
+- The checkpoint reviewer's reasons, quoted. When a rule determines the rating,
+  the first matching rule and file appear beside it. Low-risk reasons are folded.
 - Your repository's own risk record, folded, when your
   [PR evidence guide](../settings.md#project_guidance) asks for one.
+
+Expand **Risk definition** for general review guidance. The checkpoint shows the
+matching rule, the reviewer's reasons, and whether the rating exceeds the
+repository's automatic merge risk limit. Expand **What automatic merging would do**
+for the preview when available.
 
 Until the checkpoint rates the current commit, the level reads **not rated yet**.
 When Shaka reads no repository settings, because the repository has none or the agent
@@ -98,6 +102,7 @@ to review and starts any automated review that skips drafts. Shaka never asks yo
 merge a draft.
 
 The reviewer's conclusion is **Proceed**, **Simplify/reframe**, or **Do not merge**.
+The verification verdict names the weakest claim and the suggested check.
 Substantive unresolved concerns hold readiness and `auto` even when checks pass.
 With **Proceed**, you can explicitly accept a listed concern; the agent records
 it under **Concerns recorded as accepted by the maintainer**. Shaka checks that

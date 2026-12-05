@@ -273,9 +273,9 @@ To let the agent merge one of them anyway, approve it as you would a PR past
 [`merge.limits`](#mergelimits). The agent labels each PR it merges under `auto` `auto-merged`, so you
 can review them later ([exceptions](reference/pr-record.md#merge-approval)).
 
-Try it before you switch to `auto`. While `preference` is still `ask`, each checkpoint comment
-says whether `auto` would merge the PR, and if not, why: for example, `db/migrate/1_add_index.rb`
-is in high-risk area `database`.
+If the checkpoint includes **What automatic merging would do**, expand it to see whether automatic
+merging would hold the PR. When a rule determines the rating, the **Risk** line names the rule and
+a matching file.
 
 ## `merge.hold_labels`
 

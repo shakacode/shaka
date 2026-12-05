@@ -86,34 +86,36 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
   # With no merge.auto_merge_max_risk in the settings, the default low applies.
   def test_says_a_low_rated_pr_passes_without_promising_a_merge
     body = body_for(%w[lib/fix.rb test/fix_test.rb README.md])
-    assert_includes body, '**Auto merge preview:** this PR passes the risk rating and size checks Auto applies; ' \
+    risk = body[%r{<details>\n<summary>What automatic merging would do</summary>.*?</details>}m]
+    assert_includes risk, '**Auto merge preview:** this PR passes the risk rating and size checks Auto applies; ' \
                           'the agent would still judge its risk and compatibility before merging.'
-    assert_includes body, '_With `merge.auto_merge_max_risk: low`, an agent merges a low rating; a person merges ' \
-                          'the rest._'
+    assert_includes body, 'this PR is within the automatic merge risk limit.'
+    refute_includes body.sub(risk, ''), '**Auto merge preview:**'
   end
 
   # The fixture's reviewer rates low; the changed files can raise it.
   def test_the_risk_rating_comes_from_the_reviewer_and_high_risk_areas
-    assert_includes body_for(%w[lib/fix.rb]), '**Risk:** Low. Low risk is meant for auto-merge'
+    assert_includes body_for(%w[lib/fix.rb]), "**Risk:** Low.\n"
     migration = body_for(['lib/fix.rb', MIGRATION])
-    assert_includes migration, "**Risk:** High, raised from the reviewer's low by `database` (`#{MIGRATION}`)."
+    assert_includes migration, "**Risk:** High. `#{MIGRATION}` matches the `database` high-risk rule."
     refute_includes migration, 'The risk rating above'
     assert_includes body_for([MIGRATION], settings: { 'high_risk_areas' => { 'database' => [] } }), '**Risk:** Low.'
   end
 
-  def test_names_the_file_that_would_hand_the_pr_back
+  def test_preview_reports_the_limit_without_repeating_the_file
     assert_includes body_for(['lib/fix.rb', MIGRATION]),
-                    "would hand this PR back: `#{MIGRATION}` is in high-risk area `database`."
+                    'would hand this PR back: the high rating exceeds the configured low risk limit.'
     assert_includes body_for(%w[lib/fix.rb], report: { rating: 'medium' }),
-                    'would hand this PR back: the checkpoint rates this head medium risk.'
+                    'would hand this PR back: the medium rating exceeds the configured low risk limit.'
   end
 
   def test_names_a_hold_label_whatever_the_files
     assert_includes body_for(%w[lib/fix.rb], labels: %w[bug Hold]),
                     'would hand this PR back: it carries the hold label `Hold`.'
-    assert_includes body_for(%w[lib/fix.rb], labels: ['do-not-merge'],
-                                             merge: { 'preference' => 'ask', 'hold_labels' => ['do-not-merge'] }),
-                    'it carries the hold label `do-not-merge`'
+    label = 'hold `` until review'
+    assert_includes body_for(%w[lib/fix.rb], labels: [label],
+                                             merge: { 'preference' => 'ask', 'hold_labels' => [label] }),
+                    "it carries the hold label ``` #{label} ```"
     assert_includes body_for(%w[README.md], labels: ['hold']),
                     'would hand this PR back: it carries the hold label `hold`.'
   end
@@ -124,15 +126,15 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
     assert_includes body_for(files), 'would hand this PR back: it is past `merge.limits` (changed_files 30 > 29).'
   end
 
-  def test_names_both_limits_and_the_held_file
+  def test_names_both_size_and_risk_limits
     files = [*(1..29).map { |n| "lib/f#{n}.rb" }, MIGRATION]
 
-    assert_includes body_for(files), "(changed_files 30 > 29); `#{MIGRATION}` is in high-risk area `database`"
+    assert_includes body_for(files), '(changed_files 30 > 29); the high rating exceeds the configured low risk limit'
   end
 
   def test_an_unreadable_file_list_is_named_plainly
     assert_includes body_for(%w[lib/fix.rb], changed_files: 2),
-                    "would hand this PR back: Shaka could not read this PR's changed files."
+                    'would hand this PR back: Shaka could not check the changed files.'
   end
 
   def test_no_preview_under_auto
