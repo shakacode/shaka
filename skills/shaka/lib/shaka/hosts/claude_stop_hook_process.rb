@@ -36,6 +36,14 @@ module Shaka
       BranchHead::Destination.new(root:, branch:, runtime: [env, git]).url
     end
 
+    # An open PR from this branch in the repository it is pushed to, from gh pr list's JSON.
+    def self.own_pull?(found, branch, repository)
+      return false unless found.is_a?(Hash)
+
+      head = "#{found.dig('headRepositoryOwner', 'login')}/#{found.dig('headRepository', 'name')}"
+      found['state'] == 'OPEN' && found['headRefName'] == branch && head.casecmp?(repository)
+    end
+
     # Command output as JSON, or nil when it is missing or unreadable.
     def self.parse(text)
       JSON.parse(text) if text && !text.empty?

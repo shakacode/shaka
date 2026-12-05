@@ -90,11 +90,11 @@ module Shaka
       # By head branch, since gh pr view reads a numeric branch name as a PR number.
       list = parse(command(@gh, 'pr', 'list', '--repo', repository, '--head', @branch, '--state', 'open',
                            '--json', 'number,url,state,headRefName,headRepository,headRepositoryOwner'))
-      found = list.first if list.is_a?(Array) && list.one?
-      return unless found.is_a?(Hash) && found['state'] == 'OPEN' && found['headRefName'] == @branch
+      return unless list.is_a?(Array)
 
-      head = "#{found.dig('headRepositoryOwner', 'login')}/#{found.dig('headRepository', 'name')}"
-      found if head.casecmp?(repository)
+      # A fork's PR from a same-named branch is not this branch's PR.
+      eligible = list.select { |found| ClaudeStopHookProcess.own_pull?(found, @branch, repository) }
+      eligible.first if eligible.one?
     end
 
     # The default branch's live commit, fetched when this checkout lacks it, so handoff reads current policy.

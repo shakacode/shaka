@@ -79,13 +79,6 @@ class ClaudeStopHookTest < Minitest::Test
     assert_includes message, '- Publish the description for the current head.'
   end
 
-  # Break: dropping --head or --ref makes handoff refuse or miss a teammate's push.
-  # Break: a live default-branch commit this checkout never fetched makes handoff fail, silently allowing the stop.
-  # An older default-branch commit could apply superseded policy, so handoff waits for the live one.
-  # Break: trusting GH_REPO or gh's default repository can remind the agent about another repository's PR, and
-  # gh pr view reads a numeric branch name as a PR number.
-  # Break: a push URL the branch-head guard refuses, such as one a rewrite redirects, must not be looked up.
-  # Break: --short spells a branch shadowed by a same-named tag as heads/task, so its marker is never found.
   # Break: without the once-per-turn rule an item the agent cannot settle traps it until the host's cap.
   def test_a_turn_already_continued_by_a_stop_hook_ends_without_any_lookup
     fake = runner
@@ -134,6 +127,7 @@ end
 class ClaudeStopHookLookupTest < Minitest::Test
   include ClaudeStopHookFixtures
 
+  # Break: dropping --head or --ref makes handoff refuse or miss a teammate's push.
   def test_handoff_runs_for_the_pushed_head_against_the_default_branch_commit
     fake = runner
     stop(fake)
@@ -142,6 +136,8 @@ class ClaudeStopHookLookupTest < Minitest::Test
     assert(fake.calls.all? { |_, chdir| chdir == '/repo' })
   end
 
+  # Break: a live default-branch commit this checkout never fetched makes handoff fail, silently allowing the stop.
+  # An older default-branch commit could apply superseded policy, so handoff waits for the live one.
   def test_an_unfetched_default_commit_is_fetched_before_handoff
     fetched = false
     fake = runner
@@ -159,6 +155,8 @@ class ClaudeStopHookLookupTest < Minitest::Test
     assert_nil handoff_command(fake)
   end
 
+  # Break: trusting GH_REPO or gh's default repository can remind the agent about another repository's PR, and
+  # gh pr view reads a numeric branch name as a PR number.
   def test_only_an_open_pull_from_origins_own_branch_counts
     fake = runner
     stop(fake)
@@ -168,6 +166,13 @@ class ClaudeStopHookLookupTest < Minitest::Test
     end
   end
 
+  # Break: rejecting a list with a same-named fork PR beside this branch's own PR skips the reminder.
+  def test_this_branchs_pull_is_found_beside_a_fork_pull_of_the_same_name
+    both = JSON.parse(pull(owner: 'someone-else')) + JSON.parse(pull)
+    assert_equal Shaka::ClaudeStopHook::BLOCK, stop(runner(pull: JSON.generate(both))).first
+  end
+
+  # Break: a push URL the branch-head guard refuses, such as one a rewrite redirects, must not be looked up.
   def test_a_refused_push_url_lets_the_turn_end
     fake = runner
     refused = ->(*) { raise Shaka::Error, 'insteadOf rewrites the origin push URL again' }
@@ -175,6 +180,7 @@ class ClaudeStopHookLookupTest < Minitest::Test
     assert(fake.calls.none? { |command, _| command.first == 'gh' })
   end
 
+  # Break: --short spells a branch shadowed by a same-named tag as heads/task, so its marker is never found.
   def test_the_marker_is_read_for_the_full_branch_name
     fake = runner
     stop(fake)
