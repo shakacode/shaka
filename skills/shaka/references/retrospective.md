@@ -10,8 +10,9 @@ When the user asks to save the retrospective's evidence, or to combine saved
 record files from other chats, machines, or hosts, also follow
 [retrospective evidence records](retrospective-records.md). For a combine request,
 the named record files are the only evidence: skip the session, companion, and
-call-log steps below, combine the files, then [choose a remedy](#choose-a-remedy)
-and report.
+call-log steps below, and read no repository files. Combine the files, then
+[choose a remedy](#choose-a-remedy) with any check state the records do not show
+reported as `UNKNOWN`, and report.
 
 ## Read review findings from named merged PRs
 
