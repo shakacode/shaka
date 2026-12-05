@@ -113,3 +113,22 @@ jobs:
         env:
           SHAKA_TEST_WORKERS: "2"
         run: ruby bin/windows-exercise suite
+
+  segv-versions:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.3', '3.4', 'head']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      - name: Segfault probe
+        shell: pwsh
+        run: ruby .github/windows/segv/versions.rb 2700

@@ -46,7 +46,33 @@ end
 without = ->(list) { list.reject { |entry| entry.tr('\\', '/').downcase.chomp('/') == windows_apps } }
 only = ->(list) { list.select { |entry| entry.tr('\\', '/').downcase.chomp('/') == windows_apps } }
 
+def listing = JSON.parse(File.read(ENV.fetch('SEGV_LISTING')))
+
+def replay(listing)
+  listing.each do |directory, names|
+    copies = names.map { |name| name.dup.force_encoding(Encoding::UTF_8) }
+    copies.each { |name| File.join(directory, name) }
+  end
+end
+
+def lstat_only(listing)
+  listing.each { |directory, names| names.each { |name| File.symlink?(File.join(directory, name)) } }
+end
+
+def list_only(list)
+  list.each do |entry|
+    directory = File.expand_path(entry.empty? ? '.' : entry)
+    Dir.children(directory) if File.directory?(directory)
+  rescue SystemCallError
+    nil
+  end
+end
+
+require 'json'
 case arm
+when 'replay' then (data = listing) && iterations.times { replay(data) }
+when 'lstat_only' then (data = listing) && iterations.times { lstat_only(data) }
+when 'list_only' then iterations.times { list_only(entries) }
 when 'guard' then guard(iterations)
 when 'guard_no_windowsapps'
   ENV['PATH'] = without.call(entries).join(File::PATH_SEPARATOR)

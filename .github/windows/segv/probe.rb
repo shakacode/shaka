@@ -6,29 +6,53 @@ require 'tmpdir'
 # Issue 799 probe: runs each arm's child round-robin until the time budget ends, counts
 # children that died by signal, and prints the full stderr of the first crashes per arm.
 class SegvProbe
-  ARMS = {
-    'control_test' => nil,
-    'guard' => 8, 'guard_no_windowsapps' => 8, 'guard_windowsapps_only' => 200,
-    'raw' => 8, 'raw_symlink_only' => 8, 'raw_no_windowsapps' => 8, 'raw_windowsapps_only' => 200,
-    'gcstress_windowsapps' => 1, 'gcstress_first_dirs' => 1, 'thread' => 8, 'fiddle' => 8, 'fiddle_only' => 5
-  }.freeze
+  ARMS = [['raw', 8], ['replay', 8], ['list_only', 8], ['lstat_only', 8], ['raw', 1], ['raw', 32]].freeze
   CHILD_SECONDS = 240
 
-  def initialize(root, seconds:)
+  def initialize(root, seconds:, arms: ARMS, workers: 4, control: false)
     @root = root
+    @arms = arms
+    @workers = workers
+    @control = control
+    @lock = Mutex.new
     @deadline = now + seconds
     @stats = Hash.new { |hash, key| hash[key] = { runs: 0, signaled: 0, failed: 0, seconds: 0.0, shown: 0 } }
   end
 
   def call
     inventory
-    round = 0
-    while now < @deadline
-      round += 1
-      ARMS.each { |arm, iterations| run_arm(arm, iterations) if now < @deadline }
-      report("after round #{round}")
+    save_listing
+    queue = Queue.new
+    threads = Array.new(@workers) do |worker|
+      Thread.new do
+        index = worker
+        while now < @deadline
+          arm, iterations = @arms[index % @arms.size]
+          index += 1
+          run_arm(arm, iterations)
+        end
+      end
     end
+    reporter = Thread.new { loop { sleep 300; @lock.synchronize { report('progress') } } }
+    threads.each(&:join)
+    reporter.kill
     report('FINAL')
+    queue.close
+  end
+
+  def save_listing
+    require 'json'
+    listing = {}
+    ENV.fetch('PATH').split(File::PATH_SEPARATOR).each do |entry|
+      next if entry.empty? || !File.directory?(entry)
+
+      listing[File.realpath(entry)] = Dir.children(entry)
+    rescue SystemCallError
+      nil
+    end
+    @listing = File.join(Dir.tmpdir, 'segv-listing.json')
+    File.write(@listing, JSON.generate(listing))
+    puts "listing: #{listing.size} directories, #{listing.values.sum(&:size)} names"
   end
 
   private
@@ -65,16 +89,20 @@ class SegvProbe
       out = File.join(dir, 'out.txt')
       err = File.join(dir, 'err.txt')
       started = now
-      pid = Process.spawn({ 'BUNDLE_GEMFILE' => File.join(@root, 'Gemfile') }, *command, chdir: @root, out: out, err: err)
+      env = { 'SEGV_LISTING' => @listing }
+      env['BUNDLE_GEMFILE'] = File.join(@root, 'Gemfile') if arm == 'control_test'
+      pid = Process.spawn(env, *command, chdir: @root, out: out, err: err)
       status = wait(pid)
-      stats = @stats[arm]
-      stats[:runs] += 1
-      stats[:seconds] += now - started
       text = "#{File.read(out)}\n#{File.read(err)}"
       crashed = status.nil? || status.signaled? || text.include?('[BUG]')
-      stats[:signaled] += 1 if crashed
-      stats[:failed] += 1 if !crashed && !status.success?
-      show(arm, status, text, stats) if crashed || (!status.success? && stats[:failed] <= 1)
+      @lock.synchronize do
+        stats = @stats["#{arm} x#{iterations}"]
+        stats[:runs] += 1
+        stats[:seconds] += now - started
+        stats[:signaled] += 1 if crashed
+        stats[:failed] += 1 if !crashed && !status.success?
+        show(arm, status, text, stats) if crashed || (!status.success? && stats[:failed] <= 1)
+      end
     end
   end
 
@@ -97,14 +125,18 @@ class SegvProbe
     return if stats[:shown] > 2
 
     puts "---- #{arm} child #{stats[:runs]}: #{status.inspect}"
-    puts text.lines.first(400).join
+    lines = text.lines
+    bug = lines.index { |line| line.include?('[BUG]') } || 0
+    trace = lines.index { |line| line.include?('C level backtrace') }
+    puts lines[bug, 3].join
+    puts lines[trace, 22].join if trace
     puts '---- end'
   end
 
   def report(label)
     puts "== #{label}"
     @stats.each do |arm, s|
-      puts format('  %-24s runs=%4d crashed=%3d other_failures=%3d avg=%.1fs', arm, s[:runs], s[:signaled], s[:failed],
+      puts format('  %-18s runs=%4d crashed=%3d other_failures=%3d avg=%.1fs', arm, s[:runs], s[:signaled], s[:failed],
                   s[:seconds] / [s[:runs], 1].max)
     end
   end
