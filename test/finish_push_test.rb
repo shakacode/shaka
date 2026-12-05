@@ -179,10 +179,6 @@ class FinishPushRecoveryTest < Minitest::Test
   # A push whose acknowledgement is lost may still have landed; origin holding the fix pauses with its head.
   def test_a_push_that_errors_after_landing_pauses_with_its_head
     fix = fix_commit('Fix')
-    lost_reply = lambda do |push, *arguments|
-      push.call(*arguments)
-      raise Shaka::Error, 'git push timed out, so it may have landed'
-    end
 
     result, status = replacing_push(lost_reply) { finish_push }
 
@@ -193,12 +189,9 @@ class FinishPushRecoveryTest < Minitest::Test
   # When origin is neither at the plan head nor at the fix, nobody can tell whether the fix landed.
   def test_a_push_that_errors_with_origin_elsewhere_pauses_with_the_attempt
     fix = fix_commit('Fix')
-    elsewhere = lambda do |*|
-      git(@task, 'push', '--quiet', 'origin', "#{@base}:refs/heads/pi/fix-login", '--force')
-      raise Shaka::Error, 'git push timed out, so it may have landed'
-    end
+    elsewhere = -> { git(@task, 'push', '--quiet', 'origin', "#{@base}:refs/heads/pi/fix-login", '--force') }
 
-    result, status = replacing_push(elsewhere) { finish_push }
+    result, status = replacing_push(lost_reply(elsewhere)) { finish_push }
 
     assert_equal [2, nil, 'unknown', fix], [status, result['pushed'], result['state'], result['attempted']]
   end
@@ -206,17 +199,12 @@ class FinishPushRecoveryTest < Minitest::Test
   def test_a_push_whose_outcome_cannot_be_read_pauses_with_the_attempt
     skip 'An unreadable file needs POSIX permissions' if Gem.win_platform? || Process.uid.zero?
     fix = fix_commit('Fix')
-    unreadable = lambda do |push, *arguments|
-      push.call(*arguments)
-      File.chmod(0o000, File.join(@task, '.git', 'config')) # the follow-up check cannot read the branch
-      raise Shaka::Error, 'git push timed out, so it may have landed'
-    end
+    config = File.join(@task, '.git', 'config')
 
-    result, status = replacing_push(unreadable) { finish_push }
-    File.chmod(0o644, File.join(@task, '.git', 'config'))
+    result, status = replacing_push(lost_reply(-> { File.chmod(0o000, config) })) { finish_push }
+    File.chmod(0o644, config)
 
-    assert_equal [2, nil, 'unknown', fix], [status, result['pushed'], result['state'], result['attempted']]
-    assert_equal fix, remote_head
+    assert_equal [2, 'unknown', fix, fix], [status, result['state'], result['attempted'], remote_head]
   end
 
   def test_a_push_that_errors_without_landing_is_refused
@@ -241,6 +229,15 @@ class FinishPushRecoveryTest < Minitest::Test
   end
 
   private
+
+  # A push that lands, then runs `after`, then loses Git's acknowledgement.
+  def lost_reply(after = -> {})
+    lambda do |push, *arguments|
+      push.call(*arguments)
+      after.call
+      raise Shaka::Error, 'git push timed out, so it may have landed'
+    end
+  end
 
   # Runs `after` once the settings guard passes, then restores the guard.
   def after_guard(after)
