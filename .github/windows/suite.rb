@@ -9,8 +9,7 @@ class WindowsSuite < WindowsSession
   FILE_SECONDS = 90
 
   def call
-    require_relative 'segv/probe'
-    Dir.chdir(root) { SegvProbe.new(root, seconds: Integer(ENV.fetch('SEGV_PROBE_SECONDS', '3000'))).call }
+    Dir.chdir(root) { system(RbConfig.ruby, '.github/windows/segv/pipx.rb', '1500') }
     @ok = false
     self
   end

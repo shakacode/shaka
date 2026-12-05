@@ -121,7 +121,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: ['3.4']
+        ruby: ['3.4', 'head']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -131,4 +131,4 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
       - name: Segfault probe
         shell: pwsh
-        run: ruby .github/windows/segv/attribute.rb 2700
+        run: ruby .github/windows/segv/pipx.rb 1500
