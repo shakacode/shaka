@@ -160,7 +160,8 @@ class ClaudeStopHookLookupTest < Minitest::Test
   def test_only_an_open_pull_from_origins_own_branch_counts
     fake = runner
     stop(fake)
-    assert_equal %w[--repo acme/widgets --head task], command_named(fake, 'gh', 'pr', 'list')[3, 4]
+    assert_equal %w[--repo acme/widgets --head task --state open --limit 1000],
+                 command_named(fake, 'gh', 'pr', 'list')[3, 8]
     [pull(owner: 'someone-else'), pull(branch: 'other'), pull(state: 'MERGED'), '[]', nil].each do |answer|
       assert_equal [0, nil], stop(runner(pull: answer)), answer.inspect
     end

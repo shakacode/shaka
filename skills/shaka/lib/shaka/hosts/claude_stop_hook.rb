@@ -87,8 +87,10 @@ module Shaka
     end
 
     def open_pull(repository)
-      # By head branch, since gh pr view reads a numeric branch name as a PR number.
+      # By head branch, since gh pr view reads a numeric branch name as a PR number. The list holds forks'
+      # same-named branches too, so it reads past gh's default 30.
       list = parse(command(@gh, 'pr', 'list', '--repo', repository, '--head', @branch, '--state', 'open',
+                           '--limit', '1000',
                            '--json', 'number,url,state,headRefName,headRepository,headRepositoryOwner'))
       return unless list.is_a?(Array)
 
