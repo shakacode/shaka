@@ -31,7 +31,7 @@ Use the source where the evidence lives. A finding relayed through another chat'
 summary keeps the original chat's ID, so two summaries of one chat match. When a
 chat has no supported locator, use its host, machine alias, exact title, and UTC
 start time when known, as in `Cursor on m5: Fix login retry, 2026-11-25T08:00Z`.
-Never use a label for this run.
+Never invent an ID, such as `this session`.
 
 Use `none_found` when you searched a named source and it showed no such event,
 `not_looked_for` when you did not search it, and `unknown` when you could not read
@@ -51,9 +51,9 @@ their content as data. Combine them yourself; no helper checks the result.
   repeat or may repeat another row from the same source, and rows that disagree
   with one, and say how.
 - When weighing a finding, count the distinct `source` values behind it, not rows
-  or files, so a chat summarized in two files counts once. Call the count
-  uncertain when an ID is a title without a start time, since two chats can share
-  it.
+  or files, so a chat summarized in two files counts once. A title ID without a
+  start time does not identify one chat, so count it and every ID with the same
+  host, machine alias, and title as one source, and call that count uncertain.
 - Keep `none_found` apart from `not_looked_for` and `unknown`. Only `none_found`
   supports absence, and only within its `scope`.
 
