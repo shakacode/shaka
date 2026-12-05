@@ -156,13 +156,16 @@ keeping your existing hooks:
 ```
 
 Start a new chat afterward. When a turn ends, the hook acts only if the chat's
-checkout is on a branch that Shaka pushed and that branch has an open PR. It runs
+checkout is on a branch whose head Shaka recorded there, by pushing it or by
+accepting a teammate's push, and that branch has an open PR on GitHub. It runs
 `handoff` for that PR. When work is owed, such as a stale description or unpushed
 commits, Claude Code sends the list back to the agent instead of ending the turn.
 
 The hook reminds the agent at most once per turn, so an item the agent can't
-settle never traps the chat. It lets the turn end whenever a GitHub lookup fails
-or times out. On other branches it makes no GitHub calls. Cloud sessions don't
+settle never traps the chat. When the hook cannot find the PR, the default
+branch, or a `handoff` report, it lets the turn end. A GitHub read that fails
+inside `handoff` is listed as owed work, as it is when the agent runs `handoff`
+itself. On other branches the hook makes no GitHub calls. Cloud sessions don't
 read `~/.claude/settings.json`, so the hook covers only local Claude Code chats.
 
 ## Cursor usage-hook handoffs

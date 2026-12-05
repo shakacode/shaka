@@ -26,7 +26,8 @@ module Shaka
       root = BranchHead::Destination.worktree_root(File.realpath(cwd))
       env, git = BranchHead::Destination.runtime(root)
       gh = LocalReviewPathGuard.safe_executable(env.fetch('PATH'), 'gh', root)
-      [root, env, git, gh] if gh
+      # gh reads github.com and the PR's repository, never a GH_HOST or GH_REPO default.
+      [root, env.merge('GH_HOST' => 'github.com', 'GH_REPO' => nil), git, gh] if gh
     end
   end
 end

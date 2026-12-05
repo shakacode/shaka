@@ -75,9 +75,9 @@ module Shaka
       items && (items + unpushed(pushed))
     end
 
-    # The repository origin names, so a GH_REPO or gh default never points the lookup elsewhere.
+    # The repository `branch push` sends the branch to, so a GH_REPO or gh default never points the lookup elsewhere.
     def origin_repository
-      match = git('remote', 'get-url', BranchHead::Destination::REMOTE)&.match(GITHUB)
+      match = git('remote', 'get-url', '--push', BranchHead::Destination::REMOTE)&.match(GITHUB)
       "#{match[1]}/#{match[2]}" if match
     end
 
@@ -90,7 +90,7 @@ module Shaka
       found if head.casecmp?(repository)
     end
 
-    # The default branch's live commit when this checkout has it, otherwise the newest one it fetched.
+    # The default branch's live commit, fetched when this checkout lacks it, so handoff reads current policy.
     def default_head(repository)
       owner, name = repository.split('/', 2)
       found = parse(command(@gh, 'api', 'graphql', '-f', "query=#{DEFAULT}", '-f', "owner=#{owner}",
@@ -99,9 +99,15 @@ module Shaka
       return unless branch.is_a?(Hash)
 
       live = branch.dig('target', 'oid').to_s
-      return live if live.match?(SHA) && git('rev-parse', '--verify', '--quiet', "#{live}^{commit}")
+      live if live.match?(SHA) && (present?(live) || fetched?(live))
+    end
 
-      git('rev-parse', '--verify', '--quiet', "refs/remotes/#{BranchHead::Destination::REMOTE}/#{branch['name']}")
+    def present?(sha) = git('rev-parse', '--verify', '--quiet', "#{sha}^{commit}")
+
+    # Only the objects arrive: no ref or FETCH_HEAD changes.
+    def fetched?(sha)
+      git('fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules',
+          BranchHead::Destination::REMOTE, sha) && present?(sha)
     end
 
     def handoff_items(repository, pushed, ref)

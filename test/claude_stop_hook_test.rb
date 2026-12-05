@@ -8,7 +8,6 @@ require 'shaka/hosts/claude_stop_hook'
 class ClaudeStopHookTest < Minitest::Test
   PUSHED = 'a' * 40
   BASE = 'b' * 40
-  FETCHED = 'd' * 40
   URL = 'https://github.com/acme/widgets/pull/7'
   RUNTIME = ->(_cwd) { ['/repo', { 'PATH' => '/safe' }, 'git', 'gh'] }
 
@@ -23,7 +22,8 @@ class ClaudeStopHookTest < Minitest::Test
 
     def call(_env, *command, chdir:)
       @calls << [command, chdir]
-      @answers[name(command)]
+      answer = @answers[name(command)]
+      answer.respond_to?(:call) ? answer.call : answer
     end
 
     private
@@ -47,7 +47,7 @@ class ClaudeStopHookTest < Minitest::Test
                                                                       'target' => { 'oid' => BASE } } } } }
     FakeRunner.new('git HEAD' => local, 'git symbolic-ref' => "refs/heads/task\n", 'git config' => marker,
                    'git remote' => "git@github.com:acme/widgets.git\n", "git verify #{BASE}^{commit}" => BASE,
-                   'git verify refs/remotes/origin/main' => FETCHED, 'gh pr view' => pull,
+                   'gh pr view' => pull,
                    'gh api graphql' => JSON.generate(default), 'handoff' => JSON.generate('owed' => owed))
   end
 
@@ -58,6 +58,11 @@ class ClaudeStopHookTest < Minitest::Test
   end
 
   def handoff_command(fake) = fake.calls.find { |call, _| call.include?(Shaka::ClaudeStopHook::HELPER) }&.first
+
+  # The first git command with this subcommand, or the first gh command starting with these words.
+  def command_named(fake, *words)
+    fake.calls.map(&:first).find { |call| call[3] == words.first || call.take(words.size) == words }
+  end
 
   # Break: ignoring handoff's owed list lets the agent end the turn with the description stale.
   def test_owed_work_blocks_the_turn_with_the_list
@@ -77,19 +82,30 @@ class ClaudeStopHookTest < Minitest::Test
   end
 
   # Break: a live default-branch commit this checkout never fetched makes handoff fail, silently allowing the stop.
-  def test_an_unfetched_default_commit_falls_back_to_the_fetched_default_branch
+  # An older default-branch commit could apply superseded policy, so handoff waits for the live one.
+  def test_an_unfetched_default_commit_is_fetched_before_handoff
+    fetched = false
+    fake = runner
+    fake.answers.merge!("git verify #{BASE}^{commit}" => -> { BASE if fetched },
+                        'git fetch' => -> { (fetched = true) && '' })
+    assert_equal Shaka::ClaudeStopHook::BLOCK, stop(fake).first
+    assert_equal BASE, handoff_command(fake).last
+    assert_includes command_named(fake, 'fetch'), '--no-write-fetch-head'
+  end
+
+  def test_an_unavailable_default_commit_lets_the_turn_end
     fake = runner
     fake.answers.delete("git verify #{BASE}^{commit}")
-    assert_equal Shaka::ClaudeStopHook::BLOCK, stop(fake).first
-    assert_equal FETCHED, handoff_command(fake).last
+    assert_equal [0, nil], stop(fake)
+    assert_nil handoff_command(fake)
   end
 
   # Break: trusting GH_REPO or gh's default repository can remind the agent about another repository's PR.
   def test_only_an_open_pull_from_origins_own_branch_counts
     fake = runner
     stop(fake)
-    view = fake.calls.find { |call, _| call.take(3) == %w[gh pr view] }.first
-    assert_equal %w[task --repo acme/widgets], view[3, 3]
+    assert_equal %w[task --repo acme/widgets], command_named(fake, 'gh', 'pr', 'view')[3, 3]
+    assert_includes command_named(fake, 'remote'), '--push'
     [pull(owner: 'someone-else'), pull(branch: 'other'), pull(state: 'MERGED'), nil].each do |answer|
       assert_equal [0, nil], stop(runner(pull: answer)), answer.inspect
     end
@@ -99,8 +115,7 @@ class ClaudeStopHookTest < Minitest::Test
   def test_the_marker_is_read_for_the_full_branch_name
     fake = runner
     stop(fake)
-    config = fake.calls.find { |call, _| call[3] == 'config' }.first
-    assert_equal 'branch.task.shakaAcceptedHead', config.last
+    assert_equal 'branch.task.shakaAcceptedHead', command_named(fake, 'config').last
   end
 
   def test_nothing_owed_lets_the_turn_end
@@ -137,6 +152,14 @@ class ClaudeStopHookTest < Minitest::Test
     assert_includes message, 'Local commit ccccccc is not the head this checkout pushed'
   end
 
+  def test_unreadable_input_lets_the_turn_end
+    assert_equal [0, nil], hook(runner).call('{')
+    assert_equal [0, nil], hook(runner).call('[]')
+  end
+end
+
+# The hook runs at every turn end, often in a checkout under review, so it must not run that checkout's tools.
+class ClaudeStopHookProcessTest < Minitest::Test
   # Break: reading command output in a US-ASCII locale makes strip raise on handoff's UTF-8 status line.
   def test_the_runner_reads_command_output_as_utf8
     external = Encoding.default_external
@@ -147,14 +170,17 @@ class ClaudeStopHookTest < Minitest::Test
     Encoding.default_external = external
   end
 
-  def test_unreadable_input_lets_the_turn_end
-    assert_equal [0, nil], hook(runner).call('{')
-    assert_equal [0, nil], hook(runner).call('[]')
+  # Break: an inherited GH_HOST sends every read to another GitHub host, and GH_REPO to another repository.
+  def test_gh_reads_only_github_com
+    skip 'gh is not installed' unless system('gh', '--version', out: File::NULL, err: File::NULL)
+    Dir.mktmpdir do |dir|
+      system('git', 'init', '-q', dir, exception: true)
+      env = Shaka::ClaudeStopHookProcess::RUNTIME.call(dir)[1]
+      assert_equal 'github.com', env['GH_HOST']
+      assert env.key?('GH_REPO') && env['GH_REPO'].nil?
+    end
   end
-end
 
-# The hook runs at every turn end, often in a checkout under review, so it must not run that checkout's tools.
-class ClaudeStopHookPathTest < Minitest::Test
   # Break: running git from the inherited PATH executes a git committed in the checkout at every turn end.
   def test_the_subcommand_never_runs_a_git_committed_in_the_checkout
     Dir.mktmpdir do |dir|
