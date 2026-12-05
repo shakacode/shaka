@@ -118,25 +118,31 @@ checkout and skill links it uses. Start a new chat, check the installation, and
 ## Install with the Skills CLI
 
 If you manage skills with the [Skills CLI](https://github.com/vercel-labs/skills),
-install Shaka globally:
+install Shaka for your user:
 
 ```sh
-npx skills add shakacode/shaka --skill shaka -g -a codex
+npx skills add shakacode/shaka --skill shaka -g
 ```
 
-Replace `codex` with your agent's Skills CLI name, such as `claude-code`. Keep `-g`:
-Shaka refuses to set up a copy inside a project, where that project's files could
-replace it.
+The Skills CLI finds your coding agents. It puts one copy in `~/.agents/skills/shaka`
+and links the agents that keep skills elsewhere, such as Claude Code, to it. Keep `-g`:
+a copy inside a project could be replaced by that project's files.
 
-The first time you run `/shaka` (`$shaka` in Codex), the agent finishes setup and
-then continues your task. Setup records the Ruby that ran it, so Shaka stops using
-whichever Ruby a project puts first on `PATH`. Have Ruby 3.4 or later first on
-`PATH` for that first run.
+A copy has no installer to record its Ruby, so it runs the first `ruby` on `PATH`. A
+project or a login shell may put an older Ruby there; macOS ships Ruby 2.6. Point
+Shaka at Ruby 3.4 or later in your shell profile, such as `~/.zprofile`:
 
-The Skills CLI owns updates for this copy. Run `npx skills update shaka -g`; the
-next Shaka run sets up the new copy again. Shaka's update check does not report
-new versions for this copy, and you get whatever `main` held when the Skills CLI
-copied it. Use the installer above for a pinned release or update notices.
+```sh
+export SHAKA_RUBY="$HOME/.local/share/mise/installs/ruby/3.4.6/bin/ruby"
+```
+
+Use your Ruby's absolute path; `command -v ruby` in a shell where Ruby 3.4 is active
+shows it.
+
+The Skills CLI owns updates for this copy. Run `npx skills update shaka -g`. Shaka's
+update check does not report new versions for a copy, and you get whatever `main` held
+when the Skills CLI copied it. Use the installer above for a pinned release or update
+notices.
 
 ## Install your own fork
 

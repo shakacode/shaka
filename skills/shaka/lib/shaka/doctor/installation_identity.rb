@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'json'
-require_relative '../copy_setup'
 require_relative '../error'
 require_relative '../version'
 require_relative '../install/antigravity_plugin'
@@ -56,7 +55,7 @@ module Shaka
         package = File.basename(File.dirname(path))
         raise Shaka::Error, 'Installed package metadata is missing.' if package.match?(Install::Package::ID_PATTERN)
 
-        CopySetup.set_up? ? source_only('copy') : uninstalled
+        uninstalled
       end
 
       def self.valid?(identity, path)
@@ -85,16 +84,13 @@ module Shaka
           Install::Package.identity_for(identity['version'], identity['source']) == package
       end
 
-      def self.uninstalled = source_only('uninstalled')
-
-      # A copy has no record of where it came from, so only its kind is known.
-      def self.source_only(kind)
+      def self.uninstalled
         { 'schema_version' => 1, 'package_id' => nil, 'version' => Shaka::VERSION,
-          'source' => { 'kind' => kind, 'repository' => nil, 'revision' => nil,
+          'source' => { 'kind' => 'uninstalled', 'repository' => nil, 'revision' => nil,
                         'base_revision' => nil, 'content_sha256' => nil } }
       end
 
-      private_class_method :valid?, :valid_source?, :valid_skills?, :valid_package_id?, :uninstalled, :source_only,
+      private_class_method :valid?, :valid_source?, :valid_skills?, :valid_package_id?, :uninstalled,
                            :missing_metadata, :checkout_metadata, :antigravity_plugin_metadata,
                            :antigravity_plugin_identity
     end

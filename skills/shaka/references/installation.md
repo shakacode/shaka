@@ -30,9 +30,8 @@ project. It also ignores a project's `RUBYOPT`, Bundler setup, and installed gem
 because Shaka needs only Ruby's standard library. Run the installer where
 `ruby --version` reports 3.4 or later; an older Ruby stops with that requirement.
 If that Ruby or its record is removed, `scripts/shaka` stops and prompts the operator to
-install again or set `SHAKA_RUBY` to another Ruby 3.4 interpreter. A copy made by
-`npx skills add` records its Ruby when `scripts/shaka setup` runs. Without any of these
-records, `scripts/shaka` uses `ruby` from `PATH`.
+install again or set `SHAKA_RUBY` to another Ruby 3.4 interpreter. Without a
+registered installation or PR trial package, `scripts/shaka` uses `ruby` from `PATH`.
 
 Optional: [ImageMagick 7](https://imagemagick.org/script/download.php) can draw
 [annotations and pixel diagnostics](visual-diff.md). Check it with `magick --version`.

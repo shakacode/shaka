@@ -2,7 +2,6 @@
 
 require 'open3'
 require 'optparse'
-require_relative 'copy_setup'
 require_relative 'error'
 require_relative 'usage/usage'
 require_relative 'doctor/bounded_command'
@@ -136,8 +135,7 @@ module Shaka
     def source_summary(source)
       return "revision #{source.fetch('revision')}" if source['kind'] == 'revision'
       return 'Antigravity plugin' if source['kind'] == 'antigravity_plugin'
-      return 'copy, setup not finished' if source['kind'] == 'uninstalled' && CopySetup.copy?
-      return source['kind'] if %w[uninstalled copy].include?(source['kind'])
+      return 'uninstalled' if source['kind'] == 'uninstalled'
 
       "development base #{source['base_revision'] || 'UNKNOWN'} " \
         "content #{source.fetch('content_sha256')}"

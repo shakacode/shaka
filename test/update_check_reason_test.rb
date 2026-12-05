@@ -90,7 +90,8 @@ class UpdateCheckReasonTest < Minitest::Test
     assert_includes copy.fetch('guidance'), 'Run /registered/scripts/shaka update-check'
     alone = check('ahead', source: uninstalled)
     assert_nil alone['reason']
-    assert_includes alone.fetch('guidance'), 'not a registered installation; install Shaka through'
+    assert_includes alone.fetch('guidance'), 'not a registered installation. Update a Skills CLI copy with ' \
+                                             '`npx skills update shaka -g`; otherwise install Shaka through'
     assert_empty @calls
   end
 

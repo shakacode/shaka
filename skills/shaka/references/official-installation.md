@@ -7,9 +7,7 @@ Require Ruby 3.4 or later, Git, and authenticated GitHub CLI; see
 [prerequisite details](installation.md#prerequisites). Checkout installs (`bin/install`) record their own Ruby
 and ignore project Ruby and Bundler settings; native Antigravity plugins use `SHAKA_RUBY` or `ruby` on `PATH`
 (see [Antigravity setup](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity)).
-Never edit the dedicated checkout. When `update-check` reports reason `copy` or `setup_needed`,
-the Skills CLI manages this copy and this procedure does not apply. For an update, relay the update
-command that `setup` or `update-check` gives; for status or verification, report the saved helper's `doctor --brief`.
+Never edit the dedicated checkout.
 
 ## Install
 
@@ -170,8 +168,8 @@ without checking for newer releases.
 ### Run the helper in PowerShell
 
 Use absolute paths to the trusted helper and the Ruby that installed Shaka.
-Read `.git/shaka-ruby` in an official checkout, `.shaka-ruby` in a managed
-package's parent directory, or `.shaka-ruby` beside `SKILL.md` in a copied skill. If you use `SHAKA_RUBY`, use that Ruby's absolute path.
+Read `.git/shaka-ruby` in an official checkout or `.shaka-ruby` in a managed
+package's parent directory. If you use `SHAKA_RUBY`, use that Ruby's absolute path.
 
 In PowerShell, replace both example paths and double any single quote inside a path.
 
