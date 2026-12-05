@@ -7,9 +7,9 @@ module Shaka
   module LocalReviewPublicTriage
     FIELDS = %w[id summary class disposition commit note reported_as decision by recorded_at].freeze
     CHANGEABLE = FIELDS - %w[id recorded_at]
-    # A history value longer than this is shortened in the comment; the ledger keeps all of it, and
-    # the comment stays within GitHub's size limit.
-    HISTORY_LIMIT = 1_000
+    # Characters each history section may use in the main comment, which also holds the findings and
+    # the newest reports under GitHub's 65,536-character limit. Older lines past it stay in the ledger.
+    SECTION_BUDGET = 12_000
 
     module_function
 
@@ -34,16 +34,27 @@ module Shaka
 
     # A Markdown code span shows its text as written: no links, emphasis or HTML, and no entity growth.
     # Its fence outruns any backticks inside, and line breaks from older records become spaces.
-    def code(value, limit: nil)
+    def code(value)
       text = text(value).gsub(/\s*[\r\n]\s*/, ' ')
-      text = shorten(text, limit) if limit
       text = ' ' if text.empty?
       fence = '`' * ((text.scan(/`+/).map(&:size).max || 0) + 1)
       pad = text.start_with?('`') || text.end_with?('`') ? ' ' : ''
       "#{fence}#{pad}#{text}#{pad}#{fence}"
     end
 
-    def shorten(text, limit) = text.size > limit ? "#{text[0, limit]}… (#{text.size} characters)" : text
+    # Keeps the newest lines that fit the section budget, whole, and counts the rest.
+    def within_budget(lines, noun)
+      used = 0
+      kept = lines.reverse.take_while { |line| (used += line.size + 1) <= SECTION_BUDGET }.reverse
+      omitted = lines.size - kept.size
+      if omitted.zero?
+        kept
+      else
+        [
+          "- #{omitted} earlier #{noun} stay in the private ledger; this comment has no room for them.", *kept
+        ]
+      end
+    end
 
     # Reads one recorded value as plain text: an actor as its name and role, a list or object inline.
     def text(value)

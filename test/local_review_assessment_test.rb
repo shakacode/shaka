@@ -491,13 +491,22 @@ class LocalReviewTriageChangesTest < Minitest::Test
     assert_includes body, 'triaged by Bob (task_owner)'
   end
 
-  def test_a_long_history_value_is_shortened_in_the_comment_only
+  def test_history_past_the_section_budget_is_counted_and_newest_lines_stay_whole
     reviewed_finding
-    record([NIT.merge('reported_as' => '1', 'note' => '`' * 3_000)])
+    12.times { |step| record([NIT.merge('reported_as' => '1', 'note' => "#{step}#{'`' * 999}")]) }
     record([NIT.merge('reported_as' => '1', 'note' => 'Short')])
-    # Each of the two lines that show the note holds at most about three times the limit.
-    assert_match(/\A(?=.{,7000}\z).*… \(3000 characters\)/m, triage_changes(view(EARLIER)))
-    assert_equal(3_000, first_round.fetch('earlier_findings').last.first.fetch('note').size)
+    section = triage_changes(view(EARLIER))
+    assert_operator section.size, :<, Shaka::LocalReviewPublicTriage::SECTION_BUDGET + 200
+    assert_match(/- \d+ earlier triage changes stay in the private ledger/, section)
+    assert_includes section, "11#{'`' * 999}"
+  end
+
+  def test_a_same_actor_change_keeps_the_earlier_actor
+    reviewed_finding
+    alice = { 'name' => 'Alice', 'role' => 'maintainer' }
+    record([NIT.merge('reported_as' => '1')], by: alice)
+    record([NIT.merge('reported_as' => '1', 'note' => 'Later')], by: alice)
+    assert_match(/was recorded \S+ by Alice \(maintainer\): note: \(none\) → `Later`/, plain(view(EARLIER)))
   end
 
   def test_an_explicit_nil_is_no_change

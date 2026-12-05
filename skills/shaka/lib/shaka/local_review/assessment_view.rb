@@ -39,7 +39,8 @@ module Shaka
     def details
       return [] if @history.entries.empty?
 
-      ['### Later assessments', @history.entries.map { |entry| detail(entry) }.join("\n")]
+      lines = LocalReviewPublicTriage.within_budget(@history.entries.map { |entry| detail(entry) }, 'assessments')
+      ['### Later assessments', lines.join("\n")]
     end
 
     def unavailable
@@ -56,7 +57,9 @@ module Shaka
         LocalReviewPublicTriage.changes(LocalReviewBundle.earlier_findings(round), round.fetch('findings', []))
                                .map { |old, new, fields| triage_change(round, old, new, fields) }
       end
-      lines.empty? ? [] : ['### Triage changes', lines.join("\n")]
+      return [] if lines.empty?
+
+      ['### Triage changes', LocalReviewPublicTriage.within_budget(lines, 'triage changes').join("\n")]
     end
 
     def triage_attribution
@@ -81,7 +84,7 @@ module Shaka
       values.join(', ')
     end
 
-    # One line per superseded record: when it was recorded, and each field that changed after it.
+    # One line per superseded record: when and by whom it was recorded, and each field that changed after it.
     def triage_change(round, old, new, fields)
       head = round.fetch('head')
       commit = @links ? @links.commit(head) : head[0, 7]
@@ -91,7 +94,8 @@ module Shaka
     end
 
     def recorded(old)
-      old['recorded_at'] ? " · was recorded #{shown(old['recorded_at'])}" : ''
+      values = [old['recorded_at'], old['by']].compact.map { |value| shown(value) }
+      values.empty? ? '' : " · was recorded #{values.join(' by ')}"
     end
 
     # An absent value reads (none), outside any code span, so it differs from the text none.
@@ -103,7 +107,7 @@ module Shaka
     end
 
     def quoted(value)
-      value.nil? ? '(none)' : LocalReviewPublicTriage.code(value, limit: LocalReviewPublicTriage::HISTORY_LIMIT)
+      value.nil? ? '(none)' : LocalReviewPublicTriage.code(value)
     end
 
     def actor_line(round, finding)
