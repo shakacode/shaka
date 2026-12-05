@@ -8,7 +8,22 @@ require_relative '../local_review/path_guard'
 require_relative '../workflow_version'
 
 module Shaka
+  # The push errors Destination raises, beside BranchHead's own checks.
   class BranchHead
+    # Origin answered and refused the branch update, so the push certainly did not land.
+    class Rejected < Error; end
+
+    # The error for a failed push. Origin's own refusal of the ref, marked `!` in Git's porcelain, proves the push did
+    # not land; any other failure, a timeout included, may have landed.
+    def self.push_failure(sha, branch, output, error)
+      if output.lines.any? { |line| line.start_with?("!\t") && line.include?("refs/heads/#{branch}") }
+        return Rejected.new("origin rejected #{sha} for #{branch}: #{error.strip}")
+      end
+
+      Error.new("git push of #{sha} to origin/#{branch} was refused, failed, or timed out, so it may have " \
+                "landed: #{error.strip}")
+    end
+
     # The task branch on origin, read and written under a deadline. Origin and the same-named branch are the only
     # destination: any setting that would send a push elsewhere is refused, so a read and a push cannot diverge.
     class Destination
@@ -64,10 +79,7 @@ module Shaka
         lease = "--force-with-lease=refs/heads/#{@branch}:#{accepted}"
         output, error, success = bounded(PUSH_SECONDS, 'push', '--porcelain', '--no-follow-tags',
                                          '--recurse-submodules=no', lease, REMOTE, "#{sha}:refs/heads/#{@branch}")
-        unless success
-          raise Error, "git push of #{sha} to origin/#{@branch} was refused, failed, or timed out, so it may " \
-                       "have landed: #{error.strip}"
-        end
+        raise BranchHead.push_failure(sha, @branch, output, error) unless success
 
         output.lines.none? { |line| line.start_with?("=\t") }
       end

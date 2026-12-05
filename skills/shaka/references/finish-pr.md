@@ -69,12 +69,12 @@ Read every commit you will push for credentials, as Verify says. Then run `finis
 anything that would make a reread restart, and a branch that moved past `TIP`, and it never
 rewrites. Act on its exit status:
 
-- 1: nothing was pushed. Keep the commits on a side branch, check out the live head again, and
+- 1: nothing was pushed, as when origin rejects the update. Keep the commits on a side branch, check out the live head again, and
   describe the fix instead.
 - 2: the push landed without being recorded, or may have. Stop, report `pushed_head` or `attempted`
   with its `guidance`, and never describe that fix as unapplied.
-- 0: rerun `finish` each minute for up to five minutes. While it reports the saved plan's head,
-  keep waiting. When it reports `pushed_head`, start again from step 1 of the plan with that head,
+- 0: rerun `finish` each minute for up to five minutes. While its `head` is the saved plan's head,
+  keep waiting. When its `head` is the push result's `pushed_head`, start again from step 1 of the plan with that head,
   as a `restart` does. On any other head, or at the deadline, stop and report the pushed commit.
 
 List pushed commits in a details item. Captures from the old head stay labeled with that revision.

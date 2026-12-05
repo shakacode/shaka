@@ -48,10 +48,13 @@ module Shaka
       end
 
       # A push that fails or times out may still have landed, even when origin still shows the plan head, so an
-      # error pauses: with the pushed head when origin holds the fix, otherwise with the attempted one.
+      # error pauses: with the pushed head when origin holds the fix, otherwise with the attempted one. Only
+      # origin's own rejection of the update proves nothing landed.
       def landed(branch, local)
         branch.push(expect: { 'local' => local, 'accepted' => @head })
-      rescue Error
+      rescue Error, SystemCallError => e
+        raise if e.is_a?(BranchHead::Rejected)
+
         live = remote_tip(branch)
         if live == local
           return { 'state' => 'unconfirmed', 'branch' => branch.branch, 'pushed' => true, 'pushed_head' => local,
@@ -65,7 +68,7 @@ module Shaka
       # Nil when the branch cannot be read again, which leaves the push's outcome unknown.
       def remote_tip(branch)
         branch.check['live']
-      rescue Error
+      rescue Error, SystemCallError
         nil
       end
 

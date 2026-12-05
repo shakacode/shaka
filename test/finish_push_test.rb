@@ -159,6 +159,16 @@ class FinishPushTest < Minitest::Test
     refute result['pushed']
   end
 
+  # Origin's own rejection, as a protected branch gives, proves nothing landed, so the fix is described instead.
+  def test_a_branch_origin_rejects_is_refused
+    hook = File.join(@origin, 'hooks', 'pre-receive')
+    File.write(hook, "#!/bin/sh\necho protected >&2\nexit 1\n")
+    File.chmod(0o755, hook)
+    fix_commit('Fix')
+
+    assert_refused
+  end
+
   def test_refuses_without_a_fix_commit
     assert_refused
   end
@@ -196,6 +206,16 @@ class FinishPushRecoveryTest < Minitest::Test
 
     assert_equal [2, true, fix, 'unconfirmed'], [status, result['pushed'], result['pushed_head'], result['state']]
     assert_equal fix, remote_head
+  end
+
+  # A failure to start Git after the push landed still pauses with the pushed head.
+  def test_a_process_error_after_landing_pauses_with_its_head
+    fix = fix_commit('Fix')
+    lost = ->(push, *arguments) { push.call(*arguments) && raise(Errno::EAGAIN) }
+
+    result, status = replacing_push(lost) { finish_push }
+
+    assert_equal [2, 'unconfirmed', fix, fix], [status, result['state'], result['pushed_head'], remote_head]
   end
 
   # When origin is neither at the plan head nor at the fix, nobody can tell whether the fix landed.
