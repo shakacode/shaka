@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require 'cgi'
-require 'json'
 require_relative 'assessments'
 require_relative 'attention'
 require_relative 'public_triage'
@@ -41,7 +39,7 @@ module Shaka
     def details
       return [] if @history.entries.empty?
 
-      ['### Later assessments', *@history.entries.map { |entry| detail(entry) }]
+      ['### Later assessments', @history.entries.map { |entry| detail(entry) }.join("\n")]
     end
 
     def unavailable
@@ -54,13 +52,11 @@ module Shaka
     end
 
     def triage_history
-      blocks = @rounds.filter_map do |round|
-        earlier = LocalReviewBundle.earlier_findings(round)
-        next if earlier.empty?
-
-        earlier_triage(round, LocalReviewPublicTriage.snapshots(earlier))
+      lines = @rounds.flat_map do |round|
+        LocalReviewPublicTriage.changes(LocalReviewBundle.earlier_findings(round), round.fetch('findings', []))
+                               .map { |old, new| triage_change(round, old, new) }
       end
-      blocks.empty? ? [] : ['### Preserved triage', *blocks]
+      lines.empty? ? [] : ['### Triage changes', lines.join("\n")]
     end
 
     def triage_attribution
@@ -85,10 +81,25 @@ module Shaka
       values.join(', ')
     end
 
-    def earlier_triage(round, earlier)
+    # One line per superseded record: what it said, when, and what replaced it.
+    def triage_change(round, old, new)
       head = round.fetch('head')
       commit = @links ? @links.commit(head) : head[0, 7]
-      "**Earlier triage · #{commit} · #{literal(round.fetch('reviewer'))}:**\n\n#{json(earlier)}"
+      "- #{literal(old.fetch('id'))} · #{literal(round.fetch('reviewer'))} · #{commit}#{recorded(old)}: " \
+        "#{differences(old, new)}"
+    end
+
+    def recorded(old)
+      values = [old['recorded_at'], old['by']].compact.map { |value| shown(value) }
+      values.empty? ? '' : " · was recorded #{values.join(' by ')}"
+    end
+
+    def differences(old, new)
+      return "disposition: #{shown(old['disposition'])} → absent from the next triage" unless new
+
+      LocalReviewPublicTriage::CHANGEABLE.filter_map do |key|
+        "#{key}: #{shown(old[key])} → #{shown(new[key])}" unless old[key] == new[key]
+      end.join('; ')
     end
 
     def actor_line(round, finding)
@@ -102,11 +113,12 @@ module Shaka
     def detail(entry)
       state = @history.active.include?(entry) ? 'current' : 'superseded'
       state += '; reference unavailable' unless @history.historically_available?(entry)
-      # Literal JSON retains each original judgment, evidence link and time without treating it as Markdown.
-      "**#{literal(entry.id)} · #{state}:**\n\n#{json(entry.data)}"
+      # Every recorded field stays, as literal text that Markdown cannot act on.
+      values = entry.data.map { |key, value| "#{key}: #{LocalReviewPublicTriage.text(value)}" }.join('; ')
+      "- #{literal(entry.id)} · #{state}: #{literal(values)}"
     end
 
-    def json(value) = "<pre>#{CGI.escapeHTML(JSON.pretty_generate(value)).gsub('|', '&#124;')}</pre>"
+    def shown(value) = literal(LocalReviewPublicTriage.text(value))
 
     # Encode punctuation before GFM can treat it as links, images, or emphasis inside inline HTML.
     def literal(value)

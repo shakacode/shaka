@@ -303,6 +303,15 @@ class LocalReviewAssessmentPresentationTest < Minitest::Test
     refute_includes body.split('<details>').first, '[merge now](https://example.com)'
   end
 
+  def test_later_assessments_are_one_line_each_without_json
+    accepted_retry_removal
+    ledger.assess!(assessment)
+    section = plain(view[/### Later assessments.*?(?=\n### )/m])
+    refute_match(/<pre>|"id":/, section)
+    assert_match(/^- A1 · current: .*remedy: harmful; .*by: example-maintainer \(maintainer\); .*Synthetic regression/,
+                 section)
+  end
+
   def test_a_later_assessment_appears_once_in_the_current_outcome
     accepted_retry_removal
     ledger.assess!(assessment)
@@ -333,12 +342,27 @@ class LocalReviewAssessmentPresentationTest < Minitest::Test
     make_legacy
     record([NIT.merge('note' => 'The owner deferred this optional suggestion.')])
     body = view(EARLIER)
-    assert_includes body, 'Preserved triage'
+    assert_includes body, 'Triage changes'
     refute_includes body, 'triaged by <code>UNKNOWN</code>'
-    assert_includes body, '&quot;disposition&quot;: &quot;documented&quot;'
+    assert_includes plain(triage_changes(body)), 'note: none → The owner deferred this optional suggestion.'
+  end
+
+  def test_triage_changes_show_one_line_per_changed_finding_without_json
+    append(EARLIER, 'openai/codex', findings: 2)
+    record([NIT.merge('reported_as' => '1'), NIT.merge('id' => 'F2', 'reported_as' => '2')])
+    record([NIT.merge('reported_as' => '1', 'disposition' => 'dismissed', 'note' => 'Covered | by "x"'),
+            NIT.merge('id' => 'F2', 'reported_as' => '2')])
+    section = triage_changes(view(EARLIER))
+    refute_match(/<pre>|&quot;id&quot;/, section)
+    line, *others = section.lines.grep(/\A- /)
+    assert_empty others
+    assert_match(/\A- F1 · .*disposition: documented → dismissed; note: none → Covered \| by "x"$/, plain(line))
   end
 
   private
+
+  def triage_changes(body) = body[/### Triage changes.*?(?=\n### )/m].to_s
+  def plain(html) = CGI.unescapeHTML(html.gsub(%r{</?code>}, ''))
 
   def assert_published_assessment(body)
     assert_includes body.split('<details>').first, 'harmful'
