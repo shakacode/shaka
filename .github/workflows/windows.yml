@@ -131,4 +131,4 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
       - name: Segfault probe
         shell: pwsh
-        run: ruby .github/windows/segv/pipx.rb 1500
+        run: ruby .github/windows/segv/confirm.rb 900

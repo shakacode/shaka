@@ -9,7 +9,7 @@ class WindowsSuite < WindowsSession
   FILE_SECONDS = 90
 
   def call
-    Dir.chdir(root) { system(RbConfig.ruby, '.github/windows/segv/pipx.rb', '1500') }
+    Dir.chdir(root) { system(RbConfig.ruby, '.github/windows/segv/confirm.rb', '900') }
     @ok = false
     self
   end
