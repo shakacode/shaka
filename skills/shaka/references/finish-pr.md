@@ -37,8 +37,10 @@ SHA` with the head your last `finish --push` reported, and `--drafted` once this
 blocked checkpoint. Act on its `reread.action`:
 
 - `continue`: publish.
-- `refresh`: only hosted checks changed, or your fix commits are the new head. Save the new plan, and
-  redo the description and checkpoint for its head, keeping the optional evidence.
+- `refresh`: save the new plan. When your fix commits are the new head, redo what [Fix or
+  report](#fix-or-report) says for them; otherwise only hosted checks changed or the merge base became
+  known. Then redo the description and checkpoint for the new plan's head.
+- `wait`: GitHub has not reported your push yet. Reread each minute; after five minutes, restart.
 - `fetch_base`: fetch the head and `base_head`, then reread.
 - `restart`: start again from step 1 of the plan. Review the new head in a new ledger, carrying
   still-applicable open findings into it.
@@ -63,11 +65,13 @@ details item of the description for the author to apply, with `fixes.reason`.
 
 When `fixes.push` is true, check out `fixes.branch` under its own name at the plan's `head` and add
 ordinary commits. A finish runs no local validation; hosted checks on the new head test the fix.
-Then run `finish OWNER/REPO NUMBER --push HEAD --root DIR` with the plan's `head`. It pushes only
-when origin's push URL names `fixes.repository`, origin's branch is still that head, and the fix
-adds no Shaka settings, and it never rewrites. On a refusal or a result without `pushed: true`, keep
-the commits on a side branch, check out the live head again, and describe the fix instead. List
-pushed commits in a details item. A fix starts no new review.
+Then run `finish OWNER/REPO NUMBER --push HEAD --root DIR` with the plan's `head`; it never
+rewrites and refuses a draft. On a refusal or a result without `pushed: true`, keep the commits on a
+side branch, check out the live head again, and describe the fix instead. List pushed commits in a
+details item.
+
+When review ran, review the new head in the same ledger before publishing it. Captures from the old
+head stay labeled with that revision, and the description names the new head as not captured.
 
 ## Run the optional steps
 

@@ -34,10 +34,24 @@ class FinishRereadTest < Minitest::Test
     assert_equal 'restart', decide({ 'head' => FIX, 'base' => 'release' }, pushed: FIX)
   end
 
+  # GitHub can report the PR's old head for a moment after the push; publishing then would describe it.
+  def test_a_push_github_has_not_reported_yet_waits
+    assert_equal 'wait', decide({}, pushed: FIX)
+    assert_equal 'continue', Shaka::Finish::Reread.decide(BEFORE.merge('head' => FIX), BEFORE.merge('head' => FIX),
+                                                          pushed: FIX)['action']
+  end
+
   def test_a_base_that_moved_restarts_only_when_the_merge_base_moved
     assert_equal 'continue', decide({ 'base_head' => 'd' * 40 })
     assert_equal 'restart', decide({ 'base_head' => 'd' * 40, 'merge_base' => 'd' * 40 })
-    assert_equal 'fetch_base', decide({ 'base_head' => 'd' * 40, 'merge_base' => nil })
+  end
+
+  # The checkpoint needs the merge base, so a plan without one never publishes, and a fetch recovers it.
+  def test_a_missing_merge_base_asks_for_a_fetch_until_it_is_known
+    assert_equal 'fetch_base', decide({ 'merge_base' => nil })
+    unknown = BEFORE.merge('merge_base' => nil)
+    assert_equal 'refresh', Shaka::Finish::Reread.decide(unknown, BEFORE)['action']
+    assert_equal 'restart', Shaka::Finish::Reread.decide(unknown, BEFORE.merge('base_head' => 'd' * 40))['action']
   end
 
   def test_a_draft_the_finish_did_not_make_stops
@@ -60,7 +74,22 @@ class FinishRereadCommandTest < Minitest::Test
         Shaka::Finish::Command.run(['acme/app', '7', '--reread', '--since', before], runner: finish_runner(FinishTest::PULL))
       end
 
-      assert_equal [0, 'continue'], [status, JSON.parse(output).dig('reread', 'action')]
+      # The checkout lacks these commits, so the merge base is unknown and nothing may publish yet.
+      assert_equal [0, 'fetch_base'], [status, JSON.parse(output).dig('reread', 'action')]
+    end
+  end
+
+  def test_a_saved_plan_of_another_pr_is_refused
+    Dir.mktmpdir do |directory|
+      other = File.join(directory, 'plan.json')
+      File.write(other, JSON.generate('url' => 'https://github.com/acme/app/pull/8'))
+
+      _output, status = capture do
+        Shaka::Finish::Command.run(['acme/app', '7', '--reread', '--since', other],
+                                   runner: finish_runner(FinishTest::PULL))
+      end
+
+      assert_equal 1, status
     end
   end
 

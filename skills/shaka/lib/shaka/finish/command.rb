@@ -86,16 +86,19 @@ module Shaka
       end
 
       def self.perform(options, runner, names)
-        if options[:push]
-          plan = plan_with(options.merge(reread: true), runner)
-          return Push.new(plan, head: options[:push], root: root(options), names:).run
-        end
-
-        plan = plan_with(options, runner)
+        plan = plan_with(options, runner) # without --reread, refuses a draft, which may be the author's
+        return Push.new(plan, head: options[:push], root: root(options), names:).run if options[:push]
         return plan unless options[:since]
 
-        before = JSON.parse(File.read(options[:since], encoding: 'UTF-8'))
-        plan.merge('reread' => Reread.decide(before, plan, pushed: options[:pushed], drafted: options[:drafted]))
+        before = saved_plan(options[:since], plan)
+        plan.merge('reread' => Reread.decide(before, plan, **options.slice(:pushed, :drafted)))
+      end
+
+      def self.saved_plan(path, plan)
+        before = JSON.parse(File.read(path, encoding: 'UTF-8'))
+        return before if before.is_a?(Hash) && before['url'] == plan['url']
+
+        raise Error, "#{path} is not a finish plan of #{plan['url']}."
       end
 
       def self.plan_with(options, runner)
@@ -118,7 +121,8 @@ module Shaka
         end
       end
 
-      private_class_method :parse, :option_parser, :reread_flags, :target, :perform, :plan_with, :root, :guarded
+      private_class_method :parse, :option_parser, :reread_flags, :target, :perform, :saved_plan, :plan_with, :root,
+                           :guarded
     end
   end
 end

@@ -10,7 +10,8 @@ module Shaka
     # sent only when origin's push URL names the PR's head repository, leased on that head, and never rewriting.
     # The destination check and the push share one BranchHead, whose push checks the URL again.
     class Push
-      # `plan` is a fresh plan of the live PR; `head` is the plan head the fix commits build on.
+      # `plan` is a fresh plan of the live PR, read without accepting a draft; `head` is the plan head the fix
+      # commits build on.
       def initialize(plan, head:, root:, names: Finish.method(:names_repository?))
         @plan = plan
         @head = head
@@ -27,7 +28,10 @@ module Shaka
 
         # A fix that adds Shaka settings needs the setup or migration flow, which a finish does not run.
         Configuration::FeatureGuard.check(root: @root, base: @head, head: local)
-        branch.push.merge('fixes' => fixes)
+        result = branch.push(tip: local)
+        raise Error, "#{fixes['branch']} moved after its settings check; nothing pushed." if result['local'] != local
+
+        result.merge('fixes' => fixes)
       end
 
       private

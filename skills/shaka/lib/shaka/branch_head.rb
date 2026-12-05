@@ -16,7 +16,6 @@ module Shaka
 
     # Drops user:password@ from any URL in text that a command prints.
     def self.redact(text) = text.to_s.gsub(USERINFO, '://')
-    SHA = Destination::SHA
 
     GUIDANCE = {
       'unchanged' => 'The remote branch is where this task left it. Continue.',
@@ -69,9 +68,10 @@ module Shaka
     # Pushes the task branch tip read at the check, only from a safe state and leased on the accepted head, then
     # accepts it. Dropping the accepted head from history needs rewrite: true, as an intended rebase does.
     # A push that lands but cannot be accepted reports the pushed commit and keeps the pausing state.
-    def push(rewrite: false)
+    # `tip`, when given, is the only local commit to push: a branch that moved since the caller inspected it stays.
+    def push(rewrite: false, tip: nil)
       before = check
-      return before.merge('pushed' => false) unless SAFE.include?(before['state'])
+      return before.merge('pushed' => false) unless pushable?(before, tip)
       raise Error, "Missing #{before['accepted']}; use --rewrite for a rebase." if before['rewrites'] && !rewrite
 
       # Git leaves an up-to-date branch alone, so the commit got there by someone else's push.
@@ -81,6 +81,8 @@ module Shaka
     end
 
     private
+
+    def pushable?(state, tip) = SAFE.include?(state['state']) && [nil, state['local']].include?(tip)
 
     # A failed acceptance after a landed push pauses as unconfirmed, without another read that could fail too.
     def record_push(sha)
@@ -92,7 +94,7 @@ module Shaka
     end
 
     def accept_head(head, live)
-      raise Error, "--head must be a full 40-character SHA, not #{head.inspect}." unless head.match?(SHA)
+      raise Error, "--head must be a full 40-character SHA, not #{head.inspect}." unless head.match?(Destination::SHA)
       raise Error, "#{@remote}/#{@branch} is not on the remote; nothing to accept." unless live
       raise Error, "#{@remote}/#{@branch} is at #{live}, not #{head}; check it again." unless live == head
       raise Error, "#{@branch} lacks #{head}; combine it first." unless ancestor?(head, "refs/heads/#{@branch}")

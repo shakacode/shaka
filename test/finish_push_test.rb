@@ -56,10 +56,11 @@ class FinishPushTest < Minitest::Test
 
   # GitHub can lag a push; the branch on origin is what the lease protects.
   def test_refuses_a_teammate_push_github_has_not_reported_yet
-    teammate_push_to('pi/fix-login', 'teammate')
+    theirs = teammate_push_to('pi/fix-login', 'teammate')
     fix_commit('Fix')
 
     assert_refused(remote: false)
+    assert_equal theirs, remote_head
   end
 
   def test_never_rewrites_the_authors_commits
@@ -75,6 +76,25 @@ class FinishPushTest < Minitest::Test
     fix_commit('Change settings')
 
     assert_refused
+  end
+
+  # The author may mark the PR a draft while the fix is prepared; a finish adds nothing to a draft.
+  def test_refuses_a_draft
+    fix_commit('Fix')
+
+    assert_refused(pull: { 'isDraft' => true })
+  end
+
+  # The settings guard inspected one commit; a branch that moves after it pushes nothing.
+  def test_pushes_only_the_tip_the_settings_guard_inspected
+    fix_commit('Fix')
+    guard = Shaka::Configuration::FeatureGuard.method(:check)
+    add_commit = -> { fix_commit('Added after the check') }
+    Shaka::Configuration::FeatureGuard.define_singleton_method(:check) { |**arguments| guard.call(**arguments).tap { add_commit.call } }
+
+    assert_refused
+  ensure
+    Shaka::Configuration::FeatureGuard.define_singleton_method(:check, guard)
   end
 
   def test_refuses_without_a_fix_commit
@@ -115,6 +135,7 @@ class FinishPushTest < Minitest::Test
     git(@dir, 'clone', '--quiet', '--branch', branch, @origin, @teammate)
     commit(@teammate, message)
     git(@teammate, 'push', '--quiet', 'origin', branch)
+    git(@teammate, 'rev-parse', 'HEAD').strip
   end
 
   def remote_head = git(@task, 'ls-remote', @origin, 'refs/heads/pi/fix-login').split("\t").first
