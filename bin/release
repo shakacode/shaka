@@ -8,6 +8,7 @@ require_relative '../lib/shaka_release/publish'
 
 USAGE = <<~TEXT
   Usage: bin/release prepare --shaka PATH --out DIR (--behavior-records FILE... | --skip-behavior-gate)
+                             (--candidate-result FILE | --skip-candidate-comparison)
          bin/release publish --approval FILE [--dry-run]
 TEXT
 
@@ -24,6 +25,13 @@ parser = OptionParser.new do |cli|
     end
     cli.on('--skip-behavior-gate', 'Publish without the behavior gate and say so in the notes') do
       options[:skip_behavior_gate] = true
+    end
+    cli.on('--candidate-result FILE',
+           "A vX.Y.Z.rc.N candidate's passed comparison with the last good release") do |file|
+      options[:candidate_result] = file
+    end
+    cli.on('--skip-candidate-comparison', 'Release main without a candidate test and say so in the notes') do
+      options[:skip_candidate_comparison] = true
     end
   when 'publish'
     cli.on('--approval FILE', 'The approval.json that prepare wrote') { options[:approval] = it }
