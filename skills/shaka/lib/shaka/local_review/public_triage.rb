@@ -14,18 +14,30 @@ module Shaka
     def snapshots(value) = value.map { |snapshot| snapshot.map { |finding| project(finding) } }
 
     # Pairs each earlier record with the next record of its finding (nil when the next triage omitted
-    # it) and the fields that differ. A record that only gained a new time adds nothing for a reader.
+    # it) and the fields that differ. A record that only gained a new time adds nothing for a reader,
+    # unless it is the only sign that some of its fields stay private.
     def changes(earlier, current)
       states = snapshots(earlier) + snapshots([current])
       states.each_cons(2).flat_map { |before, after| before.filter_map { |old| change(old, after) } }
     end
 
     def change(old, after)
-      new = after.find { |finding| finding['id'] == old['id'] }
+      # Validation reads IDs as text, so 1 and "1" name one finding.
+      new = after.find { |finding| finding['id'].to_s == old['id'].to_s }
       return [old, nil, []] unless new
 
       fields = CHANGEABLE.reject { |key| old[key] == new[key] }
-      [old, new, fields] unless fields.empty? && old['by'] == new['by']
+      [old, new, fields] unless fields.empty? && old['by'] == new['by'] && !old['unpublished_metadata']
+    end
+
+    # A Markdown code span shows its text as written: no links, emphasis or HTML, and no entity growth.
+    # Its fence outruns any backticks inside, and line breaks from older records become spaces.
+    def code(value)
+      text = text(value).gsub(/\s*[\r\n]\s*/, ' ')
+      text = ' ' if text.empty?
+      fence = '`' * ((text.scan(/`+/).map(&:size).max || 0) + 1)
+      pad = text.start_with?('`') || text.end_with?('`') ? ' ' : ''
+      "#{fence}#{pad}#{text}#{pad}#{fence}"
     end
 
     # Reads one recorded value as plain text: an actor as its name and role, a list or object inline.

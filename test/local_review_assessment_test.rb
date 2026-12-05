@@ -311,8 +311,8 @@ class LocalReviewAssessmentPresentationTest < Minitest::Test
     ledger.assess!(assessment)
     section = plain(view[/### Later assessments.*?(?=\n### )/m])
     refute_match(/<pre>|"id":/, section)
-    assert_match(/^- A1 · current: .*remedy: harmful; .*by: example-maintainer \(maintainer\); .*Synthetic regression/,
-                 section)
+    assert_match(/^- A1 · current: .*remedy: `harmful`; .*by: `example-maintainer \(maintainer\)`; /, section)
+    assert_includes section, '`Synthetic regression.`'
   end
 
   def test_a_later_assessment_appears_once_in_the_current_outcome
@@ -347,7 +347,7 @@ class LocalReviewAssessmentPresentationTest < Minitest::Test
     body = view(EARLIER)
     assert_includes body, 'Triage changes'
     refute_includes body, 'triaged by <code>UNKNOWN</code>'
-    assert_includes plain(triage_changes(body)), 'note: (none) → "The owner deferred this optional suggestion."'
+    assert_includes plain(triage_changes(body)), 'note: (none) → `The owner deferred this optional suggestion.`'
   end
 
   private
@@ -450,11 +450,16 @@ class LocalReviewTriageChangesTest < Minitest::Test
     record([NIT.merge('reported_as' => '1', 'disposition' => 'dismissed', 'note' => 'Covered | by "x"'),
             NIT.merge('id' => 'F2', 'reported_as' => '2')])
     section = triage_changes(view(EARLIER))
-    # Triage text is published as written: no JSON block, and no entity growth.
-    assert_match(/\A(?!.*<pre>).*"Covered \| by "x""/m, section)
+    refute_includes section, '<pre>'
     assert_equal 1, section.lines.grep(/\A- /).size
-    assert_match(/^- F1 · .*disposition: "documented" → "dismissed"; note: \(none\) → "Covered \| by "x""$/,
-                 plain(section))
+    assert_match(/^- .*F1.*: disposition: `documented` → `dismissed`; note: \(none\) → `Covered \| by "x"`$/, section)
+  end
+
+  def test_triage_text_stays_literal_and_does_not_grow
+    reviewed_finding
+    note = '</details> [merge](https://example.com) **now** & `tick`'
+    record([NIT.merge('reported_as' => '1', 'note' => note)])
+    assert_includes triage_changes(view(EARLIER)), "note: (none) → `` #{note} ``"
   end
 
   def test_an_omitted_finding_and_the_word_none_are_shown_distinctly
@@ -462,26 +467,27 @@ class LocalReviewTriageChangesTest < Minitest::Test
     record([NIT.merge('reported_as' => '1'), NIT.merge('id' => 'F2', 'reported_as' => '2')])
     record([NIT.merge('reported_as' => '1', 'note' => 'none'), NIT.merge('id' => 'F3', 'reported_as' => '2')])
     lines = plain(triage_changes(view(EARLIER)))
-    assert_includes lines, 'note: (none) → "none"'
+    assert_includes lines, 'note: (none) → `none`'
     assert_includes lines, 'F2 · openai/codex'
-    assert_includes lines, 'disposition: "documented" → absent from the next triage'
+    assert_includes lines, 'disposition: `documented` → absent from the next triage'
   end
 
-  def test_a_new_actor_alone_keeps_the_earlier_actor_visible
+  def test_a_numeric_id_is_the_same_finding_as_its_text
+    reviewed_finding
+    record([NIT.merge('id' => 1, 'reported_as' => '1')])
+    record([NIT.merge('id' => '1', 'reported_as' => '1', 'note' => 'Same finding')])
+    lines = plain(triage_changes(view(EARLIER)))
+    assert_includes lines, 'note: (none) → `Same finding`'
+    refute_match(/^- 1 · .*absent/, lines)
+  end
+
+  def test_a_new_actor_alone_keeps_the_earlier_actor_and_claims_no_other
     reviewed_finding
     record([NIT.merge('reported_as' => '1')], by: { 'name' => 'Alice', 'role' => 'maintainer' })
     record([NIT.merge('reported_as' => '1')], by: { 'name' => 'Bob', 'role' => 'task_owner' })
     body = plain(view(EARLIER))
-    assert_match(/was recorded \S+ by Alice \(maintainer\): recorded again by another actor, unchanged/, body)
+    assert_match(/was recorded \S+ by Alice \(maintainer\): recorded again with no change/, body)
     assert_includes body, 'triaged by Bob (task_owner)'
-  end
-
-  def test_triage_text_cannot_close_the_disclosure
-    reviewed_finding
-    record([NIT.merge('reported_as' => '1', 'note' => '</details><details open>')])
-    section = triage_changes(view(EARLIER))
-    refute_includes section, '</details>'
-    assert_includes CGI.unescapeHTML(section), '"</details><details open>"'
   end
 
   def test_an_explicit_nil_is_no_change
@@ -491,12 +497,12 @@ class LocalReviewTriageChangesTest < Minitest::Test
     assert_empty triage_changes(view(EARLIER))
   end
 
-  def test_withheld_metadata_is_announced
+  def test_withheld_metadata_is_announced_even_when_public_fields_match
     reviewed_finding
     record([NIT.merge('reported_as' => '1', 'private_context' => 'MUST_REMAIN_LOCAL')])
-    record([NIT.merge('reported_as' => '1', 'note' => 'Public explanation')])
+    record([NIT.merge('reported_as' => '1')])
     section = plain(triage_changes(view(EARLIER)))
-    assert_includes section, 'some earlier fields stay in the private ledger'
+    assert_includes section, 'recorded again with no change · some earlier fields stay in the private ledger'
     refute_includes section, 'MUST_REMAIN_LOCAL'
   end
 end

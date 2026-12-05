@@ -95,20 +95,15 @@ module Shaka
       values.empty? ? '' : " · was recorded #{values.join(' by ')}"
     end
 
-    # Values are single-line triage text, published as Finding details publishes it; quotes keep an
-    # absent value apart from the word none.
+    # An absent value reads (none), outside any code span, so it differs from the text none.
     def differences(old, new, fields)
       return "disposition: #{quoted(old['disposition'])} → absent from the next triage" unless new
-      return 'recorded again by another actor, unchanged' if fields.empty?
+      return 'recorded again with no change' if fields.empty?
 
       fields.map { |key| "#{key}: #{quoted(old[key])} → #{quoted(new[key])}" }.join('; ')
     end
 
-    # Escaping only &, < and > keeps a value from closing the enclosing disclosure without the
-    # several-fold growth of encoding all punctuation.
-    def quoted(value)
-      value.nil? ? '(none)' : "\"#{value.to_s.gsub('&', '&amp;').gsub('<', '&lt;').gsub('>', '&gt;')}\""
-    end
+    def quoted(value) = value.nil? ? '(none)' : LocalReviewPublicTriage.code(value)
 
     def actor_line(round, finding)
       by = finding['by']
@@ -122,8 +117,8 @@ module Shaka
       state = @history.active.include?(entry) ? 'current' : 'superseded'
       state += '; reference unavailable' unless @history.historically_available?(entry)
       # Every recorded field stays, as literal text that Markdown cannot act on.
-      values = entry.data.map { |key, value| "#{key}: #{LocalReviewPublicTriage.text(value)}" }.join('; ')
-      "- #{literal(entry.id)} · #{state}: #{literal(values)}"
+      values = entry.data.map { |key, value| "#{key}: #{LocalReviewPublicTriage.code(value)}" }.join('; ')
+      "- #{literal(entry.id)} · #{state}: #{values}"
     end
 
     def shown(value) = literal(LocalReviewPublicTriage.text(value))
