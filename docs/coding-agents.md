@@ -147,7 +147,7 @@ keeping your existing hooks:
     "hooks": [
       {
         "type": "command",
-        "command": "env -u RUBYLIB \"$HOME/.claude/skills/shaka/scripts/shaka\" claude-stop-hook",
+        "command": "/usr/bin/env -u RUBYLIB SHAKA_NOTICES=off \"$HOME/.claude/skills/shaka/scripts/shaka\" claude-stop-hook",
         "timeout": 120
       }
     ]
