@@ -81,7 +81,7 @@ module Shaka
       values.join(', ')
     end
 
-    # One line per superseded record: what it said, when and by whom, and what replaced it.
+    # One line per superseded record: when it was recorded, and each field that changed after it.
     def triage_change(round, old, new, fields)
       head = round.fetch('head')
       commit = @links ? @links.commit(head) : head[0, 7]
@@ -91,8 +91,7 @@ module Shaka
     end
 
     def recorded(old)
-      values = [old['recorded_at'], old['by']].compact.map { |value| shown(value) }
-      values.empty? ? '' : " · was recorded #{values.join(' by ')}"
+      old['recorded_at'] ? " · was recorded #{shown(old['recorded_at'])}" : ''
     end
 
     # An absent value reads (none), outside any code span, so it differs from the text none.
@@ -103,7 +102,9 @@ module Shaka
       fields.map { |key| "#{key}: #{quoted(old[key])} → #{quoted(new[key])}" }.join('; ')
     end
 
-    def quoted(value) = value.nil? ? '(none)' : LocalReviewPublicTriage.code(value)
+    def quoted(value)
+      value.nil? ? '(none)' : LocalReviewPublicTriage.code(value, limit: LocalReviewPublicTriage::HISTORY_LIMIT)
+    end
 
     def actor_line(round, finding)
       by = finding['by']

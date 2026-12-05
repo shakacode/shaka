@@ -415,8 +415,9 @@ class LocalReviewTriagePresentationTest < Minitest::Test
   def test_each_heads_metadata_is_published_once_while_its_ledger_history_is_retained
     retriage(EARLIER, 'F1', 'EarlierOwner')
     retriage(HEAD, 'F2', 'CurrentOwner')
-    assert_equal 1, view.scan('EarlierOwner').size
-    assert_equal 1, view.scan('CurrentOwner').size
+    attribution = view[/### Triage attribution.*?(?=\n### )/m]
+    assert_equal 1, attribution.scan('EarlierOwner').size
+    assert_equal 1, attribution.scan('CurrentOwner').size
     assert_equal(2, ledger.rounds.sum { |round| round.fetch('earlier_findings').size })
   end
 
@@ -481,13 +482,22 @@ class LocalReviewTriageChangesTest < Minitest::Test
     refute_match(/^- 1 · .*absent/, lines)
   end
 
-  def test_a_new_actor_alone_keeps_the_earlier_actor_and_claims_no_other
+  def test_an_actor_change_is_shown_as_old_and_new
     reviewed_finding
     record([NIT.merge('reported_as' => '1')], by: { 'name' => 'Alice', 'role' => 'maintainer' })
     record([NIT.merge('reported_as' => '1')], by: { 'name' => 'Bob', 'role' => 'task_owner' })
     body = plain(view(EARLIER))
-    assert_match(/was recorded \S+ by Alice \(maintainer\): recorded again with no change/, body)
+    assert_includes body, 'by: `Alice (maintainer)` → `Bob (task_owner)`'
     assert_includes body, 'triaged by Bob (task_owner)'
+  end
+
+  def test_a_long_history_value_is_shortened_in_the_comment_only
+    reviewed_finding
+    record([NIT.merge('reported_as' => '1', 'note' => '`' * 3_000)])
+    record([NIT.merge('reported_as' => '1', 'note' => 'Short')])
+    # Each of the two lines that show the note holds at most about three times the limit.
+    assert_match(/\A(?=.{,7000}\z).*… \(3000 characters\)/m, triage_changes(view(EARLIER)))
+    assert_equal(3_000, first_round.fetch('earlier_findings').last.first.fetch('note').size)
   end
 
   def test_an_explicit_nil_is_no_change

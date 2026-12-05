@@ -6,8 +6,10 @@ module Shaka
   # Unknown older metadata stays in the private ledger, never promoted to a public comment.
   module LocalReviewPublicTriage
     FIELDS = %w[id summary class disposition commit note reported_as decision by recorded_at].freeze
-    # The actor is compared but shown apart: the current one is published under triage attribution.
-    CHANGEABLE = FIELDS - %w[id by recorded_at]
+    CHANGEABLE = FIELDS - %w[id recorded_at]
+    # A history value longer than this is shortened in the comment; the ledger keeps all of it, and
+    # the comment stays within GitHub's size limit.
+    HISTORY_LIMIT = 1_000
 
     module_function
 
@@ -27,18 +29,21 @@ module Shaka
       return [old, nil, []] unless new
 
       fields = CHANGEABLE.reject { |key| old[key] == new[key] }
-      [old, new, fields] unless fields.empty? && old['by'] == new['by'] && !old['unpublished_metadata']
+      [old, new, fields] unless fields.empty? && !old['unpublished_metadata']
     end
 
     # A Markdown code span shows its text as written: no links, emphasis or HTML, and no entity growth.
     # Its fence outruns any backticks inside, and line breaks from older records become spaces.
-    def code(value)
+    def code(value, limit: nil)
       text = text(value).gsub(/\s*[\r\n]\s*/, ' ')
+      text = shorten(text, limit) if limit
       text = ' ' if text.empty?
       fence = '`' * ((text.scan(/`+/).map(&:size).max || 0) + 1)
       pad = text.start_with?('`') || text.end_with?('`') ? ' ' : ''
       "#{fence}#{pad}#{text}#{pad}#{fence}"
     end
+
+    def shorten(text, limit) = text.size > limit ? "#{text[0, limit]}… (#{text.size} characters)" : text
 
     # Reads one recorded value as plain text: an actor as its name and role, a list or object inline.
     def text(value)
