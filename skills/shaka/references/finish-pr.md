@@ -64,7 +64,7 @@ details item of the description for the author to apply, with `fixes.reason`.
 
 When `fixes.push` is true, check out `fixes.branch` under its own name at the plan's `head` and add
 ordinary commits. A finish runs no local validation; hosted checks on the new head test the fix.
-Then run `finish OWNER/REPO NUMBER --push --since PLAN --root DIR`. It refuses a draft and anything
+Read every commit you will push for credentials, as Verify says, before pushing. Then run `finish OWNER/REPO NUMBER --push --since PLAN --root DIR`. It refuses a draft and anything
 that would make a reread restart, and it never rewrites. Act on its exit status:
 
 - 1: nothing was pushed. Keep the commits on a side branch, check out the live head again, and

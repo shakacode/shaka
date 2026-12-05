@@ -31,7 +31,7 @@ module FinishPushFixture
   def assert_refused(remote: true, **)
     result, status = finish_push(**)
 
-    refute_equal 0, status
+    assert_equal 1, status
     refute result['pushed']
     assert_equal @head, remote_head if remote
   end
@@ -201,6 +201,22 @@ class FinishPushRecoveryTest < Minitest::Test
     result, status = replacing_push(elsewhere) { finish_push }
 
     assert_equal [2, nil, 'unknown', fix], [status, result['pushed'], result['state'], result['attempted']]
+  end
+
+  def test_a_push_whose_outcome_cannot_be_read_pauses_with_the_attempt
+    skip 'An unreadable file needs POSIX permissions' if Gem.win_platform? || Process.uid.zero?
+    fix = fix_commit('Fix')
+    unreadable = lambda do |push, *arguments|
+      push.call(*arguments)
+      File.chmod(0o000, File.join(@task, '.git', 'config')) # the follow-up check cannot read the branch
+      raise Shaka::Error, 'git push timed out, so it may have landed'
+    end
+
+    result, status = replacing_push(unreadable) { finish_push }
+    File.chmod(0o644, File.join(@task, '.git', 'config'))
+
+    assert_equal [2, nil, 'unknown', fix], [status, result['pushed'], result['state'], result['attempted']]
+    assert_equal fix, remote_head
   end
 
   def test_a_push_that_errors_without_landing_is_refused

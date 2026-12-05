@@ -47,13 +47,20 @@ module Shaka
       def landed(branch, local)
         branch.push(expect: { 'local' => local, 'accepted' => @head })
       rescue Error
-        live = branch.check['live']
+        live = remote_tip(branch)
         raise if live == @head
 
         pause = { 'branch' => branch.branch, 'guidance' => BranchHead::GUIDANCE.fetch('unconfirmed') }
         return pause.merge('state' => 'unconfirmed', 'pushed' => true, 'pushed_head' => local) if live == local
 
         pause.merge('state' => 'unknown', 'pushed' => nil, 'attempted' => local, 'live' => live)
+      end
+
+      # Nil when the branch cannot be read again, which leaves the push's outcome unknown.
+      def remote_tip(branch)
+        branch.check['live']
+      rescue Error
+        nil
       end
 
       def destination!
