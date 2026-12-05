@@ -227,9 +227,10 @@ Use a location where unrelated accounts cannot read the log.
 See [Microsoft's PowerShell execution policy guide](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies)
 and [WSL command reference](https://learn.microsoft.com/en-us/windows/wsl/basic-commands).
 
-`--exec` starts the helper without loading your shell profile. If Git or `gh`
-depends on your profile's `PATH`, put the Linux command in a wrapper that sets
-`PATH` and use that wrapper as the `--exec` target.
+`--exec` starts the helper without loading your shell profile, and a variable
+set in PowerShell does not reach it. If Git or `gh` depends on your profile's
+`PATH`, or you set `SHAKA_CALL_LOG`, put the Linux command in a wrapper that
+sets them and use that wrapper as the `--exec` target.
 
 These steps cover a Shaka installation inside WSL. The task checks the Shaka
 installation inside that distribution.
