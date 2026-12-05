@@ -72,12 +72,14 @@ module Shaka
       @pull = repository && open_pull(repository)
       ref = @pull && default_head(repository)
       items = ref && handoff_items(repository, pushed, ref)
-      items && (items + unpushed(pushed))
+      local = items && unpushed(pushed)
+      local && (items + local)
     end
 
     # The repository `branch push` sends the branch to, so a GH_REPO or gh default never points the lookup elsewhere.
     def origin_repository
-      match = git('remote', 'get-url', '--push', BranchHead::Destination::REMOTE)&.match(GITHUB)
+      @push_url = git('remote', 'get-url', '--push', BranchHead::Destination::REMOTE)
+      match = @push_url&.match(GITHUB)
       "#{match[1]}/#{match[2]}" if match
     end
 
@@ -104,21 +106,25 @@ module Shaka
 
     def present?(sha) = git('rev-parse', '--verify', '--quiet', "#{sha}^{commit}")
 
-    # Only the objects arrive: no ref or FETCH_HEAD changes.
+    # From the repository that reported the commit; only the objects arrive, with no ref or FETCH_HEAD change.
     def fetched?(sha)
       git('fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules',
-          BranchHead::Destination::REMOTE, sha) && present?(sha)
+          @push_url, sha) && present?(sha)
     end
 
     def handoff_items(repository, pushed, ref)
       report = parse(command(RbConfig.ruby, '--disable-gems', '--disable-rubyopt', HELPER, 'handoff', repository,
                              @pull.fetch('number').to_s, '--head', pushed, '--root', @root, '--ref', ref))
-      report['owed'].map(&:to_s) if report.is_a?(Hash) && report['owed'].is_a?(Array)
+      # A PR that closed while the hook ran owes nothing more.
+      return unless report.is_a?(Hash) && report['state'] == 'OPEN' && report['owed'].is_a?(Array)
+
+      report['owed'].map(&:to_s)
     end
 
     def unpushed(pushed)
       local = git('rev-parse', 'HEAD')
-      return [] if local.nil? || local == pushed
+      return if local.nil?
+      return [] if local == pushed
 
       ["Local commit #{local[0, 7]} is not the head this checkout pushed; push or reconcile it."]
     end
@@ -135,10 +141,6 @@ module Shaka
       @runner.call(@env, *command, chdir: @root)&.strip
     end
 
-    def parse(text)
-      JSON.parse(text) if text && !text.empty?
-    rescue JSON::ParserError
-      nil
-    end
+    def parse(text) = ClaudeStopHookProcess.parse(text)
   end
 end

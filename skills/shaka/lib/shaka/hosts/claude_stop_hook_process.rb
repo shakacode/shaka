@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'json'
 require 'open3'
 require_relative '../branch_head/destination'
 
@@ -28,6 +29,13 @@ module Shaka
       gh = LocalReviewPathGuard.safe_executable(env.fetch('PATH'), 'gh', root)
       # gh reads github.com and the PR's repository, never a GH_HOST or GH_REPO default.
       [root, env.merge('GH_HOST' => 'github.com', 'GH_REPO' => nil), git, gh] if gh
+    end
+
+    # Command output as JSON, or nil when it is missing or unreadable.
+    def self.parse(text)
+      JSON.parse(text) if text && !text.empty?
+    rescue JSON::ParserError
+      nil
     end
   end
 end

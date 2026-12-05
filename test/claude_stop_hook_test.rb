@@ -47,8 +47,8 @@ class ClaudeStopHookTest < Minitest::Test
                                                                       'target' => { 'oid' => BASE } } } } }
     FakeRunner.new('git HEAD' => local, 'git symbolic-ref' => "refs/heads/task\n", 'git config' => marker,
                    'git remote' => "git@github.com:acme/widgets.git\n", "git verify #{BASE}^{commit}" => BASE,
-                   'gh pr view' => pull,
-                   'gh api graphql' => JSON.generate(default), 'handoff' => JSON.generate('owed' => owed))
+                   'gh pr view' => pull, 'gh api graphql' => JSON.generate(default),
+                   'handoff' => JSON.generate('state' => 'OPEN', 'owed' => owed))
   end
 
   def hook(runner) = Shaka::ClaudeStopHook.new(runner:, runtime: RUNTIME)
@@ -90,7 +90,7 @@ class ClaudeStopHookTest < Minitest::Test
                         'git fetch' => -> { (fetched = true) && '' })
     assert_equal Shaka::ClaudeStopHook::BLOCK, stop(fake).first
     assert_equal BASE, handoff_command(fake).last
-    assert_includes command_named(fake, 'fetch'), '--no-write-fetch-head'
+    assert_equal ['git@github.com:acme/widgets.git', BASE], command_named(fake, 'fetch').last(2)
   end
 
   def test_an_unavailable_default_commit_lets_the_turn_end
@@ -118,10 +118,6 @@ class ClaudeStopHookTest < Minitest::Test
     assert_equal 'branch.task.shakaAcceptedHead', command_named(fake, 'config').last
   end
 
-  def test_nothing_owed_lets_the_turn_end
-    assert_equal [0, nil], stop(runner(owed: []))
-  end
-
   # Break: without the once-per-turn rule an item the agent cannot settle traps it until the host's cap.
   def test_a_turn_already_continued_by_a_stop_hook_ends_without_any_lookup
     fake = runner
@@ -138,11 +134,19 @@ class ClaudeStopHookTest < Minitest::Test
 
   # Break: a failed lookup counted as nothing owed lets the unpushed check alone block while GitHub is down.
   def test_failed_lookups_fail_open_even_with_unpushed_commits
-    ['handoff', 'gh api graphql', 'git remote'].each do |failing|
+    ['handoff', 'gh api graphql', 'git remote', 'git HEAD'].each do |failing|
       fake = runner(local: 'c' * 40)
       fake.answers.delete(failing)
       assert_equal [0, nil], stop(fake), failing
     end
+  end
+
+  # Break: a PR merged while the hook ran would still be reported as owing a push.
+  def test_nothing_owed_or_a_pull_closed_during_the_hook_lets_the_turn_end
+    assert_equal [0, nil], stop(runner(owed: []))
+    fake = runner(local: 'c' * 40)
+    fake.answers['handoff'] = JSON.generate('state' => 'MERGED', 'owed' => [])
+    assert_equal [0, nil], stop(fake)
   end
 
   # Break: unpushed commits leave the PR description describing an older head.
