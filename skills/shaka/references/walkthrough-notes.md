@@ -24,7 +24,6 @@ cloud session, which cannot delete earlier notes. Publish that walkthrough witho
 notes. Do the same when no changed line in the
 diff can hold a note, such as a change of only binary or deleted files.
 
-A newer walkthrough deletes the older notes that have no reply, unless its result lists the older
-review under `earlier_walkthroughs.unavailable`, so post every note
+A newer walkthrough deletes the older notes that have no reply, so post every note
 the new head needs again. Answer a note with a reply like any review thread, then
 resolve it.
