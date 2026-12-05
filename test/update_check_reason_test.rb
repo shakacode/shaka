@@ -88,10 +88,11 @@ class UpdateCheckReasonTest < Minitest::Test
     copy = check('ahead', source: uninstalled, registered: '/registered/scripts/shaka')
     assert_equal %w[uninstalled unregistered_copy], copy.values_at('status', 'reason')
     assert_includes copy.fetch('guidance'),
-                    'from your home directory; otherwise run /registered/scripts/shaka update-check'
+                    '#install-with-the-skills-cli; otherwise run /registered/scripts/shaka update-check'
     alone = check('ahead', source: uninstalled)
     assert_nil alone['reason']
-    assert_includes alone.fetch('guidance'), '`npx skills update shaka -g` from your home directory; otherwise install'
+    assert_includes alone.fetch('guidance'),
+                    'manual-installation.md#install-with-the-skills-cli; otherwise install Shaka'
     assert_empty @calls
   end
 

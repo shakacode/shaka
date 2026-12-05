@@ -2,6 +2,7 @@
 
 require 'shellwords'
 require_relative '../install/antigravity_plugin'
+require_relative '../skills_cli'
 require_relative '../install/status_healthy'
 require_relative '../install/status_inventory'
 
@@ -12,7 +13,7 @@ module Shaka
     module Messages
       SIGNED_OUT = /gh auth login|not logged in|authentication required|HTTP 401|bad credentials/i
       # A copy cannot tell whether the Skills CLI made it, so its guidance names both routes.
-      SKILLS_CLI = 'Update a Skills CLI copy with `npx skills update shaka -g` from your home directory; otherwise'
+      SKILLS_CLI = "To update a Skills CLI copy, follow #{SkillsCli::GUIDE}; otherwise".freeze
 
       private
 

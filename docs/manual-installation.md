@@ -122,10 +122,12 @@ you can install Shaka with it instead of the installer. Skip this route if the i
 already installed Shaka: the Skills CLI replaces the installer's skill links with its
 copy, which drops a pinned release, and it may not ask first.
 
-Run Skills CLI commands from your home directory, not inside a project, so `npx` cannot
-pick up a `skills` command that project provides. Install Shaka for your user:
+Run every Skills CLI command from a new temporary directory. Inside a project, or in a
+home directory that is itself an npm project, `npx` can run a `skills` command that
+project provides instead. Install Shaka for your user:
 
 ```sh
+cd "$(mktemp -d)"
 npx skills add shakacode/shaka --skill shaka -g
 ```
 
@@ -133,8 +135,12 @@ The Skills CLI finds your coding agents. It puts one copy in `~/.agents/skills/s
 and links the agents that keep skills elsewhere, such as Claude Code, to it. Keep `-g`:
 a copy inside a project could be replaced by that project's files.
 
-To switch to the installer later, or to undo a copy that replaced an installed Shaka,
-run `npx skills remove shaka -g` to remove the copy and its links, then run the installer.
+`npx skills remove` and `npx skills update` act on every coding agent, not only the ones
+that use the copy. Run them only while the Skills CLI copy is your only Shaka install.
+To switch to the installer, run `npx skills remove shaka -g` to remove the copy and its
+links, then run the installer. If the Skills CLI copy replaced an installed Shaka, or
+you have both, leave `remove` and `update` alone and follow
+[Repair a broken installation](#repair-a-broken-installation).
 
 A copy has no installer to record its Ruby, so it runs the first `ruby` on `PATH`. A
 project or a login shell may put an older Ruby there; macOS ships Ruby 2.6. Point
@@ -149,7 +155,8 @@ Use the Ruby binary itself, not a version manager's shim, which can pick an olde
 again inside a project. In a shell where Ruby 3.4 is active,
 `ruby -e 'puts RbConfig.ruby'` prints that path. Start a new agent session afterward.
 
-The Skills CLI owns updates for this copy. Run `npx skills update shaka -g`. Shaka's
+The Skills CLI owns updates for this copy: run `npx skills update shaka -g` from a new
+temporary directory, under the same condition as `remove`. Shaka's
 update check does not report new versions for a copy, and you get whatever `main` held
 when the Skills CLI copied it. Use the installer above for a pinned release or update
 notices.
