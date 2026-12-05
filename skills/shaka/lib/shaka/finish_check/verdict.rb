@@ -12,9 +12,29 @@ module Shaka
       # Only a visible line counts, so an example in an HTML comment, such as a PR template's, or in a
       # code fence never skips.
       def skip_reason(body)
-        visible = body.gsub(/<!--.*?-->/m, '').gsub(/^ {0,3}(```|~~~).*?^ {0,3}\1/m, '')
-        visible.scan(OVERRIDE).flatten.find { it.match?(/[\p{L}\p{N}]/) }
+        visible_lines(body).join("\n").scan(OVERRIDE).flatten.find { it.match?(/[\p{L}\p{N}]/) }
       end
+
+      # The body's lines outside HTML comments and code fences. A line that opens, closes, or holds a
+      # comment counts as hidden too.
+      def visible_lines(body)
+        closer = nil
+        body.each_line(chomp: true).reject do |line|
+          if closer
+            closer = nil if closes?(line, closer)
+            next true
+          end
+          closer = opener(line)
+          closer || line.include?('<!--')
+        end
+      end
+
+      # What ends the block this line opens: a code fence's marker, or an unclosed comment's `-->`.
+      def opener(line)
+        line[/\A {0,3}(```|~~~)/, 1] || ('-->' if line.include?('<!--') && !line.include?('-->'))
+      end
+
+      def closes?(line, closer) = closer == '-->' ? line.include?(closer) : line.match?(/\A {0,3}#{closer}/)
 
       # A PR a Shaka task still owns, shown by WIP Details, resumes that task; a finish would refuse it.
       def finish_prompt(url, body = '')
