@@ -478,7 +478,9 @@ cannot use up the commit's statuses; when a listed user who is not a collaborato
 posts or deletes a checkpoint, edit the PR body to recheck. A new commit makes the
 earlier checkpoint stale, so the status fails until that commit is finished.
 Each recheck runs as a workflow, so the earlier result stands until that run
-finishes, usually within a minute. To recheck by hand, edit the PR body.
+finishes, usually within a minute. GitHub starts no run for an edit or comment
+that another workflow makes with its `GITHUB_TOKEN`. To recheck by hand, edit
+the PR body.
 
 To add it, ask:
 
@@ -524,6 +526,8 @@ That is a listed user, or the PR's author when the branch is in this repository
 and they can write here. A contributor from a fork, or one without write access,
 asks a listed teammate to run it. A PR that Shaka is still delivering, whose
 description shows WIP Details, resumes that task instead: `/shaka` with the PR URL.
+A finish refuses a PR that changes Shaka's settings; a listed user takes that PR
+through the full workflow with `/shaka` and the PR URL.
 
 To merge without a finish, such as for an urgent fix, the author of a PR from a
 branch in this repository who can write here adds a line like
