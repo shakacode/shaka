@@ -68,8 +68,8 @@ module Shaka
         return [check('Installation', 'healthy', "#{place}, #{installed}"), *recovery_warnings] if installed
 
         [check('Installation', 'degraded', "#{place} was not set up by the Shaka installer and gets no update checks",
-               guidance: 'Update a Skills CLI copy with `npx skills update shaka -g`; otherwise install Shaka ' \
-                         "with the official installer: #{GUIDE}")]
+               guidance: 'Update a Skills CLI copy with `npx skills update shaka -g` from your home ' \
+                         "directory; otherwise install Shaka with the official installer: #{GUIDE}")]
       rescue Shaka::Error, KeyError, TypeError, SystemCallError => e
         [check('Installation', 'failed', first_line(e.message), guidance: "Reinstall Shaka: #{GUIDE}")]
       end

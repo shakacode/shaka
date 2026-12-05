@@ -118,7 +118,12 @@ checkout and skill links it uses. Start a new chat, check the installation, and
 ## Install with the Skills CLI
 
 If you manage skills with the [Skills CLI](https://github.com/vercel-labs/skills),
-install Shaka for your user:
+you can install Shaka with it instead of the installer. Skip this route if the installer
+already installed Shaka: the Skills CLI replaces the installer's skill links with its
+copy, which drops a pinned release, and it may not ask first.
+
+Run Skills CLI commands from your home directory, not inside a project, so `npx` cannot
+pick up a `skills` command that project provides. Install Shaka for your user:
 
 ```sh
 npx skills add shakacode/shaka --skill shaka -g
@@ -128,11 +133,8 @@ The Skills CLI finds your coding agents. It puts one copy in `~/.agents/skills/s
 and links the agents that keep skills elsewhere, such as Claude Code, to it. Keep `-g`:
 a copy inside a project could be replaced by that project's files.
 
-Use this route only where the installer has not already installed Shaka. If it has, the
-Skills CLI asks to overwrite `~/.agents/skills/shaka`, and accepting replaces the
-installer's link with the copy, which drops a pinned release. To go back, move the copy
-out of `~/.agents/skills` and run the installer again; it refuses while the copy is
-there.
+To switch to the installer later, or to undo a copy that replaced an installed Shaka,
+run `npx skills remove shaka -g` to remove the copy and its links, then run the installer.
 
 A copy has no installer to record its Ruby, so it runs the first `ruby` on `PATH`. A
 project or a login shell may put an older Ruby there; macOS ships Ruby 2.6. Point
