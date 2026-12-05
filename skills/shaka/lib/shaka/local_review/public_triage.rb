@@ -6,23 +6,26 @@ module Shaka
   # Unknown older metadata stays in the private ledger, never promoted to a public comment.
   module LocalReviewPublicTriage
     FIELDS = %w[id summary class disposition commit note reported_as decision by recorded_at].freeze
-    # The current actor is published once, under triage attribution.
+    # The actor is compared but shown apart: the current one is published under triage attribution.
     CHANGEABLE = FIELDS - %w[id by recorded_at]
 
     module_function
 
     def snapshots(value) = value.map { |snapshot| snapshot.map { |finding| project(finding) } }
 
-    # Pairs each earlier record with the next record of its finding, or nil when the next triage
-    # omitted it. A record whose published fields match the next one adds nothing for a reader.
+    # Pairs each earlier record with the next record of its finding (nil when the next triage omitted
+    # it) and the fields that differ. A record that only gained a new time adds nothing for a reader.
     def changes(earlier, current)
       states = snapshots(earlier) + snapshots([current])
-      states.each_cons(2).flat_map do |before, after|
-        before.filter_map do |old|
-          new = after.find { |finding| finding['id'] == old['id'] }
-          [old, new] unless new && old.slice(*CHANGEABLE) == new.slice(*CHANGEABLE)
-        end
-      end
+      states.each_cons(2).flat_map { |before, after| before.filter_map { |old| change(old, after) } }
+    end
+
+    def change(old, after)
+      new = after.find { |finding| finding['id'] == old['id'] }
+      return [old, nil, []] unless new
+
+      fields = CHANGEABLE.reject { |key| old[key] == new[key] }
+      [old, new, fields] unless fields.empty? && old['by'] == new['by']
     end
 
     # Reads one recorded value as plain text: an actor as its name and role, a list or object inline.

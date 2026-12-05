@@ -54,7 +54,7 @@ module Shaka
     def triage_history
       lines = @rounds.flat_map do |round|
         LocalReviewPublicTriage.changes(LocalReviewBundle.earlier_findings(round), round.fetch('findings', []))
-                               .map { |old, new| triage_change(round, old, new) }
+                               .map { |old, new, fields| triage_change(round, old, new, fields) }
       end
       lines.empty? ? [] : ['### Triage changes', lines.join("\n")]
     end
@@ -81,12 +81,13 @@ module Shaka
       values.join(', ')
     end
 
-    # One line per superseded record: what it said, when, and what replaced it.
-    def triage_change(round, old, new)
+    # One line per superseded record: what it said, when and by whom, and what replaced it.
+    def triage_change(round, old, new, fields)
       head = round.fetch('head')
       commit = @links ? @links.commit(head) : head[0, 7]
+      withheld = old['unpublished_metadata'] ? ' · some earlier fields stay in the private ledger' : ''
       "- #{literal(old.fetch('id'))} · #{literal(round.fetch('reviewer'))} · #{commit}#{recorded(old)}: " \
-        "#{differences(old, new)}"
+        "#{differences(old, new, fields)}#{withheld}"
     end
 
     def recorded(old)
@@ -94,13 +95,16 @@ module Shaka
       values.empty? ? '' : " · was recorded #{values.join(' by ')}"
     end
 
-    def differences(old, new)
-      return "disposition: #{shown(old['disposition'])} → absent from the next triage" unless new
+    # Values are single-line triage text, published as Finding details publishes it; quotes keep an
+    # absent value apart from the word none.
+    def differences(old, new, fields)
+      return "disposition: #{quoted(old['disposition'])} → absent from the next triage" unless new
+      return 'recorded again by another actor, unchanged' if fields.empty?
 
-      LocalReviewPublicTriage::CHANGEABLE.filter_map do |key|
-        "#{key}: #{shown(old[key])} → #{shown(new[key])}" unless old[key] == new[key]
-      end.join('; ')
+      fields.map { |key| "#{key}: #{quoted(old[key])} → #{quoted(new[key])}" }.join('; ')
     end
+
+    def quoted(value) = value.nil? ? '(none)' : "\"#{value}\""
 
     def actor_line(round, finding)
       by = finding['by']

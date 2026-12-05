@@ -25,6 +25,9 @@ module SyntheticReviewAssessment
     append(HEAD, 'openai/codex', findings: 0)
   end
 
+  def triage_changes(body) = body[/### Triage changes.*?(?=\n### )/m].to_s
+  def plain(html) = CGI.unescapeHTML(html.gsub(%r{</?code>}, ''))
+
   def first_round = ledger.rounds.first
   def current_findings = first_round.fetch('findings')
   def newest_finding = ledger.rounds.last.fetch('findings').first
@@ -344,25 +347,10 @@ class LocalReviewAssessmentPresentationTest < Minitest::Test
     body = view(EARLIER)
     assert_includes body, 'Triage changes'
     refute_includes body, 'triaged by <code>UNKNOWN</code>'
-    assert_includes plain(triage_changes(body)), 'note: none → The owner deferred this optional suggestion.'
-  end
-
-  def test_triage_changes_show_one_line_per_changed_finding_without_json
-    append(EARLIER, 'openai/codex', findings: 2)
-    record([NIT.merge('reported_as' => '1'), NIT.merge('id' => 'F2', 'reported_as' => '2')])
-    record([NIT.merge('reported_as' => '1', 'disposition' => 'dismissed', 'note' => 'Covered | by "x"'),
-            NIT.merge('id' => 'F2', 'reported_as' => '2')])
-    section = triage_changes(view(EARLIER))
-    refute_match(/<pre>|&quot;id&quot;/, section)
-    line, *others = section.lines.grep(/\A- /)
-    assert_empty others
-    assert_match(/\A- F1 · .*disposition: documented → dismissed; note: none → Covered \| by "x"$/, plain(line))
+    assert_includes plain(triage_changes(body)), 'note: (none) → "The owner deferred this optional suggestion."'
   end
 
   private
-
-  def triage_changes(body) = body[/### Triage changes.*?(?=\n### )/m].to_s
-  def plain(html) = CGI.unescapeHTML(html.gsub(%r{</?code>}, ''))
 
   def assert_published_assessment(body)
     assert_includes body.split('<details>').first, 'harmful'
@@ -450,5 +438,57 @@ class LocalReviewPrivateTriageTest < Minitest::Test
     record([NIT.merge('note' => 'Public explanation')])
     refute_includes view(EARLIER), 'MUST_REMAIN_LOCAL'
     assert_includes JSON.generate(first_round['earlier_findings']), 'MUST_REMAIN_LOCAL'
+  end
+end
+
+class LocalReviewTriageChangesTest < Minitest::Test
+  include SyntheticReviewAssessment
+
+  def test_triage_changes_show_one_line_per_changed_finding_without_json
+    append(EARLIER, 'openai/codex', findings: 2)
+    record([NIT.merge('reported_as' => '1'), NIT.merge('id' => 'F2', 'reported_as' => '2')])
+    record([NIT.merge('reported_as' => '1', 'disposition' => 'dismissed', 'note' => 'Covered | by "x"'),
+            NIT.merge('id' => 'F2', 'reported_as' => '2')])
+    section = triage_changes(view(EARLIER))
+    # Triage text is published as written: no JSON block, and no entity growth.
+    assert_match(/\A(?!.*<pre>).*"Covered \| by "x""/m, section)
+    assert_equal 1, section.lines.grep(/\A- /).size
+    assert_match(/^- F1 · .*disposition: "documented" → "dismissed"; note: \(none\) → "Covered \| by "x""$/,
+                 plain(section))
+  end
+
+  def test_an_omitted_finding_and_the_word_none_are_shown_distinctly
+    append(EARLIER, 'openai/codex', findings: 2)
+    record([NIT.merge('reported_as' => '1'), NIT.merge('id' => 'F2', 'reported_as' => '2')])
+    record([NIT.merge('reported_as' => '1', 'note' => 'none'), NIT.merge('id' => 'F3', 'reported_as' => '2')])
+    lines = plain(triage_changes(view(EARLIER)))
+    assert_includes lines, 'note: (none) → "none"'
+    assert_includes lines, 'F2 · openai/codex'
+    assert_includes lines, 'disposition: "documented" → absent from the next triage'
+  end
+
+  def test_a_new_actor_alone_keeps_the_earlier_actor_visible
+    reviewed_finding
+    record([NIT.merge('reported_as' => '1')], by: { 'name' => 'Alice', 'role' => 'maintainer' })
+    record([NIT.merge('reported_as' => '1')], by: { 'name' => 'Bob', 'role' => 'task_owner' })
+    body = plain(view(EARLIER))
+    assert_match(/was recorded \S+ by Alice \(maintainer\): recorded again by another actor, unchanged/, body)
+    assert_includes body, 'triaged by Bob (task_owner)'
+  end
+
+  def test_an_explicit_nil_is_no_change
+    reviewed_finding
+    record([NIT.merge('reported_as' => '1', 'note' => nil)])
+    record([NIT.merge('reported_as' => '1')])
+    assert_empty triage_changes(view(EARLIER))
+  end
+
+  def test_withheld_metadata_is_announced
+    reviewed_finding
+    record([NIT.merge('reported_as' => '1', 'private_context' => 'MUST_REMAIN_LOCAL')])
+    record([NIT.merge('reported_as' => '1', 'note' => 'Public explanation')])
+    section = plain(triage_changes(view(EARLIER)))
+    assert_includes section, 'some earlier fields stay in the private ledger'
+    refute_includes section, 'MUST_REMAIN_LOCAL'
   end
 end
