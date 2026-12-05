@@ -5,8 +5,8 @@ require_relative '../publication/intent_verification'
 
 module Shaka
   module PrRecordReport
-    # Reads the claim a merged pull request left unproven from the Verification section the helper published.
-    # Only the helper's own region counts, so a person's text elsewhere in the description cannot add a claim.
+    # Reads the claim a merged pull request left unproven from where the helper published it. Only the helper's
+    # own region counts, so a person's text elsewhere in the description cannot add a claim.
     module NotVerified
       UNKNOWN = 'UNKNOWN'
       HEADING = '## Verification'
@@ -22,24 +22,35 @@ module Shaka
       # description has no helper region or no Verification section, as from before descriptions carried
       # one or from a pull request Shaka did not publish; a claim whose text is UNKNOWN stays a claim.
       def read(body)
-        section = verification(Publishing.managed_region(body))
-        return { 'status' => UNKNOWN, 'not_verified' => nil } unless section
+        published, text = scan(plain(Publishing.managed_region(body).to_s.lines.map(&:chomp)))
+        return { 'status' => UNKNOWN, 'not_verified' => nil } unless published
 
-        text = claim(section)
-        text ? { 'status' => 'claim', 'not_verified' => text } : { 'status' => 'proved', 'not_verified' => nil }
+        claim(text&.delete_prefix(LABEL)&.strip)
       end
 
-      # From late October to early November the line sat inside the Evidence and limitations fold, so
-      # that fold is read too; a details item nested in it is the author's text, not the helper's line.
-      def claim(section)
-        text = own(section).find { |line| line.start_with?(LABEL) }&.delete_prefix(LABEL)&.strip
-        text unless text.nil? || IntentVerification.proved?(text)
+      def claim(text)
+        return { 'status' => 'proved', 'not_verified' => nil } if text.nil? || IntentVerification.proved?(text)
+
+        { 'status' => 'claim', 'not_verified' => text }
       end
 
-      def own(section)
+      # The helper writes the line under the Verification heading, or, from late October to early November,
+      # directly inside the Evidence and limitations fold, which then followed any custom sections. A details
+      # item nested in that fold is the author's text. Text in the summary comes before the helper's line, so
+      # the last line found is the helper's.
+      def scan(lines)
         folds = []
-        section.select { |line| !fold_marker?(folds, line.strip) && (folds.empty? || folds == [EVIDENCE]) }
+        section = nil
+        found = lines.select do |line|
+          next false if fold_marker?(folds, line.strip)
+
+          section = line if folds.empty? && line.start_with?('## ')
+          line.start_with?(LABEL) && helper_place?(folds, section)
+        end
+        [lines.include?(HEADING), found.last]
       end
+
+      def helper_place?(folds, section) = (folds.empty? && section == HEADING) || folds == [EVIDENCE]
 
       # Tracks which folds a line sits in, by each fold's summary; false for a line of content.
       def fold_marker?(folds, text)
@@ -51,30 +62,38 @@ module Shaka
         true
       end
 
-      # The section's lines, from its heading to the next heading of the same level. A fenced code block, such
-      # as an example quoted in the summary above the section, is skipped.
-      def verification(region)
-        lines = unfenced(region.to_s.lines.map(&:chomp))
-        start = lines.index(HEADING)
-        return unless start
+      # The lines a reader sees as Markdown structure: fenced code and HTML comments are left out. As in
+      # Markdown, only a run of the opening character at least as long as the opening fence closes it.
+      def plain(lines) = uncommented(unfenced(lines))
 
-        lines[(start + 1)..].take_while { |line| !line.start_with?('## ') }
-      end
-
-      # As in Markdown, only a run of the opening character at least as long as the opening fence closes it.
       def unfenced(lines)
         opening = nil
         lines.reject do |line|
-          fence = line[FENCE, 1]
-          next (opening = fence) if opening.nil?
+          next (opening = line[FENCE, 1]) if opening.nil?
 
-          opening = nil if closes?(opening, fence, line)
+          opening = nil if closes?(opening, line)
           true
         end
       end
 
-      def closes?(opening, fence, line)
+      def uncommented(lines)
+        comment = false
+        lines.reject do |line|
+          next (comment = opens_comment?(line)) unless comment
+
+          comment = !line.include?('-->')
+          true
+        end
+      end
+
+      def closes?(opening, line)
+        fence = line[FENCE, 1]
         fence && fence[0] == opening[0] && fence.size >= opening.size && line.strip == fence
+      end
+
+      def opens_comment?(line)
+        start = line.index('<!--')
+        !start.nil? && !line[(start + 4)..].include?('-->')
       end
     end
   end

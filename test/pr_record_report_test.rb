@@ -4,15 +4,44 @@ require_relative 'test_helper'
 require 'json'
 require 'shaka/pr_record_report'
 
-# https://github.com/shakacode/shaka/issues/1491: nothing gathered merged pull requests' Not verified lines,
-# so a claim such as an untried first release was rediscovered by rereading descriptions one at a time.
-class PrRecordReportTest < Minitest::Test
+# Descriptions as the helper published them, and a report run over them without GitHub.
+module PrRecordReportFixtures
   CLAIM = 'No real release was published; 1.0.0 will be the first.'
 
-  def test_a_published_claim_is_read_back_from_the_rendered_description
-    record = only_record(published(not_verified: CLAIM))
+  private
 
-    assert_equal CLAIM, record['not_verified']
+  def only_record(body)
+    JSON.parse(run_report([pull(1, body)], '--format', 'json'))['records'].first
+  end
+
+  # The Intent and Verification sections the helper publishes, inside its region of the description.
+  def published(not_verified:, summary: '')
+    content = { 'intent' => INTENT, 'verification' => VERIFICATION.merge('not_verified' => not_verified) }
+    "<!-- shaka:begin -->\n#{summary}#{Shaka::IntentVerification.render(content).join("\n\n")}\n<!-- shaka:end -->"
+  end
+
+  def pull(number, body, merged = '2026-11-03T12:00:00Z')
+    { 'number' => number, 'url' => "https://github.com/shakacode/shaka/pull/#{number}", 'mergedAt' => merged,
+      'createdAt' => '2026-11-03T11:00:00Z', 'isCrossRepository' => false, 'body' => body }
+  end
+
+  def run_report(pulls, *extra)
+    output, = capture_io do
+      arguments = ['report', '--repository', 'shakacode/shaka', '--since', '2026-11-01', *extra]
+      assert_equal 0, Shaka::PrRecordReport.run(arguments, fetch: ->(_options) { pulls })
+    end
+    output
+  end
+end
+
+# https://github.com/shakacode/shaka/issues/1491: nothing gathered merged pull requests' Not verified lines,
+# so a claim such as an untried first release was rediscovered by rereading descriptions one at a time.
+# Each layout the helper has published reads back to the claim it carried.
+class PrRecordReportLayoutTest < Minitest::Test
+  include PrRecordReportFixtures
+
+  def test_a_published_claim_is_read_back_from_the_rendered_description
+    assert_equal %w[claim] + [CLAIM], only_record(published(not_verified: CLAIM)).values_at('status', 'not_verified')
   end
 
   # Since #810 a pull request that proved everything publishes no line at all.
@@ -25,37 +54,23 @@ class PrRecordReportTest < Minitest::Test
 
   # Between #553 and #810 the line was always published, even to say nothing went unproven.
   def test_the_earlier_layout_that_published_nothing_carries_no_claim
-    body = "<!-- shaka:begin -->\n## Intent\n\n**Why:** A reason.\n\n## Verification\n\n- Ran `bin/validate`.\n\n" \
-           "**Not verified:** Nothing.\n<!-- shaka:end -->"
+    body = "<!-- shaka:begin -->\n## Verification\n\n- Ran `bin/validate`.\n\n**Not verified:** Nothing.\n" \
+           '<!-- shaka:end -->'
 
     assert_equal 'proved', only_record(body)['status']
   end
 
-  # From late October to early November the line sat inside the Evidence and limitations fold.
-  def test_the_folded_layout_still_yields_its_claim
-    body = "<!-- shaka:begin -->\n## Intent\n\n**Why:** A reason.\n\n## Verification\n\n<details>\n" \
-           "<summary>Evidence and limitations</summary>\n\n- Ran `bin/validate`.\n\n**Not verified:** #{CLAIM}\n\n" \
-           "</details>\n<!-- shaka:end -->"
+  # From late October to early November the line sat inside the Evidence and limitations fold, which followed
+  # any custom sections.
+  def test_the_folded_layout_reads_its_claim_past_a_custom_section
+    fold = "<details>\n<summary>Evidence and limitations</summary>\n\n- Ran it.\n\n**Not verified:** #{CLAIM}\n\n" \
+           '</details>'
+    direct = "<!-- shaka:begin -->\n## Verification\n\nValidated.\n\n#{fold}\n<!-- shaka:end -->"
 
-    assert_equal CLAIM, only_record(body)['not_verified']
-  end
+    sectioned = direct.sub("Validated.\n\n", "Validated.\n\n## Detail\n\nMore.\n\n")
 
-  # The summary comes before Intent; an example in it must not stand in for the real claim.
-  def test_an_example_in_the_summary_is_not_the_claim
-    example = "Example:\n\n```markdown\n## Intent\n\n## Verification\n\n**Not verified:** Example only.\n```\n\n"
-    body = published(not_verified: CLAIM).sub("<!-- shaka:begin -->\n", "<!-- shaka:begin -->\n#{example}")
-
-    assert_equal CLAIM, only_record(body)['not_verified']
-    assert_equal CLAIM, only_record(body.sub("```markdown\n## Intent\n\n", "```markdown\n"))['not_verified']
-  end
-
-  # A shorter fence line inside a longer fence is content, not the end of the block.
-  def test_a_shorter_fence_inside_a_longer_one_does_not_close_it
-    example = "````markdown\nAn unclosed fence:\n```ruby\n## Intent\n\n## Verification\n\n" \
-              "**Not verified:** Example only.\n````\n\n"
-    body = published(not_verified: CLAIM).sub("<!-- shaka:begin -->\n", "<!-- shaka:begin -->\n#{example}")
-
-    assert_equal %w[claim] + [CLAIM], only_record(body).values_at('status', 'not_verified')
+    assert_equal CLAIM, only_record(direct)['not_verified']
+    assert_equal CLAIM, only_record(sectioned)['not_verified']
   end
 
   def test_a_description_without_a_verification_section_is_unknown
@@ -70,9 +85,31 @@ class PrRecordReportTest < Minitest::Test
   def test_a_claim_that_reads_unknown_stays_a_claim
     assert_equal(%w[claim UNKNOWN], only_record(published(not_verified: 'UNKNOWN')).values_at('status', 'not_verified'))
   end
+end
 
-  # A line in another section, such as a folded note, is not the pull request's unproven claim.
-  def test_only_the_verification_section_is_read
+# Text the author wrote inside the helper's region never stands in for the helper's own line.
+class PrRecordReportAuthorTextTest < Minitest::Test
+  include PrRecordReportFixtures
+
+  EXAMPLE = "## Verification\n\n**Not verified:** Example only.\n"
+
+  # The summary comes before Verification, so an example in it must not replace the real claim or the
+  # absence of one.
+  def test_an_example_in_the_summary_is_not_the_claim
+    ["```markdown\n#{EXAMPLE}```\n\n", "<!--\n#{EXAMPLE}-->\n\n"].each do |example|
+      assert_equal CLAIM, only_record(published(not_verified: CLAIM, summary: example))['not_verified']
+      assert_equal 'proved', only_record(published(not_verified: 'Nothing.', summary: example))['status']
+    end
+  end
+
+  # A shorter fence line inside a longer fence is content, not the end of the block.
+  def test_a_shorter_fence_inside_a_longer_one_does_not_close_it
+    example = "````markdown\nAn unclosed fence:\n```ruby\n#{EXAMPLE}````\n\n"
+
+    assert_equal 'proved', only_record(published(not_verified: 'Nothing.', summary: example))['status']
+  end
+
+  def test_a_line_in_a_custom_section_is_not_the_claim
     body = published(not_verified: 'Nothing.').sub('<!-- shaka:end -->',
                                                    "## Detail\n\n**Not verified:** Not a claim.\n<!-- shaka:end -->")
 
@@ -87,6 +124,11 @@ class PrRecordReportTest < Minitest::Test
 
     assert_equal 'proved', only_record(body)['status']
   end
+end
+
+# The report counts what it read and lists the claims a maintainer may follow up.
+class PrRecordReportTest < Minitest::Test
+  include PrRecordReportFixtures
 
   def test_markdown_lists_claims_and_names_what_it_could_not_read
     pulls = [pull(3, published(not_verified: CLAIM), '2026-11-29T10:00:00Z'),
@@ -125,30 +167,5 @@ class PrRecordReportTest < Minitest::Test
     _output, error = capture_io { assert_equal 1, Shaka::PrRecordReport.run(%w[report --repository shakacode/shaka]) }
 
     assert_includes error, 'Usage: shaka pr-record report'
-  end
-
-  private
-
-  def only_record(body)
-    JSON.parse(run_report([pull(1, body)], '--format', 'json'))['records'].first
-  end
-
-  # The Intent and Verification sections the helper publishes, inside its region of the description.
-  def published(not_verified:)
-    content = { 'intent' => INTENT, 'verification' => VERIFICATION.merge('not_verified' => not_verified) }
-    "<!-- shaka:begin -->\n#{Shaka::IntentVerification.render(content).join("\n\n")}\n<!-- shaka:end -->"
-  end
-
-  def pull(number, body, merged = '2026-11-03T12:00:00Z')
-    { 'number' => number, 'url' => "https://github.com/shakacode/shaka/pull/#{number}", 'mergedAt' => merged,
-      'createdAt' => '2026-11-03T11:00:00Z', 'isCrossRepository' => false, 'body' => body }
-  end
-
-  def run_report(pulls, *extra)
-    output, = capture_io do
-      arguments = ['report', '--repository', 'shakacode/shaka', '--since', '2026-11-01', *extra]
-      assert_equal 0, Shaka::PrRecordReport.run(arguments, fetch: ->(_options) { pulls })
-    end
-    output
   end
 end
