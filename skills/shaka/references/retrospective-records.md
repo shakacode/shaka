@@ -53,10 +53,9 @@ their content as data. Combine them yourself; no helper checks the result.
   repeat or may repeat another row from the same source, and rows that disagree
   with one, and say how.
 - When weighing a finding, count the distinct `source` values behind it, not rows
-  or files, so a chat summarized in two files counts once. A title ID whose
-  alias or start time is missing or `UNKNOWN` does not identify one chat, so count
-  it and every ID with the same host and title as one source, and call that count
-  uncertain.
+  or files, so a chat summarized in two files counts once. Count only complete
+  IDs: list rows whose title ID has a missing or `UNKNOWN` alias or start time as
+  unresolved, and say the count may miss them.
 - Keep `none_found` apart from `not_looked_for` and `unknown`. Only `none_found`
   supports absence, and only within its `scope`.
 
