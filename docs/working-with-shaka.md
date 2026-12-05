@@ -452,6 +452,35 @@ The agent groups published review findings by cause, links the evidence, and
 reports which checks or guidance could help. It waits for you to choose any
 follow-up work.
 
+## Combine retrospectives from several chats or machines
+
+When the evidence sits in chats on different machines or coding hosts, ask the
+agent in each chat to save its evidence to a file outside your checkouts. Pick a
+folder only you can read. The procedure tells the agent to refuse a checkout or a
+folder others can read, but the agent cannot tell when a cloud-synced folder
+shares the file.
+
+```text
+/shaka retrospective of this session: save the evidence records to ~/retros/m5.jsonl
+```
+
+Copy the files to one machine, then ask one agent to combine them:
+
+```text
+/shaka retrospective of the coding sessions saved in ~/retros/m5.jsonl and ~/retros/m1.jsonl
+```
+
+Pasted summaries lose track of where each result came from, so the same chat can
+be counted twice. Each record names its source chat or page, links back to it, and
+says whether a search found nothing or never ran. When combining, the agent counts
+each source ID once however many files mention it, and lists chats it cannot
+identify as unresolved instead of counting them. It keeps every record visible,
+marks repeats and disagreements, and keeps unsearched sources apart from searches
+that found nothing. Two spellings of one link still count as two sources, and
+evidence that exists only in Shaka's call log stays in the chat report. The files
+can hold chat links and private findings, so the procedure tells the agent never
+to put them in a PR, issue, or commit.
+
 ## Suggest improvements to Shaka
 
 Tell your agent what happened and what you expected:
