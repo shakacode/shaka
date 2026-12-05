@@ -11,6 +11,10 @@ module Shaka
   # in place. It reads the live PR and decides which steps are due; it writes nothing, and a finish
   # reports fixes instead of committing them.
   class Finish
+    # A finish's own publications rerun the shaka/evidence workflow, which changes that status and its run
+    # link, so the states a reread compares leave it out; otherwise every publication would look like news.
+    EVIDENCE_CONTEXT = 'shaka/evidence'
+
     FIELDS = %w[number url state headRefOid baseRefName baseRefOid isDraft labels body closingIssuesReferences
                 changedFiles].freeze
     LABEL = 'ready-for-shaka'
@@ -49,7 +53,7 @@ module Shaka
     # Counted for the head the plan names; a finish publishes once nothing is pending. `states` lets a reread
     # notice a check that changed outcome, or which same-named run failed, without changing the counts.
     def hosted_checks
-      states = @checks.map { |row| row.values_at('name', 'bucket', 'link') }
+      states = @checks.reject { it['name'] == EVIDENCE_CONTEXT }.map { |row| row.values_at('name', 'bucket', 'link') }
       { 'head' => @pull['headRefOid'], 'total' => @checks.size, 'counts' => states.map { |state| state[1] }.tally,
         'failed' => checks_in('fail'), 'pending' => checks_in('pending'), 'states' => states.sort }
     end
