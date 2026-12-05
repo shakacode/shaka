@@ -127,20 +127,23 @@ tested commit. There is no release branch.
    git push --no-follow-tags origin refs/tags/vVERSION.rc.N
    ```
 
-2. Clone the candidate and the previous release, each into its own directory outside
-   your checkouts:
+2. Clone the candidate and the previous release into a new directory for this candidate,
+   outside your checkouts:
 
    ```bash
+   dir=/outside/vVERSION.rc.N
    for arm in candidate:vVERSION.rc.N baseline:vPREVIOUS; do
-     git clone --quiet --no-checkout https://github.com/shakacode/shaka.git "/outside/${arm%%:*}"
-     git -C "/outside/${arm%%:*}" checkout --quiet --detach "refs/tags/${arm#*:}"
-     git -C "/outside/${arm%%:*}" rev-parse HEAD
+     git clone --quiet --no-checkout https://github.com/shakacode/shaka.git "$dir/${arm%%:*}" &&
+       git -C "$dir/${arm%%:*}" checkout --quiet --detach "refs/tags/${arm#*:}" &&
+       git -C "$dir/${arm%%:*}" rev-parse HEAD || break
    done
    ```
 
-   The full `refs/tags/` name keeps a branch of the same name from standing in for a tag;
-   compare each printed commit with the tag before testing. Each clone's `skills/shaka/SKILL.md` and `skills/shaka/scripts/shaka` serve its tests,
-   as in [testing a local candidate](evaluating-changes.md#test-before-pushing-or-opening-a-pr).
+   Each candidate gets fresh clones, and a failed clone or checkout stops before printing
+   a commit. The full `refs/tags/` name keeps a branch of the same name from standing in
+   for a tag; compare each printed commit with the tag before testing. Each clone's
+   `skills/shaka/SKILL.md` and `skills/shaka/scripts/shaka` serve its tests, as in
+   [testing a local candidate](evaluating-changes.md#test-before-pushing-or-opening-a-pr).
    Your normal installation is untouched.
 3. Run the same fixed tasks on both and compare the results. Start from the
    [first-task rehearsal](../eval/first-task-simulation.md) and the
