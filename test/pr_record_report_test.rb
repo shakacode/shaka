@@ -41,7 +41,7 @@ class PrRecordReportLayoutTest < Minitest::Test
   include PrRecordReportFixtures
 
   def test_a_published_claim_is_read_back_from_the_rendered_description
-    assert_equal %w[claim] + [CLAIM], only_record(published(not_verified: CLAIM)).values_at('status', 'not_verified')
+    assert_equal ['claim', [CLAIM]], only_record(published(not_verified: CLAIM)).values_at('status', 'not_verified')
   end
 
   # Since #810 a pull request that proved everything publishes no line at all.
@@ -69,8 +69,8 @@ class PrRecordReportLayoutTest < Minitest::Test
 
     sectioned = direct.sub("Validated.\n\n", "Validated.\n\n## Detail\n\nMore.\n\n")
 
-    assert_equal CLAIM, only_record(direct)['not_verified']
-    assert_equal CLAIM, only_record(sectioned)['not_verified']
+    assert_equal [CLAIM], only_record(direct)['not_verified']
+    assert_equal [CLAIM], only_record(sectioned)['not_verified']
   end
 
   # In that layout merge limitations showed above the fold under the same label; a reader saw both lines.
@@ -79,13 +79,14 @@ class PrRecordReportLayoutTest < Minitest::Test
            "<summary>Evidence and limitations</summary>\n\n- Ran it.\n\n**Not verified:** #{CLAIM}\n\n</details>\n" \
            '<!-- shaka:end -->'
 
-    assert_equal "A merge limitation. #{CLAIM}", only_record(body)['not_verified']
+    assert_equal ['A merge limitation.', CLAIM], only_record(body)['not_verified']
+    assert_includes run_report([pull(1, body)]), "merged 2026-11-03\n  - A merge limitation.\n  - #{CLAIM}"
   end
 
   def test_a_comment_opener_inside_a_claim_is_text
     claim = '`<!--` handling was not verified.'
 
-    assert_equal claim, only_record(published(not_verified: claim))['not_verified']
+    assert_equal [claim], only_record(published(not_verified: claim))['not_verified']
   end
 
   def test_a_description_without_a_verification_section_is_unknown
@@ -98,7 +99,9 @@ class PrRecordReportLayoutTest < Minitest::Test
 
   # Shaka writes UNKNOWN for a value it lacks, so a published claim may read UNKNOWN; it is still a claim.
   def test_a_claim_that_reads_unknown_stays_a_claim
-    assert_equal(%w[claim UNKNOWN], only_record(published(not_verified: 'UNKNOWN')).values_at('status', 'not_verified'))
+    record = only_record(published(not_verified: 'UNKNOWN'))
+
+    assert_equal(['claim', ['UNKNOWN']], record.values_at('status', 'not_verified'))
   end
 end
 
@@ -111,8 +114,8 @@ class PrRecordReportAuthorTextTest < Minitest::Test
   # The summary comes before Verification, so an example in it must not replace the real claim or the
   # absence of one.
   def test_an_example_in_the_summary_is_not_the_claim
-    ["```markdown\n#{EXAMPLE}```\n\n", "<!--\n#{EXAMPLE}-->\n\n"].each do |example|
-      assert_equal CLAIM, only_record(published(not_verified: CLAIM, summary: example))['not_verified']
+    ["```markdown\n#{EXAMPLE}```\n\n", "<!--\n#{EXAMPLE}-->\n\n", "<!--\n```\n-->\n\n"].each do |example|
+      assert_equal [CLAIM], only_record(published(not_verified: CLAIM, summary: example))['not_verified']
       assert_equal 'proved', only_record(published(not_verified: 'Nothing.', summary: example))['status']
     end
   end
@@ -134,6 +137,13 @@ class PrRecordReportAuthorTextTest < Minitest::Test
                                                    "## Detail\n\n**Not verified:** Not a claim.\n<!-- shaka:end -->")
 
     assert_equal 'proved', only_record(body)['status']
+  end
+
+  # The evidence fold the helper writes follows Verification; one the author wrote in the summary does not count.
+  def test_an_evidence_fold_before_verification_is_the_authors
+    fold = "<details>\n<summary>Evidence and limitations</summary>\n\n**Not verified:** Example only.\n\n</details>\n\n"
+
+    assert_equal 'proved', only_record(published(not_verified: 'Nothing.', summary: fold))['status']
   end
 
   # A details item the author supplied folds inside the evidence; its text is not the helper's line.

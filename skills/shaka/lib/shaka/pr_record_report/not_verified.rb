@@ -18,7 +18,7 @@ module Shaka
       module_function
 
       # Whether the description names a claim, proved every claim, or cannot be read, with the claim's text:
-      # every line the helper published under the label, as a reader of the pull request saw them.
+      # each line the helper published under the label, in order, as a reader of the pull request saw them.
       # A proved pull request published no line, or "Nothing." in the earliest layout. UNKNOWN means the
       # description has no helper region or not exactly one Verification heading, as from before descriptions
       # carried one, from a pull request Shaka did not publish, or when the author wrote another such heading;
@@ -30,26 +30,28 @@ module Shaka
         texts = found.map { |line| line.delete_prefix(LABEL).strip }.reject { |text| IntentVerification.proved?(text) }
         return { 'status' => 'proved', 'not_verified' => nil } if texts.empty?
 
-        { 'status' => 'claim', 'not_verified' => texts.join(' ') }
+        { 'status' => 'claim', 'not_verified' => texts }
       end
 
       # The helper writes the line under the Verification heading, or, from late October to early November,
-      # directly inside the Evidence and limitations fold, which then followed any custom sections. A details
-      # item nested in that fold is the author's text. In that layout merge limitations were published above
-      # the fold under the same label, so a pull request can show two lines.
+      # directly inside the Evidence and limitations fold, which then followed Verification and any custom
+      # sections. A details item nested in that fold is the author's text. In that layout merge limitations
+      # were published above the fold under the same label, so a pull request can show two lines.
       def scan(lines)
         folds = []
-        section = nil
+        sections = []
         found = lines.select do |line|
           next false if fold_marker?(folds, line.strip)
 
-          section = line if folds.empty? && line.start_with?('## ')
-          line.start_with?(LABEL) && helper_place?(folds, section)
+          sections << line if folds.empty? && line.start_with?('## ')
+          line.start_with?(LABEL) && helper_place?(folds, sections)
         end
         [lines.count(HEADING) == 1, found]
       end
 
-      def helper_place?(folds, section) = (folds.empty? && section == HEADING) || folds == [EVIDENCE]
+      def helper_place?(folds, sections)
+        (folds.empty? && sections.last == HEADING) || (folds == [EVIDENCE] && sections.include?(HEADING))
+      end
 
       # Tracks which folds a line sits in, by each fold's summary; false for a line of content.
       def fold_marker?(folds, text)
@@ -61,37 +63,31 @@ module Shaka
         true
       end
 
-      # The lines a reader sees as Markdown structure: fenced code and HTML comments are left out. As in
-      # Markdown, only a run of the opening character at least as long as the opening fence closes it.
-      def plain(lines) = uncommented(unfenced(lines))
-
-      def unfenced(lines)
-        opening = nil
+      # The lines a reader sees as Markdown structure: fenced code and HTML comments are left out, and
+      # whichever opens first holds until it closes, so a fence inside a comment changes nothing.
+      def plain(lines)
+        open = nil
         lines.reject do |line|
-          next (opening = line[FENCE, 1]) if opening.nil?
+          next (open = opening(line)) if open.nil?
 
-          opening = nil if closes?(opening, line)
+          open = nil if closes?(open, line)
           true
         end
       end
 
-      def uncommented(lines)
-        comment = false
-        lines.reject do |line|
-          next (comment = opens_comment?(line)) unless comment
-
-          comment = !line.include?('-->')
-          true
-        end
+      # A fence's delimiter, or :comment for a comment block left open on its line. As in Markdown, a comment
+      # block starts its line, so "<!--" inside a sentence, as in a code span, is text.
+      def opening(line)
+        line[FENCE, 1] || (:comment if line.match?(/\A {0,3}<!--/) && !line.lstrip[4..].include?('-->'))
       end
 
-      def closes?(opening, line)
+      # Only a run of the opening character at least as long as the opening fence closes it.
+      def closes?(open, line)
+        return line.include?('-->') if open == :comment
+
         fence = line[FENCE, 1]
-        fence && fence[0] == opening[0] && fence.size >= opening.size && line.strip == fence
+        fence && fence[0] == open[0] && fence.size >= open.size && line.strip == fence
       end
-
-      # As in Markdown, a comment block starts its line; "<!--" inside a sentence, as in a code span, is text.
-      def opens_comment?(line) = line.match?(/\A {0,3}<!--/) && !line.lstrip[4..].include?('-->')
     end
   end
 end

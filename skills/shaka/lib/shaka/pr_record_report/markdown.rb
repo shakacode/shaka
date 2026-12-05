@@ -29,8 +29,11 @@ module Shaka
 
       def truncated(report) = MergedPulls.truncation_note(report)
 
+      # A pull request that showed several lines under the label lists each on its own line beneath it.
       def claim(record)
-        "- [##{record['number']}](#{record['url']}), merged #{record['merged_at'][0, 10]}: #{record['not_verified']}"
+        first, *rest = record['not_verified']
+        head = "- [##{record['number']}](#{record['url']}), merged #{record['merged_at'][0, 10]}"
+        rest.empty? ? "#{head}: #{first}" : [head, first, *rest].join("\n  - ")
       end
 
       def unreadable(records)
