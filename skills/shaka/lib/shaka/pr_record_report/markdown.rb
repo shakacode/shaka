@@ -9,20 +9,14 @@ module Shaka
       module_function
 
       def call(report)
-        groups = report['records'].group_by { |record| kind(record['not_verified']) }
-        claims, proved, unknown = %i[claim proved unknown].map { |key| groups.fetch(key, []) }
+        groups = report['records'].group_by { |record| record['status'] }
+        claims, proved, unknown = ['claim', 'proved', NotVerified::UNKNOWN].map { |key| groups.fetch(key, []) }
         [heading(report, claims.size, proved.size, unknown.size), list(claims),
          unreadable(unknown)].compact.join("\n\n")
       end
 
       def list(claims)
         claims.map { |record| claim(record) }.join("\n") unless claims.empty?
-      end
-
-      def kind(value)
-        return :proved if value.nil?
-
-        value == NotVerified::UNKNOWN ? :unknown : :claim
       end
 
       def heading(report, claims, proved, unknown)

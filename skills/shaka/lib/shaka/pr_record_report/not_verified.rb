@@ -12,18 +12,24 @@ module Shaka
       INTENT = '## Intent'
       HEADING = '## Verification'
       LABEL = '**Not verified:** '
+      FENCE = /\A {0,3}(`{3,}|~{3,})/
 
       module_function
 
-      # The claim's text; nil when the pull request proved every claim, so the helper published no line or the
-      # earliest layout's "Nothing."; UNKNOWN when the description has no helper region or no Verification
-      # section, as from before descriptions carried one or from a pull request Shaka did not publish.
+      # Whether the description names a claim, proved every claim, or cannot be read, with the claim's text.
+      # A proved pull request published no line, or "Nothing." in the earliest layout. UNKNOWN means the
+      # description has no helper region or no Verification section, as from before descriptions carried
+      # one or from a pull request Shaka did not publish; a claim whose text is UNKNOWN stays a claim.
       def read(body)
         section = verification(Publishing.managed_region(body))
-        return UNKNOWN unless section
+        return { 'status' => UNKNOWN, 'not_verified' => nil } unless section
 
-        line = section.find { |text| text.start_with?(LABEL) }
-        text = line&.delete_prefix(LABEL)&.strip
+        text = claim(section)
+        text ? { 'status' => 'claim', 'not_verified' => text } : { 'status' => 'proved', 'not_verified' => nil }
+      end
+
+      def claim(section)
+        text = section.find { |line| line.start_with?(LABEL) }&.delete_prefix(LABEL)&.strip
         text unless text.nil? || IntentVerification.proved?(text)
       end
 
@@ -39,13 +45,20 @@ module Shaka
         lines[(start + 1)..].take_while { |line| !line.start_with?('## ') }
       end
 
+      # As in Markdown, only a run of the opening character at least as long as the opening fence closes it.
       def unfenced(lines)
-        fenced = false
+        opening = nil
         lines.reject do |line|
-          fence = line.match?(/\A\s{0,3}(```|~~~)/)
-          fenced = !fenced if fence
-          fence || fenced
+          fence = line[FENCE, 1]
+          next (opening = fence) if opening.nil?
+
+          opening = nil if closes?(opening, fence, line)
+          true
         end
+      end
+
+      def closes?(opening, fence, line)
+        fence && fence[0] == opening[0] && fence.size >= opening.size && line.strip == fence
       end
     end
   end

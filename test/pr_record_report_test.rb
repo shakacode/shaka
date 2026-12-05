@@ -40,12 +40,26 @@ class PrRecordReportTest < Minitest::Test
     assert_equal CLAIM, only_record(body.sub("```markdown\n## Intent\n\n", "```markdown\n"))['not_verified']
   end
 
+  # A shorter fence line inside a longer fence is content, not the end of the block.
+  def test_a_shorter_fence_inside_a_longer_one_does_not_close_it
+    example = "````markdown\nAn unclosed fence:\n```ruby\n## Intent\n\n## Verification\n\n" \
+              "**Not verified:** Example only.\n````\n\n"
+    body = published(not_verified: CLAIM).sub("<!-- shaka:begin -->\n", "<!-- shaka:begin -->\n#{example}")
+
+    assert_equal %w[claim] + [CLAIM], only_record(body).values_at('status', 'not_verified')
+  end
+
   def test_a_description_without_a_verification_section_is_unknown
     before_sections = "<!-- shaka:begin -->\n## Checkpoint\n\nReady.\n<!-- shaka:end -->"
     by_hand = "## Verification\n\n**Not verified:** Written by a person, outside the helper's region."
 
-    assert_equal 'UNKNOWN', only_record(before_sections)['not_verified']
-    assert_equal 'UNKNOWN', only_record(by_hand)['not_verified']
+    assert_equal 'UNKNOWN', only_record(before_sections)['status']
+    assert_equal 'UNKNOWN', only_record(by_hand)['status']
+  end
+
+  # Shaka writes UNKNOWN for a value it lacks, so a published claim may read UNKNOWN; it is still a claim.
+  def test_a_claim_that_reads_unknown_stays_a_claim
+    assert_equal(%w[claim UNKNOWN], only_record(published(not_verified: 'UNKNOWN')).values_at('status', 'not_verified'))
   end
 
   # A line in another section, such as a folded note, is not the pull request's unproven claim.

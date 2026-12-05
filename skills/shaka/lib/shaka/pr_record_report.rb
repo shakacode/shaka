@@ -46,7 +46,7 @@ module Shaka
 
     def record(pull)
       { 'number' => pull['number'], 'url' => pull['url'], 'merged_at' => pull['mergedAt'],
-        'not_verified' => NotVerified.read(pull['body']) }
+        **NotVerified.read(pull['body']) }
     end
   end
 end
