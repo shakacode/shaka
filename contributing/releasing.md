@@ -43,8 +43,8 @@ cannot be replaced. A version change does not close pilot acceptance or qualify 
    lack files the startup text now includes, such as the workflow. When a CLI shows
    `UNKNOWN`, log its reason in the row instead of a count.
 2. [Tag a release candidate](#test-a-release-candidate) on the `main` commit where those
-   preparation edits landed, test it against the previous release, and keep the result
-   outside the checkout. When testing finds a problem, fix it on `main` and tag a new
+   preparation edits landed, test it against the last good release, and post your notes
+   where you can link to them. When testing finds a problem, fix it on `main` and tag a new
    candidate. A release with no candidate comparison needs the maintainer to accept that
    first, and the published release notes then say so. 1.0.0 has no earlier release with
    this workflow, and the maintainer accepted that waiver for it on 2026-12-04, so prepare
@@ -71,19 +71,19 @@ cannot be replaced. A version change does not close pilot acceptance or qualify 
    shaka_helper=/absolute/path/to/trusted/shaka
    bin/release prepare --shaka "$shaka_helper" --out /outside/checkout/release \
      --behavior-records /outside/checkout/release-records.json \
-     --candidate-result /outside/checkout/candidate-result.json
+     --comparison https://github.com/shakacode/shaka/issues/N#issuecomment-ID
    ```
 
    `--out` must name a directory that does not exist yet, and a refused run keeps the one it
    created, so choose a new name to retry. Repeat `--behavior-records` for each profile, or
-   pass `--skip-behavior-gate` instead. Pass `--skip-candidate-comparison` instead of
-   `--candidate-result` only for a release the maintainer agreed to publish untested.
+   pass `--skip-behavior-gate` instead. `--comparison` is the link to your notes from
+   testing the candidate. Pass `--skip-candidate-comparison` instead only for a release the
+   maintainer agreed to publish untested.
 
-   The command first checks the candidate result, then confirms a clean checkout at the
-   commit under release, before it loads the gemspec, the behavior checker, or validation.
-   With a candidate result, that commit is the one its annotated `vVERSION.rc.N` tag on
-   `shakacode/shaka` names, and remote `main` must contain it. Without one, it is the tip of
-   `main`. `bin/release` itself loads from the checkout, which is why step 3 starts from a
+   With `--comparison`, the command finds the newest annotated `vVERSION.rc.N` tag on
+   `shakacode/shaka` that names the checked-out commit, and requires remote `main` to
+   contain that commit. Without it, the commit must be the tip of `main`. It confirms a
+   clean checkout before it loads the gemspec, the behavior checker, or validation. `bin/release` itself loads from the checkout, which is why step 3 starts from a
    clean checkout of a reviewed `main` commit. It then checks each batch
    against this commit and runs `validate` through `evidence run`, which takes a while.
    Next it builds the gem, saves the version's `CHANGELOG.md` entry as `RELEASE_NOTES.md`,
@@ -91,10 +91,10 @@ cannot be replaced. A version change does not close pilot acceptance or qualify 
    metadata, file contents and executable modes, notes that match the changelog, and no
    existing release tag. The output directory then holds the gem, the notes, the validation
    result, each behavior result, and `approval.json`, which names the commit, version,
-   candidate tag, and their digests. Nothing remote changes. A pass does not establish host compatibility or
+   candidate tag, comparison link, and their digests. Nothing remote changes. A pass does not establish host compatibility or
    grant publication authority.
-6. Ask the maintainer to approve the commit, version, candidate, comparison baseline, and
-   digests in `approval.json`, and stop until the approval is recorded.
+6. Ask the maintainer to read the comparison notes and approve the commit, version,
+   candidate, and digests in `approval.json`, and stop until the approval is recorded.
 7. Check what publication will do, then publish:
 
    ```bash
@@ -150,29 +150,15 @@ tested commit. There is no release branch.
    [first-task rehearsal](../eval/first-task-simulation.md) and the
    [decision replays](../eval/decision-replays.md), pointing each run at its clone's skill
    instead of the rehearsal's installation step. Record each run's skill revision with its
-   evidence, so the record shows which tag ran. Each comparison is a `regression` check.
+   evidence, so the notes show which tag ran.
 4. For each user-visible change in the version's changelog entry, check that the
-   candidate does what the note says. Each is a `change` check.
-5. Write the result outside the checkout:
-
-   ```json
-   {
-     "candidate": "vVERSION.rc.N",
-     "commit": "FULL_SHA_THE_TAG_NAMES",
-     "baseline": "vPREVIOUS",
-     "checks": [
-       { "kind": "regression", "name": "first-task rehearsal", "result": "pass", "evidence": "https://..." },
-       { "kind": "change", "name": "the changelog note it checks", "result": "pass", "evidence": "https://..." }
-     ]
-   }
-   ```
+   candidate does what the note says.
+5. Post your notes where you can link to them, such as a comment on the release issue:
+   the two tags, what you ran, and what passed or failed. That link is what `prepare`
+   takes as `--comparison`.
 
    The baseline is the last good release: usually the newest release, or an earlier one
-   when the newest is broken or was never fully published. `prepare` refuses a result for
-   another commit, a baseline that is not an annotated `vX.Y.Z` tag older than the
-   candidate, a result with no regression check, and any check that did not pass or has
-   no `https` evidence link. It does not judge the evidence or confirm that every changelog
-   note has a row; the maintainer does that when approving.
+   when the newest is broken or was never fully published.
 
 When a check fails, do not release the candidate. Fix the problem on `main`, update the
 version's changelog entry if the fix or other merged PRs change what users see, then tag

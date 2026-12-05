@@ -8,7 +8,7 @@ require_relative 'release_behavior_fixture'
 
 # Inputs for the release prepare tests: behavior batches and a validation helper.
 module ReleasePrepareInputs
-  COMPARISON_CHOICES = %w[--candidate-result --skip-candidate-comparison].freeze
+  COMPARISON_CHOICES = %w[--comparison --skip-candidate-comparison].freeze
   def write_behavior_records
     _commit, records = ReleaseBehaviorFixture::Records.passing(File.join(@root, 'skills/shaka'))
     path = File.join(@directory, 'release-records.json')

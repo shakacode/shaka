@@ -15,6 +15,17 @@ module ShakaRelease
 
     attr_reader :name
 
+    # The newest annotated vVERSION.rc.N tag on the remote that names this checkout's commit, where
+    # VERSION is the checkout's version, read without running its code.
+    def self.find(root:, commit:)
+      version = Shaka::Install::Version.read(File.join(root, 'skills/shaka/lib/shaka/version.rb'))
+      new(root:, name: "v#{version}.rc.1").tags_naming(commit, version).max_by { it.name[/\d+\z/].to_i } ||
+        raise(Shaka::Error, "no annotated v#{version}.rc.N tag names #{commit}; tag the candidate, push the tag, " \
+                            'and rerun')
+    rescue ArgumentError => e
+      raise Shaka::Error, "checkout version: #{e.message}"
+    end
+
     def initialize(root:, name:, env: {})
       refuse "candidate #{name.inspect} must be named vX.Y.Z.rc.N" unless name.is_a?(String) && name.match?(NAME)
       @root = root
@@ -27,13 +38,6 @@ module ShakaRelease
 
     def check_version(version)
       refuse "candidate #{@name} does not match version #{version}" unless self.version == version
-    end
-
-    # Compares with the checkout's version, read without running its code, before slow checks run.
-    def check_checkout_version
-      check_version(Shaka::Install::Version.read(File.join(@root, 'skills/shaka/lib/shaka/version.rb')))
-    rescue ArgumentError => e
-      refuse "checkout version: #{e.message}"
     end
 
     # The tag must name the commit, and remote main must contain that commit. Without `fetch`, a
@@ -53,6 +57,15 @@ module ShakaRelease
     def remote_tag(name)
       refs = git('ls-remote', REMOTE, "refs/tags/#{name}", "refs/tags/#{name}^{}").lines.to_h { it.split.reverse }
       refs["refs/tags/#{name}^{}"]
+    end
+
+    # Candidates of a version whose annotated remote tag names the commit, as Candidates.
+    def tags_naming(commit, version)
+      git('ls-remote', REMOTE, "refs/tags/v#{version}.rc.*").lines.filter_map do |line|
+        sha, ref = line.split
+        name = ref[%r{\Arefs/tags/(.+)\^\{\}\z}, 1]
+        Candidate.new(root: @root, name:) if sha == commit && name&.match?(NAME)
+      end
     end
 
     private

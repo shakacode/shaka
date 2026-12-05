@@ -11,7 +11,7 @@ module ShakaRelease
   class Prepare
     include Shell
 
-    # `options` takes `behavior_records`, `skip_behavior_gate`, `candidate_result`, and
+    # `options` takes `behavior_records`, `skip_behavior_gate`, `comparison`, and
     # `skip_candidate_comparison`.
     def initialize(root:, shaka:, out:, **options)
       @root = File.realpath(root)
@@ -40,11 +40,10 @@ module ShakaRelease
     # a moved source stops the release in seconds. bin/release and these modules load from the
     # checkout before this, so the launcher must come from a trusted checkout.
     def check_source(commit)
-      @comparison = CandidateComparison.choose(root: @root, commit:, path: @options[:candidate_result],
+      @comparison = CandidateComparison.choose(root: @root, commit:, link: @options[:comparison],
                                                skip: @options.fetch(:skip_candidate_comparison, false))
       Preflight.new(root: @root, shaka: @shaka, commit:, gem: nil, validation: nil, notes: nil,
                     candidate: @comparison&.candidate).check_source
-      @comparison&.candidate&.check_checkout_version
     end
 
     def preflight(commit, validation)
