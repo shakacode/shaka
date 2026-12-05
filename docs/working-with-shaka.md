@@ -102,6 +102,7 @@ Open your repository's **Pull requests** tab on GitHub and search:
 | `is:open label:awaiting-answer` | Answer **Decisions to make** in the PR description. |
 | `is:open label:awaiting-merge-approval` | Review the PR, then merge on GitHub or tell the agent, "You can merge." |
 | `is:open label:awaiting-resume` | Open the original chat as [Resume unfinished work](#resume-unfinished-work) describes, and paste **Next action** from **WIP Details** there. |
+| `is:open label:ready-for-shaka` | A teammate asked for a finish. [Finish the PR](#finish-a-teammates-pr). |
 
 A label does not wake the agent. See [merge and queue details](reference/pr-record.md#merge-messages).
 
@@ -181,6 +182,46 @@ implementation; the finished work still follows your merge choice.
 ```
 
 The agent reports findings and verification gaps without changing or merging the PR.
+
+### Finish a teammate's PR
+
+When a teammate opens a PR with another coding agent, you can still give it the description and
+checkpoint your own Shaka PRs get. A finish adds both to the original PR. Taking the PR over would
+instead rerun the whole workflow and treat the PR as Shaka's own work.
+
+```text
+/shaka Finish https://github.com/OWNER/REPO/pull/N
+```
+
+To add review or screenshots, append "with review" or "with screenshots" to the prompt.
+
+| | Finish | Takeover |
+| --- | --- | --- |
+| Description region | Written | Written |
+| Checkpoint | Published for the head | Published for the head |
+| Local validation | No; reads hosted check results | Yes |
+| Adversarial review | Only when asked, such as "with review" | Yes |
+| UI evidence (screenshots, visual diff) | Only when asked, such as "with screenshots" | When the change needs it |
+| Code fixes | Described for the author to apply | Committed |
+| Merge | Never | Per merge preference |
+
+The agent keeps the author's commits, text, and discussion. It writes its own region of the
+description and posts a checkpoint comment. It works out the task from the PR, its linked issues,
+and its commits, and says what it could not find, such as the original prompt. When something needs
+a fix, the agent describes the fix in the description for the author to apply. Then it hands the PR
+back for you to merge.
+
+When the checkpoint finds a problem that should hold the merge, the agent adds a warning above the
+description and turns the PR into a draft, as on any Shaka PR. When it needs your decision first, it
+asks under **Decisions to make** and adds the `awaiting-answer` label.
+
+The PR must be open and ready for review. A ready checkpoint would mark a draft ready, so the agent
+asks the author to mark it ready first. The one exception is a draft that an earlier finish's
+blocked checkpoint made, which a new finish can update. A finish works only on github.com. For a PR
+that changes your Shaka settings, use the full workflow.
+
+Teammates can ask for a finish by adding the `ready-for-shaka` label. Someone still runs the prompt,
+and a finish works without the label. The agent removes the label when it hands the PR back.
 
 ### Review documentation together
 
