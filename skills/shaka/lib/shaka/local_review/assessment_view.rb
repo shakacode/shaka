@@ -3,6 +3,7 @@
 require_relative 'assessments'
 require_relative 'attention'
 require_relative 'public_triage'
+require_relative 'triage_changes'
 
 module Shaka
   # Later judgments affect attention, never the historical review attestation or merge policy.
@@ -39,7 +40,8 @@ module Shaka
     def details
       return [] if @history.entries.empty?
 
-      lines = LocalReviewPublicTriage.within_budget(@history.entries.map { |entry| detail(entry) }, 'assessments')
+      entries = @history.entries.map { |entry| [detail(entry), detail(entry, short: true)] }
+      lines = LocalReviewPublicTriage.within_budget(entries, 'assessments')
       ['### Later assessments', lines.join("\n")]
     end
 
@@ -52,15 +54,7 @@ module Shaka
       end
     end
 
-    def triage_history
-      lines = @rounds.flat_map do |round|
-        LocalReviewPublicTriage.changes(LocalReviewBundle.earlier_findings(round), round.fetch('findings', []))
-                               .map { |old, new, fields| triage_change(round, old, new, fields) }
-      end
-      return [] if lines.empty?
-
-      ['### Triage changes', LocalReviewPublicTriage.within_budget(lines, 'triage changes').join("\n")]
-    end
+    def triage_history = LocalReviewTriageChanges.new(@rounds, @links).section
 
     def triage_attribution
       lines = @rounds.flat_map do |round|
@@ -84,32 +78,6 @@ module Shaka
       values.join(', ')
     end
 
-    # One line per superseded record: when and by whom it was recorded, and each field that changed after it.
-    def triage_change(round, old, new, fields)
-      head = round.fetch('head')
-      commit = @links ? @links.commit(head) : head[0, 7]
-      withheld = old['unpublished_metadata'] ? ' · some earlier fields stay in the private ledger' : ''
-      "- #{literal(old.fetch('id'))} · #{literal(round.fetch('reviewer'))} · #{commit}#{recorded(old)}: " \
-        "#{differences(old, new, fields)}#{withheld}"
-    end
-
-    def recorded(old)
-      values = [old['recorded_at'], old['by']].compact.map { |value| shown(value) }
-      values.empty? ? '' : " · was recorded #{values.join(' by ')}"
-    end
-
-    # An absent value reads (none), outside any code span, so it differs from the text none.
-    def differences(old, new, fields)
-      return "disposition: #{quoted(old['disposition'])} → absent from the next triage" unless new
-      return 'recorded again with no change' if fields.empty?
-
-      fields.map { |key| "#{key}: #{quoted(old[key])} → #{quoted(new[key])}" }.join('; ')
-    end
-
-    def quoted(value)
-      value.nil? ? '(none)' : LocalReviewPublicTriage.code(value)
-    end
-
     def actor_line(round, finding)
       by = finding['by']
       LocalReviewAssessment.actor!(by) if by
@@ -118,20 +86,16 @@ module Shaka
         "triaged by #{literal(actor)} at #{literal(finding.fetch('recorded_at', 'UNKNOWN'))}"
     end
 
-    def detail(entry)
+    def detail(entry, short: false)
       state = @history.active.include?(entry) ? 'current' : 'superseded'
       state += '; reference unavailable' unless @history.historically_available?(entry)
       # Every recorded field stays, as literal text that Markdown cannot act on.
-      values = entry.data.map { |key, value| "#{key}: #{LocalReviewPublicTriage.code(value)}" }.join('; ')
+      data = short ? entry.data.slice(*LocalReviewAssessment::CHOICES.keys) : entry.data
+      values = data.map { |key, value| "#{key}: #{LocalReviewPublicTriage.code(value)}" }.join('; ')
+      values += '; other fields stay in the private ledger' if short
       "- #{literal(entry.id)} · #{state}: #{values}"
     end
 
-    def shown(value) = literal(LocalReviewPublicTriage.text(value))
-
-    # Encode punctuation before GFM can treat it as links, images, or emphasis inside inline HTML.
-    def literal(value)
-      text = value.to_s.gsub(/[^\p{Alnum} ]/) { |character| "&##{character.ord};" }
-      "<code>#{text}</code>"
-    end
+    def literal(value) = LocalReviewPublicTriage.literal(value)
   end
 end

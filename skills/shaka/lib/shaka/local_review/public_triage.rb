@@ -42,18 +42,29 @@ module Shaka
       "#{fence}#{pad}#{text}#{pad}#{fence}"
     end
 
-    # Keeps the newest lines that fit the section budget, whole, and counts the rest.
-    def within_budget(lines, noun)
+    # Each entry lists its full line, then a shorter one. Newest first, each entry takes the longest
+    # line that still fits the section budget, so a long entry shrinks instead of hiding newer ones.
+    def within_budget(entries, noun)
+      kept = fitted(entries)
+      omitted = entries.size - kept.size
+      return kept if omitted.zero?
+
+      ["- #{omitted} earlier #{noun} stay in the private ledger; this comment has no room for them.", *kept]
+    end
+
+    def fitted(entries)
       used = 0
-      kept = lines.reverse.take_while { |line| (used += line.size + 1) <= SECTION_BUDGET }.reverse
-      omitted = lines.size - kept.size
-      if omitted.zero?
-        kept
-      else
-        [
-          "- #{omitted} earlier #{noun} stay in the private ledger; this comment has no room for them.", *kept
-        ]
-      end
+      entries.reverse.filter_map do |choices|
+        line = choices.find { |choice| used + choice.size + 1 <= SECTION_BUDGET }
+        used += line.size + 1 if line
+        line
+      end.reverse
+    end
+
+    # Encode punctuation before GFM can treat it as links, images, or emphasis inside inline HTML.
+    def literal(value)
+      text = value.to_s.gsub(/[^\p{Alnum} ]/) { |character| "&##{character.ord};" }
+      "<code>#{text}</code>"
     end
 
     # Reads one recorded value as plain text: an actor as its name and role, a list or object inline.

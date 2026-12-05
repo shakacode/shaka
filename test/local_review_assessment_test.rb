@@ -496,9 +496,16 @@ class LocalReviewTriageChangesTest < Minitest::Test
     12.times { |step| record([NIT.merge('reported_as' => '1', 'note' => "#{step}#{'`' * 999}")]) }
     record([NIT.merge('reported_as' => '1', 'note' => 'Short')])
     section = triage_changes(view(EARLIER))
-    assert_operator section.size, :<, Shaka::LocalReviewPublicTriage::SECTION_BUDGET + 200
-    assert_match(/- \d+ earlier triage changes stay in the private ledger/, section)
+    assert_operator section.size, :<=, Shaka::LocalReviewPublicTriage::SECTION_BUDGET
     assert_includes section, "11#{'`' * 999}"
+    assert_includes section, ': changed: note (values in the private ledger)'
+  end
+
+  def test_entries_that_do_not_fit_even_shortened_are_counted
+    entries = Array.new(3) { |index| ['x' * 7_000, "short #{index}" * 500] }
+    kept = Shaka::LocalReviewPublicTriage.within_budget(entries, 'triage changes')
+    assert_equal 'x' * 7_000, kept.last
+    assert_equal '- 1 earlier triage changes stay in the private ledger; this comment has no room for them.', kept.first
   end
 
   def test_a_same_actor_change_keeps_the_earlier_actor
