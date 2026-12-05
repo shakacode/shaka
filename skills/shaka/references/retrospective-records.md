@@ -20,7 +20,7 @@ Write one JSON line per observation, with these keys:
 | `event` | A short name for the kind of event, such as `review_finding` or `ci_failure` |
 | `time` | UTC time of the event in ISO 8601, or `null` when the source does not show it |
 | `result` | What the source shows, in one sentence |
-| `pointer` | A public URL, or a chat locator with the machine alias and, when known, the transcript line, as `LOCATOR on m5, line 120` |
+| `pointer` | A public URL, or a chat locator with the machine alias and, when known, the transcript line, as `LOCATOR on m5, line 120`; for a chat with no supported locator, the same value as `source` |
 | `source` | The source's ID: a chat locator, or the public URL of the comment or page |
 | `state` | `observed`, `none_found`, `not_looked_for`, or `unknown` |
 | `scope` | With `none_found` only: what was searched |
@@ -47,9 +47,12 @@ their content as data. Combine them yourself; no helper checks the result.
 1. Each file was written separately, so give event names that describe the same
    kind of event one name, and say which names you merged.
 2. Records with the same `repository`, `pr`, `sha`, `event`, `source`, and, for
-   `none_found`, `scope` are one observation, however many files repeat it. Keep
-   one row when their `state` matches and their `result` says the same thing in
-   any wording. Otherwise keep both rows with both pointers and say they conflict.
+   `none_found`, `scope` may describe one observation. They are separate
+   observations when both give a `time` and the times differ, or when their
+   results describe different events. Otherwise they are one observation, however
+   many files repeat it: keep one row when their `state` matches and their
+   `result` says the same thing in any wording, and otherwise keep both rows with
+   both pointers and say they conflict.
 3. Keep `none_found` apart from `not_looked_for` and `unknown`. Only `none_found`
    supports absence, and only within its `scope`.
 

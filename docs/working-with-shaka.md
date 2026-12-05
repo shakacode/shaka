@@ -464,15 +464,16 @@ agent in each chat to save its evidence to a file outside your checkouts:
 Copy the files to one machine, then ask one agent to combine them:
 
 ```text
-/shaka retrospective combining ~/retros/m5.jsonl and ~/retros/m1.jsonl
+/shaka retrospective of the coding sessions saved in ~/retros/m5.jsonl and ~/retros/m1.jsonl
 ```
 
 Pasted summaries lose track of where each result came from, so the same chat can
 be counted twice. Each record names its source chat or page, links back to it, and
-says whether a search found nothing or never ran. When combining, the agent counts
-each source once, keeps both results when two records disagree, and shows which PRs
-nobody checked. The files can hold chat links and private findings, so Shaka never
-puts them in a PR, issue, or commit.
+says whether a search found nothing or never ran. When combining, the agent
+counts a result once however many files repeat it, keeps both results when two
+records disagree, and shows which sources nobody searched. The files can hold
+chat links and private findings, so Shaka never puts them in a PR, issue, or
+commit.
 
 ## Suggest improvements to Shaka
 
