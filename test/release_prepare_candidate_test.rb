@@ -22,6 +22,7 @@ class ReleasePrepareCandidateTest < Minitest::Test
     approval = prepare('--skip-behavior-gate', '--comparison', NOTES)
     assert_equal [@head, '0.2.0', CANDIDATE], approval.values_at('commit', 'version', 'candidate')
     assert_equal({ 'status' => 'passed', 'evidence' => NOTES }, approval.fetch('candidate_comparison'))
+    assert_includes @output, "Read the comparison notes before approving: #{NOTES}"
   end
 
   def test_finds_the_newest_candidate_tag_on_the_commit
@@ -42,7 +43,7 @@ class ReleasePrepareCandidateTest < Minitest::Test
   end
 
   def test_refuses_a_comparison_that_is_not_an_https_link
-    ['see the notes', 'https://...', 'http://example.com/notes'].each do |link|
+    ['see the notes', 'https://...', 'http://example.com/notes', 'https://example.com:65536/notes'].each do |link|
       assert_refused_prepare('needs an https link', '--skip-behavior-gate', '--comparison', link)
     end
   end

@@ -47,7 +47,8 @@ class ReleasePublishCandidateTest < Minitest::Test
   def test_refuses_an_approval_whose_comparison_does_not_fit_its_candidate
     { 'invalid candidate comparison' => { 'candidate_comparison' => 'passed' },
       'pair a candidate' => { 'candidate_comparison' => { 'status' => 'skipped' } },
-      'invalid candidate' => { 'candidate' => false } }.each do |message, change|
+      'invalid candidate' => { 'candidate' => false },
+      'lacks the comparison link' => { 'candidate_comparison' => { 'status' => 'passed' } } }.each do |message, change|
       @approval = candidate_approval(**change)
       assert_refused message
     end
@@ -87,8 +88,8 @@ class ReleasePublishCandidateTest < Minitest::Test
   end
 
   def candidate_approval(**change)
-    write_approval('1.2.0', 'candidate' => 'v1.2.0.rc.1', 'candidate_comparison' => { 'status' => 'passed' },
-                            **change)
+    comparison = { 'status' => 'passed', 'evidence' => 'https://example.com/notes' }
+    write_approval('1.2.0', 'candidate' => 'v1.2.0.rc.1', 'candidate_comparison' => comparison, **change)
   end
 
   def advance_main_on_side_branch

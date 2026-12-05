@@ -63,7 +63,14 @@ module ShakaRelease
       refuse 'approval file has an invalid candidate' unless candidate.nil? || candidate.is_a?(String)
       refuse 'approval file must pair a candidate with a passed comparison' unless
         candidate.nil? == comparison_skipped?
-      Candidate.new(root: nil, name: candidate).check_version(version) if candidate
+      check_candidate_link if candidate
+    end
+
+    # A candidate's version matches, and its comparison links the notes the maintainer reads.
+    def check_candidate_link
+      Candidate.new(root: nil, name: candidate).check_version(version)
+      link = @values.dig('candidate_comparison', 'evidence')
+      refuse 'approval file lacks the comparison link' unless link.is_a?(String)
     end
 
     def check_comparison

@@ -90,9 +90,9 @@ cannot be replaced. A version change does not close pilot acceptance or qualify 
    and runs the `bin/release-preflight` checks: matching validation and settings, package
    metadata, file contents and executable modes, notes that match the changelog, and no
    existing release tag. The output directory then holds the gem, the notes, the validation
-   result, each behavior result, and `approval.json`, which names the commit, version,
-   candidate tag, comparison link, and their digests. Nothing remote changes. A pass does not establish host compatibility or
-   grant publication authority.
+   result, each behavior result, and `approval.json`. That file names the commit, version,
+   candidate tag, and comparison link, with digests of the gem and notes. Nothing remote
+   changes. A pass does not establish host compatibility or grant publication authority.
 6. Ask the maintainer to read the comparison notes and approve the commit, version,
    candidate, and digests in `approval.json`, and stop until the approval is recorded.
 7. Check what publication will do, then publish:

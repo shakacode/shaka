@@ -45,6 +45,8 @@ begin
     abort parser.to_s unless options[:shaka] && options[:out]
     approval = ShakaRelease::Prepare.new(root: Dir.pwd, **options).run
     puts JSON.pretty_generate(approval)
+    notes = approval.dig('candidate_comparison', 'evidence')
+    puts "\nRead the comparison notes before approving: #{notes}" if notes
     puts "\nAsk for approval of this commit and these digests, then run:"
     puts "bin/release publish --approval #{File.join(File.dirname(approval.fetch('gem')), 'approval.json').shellescape}"
   when 'publish'

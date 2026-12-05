@@ -35,11 +35,11 @@ module ShakaRelease
 
     private
 
-    # A parsed https URL with a host that names something, so a placeholder such as https://... is
-    # refused.
+    # A parsed https URL with a usable port and a host that names something, so a placeholder such as
+    # https://... is refused.
     def link?(text)
       uri = URI.parse(text.to_s)
-      uri.is_a?(URI::HTTPS) && uri.host.to_s.match?(/[[:alnum:]]/)
+      uri.is_a?(URI::HTTPS) && uri.host.to_s.match?(/[[:alnum:]]/) && uri.port.between?(1, 65_535)
     rescue URI::InvalidURIError
       false
     end
