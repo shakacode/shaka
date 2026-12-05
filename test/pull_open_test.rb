@@ -35,8 +35,8 @@ class PullOpenTest < Minitest::Test
 
     assert_equal 0, status
     assert_equal({ 'repository' => 'owner/repo', 'number' => 12, 'url' => URL, 'openedOver' => 'graphql' }, result)
-    assert_equal ['gh', 'pr', 'create', '--repo', 'owner/repo', '--head', 'topic', '--base', 'main', '--title',
-                  'Add the feature', '--body', ''], @calls.first.first
+    assert_equal ['gh', 'pr', 'create', '--repo', 'github.com/owner/repo', '--head', 'topic', '--base', 'main',
+                  '--title', 'Add the feature', '--body', ''], @calls.first.first
     assert_equal 1, @calls.size
   end
 
@@ -47,7 +47,7 @@ class PullOpenTest < Minitest::Test
     assert_equal 'rest', result['openedOver']
     assert_equal 12, result['number']
     argv, fields = @calls.last
-    assert_equal %w[gh api repos/owner/repo/pulls --method POST --input -], argv
+    assert_equal %w[gh api --hostname github.com repos/owner/repo/pulls --method POST --input -], argv
     assert_equal({ 'title' => 'Add the feature', 'head' => 'topic', 'base' => 'main', 'body' => '', 'draft' => false },
                  fields)
   end
@@ -64,14 +64,14 @@ class PullOpenTest < Minitest::Test
     status, _, err = run_open(['', "pull request create failed: already exists (HTTP 422)\n", Status.new(1)])
 
     assert_equal 1, status
-    assert_includes err, 'gh pr create failed (exit 1)'
+    assert_includes err, 'gh pr create failed (exit 1): pull request create failed: already exists (HTTP 422)'
     assert_equal 1, @calls.size
   end
 
   def test_a_failed_rest_request_says_to_check_for_the_pull_request
     _, _, err = run_open(['', REFUSED, Status.new(1)], ['', "gh: Server Error (HTTP 502)\n", Status.new(1)])
 
-    assert_includes err, 'check whether it exists before retrying'
+    assert_includes err, 'gh: Server Error (HTTP 502) Check whether it exists before retrying'
   end
 
   def test_a_url_for_another_repository_is_refused

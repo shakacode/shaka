@@ -9,6 +9,7 @@ require_relative 'graphql_refusal'
 module Shaka
   # Opens a task's pull request with an empty body, which `description` then fills. It runs `gh pr create`, and
   # only when GitHub refuses GraphQL, as Claude Code cloud sessions do, opens the same pull request over REST.
+  # Both calls name github.com, so a GH_HOST set for another server cannot receive the write.
   module PullOpen
     USAGE = 'Usage: shaka pr open OWNER/REPO --head BRANCH --base BRANCH --title TITLE [--draft]'
     REPOSITORY = %r{\A[\w-]+/(?!\.{1,2}\z)[\w.-]+\z}
@@ -28,12 +29,12 @@ module Shaka
     end
 
     def create(repository, options, runner)
-      argv = ['gh', 'pr', 'create', '--repo', repository, '--head', options[:head], '--base', options[:base],
-              '--title', options[:title], '--body', '']
+      argv = ['gh', 'pr', 'create', '--repo', "github.com/#{repository}", '--head', options[:head],
+              '--base', options[:base], '--title', options[:title], '--body', '']
       argv << '--draft' if options[:draft]
       stdout, stderr, status = runner.call(argv, stdin_data: '')
       return opened(stdout.strip, repository, 'graphql') if status.success?
-      raise Error.from_gh("gh pr create failed (exit #{status.exitstatus}).", stderr) unless
+      raise Error.from_gh("gh pr create failed (exit #{status.exitstatus}): #{reason(stderr)}", stderr) unless
         GraphqlRefused.refusal?(stderr)
 
       over_rest(repository, options, runner)
@@ -43,15 +44,18 @@ module Shaka
     def over_rest(repository, options, runner)
       fields = { title: options[:title], head: options[:head], base: options[:base], body: '',
                  draft: options[:draft] == true }
-      argv = ['gh', 'api', "repos/#{repository}/pulls", '--method', 'POST', '--input', '-']
+      argv = ['gh', 'api', '--hostname', 'github.com', "repos/#{repository}/pulls", '--method', 'POST', '--input', '-']
       stdout, stderr, status = runner.call(argv, stdin_data: JSON.generate(fields))
       unless status.success?
-        raise Error.from_gh('GitHub refused GraphQL, and opening the pull request over REST failed ' \
-                            "(exit #{status.exitstatus}); check whether it exists before retrying.", stderr)
+        raise Error.from_gh('GitHub refused GraphQL, and opening the pull request over REST failed (exit ' \
+                            "#{status.exitstatus}): #{reason(stderr)} Check whether it exists before retrying.", stderr)
       end
 
       opened(parsed_url(stdout), repository, 'rest')
     end
+
+    # GitHub's own reason, such as an existing pull request or a missing branch, on one bounded line.
+    def reason(stderr) = stderr.to_s.split.join(' ')[0, 500]
 
     def parsed_url(stdout)
       pull = JSON.parse(stdout)
