@@ -512,9 +512,8 @@ The status shows on PRs but blocks nothing until you require it. In the
 repository's **Settings → Rules → Rulesets**, edit the default branch's ruleset,
 turn on **Require status checks to pass**, and add `shaka/evidence` with
 **GitHub Actions** as its source, so a status from another integration cannot
-satisfy it. Don't
-require it on a branch that uses a merge queue: the workflow does not report on
-the queue's commits, so queued PRs would wait for it forever.
+satisfy it. Don't require it on a branch that uses a merge queue: the workflow
+does not report on the queue's commits, so queued PRs would wait for it forever.
 
 When the status fails, someone whose checkpoint counts asks their agent on that PR:
 
@@ -538,11 +537,11 @@ The check proves that a checkpoint exists for the commit and that the PR body
 holds Shaka's description section; the section itself is not tied to a commit.
 It does not prove the checkpoint was careful. The PR's author or a listed user
 could post a checkpoint comment by hand, and the author of a PR from a branch in
-this repository who can write here can add the skip line. Listing fewer users narrows the first, and the
-skip line's reason stays visible on the PR. A result reflects who could write and
-who was listed when the check ran: after you remove someone's write access or
-take a user off the list, recheck the open PRs they finished by editing the body
-or adding a comment.
+this repository who can write here can add the skip line. Listing fewer users
+narrows the first, and the skip line's reason stays visible on the PR. A result
+reflects who could write and who was listed when the check ran: after you remove
+someone's write access or take a user off the list, recheck the open PRs they
+finished by editing the body or adding a comment.
 
 GitHub keeps the status on a commit, not on a PR. When two open PRs share their
 newest commit, the one whose check ran last sets it for both: a teammate's skip
