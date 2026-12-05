@@ -74,6 +74,18 @@ class FinishCommandTest < Minitest::Test
     assert_equal [{ 'name' => 'validate', 'link' => 'https://ci/1' }], checks.fetch('failed')
   end
 
+  # shaka/evidence passes only after a finish publishes, so it is neither a failure to fix nor a reread change.
+  def test_hosted_checks_leave_out_the_shaka_evidence_status
+    evidence = { 'context' => 'shaka/evidence', 'state' => 'failure', 'target_url' => 'https://run/1' }
+    statuses = STATUSES.merge('total_count' => 2, 'statuses' => STATUSES['statuses'] + [evidence])
+    output, = capture { Shaka::Finish::Command.run(['acme/app', '7'], runner: runner(statuses:)) }
+
+    checks = JSON.parse(output).fetch('hosted_checks')
+    assert_equal [3, { 'fail' => 1, 'pending' => 1, 'pass' => 1 }], checks.values_at('total', 'counts')
+    assert_equal [{ 'name' => 'validate', 'link' => 'https://ci/1' }], checks.fetch('failed')
+    refute(checks.fetch('states').any? { it.first == 'shaka/evidence' })
+  end
+
   # `description` refuses a settings change, so a finish stops before an optional step publishes anything.
   def test_refuses_a_pr_that_changes_shaka_settings
     _output, status = capture { Shaka::Finish::Command.run(['acme/app', '7'], runner: runner('.agents/shaka/config.yml')) }
@@ -100,12 +112,12 @@ class FinishCommandTest < Minitest::Test
 
   private
 
-  def runner(file = 'app.rb')
+  def runner(file = 'app.rb', statuses: STATUSES)
     lambda do |argv, stdin_data:|
       assert_kind_of String, stdin_data
       body = if argv[1] == 'pr' then PULL
              elsif argv[2].include?('/check-runs') then RUNS
-             elsif argv[2].include?("/commits/#{HEAD}/status") then STATUSES
+             elsif argv[2].include?("/commits/#{HEAD}/status") then statuses
              elsif argv[2].include?('/pulls/7/files') then [{ 'filename' => file, 'status' => 'modified' }]
              else flunk("Unexpected command: #{argv.inspect}")
              end

@@ -113,7 +113,8 @@ Before a ready publication, run `finish` without `--reread`, and stop in two cas
 a draft, report it, because publication would mark the draft ready; when the plan reports
 `merge_warning`, ask a maintainer to resolve and remove that warning. Also read `pr OWNER/REPO
 NUMBER --root DIR --ref TRUSTED_SHA`: while a required check, native or from trusted settings, is
-missing, pending, or failing, choose Revise before merge instead of Merge. When `post-implementation
+missing, pending, or failing, choose Revise before merge instead of Merge. Leave out `shaka/evidence`,
+which passes only after this checkpoint publishes. When `post-implementation
 publish` refuses a moved head, start again from step 1 of the plan. After publishing, republish the
 description with `post_implementation` set to the checkpoint's URL.
 

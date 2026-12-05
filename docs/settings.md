@@ -447,6 +447,122 @@ review before choosing the full review; edit `LOCAL_REVIEW_WAIT_SECONDS` in it t
 change that. Only the PR author's own comment selects the short pass, so another
 person's comment cannot weaken review of someone else's PR.
 
+## Require a Shaka finish before merge
+
+Shaka's merge helper checks evidence only when an agent merges, so a person who
+clicks Merge on GitHub skips it. To make every PR go through Shaka before it
+merges, including PRs written with other coding agents, add Shaka's
+[evidence workflow](https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml)
+and require the `shaka/evidence` status it sets on each PR's newest commit:
+
+| Status | When |
+| --- | --- |
+| Success | The newest counted Shaka checkpoint comment on the PR covers this commit and is `ready` or `opted_out` (Shaka posts `opted_out` when [checkpoints are off](#checkpoint)), and the description holds Shaka's section |
+| Success | The PR body has a line `Shaka: skip — REASON`, the PR's branch is in this repository, and its author can write here; the status repeats the reason |
+| Success | The PR's author is exempt; the template lists only `dependabot[bot]` |
+| Failure | Anything else; the status says what is missing and gives the prompt that fixes it |
+
+A checkpoint counts when a user listed under `trusted_users` in
+`.agents/shaka/trusted-github-actors.yml` on the default branch posted it, so a
+teammate can finish someone else's PR. The PR's author counts too when the branch
+is in this repository and the author can write here when the check runs. Anyone
+who can read the repository can comment on a PR or open one, so for other authors,
+including PRs from forks, only the listed users count and the skip line is ignored.
+Trusted bots and teams do not count: a bot can repeat text someone fed it, and the
+workflow's token cannot read team membership.
+
+The status is checked again when the PR opens, reopens, gets a new commit, or its
+body changes, and when a repository owner, member, or collaborator adds, edits,
+or deletes a comment. Other people's comments start no check, so a flood of them
+cannot use up the commit's statuses; when a listed user who is not a collaborator
+posts or deletes a checkpoint, edit the PR body to recheck. A new commit makes the
+earlier checkpoint stale, so the status fails until that commit is finished.
+Each recheck runs as a workflow, so the earlier result stands until that run
+finishes, usually within a minute. GitHub starts no run for an edit or comment
+that another workflow makes with its `GITHUB_TOKEN`. To recheck by hand, edit
+the PR body.
+
+To add it, ask:
+
+```text
+/shaka Add the Shaka evidence workflow from
+https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml
+```
+
+In Codex, use `$shaka` instead of `/shaka`.
+
+The agent copies it to `.github/workflows/shaka-evidence.yml` and sets
+`SHAKA_REVISION` in it to the full commit of the Shaka it runs, updating Shaka
+first if that version lacks the `finish-check` command. The job runs that
+copy of Shaka and never checks out or runs the PR's code. Update `SHAKA_REVISION`
+when your team updates Shaka. The workflow's `finish-check` command lists exempt
+authors, one `--exempt` each, starting with `--exempt 'dependabot[bot]'`; add
+another for a bot such as a release bot.
+
+On a public repository, GitHub blocks the workflow's `pull_request_target`
+trigger until an Actions policy allows it, and every PR run fails to start. In
+the repository's **Settings → Actions → Policies**, add a policy that allows the
+`pull_request_target` and `issue_comment` events for
+`.github/workflows/shaka-evidence.yml` only. Private and internal repositories
+need no policy. The trigger runs the copy of the workflow on your base branch,
+with a token that can write statuses even for PRs from forks, which is why the
+workflow never runs the PR's code.
+
+The status shows on PRs but blocks nothing until you require it. In the
+repository's **Settings → Rules → Rulesets**, edit the default branch's ruleset,
+turn on **Require status checks to pass**, and add `shaka/evidence` with
+**GitHub Actions** as its source, so a status from another integration cannot
+satisfy it. Don't
+require it on a branch that uses a merge queue: the workflow does not report on
+the queue's commits, so queued PRs would wait for it forever.
+
+When the status fails, someone whose checkpoint counts asks their agent on that PR:
+
+```text
+/shaka Finish https://github.com/OWNER/REPO/pull/NUMBER
+```
+
+That is a listed user, or the PR's author when the branch is in this repository
+and they can write here. A contributor from a fork, or one without write access,
+asks a listed teammate to run it. A PR that Shaka is still delivering, whose
+description shows WIP Details, resumes that task instead: `/shaka` with the PR URL.
+A finish refuses a PR that changes Shaka's settings; a listed user takes that PR
+through the full workflow with `/shaka` and the PR URL.
+
+To merge without a finish, such as for an urgent fix, the author of a PR from a
+branch in this repository who can write here adds a line like
+`Shaka: skip — production outage` to the PR body, outside any HTML comment or code
+block. Reviewers see the reason on the PR and in the status.
+
+The check proves that a checkpoint exists for the commit and that the PR body
+holds Shaka's description section; the section itself is not tied to a commit.
+It does not prove the checkpoint was careful. The PR's author or a listed user
+could post a checkpoint comment by hand, and the author of a PR from a branch in
+this repository who can write here can add the skip line. Listing fewer users narrows the first, and the
+skip line's reason stays visible on the PR. A result reflects who could write and
+who was listed when the check ran: after you remove someone's write access or
+take a user off the list, recheck the open PRs they finished by editing the body
+or adding a comment.
+
+GitHub keeps the status on a commit, not on a PR. When two open PRs share their
+newest commit, the one whose check ran last sets it for both: a teammate's skip
+line on one could pass the other, and a fork's PR on the same commit could fail
+it until someone rechecks. When a check started by a comment cannot read the PR,
+it writes nothing and an earlier result stays in place; the failed workflow run
+shows it. A check started by a PR event marks the commit with an error instead.
+A run that fails before Shaka starts, such as during checkout, or whose status
+write GitHub refuses twice, also leaves the earlier result in place.
+A PR that needs a checkpoint to pass gets an error once it has more than 2,000
+comments, because the check stops reading comments there.
+
+GitHub matches a required check by its name and source app, and every workflow
+reports as GitHub Actions. A PR that adds its own workflow with a job named
+`shaka/evidence` therefore satisfies the rule while Shaka's status on that commit
+is missing: until Shaka's run finishes, or when that run cannot start. Once Shaka
+writes a failure, the failure wins and blocks the merge. In **Settings → Actions
+→ General**, require approval before workflows from outside contributors run, and
+review PRs that change files under `.github/workflows`.
+
 ## `review.ci_review_wait`
 
 **Optional. Default: `one`.** Values: `none`, `one`, or `all`.
