@@ -272,7 +272,8 @@ guidance, not findings to fix. For the duplicate-refund fix:
 > retry job only call it.
 
 When a newer walkthrough replaces an older one, it deletes the older notes nobody
-replied to, so they do not repeat as duplicates. Notes with a reply stay. Reply to a note
+replied to, so they do not repeat as duplicates, except in a
+[cloud session](../cloud-sessions.md#reviewers-in-the-cloud). Notes with a reply stay. Reply to a note
 like any review comment, then ask your agent to answer it; it replies and resolves
 the thread.
 
