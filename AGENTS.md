@@ -198,8 +198,11 @@ Publish tested changes as bounded PRs, preferably below 500 changed lines each.
 Explain necessary larger changes; split independent work instead of hiding size.
 Required evidence is the PR's current commit, actual validation results, and review.
 For local evidence on the head you push, run `validate_local`, which runs the tests the change
-can reach and RuboCop on the changed files. A documentation-only change runs only the tests that
-name a changed page, locally and on hosted CI; otherwise `test/support/changed_tests.rb` chooses
+can reach and RuboCop on the changed files. The base branch's [classifier](bin/docs-only-change)
+selects focused checks for ordinary prose edits to existing `AGENTS.md`, `CONTRIBUTING.md`,
+and Markdown under `contributing/`. Keep these edits separate from other paths to use the
+focused route. It runs documentation navigation and tests that name a changed file. For
+other local changes, `test/support/changed_tests.rb` chooses
 the tests, running the whole suite for a change it cannot map. A change to RuboCop's settings
 or gems lints every file. Run the full `validate` locally only when the trusted settings lack
 `validate_local` or the workflow asks for it. The required hosted `validate` check runs the

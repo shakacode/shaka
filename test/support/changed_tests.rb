@@ -30,7 +30,7 @@ class ChangedTests
   # Places whose Markdown, YAML, and JSON files tests read only by naming them. A key ending in /
   # covers a directory. Skill and settings files stay out: tests reach them through the helper,
   # installs, and globs, so nearly every test reads them anyway.
-  DATA_PLACES = %w[docs/ internal/ contributing/ README.md CHANGELOG.md CONTRIBUTING.md].freeze
+  DATA_PLACES = %w[AGENTS.md docs/ internal/ contributing/ README.md CHANGELOG.md CONTRIBUTING.md].freeze
   # Tests read figures only by naming them; bin/check-docs-navigation, which every validation runs, parses them all.
   FIGURES = 'docs/img/'
 
@@ -53,6 +53,18 @@ class ChangedTests
 
       selected.concat(found)
     end.uniq.sort
+  end
+
+  # Read the classifier from the configured validation base. The positional
+  # comparison ref can name any commit and supplies only the diff boundary.
+  def documentation_only?(base)
+    trusted = ENV['SHAKA_BASE_REF'].to_s
+    trusted = 'origin/main' if trusted.empty?
+    classifier = @files.git('show', "#{@files.commit_id(trusted)}:bin/docs-only-change")
+    system({ 'BASH_ENV' => nil }, 'bash', '--noprofile', '--norc', '-c', classifier, 'docs-only-change', base,
+           chdir: @root, out: File::NULL, err: File::NULL)
+  rescue RuntimeError, SystemCallError
+    false
   end
 
   # Tests that reach the Ruby file PATH, or nil when none does.
@@ -173,6 +185,8 @@ class ChangedTests
     end
 
     def merge_base(base) = git('merge-base', base, 'HEAD').strip
+
+    def commit_id(ref) = git('rev-parse', '--verify', '--end-of-options', "#{ref}^{commit}").strip
 
     def git(*args, input: nil)
       output, status = Open3.capture2('git', '-C', @root, *args, stdin_data: input, binmode: true)

@@ -32,6 +32,8 @@ class DocsOnlyChangeTestSupport < Minitest::Test
     git('init', '-q')
     git('config', 'user.email', 'test@example.com')
     git('config', 'user.name', 'Test User')
+    write('AGENTS.md', "# Agent guidance\n\nRead the source before editing.\n")
+    write('contributing/setup.md', "# Contributor setup\n\nCheck your Git version.\n")
     write('README.md', "Hello\n")
     write('docs/guide.md', "Guide\n")
     write('lib/example.rb', "puts :example\n")
@@ -172,12 +174,6 @@ class DocsOnlyChangeTest < DocsOnlyChangeTestSupport
     refute_predicate status, :success?
   end
 
-  def test_rejects_instruction_markdown
-    write('AGENTS.md', "Instructions\n")
-    _output, status = classify
-    refute_predicate status, :success?
-  end
-
   def test_rejects_non_markdown_files_under_docs
     write('docs/tool.rb', "puts :tool\n")
     _output, status = classify
@@ -207,6 +203,72 @@ class DocsOnlyChangeTest < DocsOnlyChangeTestSupport
   def test_rejects_an_untracked_broken_symlink
     File.symlink('missing.md', File.join(@root, 'docs/broken.md'))
     _output, status = classify
+    refute_predicate status, :success?
+  end
+end
+
+class DocsOnlyChangeGuidanceTest < DocsOnlyChangeTestSupport
+  def test_accepts_root_guidance_with_contributor_prose
+    write('AGENTS.md', "# Agent guidance\n\nCheck the source before editing.\n")
+    write('contributing/setup.md', "# Setup\n")
+    output, status = classify
+
+    assert_predicate status, :success?, output
+  end
+
+  def test_rejects_staged_code_blocks_hidden_by_worktree_prose
+    write('AGENTS.md', "# Instructions\n\n```sh\nbin/validate\n```\n")
+    git('add', 'AGENTS.md')
+    write('AGENTS.md', "# Agent guidance\n\nRead the source before editing.\n")
+    _output, status = classify
+
+    refute_predicate status, :success?
+  end
+
+  def test_rejects_deleting_root_guidance
+    git('rm', 'AGENTS.md')
+    _output, status = classify
+
+    refute_predicate status, :success?
+  end
+
+  def test_rejects_embedded_code_and_markup_in_contributor_prose
+    changes = {
+      'AGENTS.md' => "> <details>\n> Nested HTML\n> </details>\n",
+      'contributing/setup.md' => "# Setup\n\n~~~bash\ngit status\n~~~\n"
+    }
+    changes.each do |path, content|
+      write(path, content)
+      _output, status = classify
+      refute_predicate status, :success?, path
+      git('restore', '--', path)
+    end
+  end
+
+  def test_rejects_code_markers_in_committed_contributor_guides
+    ["\uFEFF    git status\n", "-     git status\n", "#!/usr/bin/env ruby\ndef\n"].each do |example|
+      commit_change('contributing/setup.md', example, 'Change setup example')
+      _output, status = classify
+
+      refute_predicate status, :success?, example.inspect
+    end
+  end
+
+  def test_rejects_prose_mixed_with_tests_ci_or_packaged_instructions
+    write('AGENTS.md', "# Updated guidance\n")
+    %w[test/fixtures/new.md .github/workflows/validate.yml skills/shaka/references/new.md].each do |path|
+      write(path, "New\n")
+      _output, status = classify
+      refute_predicate status, :success?, path
+      FileUtils.rm(File.join(@root, path))
+    end
+  end
+
+  def test_rejects_a_committed_contributor_edit_mixed_with_a_legacy_doc_example
+    write('AGENTS.md', "# Updated guidance\n")
+    commit_change('docs/guide.md', "# Guide\n\n```sh\ngit status\n```\n", 'Update guide example')
+    _output, status = classify
+
     refute_predicate status, :success?
   end
 end
