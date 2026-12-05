@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'support/fake_command'
+
 # Fake model and GitHub commands for the command-level opening check tests.
 module CliOpeningCheckFakes
   USAGE_COLUMN = {
@@ -21,7 +23,7 @@ module CliOpeningCheckFakes
     options.concat(ref_option(root, ref, reviewer))
     options.push('--opening-reviewer', reviewer) if reviewer
     options.push('--opening-model', model) if model
-    Open3.capture3({ 'PATH' => "#{dir}:#{ENV.fetch('PATH')}", 'HOME' => dir },
+    Open3.capture3({ 'PATH' => FakeCommand.path(dir), 'HOME' => dir },
                    *self.class::COMMAND, 'description', 'owner/repo', '1', *options)
   end
 
@@ -63,11 +65,7 @@ module CliOpeningCheckFakes
       'provenance' => provenance, 'usage' => USAGE, 'details' => [] }
   end
 
-  def write_executable(dir, name, source)
-    path = File.join(dir, name)
-    File.write(path, "#!#{RbConfig.ruby}\n#{source}")
-    File.chmod(0o755, path)
-  end
+  def write_executable(dir, name, source) = FakeCommand.write(dir, name, source)
 
   def fake_gh
     <<~RUBY
