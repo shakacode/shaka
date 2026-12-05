@@ -54,7 +54,7 @@ class CliRenderingPreviewTest < Minitest::Test
     File.write(path, JSON.generate(preview_content(command)))
     args = ['description', 'shakacode/shaka', '1', '--root', root, '--ref', fixture_ref(root),
             '--content-file', path, '--rendering-preview-root', ROOT]
-    env = { 'PATH' => "#{directory}:#{ENV.fetch('PATH')}", 'HOME' => directory, 'PREVIEW_HEAD' => fixture_ref(ROOT) }
+    env = { 'PATH' => FakeCommand.path(directory), 'HOME' => directory, 'PREVIEW_HEAD' => fixture_ref(ROOT) }
     Open3.capture3(env, *SHAKA_COMMAND, *args)
   end
 
