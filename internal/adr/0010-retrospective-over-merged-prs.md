@@ -163,5 +163,6 @@ Its `post-merge-audit` runs after a merge, but it audits correctness and risk, n
 
 1. `pr-record report` and its tests. No workflow change. The first part shipped for
    [#1491](https://github.com/shakacode/shaka/issues/1491): the date-range search and each
-   PR's Not verified line. The other fields, the totals, and `--prs` and `--last` follow.
+   PR's Not verified line, with the retrospective.md note that says when to run it. The other
+   fields, the totals, and `--prs` and `--last` follow.
 2. The broader PR retrospective in retrospective.md and the docs.

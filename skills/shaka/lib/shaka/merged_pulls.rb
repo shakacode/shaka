@@ -40,8 +40,22 @@ module Shaka
       %i[since until].each { |key| parser.on("--#{key} DATE") { |value| options[key] = Date.iso8601(value) } }
     end
 
-    # A search that returned as many as it was allowed to may have left some out.
-    def truncated?(count, options) = count >= options[:limit].to_i
+    # A search that returned as many as it was allowed to may have left some out. GitHub's search returns
+    # at most SEARCH_CAP pull requests, whatever --limit asks for.
+    SEARCH_CAP = 1000
+
+    def truncated?(count, options) = count >= [options[:limit].to_i, SEARCH_CAP].min
+
+    # What a reader of a report should do when its search stopped early; nil when it did not.
+    def truncation_note(report)
+      return unless report['truncated']
+
+      if report['limit'] >= SEARCH_CAP
+        " GitHub's search stopped at #{SEARCH_CAP} pull requests; narrow the dates."
+      else
+        " The search stopped at the --limit of #{report['limit']}; raise it to include more."
+      end
+    end
 
     def fetch(options)
       search = "merged:#{options[:since]}..#{options[:until] || '*'}"

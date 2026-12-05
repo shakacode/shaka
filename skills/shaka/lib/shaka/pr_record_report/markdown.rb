@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../merged_pulls'
+
 module Shaka
   module PrRecordReport
     # Lists each open claim with the pull request that left it, so a maintainer can choose which to follow up.
@@ -31,9 +33,7 @@ module Shaka
           'Each claim is quoted from its description; a later change may already have proved it.'
       end
 
-      def truncated(report)
-        " The search stopped at the --limit of #{report['limit']}; raise it to include more." if report['truncated']
-      end
+      def truncated(report) = MergedPulls.truncation_note(report)
 
       def claim(record)
         "- [##{record['number']}](#{record['url']}), merged #{record['merged_at'][0, 10]}: #{record['not_verified']}"

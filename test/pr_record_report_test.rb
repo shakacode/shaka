@@ -25,10 +25,19 @@ class PrRecordReportTest < Minitest::Test
 
   # Between #553 and #810 the line was always published, even to say nothing went unproven.
   def test_the_earlier_layout_that_published_nothing_carries_no_claim
-    body = "<!-- shaka:begin -->\n## Verification\n\n- Ran `bin/validate`.\n\n**Not verified:** Nothing.\n" \
-           '<!-- shaka:end -->'
+    body = "<!-- shaka:begin -->\n## Intent\n\n**Why:** A reason.\n\n## Verification\n\n- Ran `bin/validate`.\n\n" \
+           "**Not verified:** Nothing.\n<!-- shaka:end -->"
 
     assert_nil only_record(body)['not_verified']
+  end
+
+  # The summary comes before Intent; an example in it must not stand in for the real claim.
+  def test_an_example_in_the_summary_is_not_the_claim
+    example = "Example:\n\n```markdown\n## Intent\n\n## Verification\n\n**Not verified:** Example only.\n```\n\n"
+    body = published(not_verified: CLAIM).sub("<!-- shaka:begin -->\n", "<!-- shaka:begin -->\n#{example}")
+
+    assert_equal CLAIM, only_record(body)['not_verified']
+    assert_equal CLAIM, only_record(body.sub("```markdown\n## Intent\n\n", "```markdown\n"))['not_verified']
   end
 
   def test_a_description_without_a_verification_section_is_unknown
@@ -69,6 +78,15 @@ class PrRecordReportTest < Minitest::Test
 
     assert_equal([1, 2], report['records'].map { |record| record['number'] })
     assert report['truncated']
+  end
+
+  # GitHub's search returns at most 1,000 pull requests even when --limit asks for more.
+  def test_a_search_at_githubs_cap_says_to_narrow_the_dates
+    pulls = Array.new(1000) { |index| pull(index + 1, 'Written without Shaka.') }
+
+    output = run_report(pulls, '--limit', '1500')
+
+    assert_includes output, "GitHub's search stopped at 1000 pull requests; narrow the dates."
   end
 
   def test_refuses_a_missing_start_with_its_own_usage
