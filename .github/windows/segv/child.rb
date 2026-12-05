@@ -69,7 +69,23 @@ def list_only(list)
 end
 
 require 'json'
+def churn
+  3.times do
+    Array.new(60_000) { |index| "c#{index}" }
+    GC.start
+  end
+end
+
 case arm
+when 'one_dir'
+  directory = listing.keys.fetch(iterations)
+  begin
+    Dir.children(directory)
+  rescue SystemCallError
+    nil
+  end
+  churn
+when 'churn_only' then churn
 when 'list_trace'
   $stdout.sync = true
   listing.each_key do |directory|
