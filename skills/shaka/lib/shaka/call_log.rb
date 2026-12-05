@@ -19,13 +19,14 @@ module Shaka
     # Only these names are recorded, so a mistyped call cannot put an argument in the log.
     COMMANDS = %w[attention branch checkpoint claim comments companions configure description doctor enforcement
                   evidence finish guidance handoff install issue-create merge opening-verdict post-implementation pr
-                  prefix prompt recommendation reply repos resolve review review-prompt reviewer seam squash-message
-                  start timings trial ui-check update-check usage walkthrough work workflow].freeze
+                  pr-record prefix prompt recommendation reply repos resolve review review-prompt reviewer seam
+                  squash-message start timings trial ui-check update-check usage walkthrough work workflow].freeze
     # Commands whose second word selects the operation; any other second word is an argument.
     # A test keeps them equal to each command's own list.
     OPERATIONS = { 'branch' => %w[check accept push], 'configure' => %w[settings],
                    'evidence' => %w[run bind verify guard],
-                   'post-implementation' => %w[run publish], 'pr' => %w[watch], 'prompt' => %w[show],
+                   'post-implementation' => %w[run publish], 'pr' => %w[watch], 'pr-record' => %w[report],
+                   'prompt' => %w[show],
                    'repos' => %w[add refresh],
                    'review' => %w[run check record assess publish collapse],
                    'seam' => %w[check init pointer migrate private preview], 'timings' => %w[report],
