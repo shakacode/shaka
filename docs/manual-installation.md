@@ -127,8 +127,7 @@ home directory that is itself an npm project, `npx` can run a `skills` command t
 project provides instead. Install Shaka for your user:
 
 ```sh
-cd "$(mktemp -d)"
-npx skills add shakacode/shaka --skill shaka -g
+cd "$(mktemp -d)" && npx skills add shakacode/shaka --skill shaka -g
 ```
 
 The Skills CLI finds your coding agents. It puts one copy in `~/.agents/skills/shaka`
