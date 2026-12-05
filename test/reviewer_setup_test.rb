@@ -36,7 +36,7 @@ class ReviewerSetupTest < Minitest::Test
     with_repository do |root|
       Dir.mktmpdir do |tools|
         marker = File.join(root, 'launched')
-        rewrite_reviewers(root, [{ 'provider' => 'anthropic', 'model_family' => 'claude' }])
+        rewrite_reviewers(root, [{ 'tool' => 'claude' }])
         write_reviewer_tool(tools, marker)
         result = selection_with_path(root, "#{tools}:/usr/bin:/bin")
         assert_equal [[], nil], result.values_at('setup_notices', 'review_blocked')
@@ -89,9 +89,9 @@ class ReviewerSetupTest < Minitest::Test
   end
 
   def missing_setup_agents
-    [{ 'provider' => 'deepseek', 'model_family' => 'openrouter',
+    [{ 'tool' => 'openrouter',
        'model' => 'deepseek/deepseek-v4.1-flash', 'effort' => 'low' },
-     { 'provider' => 'anthropic', 'model_family' => 'claude' }]
+     { 'tool' => 'claude' }]
   end
 
   def assert_setup_notices(result)

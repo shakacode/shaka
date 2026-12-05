@@ -83,7 +83,7 @@ class ReviewerSettingsTest < Minitest::Test
   end
 
   def test_doctor_warns_about_a_misspelled_model
-    agents = [{ 'provider' => 'openai', 'model_family' => 'codex', 'model' => 'gpt-6-sll', 'effort' => 'medium' }]
+    agents = [{ 'tool' => 'codex', 'model' => 'gpt-6-sll', 'effort' => 'medium' }]
     report, blocked = doctor_for(agents)
 
     assert_includes report, '[DEGRADED] Reviewer settings'
@@ -92,7 +92,7 @@ class ReviewerSettingsTest < Minitest::Test
   end
 
   def test_doctor_fails_a_claude_effort_outside_the_list
-    agents = [{ 'provider' => 'anthropic', 'model_family' => 'claude', 'effort' => 'turbo' }]
+    agents = [{ 'tool' => 'claude', 'effort' => 'turbo' }]
     report, blocked = doctor_for(agents)
 
     assert_includes report, '[FAILED] Reviewer settings'
@@ -112,7 +112,7 @@ class ReviewerSettingsTest < Minitest::Test
   end
 
   def test_doctor_preserves_a_known_model_choice
-    agents = [{ 'provider' => 'openai', 'model_family' => 'codex', 'model' => 'gpt-6-astra' }]
+    agents = [{ 'tool' => 'codex', 'model' => 'gpt-6-astra' }]
     report, blocked = doctor_for(agents)
 
     assert_includes report, '[HEALTHY] Reviewer settings'

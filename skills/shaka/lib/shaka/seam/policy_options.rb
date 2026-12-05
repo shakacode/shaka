@@ -28,8 +28,19 @@ module Shaka
 
       def add_local_review_agent_flag(flags)
         flags.on('--local-review-agent PROVIDER/FAMILY', 'Local reviewer in preference order; repeatable') do |value|
-          (@options[:local_review_agents] ||= []) << ReviewerSelection.parse(value)
+          (@options[:local_review_agents] ||= []) << local_review_agent(value)
         end
+      end
+
+      # Doctor reports reviewers by identity; the settings record only the tool that identity runs.
+      def local_review_agent(value)
+        identity = ReviewerSelection.parse(value).values.map(&:downcase)
+        unless ReviewerSelection::SUPPORTED_REVIEWERS.include?(identity.join('/'))
+          raise OptionParser::InvalidArgument, "#{value} is not a supported reviewer: " \
+                                               "#{ReviewerSelection::SUPPORTED_REVIEWERS.join(', ')}"
+        end
+
+        { ReviewerSelection::TOOL => identity.last }
       end
 
       def add_ci_review_job_flag(flags)

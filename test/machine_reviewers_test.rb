@@ -30,10 +30,10 @@ module MachineReviewersFixture
     ENV['HOME'] = original
   end
 
-  def claude(settings = {}) = { 'provider' => 'anthropic', 'model_family' => 'claude' }.merge(settings)
-  def codex(settings = {}) = { 'provider' => 'openai', 'model_family' => 'codex' }.merge(settings)
-  def grok = { 'provider' => 'xai', 'model_family' => 'grok', 'model' => 'grok-4.7' }
-  def deepseek = { 'provider' => 'deepseek', 'model_family' => 'openrouter', 'model' => 'deepseek/deepseek-v4.1-flash' }
+  def claude(settings = {}) = { 'tool' => 'claude' }.merge(settings)
+  def codex(settings = {}) = { 'tool' => 'codex' }.merge(settings)
+  def grok = { 'tool' => 'grok', 'model' => 'grok-4.7' }
+  def deepseek = { 'tool' => 'openrouter', 'model' => 'deepseek/deepseek-v4.1-flash' }
 end
 
 class MachineReviewersTest < Minitest::Test
@@ -46,7 +46,7 @@ class MachineReviewersTest < Minitest::Test
     assert_nil Machine.load(home: nil)
   end
 
-  def test_lists_reviewers_by_provider_and_model_family
+  def test_lists_reviewers_by_the_identity_their_tool_implies
     with_home([claude('model' => 'claude-opus-5-5'), codex]) do |home|
       machine = Machine.load(home:)
 
@@ -71,8 +71,15 @@ class MachineReviewersTest < Minitest::Test
       [claude, claude('model' => 'claude-opus-5-5')] => 'more than once',
       [claude('effort' => 3)] => 'effort must be a level name',
       [claude('prompt' => 'x')] => 'unknown key prompt',
+      [{ 'tool' => 'bedrock' }] => 'tool must be one of codex, claude, grok, openrouter, gemini',
       "reviewers: [\n" => 'not valid YAML'
     }.each { |reviewers, message| assert_malformed(reviewers, message) }
+  end
+
+  # `seam migrate` does not rewrite this file, so the refusal names the edit.
+  def test_refuses_the_old_provider_and_model_family_with_the_edit_to_make
+    assert_malformed([{ 'provider' => 'xai', 'model_family' => 'grok', 'model' => 'grok-4.7' }],
+                     'remove provider and rename model_family to tool, as in `tool: grok`')
   end
 
   def test_refuses_another_version

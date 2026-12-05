@@ -72,7 +72,7 @@ class PrivateDeliveryTest < Minitest::Test
 
   def select_private_grok
     update_private do |data|
-      data['review']['local_review_agents'] = [{ 'provider' => 'xai', 'model_family' => 'grok',
+      data['review']['local_review_agents'] = [{ 'tool' => 'grok',
                                                  'model' => 'grok-4.7', 'effort' => 'high' }]
     end
   end

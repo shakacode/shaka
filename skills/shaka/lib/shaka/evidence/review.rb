@@ -74,7 +74,7 @@ module Shaka
 
       def reviewer_entry(review, reviewer)
         Array(review&.fetch('local_review_agents', nil)).grep(Hash).find do |entry|
-          entry.values_at(*ReviewerSelection::IDENTITY).join('/').downcase == reviewer
+          ReviewerSelection.configured_id(entry) == reviewer
         end
       end
 

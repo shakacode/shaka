@@ -5,6 +5,7 @@ require_relative '../reviewer_selection'
 require_relative 'validation'
 require_relative 'review_limit'
 require_relative 'post_implementation_schema'
+require_relative 'reviewer_entry_schema'
 
 module Shaka
   class RepositoryConfig
@@ -12,8 +13,7 @@ module Shaka
     class ReviewSchema
       include Validation
 
-      # The validator enforces exactly what selection consumes, so both read one definition.
-      IDENTITY = ReviewerSelection::IDENTITY
+      TOOL = ReviewerSelection::TOOL
       CI_REVIEW_JOBS = 'ci_review_jobs'
       LOCAL_REVIEW_AGENTS = 'local_review_agents'
       LOCAL_REVIEW_COUNT = 'local_review_count'
@@ -41,7 +41,8 @@ module Shaka
         return if found.empty?
 
         raise Error,
-              "review.#{found.first} moved into review.#{LOCAL_REVIEW_AGENTS}; see skills/shaka/references/migration.md"
+              "review.#{found.first} moved into review.#{LOCAL_REVIEW_AGENTS}, whose entries name a #{TOOL}; " \
+              'see skills/shaka/references/migration.md'
       end
 
       # `check` and `reviewers` did not say which list was the GitHub Action and which was local.
@@ -122,32 +123,14 @@ module Shaka
         repeated!(reviewers)
       end
 
-      # Selection folds case when it compares identities, so two spellings of one identity must
-      # not both validate here.
       def repeated!(reviewers)
-        identities = reviewers.map { |entry| entry.values_at(*IDENTITY).map(&:downcase) }
-        repeated = identities.tally.find { |_, count| count > 1 }
-        raise Error, "review.#{LOCAL_REVIEW_AGENTS} repeats #{repeated.first.join('/')}" if repeated
+        repeated = reviewers.map { |entry| entry[TOOL] }.tally.find { |_, count| count > 1 }
+        return unless repeated
+
+        raise Error, "review.#{LOCAL_REVIEW_AGENTS} repeats #{ReviewerSelection.configured_id(TOOL => repeated.first)}"
       end
 
-      def entry!(entry, index)
-        label = "review.#{LOCAL_REVIEW_AGENTS}[#{index}]"
-        mapping!(entry, label)
-        keys!(entry, IDENTITY, [PROMPT_FILE, MODEL, EFFORT], label)
-        IDENTITY.each { |key| component!(entry[key], "#{label}.#{key}") }
-        prompt_path!(entry[PROMPT_FILE], "#{label}.#{PROMPT_FILE}") if entry.key?(PROMPT_FILE)
-        self.class.model_name!(entry[MODEL], "#{label}.#{MODEL}") if entry.key?(MODEL)
-        self.class.effort_level!(entry[EFFORT], "#{label}.#{EFFORT}") if entry.key?(EFFORT)
-      end
-
-      # `shaka reviewer` reads identities as PROVIDER/MODEL_FAMILY and strips each part, so a
-      # padded or slash-bearing value here would not match the identity the agent passes and a
-      # contributing family could pass as eligible.
-      def component!(value, label)
-        string!(value, label)
-        raise Error, "#{label} must not contain '/'" if value.include?('/')
-        raise Error, "#{label} must not start or end with whitespace" if value != value.strip
-      end
+      def entry!(entry, index) = ReviewerEntrySchema.new(entry, "review.#{LOCAL_REVIEW_AGENTS}[#{index}]").validate
     end
   end
 end

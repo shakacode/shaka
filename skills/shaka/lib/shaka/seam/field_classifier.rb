@@ -4,6 +4,7 @@ require_relative '../configuration/paths'
 require_relative '../repository_config/review_schema'
 require_relative '../repository_config/schema'
 require_relative '../repository_config/post_implementation_schema'
+require_relative '../reviewer_selection'
 
 module Shaka
   class Seam
@@ -38,6 +39,7 @@ module Shaka
 
       def review_value_error(source, value)
         return ci_value_block(source) if unacceptable_ci_value?(source, value)
+        return unlaunchable_reviewer(value) if agents?(source)
         return unless source == 'pace' && !%w[swift thorough].include?(value)
 
         'review.pace must be swift or thorough'
@@ -73,8 +75,39 @@ module Shaka
 
         renamed = RepositoryConfig::ReviewSchema::RENAMED[source]
         return [nested] if renamed == RepositoryConfig::ReviewSchema::CI_REVIEW_JOBS && nested.is_a?(String)
+        return tool_entries(nested) if agents?(source)
 
         nested
+      end
+
+      def agents?(source)
+        agents = RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS
+        RepositoryConfig::ReviewSchema::RENAMED.fetch(source, source) == agents
+      end
+
+      # Before 2.0 an entry named its tool as model_family beside the tool's provider.
+      def pair?(entry) = entry.is_a?(Hash) && ReviewerSelection::IDENTITY.any? { |key| entry.key?(key) }
+
+      def pair_id(entry) = entry.values_at(*ReviewerSelection::IDENTITY).map { |part| part.to_s.downcase }.join('/')
+
+      # A pair no tool runs would need a guess, so the maintainer picks its tool.
+      def unlaunchable_reviewer(entries)
+        index = Array(entries).index do |entry|
+          pair?(entry) && !ReviewerSelection::SUPPORTED_REVIEWERS.include?(pair_id(entry))
+        end
+        return unless index
+
+        "review.#{RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS}[#{index}] names " \
+          "#{pair_id(entries[index])}, which no supported tool runs; set its tool by hand to one of " \
+          "#{ReviewerSelection::TOOLS.keys.join(', ')}"
+      end
+
+      def tool_entries(entries) = entries.is_a?(Array) ? entries.map { |entry| tool_entry(entry) } : entries
+
+      def tool_entry(entry)
+        return entry unless pair?(entry)
+
+        { ReviewerSelection::TOOL => pair_id(entry).split('/').last }.merge(entry.except(*ReviewerSelection::IDENTITY))
       end
 
       def store_review(source, key, value)
@@ -144,6 +177,8 @@ module Shaka
       RETAINED = (%w[version recovery] + RepositoryConfig::Schema::OPTIONAL).freeze
       MERGE_RETAINED = (%w[preference] + RepositoryConfig::MergeSchema::OPTIONAL).freeze
       MERGE_RETIRED = %w[method release].freeze
+      # Migration reads 1.x settings and rereads its own output.
+      VERSIONS = [RepositoryConfig::FormatVersion::PREVIOUS, RepositoryConfig::FormatVersion::CURRENT].freeze
 
       Result = Struct.new(:retained, :moved_to_agents, :moved_to_operational_config, :retired, :blocking,
                           :established, keyword_init: true)
@@ -190,7 +225,7 @@ module Shaka
           @blocking << key
           return
         end
-        return @blocking << 'version' if key == 'version' && value != 1
+        return @blocking << 'version' if key == 'version' && !VERSIONS.include?(value)
 
         @retained << key
         @established[key] = value

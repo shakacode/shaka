@@ -7,7 +7,7 @@ prompts you can give your agent. This reference covers each option and its limit
 
 Settings live in `.agents/shaka/config.yml`. Ask your agent to
 [configure the repository](configure-repository.md), or edit the file in a PR.
-See [what stays compatible in 1.x](migration.md#what-stays-compatible-in-1x)
+See [what stays compatible in 2.x](migration.md#what-stays-compatible-in-2x)
 before updating Shaka or moving older settings.
 
 Browse [this repository’s configuration](https://github.com/shakacode/shaka/blob/main/.agents/shaka/config.yml) for a
@@ -77,10 +77,8 @@ approve it, Shaka writes the result to that copy's `.agents/shaka/config.yml`.
 version: 1
 review:
   local_review_agents:
-    - provider: openai
-      model_family: codex
-    - provider: anthropic
-      model_family: claude
+    - tool: codex
+    - tool: claude
 prose_limits:
   max_description_words: 250
 pr_description:
@@ -501,8 +499,10 @@ It applies to this task only, and the PR shows the runs used against it.
 ## `review.local_review_agents`
 
 **Optional.** Choose which reviewers Shaka tries first. Put a reviewer from a
-different provider first to get another perspective on the change. Each reviewer
-needs its CLI installed and signed in, or its API credentials on the machine doing the review.
+different provider first to get another perspective on the change. Each entry's
+`tool` names the reviewer Shaka runs, and Shaka knows which provider each tool
+reaches. Each reviewer needs its CLI installed and signed in, or its API
+credentials on the machine doing the review.
 
 Ask your agent:
 
@@ -511,16 +511,13 @@ Ask your agent:
 ```yaml
 review:
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
+    - tool: claude
       model: claude-opus-5-5
       effort: medium
-    - provider: openai
-      model_family: codex
+    - tool: codex
       model: gpt-6-sol
       effort: medium
-    - provider: xai
-      model_family: grok
+    - tool: grok
       model: grok-4.7
       effort: medium
 ```
@@ -536,15 +533,19 @@ of the model that wrote the change reviews it.
 
 ### Model and effort values
 
-Use these provider and family pairs for Shaka's supported local reviewers:
+Use these `tool` values for Shaka's supported local reviewers. Other commands and
+review reports name each reviewer by its provider and tool, such as `anthropic/claude`.
 
-| Reviewer | `provider` | `model_family` | Effort values Shaka recognizes |
+| Reviewer | `tool` | Provider | Effort values Shaka recognizes |
 | --- | --- | --- | --- |
-| Claude Code | `anthropic` | `claude` | `low`, `medium`, `high`, `xhigh`, `max` |
-| Codex | `openai` | `codex` | `low`, `medium`, `high`, `xhigh` |
-| Gemini via Antigravity CLI | `google` | `gemini` | `low`, `medium`, `high`, `xhigh`, `max` |
-| Grok | `xai` | `grok` | `low`, `medium`, `high` |
-| DeepSeek via OpenRouter API | `deepseek` | `openrouter` | `low`, `high`, `max` |
+| Claude Code | `claude` | `anthropic` | `low`, `medium`, `high`, `xhigh`, `max` |
+| Codex | `codex` | `openai` | `low`, `medium`, `high`, `xhigh` |
+| Gemini via Antigravity CLI | `gemini` | `google` | `low`, `medium`, `high`, `xhigh`, `max` |
+| Grok | `grok` | `xai` | `low`, `medium`, `high` |
+| DeepSeek via OpenRouter API | `openrouter` | `deepseek` | `low`, `high`, `max` |
+
+Shaka 1.x entries named `provider` and `model_family` instead; see
+[move 1.x settings to 2.0](migration.md#move-1x-settings-to-20).
 
 DeepSeek is an optional reviewer alongside your existing reviewers. Add this entry to your trusted
 reviewer list when you want Shaka to send the prompt and diff to OpenRouter and
@@ -552,8 +553,7 @@ its selected upstream provider. Start with low effort; high-effort trials on a
 large diff sometimes consumed the completion budget without returning a report.
 
 ```yaml
-- provider: deepseek
-  model_family: openrouter
+- tool: openrouter
   model: deepseek/deepseek-v4.1-flash
   effort: low
 ```
@@ -661,19 +661,19 @@ those and the providers `provider_coverage` names, in every repository:
 ```yaml
 version: 1
 reviewers:
-  - provider: anthropic
-    model_family: claude
+  - tool: claude
     model: claude-opus-5-5
     effort: high
-  - provider: openai
-    model_family: codex
+  - tool: codex
 ```
 
 A `model` or `effort` here applies only where the repository leaves that reviewer's
 value unset, and a model or effort you name for one task wins over both. The list cannot
 add a reviewer the repository does not list. `shaka doctor` shows the list and names
 entries the current repository does not use. If the file is malformed, `shaka doctor`
-names it and local reviews refuse to start until you fix it.
+names it and local reviews refuse to start until you fix it. Entries name a `tool` as the
+repository list does; [move 1.x settings to 2.0](migration.md#move-1x-settings-to-20)
+covers an older file.
 
 ### Run Codex reviews in a container
 
@@ -705,10 +705,8 @@ review:
   ci_review_jobs: [claude-review]
   local_review_count: 2
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
-    - provider: openai
-      model_family: codex
+    - tool: claude
+    - tool: codex
 ```
 
 The first reviewer comes from a provider that did not write the change whenever one
@@ -741,10 +739,8 @@ Ask your agent:
 ```yaml
 review:
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
-    - provider: openai
-      model_family: codex
+    - tool: claude
+    - tool: codex
   provider_coverage: [anthropic, openai]
 ```
 
@@ -799,11 +795,9 @@ review:
   ci_review_jobs: [claude-review]
   replacement_prompt_file: .agents/review-prompt.md
   local_review_agents:
-    - provider: openai
-      model_family: codex
+    - tool: codex
       replacement_prompt_file: .agents/review-prompt-codex.md
-    - provider: anthropic
-      model_family: claude
+    - tool: claude
 ```
 
 To give one review agent different instructions, set `replacement_prompt_file` on that
@@ -1635,8 +1629,9 @@ individual settings supply it. Incomplete or invalid individual settings use the
 
 ## `version`
 
-**Required. Currently `1`.** This identifies the configuration format, not the
-installed Shaka release.
+**Required. Currently `2`.** This identifies the configuration format, not the
+installed Shaka release. Shaka 2.x refuses `version: 1`, the 1.x format; see
+[move 1.x settings to 2.0](migration.md#move-1x-settings-to-20).
 
 Unknown keys and invalid values produce an error. Link requirements and design
 plans from `AGENTS.md`.

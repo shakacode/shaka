@@ -33,7 +33,7 @@ module LocalReviewSettingsRereviewFixture
     FileUtils.mkdir_p(File.join(@root, '.agents/shaka/bin'))
     %w[setup validate test].each { |name| executable(File.join(@root, '.agents/shaka/bin', name), "#!/bin/sh\n") }
     File.write(File.join(@root, '.agents/shaka/config.yml'),
-               YAML.dump('version' => 1, 'merge' => { 'preference' => 'ask' }, 'review' => { 'required' => 'none' }))
+               YAML.dump('version' => 2, 'merge' => { 'preference' => 'ask' }, 'review' => { 'required' => 'none' }))
     @base = commit('trusted')
     File.write(File.join(@root, 'example.txt'), "change\n")
     @head = commit('change')

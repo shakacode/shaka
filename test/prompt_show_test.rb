@@ -219,8 +219,8 @@ class PromptShowSettingsTest < Minitest::Test
   end
 
   def test_the_review_view_defaults_to_the_first_configured_reviewer
-    agents = [{ 'provider' => 'openai', 'model_family' => 'codex' },
-              { 'provider' => 'anthropic', 'model_family' => 'claude' }]
+    agents = [{ 'tool' => 'codex' },
+              { 'tool' => 'claude' }]
     with_change('local_review_agents' => agents) do |root, base, _head, _bin|
       assert_includes show(root, 'review', '--ref', base).fetch('sections').first.fetch('text'),
                       'REVIEWER: openai/codex'

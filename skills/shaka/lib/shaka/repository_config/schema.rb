@@ -8,6 +8,7 @@ require_relative '../review_prompt'
 require_relative '../review_coverage'
 require_relative 'branch_schema'
 require_relative 'command_schema'
+require_relative 'format_version'
 require_relative 'merge_schema'
 require_relative 'opening_schema'
 require_relative 'pr_description_schema'
@@ -67,7 +68,7 @@ module Shaka
       # base_branch is validated only when present. An absent key resolves to the
       # repository's default branch at runtime, which is valid by construction.
       def validate_header
-        raise Error, 'version must be 1' unless @data['version'] == 1
+        FormatVersion.check!(@data['version'])
 
         BranchName.explicit!(@data['base_branch'], label: 'base_branch', root: @root) if @data.key?('base_branch')
       end

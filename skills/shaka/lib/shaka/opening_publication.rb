@@ -142,14 +142,12 @@ module Shaka
         raise Error, 'Opening reviewer is not configured for this repository.'
       end
 
-      raise Error, 'Unsupported local reviewer' unless ReviewerSelection::SUPPORTED_REVIEWERS.include?(requested)
-
       @reviewer = requested
     end
 
     def allowed_reviewers(config)
       agents = Array(config.review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS])
-      identities = agents.map { |entry| entry.values_at('provider', 'model_family').join('/') }
+      identities = agents.map { |entry| ReviewerSelection.configured_id(entry) }
       identities.push(config.opening_check['reviewer']).compact
     end
 

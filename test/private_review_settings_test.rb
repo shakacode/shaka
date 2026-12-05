@@ -81,7 +81,7 @@ class PrivateReviewSettingsTest < Minitest::Test
     File.write(File.join(@root, '.agents/shaka/review.md'), 'PRIVATE INSTRUCTIONS')
     update_private do |data|
       data['review']['replacement_prompt_file'] = '.agents/shaka/review.md'
-      data['review']['local_review_agents'] = [{ 'provider' => 'anthropic', 'model_family' => 'claude',
+      data['review']['local_review_agents'] = [{ 'tool' => 'claude',
                                                  'model' => 'claude-opus-4-6', 'effort' => 'high' }]
     end
   end

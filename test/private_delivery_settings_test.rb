@@ -61,7 +61,7 @@ class PrivateDeliverySettingsTest < Minitest::Test
     path = Shaka::Configuration.worktree(root: @root).config_path
     data = YAML.safe_load_file(File.join(@root, path))
     data['merge'].delete('required_checks')
-    data['review']['local_review_agents'] = [{ 'provider' => 'xai', 'model_family' => 'grok' }]
+    data['review']['local_review_agents'] = [{ 'tool' => 'grok' }]
     File.write(File.join(@root, path), YAML.dump(data))
   end
 end

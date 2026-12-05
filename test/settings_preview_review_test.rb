@@ -26,7 +26,7 @@ class SettingsPreviewReviewTest < Minitest::Test
     path = File.join(root, '.agents/shaka/config.yml')
     data = YAML.safe_load_file(path)
     data['review']['local_max_rounds'] = 20
-    data['review']['local_review_agents'] = [{ 'provider' => 'openai', 'model_family' => 'codex',
+    data['review']['local_review_agents'] = [{ 'tool' => 'codex',
                                                'model' => 'preview-model' }]
     File.write(path, YAML.dump(data))
     commit!(root, 'preview settings')

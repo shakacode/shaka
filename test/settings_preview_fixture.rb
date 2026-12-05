@@ -35,7 +35,7 @@ module SettingsPreviewFixture
 
   def create_preview_commit(root, model: 'preview-model')
     data = seam('merge' => { 'preference' => 'auto' })
-    data['review']['local_review_agents'] = [{ 'provider' => 'openai', 'model_family' => 'codex',
+    data['review']['local_review_agents'] = [{ 'tool' => 'codex',
                                                'model' => model }]
     write_settings(root, data)
   end

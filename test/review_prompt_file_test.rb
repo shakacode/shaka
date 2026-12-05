@@ -77,7 +77,7 @@ module ReviewPromptFileFixture
 
   # A `checkpoint` entry is its own top-level section, beside the review overrides.
   def seam(review)
-    { 'version' => 1, 'merge' => { 'preference' => 'ask' },
+    { 'version' => 2, 'merge' => { 'preference' => 'ask' },
       'review' => { 'required' => 'none' }.merge(review.except('checkpoint')) }.merge(review.slice('checkpoint'))
   end
 
@@ -124,7 +124,7 @@ class ReviewPromptFileTest < Minitest::Test
   end
 
   def test_a_reviewer_prompt_file_overrides_the_repository_prompt_file
-    agents = [{ 'provider' => 'openai', 'model_family' => 'codex',
+    agents = [{ 'tool' => 'codex',
                 'replacement_prompt_file' => '.agents/codex-prompt.md' }]
     review = { 'replacement_prompt_file' => '.agents/review-prompt.md', 'local_review_agents' => agents }
     with_repository(review) do |root, base, head, bin|
@@ -185,7 +185,7 @@ class ReviewPromptFileRenameTest < Minitest::Test
   include ReviewPromptFileFixture
 
   def test_an_old_reviewer_prompt_name_stops_the_review_with_the_request
-    agents = [{ 'provider' => 'openai', 'model_family' => 'codex', 'prompt_file' => '.agents/codex-prompt.md' }]
+    agents = [{ 'tool' => 'codex', 'prompt_file' => '.agents/codex-prompt.md' }]
     with_repository({ 'local_review_agents' => agents }) do |root, base, head, bin|
       result = JSON.parse(run_review(root, base, head, bin).first)
 
@@ -273,7 +273,7 @@ end
 # Upgrading a seam keeps the review prompt setting.
 class ReviewPromptFileMigrationTest < Minitest::Test
   def test_migration_renames_the_prompt_file
-    data = { 'version' => 1, 'merge' => { 'preference' => 'ask' },
+    data = { 'version' => 2, 'merge' => { 'preference' => 'ask' },
              'review' => { 'required' => 'none', 'prompt_file' => '.agents/review-prompt.md' } }
     result = Shaka::Seam::FieldClassifier.new(data).call
 
@@ -285,7 +285,7 @@ end
 # Migration stops on the old checkpoint key and names where it moved.
 class CheckpointKeyMigrationTest < Minitest::Test
   def test_migration_blocks_the_old_checkpoint_key_with_its_new_section
-    data = { 'version' => 1, 'merge' => { 'preference' => 'ask' },
+    data = { 'version' => 2, 'merge' => { 'preference' => 'ask' },
              'review' => { 'required' => 'none', 'post_implementation' => { 'enabled' => false } } }
 
     assert_includes Shaka::Seam::FieldClassifier.new(data).call.blocking,
@@ -298,7 +298,7 @@ class ReviewPromptSourceTest < Minitest::Test
   include ReviewPromptFileFixture
 
   def test_reports_which_instructions_the_reviewer_received
-    agents = [{ 'provider' => 'openai', 'model_family' => 'codex',
+    agents = [{ 'tool' => 'codex',
                 'replacement_prompt_file' => '.agents/codex-prompt.md' }]
     sources = { {} => 'Shaka default',
                 { 'replacement_prompt_file' => '.agents/review-prompt.md' } =>

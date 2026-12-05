@@ -7,8 +7,8 @@ require_relative 'review_prompt_file_test'
 class ReviewLaunchBlockTest < Minitest::Test
   include ReviewPromptFileFixture
 
-  AGENTS = [{ 'provider' => 'openai', 'model_family' => 'codex' },
-            { 'provider' => 'deepseek', 'model_family' => 'openrouter',
+  AGENTS = [{ 'tool' => 'codex' },
+            { 'tool' => 'openrouter',
               'model' => 'deepseek/deepseek-v4.1-flash', 'effort' => 'low' }].freeze
 
   def test_a_missing_executable_reports_that_no_configured_reviewer_can_start

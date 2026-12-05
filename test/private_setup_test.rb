@@ -381,7 +381,7 @@ class PrivateCommandTest < Minitest::Test
       args = cli_setup_args(root, ref) + ['--local-review-agent', 'openai/codex']
       capture_io { assert_equal 0, Shaka::Seam.run(args) }
       config = Shaka::Configuration.private_source(root:, ref:).candidate_config
-      assert_equal [{ 'provider' => 'openai', 'model_family' => 'codex' }],
+      assert_equal [{ 'tool' => 'codex' }],
                    config.review.fetch('local_review_agents')
     end
   end

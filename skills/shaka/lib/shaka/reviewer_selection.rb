@@ -13,7 +13,11 @@ module Shaka
   # still prefers a different provider and the rest follow the maintainer's list order.
   class ReviewerSelection
     IDENTITY = %w[provider model_family].freeze
-    SUPPORTED_REVIEWERS = %w[openai/codex anthropic/claude xai/grok deepseek/openrouter google/gemini].freeze
+    TOOL = 'tool'
+    # A settings entry names only the tool Shaka launches; each tool reaches one provider.
+    TOOLS = { 'codex' => 'openai', 'claude' => 'anthropic', 'grok' => 'xai', 'openrouter' => 'deepseek',
+              'gemini' => 'google' }.freeze
+    SUPPORTED_REVIEWERS = TOOLS.map { |tool, provider| "#{provider}/#{tool}" }.freeze
     AVAILABLE = 'available'
     UNAVAILABLE = 'unavailable'
     NOT_SET_UP = 'not set up on this machine'
@@ -35,6 +39,16 @@ module Shaka
 
       { 'provider' => provider.strip, 'model_family' => family.strip }
     end
+
+    # The PROVIDER/MODEL_FAMILY identity a settings entry's tool implies, or nil for a tool Shaka
+    # cannot launch, which only a read the schema has not checked can see.
+    def self.configured_id(entry)
+      provider = TOOLS[entry[TOOL]]
+      provider && "#{provider}/#{entry[TOOL]}"
+    end
+
+    # A settings entry with that identity's components, as selection compares them.
+    def self.configured(entry) = entry.merge(parse(configured_id(entry)))
 
     # not_set_up lists reviewers whose CLI or API key this machine lacks; they are skipped like
     # unavailable ones but reported under their own reason so the gap stays visible.

@@ -16,7 +16,7 @@ module Shaka
         local = Array(config.review['local_review_agents']).flat_map do |entry|
           next [] unless entry.is_a?(Hash)
 
-          labeled('Code review', entry.values_at('provider', 'model_family').join('/'), entry)
+          labeled('Code review', ReviewerSelection.configured_id(entry), entry)
         end
         local + opening(config.opening_check) + checkpoint(config.review.fetch(CHECKPOINT::KEY, {}))
       end

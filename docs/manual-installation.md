@@ -49,8 +49,9 @@ chat and run the [health check](getting-started.md#1-install-shaka).
 
 Upgrading from a pilot installation to `1.0.0`?
 [Check your project settings](migration.md#check-your-projects-against-10) first.
-Later `1.x` releases stay compatible under
-[what stays compatible in 1.x](migration.md#what-stays-compatible-in-1x).
+Shaka 2.0 changed the settings format; before updating to it,
+[move 1.x settings to 2.0](migration.md#move-1x-settings-to-20). Later `2.x` releases
+stay compatible under [what stays compatible in 2.x](migration.md#what-stays-compatible-in-2x).
 
 ### Install from source
 

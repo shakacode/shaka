@@ -33,9 +33,17 @@ class RepositoryConfigTest < Minitest::Test
   end
 
   def test_rejects_an_unsupported_contract_version
-    with_repository('version' => 2) do |root|
+    with_repository('version' => 3) do |root|
       message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
-      assert_includes message, 'version must be 1'
+      assert_includes message, 'version must be 2'
+    end
+  end
+
+  def test_points_shaka_1x_settings_at_the_migration
+    with_repository('version' => 1) do |root|
+      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
+      assert_includes message, 'version: 1 is the Shaka 1.x settings format'
+      assert_includes message, 'shaka seam migrate --apply'
     end
   end
 

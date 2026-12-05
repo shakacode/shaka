@@ -7,7 +7,7 @@ require 'shaka/doctor/reviewer_probe'
 
 # Uses fake reviewer executables; no account requests leave the machine.
 module DoctorProbeFixture
-  AGENT = { 'provider' => 'openai', 'model_family' => 'codex', 'model' => 'gpt-6-sol', 'effort' => 'medium' }.freeze
+  AGENT = { 'tool' => 'codex', 'model' => 'gpt-6-sol', 'effort' => 'medium' }.freeze
   # The stub reviewer exits at once, so this limit only matters when a busy machine delays its start.
   LAUNCH_TIMEOUT = 10
 
@@ -149,33 +149,23 @@ class DoctorStartupCommandTest < Minitest::Test
     end
   end
 
-  def test_unverified_probe_has_a_nonzero_exit_status
-    with_startup_command(enabled: true, reviewer: 'custom/reviewer') do |arguments, trace|
-      out, error = capture_io { assert_equal 1, Shaka::Doctor.run(arguments) }
-      assert_empty error
-      assert_equal 'degraded', JSON.parse(out).fetch('status')
-      refute_path_exists trace
-    end
-  end
-
   private
 
-  def with_startup_command(enabled:, reviewer: 'openai/codex')
+  def with_startup_command(enabled:)
     with_probe do |root, path, trace|
-      configure_startup_command(root, enabled, reviewer)
+      configure_startup_command(root, enabled)
       ref = commit_probe_configuration(root)
       write_codex(path, trace, success: true)
-      args = ['--root', root, '--host', 'codex', '--startup-review', '--ref', ref, '--reviewer', reviewer]
+      args = ['--root', root, '--host', 'codex', '--startup-review', '--ref', ref, '--reviewer', 'openai/codex']
       with_startup_system(path) { yield args, trace }
     end
   end
 
-  def configure_startup_command(root, enabled, reviewer)
+  def configure_startup_command(root, enabled)
     path = File.join(root, '.agents/shaka/config.yml')
     config = YAML.safe_load_file(path)
     config['review']['startup_check'] = enabled
-    config['review']['local_review_agents'] << { 'provider' => 'xai', 'model_family' => 'grok' }
-    config['review']['local_review_agents'] << Shaka::ReviewerSelection.parse(reviewer) if reviewer != 'openai/codex'
+    config['review']['local_review_agents'] << { 'tool' => 'grok' }
     File.write(path, YAML.dump(config))
   end
 
@@ -228,18 +218,9 @@ class DoctorProbeTest < Minitest::Test
     end
   end
 
-  def test_unsupported_adapter_is_unverified_without_a_launch
-    with_probe do |root, path, trace|
-      item = probe(root, path, agent: { 'provider' => 'custom', 'model_family' => 'reviewer' })
-      assert_equal 'degraded', item.fetch(:status)
-      assert_includes item.fetch(:summary), 'unsupported'
-      refute_path_exists trace
-    end
-  end
-
   def test_malformed_claude_effort_stops_before_probe
     with_probe do |root, path, trace|
-      item = probe(root, path, agent: { 'provider' => 'anthropic', 'model_family' => 'claude', 'effort' => 'turbo' })
+      item = probe(root, path, agent: { 'tool' => 'claude', 'effort' => 'turbo' })
       assert_equal 'failed', item.fetch(:status)
       assert_includes item.fetch(:summary), 'not one of'
       refute_path_exists trace
@@ -344,7 +325,7 @@ class DoctorStartupProbeTest < Minitest::Test
   def test_selected_probe_leaves_unused_fallbacks_unlaunched
     with_probe do |root, path, trace|
       write_codex(path, trace, success: true)
-      review = { 'local_review_agents' => [AGENT, { 'provider' => 'xai', 'model_family' => 'grok' }] }
+      review = { 'local_review_agents' => [AGENT, { 'tool' => 'grok' }] }
       subject = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT,
                                                  reviewers: ['openai/codex'])
       item = subject.call(review)
@@ -419,7 +400,7 @@ class DoctorGeminiProbeTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include DoctorProbeFixture
 
-  GEMINI = { 'provider' => 'google', 'model_family' => 'gemini', 'model' => 'gemini-4-neon', 'effort' => 'low' }.freeze
+  GEMINI = { 'tool' => 'gemini', 'model' => 'gemini-4-neon', 'effort' => 'low' }.freeze
 
   def test_gemini_probe_launches_isolated_agy
     with_probe do |root, path, trace|

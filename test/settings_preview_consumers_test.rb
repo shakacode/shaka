@@ -12,8 +12,8 @@ class SettingsPreviewConsumersTest < Minitest::Test
       data = settings(root)
       trusted = set_trusted_count(root, data)
       data['review']['local_review_count'] = 1
-      data['review']['local_review_agents'] = [{ 'provider' => 'xai', 'model_family' => 'grok' },
-                                               { 'provider' => 'openai', 'model_family' => 'codex' }]
+      data['review']['local_review_agents'] = [{ 'tool' => 'grok' },
+                                               { 'tool' => 'codex' }]
       select_preview(root, write_settings(root, data))
       assert_equal ['xai/grok'], reviewer(root, trusted)['reviewers']
       assert_equal %w[xai/grok openai/codex], reviewer(root, trusted, '--count', '2')['reviewers']

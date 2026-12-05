@@ -31,9 +31,7 @@ module Shaka
       def machine = Configuration::MachineReviewers.load(home: @home)
 
       def call(review, machine: self.machine)
-        configured = review && Array(review['local_review_agents']).map do |entry|
-          entry.values_at('provider', 'model_family').join('/').downcase
-        end
+        configured = review && Array(review['local_review_agents']).map { ReviewerSelection.configured_id(it) }
         covered = review ? ReviewCoverage.names(ReviewCoverage.setting(review, ReviewCoverage::KEY)) : []
         (SETUP.keys | Array(configured)).map { |identity| entry(identity, configured, covered, machine) }
       end
@@ -82,7 +80,6 @@ module Shaka
 
       def lookup(identity, role)
         return openrouter(role) if identity == 'deepseek/openrouter'
-        return { installed: false, summary: "#{identity}: no supported CLI adapter." } unless SETUP.key?(identity)
 
         cli_lookup(identity, role)
       end

@@ -4,7 +4,7 @@ require_relative 'test_helper'
 require_relative 'repository_fixture'
 require 'shaka/repository_config'
 
-# The seam's ordered reviewer preference list and its identity requirements.
+# The seam's ordered reviewer preference list and its tool requirements.
 class ReviewPolicyTest < Minitest::Test
   include RepositoryConfigTestHelpers
 
@@ -18,26 +18,54 @@ class ReviewPolicyTest < Minitest::Test
       review = Shaka::RepositoryConfig.load(root:).review
 
       assert_equal ['claude-review'], review.fetch('ci_review_jobs')
-      assert_equal 'openai', review.fetch('local_review_agents').first.fetch('provider')
+      assert_equal 'codex', review.fetch('local_review_agents').first.fetch('tool')
     end
   end
 
   def test_loads_the_reviewer_preference_list_in_order
     with_repository do |root|
       review = Shaka::RepositoryConfig.load(root:).review
-      providers = review.fetch('local_review_agents').map { |entry| entry.fetch('provider') }
 
       assert_equal 'meaningful_changes', review.fetch('required')
-      assert_equal %w[openai anthropic], providers
+      assert_equal %w[codex claude], tools(review)
     end
   end
 
-  def test_requires_each_reviewer_to_name_its_provider
-    incomplete = [{ 'model_family' => 'claude' }]
-    with_repository('review' => review_policy('local_review_agents' => incomplete)) do |root|
+  def test_requires_each_reviewer_to_name_its_tool
+    with_repository('review' => review_policy('local_review_agents' => [{ 'model' => 'gpt-6-sol' }])) do |root|
       message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
 
-      assert_includes message, 'missing review.local_review_agents[0] key: provider'
+      assert_includes message, 'missing review.local_review_agents[0] key: tool'
+    end
+  end
+
+  def test_rejects_a_tool_shaka_cannot_launch
+    with_repository('review' => review_policy('local_review_agents' => [{ 'tool' => 'Claude' }])) do |root|
+      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
+
+      assert_includes message,
+                      'review.local_review_agents[0].tool must be one of codex, claude, grok, openrouter, gemini'
+    end
+  end
+
+  # Before 2.0 an entry named the tool and its company; the error names the replacement and how to migrate.
+  def test_points_the_old_model_family_at_tool
+    old = [{ 'provider' => 'anthropic', 'model_family' => 'claude' }]
+    with_repository('review' => review_policy('local_review_agents' => old)) do |root|
+      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
+
+      assert_includes message, 'review.local_review_agents[0].provider and model_family were replaced by tool'
+      assert_includes message, 'seam migrate --apply'
+      assert_includes message, 'skills/shaka/references/migration.md'
+    end
+  end
+
+  def test_refuses_a_provider_beside_the_tool
+    extra = [{ 'tool' => 'claude', 'provider' => 'anthropic' }]
+    with_repository('review' => review_policy('local_review_agents' => extra)) do |root|
+      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
+
+      assert_includes message, 'review.local_review_agents[0].provider and model_family were replaced by tool'
     end
   end
 
@@ -49,8 +77,8 @@ class ReviewPolicyTest < Minitest::Test
     end
   end
 
-  def test_rejects_a_repeated_reviewer_identity
-    twice = reviewers + [reviewers.first]
+  def test_rejects_a_repeated_reviewer_tool
+    twice = reviewers + [reviewers.first.merge('model' => 'gpt-6-sol')]
     with_repository('review' => review_policy('local_review_agents' => twice)) do |root|
       message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
 
@@ -58,54 +86,12 @@ class ReviewPolicyTest < Minitest::Test
     end
   end
 
-  # Comparing joined strings would make "a b"/"c" and "a"/"b c" the same identity.
-  def test_keeps_identities_whose_components_join_alike_distinct
-    shifted = [{ 'provider' => 'a b', 'model_family' => 'c' },
-               { 'provider' => 'a', 'model_family' => 'b c' }]
-    with_repository('review' => review_policy('local_review_agents' => shifted)) do |root|
-      review = Shaka::RepositoryConfig.load(root:).review
-      providers = review.fetch('local_review_agents').map { |entry| entry.fetch('provider') }
-
-      assert_equal ['a b', 'a'], providers
-    end
-  end
-
   def test_names_the_entry_behind_an_unknown_reviewer_key
-    typo = [reviewers.first, { 'provider' => 'xai', 'model_family' => 'grok', 'draft' => false }]
+    typo = [reviewers.first, { 'tool' => 'grok', 'draft' => false }]
     with_repository('review' => review_policy('local_review_agents' => typo)) do |root|
       message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
 
       assert_includes message, 'unknown review.local_review_agents[1] key: draft'
-    end
-  end
-
-  # `shaka reviewer` strips each component, so a padded value here would never match the
-  # identity the agent passes and a contributing family could pass as eligible.
-  # Selection folds case, so two spellings of one identity must not both validate.
-  def test_rejects_a_repeated_reviewer_identity_differing_only_by_casing
-    cased = reviewers + [{ 'provider' => 'OpenAI', 'model_family' => 'Codex' }]
-    with_repository('review' => review_policy('local_review_agents' => cased)) do |root|
-      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
-
-      assert_includes message, 'review.local_review_agents repeats openai/codex'
-    end
-  end
-
-  def test_rejects_an_identity_component_padded_with_whitespace
-    padded = [{ 'provider' => 'bedrock', 'model_family' => 'claude ' }]
-    with_repository('review' => review_policy('local_review_agents' => padded)) do |root|
-      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
-
-      assert_includes message, 'model_family must not start or end with whitespace'
-    end
-  end
-
-  def test_rejects_an_identity_component_containing_a_slash
-    slashed = [{ 'provider' => 'openai/foo', 'model_family' => 'codex' }]
-    with_repository('review' => review_policy('local_review_agents' => slashed)) do |root|
-      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
-
-      assert_includes message, "provider must not contain '/'"
     end
   end
 
@@ -122,9 +108,8 @@ class ReviewPolicyTest < Minitest::Test
   def test_keeps_reviewer_preferences_when_no_native_gate_is_required
     with_repository('review' => { 'required' => 'none', 'local_review_agents' => reviewers }) do |root|
       review = Shaka::RepositoryConfig.load(root:).review
-      providers = review.fetch('local_review_agents').map { |entry| entry.fetch('provider') }
 
-      assert_equal %w[openai anthropic], providers
+      assert_equal %w[codex claude], tools(review)
     end
   end
 
@@ -136,6 +121,10 @@ class ReviewPolicyTest < Minitest::Test
       assert_includes message, 'review.ci_review_jobs must be omitted when review.required is none'
     end
   end
+
+  private
+
+  def tools(review) = review.fetch('local_review_agents').map { |entry| entry.fetch('tool') }
 end
 
 class RetiredReviewKeyTest < Minitest::Test

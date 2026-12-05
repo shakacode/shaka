@@ -7,7 +7,7 @@
 # README.md explains where this repository differs from the defaults.
 # Changes take effect once merged into the default branch.
 ---
-version: 1 # Required. The configuration format, not the Shaka release.
+version: 2 # Required. The configuration format, not the Shaka release.
 repo_prefix: SHAKA # Default: derived from the repo name ("SHAK" here); we prefer the full name.
 # base_branch: main # Default: the repository's default branch.
 
@@ -30,25 +30,22 @@ review:
   # Default: Shaka's review prompt. A file here replaces it; prefer custom_instructions_file.
   # replacement_prompt_file: .agents/shaka/review-prompt.md
   # Default: none, so the implementing model reviews in a fresh session.
-  # Ours: reviewers from other providers first, in this order.
+  # Ours: reviewers from other providers first, in this order. Each names the CLI Shaka runs:
+  # claude, codex, grok, gemini, or openrouter. Shaka knows each one's provider.
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
+    - tool: claude
       # Ours: Sonnet 5.5, because `claude -p` otherwise runs Haiku 5.5 and weakens the required Anthropic review.
       model: claude-sonnet-5-5 # Default: the Claude CLI's default model. No effort: the CLI's default.
       # replacement_prompt_file: .agents/shaka/review-prompt-claude.md # Default: review.replacement_prompt_file.
-    - provider: openai
-      model_family: codex
+    - tool: codex
       model: gpt-6.2-sol
       effort: medium
     # Optional: provider_coverage never picks these, so they run only when a task names one.
     # doctor warns about their missing setup only when ~/.agents/shaka/local-reviewers.yml lists them.
-    - provider: deepseek # Needs OPENROUTER_API_KEY; deadline 600 seconds by default.
-      model_family: openrouter
+    - tool: openrouter # DeepSeek. Needs OPENROUTER_API_KEY; deadline 600 seconds by default.
       model: deepseek/deepseek-v4.1-flash
       effort: low
-    - provider: xai # Needs a model named in the task.
-      model_family: grok
+    - tool: grok # Needs a model named in the task.
 
 checkpoint: # Defaults: the final "did we build the right thing?" check before merge.
   enabled: true # false skips the checkpoint; the PR then needs a visible opt-out note.

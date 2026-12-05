@@ -105,7 +105,7 @@ module Shaka
 
     def reviewer_settings(review)
       agents = Array(review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS]).grep(Hash)
-      agents.find { |entry| entry.values_at(*ReviewerSelection::IDENTITY).join('/').downcase == reviewer }
+      agents.find { |entry| ReviewerSelection.configured_id(entry) == reviewer }
     end
 
     # Names the instructions the reviewer received, for the published review summary.

@@ -72,7 +72,7 @@ module Shaka
       # repository's default branch, so writing one would pin a value nobody chose.
       def config_hash
         {
-          'version' => 1,
+          'version' => RepositoryConfig::FormatVersion::CURRENT,
           'base_branch' => base_branch,
           'review' => review_policy,
           'merge' => merge_policy,

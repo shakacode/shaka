@@ -45,12 +45,16 @@ adding `--apply`. Settings the current contract accepts carry over unchanged, bu
 `.agents/shaka.md` stays as it is. It does not infer missing commands, review policy,
 or merge authority. See the [migration checklist](https://github.com/shakacode/shaka/blob/main/internal/fleet.md#migration-checklist).
 
-Older keys are deliberately rejected during this pilot:
+Shaka rejects these older keys. `seam migrate` leaves the user's
+`~/.agents/shaka/config.yml` and `~/.agents/shaka/local-reviewers.yml` alone; when
+either refuses an old reviewer entry, relay the edit its message names.
 
 | Old field | Replacement |
 | --- | --- |
 | `review.ci_review_agents`, `review.check`, `review.github_action_check` | `review.ci_review_jobs` |
 | `review.reviewers`, `review.local_reviewers` | `review.local_review_agents` |
+| `review.local_review_agents[].provider`, `[].model_family` | `[].tool`, named for the reviewer CLI; migration writes `model_family`'s value and refuses a pair no supported tool runs |
+| `version: 1` | `version: 2`; migration writes it |
 | `review.pace` | `review.ci_review_wait`; `swift` becomes `one`, `thorough` becomes `all` |
 | `recovery.workspace_path`, `recovery.publish_locations`, `wip.include_locations` | `wip.include_checkout_path`; migration preserves the boolean value |
 | `plan` | Point to the requirements document from `AGENTS.md` |
@@ -121,8 +125,8 @@ always confirm the active helper passes
 `NEW_DEFAULT_SHA`, completing any `after merge` recovery row before resuming
 held work.
 
-Keep `version: 1` for configurations supported by Shaka 1.x. Apply the
-[published compatibility policy](https://github.com/shakacode/shaka/blob/main/docs/migration.md#what-stays-compatible-in-1x)
+Keep `version: 2` for configurations supported by Shaka 2.x. Apply the
+[published compatibility policy](https://github.com/shakacode/shaka/blob/main/docs/migration.md#what-stays-compatible-in-2x)
 when planning a change to the contract.
 
 Finish by reporting the installed revision, configuration changes, and any

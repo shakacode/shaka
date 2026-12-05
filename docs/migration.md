@@ -1,14 +1,14 @@
 # Update Shaka
 
-## What stays compatible in 1.x
+## What stays compatible in 2.x
 
-Starting with the first stable release, Shaka 1.x accepts valid
-`.agents/shaka/config.yml` files written for an earlier 1.x release. It keeps the
-meaning of their settings and the standard `.agents/shaka/bin/` command paths.
-The YAML field `version: 1` identifies the configuration format. It stays `1` as
-you update between 1.x releases.
+Shaka 2.x accepts valid `.agents/shaka/config.yml` files written for an earlier
+2.x release. It keeps the meaning of their settings and the standard
+`.agents/shaka/bin/` command paths. The YAML field `version: 2` identifies the
+configuration format. It stays `2` as you update between 2.x releases. To move
+settings written for 1.x, see [move 1.x settings to 2.0](#move-1x-settings-to-20).
 
-Shaka 1.x preserves the options and behavior documented in the public guides
+Shaka 2.x preserves the options and behavior documented in the public guides
 for `/shaka` (`$shaka` in Codex) and for the commands in this table.
 
 | Command | What you use it for |
@@ -27,12 +27,12 @@ the same, so a scheduled update check keeps working.
 Other `shaka` commands, such as `description`, `review run`, and `merge`, are
 steps the Shaka workflow runs for your agent. So are commands a guide asks your
 agent to run for you, such as `shaka companions`. Each release ships them together
-with the skill that calls them, so a 1.x release can change them. Don't build
+with the skill that calls them, so a 2.x release can change them. Don't build
 your own scripts on them. Development aids for people working on Shaka itself,
 such as `shaka workflow` in [fork and hack](fork-and-hack.md), can change too.
 
-A 1.x release can add optional settings or commands. A rename, removal, or
-default change that breaks an existing 1.x configuration or a command in the
+A 2.x release can add optional settings or commands. A rename, removal, or
+default change that breaks an existing 2.x configuration or a command in the
 table requires a major release. A breaking change to the configuration also requires
 a new YAML format version. The upgrade guide for a breaking release
 will name the affected settings and show how to check the proposed changes before
@@ -53,6 +53,31 @@ Start a new chat after updating.
 An installation from your own fork updates that fork's branch. It does not
 pull upstream by itself. Bring upstream changes in by
 [syncing the fork](fork-and-hack.md#keep-your-fork-current) first.
+
+## Move 1.x settings to 2.0
+
+Shaka 2.0 names each local reviewer by the tool it runs. In
+[`review.local_review_agents`](settings.md#reviewlocal_review_agents), `tool`
+replaces each entry's `provider` and `model_family`, and Shaka works out the
+provider from the tool. The settings file moves to `version: 2`. Shaka 2.0
+refuses 1.x settings and names the command that updates them. Ask your agent:
+
+```text
+Migrate this repository's Shaka settings to 2.0
+```
+
+Your agent previews `shaka seam migrate` against the default branch, shows you
+the proposed changes, and applies them in a settings PR. Applying rewrites the
+YAML, so restore any comments you use. The migration stops at an entry whose
+provider and model family no supported tool runs; choose that entry's tool yourself.
+
+Shaka 1.x refuses `version: 2` settings, so everyone running Shaka on the
+repository updates to 2.0 once the settings PR merges.
+
+Your own machine may hold two more reviewer lists that the migration leaves alone:
+`~/.agents/shaka/config.yml` and `~/.agents/shaka/local-reviewers.yml`. In each
+reviewer entry, remove `provider` and rename `model_family` to `tool`, as in
+`tool: claude`. Both files keep `version: 1`.
 
 ## Check your projects against 1.0
 

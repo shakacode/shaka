@@ -67,7 +67,7 @@ module PackageTestHelpers
 
   def consumer_seam
     {
-      'version' => 1,
+      'version' => 2,
       'review' => { 'required' => 'none' },
       'merge' => { 'preference' => 'ask' }
     }

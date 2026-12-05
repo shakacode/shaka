@@ -1,0 +1,16 @@
+# A Shaka 1.x settings file whose reviewers name a provider and model family.
+---
+version: 1
+review:
+  required: meaningful_changes
+  ci_review_jobs:
+    - claude-review
+  local_review_agents:
+    - provider: anthropic
+      model_family: claude
+      model: claude-sonnet-5-5
+    - provider: OpenAI
+      model_family: Codex
+      effort: medium
+merge:
+  preference: ask

@@ -35,7 +35,7 @@ module RepositoryConfigTestHelpers
 
   def config
     {
-      'version' => 1, 'base_branch' => 'main',
+      'version' => 2, 'base_branch' => 'main',
       'review' => review_policy,
       'merge' => merge_policy
     }
@@ -58,8 +58,7 @@ module RepositoryConfigTestHelpers
   end
 
   def reviewers
-    [{ 'provider' => 'openai', 'model_family' => 'codex' },
-     { 'provider' => 'anthropic', 'model_family' => 'claude' }]
+    [{ 'tool' => 'codex' }, { 'tool' => 'claude' }]
   end
 
   def optional_commands

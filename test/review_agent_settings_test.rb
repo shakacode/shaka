@@ -9,7 +9,7 @@ module ReviewAgentSettingsFixture
   private
 
   def codex_agent(settings)
-    { 'local_review_agents' => [{ 'provider' => 'openai', 'model_family' => 'codex' }.merge(settings)] }
+    { 'local_review_agents' => [{ 'tool' => 'codex' }.merge(settings)] }
   end
 
   # Echoes the requested effort into the attestation and records the arguments it received.
@@ -145,8 +145,8 @@ end
 # Upgrading a seam keeps each reviewer's model and effort.
 class ReviewAgentSettingsMigrationTest < Minitest::Test
   def test_migration_retains_reviewer_settings
-    agent = { 'provider' => 'openai', 'model_family' => 'codex', 'model' => 'gpt-6-sol', 'effort' => 'medium' }
-    data = { 'version' => 1, 'merge' => { 'preference' => 'ask' },
+    agent = { 'tool' => 'codex', 'model' => 'gpt-6-sol', 'effort' => 'medium' }
+    data = { 'version' => 2, 'merge' => { 'preference' => 'ask' },
              'review' => { 'required' => 'none', 'local_review_agents' => [agent] } }
     result = Shaka::Seam::FieldClassifier.new(data).call
 

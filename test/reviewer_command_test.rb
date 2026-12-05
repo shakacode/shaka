@@ -31,7 +31,7 @@ class ReviewerCommandTest < Minitest::Test
   def test_reads_the_reviewer_list_from_the_trusted_ref
     with_repository do |root|
       commit_repository(root)
-      rewrite_reviewers(root, [{ 'provider' => 'anthropic', 'model_family' => 'claude' }])
+      rewrite_reviewers(root, [{ 'tool' => 'claude' }])
 
       candidate = reviewer(root, '--implementer', 'anthropic/claude')
       trusted = reviewer(root, '--ref', 'HEAD', '--implementer', 'anthropic/claude')

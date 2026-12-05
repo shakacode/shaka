@@ -108,7 +108,7 @@ class ReviewProviderCoverageTest < Minitest::Test
   end
 
   def test_migration_retains_coverage
-    data = { 'version' => 1, 'merge' => { 'preference' => 'ask' },
+    data = { 'version' => 2, 'merge' => { 'preference' => 'ask' },
              'review' => { 'required' => 'none', 'provider_coverage' => BOTH } }
     result = Shaka::Seam::FieldClassifier.new(data).call
 

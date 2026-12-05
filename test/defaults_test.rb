@@ -50,7 +50,7 @@ class DefaultsTest < Minitest::Test
   def test_packaged_values_pass_the_repository_schema
     sections = Shaka::Defaults.data.except('runtime')
     review = sections.fetch('review').merge('required' => 'none')
-    source = YAML.dump(sections.merge('version' => 1, 'review' => review))
+    source = YAML.dump(sections.merge('version' => 2, 'review' => review))
 
     assert Shaka::RepositoryConfig.load(root: Dir.pwd, source:, available_commands: [])
   end
@@ -92,7 +92,7 @@ class DefaultsTest < Minitest::Test
   private
 
   def minimal
-    { 'version' => 1, 'review' => { 'required' => 'none' }, 'merge' => { 'preference' => 'ask' } }
+    { 'version' => 2, 'review' => { 'required' => 'none' }, 'merge' => { 'preference' => 'ask' } }
   end
 
   def with_path(path)

@@ -3,6 +3,7 @@
 require 'yaml'
 require_relative '../error'
 require_relative '../repository_config/review_schema'
+require_relative '../reviewer_selection'
 require_relative 'paths'
 
 module Shaka
@@ -11,7 +12,7 @@ module Shaka
     # narrows setup notices and fills a model or effort the repository leaves unset; it never adds
     # a reviewer.
     class MachineReviewers
-      KEYS = %w[provider model_family model effort].freeze
+      KEYS = %w[tool model effort].freeze
       FILLS = %w[model effort].freeze
 
       # Nil when the file is absent or no home directory is known.
@@ -39,20 +40,22 @@ module Shaka
       def self.entry!(entry, label)
         raise Error, "#{label} must be a mapping" unless entry.is_a?(Hash)
 
+        replaced_by_tool!(entry, label)
         unknown = entry.keys - KEYS
         raise Error, "#{label} has unknown key #{unknown.first}" unless unknown.empty?
 
-        identity!(entry, label)
+        RepositoryConfig::ReviewerEntrySchema.tool!(entry['tool'], "#{label} tool")
         settings!(entry, label)
         entry
       end
 
-      def self.identity!(entry, label)
-        %w[provider model_family].each do |key|
-          next if entry[key].is_a?(String) && !entry[key].empty?
+      # `seam migrate` does not rewrite this file, so the error spells out the edit.
+      def self.replaced_by_tool!(entry, label)
+        return unless ReviewerSelection::IDENTITY.any? { |key| entry.key?(key) }
 
-          raise Error, "#{label} #{key} must be a non-empty string"
-        end
+        tool = entry['model_family'].is_a?(String) ? entry['model_family'] : 'TOOL'
+        raise Error, "#{label} uses provider and model_family, which Shaka replaced by tool: " \
+                     "remove provider and rename model_family to tool, as in `tool: #{tool}`"
       end
 
       # The same checks the repository's reviewer entries get.
@@ -84,7 +87,7 @@ module Shaka
 
       private
 
-      def identity(entry) = entry.values_at('provider', 'model_family').join('/').downcase
+      def identity(entry) = ReviewerSelection.configured_id(entry)
     end
   end
 end

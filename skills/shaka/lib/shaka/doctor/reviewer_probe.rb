@@ -69,7 +69,7 @@ module Shaka
         machine = Configuration::MachineReviewers.load(home: Dir.home)
         return entries unless machine
 
-        entries.map { |entry| entry.merge(machine.fill(entry, entry.values_at('provider', 'model_family').join('/'))) }
+        entries.map { |entry| entry.merge(machine.fill(entry, ReviewerSelection.configured_id(entry))) }
       end
 
       def probe_entries(entries)
@@ -82,7 +82,7 @@ module Shaka
         return entries unless @reviewers
 
         selected = @reviewers.map(&:downcase).uniq
-        configured = entries.to_h { |entry| [entry.values_at('provider', 'model_family').join('/').downcase, entry] }
+        configured = entries.to_h { |entry| [ReviewerSelection.configured_id(entry), entry] }
         missing = selected - configured.keys
         raise Shaka::Error, "Probe reviewers not configured: #{missing.join(', ')}" unless missing.empty?
 
@@ -90,11 +90,8 @@ module Shaka
       end
 
       def probe(entry)
-        identity = entry.values_at('provider', 'model_family').join('/').downcase
+        identity = ReviewerSelection.configured_id(entry)
         label = entry_label(identity, entry)
-        return ['degraded', "#{label}: unverified; unsupported CLI adapter."] unless
-          ReviewerSelection::SUPPORTED_REVIEWERS.include?(identity)
-
         validate_settings!(identity, entry)
         result = launch(identity, entry)
         result ? failed_probe(label, result) : ['healthy', "#{label}: responded; not a completed review."]

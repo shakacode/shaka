@@ -14,7 +14,7 @@ class CliDescriptionOpeningTest < Minitest::Test
   SUMMARY = 'Maintainers can choose how their PR opening is checked.'
   OPENING = { 'reviewer' => 'anthropic/claude', 'model' => 'chosen-model',
               'effort' => 'high', 'replacement_prompt_file' => '.agents/opening.md' }.freeze
-  CODE_REVIEWER = { 'provider' => 'anthropic', 'model_family' => 'claude',
+  CODE_REVIEWER = { 'tool' => 'claude',
                     'model' => 'code-review-model', 'effort' => 'high' }.freeze
 
   def test_nested_settings_and_trusted_prompt_reach_the_reviewer

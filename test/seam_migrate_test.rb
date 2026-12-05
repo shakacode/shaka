@@ -251,7 +251,7 @@ class SeamMigrateApplyTest < Minitest::Test
   end
 
   def assert_retired_keys_removed(config)
-    assert_equal 1, config.fetch('version')
+    assert_equal 2, config.fetch('version')
     refute config.key?('commands')
     refute config.key?('protection')
     refute config.dig('merge', 'method')
@@ -274,8 +274,7 @@ class SeamMigratePolicyOverlayTest < Minitest::Test
       reviewers = report.dig('established', 'review', 'local_review_agents')
 
       assert_equal 'none', report.dig('established', 'review', 'required')
-      assert_equal 'anthropic', reviewers.dig(0, 'provider')
-      assert_equal 'openai', reviewers.dig(1, 'provider')
+      assert_equal [{ 'tool' => 'claude' }, { 'tool' => 'codex' }], reviewers
     end
   end
 
@@ -298,7 +297,7 @@ class SeamMigratePolicyOverlayTest < Minitest::Test
 
   def test_unsupported_predecessor_version_blocks
     with_predecessor_repository('control_plane_flow_shape.yml') do |root, _sha|
-      sha = rewrite_yaml(root) { |data| data.merge('version' => 2) }
+      sha = rewrite_yaml(root) { |data| data.merge('version' => 3) }
 
       assert_includes migrate_report(root, sha).fetch('blocking'), 'version'
     end
@@ -722,7 +721,7 @@ class SeamMigrateCurrentLayoutTest < Minitest::Test
   include SeamMigrateHelpers
 
   CURRENT_SETTINGS = {
-    'version' => 1, 'repo_prefix' => 'CUR',
+    'version' => 2, 'repo_prefix' => 'CUR',
     'review' => { 'required' => 'always', 'ci_review_jobs' => ['review'], 'startup_check' => false,
                   'local_max_rounds' => 3 },
     'merge' => { 'preference' => 'ask', 'limits' => { 'max_commits' => 9 }, 'hold_labels' => ['hold'] },

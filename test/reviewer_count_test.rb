@@ -93,7 +93,7 @@ class ReviewerCountTest < Minitest::Test
 
   # Break caught: upgrading a seam blocked on the count as an unknown review key.
   def test_migration_retains_the_count
-    data = { 'version' => 1, 'merge' => { 'preference' => 'ask' },
+    data = { 'version' => 2, 'merge' => { 'preference' => 'ask' },
              'review' => { 'required' => 'none', 'local_review_count' => 2 } }
     result = Shaka::Seam::FieldClassifier.new(data).call
 

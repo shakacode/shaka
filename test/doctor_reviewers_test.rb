@@ -58,15 +58,6 @@ class DoctorReviewersTest < Minitest::Test
     end
   end
 
-  def test_a_configured_identity_without_a_cli_adapter_is_reported
-    review = review_policy('local_review_agents' => [{ 'provider' => 'custom', 'model_family' => 'reviewer' }])
-    with_repository('review' => review) do |root|
-      report, blocked = doctor(root:)
-      assert_includes report, 'custom/reviewer: no supported CLI adapter'
-      refute blocked
-    end
-  end
-
   def test_no_configured_reviewers_keeps_fresh_host_review_healthy
     review = review_policy
     review.delete('local_review_agents')
@@ -101,12 +92,12 @@ class DoctorReviewersTest < Minitest::Test
   end
 
   def agents
-    [{ 'provider' => 'openai', 'model_family' => 'codex' },
-     { 'provider' => 'anthropic', 'model_family' => 'claude' }]
+    [{ 'tool' => 'codex' },
+     { 'tool' => 'claude' }]
   end
 
   def deepseek_agent
-    { 'provider' => 'deepseek', 'model_family' => 'openrouter',
+    { 'tool' => 'openrouter',
       'model' => 'deepseek/deepseek-v4.1-flash', 'effort' => 'low' }
   end
 end
@@ -117,7 +108,7 @@ class AntigravityDoctorReviewersTest < Minitest::Test
 
   def test_antigravity_accepts_a_non_google_reviewer_as_healthy
     review = review_policy('local_review_count' => 1,
-                           'local_review_agents' => [{ 'provider' => 'openai', 'model_family' => 'codex' }])
+                           'local_review_agents' => [{ 'tool' => 'codex' }])
     with_repository('review' => review) do |root|
       report, blocked = doctor(root:, host: 'antigravity', executable: ->(name, *) { name == 'codex' })
       assert_includes report, '[HEALTHY] Reviewer CLIs'

@@ -4,6 +4,7 @@ require 'yaml'
 require_relative '../error'
 require_relative '../reviewer_selection'
 require_relative '../publication/time_zone'
+require_relative 'machine_reviewers'
 require_relative 'paths'
 
 module Shaka
@@ -26,7 +27,7 @@ module Shaka
         prose_limits.words_per_changed_line
         branches.name wip.include_checkout_path
       ].freeze
-      REVIEWER_KEYS = %w[provider model_family model effort].freeze
+      REVIEWER_KEYS = MachineReviewers::KEYS
       REVIEWER_IDENTITIES = %w[checkpoint.reviewer pr_description.opening_check.reviewer].freeze
       TIME_ZONE = 'pr_description.time_zone'
 
@@ -112,6 +113,7 @@ module Shaka
         return unless entries.is_a?(Array)
 
         entries.each_with_index do |entry, index|
+          MachineReviewers.replaced_by_tool!(entry, "#{path} review.local_review_agents[#{index}]") if entry.is_a?(Hash)
           extra = entry.is_a?(Hash) ? entry.keys - REVIEWER_KEYS : []
           next if extra.empty?
 

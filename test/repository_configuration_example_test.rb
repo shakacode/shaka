@@ -20,7 +20,7 @@ class RepositoryConfigurationExampleTest < Minitest::Test
   def setup
     config = Shaka::RepositoryConfig.load(root: ROOT)
     @example = YAML.safe_load_file(File.join(ROOT, config.config_path))
-    minimal = { 'version' => 1, 'review' => { 'required' => 'none' }, 'merge' => { 'preference' => 'ask' } }
+    minimal = { 'version' => 2, 'review' => { 'required' => 'none' }, 'merge' => { 'preference' => 'ask' } }
     @defaults = Shaka::RepositoryConfig.load(root: ROOT, source: YAML.dump(minimal),
                                              available_commands: config.commands.values).to_h
   end

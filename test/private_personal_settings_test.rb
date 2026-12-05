@@ -8,7 +8,7 @@ module PersonalSettingsFixture
 
   PREFERENCES = {
     'version' => 1,
-    'review' => { 'local_review_agents' => [{ 'provider' => 'openai', 'model_family' => 'codex', 'effort' => 'high' }],
+    'review' => { 'local_review_agents' => [{ 'tool' => 'codex', 'effort' => 'high' }],
                   'local_max_rounds' => 3 },
     'prose_limits' => { 'max_sentence_words' => 30 },
     'pr_description' => { 'opening_check' => { 'enabled' => false } },
@@ -109,7 +109,7 @@ class PrivatePersonalSettingsTest < Minitest::Test
   end
 
   def test_a_prompt_file_on_a_reviewer_entry_is_refused
-    entry = { 'provider' => 'openai', 'model_family' => 'codex', 'replacement_prompt_file' => 'review.md' }
+    entry = { 'tool' => 'codex', 'replacement_prompt_file' => 'review.md' }
     with_setup do |root, ref|
       with_personal('version' => 1, 'review' => { 'local_review_agents' => [entry] }) do |path|
         error = assert_raises(Shaka::Error) { setup_with(root, ref).setup }
@@ -151,9 +151,9 @@ class PrivatePersonalSettingsTest < Minitest::Test
   def test_a_reviewer_flag_replaces_the_personal_reviewer_list
     with_setup do |root, ref|
       with_personal do
-        flag = [Shaka::ReviewerSelection.parse('anthropic/claude')]
+        flag = [{ 'tool' => 'claude' }]
         setup_with(root, ref, local_review_agents: flag).setup
-        assert_equal [{ 'provider' => 'anthropic', 'model_family' => 'claude' }],
+        assert_equal [{ 'tool' => 'claude' }],
                      written(root)['review']['local_review_agents']
         assert_equal 3, written(root)['review']['local_max_rounds']
       end
@@ -248,6 +248,18 @@ class PrivatePersonalSettingsRefusalTest < Minitest::Test
   include PersonalSettingsFixture
 
   def refusal(root, ref, run) = assert_raises(Shaka::Error) { setup_with(root, ref).public_send(run) }.message
+
+  def test_an_old_provider_and_model_family_entry_names_the_edit
+    entry = { 'provider' => 'openai', 'model_family' => 'codex' }
+    with_setup do |root, ref|
+      with_personal('version' => 1, 'review' => { 'local_review_agents' => [entry] }) do |path|
+        error = assert_raises(Shaka::Error) { setup_with(root, ref).setup }
+        assert_includes error.message, "#{path} review.local_review_agents[0] uses provider and model_family"
+        assert_includes error.message, 'as in `tool: codex`'
+        assert_nothing_written(root)
+      end
+    end
+  end
 
   def test_a_rerun_on_a_pre_filled_clone_names_the_next_step
     with_setup do |root, ref|

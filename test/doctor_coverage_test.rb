@@ -11,7 +11,7 @@ class DoctorCoverageTest < Minitest::Test
 
   # Codex and Grok cover two providers, but neither is the covered anthropic.
   def test_a_covered_provider_without_an_installed_reviewer_warns
-    grok = { 'provider' => 'xai', 'model_family' => 'grok', 'model' => 'grok-4.7' }
+    grok = { 'tool' => 'grok', 'model' => 'grok-4.7' }
     review = review_policy('provider_coverage' => %w[anthropic openai], 'local_review_agents' => [agents.first, grok])
     with_repository('review' => review) do |root|
       report, blocked = doctor(root:, executable: ->(*) { true })
@@ -79,10 +79,10 @@ class DoctorCoverageTest < Minitest::Test
 
   private
 
-  def deepseek = { 'provider' => 'deepseek', 'model_family' => 'openrouter', 'model' => 'deepseek/deepseek-v4.1-flash' }
+  def deepseek = { 'tool' => 'openrouter', 'model' => 'deepseek/deepseek-v4.1-flash' }
 
   def agents
-    [{ 'provider' => 'openai', 'model_family' => 'codex' },
-     { 'provider' => 'anthropic', 'model_family' => 'claude' }]
+    [{ 'tool' => 'codex' },
+     { 'tool' => 'claude' }]
   end
 end
