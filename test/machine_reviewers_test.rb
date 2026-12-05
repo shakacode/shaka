@@ -80,6 +80,8 @@ class MachineReviewersTest < Minitest::Test
   def test_refuses_the_old_provider_and_model_family_with_the_edit_to_make
     assert_malformed([{ 'provider' => 'xai', 'model_family' => 'grok', 'model' => 'grok-4.7' }],
                      'remove provider and rename model_family to tool, as in `tool: grok`')
+    assert_malformed([{ 'provider' => 'OpenAI', 'model_family' => 'Codex' }], 'as in `tool: codex`')
+    assert_malformed([{ 'provider' => 'bedrock', 'model_family' => 'sonnet' }], 'as in `tool: TOOL`')
   end
 
   def test_refuses_another_version

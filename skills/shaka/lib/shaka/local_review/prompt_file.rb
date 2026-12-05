@@ -93,7 +93,7 @@ module Shaka
       agent = reviewer_settings(review)
       # This path reads the review section without the schema, so the old name must not be ignored.
       RepositoryConfig::ReviewSchema.renamed!(review)
-      RepositoryConfig::ReviewSchema.renamed_agent_prompt_files!(review)
+      RepositoryConfig::ReviewSchema.renamed_agent_keys!(review)
       owner, path = agent&.key?(prompt_file) ? ["#{reviewer} ", agent[prompt_file]] : ['review.', review[prompt_file]]
       return if path.nil?
       raise Shaka::Error, "review #{prompt_file} must be a repository path" unless path.is_a?(String)
@@ -104,6 +104,7 @@ module Shaka
     end
 
     def reviewer_settings(review)
+      RepositoryConfig::ReviewSchema.renamed_agent_keys!(review)
       agents = Array(review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS]).grep(Hash)
       agents.find { |entry| ReviewerSelection.configured_id(entry) == reviewer }
     end

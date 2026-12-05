@@ -72,6 +72,8 @@ module Shaka
         source = capture.call(git, '-C', root, 'show', "#{sha}:#{Paths::CONTRACT}")
         RepositoryConfig::DuplicateKeys.check(source, filename: Paths::CONTRACT)
         data = YAML.safe_load(source, permitted_classes: [], permitted_symbols: [], aliases: false)
+        # Reviewer entries changed shape in version 2, so an older file must not quietly match no reviewer.
+        RepositoryConfig::FormatVersion.check!(data['version']) if data.is_a?(Hash) && data.key?('version')
         RepositoryConfig::PostImplementationSchema.fold(data)
       rescue Psych::Exception => e
         raise Error, "Invalid #{Paths::CONTRACT} at #{sha}: #{e.message}"

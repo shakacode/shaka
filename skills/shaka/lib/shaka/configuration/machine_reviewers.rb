@@ -53,7 +53,8 @@ module Shaka
       def self.replaced_by_tool!(entry, label)
         return unless ReviewerSelection::IDENTITY.any? { |key| entry.key?(key) }
 
-        tool = entry['model_family'].is_a?(String) ? entry['model_family'] : 'TOOL'
+        family = entry['model_family'].to_s.downcase
+        tool = ReviewerSelection::TOOLS.key?(family) ? family : 'TOOL'
         raise Error, "#{label} uses provider and model_family, which Shaka replaced by tool: " \
                      "remove provider and rename model_family to tool, as in `tool: #{tool}`"
       end

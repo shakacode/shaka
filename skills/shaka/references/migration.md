@@ -45,9 +45,12 @@ adding `--apply`. Settings the current contract accepts carry over unchanged, bu
 `.agents/shaka.md` stays as it is. It does not infer missing commands, review policy,
 or merge authority. See the [migration checklist](https://github.com/shakacode/shaka/blob/main/internal/fleet.md#migration-checklist).
 
-Shaka rejects these older keys. `seam migrate` leaves the user's
-`~/.agents/shaka/config.yml` and `~/.agents/shaka/local-reviewers.yml` alone; when
-either refuses an old reviewer entry, relay the edit its message names.
+Shaka rejects these older keys. `seam migrate` rewrites only committed team settings.
+When `~/.agents/shaka/config.yml`, `~/.agents/shaka/local-reviewers.yml`, or uncommitted
+individual settings refuse a reviewer entry or `version: 1`, show the user the edit
+the message names and make it once they agree. Those two user files apply to every
+project on the machine, and Shaka 1.x refuses `tool`, so first confirm no 1.x installation
+still reads them. Validate individual settings with `seam private check`.
 
 | Old field | Replacement |
 | --- | --- |

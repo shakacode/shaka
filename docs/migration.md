@@ -1,5 +1,7 @@
 # Update Shaka
 
+<a id="what-stays-compatible-in-1x"></a>
+
 ## What stays compatible in 2.x
 
 Shaka 2.x accepts valid `.agents/shaka/config.yml` files written for an earlier
@@ -74,10 +76,13 @@ provider and model family no supported tool runs; choose that entry's tool yours
 Shaka 1.x refuses `version: 2` settings, so everyone running Shaka on the
 repository updates to 2.0 once the settings PR merges.
 
-Your own machine may hold two more reviewer lists that the migration leaves alone:
-`~/.agents/shaka/config.yml` and `~/.agents/shaka/local-reviewers.yml`. In each
-reviewer entry, remove `provider` and rename `model_family` to `tool`, as in
-`tool: claude`. Both files keep `version: 1`.
+The migration leaves three files alone: your `~/.agents/shaka/config.yml` and
+`~/.agents/shaka/local-reviewers.yml`, and an individual setup's uncommitted
+`.agents/shaka/config.yml`. When one of them refuses an old reviewer entry, your agent
+shows the edit and makes it once you agree: `tool` replaces `provider` and `model_family`,
+as in `tool: claude`. Individual settings also move to `version: 2`; the two files in
+your home directory keep `version: 1`. Update every Shaka installation on the machine
+first, because Shaka 1.x refuses `tool` in the files your projects share.
 
 ## Check your projects against 1.0
 

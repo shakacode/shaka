@@ -14,8 +14,9 @@ module Shaka
         return if version == CURRENT
         raise Error, "version must be #{CURRENT}" unless version == PREVIOUS
 
-        raise Error, "version: #{PREVIOUS} is the Shaka 1.x settings format. Run `shaka seam migrate --apply` to " \
-                     "update it to version: #{CURRENT}; see skills/shaka/references/migration.md"
+        raise Error, "version: #{PREVIOUS} is the Shaka 1.x settings format. For team settings, run " \
+                     "`shaka seam migrate --apply`; for individual settings, set version: #{CURRENT} and replace " \
+                     'each reviewer\'s provider and model_family with tool. See skills/shaka/references/migration.md'
       end
     end
   end

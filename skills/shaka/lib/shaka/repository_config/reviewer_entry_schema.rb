@@ -17,8 +17,8 @@ module Shaka
         return unless ReviewerSelection::IDENTITY.any? { |key| entry.key?(key) }
 
         raise Error, "#{label}.provider and model_family were replaced by tool, which names the reviewer CLI; " \
-                     'Shaka derives the provider from it. Run `shaka seam migrate --apply` or see ' \
-                     'skills/shaka/references/migration.md'
+                     'Shaka derives the provider from it. For team settings, run `shaka seam migrate --apply`; ' \
+                     'for individual settings, make that edit by hand. See skills/shaka/references/migration.md'
       end
 
       def self.tool!(value, label)

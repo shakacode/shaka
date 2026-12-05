@@ -140,6 +140,18 @@ class ConfigurationReviewLayoutTest < Minitest::Test
     end
   end
 
+  def test_review_settings_refuse_1x_settings_at_a_commit
+    with_new_layout do |root|
+      write_new_prompt_config(root)
+      path = File.join(root, '.agents/shaka/config.yml')
+      File.write(path, YAML.dump(YAML.safe_load_file(path).merge('version' => 1)))
+      commit_fixture(root)
+      probe = ->(*arguments) { Open3.capture3('git', *arguments, chdir: root) }
+      read = -> { Shaka::Configuration.review_at_commit(root:, ref: 'HEAD', git: 'git', capture: method(:capture_git), probe:) }
+      assert_includes assert_raises(Shaka::Error, &read).message, 'version: 1 is the Shaka 1.x settings format'
+    end
+  end
+
   private
 
   def capture_git(*)

@@ -30,4 +30,16 @@ class SeamMigrateToolTest < Minitest::Test
                       'set its tool by hand to one of codex, claude, grok, openrouter, gemini'
     end
   end
+
+  def test_a_pair_that_disagrees_with_its_tool_blocks_instead_of_choosing
+    with_predecessor_repository('reviewer_pairs_shape.yml') do |root, _sha|
+      sha = rewrite_yaml(root) do |data|
+        data['review']['local_review_agents'][1]['tool'] = 'claude'
+        data
+      end
+
+      assert_includes migrate_report(root, sha).fetch('blocking'),
+                      'review.local_review_agents[1] names openai/codex, which collides with its tool: claude'
+    end
+  end
 end

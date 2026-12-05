@@ -39,7 +39,7 @@ module Shaka
 
       def review_value_error(source, value)
         return ci_value_block(source) if unacceptable_ci_value?(source, value)
-        return unlaunchable_reviewer(value) if agents?(source)
+        return unconvertible_reviewer(value) if agents?(source)
         return unless source == 'pace' && !%w[swift thorough].include?(value)
 
         'review.pace must be swift or thorough'
@@ -90,24 +90,37 @@ module Shaka
 
       def pair_id(entry) = entry.values_at(*ReviewerSelection::IDENTITY).map { |part| part.to_s.downcase }.join('/')
 
-      # A pair no tool runs would need a guess, so the maintainer picks its tool.
-      def unlaunchable_reviewer(entries)
-        index = Array(entries).index do |entry|
-          pair?(entry) && !ReviewerSelection::SUPPORTED_REVIEWERS.include?(pair_id(entry))
-        end
-        return unless index
+      # A pair no tool runs, or one that disagrees with a tool the entry already names, would need a
+      # guess, so the maintainer picks its tool.
+      def unconvertible_reviewer(entries)
+        Array(entries).each_with_index do |entry, index|
+          next unless pair?(entry)
 
-        "review.#{RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS}[#{index}] names " \
-          "#{pair_id(entries[index])}, which no supported tool runs; set its tool by hand to one of " \
-          "#{ReviewerSelection::TOOLS.keys.join(', ')}"
+          error = pair_error(entry)
+          label = "review.#{RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS}[#{index}]"
+          return "#{label} names #{pair_id(entry)}, #{error}" if error
+        end
+        nil
       end
+
+      def pair_error(entry)
+        unless ReviewerSelection::SUPPORTED_REVIEWERS.include?(pair_id(entry))
+          return 'which no supported tool runs; ' \
+                 "set its tool by hand to one of #{ReviewerSelection::TOOLS.keys.join(', ')}"
+        end
+
+        tool = entry[ReviewerSelection::TOOL]
+        "which collides with its tool: #{tool}" if tool && tool != pair_tool(entry)
+      end
+
+      def pair_tool(entry) = pair_id(entry).split('/').last
 
       def tool_entries(entries) = entries.is_a?(Array) ? entries.map { |entry| tool_entry(entry) } : entries
 
       def tool_entry(entry)
         return entry unless pair?(entry)
 
-        { ReviewerSelection::TOOL => pair_id(entry).split('/').last }.merge(entry.except(*ReviewerSelection::IDENTITY))
+        { ReviewerSelection::TOOL => pair_tool(entry) }.merge(entry.except(*ReviewerSelection::IDENTITY))
       end
 
       def store_review(source, key, value)

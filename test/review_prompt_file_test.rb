@@ -194,6 +194,18 @@ class ReviewPromptFileRenameTest < Minitest::Test
       assert_includes result.fetch('reason'), 'Tell your agent'
     end
   end
+
+  # Unmatched, an old entry would quietly drop its model, effort, and prompt file.
+  def test_an_old_provider_and_model_family_entry_stops_the_review_with_the_migration
+    agents = [{ 'provider' => 'openai', 'model_family' => 'codex', 'effort' => 'high' }]
+    with_repository({ 'local_review_agents' => agents }) do |root, base, head, bin|
+      result = JSON.parse(run_review(root, base, head, bin).first)
+
+      assert_equal 'setup_failure', result.fetch('failure_stage')
+      assert_includes result.fetch('reason'), 'review.local_review_agents[0].provider and model_family were replaced'
+      assert_includes result.fetch('reason'), 'seam migrate --apply'
+    end
+  end
 end
 
 # The settings that name review instructions.

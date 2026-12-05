@@ -44,6 +44,8 @@ class RepositoryConfigTest < Minitest::Test
       message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
       assert_includes message, 'version: 1 is the Shaka 1.x settings format'
       assert_includes message, 'shaka seam migrate --apply'
+      # `seam migrate` reads only committed settings, so individual settings get the edit to make.
+      assert_includes message, 'for individual settings, set version: 2'
     end
   end
 

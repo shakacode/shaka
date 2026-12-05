@@ -54,10 +54,13 @@ module Shaka
         raise Error, "review.#{old} moved to #{new}. #{Validation.rename_request("review.#{old}", new)}"
       end
 
-      # The review section is also read without the schema, so each reviewer's old prompt name is refused here.
-      def self.renamed_agent_prompt_files!(review)
+      # The review section is also read without the schema, so each reviewer's old key names are refused here
+      # rather than leaving an entry no reviewer matches.
+      def self.renamed_agent_keys!(review)
         Array(review[LOCAL_REVIEW_AGENTS]).each_with_index do |entry, index|
-          Validation.renamed_prompt_file!(entry, "review.#{LOCAL_REVIEW_AGENTS}[#{index}]")
+          label = "review.#{LOCAL_REVIEW_AGENTS}[#{index}]"
+          Validation.renamed_prompt_file!(entry, label)
+          ReviewerEntrySchema.replaced_by_tool!(entry, label) if entry.is_a?(Hash)
         end
       end
 
@@ -118,7 +121,7 @@ module Shaka
         raise Error, "#{label} must be a list" unless reviewers.is_a?(Array)
         raise Error, "#{label} must not be empty" if reviewers.empty?
 
-        self.class.renamed_agent_prompt_files!(@review)
+        self.class.renamed_agent_keys!(@review)
         reviewers.each_with_index { |entry, index| entry!(entry, index) }
         repeated!(reviewers)
       end
