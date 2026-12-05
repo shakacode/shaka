@@ -18,23 +18,33 @@ module Shaka
       # The body's lines outside HTML comments and code fences. A line that opens, closes, or holds a
       # comment counts as hidden too.
       def visible_lines(body)
-        closer = nil
-        body.each_line(chomp: true).reject do |line|
-          if closer
-            closer = nil if closes?(line, closer)
-            next true
-          end
-          closer = opener(line)
-          closer || line.include?('<!--')
+        state = { fence: nil, comment: false }
+        body.each_line(chomp: true).reject { |line| hidden_line?(line, state) }
+      end
+
+      def hidden_line?(line, state)
+        if (fence = state[:fence])
+          state[:fence] = nil if fence_closes?(line, fence)
+          return true
         end
+        hidden = state[:comment] || line.include?('<!--')
+        state[:comment] = comment_open_after?(line, state[:comment])
+        state[:fence] = line[/\A {0,3}(`{3,}|~{3,})/, 1] unless hidden
+        hidden || !state[:fence].nil?
       end
 
-      # What ends the block this line opens: a code fence's marker, or an unclosed comment's `-->`.
-      def opener(line)
-        line[/\A {0,3}(```|~~~)/, 1] || ('-->' if line.include?('<!--') && !line.include?('-->'))
-      end
+      # A fence closes on a run of its own character at least as long as the one that opened it.
+      def fence_closes?(line, fence) = line.match?(/\A {0,3}#{Regexp.escape(fence[0])}{#{fence.length},}\s*\z/)
 
-      def closes?(line, closer) = closer == '-->' ? line.include?(closer) : line.match?(/\A {0,3}#{closer}/)
+      # Whether a comment is open after this line: its last `<!--` comes after its last `-->`, or it was
+      # already open and the line has neither marker.
+      def comment_open_after?(line, open)
+        opened = line.rindex('<!--')
+        closed = line.rindex('-->')
+        return open && closed.nil? if opened.nil?
+
+        closed.nil? || opened > closed
+      end
 
       # A PR a Shaka task still owns, shown by WIP Details, resumes that task; a finish would refuse it.
       def finish_prompt(url, body = '')
