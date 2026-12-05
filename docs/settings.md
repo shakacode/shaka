@@ -522,7 +522,8 @@ When the status fails, someone whose checkpoint counts asks their agent on that 
 
 That is a listed user, or the PR's author when the branch is in this repository
 and they can write here. A contributor from a fork, or one without write access,
-asks a listed teammate to run it.
+asks a listed teammate to run it. A PR that Shaka is still delivering, whose
+description shows WIP Details, resumes that task instead: `/shaka` with the PR URL.
 
 To merge without a finish, such as for an urgent fix, the author of a PR from a
 branch in this repository who can write here adds a line like
@@ -549,6 +550,14 @@ A run that fails before Shaka starts, such as during checkout, or whose status
 write GitHub refuses twice, also leaves the earlier result in place.
 A PR that needs a checkpoint to pass gets an error once it has more than 2,000
 comments, because the check stops reading comments there.
+
+GitHub matches a required check by its name and source app, and every workflow
+reports as GitHub Actions. A PR that adds its own workflow with a job named
+`shaka/evidence` therefore satisfies the rule while Shaka's status on that commit
+is missing: until Shaka's run finishes, or when that run cannot start. Once Shaka
+writes a failure, the failure wins and blocks the merge. In **Settings → Actions
+→ General**, require approval before workflows from outside contributors run, and
+review PRs that change files under `.github/workflows`.
 
 ## `review.ci_review_wait`
 
