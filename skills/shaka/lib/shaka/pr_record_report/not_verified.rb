@@ -19,7 +19,7 @@ module Shaka
 
       module_function
 
-      # Whether the description names a claim, proved every claim, or cannot be read, with the claim's text:
+      # Whether the description names a claim, reports none, or cannot be read, with the claim's text:
       # each line the helper published under the label, in order, as a reader of the pull request saw them.
       # A proved pull request published no line, or "Nothing." in the earliest layout. UNKNOWN means the
       # description has no helper region or not exactly one Verification heading, as from before descriptions

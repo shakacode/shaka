@@ -182,7 +182,7 @@ class PrRecordReportTest < Minitest::Test
 
     output = run_report(pulls)
 
-    assert_includes output, 'Of 4 merged pull requests, 1 left a claim unproven, 1 proved every claim, ' \
+    assert_includes output, 'Of 4 merged pull requests, 1 left a claim unproven, 1 reported no unproven claim, ' \
                             '1 could not be read (UNKNOWN), and 1 came from forks'
     assert_includes output, "- [#3](https://github.com/shakacode/shaka/pull/3), merged 2026-11-29: #{CLAIM}"
     assert_includes output, 'UNKNOWN: [#2](https://github.com/shakacode/shaka/pull/2)'
