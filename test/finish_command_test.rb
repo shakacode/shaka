@@ -74,15 +74,16 @@ class FinishCommandTest < Minitest::Test
     assert_equal [{ 'name' => 'validate', 'link' => 'https://ci/1' }], checks.fetch('failed')
   end
 
-  # Each publication reruns the shaka/evidence workflow, so a reread must not treat its new run as a change.
-  def test_reread_states_leave_out_the_shaka_evidence_status
+  # shaka/evidence passes only after a finish publishes, so it is neither a failure to fix nor a reread change.
+  def test_hosted_checks_leave_out_the_shaka_evidence_status
     evidence = { 'context' => 'shaka/evidence', 'state' => 'failure', 'target_url' => 'https://run/1' }
     statuses = STATUSES.merge('total_count' => 2, 'statuses' => STATUSES['statuses'] + [evidence])
     output, = capture { Shaka::Finish::Command.run(['acme/app', '7'], runner: runner(statuses:)) }
 
     checks = JSON.parse(output).fetch('hosted_checks')
+    assert_equal [3, { 'fail' => 1, 'pending' => 1, 'pass' => 1 }], checks.values_at('total', 'counts')
+    assert_equal [{ 'name' => 'validate', 'link' => 'https://ci/1' }], checks.fetch('failed')
     refute(checks.fetch('states').any? { it.first == 'shaka/evidence' })
-    assert_includes checks.fetch('failed'), { 'name' => 'shaka/evidence', 'link' => 'https://run/1' }
   end
 
   # `description` refuses a settings change, so a finish stops before an optional step publishes anything.
