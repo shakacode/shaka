@@ -455,7 +455,10 @@ follow-up work.
 ## Combine retrospectives from several chats or machines
 
 When the evidence sits in chats on different machines or coding hosts, ask the
-agent in each chat to save its evidence to a file outside your checkouts:
+agent in each chat to save its evidence to a file outside your checkouts. Pick a
+folder only you can read. The procedure tells the agent to refuse a checkout or a
+folder others can read, but the agent cannot tell when a cloud-synced folder
+shares the file.
 
 ```text
 /shaka retrospective of this session: save the evidence records to ~/retros/m5.jsonl
