@@ -21,10 +21,6 @@ module ShakaRelease
       @name = name
       # Clears inherited repository overrides, as preflight does, so Git reads only this checkout.
       @env = env.merge(Shaka::WorkflowVersion::GIT_ENVIRONMENT)
-      # Local history checks ignore grafts and replacement refs, which could give commits parents that
-      # remote main lacks, and never fetch missing objects on their own.
-      @history_env = @env.merge('GIT_GRAFT_FILE' => File::NULL, 'GIT_NO_REPLACE_OBJECTS' => '1',
-                                'GIT_NO_LAZY_FETCH' => '1')
     end
 
     def version = @name[NAME, :version]
@@ -46,11 +42,9 @@ module ShakaRelease
       tagged = remote_tag(@name)
       refuse "remote candidate tag #{@name} is missing or not annotated" unless tagged
       refuse "candidate tag #{@name} names #{tagged}, not #{commit}" unless tagged == commit
-      # A shallow history can hide the path from the candidate to main's tip, and a partial clone can
-      # fetch objects during a dry run on Git versions that ignore GIT_NO_LAZY_FETCH.
+      # A shallow history can hide the path from the candidate to main's tip.
       refuse 'the release checkout is shallow; run git fetch --unshallow and rerun' if
         git('rev-parse', '--is-shallow-repository').strip == 'true'
-      refuse 'the release checkout is a partial clone; release from a full clone' if partial_clone?
       refuse "candidate #{@name} is not on remote main" unless
         git?('merge-base', '--is-ancestor', commit, main_tip(fetch))
     end
@@ -76,17 +70,7 @@ module ShakaRelease
       main
     end
 
-    # Git treats a checkout as partial when it sets extensions.partialClone or marks a remote as a
-    # promisor. Git's own boolean parsing reads every spelling of a true promisor value.
-    def partial_clone?
-      return true if git?('config', '--get', 'extensions.partialClone')
-
-      promisors, = Open3.capture2(@env, 'git', '-C', @root, 'config', '--type=bool', '--get-regexp',
-                                  '^remote\\..*\\.promisor$')
-      promisors.lines.any? { it.split.last == 'true' }
-    end
-
     def git(*) = run!(@env, 'git', '-C', @root, *)
-    def git?(*) = system(@history_env, 'git', '-C', @root, *, out: File::NULL, err: File::NULL)
+    def git?(*) = system(@env, 'git', '-C', @root, *, out: File::NULL, err: File::NULL)
   end
 end

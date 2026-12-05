@@ -47,7 +47,8 @@ cannot be replaced. A version change does not close pilot acceptance or qualify 
    outside the checkout. When testing finds a problem, fix it on `main` and tag a new
    candidate. A release with no candidate comparison needs the maintainer to accept that
    first, and the published release notes then say so. 1.0.0 has no earlier release with
-   this workflow, so it is prepared from the tip of `main` with `--skip-candidate-comparison`.
+   this workflow, and the maintainer accepted that waiver for it on 2026-12-04, so prepare
+   1.0.0 from the tip of `main` with `--skip-candidate-comparison`.
 3. Start from a clean checkout of the accepted candidate's commit and run `bundle install`:
 
    ```bash
