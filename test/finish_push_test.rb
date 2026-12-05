@@ -22,8 +22,9 @@ module FinishPushFixture
 
   private
 
-  def finish_push(pull: {}, names: ->(url, repository) { url == @origin && repository == 'acme/app' })
-    arguments = ['acme/app', '7', '--push', '--since', @plan, '--root', @task]
+  def finish_push(pull: {}, tip: nil, names: ->(url, repository) { url == @origin && repository == 'acme/app' })
+    tip ||= git(@task, 'rev-parse', 'HEAD').strip
+    arguments = ['acme/app', '7', '--push', tip, '--since', @plan, '--root', @task]
     output, status = capture { Shaka::Finish::Command.run(arguments, runner: runner(pull), names:) }
     [output.empty? ? {} : JSON.parse(output), status]
   end
@@ -147,6 +148,17 @@ class FinishPushTest < Minitest::Test
     assert_refused(pull: { 'isDraft' => true })
   end
 
+  # The credential check read one tip; a commit added after it is never pushed.
+  def test_refuses_a_branch_that_moved_past_the_inspected_tip
+    inspected = fix_commit('Fix')
+    fix_commit('Added after the credential check')
+
+    result, status = finish_push(tip: inspected)
+
+    assert_equal [1, @head], [status, remote_head]
+    refute result['pushed']
+  end
+
   def test_refuses_without_a_fix_commit
     assert_refused
   end
@@ -207,10 +219,14 @@ class FinishPushRecoveryTest < Minitest::Test
     assert_equal [2, 'unknown', fix, fix], [status, result['state'], result['attempted'], remote_head]
   end
 
-  def test_a_push_that_errors_without_landing_is_refused
-    fix_commit('Fix')
+  # A refused or failed push can still have landed, so even origin at the plan head pauses instead of refusing.
+  def test_a_push_that_errors_with_origin_at_the_plan_head_pauses
+    fix = fix_commit('Fix')
 
-    replacing_push(->(*) { raise Shaka::Error, 'git push was refused' }) { assert_refused }
+    result, status = replacing_push(->(*) { raise Shaka::Error, 'git push was refused' }) { finish_push }
+
+    assert_equal [2, 'unknown', fix, @head], [status, result['state'], result['attempted'], remote_head]
+    assert_includes result['guidance'], 'may have landed'
   end
 
   # A push that landed but could not be recorded keeps its pushed head and pauses instead of reading as unpushed.

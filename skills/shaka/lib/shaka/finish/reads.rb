@@ -29,9 +29,12 @@ module Shaka
         pull
       end
 
+      # Nil when unreadable, which only makes the fixes report-only; the rest of the plan does not need it.
       def default_branch
         gh_json(['gh', 'repo', 'view', @repository, '--json', 'defaultBranchRef'], "#{@repository}'s default branch")
           .dig('defaultBranchRef', 'name')
+      rescue Error, JSON::ParserError
+        nil
       end
 
       # The head's hosted checks, and whether the PR changes Shaka's settings, which `description` refuses: a

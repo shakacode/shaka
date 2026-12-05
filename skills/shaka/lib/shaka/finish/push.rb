@@ -10,11 +10,15 @@ module Shaka
     # sent only when origin's push URL names the PR's head repository, leased on that head, and never rewriting.
     # The destination check and the push share one BranchHead, whose push checks the URL again.
     class Push
+      UNKNOWN = 'The push may have landed. Pause, run `branch check` to see where origin is, and report the ' \
+                'attempted head; never describe the fix as unapplied until origin shows it is absent.'
+
       # `plan` is a fresh plan of the live PR, read without accepting a draft; `head` is the saved plan's head, which
-      # the fix commits build on.
-      def initialize(plan, head:, root:, names: Finish.method(:names_repository?))
+      # the fix commits build on; `tip` is the last fix commit the agent inspected.
+      def initialize(plan, head:, tip:, root:, names: Finish.method(:names_repository?))
         @plan = plan
         @head = head
+        @tip = tip
         @root = root
         @names = names
       end
@@ -25,6 +29,7 @@ module Shaka
         on_branch!(branch, fixes)
         local = accepted!(branch)
         raise Error, "#{fixes['branch']} has no commit after #{@head}; commit the fix first." if local == @head
+        raise Error, "#{fixes['branch']} is at #{local}, not the inspected #{@tip}; nothing pushed." if local != @tip
 
         # A fix that adds Shaka settings needs the setup or migration flow, which a finish does not run.
         Configuration::FeatureGuard.check(root: @root, base: @head, head: local)
@@ -42,18 +47,19 @@ module Shaka
         raise Error, "#{fixes['branch']} or its accepted head moved after the finish checked them; nothing pushed."
       end
 
-      # A push that fails or times out may still have landed. Only origin still at the plan head shows it did not;
-      # origin at the fix pauses with the pushed head, and anything else pauses with the attempted one.
+      # A push that fails or times out may still have landed, even when origin still shows the plan head, so an
+      # error pauses: with the pushed head when origin holds the fix, otherwise with the attempted one.
       def landed(branch, local)
         branch.push(expect: { 'local' => local, 'accepted' => @head })
       rescue Error
         live = remote_tip(branch)
-        raise if live == @head
+        if live == local
+          return { 'state' => 'unconfirmed', 'branch' => branch.branch, 'pushed' => true, 'pushed_head' => local,
+                   'guidance' => BranchHead::GUIDANCE.fetch('unconfirmed') }
+        end
 
-        pause = { 'branch' => branch.branch, 'guidance' => BranchHead::GUIDANCE.fetch('unconfirmed') }
-        return pause.merge('state' => 'unconfirmed', 'pushed' => true, 'pushed_head' => local) if live == local
-
-        pause.merge('state' => 'unknown', 'pushed' => nil, 'attempted' => local, 'live' => live)
+        { 'state' => 'unknown', 'branch' => branch.branch, 'pushed' => nil, 'attempted' => local, 'live' => live,
+          'guidance' => UNKNOWN }
       end
 
       # Nil when the branch cannot be read again, which leaves the push's outcome unknown.

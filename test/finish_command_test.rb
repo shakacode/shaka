@@ -113,6 +113,18 @@ class FinishCommandTest < Minitest::Test
     assert_equal 1, status
   end
 
+  # The default branch matters only for pushing, so an unreadable one leaves a report-only plan.
+  def test_an_unreadable_default_branch_makes_fixes_report_only
+    base = runner
+    failing = lambda do |argv, stdin_data:|
+      argv[1] == 'repo' ? ['', 'HTTP 502', STATUS.new(1)] : base.call(argv, stdin_data:)
+    end
+
+    output, status = capture { Shaka::Finish::Command.run(['acme/app', '7'], runner: failing) }
+
+    assert_equal [0, false], [status, JSON.parse(output).dig('fixes', 'push')]
+  end
+
   def test_the_command_refuses_a_missing_pr_number
     _output, status = capture { Shaka::Finish::Command.run(['acme/app'], runner: ->(*) { flunk 'read GitHub' }) }
 

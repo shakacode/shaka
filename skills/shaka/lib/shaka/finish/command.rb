@@ -54,13 +54,13 @@ module Shaka
 
       def self.flag_error(options)
         used = FLAGS.select { |flag| options[flag] }
-        'Use --reread [--since PLAN [--drafted]] or --push --since PLAN.' unless COMBINATIONS.include?(used)
+        'Use --reread [--since PLAN [--drafted]] or --push TIP --since PLAN.' unless COMBINATIONS.include?(used)
       end
 
       def self.option_parser(options)
         OptionParser.new do |flags|
           flags.banner = 'Usage: shaka finish OWNER/REPO NUMBER|PR_URL [--review] [--screenshots] [--root DIR] ' \
-                         '[--reread [--since PLAN [--drafted]] | --push --since PLAN]'
+                         '[--reread [--since PLAN [--drafted]] | --push TIP --since PLAN]'
           flags.on('--root DIR', 'Checkout kept off PATH (default: .)') { |value| options[:root] = value }
           SWITCHES.each { |name, text| flags.on("--#{name}", text) { options[name.to_sym] = true } }
           reread_flags(flags, options)
@@ -73,8 +73,8 @@ module Shaka
         flags.on('--drafted', 'With --since: this finish published a blocked checkpoint since that plan') do
           options[:drafted] = true
         end
-        flags.on('--push', "Push fix commits built on the saved plan's head to the PR's own branch") do
-          options[:push] = true
+        flags.on('--push TIP', 'Push the inspected fix commits ending at TIP onto the PR branch') do |value|
+          options[:push] = value
         end
       end
 
@@ -96,10 +96,15 @@ module Shaka
         before = saved_plan(options[:since], plan)
         decision = Reread.decide(before, plan, **options.slice(:drafted))
         return plan.merge('reread' => decision) unless options[:push]
-        # A fix rests on the saved read: a new head, base, or merge base means a new finish, not a push.
+
+        push(plan, before, decision, options.merge(names:))
+      end
+
+      # A fix rests on the saved read: a new head, base, or merge base means a new finish, not a push.
+      def self.push(plan, before, decision, options)
         raise Error, "Nothing pushed: #{decision['reason']}" unless %w[continue refresh].include?(decision['action'])
 
-        Push.new(plan, head: before['head'], root: root(options), names:).run
+        Push.new(plan, head: before['head'], tip: options[:push], root: root(options), names: options[:names]).run
       end
 
       def self.saved_plan(path, plan)
@@ -129,7 +134,7 @@ module Shaka
         end
       end
 
-      private_class_method :parse, :flag_error, :option_parser, :reread_flags, :target, :perform, :saved_plan,
+      private_class_method :parse, :flag_error, :option_parser, :reread_flags, :target, :perform, :push, :saved_plan,
                            :plan_with, :root, :guarded
     end
   end
