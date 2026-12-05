@@ -9,8 +9,9 @@ class WindowsSuite < WindowsSession
   FILE_SECONDS = 90
 
   def call
-    puts "suite workers=#{worker_count} file-timeout=#{FILE_SECONDS}s"
-    @ok = WindowsSuitePool.new(self, workers: worker_count, seconds: FILE_SECONDS).run(suite_files)
+    require_relative 'segv/probe'
+    Dir.chdir(root) { SegvProbe.new(root, seconds: Integer(ENV.fetch('SEGV_PROBE_SECONDS', '3000'))).call }
+    @ok = false
     self
   end
 
