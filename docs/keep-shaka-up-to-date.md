@@ -2,8 +2,8 @@
 
 When you install from a GitHub branch, Shaka checks for updates about once a day.
 It checks on the first use in a chat and leaves installation to you.
-If you want to update daily, schedule `install --update`, or schedule a daily
-check and update between chats.
+If you want to update daily, schedule `install --update --if-idle`, or schedule a
+daily check and update between chats.
 
 For a pinned release, the check reports only the pinned version and
 `install --update` keeps it; ask your agent about
@@ -52,11 +52,27 @@ job once and read its log. You can also follow the steps yourself.
 
 The steps below schedule a check. To schedule the update itself, change only
 the command. On macOS, replace `<string>update-check</string>` with
-`<string>install</string>` and `<string>--update</string>`. On Linux and in the
-WSL command, replace `update-check` with `install --update`. Keep the example
-job names so the stop steps below still apply.
+`<string>install</string>`, `<string>--update</string>`, and
+`<string>--if-idle</string>`. On Linux and in the WSL command, replace
+`update-check` with `install --update --if-idle`. Keep the example job names so
+the stop steps below still apply.
 
-The job exits 0 when the update succeeds; otherwise, check its log for the error.
+`--if-idle` skips the update when Shaka ran in the last hour. Updating while a
+chat is open can mix old and new instructions in that chat. Shaka knows it was
+used from the local [call log](reference/timings.md), which records each helper
+call as it ends. A call still running leaves no record yet, and neither does
+starting a chat with `shaka work`, which hands its process to the coding agent. With the call log
+turned off, the update always runs. The job does not read your shell profile,
+so if you set `SHAKA_CALL_LOG`, set the same value in the job: `off`, or the
+same path written as an absolute path. Choose a time when you usually don't use
+Shaka, or the job will skip most days.
+
+A Shaka installed before `--if-idle` existed refuses the flag with
+`invalid option: --if-idle`. Update once between chats before you schedule the
+job.
+
+The job exits 0 when the update succeeds or skips; otherwise, check its log for
+the error. A skipped run logs `Skipped the update` with the time Shaka last ran.
 
 For a check, read the job's log for `status` and `guidance`. If the guidance
 recommends an update, finish your active Shaka chats first. Then ask your agent to
@@ -211,9 +227,10 @@ Use a location where unrelated accounts cannot read the log.
 See [Microsoft's PowerShell execution policy guide](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies)
 and [WSL command reference](https://learn.microsoft.com/en-us/windows/wsl/basic-commands).
 
-`--exec` starts the helper without loading your shell profile. If Git or `gh`
-depends on your profile's `PATH`, put the Linux command in a wrapper that sets
-`PATH` and use that wrapper as the `--exec` target.
+`--exec` starts the helper without loading your shell profile, and a variable
+set in PowerShell does not reach it. If Git or `gh` depends on your profile's
+`PATH`, or you set `SHAKA_CALL_LOG`, put the Linux command in a wrapper that
+sets them and use that wrapper as the `--exec` target.
 
 These steps cover a Shaka installation inside WSL. The task checks the Shaka
 installation inside that distribution.
