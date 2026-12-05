@@ -21,24 +21,13 @@ class FinishRereadTest < Minitest::Test
     assert_equal 'refresh', decide({ 'hosted_checks' => { 'states' => [%w[validate fail link]] } })
   end
 
-  def test_the_finishs_own_fix_push_refreshes_instead_of_starting_over
-    assert_equal 'refresh', decide({ 'head' => FIX }, pushed: FIX)
-  end
-
-  def test_any_other_head_starts_over
+  # Even the finish's own fix starts over, so review and checkpoint evidence always name the head they read.
+  def test_any_new_head_starts_over
     assert_equal 'restart', decide({ 'head' => FIX })
-    assert_equal 'restart', decide({ 'head' => 'e' * 40 }, pushed: FIX)
   end
 
-  def test_a_retarget_starts_over_even_after_the_finishs_push
-    assert_equal 'restart', decide({ 'head' => FIX, 'base' => 'release' }, pushed: FIX)
-  end
-
-  # GitHub can report the PR's old head for a moment after the push; publishing then would describe it.
-  def test_a_push_github_has_not_reported_yet_waits
-    assert_equal 'wait', decide({}, pushed: FIX)
-    assert_equal 'continue', Shaka::Finish::Reread.decide(BEFORE.merge('head' => FIX), BEFORE.merge('head' => FIX),
-                                                          pushed: FIX)['action']
+  def test_a_retarget_starts_over
+    assert_equal 'restart', decide({ 'base' => 'release' })
   end
 
   def test_a_base_that_moved_restarts_only_when_the_merge_base_moved
@@ -111,7 +100,7 @@ class FinishRereadCommandTest < Minitest::Test
   end
 
   def test_reread_flags_need_a_reread_and_push_takes_none
-    [%w[--since plan.json], %w[--pushed x], %w[--reread --drafted], %w[--reread --push x]].each do |flags|
+    [%w[--since plan.json], %w[--drafted], %w[--reread --drafted], %w[--reread --push x]].each do |flags|
       _output, status = capture { Shaka::Finish::Command.run(['acme/app', '7', *flags], runner: ->(*) { flunk }) }
 
       assert_equal 1, status, flags.join(' ')

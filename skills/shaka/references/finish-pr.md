@@ -32,15 +32,13 @@ below.
 ## Reread before each publication
 
 Before each publication (a review comment, captures, the description, or the checkpoint), rerun
-`finish --reread --since PLAN`, where `PLAN` is the saved plan the evidence came from. Add `--pushed
-SHA` with the head your last `finish --push` reported, and `--drafted` once this finish published a
-blocked checkpoint. Act on its `reread.action`:
+`finish --reread --since PLAN`, where `PLAN` is the saved plan the evidence came from. Add
+`--drafted` when this finish published a blocked checkpoint after saving `PLAN`. Act on its
+`reread.action`:
 
 - `continue`: publish.
-- `refresh`: save the new plan. When your fix commits are the new head, redo what [Fix or
-  report](#fix-or-report) says for them; otherwise only hosted checks changed or the merge base became
-  known. Then redo the description and checkpoint for the new plan's head.
-- `wait`: GitHub has not reported your push yet. Reread each minute; after five minutes, restart.
+- `refresh`: save the new plan; only hosted checks changed or the merge base became known. Redo the
+  description and checkpoint for its head.
 - `fetch_base`: fetch the head and `base_head`, with `--unshallow` in a shallow clone, then reread.
   If it still says `fetch_base`, stop and report that the merge base cannot be found.
 - `restart`: start again from step 1 of the plan. Review the new head in a new ledger, carrying
@@ -70,10 +68,10 @@ Then run `finish OWNER/REPO NUMBER --push HEAD --root DIR` with the plan's `head
 rewrites and refuses a draft. On a refusal or a result without `pushed: true`, keep the commits on a
 side branch, check out the live head again, and describe the fix instead. A result with `pushed:
 true` in a state other than `unchanged` landed without being recorded: follow its `guidance` first.
-List pushed commits in a details item.
 
-When review ran, review the new head in the same ledger before publishing it. Captures from the old
-head stay labeled with that revision, and the description names the new head as not captured.
+After a push, rerun `finish` each minute until its `head` is `pushed_head`, for up to five minutes,
+then start again from step 1 of the plan with that head, as a `restart` does. List the pushed commits
+in a details item. Captures from the old head stay labeled with that revision.
 
 ## Run the optional steps
 

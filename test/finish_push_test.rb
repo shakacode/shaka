@@ -150,6 +150,32 @@ class FinishPushRecoveryTest < Minitest::Test
     Shaka::Configuration::FeatureGuard.define_singleton_method(:check, guard)
   end
 
+  # A push whose acknowledgement is lost may still have landed; origin holding the fix makes it a pushed fix.
+  def test_a_push_that_errors_after_landing_counts_as_pushed
+    fix = fix_commit('Fix')
+    push = Shaka::BranchHead::Destination.instance_method(:push)
+    Shaka::BranchHead::Destination.define_method(:push) do |*arguments|
+      push.bind_call(self, *arguments)
+      raise Shaka::Error, 'git push timed out, so it may have landed'
+    end
+
+    result, status = finish_push
+
+    assert_equal [0, true, fix, 'unchanged'], [status, result['pushed'], result['pushed_head'], result['state']]
+  ensure
+    Shaka::BranchHead::Destination.define_method(:push, push)
+  end
+
+  def test_a_push_that_errors_without_landing_is_refused
+    fix_commit('Fix')
+    push = Shaka::BranchHead::Destination.instance_method(:push)
+    Shaka::BranchHead::Destination.define_method(:push) { |*| raise Shaka::Error, 'git push was refused' }
+
+    assert_refused
+  ensure
+    Shaka::BranchHead::Destination.define_method(:push, push)
+  end
+
   # A push that landed but could not be recorded keeps its pushed head and pauses instead of reading as unpushed.
   def test_a_landed_push_that_cannot_be_recorded_pauses_with_its_head
     branch_head.accept(@head)

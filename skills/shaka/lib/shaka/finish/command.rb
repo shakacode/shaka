@@ -44,8 +44,8 @@ module Shaka
         parser.parse!(arguments)
         return puts(parser) if options[:help]
 
-        if options[:since] ? !options[:reread] : (options[:pushed] || options[:drafted])
-          raise OptionParser::InvalidArgument, '--since needs --reread; --pushed and --drafted need --since'
+        if options[:since] ? !options[:reread] : options[:drafted]
+          raise OptionParser::InvalidArgument, '--since needs --reread; --drafted needs --since'
         end
         raise OptionParser::InvalidArgument, '--push takes no --reread' if options[:push] && options[:reread]
 
@@ -55,7 +55,7 @@ module Shaka
       def self.option_parser(options)
         OptionParser.new do |flags|
           flags.banner = 'Usage: shaka finish OWNER/REPO NUMBER|PR_URL [--review] [--screenshots] [--root DIR] ' \
-                         '[--reread [--since PLAN [--pushed SHA] [--drafted]] | --push HEAD]'
+                         '[--reread [--since PLAN [--drafted]] | --push HEAD]'
           flags.on('--root DIR', 'Checkout kept off PATH (default: .)') { |value| options[:root] = value }
           SWITCHES.each { |name, text| flags.on("--#{name}", text) { options[name.to_sym] = true } }
           reread_flags(flags, options)
@@ -65,7 +65,6 @@ module Shaka
 
       def self.reread_flags(flags, options)
         flags.on('--since PLAN', 'With --reread: compare with this earlier plan') { |value| options[:since] = value }
-        flags.on('--pushed SHA', 'With --since: the head finish --push reported') { |value| options[:pushed] = value }
         flags.on('--drafted', 'With --since: this finish published a blocked checkpoint since that plan') do
           options[:drafted] = true
         end
@@ -91,7 +90,7 @@ module Shaka
         return plan unless options[:since]
 
         before = saved_plan(options[:since], plan)
-        plan.merge('reread' => Reread.decide(before, plan, **options.slice(:pushed, :drafted)))
+        plan.merge('reread' => Reread.decide(before, plan, **options.slice(:drafted)))
       end
 
       def self.saved_plan(path, plan)

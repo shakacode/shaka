@@ -3,16 +3,15 @@
 module Shaka
   class Finish
     # Compares a reread plan with the plan the finish's evidence came from and names what to do before the next
-    # publication. Only the finish's own push may move the head without starting over.
+    # publication. Any new head, the finish's own fix included, starts the finish again.
     module Reread
       module_function
 
-      # `pushed` is the head `finish --push` reported; `drafted` is true when this finish published a blocked
-      # checkpoint, which makes the PR a draft, since `before` was read.
-      def decide(before, now, pushed: nil, drafted: false)
-        own_push = now['head'] != before['head'] && !pushed.nil? && now['head'] == pushed
-        draft_reason(before, now, drafted) || moved_reason(before, now, own_push, pushed) ||
-          base_reason(before, now) || unchanged_reason(before, now, own_push)
+      # `drafted` is true when this finish published a blocked checkpoint, which makes the PR a draft, since
+      # `before` was read.
+      def decide(before, now, drafted: false)
+        draft_reason(before, now, drafted) || moved_reason(before, now) || base_reason(before, now) ||
+          checks_reason(before, now)
       end
 
       # A draft the author made stops before anything else, so no refresh can save it into a later baseline.
@@ -22,14 +21,10 @@ module Shaka
         action('stop', 'The PR became a draft, and no checkpoint of this finish made it one.')
       end
 
-      def moved_reason(before, now, own_push, pushed)
+      def moved_reason(before, now)
         return action('restart', 'The PR was retargeted to another base.') if now['base'] != before['base']
-        # GitHub can report a pushed branch a little late; publishing then would describe the old head.
-        if pushed && now['head'] == before['head'] && pushed != before['head']
-          return action('wait', 'GitHub does not report the pushed head yet; reread in a minute.')
-        end
 
-        action('restart', 'Someone else pushed to the PR.') if now['head'] != before['head'] && !own_push
+        action('restart', 'The PR has a new head.') if now['head'] != before['head']
       end
 
       # The checkpoint diffs against the merge base, so a reread must know it, and a base that moved matters only
@@ -44,8 +39,7 @@ module Shaka
         action('restart', 'The base moved under the PR.')
       end
 
-      def unchanged_reason(before, now, own_push)
-        return action('refresh', 'The finish pushed fix commits; describe and check the new head.') if own_push
+      def checks_reason(before, now)
         if now.dig('hosted_checks', 'states') != before.dig('hosted_checks', 'states')
           return action('refresh', 'Only hosted check results changed.')
         end
@@ -55,7 +49,7 @@ module Shaka
 
       def action(name, reason) = { 'action' => name, 'reason' => reason }
 
-      private_class_method :draft_reason, :moved_reason, :base_reason, :unchanged_reason, :action
+      private_class_method :draft_reason, :moved_reason, :base_reason, :checks_reason, :action
     end
   end
 end

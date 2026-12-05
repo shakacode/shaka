@@ -35,10 +35,19 @@ module Shaka
 
       # A push that landed but could not be recorded comes back with pushed: true and no local tip, and stays.
       def pushed!(branch, local, fixes)
-        result = branch.push(tip: local)
+        result = landed(branch, local)
         return result if result['pushed'] == true || result['local'] == local
 
         raise Error, "#{fixes['branch']} moved after its settings check; nothing pushed."
+      end
+
+      # A push that fails or times out may still have landed; origin holding the fix decides, never the error alone.
+      def landed(branch, local)
+        branch.push(tip: local)
+      rescue Error
+        raise unless branch.check['live'] == local
+
+        branch.accept(local).merge('pushed' => true, 'pushed_head' => local)
       end
 
       def destination!
