@@ -8,26 +8,39 @@ require_relative 'publication/verification_line'
 
 module Shaka
   # Plans a finish: Shaka's description region and checkpoint on an open PR written without Shaka,
-  # in place. It reads the live PR and decides which steps are due; it writes nothing, and a finish
-  # reports fixes instead of committing them.
+  # in place. It reads the live PR and decides which steps are due and whether fix commits may go on the PR's
+  # own branch; it writes nothing.
   class Finish
     # The shaka/evidence status passes only after a finish publishes, and each publication reruns it, so the
     # hosted checks a finish reports and rereads leave it out: it is neither a failure to fix nor a change.
     EVIDENCE_CONTEXT = 'shaka/evidence'
 
-    FIELDS = %w[number url state headRefOid baseRefName baseRefOid isDraft labels body closingIssuesReferences
-                changedFiles].freeze
+    FIELDS = %w[number url state headRefName headRefOid baseRefName baseRefOid headRepository headRepositoryOwner
+                isCrossRepository isDraft labels body closingIssuesReferences changedFiles].freeze
     LABEL = 'ready-for-shaka'
     # A finish starts from another harness, so these stay unavailable instead of guessed.
     UNAVAILABLE = ['original request', 'task timing', "author's model, effort, and usage"].freeze
+    # The author names the branch, and it reaches Git's config keys and command lines, so only a plain name passes.
+    BRANCH = %r{\A[A-Za-z0-9_][A-Za-z0-9._/-]*\z}
+    # A push URL naming a github.com repository over HTTPS, with or without user info, or SSH.
+    REMOTE = %r{\A(?:https://(?:[^@/\s]+@)?github\.com/|git@github\.com:|ssh://git@github\.com(?::22)?/)
+                ([A-Za-z0-9-]+/[A-Za-z0-9._-]+?)(?:\.git)?/?\z}xi
+
+    # True when a push URL names the repository; GitHub compares owner and name without case.
+    def self.names_repository?(url, repository)
+      named = url.to_s[REMOTE, 1]
+      !named.nil? && named.casecmp?(repository)
+    end
 
     # `checks` are the head's check runs and commit statuses as `GitHub#rest_checks` rows. A reread during
     # publication accepts a draft, since a blocked checkpoint makes one; the first read and the read just before
     # a ready checkpoint do not.
     # `options` are the prompt's requests, `review` and `screenshots`, and `reread`.
     # `settings_change` is true when the PR changes Shaka's settings, which only setup or migration publication carries.
-    def initialize(pull, checks: [], settings_change: false, **options)
+    # `default_branch` is the repository's, which a fix never goes to.
+    def initialize(pull, checks: [], settings_change: false, default_branch: nil, **options)
       @pull = pull
+      @default_branch = default_branch
       @settings_change = settings_change == true
       @checks = checks
       @review, @screenshots, @reread = options.values_at(:review, :screenshots, :reread).map { |value| value == true }
@@ -37,7 +50,7 @@ module Shaka
       refuse!
       { 'pull' => @pull['number'], 'url' => @pull['url'], 'head' => @pull['headRefOid'],
         'base' => @pull['baseRefName'], 'base_head' => @pull['baseRefOid'], **state,
-        'steps' => steps, 'skipped' => skipped, 'hosted_checks' => hosted_checks,
+        'steps' => steps, 'skipped' => skipped, 'hosted_checks' => hosted_checks, 'fixes' => fixes,
         'merge' => 'never', 'unavailable' => UNAVAILABLE,
         'linked_issues' => Array(@pull['closingIssuesReferences']).map { |issue| issue.slice('number', 'url') } }
     end
@@ -112,10 +125,33 @@ module Shaka
 
     def skipped
       { 'local_validation' => 'A finish reads hosted check results instead.',
-        'fix_commits' => 'A finish describes fixes in the description and pushes nothing.',
         'review' => ('Not requested; ask for a finish "with review" to add it.' unless @review),
         'screenshots' => ('Not requested; ask for a finish "with screenshots" to add it.' unless @screenshots) }
         .compact
     end
+
+    # Fix commits go on top of the PR's own branch, never to a new branch or PR, and never rewrite it. A fork's
+    # code is never run locally, and committing in its checkout would run its hooks, so a fork gets a report.
+    def fixes
+      owner = @pull.dig('headRepositoryOwner', 'login')
+      name = @pull.dig('headRepository', 'name')
+      reason = fixes_refusal(owner, name)
+      return { 'push' => false, 'reason' => "#{reason} Describe each fix for the author instead." } if reason
+
+      { 'push' => true, 'repository' => "#{owner}/#{name}", 'branch' => @pull['headRefName'] }
+    end
+
+    def fixes_refusal(owner, name)
+      branch = @pull['headRefName'].to_s
+      return 'The head repository is gone.' unless owner && name
+      return 'The PR comes from a fork, whose code a finish does not run.' if @pull['isCrossRepository'] != false
+      return 'The branch name has characters Shaka will not pass to Git.' unless plain?(branch)
+
+      return 'The default branch is unknown, so the PR branch might be it.' if @default_branch.to_s.empty?
+
+      "The PR's branch is the default branch, which a finish never pushes to." if branch == @default_branch
+    end
+
+    def plain?(branch) = branch.match?(BRANCH) && !branch.include?('..') && !branch.end_with?('.lock', '/')
   end
 end
