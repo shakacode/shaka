@@ -69,7 +69,7 @@ Read every commit you will push for credentials, as Verify says. Then run `finis
 anything that would make a reread restart, and a branch that moved past `TIP`, and it never
 rewrites. Act on its exit status:
 
-- 1: nothing was pushed, as when origin rejects the update. Keep the commits on a side branch, check out the live head again, and
+- 1: nothing was pushed, as when origin explicitly rejects the update. Keep the commits on a side branch, check out the live head again, and
   describe the fix instead.
 - 2: the push landed without being recorded, or may have. Stop, report `pushed_head` or `attempted`
   with its `guidance`, and never describe that fix as unapplied.

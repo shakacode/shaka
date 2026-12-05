@@ -13,15 +13,20 @@ module Shaka
     # Origin answered and refused the branch update, so the push certainly did not land.
     class Rejected < Error; end
 
-    # The error for a failed push. Origin's own refusal of the ref, marked `!` in Git's porcelain, proves the push did
-    # not land; any other failure, a timeout included, may have landed.
+    # The error for a failed push. Only a porcelain row for this exact ref summarized as `[rejected]` or
+    # `[remote rejected]` proves the push did not land; `[remote failure]`, a timeout, or any other failure may have.
     def self.push_failure(sha, branch, output, error)
-      if output.lines.any? { |line| line.start_with?("!\t") && line.include?("refs/heads/#{branch}") }
+      if output.lines.any? { |line| rejected_row?(line.chomp.split("\t"), branch) }
         return Rejected.new("origin rejected #{sha} for #{branch}: #{error.strip}")
       end
 
       Error.new("git push of #{sha} to origin/#{branch} was refused, failed, or timed out, so it may have " \
                 "landed: #{error.strip}")
+    end
+
+    def self.rejected_row?((flag, refs, summary), branch)
+      flag == '!' && refs.to_s.split(':').last == "refs/heads/#{branch}" &&
+        summary.to_s.start_with?('[rejected]', '[remote rejected]')
     end
 
     # The task branch on origin, read and written under a deadline. Origin and the same-named branch are the only
