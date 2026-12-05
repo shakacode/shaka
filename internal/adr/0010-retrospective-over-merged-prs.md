@@ -75,7 +75,9 @@ Its `post-merge-audit` runs after a merge, but it audits correctness and risk, n
      A PR that proved every claim carries none, whether its Verification section has no such
      line or, in the October layout, says `Nothing.`. A description without exactly one
      Verification heading in the helper's region is `UNKNOWN`. A status beside the text keeps
-     that apart from a claim whose own text reads `UNKNOWN`.
+     that apart from a claim whose own text reads `UNKNOWN`. Where a layout showed merge
+     limitations under the same label, as from late October to early November, the record keeps
+     every line a reader saw.
 
    A field the PR does not carry is `UNKNOWN`, as in the PR itself. Ruby does the reading and
    arithmetic; the agent does the interpretation. Only the PR record and GitHub's own data are

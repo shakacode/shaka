@@ -73,6 +73,21 @@ class PrRecordReportLayoutTest < Minitest::Test
     assert_equal CLAIM, only_record(sectioned)['not_verified']
   end
 
+  # In that layout merge limitations showed above the fold under the same label; a reader saw both lines.
+  def test_every_line_published_under_the_label_is_kept
+    body = "<!-- shaka:begin -->\n## Verification\n\n**Not verified:** A merge limitation.\n\n<details>\n" \
+           "<summary>Evidence and limitations</summary>\n\n- Ran it.\n\n**Not verified:** #{CLAIM}\n\n</details>\n" \
+           '<!-- shaka:end -->'
+
+    assert_equal "A merge limitation. #{CLAIM}", only_record(body)['not_verified']
+  end
+
+  def test_a_comment_opener_inside_a_claim_is_text
+    claim = '`<!--` handling was not verified.'
+
+    assert_equal claim, only_record(published(not_verified: claim))['not_verified']
+  end
+
   def test_a_description_without_a_verification_section_is_unknown
     before_sections = "<!-- shaka:begin -->\n## Checkpoint\n\nReady.\n<!-- shaka:end -->"
     by_hand = "## Verification\n\n**Not verified:** Written by a person, outside the helper's region."

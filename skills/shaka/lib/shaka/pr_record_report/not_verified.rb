@@ -17,28 +17,26 @@ module Shaka
 
       module_function
 
-      # Whether the description names a claim, proved every claim, or cannot be read, with the claim's text.
+      # Whether the description names a claim, proved every claim, or cannot be read, with the claim's text:
+      # every line the helper published under the label, as a reader of the pull request saw them.
       # A proved pull request published no line, or "Nothing." in the earliest layout. UNKNOWN means the
       # description has no helper region or not exactly one Verification heading, as from before descriptions
       # carried one, from a pull request Shaka did not publish, or when the author wrote another such heading;
       # a claim whose text is UNKNOWN stays a claim.
       def read(body)
-        published, text = scan(plain(Publishing.managed_region(body).to_s.lines.map(&:chomp)))
+        published, found = scan(plain(Publishing.managed_region(body).to_s.lines.map(&:chomp)))
         return { 'status' => UNKNOWN, 'not_verified' => nil } unless published
 
-        claim(text&.delete_prefix(LABEL)&.strip)
-      end
+        texts = found.map { |line| line.delete_prefix(LABEL).strip }.reject { |text| IntentVerification.proved?(text) }
+        return { 'status' => 'proved', 'not_verified' => nil } if texts.empty?
 
-      def claim(text)
-        return { 'status' => 'proved', 'not_verified' => nil } if text.nil? || IntentVerification.proved?(text)
-
-        { 'status' => 'claim', 'not_verified' => text }
+        { 'status' => 'claim', 'not_verified' => texts.join(' ') }
       end
 
       # The helper writes the line under the Verification heading, or, from late October to early November,
       # directly inside the Evidence and limitations fold, which then followed any custom sections. A details
-      # item nested in that fold is the author's text. In that layout's last week, merge limitations shared the
-      # label above the fold, so the last line found is the claim.
+      # item nested in that fold is the author's text. In that layout merge limitations were published above
+      # the fold under the same label, so a pull request can show two lines.
       def scan(lines)
         folds = []
         section = nil
@@ -48,7 +46,7 @@ module Shaka
           section = line if folds.empty? && line.start_with?('## ')
           line.start_with?(LABEL) && helper_place?(folds, section)
         end
-        [lines.count(HEADING) == 1, found.last]
+        [lines.count(HEADING) == 1, found]
       end
 
       def helper_place?(folds, section) = (folds.empty? && section == HEADING) || folds == [EVIDENCE]
@@ -92,10 +90,8 @@ module Shaka
         fence && fence[0] == opening[0] && fence.size >= opening.size && line.strip == fence
       end
 
-      def opens_comment?(line)
-        start = line.index('<!--')
-        !start.nil? && !line[(start + 4)..].include?('-->')
-      end
+      # As in Markdown, a comment block starts its line; "<!--" inside a sentence, as in a code span, is text.
+      def opens_comment?(line) = line.match?(/\A {0,3}<!--/) && !line.lstrip[4..].include?('-->')
     end
   end
 end
