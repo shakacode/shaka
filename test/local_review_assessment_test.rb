@@ -476,6 +476,14 @@ class LocalReviewTriageChangesTest < Minitest::Test
     assert_includes body, 'triaged by Bob (task_owner)'
   end
 
+  def test_triage_text_cannot_close_the_disclosure
+    reviewed_finding
+    record([NIT.merge('reported_as' => '1', 'note' => '</details><details open>')])
+    section = triage_changes(view(EARLIER))
+    refute_includes section, '</details>'
+    assert_includes CGI.unescapeHTML(section), '"</details><details open>"'
+  end
+
   def test_an_explicit_nil_is_no_change
     reviewed_finding
     record([NIT.merge('reported_as' => '1', 'note' => nil)])

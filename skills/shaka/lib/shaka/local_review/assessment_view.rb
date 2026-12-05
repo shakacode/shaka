@@ -104,7 +104,11 @@ module Shaka
       fields.map { |key| "#{key}: #{quoted(old[key])} → #{quoted(new[key])}" }.join('; ')
     end
 
-    def quoted(value) = value.nil? ? '(none)' : "\"#{value}\""
+    # Escaping only &, < and > keeps a value from closing the enclosing disclosure without the
+    # several-fold growth of encoding all punctuation.
+    def quoted(value)
+      value.nil? ? '(none)' : "\"#{value.to_s.gsub('&', '&amp;').gsub('<', '&lt;').gsub('>', '&gt;')}\""
+    end
 
     def actor_line(round, finding)
       by = finding['by']
