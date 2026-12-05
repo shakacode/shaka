@@ -196,6 +196,11 @@ Install into `~/.claude/skills`. To confirm discovery, have the user start
 permission mode. Shaka has no Claude Code launcher. Keep the trusted
 installation outside the project and any writable `--add-dir` path.
 
+When the user asks for Shaka's Claude Code stop hook, add the `Stop` entry from
+[the stop hook guide](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#keep-claude-code-from-stopping-with-pr-work-owed)
+to `~/.claude/settings.json`, preserving existing settings and hooks, and have the
+user start a new chat.
+
 The desktop app can also use `mct-claude` and `rct-claude`. Install them with
 `--with-claude-towers` and follow [control-tower setup](control-towers.md).
 Those skills require desktop session tools and cannot run in the terminal CLI.

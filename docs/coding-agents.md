@@ -125,6 +125,46 @@ output; see [usage and cost](reference/usage-and-cost.md) for pricing and
 unreported fields, and [reviewer settings](settings.md#reviewlocal_review_agents)
 for how Shaka selects local reviewers and handles provider coverage or fallback.
 
+## Keep Claude Code from stopping with PR work owed
+
+An agent sometimes ends its turn before it finishes a PR. The description then
+describes an older commit, and the chat sits idle. Shaka's workflow tells the agent
+to run `shaka handoff` before stopping, but nothing makes it. A Claude Code Stop hook
+runs that check for the agent at the end of each turn.
+
+Ask your agent:
+
+```text
+Add Shaka's Claude Code stop hook to my user settings
+```
+
+Or add this entry yourself to the `hooks` object in `~/.claude/settings.json`,
+keeping your existing hooks:
+
+```json
+"Stop": [
+  {
+    "hooks": [
+      {
+        "type": "command",
+        "command": "\"$HOME/.claude/skills/shaka/scripts/shaka\" claude-stop-hook",
+        "timeout": 120
+      }
+    ]
+  }
+]
+```
+
+Start a new chat afterward. When a turn ends, the hook acts only if the chat's
+checkout is on a branch that Shaka pushed and that branch has an open PR. It runs
+`handoff` for that PR. When work is owed, such as a stale description or unpushed
+commits, Claude Code sends the list back to the agent instead of ending the turn.
+
+The hook reminds the agent at most once per turn, so an item the agent can't
+settle never traps the chat. It lets the turn end whenever a GitHub lookup fails
+or times out. On other branches it makes no GitHub calls. Cloud sessions don't
+read `~/.claude/settings.json`, so the hook covers only local Claude Code chats.
+
 ## Cursor usage-hook handoffs
 
 If the outgoing chat uses Shaka’s `cursor-usage-hook` in Grok Build desktop (formerly
