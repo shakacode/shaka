@@ -9,8 +9,11 @@ module Shaka
     # Decides one PR's shaka/evidence status from data already read; FinishCheck extends it.
     module Verdict
       # The first skip line's reason that has a letter or digit; invisible characters alone are no reason.
+      # Only a visible line counts, so an example in an HTML comment, such as a PR template's, or in a
+      # code fence never skips.
       def skip_reason(body)
-        body.scan(OVERRIDE).flatten.find { it.match?(/[\p{L}\p{N}]/) }
+        visible = body.gsub(/<!--.*?-->/m, '').gsub(/^ {0,3}(```|~~~).*?^ {0,3}\1/m, '')
+        visible.scan(OVERRIDE).flatten.find { it.match?(/[\p{L}\p{N}]/) }
       end
 
       # A PR a Shaka task still owns, shown by WIP Details, resumes that task; a finish would refuse it.

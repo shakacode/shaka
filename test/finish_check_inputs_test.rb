@@ -100,4 +100,11 @@ class FinishCheckInputsTest < Minitest::Test
 
     assert result['description'].end_with?(" Run /shaka #{URL}"), result['description']
   end
+
+  def test_a_skip_line_in_a_comment_or_code_fence_does_not_skip
+    ["<!--\nShaka: skip — template example\n-->", "```text\nShaka: skip — documented example\n```"].each do |body|
+      result, = check(comments: [], body:)
+      assert_equal 'failure', result['state'], body
+    end
+  end
 end

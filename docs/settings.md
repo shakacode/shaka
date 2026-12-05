@@ -531,8 +531,8 @@ through the full workflow with `/shaka` and the PR URL.
 
 To merge without a finish, such as for an urgent fix, the author of a PR from a
 branch in this repository who can write here adds a line like
-`Shaka: skip — production outage` to the PR body. Reviewers see the reason on the
-PR and in the status.
+`Shaka: skip — production outage` to the PR body, outside any HTML comment or code
+block. Reviewers see the reason on the PR and in the status.
 
 The check proves that a checkpoint exists for the commit and that the PR body
 holds Shaka's description section; the section itself is not tied to a commit.
