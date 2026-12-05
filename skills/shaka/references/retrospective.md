@@ -3,7 +3,8 @@
 Follow this procedure when the user asks for a retrospective of coding sessions,
 PR timings, or review findings across merged PRs.
 Never start one unasked: not after a PR, not on a schedule, and not because a
-session went badly. The request authorizes analysis and a findings report only.
+session went badly. The request authorizes analysis and a findings report only,
+plus [evidence records](retrospective-records.md) the user asks to save.
 
 ## Read review findings from named merged PRs
 
@@ -124,6 +125,12 @@ Number the findings, strongest evidence first. Give each one:
 Include findings that recommend no change. Then ask which findings to pursue and
 stop. Before the user selects, do not edit instructions or code, install tools,
 change access or settings, or create issues, branches, or PRs.
+
+## Save or combine evidence records
+
+When the user asks to save the retrospective's evidence, or to combine saved
+record files from other chats, machines, or hosts, follow
+[retrospective evidence records](retrospective-records.md).
 
 ## Deliver selected findings as Shaka tasks
 
