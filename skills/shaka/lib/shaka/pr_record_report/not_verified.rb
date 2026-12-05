@@ -24,7 +24,9 @@ module Shaka
       # carried one, from a pull request Shaka did not publish, or when the author wrote another such heading;
       # a claim whose text is UNKNOWN stays a claim.
       def read(body)
-        published, found = scan(plain(Publishing.managed_region(body).to_s.lines.map(&:chomp)))
+        # A person who saved the description in GitHub's editor may have left CRLF line endings.
+        region = Publishing.managed_region(body.to_s.gsub("\r\n", "\n"))
+        published, found = scan(plain(region.to_s.lines.map(&:chomp)))
         return { 'status' => UNKNOWN, 'not_verified' => nil } unless published
 
         texts = found.map { |line| line.delete_prefix(LABEL).strip }.reject { |text| IntentVerification.proved?(text) }

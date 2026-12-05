@@ -83,6 +83,13 @@ class PrRecordReportLayoutTest < Minitest::Test
     assert_includes run_report([pull(1, body)]), "merged 2026-11-03\n  - A merge limitation.\n  - #{CLAIM}"
   end
 
+  # Saving in GitHub's editor can leave CRLF endings, which would hide the archive guard's markers.
+  def test_crlf_line_endings_still_read
+    body = Shaka::Publishing.with_archive_guard(published(not_verified: CLAIM)).gsub("\n", "\r\n")
+
+    assert_equal [CLAIM], only_record(body)['not_verified']
+  end
+
   def test_a_comment_opener_inside_a_claim_is_text
     claim = '`<!--` handling was not verified.'
 
