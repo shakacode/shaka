@@ -267,6 +267,16 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     end
   end
 
+  def test_a_comment_that_cannot_be_found_or_read_is_neither_linked_nor_posted
+    [{ 'TIMINGS_COMMENT' => 'refuse-viewer' },
+     { 'TIMINGS_COMMENT' => 'refuse-read', 'PR_COMMENTS' => JSON.generate([own(40)]) }].each do |env|
+      published, files, = publish_with_comment(env)
+      assert_includes published, '**Totals:**'
+      refute_includes published, '[Timings]('
+      assert_nil files['timings-posted.md']
+    end
+  end
+
   def test_invalid_input_posts_no_comment
     @summary = ''
     status, files = attempt_with_comment({})

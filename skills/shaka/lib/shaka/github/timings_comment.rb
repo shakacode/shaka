@@ -37,11 +37,11 @@ module Shaka
         @identity = PublicationText.identity(content['identity'])
         linked = timeline.merge('rendered_at' => @rendered_at = Time.now.utc)
         @text = text(linked, pull, time_zone)
-        @comment = (usable(github.timings_comment) if @text)
+        @comment = (readable(@comment || github.timings_comment) if @text)
         @comment ? linked.merge(TimingsDetails::LINK => @comment['html_url']) : linked
       rescue Error => e
         @warn.call("shaka: timings stay in the description; the timings comment could not be read: #{e.message}")
-        @comment = nil
+        @comment = @text = nil
       end
 
       # Publishes the description, then fills the comment it links or, on the first update, posts it and links it.
@@ -61,6 +61,12 @@ module Shaka
       private
 
       def usable(comment) = (comment if comment&.fetch('html_url', nil).to_s.match?(PublicationLinks::REVIEW_URL))
+
+      # Only a comment GitHub serves is linked; reading it raises when it cannot be read.
+      def readable(comment)
+        comment = usable(comment)
+        comment && @github.timings_comment_body(comment['id']) && comment
+      end
 
       # An older renderer, as a rendering preview of an older head loads, makes no timings comment.
       def text(timeline, pull, time_zone)

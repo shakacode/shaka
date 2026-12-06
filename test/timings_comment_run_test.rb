@@ -1,0 +1,50 @@
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+require 'time'
+require 'shaka/github/timings_comment'
+
+# A description update writes a timings comment only when the renderer that writes the body supports it.
+class TimingsCommentRunTest < Minitest::Test
+  URL = 'https://github.com/owner/repo/pull/1#issuecomment-9'
+  TIMELINE = { 'opened' => Time.utc(2026, 10, 18, 8), 'merged' => Time.utc(2026, 10, 18, 9), 'labels' => [] }.freeze
+
+  # Records every call; the block stands in for the description render that calls prepare.
+  class FakeGitHub
+    attr_reader :calls
+
+    def initialize(run) = (@run = run) && (@calls = [])
+
+    def description(**)
+      @calls << :description
+      linked = @run.prepare(self, { 'identity' => {} }, TIMELINE, {}, nil)
+      { 'body' => linked&.key?('timings_comment') ? 'linked' : 'inline' }
+    end
+
+    def timings_comment = (@calls << :list) && nil
+    def post_timings_comment(_body) = (@calls << :post) && { 'id' => 9, 'html_url' => URL }
+    def timings_comment_body(_id) = (@calls << :read) && ''
+    def update_timings_comment(id, _body) = (@calls << :update) && { 'id' => id, 'html_url' => URL }
+  end
+
+  def publish
+    run = Shaka::TimingsComment::Run.new(warn: ->(_) {})
+    github = FakeGitHub.new(run)
+    [run.publish(github), github.calls]
+  end
+
+  def test_the_first_update_publishes_inline_then_posts_and_links_the_comment
+    published, calls = publish
+    assert_equal %i[description list post description read read update], calls
+    assert_equal 'linked', published['body']
+  end
+
+  def test_an_older_renderer_writes_no_comment
+    Shaka::TimingsDetails.send(:private, :summary)
+    published, calls = publish
+    assert_equal %i[description], calls
+    assert_equal 'inline', published['body']
+  ensure
+    Shaka::TimingsDetails.send(:public, :summary)
+  end
+end

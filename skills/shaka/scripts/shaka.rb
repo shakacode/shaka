@@ -226,9 +226,10 @@ def render_description(carried, version, pull, settings, timeline, options, gith
   pull = pull.merge('shaka_changed_files' => Shaka::FeaturePublication.files(github, pull))
   pull = pull.merge('shaka_review_focus' => Shaka::ReviewFocus.resolve(carried, github, pull))
   pull = pull.merge('shaka_risk' => described_risk(carried, github, pull, settings))
-  timeline = options[:timings]&.prepare(github, carried, timeline, pull, settings.time_zone) || timeline
+  # Inside the block, so a preview decides on the timings comment with the renderer that writes the body.
   Shaka::RenderingPreview.publish(options, pull, github) do
-    Shaka::Publication.description(carried, version, pull, settings, timeline, environment: ENV)
+    linked = options[:timings]&.prepare(github, carried, timeline, pull, settings.time_zone) || timeline
+    Shaka::Publication.description(carried, version, pull, settings, linked, environment: ENV)
   end
 end
 

@@ -265,6 +265,7 @@ DESCRIPTION_GH = <<~'RUBY'
     abort "unexpected gh request: #{ARGV.inspect}" unless ENV['TIMINGS_COMMENT']
     id = Regexp.last_match(1).to_i
     if ARGV.include?('GET')
+      abort 'comment read refused' if ENV['TIMINGS_COMMENT'] == 'refuse-read'
       stored = %w[timings.md timings-posted.md].map { File.join(ENV.fetch('HOME'), it) }.find { File.exist?(it) }
       known = JSON.parse(ENV.fetch('PR_COMMENTS', '[]')).find { it['id'] == id }
       puts JSON.generate('id' => id, 'body' => known ? known['body'] : File.read(stored.to_s))
@@ -274,7 +275,9 @@ DESCRIPTION_GH = <<~'RUBY'
       puts JSON.generate('id' => id, 'html_url' => "https://github.com/owner/repo/pull/1#issuecomment-#{id}",
                          'body' => request.fetch('body'))
     end
-  when 'user' then puts JSON.generate('login' => 'agent')
+  when 'user'
+    abort 'viewer refused' if ENV['TIMINGS_COMMENT'] == 'refuse-viewer'
+    puts JSON.generate('login' => 'agent')
   when 'checks' then puts ENV.fetch('PR_CHECKS') { abort 'no checks' }
   when %r{rules/branches/} then puts '[]'
   when 'markdown'
