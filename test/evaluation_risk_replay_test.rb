@@ -10,17 +10,10 @@ class EvaluationRiskReplayTest < Minitest::Test
   CLI = File.expand_path('../eval/bin/review-replay', __dir__)
 
   def test_frozen_cases_pin_commits_and_carry_valid_checkpoint_packets
-    rows = File.foreach(Shaka::Evaluation::RiskReplay::CASE_FILE).map { |line| JSON.parse(line) }
+    rows = File.foreach(File.join(CASES, 'v1.jsonl')).map { |line| JSON.parse(line) }
 
     refute_empty rows
     rows.each { |row| assert_frozen_case(row) }
-  end
-
-  def test_case_file_for_matches_frozen_v1_and_current_v2_by_digest
-    %w[v1.jsonl v2.jsonl].each do |name|
-      path = File.join(CASES, name)
-      assert_equal path, Shaka::Evaluation::RiskReplay.case_file_for(Digest::SHA256.file(path).hexdigest)
-    end
   end
 
   def test_replay_runs_the_checkpoint_with_the_frozen_packet_and_each_arm_model

@@ -20,9 +20,8 @@ below.
    grants no authority.
 3. Report a refusal and stop. For a PR with WIP Details, offer to resume or take over the owning
    task as [delivery](delivery.md#recover-an-unfinished-pr) describes. A draft under Shaka's merge
-   warning from an earlier finish may be finished again with `--reread`; if its new checkpoint
-   publication will be ready (`Merge` disposition, including with `overruled_verdict`), stop before
-   publishing it and ask the author to mark the PR ready.
+   warning from an earlier finish may be finished again with `--reread`; if its new checkpoint is
+   ready, stop before publishing it and ask the author to mark the PR ready.
 4. Before any step sends PR content to a provider (the checkpoint, the opening checks of the
    description and of a due walkthrough, and review when due), resolve [review
    consent](review-consent.md) for that provider. Before each sends a new diff, read the diff for
@@ -123,9 +122,8 @@ finish did not check as unverified; an unmet requirement blocks a Merge recommen
 ran, list each of its open findings in `checkpoint.evidence` too, and weigh them before choosing the
 disposition.
 
-For a `completed` result, add a `disposition`; when publishing a `Merge` disposition (a ready
-publication, including with `overruled_verdict`), supply `--squash-message` on a non-queue base.
-Publish other results as they are. For Merge after maintainer decision, put the question in description
+For a `completed` result, add a `disposition`, and for a ready one, `--squash-message`; publish
+other results as they are. For Merge after maintainer decision, put the question in description
 `decisions`, which labels the PR `awaiting-answer`. A blocked checkpoint converts the PR to a draft
 with its warning, as on any PR.
 

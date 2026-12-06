@@ -20,24 +20,25 @@ outcome, and project constraints. Evaluate the finished change as a whole.
 - Knowing the result and cost, would we choose this approach again?
 
 The implementer wrote the packet; treat its claims as the author's case, not settled
-fact, and check them against the diff, `counter_evidence`, `cost_tally`, and
-`smallest_alternative`.
+fact, and check them against the diff and any reported counter-evidence, upkeep cost,
+and smallest alternative. When the packet omits counter-evidence, upkeep cost, or a
+smallest alternative, treat that omission as missing evidence rather than assuming
+none exists.
 
 The change must show that its benefit outweighs its upkeep. A cheaper option
 need not prove a benefit, but it still names the guarantees it loses. Benefit
-counts when `benefit_evidence` cites an observed failure, a review finding, a
-maintainer-initiated request, or a measurement. A scope the agent proposed and
-a person then picked from agent-framed options is not a maintainer request for
-benefit purposes. Recorded `maintainer_decisions` are not benefit evidence
-either: report against them, still judge whether the change earns its upkeep,
-and leave any overrule to the maintainer. A new check or guard adds little when
-existing review or checks already catch what it prevents. Upkeep includes
-dependencies, parsing, abstractions, loaders, configuration, coupling, tests,
-failure paths, callers that must handle new state, persistent state a revert
-leaves behind, always-loaded instructions, and deferred follow-ups. When a
-change adds more than trivial upkeep and its benefit is unknown, small, or
-only asserted, conclude **Simplify/reframe** or **Do not merge**, name the
-cheaper alternative, and list that unearned cost in concerns.
+counts when the packet cites evidence such as an observed failure, a review
+finding, a maintainer-initiated request, or a measurement. A scope the agent
+proposed and a person then picked from agent-framed options establishes
+authorization, not benefit evidence; prior decisions recorded in the packet do
+not substitute for benefit evidence unless they record an independently initiated
+maintainer request. A new check or guard adds little when existing
+review or checks already catch what it prevents. Upkeep includes dependencies,
+parsing, abstractions, loaders, configuration, coupling, prose, instructions,
+user-facing choices, tests, and failure paths. When a change adds more than
+trivial upkeep and its benefit is unknown, small, or only asserted, conclude
+**Simplify/reframe** or **Do not merge**, name the cheaper alternative, and list
+that unearned cost in concerns.
 
 Focus on product fit, architecture, scope, and value. Another minor code nit is
 not a reason to run this review. Conclude **Proceed**, **Simplify/reframe**, or

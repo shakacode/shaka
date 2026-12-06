@@ -93,16 +93,11 @@ VERIFICATION = { 'checks' => ['Ran `bin/validate`: all tests passed.'],
 ADEQUACY = { 'verdict' => 'adequate', 'weakest_claim' => 'Rebased commits link to the right revision.',
              'next_check' => 'Publish one review comment on a rebased branch.' }.freeze
 RISK = { 'rating' => 'low', 'reasons' => ['Only the checkpoint wording changes.'] }.freeze
-# The description content a checkpoint runs on, with the facts only the checkpoint reads.
+# The description content a checkpoint runs on, with the two facts only the checkpoint reads.
 CHECKPOINT_CONTENT = { 'summary' => 'Restore the missing-check error before submission.', 'intent' => INTENT,
                        'verification' => VERIFICATION,
                        'checkpoint' => { 'head' => 'a' * 40, 'audience' => 'Maintainers',
-                                         'repair_history' => 'No repairs',
-                                         'benefit_evidence' => 'Observed missing-check regression on PR #12.',
-                                         'counter_evidence' => 'None found after checking ADRs and review notes.',
-                                         'cost_tally' => '12 production lines, 1 caller, 0 new persistent state.',
-                                         'smallest_alternative' => 'Document the rule; loses code enforcement.' } }
-                     .freeze
+                                         'repair_history' => 'No repairs' } }.freeze
 
 module MetricAssert
   def assert_metric(haystack, label, *values)

@@ -48,29 +48,22 @@ end
 
 # A case file or packet edited since the replay would rescore it silently against inputs it never read.
 def unchanged_inputs!(plan)
-  case_file = Shaka::Evaluation::RiskReplay.case_file_for(plan['case_file'])
-  planned = planned_rows(plan, case_file)
-  changed = recorded_inputs(plan, planned, case_file).filter_map do |name, (digest, path)|
-    name if digest != sha256(path)
-  end
+  rows = File.foreach(Shaka::Evaluation::RiskReplay::CASE_FILE).map { |line| JSON.parse(line) }
+  planned = rows.select { |row| plan.fetch('cases').include?(row.fetch('id')) }
+  changed = recorded_inputs(plan, planned).filter_map { |name, (digest, path)| name if digest != sha256(path) }
   raise ArgumentError, "Changed since this replay: #{changed.join(', ')}" if changed.any?
 
   planned
 end
 
-def planned_rows(plan, case_file)
-  ids = plan.fetch('cases')
-  File.foreach(case_file).filter_map { |line| JSON.parse(line).then { |row| row if ids.include?(row.fetch('id')) } }
-end
-
 def sha256(path) = Digest::SHA256.file(path).hexdigest
 
 # Each input the replay read, with the digest it recorded and the file as it stands now.
-def recorded_inputs(plan, planned, case_file)
+def recorded_inputs(plan, planned)
   planned.to_h do |row|
     ["#{row.fetch('id')} packet",
      [plan.dig('packets', row.fetch('id')), File.join(Shaka::Evaluation::RiskReplay::CASES, row.fetch('packet'))]]
-  end.merge('case file' => [plan['case_file'], case_file])
+  end.merge('case file' => [plan['case_file'], Shaka::Evaluation::RiskReplay::CASE_FILE])
 end
 
 begin

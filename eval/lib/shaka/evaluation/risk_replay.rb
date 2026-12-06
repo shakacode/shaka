@@ -12,13 +12,8 @@ module Shaka
     # isolation, budget and private records. Nothing reaches GitHub, so past labels and merge state stay unchanged.
     class RiskReplay < ReviewReplay
       CASES = File.expand_path('../../../risk-replay', __dir__)
-      # The case version new replays read; saved runs match their recorded version file by digest.
-      CASE_FILE = File.join(CASES, 'v2.jsonl')
-
-      def self.case_file_for(digest)
-        Dir.glob(File.join(CASES, 'v*.jsonl')).find { |path| Digest::SHA256.file(path).hexdigest == digest } ||
-          CASE_FILE
-      end
+      # The case version both the replay and the scorer read; a new version changes only this name.
+      CASE_FILE = File.join(CASES, 'v1.jsonl')
 
       # The parser fills in this rating when a report omits one, so it marks a missing rating, not a judgment.
       def self.rated?(result)

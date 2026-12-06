@@ -99,9 +99,8 @@ difference applies to every arm alike. Each packet leaves out later review resul
 the published rating, and the merge outcome. The original repair history was not
 kept either, so every packet says so.
 
-Keep v1 frozen; `v2.jsonl` adds the required checkpoint packet fields under `packets/v2/`
-while the scorer still matches saved `v1.jsonl` runs by digest. A maintainer adds reference
-ratings by setting `reference` to `low`, `medium`, or `high` in a new version, named in
-`RiskReplay::CASE_FILE` so new replays read it and the scorer matches each saved run's
-version file, together with the cases that tune a prompt kept apart from the cases that
-measure it. Four cases can expose a regression; they cannot calibrate a threshold.
+Keep v1 frozen. A maintainer adds reference ratings by setting `reference` to `low`,
+`medium`, or `high` in a new version, named in `RiskReplay::CASE_FILE` so the replay
+and the scorer both read it, together with the cases that tune a prompt kept
+apart from the cases that measure it. Four cases can expose a regression; they cannot
+calibrate a threshold.

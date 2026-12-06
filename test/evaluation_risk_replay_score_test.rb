@@ -3,7 +3,6 @@
 require 'digest'
 require 'json'
 require_relative 'test_helper'
-require_relative 'support/fake_command'
 require_relative '../eval/lib/shaka/evaluation/risk_replay_score'
 
 class EvaluationRiskReplayScoreTest < Minitest::Test
@@ -131,45 +130,5 @@ class EvaluationRiskReplayScoreTest < Minitest::Test
     { 'arm' => 'candidate', 'case' => 'k1', 'usage' => { 'cache_neutral_dollars' => 0.5 },
       'result' => { 'status' => 'completed', 'ready' => true, 'duration_ms' => 10,
                     'risk' => { 'rating' => rating } } }
-  end
-end
-
-class EvaluationRiskReplayScoreVersionsTest < Minitest::Test
-  def run_scorer(case_file:, packet:)
-    Dir.mktmpdir do |directory|
-      bin = File.join(directory, 'bin').tap { |dir| Dir.mkdir(dir) }
-      FakeCommand.write(bin, 'git', "print \"test/sample_test.rb\\0\"\n")
-      File.write(File.join(directory, '0.json'), JSON.generate(saved_record(case_file:, packet:)))
-      env = { 'PATH' => "#{bin}#{File::PATH_SEPARATOR}#{ENV.fetch('PATH')}" }
-      Open3.capture3(env, RbConfig.ruby, EvaluationRiskReplayScoreTest::SCORE, '--state', directory)
-    end
-  end
-
-  def saved_record(case_file:, packet:)
-    { 'arm' => 'candidate', 'case' => 'k01', 'usage' => { 'cache_neutral_dollars' => 0.5 },
-      'result' => { 'status' => 'completed', 'ready' => true, 'duration_ms' => 10, 'risk' => { 'rating' => 'low' } },
-      'comparison' => { 'invocation' => 'v', 'effort' => 'low', 'case_file' => case_file,
-                        'packets' => { 'k01' => packet }, 'cases' => %w[k01], 'repeats' => 1,
-                        'policy' => EvaluationRiskReplayScoreTest::SETTINGS,
-                        'arms' => { 'candidate' => { 'criteria' => 'a' * 40 } } } }
-  end
-
-  def test_scoring_succeeds_for_frozen_v1_and_current_v2_digests
-    cases = Shaka::Evaluation::RiskReplay::CASES
-    [['v1.jsonl', 'packets/k01.json'], ['v2.jsonl', 'packets/v2/k01.json']].each do |case_name, packet_name|
-      cf = Digest::SHA256.file(File.join(cases, case_name)).hexdigest
-      pkt = Digest::SHA256.file(File.join(cases, packet_name)).hexdigest
-      output, error, status = run_scorer(case_file: cf, packet: pkt)
-      assert_predicate status, :success?, "#{case_name}: #{error}"
-      assert_equal ['low'], JSON.parse(output).dig('candidate', 'cases', 'k01', 'ratings')
-    end
-  end
-
-  def test_scoring_refuses_stale_packet_or_unknown_case_file_digest
-    cases = Shaka::Evaluation::RiskReplay::CASES
-    cf = Digest::SHA256.file(File.join(cases, 'v1.jsonl')).hexdigest
-    _, error, status = run_scorer(case_file: cf, packet: 'stale')
-    refute_predicate status, :success?
-    assert_includes error, 'k01 packet'
   end
 end

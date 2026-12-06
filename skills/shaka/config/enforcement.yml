@@ -179,10 +179,8 @@ rules:
     note: >-
       The owner supplies and judges the disposition. Ruby validates a supplied disposition's
       vocabulary, head, reason, and any next action, requires a next action except for Merge,
-      rejects Merge against Do not merge, against Simplify/reframe without a recorded
-      `overruled_verdict` decision, or against a concern without a recorded
-      `accepted_concerns` decision, refuses `overruled_verdict` outside Simplify/reframe,
-      accepts Merge after maintainer decision unless the verdict is
+      rejects Merge against a blocking conclusion or a concern without a recorded
+      `accepted_concerns` decision, accepts Merge after maintainer decision unless the verdict is
       Do not merge, refuses a description without decisions while its waiting banner names the
       current head, refuses open decisions while this head's checkpoint recommends Merge and the
       reverse unless that banner answers them,

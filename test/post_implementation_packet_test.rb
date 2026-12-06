@@ -19,9 +19,7 @@ class PostImplementationPacketTest < Minitest::Test
 
       assert_predicate status, :success?, result.inspect
       packet = reviewer_packet(root)
-      expected = %w[summary intent verification audience repair_history benefit_evidence counter_evidence
-                    cost_tally smallest_alternative]
-      assert_equal [expected, INTENT], [packet.keys, packet['intent']]
+      assert_equal [%w[summary intent verification audience repair_history], INTENT], [packet.keys, packet['intent']]
       assert_includes checkpoint_trace(root).fetch('prompt'), 'verification_adequacy'
     end
   end
@@ -92,16 +90,13 @@ class PostImplementationPacketTest < Minitest::Test
     assert_refused_before_invocation(own('evidence' => ['x' * 150_000]))
   end
 
-  def test_checkpoint_evidence_and_maintainer_decisions_reach_the_reviewer
-    @packet = own('evidence' => ['Growth: +40 words'],
-                  'maintainer_decisions' => ['Justin chose to keep auto-setup in chat on 2026-12-05.'])
+  def test_checkpoint_evidence_reaches_the_reviewer
+    @packet = own('evidence' => ['Growth: +40 words'])
     with_repository do |root, base, head, bin|
       fake_checkpoint(bin, head)
       _, status = run_checkpoint(root, base, head, bin)
       assert_predicate status, :success?
       assert_equal ['Growth: +40 words'], reviewer_packet(root)['evidence']
-      assert_equal ['Justin chose to keep auto-setup in chat on 2026-12-05.'],
-                   reviewer_packet(root)['maintainer_decisions']
     end
   end
 
@@ -115,33 +110,5 @@ class PostImplementationPacketTest < Minitest::Test
       refute_predicate status, :success?
       assert_equal 'report_validation', result.fetch('failure_stage')
     end
-  end
-end
-
-class PostImplementationPacketCaseAgainstTest < Minitest::Test
-  include PostImplementationFixture
-
-  REQUIRED_FIELDS = %w[audience repair_history benefit_evidence counter_evidence cost_tally
-                       smallest_alternative].freeze
-
-  def own(**changes) = CHECKPOINT_CONTENT.merge('checkpoint' => CHECKPOINT_CONTENT['checkpoint'].merge(changes))
-
-  def assert_refused(packet)
-    @packet = packet
-    with_repository do |root, base, head, bin|
-      fake_checkpoint(bin, head)
-      result, status = run_checkpoint(root, base, head, bin)
-      refute_predicate status, :success?
-      assert_equal 'setup_failure', result.fetch('failure_stage'), result.inspect
-      refute_path_exists File.join(root, 'trace.json')
-    end
-  end
-
-  def test_missing_checkpoint_fields_or_bad_maintainer_decisions_stop_before_invocation
-    missing = REQUIRED_FIELDS.map do |key|
-      CHECKPOINT_CONTENT.merge('checkpoint' => CHECKPOINT_CONTENT['checkpoint'].except(key))
-    end
-    [*missing, own('counter_evidence' => '   '), own('maintainer_decisions' => ['']),
-     own('maintainer_decisions' => 'Keep automatic setup')].each { |packet| assert_refused(packet) }
   end
 end
