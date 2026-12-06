@@ -9,6 +9,39 @@ require_relative 'windows_check'
 
 module Shaka
   module Evidence
+    # Synchronizes streamed check output onto standard error and stops writes once closed.
+    class OutputSink
+      CHUNK_SIZE = 8192
+
+      def initialize(io)
+        @io = io
+        @open = true
+        @lock = Mutex.new
+      end
+
+      def write(chunk)
+        @lock.synchronize do
+          return unless @open
+
+          @io.write(chunk)
+          @io.flush
+        rescue IOError, SystemCallError
+          @open = false
+        end
+      end
+
+      # Copies bytes as they arrive, and keeps draining the child pipe if standard error breaks.
+      def copy(stream)
+        loop { write(stream.readpartial(CHUNK_SIZE)) }
+      rescue IOError, SystemCallError
+        nil
+      end
+
+      def close
+        Thread.handle_interrupt(Object => :never) { @lock.synchronize { @open = false } }
+      end
+    end
+
     # Runs a check in its own process group, or on Windows through WindowsCheck, and recaptures the
     # candidate tree while it runs.
     # An edit to the checkout voids the result anyway, so the check stops within one interval
@@ -20,6 +53,7 @@ module Shaka
       # Seconds between captures. One capture took about 2 seconds on this repository under heavy
       # load, so an edit stops the check well within a minute.
       DEFAULT_INTERVAL = 15
+      DRAIN_SECONDS = 2
       Outcome = Data.define(:status, :changed_tree, :limitation) do
         def initialize(status:, changed_tree:, limitation: nil) = super
 
@@ -46,28 +80,32 @@ module Shaka
         @windows = windows
       end
 
-      # Writes the check's output and then its errors to standard error once it ends.
-      def run
-        return run_windows if @windows
+      # Streams the check's output and errors to standard error while it runs.
+      def run(stderr: $stderr)
+        @sink = OutputSink.new(stderr)
+        @windows ? run_windows : run_posix
+      ensure
+        @sink&.close
+      end
 
+      private
+
+      def run_posix
         Open3.popen3(*@command, chdir: @root, pgroup: true) do |input, output, error, waiter|
           input.close
-          outcome(waiter, [output, error].map { |stream| Thread.new { stream.read } })
+          outcome(waiter, start_readers(output, error))
         ensure
           # An interrupted helper would otherwise leave the check running in its separate group.
           stop(waiter) if waiter&.alive?
         end
       end
 
-      private
-
       # An interrupted helper ends the check and its job, even after the leader exited, and reports what
       # it could not end; a finished check keeps what it left running.
       # An interrupt waits until the check is assigned, so the ensure always sees what was started.
       def run_windows
         Thread.handle_interrupt(Object => :never) { @check = WindowsCheck.new(@command, root: @root) }
-        outcome(@check.waiter, [@check.output, @check.error].map { |stream| Thread.new { read_until_closed(stream) } })
-          .tap { @finished = true }
+        outcome(@check.waiter, start_readers(@check.output, @check.error)).tap { @finished = true }
       ensure
         begin
           stop_windows if @check && !@finished && !@stopped
@@ -79,9 +117,11 @@ module Shaka
 
       def outcome(waiter, readers)
         changed = watch(waiter, readers)
-        $stderr.write(*(changed ? drain(readers) : readers.map(&:value)))
+        changed ? LocalReviewProcess.join_before_deadline(readers, clock + DRAIN_SECONDS) : readers.each(&:join)
         Outcome.new(status: status(waiter, changed), changed_tree: changed, limitation: @limitation)
       end
+
+      def start_readers(*streams) = streams.map { |stream| Thread.new { @sink.copy(stream) } }
 
       # A Windows leader that outlived its stop has no status yet, and waiting for it would hold the
       # stopped run open; its limitation already reports that it may still be running.
@@ -110,22 +150,11 @@ module Shaka
       # TERM, then KILL for members that outlive their leader. A lasting macOS denial of the KILL
       # leaves the result to report the stop anyway.
       def stop(waiter, tree = nil)
-        warn "shaka: #{MESSAGE}; stopping the check" if tree
+        @sink&.write("shaka: #{MESSAGE}; stopping the check\n") if tree
         @windows ? stop_windows : LocalReviewProcess.terminate(waiter)
         tree
       rescue Errno::EPERM
         tree
-      end
-
-      # A descendant that left the group can keep a pipe open after the stop, so a stopped
-      # check's output is whatever arrived shortly after it.
-      def drain(readers) = readers.map { |reader| LocalReviewProcess.thread_output(reader) }
-
-      # A descendant the stop could not reach can hold a Windows pipe open until the check closes it.
-      def read_until_closed(stream)
-        stream.read
-      rescue IOError
-        ''
       end
 
       # An interrupt waits for the bounded stop and its report, so it cannot leave the leader half
@@ -134,7 +163,7 @@ module Shaka
         Thread.handle_interrupt(Object => :never) do
           @stopped = true
           @limitation = @check.stop
-          warn "shaka: #{@limitation}" if @limitation
+          @sink&.write("shaka: #{@limitation}\n") if @limitation
         end
       end
     end
