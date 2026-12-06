@@ -41,7 +41,7 @@ module Shaka
       'risk_record' => %w[summary],
       'review_focus' => %w[path from to],
       'notes' => %w[path from to],
-      'wip' => %w[task workspace]
+      'wip' => %w[task thread workspace]
     }.freeze
 
     module_function
