@@ -29,10 +29,9 @@ Ask your agent:
 
 In Codex, use `$shaka` instead of `/shaka`.
 
-Most PRs get Claude's full review. A PR whose author published a Shaka local review of its newest
-commit, with Claude among the reviewers, gets a short pass instead. The workflow skips drafts,
-Dependabot, and PRs from forks, so review those another way. See
-[hosted Claude review](settings.md#hosted-claude-review) for which PRs are eligible and the secret.
+The workflow skips drafts, Dependabot, and PRs from forks, so review those another way. See
+[hosted Claude review](settings.md#hosted-claude-review) for which PRs are eligible, when a PR
+already reviewed with Shaka gets a shorter pass, and the secret.
 
 ## 2. Finish PRs before merge
 
