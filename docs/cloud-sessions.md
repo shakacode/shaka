@@ -90,12 +90,15 @@ them again on the PR's head:
 /shaka https://github.com/OWNER/REPO/pull/NUMBER I stopped the cloud chat that opened it; take it over
 ```
 
-If the cloud session stopped before opening the PR, ask the local session to
-continue the pushed branch instead:
+If the cloud session stopped after making the change but before opening the PR, ask it
+to push the branch, stop it, and ask the local session to continue that branch:
 
 ```text
 /shaka Continue the pushed branch BRANCH and open its PR
 ```
+
+If it stopped before creating a branch, as at the `gh repo view` check, start the task
+again in a local session.
 
 ## Agents that sign in as a GitHub App
 
