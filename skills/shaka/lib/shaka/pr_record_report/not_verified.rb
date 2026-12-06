@@ -148,8 +148,9 @@ module Shaka
       # As in Markdown, closing hashes and surrounding spaces do not change the heading.
       HEADING = /\A {0,3}##[ \t]+Verification(?:[ \t]+#+)?[ \t]*\z/
       LABEL = '**Not verified:** '
-      DETAILS_TAG = %r{<details(?:[\s>]|\z)|</details\s*>}i
-      IGNORED_INLINE = /(`+).*?\1|<!--.*?-->/
+      DETAILS_OPEN = /\A<details(?:[\s>]|\z)/i
+      DETAILS_END = %r{</details\s*>}i
+      IGNORED_INLINE = /(`+).*?\1|<!--.*?-->|\\./
       SUMMARY = %r{<summary(?:\s[^>]*)?>(.*?)</summary\s*>}i
       EVIDENCE = 'Evidence and limitations'
 
@@ -202,18 +203,17 @@ module Shaka
         return false if text.start_with?(' ', LABEL)
 
         clean = text.gsub(IGNORED_INLINE, '')
-        tags = clean.scan(DETAILS_TAG)
-        return apply_fold_tags?(folds, tags, text) if tags.any?
+        return update_folds?(folds, text, clean) if fold_boundary?(folds, text, clean)
 
         record_summary?(folds, clean)
       end
 
-      def apply_fold_tags?(folds, tags, text)
-        tags.each do |tag|
-          if tag.start_with?('</') then folds.pop
-          else folds.push(tags.one? ? text[SUMMARY, 1] : nil)
-          end
-        end
+      def fold_boundary?(folds, text, clean) = text.match?(DETAILS_OPEN) || (!folds.empty? && clean.match?(DETAILS_END))
+
+      def update_folds?(folds, text, clean)
+        closes = clean.scan(DETAILS_END).size
+        folds.push(closes.zero? ? text[SUMMARY, 1] : nil) if text.match?(DETAILS_OPEN)
+        closes.times { folds.pop }
         true
       end
 

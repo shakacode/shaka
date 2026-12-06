@@ -220,6 +220,11 @@ class PrRecordReportAuthorTextTest < Minitest::Test
 
     assert_equal 'proved', only_record(body)['status']
   end
+end
+
+# Author-supplied details folds neither count as the helper's evidence fold nor hide a real claim.
+class PrRecordReportFoldTest < Minitest::Test
+  include PrRecordReportFixtures
 
   # The evidence fold the helper writes follows Verification; one the author wrote in the summary does not count.
   def test_an_evidence_fold_before_verification_is_the_authors
@@ -275,6 +280,13 @@ class PrRecordReportAuthorTextTest < Minitest::Test
     body = "<!-- shaka:begin -->\n## Verification\n\nValidated.\n\n#{fold}<!-- shaka:end -->"
 
     assert_equal [CLAIM], only_record(body)['not_verified']
+  end
+
+  # Escaped or mid-line details text in a summary does not open a fold and hide the claim.
+  def test_escaped_or_mid_line_details_text_does_not_hide_the_claim
+    ["Use \\<details open> in examples.\n\n", "Wraps output in <details> blocks.\n\n"].each do |summary|
+      assert_equal [CLAIM], only_record(published(not_verified: CLAIM, summary:))['not_verified']
+    end
   end
 end
 
