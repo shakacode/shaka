@@ -77,7 +77,8 @@ Ruby 3.3.
 
 A cloud session can open a Shaka PR but cannot yet finish one. Claude Code blocks GitHub's
 GraphQL API there, and Shaka uses it to publish the walkthrough, run the final
-checkpoint, and merge. Shaka's doctor reports a
+checkpoint, and merge. A new task can also stop earlier, when Shaka confirms the
+repository with `gh repo view`. Shaka's doctor reports a
 failed **GitHub GraphQL** check. See [reviewers in the cloud](#reviewers-in-the-cloud)
 for what still works. Make the change in the cloud session and let it open the PR,
 then stop that chat and finish the PR in a local session, which takes it over as
@@ -86,7 +87,7 @@ Validation and review results stay in the cloud container, so the local session 
 them again on the PR's head:
 
 ```text
-/shaka https://github.com/OWNER/REPO/pull/NUMBER
+/shaka https://github.com/OWNER/REPO/pull/NUMBER I stopped the cloud chat that opened it; take it over
 ```
 
 If the cloud session stopped before opening the PR, ask the local session to
