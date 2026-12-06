@@ -20,8 +20,19 @@ rules, requiring 1 to 3 checks, and sends them with `summary` to the reviewer. A
 non-empty strings under its `checkpoint` object: `audience`, and `repair_history`, which
 explains previous concerns and their disposition, or “none” when there were no repairs.
 An optional `checkpoint.evidence` list carries what the description has no place for,
-such as merge-readiness status or an instruction-growth report. The runner refuses a
-file that still states `problem`, `outcome`, or `validation`.
+such as merge-readiness status or an instruction-growth report. Include these entries
+in `checkpoint.evidence` (see the [default product prompt](../config/post-implementation-prompt.md)
+for how the reviewer weighs request provenance and prior decisions):
+
+- Benefit evidence answering the task, plus any prior maintainer decisions labeled as context.
+- Strongest counter-evidence: evidence against the change, prior decisions or ADRs it touches,
+  and unfixed review observations (or “none found” after stating what you checked).
+- Upkeep cost tally across code, configuration, instructions, docs, tests, and failure paths.
+- Smallest alternative considered, what guarantees it gives up, and whether that loss is acceptable.
+
+Ruby checks only that `audience`, `repair_history`, and any `evidence` entries are
+non-empty strings; it does not enforce whether these topics are present or honest.
+The runner refuses a file that still states `problem`, `outcome`, or `validation`.
 It supplies the whole committed diff and applicable trusted `AGENTS.md` files. Remove
 private context and links before invoking or publishing.
 
@@ -158,7 +169,9 @@ Skill point, when this checkpoint rated the change `high`: run the saved helper'
 `companions post-implementation-validation#recommend-the-next-action --root DIR --ref SHA`
 and follow it as [skill points](companion-skills.md#skill-points) describe.
 
-Verification gathers evidence about the finished result. After assessing that evidence,
+Verification gathers evidence about the finished result. Reread the
+counter-evidence, upkeep cost tally, and smallest alternative in the packet
+(or note the gap when absent) before choosing **Merge**. After assessing that evidence,
 the task owner recommends what happens to the PR. Every completed implementation ends
 with this recommendation, even when verification confirms the requested behavior works.
 Keep the reviewer's report intact. Add a `disposition` object to the result JSON supplied
