@@ -62,20 +62,22 @@ module Shaka
 
     # The head `branch push` records marks a Shaka task branch; without it no network call runs.
     def marker
-      # The full ref, since --short spells a branch shadowed by a same-named tag as heads/NAME.
-      @branch = git('symbolic-ref', '--quiet', 'HEAD')&.delete_prefix('refs/heads/')
+      @branch = current_branch
       pushed = @branch && git('config', '--local', '--get', "branch.#{@branch}.shakaAcceptedHead")
       pushed if pushed&.match?(SHA)
     end
 
-    # nil when a lookup fails, so the turn ends.
+    # The full ref, since --short spells a branch shadowed by a same-named tag as heads/NAME.
+    def current_branch = git('symbolic-ref', '--quiet', 'HEAD')&.then { it[%r{\Arefs/heads/(.+)\z}, 1] }
+
+    # nil when a lookup fails or the worktree left the branch, so the turn ends.
     def owed(pushed)
       repository = origin_repository
       @pull = repository && open_pull(repository)
       ref = @pull && default_head(repository)
       items = ref && handoff_items(repository, pushed, ref)
       local = items && unpushed(pushed)
-      local && (items + local)
+      items + local if local && current_branch == @branch
     end
 
     # The repository `branch push` sends the branch to, resolved and checked as it does, so a GH_REPO, gh default,
@@ -129,8 +131,8 @@ module Shaka
     end
 
     def unpushed(pushed)
-      local = git('rev-parse', 'HEAD')
-      return if local.nil?
+      local = git('show-ref', '--verify', '--hash', "refs/heads/#{@branch}")
+      return unless local&.match?(SHA) && present?(local)
       return [] if local == pushed
 
       ["Local commit #{local[0, 7]} is not the head this checkout pushed; push or reconcile it."]
@@ -144,9 +146,7 @@ module Shaka
 
     def git(*) = command(@git, '-C', @root, *)
 
-    def command(*command)
-      @runner.call(@env, *command, chdir: @root)&.strip
-    end
+    def command(*command) = @runner.call(@env, *command, chdir: @root)&.strip
 
     def parse(text) = ClaudeStopHookProcess.parse(text)
   end
