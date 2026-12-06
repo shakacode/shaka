@@ -458,7 +458,7 @@ and require the `shaka/evidence` status it sets on each PR's newest commit.
 The status passes when one of these holds, and otherwise fails with what is
 missing:
 
-- A counted checkpoint covers the commit and is `ready`, or `opted_out` when
+- The newest counted checkpoint covers the commit and is `ready`, or `opted_out` when
   [checkpoints are off](#checkpoint), and the PR body holds Shaka's description.
 - The PR's author can write to this repository, the branch is in it, and the body
   has a visible line `Shaka: skip — REASON`. The status repeats the reason.
@@ -508,16 +508,17 @@ A contributor from a fork asks a listed teammate. For a PR that Shaka is still
 delivering, whose description shows WIP Details, or one that changes Shaka's
 settings, use `/shaka` with the PR URL instead.
 
-For an urgent merge, a writer adds a line such as
-`Shaka: skip — production outage` to the PR body, outside any comment or code
-block.
+For an urgent merge, add a line such as `Shaka: skip — production outage` to
+the PR body, outside any comment or code block. It counts only when the PR's
+author can write here and the branch is in this repository.
 
 ### What the check does not prove
 
-The check proves that a checkpoint and Shaka's description exist for the commit,
-not that the checkpoint was careful. The author or a listed user could post a
-checkpoint by hand, and a writer can add the skip line, whose reason stays
-visible. It also has these limits:
+The check proves that a checkpoint covers the commit and that the PR body holds
+Shaka's description, which may date from an earlier commit. It does not prove
+that the checkpoint was careful. The author or a listed user could post a
+checkpoint by hand, and a writer's own PR can carry the skip line, whose reason
+stays visible. It also has these limits:
 
 - GitHub keeps one status per commit, so open PRs that share their newest commit
   share it.
