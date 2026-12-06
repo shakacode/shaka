@@ -79,10 +79,16 @@ A cloud session can open a Shaka PR but cannot yet finish one. Claude Code block
 GraphQL API there, and Shaka uses it to publish the walkthrough, run the final
 checkpoint, and merge. Shaka's doctor reports a
 failed **GitHub GraphQL** check. See [reviewers in the cloud](#reviewers-in-the-cloud)
-for what still works. Make and validate the change in the cloud session, ask it
-to push the branch, then continue in a local session. Validation and review
-results stay in the cloud container, so the local session runs them again on the
-pushed branch before it opens the PR:
+for what still works. Make the change in the cloud session and let it open the PR,
+then finish it in a local session. Validation and review results stay in the cloud
+container, so the local session runs them again on the PR's head:
+
+```text
+/shaka https://github.com/OWNER/REPO/pull/NUMBER
+```
+
+If the cloud session stopped before opening the PR, ask the local session to
+continue the pushed branch instead:
 
 ```text
 /shaka Continue the pushed branch BRANCH and open its PR

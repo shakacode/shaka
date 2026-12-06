@@ -29,6 +29,7 @@ module Shaka
     end
 
     def create(repository, options, runner)
+      github_host!
       argv = ['gh', 'pr', 'create', '--repo', "github.com/#{repository}", '--head', options[:head],
               '--base', options[:base], '--title', options[:title], '--body', '']
       argv << '--draft' if options[:draft]
@@ -52,6 +53,15 @@ module Shaka
       end
 
       opened(parsed_url(stdout), repository, 'rest')
+    end
+
+    # Intake verified the destination through gh, which follows GH_HOST; a write to github.com must not follow
+    # a check made on another server.
+    def github_host!
+      host = ENV.fetch('GH_HOST', 'github.com')
+      return if host.casecmp?('github.com')
+
+      raise Error, "pr open writes to github.com, but GH_HOST names #{host}; unset it or open the PR there."
     end
 
     # GitHub's own reason, such as an existing pull request or a missing branch, on one bounded line.

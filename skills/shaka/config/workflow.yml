@@ -37,7 +37,7 @@ phases:
         Confirm the destination's live owner and visibility with
         `gh repo view OWNER/REPO --json owner,visibility,defaultBranchRef` before publishing
         there; the same call reports the default branch the plan step needs. Where GitHub refuses
-        GraphQL, `gh api repos/OWNER/REPO` reports the same three facts.
+        GraphQL, read `owner.login`, `visibility`, and `default_branch` from `gh api repos/OWNER/REPO`.
       - Run the saved helper's `doctor --brief --root ROOT` and show its output to the user in
         your first reply. When it opens by saying Shaka is not set up, start that reply with
         those first two lines, unchanged.

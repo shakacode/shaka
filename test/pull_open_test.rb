@@ -74,6 +74,24 @@ class PullOpenTest < Minitest::Test
     assert_includes err, 'gh: Server Error (HTTP 502) Check whether it exists before retrying'
   end
 
+  def test_a_rest_reply_without_the_pull_request_url_says_to_check_before_retrying
+    _, _, err = run_open(['', REFUSED, Status.new(1)], ['{}', '', Status.new(0)])
+
+    assert_includes err, "did not report the new pull request's URL; check owner/repo before retrying"
+  end
+
+  def test_another_github_host_is_refused_before_any_request
+    saved = ENV.fetch('GH_HOST', nil)
+    ENV['GH_HOST'] = 'github.example.com'
+    status, _, err = run_open
+
+    assert_equal 1, status
+    assert_includes err, 'GH_HOST names github.example.com'
+    assert_empty @calls
+  ensure
+    saved ? ENV['GH_HOST'] = saved : ENV.delete('GH_HOST')
+  end
+
   def test_a_url_for_another_repository_is_refused
     status, _, err = run_open(["https://github.com/other/repo/pull/12\n", '', Status.new(0)])
 
