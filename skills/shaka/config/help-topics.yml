@@ -52,13 +52,12 @@ topics:
 
   - id: recovery
     group: steer
-    title: Resume unfinished work and return points
-    summary: Take over an unfinished PR in a new chat or return to an earlier recorded return point.
+    title: Resume unfinished work
+    summary: Return to an active chat or take over an unfinished PR in a new chat.
     prompts:
       - "/shaka take over https://github.com/OWNER/REPO/pull/123"
-      - "Return to C2. Keep CSV export, but leave out the export settings screen. First explain what you can restore and what would change"
     url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md#resume-unfinished-work
-    aliases: [resume, recover, takeover, return-points, wip]
+    aliases: [resume, recover, takeover, wip]
 
   - id: reviews
     group: review
@@ -81,13 +80,13 @@ topics:
 
   - id: merging
     group: review
-    title: Merge policies and attention labels
-    summary: Choose Ask vs Auto merge, understand risk and size limits, and find PRs waiting on you.
+    title: Merge policies
+    summary: Choose Ask vs Auto merge and understand risk and size limits.
     prompts:
       - "/shaka Fix search when the query contains an apostrophe. Merge when ready"
       - "/shaka Add CSV export to the orders page. Do not merge"
     url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md#choose-a-merge-policy
-    aliases: [ask, auto, labels]
+    aliases: [ask, auto]
 
   - id: retrospective
     group: review
@@ -104,7 +103,7 @@ topics:
     title: Inspect settings, reviewer prompts, and config changes
     summary: Explain active repository settings, inspect what a reviewer receives, or change settings in a PR.
     prompts:
-      - "/shaka Tell me about the Shaka configuration"
+      - "/shaka Tell me about this repository's Shaka configuration"
       - "/shaka Show me the prompt the local reviewer receives for this repository"
       - "/shaka Have the local reviewer flag API changes that break existing clients"
     url: https://github.com/shakacode/shaka/blob/main/docs/settings-guide.md

@@ -19,7 +19,7 @@ module HelpTestIsolation
 
   def stub_tool(dir, name, sentinel)
     if Gem.win_platform?
-      File.write(File.join(dir, "#{name}.cmd"), "@echo off\r\ntype nul > \"#{sentinel}\"\r\nexit /b 1\r\n")
+      File.write(File.join(dir, "#{name}.cmd"), "@echo off\r\ntype nul > \"%~dp0contacted\"\r\nexit /b 1\r\n")
     else
       path = File.join(dir, name)
       File.write(path, "#!/bin/sh\ntouch -- #{Shellwords.escape(sentinel)}\nexit 1\n")
