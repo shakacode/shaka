@@ -516,8 +516,9 @@ author can write here and the branch is in this repository.
 
 ### What the check does not prove
 
-The check proves that a checkpoint covers the commit and that the PR body holds
-Shaka's description, which may date from an earlier commit. It does not prove
+The check proves that a checkpoint covers the commit and that the PR body has
+Shaka's marked description region, which may be empty or date from an earlier
+commit. It does not prove
 that the checkpoint was careful. The author or a listed user could post a
 checkpoint by hand, and a writer's own PR can carry the skip line, whose reason
 stays visible. It also has these limits:
