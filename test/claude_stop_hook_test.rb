@@ -45,8 +45,8 @@ module ClaudeStopHookFixtures
   def runner(owed: ['Publish the description for the current head.'], local: PUSHED, marker: PUSHED, pull: self.pull)
     default = { 'data' => { 'repository' => { 'defaultBranchRef' => { 'name' => 'main',
                                                                       'target' => { 'oid' => BASE } } } } }
-    FakeRunner.new('git HEAD' => local, 'git symbolic-ref' => "refs/heads/task\n", 'git config' => marker,
-                   "git verify #{BASE}^{commit}" => BASE,
+    FakeRunner.new('git verify refs/heads/task^{commit}' => local, 'git symbolic-ref' => "refs/heads/task\n",
+                   'git config' => marker, "git verify #{BASE}^{commit}" => BASE,
                    'gh pr list' => pull, 'gh api graphql' => JSON.generate(default),
                    'handoff' => JSON.generate('state' => 'OPEN', 'owed' => owed))
   end
@@ -95,7 +95,7 @@ class ClaudeStopHookTest < Minitest::Test
 
   # Break: a failed lookup counted as nothing owed lets the unpushed check alone block while GitHub is down.
   def test_failed_lookups_fail_open_even_with_unpushed_commits
-    ['handoff', 'gh api graphql', 'git HEAD'].each do |failing|
+    ['handoff', 'gh api graphql', 'git verify refs/heads/task^{commit}'].each do |failing|
       fake = runner(local: 'c' * 40)
       fake.answers.delete(failing)
       assert_equal [0, nil], stop(fake), failing
@@ -239,5 +239,119 @@ class ClaudeStopHookProcessTest < Minitest::Test
     payload = JSON.generate('stop_hook_active' => false, 'cwd' => dir)
     helper = File.expand_path('../skills/shaka/scripts/shaka.rb', __dir__)
     Open3.capture3(env, RbConfig.ruby, helper, 'claude-stop-hook', stdin_data: payload).last
+  end
+end
+
+# Switching branches mid-hook must never attach another branch's commit or emit a stale reminder.
+class ClaudeStopHookBranchSwitchTest < Minitest::Test
+  include ClaudeStopHookFixtures
+
+  # Break: switching branches or detaching HEAD during network calls emits a stale reminder for the original PR.
+  def test_switching_or_detaching_branch_mid_hook_lets_the_turn_end
+    ["refs/heads/other\n", nil].each do |after_switch|
+      branch = "refs/heads/task\n"
+      fake = runner(owed: ['Publish the description for the current head.'])
+      fake.answers['git symbolic-ref'] = -> { branch }
+      fake.answers['handoff'] = lambda do
+        branch = after_switch
+        JSON.generate('state' => 'OPEN', 'owed' => ['Publish the description for the current head.'])
+      end
+      assert_equal [0, nil], stop(fake), after_switch.inspect
+    end
+  end
+
+  # Break: reading bare HEAD instead of refs/heads/<branch> compares another branch's commit against this PR.
+  def test_unpushed_reads_the_captured_branch_ref
+    fake = runner(owed: [], local: 'c' * 40)
+    assert_equal Shaka::ClaudeStopHook::BLOCK, stop(fake).first
+    rev_parses = fake.calls.map(&:first).select { it[3] == 'rev-parse' }
+    assert(rev_parses.any? { it.last(3) == %w[--verify --quiet refs/heads/task^{commit}] })
+    assert(rev_parses.none? { it.last == 'HEAD' })
+  end
+
+  def test_non_sha_branch_ref_output_lets_the_turn_end
+    assert_equal [0, nil], stop(runner(local: 'not-a-sha'))
+  end
+
+  # Break: a symbolic ref outside refs/heads/ must not be treated as a local branch name.
+  def test_a_non_branch_symbolic_ref_lets_the_turn_end_without_github_calls
+    ['refs/remotes/origin/main', 'refs/heads/'].each do |ref|
+      fake = runner
+      fake.answers['git symbolic-ref'] = "#{ref}\n"
+      assert_equal [0, nil], stop(fake), ref
+      assert(fake.calls.none? { |command, _| command.first == 'gh' })
+    end
+  end
+
+  # Break: reading bare HEAD after a mid-hook checkout tells the agent to push the other branch's commit.
+  def test_real_git_branch_switch_or_detach_mid_hook_lets_the_turn_end
+    [%w[checkout -q other], %w[checkout -q --detach]].each do |checkout|
+      with_two_branch_repo do |dir, base_sha|
+        result = run_with_real_git(dir, base_sha) do
+          system('git', '-C', dir, *checkout, exception: true)
+          JSON.generate('state' => 'OPEN', 'owed' => [])
+        end
+        assert_equal [0, nil], result, checkout.join(' ')
+      end
+    end
+  end
+
+  # Break: reading refs/heads/<branch> must still detect genuine unpushed commits on the task branch.
+  def test_real_git_unpushed_commit_on_task_branch_still_blocks
+    with_two_branch_repo do |dir, base_sha|
+      head_sha = commit_file(dir, 'extra.txt', 'unpushed')
+      status, message = run_with_real_git(dir, base_sha) { JSON.generate('state' => 'OPEN', 'owed' => []) }
+      assert_equal Shaka::ClaudeStopHook::BLOCK, status
+      assert_includes message, "Local commit #{head_sha[0, 7]} is not the head this checkout pushed"
+    end
+  end
+
+  private
+
+  def with_two_branch_repo
+    Dir.mktmpdir do |dir|
+      init_repo(dir)
+      base_sha = commit_file(dir, 'README.md', 'base')
+      system('git', '-C', dir, 'checkout', '-q', '-b', 'other', exception: true)
+      commit_file(dir, 'other.txt', 'other branch work')
+      system('git', '-C', dir, 'checkout', '-q', '-b', 'task', base_sha, exception: true)
+      task_sha = commit_file(dir, 'task.txt', 'task work')
+      system('git', '-C', dir, 'config', '--local', 'branch.task.shakaAcceptedHead', task_sha, exception: true)
+      yield dir, base_sha
+    end
+  end
+
+  def init_repo(dir)
+    system('git', 'init', '-q', dir, exception: true)
+    system('git', '-C', dir, 'config', 'user.name', 'Test', exception: true)
+    system('git', '-C', dir, 'config', 'user.email', 'test@example.com', exception: true)
+  end
+
+  def commit_file(dir, name, content)
+    File.write(File.join(dir, name), content)
+    system('git', '-C', dir, 'add', name, exception: true)
+    system('git', '-C', dir, 'commit', '-q', '-m', "add #{name}", exception: true)
+    Open3.capture2('git', '-C', dir, 'rev-parse', 'HEAD').first.strip
+  end
+
+  def run_with_real_git(dir, base_sha, &)
+    runtime = lambda do |cwd|
+      root = Shaka::BranchHead::Destination.worktree_root(File.realpath(cwd))
+      [root, *Shaka::BranchHead::Destination.runtime(root), 'gh']
+    end
+    hook = Shaka::ClaudeStopHook.new(runner: real_git_runner(base_sha, &), runtime:, push_url: PUSH_URL)
+    hook.call(JSON.generate('stop_hook_active' => false, 'cwd' => dir))
+  end
+
+  def real_git_runner(base_sha)
+    default = JSON.generate('data' => { 'repository' => { 'defaultBranchRef' => {
+                              'name' => 'main', 'target' => { 'oid' => base_sha }
+                            } } })
+    lambda do |env, *command, chdir:|
+      if command.include?(Shaka::ClaudeStopHook::HELPER) then yield
+      elsif command.first == 'gh' then command[1] == 'pr' ? pull : default
+      else Shaka::ClaudeStopHookProcess::RUNNER.call(env, *command, chdir:)
+      end
+    end
   end
 end
