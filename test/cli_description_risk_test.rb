@@ -12,7 +12,7 @@ require 'shaka/publication/risk_review'
 class CliDescriptionRiskTest < Minitest::Test
   include CliOpeningCheckFakes
 
-  COMMAND = File.expand_path('../skills/shaka/scripts/shaka', __dir__)
+  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Adds an index.'
   HEAD = 'c' * 40

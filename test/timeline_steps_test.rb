@@ -16,6 +16,7 @@ class TimelineStepsTest < Minitest::Test
     steps = logged(validation, review, checkpoint)
 
     assert_equal(['evidence run', 'review run', 'post-implementation run'], steps.map { |step| step['command'] })
+    assert_equal([nil, HEAD[0, 12], HEAD[0, 12]], steps.map { |step| step['commit'] })
     assert_equal %w[gpt-6.1-sol medium m5], steps.last.values_at('model', 'effort', 'machine')
   end
 
@@ -65,10 +66,28 @@ class TimelineStepsTest < Minitest::Test
     good = logged(review).first
     bad = [good.merge('id' => 'x'), good.merge('command' => 'claim'), good.merge('duration_ms' => -1),
            good.merge('at' => 'yesterday'), good.merge('check' => 'validate'), 'text']
-    cleaned = good.merge('id' => 'f' * 16, 'model' => 'a | b', 'machine' => '<script>')
+    cleaned = good.merge('id' => 'f' * 16, 'commit' => 'main', 'model' => 'a | b', 'machine' => '<script>')
     carried = Shaka::TimelineSteps.carried(body([*bad, cleaned]))
 
-    assert_equal [good.merge('id' => 'f' * 16).except('machine')], carried
+    assert_equal [good.merge('id' => 'f' * 16).except('commit', 'machine')], carried
+  end
+
+  # Only a review or checkpoint keeps a commit, and only as 12 lowercase hex characters, so a number that
+  # looks the same cannot count as a second commit.
+  def test_a_carried_commit_must_be_an_abbreviated_sha_on_a_review_or_checkpoint
+    good, checked = logged(review, validation)
+    rows = [['1', 123_456_789_012], ['2', 'A' * 12]].map { |id, sha| good.merge('id' => id * 16, 'commit' => sha) }
+    carried = Shaka::TimelineSteps.carried(body([good, *rows, checked.merge('commit' => 'a' * 12)]))
+
+    assert_equal([HEAD[0, 12], nil, nil, nil], carried.map { |step| step['commit'] })
+  end
+
+  # Ruby's bundled JSON can decode an unpaired surrogate into an invalid string, which a regex raises on.
+  def test_a_carried_commit_with_an_invalid_encoding_is_dropped_and_the_row_kept
+    good = logged(review).first
+    invalid = "\xFF#{'a' * 11}".force_encoding(Encoding::UTF_8)
+
+    assert_equal good.except('commit'), Shaka::TimelineSteps.checked(good.merge('commit' => invalid))
   end
 
   def test_only_the_managed_region_is_read

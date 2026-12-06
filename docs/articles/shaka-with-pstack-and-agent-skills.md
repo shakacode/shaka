@@ -12,9 +12,10 @@ reviewed it before publication. Updated on 2026-11-04 (UTC), after Shaka added a
 before coding; on 2026-11-12 to say how each host starts pstack's skills and to follow
 Shaka's rewritten guides; and on 2026-11-13 with both authors' later posts.*
 
-Shaka runs delivery: it takes a task through validation, review, publication, and the
-merge decision. pstack and agent-skills teach engineering technique, and each can also
-run delivery itself, so installing either beside Shaka leaves open who is in charge.
+Shaka takes a task through validation, review, publication, and the merge
+decision. Both pstack and agent-skills teach engineering techniques and can
+also run delivery. Installing either beside Shaka leaves the choice of delivery
+workflow open.
 
 Shaka's written answer fits pstack in Cursor and Claude Code. Whether it holds for Addy
 Osmani's pack, or for pstack in Codex, is untested, because in both cases skills can

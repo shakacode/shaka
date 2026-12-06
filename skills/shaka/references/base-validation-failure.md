@@ -65,6 +65,10 @@ failure for this task. Acceptance identifies the check, diagnostic, affected hea
 reason, and remaining risk; retain that decision in the task and PR. A comment
 that merely acknowledges the failure is not acceptance or merge consent.
 
+When a later head changes only documentation, follow
+[documentation-only validation](documentation-verification.md#skip-code-validation-for-documentation-only-changes)
+before requesting renewed acceptance or repeating a check.
+
 After the repair lands, update the task branch and rerun affected validation and
 review on the new head. After explicit acceptance, rerun the check, record its
 actual result and the acceptance separately, and satisfy every other gate. Keep

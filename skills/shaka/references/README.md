@@ -21,6 +21,7 @@ For changes to Shaka itself, use the
 | Revise earlier human steering and restart | [Return points](return-points.md) |
 | Select reviewers and handle findings | [Review](review.md) |
 | Reconsider the finished result before merge | [Checkpoint](post-implementation-validation.md) |
+| Finish a PR written without Shaka | [Finish a PR](finish-pr.md) |
 | Launch a reviewer CLI | [Local review](local-review.md) |
 | Resolve PR comments, including late reports | [Comment settlement](comment-settlement.md) |
 | Write clear, plain prose | [Writing rules](writing.md) |
@@ -34,6 +35,7 @@ For changes to Shaka itself, use the
 | Explain visible changes on the new capture | [Annotated screenshots and optional pixel diagnostics](visual-diff.md) |
 | Report model, token, and cost evidence | [Usage reporting](usage-reporting.md) |
 | Run a requested session retrospective | [Retrospective](retrospective.md) |
+| Save or combine retrospective evidence on an issue | [Retrospective evidence records](retrospective-records.md) |
 | Offer an issue for a verified Shaka gap | [Issue offers](shaka-issue-offer.md) |
 | Read public issue and review discussions | [Public comments](public-comments-safety.md) |
 | Operate a control tower | [Control towers](control-towers.md) |

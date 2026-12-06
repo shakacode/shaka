@@ -1,11 +1,7 @@
 # Understanding PR timings
 
-A PR's **Timings** section, just below **Usage and cost**, shows where the
-PR's time went. It separates the stretches when the agent was working from
-the stretches when the PR was waiting for you. Use it to see how long each
-checkpoint took to reach and how long each one waited for a person to respond.
-
-Here is an example:
+Open **Timings** below **Usage and cost** to see how long the PR spent between
+checkpoints and how long it waited for a person to respond.
 
 | Stretch | From | To | Time |
 | --- | --- | --- | ---: |
@@ -148,7 +144,11 @@ description still publishes. The next update tries again.
 ## Measured steps
 
 Below the stretches, the section adds up each kind of step, for example
-`Measured steps: Validation 13m (1 run) · Local review 58s (1 run)`. With the bars,
+`Measured steps: Validation 13m (1 run) · Local review 6m 20s (8 runs on 4 commits)`.
+Local review and product checkpoint totals also count the distinct commits those
+runs judged, including runs that did not finish. Eight runs on four commits could be
+two reviewers on each commit, or five runs on one and one on each of the others. The
+count is left out when an earlier update recorded one of those runs without its commit. With the bars,
 a second line names the models and machines that ran them. The machine reads
 `UNKNOWN` when `SHAKA_MACHINE_ALIAS` is not set; setting it is described in
 [Name your machines](../coding-agents.md#name-your-machines).

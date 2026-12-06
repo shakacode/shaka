@@ -323,7 +323,7 @@ rules:
       making them match.
   - id: effort-justification
     phase: plan
-    quote: waiting and tool failures do not by themselves justify more
+    quote: Waiting and tool failures alone do not justify raising effort
     enforced_by: agent
     note: >-
       Grading a scope, risk, and effort assessment needs a model. `recommendation` renders the

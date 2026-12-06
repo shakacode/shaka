@@ -1,8 +1,8 @@
 # Coding agents
 
-Your coding agent supplies the model, tools, and permissions. Shaka supplies the
-workflow that checks, reviews, and explains your pull request. Install it for
-each coding agent you use. Each project keeps its own settings.
+Your coding agent uses its own model, tools, and permissions to follow Shaka's
+workflow for checking, reviewing, and explaining a pull request. Install Shaka
+for each agent you use. Each project keeps its own settings.
 
 | Coding agent | Start a task | Where to use it |
 | --- | --- | --- |
@@ -124,6 +124,51 @@ Shaka reads Antigravity token usage from session transcripts and `agy` review
 output; see [usage and cost](reference/usage-and-cost.md) for pricing and
 unreported fields, and [reviewer settings](settings.md#reviewlocal_review_agents)
 for how Shaka selects local reviewers and handles provider coverage or fallback.
+
+## Keep Claude Code from stopping with PR work owed
+
+An agent sometimes ends its turn before it finishes a PR. The description then
+describes an older commit, and the chat sits idle. Shaka's workflow tells the agent
+to run `shaka handoff` before stopping, but nothing makes it. A Claude Code Stop hook
+runs that check for the agent at the end of each turn.
+
+Ask your agent:
+
+```text
+Add Shaka's Claude Code stop hook to my user settings
+```
+
+Or add this entry yourself to the `hooks` object in `~/.claude/settings.json`,
+keeping your existing hooks:
+
+```json
+"Stop": [
+  {
+    "hooks": [
+      {
+        "type": "command",
+        "command": "/usr/bin/env -u RUBYLIB SHAKA_NOTICES=off \"$HOME/.claude/skills/shaka/scripts/shaka\" claude-stop-hook",
+        "timeout": 120
+      }
+    ]
+  }
+]
+```
+
+Start a new chat afterward. When a turn ends, the hook acts only if the chat's
+checkout is on a branch whose head Shaka recorded there, by pushing it or by
+accepting a teammate's push, and that branch has an open PR in the GitHub
+repository it is pushed to. A PR from a fork into another repository is not
+checked. The hook runs `handoff` for that PR. When work is owed, such as a stale
+description or unpushed commits, Claude Code sends the list back to the agent
+instead of ending the turn.
+
+The hook reminds the agent at most once per turn, so an item the agent can't
+settle never traps the chat. When the hook cannot find the PR, the default
+branch, or a `handoff` report, it lets the turn end. A GitHub read that fails
+inside `handoff` is listed as owed work, as it is when the agent runs `handoff`
+itself. On other branches the hook makes no GitHub calls. Cloud sessions don't
+read `~/.claude/settings.json`, so the hook covers only local Claude Code chats.
 
 ## Cursor usage-hook handoffs
 

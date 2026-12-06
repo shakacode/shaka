@@ -68,11 +68,12 @@ branch with one open PR, you can just say `tour` (or `/shaka tour`).
 The agent starts with a short numbered agenda, explains one concept at a time, and pauses for your
 questions. You can use short replies (case-insensitive) as you go:
 
-- `n` — move to the next concept (`next`)
-- `p` — move to the previous concept in the agenda (`previous`, or `b` for `back`)
-- `2`, `3`, … — jump to a numbered concept from the agenda
-- `s` — skip the next concept and move to the one after it, or finish with a summary if none remain (`skip`)
-- `q` — end the walkthrough early and summarize what was covered (`quit`)
+- Use `n` or `next` to move to the next concept.
+- Use `p` or `previous` to go back. `b` and `back` also work.
+- Enter a number from the agenda to jump to that concept.
+- Use `s` or `skip` to skip the next concept and advance to the one after it.
+  The agent summarizes if none remain.
+- Use `q` or `quit` to end early and get a summary of what the walkthrough covered.
 
 You can also ask questions or ask to go deeper, stay brief, or reorder at any pause.
 Larger PRs get a lightweight coverage map that connects concepts to changed files and
