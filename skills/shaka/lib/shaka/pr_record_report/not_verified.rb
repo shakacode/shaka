@@ -9,12 +9,19 @@ module Shaka
     # own region counts, so a person's text elsewhere in the description cannot add a claim.
     module NotVerified
       UNKNOWN = 'UNKNOWN'
+      SECTION = /\A {0,3}##(?:[ \t]|\z)/
       # As in Markdown, closing hashes and surrounding spaces do not change the heading.
       HEADING = /\A {0,3}##[ \t]+Verification(?:[ \t]+#+)?[ \t]*\z/
       LABEL = '**Not verified:** '
       # A backtick fence's info string has no backtick, so a line opening with inline code is not a fence.
       FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
-      SUMMARY = %r{\A<summary>(.*)</summary>\z}
+      PRE_OPEN = /\A {0,3}<pre(?:[\s>]|\z)/i
+      PRE_CLOSE = %r{</pre>}i
+      LIST_MARKER = /\A( {0,3}(?:[-+*]|\d{1,9}[.)]))( +|\z)/
+      THEMATIC_BREAK = /\A {0,3}(?:(?:- *){3,}|(?:\* *){3,})\z/
+      DETAILS_OPEN = /\A<details(?:[\s>]|\z)/i
+      DETAILS_END = %r{</details\s*>}i
+      SUMMARY = %r{<summary(?:\s[^>]*)?>(.*?)</summary\s*>}i
       EVIDENCE = 'Evidence and limitations'
 
       module_function
@@ -47,7 +54,7 @@ module Shaka
         found = lines.select do |line|
           next false if fold_marker?(folds, line.strip)
 
-          sections << line if folds.empty? && line.start_with?('## ')
+          sections << line if folds.empty? && line.match?(SECTION)
           line.start_with?(LABEL) && helper_place?(folds, sections)
         end
         [lines.grep(HEADING).one?, found]
@@ -59,35 +66,87 @@ module Shaka
 
       # Tracks which folds a line sits in, by each fold's summary; false for a line of content.
       def fold_marker?(folds, text)
-        if text == '<details>' then folds.push(nil)
-        elsif text == '</details>' then folds.pop
-        elsif text.match?(SUMMARY) && !folds.empty? then folds[-1] ||= text[SUMMARY, 1]
+        if text.match?(DETAILS_OPEN) then folds.push(text[SUMMARY, 1]) unless text.match?(DETAILS_END)
+        elsif text.match?(/\A#{DETAILS_END}\z/o) then folds.pop
+        elsif text.match?(/\A#{SUMMARY}\z/o) && !folds.empty? then folds[-1] ||= text[SUMMARY, 1]
         else return false
         end
         true
       end
 
-      # The lines a reader sees as Markdown structure: fenced code and HTML comments are left out, and
-      # whichever opens first holds until it closes, so a fence inside a comment changes nothing.
+      # The lines a reader sees as Markdown structure: fenced code, HTML comments, and <pre> blocks are left
+      # out, including blocks inside list items; whichever opens first holds until it closes.
       def plain(lines)
-        open = nil
-        lines.reject do |line|
-          next (open = opening(line)) if open.nil?
+        state = { open: nil, indent: 0, lists: [] }
+        lines.reject { |line| skip_line?(line, state) }
+      end
 
-          open = nil if closes?(open, line)
-          true
+      def skip_line?(line, state)
+        return !state[:open].nil? if line.strip.empty?
+
+        text = expand_tabs(line)
+        pop_containers(state, text[/\A */].length)
+        return open_block?(state, text) unless state[:open]
+
+        state[:open] = nil if closes?(state[:open], text[state[:indent]..])
+        true
+      end
+
+      def pop_containers(state, indent)
+        state[:lists].pop while state[:lists].any? && indent < state[:lists].last
+        state[:open] = nil if state[:open] && indent < state[:indent]
+      end
+
+      def open_block?(state, text)
+        rest = consume_lists(text, state[:lists])
+        return false unless (opener = opening(rest))
+
+        state[:open] = opener
+        state[:indent] = state[:lists].last || 0
+        true
+      end
+
+      def consume_lists(text, lists)
+        loop do
+          rest = text[(lists.last || 0)..].to_s
+          step = list_advance(rest)
+          return rest unless step
+
+          lists.push((lists.last || 0) + step)
         end
       end
 
-      # A fence's delimiter, or :comment for a comment block left open on its line. As in Markdown, a comment
-      # block starts its line, so "<!--" inside a sentence, as in a code span, is text.
+      def list_advance(rest)
+        return if rest.match?(THEMATIC_BREAK) || !(match = rest.match(LIST_MARKER))
+
+        marker, gap = match.captures
+        match.post_match.empty? || gap.length > 4 ? marker.length + 1 : marker.length + gap.length
+      end
+
+      def expand_tabs(line)
+        return line unless line.include?("\t")
+
+        col = 0
+        line.gsub(/[^\t]*\t/) do |chunk|
+          col += chunk.length - 1
+          pad = 4 - (col % 4)
+          col += pad
+          "#{chunk.chop}#{' ' * pad}"
+        end
+      end
+
+      # A fence's delimiter, or :comment / :pre for an HTML block left open on its line. As in Markdown,
+      # these blocks start their line, so "<!--" or "<pre>" inside a sentence is text.
       def opening(line)
-        line[FENCE, 1] || (:comment if line.match?(/\A {0,3}<!--/) && !line.lstrip[4..].include?('-->'))
+        line[FENCE, 1] ||
+          (:comment if line.match?(/\A {0,3}<!--/) && !line.lstrip[4..].include?('-->')) ||
+          (:pre if line.match?(PRE_OPEN) && !line.match?(PRE_CLOSE))
       end
 
       # Only a run of the opening character at least as long as the opening fence closes it.
       def closes?(open, line)
         return line.include?('-->') if open == :comment
+        return line.match?(PRE_CLOSE) if open == :pre
 
         fence = line[FENCE, 1]
         fence && fence[0] == open[0] && fence.size >= open.size && line.strip == fence

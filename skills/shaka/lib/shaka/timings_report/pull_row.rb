@@ -16,7 +16,8 @@ module Shaka
       def call(pull)
         return if pull['isCrossRepository']
 
-        body = pull['body'].to_s
+        # A person who saved the description in GitHub's editor may have left CRLF line endings.
+        body = pull['body'].to_s.gsub("\r\n", "\n")
         steps, dropped = TimelineSteps.read(body)
         sessions = AgentTime.read(body)
         return if steps.empty? && sessions.empty?

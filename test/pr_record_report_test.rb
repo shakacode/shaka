@@ -110,6 +110,25 @@ class PrRecordReportLayoutTest < Minitest::Test
 
     assert_equal(['claim', ['UNKNOWN']], record.values_at('status', 'not_verified'))
   end
+
+  # Indented or tab-separated headings still open Verification and subsequent custom sections.
+  def test_indented_and_tab_separated_verification_headings_read_their_claims
+    ['   ## Verification', "##\tVerification"].each do |heading|
+      body = "<!-- shaka:begin -->\n#{heading}\n\n**Not verified:** #{CLAIM}\n<!-- shaka:end -->"
+
+      assert_equal(['claim', [CLAIM]], only_record(body).values_at('status', 'not_verified'))
+    end
+  end
+
+  def test_indented_and_tab_separated_custom_sections_end_verification
+    ['  ## Detail', "##\tDetail"].each do |heading|
+      body = published(not_verified: 'Nothing.').sub(
+        '<!-- shaka:end -->', "#{heading}\n\n**Not verified:** Not a claim.\n<!-- shaka:end -->"
+      )
+
+      assert_equal 'proved', only_record(body)['status']
+    end
+  end
 end
 
 # Text the author wrote inside the helper's region never stands in for the helper's own line.
@@ -117,14 +136,38 @@ class PrRecordReportAuthorTextTest < Minitest::Test
   include PrRecordReportFixtures
 
   EXAMPLE = "## Verification\n\n**Not verified:** Example only.\n"
+  LIST_EXAMPLES = [
+    "- ```markdown\n  ## Verification\n\n  **Not verified:** Example only.\n  ```\n\n",
+    "1. ```markdown\n   ## Verification\n   ```\n\n",
+    "- Example:\n    ```markdown\n  ## Verification\n    ```\n\n",
+    "- Outer:\n  - Inner:\n    ```markdown\n    ## Verification\n    ```\n\n",
+    "- ```markdown\n  ## Verification\n\n"
+  ].freeze
 
   # The summary comes before Verification, so an example in it must not replace the real claim or the
   # absence of one.
   def test_an_example_in_the_summary_is_not_the_claim
-    ["```markdown\n#{EXAMPLE}```\n\n", "<!--\n#{EXAMPLE}-->\n\n", "<!--\n```\n-->\n\n"].each do |example|
+    ["```markdown\n#{EXAMPLE}```\n\n", "<!--\n#{EXAMPLE}-->\n\n", "<!--\n```\n-->\n\n",
+     "<pre>\n#{EXAMPLE}</pre>\n\n", "<pre lang=\"markdown\">\n#{EXAMPLE}</PRE>\n\n",
+     "<pre>\n```\n</pre>\n\n", "<pre>## Verification</pre>\n\n"].each do |example|
       assert_equal [CLAIM], only_record(published(not_verified: CLAIM, summary: example))['not_verified']
       assert_equal 'proved', only_record(published(not_verified: 'Nothing.', summary: example))['status']
     end
+  end
+
+  # A fenced example inside a summary list item is still code, whether it starts on the marker line or below it.
+  def test_a_fenced_example_in_a_summary_list_item_is_not_the_claim
+    LIST_EXAMPLES.each do |example|
+      assert_equal [CLAIM], only_record(published(not_verified: CLAIM, summary: example))['not_verified']
+      assert_equal 'proved', only_record(published(not_verified: 'Nothing.', summary: example))['status']
+    end
+  end
+
+  # Four leading spaces outside a list is an indented code block, so a lone fence line there stays closed.
+  def test_an_indented_fence_outside_a_list_does_not_swallow_verification
+    summary = "Example:\n\n    ```markdown\n\n"
+
+    assert_equal [CLAIM], only_record(published(not_verified: CLAIM, summary:))['not_verified']
   end
 
   # A heading the author wrote outside code makes the region ambiguous, so the report says it cannot read it.
@@ -168,6 +211,26 @@ class PrRecordReportAuthorTextTest < Minitest::Test
     body = published(not_verified: 'Nothing.').sub('<!-- shaka:end -->', "#{fold}<!-- shaka:end -->")
 
     assert_equal 'proved', only_record(body)['status']
+  end
+
+  # An attributed nested details opener keeps its closing tag from popping the outer author details item.
+  def test_a_nested_attributed_details_opener_stays_inside_the_authors_item
+    ["<details open>\n<summary>Inner</summary>\n\nNote.\n\n</details>",
+     "<details open=\"open\"><summary>Inner</summary>\n\nNote.\n\n</details>"].each do |inner|
+      item = "<details>\n<summary>Example</summary>\n\n#{inner}\n\n**Not verified:** Example only.\n\n</details>"
+      fold = "<details>\n<summary>Evidence and limitations</summary>\n\n- Ran it.\n\n#{item}\n\n</details>\n"
+      body = published(not_verified: 'Nothing.').sub('<!-- shaka:end -->', "#{fold}<!-- shaka:end -->")
+
+      assert_equal 'proved', only_record(body)['status']
+    end
+  end
+
+  def test_a_single_line_attributed_details_item_does_not_hide_a_later_claim
+    fold = "<details>\n<summary>Evidence and limitations</summary>\n\n<details open>Note</details>\n\n" \
+           "**Not verified:** #{CLAIM}\n\n</details>\n"
+    body = "<!-- shaka:begin -->\n## Verification\n\nValidated.\n\n#{fold}<!-- shaka:end -->"
+
+    assert_equal [CLAIM], only_record(body)['not_verified']
   end
 end
 
