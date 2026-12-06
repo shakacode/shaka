@@ -170,6 +170,28 @@ class PrRecordReportAuthorTextTest < Minitest::Test
     assert_equal [CLAIM], only_record(published(not_verified: CLAIM, summary:))['not_verified']
   end
 
+  # A heading inside a verification check list stays inside the list item and does not end Verification.
+  def test_a_heading_inside_a_verification_list_does_not_hide_the_claim
+    body = "<!-- shaka:begin -->\n## Verification\n\n- Checked the setup\n  ## Setup\n\n" \
+           "**Not verified:** #{CLAIM}\n<!-- shaka:end -->"
+
+    assert_equal [CLAIM], only_record(body)['not_verified']
+  end
+
+  # Four leading spaces before <details open> is an indented code block, not a fold opener.
+  def test_an_indented_details_tag_does_not_leave_a_fold_open
+    summary = "Summary paragraph.\n\n    <details open>\n\n"
+
+    assert_equal [CLAIM], only_record(published(not_verified: CLAIM, summary:))['not_verified']
+  end
+
+  # A Setext underline after a paragraph is not a list marker, so later indented code does not open a fence.
+  def test_a_setext_underline_does_not_turn_indented_code_into_a_fence
+    summary = "Example\n-\n\n    ```markdown\n  ## Verification\n\n"
+
+    assert_equal 'UNKNOWN', only_record(published(not_verified: CLAIM, summary:))['status']
+  end
+
   # A heading the author wrote outside code makes the region ambiguous, so the report says it cannot read it.
   def test_a_second_verification_heading_is_unknown
     assert_equal 'UNKNOWN', only_record(published(not_verified: CLAIM, summary: "## Verification ##\n\n"))['status']
