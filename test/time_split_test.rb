@@ -35,7 +35,7 @@ class TimeSplitTest < Minitest::Test
 
   def test_reported_waits_never_push_the_agent_below_zero
     line = details(steps: [step(0, 60)], waiting_ms: 600 * 60_000).time_line
-    assert_includes line, 'local checks 1h 0m (60%) · waiting on a person ~40m (40%) · agent ~<1m (<1%)'
+    assert_includes line, 'local checks 1h 0m (60%) · waiting on a person ~40m (40%) · agent <1m (<1%)'
   end
 
   def test_a_check_during_a_labelled_wait_counts_once_as_checks

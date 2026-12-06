@@ -19,8 +19,9 @@ module Shaka
 
     # One description update's timings comment. It is found or posted once the description's guards pass, so the
     # description can link it; it is filled right after the description is published, with text rendered beside
-    # the description. A placeholder this update posted is deleted when the description is refused. When the
-    # comment cannot be read or posted, the description keeps every timing, as it did before the comment existed.
+    # the description. Nothing is deleted before then: a refused update leaves its placeholder for the next update
+    # to reuse, because another session may already link it. When the comment cannot be read or posted, the
+    # description keeps every timing, as it did before the comment existed.
     class Run
       def initialize(warn: Kernel.method(:warn)) = @warn = warn
 
@@ -37,16 +38,11 @@ module Shaka
         timeline.except(TimingsDetails::LINK)
       end
 
-      # Publishes the description, then fills the comment it links.
+      # Publishes the description, then fills the comment it links and deletes this account's newer duplicates.
       def publish(github, **, &)
-        published = begin
-          github.description(**, &)
-        rescue StandardError
-          discard
-          raise
-        end
+        published = github.description(**, &)
         filled = fill
-        filled ? published.merge('timings_comment' => filled) : published
+        filled ? published.merge('timings_comment' => filled.merge('deleted' => prune)) : published
       end
 
       private
@@ -61,21 +57,25 @@ module Shaka
         { 'html_url' => @comment['html_url'], 'updated' => false, 'error' => e.message }
       end
 
-      def discard
-        @github.delete_timings_comment(@comment['id']) if @comment&.fetch('posted', false)
-      rescue Error => e
-        @warn.call("shaka: the unused timings comment #{@comment['html_url']} could not be deleted: #{e.message}")
+      # Duplicates come from sessions that posted at once; every session links the oldest, so the rest are unused.
+      def prune
+        @comment.fetch('duplicates', []).filter_map do |id|
+          @github.delete_timings_comment(id) && id
+        rescue Error => e
+          @warn.call("shaka: a duplicate timings comment could not be deleted: #{e.message}")
+          nil
+        end
       end
     end
 
-    # This account's timings comment, posted with a placeholder when the pull request has none. Comments are
-    # listed again after a post, so sessions posting at once all keep the oldest and delete the rest.
+    # This account's oldest timings comment, posted with a placeholder when the pull request has none, and the ids
+    # of its newer duplicates. Comments are listed again after a post, so sessions posting at once all pick the oldest.
     def timings_comment(identity)
       own = own_timings_comments
       posted = (post_timings_comment(TimingsComment.body(identity, PLACEHOLDER)) if own.empty?)
       own = (own_timings_comments + [posted]).uniq { it['id'] } if posted
-      kept = keep_oldest(own)
-      kept.slice('id', 'html_url').merge('posted' => posted&.fetch('id') == kept['id'])
+      kept = own.min_by { it['id'] }
+      kept.slice('id', 'html_url').merge('duplicates' => own.map { it['id'] } - [kept['id']])
     end
 
     def update_timings_comment(id, body)
@@ -88,12 +88,6 @@ module Shaka
     end
 
     private
-
-    def keep_oldest(own)
-      kept = own.min_by { it['id'] }
-      own.reject { it['id'] == kept['id'] }.each { delete_timings_comment(it['id']) }
-      kept
-    end
 
     def own_timings_comments
       account = viewer

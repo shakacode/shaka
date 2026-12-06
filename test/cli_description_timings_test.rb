@@ -170,7 +170,7 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     assert files['timings-posted.md'].start_with?("#{MARK}\n🤖 ")
     assert_includes files['timings-posted.md'], Shaka::TimingsComment::PLACEHOLDER
     assert_timings_comment(files['timings.md'])
-    assert_equal({ 'id' => 77, 'html_url' => POSTED, 'updated' => true }, output['timings_comment'])
+    assert_equal({ 'id' => 77, 'html_url' => POSTED, 'updated' => true, 'deleted' => [] }, output['timings_comment'])
   end
 
   def test_later_updates_edit_the_oldest_own_comment_and_delete_duplicates
@@ -208,12 +208,17 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     assert_empty files.compact
   end
 
-  def test_a_description_refused_after_rendering_deletes_the_placeholder_it_posted
+  # Another session may already link the placeholder or the duplicate, so a refused update deletes neither.
+  def test_a_description_refused_after_rendering_deletes_no_comment
     status, files = attempt_with_comment({ 'REFUSE_DESCRIPTION' => '1' })
-
     refute_predicate status, :success?
-    assert_equal "77\n", files['timings-deleted']
+    assert_includes files['timings-posted.md'], Shaka::TimingsComment::PLACEHOLDER
     assert_nil files['timings.md']
+
+    status, files = attempt_with_comment({ 'REFUSE_DESCRIPTION' => '1',
+                                           'PR_COMMENTS' => JSON.generate([own(91), own(40)]) })
+    refute_predicate status, :success?
+    assert_nil files['timings-deleted']
   end
 
   def test_the_comment_is_filled_before_later_steps_can_fail
