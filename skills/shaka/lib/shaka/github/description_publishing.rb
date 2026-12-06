@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'agent_time_fit'
 require_relative 'usage_archive'
 require_relative '../prose_limits'
 require_relative '../publication/deferred_rendering'
@@ -44,7 +45,7 @@ module Shaka
 
     def description_plan(archive, current, rendered, writer)
       base = MergeWarningRegion.answered_by_merge(current['body'].to_s, @repository, current)
-      archive.prepare(merge(base, rendered), writer:)
+      archive.prepare(AgentTimeFit.fit(merge(base, rendered), UsageArchive::LIMIT), writer:)
     end
 
     # Returns the body to write and whether GitHub's renderer checked it.

@@ -2,6 +2,7 @@
 
 require_relative 'test_helper'
 require_relative 'agent_time_fixture'
+require 'shaka/github'
 require 'shaka/publication/timings_details'
 
 # Each wait on a person keeps its start and end, not only the total, so a later chart can place it.
@@ -30,8 +31,17 @@ class AgentTimeIntervalsTest < Minitest::Test
     entry = summarize(replies_every_two_minutes(25))
     kept = entry['between_turns']
 
-    assert_equal [Shaka::AgentTime::MAX_INTERVALS, [at('10:08:30'), at('10:10:00')], 24 * 90_000],
-                 [kept.size, kept.first, entry['between_turns_ms']]
+    assert_equal [Shaka::AgentTime::MAX_INTERVALS, [at('10:08:30'), at('10:10:00')], [at('10:46:30'), at('10:48:00')],
+                  24 * 90_000], [kept.size, kept.first, kept.last, entry['between_turns_ms']]
+  end
+
+  # A transcript can hold a record written out of order, so the oldest interval may arrive last.
+  def test_the_oldest_interval_is_dropped_whatever_order_it_arrives_in
+    times = (1..20).map { |minute| [START + (minute * 60), START + (minute * 60) + 30] } << [START, START + 30]
+
+    kept = Shaka::AgentTime.intervals(times)
+
+    assert_equal [Shaka::AgentTime::MAX_INTERVALS, at('10:01:00')], [kept.size, kept.first.first]
   end
 
   def test_a_fresh_session_reads_back_unchanged_from_the_hidden_line
@@ -106,4 +116,67 @@ class AgentTimeIntervalsTest < Minitest::Test
   end
 
   def visible(text) = text.lines.grep_v(Shaka::AgentTime::HIDDEN).join
+end
+
+# Wait times give way first when a description would pass GitHub's length limit.
+class AgentTimeFitTest < Minitest::Test
+  include AgentTimeFixture
+
+  # Stores the description in memory and records any comment written, such as a usage archive.
+  class MemoryGitHub < Shaka::GitHub
+    attr_reader :stored, :writes
+
+    def initialize
+      super('owner/repo', 42)
+      repo = { 'repo' => { 'full_name' => repository } }
+      @stored = { 'body' => '', 'head' => repo.merge('sha' => 'a' * 40), 'base' => repo.merge('sha' => 'b' * 40) }
+      @writes = []
+    end
+
+    def api(path, method: 'GET', fields: {})
+      return @stored.dup if method == 'GET'
+      return @stored = @stored.merge('body' => fields.fetch(:body)) if method == 'PATCH'
+
+      @writes << path
+    end
+
+    def markdown(_body) = '<p>Summary.</p>'
+  end
+
+  def test_an_update_near_the_limit_drops_the_oldest_waits_and_writes_no_archive
+    github = MemoryGitHub.new
+    entry = session_with_waits
+    github.description(body: padded(entry, over: 100))
+    stored = github.stored['body']
+
+    assert_equal [true, []], [stored.length <= Shaka::UsageArchive::LIMIT, github.writes]
+    assert_kept_newest_waits(entry, Shaka::AgentTime.read(stored).first)
+  end
+
+  def test_a_body_within_the_limit_or_without_waits_is_unchanged
+    text = padded(session_with_waits, over: -300)
+    assert_equal text, Shaka::AgentTimeFit.fit(text, Shaka::UsageArchive::LIMIT)
+
+    bare = region("<!-- #{'p' * 70_000} -->\n#{Shaka::AgentTime.hidden([carried_session])}")
+    assert_equal bare, Shaka::AgentTimeFit.fit(bare, Shaka::UsageArchive::LIMIT)
+  end
+
+  private
+
+  # Fewer waits survive, the newest of them, and every total stays.
+  def assert_kept_newest_waits(entry, kept)
+    assert_operator kept['waits'].size, :<, entry['waits'].size
+    assert_equal [entry['waits'].last(kept['waits'].size), entry.except('waits')], [kept['waits'], kept.except('waits')]
+  end
+
+  def session_with_waits
+    waits = (0...20).map { |minute| [at(format('10:%02d:00', minute)), at(format('10:%02d:30', minute))] }
+    carried_session.merge('waiting_ms' => 600_000, 'waits' => waits, 'between_turns' => [])
+  end
+
+  # Hidden padding stands in for a long description without adding prose.
+  def padded(entry, over:)
+    line = Shaka::AgentTime.hidden([entry])
+    "<!-- #{'p' * (Shaka::UsageArchive::LIMIT - line.length + over)} -->\n\n#{line}\n"
+  end
 end

@@ -26,7 +26,7 @@ module Shaka
     # Start and end of each question to a person and each wait for their next message. A session written
     # before these were kept lacks the keys, which is not the same as an empty list.
     INTERVALS = %w[waits between_turns].freeze
-    # About 48 characters each: at most about 19 KB of the description across MAX_SESSIONS, newest kept.
+    # About 48 characters each; the newest are kept. AgentTimeFit drops more when the description is near its limit.
     MAX_INTERVALS = 20
     STAMP = /\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\z/
 
@@ -79,9 +79,11 @@ module Shaka
       false
     end
 
-    # Whole-second UTC times for the newest intervals; one shorter than a second has no length left.
+    # Whole-second UTC times for the newest intervals, in order. One that starts and ends in the same second is
+    # left out; its time still counts in the total.
     def intervals(times)
-      times.map { |pair| pair.map { |time| time.getutc.iso8601 } }.select { |from, to| from < to }.last(MAX_INTERVALS)
+      times.map { |pair| pair.map { |time| time.getutc.iso8601 } }.select { |from, to| from < to }.sort
+           .last(MAX_INTERVALS)
     end
 
     def identified?(entry) = entry.is_a?(Hash) && ID.match?(entry['id'].to_s) && HOSTS.include?(entry['host'])
