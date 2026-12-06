@@ -20,8 +20,7 @@ module Shaka
         @open = nil
         @indent = 0
         @lists = []
-        @paragraph = false
-        @empty_list = false
+        @paragraph = @empty_list = false
       end
 
       # Returns [original_line, container_stripped_line, top_level?] for each line outside skipped blocks.
@@ -49,7 +48,9 @@ module Shaka
       end
 
       def pop_containers(indent)
+        before = @lists.size
         @lists.pop while @lists.any? && indent < @lists.last
+        @paragraph = false if @lists.size < before
         @open = nil if @open && indent < @indent
       end
 
@@ -69,8 +70,8 @@ module Shaka
       end
 
       def start_block(opener)
-        @open = opener
-        @indent = @lists.last || 0
+        @open = opener unless opener == :inline
+        @indent = @lists.last || 0 unless opener == :inline
         @paragraph = false
         nil
       end
@@ -119,12 +120,13 @@ module Shaka
         end
       end
 
-      # A fence's delimiter, or :comment / :pre for an HTML block left open on its line. As in Markdown,
-      # these blocks start their line, so "<!--" or "<pre>" inside a sentence is text.
+      # A fence's delimiter, :comment / :pre for an open HTML block, or :inline for a one-line comment or <pre>.
       def opening(line)
-        line[FENCE, 1] ||
-          (:comment if line.match?(/\A {0,3}<!--/) && !line.lstrip[4..].include?('-->')) ||
-          (:pre if line.match?(PRE_OPEN) && !line.match?(PRE_CLOSE))
+        return line[FENCE, 1] if line.match?(FENCE)
+        return line.lstrip[4..].include?('-->') ? :inline : :comment if line.match?(/\A {0,3}<!--/)
+        return line.match?(PRE_CLOSE) ? :inline : :pre if line.match?(PRE_OPEN)
+
+        nil
       end
 
       # Only a run of the opening character at least as long as the opening fence closes it.
@@ -197,11 +199,29 @@ module Shaka
 
       # Tracks which folds a line sits in, by each fold's summary; false for a line of content.
       def fold_marker?(folds, text)
-        if text.match?(DETAILS_OPEN) then folds.push(text[SUMMARY, 1]) unless text.match?(DETAILS_END)
-        elsif text.match?(/\A#{DETAILS_END}\z/o) then folds.pop
-        elsif text.match?(/\A#{SUMMARY}\z/o) && !folds.empty? then folds[-1] ||= text[SUMMARY, 1]
-        else return false
-        end
+        return false if text.start_with?(' ', LABEL)
+
+        clean = text.gsub(/(`+).*?\1/, '')
+        return open_fold?(folds, text, clean) if text.match?(DETAILS_OPEN)
+        return close_fold?(folds) if !folds.empty? && clean.match?(DETAILS_END)
+
+        record_summary?(folds, text)
+      end
+
+      def open_fold?(folds, text, clean)
+        folds.push(text[SUMMARY, 1]) unless clean.match?(DETAILS_END)
+        true
+      end
+
+      def close_fold?(folds)
+        folds.pop
+        true
+      end
+
+      def record_summary?(folds, text)
+        return false unless !folds.empty? && text.match?(/\A#{SUMMARY}\z/o)
+
+        folds[-1] ||= text[SUMMARY, 1]
         true
       end
     end

@@ -139,6 +139,7 @@ class PrRecordReportAuthorTextTest < Minitest::Test
   LIST_EXAMPLES = [
     "- ```markdown\n  ## Verification\n\n  **Not verified:** Example only.\n  ```\n\n",
     "1. ```markdown\n   ## Verification\n   ```\n\n",
+    "1. Example output:\n2. ```markdown\n   ## Verification\n   ```\n\n",
     "- Example:\n    ```markdown\n  ## Verification\n    ```\n\n",
     "- Outer:\n  - Inner:\n    ```markdown\n    ## Verification\n    ```\n\n",
     "- ```markdown\n  ## Verification\n\n"
@@ -253,6 +254,14 @@ class PrRecordReportAuthorTextTest < Minitest::Test
     body = "<!-- shaka:begin -->\n## Verification\n\nValidated.\n\n#{fold}<!-- shaka:end -->"
 
     assert_equal [CLAIM], only_record(body)['not_verified']
+  end
+
+  # A closing details tag that shares its line with HTML content still closes an attributed summary fold.
+  def test_an_attributed_summary_fold_closed_on_a_content_line_does_not_hide_the_claim
+    summary = "<details open>\n<summary>Example output</summary>\n<p>Example output.</p></details>\n\n"
+
+    assert_equal [CLAIM], only_record(published(not_verified: CLAIM, summary:))['not_verified']
+    assert_equal 'proved', only_record(published(not_verified: 'Nothing.', summary:))['status']
   end
 end
 
