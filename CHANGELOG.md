@@ -10,7 +10,7 @@ from working is a major version.
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-11-27
+## [1.0.0] - 2026-12-05
 
 Shaka 1.0 is the first stable release of the Shaka skill for AI coding agents.
 Give your agent a task and get a pull request with the checks it ran, an
@@ -27,7 +27,7 @@ did not run for 1.0.0; it applies again to later releases.
   `shaka evidence run` also works there with full Git for Windows, which
   provides `sh.exe`.
   Stopping a check on Windows is best effort, and a stopped check never counts
-  as passing. Windows CI checks do not yet block merges. See
+  as passing. See
   [manual installation](https://shaka.shakacode.com/docs/manual-installation)
   for the PowerShell steps.
 - For a fresh install on Ruby 3.4 or later, run `gem install shaka --version 1.0.0`
@@ -64,6 +64,28 @@ did not run for 1.0.0; it applies again to later releases.
 - Make and validate a change in Claude Code on the web, then continue in a local
   session to open and finish its PR. See
   [cloud sessions](https://shaka.shakacode.com/docs/cloud-sessions).
+  Cloud sessions can also open the PR and label it for merge approval.
+- Install with `npx skills add shakacode/shaka --skill shaka -g`; the first
+  `/shaka` finishes setup. Antigravity users can install with
+  `bin/install --agent antigravity` or the Antigravity plugin, and can choose
+  `google/gemini` as a local reviewer.
+- Run `/shaka Finish PR_URL` on a teammate's PR written with another coding
+  agent to add Shaka's description and checkpoint, plus fix commits on a
+  same-repository branch. Teammates can ask for one with the `ready-for-shaka`
+  label. Teams can also require a `shaka/evidence` status so a PR cannot merge
+  until Shaka finishes it. See
+  [mixed agent teams](https://shaka.shakacode.com/docs/mixed-agent-teams).
+- Before coding, Shaka restates the goal and gives you a few minutes to
+  correct it. For documentation and similar work, it shows a draft before the
+  slower checks. Reply `tour` for an interactive code walkthrough.
+- Under Ask, add the `merge-approved` label to let the agent merge that PR.
+  Agents pause when someone else pushes to their task branch. Claude Code users
+  can add `shaka claude-stop-hook` as a Stop hook so owed PR work comes back
+  before a turn ends.
+- Review your delivery across merged PRs: `shaka pr-record report` lists what
+  each PR left unproven, retrospectives can report recurring review findings
+  and save their records on an issue, and `shaka pr stats` records CI-to-ready
+  and ready-to-merged times.
 
 ### Changed
 
@@ -97,6 +119,23 @@ did not run for 1.0.0; it applies again to later releases.
 - Branch installs reuse recent successful update checks. Claude Code installs add
   a chat-start reminder unless you select `--no-session-hook`.
   Published releases stay pinned to the release commit you chose.
+- `merge.required_checks` now adds to the checks GitHub requires instead of
+  applying only when GitHub requires none. A listed check that never reports
+  blocks the PR.
+- The checkpoint verdict `adequate with accepted gaps` is now `adequate with
+  named gaps`; update a custom checkpoint prompt that names the old one. The
+  checkpoint also asks for the case against the change and explains each risk
+  rating.
+- Settings checks refuse YAML merge keys (`<<`), keys tagged other than `!!str`,
+  padded `merge.hold_labels` entries, and settings nested over 100 levels.
+  Each message names the setting or file. Individual `merge.hold_labels` now
+  stop `shaka merge` too.
+- Documentation-only updates skip repeat local code validation. Review
+  comments are shorter: one line per triage change, and no duplicated coverage.
+- Usage-journal comments use a compact compressed format, and `handoff` lists
+  a missing usage snapshot as owed work. Older installs ignore the new comments
+  until updated. Codex usage through a custom provider gets an estimate at
+  OpenAI list rates.
 
 ### Removed
 
@@ -121,7 +160,9 @@ did not run for 1.0.0; it applies again to later releases.
   On an older Ruby, the installer suggests mise or rbenv. Interrupted branch
   updates can clean up their temporary worktree. `bin/install --directory`
   aimed at a worktree of the default install gives a next step that works for
-  that worktree's state.
+  that worktree's state. On Linux and macOS, the installer refuses to run when
+  Git would convert line endings (`core.autocrlf=true`) and names the file to
+  change. Its old-Ruby refusal prints a rerun command that works.
 - In a public repository, `shaka reply` links a cited comment whose author
   `shaka comments` would withhold instead of quoting it. Your own comments
   are still quoted.
@@ -129,6 +170,10 @@ did not run for 1.0.0; it applies again to later releases.
   branch are tracked separately when that branch already fails a check.
 - Claude Code cloud sessions can read PR status and publish PR descriptions when
   GitHub's GraphQL transport is unavailable. Some other commands still require it.
+- With a GitHub App installation token, such as a Cursor cloud agent's, Shaka
+  stops with an error that names the bot instead of a bare 403.
+- A PR no longer looks ready to merge while a review thread waits for an answer,
+  and the agent no longer loops on a public thread it cannot answer.
 
 ## [0.1.0.pre.1] - 2026-09-16
 
