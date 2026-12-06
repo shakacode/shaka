@@ -14,7 +14,7 @@ module Shaka
     OTHER_RENDERERS = %w[walkthrough/ local_review/comment.rb local_review/comment_part.rb
                          local_review/loop_comment.rb local_review/history.rb local_review/triage_history.rb
                          local_review/summary.rb local_review/assessment_view.rb local_review/attention.rb
-                         local_review/commit_section.rb local_review/usage.rb local_review/coverage.rb
+                         local_review/commit_section.rb local_review/usage.rb
                          local_review/bound.rb local_review/budget.rb local_review/fallback.rb local_review/triage.rb
                          local_review/publisher.rb
                          post_implementation/publication.rb post_implementation/execution_text.rb
