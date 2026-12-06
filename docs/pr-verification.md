@@ -119,6 +119,22 @@ Skills such as
 and [Poteto's `/reflect`](https://github.com/cursor/plugins/blob/main/pstack/skills/reflect/SKILL.md)
 can help turn those lessons into improvements.
 
+## Choose checks that match the change
+
+Ask your agent to plan verification from the diff and your repository's rules.
+
+> Before running checks, classify the changed files by what consumes them. Name
+> the required checks and the smallest focused checks that exercise the change.
+> Say what each check would prove and what would remain unverified
+
+For a wording edit, inspecting the diff and resolving links may be enough.
+If instructions change what an agent does, rehearse the affected decision from
+its normal entry point. If a script, test input, or CI configuration changes,
+include the code checks that cover it. Shaka runs your repository's configured
+validation commands and honors its required checks. The prompt helps choose
+additional evidence. Each repository decides whether its validator has a focused
+path for prose-only changes.
+
 <a id="request-changes-or-authorize-merging"></a>
 <a id="supporting-reference"></a>
 <a id="understand-the-recommendation"></a>
@@ -148,22 +164,6 @@ can help turn those lessons into improvements.
 <a id="expect-a-readable-delivery-record"></a>
 <a id="change-one-behavior-at-a-time"></a>
 <a id="documentation-changes"></a>
-
-## Choose checks that match the change
-
-Ask your agent to plan verification from the diff and your repository's rules.
-
-> Before running checks, classify the changed files by what consumes them. Name
-> the required checks and the smallest focused checks that exercise the change.
-> Say what each check would prove and what would remain unverified
-
-For a wording edit, inspecting the diff and resolving links may be enough.
-If instructions change what an agent does, rehearse the affected decision from
-its normal entry point. If a script, test input, or CI configuration changes,
-include the code checks that cover it. Shaka runs your repository's configured
-validation commands and honors its required checks. The prompt helps choose
-additional evidence. Each repository decides whether its validator has a focused
-path for prose-only changes.
 
 For lookup, see [PR record details](reference/pr-record.md),
 [usage and cost](reference/usage-and-cost.md), and [feedback and recovery](working-with-shaka.md).

@@ -25,11 +25,13 @@ class ChangedTestsRepositoryTest < Minitest::Test
     assert_includes ChangedTests.new(ROOT).tests_for([%w[M internal/improving-shaka.md]]), 'test/skill_test.rb'
   end
 
-  def test_this_repository_selects_agents_guidance_readers
-    selected = ChangedTests.new(ROOT).tests_for([%w[M AGENTS.md]])
+  def test_this_repository_selects_readers_for_mixed_contributor_guidance
+    changes = [%w[M AGENTS.md], %w[M contributing/development.md]]
+    selected = ChangedTests.new(ROOT).tests_for(changes)
 
     assert_includes selected, 'test/prompt_show_test.rb'
-    assert_operator selected.size, :<, Dir.glob('test/**/*_test.rb', base: ROOT).size / 4
+    assert_includes selected, 'test/docs_audiences_test.rb'
+    refute_includes selected, 'test/candidate_rate_card_test.rb'
   end
 
   def test_this_repository_selects_the_tests_that_read_a_guide
