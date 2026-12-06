@@ -42,12 +42,13 @@ shaka post-implementation publish OWNER/REPO NUMBER --content-file checkpoint.js
   --squash-message message.json --root DIR --ref TRUSTED_DEFAULT_SHA
 ```
 
-For a ready result, supply `message.json` with the same `title` and plain-text `body`
-used by `merge --squash-message`, as defined in the workflow's publication commands.
+For a ready publication (a `Merge` disposition, including with `overruled_verdict`, or a
+ready result without a disposition), supply `message.json` with the same `title` and plain-text
+`body` used by `merge --squash-message`, as defined in the workflow's publication commands.
 Publication refuses a ready checkpoint without this message, or, when a walkthrough is
 due, before this account's walkthrough for the head is published. It places copyable title
 and body blocks in the checkpoint and preserves branch co-author trailers.
-Blocked, failed, and opted-out results need no message and display no merge text.
+Blocked, failed, and opted-out publications need no message and display no merge text.
 For an authorized opt-out, keep the standalone `squash-message` command for the Ask handoff.
 When the PR's base has a merge queue, the ready checkpoint needs no message: it tells the
 person to add the PR to the queue and states what the queue will write, warning when the
@@ -235,9 +236,8 @@ concern and the change behind it is unchanged; ask again when the concern differ
 When the maintainer explicitly overrules a **Simplify/reframe** verdict for this task,
 record that decision on one plain line without `<` or backticks in `disposition.overruled_verdict`
 (stating where and when they gave it), alongside `accepted_concerns` for every listed concern.
-Publishing **Merge** with `overruled_verdict` takes the ready publication path even though
-the runner returned `ready: false`, so supply `--squash-message` on a non-queue base and
-publish any due walkthrough first.
+Publishing **Merge** with `overruled_verdict` is a [ready publication](#run-the-checkpoint)
+even though the runner returned `ready: false`.
 When rerunning the checkpoint on a later head after an overrule, place the decision in
 `checkpoint.maintainer_decisions` rather than `benefit_evidence` or `evidence` so the reviewer
 still weighs cost against benefit; keep recording `overruled_verdict` if the verdict remains
