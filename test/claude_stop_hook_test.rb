@@ -263,7 +263,7 @@ module ClaudeStopHookRealGitFixtures
   end
 
   def init_repo(dir)
-    system('git', 'init', '-q', dir, exception: true)
+    system('git', 'init', '-q', '--initial-branch=main', dir, exception: true)
     [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false']].each do |key, value|
       system('git', '-C', dir, 'config', key, value, exception: true)
     end
