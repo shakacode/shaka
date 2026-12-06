@@ -77,8 +77,7 @@ Ruby 3.3.
 
 A cloud session can open a Shaka PR but cannot yet finish one. Claude Code blocks GitHub's
 GraphQL API there, and Shaka uses it to publish the walkthrough, run the final
-checkpoint, and merge. A new task can also stop earlier, when Shaka confirms the
-repository with `gh repo view`. Shaka's doctor reports a
+checkpoint, and merge. Shaka's doctor reports a
 failed **GitHub GraphQL** check. See [reviewers in the cloud](#reviewers-in-the-cloud)
 for what still works. Make the change in the cloud session and let it open the PR,
 then stop that chat and finish the PR in a local session, which takes it over as
@@ -97,8 +96,7 @@ to push the branch, stop it, and ask the local session to continue that branch:
 /shaka Continue the pushed branch BRANCH and open its PR
 ```
 
-If it stopped before creating a branch, as at the `gh repo view` check, start the task
-again in a local session.
+If it stopped before creating a branch, start the task again in a local session.
 
 ## Agents that sign in as a GitHub App
 
@@ -125,7 +123,7 @@ rather than healthy.
 
 Local review requires a reviewer the cloud environment can run. If none is
 available, resume the PR in a local session. Cloud machines may lack the
-local reviewer CLI, its sign-in, or Ruby 3.4. If GitHub GraphQL is blocked, Doctor, PR status, and opening the PR can fall back to REST.
+local reviewer CLI, its sign-in, or Ruby 3.4. If GitHub GraphQL is blocked, Doctor, the repository check, PR status, and opening the PR can fall back to REST.
 A review decision, merge queue state, or issue link in GitHub's Development
 sidebar may be unknown. Where GitHub's Markdown preview is blocked too, publishing a local
 review checks each comment after GitHub stores it and takes back one that renders wrong,

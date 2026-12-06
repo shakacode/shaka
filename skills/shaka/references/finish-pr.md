@@ -11,7 +11,7 @@ below.
 
 1. Work in a checkout of the PR's github.com repository at the PR head, fetched from
    `pull/NUMBER/head`, with the PR's base branch fetched too, and run every command below from it.
-   Confirm the repository with `gh repo view OWNER/REPO --json owner,visibility,defaultBranchRef`,
+   Confirm the repository with the saved helper's `repo view OWNER/REPO`,
    resolve the default branch to `TRUSTED_SHA`, and load settings with `seam check --root DIR --ref
    TRUSTED_SHA`. Every `--ref` below is `TRUSTED_SHA`.
 2. Run the saved helper's `finish OWNER/REPO NUMBER --root DIR`. Add `--review` only when the prompt
