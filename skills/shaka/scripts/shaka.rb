@@ -27,6 +27,7 @@ require_relative '../lib/shaka/task_qa'
 require_relative '../lib/shaka/post_implementation/stale'
 require_relative '../lib/shaka/pr_watch/command'
 require_relative '../lib/shaka/pr_watch/stats_command'
+require_relative '../lib/shaka/pull_open'
 require_relative '../lib/shaka/handoff'
 require_relative '../lib/shaka/hosts/codex_wake'
 require_relative '../lib/shaka/hosts/codex_task_start'
@@ -90,6 +91,11 @@ end
 if ARGV.first == 'pr' && ARGV[1] == 'stats'
   ARGV.shift(2)
   exit Shaka::PrWatch::StatsCommand.run(ARGV)
+end
+
+if ARGV.first == 'pr' && ARGV[1] == 'open'
+  ARGV.shift(2)
+  exit Shaka::PullOpen.run(ARGV)
 end
 
 if Shaka::Subcommands::TABLE.key?(ARGV.first)
@@ -346,7 +352,8 @@ end
 
 def usage_banner
   lines = ["shaka (#{COMMANDS.join('|')}) OWNER/REPO NUMBER [options]", 'shaka pr watch OWNER/REPO NUMBER [options]',
-           'shaka pr stats OWNER/REPO NUMBER --ref SHA [--root DIR]']
+           'shaka pr stats OWNER/REPO NUMBER --ref SHA [--root DIR]',
+           'shaka pr open OWNER/REPO --head BRANCH --base BRANCH --title TITLE [--draft]']
   lines += Shaka::Subcommands.usage_lines
   "Usage: #{lines.join("\n       ")}\n" \
     "Run a command with --help, after its operation when it takes one, for its options.\n" \

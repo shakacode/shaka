@@ -494,8 +494,8 @@ phases:
         Before submission, check that the first visible line of the AI-authored post or
         managed section carries the writer identifier, keeping surrounding human text intact.
       - Push the reviewed head, then open or adopt its PR. Open a new PR with an empty body
-        (`gh pr create --body ''`) and let `description` fill it; any text outside the managed
-        region stays in the body. When carrying validation forward, confirm the live PR points
+        (`pr open OWNER/REPO --head BRANCH --base BASE --title TITLE`) and let `description` fill it.
+        Any text outside the managed region stays in the body. When carrying validation forward, confirm the live PR points
         to the pushed head before publishing the review or description.
       - After opening or adopting a PR for a task known to require QA, including a draft,
         run `record-qa OWNER/REPO NUMBER --head SHA` before publishing its description.
