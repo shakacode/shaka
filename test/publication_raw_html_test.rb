@@ -1,0 +1,203 @@
+# frozen_string_literal: true
+
+require_relative 'publication_test'
+require_relative 'github_helper'
+require 'shaka/review_reply'
+require 'shaka/walkthrough/notes'
+
+# https://github.com/shakacode/shaka/issues/1519: a bare `<pre>` in `intent.root_cause` on #1495
+# published without complaint and turned the rest of Intent into one preformatted block on GitHub.
+class PublicationRawHtmlTest < Minitest::Test
+  include GitHubHelper
+
+  HEAD = 'a' * 40
+  IDENTITY = PublicationRegressionTest::IDENTITY
+  RAW_SAMPLES = [
+    'Uses <pre> for output.', 'Closes </pre> early.', 'Opens <details> manually.', 'Closes </div>.',
+    'Adds <table class="x">.', 'Breaks with <br/> here.', 'Links <a href="https://example.com">x</a>.',
+    "Starts block\n<pre\nwithout closing bracket.", "Wraps a <b\nc> span.",
+    '<!-- hidden comment', '<!DOCTYPE html>', '<?xml version="1.0"?>',
+    'Escaped backslash \\\\<pre> stays raw.', 'Escaped backticks \\`<pre>\\` stay raw.',
+    "```html\n<pre>unclosed fence", "> ```html\n> <pre>quoted\n\nBare <div> after quote.\n\n```"
+  ].freeze
+  NESTED_DESCRIPTION_CASES = {
+    'decisions[0]' => { 'decisions' => ['Keep <pre> or remove it?'] },
+    'intent.task_understanding.goal' => {
+      'intent' => INTENT.merge('task_understanding' => { 'goal' => 'Fix <pre> bug.', 'done_when' => 'Tests pass.',
+                                                         'confirmed' => true })
+    },
+    'intent.review_focus[0].reason' => {
+      'intent' => INTENT.merge('review_focus' => [{ 'path' => 'lib/a.rb', 'reason' => 'strips <pre> tags.' }])
+    },
+    'verification.checks[0]' => {
+      'verification' => VERIFICATION.merge('checks' => ['`bin/test` proved <pre> stays plain.'])
+    },
+    'sections[0].heading' => { 'sections' => [{ 'heading' => 'Fix <pre> handling', 'body' => 'Body.' }] },
+    'sections[0].body' => { 'sections' => [{ 'heading' => 'Notes', 'body' => 'Bare <div> here.' }] },
+    'details[0].body' => { 'details' => [{ 'summary' => 'Extra', 'body' => 'Bare <pre> inside details.' }] },
+    'table.rows[0][1]' => { 'table' => { 'columns' => %w[Check Result], 'rows' => [['test', '<pre>fail']] } },
+    'steps_besides_merging[0].step' => {
+      'steps_besides_merging' => [{ 'when' => 'after merge', 'step' => 'Update <pre> template', 'who' => 'owner',
+                                    'where' => 'app', 'verify' => 'load page' }]
+    },
+    'risk_record.body' => { 'risk_record' => { 'summary' => 'R1', 'body' => 'Uses <pre> block.' } },
+    'task_history' => { 'task_history' => 'Started after <pre> broke #1495.' }
+  }.freeze
+  WALKTHROUGH_CASES = {
+    'summary' => { 'summary' => 'Removed bare <pre> output.' },
+    'sections[0].body' => { 'sections' => [{ 'heading' => 'Flow', 'body' => 'Closes </details> early.' }] },
+    'details[0].body' => { 'details' => [{ 'summary' => 'Extra', 'body' => 'Raw <div> block.' }] },
+    'table.rows[0][0]' => { 'table' => { 'columns' => %w[Area], 'rows' => [['<pre>']] } },
+    'notes[0].body' => { 'notes' => [{ 'path' => 'lib/a.rb', 'from' => 'def f', 'body' => 'Watch <pre> here.' }] }
+  }.freeze
+
+  def description(**changes) = PublicationRegressionTest.new('content').description_content(**changes)
+  def reply(**changes) = { 'identity' => IDENTITY, 'summary' => 'Fixed in abc1234.' }.merge(changes)
+
+  def walkthrough(**changes)
+    { 'identity' => IDENTITY, 'summary' => 'Walkthrough summary.', 'head' => HEAD }.merge(changes)
+  end
+
+  def test_bare_pre_in_intent_root_cause_is_refused_naming_the_field_and_suggesting_backticks
+    intent = INTENT.merge('root_cause' => 'The renderer used JSON.pretty_generate inside <pre>, and more text.')
+    error = assert_raises(Shaka::Error) { Shaka::Publication.description(description('intent' => intent)) }
+
+    assert_includes error.message, 'intent.root_cause'
+    assert_includes error.message, '<pre>'
+    assert_includes error.message, 'backticks'
+  end
+
+  def test_block_and_inline_html_tags_and_comments_are_refused
+    RAW_SAMPLES.each do |text|
+      error = assert_raises(Shaka::Error, text.inspect) do
+        Shaka::Publication.description(description('summary' => text))
+      end
+      assert_includes error.message, 'summary', text.inspect
+      assert_includes error.message, 'backticks', text.inspect
+    end
+  end
+
+  def test_nested_description_prose_fields_name_their_path
+    NESTED_DESCRIPTION_CASES.each do |field, changes|
+      error = assert_raises(Shaka::Error, field) { Shaka::Publication.description(description(**changes)) }
+      assert_includes error.message, field
+    end
+  end
+
+  def test_refused_description_writes_nothing_to_github
+    github = client(response({ 'id' => 1, 'number' => 42, 'body' => '' }))
+    bad = description('intent' => INTENT.merge('root_cause' => 'Bare <pre> tag.'))
+
+    error = assert_raises(Shaka::Error) { github.description { Shaka::Publication.description(bad) } }
+    assert_includes error.message, 'intent.root_cause'
+    assert_equal 1, @calls.size, 'only the pull request read may happen'
+  end
+
+  def test_walkthrough_prose_and_notes_refuse_raw_html_before_writing
+    WALKTHROUGH_CASES.each do |field, changes|
+      error = assert_raises(Shaka::Error, field) { Shaka::Publication.walkthrough(walkthrough(**changes)) }
+      assert_includes error.message, field
+      assert_includes error.message, 'backticks'
+    end
+  end
+
+  def test_direct_walkthrough_notes_refuse_raw_html_before_github_reads
+    github = client
+    content = walkthrough('notes' => [{ 'path' => 'lib/a.rb', 'from' => 'def bare', 'body' => 'Bare <pre> note.' }])
+
+    error = assert_raises(Shaka::Error) { Shaka::Walkthrough::Notes.resolve(content, github) }
+    assert_includes error.message, 'notes[0].body'
+    assert_empty @calls
+  end
+
+  def test_reply_prose_refuses_raw_html_before_any_github_call
+    github = client
+    bad = reply('summary' => 'Fixed the <pre> rendering issue.',
+                'reviews' => ['https://github.com/owner/repo/pull/42#issuecomment-1'])
+
+    error = assert_raises(Shaka::Error) { Shaka::ReviewReply.compose(bad, github) }
+    assert_includes error.message, 'summary'
+    assert_includes error.message, 'backticks'
+    assert_empty @calls
+    assert_includes assert_raises(Shaka::Error) { Shaka::Publication.comment(reply('summary' => 'Raw <div>.')) }
+      .message, 'summary'
+  end
+end
+
+# Code examples, Markdown autolinks, plain comparisons, locators, and escaped fields still render.
+class PublicationRawHtmlAllowedTest < Minitest::Test
+  include GitHubHelper
+
+  CODE_LINES = { 'type' => 'file', 'encoding' => 'base64',
+                 'content' => ["def bare(html) = html.gsub(%r{<pre\\b.*?</pre>}m, '')\n"].pack('m') }.freeze
+  SAFE_PROSE = [
+    'Wrap `<pre>` and `` `<details>` `` and ```<table>``` in code.',
+    "```html\n<pre>inside backtick fence</pre>\n```",
+    "````markdown\n```html\n<pre>nested fence</pre>\n```\n````",
+    "~~~\n<div>inside tilde fence</div>\n~~~",
+    "  ```html\n  <pre>indented fence</pre>\n  ```",
+    "> ```html\n> <pre>quoted fence</pre>\n> ```",
+    'Escaped \<pre> and \\\\\<pre> stay literal.',
+    'Autolinks <https://example.com/a> and <mailto:dev@example.com> and <dev@example.com>.',
+    'Angle link [#1519](<https://github.com/shakacode/shaka/issues/1519>) works.',
+    'Comparisons a < b && c > d, <$0.01, 1<x && y>2, and Map<K, V> stay plain.',
+    'Adjacent code spans foo<`bar`baz> and a <div `x`> stay plain.',
+    "Separate paragraphs a <b\n\nand c> d stay plain."
+  ].join("\n\n").freeze
+
+  def description(**changes) = PublicationRegressionTest.new('content').description_content(**changes)
+
+  def walkthrough(**changes)
+    { 'identity' => PublicationRawHtmlTest::IDENTITY, 'summary' => 'Walkthrough summary.',
+      'head' => PublicationRawHtmlTest::HEAD }.merge(changes)
+  end
+
+  def reply(**changes) = { 'identity' => PublicationRawHtmlTest::IDENTITY, 'summary' => 'Fixed.' }.merge(changes)
+
+  def test_provenance_omission_reason_refuses_raw_html
+    provenance = PUBLIC_PROVENANCE.merge('task_source' => 'issue', 'task_tracker' => 'linear', 'task_key' => 'ENG-1',
+                                         'task_url_omission_reason' => 'Private <pre> tracker.')
+    error = assert_raises(Shaka::Error) { Shaka::Publication.description(description('provenance' => provenance)) }
+    assert_includes error.message, 'provenance.task_url_omission_reason'
+  end
+
+  def test_code_spans_fenced_blocks_escapes_autolinks_and_comparisons_still_render
+    content = description('sections' => [{ 'heading' => 'Safe', 'body' => SAFE_PROSE }])
+    assert_includes Shaka::Publication.description(content), 'Wrap `<pre>`'
+    assert_includes Shaka::Publication.walkthrough(walkthrough('summary' => SAFE_PROSE)), 'Wrap `<pre>`'
+    assert_includes Shaka::Publication.comment(reply('summary' => SAFE_PROSE)), 'Wrap `<pre>`'
+  end
+
+  def test_description_code_locators_and_escaped_fields_may_contain_html_tags
+    focus = [{ 'path' => 'lib/rendered_prose.rb', 'from' => 'def bare(html) = html.gsub(%r{<pre\\b.*?</pre>}m, \'\')',
+               'reason' => 'strips `<pre>` blocks.' }]
+    rendered = Shaka::Publication.description(
+      description('intent' => INTENT.merge('review_focus' => focus),
+                  'details' => [{ 'summary' => 'Docs for </summary> tags', 'body' => 'See `<summary>`.' }],
+                  'risk_record' => { 'summary' => 'R1 <class>', 'body' => 'Safe `<pre>`.' })
+    )
+    assert_includes rendered, 'strips `<pre>` blocks.'
+  end
+
+  def test_walkthrough_code_locators_and_note_anchors_may_contain_html_tags
+    wt = walkthrough(
+      'code_links' => { 'bare' => { 'path' => 'lib/rendered_prose.rb', 'from' => '<pre\\b' } },
+      'notes' => [{ 'path' => 'lib/rendered_prose.rb', 'from' => '<pre\\b', 'body' => 'Uses `<pre>` regex.' }]
+    )
+    assert_includes Shaka::Publication.walkthrough(wt), 'Walkthrough summary.'
+    github = client(response([{ 'name' => 'rendered_prose.rb', 'type' => 'file' }]), response(CODE_LINES))
+    assert_equal 1, Shaka::Walkthrough::Notes.resolve(wt, github).size
+  end
+
+  def test_shaka_markers_and_risk_record_fold_tags_keep_their_specific_errors
+    marker_error = assert_raises(Shaka::Error) do
+      Shaka::Publication.description(description('summary' => 'Quotes <!-- shaka:begin --> here.'))
+    end
+    assert_includes marker_error.message, 'quotes the Shaka marker'
+
+    fold_error = assert_raises(Shaka::Error) do
+      Shaka::Publication.description(description('risk_record' => { 'summary' => 'R1', 'body' => '</details>' }))
+    end
+    assert_includes fold_error.message, 'details or summary tags'
+  end
+end
