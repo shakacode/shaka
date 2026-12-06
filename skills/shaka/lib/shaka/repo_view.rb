@@ -9,13 +9,13 @@ require_relative 'graphql_refusal'
 module Shaka
   # Reports the repository facts Shaka confirms before acting on it: name, owner, visibility, and default
   # branch, in the shape `gh repo view --json` prints. It runs `gh repo view`, and only when GitHub refuses
-  # GraphQL, as Claude Code cloud sessions do, reads the same facts over REST. Both calls leave the host to gh.
+  # GraphQL, as Claude Code cloud sessions do, reads the same facts over REST from github.com, the host that refused.
   module RepoView
     USAGE = 'Usage: shaka repo view [OWNER/REPO]'
     # gh fills these from the current checkout's repository, as `gh repo view` does without an argument.
     CURRENT = '{owner}/{repo}'
-    # Neither part may start with a hyphen, so gh cannot read the name as an option.
-    REPOSITORY = %r{\A[A-Za-z0-9][\w-]*/(?!\.{1,2}\z)[\w.][\w.-]*\z}
+    # The owner may not start with a hyphen, so gh cannot read the name as an option.
+    REPOSITORY = %r{\A[A-Za-z0-9][\w-]*/(?!\.{1,2}\z)[\w.-]+\z}
     FIELDS = 'nameWithOwner,owner,visibility,defaultBranchRef'
 
     module_function
@@ -41,7 +41,9 @@ module Shaka
     end
 
     def over_rest(repository, runner)
-      stdout, stderr, status = runner.call(['gh', 'api', "repos/#{repository}"], stdin_data: '')
+      # The refusal names api.github.com, so the REST read goes to the same host, as Doctor's does.
+      stdout, stderr, status = runner.call(['gh', 'api', '--hostname', 'github.com', "repos/#{repository}"],
+                                           stdin_data: '')
       unless status.success?
         raise Error.from_gh('GitHub refused GraphQL, and reading the repository over REST failed (exit ' \
                             "#{status.exitstatus}): #{reason(stderr)}", stderr)

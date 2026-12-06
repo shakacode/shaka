@@ -48,7 +48,7 @@ class RepoViewTest < Minitest::Test
 
     assert_equal 0, status
     assert_equal FACTS.merge('readOver' => 'rest'), result
-    assert_equal %w[gh api repos/owner/repo], @calls.last
+    assert_equal %w[gh api --hostname github.com repos/owner/repo], @calls.last
   end
 
   def test_another_gh_failure_is_reported_with_its_reason_and_no_rest_read
@@ -74,7 +74,7 @@ class RepoViewTest < Minitest::Test
   end
 
   def test_a_bad_repository_argument_is_refused_before_contacting_github
-    [%w[owner], %w[owner/repo extra], %w[owner/..], %w[-R/repo], %w[owner/-x]].each do |args|
+    [%w[owner], %w[owner/repo extra], %w[owner/..], %w[-R/repo]].each do |args|
       status, _, err = run_view(args:)
       assert_equal 1, status, args.inspect
       assert_match(%r{Expected at most one OWNER/REPO argument|invalid option}, err)
@@ -83,10 +83,20 @@ class RepoViewTest < Minitest::Test
   end
 
   def test_without_an_argument_both_routes_use_the_current_checkouts_repository
+    saved = ENV.delete('GH_REPO')
     run_view(['', REFUSED, Status.new(1)], [JSON.generate(REST), '', Status.new(0)], args: [])
 
     assert_equal ['gh', 'repo', 'view', '--json', 'nameWithOwner,owner,visibility,defaultBranchRef'], @calls.first
-    assert_equal ['gh', 'api', 'repos/{owner}/{repo}'], @calls.last
+    assert_equal ['gh', 'api', '--hostname', 'github.com', 'repos/{owner}/{repo}'], @calls.last
+  ensure
+    ENV['GH_REPO'] = saved if saved
+  end
+
+  def test_a_repository_name_may_start_with_a_hyphen
+    run_view([JSON.generate(GH.merge('nameWithOwner' => 'owner/-x')), '', Status.new(0)], args: ['owner/-x'])
+
+    assert_equal ['gh', 'repo', 'view', 'owner/-x', '--json', 'nameWithOwner,owner,visibility,defaultBranchRef'],
+                 @calls.first
   end
 
   def test_without_an_argument_a_set_gh_repo_is_refused_before_any_read
