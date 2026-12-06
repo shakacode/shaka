@@ -65,9 +65,9 @@ did not run for 1.0.0; it applies again to later releases.
   session to open and finish its PR. See
   [cloud sessions](https://shaka.shakacode.com/docs/cloud-sessions).
   Cloud sessions can also open the PR and label it for merge approval.
-- Install with `npx skills add shakacode/shaka --skill shaka -g`; the first
-  `/shaka` finishes setup. Antigravity users can install with
-  `bin/install --agent antigravity` or the Antigravity plugin, and can choose
+- Install with the Skills CLI; see
+  [install with the Skills CLI](https://shaka.shakacode.com/docs/manual-installation#install-with-the-skills-cli).
+  Antigravity users can install with `bin/install --agent antigravity` or the Antigravity plugin, and can choose
   `google/gemini` as a local reviewer. Opt-in Antigravity control towers install
   with `--with-antigravity-towers`; see
   [control towers](https://shaka.shakacode.com/docs/control-towers).
@@ -76,18 +76,19 @@ did not run for 1.0.0; it applies again to later releases.
   same-repository branch. Teammates can ask for one with the `ready-for-shaka`
   label. Teams can also require a `shaka/evidence` status before merging. See
   [mixed agent teams](https://shaka.shakacode.com/docs/mixed-agent-teams).
-- Before coding, Shaka restates the goal and, where the host can wait, gives
-  you a few minutes to correct it. For documentation and similar work, it shows a draft before the
-  slower checks. Reply `tour` for an interactive code walkthrough.
+- Shaka can restate the goal before coding and show a documentation draft
+  before its slower checks, so you can steer early; see
+  [working with Shaka](https://shaka.shakacode.com/docs/working-with-shaka).
+  Reply `tour` for an interactive code walkthrough.
 - Under Ask, add the `merge-approved` label to switch an eligible PR to Auto
   when its agent resumes; see
   [`merge.preference`](https://shaka.shakacode.com/docs/settings#mergepreference).
   Agents pause when someone else pushes to their task branch. Claude Code users
   can add `shaka claude-stop-hook` as a Stop hook so owed PR work comes back
   before a turn ends.
-- Review your delivery across merged PRs: `shaka pr-record report` lists what
-  each PR left unproven, retrospectives can report recurring review findings
-  and save their records on an issue, and `shaka pr stats` records CI-to-ready
+- Review your delivery across merged PRs: `shaka pr-record report` collects the
+  **Not verified** lines it finds, retrospectives can report recurring review
+  findings and save their records on an issue, and `shaka pr stats` records CI-to-ready
   and ready-to-merged times.
 
 ### Changed
@@ -176,8 +177,6 @@ did not run for 1.0.0; it applies again to later releases.
 - With a GitHub App installation token, such as a Cursor cloud agent's, Shaka
   commands that look up their own comments stop with an error that names the
   bot when GitHub reports it, instead of a bare 403.
-- `handoff` tells the agent to remove `awaiting-merge-approval` before it acts
-  on review feedback.
 
 ## [0.1.0.pre.1] - 2026-09-16
 
