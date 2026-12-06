@@ -46,18 +46,19 @@ If you need a practice project, follow [Shaka in pictures](shaka-in-pictures.md)
 
 ## Find help
 
-Ask your agent for topics, prompts, or answers, or choose a guide below:
+Ask your agent for topics and prompts, or choose a guide below:
 
 ```text
 /shaka help
 ```
 
-You can also name a topic (such as `/shaka help settings`), ask a specific question, or run
-the installed helper with `help` from a terminal (see
-[Verify and update](manual-installation.md#verify-and-update) for the helper path, or run
-`shaka help` if `shaka` is on `PATH`). On native Windows, a checkout install uses the
-PowerShell example in that section, because the extensionless launcher does not start
-there. A native Antigravity plugin is used from chat with `/shaka help`.
+Name a topic, for example `/shaka help settings`, or ask a specific question.
+From a terminal, run the installed helper with `help`. The path is in
+[Verify and update](manual-installation.md#verify-and-update).
+Run `shaka help` when `shaka` is on `PATH`.
+On native Windows, a checkout install uses the PowerShell example in that section.
+The extensionless launcher does not start there.
+Use a native Antigravity plugin from chat with `/shaka help`.
 
 | I want to… | Guide |
 | --- | --- |

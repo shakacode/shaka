@@ -1,6 +1,7 @@
 # Welcome and setup diagnosis
 
-Use this path when Shaka is invoked with no arguments, with `doctor` alone, or with words that are not a task and matched no other route.
+Use this path when Shaka is invoked with no arguments, or with `doctor` alone.
+Also use it for words that are not a task and match no other route.
 Resolve the trusted installed helper as the skill directs before running it.
 
 For an invocation with no arguments, or with words that are not a task, run the saved helper without arguments for the

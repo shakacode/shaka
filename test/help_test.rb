@@ -189,15 +189,12 @@ class HelpCatalogTest < Minitest::Test
     assert_path_exists path
     return unless topic['anchor']
 
-    assert_includes doc_anchors(path), topic['anchor'], "Missing anchor ##{topic['anchor']} in #{topic['doc']}"
+    assert_includes heading_slugs(path), topic['anchor'], "Missing anchor ##{topic['anchor']} in #{topic['doc']}"
   end
 
-  def doc_anchors(path)
-    text = File.read(path, encoding: 'UTF-8')
-    headings = text.scan(/^ {0,3}\#{1,6}[ \t]+(.+?)[ \t]*$/).flatten.map do |heading|
-      heading.gsub(/<[^>]*>/, '').gsub(/\[([^\]]*)\]\([^)]*\)/, '\\1')
-             .downcase.strip.gsub(/[^\p{Word}\- ]/, '').tr(' ', '-')
+  def heading_slugs(path)
+    File.readlines(path, encoding: 'UTF-8').grep(/\A#+ /).map do |line|
+      line.sub(/\A#+ /, '').strip.downcase.gsub(/[^\w\s-]/, '').gsub(/\s+/, '-')
     end
-    headings + text.scan(/<a\s+(?:id|name)\s*=\s*["']([^"']+)["']/).flatten
   end
 end
