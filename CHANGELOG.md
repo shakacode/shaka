@@ -74,9 +74,7 @@ did not run for 1.0.0; it applies again to later releases.
 - Run `/shaka Finish PR_URL` on a teammate's PR written with another coding
   agent to add Shaka's description and checkpoint, plus fix commits on a
   same-repository branch. Teammates can ask for one with the `ready-for-shaka`
-  label. Teams can also require a `shaka/evidence` status so a PR cannot merge
-  until Shaka finishes it or a writer records a skip reason; Dependabot PRs are
-  exempt. See
+  label. Teams can also require a `shaka/evidence` status before merging. See
   [mixed agent teams](https://shaka.shakacode.com/docs/mixed-agent-teams).
 - Before coding, Shaka restates the goal and, where the host can wait, gives
   you a few minutes to correct it. For documentation and similar work, it shows a draft before the
@@ -135,13 +133,12 @@ did not run for 1.0.0; it applies again to later releases.
   padded `merge.hold_labels` entries, and settings nested over 100 levels.
   Each message names the setting or file. Individual `merge.hold_labels` now
   stop `shaka merge` too.
-- A later documentation-only update to a same-repository PR with passing
-  validation skips repeat local code validation. Review
-  comments are shorter: one line per triage change, and no duplicated coverage.
+- A documentation-only update can reuse earlier validation that still applies.
+  Review comments are shorter: one line per triage change, and no duplicated coverage.
 - Usage-journal comments use a compact compressed format, and `handoff` lists
   a missing usage snapshot as owed work. Older installs ignore the new comments
-  until updated. Codex usage through a custom provider gets an estimate at
-  OpenAI list rates.
+  until updated. Codex usage through a custom provider is priced when its model
+  has OpenAI list rates.
 
 ### Removed
 
@@ -180,8 +177,7 @@ did not run for 1.0.0; it applies again to later releases.
   commands that look up their own comments stop with an error that names the
   bot when GitHub reports it, instead of a bare 403.
 - `handoff` tells the agent to remove `awaiting-merge-approval` before it acts
-  on review feedback, and the agent no longer loops on a public thread it
-  cannot answer.
+  on review feedback.
 
 ## [0.1.0.pre.1] - 2026-09-16
 
