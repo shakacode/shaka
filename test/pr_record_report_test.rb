@@ -140,6 +140,7 @@ class PrRecordReportAuthorTextTest < Minitest::Test
     "- ```markdown\n  ## Verification\n\n  **Not verified:** Example only.\n  ```\n\n",
     "1. ```markdown\n   ## Verification\n   ```\n\n",
     "1. Example output:\n2. ```markdown\n   ## Verification\n   ```\n\n",
+    "___\n2. Example output:\n      ```markdown\n   ## Verification\n      ```\n\n",
     "- Example:\n    ```markdown\n  ## Verification\n    ```\n\n",
     "- Outer:\n  - Inner:\n    ```markdown\n    ## Verification\n    ```\n\n",
     "- ```markdown\n  ## Verification\n\n"
@@ -258,10 +259,22 @@ class PrRecordReportAuthorTextTest < Minitest::Test
 
   # A closing details tag that shares its line with HTML content still closes an attributed summary fold.
   def test_an_attributed_summary_fold_closed_on_a_content_line_does_not_hide_the_claim
-    summary = "<details open>\n<summary>Example output</summary>\n<p>Example output.</p></details>\n\n"
+    ["<details open>\n<summary>Example output</summary>\n<p>Example output.</p></details>\n\n",
+     "<details open>\n<summary>Outer</summary>\n<details open>\n<summary>Inner</summary>\n" \
+     "<p>Example output.</p></details></details>\n\n"].each do |summary|
+      assert_equal [CLAIM], only_record(published(not_verified: CLAIM, summary:))['not_verified']
+      assert_equal 'proved', only_record(published(not_verified: 'Nothing.', summary:))['status']
+    end
+  end
 
-    assert_equal [CLAIM], only_record(published(not_verified: CLAIM, summary:))['not_verified']
-    assert_equal 'proved', only_record(published(not_verified: 'Nothing.', summary:))['status']
+  # A closing details tag inside an inline HTML comment does not pop an enclosing fold early.
+  def test_a_commented_closing_details_tag_does_not_pop_the_evidence_fold
+    item = "<details>\n<summary>Example</summary>\n\nExample output. <!-- </details> -->\n\n</details>"
+    fold = "<details>\n<summary>Evidence and limitations</summary>\n\n#{item}\n\n**Not verified:** #{CLAIM}\n\n" \
+           "</details>\n"
+    body = "<!-- shaka:begin -->\n## Verification\n\nValidated.\n\n#{fold}<!-- shaka:end -->"
+
+    assert_equal [CLAIM], only_record(body)['not_verified']
   end
 end
 

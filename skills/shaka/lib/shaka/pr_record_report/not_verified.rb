@@ -13,8 +13,8 @@ module Shaka
       PRE_OPEN = /\A {0,3}<pre(?:[\s>]|\z)/i
       PRE_CLOSE = %r{</pre>}i
       LIST_MARKER = /\A( {0,3}(?:[-+*]|\d{1,9}[.)]))( +|\z)/
-      THEMATIC_BREAK = /\A {0,3}(?:(?:- *){3,}|(?:\* *){3,})\z/
-      NON_PARAGRAPH = %r{\A {0,3}(?:\#{1,6}(?: |\z)|(?:=+|-+) *\z|<!--|</?(?:details|summary)(?:[\s>]|\z))}i
+      THEMATIC_BREAK = /\A {0,3}(?:(?:- *){3,}|(?:\* *){3,}|(?:_ *){3,})\z/
+      NON_PARAGRAPH = %r{\A {0,3}(?:\#{1,6}(?: |\z)|(?:=+|-+) *\z|</?(?:details|summary)(?:[\s>]|\z))}i
 
       def initialize
         @open = nil
@@ -24,9 +24,7 @@ module Shaka
       end
 
       # Returns [original_line, container_stripped_line, top_level?] for each line outside skipped blocks.
-      def scan(lines)
-        lines.filter_map { |line| process(line) }
-      end
+      def scan(lines) = lines.filter_map { |line| process(line) }
 
       private
 
@@ -65,8 +63,14 @@ module Shaka
         opener = opening(rest)
         return start_block(opener) if opener
 
-        @paragraph = !@empty_list && !rest.match?(THEMATIC_BREAK) && !rest.match?(NON_PARAGRAPH)
+        @paragraph = paragraph_line?(rest)
         [line, rest, @lists.empty?]
+      end
+
+      def paragraph_line?(rest)
+        return false if @empty_list || (!@paragraph && rest.start_with?('    '))
+
+        !rest.match?(THEMATIC_BREAK) && !rest.match?(NON_PARAGRAPH)
       end
 
       def start_block(opener)
@@ -100,11 +104,7 @@ module Shaka
         [empty || gap.length > 4 ? marker.length + 1 : marker.length + gap.length, empty]
       end
 
-      def list_allowed?(match)
-        return true unless @paragraph
-
-        !match.post_match.empty? && !non_one_ordered?(match[1])
-      end
+      def list_allowed?(match) = !@paragraph || (!match.post_match.empty? && !non_one_ordered?(match[1]))
 
       def non_one_ordered?(marker) = marker.match?(/\d/) && marker[/\d+/].to_i != 1
 
@@ -148,8 +148,8 @@ module Shaka
       # As in Markdown, closing hashes and surrounding spaces do not change the heading.
       HEADING = /\A {0,3}##[ \t]+Verification(?:[ \t]+#+)?[ \t]*\z/
       LABEL = '**Not verified:** '
-      DETAILS_OPEN = /\A<details(?:[\s>]|\z)/i
-      DETAILS_END = %r{</details\s*>}i
+      DETAILS_TAG = %r{<details(?:[\s>]|\z)|</details\s*>}i
+      IGNORED_INLINE = /(`+).*?\1|<!--.*?-->/
       SUMMARY = %r{<summary(?:\s[^>]*)?>(.*?)</summary\s*>}i
       EVIDENCE = 'Evidence and limitations'
 
@@ -201,27 +201,26 @@ module Shaka
       def fold_marker?(folds, text)
         return false if text.start_with?(' ', LABEL)
 
-        clean = text.gsub(/(`+).*?\1/, '')
-        return open_fold?(folds, text, clean) if text.match?(DETAILS_OPEN)
-        return close_fold?(folds) if !folds.empty? && clean.match?(DETAILS_END)
+        clean = text.gsub(IGNORED_INLINE, '')
+        tags = clean.scan(DETAILS_TAG)
+        return apply_fold_tags?(folds, tags, text) if tags.any?
 
-        record_summary?(folds, text)
+        record_summary?(folds, clean)
       end
 
-      def open_fold?(folds, text, clean)
-        folds.push(text[SUMMARY, 1]) unless clean.match?(DETAILS_END)
+      def apply_fold_tags?(folds, tags, text)
+        tags.each do |tag|
+          if tag.start_with?('</') then folds.pop
+          else folds.push(tags.one? ? text[SUMMARY, 1] : nil)
+          end
+        end
         true
       end
 
-      def close_fold?(folds)
-        folds.pop
-        true
-      end
+      def record_summary?(folds, clean)
+        return false unless !folds.empty? && clean.strip.match?(/\A#{SUMMARY}\z/o)
 
-      def record_summary?(folds, text)
-        return false unless !folds.empty? && text.match?(/\A#{SUMMARY}\z/o)
-
-        folds[-1] ||= text[SUMMARY, 1]
+        folds[-1] ||= clean[SUMMARY, 1]
         true
       end
     end
