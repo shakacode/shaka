@@ -258,14 +258,31 @@ class EvidenceStalledStderrTest < Minitest::Test
       sink = Shaka::Evidence::OutputSink.new(write_end)
       fill_sink(sink)
       sink.warn("shaka: priority-limitation\n")
-      drainer = Thread.new { read_end.read }
-      sink.close(timeout: 5)
-      write_end.close
-      assert_includes drainer.value, 'shaka: priority-limitation'
+      sink.send(:enqueue, "FINAL_ERROR_DIAGNOSTIC\n")
+      output = drain_and_close(sink, read_end, write_end)
+      assert_includes output, Shaka::Evidence::OutputSink::TRUNCATED_NOTICE
+      assert_operator output.index('shaka: priority-limitation'), :<, output.index('FINAL_ERROR_DIAGNOSTIC')
+    end
+  end
+
+  def test_interrupt_after_begin_close_still_terminates_stalled_writer
+    IO.pipe do |_read_end, write_end|
+      sink = Shaka::Evidence::OutputSink.new(write_end)
+      fill_sink(sink)
+      sink.define_singleton_method(:begin_close) { super().tap { raise Interrupt } }
+      assert_raises(Interrupt) { sink.close(timeout: 5) }
+      refute_predicate sink.instance_variable_get(:@writer), :alive?, 'writer leaked after interrupt in close'
     end
   end
 
   private
+
+  def drain_and_close(sink, read_end, write_end)
+    drainer = Thread.new { read_end.read }
+    sink.close(timeout: 5)
+    write_end.close
+    drainer.value
+  end
 
   def fill_sink(sink)
     chunk = 'x' * 8192

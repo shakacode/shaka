@@ -10,20 +10,21 @@ require_relative 'windows_check'
 module Shaka
   module Evidence
     # Streams check output onto standard error through a bounded buffer and one writer thread.
-    # Child output drops once the buffer fills so a stalled stderr pipe cannot stall the check,
-    # while stop and limitation notices keep a separate priority queue.
+    # Once the buffer fills, older chunks drop with one truncation notice so a stalled stderr pipe
+    # cannot stall the check or hide trailing errors, while stop notices stay in a priority queue.
     class OutputSink
       CHUNK_SIZE = 8192
       QUEUE_LIMIT = 64
       KILL_WAIT_SECONDS = 1
+      TRUNCATED_NOTICE = "shaka: check output truncated while standard error was full\n"
 
       def initialize(io)
         @io = io
         @open = true
         @closing = false
+        @truncated = false
         @chunks = []
         @notices = []
-        @writes = 0
         @lock = Mutex.new
         @ready = ConditionVariable.new
         @writer = Thread.new { drain_queue }
@@ -45,45 +46,44 @@ module Shaka
         nil
       end
 
-      # Flushes queued output, bounding waits when stderr stops draining, and ends a stuck writer.
-      def close(timeout:, stall_only: false)
-        return if begin_close
-
-        begin
-          wait_for_writer(timeout, stall_only:)
-        ensure
-          abort_writer if @writer.alive?
-        end
+      # Flushes queued output up to TIMEOUT seconds, then terminates a still-blocked writer.
+      # Killing mid-write may cut the in-flight chunk; that loss is accepted on a stalled pipe.
+      def close(timeout:)
+        already_closing = begin_close
+        @writer.join(timeout) unless already_closing
+      ensure
+        abort_writer if @writer.alive?
       end
 
       private
 
       def enqueue(chunk)
         @lock.synchronize do
-          return unless @open && @chunks.size < QUEUE_LIMIT
+          return unless @open
 
+          drop_oldest if @chunks.size >= QUEUE_LIMIT
           @chunks << chunk
           @ready.signal
         end
       end
 
-      def begin_close
-        @lock.synchronize do
-          return true if @closing
+      def drop_oldest
+        @chunks.shift
+        return if @truncated
 
-          @closing = true
-          @ready.broadcast
-          false
-        end
+        @truncated = true
+        @notices << TRUNCATED_NOTICE
       end
 
-      def wait_for_writer(timeout, stall_only:)
-        return @writer.join(timeout) unless stall_only
+      def begin_close
+        Thread.handle_interrupt(Object => :never) do
+          @lock.synchronize do
+            next true if @closing
 
-        loop do
-          before = @lock.synchronize { @writes }
-          return if @writer.join(timeout)
-          break if @lock.synchronize { @writes } == before
+            @closing = true
+            @ready.broadcast
+            false
+          end
         end
       end
 
@@ -107,7 +107,6 @@ module Shaka
         while (chunk = next_chunk)
           @io.write(chunk)
           @io.flush
-          @lock.synchronize { @writes += 1 }
         end
       rescue IOError, SystemCallError
         disable_queues
@@ -206,7 +205,7 @@ module Shaka
       end
 
       def drain_output(readers, changed)
-        return readers.each(&:join).tap { @sink.close(timeout: DRAIN_SECONDS, stall_only: true) } unless changed
+        return readers.each(&:join).tap { @sink.close(timeout: DRAIN_SECONDS) } unless changed
 
         deadline = clock + DRAIN_SECONDS
         # A descendant that left the group can keep a pipe open after the stop, so a stopped
