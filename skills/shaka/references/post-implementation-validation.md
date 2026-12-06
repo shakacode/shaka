@@ -51,9 +51,11 @@ with the Checkpoint link beside any Code Walkthrough link, followed by any deplo
 a named placeholder. This link locates the report; it does not establish readiness.
 
 Publishing a blocked or incomplete checkpoint converts the PR to draft and adds a
-**Do not merge yet** warning above its feature summary. A Do not merge verdict or
-disposition gets a **Do not merge** warning that leaves closing or replacing the PR to a
-maintainer, and Merge after maintainer decision gets **Not ready to merge**. The warning
+**Do not merge yet** warning above its feature summary. A Do not merge disposition, or a
+Do not merge verdict without a disposition, gets a **Do not merge** warning that leaves
+closing or replacing the PR to a maintainer; another disposition with a Do not merge
+verdict keeps **Do not merge yet** and notes that verdict in the body. Merge after
+maintainer decision gets **Not ready to merge**. The warning
 shows the disposition `reason`, or the reviewer summary without one, then the
 disposition `next_action` or a fixed next step. Not ready to merge shows only its fixed
 step, which asks for an answer and says the answer does not approve merging. Do not merge always leaves the
