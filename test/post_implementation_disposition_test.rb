@@ -17,7 +17,7 @@ module PostImplementationDispositionFixture
     assert_includes body, "## Recommendation: #{result['disposition']['recommendation']}"
     assert_includes body, result['disposition']['reason']
     assert_includes body, "**Next:** #{result['disposition']['next_action']}"
-    assert_equal 1, body.scan('Required checks, reviews, and merge authority still apply.').size
+    assert_equal 1, body.scan('Merge checks still apply.').size
   end
 
   def accepted(*concerns)

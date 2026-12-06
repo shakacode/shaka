@@ -67,6 +67,8 @@ is the reusable default.
 
 ## Skill architecture and review
 
+- When editing agent-facing text in skills, references, workflows, or embedded
+  prompts, follow [Editing skill instructions](contributing/development.md#editing-skill-instructions).
 - Keep agent instructions to non-obvious decisions, constraints, and routing.
   Evidence interpretation, scope, and human acceptance require agent judgment.
 - Load conditional procedures only when their condition applies. Moving text
