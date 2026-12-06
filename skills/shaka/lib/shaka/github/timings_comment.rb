@@ -37,14 +37,14 @@ module Shaka
       def prepare(github, content, timeline, pull, time_zone)
         return if @inline
 
-        @github = github
-        @identity = PublicationText.identity(content['identity'])
+        remember(github, content, pull)
         linked = timeline.merge('rendered_at' => @rendered_at = Time.now.utc)
         @text = text(linked, pull, time_zone)
         @comment = (readable(@comment || github.timings_comment) if @text)
-        @comment ? linked.merge(TimingsDetails::LINK => @comment['html_url']) : linked
+        with_link(linked)
       rescue Error => e
         @warn.call("shaka: timings stay in the description; the timings comment could not be read: #{e.message}")
+        @rendered = false
         @comment = @text = nil
       end
 
@@ -64,7 +64,9 @@ module Shaka
 
       # Links the comment if the description does not yet, fills it, and puts every timing back when that fails.
       def linked(github, published, **, &)
-        published = again(github, published, **, &) unless published['body'].include?(@comment['html_url'])
+        published = again(github, published, **, &) unless @rendered
+        return published.merge('timings_comment' => { 'linked' => false }) unless @rendered
+
         filled = fill
         return published.merge('timings_comment' => filled) unless filled.key?('error')
 
@@ -72,14 +74,26 @@ module Shaka
         again(github, published, **, &).merge('timings_comment' => filled.merge('linked' => false))
       end
 
-      # Publishes again only while the description is still the one this update just wrote.
-      def again(github, published, **)
-        github.description(**) do |pull|
-          same = Publishing.managed_region(pull['body']) == Publishing.managed_region(published['body'])
-          raise Error, REPLACED unless same
+      # Publishes again only while GitHub still stores the description this update wrote, for the same revisions.
+      def again(github, published, **, &)
+        live = github.api("repos/#{github.repository}/pulls/#{github.number}")
+        raise Error, REPLACED unless live['body'] == published['body'] && revision(live) == @revision
 
-          yield pull
-        end
+        github.description(**, &)
+      end
+
+      def revision(pull) = %w[head base].map { pull.to_h.dig(it, 'sha') }
+
+      def remember(github, content, pull)
+        @github = github
+        @revision ||= revision(pull)
+        @identity = PublicationText.identity(content['identity'])
+      end
+
+      # Records whether this render links the comment, so a later step need not search the body for the URL.
+      def with_link(timeline)
+        @rendered = !@comment.nil?
+        @rendered ? timeline.merge(TimingsDetails::LINK => @comment['html_url']) : timeline
       end
 
       def usable(comment) = (comment if comment&.fetch('html_url', nil).to_s.match?(PublicationLinks::REVIEW_URL))

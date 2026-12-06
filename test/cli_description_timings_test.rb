@@ -259,12 +259,21 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     assert_includes output.dig('timings_comment', 'error'), 'issues/comments/77'
   end
 
-  def test_a_newer_description_is_never_replaced_to_add_the_link
-    newer = "<!-- shaka:begin -->\nnewer\n<!-- shaka:end -->"
-    _published, files, output = publish_with_comment('NEWER_BODY' => newer)
+  def test_a_newer_description_or_revision_is_never_replaced_to_add_the_link
+    [{ 'NEWER_BODY' => "<!-- shaka:begin -->\nnewer\n<!-- shaka:end -->" }, { 'NEWER_HEAD' => '1' }].each do |env|
+      _published, files, output = publish_with_comment(env)
+      assert_equal 1, files['gh-log'].scan('/pulls/1", "--method", "PATCH"').size
+      assert_equal Shaka::TimingsComment::Run::REPLACED, output.dig('timings_comment', 'error')
+    end
+  end
 
-    assert_equal 1, files['gh-log'].scan('/pulls/1", "--method", "PATCH"').size
-    assert_equal Shaka::TimingsComment::Run::REPLACED, output.dig('timings_comment', 'error')
+  def test_a_comment_unreadable_right_after_its_post_leaves_every_timing_inline
+    published, files, output = publish_with_comment('TIMINGS_COMMENT' => 'refuse-read')
+
+    assert_includes published, '**Totals:**'
+    refute_includes published, '[Timings]('
+    assert files['timings-posted.md']
+    refute output.dig('timings_comment', 'linked')
   end
 
   def test_refused_updates_post_no_comment

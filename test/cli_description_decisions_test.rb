@@ -238,11 +238,13 @@ DESCRIPTION_GH = <<~'RUBY'
     else
       published = File.join(ENV.fetch('HOME'), 'published.md')
       body = ENV.fetch('EXISTING_BODY', '')
-      body = ENV.fetch('NEWER_BODY') { File.read(published) } if ENV['TIMINGS_COMMENT'] && File.exist?(published)
+      after = ENV['TIMINGS_COMMENT'] && File.exist?(published)
+      body = ENV.fetch('NEWER_BODY') { File.read(published) } if after
+      head = after && ENV['NEWER_HEAD'] ? 'd' * 40 : 'c' * 40
       puts JSON.generate('number' => 1, 'state' => ENV.fetch('PR_STATE', 'OPEN').downcase,
                          'body' => body,
                          'created_at' => ENV.fetch('PR_CREATED_AT', '2026-10-18T08:00:00Z'),
-                         'head' => { 'sha' => 'c' * 40, 'repo' => { 'full_name' => ENV.fetch('PR_HEAD_REPO', 'owner/repo') } },
+                         'head' => { 'sha' => head, 'repo' => { 'full_name' => ENV.fetch('PR_HEAD_REPO', 'owner/repo') } },
                          'base' => { 'ref' => 'main', 'repo' => { 'full_name' => 'owner/repo' } }, 'changed_files' => 0,
                          'merged' => ENV['PR_MERGED'] == 'true')
     end

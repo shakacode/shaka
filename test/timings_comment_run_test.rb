@@ -18,8 +18,12 @@ class TimingsCommentRunTest < Minitest::Test
     def description(**)
       @calls << :description
       linked = @run.prepare(self, { 'identity' => {} }, TIMELINE, {}, nil)
-      { 'body' => linked&.key?('timings_comment') ? 'linked' : 'inline' }
+      @stored = { 'body' => linked&.key?('timings_comment') ? 'linked' : 'inline' }
     end
+
+    def repository = 'owner/repo'
+    def number = 1
+    def api(_path) = (@calls << :live) && @stored
 
     def timings_comment = (@calls << :list) && nil
     def post_timings_comment(_body) = (@calls << :post) && { 'id' => 9, 'html_url' => URL }
@@ -35,7 +39,7 @@ class TimingsCommentRunTest < Minitest::Test
 
   def test_the_first_update_publishes_inline_then_posts_and_links_the_comment
     published, calls = publish
-    assert_equal %i[description list post description read read update], calls
+    assert_equal %i[description list post live description read read update], calls
     assert_equal 'linked', published['body']
   end
 
