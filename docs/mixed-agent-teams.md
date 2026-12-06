@@ -7,7 +7,8 @@ stages and move to the next one when the team is ready:
 1. **Automatic review:** eligible PRs get a hosted Claude review.
 2. **Finish before merge:** a teammate who uses Shaka adds Shaka's description and checkpoint to a
    PR written with another agent.
-3. **Require it:** GitHub holds a merge until a PR has been finished or a writer explains the skip.
+3. **Require it:** GitHub holds a merge until the `shaka/evidence` status passes, usually after a
+   finish.
 
 A finished PR carries the record a Shaka PR has: what changed and why, how it was checked, its
 risk, and a merge recommendation for its newest commit. Reviewers read one format, whatever wrote
@@ -67,7 +68,7 @@ what it leaves out.
 
 | Who | Does | Gets |
 | --- | --- | --- |
-| One maintainer | Lists the teammates who run finishes, adds the evidence workflow, rechecks open PRs, then requires `shaka/evidence` | GitHub holds each PR until `shaka/evidence` passes |
+| One maintainer | Lists the teammates who run finishes and follows the evidence setup steps | GitHub holds each PR until `shaka/evidence` passes |
 | An author who can write to the repository, on a branch in it, in an emergency | Adds a line such as `Shaka: skip — production outage` to the PR body | A merge without a finish, with the reason shown on the status |
 
 Move to this stage once the team has seen finishes and agrees the record is worth the wait. A
@@ -79,6 +80,6 @@ teammate's finish counts toward `shaka/evidence` only when they are listed under
 ```
 
 Then follow the ordered steps in
-[require a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge), and require
-the status in your ruleset last. That guide also explains when the status passes and what it does
-not prove.
+[require a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge). They say
+when to require the status in your ruleset, and when a merge queue means you should not. That guide
+also explains when the status passes and what it does not prove.
