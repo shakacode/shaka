@@ -201,8 +201,9 @@ Explain necessary larger changes; split independent work instead of hiding size.
 Required evidence is the PR's current commit, actual validation results, and review.
 For local evidence on the head you push, run `validate_local`, which runs the tests the change
 can reach and RuboCop on the changed files. A documentation-only change runs only the tests that
-name a changed page, locally and on hosted CI; otherwise `test/support/changed_tests.rb` chooses
-the tests, running the whole suite for a change it cannot map. A change to RuboCop's settings
+name a changed page, locally and on hosted CI. For other local changes,
+`test/support/changed_tests.rb` selects affected tests, including tests that name a changed root
+`AGENTS.md`. It runs the whole suite for a change it cannot map. A change to RuboCop's settings
 or gems lints every file. Run the full `validate` locally only when the trusted settings lack
 `validate_local` or the workflow asks for it. The required hosted `validate` check runs the
 full suite on code changes and gates merge. When a check fails, fix it and review the new head.
