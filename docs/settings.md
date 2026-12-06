@@ -494,8 +494,8 @@ Shaka. The job runs that copy of Shaka and never runs the PR's code. Then:
    **GitHub Actions** as its source. Skip this on a branch with a merge queue,
    because the workflow does not report on queued commits.
 
-Until step 3 the status blocks no merge on GitHub, although Shaka's Auto merges
-already wait for it. It updates when a PR opens or changes and when a
+Until step 3 the status blocks no merge on GitHub. Shaka's Auto merges wait for
+it once it has reported on the PR's newest commit. It updates when a PR opens or changes and when a
 collaborator comments. Edit the PR body to recheck by hand.
 
 ### When the status fails
