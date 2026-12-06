@@ -78,11 +78,12 @@ class HelpTest < Minitest::Test
   end
 
   def test_help_resolves_topic_aliases_case_insensitively
-    output, error, status = Open3.capture3(*COMMAND, 'help', 'CONFIG')
-
-    assert_predicate status, :success?, error
-    assert_empty error
-    assert_includes output, 'Guide: https://github.com/shakacode/shaka/blob/main/docs/'
+    { 'CONFIG' => 'docs/settings-guide.md', 'doctor' => 'docs/getting-started.md' }.each do |topic, doc|
+      output, error, status = Open3.capture3(*COMMAND, 'help', topic)
+      assert_predicate status, :success?, error
+      assert_empty error
+      assert_includes output, "Guide: https://github.com/shakacode/shaka/blob/main/#{doc}"
+    end
   end
 
   def test_help_flag_prints_usage_and_respects_double_dash_delimiter
@@ -120,7 +121,7 @@ class HelpTest < Minitest::Test
       assert_includes output, 'Usage: shaka help [TOPIC] [--json]'
     end
 
-    [%w[not-a-real-topic], %w[--json doctor], %w[--json setup extra], %w[setup extra]].each do |args|
+    [%w[not-a-real-topic], %w[--json not-a-real-topic], %w[--json setup extra], %w[setup extra]].each do |args|
       _output, error, status = Open3.capture3(*COMMAND, 'help', *args)
       refute_predicate status, :success?
       assert_includes error, 'shaka help'

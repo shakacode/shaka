@@ -1,7 +1,7 @@
 # Interactive help
 
 Use this path when the invocation is `help`, `help <topic>`, or a general question about Shaka.
-Skip it when the words match `doctor`, `configure`, or installation verification.
+Skip it for bare `doctor`, active-settings `configure`, or live installation verification; explicit `help doctor` stays here.
 Resolve the trusted installed helper as the skill directs before running it.
 
 Do not run `workflow`. Do not run `doctor` unless asked. Do not edit files, commit, publish comments, or merge.
@@ -13,7 +13,7 @@ Stay in help mode until the user gives a task or asks for another route.
   Reply with the topic groups and a few copyable prompts for the user's host.
   Codex uses `$shaka`. Antigravity, Claude Code, Cursor, OpenCode, and GitHub Copilot use `/shaka`. Pi uses the loaded skill.
   Ask the user to name a topic or ask a question, then stop.
-- For `help <topic>` or a specific question, run `help TOPIC`. Use `help --json` when you need to match a question to a topic.
+- For `help <topic>` or a specific question, run `help TOPIC`. If `help TOPIC` reports an unknown topic, or when matching a question to a topic, run `help --json` and choose the closest topic.
   When the output reports a `Local guide` path, or JSON fields `local_doc` and `anchor`, read that section from the installed Shaka checkout.
   Take the answer from that guide.
   When no local guide is packaged, answer from the `help` output and the installed references beside this file, and link the public guide URL.

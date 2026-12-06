@@ -18,7 +18,7 @@ topics:
       - "/shaka Set up Shaka just for me in this project"
       - "/shaka Configure this repository for Shaka. Keep merge policy ask"
     url: https://github.com/shakacode/shaka/blob/main/docs/getting-started.md
-    aliases: [getting-started, onboarding, init]
+    aliases: [getting-started, onboarding, init, doctor]
 
   - id: tasks
     group: start
@@ -100,14 +100,13 @@ topics:
 
   - id: settings
     group: configure
-    title: Inspect settings, reviewer prompts, and config changes
-    summary: Explain active repository settings, inspect what a reviewer receives, or change settings in a PR.
+    title: Inspect active settings, reviewers, and config changes
+    summary: Explain active repository settings, choose reviewers, or change settings in a PR.
     prompts:
       - "/shaka Tell me about this repository's Shaka configuration"
-      - "/shaka Show me the prompt the local reviewer receives for this repository"
-      - "/shaka Have the local reviewer flag API changes that break existing clients"
+      - "/shaka Add local review guidance to flag API changes that break existing clients"
     url: https://github.com/shakacode/shaka/blob/main/docs/settings-guide.md
-    aliases: [config, reviewers, prompts]
+    aliases: [config, reviewers]
 
   - id: skills
     group: configure
