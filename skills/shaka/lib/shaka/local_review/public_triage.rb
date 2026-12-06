@@ -46,12 +46,12 @@ module Shaka
     end
 
     # A finding the next triage omitted left it when that triage was recorded.
-    def latest(snapshot) = snapshot.filter_map { |finding| finding['recorded_at'] }.max
+    def latest(snapshot) = snapshot.filter_map { |finding| finding['recorded_at'] }.max_by { |time| moment(time) }
 
     # Ledger times may carry an offset or omit the time of day, so they compare as instants, not text.
     def moment(value)
       text = value.to_s
-      Time.iso8601(text.match?(/\A\d{4}-\d{2}-\d{2}\z/) ? "#{text}T00:00:00Z" : text).to_f
+      Time.iso8601(text.match?(/\A\d{4}-\d{2}-\d{2}\z/) ? "#{text}T00:00:00Z" : text).to_r
     rescue ArgumentError
       -Float::INFINITY
     end

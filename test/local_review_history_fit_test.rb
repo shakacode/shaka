@@ -7,6 +7,7 @@ module LocalReviewHistoryFitSteps
   include LocalReviewCommentFixture
 
   LIMIT = Shaka::LocalReviewLoopComment::LIMIT
+  ATTESTATION = %r{\AREVIEWED #{LocalReviewCommentFixture::HEAD} BY openai/codex EFFORT UNKNOWN FINDINGS \d+\z}
 
   private
 
@@ -28,12 +29,13 @@ module LocalReviewHistoryFitSteps
   # report already moved, exceeds the limit by `by` characters.
   def overflow(content, by:)
     last = content.fetch('rounds').last
-    last['report'] = report(last.fetch('head'), body: 'x')
-    padding = LIMIT - whole_size(content) + by + 1
-    last['report'] = report(last.fetch('head'), body: 'x' * padding)
+    pad(last, 'x')
+    pad(last, 'x' * (LIMIT - whole_size(content) + by + 1))
     assert_equal LIMIT + by, whole_size(content)
     content
   end
+
+  def pad(round, body) = round['report'] = report(round.fetch('head'), body:, findings: round.fetch('findings').size)
 
   # The main comment as the publisher builds it, with every history line whole and every older report moved.
   def whole_size(content)
@@ -54,7 +56,7 @@ module LocalReviewHistoryFitSteps
     Shaka::LocalReviewPublisher.new(content, github, 'o/r').publish
     key, body = github.replies.first
     assert_operator "<!-- shaka:reply:#{key} -->\n#{body}".length, :<=, LIMIT
-    assert_equal "REVIEWED #{HEAD} BY openai/codex EFFORT UNKNOWN FINDINGS 1", body.lines.last.strip
+    assert_match(ATTESTATION, body.lines.last.strip)
     body
   end
 end
@@ -176,5 +178,18 @@ class LocalReviewHistoryOrderTest < Minitest::Test
 
     assert_includes body, "note: `#{notes[1]}` → `#{notes[2]}`"
     refute_includes body, "`#{notes[0]}`"
+  end
+
+  # F1 left at the next triage, whose latest record is 09:30 UTC; the change to F2 came at 08:00 UTC.
+  def test_a_removed_finding_takes_the_latest_instant_of_the_next_triage
+    earlier = [NIT.merge('recorded_at' => stamp(0)), NIT.merge('id' => 'F2', 'recorded_at' => stamp(0))]
+    current = [NIT.merge('id' => 'F2', 'class' => 'risk', 'recorded_at' => '2026-12-05T10:00:00+02:00'),
+               NIT.merge('id' => 'F3', 'recorded_at' => '2026-12-05T09:30:00Z')]
+
+    body = publish(overflow({ 'rounds' => [round(HEAD, findings: current, earlier_findings: [earlier])] }, by: 1))
+
+    assert_includes body, 'absent from the next triage'
+    refute_includes body, '`nit` → `risk`'
+    assert_includes body, '- 1 earlier triage changes stay in the private ledger'
   end
 end
