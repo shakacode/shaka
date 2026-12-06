@@ -247,44 +247,42 @@ end
 
 # Real-Git fixture repo for testing mid-hook branch switches against actual git ref lookups.
 module ClaudeStopHookRealGitFixtures
+  GIT_ENV = { 'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_CONFIG_NOSYSTEM' => '1' }.freeze
+
   private
 
   def with_two_branch_repo
     Dir.mktmpdir do |dir|
-      init_repo(dir)
+      fixture_git(dir, 'init', '-q', '--initial-branch=main', '--template=')
       base_sha = commit_file(dir, 'README.md', 'base')
-      system('git', '-C', dir, 'checkout', '-q', '-b', 'other', exception: true)
+      fixture_git(dir, 'checkout', '-q', '-b', 'other')
       commit_file(dir, 'other.txt', 'other branch work')
-      system('git', '-C', dir, 'checkout', '-q', '-b', 'task', base_sha, exception: true)
+      fixture_git(dir, 'checkout', '-q', '-b', 'task', base_sha)
       task_sha = commit_file(dir, 'task.txt', 'task work')
-      system('git', '-C', dir, 'config', '--local', 'branch.task.shakaAcceptedHead', task_sha, exception: true)
+      fixture_git(dir, 'config', '--local', 'branch.task.shakaAcceptedHead', task_sha)
       yield dir, base_sha
     end
   end
 
-  def init_repo(dir)
-    env = { 'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_CONFIG_NOSYSTEM' => '1' }
-    system(env, 'git', 'init', '-q', '--initial-branch=main', dir, exception: true)
-    hooks = File.join(dir, '.git', 'empty-hooks')
-    FileUtils.mkdir_p(hooks)
-    [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false'],
-     ['core.hooksPath', hooks]].each do |key, value|
-      system(env, 'git', '-C', dir, 'config', key, value, exception: true)
-    end
+  def fixture_git(dir, *arguments)
+    output, status = Open3.capture2e(GIT_ENV, 'git', '-C', dir, *arguments)
+    raise "git #{arguments.join(' ')} failed: #{output}" unless status.success?
+
+    output.strip
   end
 
   def commit_file(dir, name, content)
     File.write(File.join(dir, name), content)
-    system('git', '-C', dir, 'add', name, exception: true)
-    system('git', '-C', dir, '-c', 'commit.gpgsign=false', 'commit', '--no-verify', '-q', '-m', "add #{name}",
-           exception: true)
-    Open3.capture2('git', '-C', dir, 'rev-parse', 'HEAD').first.strip
+    fixture_git(dir, 'add', name)
+    fixture_git(dir, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', "add #{name}")
+    fixture_git(dir, 'rev-parse', 'HEAD')
   end
 
   def run_with_real_git(dir, base_sha, &)
     runtime = lambda do |cwd|
       root = Shaka::BranchHead::Destination.worktree_root(File.realpath(cwd))
-      [root, *Shaka::BranchHead::Destination.runtime(root), 'gh']
+      env, git = Shaka::BranchHead::Destination.runtime(root)
+      [root, env.merge(GIT_ENV), git, 'gh']
     end
     hook = Shaka::ClaudeStopHook.new(runner: real_git_runner(base_sha, &), runtime:,
                                      push_url: ClaudeStopHookFixtures::PUSH_URL)
@@ -351,7 +349,7 @@ class ClaudeStopHookBranchSwitchTest < Minitest::Test
     [[%w[checkout -q other], []], [%w[checkout -q --detach], ['Publish the description.']]].each do |checkout, owed|
       with_two_branch_repo do |dir, base_sha|
         result = run_with_real_git(dir, base_sha) do
-          system('git', '-C', dir, *checkout, exception: true)
+          fixture_git(dir, *checkout)
           JSON.generate('state' => 'OPEN', 'owed' => owed)
         end
         assert_equal [0, nil], result, checkout.join(' ')
@@ -362,10 +360,10 @@ class ClaudeStopHookBranchSwitchTest < Minitest::Test
   # Break: rev-parse can fall back to refs/tags/refs/heads/<branch> if the branch ref disappears while HEAD names it.
   def test_real_git_missing_branch_shadowed_by_tag_lets_the_turn_end
     with_two_branch_repo do |dir, base_sha|
-      other_sha = Open3.capture2('git', '-C', dir, 'rev-parse', 'refs/heads/other').first.strip
-      system('git', '-C', dir, 'update-ref', 'refs/tags/refs/heads/task', other_sha, exception: true)
+      other_sha = fixture_git(dir, 'rev-parse', 'refs/heads/other')
+      fixture_git(dir, 'update-ref', 'refs/tags/refs/heads/task', other_sha)
       result = run_with_real_git(dir, base_sha) do
-        system('git', '-C', dir, 'update-ref', '-d', 'refs/heads/task', exception: true)
+        fixture_git(dir, 'update-ref', '-d', 'refs/heads/task')
         JSON.generate('state' => 'OPEN', 'owed' => [])
       end
       assert_equal [0, nil], result
