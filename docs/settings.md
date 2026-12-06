@@ -490,14 +490,16 @@ Shaka. The job runs that copy of Shaka and never runs the PR's code. Then:
 1. On a public repository, add a policy under **Settings → Actions → Policies**
    that allows `pull_request_target` and `issue_comment` for that workflow file.
    GitHub blocks every run until you do.
-2. Recheck each open PR by editing its body, so every head has a status.
-3. In the default branch's ruleset, require `shaka/evidence` with
+2. Merge the PR that adds the workflow. GitHub runs it from the default branch,
+   so it reports nothing before then.
+3. Recheck each open PR by editing its body, so every head has a status.
+4. In the default branch's ruleset, require `shaka/evidence` with
    **GitHub Actions** as its source. Skip this on a branch with a merge queue,
    because the workflow does not report on queued commits.
 
-Until step 3 the status blocks no merge on GitHub. Shaka's Auto merges wait for
-it once it has reported on the PR's newest commit. It updates when a PR opens or changes and when a
-collaborator comments. Edit the PR body to recheck by hand.
+Until step 4 the status blocks no merge on GitHub. Shaka's Auto merges wait for
+it once it has reported on the PR's newest commit. It updates when a PR opens or
+changes and when a collaborator comments. Edit the PR body to recheck by hand.
 
 ### When the status fails
 

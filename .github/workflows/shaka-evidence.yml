@@ -41,7 +41,7 @@ jobs:
       # A full commit of shakacode/shaka that includes `shaka finish-check`; the job refuses anything else. When
       # adding this file, use the Shaka your team runs, updated first if it lacks that command:
       # `git -C PATH rev-parse HEAD`, where PATH is the installation `shaka doctor` reports.
-      SHAKA_REVISION: fd0952f184fdbe874190ec4699a5906d13e96cae
+      SHAKA_REVISION: c775f3c85efb6cc04691b0c65a71809e1f5b2580
     steps:
       - name: Check the Shaka revision
         run: |

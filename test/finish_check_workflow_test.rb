@@ -53,4 +53,13 @@ class FinishCheckWorkflowTest < Minitest::Test
                  concurrency['group']
     refute concurrency.fetch('cancel-in-progress')
   end
+
+  # This repository runs its own copy; a hardening edit to one copy must reach the other.
+  def test_this_repository_runs_the_template_at_a_full_pin
+    live = File.read(File.expand_path('../.github/workflows/shaka-evidence.yml', __dir__))
+    pin = /^(\s*SHAKA_REVISION: ).*$/
+
+    assert_match(/^\s*SHAKA_REVISION: [0-9a-f]{40}$/, live)
+    assert_equal File.read(PATH).sub(pin, 'PIN'), live.sub(pin, 'PIN')
+  end
 end
