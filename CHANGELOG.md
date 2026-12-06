@@ -133,8 +133,7 @@ did not run for 1.0.0; it applies again to later releases.
   rating.
 - Settings checks refuse YAML merge keys (`<<`), keys tagged other than `!!str`,
   padded `merge.hold_labels` entries, and settings nested over 100 levels.
-  Each message names the setting or file. Individual `merge.hold_labels` now
-  stop `shaka merge` too.
+  Individual `merge.hold_labels` now stop `shaka merge` too.
 - A documentation-only update can reuse earlier validation that still applies.
   Review comments are shorter: one line per triage change, and no duplicated coverage.
 - Usage-journal comments use a compact compressed format, and `handoff` lists
