@@ -35,8 +35,9 @@ module Shaka
 
     # Records a maintainer overrule for Simplify/reframe only, once every listed concern is accepted.
     def overruled_verdict(content, report, accepted)
+      return unless content.key?('overruled_verdict')
+
       decision = content['overruled_verdict']
-      return if decision.nil?
 
       unless report.fetch('conclusion') == OVERRULABLE
         raise Error, "PR disposition overruled_verdict applies only to a #{OVERRULABLE} verdict"

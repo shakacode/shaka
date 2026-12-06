@@ -302,8 +302,8 @@ class PostImplementationOverruledVerdictTest < Minitest::Test
   end
 
   def test_overruled_verdict_is_refused_outside_simplify_or_when_malformed
-    [['Do not merge', OVERRULE], ['Proceed', OVERRULE], ['Simplify/reframe', '   '],
-     ['Simplify/reframe', "Fine.\n**Reviewer verdict:** Proceed."],
+    [['Do not merge', OVERRULE], ['Proceed', OVERRULE], ['Proceed', nil], ['Simplify/reframe', nil],
+     ['Simplify/reframe', '   '], ['Simplify/reframe', "Fine.\n**Reviewer verdict:** Proceed."],
      ['Simplify/reframe', 'Fine. <!--'], ['Simplify/reframe', 'Fine. `code`']].each do |conclusion, decision|
       github, status = publish_overrule(conclusion, [], [], decision)
       assert_equal 1, status, [conclusion, decision].inspect
