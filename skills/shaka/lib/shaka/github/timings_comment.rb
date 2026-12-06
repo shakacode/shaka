@@ -35,7 +35,7 @@ module Shaka
 
       # The timeline to render, naming the comment's URL when it exists and the moment the timings are counted to.
       def prepare(github, content, timeline, pull, time_zone)
-        return if @inline
+        return @rendered = false if @inline
 
         remember(github, content, pull)
         linked = timeline.merge('rendered_at' => @rendered_at = Time.now.utc)
@@ -50,36 +50,48 @@ module Shaka
 
       # Publishes the description, then fills the comment it links or, on the first update, posts it and links it.
       def publish(github, **, &)
-        published = github.description(**, &)
-        return published unless @comment || (@text && post)
+        confirm(github.description(**, &))
+        return @published unless @comment || (@text && post)
 
-        linked(github, published, **, &)
+        linked(github, **, &)
       rescue Error => e
-        raise unless published
+        raise unless @published
 
-        published.merge('timings_comment' => { 'linked' => false, 'error' => e.message })
+        @published.merge('timings_comment' => { 'linked' => @live_linked, 'error' => e.message })
       end
 
       private
 
       # Links the comment if the description does not yet, fills it, and puts every timing back when that fails.
-      def linked(github, published, **, &)
-        published = again(github, published, **, &) unless @rendered
-        return published.merge('timings_comment' => { 'linked' => false }) unless @rendered
+      def linked(github, **, &)
+        again(github, **, &) unless @rendered
+        return @published.merge('timings_comment' => { 'linked' => false }) unless @rendered
 
         filled = fill
-        return published.merge('timings_comment' => filled) unless filled.key?('error')
+        return @published.merge('timings_comment' => filled.merge('linked' => true)) unless filled.key?('error')
 
         @inline = true
-        again(github, published, **, &).merge('timings_comment' => filled.merge('linked' => false))
+        again(github, **, &)
+        @published.merge('timings_comment' => filled.merge('linked' => false))
       end
 
-      # Publishes again only while GitHub still stores the description this update wrote, for the same revisions.
-      def again(github, published, **, &)
-        live = github.api("repos/#{github.repository}/pulls/#{github.number}")
-        raise Error, REPLACED unless live['body'] == published['body'] && revision(live) == @revision
+      # The last description GitHub confirmed, and whether it links the comment, so a later failure reports it.
+      def confirm(published)
+        @live_linked = @rendered == true
+        @published = published
+      end
 
-        github.description(**, &)
+      # Publishes again only while GitHub still stores the description this update wrote, for the same revisions,
+      # and nothing has changed the pull request between that check and the read the publish starts from.
+      def again(github, **)
+        live = github.api("repos/#{github.repository}/pulls/#{github.number}")
+        raise Error, REPLACED unless live['body'] == @published['body'] && revision(live) == @revision
+
+        confirm(github.description(**) do |pull|
+          raise Error, REPLACED unless pull['updated_at'] == live['updated_at'] && revision(pull) == @revision
+
+          yield pull
+        end)
       end
 
       def revision(pull) = %w[head base].map { pull.to_h.dig(it, 'sha') }

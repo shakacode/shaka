@@ -221,7 +221,7 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     assert_timings_comment(files['timings-posted.md'])
     assert_timings_comment(files['timings.md'])
     assert_equal 2, files['gh-log'].scan('/pulls/1", "--method", "PATCH"').size
-    assert_equal({ 'id' => 77, 'html_url' => POSTED, 'updated' => true }, output['timings_comment'])
+    assert_equal({ 'id' => 77, 'html_url' => POSTED, 'updated' => true, 'linked' => true }, output['timings_comment'])
   end
 
   def test_later_updates_edit_the_oldest_own_comment
@@ -265,6 +265,22 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
       assert_equal 1, files['gh-log'].scan('/pulls/1", "--method", "PATCH"').size
       assert_equal Shaka::TimingsComment::Run::REPLACED, output.dig('timings_comment', 'error')
     end
+  end
+
+  def test_a_pull_request_that_changes_before_the_second_publish_is_left_alone
+    _published, files, output = publish_with_comment('MOVING_UPDATED_AT' => '1')
+
+    assert_equal 1, files['gh-log'].scan('/pulls/1", "--method", "PATCH"').size
+    assert_equal Shaka::TimingsComment::Run::REPLACED, output.dig('timings_comment', 'error')
+  end
+
+  def test_a_refused_restore_reports_the_link_the_description_still_carries
+    published, _files, output = publish_with_comment('TIMINGS_COMMENT' => 'refuse-edit',
+                                                     'REFUSE_DESCRIPTION_FROM' => '3')
+
+    assert_includes published, "[Timings](#{POSTED})"
+    assert output.dig('timings_comment', 'linked')
+    assert_includes output.dig('timings_comment', 'error'), 'pulls/1'
   end
 
   def test_a_comment_unreadable_right_after_its_post_leaves_every_timing_inline
