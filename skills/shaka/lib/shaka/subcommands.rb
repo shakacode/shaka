@@ -15,6 +15,7 @@ require_relative 'issue_create'
 require_relative 'local_review'
 require_relative 'opening_verdict_command'
 require_relative 'post_implementation'
+require_relative 'pr_record_report'
 require_relative 'prefix'
 require_relative 'prompt_show'
 require_relative 'recommendation'
@@ -58,6 +59,7 @@ module Shaka
       'issue-create' => entry { |arguments| IssueCreate.run(arguments) },
       'opening-verdict' => entry { |arguments| OpeningVerdictCommand.run(arguments) },
       'post-implementation' => entry(PostImplementation::ACTIONS) { |arguments| PostImplementation.run(arguments) },
+      'pr-record' => entry(PrRecordReport::OPERATIONS) { |arguments| PrRecordReport.run(arguments) },
       'prefix' => entry { |arguments| Prefix.run(arguments) },
       'prompt' => entry(PromptShow::OPERATIONS) { |arguments| PromptShow.run(arguments) },
       'recommendation' => entry { |arguments| Recommendation.run(arguments) },
