@@ -458,8 +458,10 @@ and require the `shaka/evidence` status it sets on each PR's newest commit.
 The status passes when one of these holds, and otherwise fails with what is
 missing:
 
-- The newest counted checkpoint covers the commit and is `ready`, or `opted_out` when
-  [checkpoints are off](#checkpoint), and the PR body holds Shaka's description.
+- The newest counted checkpoint covers the commit and is `ready` or `opted_out`,
+  and the PR body holds Shaka's description. A checkpoint is
+  [opted out](#checkpoint) when the repository turns checkpoints off or the
+  user or trusted instructions skip it for one task.
 - The PR's author can write to this repository, the branch is in it, and the body
   has a visible line `Shaka: skip — REASON`. The status repeats the reason.
 - The author is exempt. The template exempts `dependabot[bot]`.
