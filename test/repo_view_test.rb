@@ -89,6 +89,18 @@ class RepoViewTest < Minitest::Test
     assert_equal ['gh', 'api', 'repos/{owner}/{repo}'], @calls.last
   end
 
+  def test_without_an_argument_a_set_gh_repo_is_refused_before_any_read
+    saved = ENV.fetch('GH_REPO', nil)
+    ENV['GH_REPO'] = 'other/example'
+    status, _, err = run_view(args: [])
+
+    assert_equal 1, status
+    assert_includes err, 'GH_REPO is set; pass OWNER/REPO'
+    assert_empty @calls
+  ensure
+    saved ? ENV['GH_REPO'] = saved : ENV.delete('GH_REPO')
+  end
+
   def test_the_helper_dispatches_repo_view
     output, status = Open3.capture2e(*SHAKA_COMMAND, 'repo', 'view', '--help', chdir: File.expand_path('..', __dir__))
 

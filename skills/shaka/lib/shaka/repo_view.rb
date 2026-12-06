@@ -76,9 +76,14 @@ module Shaka
 
     def reason(stderr) = stderr.to_s.split.join(' ')[0, 500]
 
-    # Without an argument, the repository is the current checkout's.
+    # Without an argument, the repository is the current checkout's. gh api reads GH_REPO for `{owner}/{repo}`
+    # while gh repo view reads the checkout, so a set GH_REPO would let the two routes name different repositories.
     def repository(arguments)
-      return CURRENT if arguments.empty?
+      if arguments.empty?
+        return CURRENT unless ENV.fetch('GH_REPO', '').strip != ''
+
+        raise Error, 'GH_REPO is set; pass OWNER/REPO so both reads name the same repository.'
+      end
 
       name = arguments.first
       return name if arguments.length == 1 && name.ascii_only? && name.match?(REPOSITORY)
