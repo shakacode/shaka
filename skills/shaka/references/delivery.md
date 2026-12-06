@@ -488,7 +488,7 @@ A list states each guard once, with its code link:
 
 Code checks little of this. The `walkthrough` command refuses a walkthrough
 without a commit-pinned link to a changed file, or one that does not name each
-completed required and review check. It does not check the rules above or
+completed required and review check other than `shaka/evidence`. It does not check the rules above or
 whole-diff coverage; they rest on the writer and on review, and
 `shaka enforcement` lists them as agent-enforced.
 

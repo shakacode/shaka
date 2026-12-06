@@ -5,10 +5,10 @@ name: Shaka evidence
 # author is in the guide.
 # Guide: https://github.com/shakacode/shaka/blob/main/docs/settings.md#require-a-shaka-finish-before-merge
 #
-# pull_request_target runs this file from the PR's base branch, and issue_comment from the default branch,
-# with a token that can write statuses, also for fork and Dependabot PRs. Keep the copies on both branches
-# current. Never check out or run the PR's code in this workflow. On a public repository, add an Actions
-# policy that allows pull_request_target and issue_comment for this file, or PR runs fail to start.
+# pull_request_target and issue_comment both run this file from the default branch, with a token that can
+# write statuses, also for fork and Dependabot PRs. Never check out or run the PR's code in this workflow.
+# On a public repository, add an Actions policy that allows pull_request_target and issue_comment for this
+# file, or PR runs fail to start.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, edited]
@@ -41,7 +41,7 @@ jobs:
       # A full commit of shakacode/shaka that includes `shaka finish-check`; the job refuses anything else. When
       # adding this file, use the Shaka your team runs, updated first if it lacks that command:
       # `git -C PATH rev-parse HEAD`, where PATH is the installation `shaka doctor` reports.
-      SHAKA_REVISION: fd0952f184fdbe874190ec4699a5906d13e96cae
+      SHAKA_REVISION: c775f3c85efb6cc04691b0c65a71809e1f5b2580
     steps:
       - name: Check the Shaka revision
         run: |
