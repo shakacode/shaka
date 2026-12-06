@@ -486,14 +486,28 @@ class PostImplementationOverruleTransitionTest < Minitest::Test
     assert_equal 'ready', Shaka::PostImplementationEvidence.new(github).call(head)['basis']
   end
 
-  def test_overruled_simplify_clears_same_head_waiting_banner_and_marks_ready
+  def publish_overrule_after(recommendation)
     with_result do |result, path|
       write_simplify(result)
-      result['disposition'] = waiting_disposition(result['head'])
+      result['disposition'] = waiting_disposition(result['head']).merge('recommendation' => recommendation)
       github, = publish(result, path)
       result['disposition'] = overruled_disposition(result['head'])
       assert_equal 0, publish(result, path, github:)[1]
-      assert_ready_overrule(github, result['head'])
+      yield github, result['head']
+    end
+  end
+
+  def test_overruled_simplify_clears_same_head_waiting_banner_and_marks_ready
+    publish_overrule_after(Shaka::PostImplementationReport::AWAITING_DECISION) do |github, head|
+      assert_ready_overrule(github, head)
+    end
+  end
+
+  def test_overruled_simplify_keeps_ordinary_same_head_warning_and_draft
+    publish_overrule_after('Revise before merge') do |github, head|
+      assert_includes github.description_body, 'Do not merge yet'
+      assert github.snapshot['isDraft']
+      assert_equal 'ready', Shaka::PostImplementationEvidence.new(github).call(head)['basis']
     end
   end
 end

@@ -92,10 +92,12 @@ ask the agent for one if you want it.
 | **Draft: mark it ready for review before merging** | The recommendation is Merge, but the PR is a draft, which GitHub cannot merge. |
 
 A draft means Shaka is not recommending a merge yet. When a checkpoint blocks the PR,
-Shaka makes it a draft. When a later checkpoint recommends Merge, Shaka marks it ready
-for review, even if someone else made it a draft. That notifies the people GitHub asks
-to review and starts any automated review that skips drafts. Shaka never asks you to
-merge a draft.
+Shaka makes it a draft. When a later checkpoint recommends Merge, Shaka clears a warning
+from an earlier commit or a same-head **Not ready to merge** waiting warning and marks
+the PR ready for review, even if someone else made it a draft. An ordinary same-head
+**Do not merge yet** warning stays until you remove it and mark the PR ready on GitHub.
+Marking a draft ready notifies the people GitHub asks to review and starts any automated
+review that skips drafts. Shaka never asks you to merge a draft.
 
 The reviewer's conclusion is **Proceed**, **Simplify/reframe**, or **Do not merge**.
 Substantive unresolved concerns hold readiness and `auto` even when checks pass.
