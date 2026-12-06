@@ -11,8 +11,8 @@ saved on a retrospective issue from other chats, machines, or hosts, also follow
 [retrospective evidence records](retrospective-records.md). For a combine request,
 the issue's records are the only evidence: skip the session, companion, and
 call-log steps below, and read no repository files. Combine the records, then
-[choose a remedy](#choose-a-remedy) with any check state the records do not show
-reported as `UNKNOWN`, and report.
+[choose a remedy](#choose-a-remedy) without its reading step, reporting any check
+state the records do not show as `UNKNOWN`.
 
 ## Read review findings from named merged PRs
 
@@ -94,8 +94,8 @@ or `head` does too. Report other lines in the range as unattributed.
 
 ## Choose a remedy
 
-Before proposing a check, read the validation commands, CI workflows, and hooks
-of the repository you analyzed. For a merged-PR retrospective, use the repository
+Before proposing a check, except when combining saved records, read the validation
+commands, CI workflows, and hooks of the repository you analyzed. For a merged-PR retrospective, use the repository
 the user named. Read the definitions without running them. If a source is unavailable
 or its definition cannot settle the question, report the gap as `UNKNOWN`. Then
 classify the gap:
@@ -132,7 +132,8 @@ Number the findings, strongest evidence first. Give each one:
 
 Include findings that recommend no change. Then ask which findings to pursue and
 stop. Before the user selects, do not edit instructions or code, install tools,
-change access or settings, or create issues, branches, or PRs.
+change access or settings, or create issues, branches, or PRs, apart from saving
+evidence records the user approved.
 
 ## Deliver selected findings as Shaka tasks
 

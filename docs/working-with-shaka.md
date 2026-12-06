@@ -463,9 +463,11 @@ agent in each chat to save its evidence on one retrospective issue:
 /shaka retrospective of this session: save the evidence records on a new retrospective issue in OWNER/REPO
 ```
 
-The agent opens an issue labeled `retrospective`, or uses the one you name, and
-shows you the comment it will post before posting it. Give the other chats that
-issue's link. Then ask one agent to combine what they posted:
+The agent proposes an issue labeled `retrospective`, or uses the one you name, and
+shows you the issue, label, and comment before it creates or posts anything. Give
+the other chats that issue's link. In a public repository, combining reads only
+comments from accounts the repository trusts, so post from one. Then ask one agent
+to combine what they posted:
 
 ```text
 /shaka retrospective of the records on https://github.com/OWNER/REPO/issues/N
