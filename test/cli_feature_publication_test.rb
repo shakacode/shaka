@@ -10,7 +10,7 @@ module FeaturePublicationFixture
     write_fake_commands(dir)
     path = File.join(dir, 'content.json')
     File.write(path, JSON.generate(content))
-    Open3.capture3({ 'PATH' => "#{dir}:#{ENV.fetch('PATH')}", 'HOME' => dir }, *COMMAND,
+    Open3.capture3({ 'PATH' => FakeCommand.path(dir), 'HOME' => dir }, *COMMAND,
                    'description', 'shakacode/shaka', '1', '--root', root, '--content-file', path, *flags)
   end
 

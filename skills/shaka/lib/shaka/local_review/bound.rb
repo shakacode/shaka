@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'summary'
+require_relative '../packaged_text'
 require_relative '../repository_config/review_schema'
 
 module Shaka
@@ -49,10 +50,7 @@ module Shaka
 
     def prompt(unresolved)
       defects = unresolved.map { |finding| "#{finding.id}: #{finding.summary}" }.join('; ')
-      "**Ready task-reassessment prompt:**\n\n" \
-        "> Local review hit the #{cap_name} on this task with these unresolved defects: #{defects}. " \
-        'Reassess the task: is a requirement contradictory, is the scope too large for one PR, or is a ' \
-        'constraint impossible? Propose a revised task definition or split.'
+      PackagedText.render('review-reassessment-prompt.md', cap_name:, defects:).gsub("\r\n", "\n").chomp
     end
   end
 end

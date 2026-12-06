@@ -35,7 +35,9 @@ content JSON holds `identity`, the Explain writer fields; `body`, the verificati
 and optional `retire` and `earlier`. List in `earlier` the comment IDs of this PR's open UI
 checks posted before this command, which it cannot recognize alone. To place a capture, reference its path in `body` as a Markdown image; an unreferenced one
 is appended. The command adds the writer line and the heading that links
-the head, confirms each capture uploaded, and folds this account's earlier UI checks.
+the head, confirms each capture is linked, and folds this account's earlier UI checks.
+With a GitHub App installation token, `ui-check` stops with the app-token refusal before uploading.
+Keep the captures and publish them from a session signed in as a person.
 Label captures with the tested revision.
 For a newer head, `body` covers only what you checked at that head. When an earlier
 check shows a capture `body` leaves out, the command carries that check's text into a

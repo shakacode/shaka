@@ -207,6 +207,19 @@ class LocalReviewCommitSizeTest < Minitest::Test
     assert_empty github.replies
   end
 
+  def test_an_exhausted_one_commit_review_still_publishes_at_the_limit
+    github = LocalReviewCommitPublishTest::Timeline.new
+    # This report filled a comment with the original reassessment prompt, including the reply marker.
+    entry = round(report: report(body: 'x' * 62_591), findings: [NIT.merge('class' => 'defect')])
+    budget = { 'used' => 3, 'limit' => 3, 'reason' => 'Approved continuation' }
+    Shaka::LocalReviewPublisher.new({ 'rounds' => [entry], 'task_budget' => budget }, github, 'o/r').publish
+
+    assert_equal 1, github.replies.length
+    body = github.replies.first.last
+    assert_includes body, 'Ready task-reassessment prompt'
+    assert_closes(body, HEAD, without: EARLIER)
+  end
+
   private
 
   def assert_closes(body, head, without:)
@@ -257,16 +270,17 @@ class LocalReviewReplyPreflightTest < Minitest::Test
     assert_includes github.replies.first.last, quoted
   end
 
-  # https://github.com/shakacode/shaka/issues/478: the rendering check counted the literal
-  # excerpt's separator line as a table GitHub failed to render.
+  # https://github.com/shakacode/shaka/issues/478: a coverage table stays in the collapsed original
+  # report without a duplicated literal excerpt that could confuse the table rendering check.
   def test_a_report_with_a_coverage_table_is_published
     github = LocalReviewCommitPublishTest::Timeline.new
-    # GitHub shows a pre block as literal text, so a table inside one never renders.
-    def github.markdown(body) = super(body.gsub(%r{^<pre>.*?</pre>}m, ''))
     table = "| Id | Status |\n| --- | --- |\n| F1 | Resolved |"
     report = report(body: "## Coverage\n\n#{table}\n\n## Findings\n\nNone.\n", findings: 0)
     Shaka::LocalReviewPublisher.new({ 'rounds' => [round(findings: [], report:)] }, github, 'o/r').publish
 
-    assert_includes github.replies.first.last, "<pre>#{table.gsub('|', '&#124;')}</pre>"
+    body = github.replies.first.last
+    assert_equal 1, body.scan(table).size
+    refute_includes body, '<pre>'
+    refute_includes body, 'Unverified report excerpt'
   end
 end

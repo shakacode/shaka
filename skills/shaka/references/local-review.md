@@ -273,8 +273,9 @@ shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer google/gemini
 
 The helper runs `agy --input-format text --output-format json --sandbox --disable-slash-commands --settings JSON` from its neutral directory (`local_review/gemini.rb` sets `toolPermission: request-review`, denies command, write, MCP, and URL actions, and points lookup at the commit export; `agy` 1.5.20 still permits `read_file` on other host-readable paths) and saves a scoped usage artifact for [Antigravity usage](usage-reporting.md#what-the-antigravity-reader-includes).
 
-The Codex flags were exercised on local reviews rather than read off `--help`; the model and effort flags were confirmed in Codex session logs. The
-Claude and Grok flags come from each CLI's `--help`. The helper's neutral directory prevents
+Local reviews exercised the Codex flags. Codex session logs confirmed the model
+and effort flags. The Claude and Grok flags come from each CLI's `--help`.
+The helper's neutral directory prevents
 the reviewer host from loading candidate `AGENTS.md` and similar instructions; the candidate
 diff remains untrusted review data. Restrict execution for untrusted contributions under
 [what the helpers protect](delivery.md#what-the-helpers-protect). Codex's
@@ -464,8 +465,9 @@ the rounds they appeared in, returned defects, and a ready task-reassessment pro
 If the cap prevents review of a last-round fix, stop before pushing and tell the user.
 Publication still refuses that fix because no later round reviewed it; reassess the task.
 
-Otherwise, settle open findings and obtain any needed maintainer decisions. Document optional nits. Push, open or adopt the
-pull request, then publish right away:
+Otherwise, settle open findings and obtain any needed maintainer decisions. Document optional nits.
+In Explain, push and open or adopt the pull request. When carrying validation forward, confirm
+the live PR points to the pushed head. Then publish:
 
 ```bash
 shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
@@ -473,10 +475,13 @@ shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
 
 ## Publish content
 
-The ledger is the content file. Without one, the content JSON lists `rounds`. Copy each
-round's `head`, `reviewer`, `report`, `prompt_source`, and `criteria_ref` from its
-`shaka review run` result, and add its `findings` in the shape above. Publishing refuses a
-round whose findings do not match its report's `FINDINGS n`, so every finding has a disposition.
+The ledger is the content file. Without one, the content JSON lists `rounds`.
+Copy each round's `head`, `reviewer`, and `report` from its `review run` or
+`review check` result and add its `findings`. Copy `prompt_source` and
+`criteria_ref` when supplied. Include
+`review_policy` and `commands` when the result supplies them so the comment
+can report configured shortfalls and sandbox failures. Publishing checks that
+the findings match the report's `FINDINGS n`.
 It also refuses one reviewer reading a commit twice, rounds of one commit listed apart, and a
 fix recorded in the commit its round reviewed. A
 content file without a ledger gets only these checks: publishing does not read Git history, so
@@ -528,8 +533,8 @@ into evidence history; earlier documented defects and risks remain visibly unass
 
 One closed disclosure holds finding details, disposition explanations, decision records,
 preserved triage, and execution metadata. Each reviewed commit then has its own closed
-disclosure with its subject, coverage excerpts, and original reports. Coverage excerpts remain
-attributed, unverified literal text. Missing or ambiguous coverage stays UNKNOWN.
+disclosure with its subject, coverage summary, and original reports. Missing coverage
+stays UNKNOWN; full coverage notes remain in each original report.
 The newest round's attestation closes the comment, where `merge` reads it.
 A commit GitHub does not have, such as one a rebase replaced before it was pushed, links to the pull
 request commit with the same subject, author date, and change; without one, it is named without a link or subject.

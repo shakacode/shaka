@@ -1,9 +1,7 @@
 # Start here
 
-Install Shaka, give your coding agent a small task, and review the pull request
-(PR) it produces.
-
-Use a project you already work on. If you want a practice project, follow
+Install Shaka, give your coding agent a small task in a project you already
+work on, and review its pull request (PR). If you want a practice project, follow
 [Shaka in pictures](shaka-in-pictures.md).
 
 <a id="getting-started"></a>
@@ -18,6 +16,7 @@ Use the latest published stable release (1.0.0 or later). If none is published, 
 ```
 
 Prefer to install it manually? Follow [manual installation](manual-installation.md).
+Already use the Skills CLI? [Install with `npx skills add`](manual-installation.md#install-with-the-skills-cli).
 
 After installation, check the setup:
 

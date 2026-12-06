@@ -447,6 +447,90 @@ review before choosing the full review; edit `LOCAL_REVIEW_WAIT_SECONDS` in it t
 change that. Only the PR author's own comment selects the short pass, so another
 person's comment cannot weaken review of someone else's PR.
 
+## Require a Shaka finish before merge
+
+Shaka's merge helper checks evidence only when an agent merges, so a person who
+clicks Merge on GitHub skips it. To require a Shaka finish on every PR, including
+PRs written with other coding agents, add the
+[evidence workflow](https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml)
+and require the `shaka/evidence` status it sets on each PR's newest commit.
+
+The status passes when one of these holds, and otherwise fails with what is
+missing:
+
+- The newest counted checkpoint covers the commit and is `ready` or `opted_out`,
+  and the PR body holds Shaka's description. A checkpoint is
+  [opted out](#checkpoint) when the repository turns checkpoints off or the
+  user or trusted instructions skip it for one task.
+- The PR's author can write to this repository, the branch is in it, and the body
+  has a visible line `Shaka: skip — REASON`. The status repeats the reason.
+- The author is exempt. The template exempts `dependabot[bot]`.
+
+Checkpoints count from users listed under `trusted_users` in
+`.agents/shaka/trusted-github-actors.yml` on the default branch, and from the PR's
+author while the branch is in this repository and they can write here. Bots and
+teams do not count.
+
+### Turn it on
+
+Ask your agent:
+
+```text
+/shaka Add the Shaka evidence workflow from
+https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml
+```
+
+In Codex, use `$shaka` instead of `/shaka`.
+
+The agent copies it to `.github/workflows/shaka-evidence.yml` and pins
+`SHAKA_REVISION` to the Shaka commit it runs. Update the pin when you update
+Shaka. The job runs that copy of Shaka and never runs the PR's code. Then:
+
+1. On a public repository, add a policy under **Settings → Actions → Policies**
+   that allows `pull_request_target` and `issue_comment` for that workflow file.
+   GitHub blocks every run until you do.
+2. Recheck each open PR by editing its body, so every head has a status.
+3. In the default branch's ruleset, require `shaka/evidence` with
+   **GitHub Actions** as its source. Skip this on a branch with a merge queue,
+   because the workflow does not report on queued commits.
+
+Until step 3 the status blocks no merge on GitHub. Shaka's Auto merges wait for
+it once it has reported on the PR's newest commit. It updates when a PR opens or changes and when a
+collaborator comments. Edit the PR body to recheck by hand.
+
+### When the status fails
+
+Someone whose checkpoint counts asks their agent on the PR:
+
+```text
+/shaka Finish https://github.com/OWNER/REPO/pull/NUMBER
+```
+
+A contributor from a fork asks a listed teammate. For a PR that Shaka is still
+delivering, whose description shows WIP Details, or one that changes Shaka's
+settings, use `/shaka` with the PR URL instead.
+
+For an urgent merge, add a line such as `Shaka: skip — production outage` to
+the PR body, outside any comment or code block. It counts only when the PR's
+author can write here and the branch is in this repository.
+
+### What the check does not prove
+
+The check proves that a checkpoint covers the commit and that the PR body has
+Shaka's marked description region, which may be empty or date from an earlier
+commit. It does not prove
+that the checkpoint was careful. The author or a listed user could post a
+checkpoint by hand, and a writer's own PR can carry the skip line, whose reason
+stays visible. It also has these limits:
+
+- GitHub keeps one status per commit, so open PRs that share their newest commit
+  share it.
+- An earlier result stays until a recheck succeeds: after a run that fails or
+  never starts, or after you remove someone's write access or delist a user.
+- A PR's own workflow job named `shaka/evidence` passes the rule until Shaka
+  writes its status. Require approval before workflows from outside contributors
+  run, and review changes under `.github/workflows`.
+
 ## `review.ci_review_wait`
 
 **Optional. Default: `one`.** Values: `none`, `one`, or `all`.
@@ -607,7 +691,8 @@ The same repository settings apply when you work in
 Cursor is the coding host. Reviewer entries identify the model provider and
 reviewer CLI, so use `xai` / `grok` for Grok, including when your implementation
 was written in Cursor. Shaka's local review runner supports the four CLIs and the
-OpenRouter API adapter in the table. Cursor supplies the coding host rather than a reviewer CLI.
+OpenRouter API adapter in the table. When you use Cursor, choose a reviewer
+from that list.
 
 ### Understand a reviewer warning
 
@@ -680,8 +765,9 @@ On Linux, Codex's read-only sandbox needs unprivileged user namespaces. A contai
 without them, such as a default Docker container, fails every command the Codex
 reviewer tries with `bwrap: No permissions to create a new namespace`. The reviewer
 still answers from the diff in its prompt, so it reads no callers, tests, or
-configuration. The PR description's [Verification](reference/pr-record.md#verification-results)
-then names it on the Setup gaps line.
+configuration. **Code Review** names the reviewer on the Setup gaps line when
+the review records the sandbox failure. A description backed by current
+results also shows that warning under [Verification](reference/pr-record.md#verification-results).
 
 Run Codex reviews where its sandbox can start, such as on the host instead of in the
 container.
@@ -714,8 +800,10 @@ can run, here Codex. The others follow the list order, so the second is Claude i
 fresh session, without the implementation conversation. If Codex had written the
 change, the order would be Claude, then Codex. When the agent finds a reviewer's CLI
 missing or signed out, fewer reviewers read that commit, and from the next commit the next
-listed reviewer takes its place. The PR description's [Verification](reference/pr-record.md#verification-results)
-says how many completed.
+listed reviewer takes its place. **Code Review** says how many of the configured
+reviewers completed when the review records include the policy. The PR
+description also shows this count when it includes current validation and
+review results.
 
 Each extra reviewer adds cost and may increase elapsed time. The PR's
 review comment shows every reviewer's rounds, and one review of the final commit is
@@ -749,9 +837,11 @@ in `local_review_agents` from other providers run only when a task asks for one 
 Shaka does not warn when one of them is not set up on your machine; `shaka doctor` lists it as
 optional.
 
-When a listed provider cannot review, the agent copies Shaka's gap report into the published
-review, which shows it near the top with the reason: that provider is not listed in `local_review_agents`, not set up on the machine, or
-unavailable. The PR description's [Verification](reference/pr-record.md#verification-results) names the provider too. Shaka does not substitute another provider, and the gap never blocks merging.
+**Code Review** names missing providers when the review records or reviewer
+selection include the configured providers. The selection can also supply a
+reason for the gap. A description with current check results names the missing
+provider under [Verification](reference/pr-record.md#verification-results).
+Shaka does not substitute another provider, and the gap never blocks merging.
 Writing the change does not count as reviewing it.
 
 To pay for one local review instead, leave this unset and set `local_review_count: 1`. With
@@ -1034,8 +1124,9 @@ the template can set where Shaka's own sections appear. You can point `pr_eviden
 the template itself. [Use your pull request template](pr-template.md) explains both.
 
 Put anything a command can check in your [validate script](#standard-command-scripts)
-or CI, where a failure stops the PR. Keep the guides for judgment calls, such as
-whether a preview looks right, which the agent reports rather than proves.
+or CI, where a failure stops the PR. Use the guides to tell the agent what to
+look for when judging a preview or making another judgment call. The agent
+reports those judgments. The validation script verifies automated checks.
 
 Set any of them. Shaka reads the guides and the template from
 [the same place as prompt files](#where-shaka-reads-a-prompt-file), with the same file checks,
@@ -1547,11 +1638,11 @@ the schema default.
   setting says, and reads `UNKNOWN` when the host has no supported OS locator. A Claude Code
   session link (`claude://claude.ai/epitaxy/local_` and a UUID) or Codex thread
   link (`codex://threads/` and a lowercase UUID) also leads the Shaka details fold
-  as a copyable **Chat link** block. When a PR has no supported chat link — as in
-  Antigravity or Cursor — and **Chat name** is known, a copyable **Chat name**
-  block leads the fold instead, naming the coding host and machine when known
-  (such as **Chat name in `Antigravity` on `m5`**), so you know which app to open
-  and can paste it into chat search (such as `Cmd+K`). For Antigravity, the copy
+  as a copyable **Chat link** block. When a PR has no supported chat link and
+  Shaka knows the chat name, a copyable **Chat name** block leads the fold. This
+  includes Antigravity and Cursor. The label names the coding host and machine
+  when known, as in **Chat name in `Antigravity` on `m5`**. Open that app and
+  paste the name into chat search, such as `Cmd+K`. For Antigravity, the copy
   block drops standalone punctuation tokens such as `·` so pasting into
   Antigravity's search matches, while WIP Details keeps the exact title. If the
   title contains an HTML comment (`<!--`, aside from Shaka markers that
