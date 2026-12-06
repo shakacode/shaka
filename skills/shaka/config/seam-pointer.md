@@ -2,8 +2,9 @@
 
 Before acting on this repository's Shaka settings:
 
-- Confirm the repository with the trusted installed `shaka repo view`, adding `OWNER/REPO`
-  when `GH_REPO` is set.
+- Confirm the repository with `gh repo view --json owner,visibility,defaultBranchRef`. Where
+  GitHub refuses GraphQL, use the trusted installed `shaka repo view` instead, adding
+  `OWNER/REPO` when `GH_REPO` is set.
 - Resolve the default branch to its current commit, `SHA`. Load and validate the
   settings with the trusted installed `shaka seam check --root . --ref SHA` command.
   Without `--ref`, the command grants no policy or merge authority.

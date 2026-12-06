@@ -132,6 +132,7 @@ class SeamPointerTest < Minitest::Test
     commands = output.scan(/`([^`]+)`/).flatten
 
     assert_includes output, '## Shaka configuration'
+    assert_includes commands, 'gh repo view --json owner,visibility,defaultBranchRef'
     assert_includes commands, 'shaka repo view'
     refute_includes commands, 'shaka repo view OWNER/REPO'
     assert_includes commands, 'shaka seam check --root . --ref SHA'
