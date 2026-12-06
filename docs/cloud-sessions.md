@@ -80,8 +80,10 @@ GraphQL API there, and Shaka uses it to publish the walkthrough, run the final
 checkpoint, and merge. Shaka's doctor reports a
 failed **GitHub GraphQL** check. See [reviewers in the cloud](#reviewers-in-the-cloud)
 for what still works. Make the change in the cloud session and let it open the PR,
-then finish it in a local session. Validation and review results stay in the cloud
-container, so the local session runs them again on the PR's head:
+then stop that chat and finish the PR in a local session, which takes it over as
+[resuming unfinished work](working-with-shaka.md#resume-unfinished-work) describes.
+Validation and review results stay in the cloud container, so the local session runs
+them again on the PR's head:
 
 ```text
 /shaka https://github.com/OWNER/REPO/pull/NUMBER
