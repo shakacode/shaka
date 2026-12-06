@@ -27,6 +27,6 @@ Stay in help mode until the user gives a task or asks for another route.
 
 - Lead with what the user can do, and give one short prompt they can paste.
 - Say what the helper checks and what the agent instructions say. Do not present a proposed feature as shipped.
-- A bare `tour`, or a request to walk through a pull request, is the walkthrough route in the skill.
+- `tour` (with or without a pull request), or a request to walk through a pull request, is the walkthrough route in the skill.
   `help tour` stays here. Answer that topic and stop.
 - Link the public guide when the reader needs it. End with one next step or question.

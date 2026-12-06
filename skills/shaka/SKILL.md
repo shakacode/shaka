@@ -26,7 +26,7 @@ To finish an open PR written without Shaka, such as `Finish PR_URL`, follow the
 For a request to review documentation together, one topic at a time, follow the
 [guided documentation review](references/guided-documentation-review.md) and stop after each
 topic.
-For a requested interactive code walkthrough, or a bare `tour`, follow the
+For a requested interactive code walkthrough, including `tour` (other than `help tour`), follow the
 [interactive walkthrough](references/interactive-walkthrough.md) and stop after each concept.
 For a request to see what a reviewer receives, or to inspect or change this repository's
 active settings, follow the [configure procedure](references/configure.md).
