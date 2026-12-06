@@ -67,9 +67,10 @@ did not run for 1.0.0; it applies again to later releases.
   Cloud sessions can also open the PR and label it for merge approval.
 - Install with the Skills CLI; see
   [install with the Skills CLI](https://shaka.shakacode.com/docs/manual-installation#install-with-the-skills-cli).
-  Antigravity users can install with `bin/install --agent antigravity` or the Antigravity plugin, and can choose
-  `google/gemini` as a local reviewer. Opt-in Antigravity control towers install
-  with `--with-antigravity-towers`; see
+  Antigravity users can install with `bin/install --agent antigravity` or the
+  Antigravity plugin, and can choose `google/gemini` as a local reviewer.
+  Opt-in Antigravity control towers install with `--with-antigravity-towers`;
+  see
   [control towers](https://shaka.shakacode.com/docs/control-towers).
 - Run `/shaka Finish PR_URL` on a teammate's PR written with another coding
   agent to add Shaka's description and checkpoint, plus fix commits on a
