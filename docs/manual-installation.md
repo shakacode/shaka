@@ -124,17 +124,20 @@ copy, which drops a pinned release, and it may not ask first.
 
 Run every Skills CLI command the way the commands below do. Inside a project, or in a
 home directory that is itself an npm project, a plain `npx skills` can run a `skills`
-command, or use npm settings, that the project or a folder above it provides. A plain
-`mktemp -d` is not enough: on Linux it follows `TMPDIR`, which can point inside a
-project. Install Shaka for your user:
+command, or use npm settings, that the project or a folder above it provides. A new
+folder from a plain `mktemp -d` is not enough: on Linux it follows `TMPDIR`, which can
+point inside a project, and in a shared `/tmp` another account can leave commands that
+`npx` runs. Install Shaka for your user:
 
 ```sh
-d=$(mktemp -d /tmp/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest add shakacode/shaka --skill shaka -g
+d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest add shakacode/shaka --skill shaka -g
 ```
 
-`npx` runs only after the new directory under `/tmp` exists and the shell has entered
+`npx` runs only after the new folder under `~/.cache` exists and the shell has entered
 it. `--prefix "$d"` keeps npm from reading package files and `.npmrc` settings in the
-folders above, and `skills@latest` makes it fetch the published Skills CLI.
+folders above, and `skills@latest` makes it fetch the published Skills CLI. If your home
+directory is itself an npm project, commands it installs in `~/node_modules/.bin` still
+run ahead of others on that `PATH`, so keep only ones you trust there.
 
 The Skills CLI finds your coding agents. It puts one copy in `~/.agents/skills/shaka`
 and links the agents that keep skills elsewhere, such as Claude Code, to it. Keep `-g`:
@@ -149,7 +152,7 @@ To switch to the installer, finish active Shaka chats, remove the copy and its l
 then run the installer:
 
 ```sh
-d=$(mktemp -d /tmp/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest remove shaka -g
+d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest remove shaka -g
 ```
 
 If the Skills CLI copy replaced an installed Shaka, or you have both, leave `remove` and
@@ -172,11 +175,11 @@ The Skills CLI owns updates for this copy, under the same condition as `remove`.
 active Shaka chats first, as for any [update](#verify-and-update):
 
 ```sh
-d=$(mktemp -d /tmp/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest update shaka -g
+d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest update shaka -g
 ```
 
 Then check each agent that keeps skills outside `~/.agents/skills`; the install output
-lists them as `symlinked`. For Claude Code,
+lists them as `symlinked` or `copied`. For Claude Code,
 `ls -ld "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/shaka"` should show a link (`->`) to
 `.agents/skills/shaka`; check other agents' skill folders the same way. A folder there
 is that agent's own copy, and `update` does not notice one that an earlier update failed
