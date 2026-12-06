@@ -21,8 +21,9 @@ Chat locators, PR and commit links, and one-sentence results about the process m
 stay. An observation you cannot state safely stays in the chat report only.
 
 Show the user the exact comment and list what you left out. Post it only after they
-approve, with `gh issue comment`, starting with the AI identity line. Put the records
-in one fenced `jsonl` block, one JSON line per observation, with these keys:
+approve, with `gh issue comment`. Open the comment with
+`🤖 AGENT · PROVIDER · MODEL · EFFORT`, filled in with your own settings. Put the
+records in one fenced `jsonl` block, one JSON line per observation, with these keys:
 
 | Key | Content |
 | --- | --- |
