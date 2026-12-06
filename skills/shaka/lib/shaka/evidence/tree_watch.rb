@@ -9,59 +9,120 @@ require_relative 'windows_check'
 
 module Shaka
   module Evidence
-    # Streams check output onto standard error through a bounded queue and one writer thread,
-    # so concurrent pipes do not interleave and a stalled stderr consumer cannot block stopping.
+    # Streams check output onto standard error through a bounded buffer and one writer thread.
+    # Child output drops once the buffer fills so a stalled stderr pipe cannot stall the check,
+    # while stop and limitation notices keep a separate priority queue.
     class OutputSink
       CHUNK_SIZE = 8192
       QUEUE_LIMIT = 64
+      KILL_WAIT_SECONDS = 1
 
       def initialize(io)
         @io = io
-        @closed = false
-        @queue = SizedQueue.new(QUEUE_LIMIT)
+        @open = true
+        @closing = false
+        @chunks = []
+        @notices = []
+        @writes = 0
+        @lock = Mutex.new
+        @ready = ConditionVariable.new
         @writer = Thread.new { drain_queue }
       end
 
-      def write_nonblock(chunk)
-        @queue.push(chunk, true)
-      rescue ThreadError, ClosedQueueError
-        nil
+      def warn(message)
+        @lock.synchronize do
+          return unless @open
+
+          @notices << message
+          @ready.signal
+        end
       end
 
-      # Copies bytes as they arrive, and keeps draining the child pipe if standard error breaks.
+      # Copies bytes as they arrive, and keeps draining the child pipe if standard error stalls or breaks.
       def copy(stream)
-        loop { push_chunk(stream.readpartial(CHUNK_SIZE)) }
+        loop { enqueue(stream.readpartial(CHUNK_SIZE)) }
       rescue IOError, SystemCallError
         nil
       end
 
-      # Waits for queued output to flush; a finite timeout bounds cleanup when stderr is stalled.
-      def close(timeout: nil)
-        return if @closed
+      # Flushes queued output, bounding waits when stderr stops draining, and ends a stuck writer.
+      def close(timeout:, stall_only: false)
+        return if begin_close
 
-        @closed = true
-        @queue.close
-        timeout ? @writer.join(timeout) : @writer.join
-      ensure
-        @queue.clear if @writer.alive?
+        begin
+          wait_for_writer(timeout, stall_only:)
+        ensure
+          abort_writer if @writer.alive?
+        end
       end
 
       private
 
-      def push_chunk(chunk)
-        @queue.push(chunk) unless @queue.closed?
-      rescue ClosedQueueError
-        nil
+      def enqueue(chunk)
+        @lock.synchronize do
+          return unless @open && @chunks.size < QUEUE_LIMIT
+
+          @chunks << chunk
+          @ready.signal
+        end
+      end
+
+      def begin_close
+        @lock.synchronize do
+          return true if @closing
+
+          @closing = true
+          @ready.broadcast
+          false
+        end
+      end
+
+      def wait_for_writer(timeout, stall_only:)
+        return @writer.join(timeout) unless stall_only
+
+        loop do
+          before = @lock.synchronize { @writes }
+          return if @writer.join(timeout)
+          break if @lock.synchronize { @writes } == before
+        end
+      end
+
+      def abort_writer
+        Thread.handle_interrupt(Object => :never) do
+          disable_queues
+          @writer.kill
+        end
+        @writer.join(KILL_WAIT_SECONDS)
+      end
+
+      def disable_queues
+        @lock.synchronize do
+          @open = false
+          @chunks.clear
+          @notices.clear
+        end
       end
 
       def drain_queue
-        while (chunk = @queue.pop)
+        while (chunk = next_chunk)
           @io.write(chunk)
           @io.flush
+          @lock.synchronize { @writes += 1 }
         end
       rescue IOError, SystemCallError
-        @queue.close
-        @queue.clear
+        disable_queues
+      end
+
+      def next_chunk
+        @lock.synchronize do
+          loop do
+            return @notices.shift unless @notices.empty?
+            return @chunks.shift unless @chunks.empty?
+            return nil if @closing || !@open
+
+            @ready.wait(@lock)
+          end
+        end
       end
     end
 
@@ -145,7 +206,7 @@ module Shaka
       end
 
       def drain_output(readers, changed)
-        return readers.each(&:join).tap { @sink.close } unless changed
+        return readers.each(&:join).tap { @sink.close(timeout: DRAIN_SECONDS, stall_only: true) } unless changed
 
         deadline = clock + DRAIN_SECONDS
         # A descendant that left the group can keep a pipe open after the stop, so a stopped
@@ -183,7 +244,7 @@ module Shaka
       # TERM, then KILL for members that outlive their leader. A lasting macOS denial of the KILL
       # leaves the result to report the stop anyway.
       def stop(waiter, tree = nil)
-        @sink&.write_nonblock("shaka: #{MESSAGE}; stopping the check\n") if tree
+        @sink&.warn("shaka: #{MESSAGE}; stopping the check\n") if tree
         @windows ? stop_windows : LocalReviewProcess.terminate(waiter)
         tree
       rescue Errno::EPERM
@@ -196,7 +257,7 @@ module Shaka
         Thread.handle_interrupt(Object => :never) do
           @stopped = true
           @limitation = @check.stop
-          @sink&.write_nonblock("shaka: #{@limitation}\n") if @limitation
+          @sink&.warn("shaka: #{@limitation}\n") if @limitation
         end
       end
     end
