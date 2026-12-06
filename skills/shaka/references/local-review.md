@@ -533,8 +533,8 @@ into evidence history; earlier documented defects and risks remain visibly unass
 
 One closed disclosure holds finding details, disposition explanations, decision records,
 one line for each triage change, and execution metadata. Each reviewed commit then has its own closed
-disclosure with its subject, coverage excerpts, and original reports. Coverage excerpts remain
-attributed, unverified literal text. Missing or ambiguous coverage stays UNKNOWN.
+disclosure with its subject, coverage summary, and original reports. Missing coverage
+stays UNKNOWN; full coverage notes remain in each original report.
 The newest round's attestation closes the comment, where `merge` reads it.
 A commit GitHub does not have, such as one a rebase replaced before it was pushed, links to the pull
 request commit with the same subject, author date, and change; without one, it is named without a link or subject.

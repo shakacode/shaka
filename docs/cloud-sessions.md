@@ -75,24 +75,57 @@ Run this project's Ruby commands with /opt/rbenv/versions/3.4.10/bin first on PA
 Claude sets `PATH` on each command, so shells it does not start that way keep
 Ruby 3.3.
 
-A cloud session cannot yet open or finish a Shaka PR. Claude Code blocks GitHub's
-GraphQL API there, and Shaka uses it to create the PR, publish its
-walkthrough, and merge. Shaka's doctor reports a
+A cloud session can open a Shaka PR but cannot yet finish one. Claude Code blocks GitHub's
+GraphQL API there, and Shaka uses it to publish the walkthrough, run the final
+checkpoint, and merge. A new task can also stop earlier, when Shaka confirms the
+repository with `gh repo view`. Shaka's doctor reports a
 failed **GitHub GraphQL** check. See [reviewers in the cloud](#reviewers-in-the-cloud)
-for what still works. Make and validate the change in the cloud session, ask it
-to push the branch, then continue in a local session. Validation and review
-results stay in the cloud container, so the local session runs them again on the
-pushed branch before it opens the PR:
+for what still works. Make the change in the cloud session and let it open the PR,
+then stop that chat and finish the PR in a local session, which takes it over as
+[resuming unfinished work](working-with-shaka.md#resume-unfinished-work) describes.
+Validation and review results stay in the cloud container, so the local session runs
+them again on the PR's head:
+
+```text
+/shaka https://github.com/OWNER/REPO/pull/NUMBER I stopped the cloud chat that opened it; take it over
+```
+
+If the cloud session stopped after making the change but before opening the PR, ask it
+to push the branch, stop it, and ask the local session to continue that branch:
 
 ```text
 /shaka Continue the pushed branch BRANCH and open its PR
 ```
 
+If it stopped before creating a branch, as at the `gh repo view` check, start the task
+again in a local session.
+
+## Agents that sign in as a GitHub App
+
+Some cloud agents, such as Cursor's, reach GitHub with their app's installation
+token instead of your account. Every run of that app posts as the same bot
+account, such as `cursor[bot]`, so Shaka cannot tell its own comments from
+another run's. A Shaka command that needs to find its own comments stops with
+an error that explains this, naming the bot when GitHub reports it. A PR
+description or a walkthrough can still be written first. When a PR already has
+a walkthrough, the new one leaves it in place and lists the error among its
+results.
+[Issue #971](https://github.com/shakacode/shaka/issues/971) tracks support for
+app tokens.
+
+To finish the work, make and validate the change in the cloud agent and push
+the branch. Then open the PR from a local session signed in as you.
+
+GitHub does not report what an installation token may write. For a repository
+on github.com, when GitHub GraphQL answers and the token reads
+`installation/repositories`, doctor shows **Repository access** as degraded
+rather than healthy.
+
 ## Reviewers in the cloud
 
 Local review requires a reviewer the cloud environment can run. If none is
 available, resume the PR in a local session. Cloud machines may lack the
-local reviewer CLI, its sign-in, or Ruby 3.4. If GitHub GraphQL is blocked, Doctor and PR status can fall back to REST.
+local reviewer CLI, its sign-in, or Ruby 3.4. If GitHub GraphQL is blocked, Doctor, PR status, and opening the PR can fall back to REST.
 A review decision, merge queue state, or issue link in GitHub's Development
 sidebar may be unknown. Where GitHub's Markdown preview is blocked too, publishing a local
 review checks each comment after GitHub stores it and takes back one that renders wrong,

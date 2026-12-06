@@ -16,6 +16,7 @@ Use the latest published stable release (1.0.0 or later). If none is published, 
 ```
 
 Prefer to install it manually? Follow [manual installation](manual-installation.md).
+Already use the Skills CLI? [Install with `npx skills add`](manual-installation.md#install-with-the-skills-cli).
 
 After installation, check the setup:
 

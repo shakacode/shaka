@@ -2,6 +2,7 @@
 
 require_relative 'cli_description_decisions_test'
 require_relative 'agent_time_fixture'
+require 'shaka/publication/task_timing'
 require 'shaka/publication/timeline_steps'
 require 'shaka/publication/throughput_stats'
 
@@ -70,7 +71,7 @@ class CliDescriptionTimingsTest < Minitest::Test
 
         assert_predicate status, :success?, error
         published = File.read(File.join(dir, 'published.md'))
-        assert_includes published, '**Measured steps:** Validation 13m (1 run) · Local review 58s (1 run)'
+        assert_includes published, '**Measured steps:** Validation 13m (1 run) · Local review 58s (1 run on 1 commit)'
         assert_equal 2, Shaka::TimelineSteps.carried(published).size
       end
     end

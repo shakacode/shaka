@@ -8,7 +8,6 @@ require_relative '../reviewer_selection'
 require_relative '../reviewer_settings'
 require_relative 'evidence'
 require_relative 'fallback'
-require_relative 'coverage'
 require_relative 'finding'
 require_relative 'summary'
 require_relative 'bound'
@@ -182,9 +181,6 @@ module Shaka
         after = collated ? LocalReviewTriage.collated_as(self) : ''
         "<details>\n<summary>#{summary}</summary>\n\n#{@report.strip}\n\n#{after}</details>"
       end
-
-      # Lift only explicitly labeled report coverage; free-form older reports remain UNKNOWN.
-      def reported_coverage = LocalReviewCoverage.new(@report).text
 
       def attestation = @report.strip.lines.last.strip
 

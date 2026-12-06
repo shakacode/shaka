@@ -24,6 +24,7 @@ module Shaka
     # The newest steps are kept, so the carried line stays a small part of GitHub's body limit.
     MAX_STEPS = 50
     ID = /\A[0-9a-f]{16}\z/
+    COMMIT = /\A[0-9a-f]{12}\z/
 
     module_function
 
@@ -93,8 +94,7 @@ module Shaka
     def run_lines(path) = File.foreach(path, encoding: 'UTF-8').select { |line| line.include?(' run"') }
 
     def owned_by(repository, commits)
-      heads = commits.map { |commit| commit['oid'] }
-      trees = commits.map { |commit| commit['tree'] }
+      heads, trees = %w[oid tree].map { |key| commits.map { |commit| commit[key] } }
       ->(record) { ours?(record, repository, heads, trees) }
     end
 
@@ -110,18 +110,17 @@ module Shaka
     def ours?(record, repository, heads, trees)
       return false unless [nil, repository].include?(record['repository'])
 
-      if record['command'] == 'evidence run'
-        CHECKS.include?(record['check']) && trees.include?(record['tree'])
-      else
-        NAMES.key?(record['command']) && heads.include?(record['head'])
-      end
+      return CHECKS.include?(record['check']) && trees.include?(record['tree']) if record['command'] == 'evidence run'
+
+      NAMES.key?(record['command']) && heads.include?(record['head'])
     end
 
     def step(record, machine)
       identity = record.values_at('at', 'command', 'check', 'head', 'tree', 'provider', 'duration_ms')
       checked(record.slice('command', 'check', 'at', 'duration_ms', 'awake_ms', 'exit', 'provider', 'model', 'effort',
                            'phases', 'failed_tests')
-                    .merge('id' => Digest::SHA256.hexdigest(JSON.generate(identity))[0, 16], 'machine' => machine))
+                    .merge('id' => Digest::SHA256.hexdigest(JSON.generate(identity))[0, 16], 'machine' => machine,
+                           'commit' => (record['head'][0, 12] unless record['command'] == 'evidence run')))
     end
 
     # Carried steps come from an editable body, so every field is checked again before it renders.
@@ -129,9 +128,8 @@ module Shaka
       return unless step.is_a?(Hash) && valid_identity?(step) && valid_timing?(step)
 
       at = Time.iso8601(step['at']).utc.iso8601
-      tags = %w[provider model effort].to_h { |key| [key, CallLog.shaped(key, step[key])] }
       step.slice('id', 'command', 'check', 'duration_ms', 'exit')
-          .merge('at' => at, **tags, 'machine' => machine(step['machine']), **measured(step)).compact
+          .merge('at' => at, **tags(step), 'machine' => machine(step['machine']), **measured(step)).compact
     end
 
     # The awake time and a validation command's own phases and failing test classes, when recorded; the
@@ -144,6 +142,14 @@ module Shaka
       { 'awake_ms' => (awake if awake.is_a?(Integer) && awake.between?(0, step['duration_ms'])),
         'phases' => (phases unless phases.empty?), 'failed_tests' => (failed unless failed.empty?) }
     end
+
+    def tags(step) = %w[provider model effort].to_h { |key| [key, CallLog.shaped(key, step[key])] }.merge(judged(step))
+
+    # A review or checkpoint keeps the commit it judged, abbreviated; a validation run has a check and matches by tree.
+    def judged(step) = step['check'] ? {} : { 'commit' => commit(step['commit']) }
+
+    # A carried value can be any JSON, including a string with an invalid encoding, so only a matchable string is tried.
+    def commit(value) = (value if CallLog.matchable?(value) && COMMIT.match?(value))
 
     def machine(value) = (value if value.is_a?(String) && ExecutionProvenance::SAFE_VALUE.match?(value))
 
