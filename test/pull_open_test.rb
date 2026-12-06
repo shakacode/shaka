@@ -35,7 +35,7 @@ class PullOpenTest < Minitest::Test
 
     assert_equal 0, status
     assert_equal({ 'repository' => 'owner/repo', 'number' => 12, 'url' => URL, 'openedOver' => 'graphql' }, result)
-    assert_equal ['gh', 'pr', 'create', '--repo', 'github.com/owner/repo', '--head', 'topic', '--base', 'main',
+    assert_equal ['gh', 'pr', 'create', '--repo', 'owner/repo', '--head', 'topic', '--base', 'main',
                   '--title', 'Add the feature', '--body', ''], @calls.first.first
     assert_equal 1, @calls.size
   end
@@ -47,7 +47,7 @@ class PullOpenTest < Minitest::Test
     assert_equal 'rest', result['openedOver']
     assert_equal 12, result['number']
     argv, fields = @calls.last
-    assert_equal %w[gh api --hostname github.com repos/owner/repo/pulls --method POST --input -], argv
+    assert_equal %w[gh api repos/owner/repo/pulls --method POST --input -], argv
     assert_equal({ 'title' => 'Add the feature', 'head' => 'topic', 'base' => 'main', 'body' => '', 'draft' => false },
                  fields)
   end
@@ -80,16 +80,10 @@ class PullOpenTest < Minitest::Test
     assert_includes err, "did not report the new pull request's URL; check owner/repo before retrying"
   end
 
-  def test_another_github_host_is_refused_before_any_request
-    saved = ENV.fetch('GH_HOST', nil)
-    ENV['GH_HOST'] = 'github.example.com'
-    status, _, err = run_open
+  def test_a_pull_request_on_the_host_gh_chose_is_accepted
+    _, result, = run_open(["https://github.example.com/owner/repo/pull/3\n", '', Status.new(0)])
 
-    assert_equal 1, status
-    assert_includes err, 'GH_HOST names github.example.com'
-    assert_empty @calls
-  ensure
-    saved ? ENV['GH_HOST'] = saved : ENV.delete('GH_HOST')
+    assert_equal 3, result['number']
   end
 
   def test_a_url_for_another_repository_is_refused

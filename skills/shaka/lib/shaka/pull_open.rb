@@ -9,11 +9,11 @@ require_relative 'graphql_refusal'
 module Shaka
   # Opens a task's pull request with an empty body, which `description` then fills. It runs `gh pr create`, and
   # only when GitHub refuses GraphQL, as Claude Code cloud sessions do, opens the same pull request over REST.
-  # Both calls name github.com, so a GH_HOST set for another server cannot receive the write.
+  # Both calls leave the host to gh, as intake's repository check does, so all three reach the same server.
   module PullOpen
     USAGE = 'Usage: shaka pr open OWNER/REPO --head BRANCH --base BRANCH --title TITLE [--draft]'
     REPOSITORY = %r{\A[\w-]+/(?!\.{1,2}\z)[\w.-]+\z}
-    URL = %r{\Ahttps://github\.com/([\w.-]+/[\w.-]+)/pull/([1-9]\d*)\z}
+    URL = %r{\Ahttps://[\w.-]+/([\w.-]+/[\w.-]+)/pull/([1-9]\d*)\z}
 
     module_function
 
@@ -29,12 +29,11 @@ module Shaka
     end
 
     def create(repository, options, runner)
-      github_host!
-      argv = ['gh', 'pr', 'create', '--repo', "github.com/#{repository}", '--head', options[:head],
+      argv = ['gh', 'pr', 'create', '--repo', repository, '--head', options[:head],
               '--base', options[:base], '--title', options[:title], '--body', '']
       argv << '--draft' if options[:draft]
       stdout, stderr, status = runner.call(argv, stdin_data: '')
-      return opened(stdout.strip, repository, 'graphql') if status.success?
+      return opened(stdout, repository, 'graphql') if status.success?
       raise Error.from_gh("gh pr create failed (exit #{status.exitstatus}): #{reason(stderr)}", stderr) unless
         GraphqlRefused.refusal?(stderr)
 
@@ -45,7 +44,7 @@ module Shaka
     def over_rest(repository, options, runner)
       fields = { title: options[:title], head: options[:head], base: options[:base], body: '',
                  draft: options[:draft] == true }
-      argv = ['gh', 'api', '--hostname', 'github.com', "repos/#{repository}/pulls", '--method', 'POST', '--input', '-']
+      argv = ['gh', 'api', "repos/#{repository}/pulls", '--method', 'POST', '--input', '-']
       stdout, stderr, status = runner.call(argv, stdin_data: JSON.generate(fields))
       unless status.success?
         raise Error.from_gh('GitHub refused GraphQL, and opening the pull request over REST failed (exit ' \
@@ -53,15 +52,6 @@ module Shaka
       end
 
       opened(parsed_url(stdout), repository, 'rest')
-    end
-
-    # Intake verified the destination through gh, which follows GH_HOST; a write to github.com must not follow
-    # a check made on another server.
-    def github_host!
-      host = ENV.fetch('GH_HOST', 'github.com')
-      return if host.casecmp?('github.com')
-
-      raise Error, "pr open writes to github.com, but GH_HOST names #{host}; unset it or open the PR there."
     end
 
     # GitHub's own reason, such as an existing pull request or a missing branch, on one bounded line.
@@ -74,8 +64,10 @@ module Shaka
       nil
     end
 
-    def opened(url, repository, route)
-      match = URL.match(url.to_s)
+    # gh prints the URL on its last line of output.
+    def opened(output, repository, route)
+      url = output.to_s.lines.last.to_s.strip
+      match = URL.match(url)
       unless match && match[1].casecmp?(repository)
         raise Error, "GitHub did not report the new pull request's URL; check #{repository} before retrying."
       end
