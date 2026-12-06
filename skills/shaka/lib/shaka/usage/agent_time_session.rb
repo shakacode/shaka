@@ -10,8 +10,8 @@ require_relative 'publisher_attribution'
 
 module Shaka
   # The agent time of the chat session running a description update, read from that session's own
-  # Claude Code, Codex, or Antigravity transcript. Publication only renders the totals, so the
-  # transcript readers stay out of it.
+  # Claude Code, Codex, or Antigravity transcript. Publication only renders the totals and keeps
+  # the wait times, so the transcript readers stay out of it.
   module AgentTimeSession
     READERS = { 'Claude Code' => ClaudeUsage, 'Codex' => CodexUsage,
                 'Antigravity' => AntigravityTranscript }.freeze
@@ -66,14 +66,21 @@ module Shaka
       return if turns.empty?
 
       waiting, working = reader.calls.partition { |call| call.first == 'waiting' }
-      { **busy(turns, spans(waiting), spans(waiting + working)), 'tools' => by_category(working) }
+      waits = covered(waiting)
+      { **busy(turns, length(waits), spans(waiting + working)), **waited(waits, between(turns)),
+        'tools' => by_category(working) }
+    end
+
+    # Each kind of wait on a person keeps its times beside its total.
+    def waited(waits, gaps)
+      { 'between_turns_ms' => ms(length(gaps)), 'waits' => AgentTime.intervals(waits),
+        'between_turns' => AgentTime.intervals(gaps) }
     end
 
     # Time in turns, less questions to a person; model time is what is left when no call of any kind ran.
     def busy(turns, waiting, any_call)
       total = turns.sum { |turn| turn.to - turn.from }
-      { 'active_ms' => ms(total - waiting), 'model_ms' => ms([total - any_call, 0].max), 'waiting_ms' => ms(waiting),
-        'between_turns_ms' => ms(between(turns)) }
+      { 'active_ms' => ms(total - waiting), 'model_ms' => ms([total - any_call, 0].max), 'waiting_ms' => ms(waiting) }
     end
 
     # Milliseconds per tool category, in the fixed category order.
@@ -83,7 +90,12 @@ module Shaka
     end
 
     # Seconds covered by any of the calls, so parallel calls are not counted twice.
-    def spans(calls) = merge(calls.map { |call| call[1..] }.sort).sum { |from, to| to - from }
+    def spans(calls) = length(covered(calls))
+
+    # The calls' times with overlaps joined, in order.
+    def covered(calls) = merge(calls.map { |call| call[1..] }.sort)
+
+    def length(intervals) = intervals.sum { |from, to| to - from }
 
     def merge(intervals)
       intervals.each_with_object([]) do |(from, to), merged|
@@ -94,7 +106,9 @@ module Shaka
 
     # Only a gap that ends with a person's message waits on that person; a background wake does not.
     def between(turns)
-      turns.each_cons(2).sum { |previous, following| following.prompted ? [following.from - previous.to, 0].max : 0 }
+      turns.each_cons(2).filter_map do |previous, following|
+        [previous.to, following.from] if following.prompted && following.from > previous.to
+      end
     end
 
     def ms(seconds) = (seconds * 1000).round

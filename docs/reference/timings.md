@@ -223,7 +223,7 @@ Shaka reads the chat transcript of the session updating the description, from th
 recorded task start, or the PR's first commit when no start was recorded. It works
 for Claude Code, Codex, and Antigravity. If environment markers for more than one
 host are set, Shaka skips reading a fresh transcript and keeps eligible
-same-repository carried sessions. Only the totals reach the
+same-repository carried sessions. Only the totals, and when each wait on you started and ended, reach the
 description; commands, prompts, and output stay on your machine. A command started in
 the background counts only the moment it took to start, so its time appears under
 measured steps instead. A command still running when the description updates counts

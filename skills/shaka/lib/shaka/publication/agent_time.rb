@@ -10,8 +10,9 @@ module Shaka
   # Where the agent's own time went in each chat session that updated this description: model time,
   # each kind of tool call, and time spent waiting on a person. Each session's latest totals are kept
   # in a hidden line, so an update from another session or machine adds to them. Only totals by fixed
-  # category are published; the session is named by a hash, and no command or prompt text is kept. The running
-  # session's totals arrive in the timeline from AgentTimeSession, so this module reads no transcript.
+  # category and the start and end of each wait on a person are published; the session is named by a
+  # hash, and no command or prompt text is kept. The running session's totals arrive in the timeline
+  # from AgentTimeSession, so this module reads no transcript.
   module AgentTime
     HIDDEN = /^<!-- agent-time (\{.*\}) -->$/
     CATEGORIES = %w[validation review helper git_github shell files browser_mcp subagents other_tools].freeze
@@ -22,6 +23,12 @@ module Shaka
     MAX_SESSIONS = 10
     ID = /\A[0-9a-f]{16}\z/
     COUNTS = %w[active_ms model_ms waiting_ms between_turns_ms].freeze
+    # Start and end of each question to a person and each wait for their next message. A session written
+    # before these were kept lacks the keys, which is not the same as an empty list.
+    INTERVALS = %w[waits between_turns].freeze
+    # About 48 characters each: at most about 19 KB of the description across MAX_SESSIONS, newest kept.
+    MAX_INTERVALS = 20
+    STAMP = /\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\z/
 
     module_function
 
@@ -50,7 +57,31 @@ module Shaka
       tools = entry['tools'].is_a?(Hash) ? entry['tools'].slice(*CATEGORIES) : {}
       return unless counts.size == COUNTS.size && [*counts.values, *tools.values].all? { |value| count?(value) }
 
-      entry.slice('id', 'host').merge(counts, 'tools' => tools)
+      entry.slice('id', 'host').merge(counts, 'tools' => tools, **carried_intervals(entry))
+    end
+
+    # A malformed list is left out rather than dropping the session, so its totals still render.
+    def carried_intervals(entry)
+      INTERVALS.filter_map do |key|
+        list = entry[key]
+        [key, list.select { |pair| interval?(pair) }.sort.last(MAX_INTERVALS)] if list.is_a?(Array)
+      end.to_h
+    end
+
+    def interval?(pair)
+      pair.is_a?(Array) && pair.size == 2 && pair.all? { |stamp| stamp?(stamp) } && pair.first < pair.last
+    end
+
+    # Fixed width keeps each interval small; the round trip refuses a date such as February 30.
+    def stamp?(value)
+      value.is_a?(String) && STAMP.match?(value) && Time.iso8601(value).utc.iso8601 == value
+    rescue ArgumentError
+      false
+    end
+
+    # Whole-second UTC times for the newest intervals; one shorter than a second has no length left.
+    def intervals(times)
+      times.map { |pair| pair.map { |time| time.getutc.iso8601 } }.select { |from, to| from < to }.last(MAX_INTERVALS)
     end
 
     def identified?(entry) = entry.is_a?(Hash) && ID.match?(entry['id'].to_s) && HOSTS.include?(entry['host'])

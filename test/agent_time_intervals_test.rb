@@ -1,0 +1,109 @@
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+require_relative 'agent_time_fixture'
+require 'shaka/publication/timings_details'
+
+# Each wait on a person keeps its start and end, not only the total, so a later chart can place it.
+class AgentTimeIntervalsTest < Minitest::Test
+  include AgentTimeFixture
+
+  def test_questions_and_gaps_before_a_persons_reply_keep_their_times
+    entry = summarize(two_questions_then_a_reply)
+
+    # The two overlapping questions are one wait.
+    assert_equal [[[at('10:00:30'), at('10:02:00')]], [[at('10:03:00'), at('10:30:00')]], 90_000, 27 * 60_000],
+                 entry.values_at('waits', 'between_turns', 'waiting_ms', 'between_turns_ms')
+  end
+
+  def test_a_host_wake_leaves_no_gap_and_a_sub_second_wait_counts_only_in_the_total
+    records = [user('10:00:00', 'Go'), tool_use('10:00:00.2', 'q', 'AskUserQuestion'), result('10:00:00.7', 'q'),
+               assistant('10:01:00', 'end_turn'), user('10:50:00', '<task-notification>done</task-notification>'),
+               assistant('10:51:00', 'end_turn')]
+
+    entry = summarize(records)
+
+    assert_equal [[], [], 500], entry.values_at('waits', 'between_turns', 'waiting_ms')
+  end
+
+  def test_only_the_newest_gaps_are_kept_and_the_total_covers_all_of_them
+    entry = summarize(replies_every_two_minutes(25))
+    kept = entry['between_turns']
+
+    assert_equal [Shaka::AgentTime::MAX_INTERVALS, [at('10:08:30'), at('10:10:00')], 24 * 90_000],
+                 [kept.size, kept.first, entry['between_turns_ms']]
+  end
+
+  def test_a_fresh_session_reads_back_unchanged_from_the_hidden_line
+    entry = summarize(claude_records).merge('id' => 'a' * 16, 'host' => 'Claude Code')
+
+    assert_equal [entry], Shaka::AgentTime.read(body([entry]))
+  end
+
+  def test_a_session_recorded_before_intervals_reads_back_without_them
+    assert_equal [carried_session], Shaka::AgentTime.read(body([carried_session]))
+  end
+
+  def test_malformed_intervals_are_dropped_and_the_session_kept
+    good = [at('10:00:00'), at('10:05:00')]
+    entry = carried_session.merge('waits' => [*malformed(*good), good], 'between_turns' => 'not a list')
+
+    assert_equal [carried_session.merge('waits' => [good])], Shaka::AgentTime.read(body([entry]))
+  end
+
+  def test_a_carried_list_over_the_cap_keeps_its_newest_intervals_in_order
+    stamps = (0...30).map { |minute| [at(format('10:%02d:00', minute)), at(format('10:%02d:30', minute))] }
+    entry = carried_session.merge('between_turns' => stamps.reverse)
+
+    kept = Shaka::AgentTime.read(body([entry])).first['between_turns']
+
+    assert_equal stamps.last(Shaka::AgentTime::MAX_INTERVALS), kept
+  end
+
+  # A real update writes the running session's intervals into the hidden line and changes no visible text.
+  def test_an_update_records_intervals_in_the_hidden_line_only
+    updated = updated_timeline
+    with, without = [updated, without_intervals(updated)].map { |line| Shaka::TimingsDetails.new(line).detail['body'] }
+
+    assert_equal [[at('10:04:00'), at('10:05:00')]], Shaka::AgentTime.read(region(with)).last['waits']
+    assert_equal visible(without), visible(with)
+  end
+
+  private
+
+  def two_questions_then_a_reply
+    [user('10:00:00', 'First'), tool_use('10:00:30', 'q1', 'AskUserQuestion'),
+     tool_use('10:01:00', 'q2', 'AskUserQuestion'), result('10:01:30', 'q1'), result('10:02:00', 'q2'),
+     assistant('10:03:00', 'end_turn'), user('10:30:00', 'Second'), assistant('10:31:00', 'end_turn')]
+  end
+
+  def replies_every_two_minutes(count)
+    (0...count).flat_map do |index|
+      [user(format('10:%02d:00', index * 2), 'Next'), assistant(format('10:%02d:30', index * 2), 'end_turn')]
+    end
+  end
+
+  # Reversed, empty, offset, fractional, impossible-date, one-ended, non-string, and non-list intervals.
+  def malformed(from, to)
+    [[to, from], [from, from], ['2026-11-08T10:00:00+00:00', to], ['2026-11-08T10:00:00.5Z', to],
+     ['2026-02-30T10:00:00Z', to], [from], [from, 1], 'x']
+  end
+
+  # The running session's transcript read into a timeline that already carries an older session.
+  def updated_timeline
+    Dir.mktmpdir do |home|
+      write_transcript(home, claude_records)
+      env = { 'CLAUDE_CODE_SESSION_ID' => SESSION, 'CLAUDE_CONFIG_DIR' => home }
+      pull = same_repository_pull(body([carried_session]))
+      timeline = { 'opened' => START, 'labels' => [], 'task_started_at' => START }
+      Shaka::AgentTime.attach(Shaka::AgentTimeSession.attach(timeline, pull, env:), pull)
+    end
+  end
+
+  def without_intervals(timeline)
+    sessions = timeline['agent_time'].map { |entry| entry.except(*Shaka::AgentTime::INTERVALS) }
+    timeline.merge('agent_time' => sessions)
+  end
+
+  def visible(text) = text.lines.grep_v(Shaka::AgentTime::HIDDEN).join
+end
