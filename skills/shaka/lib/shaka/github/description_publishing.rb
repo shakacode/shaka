@@ -136,12 +136,11 @@ module Shaka
       'was restored'
     end
 
-    # The block also sees the stored body, so a caller can tell whether the description changed since it wrote one.
     def archive_pull(current, archive)
       head = current.dig('head', 'repo', 'full_name')
       return current unless head && head == current.dig('base', 'repo', 'full_name')
 
-      current.merge('body' => archive.expand(current['body'].to_s), 'stored_body' => current['body'])
+      current.merge('body' => archive.expand(current['body'].to_s))
     end
   end
 end

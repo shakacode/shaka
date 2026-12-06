@@ -232,25 +232,16 @@ DESCRIPTION_GH = <<~'RUBY'
   when 'repos/owner/repo/pulls/1'
     if ARGV.include?('PATCH')
       abort 'description refused' if ENV['REFUSE_DESCRIPTION']
-      writes = File.join(ENV.fetch('HOME'), 'description-writes')
-      File.write(writes, "x", mode: 'a')
-      abort 'description refused' if File.size(writes) >= ENV.fetch('REFUSE_DESCRIPTION_FROM', '99').to_i
       File.write(File.join(ENV.fetch('HOME'), 'published.md'), request.fetch('body'))
       stored = ENV['CLOUD'] ? { 'body_html' => '<table></table>' * 10 } : {}
       puts JSON.generate(request.merge(stored))
     else
-      published = File.join(ENV.fetch('HOME'), 'published.md')
-      body = ENV.fetch('EXISTING_BODY', '')
-      after = ENV['TIMINGS_COMMENT'] && File.exist?(published)
-      body = ENV.fetch('NEWER_BODY') { File.read(published) } if after
-      pull = { 'number' => 1, 'state' => ENV.fetch('PR_STATE', 'OPEN').downcase,
-                         'body' => body,
+      puts JSON.generate('number' => 1, 'state' => ENV.fetch('PR_STATE', 'OPEN').downcase,
+                         'body' => ENV.fetch('EXISTING_BODY', ''),
                          'created_at' => ENV.fetch('PR_CREATED_AT', '2026-10-18T08:00:00Z'),
                          'head' => { 'sha' => 'c' * 40, 'repo' => { 'full_name' => ENV.fetch('PR_HEAD_REPO', 'owner/repo') } },
                          'base' => { 'ref' => 'main', 'repo' => { 'full_name' => 'owner/repo' } }, 'changed_files' => 0,
-                         'merged' => ENV['PR_MERGED'] == 'true' }
-      pull['head']['sha'] = 'd' * 40 if after && ENV['NEWER_HEAD']
-      puts JSON.generate(pull)
+                         'merged' => ENV['PR_MERGED'] == 'true')
     end
   when %r{pulls/1/files\?} then puts '[]'
   when %r{issues/1/comments\?}
@@ -272,9 +263,8 @@ DESCRIPTION_GH = <<~'RUBY'
     id = Regexp.last_match(1).to_i
     if ARGV.include?('GET')
       abort 'comment read refused' if ENV['TIMINGS_COMMENT'] == 'refuse-read'
-      stored = %w[timings.md timings-posted.md].map { File.join(ENV.fetch('HOME'), it) }.find { File.exist?(it) }
       known = JSON.parse(ENV.fetch('PR_COMMENTS', '[]')).find { it['id'] == id }
-      puts JSON.generate('id' => id, 'body' => known ? known['body'] : File.read(stored.to_s))
+      puts JSON.generate('id' => id, 'body' => ENV.fetch('COMMENT_GET_BODY') { known.to_h['body'].to_s })
     else
       abort 'timings edit refused' if ENV['TIMINGS_COMMENT'] == 'refuse-edit'
       File.write(File.join(ENV.fetch('HOME'), 'timings.md'), request.fetch('body'))

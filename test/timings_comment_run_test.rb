@@ -18,7 +18,7 @@ class TimingsCommentRunTest < Minitest::Test
     def description(**)
       @calls << :description
       linked = @run.prepare(self, { 'identity' => {} }, TIMELINE, {}, nil)
-      @stored = { 'body' => linked&.key?('timings_comment') ? 'linked' : 'inline' }
+      { 'body' => linked&.key?('timings_comment') ? 'linked' : 'inline' }
     end
 
     def timings_comment = (@calls << :list) && nil
@@ -33,10 +33,11 @@ class TimingsCommentRunTest < Minitest::Test
     [run.publish(github), github.calls]
   end
 
-  def test_the_first_update_publishes_inline_then_posts_and_links_the_comment
+  def test_the_first_update_publishes_inline_then_posts_the_comment
     published, calls = publish
-    assert_equal %i[description list post description read read update], calls
-    assert_equal 'linked', published['body']
+    assert_equal %i[description list post], calls
+    assert_equal 'inline', published['body']
+    assert published.dig('timings_comment', 'posted')
   end
 
   def test_an_older_renderer_writes_no_comment

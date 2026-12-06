@@ -20,98 +20,55 @@ module Shaka
       "#{TIMINGS_MARK}\n#{identity}\n\n#{text.strip}\n\n<!-- shaka:timings-rendered #{rendered_at.utc.iso8601(3)} -->\n"
     end
 
-    # One description update's timings comment. While the pull request has none, the description is published
-    # with every timing, then the comment is posted and the description is published again with its link, so a
-    # refused update writes no comment. Once this account's comment exists, each update links it and edits it after
-    # the description is published, unless a later update's timings are already there. When the edit fails, the
-    # description is published again with every timing. A second publish happens only while the description is
-    # still the one this update wrote, so it never replaces a newer update. Nothing is ever deleted: sessions posting
-    # at once all link the oldest. When the comment cannot be read or posted, the description keeps every timing.
+    # One description update's timings comment, with one description write per update. When this account already
+    # has a timings comment, the comment is edited with the new timings first and the description then links it;
+    # when the edit fails, the description keeps every timing instead. On a pull request's first update the
+    # description keeps every timing and the comment is posted once that description is published, so a refused
+    # update posts nothing and the next update links the comment. Nothing is ever deleted: sessions posting at once
+    # all link the oldest from then on.
     class Run
       NEWER = 'A later update already wrote newer timings to the comment.'
-      REPLACED = 'A newer description update replaced this one, so this update published nothing more.'
+      UNMARKED = 'The timings comment no longer carries its marker, so it is left alone.'
 
       def initialize(warn: Kernel.method(:warn)) = @warn = warn
 
-      # The timeline to render, naming the comment's URL when it exists and the moment the timings are counted to.
+      # The timeline to render: with the comment's URL once the comment holds these timings, otherwise unchanged.
       def prepare(github, content, timeline, pull, time_zone)
-        return @rendered = false if @inline
-
-        remember(github, content, pull)
+        @github = github
+        @identity = PublicationText.identity(content['identity'])
         linked = timeline.merge('rendered_at' => @rendered_at = Time.now.utc)
         @text = text(linked, pull, time_zone)
-        @comment = (readable(@comment || github.timings_comment) if @text)
-        with_link(linked)
+        @comment = (usable(github.timings_comment) if @text)
+        @comment ? link(linked) : linked
       rescue Error => e
-        @warn.call("shaka: timings stay in the description; the timings comment could not be read: #{e.message}")
-        @rendered = false
-        @comment = @text = nil
+        unprepared(e, timeline)
       end
 
-      # Publishes the description, then fills the comment it links or, on the first update, posts it and links it.
+      # Publishes the description, then posts the timings comment when the pull request has none yet.
       def publish(github, **, &)
-        confirm(github.description(**, &))
-        return @published unless @comment || (@text && post)
+        published = github.description(**, &)
+        return published.merge('timings_comment' => @filled) if @filled
+        return published unless @text && !@comment
 
-        linked(github, **, &)
-      rescue Error => e
-        raise unless @published
-
-        @published.merge('timings_comment' => { 'linked' => @live_linked, 'error' => e.message })
+        posted = post
+        posted ? published.merge('timings_comment' => posted.merge('posted' => true, 'linked' => false)) : published
       end
 
       private
 
-      # Links the comment if the description does not yet, fills it, and puts every timing back when that fails.
-      def linked(github, **, &)
-        again(github, **, &) unless @rendered
-        return @published.merge('timings_comment' => { 'linked' => false }) unless @rendered
-
-        filled = fill
-        return @published.merge('timings_comment' => filled.merge('linked' => true)) unless filled.key?('error')
-
-        @inline = true
-        again(github, **, &)
-        @published.merge('timings_comment' => filled.merge('linked' => false))
+      def link(timeline)
+        @filled = fill.merge('linked' => true)
+        timeline.merge(TimingsDetails::LINK => @comment['html_url'])
       end
 
-      # The last description GitHub confirmed, and whether it links the comment, so a later failure reports it.
-      def confirm(published)
-        @live_linked = @rendered == true
-        @published = published
-      end
-
-      # Publishes again only from the exact description this update wrote, for the same head and base.
-      def again(github, **)
-        confirm(github.description(**) do |pull|
-          stored = pull.fetch('stored_body', pull['body'])
-          raise Error, REPLACED unless stored == @published['body'] && revision(pull) == @revision
-
-          yield pull
-        end)
-      end
-
-      def revision(pull) = %w[head base].map { pull.to_h.dig(it, 'sha') }
-
-      def remember(github, content, pull)
-        @github = github
-        @revision ||= revision(pull)
-        @identity = PublicationText.identity(content['identity'])
-      end
-
-      # Records whether this render links the comment, so a later step need not search the body for the URL.
-      def with_link(timeline)
-        @rendered = !@comment.nil?
-        @rendered ? timeline.merge(TimingsDetails::LINK => @comment['html_url']) : timeline
+      def unprepared(error, timeline)
+        @warn.call("shaka: timings stay in the description; the timings comment could not be updated: #{error.message}")
+        @filled = { 'linked' => false, 'error' => error.message } if @comment
+        @comment = @text = nil
+        timeline
       end
 
       def usable(comment) = (comment if comment&.fetch('html_url', nil).to_s.match?(PublicationLinks::REVIEW_URL))
-
-      # Only a comment GitHub serves is linked; reading it raises when it cannot be read.
-      def readable(comment)
-        comment = usable(comment)
-        comment && @github.timings_comment_body(comment['id']) && comment
-      end
 
       # An older renderer, as a rendering preview of an older head loads, makes no timings comment.
       def text(timeline, pull, time_zone)
@@ -121,27 +78,27 @@ module Shaka
       end
 
       def post
-        @comment = usable(@github.post_timings_comment(body))
+        usable(@github.post_timings_comment(body))
       rescue Error => e
-        @warn.call("shaka: timings stay in the description; the timings comment could not be posted: #{e.message}")
+        @warn.call("shaka: the timings comment could not be posted; the next update tries again: #{e.message}")
         nil
       end
 
-      # The description is already published, so a failed edit leaves the comment's last version and says why.
+      # Reads the comment right before editing it, so a comment whose marker was removed, or that already holds
+      # later timings, is left alone.
       def fill
-        return unless @comment
-        return @comment.merge('updated' => false, 'skipped' => NEWER) if newer_there?
+        stored = @github.timings_comment_body(@comment['id'])
+        raise Error, UNMARKED unless stored.start_with?(TIMINGS_MARK)
+        return @comment.merge('updated' => false, 'skipped' => NEWER) if newer?(stored)
 
         @github.update_timings_comment(@comment['id'], body).merge('updated' => true)
-      rescue Error => e
-        @comment.merge('updated' => false, 'error' => e.message)
       end
 
       def body = TimingsComment.body(@identity, @text, @rendered_at)
 
-      def newer_there?
-        stored = @github.timings_comment_body(@comment['id'])[RENDERED, 1]
-        stored && Time.iso8601(stored) > @rendered_at
+      def newer?(stored)
+        time = stored[RENDERED, 1]
+        time && Time.iso8601(time) > @rendered_at
       rescue ArgumentError
         false
       end
