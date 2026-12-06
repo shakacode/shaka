@@ -6,7 +6,7 @@ module Shaka
   # Renders each superseded triage record as one line: when and by whom it was recorded, and each
   # field that changed after it. The private ledger keeps every record in full.
   class LocalReviewTriageChanges
-    # A line shortened to fit the section budget keeps these one-word values and names the rest.
+    # A line shortened to fit the comment keeps these one-word values and names the rest.
     SHORT = %w[class disposition].freeze
 
     def initialize(rounds, links)
@@ -17,11 +17,11 @@ module Shaka
     def section
       entries = @rounds.flat_map do |round|
         LocalReviewPublicTriage.changes(LocalReviewBundle.earlier_findings(round), round.fetch('findings', []))
-                               .map { |change| [line(round, *change), line(round, *change, short: true)] }
+                               .map do |*change, time|
+          LocalReviewHistoryEntry.new(line(round, *change), line(round, *change, short: true), time)
+        end
       end
-      return [] if entries.empty?
-
-      ['### Triage changes', LocalReviewPublicTriage.within_budget(entries, 'triage changes').join("\n")]
+      LocalReviewHistorySection.new('### Triage changes', 'triage changes', entries) unless entries.empty?
     end
 
     private

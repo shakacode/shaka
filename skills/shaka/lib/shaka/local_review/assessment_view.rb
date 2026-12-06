@@ -37,12 +37,9 @@ module Shaka
       end.join(' · ')
     end
 
-    def details
-      return [] if @history.entries.empty?
-
-      entries = @history.entries.map { |entry| [detail(entry), detail(entry, short: true)] }
-      lines = LocalReviewPublicTriage.within_budget(entries, 'assessments')
-      ['### Later assessments', lines.join("\n")]
+    # Later assessments, then triage changes: the history the main comment shortens only to fit.
+    def history
+      [assessments, LocalReviewTriageChanges.new(@rounds, @links).section].compact
     end
 
     def unavailable
@@ -53,8 +50,6 @@ module Shaka
           'recover or correct its finding/recommendation mapping.'
       end
     end
-
-    def triage_history = LocalReviewTriageChanges.new(@rounds, @links).section
 
     def triage_attribution
       lines = @rounds.flat_map do |round|
@@ -68,6 +63,15 @@ module Shaka
     end
 
     private
+
+    def assessments
+      return if @history.entries.empty?
+
+      entries = @history.entries.map do |entry|
+        LocalReviewHistoryEntry.new(detail(entry), detail(entry, short: true), entry.data['recorded_at'])
+      end
+      LocalReviewHistorySection.new('### Later assessments', 'assessments', entries)
+    end
 
     def visible_values(data)
       values = data.slice('problem', 'remedy', 'implementation', 'attention')
