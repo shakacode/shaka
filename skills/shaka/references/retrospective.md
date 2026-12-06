@@ -95,10 +95,10 @@ or `head` does too. Report other lines in the range as unattributed.
 ## Choose a remedy
 
 Before proposing a check, except when combining saved records, read the validation
-commands, CI workflows, and hooks of the repository you analyzed. For a merged-PR retrospective, use the repository
-the user named. Read the definitions without running them. If a source is unavailable
-or its definition cannot settle the question, report the gap as `UNKNOWN`. Then
-classify the gap:
+commands, CI workflows, and hooks of the repository you analyzed. For a merged-PR
+retrospective, use the repository the user named. Read the definitions without
+running them. If a source is unavailable or its definition cannot settle the
+question, report the gap as `UNKNOWN`. Then classify the gap:
 
 | State | Proposal |
 | --- | --- |

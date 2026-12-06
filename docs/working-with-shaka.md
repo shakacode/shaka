@@ -476,17 +476,15 @@ to combine what they posted:
 Pasted summaries lose track of where each result came from, so the same chat can
 be counted twice. Each record names its source chat or page, links back to it, and
 says whether a search found nothing or never ran. When combining, the agent counts
-each source ID once however many comments mention it, and lists chats it cannot
-identify as unresolved instead of counting them. It keeps every record visible,
+each chat link or page once however many comments mention it, and lists chats
+without a link as unresolved instead of counting them. It keeps every record visible,
 marks repeats and disagreements, and keeps unsearched sources apart from searches
 that found nothing. Two spellings of one link still count as two sources, and
 evidence that exists only in Shaka's call log stays in the chat report.
 
 The procedure tells the agent to write each record as if the issue were public,
-because a private repository can become public later. It leaves out credentials,
-local paths, private repository names, personal details, and quotes from your
-chats, and it lists what it left out when it shows you the comment. Process
-findings, PR links, and chat links stay. Find past retrospectives by filtering
+because a private repository can become public later, and to list anything it
+left out when it shows you the comment. Find past retrospectives by filtering
 issues on the `retrospective` label.
 
 ## Suggest improvements to Shaka
