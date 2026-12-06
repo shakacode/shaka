@@ -263,9 +263,13 @@ module ClaudeStopHookRealGitFixtures
   end
 
   def init_repo(dir)
-    system('git', 'init', '-q', '--initial-branch=main', dir, exception: true)
-    [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false']].each do |key, value|
-      system('git', '-C', dir, 'config', key, value, exception: true)
+    env = { 'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_CONFIG_NOSYSTEM' => '1' }
+    system(env, 'git', 'init', '-q', '--initial-branch=main', dir, exception: true)
+    hooks = File.join(dir, '.git', 'empty-hooks')
+    FileUtils.mkdir_p(hooks)
+    [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false'],
+     ['core.hooksPath', hooks]].each do |key, value|
+      system(env, 'git', '-C', dir, 'config', key, value, exception: true)
     end
   end
 
