@@ -137,9 +137,9 @@ d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx
 it. `--prefix "$d"` keeps npm from reading package files and project `.npmrc` settings in
 the folders above; your own npm settings, such as a registry in `~/.npmrc`, still apply.
 `skills@latest` makes `npx` fetch the published Skills CLI. npm still puts every
-`node_modules/.bin` from `~/.cache` up, including `~/node_modules/.bin` when your home
-directory is an npm project, ahead of the rest of `PATH`, so keep only commands you trust
-there.
+`node_modules/.bin` in and above the folder `~/.cache` resolves to, including
+`~/node_modules/.bin` when your home directory is an npm project, ahead of the rest of
+`PATH`, so keep only commands you trust there.
 
 The Skills CLI finds your coding agents. It puts one copy in `~/.agents/skills/shaka`
 and links the agents that keep skills elsewhere, such as Claude Code, to it. Keep `-g`:
@@ -151,7 +151,7 @@ leaves that agent on the old version while the Skills CLI still reports success.
 `npx skills remove` and `npx skills update` act on every coding agent, not only the ones
 that use the copy. Run them only while the Skills CLI copy is your only Shaka install.
 To switch to the installer, finish active Shaka chats, remove the copy and its links, and
-then run the installer:
+then run [the installer](#install):
 
 ```sh
 d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest remove shaka -g
@@ -185,12 +185,15 @@ lists them as `symlinked` or `copied`. For Claude Code,
 `ls -ld "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/shaka"` should show a link (`->`) to
 `.agents/skills/shaka`; check other agents' skill folders the same way. A folder there
 is that agent's own copy, and `update` does not notice one that an earlier update failed
-to write: it can report every skill up to date while that copy stays old. Run the
-install command above again as written, choosing Symlink if asked, to replace each folder
-with a link, and check again. Naming only Claude Code with `-a claude-code` makes a
-folder again. Start a new chat afterward. Shaka's update check does not report
-new versions for a copy, and you get whatever `main` held when the Skills CLI copied it.
-Use the installer above for a pinned release or update notices.
+to write: it can report every skill up to date while that copy stays old.
+
+To replace each folder with a link, run the `add` command above again as written,
+choosing Symlink if asked, and check again. Naming only Claude Code with
+`-a claude-code` makes a folder again.
+
+Start a new chat after updating. Shaka's update check does not report new versions for
+a copy, and you get whatever `main` held when the Skills CLI copied it. Use the installer
+above for a pinned release or update notices.
 
 ## Install your own fork
 
