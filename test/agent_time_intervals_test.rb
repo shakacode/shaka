@@ -26,6 +26,14 @@ class AgentTimeIntervalsTest < Minitest::Test
     assert_equal [[], [], 500], entry.values_at('waits', 'between_turns', 'waiting_ms')
   end
 
+  # A question still open has no end, so it counts in the total but is not listed with one.
+  def test_an_unanswered_question_is_not_listed
+    records = [user('10:00:00', 'Go'), in_message(tool_use('10:01:00', 'q', 'AskUserQuestion'), 'm1'),
+               in_message(tool_use('10:01:00', 'b', 'Bash', 'ls'), 'm1'), result('10:04:00', 'b')]
+
+    assert_equal [[], 180_000], summarize(records).values_at('waits', 'waiting_ms')
+  end
+
   def test_only_the_newest_gaps_are_kept_and_the_total_covers_all_of_them
     entry = summarize(replies_every_two_minutes(25))
     kept = entry['between_turns']
@@ -72,7 +80,7 @@ class AgentTimeIntervalsTest < Minitest::Test
   # A real update writes the running session's intervals into the hidden line and changes no visible text.
   def test_an_update_records_intervals_in_the_hidden_line_only
     updated = updated_timeline
-    with, without = [updated, without_intervals(updated)].map { |line| Shaka::TimingsDetails.new(line).detail['body'] }
+    with, without = [updated, without_intervals(updated)].map { |line| rendered(line) }
 
     assert_equal [[at('10:04:00'), at('10:05:00')]], Shaka::AgentTime.read(region(with)).last['waits']
     assert_equal visible(without), visible(with)
@@ -113,6 +121,9 @@ class AgentTimeIntervalsTest < Minitest::Test
     sessions = timeline['agent_time'].map { |entry| entry.except(*Shaka::AgentTime::INTERVALS) }
     timeline.merge('agent_time' => sessions)
   end
+
+  # A fixed clock keeps both renderings' open stretch the same.
+  def rendered(timeline) = Shaka::TimingsDetails.new(timeline, now: START + 86_400).detail['body']
 
   def visible(text) = text.lines.grep_v(Shaka::AgentTime::HIDDEN).join
 end

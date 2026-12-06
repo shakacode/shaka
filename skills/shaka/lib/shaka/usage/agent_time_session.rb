@@ -66,14 +66,15 @@ module Shaka
       return if turns.empty?
 
       waiting, working = reader.calls.partition { |call| call.first == 'waiting' }
-      waits = covered(waiting)
-      { **busy(turns, length(waits), spans(waiting + working)), **waited(waits, between(turns)),
+      { **busy(turns, spans(waiting), spans(waiting + working)), **waited(reader, between(turns)),
         'tools' => by_category(working) }
     end
 
-    # Each kind of wait on a person keeps its times beside its total.
-    def waited(waits, gaps)
-      { 'between_turns_ms' => ms(length(gaps)), 'waits' => AgentTime.intervals(waits),
+    # Each kind of wait on a person keeps its times beside its total. A question still open has no end yet, so
+    # only answered ones are listed; the total still counts it up to the last record.
+    def waited(reader, gaps)
+      answered = reader.finished_calls.select { |call| call.first == 'waiting' }
+      { 'between_turns_ms' => ms(length(gaps)), 'waits' => AgentTime.intervals(covered(answered)),
         'between_turns' => AgentTime.intervals(gaps) }
     end
 

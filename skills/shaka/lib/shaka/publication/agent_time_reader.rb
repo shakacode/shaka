@@ -20,14 +20,15 @@ module Shaka
 
     Turn = Struct.new(:from, :to, :prompted)
 
-    attr_reader :turns
+    # Calls that returned a result are `finished_calls`, each counted from the task start at the earliest.
+    attr_reader :turns, :finished_calls
 
     def self.read(path, since: nil) = new(since).tap { |reader| reader.parse(path) }
 
     def initialize(since)
       @since = since
       @turns = []
-      @calls = []
+      @finished_calls = []
       @open = {}
     end
 
@@ -48,7 +49,7 @@ module Shaka
     def calls
       last = @turns.last&.to
       running = @open.values.filter_map { |started, category| [category, clip(started), last] if last }
-      @calls + running.select { |_category, from, to| to >= from }
+      @finished_calls + running.select { |_category, from, to| to >= from }
     end
 
     private
@@ -141,7 +142,7 @@ module Shaka
       return unless started && at >= clip(started)
 
       cross(started)
-      @calls << [category, clip(started), at]
+      @finished_calls << [category, clip(started), at]
     end
 
     # A call that ran across the task start, shown by its result or by still running at the end, puts the task
