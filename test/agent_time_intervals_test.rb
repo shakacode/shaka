@@ -187,6 +187,16 @@ class AgentTimeFitTest < Minitest::Test
     assert_equal text, Shaka::AgentTimeFit.fit(text, Shaka::UsageArchive::LIMIT)
   end
 
+  # An example the author pasted ahead of the generated line stays as written; the generated line gives way.
+  def test_an_example_the_author_wrote_stays_and_the_generated_line_fits
+    example = "```\n#{Shaka::AgentTime.hidden([carried_session])}\n```"
+    generated = session_with_waits.merge('id' => 'b' * 16)
+    stored, writes = publish("#{example}\n#{padded(generated, over: 100)}", example)
+
+    assert_equal [true, [], true], [stored.length <= Shaka::UsageArchive::LIMIT, writes, stored.include?(example)]
+    assert_includes stored, Shaka::AgentTime.hidden([generated.except('waits', 'between_turns')])
+  end
+
   # Fitting keeps the sessions as rendered, even one that would not carry to the next update.
   def test_fitting_keeps_every_rendered_session
     fresh = carried_session.merge('id' => 'a' * 16, 'between_turns_ms' => 400 * 86_400_000, 'between_turns' => [])
@@ -198,6 +208,12 @@ class AgentTimeFitTest < Minitest::Test
   end
 
   private
+
+  def publish(body, summary)
+    github = MemoryGitHub.new
+    github.description(body:, supplied: -> { { 'summary' => summary } })
+    [github.stored['body'], github.writes]
+  end
 
   def session_with_waits
     waits = (0...20).map { |minute| [at(format('10:%02d:00', minute)), at(format('10:%02d:30', minute))] }

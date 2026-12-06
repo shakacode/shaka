@@ -22,14 +22,15 @@ module Shaka
     # A block builds the body from the pull request it replaces, using this same read. With `deferred`, a
     # refused renderer moves the checks to the rendering GitHub stores, and a failing write is undone.
     # `writer`, called after the block, gives the four-field identity line that signs any usage archive comments.
-    # `supplied`, called after the block, gives the author's content, so the length limit counts only its prose.
+    # `supplied`, called after the block, gives the author's content, so the length limit counts only its prose
+    # and fitting to GitHub's size never edits an agent-time line the author wrote.
     def description(body: nil, prose: ProseLimits.new, deferred: false, writer: nil, supplied: nil)
       current = pull
       archive = UsageArchive.new(self)
       readable = archive_pull(current, archive)
       rendered = publishable(block_given? ? yield(readable) : body)
       prose = measured(prose, supplied)
-      plan = description_plan(archive, current, rendered, writer&.call)
+      plan = description_plan(archive, current, rendered, writer&.call, supplied)
       merged, checked = publish_archive(plan, current, prose, deferred)
       return confirmed(api(pull_path, method: 'PATCH', fields: { body: merged }), merged) if checked
 
@@ -43,9 +44,9 @@ module Shaka
       content.is_a?(Hash) ? prose.with_supplied(content) : prose
     end
 
-    def description_plan(archive, current, rendered, writer)
+    def description_plan(archive, current, rendered, writer, supplied)
       base = MergeWarningRegion.answered_by_merge(current['body'].to_s, @repository, current)
-      archive.prepare(AgentTimeFit.fit(merge(base, rendered), UsageArchive::LIMIT), writer:)
+      archive.prepare(AgentTimeFit.fit(merge(base, rendered), UsageArchive::LIMIT, authored: supplied&.call), writer:)
     end
 
     # Returns the body to write and whether GitHub's renderer checked it.

@@ -10,21 +10,37 @@ module Shaka
   module AgentTimeFit
     module_function
 
-    def fit(body, limit)
+    # `authored` is the content the description's author supplied; a line found in it is theirs, such as an
+    # example, and is never the generated one.
+    def fit(body, limit, authored: nil)
       return body if body.length <= limit
 
-      hidden = hidden_line(body)
+      hidden = hidden_line(body, texts(authored))
       line = hidden && totals_only(hidden[1])
       line ? body[0...hidden.begin(0)] + line + body[hidden.end(0)..] : body
     end
 
-    # The first whole line of its kind inside the one managed region, the one AgentTime.read reads; text a
+    # The first whole line of its kind inside the one managed region that the author did not write; text a
     # person wrote before or after the region is never touched.
-    def hidden_line(body)
+    def hidden_line(body, authored)
       return unless Publishing.managed_region(body)
 
-      hidden = AgentTime::HIDDEN.match(body, body.index(Publishing::OPEN_MARK))
-      hidden if hidden && hidden.end(0) <= body.rindex(Publishing::CLOSE_MARK)
+      at = body.index(Publishing::OPEN_MARK)
+      close = body.rindex(Publishing::CLOSE_MARK)
+      while (hidden = AgentTime::HIDDEN.match(body, at)) && hidden.end(0) <= close
+        return hidden if authored.none? { |text| text.include?(hidden[0]) }
+
+        at = hidden.end(0)
+      end
+    end
+
+    def texts(value)
+      case value
+      when String then [value]
+      when Hash then value.values.flat_map { |item| texts(item) }
+      when Array then value.flat_map { |item| texts(item) }
+      else []
+      end
     end
 
     def totals_only(json)

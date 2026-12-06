@@ -10,7 +10,7 @@ module Shaka
   # Where the agent's own time went in each chat session that updated this description: model time,
   # each kind of tool call, and time spent waiting on a person. Each session's latest totals are kept
   # in a hidden line, so an update from another session or machine adds to them. Only totals by fixed
-  # category and the start and end of each wait on a person are published; the session is named by a
+  # category and the start and end of recent waits on a person are published; the session is named by a
   # hash, and no command or prompt text is kept. The running session's totals arrive in the timeline
   # from AgentTimeSession, so this module reads no transcript.
   module AgentTime
