@@ -172,3 +172,77 @@ class EvidenceStreamingTest < Minitest::Test
     assert_includes stderr.read, 'after-gate'
   end
 end
+
+# Verifies that an open, full stderr pipe (stalled consumer) cannot block mid-run edit stops
+# or interrupt cleanup.
+class EvidenceStalledStderrTest < Minitest::Test
+  include EvidenceFixture
+  include StreamingCheckHelpers
+
+  FLOOD_SCRIPT = <<~RUBY
+    $stdout.sync = true
+    File.write(ARGV.fetch(0), Process.pid.to_s)
+    puts 'ready'
+    chunk = 'x' * 8192
+    loop { $stdout.write(chunk) }
+  RUBY
+
+  def test_stalled_stderr_pipe_still_stops_check_on_mid_run_edit
+    with_checkout do |root, _ref|
+      with_flooding_watch(root, tree: Shaka::Evidence::CandidateTree.capture(root:)) do |runner, pid|
+        File.write(File.join(root, 'edited.txt'), "change\n")
+        assert runner.join(10), 'TreeWatch hung waiting on a stalled stderr pipe'
+        assert_predicate runner.value, :stopped?
+        refute alive?(pid), 'the check was left running'
+      end
+    end
+  end
+
+  def test_stalled_stderr_pipe_still_exits_on_interrupt
+    Dir.mktmpdir('shaka-stalled-int-') do |root|
+      with_flooding_watch(root, tree: nil) do |runner, pid|
+        runner.report_on_exception = false
+        runner.raise(Interrupt)
+        assert_raises(Interrupt) { assert runner.join(10), 'TreeWatch hung on interrupt with stalled stderr' }
+        refute alive?(pid), 'the check was left running after interrupt'
+      end
+    end
+  end
+
+  private
+
+  def with_flooding_watch(root, tree:)
+    Dir.mktmpdir('shaka-stalled-pid-') do |dir|
+      pid_file = File.join(dir, 'pid')
+      run_watch_streaming([RbConfig.ruby, '-e', FLOOD_SCRIPT, pid_file], root:, tree:) do |read_end, runner|
+        assert_includes read_until(read_end, ['ready']), 'ready'
+        sleep 0.3
+        yield runner, Integer(File.read(pid_file))
+      ensure
+        stop_runner(runner)
+      end
+    end
+  end
+
+  def stop_runner(runner)
+    return unless runner&.alive?
+
+    runner.report_on_exception = false
+    runner.raise(Interrupt)
+    runner.join(5)
+  rescue Interrupt
+    nil
+  end
+
+  def alive?(pid)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 5
+    loop do
+      Process.kill(0, pid)
+      return true if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+
+      sleep 0.05
+    end
+  rescue Errno::ESRCH
+    false
+  end
+end

@@ -9,36 +9,59 @@ require_relative 'windows_check'
 
 module Shaka
   module Evidence
-    # Synchronizes streamed check output onto standard error and stops writes once closed.
+    # Streams check output onto standard error through a bounded queue and one writer thread,
+    # so concurrent pipes do not interleave and a stalled stderr consumer cannot block stopping.
     class OutputSink
       CHUNK_SIZE = 8192
+      QUEUE_LIMIT = 64
 
       def initialize(io)
         @io = io
-        @open = true
-        @lock = Mutex.new
+        @closed = false
+        @queue = SizedQueue.new(QUEUE_LIMIT)
+        @writer = Thread.new { drain_queue }
       end
 
-      def write(chunk)
-        @lock.synchronize do
-          return unless @open
-
-          @io.write(chunk)
-          @io.flush
-        rescue IOError, SystemCallError
-          @open = false
-        end
+      def write_nonblock(chunk)
+        @queue.push(chunk, true)
+      rescue ThreadError, ClosedQueueError
+        nil
       end
 
       # Copies bytes as they arrive, and keeps draining the child pipe if standard error breaks.
       def copy(stream)
-        loop { write(stream.readpartial(CHUNK_SIZE)) }
+        loop { push_chunk(stream.readpartial(CHUNK_SIZE)) }
       rescue IOError, SystemCallError
         nil
       end
 
-      def close
-        Thread.handle_interrupt(Object => :never) { @lock.synchronize { @open = false } }
+      # Waits for queued output to flush; a finite timeout bounds cleanup when stderr is stalled.
+      def close(timeout: nil)
+        return if @closed
+
+        @closed = true
+        @queue.close
+        timeout ? @writer.join(timeout) : @writer.join
+      ensure
+        @queue.clear if @writer.alive?
+      end
+
+      private
+
+      def push_chunk(chunk)
+        @queue.push(chunk) unless @queue.closed?
+      rescue ClosedQueueError
+        nil
+      end
+
+      def drain_queue
+        while (chunk = @queue.pop)
+          @io.write(chunk)
+          @io.flush
+        end
+      rescue IOError, SystemCallError
+        @queue.close
+        @queue.clear
       end
     end
 
@@ -85,7 +108,7 @@ module Shaka
         @sink = OutputSink.new(stderr)
         @windows ? run_windows : run_posix
       ensure
-        @sink&.close
+        @sink&.close(timeout: DRAIN_SECONDS)
       end
 
       private
@@ -117,8 +140,18 @@ module Shaka
 
       def outcome(waiter, readers)
         changed = watch(waiter, readers)
-        changed ? LocalReviewProcess.join_before_deadline(readers, clock + DRAIN_SECONDS) : readers.each(&:join)
+        drain_output(readers, changed)
         Outcome.new(status: status(waiter, changed), changed_tree: changed, limitation: @limitation)
+      end
+
+      def drain_output(readers, changed)
+        return readers.each(&:join).tap { @sink.close } unless changed
+
+        deadline = clock + DRAIN_SECONDS
+        # A descendant that left the group can keep a pipe open after the stop, so a stopped
+        # check's output is whatever arrived shortly after it.
+        LocalReviewProcess.join_before_deadline(readers, deadline)
+        @sink.close(timeout: [deadline - clock, 0.2].max)
       end
 
       def start_readers(*streams) = streams.map { |stream| Thread.new { @sink.copy(stream) } }
@@ -150,7 +183,7 @@ module Shaka
       # TERM, then KILL for members that outlive their leader. A lasting macOS denial of the KILL
       # leaves the result to report the stop anyway.
       def stop(waiter, tree = nil)
-        @sink&.write("shaka: #{MESSAGE}; stopping the check\n") if tree
+        @sink&.write_nonblock("shaka: #{MESSAGE}; stopping the check\n") if tree
         @windows ? stop_windows : LocalReviewProcess.terminate(waiter)
         tree
       rescue Errno::EPERM
@@ -163,7 +196,7 @@ module Shaka
         Thread.handle_interrupt(Object => :never) do
           @stopped = true
           @limitation = @check.stop
-          @sink&.write("shaka: #{@limitation}\n") if @limitation
+          @sink&.write_nonblock("shaka: #{@limitation}\n") if @limitation
         end
       end
     end
