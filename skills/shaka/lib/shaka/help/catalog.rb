@@ -71,10 +71,15 @@ module Shaka
       end
 
       def local_doc(doc)
-        return unless doc.start_with?('docs/')
+        return unless doc.start_with?('docs/') && shaka_checkout?
 
         path = File.join(@source_root, doc)
         path if File.file?(path)
+      end
+
+      def shaka_checkout?
+        File.file?(File.join(@source_root, 'shaka.gemspec')) &&
+          File.file?(File.join(@source_root, 'docs', 'sidebars.json'))
       end
     end
   end

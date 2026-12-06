@@ -137,6 +137,18 @@ class HelpCatalogTest < Minitest::Test
     end
   end
 
+  def test_sibling_docs_outside_shaka_checkout_omit_local_guide_line
+    Dir.mktmpdir do |parent_dir|
+      docs_dir = FileUtils.mkdir_p(File.join(parent_dir, 'docs')).first
+      File.write(File.join(docs_dir, 'getting-started.md'), "# Unrelated guide\n")
+
+      catalog = Shaka::Help::Catalog.load(source_root: parent_dir)
+      topic = catalog.find('setup')
+      assert_nil topic['local_doc']
+      refute_includes Shaka::Help::Formatter.topic(topic), 'Local guide:'
+    end
+  end
+
   def test_corrupt_or_missing_catalog_raises_shaka_error
     Dir.mktmpdir do |dir|
       fixtures = { 'syntax.yml' => ":\n  - [unterminated\n", 'bad_topics.yml' => "groups: []\ntopics:\n",

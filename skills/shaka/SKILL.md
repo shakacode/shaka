@@ -28,17 +28,15 @@ For a request to review documentation together, one topic at a time, follow the
 topic.
 For a requested interactive code walkthrough, or a bare `tour`, follow the
 [interactive walkthrough](references/interactive-walkthrough.md) and stop after each concept.
-`help tour` is help, not this route.
-For a request to see what a reviewer receives, or to explain or change this repository's
-settings, follow the [configure procedure](references/configure.md).
+For a request to see what a reviewer receives, or to inspect or change this repository's
+active settings, follow the [configure procedure](references/configure.md).
 For installation status or verification, or to install, update, or repair
 Shaka itself, follow
 [the agent procedure for official installation](references/official-installation.md). For fork setup,
 updates, or switching between a fork and official Shaka, use the
 [the agent procedure for forks](references/installation.md#install-from-a-personal-fork). Stop after verification.
-With `help`, `help <topic>`, or another general question about Shaka, follow
+With `help`, `help <topic>` (including `help tour`), or a general question about how Shaka works rather than a live action above, follow
 [interactive help](references/help.md) and stop after answering.
-A code task, and any route above, stays on that route. `help tour` is help.
 When the words are not a task and match no route above, follow the [guided start](references/guided-start.md) and stop.
 For a task, continue below.
 
