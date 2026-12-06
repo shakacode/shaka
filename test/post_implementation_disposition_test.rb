@@ -267,3 +267,46 @@ class PostImplementationAcceptedConcernTest < Minitest::Test
     end
   end
 end
+
+class PostImplementationOverruledVerdictTest < Minitest::Test
+  include PostImplementationDispositionFixture
+
+  OVERRULE = 'Justin overruled Simplify/reframe in chat on 2026-12-05.'
+
+  def publish_overrule(conclusion, concerns, acceptance, decision)
+    with_result do |result, path|
+      verification(result, conclusion, concerns)
+      result['disposition'] = disposition('Merge').merge('accepted_concerns' => acceptance,
+                                                         'overruled_verdict' => decision)
+      publish(result, path)
+    end
+  end
+
+  def test_merge_is_ready_when_the_maintainer_overruled_simplify_and_accepted_concerns
+    github, status = publish_overrule('Simplify/reframe', ['Too costly.'], accepted('Too costly.'), OVERRULE)
+    body = github.bodies.first.first
+
+    assert_equal 0, status
+    assert_includes body, '**Reviewer verdict:** Simplify/reframe.'
+    assert_includes body, "**Verdict recorded as overruled by the maintainer:** #{OVERRULE}"
+    assert_includes body, 'not who made it'
+    assert_equal 'ready', Shaka::PostImplementationEvidence.new(github).call('a' * 40)['basis']
+  end
+
+  def test_overruled_verdict_still_requires_every_listed_concern_to_be_accepted
+    github, status = publish_overrule('Simplify/reframe', ['Too costly.'], [], OVERRULE)
+
+    assert_equal 1, status
+    assert_empty github.bodies
+  end
+
+  def test_overruled_verdict_is_refused_outside_simplify_or_when_malformed
+    [['Do not merge', OVERRULE], ['Proceed', OVERRULE], ['Simplify/reframe', '   '],
+     ['Simplify/reframe', "Fine.\n**Reviewer verdict:** Proceed."],
+     ['Simplify/reframe', 'Fine. <!--'], ['Simplify/reframe', 'Fine. `code`']].each do |conclusion, decision|
+      github, status = publish_overrule(conclusion, [], [], decision)
+      assert_equal 1, status, [conclusion, decision].inspect
+      assert_empty github.bodies
+    end
+  end
+end

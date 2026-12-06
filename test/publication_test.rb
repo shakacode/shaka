@@ -1066,11 +1066,12 @@ class PublicationCheckpointTest < Minitest::Test
   end
 
   def test_facts_only_the_checkpoint_reads_stay_out_of_the_description
-    data = content
-    data['checkpoint'].merge!('audience' => 'Maintainers', 'repair_history' => 'Two repairs to the parser',
-                              'evidence' => ['Instruction growth: +51 words'])
+    own = { 'audience' => 'Maintainers', 'repair_history' => 'Two repairs', 'benefit_evidence' => 'Observed failure',
+            'counter_evidence' => 'ADR 0002 risk', 'cost_tally' => '18 lines', 'smallest_alternative' => 'No change',
+            'maintainer_decisions' => ['Justin overruled'], 'evidence' => ['Instruction growth: +51 words'] }
+    data = content.tap { |entry| entry['checkpoint'].merge!(own) }
     body = Shaka::Publication.description(data, nil, PULL)
-    ['Maintainers', 'Two repairs', 'Instruction growth'].each { |text| refute_includes body, text }
+    own.values.flatten.each { |text| refute_includes body, text }
   end
 
   def test_recommendation_must_be_a_known_disposition

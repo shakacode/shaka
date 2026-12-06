@@ -871,7 +871,8 @@ phases:
       - Before calling implementation merge-ready, perform
         [checkpoint evaluation](<{{package_root}}/skills/shaka/references/post-implementation-validation.md>):
         Use `post-implementation run` with this PR's description content file, adding
-        `checkpoint.audience` and `checkpoint.repair_history`, and the verified default-branch
+        the required checkpoint fields (`audience`, `repair_history`, `benefit_evidence`,
+        `counter_evidence`, `cost_tally`, and `smallest_alternative`), and the verified default-branch
         `--ref`, then publish its result on this PR with the same `--root` and `--ref`. For a
         ready result on a base without a merge queue, also pass `--squash-message PATH` with the
         commit title and body so the checkpoint contains the copyable merge message. The companion

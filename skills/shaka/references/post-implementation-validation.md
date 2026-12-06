@@ -16,12 +16,22 @@ Known defects still need resolution, even when a smaller alternative is preferab
 
 Pass the PR's description content file, the one `description` publishes, as
 `--content-file`. The runner checks its `intent` and `verification` with the description's
-rules, requiring 1 to 3 checks, and sends them with `summary` to the reviewer. Add two
-non-empty strings under its `checkpoint` object: `audience`, and `repair_history`, which
-explains previous concerns and their disposition, or “none” when there were no repairs.
-An optional `checkpoint.evidence` list carries what the description has no place for,
-such as merge-readiness status or an instruction-growth report. The runner refuses a
-file that still states `problem`, `outcome`, or `validation`.
+rules, requiring 1 to 3 checks, and sends them with `summary` to the reviewer. Add six
+non-empty strings under its `checkpoint` object:
+
+- `audience`: who the change serves.
+- `repair_history`: previous concerns and their disposition, or “none” when there were no repairs.
+- `benefit_evidence`: the observed failure, review finding, measurement, or maintainer-initiated request the change answers; do not list a scope the agent proposed and a person picked from agent-framed options as a maintainer request.
+- `counter_evidence`: the strongest case against the change, prior maintainer decisions or ADRs it touches, and review observations left unfixed, or “none found” after a stated search.
+- `cost_tally`: concrete upkeep added — production lines, callers that must handle new state, persistent state a revert leaves behind, always-loaded instruction words, review rounds and findings, and deferred follow-ups.
+- `smallest_alternative`: the smallest alternative approach (including no change) and the guarantees it gives up.
+
+Two optional lists of non-empty strings belong under `checkpoint`: `evidence` carries factual
+data the description has no place for, such as merge-readiness status or an instruction-growth
+report, and `maintainer_decisions` records maintainer decisions or overrulings for this task.
+Keep decisions out of `benefit_evidence` and `evidence` so the reviewer reports against them
+without counting them as benefit. The runner refuses a file that still states `problem`,
+`outcome`, or `validation`.
 It supplies the whole committed diff and applicable trusted `AGENTS.md` files. Remove
 private context and links before invoking or publishing.
 
@@ -181,8 +191,8 @@ Choose one fixed value; Ruby parses these values, so they are not configurable:
 
 | Recommendation | Meaning and next step |
 | --- | --- |
-| Merge | The result is appropriate to ship. Complete required checks, reviews, and the task's Ask or Auto path. |
-| Merge after maintainer decision | You would merge, but unaccepted concerns, a Simplify/reframe verdict, or another question waits on the maintainer. Ask in description `decisions`. After the answer, record each accepted concern, or run the checkpoint again with the decision in its evidence packet. A recommendation inside a decision agrees with this disposition. |
+| Merge | The result is appropriate to ship. Reread `checkpoint.counter_evidence`, `cost_tally`, and `smallest_alternative` alongside the report before choosing this. Complete required checks, reviews, and the task's Ask or Auto path. |
+| Merge after maintainer decision | You would merge, but unaccepted concerns, a Simplify/reframe verdict, or another question waits on the maintainer. Ask in description `decisions`. After the answer, record each accepted concern and any overruled Simplify/reframe verdict in `disposition`; on a later head, put that decision in `checkpoint.maintainer_decisions` so the rerun repeats the value comparison instead of counting the decision as benefit. A recommendation inside a decision agrees with this disposition. |
 | Revise before merge | The direction is sound. Name the specific changes, make them, then repeat affected verification and review. |
 | Reconsider approach | Working code revealed a wrong or disproportionate solution. Explain why and propose an alternative through the existing maintainer decision path. |
 | Do not merge | Recommend abandoning or replacing this PR, with the reason and next step. The maintainer decides whether to close it. |
@@ -222,9 +232,19 @@ word, or merge approval. Write the decision on one line without `<` or backticks
 it is missing. Repeat an entry for a later head only when its report lists the same
 concern and the change behind it is unchanged; ask again when the concern differs.
 
+When the maintainer explicitly overrules a **Simplify/reframe** verdict for this task,
+record that decision on one plain line without `<` or backticks in `disposition.overruled_verdict`
+(stating where and when they gave it), alongside `accepted_concerns` for every listed concern.
+When rerunning the checkpoint on a later head after an overrule, place the decision in
+`checkpoint.maintainer_decisions` rather than `benefit_evidence` or `evidence` so the reviewer
+still weighs cost against benefit; keep recording `overruled_verdict` if the verdict remains
+**Simplify/reframe** and the maintainer's decision still covers the head. **Do not merge**
+cannot be overruled this way.
+
 Ruby checks the disposition's head, vocabulary, reason, and next-action field, which only Merge may omit.
-It rejects **Merge** when verification has a blocking conclusion, or lists a concern
-without a matching `accepted_concerns` entry, and never verifies who made a decision.
+It rejects **Merge** when verification concludes **Do not merge**, concludes **Simplify/reframe**
+without `overruled_verdict`, or lists a concern without a matching `accepted_concerns` entry;
+it refuses `overruled_verdict` on any verdict other than **Simplify/reframe**, and never verifies who made a decision.
 It accepts **Merge after maintainer decision** unless the verdict is Do not merge. `description`
 refuses an empty `decisions` list while the PR's waiting warning names the current head, unless
 GitHub reports that head merged; that merge answers the decision and removes the warning. It refuses a

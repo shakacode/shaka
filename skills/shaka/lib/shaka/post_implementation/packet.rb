@@ -9,7 +9,8 @@ module Shaka
   # The checkpoint reads the description content, so it judges exactly what the maintainer reads.
   module PostImplementationPacket
     # Only these are the checkpoint's own; the description already states the problem, scope, and proof.
-    OWN = %w[audience repair_history].freeze
+    OWN = %w[audience repair_history benefit_evidence counter_evidence cost_tally smallest_alternative].freeze
+    LISTS = %w[evidence maintainer_decisions].freeze
     WRITTEN_TWICE = %w[problem outcome validation].freeze
 
     module_function
@@ -24,7 +25,7 @@ module Shaka
       raise Error, 'Checkpoint content needs a non-empty summary' unless text?(content['summary'])
 
       own = own(content['checkpoint'])
-      content.slice('summary', 'intent', 'verification').merge(own.slice(*OWN, 'evidence'))
+      content.slice('summary', 'intent', 'verification').merge(own.slice(*OWN, *LISTS))
     end
 
     def written_twice!(content)
@@ -32,16 +33,20 @@ module Shaka
       raise Error, "Checkpoint content states #{stale.join(', ')} in intent and verification instead" if stale.any?
     end
 
-    # An optional evidence list carries what the description has no place for, such as instruction growth.
+    # Optional lists carry extra factual evidence and recorded maintainer decisions outside value evidence.
     def own(checkpoint)
-      raise Error, "Checkpoint content needs checkpoint #{OWN.join(' and ')} as non-empty strings" unless
-        checkpoint.is_a?(Hash) && OWN.all? { |key| text?(checkpoint[key]) }
+      missing = checkpoint.is_a?(Hash) ? OWN.reject { |key| text?(checkpoint[key]) } : OWN
+      raise Error, "Checkpoint content needs checkpoint #{missing.join(', ')} as non-empty strings" if missing.any?
 
-      evidence = checkpoint.fetch('evidence', [])
-      raise Error, 'Checkpoint evidence must be a list of non-empty strings' unless
-        evidence.is_a?(Array) && evidence.all? { |entry| text?(entry) }
-
+      LISTS.each { |key| string_list!(checkpoint, key) }
       checkpoint
+    end
+
+    def string_list!(checkpoint, key)
+      items = checkpoint.fetch(key, [])
+      return if items.is_a?(Array) && items.all? { |entry| text?(entry) }
+
+      raise Error, "Checkpoint #{key} must be a list of non-empty strings"
     end
 
     def text?(value) = PostImplementationReport.text?(value)
