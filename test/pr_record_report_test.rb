@@ -138,10 +138,12 @@ class PrRecordReportAuthorTextTest < Minitest::Test
   EXAMPLE = "## Verification\n\n**Not verified:** Example only.\n"
   LIST_EXAMPLES = [
     "- ```markdown\n  ## Verification\n\n  **Not verified:** Example only.\n  ```\n\n",
+    "-\t```markdown\n\t## Verification\n\t```\n\n",
     "1. ```markdown\n   ## Verification\n   ```\n\n",
     "1. Example output:\n2. ```markdown\n   ## Verification\n   ```\n\n",
     "___\n2. Example output:\n      ```markdown\n   ## Verification\n      ```\n\n",
     "- Example:\n    ```markdown\n  ## Verification\n    ```\n\n",
+    "- Example:\ncontinued line\n    ```markdown\n  ## Verification\n    ```\n\n",
     "- Outer:\n  - Inner:\n    ```markdown\n    ## Verification\n    ```\n\n",
     "- ```markdown\n  ## Verification\n\n"
   ].freeze
@@ -174,10 +176,11 @@ class PrRecordReportAuthorTextTest < Minitest::Test
 
   # A heading inside a verification check list stays inside the list item and does not end Verification.
   def test_a_heading_inside_a_verification_list_does_not_hide_the_claim
-    body = "<!-- shaka:begin -->\n## Verification\n\n- Checked the setup\n  ## Setup\n\n" \
-           "**Not verified:** #{CLAIM}\n<!-- shaka:end -->"
+    ["- Checked the setup\n  ## Setup", "- Checked the setup\non the clean machine.\n  ## Setup"].each do |list|
+      body = "<!-- shaka:begin -->\n## Verification\n\n#{list}\n\n**Not verified:** #{CLAIM}\n<!-- shaka:end -->"
 
-    assert_equal [CLAIM], only_record(body)['not_verified']
+      assert_equal [CLAIM], only_record(body)['not_verified']
+    end
   end
 
   # Four leading spaces before <details open> is an indented code block, not a fold opener.
@@ -286,6 +289,17 @@ class PrRecordReportFoldTest < Minitest::Test
   def test_escaped_or_mid_line_details_text_does_not_hide_the_claim
     ["Use \\<details open> in examples.\n\n", "Wraps output in <details> blocks.\n\n"].each do |summary|
       assert_equal [CLAIM], only_record(published(not_verified: CLAIM, summary:))['not_verified']
+    end
+  end
+
+  # A closing details tag inside a quoted HTML attribute does not pop an enclosing author fold.
+  def test_a_closing_details_tag_in_a_quoted_attribute_does_not_expose_author_text
+    ['<p title="Example </details>">Output.</p>', "<p title='Example </details>'>Output.</p>"].each do |tag|
+      item = "<details>\n<summary>Example</summary>\n\n#{tag}\n\n**Not verified:** Example only.\n\n</details>"
+      fold = "<details>\n<summary>Evidence and limitations</summary>\n\n- Ran it.\n\n#{item}\n\n</details>\n"
+      body = published(not_verified: 'Nothing.').sub('<!-- shaka:end -->', "#{fold}<!-- shaka:end -->")
+
+      assert_equal 'proved', only_record(body)['status']
     end
   end
 end

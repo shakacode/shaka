@@ -14,6 +14,7 @@ module Shaka
       PRE_CLOSE = %r{</pre>}i
       LIST_MARKER = /\A( {0,3}(?:[-+*]|\d{1,9}[.)]))( +|\z)/
       THEMATIC_BREAK = /\A {0,3}(?:(?:- *){3,}|(?:\* *){3,}|(?:_ *){3,})\z/
+      LAZY_BREAK = %r{\A {0,3}(?:>|\#{1,6}(?: |\z)|</?(?:details|summary)(?:[\s>]|\z))}i
       NON_PARAGRAPH = %r{\A {0,3}(?:\#{1,6}(?: |\z)|(?:=+|-+) *\z|</?(?:details|summary)(?:[\s>]|\z))}i
 
       def initialize
@@ -31,8 +32,11 @@ module Shaka
       def process(line)
         return blank_line(line) if line.strip.empty?
 
-        text = expand_tabs(line)
-        pop_containers(text[/\A */].length)
+        text = NotVerified.expand_tabs(line)
+        indent = text[/\A */].length
+        return [line, text, false] if lazy_continuation?(text, indent)
+
+        pop_containers(indent)
         return close_block(text) if @open
 
         open_or_keep(line, text)
@@ -40,9 +44,19 @@ module Shaka
 
       def blank_line(line)
         @lists.pop if @empty_list
-        @empty_list = false
-        @paragraph = false
+        @empty_list = @paragraph = false
         [line, '', @lists.empty?] unless @open
+      end
+
+      def lazy_continuation?(text, indent)
+        return false unless @open.nil? && @paragraph && @lists.any? && indent < @lists.last
+
+        rem = text[(@lists.reverse_each.find { |col| col <= indent } || 0)..].to_s
+        !lazy_stopper?(rem)
+      end
+
+      def lazy_stopper?(rem)
+        rem.match?(THEMATIC_BREAK) || rem.match?(LIST_MARKER) || opening(rem) || rem.match?(LAZY_BREAK)
       end
 
       def pop_containers(indent)
@@ -68,9 +82,8 @@ module Shaka
       end
 
       def paragraph_line?(rest)
-        return false if @empty_list || (!@paragraph && rest.start_with?('    '))
-
-        !rest.match?(THEMATIC_BREAK) && !rest.match?(NON_PARAGRAPH)
+        !@empty_list && (@paragraph || !rest.start_with?('    ')) &&
+          !rest.match?(THEMATIC_BREAK) && !rest.match?(NON_PARAGRAPH)
       end
 
       def start_block(opener)
@@ -108,18 +121,6 @@ module Shaka
 
       def non_one_ordered?(marker) = marker.match?(/\d/) && marker[/\d+/].to_i != 1
 
-      def expand_tabs(line)
-        return line unless line.include?("\t")
-
-        col = 0
-        line.gsub(/[^\t]*\t/) do |chunk|
-          col += chunk.length - 1
-          pad = 4 - (col % 4)
-          col += pad
-          "#{chunk.chop}#{' ' * pad}"
-        end
-      end
-
       # A fence's delimiter, :comment / :pre for an open HTML block, or :inline for a one-line comment or <pre>.
       def opening(line)
         return line[FENCE, 1] if line.match?(FENCE)
@@ -140,6 +141,109 @@ module Shaka
     end
     private_constant :PlainScanner
 
+    # Tracks nested <details> folds by summary while ignoring closing tags in code spans, comments, escapes,
+    # and quoted HTML attributes.
+    module FoldTracker
+      DETAILS_OPEN = /\A<details(?:[\s>]|\z)/i
+      DETAILS_END = %r{</details\s*>}i
+      OPEN_TAG = %r{\A<[A-Za-z][A-Za-z0-9-]*(?=[\s>/])}
+      SUMMARY = %r{<summary(?:\s[^>]*)?>(.*?)</summary\s*>}i
+
+      module_function
+
+      def marker?(folds, text, label)
+        return false if text.start_with?(' ', label)
+
+        opens = text.match?(DETAILS_OPEN)
+        closes = count_closes(text)
+        return update?(folds, text, opens, closes) if opens || (!folds.empty? && closes.positive?)
+
+        record_summary?(folds, text)
+      end
+
+      def update?(folds, text, opens, closes)
+        folds.push(closes.zero? ? text[SUMMARY, 1] : nil) if opens
+        closes.times { folds.pop }
+        true
+      end
+
+      def record_summary?(folds, text)
+        return false unless !folds.empty? && text.match?(/\A#{SUMMARY}\z/o)
+
+        folds[-1] ||= text[SUMMARY, 1]
+        true
+      end
+
+      def count_closes(text)
+        index = 0
+        count = 0
+        while index < text.length
+          index, hit = step(text, index)
+          count += 1 if hit
+        end
+        count
+      end
+
+      def step(text, index)
+        return [index + 2, false] if text[index] == '\\'
+        return [skip_code_span(text, index), false] if text[index] == '`'
+        return [skip_comment(text, index), false] if text[index, 4] == '<!--'
+        return [close_end(text, index), true] if close_end(text, index)
+        return [skip_open_tag(text, index), false] if open_tag_at?(text, index)
+
+        [index + 1, false]
+      end
+
+      def close_end(text, index)
+        match = DETAILS_END.match(text, index)
+        match.end(0) if match && match.begin(0) == index
+      end
+
+      def open_tag_at?(text, index)
+        return false unless text[index] == '<'
+
+        match = OPEN_TAG.match(text, index)
+        !match.nil? && match.begin(0) == index
+      end
+
+      def skip_code_span(text, index)
+        len = text[index..][/\A`+/].length
+        pos = index + len
+        while (found = text.index('`', pos))
+          run = text[found..][/\A`+/].length
+          return found + run if run == len
+
+          pos = found + run
+        end
+        index + len
+      end
+
+      def skip_comment(text, index)
+        close = text.index('-->', index + 4)
+        close ? close + 3 : text.length
+      end
+
+      def skip_open_tag(text, index)
+        pos = index + 1
+        quote = nil
+        while (ch = text[pos])
+          return index + 1 if !quote && ch == '<'
+          return pos + 1 if !quote && ch == '>'
+
+          quote = next_quote(quote, ch)
+          pos += 1
+        end
+        index + 1
+      end
+
+      def next_quote(quote, char)
+        return nil if quote == char
+
+        !quote && ['"', "'"].include?(char) ? char : quote
+      end
+    end
+    private_constant :FoldTracker
+
     # Reads the claim a merged pull request left unproven from where the helper published it. Only the helper's
     # own region counts, so a person's text elsewhere in the description cannot add a claim.
     module NotVerified
@@ -148,10 +252,6 @@ module Shaka
       # As in Markdown, closing hashes and surrounding spaces do not change the heading.
       HEADING = /\A {0,3}##[ \t]+Verification(?:[ \t]+#+)?[ \t]*\z/
       LABEL = '**Not verified:** '
-      DETAILS_OPEN = /\A<details(?:[\s>]|\z)/i
-      DETAILS_END = %r{</details\s*>}i
-      IGNORED_INLINE = /(`+).*?\1|<!--.*?-->|\\./
-      SUMMARY = %r{<summary(?:\s[^>]*)?>(.*?)</summary\s*>}i
       EVIDENCE = 'Evidence and limitations'
 
       module_function
@@ -182,7 +282,7 @@ module Shaka
         folds = []
         sections = []
         found = entries.filter_map do |line, rest, top_level|
-          next if fold_marker?(folds, rest.sub(/\A {0,3}/, '').rstrip)
+          next if FoldTracker.marker?(folds, rest.sub(/\A {0,3}/, '').rstrip, LABEL)
 
           sections << line if top_section?(folds, top_level, line)
           line if claim_line?(line, folds, sections)
@@ -198,30 +298,15 @@ module Shaka
         (folds.empty? && sections.last&.match?(HEADING)) || (folds == [EVIDENCE] && sections.any?(HEADING))
       end
 
-      # Tracks which folds a line sits in, by each fold's summary; false for a line of content.
-      def fold_marker?(folds, text)
-        return false if text.start_with?(' ', LABEL)
+      def expand_tabs(line)
+        return line unless line.include?("\t")
 
-        clean = text.gsub(IGNORED_INLINE, '')
-        return update_folds?(folds, text, clean) if fold_boundary?(folds, text, clean)
-
-        record_summary?(folds, clean)
-      end
-
-      def fold_boundary?(folds, text, clean) = text.match?(DETAILS_OPEN) || (!folds.empty? && clean.match?(DETAILS_END))
-
-      def update_folds?(folds, text, clean)
-        closes = clean.scan(DETAILS_END).size
-        folds.push(closes.zero? ? text[SUMMARY, 1] : nil) if text.match?(DETAILS_OPEN)
-        closes.times { folds.pop }
-        true
-      end
-
-      def record_summary?(folds, clean)
-        return false unless !folds.empty? && clean.strip.match?(/\A#{SUMMARY}\z/o)
-
-        folds[-1] ||= clean[SUMMARY, 1]
-        true
+        col = 0
+        line.gsub(/[^\t]*\t/) do |chunk|
+          pad = 4 - ((col + chunk.length - 1) % 4)
+          col += chunk.length - 1 + pad
+          "#{chunk.chop}#{' ' * pad}"
+        end
       end
     end
   end
