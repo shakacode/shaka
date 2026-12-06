@@ -70,13 +70,13 @@ shows the disposition `reason`, or the reviewer summary without one, then the
 disposition `next_action` or a fixed next step. Not ready to merge shows only its fixed
 step, which asks for an answer and says the answer does not approve merging. Do not merge always leaves the
 close-or-replace choice to a maintainer. A report link and the head follow. Its separate marked region survives
-normal description updates. When a ready checkpoint is the latest one and the warning
-names an earlier head, publication removes the warning and reports `cleared`. Once no
-warning remains, a ready checkpoint marks a draft PR ready for review, whoever made it a
-draft, and reports `marked_ready`. That starts any review that skips drafts, such as
-`claude-review`, so wait for the configured CI review jobs before the merge handoff.
-A ready checkpoint leaves a warning for its own head, or one naming no head, for
-the maintainer to remove in GitHub, and the PR stays a draft. Ready publications cannot erase a newer blocker.
+normal description updates. When a ready checkpoint is the latest one and the warning names an earlier head, or is a
+same-head **Not ready to merge** waiting warning, publication removes the warning and reports
+`cleared`. Once no warning remains, a ready checkpoint marks a draft PR ready for review,
+whoever made it a draft, and reports `marked_ready`. That starts any review that skips drafts,
+such as `claude-review`, so wait for the configured CI review jobs before the merge handoff.
+A ready checkpoint leaves any other warning for its own head (such as **Do not merge yet**),
+or one naming no head, for the maintainer to remove in GitHub, and the PR stays a draft. Ready publications cannot erase a newer blocker.
 Other description writes use best-effort stale-body checks; GitHub offers
 no atomic compare-and-swap for PR descriptions. An opt-out leaves an existing warning
 in place because it does not settle substantive concerns.
@@ -235,6 +235,9 @@ concern and the change behind it is unchanged; ask again when the concern differ
 When the maintainer explicitly overrules a **Simplify/reframe** verdict for this task,
 record that decision on one plain line without `<` or backticks in `disposition.overruled_verdict`
 (stating where and when they gave it), alongside `accepted_concerns` for every listed concern.
+Publishing **Merge** with `overruled_verdict` takes the ready publication path even though
+the runner returned `ready: false`, so supply `--squash-message` on a non-queue base and
+publish any due walkthrough first.
 When rerunning the checkpoint on a later head after an overrule, place the decision in
 `checkpoint.maintainer_decisions` rather than `benefit_evidence` or `evidence` so the reviewer
 still weighs cost against benefit; keep recording `overruled_verdict` if the verdict remains
