@@ -247,7 +247,9 @@ end
 
 # Real-Git fixture repo for testing mid-hook branch switches against actual git ref lookups.
 module ClaudeStopHookRealGitFixtures
-  GIT_ENV = { 'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_CONFIG_NOSYSTEM' => '1' }.freeze
+  GIT_ENV = Shaka::WorkflowVersion::GIT_ENVIRONMENT.merge(
+    'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_CONFIG_NOSYSTEM' => '1'
+  ).freeze
 
   private
 
