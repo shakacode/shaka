@@ -457,3 +457,43 @@ class PostImplementationMergeWarningIdentityTest < Minitest::Test
     end
   end
 end
+
+class PostImplementationOverruleTransitionTest < Minitest::Test
+  include PostImplementationPublicationFixture
+
+  CONCERN = 'Extra lifecycle adds upkeep.'
+
+  def write_simplify(result)
+    report = JSON.parse(File.read(result['report'])).merge('conclusion' => 'Simplify/reframe', 'concerns' => [CONCERN])
+    File.write(result['report'], JSON.generate(report))
+  end
+
+  def waiting_disposition(head)
+    { 'head' => head, 'recommendation' => Shaka::PostImplementationReport::AWAITING_DECISION,
+      'reason' => 'Maintainer decision needed.', 'next_action' => 'Ask Justin.' }
+  end
+
+  def overruled_disposition(head)
+    { 'head' => head, 'recommendation' => 'Merge', 'reason' => 'Overruled.',
+      'overruled_verdict' => 'Justin overruled Simplify/reframe on 2026-12-05.',
+      'accepted_concerns' => [{ 'concern' => CONCERN, 'decision' => 'Justin accepted it.' }] }
+  end
+
+  def assert_ready_overrule(github, head)
+    refute_includes github.description_body, 'Not ready to merge'
+    refute github.snapshot['isDraft']
+    assert_includes github.bodies.last.first, '**Reviewer verdict:** Simplify/reframe.'
+    assert_equal 'ready', Shaka::PostImplementationEvidence.new(github).call(head)['basis']
+  end
+
+  def test_overruled_simplify_clears_same_head_waiting_banner_and_marks_ready
+    with_result do |result, path|
+      write_simplify(result)
+      result['disposition'] = waiting_disposition(result['head'])
+      github, = publish(result, path)
+      result['disposition'] = overruled_disposition(result['head'])
+      assert_equal 0, publish(result, path, github:)[1]
+      assert_ready_overrule(github, result['head'])
+    end
+  end
+end

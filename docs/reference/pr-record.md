@@ -99,10 +99,14 @@ merge a draft.
 
 The reviewer's conclusion is **Proceed**, **Simplify/reframe**, or **Do not merge**.
 Substantive unresolved concerns hold readiness and `auto` even when checks pass.
-With **Proceed**, you can explicitly accept a listed concern; the agent records
-it under **Concerns recorded as accepted by the maintainer**. Shaka checks that
-decisions are recorded, not who made them or whether they are sound. Acceptance
-does not override **Simplify/reframe** or **Do not merge**.
+With **Proceed**, you can explicitly accept each listed concern; the agent records
+it under **Concerns recorded as accepted by the maintainer**. With
+**Simplify/reframe**, you can explicitly overrule the verdict alongside accepting
+every listed concern; the agent records the overrule under **Verdict recorded as
+overruled by the maintainer** while keeping the reviewer's verdict visible. Shaka
+checks that decisions are recorded, not who made them or whether they are sound.
+Neither acceptance nor overruling clears **Do not merge**, and recording either
+does not approve merging.
 
 The checkpoint also judges verification as **Adequate**, **Adequate, with gaps the
 reviewer judged acceptable**, **Inadequate**, or **Cannot judge**. The reviewer's

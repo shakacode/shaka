@@ -14,7 +14,7 @@ module Shaka
     def read(content, head:, report:)
       validate(content, head:)
       accepted = accepted_concerns(content, report)
-      overruled = overruled_verdict(content, report)
+      overruled = overruled_verdict(content, report, accepted)
       ensure_mergeable!(content, report, accepted, overruled)
       awaiting!(content, report)
 
@@ -33,8 +33,8 @@ module Shaka
       raise Error, 'Merge disposition cannot override a blocking conclusion or unresolved concerns'
     end
 
-    # Records a maintainer overrule for Simplify/reframe only; Do not merge cannot be overruled here.
-    def overruled_verdict(content, report)
+    # Records a maintainer overrule for Simplify/reframe only, once every listed concern is accepted.
+    def overruled_verdict(content, report, accepted)
       decision = content['overruled_verdict']
       return if decision.nil?
 
@@ -43,6 +43,8 @@ module Shaka
       end
       raise Error, 'PR disposition overruled_verdict must be a one-line decision without < or `' unless
         plain_decision?(decision)
+      raise Error, 'PR disposition overruled_verdict requires every listed concern to be accepted' unless
+        unresolved(report, accepted).empty?
 
       decision
     end

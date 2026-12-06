@@ -273,11 +273,11 @@ class PostImplementationOverruledVerdictTest < Minitest::Test
 
   OVERRULE = 'Justin overruled Simplify/reframe in chat on 2026-12-05.'
 
-  def publish_overrule(conclusion, concerns, acceptance, decision)
+  def publish_overrule(conclusion, concerns, acceptance, decision, recommendation: 'Merge')
     with_result do |result, path|
       verification(result, conclusion, concerns)
-      result['disposition'] = disposition('Merge').merge('accepted_concerns' => acceptance,
-                                                         'overruled_verdict' => decision)
+      result['disposition'] = disposition(recommendation).merge('accepted_concerns' => acceptance,
+                                                                'overruled_verdict' => decision)
       publish(result, path)
     end
   end
@@ -293,11 +293,12 @@ class PostImplementationOverruledVerdictTest < Minitest::Test
     assert_equal 'ready', Shaka::PostImplementationEvidence.new(github).call('a' * 40)['basis']
   end
 
-  def test_overruled_verdict_still_requires_every_listed_concern_to_be_accepted
-    github, status = publish_overrule('Simplify/reframe', ['Too costly.'], [], OVERRULE)
-
-    assert_equal 1, status
-    assert_empty github.bodies
+  def test_overruled_verdict_requires_every_listed_concern_to_be_accepted_for_any_disposition
+    ['Merge', 'Revise before merge', Shaka::PostImplementationReport::AWAITING_DECISION].each do |recommendation|
+      github, status = publish_overrule('Simplify/reframe', ['Too costly.'], [], OVERRULE, recommendation:)
+      assert_equal 1, status, recommendation
+      assert_empty github.bodies
+    end
   end
 
   def test_overruled_verdict_is_refused_outside_simplify_or_when_malformed

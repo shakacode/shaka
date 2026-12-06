@@ -15,10 +15,6 @@
   },
   "checkpoint": {
     "audience": "Maintainers and reviewers reading Shaka PR descriptions.",
-    "repair_history": "Not recorded in the frozen case.",
-    "benefit_evidence": "Not recorded in the frozen case.",
-    "counter_evidence": "Not recorded in the frozen case.",
-    "cost_tally": "Not recorded in the frozen case.",
-    "smallest_alternative": "Not recorded in the frozen case."
+    "repair_history": "Not recorded in the frozen case."
   }
 }

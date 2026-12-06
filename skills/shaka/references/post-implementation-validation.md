@@ -244,7 +244,8 @@ cannot be overruled this way.
 Ruby checks the disposition's head, vocabulary, reason, and next-action field, which only Merge may omit.
 It rejects **Merge** when verification concludes **Do not merge**, concludes **Simplify/reframe**
 without `overruled_verdict`, or lists a concern without a matching `accepted_concerns` entry;
-it refuses `overruled_verdict` on any verdict other than **Simplify/reframe**, and never verifies who made a decision.
+it refuses `overruled_verdict` on any verdict other than **Simplify/reframe** or while any
+listed concern remains unaccepted, and never verifies who made a decision.
 It accepts **Merge after maintainer decision** unless the verdict is Do not merge. `description`
 refuses an empty `decisions` list while the PR's waiting warning names the current head, unless
 GitHub reports that head merged; that merge answers the decision and removes the warning. It refuses a
@@ -299,10 +300,10 @@ names-only reporting, and unverified permission responses. Checker fixes belong 
 
 **Proceed** is published as **Merge if CI passes**: the result remains justified
 and appropriately scoped. Technical validation, required reviews, and the task’s
-merge approval still apply. The recommendation does not authorize merging. **Simplify/reframe** means the goal
-may be valid but the approach needs revision. **Do not merge** means the result
-does not justify adoption. The latter two block readiness and Auto while the
-substantive concern remains. Green checks or merge authority do not resolve it.
+merge approval still apply. The recommendation does not authorize merging. **Simplify/reframe** means the goal may be valid but the approach needs revision, and blocks
+readiness and Auto unless the maintainer explicitly overrules it and accepts every listed
+concern. **Do not merge** means the result does not justify adoption and stays blocked.
+Green checks or merge authority do not resolve either.
 
 Repair within the authorized goal, then revalidate and review affected behavior.
 Bring a changed goal or disputed value to the maintainer through the existing

@@ -19,8 +19,9 @@ class PostImplementationPacketTest < Minitest::Test
 
       assert_predicate status, :success?, result.inspect
       packet = reviewer_packet(root)
-      assert_equal [%w[summary intent verification] + Shaka::PostImplementationPacket::OWN, INTENT],
-                   [packet.keys, packet['intent']]
+      expected = %w[summary intent verification audience repair_history benefit_evidence counter_evidence
+                    cost_tally smallest_alternative]
+      assert_equal [expected, INTENT], [packet.keys, packet['intent']]
       assert_includes checkpoint_trace(root).fetch('prompt'), 'verification_adequacy'
     end
   end
@@ -120,6 +121,9 @@ end
 class PostImplementationPacketCaseAgainstTest < Minitest::Test
   include PostImplementationFixture
 
+  REQUIRED_FIELDS = %w[audience repair_history benefit_evidence counter_evidence cost_tally
+                       smallest_alternative].freeze
+
   def own(**changes) = CHECKPOINT_CONTENT.merge('checkpoint' => CHECKPOINT_CONTENT['checkpoint'].merge(changes))
 
   def assert_refused(packet)
@@ -134,7 +138,7 @@ class PostImplementationPacketCaseAgainstTest < Minitest::Test
   end
 
   def test_missing_checkpoint_fields_or_bad_maintainer_decisions_stop_before_invocation
-    missing = Shaka::PostImplementationPacket::OWN.map do |key|
+    missing = REQUIRED_FIELDS.map do |key|
       CHECKPOINT_CONTENT.merge('checkpoint' => CHECKPOINT_CONTENT['checkpoint'].except(key))
     end
     [*missing, own('counter_evidence' => '   '), own('maintainer_decisions' => ['']),

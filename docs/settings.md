@@ -865,9 +865,11 @@ The checkpoint also rates the PR's risk as low, medium, or high, raised to high 
 change the rating, see [Change how risk is rated](#change-how-risk-is-rated).
 
 The PR records the conclusion, reasons, execution settings, and available native
-usage. A failed invocation stays incomplete. “Simplify/reframe”, “Do not merge”, or
-unresolved substantive concerns block readiness and `auto`; green technical checks
-and changed settings do not clear them. Earlier executions stay visible on the PR.
+usage. A failed invocation stays incomplete. “Do not merge”, un-overruled
+“Simplify/reframe”, or unresolved substantive concerns block readiness and `auto`;
+green technical checks and changed settings do not clear them (see
+[the checkpoint](reference/pr-record.md#checkpoint) for accepted concerns and
+overruling “Simplify/reframe”). Earlier executions stay visible on the PR.
 Setting `enabled: false` in the selected configuration opts out and
 requires a visible note. Individual setup applies these choices too. Final
 preparation accepts an individual opt-out only after its note is published on the PR.
@@ -880,8 +882,9 @@ Ruby validates settings, execution outcome, report shape, and head binding.
 The AI reviewer assesses whether the change solves the problem and is worth
 maintaining. The task owner supplies the original problem and evidence, resolves
 concerns, and establishes merge readiness. Final merge preparation
-requires a report for the current commit with no unresolved concerns, counting a concern
-you [accepted](reference/pr-record.md#checkpoint) as resolved, or an explicit opt-out.
+requires a report for the current commit with no unresolved concerns, counting
+concerns you [accepted and any “Simplify/reframe” verdict you overruled](reference/pr-record.md#checkpoint)
+as resolved, or an explicit opt-out.
 
 ### Add your own checkpoint questions
 

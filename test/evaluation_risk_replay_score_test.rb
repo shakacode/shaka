@@ -132,3 +132,27 @@ class EvaluationRiskReplayScoreTest < Minitest::Test
                     'risk' => { 'rating' => rating } } }
   end
 end
+
+class EvaluationRiskReplayScoreVersionsTest < Minitest::Test
+  def score_error(case_file:, packet:)
+    Dir.mktmpdir do |directory|
+      record = { 'arm' => 'candidate', 'case' => 'k01', 'usage' => {},
+                 'result' => { 'status' => 'completed', 'ready' => true, 'risk' => { 'rating' => 'low' } },
+                 'comparison' => { 'invocation' => 'v', 'effort' => 'low', 'case_file' => case_file,
+                                   'packets' => { 'k01' => packet }, 'cases' => %w[k01], 'repeats' => 1,
+                                   'arms' => { 'candidate' => { 'criteria' => 'a' * 40 } } } }
+      File.write(File.join(directory, '0.json'), JSON.generate(record))
+      Open3.capture3(RbConfig.ruby, EvaluationRiskReplayScoreTest::SCORE, '--state', directory)[1]
+    end
+  end
+
+  def test_scoring_accepts_frozen_v1_and_v2_digests_and_refuses_tampered_packets
+    cases = Shaka::Evaluation::RiskReplay::CASES
+    [['v1.jsonl', 'packets/k01.json'], ['v2.jsonl', 'packets/v2/k01.json']].each do |case_name, packet_name|
+      cf = Digest::SHA256.file(File.join(cases, case_name)).hexdigest
+      pkt = Digest::SHA256.file(File.join(cases, packet_name)).hexdigest
+      refute_includes score_error(case_file: cf, packet: pkt), 'Changed since'
+      assert_includes score_error(case_file: cf, packet: 'stale'), 'k01 packet'
+    end
+  end
+end
