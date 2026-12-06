@@ -273,9 +273,9 @@ To let the agent merge one of them anyway, approve it as you would a PR past
 [`merge.limits`](#mergelimits). The agent labels each PR it merges under `auto` `auto-merged`, so you
 can review them later ([exceptions](reference/pr-record.md#merge-approval)).
 
-Try it before you switch to `auto`. While `preference` is still `ask`, each checkpoint comment
-says whether `auto` would merge the PR, and if not, why: for example, `db/migrate/1_add_index.rb`
-is in high-risk area `database`.
+When a rule determines the rating, the checkpoint's **Risk** line names the rule and a matching
+file. If the checkpoint includes **What automatic merging would do**, expand it to see additional
+reasons automatic merging would hold the PR, such as a hold label or a size limit.
 
 ## `merge.hold_labels`
 
@@ -299,7 +299,8 @@ settings can add merge gates but never remove one. If your file lists `[do-not-m
 
 The hold governs only Shaka. GitHub does not know about it, so it does not stop anyone from
 clicking merge, and it does not take a PR out of a merge queue it has already joined. While
-`preference` is `ask`, the ready checkpoint's Auto merge preview names a hold label the PR carries.
+`preference` is `ask`, **What automatic merging would do** tells you if a hold
+label would block a PR the checkpoint recommends merging. Check the PR's labels to see which one applies.
 
 ## `review.startup_check`
 
@@ -945,7 +946,7 @@ A task's explicit choices take precedence. See
 for what the checkpoint means for your merge decision.
 
 The checkpoint also rates the PR's risk as low, medium, or high, raised to high inside a
-[high-risk area](#high_risk_areas), and says what that rating asks of the merge. To
+[high-risk area](#high_risk_areas), and offers review guidance for the rating. To
 change the rating, see [Change how risk is rated](#change-how-risk-is-rated).
 
 The PR records the conclusion, reasons, execution settings, and available native
