@@ -11,6 +11,10 @@ module Shaka
   # in place. It reads the live PR and decides which steps are due and whether fix commits may go on the PR's
   # own branch; it writes nothing.
   class Finish
+    # The shaka/evidence status passes only after a finish publishes, and each publication reruns it, so the
+    # hosted checks a finish reports and rereads leave it out: it is neither a failure to fix nor a change.
+    EVIDENCE_CONTEXT = 'shaka/evidence'
+
     FIELDS = %w[number url state headRefName headRefOid baseRefName baseRefOid headRepository headRepositoryOwner
                 isCrossRepository isDraft labels body closingIssuesReferences changedFiles].freeze
     LABEL = 'ready-for-shaka'
@@ -62,12 +66,14 @@ module Shaka
     # Counted for the head the plan names; a finish publishes once nothing is pending. `states` lets a reread
     # notice a check that changed outcome, or which same-named run failed, without changing the counts.
     def hosted_checks
-      states = @checks.map { |row| row.values_at('name', 'bucket', 'link') }
-      { 'head' => @pull['headRefOid'], 'total' => @checks.size, 'counts' => states.map { |state| state[1] }.tally,
+      states = hosted.map { |row| row.values_at('name', 'bucket', 'link') }
+      { 'head' => @pull['headRefOid'], 'total' => hosted.size, 'counts' => states.map { |state| state[1] }.tally,
         'failed' => checks_in('fail'), 'pending' => checks_in('pending'), 'states' => states.sort }
     end
 
-    def checks_in(bucket) = @checks.select { |row| row['bucket'] == bucket }.map { |row| row.slice('name', 'link') }
+    def hosted = @checks.reject { it['name'] == EVIDENCE_CONTEXT }
+
+    def checks_in(bucket) = hosted.select { |row| row['bucket'] == bucket }.map { |row| row.slice('name', 'link') }
 
     # A finish adds to a PR a person can still merge; a PR a Shaka task owns already has its owner.
     def refuse!

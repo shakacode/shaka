@@ -1004,8 +1004,12 @@ phases:
         Complete Verify and Explain on the rebased head. Follow Review's deferred validation
         step for any full validation still owed. If required checks or CI review need
         `trigger_hosted_ci`, dispatch it before waiting for them. Reuse a dispatch already
-        confirmed for this head. Wait for required hosted checks to pass and refresh the description
-        and any required rendering preview before making either approval request.
+        confirmed for this head. Wait for required hosted checks to pass, apart from `shaka/evidence`,
+        which passes only after the rebased head's checkpoint, and refresh the description and any
+        required rendering preview before making either approval request. When the base requires
+        `shaka/evidence` and no decision is open, publish any due walkthrough and then the rebased
+        head's checkpoint, and wait for `shaka/evidence` to pass on that head, before merging or
+        handing the head back.
         If the rebased change keeps the behavior the walkthrough, or without one the description's Intent, describes, whether
         or not Git reported conflicts, publish any due walkthrough and run `merge` for
         that head without asking again. When a native branch rule requires an approval of the new

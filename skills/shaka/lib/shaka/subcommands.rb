@@ -10,6 +10,7 @@ require_relative 'doctor'
 require_relative 'enforcement'
 require_relative 'evidence/command'
 require_relative 'finish/command'
+require_relative 'finish_check/command'
 require_relative 'guidance'
 require_relative 'issue_create'
 require_relative 'local_review'
@@ -51,6 +52,7 @@ module Shaka
       'enforcement' => entry { |arguments| Enforcement.run(arguments) },
       'evidence' => entry(Evidence::Command::ACTIONS.keys) { |arguments| Evidence::Command.run(arguments) },
       'finish' => entry { |arguments| Finish::Command.run(arguments) },
+      'finish-check' => entry { |arguments| FinishCheck::Command.run(arguments) },
       'guidance' => entry { |arguments| Guidance.run(arguments) },
       'install' => entry do |arguments|
         require_relative 'install/command'
