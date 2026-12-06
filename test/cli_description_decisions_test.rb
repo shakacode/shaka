@@ -248,8 +248,14 @@ DESCRIPTION_GH = <<~'RUBY'
     end
   when %r{pulls/1/files\?} then puts '[]'
   when %r{issues/1/comments\?}
-    posted = File.exist?(File.join(ENV.fetch('HOME'), 'timings-posted.md'))
-    puts(posted ? ENV.fetch('PR_COMMENTS_AFTER_POST', '[]') : ENV.fetch('PR_COMMENTS', '[]'))
+    posted = File.join(ENV.fetch('HOME'), 'timings-posted.md')
+    comments = JSON.parse(ENV.fetch('PR_COMMENTS', '[]'))
+    if File.exist?(posted)
+      comments += [{ 'id' => 77, 'html_url' => 'https://github.com/owner/repo/pull/1#issuecomment-77',
+                     'user' => { 'login' => 'agent' }, 'body' => File.read(posted) }]
+      comments = JSON.parse(ENV['PR_COMMENTS_AFTER_POST']) if ENV['PR_COMMENTS_AFTER_POST']
+    end
+    puts JSON.generate(comments)
   when 'repos/owner/repo/issues/1/comments'
     abort "unexpected gh request: #{ARGV.inspect}" unless ENV['TIMINGS_COMMENT'] && ARGV.include?('POST')
     File.write(File.join(ENV.fetch('HOME'), 'timings-posted.md'), request.fetch('body'))
@@ -258,8 +264,10 @@ DESCRIPTION_GH = <<~'RUBY'
   when %r{\Arepos/owner/repo/issues/comments/(\d+)\z}
     abort "unexpected gh request: #{ARGV.inspect}" unless ENV['TIMINGS_COMMENT']
     id = Regexp.last_match(1).to_i
-    if ARGV.include?('DELETE')
-      File.write(File.join(ENV.fetch('HOME'), 'timings-deleted'), "#{id}\n", mode: 'a')
+    if ARGV.include?('GET')
+      stored = %w[timings.md timings-posted.md].map { File.join(ENV.fetch('HOME'), it) }.find { File.exist?(it) }
+      known = JSON.parse(ENV.fetch('PR_COMMENTS', '[]')).find { it['id'] == id }
+      puts JSON.generate('id' => id, 'body' => known ? known['body'] : File.read(stored.to_s))
     else
       abort 'timings edit refused' if ENV['TIMINGS_COMMENT'] == 'refuse-edit'
       File.write(File.join(ENV.fetch('HOME'), 'timings.md'), request.fetch('body'))

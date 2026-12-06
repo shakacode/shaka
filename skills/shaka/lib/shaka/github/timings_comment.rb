@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'time'
 require_relative '../error'
 require_relative '../public_comments/bounded_list'
 require_relative '../publication/agent_time'
@@ -12,71 +13,102 @@ module Shaka
   # and edited in place afterwards, so its link never changes and an update notifies no one.
   module TimingsComment
     TIMINGS_MARK = '<!-- shaka:timings -->'
-    PLACEHOLDER = 'Timings appear here once the description finishes updating.'
+    RENDERED = /^<!-- shaka:timings-rendered (\S+) -->$/
     TIMINGS_PAGES = 20
 
-    def self.body(identity, text) = "#{TIMINGS_MARK}\n#{identity}\n\n#{text.strip}\n"
+    def self.body(identity, text, rendered_at)
+      "#{TIMINGS_MARK}\n#{identity}\n\n#{text.strip}\n\n<!-- shaka:timings-rendered #{rendered_at.utc.iso8601(3)} -->\n"
+    end
 
-    # One description update's timings comment. The description is validated first, then this account's oldest
-    # timings comment is found or posted with a placeholder, so the description can link it. Once the description
-    # is published, the comment is filled with text rendered at the same moment as the description, unless a newer
-    # update has replaced the description since. Nothing is ever deleted: another session may already link any of
-    # this account's timings comments. When the comment cannot be read or posted, the description keeps every
-    # timing, as it did before the comment existed.
+    # One description update's timings comment. While the pull request has none, the description is published
+    # with every timing, then the comment is posted and the description is published again with its link, so a
+    # refused update writes no comment. Once this account's comment exists, each update links it and edits it after
+    # the description is published, unless a later update's timings are already there. Nothing is ever deleted:
+    # sessions posting at once all link the oldest. When the comment cannot be read or posted, the description keeps
+    # every timing, as it did before the comment existed.
     class Run
-      NEWER = 'A newer description update replaced this one; that update fills the comment.'
+      NEWER = 'A later update already wrote newer timings to the comment.'
 
       def initialize(warn: Kernel.method(:warn)) = @warn = warn
 
-      # The timeline to render beside the comment, naming its URL and the moment both are rendered at.
+      # The timeline to render, naming the comment's URL when it exists and the moment the timings are counted to.
       def prepare(github, content, timeline, pull, time_zone)
         @github = github
         @identity = PublicationText.identity(content['identity'])
-        linked = timeline.merge('rendered_at' => Time.now.utc)
-        @text = TimingsDetails.comment(AgentTime.attach(linked, pull), time_zone)
-        @comment = usable(github.timings_comment(@identity))
-        linked.merge(TimingsDetails::LINK => @comment['html_url']) if @comment
+        linked = timeline.merge('rendered_at' => @rendered_at = Time.now.utc)
+        @text = text(linked, pull, time_zone)
+        @comment = (usable(github.timings_comment) if @text)
+        @comment ? linked.merge(TimingsDetails::LINK => @comment['html_url']) : linked
       rescue Error => e
-        @warn.call("shaka: timings stay in the description; the timings comment could not be prepared: #{e.message}")
+        @warn.call("shaka: timings stay in the description; the timings comment could not be read: #{e.message}")
         @comment = nil
       end
 
-      # Publishes the description, then fills the comment it links.
+      # Publishes the description, then fills the comment it links or, on the first update, posts it and links it.
       def publish(github, **, &)
         published = github.description(**, &)
-        filled = fill(published)
-        filled ? published.merge('timings_comment' => filled) : published
+        return published.merge('timings_comment' => fill) if @comment
+        return published unless @text && post
+
+        linked = github.description(**, &)
+        linked.merge('timings_comment' => fill)
+      rescue Error => e
+        raise unless published
+
+        published.merge('timings_comment' => { 'linked' => false, 'error' => e.message })
       end
 
       private
 
-      def usable(comment) = (comment if comment['html_url'].to_s.match?(PublicationLinks::REVIEW_URL))
+      def usable(comment) = (comment if comment&.fetch('html_url', nil).to_s.match?(PublicationLinks::REVIEW_URL))
+
+      # An older renderer, as a rendering preview of an older head loads, makes no timings comment.
+      def text(timeline, pull, time_zone)
+        return unless TimingsDetails.public_method_defined?(:summary)
+
+        TimingsDetails.comment(AgentTime.attach(timeline, pull), time_zone)
+      end
+
+      def post
+        @comment = usable(@github.post_timings_comment(body))
+      rescue Error => e
+        @warn.call("shaka: timings stay in the description; the timings comment could not be posted: #{e.message}")
+        nil
+      end
 
       # The description is already published, so a failed edit leaves the comment's last version and says why.
-      def fill(published)
+      def fill
         return unless @comment
-        return @comment.merge('updated' => false, 'skipped' => NEWER) if replaced?(published)
+        return @comment.merge('updated' => false, 'skipped' => NEWER) if newer_there?
 
-        @github.update_timings_comment(@comment['id'], TimingsComment.body(@identity, @text || PLACEHOLDER))
-               .merge('updated' => true)
+        @github.update_timings_comment(@comment['id'], body).merge('updated' => true)
       rescue Error => e
         @comment.merge('updated' => false, 'error' => e.message)
       end
 
-      def replaced?(published)
-        live = @github.api("repos/#{@github.repository}/pulls/#{@github.number}")['body']
-        Publishing.managed_region(live) != Publishing.managed_region(published['body'])
+      def body = TimingsComment.body(@identity, @text, @rendered_at)
+
+      def newer_there?
+        stored = @github.timings_comment_body(@comment['id'])[RENDERED, 1]
+        stored && Time.iso8601(stored) > @rendered_at
+      rescue ArgumentError
+        false
       end
     end
 
-    # This account's oldest timings comment, posted with a placeholder when the pull request has none. Comments are
-    # listed again after a post, so sessions posting at once all link the oldest; the others stay unused.
-    def timings_comment(identity)
-      own = own_timings_comments
-      posted = (post_timings_comment(TimingsComment.body(identity, PLACEHOLDER)) if own.empty?)
-      own = (own_timings_comments + [posted]).uniq { it['id'] } if posted
-      own.min_by { it['id'] }.slice('id', 'html_url')
+    # This account's oldest timings comment, or nil when it has none.
+    def timings_comment = own_timings_comments.min_by { it['id'] }&.slice('id', 'html_url')
+
+    # Posts a timings comment, then lists again, so sessions posting at once all link the oldest.
+    def post_timings_comment(body)
+      posted = confirmed(api("repos/#{@repository}/issues/#{@number}/comments", method: 'POST', fields: { body: }),
+                         body)
+      raise Error, 'Posted timings comment has no identifier.' unless posted['id'].is_a?(Integer)
+
+      (own_timings_comments + [posted]).uniq { it['id'] }.min_by { it['id'] }.slice('id', 'html_url')
     end
+
+    def timings_comment_body(id) = api("repos/#{@repository}/issues/comments/#{positive_integer(id)}")['body'].to_s
 
     def update_timings_comment(id, body)
       path = "repos/#{@repository}/issues/comments/#{positive_integer(id)}"
@@ -90,14 +122,6 @@ module Shaka
       PublicComments::BoundedList.new(self, max_pages: TIMINGS_PAGES, label: 'Comment listing')
                                  .call("repos/#{@repository}/issues/#{@number}/comments")
                                  .select { it['id'].is_a?(Integer) && ours?(it, TIMINGS_MARK, account) }
-    end
-
-    def post_timings_comment(body)
-      posted = confirmed(api("repos/#{@repository}/issues/#{@number}/comments", method: 'POST', fields: { body: }),
-                         body)
-      raise Error, 'Posted timings comment has no identifier.' unless posted['id'].is_a?(Integer)
-
-      posted
     end
   end
 end

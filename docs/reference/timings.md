@@ -12,9 +12,7 @@ both link the older one and the newer one stays unused.
 The description keeps one line under the estimated cost that splits the time by what
 the PR waited on:
 
-```text
-Time: 8h 7m · local checks 5h 0m (62%) · waiting on a person ~2h 10m (27%) · agent ~57m (12%) · Timings
-```
+> **Time:** 8h 7m · local checks 5h 0m (62%) · waiting on a person ~2h 10m (27%) · agent ~57m (12%) · [Timings](#)
 
 - **Local checks** are the validation, local review, and checkpoint runs, counting
   runs that overlap once.

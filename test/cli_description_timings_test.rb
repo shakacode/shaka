@@ -185,7 +185,7 @@ module CliTimingsCommentRun
   end
 
   def written(dir)
-    %w[timings-posted.md timings.md timings-deleted].to_h do |name|
+    %w[timings-posted.md timings.md gh-log].to_h do |name|
       path = File.join(dir, name)
       [name, File.exist?(path) ? File.read(path) : nil]
     end
@@ -198,6 +198,7 @@ module CliTimingsCommentRun
 
   def assert_timings_comment(body)
     assert body.start_with?("#{MARK}\n🤖 "), body
+    assert_match(/^<!-- shaka:timings-rendered \S+ -->$/, body)
     assert_includes body, '## Timings · 1'
     assert_includes body, '**Totals:**'
     assert_match(/^\*\*Time:\*\* /, body)
@@ -209,7 +210,7 @@ end
 class CliDescriptionTimingsCommentTest < Minitest::Test
   include CliTimingsCommentRun
 
-  def test_first_update_posts_the_comment_links_it_and_moves_the_timings_into_it
+  def test_first_update_posts_the_comment_then_links_it
     published, files, output = publish_with_comment
 
     assert_includes published, "[Timings](#{POSTED})"
@@ -217,73 +218,61 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     assert_includes published, "Read every timing in [the timings comment](#{POSTED})."
     refute_includes published, '**Totals:**'
     assert_includes published, '<!-- shaka:stats '
-    assert files['timings-posted.md'].start_with?("#{MARK}\n🤖 ")
-    assert_includes files['timings-posted.md'], Shaka::TimingsComment::PLACEHOLDER
+    assert_timings_comment(files['timings-posted.md'])
     assert_timings_comment(files['timings.md'])
+    assert_equal 2, files['gh-log'].scan('/pulls/1", "--method", "PATCH"').size
     assert_equal({ 'id' => 77, 'html_url' => POSTED, 'updated' => true }, output['timings_comment'])
   end
 
-  def test_later_updates_edit_the_oldest_own_comment_and_delete_nothing
+  def test_later_updates_edit_the_oldest_own_comment
     comments = [own(91), own(40), { 'id' => 12, 'user' => { 'login' => 'someone' }, 'body' => "#{MARK}\nNot ours" }]
     published, files, = publish_with_comment('PR_COMMENTS' => JSON.generate(comments))
 
     assert_includes published, '[Timings](https://github.com/owner/repo/pull/1#issuecomment-40)'
     assert_nil files['timings-posted.md']
-    assert_nil files['timings-deleted']
+    assert_equal 1, files['gh-log'].scan('/pulls/1", "--method", "PATCH"').size
     assert_timings_comment(files['timings.md'])
   end
 
-  def test_a_failed_edit_keeps_the_published_link_and_reports_why
-    _published, files, output = publish_with_comment('TIMINGS_COMMENT' => 'refuse-edit')
-
-    assert_nil files['timings.md']
-    refute output.dig('timings_comment', 'updated')
-    assert_includes output.dig('timings_comment', 'error'), 'issues/comments/77'
-  end
-
-  def test_sessions_that_post_at_once_keep_the_oldest_comment
-    racing = JSON.generate([own(70), own(77)])
-    published, files, = publish_with_comment('PR_COMMENTS_AFTER_POST' => racing)
+  def test_sessions_that_post_at_once_link_the_oldest_comment
+    published, files, = publish_with_comment('PR_COMMENTS_AFTER_POST' => JSON.generate([own(70), own(77)]))
 
     assert_includes published, '[Timings](https://github.com/owner/repo/pull/1#issuecomment-70)'
-    assert_nil files['timings-deleted']
     assert_timings_comment(files['timings.md'])
   end
 
-  def test_an_update_replaced_by_a_newer_one_leaves_the_comment_to_it
-    _published, files, output = publish_with_comment('NEWER_BODY' => "<!-- shaka:begin -->\nnewer\n<!-- shaka:end -->")
+  def test_an_older_update_leaves_newer_timings_in_place
+    later = own(40).merge('body' => "#{MARK}\n🤖 later\n\n<!-- shaka:timings-rendered 2999-01-01T00:00:00.000Z -->")
+    _published, files, output = publish_with_comment('PR_COMMENTS' => JSON.generate([later]))
 
     assert_nil files['timings.md']
     assert_equal Shaka::TimingsComment::Run::NEWER, output.dig('timings_comment', 'skipped')
   end
 
-  def test_invalid_input_is_refused_before_any_comment_is_posted
+  def test_a_failed_edit_keeps_the_published_link_and_reports_why
+    published, files, output = publish_with_comment('TIMINGS_COMMENT' => 'refuse-edit')
+
+    assert_includes published, "[Timings](#{POSTED})"
+    assert_nil files['timings.md']
+    refute output.dig('timings_comment', 'updated')
+    assert_includes output.dig('timings_comment', 'error'), 'issues/comments/77'
+  end
+
+  def test_refused_updates_post_no_comment
+    decided = "<!-- shaka:decisions -->\n## Decisions to make\n\n- Which base?\n"
+    [[{ 'EXISTING_BODY' => decided }, false], [{ 'REFUSE_DESCRIPTION' => '1' }, []]].each do |env, decisions|
+      status, files = attempt_with_comment(env, decisions:)
+      refute_predicate status, :success?
+      assert_nil files['timings-posted.md']
+    end
+  end
+
+  def test_invalid_input_posts_no_comment
     @summary = ''
     status, files = attempt_with_comment({})
 
     refute_predicate status, :success?
-    assert_empty files.compact
-  end
-
-  def test_a_refused_update_writes_no_timings_comment
-    body = "<!-- shaka:decisions -->\n## Decisions to make\n\n- Which base?\n"
-    status, files = attempt_with_comment({ 'EXISTING_BODY' => body }, decisions: false)
-
-    refute_predicate status, :success?
-    assert_empty files.compact
-  end
-
-  # Another session may already link the placeholder or the duplicate, so a refused update deletes neither.
-  def test_a_description_refused_after_rendering_deletes_no_comment
-    status, files = attempt_with_comment({ 'REFUSE_DESCRIPTION' => '1' })
-    refute_predicate status, :success?
-    assert_includes files['timings-posted.md'], Shaka::TimingsComment::PLACEHOLDER
-    assert_nil files['timings.md']
-
-    status, files = attempt_with_comment({ 'REFUSE_DESCRIPTION' => '1',
-                                           'PR_COMMENTS' => JSON.generate([own(91), own(40)]) })
-    refute_predicate status, :success?
-    assert_nil files['timings-deleted']
+    assert_nil files['timings-posted.md']
   end
 
   def test_the_comment_is_filled_before_later_steps_can_fail

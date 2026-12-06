@@ -189,17 +189,12 @@ def rendered_description(described, github, pull, workflow_version, options)
   root = options.fetch(:root)
   carried, usage_records = Shaka::UsageRecords.carry_from(described, pull)
   settings = publication_settings(root, pull, options, github)
-  guard_description(github, carried, pull)
   timeline = description_timeline(options.fetch(:timeline), carried, github, pull, settings)
   rendered = render_description(carried, workflow_version, pull, settings, timeline, options, github)
-  [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
-end
-
-# Refusals come before the timings comment is posted, so a refused update writes nothing.
-def guard_description(github, carried, pull)
   Shaka::DecisionLabels.guard(github, carried, pull['body'])
   Shaka::CheckpointRecommendation.require_decisions!(carried, pull, github.repository)
   Shaka::CheckpointRecommendation.refuse_decisions_under_merge!(carried, pull, github)
+  [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
 end
 
 # Without results, the description still says which published review covers the head.
@@ -231,17 +226,10 @@ def render_description(carried, version, pull, settings, timeline, options, gith
   pull = pull.merge('shaka_changed_files' => Shaka::FeaturePublication.files(github, pull))
   pull = pull.merge('shaka_review_focus' => Shaka::ReviewFocus.resolve(carried, github, pull))
   pull = pull.merge('shaka_risk' => described_risk(carried, github, pull, settings))
+  timeline = options[:timings]&.prepare(github, carried, timeline, pull, settings.time_zone) || timeline
   Shaka::RenderingPreview.publish(options, pull, github) do
-    render = ->(line) { Shaka::Publication.description(carried, version, pull, settings, line, environment: ENV) }
-    linked_render(render, render.call(timeline), options[:timings], [github, carried, timeline, pull, settings])
+    Shaka::Publication.description(carried, version, pull, settings, timeline, environment: ENV)
   end
-end
-
-# The description renders once without the timings link, so invalid input is refused before the comment is
-# posted, and again with the link once the comment exists.
-def linked_render(render, unlinked, timings, (github, carried, timeline, pull, settings))
-  linked = timings&.prepare(github, carried, timeline, pull, settings.time_zone)
-  linked ? render.call(linked) : unlinked
 end
 
 # The risk level comes from this head's checkpoint and the trusted areas, as merge reads them. A description
