@@ -71,7 +71,8 @@ what it leaves out.
 
 Move to this stage once the team has seen finishes and agrees the record is worth the wait. A
 teammate's finish counts toward `shaka/evidence` only when they are listed under `trusted_users` in
-`.agents/shaka/trusted-github-actors.yml`, so list everyone who will run finishes. Ask your agent:
+`.agents/shaka/trusted-github-actors.yml` on the default branch, so merge that list before relying
+on their finishes. Ask your agent:
 
 ```text
 /shaka Add the Shaka evidence workflow
