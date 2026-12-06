@@ -536,7 +536,7 @@ begin
              description_content = Shaka::DescriptionPreflight.new(supplied).call
              prose, prose_note = description_prose_limits(root, options[:ref])
              notes = prose_note.merge(description_pr_evidence(root, options[:ref]))
-             timings = Shaka::TimingsComment::Run.new
+             timings = Shaka::TimingsComment::Run.new(preview: !options[:rendering_preview_root].nil?)
              described = nil
              writer = -> { described && Shaka::PublicationText.identity(described['identity']) }
              Shaka::OpeningPublication.with_safe_path(root:) do |candidate_root, gh, neutral|

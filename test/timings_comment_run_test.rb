@@ -27,8 +27,8 @@ class TimingsCommentRunTest < Minitest::Test
     def update_timings_comment(id, _body) = (@calls << :update) && { 'id' => id, 'html_url' => URL }
   end
 
-  def publish
-    run = Shaka::TimingsComment::Run.new(warn: ->(_) {})
+  def publish(preview: false)
+    run = Shaka::TimingsComment::Run.new(warn: ->(_) {}, preview:)
     github = FakeGitHub.new(run)
     [run.publish(github), github.calls]
   end
@@ -38,6 +38,12 @@ class TimingsCommentRunTest < Minitest::Test
     assert_equal %i[description list post], calls
     assert_equal 'inline', published['body']
     assert published.dig('timings_comment', 'posted')
+  end
+
+  def test_a_rendering_preview_writes_no_comment
+    published, calls = publish(preview: true)
+    assert_equal %i[description], calls
+    assert_equal 'inline', published['body']
   end
 
   def test_an_older_renderer_writes_no_comment

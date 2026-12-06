@@ -30,7 +30,11 @@ module Shaka
       NEWER = 'A later update already wrote newer timings to the comment.'
       UNMARKED = 'The timings comment no longer carries its marker, so it is left alone.'
 
-      def initialize(warn: Kernel.method(:warn)) = @warn = warn
+      # A rendering preview checks a head's renderers inside the installed helper, so it writes no comment.
+      def initialize(warn: Kernel.method(:warn), preview: false)
+        @warn = warn
+        @preview = preview
+      end
 
       # The timeline to render: with the comment's URL once the comment holds these timings, otherwise unchanged.
       def prepare(github, content, timeline, pull, time_zone)
@@ -72,7 +76,7 @@ module Shaka
 
       # An older renderer, as a rendering preview of an older head loads, makes no timings comment.
       def text(timeline, pull, time_zone)
-        return unless TimingsDetails.public_method_defined?(:summary)
+        return if @preview || !TimingsDetails.public_method_defined?(:summary)
 
         TimingsDetails.comment(AgentTime.attach(timeline, pull), time_zone)
       end
@@ -87,6 +91,7 @@ module Shaka
       # Reads the comment right before editing it, so a comment whose marker was removed, or that already holds
       # later timings, is left alone.
       def fill
+        @github.verify_timings_rendering(body)
         stored = @github.timings_comment_body(@comment['id'])
         raise Error, UNMARKED unless stored.start_with?(TIMINGS_MARK)
         return @comment.merge('updated' => false, 'skipped' => NEWER) if newer?(stored)
@@ -118,10 +123,12 @@ module Shaka
       (own_timings_comments + [posted]).uniq { it['id'] }.min_by { it['id'] }.slice('id', 'html_url')
     end
 
+    # Edits check rendering before their last read of the comment, so that read stays right before the edit.
+    def verify_timings_rendering(body) = verify_rendering(body)
+
     def timings_comment_body(id) = api("repos/#{@repository}/issues/comments/#{positive_integer(id)}")['body'].to_s
 
     def update_timings_comment(id, body)
-      verify_rendering(body)
       path = "repos/#{@repository}/issues/comments/#{positive_integer(id)}"
       confirmed(api(path, method: 'PATCH', fields: { body: publishable(body) }), body).slice('id', 'html_url')
     end
