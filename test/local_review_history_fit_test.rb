@@ -2,12 +2,68 @@
 
 require_relative 'local_review_commit_publish_test'
 
-# History lines stay whole while the main comment fits GitHub's limit; past it they give up space
-# oldest recorded first, and the comment still closes with its attestation.
-class LocalReviewHistoryFitTest < Minitest::Test
+# Builds history whose lines are recorded a second apart and publishes it through the publisher's own comment.
+module LocalReviewHistoryFitSteps
   include LocalReviewCommentFixture
 
   LIMIT = Shaka::LocalReviewLoopComment::LIMIT
+
+  private
+
+  def stamp(second) = format('2026-12-05T07:%<minute>02d:%<second>02dZ', minute: second / 60, second: second % 60)
+
+  # One finding whose note took each value in turn, recorded a second apart unless `times` says otherwise.
+  def noted(head, notes, start: 0, times: notes.each_index.map { |index| stamp(start + index) })
+    records = notes.zip(times).map { |note, time| [NIT.merge('note' => note, 'recorded_at' => time)] }
+    round(head, findings: records.last, earlier_findings: records[0...-1])
+  end
+
+  def assessment(rationale)
+    { 'id' => 'A1', 'finding' => 'F1', 'remedy' => 'harmful', 'attention' => 'none',
+      'by' => { 'name' => 'example-maintainer', 'role' => 'maintainer' }, 'rationale' => rationale,
+      'recorded_at' => stamp(0) }
+  end
+
+  # Pads the newest report until the main comment, with every history line whole and every older
+  # report already moved, exceeds the limit by `by` characters.
+  def overflow(content, by:)
+    last = content.fetch('rounds').last
+    last['report'] = report(last.fetch('head'), body: 'x')
+    padding = LIMIT - whole_size(content) + by + 1
+    last['report'] = report(last.fetch('head'), body: 'x' * padding)
+    assert_equal LIMIT + by, whole_size(content)
+    content
+  end
+
+  # The main comment as the publisher builds it, with every history line whole and every older report moved.
+  def whole_size(content)
+    comment = loop_comment(content)
+    comment.send(:main_part, commits(comment).size - 1).size
+  end
+
+  def loop_comment(content)
+    Shaka::LocalReviewPublisher.new(content, LocalReviewCommitPublishTest::Timeline.new, 'o/r').send(:loop_comment)
+  end
+
+  def commits(comment) = comment.instance_variable_get(:@commits)
+
+  def plain(html) = CGI.unescapeHTML(html.gsub(%r{</?code>}, ''))
+
+  def publish(content)
+    github = LocalReviewCommitPublishTest::Timeline.new
+    Shaka::LocalReviewPublisher.new(content, github, 'o/r').publish
+    key, body = github.replies.first
+    assert_operator "<!-- shaka:reply:#{key} -->\n#{body}".length, :<=, LIMIT
+    assert_equal "REVIEWED #{HEAD} BY openai/codex EFFORT UNKNOWN FINDINGS 1", body.lines.last.strip
+    body
+  end
+end
+
+# History lines stay whole while the main comment fits GitHub's limit; past it they shorten, then are
+# counted, and the comment still closes with its attestation.
+class LocalReviewHistoryFitTest < Minitest::Test
+  include LocalReviewHistoryFitSteps
+
   SHORTENED = 'changed: note (values in the private ledger)'
 
   def test_a_comment_with_room_shows_every_value_and_assessment_field_whole
@@ -37,24 +93,12 @@ class LocalReviewHistoryFitTest < Minitest::Test
   def test_changes_past_the_room_shortened_lines_free_are_counted
     content = overflow({ 'rounds' => [disposition_changes(20)] }, by: 1_000)
 
-    body = publish(content)
+    body = plain(publish(content))
 
+    assert_includes body, "was recorded #{stamp(19)}"
+    refute_includes body, "was recorded #{stamp(0)}"
     assert_match(/^- \d+ earlier triage changes stay in the private ledger; this comment has no room for them\.$/,
                  body)
-    assert_includes body, 'disposition: `documented` → `dismissed`'
-  end
-
-  def test_the_most_recently_recorded_change_stays_whole_across_reviewed_commits
-    older = %w[c d].map { |letter| letter * 7_000 }
-    newer = %w[e f].map { |letter| letter * 7_000 }
-    # The earlier commit's batch was re-recorded after the later commit's.
-    rounds = [noted(EARLIER, newer, start: 10), noted(HEAD, older, start: 0)]
-    content = overflow({ 'rounds' => rounds }, by: 1)
-
-    body = publish(content)
-
-    assert_includes body, "note: `#{newer[0]}` → `#{newer[1]}`"
-    refute_includes body, "`#{older[0]}`"
   end
 
   def test_a_comment_that_cannot_fit_without_history_still_refuses
@@ -64,17 +108,19 @@ class LocalReviewHistoryFitTest < Minitest::Test
     assert_includes error.message, '65536'
   end
 
-  private
+  # The main comment's own text outgrows a continuation's by more than the archive room, so a report no
+  # continuation can hold would not fit beside the newest one even with every history line counted.
+  def test_a_report_no_continuation_can_hold_is_refused_before_any_write
+    content = { 'rounds' => [round(EARLIER), round(report: report(body: 'x'))],
+                'assessments' => [assessment('r' * 13_000)] }
+    overflow_continuation(content)
+    github = LocalReviewCommitPublishTest::Timeline.new
 
-  def stamp(second) = format('2026-12-05T07:%<minute>02d:%<second>02dZ', minute: second / 60, second: second % 60)
-
-  # One finding whose note took each value in turn, recorded a second apart.
-  def noted(head, notes, start: 0)
-    records = notes.each_with_index.map do |note, index|
-      [NIT.merge('note' => note, 'recorded_at' => stamp(start + index))]
-    end
-    round(head, findings: records.last, earlier_findings: records[0...-1])
+    assert_raises(Shaka::Error) { Shaka::LocalReviewPublisher.new(content, github, 'o/r').publish }
+    assert_empty github.replies
   end
+
+  private
 
   def disposition_changes(count)
     records = Array.new(count + 1) do |index|
@@ -84,35 +130,51 @@ class LocalReviewHistoryFitTest < Minitest::Test
     round(HEAD, findings: records.last, earlier_findings: records[0...-1])
   end
 
-  def assessment(rationale)
-    { 'id' => 'A1', 'finding' => 'F1', 'remedy' => 'harmful', 'attention' => 'action_required',
-      'by' => { 'name' => 'example-maintainer', 'role' => 'maintainer' }, 'rationale' => rationale,
-      'recorded_at' => stamp(0) }
+  # Pads the earlier report until its continuation is one character over that comment's limit.
+  def overflow_continuation(content)
+    earlier = content['rounds'].first
+    earlier['report'] = report(EARLIER, body: 'y')
+    comment = loop_comment(content)
+    size = comment.send(:earlier_parts, commits(comment).take(1)).first.size
+    earlier['report'] = report(EARLIER, body: 'y' * (LIMIT - Shaka::LocalReviewLoopComment::ARCHIVE_ROOM + 2 - size))
+  end
+end
+
+# Space goes first from the change recorded earliest, whichever section or reviewed commit holds it.
+class LocalReviewHistoryOrderTest < Minitest::Test
+  include LocalReviewHistoryFitSteps
+
+  def test_the_most_recently_recorded_change_stays_whole_across_reviewed_commits
+    older = %w[c d].map { |letter| letter * 7_000 }
+    newer = %w[e f].map { |letter| letter * 7_000 }
+    # The earlier commit's batch was re-recorded after the later commit's.
+    rounds = [noted(EARLIER, newer, start: 10), noted(HEAD, older, start: 0)]
+
+    body = publish(overflow({ 'rounds' => rounds }, by: 1))
+
+    assert_includes body, "note: `#{newer[0]}` → `#{newer[1]}`"
+    refute_includes body, "`#{older[0]}`"
   end
 
-  # Pads the newest report until the main comment, with every history line whole and every older
-  # report already moved, exceeds the limit by `by` characters.
-  def overflow(content, by:)
-    last = content.fetch('rounds').last
-    last['report'] = report(last.fetch('head'), body: 'x')
-    padding = LIMIT - whole_size(content) + by + 1
-    last['report'] = report(last.fetch('head'), body: 'x' * padding)
-    assert_equal LIMIT + by, whole_size(content)
-    content
+  def test_the_earliest_change_shortens_first_across_both_sections
+    notes = %w[c d].map { |letter| letter * 4_000 }
+    content = { 'rounds' => [noted(HEAD, notes, start: 5)], 'assessments' => [assessment('r' * 4_000)] }
+
+    body = publish(overflow(content, by: 1))
+
+    assert_includes body, "note: `#{notes[0]}` → `#{notes[1]}`"
+    assert_includes body, 'other fields stay in the private ledger'
+    refute_includes body, 'r' * 4_000
   end
 
-  def whole_size(content)
-    comment = Shaka::LocalReviewLoopComment.new(content, repository: 'o/r', published: ->(_) { true },
-                                                         subject: ->(_) { 'Subject' })
-    comment.send(:main_part, content.fetch('rounds').map { |round| round['head'] }.uniq.size - 1).size
-  end
+  def test_recording_times_with_offsets_compare_as_instants
+    notes = %w[a b c].map { |letter| letter * 4_000 }
+    # 10:00+02:00 is 08:00 UTC, so the change to b came before the 09:30 UTC change to c.
+    times = %w[2026-12-05T07:00:00Z 2026-12-05T10:00:00+02:00 2026-12-05T09:30:00Z]
 
-  def publish(content)
-    github = LocalReviewCommitPublishTest::Timeline.new
-    Shaka::LocalReviewPublisher.new(content, github, 'o/r').publish
-    key, body = github.replies.first
-    assert_operator "<!-- shaka:reply:#{key} -->\n#{body}".length, :<=, LIMIT
-    assert_equal "REVIEWED #{HEAD} BY openai/codex EFFORT UNKNOWN FINDINGS 1", body.lines.last.strip
-    body
+    body = publish(overflow({ 'rounds' => [noted(HEAD, notes, times:)] }, by: 1))
+
+    assert_includes body, "note: `#{notes[1]}` → `#{notes[2]}`"
+    refute_includes body, "`#{notes[0]}`"
   end
 end

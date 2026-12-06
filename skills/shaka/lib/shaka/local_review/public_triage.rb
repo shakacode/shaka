@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
+require 'time'
 require_relative 'assessment'
 
 module Shaka
-  # One history line: in full, shortened, and the recording time that orders which gives up space first.
+  # One history line: in full, shortened, and when its change was recorded, which orders who gives up space first.
   LocalReviewHistoryEntry = Struct.new(:full, :short, :time)
 
   # A history heading and its lines. `levels` maps an entry to 1 when shortened and 2 when counted only.
@@ -47,6 +48,14 @@ module Shaka
     # A finding the next triage omitted left it when that triage was recorded.
     def latest(snapshot) = snapshot.filter_map { |finding| finding['recorded_at'] }.max
 
+    # Ledger times may carry an offset or omit the time of day, so they compare as instants, not text.
+    def moment(value)
+      text = value.to_s
+      Time.iso8601(text.match?(/\A\d{4}-\d{2}-\d{2}\z/) ? "#{text}T00:00:00Z" : text).to_f
+    rescue ArgumentError
+      -Float::INFINITY
+    end
+
     # A Markdown code span shows its text as written: no links, emphasis or HTML, and no entity growth.
     # Line breaks from older records become spaces. Text a span cannot hold exactly, with a run of
     # backticks, or a space or backtick at either end, takes the encoded form instead, which is longer but exact.
@@ -59,7 +68,7 @@ module Shaka
     end
 
     # The main comment shows every history line whole while it fits GitHub's limit. Past the limit,
-    # lines give up space oldest recorded first: each shortens, then the oldest are counted instead.
+    # lines give up space earliest change first: each shortens, then the earliest are counted instead.
     def fit(sections, excess)
       levels = {}.compare_by_identity
       whole = size(sections, levels)
@@ -73,10 +82,10 @@ module Shaka
 
     def size(sections, levels) = sections.sum { |section| section.size(levels) }
 
-    # Every line that has a shorter form shortens, oldest first, before the oldest is counted instead.
-    # A line without a recording time counts as oldest.
+    # Every line that has a shorter form shortens, earliest change first, before the earliest are counted
+    # instead. A line without a readable time counts as earliest.
     def steps(sections)
-      entries = sections.flat_map(&:items).each_with_index.sort_by { |entry, index| [entry.time.to_s, index] }
+      entries = sections.flat_map(&:items).each_with_index.sort_by { |entry, index| [moment(entry.time), index] }
                         .map(&:first)
       entries.select { |entry| entry.short.size < entry.full.size }.map { |entry| [entry, 1] } +
         entries.map { |entry| [entry, 2] }
