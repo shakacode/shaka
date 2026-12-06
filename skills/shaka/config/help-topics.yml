@@ -90,13 +90,13 @@ topics:
 
   - id: retrospective
     group: review
-    title: Retrospectives, timings, and usage cost
+    title: Retrospectives and PR timings
     summary: Review a session for workflow improvements or rank where time went across merged PRs.
     prompts:
       - "/shaka retrospective"
       - "/shaka retrospective of PR timings since 2026-11-01: rank what to speed up"
-    url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md#review-a-session-for-improvements
-    aliases: [retro, cost]
+    url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md
+    aliases: [retro]
 
   - id: settings
     group: configure
