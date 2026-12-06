@@ -17,8 +17,8 @@ Stay in help mode until the user gives a task or asks for another route.
   When the output reports a `Local guide` path, or JSON fields `local_doc` and `anchor`, read that section from the installed Shaka checkout.
   Take the answer from that guide.
   When no local guide is packaged, answer from the `help` output and the installed references beside this file, and link the public guide URL.
-- For a question about a Shaka CLI command's options, read that command's guide and summarize the flags it documents.
-  Do not answer from `COMMAND --help`. Some commands reject `--help` as an unknown operation, and a shared parser can list flags the command rejects.
+- For a question about a Shaka CLI command's options, read that command's guide and any command-specific packaged help file in the installed skill (such as `../config/walkthrough-help.md` for `walkthrough --help`) and summarize the flags they document.
+  Do not rely on the shared `COMMAND --help` parser flag list: some commands reject `--help` as an unknown operation, and the shared parser can list flags a command rejects.
 - For a question about this repository's active settings, or about what a reviewer receives, switch to the [configure procedure](configure.md).
   When the user asks to run a live setup or environment diagnosis, switch to [guided start](guided-start.md) and run `doctor`.
   When they only ask how setup works or what a symptom means, answer from the setup guide and do not run `doctor`.
