@@ -19,6 +19,7 @@
       "collapsed": true,
       "items": [
         "configure-repository",
+        "mixed-agent-teams",
         "settings-guide",
         "pr-template",
         "changelog-in-pr-descriptions",
