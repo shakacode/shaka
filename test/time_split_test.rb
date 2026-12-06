@@ -51,6 +51,11 @@ class TimeSplitTest < Minitest::Test
     assert_equal URL, Shaka::TimingsDetails.linked({}, { 'timings_comment' => URL })['timings_comment']
   end
 
+  def test_the_description_and_comment_share_one_rendering_moment
+    timeline = { 'opened' => OPENED, 'labels' => [], 'rendered_at' => at(59) }
+    assert_equal 'Timings · 59m between checkpoints', Shaka::TimingsDetails.new(timeline).summary
+  end
+
   def test_an_unavailable_timeline_has_no_time_line
     assert_nil Shaka::TimingsDetails.new({ 'unavailable' => 'x' }).time_line(URL)
   end

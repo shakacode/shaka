@@ -6,7 +6,8 @@ respond. The timings live in their own PR comment, so the description
 keeps its room for the change itself. Shaka posts that comment once and edits it on
 every update, so the link stays the same and an update notifies no one. Each GitHub
 account that publishes keeps its own comment, and the description links the comment of
-the account that published it last.
+the account that published it last. If two updates post a comment at the same moment,
+both link the older one and the newer one stays unused.
 
 The description keeps one line under the estimated cost that splits the time by what
 the PR waited on:

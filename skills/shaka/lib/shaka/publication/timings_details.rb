@@ -50,9 +50,10 @@ module Shaka
       ["## #{details.summary}", details.time_line, *details.visible_parts].compact.join("\n\n")
     end
 
-    def initialize(timeline, now: Time.now.utc, time_zone: nil)
+    # The helper sets rendered_at so the description and its timings comment count up to the same moment.
+    def initialize(timeline, now: nil, time_zone: nil)
       @timeline = timeline
-      @now = now.utc
+      @now = (now || (timeline['rendered_at'] if timeline.is_a?(Hash)) || Time.now).utc
       @zone = TimeZone.renderable(time_zone)
     end
 

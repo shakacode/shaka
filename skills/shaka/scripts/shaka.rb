@@ -191,7 +191,6 @@ def rendered_description(described, github, pull, workflow_version, options)
   settings = publication_settings(root, pull, options, github)
   guard_description(github, carried, pull)
   timeline = description_timeline(options.fetch(:timeline), carried, github, pull, settings)
-  timeline = options[:timings].prepare(github, carried, timeline, pull, settings.time_zone) if options[:timings]
   rendered = render_description(carried, workflow_version, pull, settings, timeline, options, github)
   [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
 end
@@ -233,8 +232,16 @@ def render_description(carried, version, pull, settings, timeline, options, gith
   pull = pull.merge('shaka_review_focus' => Shaka::ReviewFocus.resolve(carried, github, pull))
   pull = pull.merge('shaka_risk' => described_risk(carried, github, pull, settings))
   Shaka::RenderingPreview.publish(options, pull, github) do
-    Shaka::Publication.description(carried, version, pull, settings, timeline, environment: ENV)
+    render = ->(line) { Shaka::Publication.description(carried, version, pull, settings, line, environment: ENV) }
+    linked_render(render, render.call(timeline), options[:timings], [github, carried, timeline, pull, settings])
   end
+end
+
+# The description renders once without the timings link, so invalid input is refused before the comment is
+# posted, and again with the link once the comment exists.
+def linked_render(render, unlinked, timings, (github, carried, timeline, pull, settings))
+  linked = timings&.prepare(github, carried, timeline, pull, settings.time_zone)
+  linked ? render.call(linked) : unlinked
 end
 
 # The risk level comes from this head's checkpoint and the trusted areas, as merge reads them. A description
