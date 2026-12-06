@@ -320,7 +320,7 @@ def usage_banner
   lines = ["shaka (#{COMMANDS.join('|')}) OWNER/REPO NUMBER [options]", 'shaka pr watch OWNER/REPO NUMBER [options]',
            'shaka pr stats OWNER/REPO NUMBER --ref SHA [--root DIR]',
            'shaka pr open OWNER/REPO --head BRANCH --base BRANCH --title TITLE [--draft]',
-           'shaka repo view [OWNER/REPO]']
+           'shaka repo view OWNER/REPO']
   lines += Shaka::Subcommands.usage_lines
   "Usage: #{lines.join("\n       ")}\n" \
     "Run a command with --help, after its operation when it takes one, for its options.\n" \

@@ -11,9 +11,7 @@ module Shaka
   # branch, in the shape `gh repo view --json` prints. It runs `gh repo view`, and only when GitHub refuses
   # GraphQL, as Claude Code cloud sessions do, reads the same facts over REST from github.com, the host that refused.
   module RepoView
-    USAGE = 'Usage: shaka repo view [OWNER/REPO]'
-    # gh fills these from the current checkout's repository, as `gh repo view` does without an argument.
-    CURRENT = '{owner}/{repo}'
+    USAGE = 'Usage: shaka repo view OWNER/REPO'
     # The owner may not start with a hyphen, so gh cannot read the name as an option.
     REPOSITORY = %r{\A[A-Za-z0-9][\w-]*/(?!\.{1,2}\z)[\w.-]+\z}
     FIELDS = 'nameWithOwner,owner,visibility,defaultBranchRef'
@@ -31,7 +29,7 @@ module Shaka
     end
 
     def view(repository, runner)
-      argv = ['gh', 'repo', 'view', *(repository unless repository == CURRENT), '--json', FIELDS]
+      argv = ['gh', 'repo', 'view', repository, '--json', FIELDS]
       stdout, stderr, status = runner.call(argv, stdin_data: '')
       return facts(parsed(stdout)&.then { |repo| over_graphql(repo) }, 'graphql') if status.success?
       raise Error.from_gh("gh repo view failed (exit #{status.exitstatus}): #{reason(stderr)}", stderr) unless
@@ -79,19 +77,11 @@ module Shaka
 
     def reason(stderr) = stderr.to_s.split.join(' ')[0, 500]
 
-    # Without an argument, the repository is the current checkout's. gh api reads GH_REPO for `{owner}/{repo}`
-    # while gh repo view reads the checkout, so a set GH_REPO would let the two routes name different repositories.
     def repository(arguments)
-      if arguments.empty?
-        return CURRENT if ENV.fetch('GH_REPO', '').empty?
-
-        raise Error, 'GH_REPO is set; pass OWNER/REPO so both reads name the same repository.'
-      end
-
       name = arguments.first
       return name if arguments.length == 1 && name.ascii_only? && name.match?(REPOSITORY)
 
-      raise Error, 'Expected at most one OWNER/REPO argument.'
+      raise Error, 'Expected one OWNER/REPO argument.'
     end
 
     def help?(arguments)
