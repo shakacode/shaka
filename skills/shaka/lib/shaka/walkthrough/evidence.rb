@@ -10,6 +10,9 @@ module Shaka
   class WalkthroughEvidence
     FILE_PAGES = 10
     TERMINAL_BUCKETS = %w[pass fail skipping cancel].freeze
+    # FinishCheck::CONTEXT passes only after the checkpoint that follows the walkthrough, so the walkthrough
+    # cannot cite its result.
+    EVIDENCE_CONTEXT = 'shaka/evidence'
 
     def initialize(github, seam_required_checks: nil)
       @github = github
@@ -53,7 +56,7 @@ module Shaka
     end
 
     def gate_names
-      (completed_names(required_rows) + review_names).uniq
+      (completed_names(required_rows) + review_names).uniq - [EVIDENCE_CONTEXT]
     end
 
     def required_rows = RequiredChecks.new(@github, seam_names: @seam_required_checks).call.fetch('checks')
