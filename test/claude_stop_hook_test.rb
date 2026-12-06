@@ -268,8 +268,8 @@ module ClaudeStopHookRealGitFixtures
   end
 
   def fixture_git(dir, *arguments)
-    output, status = Open3.capture2e(GIT_ENV, 'git', '-C', dir, *arguments)
-    raise "git #{arguments.join(' ')} failed: #{output}" unless status.success?
+    output, error, status = Open3.capture3(GIT_ENV, 'git', '-C', dir, *arguments)
+    raise "git #{arguments.join(' ')} failed: #{error}" unless status.success?
 
     output.strip
   end
