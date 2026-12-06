@@ -144,21 +144,19 @@ class AgentTimeFitTest < Minitest::Test
   end
 
   def test_an_update_near_the_limit_keeps_only_totals_and_writes_no_archive
-    github = MemoryGitHub.new
     entry = session_with_waits
-    github.description(body: padded(entry, over: 100))
-    stored = github.stored['body']
+    stored, writes = publish(padded(entry, over: 100), 'A summary.')
 
-    assert_equal [true, []], [stored.length <= Shaka::UsageArchive::LIMIT, github.writes]
+    assert_equal [true, []], [stored.length <= Shaka::UsageArchive::LIMIT, writes]
     assert_equal [entry.except('waits', 'between_turns')], Shaka::AgentTime.read(stored)
   end
 
   def test_a_body_within_the_limit_or_without_waits_is_unchanged
     text = padded(session_with_waits, over: -300)
-    assert_equal text, Shaka::AgentTimeFit.fit(text, Shaka::UsageArchive::LIMIT)
+    assert_equal text, Shaka::AgentTimeFit.fit(text, Shaka::UsageArchive::LIMIT, authored: {})
 
     bare = region("<!-- #{'p' * 70_000} -->\n#{Shaka::AgentTime.hidden([carried_session])}")
-    assert_equal bare, Shaka::AgentTimeFit.fit(bare, Shaka::UsageArchive::LIMIT)
+    assert_equal bare, Shaka::AgentTimeFit.fit(bare, Shaka::UsageArchive::LIMIT, authored: {})
   end
 
   # Empty lists go too, so the line is never longer than a totals-only one.
@@ -166,7 +164,7 @@ class AgentTimeFitTest < Minitest::Test
     entry = carried_session.merge('waits' => [], 'between_turns' => [])
     text = region("<!-- #{'p' * Shaka::UsageArchive::LIMIT} -->\n#{Shaka::AgentTime.hidden([entry])}")
 
-    fitted = Shaka::AgentTimeFit.fit(text, text.length - 20)
+    fitted = Shaka::AgentTimeFit.fit(text, text.length - 20, authored: {})
 
     assert_equal [true, [carried_session]], [fitted.length <= text.length - 20, Shaka::AgentTime.read(fitted)]
   end
@@ -176,7 +174,7 @@ class AgentTimeFitTest < Minitest::Test
     quote = "Example: `#{line}`\n"
     text = region("#{quote}<!-- #{'p' * Shaka::UsageArchive::LIMIT} -->\n#{line}")
 
-    fitted = Shaka::AgentTimeFit.fit(text, text.length - 100)
+    fitted = Shaka::AgentTimeFit.fit(text, text.length - 100, authored: {})
 
     assert_equal [quote, true], [fitted.lines[1], fitted.length <= text.length - 100]
   end
@@ -184,7 +182,7 @@ class AgentTimeFitTest < Minitest::Test
   def test_a_line_a_person_wrote_after_the_region_stays_as_written
     text = "#{region("<!-- #{'p' * Shaka::UsageArchive::LIMIT} -->")}\n#{Shaka::AgentTime.hidden([session_with_waits])}\n"
 
-    assert_equal text, Shaka::AgentTimeFit.fit(text, Shaka::UsageArchive::LIMIT)
+    assert_equal text, Shaka::AgentTimeFit.fit(text, Shaka::UsageArchive::LIMIT, authored: {})
   end
 
   # An example the author pasted ahead of the generated line stays as written; the generated line gives way.
@@ -197,12 +195,19 @@ class AgentTimeFitTest < Minitest::Test
     assert_includes stored, Shaka::AgentTime.hidden([generated.except('waits', 'between_turns')])
   end
 
+  # A usage-only refresh supplies no author content, so it cannot tell an example from the generated line.
+  def test_without_the_authors_content_nothing_is_fitted
+    text = region("<!-- #{'p' * Shaka::UsageArchive::LIMIT} -->\n#{Shaka::AgentTime.hidden([session_with_waits])}")
+
+    assert_equal text, Shaka::AgentTimeFit.fit(text, Shaka::UsageArchive::LIMIT, authored: nil)
+  end
+
   # Fitting keeps the sessions as rendered, even one that would not carry to the next update.
   def test_fitting_keeps_every_rendered_session
     fresh = carried_session.merge('id' => 'a' * 16, 'between_turns_ms' => 400 * 86_400_000, 'between_turns' => [])
     text = region("<!-- #{'p' * Shaka::UsageArchive::LIMIT} -->\n#{Shaka::AgentTime.hidden([carried_session, fresh])}")
 
-    fitted = Shaka::AgentTimeFit.fit(text, text.length - 1)
+    fitted = Shaka::AgentTimeFit.fit(text, text.length - 1, authored: {})
 
     assert_includes fitted, Shaka::AgentTime.hidden([carried_session, fresh.except('between_turns')])
   end

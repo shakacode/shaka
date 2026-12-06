@@ -11,9 +11,10 @@ module Shaka
     module_function
 
     # `authored` is the content the description's author supplied; a line found in it is theirs, such as an
-    # example, and is never the generated one.
-    def fit(body, limit, authored: nil)
-      return body if body.length <= limit
+    # example, and is never the generated one. Without it, as in a usage-only refresh, nothing is fitted, so
+    # author text is never edited.
+    def fit(body, limit, authored:)
+      return body if body.length <= limit || authored.nil?
 
       hidden = hidden_line(body, texts(authored))
       line = hidden && totals_only(hidden[1])
