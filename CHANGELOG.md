@@ -68,17 +68,22 @@ did not run for 1.0.0; it applies again to later releases.
 - Install with `npx skills add shakacode/shaka --skill shaka -g`; the first
   `/shaka` finishes setup. Antigravity users can install with
   `bin/install --agent antigravity` or the Antigravity plugin, and can choose
-  `google/gemini` as a local reviewer.
+  `google/gemini` as a local reviewer. Opt-in Antigravity control towers install
+  with `--with-antigravity-towers`; see
+  [control towers](https://shaka.shakacode.com/docs/control-towers).
 - Run `/shaka Finish PR_URL` on a teammate's PR written with another coding
   agent to add Shaka's description and checkpoint, plus fix commits on a
   same-repository branch. Teammates can ask for one with the `ready-for-shaka`
   label. Teams can also require a `shaka/evidence` status so a PR cannot merge
-  until Shaka finishes it. See
+  until Shaka finishes it or a writer records a skip reason; Dependabot PRs are
+  exempt. See
   [mixed agent teams](https://shaka.shakacode.com/docs/mixed-agent-teams).
-- Before coding, Shaka restates the goal and gives you a few minutes to
-  correct it. For documentation and similar work, it shows a draft before the
+- Before coding, Shaka restates the goal and, where the host can wait, gives
+  you a few minutes to correct it. For documentation and similar work, it shows a draft before the
   slower checks. Reply `tour` for an interactive code walkthrough.
-- Under Ask, add the `merge-approved` label to let the agent merge that PR.
+- Under Ask, add the `merge-approved` label to switch an eligible PR to Auto
+  when its agent resumes; see
+  [`merge.preference`](https://shaka.shakacode.com/docs/settings#mergepreference).
   Agents pause when someone else pushes to their task branch. Claude Code users
   can add `shaka claude-stop-hook` as a Stop hook so owed PR work comes back
   before a turn ends.
@@ -120,7 +125,7 @@ did not run for 1.0.0; it applies again to later releases.
   a chat-start reminder unless you select `--no-session-hook`.
   Published releases stay pinned to the release commit you chose.
 - `merge.required_checks` now adds to the checks GitHub requires instead of
-  applying only when GitHub requires none. A listed check that never reports
+  applying only when GitHub requires none. In Shaka's own readiness and merge, a listed check that never reports
   blocks the PR.
 - The checkpoint verdict `adequate with accepted gaps` is now `adequate with
   named gaps`; update a custom checkpoint prompt that names the old one. The
@@ -130,7 +135,8 @@ did not run for 1.0.0; it applies again to later releases.
   padded `merge.hold_labels` entries, and settings nested over 100 levels.
   Each message names the setting or file. Individual `merge.hold_labels` now
   stop `shaka merge` too.
-- Documentation-only updates skip repeat local code validation. Review
+- A later documentation-only update to a same-repository PR with passing
+  validation skips repeat local code validation. Review
   comments are shorter: one line per triage change, and no duplicated coverage.
 - Usage-journal comments use a compact compressed format, and `handoff` lists
   a missing usage snapshot as owed work. Older installs ignore the new comments
@@ -171,9 +177,11 @@ did not run for 1.0.0; it applies again to later releases.
 - Claude Code cloud sessions can read PR status and publish PR descriptions when
   GitHub's GraphQL transport is unavailable. Some other commands still require it.
 - With a GitHub App installation token, such as a Cursor cloud agent's, Shaka
-  stops with an error that names the bot instead of a bare 403.
-- A PR no longer looks ready to merge while a review thread waits for an answer,
-  and the agent no longer loops on a public thread it cannot answer.
+  commands that look up their own comments stop with an error that names the
+  bot when GitHub reports it, instead of a bare 403.
+- `handoff` tells the agent to remove `awaiting-merge-approval` before it acts
+  on review feedback, and the agent no longer loops on a public thread it
+  cannot answer.
 
 ## [0.1.0.pre.1] - 2026-09-16
 
