@@ -28,8 +28,13 @@ module Shaka
     BLOCK_START = %r{^[ \t>]*</?(?:#{BLOCK_TAGS})(?:[\s/>]|\z)}i
     HTML_TOKEN = Regexp.union(OPEN_TAG, CLOSE_TAG, OTHER_HTML, BLOCK_START)
 
-    # Backslash-escaped ASCII punctuation (`\<`, `\``) and inline code spans (`...`, ``...``).
-    ESCAPED_OR_CODE = /\\[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]|(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)/m
+    # Lines that start a new CommonMark block and cannot be spanned by an inline code span.
+    ATX_OR_BREAK = /\A(?:[ \t]*\z| {0,3}\#{1,6}(?:[ \t]|\z)| {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*\z)/
+    # Only escapes that affect code spans or raw HTML (`\\`, `\<`, `\``) are masked; leaving other
+    # escapes (such as `\_`) intact keeps `<span title=a\_b>` recognizable as a raw HTML tag.
+    ESCAPED_OR_CODE = /\\[<`\\]|(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)/m
+    # Inline Markdown link destinations in angle brackets (`[README](<README>)`), keeping link text checked.
+    ANGLE_LINK = /(\[[^\]\r\n]*\])\(<[^>\r\n]*>(?=\s|\))/
 
     # Helper-escaped, structured, or locator-only keys that are not rendered as raw Markdown prose.
     SKIP_TOP = %w[
@@ -48,8 +53,9 @@ module Shaka
     TABLE_CELL_CONTAINERS = %w[table steps_besides_merging wip].freeze
 
     # Strips only closed CommonMark fenced code blocks (respecting 0-3 space top-level indent,
-    # blockquote depth, and list-nested fences) so 4-space indented code lines cannot hide raw HTML.
+    # blockquote depth, and list-nested/quoted fences) so indented code cannot hide raw HTML.
     class FenceStripper
+      Fence = Struct.new(:outer_q, :min_indent, :inner_q, :marker)
       QUOTE = /\A(?: {0,3}> ?)+/
       LIST_MARKER = /\A( *)(?:[-+*]|\d{1,9}[.)])( +)/
       FENCE_MARKER = /\A(`{3,}(?=[^`]*\z)|~{3,})/
@@ -71,46 +77,59 @@ module Shaka
       private
 
       def step(line)
-        quotes, rest = split_quotes(line.chomp)
-        close_if_container_ended(quotes, rest)
-        return continue_fence(line, quotes, rest) if @fence
+        text = line.chomp
+        if @fence
+          outer_q, rest = split_quotes(text, max: @fence.outer_q)
+          return continue_fence(line, outer_q, rest) unless container_ended?(outer_q, rest)
 
-        open_or_keep(line, quotes, rest)
+          close_ended_fence(outer_q)
+        end
+        open_or_keep(line, *split_quotes(text))
       end
 
-      def close_if_container_ended(quotes, rest)
-        return unless @fence
+      def container_ended?(outer_q, rest)
+        return true if outer_q < @fence.outer_q
 
-        q_depth, min_indent, = @fence
-        ended = quotes < q_depth || (min_indent.positive? && !rest.strip.empty? && leading_spaces(rest) < min_indent)
-        return unless ended
+        body = peel_list_indent(rest, @fence.min_indent)
+        return true unless body
 
+        @fence.inner_q.positive? && split_quotes(body).first < @fence.inner_q
+      end
+
+      def peel_list_indent(rest, min_indent)
+        return rest if min_indent.zero? || rest.strip.empty?
+        return nil if leading_spaces(rest) < min_indent
+
+        rest[min_indent..]
+      end
+
+      def close_ended_fence(outer_q)
+        @list_indent = 0 if outer_q < @fence.outer_q
         @buffered.clear
         @fence = nil
-        @list_indent = 0 if quotes < q_depth
       end
 
-      def continue_fence(line, quotes, rest)
+      def continue_fence(line, outer_q, rest)
         @buffered << line
-        return unless closing_fence?(quotes, rest)
+        return unless closing_fence?(outer_q, rest)
 
         @buffered.clear
         @fence = nil
       end
 
-      def open_or_keep(line, quotes, rest)
-        marker, min_indent = opened_fence(rest)
-        if marker
+      def open_or_keep(line, outer_q, rest)
+        opened = opened_fence(outer_q, rest)
+        if opened
           @buffered.replace([line])
-          @fence = [quotes, min_indent, marker]
+          @fence = opened
         else
           @out << line
         end
       end
 
-      def opened_fence(rest)
+      def opened_fence(outer_q, rest)
         if (match = rest.match(LIST_MARKER)) && match[1].length <= @list_indent + 3
-          return list_item_fence(match)
+          return list_item_fence(outer_q, match)
         end
 
         update_list_indent(rest)
@@ -118,32 +137,46 @@ module Shaka
         return nil unless indent <= @list_indent + 3
 
         marker = rest[indent..][FENCE_MARKER, 1]
-        marker ? [marker, @list_indent] : nil
+        marker ? Fence.new(outer_q, @list_indent, 0, marker) : nil
       end
 
-      def list_item_fence(match)
-        spaces = match[2].length >= 5 ? 1 : match[2].length
-        @list_indent = match[0].length - match[2].length + spaces
-        marker = match.post_match[FENCE_MARKER, 1]
-        marker ? [marker, @list_indent] : nil
+      # Five or more spaces after a list marker begin an indented code block, not a fence.
+      def list_item_fence(outer_q, match)
+        indented_code = match[2].length >= 5
+        @list_indent = match[0].length - (indented_code ? match[2].length - 1 : 0)
+        return nil if indented_code
+
+        inner_q, after_quote = split_quotes(match.post_match)
+        marker = fence_at(after_quote, 3)
+        marker ? Fence.new(outer_q, @list_indent, inner_q, marker) : nil
+      end
+
+      def fence_at(text, max_indent)
+        indent = leading_spaces(text)
+        text[indent..][FENCE_MARKER, 1] if indent <= max_indent
       end
 
       def update_list_indent(rest)
-        return if rest.strip.empty?
-
-        @list_indent = 0 if leading_spaces(rest) < @list_indent
+        @list_indent = 0 if !rest.strip.empty? && leading_spaces(rest) < @list_indent
       end
 
-      def closing_fence?(quotes, rest)
-        q_depth, min_indent, marker = @fence
-        return false unless quotes == q_depth
+      def closing_fence?(outer_q, rest)
+        return false unless outer_q == @fence.outer_q
 
-        indent = leading_spaces(rest)
-        indent <= min_indent + 3 && rest[indent..].match?(/\A#{marker}#{marker[0]}*[ \t]*\z/)
+        body = @fence.min_indent.positive? ? rest[@fence.min_indent..] : rest
+        return false unless body
+
+        inner_q, after_quote = split_quotes(body)
+        return false unless inner_q == @fence.inner_q
+
+        indent = leading_spaces(after_quote)
+        indent <= 3 && after_quote[indent..].match?(/\A#{@fence.marker}#{@fence.marker[0]}*[ \t]*\z/)
       end
 
-      def split_quotes(text)
-        prefix = text[QUOTE].to_s
+      def split_quotes(text, max: nil)
+        return [0, text] if max&.zero?
+
+        prefix = text[max ? /\A(?: {0,3}> ?){0,#{max}}/ : QUOTE].to_s
         [prefix.count('>'), text.delete_prefix(prefix)]
       end
 
@@ -168,14 +201,24 @@ module Shaka
     end
 
     def first_tag(text)
-      paragraphs = FenceStripper.call(text.gsub("\r\n", "\n")).split(/\n[ \t]*\n/)
-      paragraphs.each do |paragraph|
-        # Replacing code spans and backslash-escaped punctuation with NUL prevents adjacent
+      chunks(FenceStripper.call(text.gsub("\r\n", "\n"))).each do |chunk|
+        # Replacing code spans, escapes, and angle link destinations with NUL prevents adjacent
         # fragments (such as `foo<` + `` `bar` `` + `baz>`) from joining into a fake tag.
-        match = paragraph.gsub(ESCAPED_OR_CODE, "\0")[HTML_TOKEN]
+        match = chunk.gsub(ESCAPED_OR_CODE, "\0").gsub(ANGLE_LINK, "\\1\0")[HTML_TOKEN]
         return match if match
       end
       nil
+    end
+
+    # Keeps ATX headings, thematic breaks, and HTML block-start lines in their own chunks so an
+    # unclosed backtick on a preceding line cannot pair across a block boundary and mask raw HTML.
+    def chunks(text)
+      text.each_line.slice_when { |before, after| block_line?(before) || block_line?(after) }.map(&:join)
+    end
+
+    def block_line?(line)
+      stripped = line.chomp
+      stripped.match?(ATX_OR_BREAK) || stripped.match?(BLOCK_START)
     end
 
     def walk(value, path, container, table_cell:)
@@ -198,6 +241,6 @@ module Shaka
       end
     end
 
-    private_class_method :walk, :walk_hash
+    private_class_method :chunks, :block_line?, :walk, :walk_hash
   end
 end

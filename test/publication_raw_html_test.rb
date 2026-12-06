@@ -16,12 +16,13 @@ class PublicationRawHtmlTest < Minitest::Test
   RAW_SAMPLES = [
     'Uses <pre> for output.', 'Closes </pre> early.', 'Opens <details> manually.', 'Closes </div>.',
     'Adds <table class="x">.', 'Breaks with <br/> here.', 'Links <a href="https://example.com">x</a>.',
-    "Starts block\n<pre\nwithout closing bracket.", "Wraps a <b\nc> span.",
-    '<!-- hidden comment', '<!DOCTYPE html>', '<?xml version="1.0"?>',
-    'Escaped backslash \\\\<pre> stays raw.', 'Escaped backticks \\`<pre>\\` stay raw.',
-    "```html\n<pre>unclosed fence", "> ```html\n> <pre>quoted\n\nBare <div> after quote.\n\n```",
-    "    ~~~\n\n<pre>\n\n    ~~~\n\nFollowing prose.",
-    "- Item\n\nNormal paragraph.\n\n    ~~~\n\n<pre>\n\n    ~~~"
+    "Starts block\n<pre\nwithout closing bracket.", "Wraps a <b\nc> span.", '<!-- hidden comment',
+    '<!DOCTYPE html>', '<?xml version="1.0"?>', 'Escaped backslash \\\\<pre> stays raw.',
+    'Escaped backticks \\`<pre>\\` stay raw.', "```html\n<pre>unclosed fence",
+    "> ```html\n> <pre>quoted\n\nBare <div> after quote.\n\n```",
+    "    ~~~\n\n<pre>\n\n    ~~~\n\nFollowing prose.", "- Item\n\nNormal.\n\n    ~~~\n\n<pre>\n\n    ~~~",
+    "## Literal `\n<pre>\nFollowing prose `", 'Text <span title=a\_b>hi</span>',
+    "-     ~~~\n  <pre>\n  ~~~", 'See [<pre>](<README>).', 'Returns List<String> without backticks.'
   ].freeze
   NESTED_DESCRIPTION_CASES = {
     'decisions[0]' => { 'decisions' => ['Keep <pre> or remove it?'] },
@@ -134,10 +135,12 @@ class PublicationRawHtmlAllowedTest < Minitest::Test
     "- Example:\n\n  ~~~\n  <pre>list tilde fence</pre>\n  ~~~",
     "- Example:\n\n    ~~~\n    <pre>four-space list tilde fence</pre>\n    ~~~",
     "- ~~~\n  <pre>marker-line list fence</pre>\n  ~~~",
+    "- > ~~~\n  > <pre>list quoted fence</pre>\n  > ~~~",
+    "> - ~~~\n>   <pre>quoted list fence</pre>\n>   ~~~",
     "> ```html\n> <pre>quoted fence</pre>\n> ```",
     'Escaped \<pre> and \\\\\<pre> stay literal.',
     'Autolinks <https://example.com/a> and <mailto:dev@example.com> and <dev@example.com>.',
-    'Angle link [#1519](<https://github.com/shakacode/shaka/issues/1519>) works.',
+    'Angle links [README](<README>) and [#1519](<https://github.com/shakacode/shaka/issues/1519>) work.',
     'Comparisons a < b && c > d, <$0.01, 1<x && y>2, and Map<K, V> stay plain.',
     'Adjacent code spans foo<`bar`baz> and a <div `x`> stay plain.',
     "Separate paragraphs a <b\n\nand c> d stay plain."
