@@ -11,8 +11,8 @@ report in chat and save nothing.
 
 Save them on a retrospective issue: the GitHub issue the user names, or a new one in
 the repository the user names, which defaults to the repository analyzed. The issue
-carries the `retrospective` label; a new one also gets a title naming the repository
-and period covered, screened like the records.
+carries the `retrospective` label; a new one gets an empty body and a title naming the
+repository and period covered, screened like the records.
 
 Write every record as if the issue were public, since a private repository can become
 public. Leave out credentials, local file paths, names or links of private
