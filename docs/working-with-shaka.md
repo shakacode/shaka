@@ -454,6 +454,39 @@ The agent groups published review findings by cause, links the evidence, and
 reports which checks or guidance could help. It waits for you to choose any
 follow-up work.
 
+## Combine retrospectives from several chats or machines
+
+When the evidence sits in chats on different machines or coding hosts, ask the
+agent in each chat to save its evidence on one retrospective issue:
+
+```text
+/shaka retrospective of this session: save the evidence records on a new retrospective issue in OWNER/REPO
+```
+
+The agent proposes an issue labeled `retrospective`, or uses the one you name, and
+shows you the issue, label, and comment before it creates or posts anything. Give
+the other chats that issue's link. Then ask one agent to combine what they posted.
+Combining uses only the comments Shaka's comment reader admits, and the agent names
+any it withheld:
+
+```text
+/shaka retrospective of the records on https://github.com/OWNER/REPO/issues/N
+```
+
+Pasted summaries lose track of where each result came from, so the same chat can
+be counted twice. Each record names its source chat or page, links back to it, and
+says whether a search found nothing or never ran. When combining, the agent counts
+each chat link or page once however many comments mention it, and lists chats
+without a link as unresolved instead of counting them. It keeps every record visible,
+marks repeats and disagreements, and keeps unsearched sources apart from searches
+that found nothing. Two spellings of one link still count as two sources, and
+evidence that exists only in Shaka's call log stays in the chat report.
+
+The procedure tells the agent to write each record as if the issue were public,
+because a private repository can become public later, and to list anything it
+left out when it shows you the comment. Find past retrospectives by filtering
+issues on the `retrospective` label.
+
 ## Suggest improvements to Shaka
 
 Tell your agent what happened and what you expected:
