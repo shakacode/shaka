@@ -12,12 +12,12 @@ report in chat and save nothing.
 Save them on a retrospective issue: the GitHub issue the user names, or a new one in
 the repository the user names, which defaults to the repository analyzed. The issue
 carries the `retrospective` label; a new one also gets a title naming the repository
-and period covered, screened like the records. In a public repository, combining
-reads only comments from accounts the repository trusts, so post from one.
+and period covered, screened like the records.
 
 Write every record as if the issue were public, since a private repository can become
 public. Leave out credentials, local file paths, names or links of private
-repositories, customer or personal details, and quotes from transcripts or prompts.
+repositories, customer or personal details, quotes from transcripts or prompts, and
+chat share or export links, which publish the whole conversation.
 Chat locators, PR and commit links, and one-sentence results about the process may
 stay. When a field below would reveal something to leave out, such as a private
 repository name or a chat title naming a customer, write `UNKNOWN` in it. An
@@ -61,10 +61,9 @@ visible.
 ```
 
 After approval, post with `gh issue comment`, then read the comment back with the
-saved helper's `comments OWNER/REPO NUMBER --issue`. That shows only what this
-machine's reader admits, so name the posting account; another machine combining the
-records admits it only when the repository's trusted actors or that machine's own
-list include it. If the reader here withholds it, say the account must be added.
+saved helper's `comments OWNER/REPO NUMBER --issue`. Report whether it admitted the
+comment, with any withholding reason and the posting account, and say the result
+shows only what this machine's reader admits.
 
 ## Combine records from a retrospective issue
 
