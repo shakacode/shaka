@@ -197,6 +197,15 @@ class PrRecordReportAuthorTextTest < Minitest::Test
     assert_equal 'UNKNOWN', only_record(published(not_verified: CLAIM, summary:))['status']
   end
 
+  # A block that interrupts a list paragraph ends the list so later four-space text stays indented code.
+  def test_an_html_block_interrupting_a_list_paragraph_keeps_a_later_heading_unknown
+    ["- Example:\n<div>Further notes</div>\n\n    ```markdown\n  ## Verification\n    ```\n\n",
+     "- <div>\n  continued\nunindented\n\n    ```markdown\n  ## Verification\n    ```\n\n",
+     "- > ## Heading\ncontinued\n\n    ```markdown\n  ## Verification\n    ```\n\n"].each do |summary|
+      assert_equal 'UNKNOWN', only_record(published(not_verified: CLAIM, summary:))['status']
+    end
+  end
+
   # A heading the author wrote outside code makes the region ambiguous, so the report says it cannot read it.
   def test_a_second_verification_heading_is_unknown
     assert_equal 'UNKNOWN', only_record(published(not_verified: CLAIM, summary: "## Verification ##\n\n"))['status']
@@ -294,7 +303,8 @@ class PrRecordReportFoldTest < Minitest::Test
 
   # A closing details tag inside a quoted HTML attribute does not pop an enclosing author fold.
   def test_a_closing_details_tag_in_a_quoted_attribute_does_not_expose_author_text
-    ['<p title="Example </details>">Output.</p>', "<p title='Example </details>'>Output.</p>"].each do |tag|
+    ['<p title="Example </details>">Output.</p>', "<p title='Example </details>'>Output.</p>",
+     '<p><span title="Example </details>">Output</span></p>'].each do |tag|
       item = "<details>\n<summary>Example</summary>\n\n#{tag}\n\n**Not verified:** Example only.\n\n</details>"
       fold = "<details>\n<summary>Evidence and limitations</summary>\n\n- Ran it.\n\n#{item}\n\n</details>\n"
       body = published(not_verified: 'Nothing.').sub('<!-- shaka:end -->', "#{fold}<!-- shaka:end -->")

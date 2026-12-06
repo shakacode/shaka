@@ -5,23 +5,39 @@ require_relative '../publication/intent_verification'
 
 module Shaka
   module PrRecordReport
-    # Filters out Markdown blocks whose contents are literal text (fenced code, HTML comments, and <pre>),
-    # tracking list-item containers so examples inside list items and indented code stay separated.
-    class PlainScanner
+    # CommonMark block-opening patterns used by PlainScanner to separate literal blocks and list containers.
+    module MarkdownBlocks
       # A backtick fence's info string has no backtick, so a line opening with inline code is not a fence.
       FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
       PRE_OPEN = /\A {0,3}<pre(?:[\s>]|\z)/i
       PRE_CLOSE = %r{</pre>}i
       LIST_MARKER = /\A( {0,3}(?:[-+*]|\d{1,9}[.)]))( +|\z)/
       THEMATIC_BREAK = /\A {0,3}(?:(?:- *){3,}|(?:\* *){3,}|(?:_ *){3,})\z/
-      LAZY_BREAK = %r{\A {0,3}(?:>|\#{1,6}(?: |\z)|</?(?:details|summary)(?:[\s>]|\z))}i
-      NON_PARAGRAPH = %r{\A {0,3}(?:\#{1,6}(?: |\z)|(?:=+|-+) *\z|</?(?:details|summary)(?:[\s>]|\z))}i
+      HTML_BLOCK_TAGS = %w[
+        address article aside base basefont blockquote body caption center col colgroup dd details
+        dialog dir div dl dt fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6
+        head header hr html iframe legend li link main menu menuitem nav noframes ol optgroup option
+        p param search section summary table tbody td tfoot th thead title tr track ul
+      ].freeze
+      HTML_BLOCK = %r{
+        \A[ ]{0,3}(?:<(?:pre|script|style|textarea)(?:[ >]|\z)|<!--|<\?|<![A-Za-z]|<!\[CDATA\[|
+        </?(?:#{HTML_BLOCK_TAGS.join('|')})(?:[ ]|/?>|\z))
+      }ix
+      LAZY_BREAK = /\A {0,3}(?:>|\#{1,6}(?: |\z))/
+      SETEXT_UNDERLINE = /\A {0,3}(?:=+|-+) *\z/
+    end
+    private_constant :MarkdownBlocks
+
+    # Filters out Markdown blocks whose contents are literal text (fenced code, HTML comments, and <pre>),
+    # tracking list-item containers so examples inside list items and indented code stay separated.
+    class PlainScanner
+      include MarkdownBlocks
 
       def initialize
         @open = nil
         @indent = 0
         @lists = []
-        @paragraph = @empty_list = false
+        @paragraph = @empty_list = @html_block = false
       end
 
       # Returns [original_line, container_stripped_line, top_level?] for each line outside skipped blocks.
@@ -44,7 +60,7 @@ module Shaka
 
       def blank_line(line)
         @lists.pop if @empty_list
-        @empty_list = @paragraph = false
+        @empty_list = @paragraph = @html_block = false
         [line, '', @lists.empty?] unless @open
       end
 
@@ -56,19 +72,20 @@ module Shaka
       end
 
       def lazy_stopper?(rem)
-        rem.match?(THEMATIC_BREAK) || rem.match?(LIST_MARKER) || opening(rem) || rem.match?(LAZY_BREAK)
+        rem.match?(THEMATIC_BREAK) || rem.match?(LIST_MARKER) || opening(rem) ||
+          rem.match?(LAZY_BREAK) || rem.match?(HTML_BLOCK)
       end
 
       def pop_containers(indent)
         before = @lists.size
         @lists.pop while @lists.any? && indent < @lists.last
-        @paragraph = false if @lists.size < before
+        @paragraph = @html_block = false if @lists.size < before
         @open = nil if @open && indent < @indent
       end
 
       def close_block(text)
         @open = nil if closes?(text[@indent..])
-        @paragraph = false
+        @paragraph = @html_block = false
         nil
       end
 
@@ -77,19 +94,20 @@ module Shaka
         opener = opening(rest)
         return start_block(opener) if opener
 
+        @html_block ||= rest.match?(HTML_BLOCK)
         @paragraph = paragraph_line?(rest)
         [line, rest, @lists.empty?]
       end
 
       def paragraph_line?(rest)
-        !@empty_list && (@paragraph || !rest.start_with?('    ')) &&
-          !rest.match?(THEMATIC_BREAK) && !rest.match?(NON_PARAGRAPH)
+        !@empty_list && !@html_block && (@paragraph || !rest.start_with?('    ')) &&
+          !rest.match?(THEMATIC_BREAK) && !rest.match?(LAZY_BREAK) && !rest.match?(SETEXT_UNDERLINE)
       end
 
       def start_block(opener)
         @open = opener unless opener == :inline
         @indent = @lists.last || 0 unless opener == :inline
-        @paragraph = false
+        @paragraph = @html_block = false
         nil
       end
 
@@ -102,7 +120,7 @@ module Shaka
 
           @lists.push((@lists.last || 0) + step)
           @empty_list = empty
-          @paragraph = false
+          @paragraph = @html_block = false
         end
       end
 
@@ -145,8 +163,8 @@ module Shaka
     # and quoted HTML attributes.
     module FoldTracker
       DETAILS_OPEN = /\A<details(?:[\s>]|\z)/i
-      DETAILS_END = %r{</details\s*>}i
-      OPEN_TAG = %r{\A<[A-Za-z][A-Za-z0-9-]*(?=[\s>/])}
+      DETAILS_END = %r{\G</details\s*>}i
+      OPEN_TAG = %r{\G<[A-Za-z][A-Za-z0-9-]*(?=[\s>/])}
       SUMMARY = %r{<summary(?:\s[^>]*)?>(.*?)</summary\s*>}i
 
       module_function
@@ -188,23 +206,17 @@ module Shaka
         return [index + 2, false] if text[index] == '\\'
         return [skip_code_span(text, index), false] if text[index] == '`'
         return [skip_comment(text, index), false] if text[index, 4] == '<!--'
-        return [close_end(text, index), true] if close_end(text, index)
+
+        after = close_end(text, index)
+        return [after, true] if after
         return [skip_open_tag(text, index), false] if open_tag_at?(text, index)
 
         [index + 1, false]
       end
 
-      def close_end(text, index)
-        match = DETAILS_END.match(text, index)
-        match.end(0) if match && match.begin(0) == index
-      end
+      def close_end(text, index) = DETAILS_END.match(text, index)&.end(0)
 
-      def open_tag_at?(text, index)
-        return false unless text[index] == '<'
-
-        match = OPEN_TAG.match(text, index)
-        !match.nil? && match.begin(0) == index
-      end
+      def open_tag_at?(text, index) = text[index] == '<' && OPEN_TAG.match?(text, index)
 
       def skip_code_span(text, index)
         len = text[index..][/\A`+/].length
