@@ -225,8 +225,9 @@ for Claude Code, Codex, and Antigravity. If environment markers for more than on
 host are set, Shaka skips reading a fresh transcript and keeps eligible
 same-repository carried sessions. Only the totals reach the
 description, plus, for each session, when its latest 20 waits on questions and 20 waits for your
-reply started and ended, to the second; questions open at the same time count as one wait. Shaka
-leaves those times out when the description nears GitHub's length limit. Commands, prompts, and output stay
+reply started and ended, to the second. Questions open at the same time count as one wait, and a
+wait inside one second counts only in the totals. Shaka leaves those times out when the description
+nears GitHub's length limit. Commands, prompts, and output stay
 on your machine. A command started in
 the background counts only the moment it took to start, so its time appears under
 measured steps instead. A command still running when the description updates counts

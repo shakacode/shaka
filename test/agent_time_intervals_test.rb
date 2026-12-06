@@ -181,6 +181,12 @@ class AgentTimeFitTest < Minitest::Test
     assert_equal [quote, true], [fitted.lines[1], fitted.length <= text.length - 100]
   end
 
+  def test_a_line_a_person_wrote_after_the_region_stays_as_written
+    text = "#{region("<!-- #{'p' * Shaka::UsageArchive::LIMIT} -->")}\n#{Shaka::AgentTime.hidden([session_with_waits])}\n"
+
+    assert_equal text, Shaka::AgentTimeFit.fit(text, Shaka::UsageArchive::LIMIT)
+  end
+
   # Fitting keeps the sessions as rendered, even one that would not carry to the next update.
   def test_fitting_keeps_every_rendered_session
     fresh = carried_session.merge('id' => 'a' * 16, 'between_turns_ms' => 400 * 86_400_000, 'between_turns' => [])

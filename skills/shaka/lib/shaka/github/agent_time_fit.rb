@@ -13,11 +13,18 @@ module Shaka
     def fit(body, limit)
       return body if body.length <= limit
 
-      # The first whole line of its kind after the region opens, the one AgentTime.read reads.
-      open = body.index(Publishing::OPEN_MARK)
-      hidden = open && AgentTime::HIDDEN.match(body, open)
+      hidden = hidden_line(body)
       line = hidden && totals_only(hidden[1])
       line ? body[0...hidden.begin(0)] + line + body[hidden.end(0)..] : body
+    end
+
+    # The first whole line of its kind inside the one managed region, the one AgentTime.read reads; text a
+    # person wrote before or after the region is never touched.
+    def hidden_line(body)
+      return unless Publishing.managed_region(body)
+
+      hidden = AgentTime::HIDDEN.match(body, body.index(Publishing::OPEN_MARK))
+      hidden if hidden && hidden.end(0) <= body.rindex(Publishing::CLOSE_MARK)
     end
 
     def totals_only(json)
