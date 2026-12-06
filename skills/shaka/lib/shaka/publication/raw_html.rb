@@ -29,12 +29,14 @@ module Shaka
     HTML_TOKEN = Regexp.union(OPEN_TAG, CLOSE_TAG, OTHER_HTML, BLOCK_START)
 
     # Lines that start a new CommonMark block and cannot be spanned by an inline code span.
-    ATX_OR_BREAK = /\A(?:[ \t]*\z| {0,3}\#{1,6}(?:[ \t]|\z)| {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*\z)/
+    ATX_OR_BREAK = /\A(?: {0,3}> ?)*(?:[ \t]*\z| {0,3}\#{1,6}(?:[ \t]|\z)| {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*\z)/
+    LIST_START = /\A(?: {0,3}> ?)* {0,3}(?:[-+*]|\d{1,9}[.)])[ \t]/
     # Only escapes that affect code spans or raw HTML (`\\`, `\<`, `\``) are masked; leaving other
     # escapes (such as `\_`) intact keeps `<span title=a\_b>` recognizable as a raw HTML tag.
     ESCAPED_OR_CODE = /\\[<`\\]|(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)/m
-    # Inline Markdown link destinations in angle brackets (`[README](<README>)`), keeping link text checked.
-    ANGLE_LINK = /(\[[^\]\r\n]*\])\(<[^>\r\n]*>(?=\s|\))/
+    # Inline Markdown link destinations in angle brackets (`[README](<README>)`, `[Guide [README]](<README>)`),
+    # keeping link text checked and refusing escaped brackets (`\[example](<br>)`).
+    ANGLE_LINK = /(?<!\\)(\[(?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])*\])\(<[^>\r\n]*>(?=\s|\))/
 
     # Helper-escaped, structured, or locator-only keys that are not rendered as raw Markdown prose.
     SKIP_TOP = %w[
@@ -133,11 +135,16 @@ module Shaka
         end
 
         update_list_indent(rest)
-        indent = leading_spaces(rest)
-        return nil unless indent <= @list_indent + 3
+        inner_q, after_quote = split_inner_quotes(rest)
+        marker = fence_at(after_quote, inner_q.positive? ? 3 : @list_indent + 3)
+        marker ? Fence.new(outer_q, @list_indent, inner_q, marker) : nil
+      end
 
-        marker = rest[indent..][FENCE_MARKER, 1]
-        marker ? Fence.new(outer_q, @list_indent, 0, marker) : nil
+      def split_inner_quotes(rest)
+        return [0, rest] unless @list_indent.positive? && leading_spaces(rest) >= @list_indent
+
+        body = rest[@list_indent..]
+        body.match?(QUOTE) ? split_quotes(body) : [0, rest]
       end
 
       # Five or more spaces after a list marker begin an indented code block, not a fence.
@@ -210,10 +217,12 @@ module Shaka
       nil
     end
 
-    # Keeps ATX headings, thematic breaks, and HTML block-start lines in their own chunks so an
-    # unclosed backtick on a preceding line cannot pair across a block boundary and mask raw HTML.
+    # Keeps ATX headings, thematic breaks, HTML block-start lines, and separate list items apart
+    # so an unclosed backtick on one block cannot pair across a boundary and mask raw HTML.
     def chunks(text)
-      text.each_line.slice_when { |before, after| block_line?(before) || block_line?(after) }.map(&:join)
+      text.each_line.slice_when do |before, after|
+        block_line?(before) || block_line?(after) || after.chomp.match?(LIST_START)
+      end.map(&:join)
     end
 
     def block_line?(line)
@@ -224,10 +233,29 @@ module Shaka
     def walk(value, path, container, table_cell:)
       case value
       when Hash then walk_hash(value, path, container, table_cell:)
-      when Array then value.each_with_index { |item, index| walk(item, "#{path}[#{index}]", container, table_cell:) }
+      when Array then walk_array(value, path, container, table_cell:)
       when String
         rendered = table_cell ? PublicationText.table_cell(value) : value
         refuse_text!(rendered, path.delete_prefix('content.'))
+      end
+    end
+
+    def walk_array(items, path, container, table_cell:)
+      return walk_table_rows(items, path) if container == 'rows'
+
+      items.each_with_index { |item, index| walk(item, "#{path}[#{index}]", container, table_cell:) }
+    end
+
+    # Publication#table_row stringifies each cell with `to_s`, so non-String cells (such as hashes)
+    # must be checked as the exact text that reaches Markdown.
+    def walk_table_rows(rows, path)
+      rows.each_with_index do |row, row_index|
+        next unless row.is_a?(Array)
+
+        row.each_with_index do |cell, cell_index|
+          refuse_text!(PublicationText.table_cell(cell.to_s),
+                       "#{path.delete_prefix('content.')}[#{row_index}][#{cell_index}]")
+        end
       end
     end
 
@@ -241,6 +269,6 @@ module Shaka
       end
     end
 
-    private_class_method :chunks, :block_line?, :walk, :walk_hash
+    private_class_method :chunks, :block_line?, :walk, :walk_array, :walk_table_rows, :walk_hash
   end
 end

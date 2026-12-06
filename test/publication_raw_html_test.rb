@@ -4,6 +4,8 @@ require_relative 'publication_test'
 require_relative 'github_helper'
 require_relative 'cli_opening_check_fakes'
 require 'shaka/review_reply'
+require 'shaka/task_start'
+require 'shaka/usage/publisher_attribution'
 require 'shaka/walkthrough/notes'
 
 # https://github.com/shakacode/shaka/issues/1519: a bare `<pre>` in `intent.root_cause` on #1495
@@ -21,8 +23,9 @@ class PublicationRawHtmlTest < Minitest::Test
     'Escaped backticks \\`<pre>\\` stay raw.', "```html\n<pre>unclosed fence",
     "> ```html\n> <pre>quoted\n\nBare <div> after quote.\n\n```",
     "    ~~~\n\n<pre>\n\n    ~~~\n\nFollowing prose.", "- Item\n\nNormal.\n\n    ~~~\n\n<pre>\n\n    ~~~",
-    "## Literal `\n<pre>\nFollowing prose `", 'Text <span title=a\_b>hi</span>',
-    "-     ~~~\n  <pre>\n  ~~~", 'See [<pre>](<README>).', 'Returns List<String> without backticks.'
+    "## Literal `\n<pre>\nFollowing prose `", "> Show a literal `\n> ## Heading\n> Output <pre> then a literal `",
+    "- a `\n- <pre>\n- b `", 'Text <span title=a\_b>hi</span>', "-     ~~~\n  <pre>\n  ~~~",
+    'See [<pre>](<README>).', 'See \\[example](<br>).', 'Returns List<String> without backticks.'
   ].freeze
   NESTED_DESCRIPTION_CASES = {
     'decisions[0]' => { 'decisions' => ['Keep <pre> or remove it?'] },
@@ -136,11 +139,13 @@ class PublicationRawHtmlAllowedTest < Minitest::Test
     "- Example:\n\n    ~~~\n    <pre>four-space list tilde fence</pre>\n    ~~~",
     "- ~~~\n  <pre>marker-line list fence</pre>\n  ~~~",
     "- > ~~~\n  > <pre>list quoted fence</pre>\n  > ~~~",
+    "10. Example\n    > ~~~\n    > <pre>ordered list quote</pre>\n    > ~~~",
     "> - ~~~\n>   <pre>quoted list fence</pre>\n>   ~~~",
     "> ```html\n> <pre>quoted fence</pre>\n> ```",
     'Escaped \<pre> and \\\\\<pre> stay literal.',
     'Autolinks <https://example.com/a> and <mailto:dev@example.com> and <dev@example.com>.',
-    'Angle links [README](<README>) and [#1519](<https://github.com/shakacode/shaka/issues/1519>) work.',
+    'Angle links [README](<README>) and [Guide [README]](<README>) work.',
+    'Angle URL [#1519](<https://github.com/shakacode/shaka/issues/1519>) works.',
     'Comparisons a < b && c > d, <$0.01, 1<x && y>2, and Map<K, V> stay plain.',
     'Adjacent code spans foo<`bar`baz> and a <div `x`> stay plain.',
     "Separate paragraphs a <b\n\nand c> d stay plain."
@@ -161,6 +166,20 @@ class PublicationRawHtmlAllowedTest < Minitest::Test
                                          'task_url_omission_reason' => 'Private <pre> tracker.')
     error = assert_raises(Shaka::Error) { Shaka::Publication.description(description('provenance' => provenance)) }
     assert_includes error.message, 'provenance.task_url_omission_reason'
+  end
+
+  def test_stringified_table_cells_and_start_comments_enforce_raw_html
+    rows = [[{ '<br>' => 1 }]]
+    error = assert_raises(Shaka::Error) do
+      Shaka::Publication.description(description('table' => { 'columns' => %w[Cell], 'rows' => rows }))
+    end
+    assert_includes error.message, 'table.rows[0][0]'
+
+    start = { 'identity' => PublicationRawHtmlTest::IDENTITY, 'summary' => 'Starting.',
+              'wip' => PublicationWipDetailsTest::WIP }
+    assert_includes Shaka::TaskStart.compose(start), 'Starting.'
+    bad_wip = start.merge('wip' => PublicationWipDetailsTest::WIP.merge('state' => 'Blocked on <pre>'))
+    assert_includes assert_raises(Shaka::Error) { Shaka::TaskStart.compose(bad_wip) }.message, 'wip.state'
   end
 
   def test_code_spans_fenced_blocks_escapes_autolinks_and_comparisons_still_render
@@ -267,5 +286,48 @@ class CliDescriptionRawHtmlTest < Minitest::Test
       assert_includes error, 'backticks'
       refute_path_exists File.join(dir, 'published.md')
     end
+  end
+
+  def test_cli_walkthrough_note_refuses_raw_html_before_invoking_gh
+    Dir.mktmpdir do |dir|
+      sentinel = stub_sentinel_gh(dir)
+      note = { 'path' => 'a.rb', 'from' => 'x', 'body' => 'Bare <pre>.' }
+      path = write_json(dir, 'wt.json', { 'identity' => {}, 'summary' => 'Ok.', 'notes' => [note] })
+      _out, err, status = run_cli(dir, 'walkthrough', 'owner/repo', '1', '--head', HEAD, '--content-file', path)
+      refute_predicate status, :success?
+      assert_includes err, 'notes[0].body'
+      refute_path_exists sentinel
+    end
+  end
+
+  def test_cli_reply_refuses_raw_html_before_invoking_gh
+    Dir.mktmpdir do |dir|
+      sentinel = stub_sentinel_gh(dir)
+      path = write_json(dir, 'reply.json', { 'identity' => {}, 'summary' => 'Fixed <pre> issue.' })
+      _out, err, status = run_cli(dir, 'reply', 'owner/repo', '1', '--key', 'fix-1', '--content-file', path)
+      refute_predicate status, :success?
+      assert_includes err, 'summary'
+      refute_path_exists sentinel
+    end
+  end
+
+  private
+
+  def stub_sentinel_gh(dir)
+    sentinel = File.join(dir, 'called')
+    File.write(File.join(dir, 'gh'), "#!/bin/sh\ntouch #{sentinel}\nexit 1\n")
+    File.chmod(0o755, File.join(dir, 'gh'))
+    sentinel
+  end
+
+  def write_json(dir, name, payload)
+    path = File.join(dir, name)
+    File.write(path, JSON.generate(payload))
+    path
+  end
+
+  def run_cli(dir, *)
+    env = Shaka::PublisherAttribution::HOST_VARIABLES.to_h { |v| [v, nil] }
+    Open3.capture3(env.merge('PATH' => "#{dir}:#{ENV.fetch('PATH')}"), *COMMAND, *)
   end
 end
