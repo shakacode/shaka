@@ -161,6 +161,26 @@ class AgentTimeFitTest < Minitest::Test
     assert_equal bare, Shaka::AgentTimeFit.fit(bare, Shaka::UsageArchive::LIMIT)
   end
 
+  # A session with no wait left to drop gives up its empty lists, so it is no longer than a totals-only line.
+  def test_empty_lists_give_way_when_no_wait_is_left_to_drop
+    entry = carried_session.merge('waits' => [], 'between_turns' => [])
+    text = region("<!-- #{'p' * Shaka::UsageArchive::LIMIT} -->\n#{Shaka::AgentTime.hidden([entry])}")
+
+    fitted = Shaka::AgentTimeFit.fit(text, text.length - 20)
+
+    assert_equal [true, [carried_session]], [fitted.length <= text.length - 20, Shaka::AgentTime.read(fitted)]
+  end
+
+  def test_a_quoted_copy_of_the_hidden_line_stays_as_written
+    line = Shaka::AgentTime.hidden([session_with_waits])
+    quote = "Example: `#{line}`\n"
+    text = region("#{quote}<!-- #{'p' * Shaka::UsageArchive::LIMIT} -->\n#{line}")
+
+    fitted = Shaka::AgentTimeFit.fit(text, text.length - 100)
+
+    assert_equal [quote, true], [fitted.lines[1], fitted.length <= text.length - 100]
+  end
+
   private
 
   # Fewer waits survive, the newest of them, and every total stays.

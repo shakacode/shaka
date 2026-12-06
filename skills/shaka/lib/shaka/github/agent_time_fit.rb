@@ -12,27 +12,31 @@ module Shaka
     def fit(body, limit)
       return body if body.length <= limit
 
-      line = Publishing.managed_region(body).to_s[AgentTime::HIDDEN]
+      hidden = hidden_line(body)
       sessions = AgentTime.read(body)
-      return body if !line || sessions.empty?
+      return body if !hidden || sessions.empty?
 
-      replace(body, line, trim(sessions, line.length - (body.length - limit)))
+      splice(body, hidden, trim(sessions, hidden[0].length - (body.length - limit)))
     end
 
-    # The hidden line is replaced where it sits inside the region, never a copy a person wrote above it.
-    def replace(body, line, fitted)
-      start = body.index(line, body.index(Publishing::OPEN_MARK))
-      body[0...start] + fitted + body[(start + line.length)..]
+    def splice(body, match, text) = body[0...match.begin(0)] + text + body[match.end(0)..]
+
+    # The first whole line of its kind after the region opens, the one AgentTime.read reads; a copy quoted
+    # inside other text, or written above the region, is never replaced.
+    def hidden_line(body)
+      open = body.index(Publishing::OPEN_MARK)
+      open && AgentTime::HIDDEN.match(body, open)
     end
 
-    # Drops the oldest interval of any kind or session until the line fits its room or none is left.
+    # Drops the oldest interval of any kind or session until the line fits its room. When none is left and the
+    # empty lists still do not fit, the lists go too, so the line is no longer than before intervals were kept.
     def trim(sessions, room)
       line = AgentTime.hidden(sessions)
       while line.length > room && (list = oldest(sessions))
         list.shift
         line = AgentTime.hidden(sessions)
       end
-      line
+      line.length > room ? AgentTime.hidden(sessions.map { |entry| entry.except(*AgentTime::INTERVALS) }) : line
     end
 
     def oldest(sessions)

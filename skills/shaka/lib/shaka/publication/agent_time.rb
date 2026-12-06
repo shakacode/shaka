@@ -24,7 +24,7 @@ module Shaka
     ID = /\A[0-9a-f]{16}\z/
     COUNTS = %w[active_ms model_ms waiting_ms between_turns_ms].freeze
     # Start and end of each question to a person and each wait for their next message. A session written
-    # before these were kept lacks the keys, which is not the same as an empty list.
+    # before these were kept, or cut to its totals by AgentTimeFit, lacks the keys; an empty list means none.
     INTERVALS = %w[waits between_turns].freeze
     # About 48 characters each; the newest are kept. AgentTimeFit drops more when the description is near its limit.
     MAX_INTERVALS = 20
