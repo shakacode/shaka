@@ -149,6 +149,19 @@ class HelpCatalogTest < Minitest::Test
     end
   end
 
+  def test_symlinked_doc_outside_checkout_omits_local_guide_line
+    Dir.mktmpdir do |dir|
+      outside = File.join(dir, 'outside.md')
+      File.write(outside, "# Outside\n")
+      checkout = create_fake_checkout(File.join(dir, 'checkout'))
+      symlink_or_skip(outside, File.join(checkout, 'docs', 'getting-started.md'))
+
+      topic = Shaka::Help::Catalog.load(source_root: checkout).find('setup')
+      assert_nil topic['local_doc']
+      refute_includes Shaka::Help::Formatter.topic(topic), 'Local guide:'
+    end
+  end
+
   def test_corrupt_or_missing_catalog_raises_shaka_error
     Dir.mktmpdir do |dir|
       fixtures = { 'syntax.yml' => ":\n  - [unterminated\n", 'bad_topics.yml' => "groups: []\ntopics:\n",
@@ -208,5 +221,20 @@ class HelpCatalogTest < Minitest::Test
     File.readlines(path, encoding: 'UTF-8').grep(/\A#+ /).map do |line|
       line.sub(/\A#+ /, '').strip.downcase.gsub(/[^\w\s-]/, '').gsub(/\s+/, '-')
     end
+  end
+
+  def create_fake_checkout(root)
+    %w[shaka.gemspec docs/sidebars.json skills/shaka/SKILL.md].each do |rel|
+      path = File.join(root, rel)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, '')
+    end
+    root
+  end
+
+  def symlink_or_skip(target, link)
+    File.symlink(target, link)
+  rescue NotImplementedError, Errno::EACCES
+    skip 'Symlinks unavailable in this environment'
   end
 end

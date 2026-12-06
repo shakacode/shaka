@@ -10,6 +10,7 @@ module Shaka
       PATH = File.expand_path('../../../config/help-topics.yml', __dir__)
       SOURCE_ROOT = File.expand_path('../../../../..', __dir__)
       DOCS_PREFIX = 'https://github.com/shakacode/shaka/blob/main/'
+      CHECKOUT_MARKERS = ['shaka.gemspec', 'docs/sidebars.json', 'skills/shaka/SKILL.md'].freeze
 
       def self.load(path: PATH, source_root: SOURCE_ROOT)
         data = YAML.safe_load_file(path)
@@ -71,15 +72,36 @@ module Shaka
       end
 
       def local_doc(doc)
-        return unless doc.start_with?('docs/') && shaka_checkout?
+        return unless doc.start_with?('docs/')
 
-        path = File.join(@source_root, doc)
-        path if File.file?(path)
+        root_real = real_directory(@source_root)
+        return unless root_real && shaka_checkout?(root_real)
+
+        resolved_in_root(root_real, doc)
       end
 
-      def shaka_checkout?
-        File.file?(File.join(@source_root, 'shaka.gemspec')) &&
-          File.file?(File.join(@source_root, 'docs', 'sidebars.json'))
+      def real_directory(dir)
+        path = File.realpath(dir)
+        path if File.directory?(path)
+      rescue SystemCallError
+        nil
+      end
+
+      def shaka_checkout?(root_real)
+        CHECKOUT_MARKERS.all? { |rel| regular_in_root?(root_real, rel) }
+      end
+
+      def regular_in_root?(root_real, relative)
+        candidate = File.join(root_real, relative)
+        !File.symlink?(candidate) && !resolved_in_root(root_real, relative).nil?
+      end
+
+      def resolved_in_root(root_real, relative)
+        resolved = File.realpath(File.join(root_real, relative))
+        prefix = root_real.end_with?('/') ? root_real : "#{root_real}/"
+        resolved if resolved.start_with?(prefix) && File.file?(resolved)
+      rescue SystemCallError
+        nil
       end
     end
   end
