@@ -223,6 +223,7 @@ end
 # Evidence is prepared first; a preview can only replace the rendering that follows it.
 def render_description(carried, version, pull, settings, timeline, options, github) # rubocop:disable Metrics/ParameterLists
   warned(settings.privacy)
+  options[:timings]&.rendered(timeline, pull, settings.time_zone)
   pull = pull.merge('shaka_changed_files' => Shaka::FeaturePublication.files(github, pull))
   pull = pull.merge('shaka_review_focus' => Shaka::ReviewFocus.resolve(carried, github, pull))
   pull = pull.merge('shaka_risk' => described_risk(carried, github, pull, settings))
@@ -245,7 +246,8 @@ def resolved_description(content, github, options)
   content = Shaka::LocalReviewUsage.attach(content, options[:review])
   content = Shaka::UiCheck::Link.resolve(Shaka::DeploymentLink.resolve(content, github), github)
   resolved = Shaka::CheckpointRecommendation.resolve(content, github)
-  with_human_comments(resolved, options[:comments])
+  resolved = with_human_comments(resolved, options[:comments])
+  options[:timings] ? options[:timings].prepare(github, resolved) : resolved
 end
 
 def description_input(content, github, pull, options)
@@ -278,6 +280,10 @@ def opening_result(options, summary, prose: nil)
   Shaka::OpeningPublication.new(root: options[:root] || Dir.pwd, ref: options[:ref],
                                 reviewer: options[:opening_reviewer], model: options[:opening_model],
                                 effort: options[:opening_effort]).call(summary, prose:)
+end
+
+def described_opening(options, described)
+  opening_result(options, described['summary'], prose: Shaka::OpeningProse.call(described))
 end
 
 # The user's privacy choice, after saying why a file Shaka could not read hides the path.
@@ -522,6 +528,7 @@ begin
              description_content = Shaka::DescriptionPreflight.new(supplied).call
              prose, prose_note = description_prose_limits(root, options[:ref])
              notes = prose_note.merge(description_pr_evidence(root, options[:ref]))
+             options = options.merge(timings: Shaka::TimingsComment::Run.new)
              described = nil
              writer = -> { described && Shaka::PublicationText.identity(described['identity']) }
              Shaka::OpeningPublication.with_safe_path(root:) do |candidate_root, gh, neutral|
@@ -543,14 +550,14 @@ begin
                  rendered
                end
                attention = Shaka::DecisionLabels.sync(github, carried)
-               opening = opening_result(options.merge(root:), described['summary'],
-                                        prose: Shaka::OpeningProse.call(described))
+               opening = described_opening(options.merge(root:), described)
                refresh = Shaka::CursorUsageRefresh.bind(repository, number, carried['usage']) if carried.is_a?(Hash)
                notes = kept_notes(notes.merge(Shaka::ClosingIssues.note(described, github)), kept, recommendation)
                published.merge('opening' => opening, 'usage_records' => usage_records).merge(notes).tap do |result|
                  result['attention'] = attention if attention
                  result['stale_checkpoint'] = Shaka::PostImplementationStale.new(github).call
                  result['cursor_usage_refresh'] = refresh if refresh
+                 result['timings_comment'] = options[:timings].fill
                end.merge('timing' => Shaka::PublishedTiming.from_publication(published, head:, timeline:, lookup_note:))
              end
            when 'reply'

@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
+require 'time'
 require_relative '../error'
 require_relative 'agent_time'
 require_relative 'measured_steps'
+require_relative 'run_summary'
 require_relative 'timeline_steps'
 require_relative 'timing_bars'
 require_relative 'timing_stretches'
@@ -27,7 +29,18 @@ module Shaka
       raise Error, 'Publication timings are read from the pull request timeline, not supplied as a details item.'
     end
 
-    def self.for(timeline, time_zone = nil) = timeline ? [new(timeline, time_zone:).detail] : []
+    # With a timings comment, the description keeps only the link and the hidden lines; the comment shows the rest.
+    def self.for(timeline, time_zone = nil, comment: nil)
+      timeline ? [new(timeline, time_zone:).detail(comment)] : []
+    end
+
+    # The timings comment's text: the section's summary as its heading, then what the description used to fold.
+    def self.comment(timeline, time_zone = nil)
+      return unless timeline
+
+      details = new(timeline, time_zone:)
+      ["## #{details.summary}", details.time_line, *details.visible_parts].compact.join("\n\n")
+    end
 
     def initialize(timeline, now: Time.now.utc, time_zone: nil)
       @timeline = timeline
@@ -35,14 +48,25 @@ module Shaka
       @zone = TimeZone.renderable(time_zone)
     end
 
-    def detail
+    def detail(comment = nil)
       steps = Array(@timeline['steps'])
       dropped = @timeline.fetch('dropped_steps', 0)
       # The hidden line lets the next update, from any session, keep these steps.
       sessions = Array(@timeline['agent_time'])
-      parts = [*visible(steps, dropped), TimelineSteps.hidden(steps, dropped), TaskTiming.hidden(@timeline),
-               AgentTime.hidden(sessions)]
+      shown = comment ? ["Read every timing in [the timings comment](#{comment})."] : visible_parts
+      parts = [*shown, TimelineSteps.hidden(steps, dropped), TaskTiming.hidden(@timeline), AgentTime.hidden(sessions)]
       { 'summary' => summary, 'body' => parts.compact.join("\n\n") }
+    end
+
+    def visible_parts = visible(Array(@timeline['steps']), @timeline.fetch('dropped_steps', 0))
+
+    def summary = "#{SUMMARY} · #{timeline_gap ? 'timeline unavailable' : totals(timing_rows)}"
+
+    # One line saying what the task waited on, or nil when GitHub supplied no timeline.
+    def time_line(link = nil)
+      return if timeline_gap || timing_rows.empty?
+
+      TimeSplit.line(timing_rows, @timeline, link)
     end
 
     private
@@ -55,8 +79,6 @@ module Shaka
        *MeasuredSteps.new(@zone).parts(steps, dropped, charted: !chart.nil?),
        AgentTime.summary(Array(@timeline['agent_time'])), (GUIDE unless unavailable)]
     end
-
-    def summary = "#{SUMMARY} · #{timeline_gap ? 'timeline unavailable' : totals(timing_rows)}"
 
     def timeline_gap
       return UNAVAILABLE if @timeline.key?('unavailable')
@@ -108,5 +130,58 @@ module Shaka
     def clock(time) = TimeZone.strftime(time, @zone, '%Y-%m-%d %H:%M')
 
     def duration(seconds) = RunSummary.elapsed(seconds)
+
+    # Splits a pull request's time by what it waited on: local checks, a person, or the agent itself. The
+    # sessions report waits on a person's answers only as totals, so that share is marked as an estimate.
+    module TimeSplit
+      module_function
+
+      def line(rows, timeline, link)
+        from = rows.map { it[:from] }.min
+        total = rows.map { it[:to] }.max - from
+        return unless total.positive?
+
+        parts = parts(rows, timeline, from, total).map { |name, seconds, about| part(name, seconds, about, total) }
+        "**Time:** #{RunSummary.elapsed(total)} · #{[*parts, ("[Timings](#{link})" if link)].compact.join(' · ')}"
+      end
+
+      def parts(rows, timeline, from, total)
+        checks = covered(spans(Array(timeline['steps']), from, from + total))
+        asked = asked(timeline)
+        person = [labelled(rows) + asked, total - checks].min
+        [['local checks', checks, ''], ['waiting on a person', person, asked.positive? ? '~' : ''],
+         ['agent', total - checks - person, '~']]
+      end
+
+      # Waits a label marked, such as for an answer or merge approval.
+      def labelled(rows) = rows.select { it[:wait] }.sum { it[:to] - it[:from] }
+
+      # The agent sessions' waits for a person's answers in chat, reported only as totals.
+      def asked(timeline) = Array(timeline['agent_time']).sum { it['waiting_ms'].to_i } / 1000.0
+
+      def part(name, seconds, about, total)
+        share = seconds / total < 0.005 ? '<1%' : "#{(seconds / total * 100).round}%"
+        "#{name} #{about}#{RunSummary.elapsed(seconds)} (#{share})"
+      end
+
+      # Validation, local review and checkpoint runs inside the pull request's time.
+      def spans(steps, from, to)
+        steps.filter_map do |step|
+          start = Time.iso8601(step['at'].to_s)
+          span = [[start, from].max, [start + (step['duration_ms'].to_i / 1000.0), to].min]
+          span if span.last > span.first
+        rescue ArgumentError
+          nil
+        end
+      end
+
+      # Time any span covers, counting overlaps once.
+      def covered(spans)
+        merged = spans.sort.each_with_object([]) do |(a, b), out|
+          out.any? && a <= out.last[1] ? out.last[1] = [out.last[1], b].max : out << [a, b]
+        end
+        merged.sum { |a, b| b - a }
+      end
+    end
   end
 end

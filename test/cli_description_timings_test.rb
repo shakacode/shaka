@@ -5,6 +5,7 @@ require_relative 'agent_time_fixture'
 require 'shaka/publication/task_timing'
 require 'shaka/publication/timeline_steps'
 require 'shaka/publication/throughput_stats'
+require 'shaka/github/timings_comment'
 
 # Shared helpers for CLI description timings tests.
 module CliDescriptionTimingsRun
@@ -148,5 +149,86 @@ class CliDescriptionAgentTimeTest < Minitest::Test
     published = publish_timings { |dir| session_env(dir).merge(antigravity_session_env(dir).compact) }
     assert_empty Shaka::AgentTime.read(published)
     refute_includes published, '**Agent time:**'
+  end
+end
+
+# The description links one timings comment that the helper posts once and edits on every later update.
+class CliDescriptionTimingsCommentTest < Minitest::Test
+  include CliDescriptionTimingsRun
+
+  POSTED = 'https://github.com/owner/repo/pull/1#issuecomment-77'
+  MARK = Shaka::TimingsComment::TIMINGS_MARK
+
+  def test_first_update_posts_the_comment_links_it_and_moves_the_timings_into_it
+    published, files, output = publish_with_comment
+
+    assert_includes published, "[Timings](#{POSTED})"
+    assert_match(/^\*\*Time:\*\* .+ · local checks .+ · waiting on a person .+ · agent ~/, published)
+    assert_includes published, "Read every timing in [the timings comment](#{POSTED})."
+    refute_includes published, '**Totals:**'
+    assert_includes published, '<!-- shaka:stats '
+    assert files['timings-posted.md'].start_with?("#{MARK}\n🤖 ")
+    assert_includes files['timings-posted.md'], Shaka::TimingsComment::PLACEHOLDER
+    assert_timings_comment(files['timings.md'])
+    assert_equal({ 'id' => 77, 'html_url' => POSTED, 'updated' => true }, output['timings_comment'])
+  end
+
+  def test_later_updates_edit_the_oldest_own_comment_and_delete_duplicates
+    comments = [own(91), own(40), { 'id' => 12, 'user' => { 'login' => 'someone' }, 'body' => "#{MARK}\nNot ours" }]
+    published, files, = publish_with_comment('PR_COMMENTS' => JSON.generate(comments))
+
+    assert_includes published, '[Timings](https://github.com/owner/repo/pull/1#issuecomment-40)'
+    assert_nil files['timings-posted.md']
+    assert_equal "91\n", files['timings-deleted']
+    assert_timings_comment(files['timings.md'])
+  end
+
+  def test_a_failed_edit_keeps_the_published_link_and_reports_why
+    _published, files, output = publish_with_comment('TIMINGS_COMMENT' => 'refuse-edit')
+
+    assert_nil files['timings.md']
+    refute output.dig('timings_comment', 'updated')
+    assert_includes output.dig('timings_comment', 'error'), 'issues/comments/77'
+  end
+
+  def test_without_a_timings_comment_the_description_keeps_every_timing
+    published = publish_timings
+
+    assert_includes published, '**Totals:**'
+    refute_includes published, '[Timings]('
+    refute_includes published, '**Time:**'
+  end
+
+  private
+
+  def publish_with_comment(env = {})
+    with_repository do |root|
+      commit(root)
+      Dir.mktmpdir do |dir|
+        output, error, status = run_description(dir, root:, decisions: [], env: { 'TIMINGS_COMMENT' => '1' }.merge(env))
+        assert_predicate status, :success?, error
+        [File.read(File.join(dir, 'published.md')), written(dir), JSON.parse(output)]
+      end
+    end
+  end
+
+  def written(dir)
+    %w[timings-posted.md timings.md timings-deleted].to_h do |name|
+      path = File.join(dir, name)
+      [name, File.exist?(path) ? File.read(path) : nil]
+    end
+  end
+
+  def own(id)
+    { 'id' => id, 'html_url' => "https://github.com/owner/repo/pull/1#issuecomment-#{id}",
+      'user' => { 'login' => 'agent' }, 'body' => "#{MARK}\n🤖 earlier" }
+  end
+
+  def assert_timings_comment(body)
+    assert body.start_with?("#{MARK}\n🤖 "), body
+    assert_includes body, '## Timings · 1'
+    assert_includes body, '**Totals:**'
+    assert_match(/^\*\*Time:\*\* /, body)
+    refute_includes body, '<!-- timeline-steps', 'carried data stays in the description'
   end
 end

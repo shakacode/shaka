@@ -1,0 +1,51 @@
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+require 'time'
+require 'shaka/publication/timings_details'
+require 'shaka/publication/links'
+
+# The description's Time line splits the pull request's time by what it waited on.
+class TimeSplitTest < Minitest::Test
+  OPENED = Time.utc(2026, 10, 18, 8, 0)
+  URL = 'https://github.com/owner/repo/pull/1#issuecomment-5'
+
+  def at(minutes) = OPENED + (minutes * 60)
+  def step(minute, minutes) = { 'at' => at(minute).iso8601, 'duration_ms' => minutes * 60_000 }
+
+  def details(steps: [], waiting_ms: nil, labels: [])
+    timeline = { 'opened' => OPENED, 'merged' => at(100), 'labels' => labels, 'steps' => steps,
+                 'agent_time' => waiting_ms ? [{ 'waiting_ms' => waiting_ms }] : [] }
+    Shaka::TimingsDetails.new(timeline)
+  end
+
+  def test_overlapping_checks_count_once_and_the_rest_is_the_agent
+    line = details(steps: [step(10, 30), step(20, 30), step(90, 20)]).time_line(URL)
+    assert_equal '**Time:** 1h 40m · local checks 50m (50%) · waiting on a person <1m (<1%) · agent ~50m (50%) · ' \
+                 "[Timings](#{URL})", line
+  end
+
+  def test_answers_the_sessions_waited_for_are_an_estimate_beside_labelled_waits
+    labels = [{ 'name' => 'awaiting-answer', 'added' => true, 'at' => at(60) },
+              { 'name' => 'awaiting-answer', 'added' => false, 'at' => at(70) }]
+    line = details(waiting_ms: 20 * 60_000, labels:).time_line
+    assert_includes line, 'waiting on a person ~30m (30%) · agent ~1h 10m (70%)'
+    refute_includes line, '[Timings]'
+  end
+
+  def test_reported_waits_never_push_the_agent_below_zero
+    line = details(steps: [step(0, 60)], waiting_ms: 600 * 60_000).time_line
+    assert_includes line, 'local checks 1h 0m (60%) · waiting on a person ~40m (40%) · agent ~<1m (<1%)'
+  end
+
+  def test_an_unavailable_timeline_has_no_time_line
+    assert_nil Shaka::TimingsDetails.new({ 'unavailable' => 'x' }).time_line(URL)
+  end
+
+  def test_the_header_link_accepts_only_a_pull_request_comment
+    assert_includes Shaka::PublicationLinks.links({ 'timings_comment' => URL, 'deployment' => 'none' }, nil),
+                    "[Timings](#{URL})"
+    error = assert_raises(Shaka::Error) { Shaka::PublicationLinks.links({ 'timings_comment' => 'https://x.test', 'deployment' => 'none' }, nil) }
+    assert_includes error.message, 'timings_comment'
+  end
+end

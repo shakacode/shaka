@@ -1,7 +1,29 @@
 # Understanding PR timings
 
-Open **Timings** below **Usage and cost** to see how long the PR spent between
-checkpoints and how long it waited for a person to respond.
+Follow the **Timings** link beside Code Review and Checkpoint at the top of the
+description to see how long the PR spent between checkpoints and how long it waited
+for a person to respond. The timings live in their own PR comment, so the description
+keeps its room for the change itself. Shaka posts that comment once and edits it on
+every update, so the link stays the same and an update notifies no one.
+
+The description keeps one line under the estimated cost that splits the time by what
+the PR waited on:
+
+```text
+Time: 8h 7m · local checks 5h 0m (62%) · waiting on a person ~2h 10m (27%) · agent ~57m (12%) · Timings
+```
+
+- **Local checks** are the validation, local review, and checkpoint runs, counting
+  runs that overlap once.
+- **Waiting on a person** adds the waits an attention label marked to the time the
+  agent's sessions report waiting for your answers in chat. The sessions record only a
+  total for those, so the line marks the share with `~`.
+- **Agent** is the rest: the agent working between runs, plus anything no record covers.
+
+When Shaka cannot read or post the comment, the description keeps every timing under
+**Timings** below **Usage and cost**, as it did before the comment existed.
+
+The comment starts with the same line, then the stretches:
 
 | Stretch | From | To | Time |
 | --- | --- | --- | ---: |

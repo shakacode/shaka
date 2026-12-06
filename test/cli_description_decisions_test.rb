@@ -244,6 +244,22 @@ DESCRIPTION_GH = <<~'RUBY'
     end
   when %r{pulls/1/files\?} then puts '[]'
   when %r{issues/1/comments\?} then puts ENV.fetch('PR_COMMENTS', '[]')
+  when 'repos/owner/repo/issues/1/comments'
+    abort "unexpected gh request: #{ARGV.inspect}" unless ENV['TIMINGS_COMMENT'] && ARGV.include?('POST')
+    File.write(File.join(ENV.fetch('HOME'), 'timings-posted.md'), request.fetch('body'))
+    puts JSON.generate('id' => 77, 'html_url' => 'https://github.com/owner/repo/pull/1#issuecomment-77',
+                       'body' => request.fetch('body'))
+  when %r{\Arepos/owner/repo/issues/comments/(\d+)\z}
+    abort "unexpected gh request: #{ARGV.inspect}" unless ENV['TIMINGS_COMMENT']
+    id = Regexp.last_match(1).to_i
+    if ARGV.include?('DELETE')
+      File.write(File.join(ENV.fetch('HOME'), 'timings-deleted'), "#{id}\n", mode: 'a')
+    else
+      abort 'timings edit refused' if ENV['TIMINGS_COMMENT'] == 'refuse-edit'
+      File.write(File.join(ENV.fetch('HOME'), 'timings.md'), request.fetch('body'))
+      puts JSON.generate('id' => id, 'html_url' => "https://github.com/owner/repo/pull/1#issuecomment-#{id}",
+                         'body' => request.fetch('body'))
+    end
   when 'user' then puts JSON.generate('login' => 'agent')
   when 'checks' then puts ENV.fetch('PR_CHECKS') { abort 'no checks' }
   when %r{rules/branches/} then puts '[]'
