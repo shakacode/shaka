@@ -545,7 +545,8 @@ fresh ledger, carry the earlier ledger's still-applicable findings into the new 
 it, then fold the earlier ledger's comment with
 `shaka review collapse OWNER/REPO NUMBER --current NEW_ID --superseded OLD_ID`. When reports would pass GitHub's
 65,536-character limit, the oldest commits' reports move into `earlier commits` continuation
-comments. One commit whose reports cannot fit any comment is refused: shorten its reports and
+comments. If the main comment still does not fit, history lines shorten, then are counted, oldest
+recorded first. One commit whose reports cannot fit any comment is refused: shorten its reports and
 publish again. All comments are rendered and checked before any is posted, except where GitHub
 refuses that preview: then each is checked once stored, and earlier ones can stay posted when a
 later one fails. After a partial failure, retry the same content file to update posted entries and

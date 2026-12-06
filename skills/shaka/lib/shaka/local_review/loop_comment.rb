@@ -4,6 +4,7 @@ require_relative 'comment'
 require_relative 'attention'
 require_relative 'comment_part'
 require_relative 'commit_section'
+require_relative 'public_triage'
 require_relative 'setup_notices'
 
 module Shaka
@@ -32,6 +33,7 @@ module Shaka
       @provider_coverage = content['provider_coverage']
       @commits = @rounds.chunk(&:batch).map { |_, rounds| LocalReviewCommitSection.new(rounds, subject, @links) }
       @attention = LocalReviewAttention.new(@rounds, @links, assessments: @assessment_view)
+      @history = @assessment_view.history
     end
 
     def render = parts.first.body
@@ -42,20 +44,26 @@ module Shaka
     def key = "#{LOOP_KEY}-#{@rounds.first.head[0, 12]}-#{@ledger_id || @rounds.first.report_digest[0, 12]}"
 
     # The main comment first, keeping the newest commits' reports that fit; the rest follow, oldest first.
+    # Moved reports stay whole in those comments, so history lines shorten only when the newest commit's
+    # reports alone leave too little room.
     def parts
       (0...@commits.size).each do |moved|
         main = main_part(moved)
         next if main.size > LIMIT && moved < @commits.size - 1
 
-        return [main, *earlier_parts(@commits.take(moved))].each { |part| check_size!(part) }
+        return [fitted(main, moved), *earlier_parts(@commits.take(moved))].each { |part| check_size!(part) }
       end
     end
 
     private
 
-    def main_part(moved)
+    def fitted(main, moved) = main.size > LIMIT ? main_part(moved, history_levels(main.size - LIMIT)) : main
+
+    def history_levels(excess) = LocalReviewPublicTriage.fit(@history, excess)
+
+    def main_part(moved, levels = {})
       shown = @commits.drop(moved)
-      blocks = [*header, commit_table(continuations(@commits.take(moved))), findings, *shown.map(&:to_s),
+      blocks = [*header, commit_table(continuations(@commits.take(moved))), findings(levels), *shown.map(&:to_s),
                 @rounds.last.attestation]
       LocalReviewCommentPart.new(key, "#{blocks.join("\n\n")}\n", @rounds.last.attestation,
                                  [FINDINGS, *shown.flat_map(&:summaries)], reports_of(shown))
@@ -128,9 +136,9 @@ module Shaka
       ['**Reviewed commits:**', [line(%w[Commit Findings]), line(%w[--- ---]), *rows].join("\n")].join("\n\n")
     end
 
-    def findings
-      ["<details>\n<summary>#{FINDINGS}</summary>", *@attention.details, *@assessment_view.details,
-       *@assessment_view.triage_history, *@assessment_view.triage_attribution,
+    def findings(levels)
+      ["<details>\n<summary>#{FINDINGS}</summary>", *@attention.details,
+       *@history.flat_map { |section| section.render(levels) }, *@assessment_view.triage_attribution,
        '### Execution metadata', table, '</details>'].join("\n\n")
     end
 
