@@ -4,7 +4,7 @@ You can roll Shaka out to a team without asking anyone to change coding agents. 
 use Pi or another tool keep it. Shaka supplies a review and a record on their PRs. Adopt it in three
 stages and move to the next one when the team is ready:
 
-1. **Automatic review:** PRs from your repository's branches get a hosted Claude review.
+1. **Automatic review:** eligible PRs get a hosted Claude review.
 2. **Finish before merge:** a teammate who uses Shaka adds Shaka's description and checkpoint to a
    PR written with another agent.
 3. **Require it:** GitHub holds a merge until a PR has been finished or a writer explains the skip.
@@ -18,7 +18,7 @@ the code.
 | Who | Does | Gets |
 | --- | --- | --- |
 | One maintainer | Adds the workflow and its repository secret | Reviews with no change for anyone |
-| Everyone else | Nothing | A Claude review on each ready PR they open from a branch in the repository |
+| Everyone else | Nothing | A Claude review on each eligible PR they open |
 
 Ask your agent:
 
@@ -31,7 +31,7 @@ In Codex, use `$shaka` instead of `/shaka`.
 Most PRs get Claude's full review. A PR whose author published a Shaka local review of its newest
 commit, with Claude among the reviewers, gets a short pass instead. The workflow skips drafts,
 Dependabot, and PRs from forks, so review those another way. See
-[hosted Claude review](settings.md#hosted-claude-review) for the secret and other limits.
+[hosted Claude review](settings.md#hosted-claude-review) for which PRs are eligible and the secret.
 
 ## 2. Finish PRs before merge
 
@@ -67,12 +67,12 @@ what it leaves out.
 
 | Who | Does | Gets |
 | --- | --- | --- |
-| One maintainer | Lists the teammates who run finishes, adds the evidence workflow, rechecks open PRs, then requires `shaka/evidence` | GitHub holds each PR until a finish or a stated skip |
-| An author who can write to the repository, in an emergency | Adds a line such as `Shaka: skip — production outage` to the PR body | A merge without a finish, with the reason shown on the status |
+| One maintainer | Lists the teammates who run finishes, adds the evidence workflow, rechecks open PRs, then requires `shaka/evidence` | GitHub holds each PR until `shaka/evidence` passes |
+| An author who can write to the repository, on a branch in it, in an emergency | Adds a line such as `Shaka: skip — production outage` to the PR body | A merge without a finish, with the reason shown on the status |
 
 Move to this stage once the team has seen finishes and agrees the record is worth the wait. A
-finish counts only when the teammate who ran it is listed under `trusted_users` in
-`.agents/shaka/trusted-github-actors.yml`, or wrote the PR. Ask your agent:
+teammate's finish counts toward `shaka/evidence` only when they are listed under `trusted_users` in
+`.agents/shaka/trusted-github-actors.yml`, so list everyone who will run finishes. Ask your agent:
 
 ```text
 /shaka Add the Shaka evidence workflow
@@ -81,5 +81,4 @@ finish counts only when the teammate who ran it is listed under `trusted_users` 
 Then follow the ordered steps in
 [require a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge), and require
 the status in your ruleset last. That guide also explains when the status passes and what it does
-not prove: it checks that a counted checkpoint and Shaka's description region exist, not that the
-review was careful.
+not prove.
