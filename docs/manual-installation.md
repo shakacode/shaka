@@ -134,10 +134,12 @@ d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx
 ```
 
 `npx` runs only after the new folder under `~/.cache` exists and the shell has entered
-it. `--prefix "$d"` keeps npm from reading package files and `.npmrc` settings in the
-folders above, and `skills@latest` makes it fetch the published Skills CLI. If your home
-directory is itself an npm project, commands it installs in `~/node_modules/.bin` still
-run ahead of others on that `PATH`, so keep only ones you trust there.
+it. `--prefix "$d"` keeps npm from reading package files and project `.npmrc` settings in
+the folders above; your own npm settings, such as a registry in `~/.npmrc`, still apply.
+`skills@latest` makes `npx` fetch the published Skills CLI. npm still puts every
+`node_modules/.bin` from `~/.cache` up, including `~/node_modules/.bin` when your home
+directory is an npm project, ahead of the rest of `PATH`, so keep only commands you trust
+there.
 
 The Skills CLI finds your coding agents. It puts one copy in `~/.agents/skills/shaka`
 and links the agents that keep skills elsewhere, such as Claude Code, to it. Keep `-g`:
@@ -184,8 +186,9 @@ lists them as `symlinked` or `copied`. For Claude Code,
 `.agents/skills/shaka`; check other agents' skill folders the same way. A folder there
 is that agent's own copy, and `update` does not notice one that an earlier update failed
 to write: it can report every skill up to date while that copy stays old. Run the
-install command above again, choosing Symlink if asked, to replace each folder with a
-link, and check again. Start a new chat afterward. Shaka's update check does not report
+install command above again as written, choosing Symlink if asked, to replace each folder
+with a link, and check again. Naming only Claude Code with `-a claude-code` makes a
+folder again. Start a new chat afterward. Shaka's update check does not report
 new versions for a copy, and you get whatever `main` held when the Skills CLI copied it.
 Use the installer above for a pinned release or update notices.
 
