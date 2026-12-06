@@ -107,8 +107,10 @@ module Shaka
     # This account's oldest timings comment, or nil when it has none.
     def timings_comment = own_timings_comments.min_by { it['id'] }&.slice('id', 'html_url')
 
-    # Posts a timings comment, then lists again, so sessions posting at once all link the oldest.
+    # Posts a timings comment, then lists again, so sessions posting at once all link the oldest. Like the
+    # description, the comment passes GitHub's rendering check before it is written.
     def post_timings_comment(body)
+      verify_rendering(body)
       posted = confirmed(api("repos/#{@repository}/issues/#{@number}/comments", method: 'POST', fields: { body: }),
                          body)
       raise Error, 'Posted timings comment has no identifier.' unless posted['id'].is_a?(Integer)
@@ -119,6 +121,7 @@ module Shaka
     def timings_comment_body(id) = api("repos/#{@repository}/issues/comments/#{positive_integer(id)}")['body'].to_s
 
     def update_timings_comment(id, body)
+      verify_rendering(body)
       path = "repos/#{@repository}/issues/comments/#{positive_integer(id)}"
       confirmed(api(path, method: 'PATCH', fields: { body: publishable(body) }), body).slice('id', 'html_url')
     end

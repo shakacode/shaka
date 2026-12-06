@@ -189,12 +189,18 @@ def rendered_description(described, github, pull, workflow_version, options)
   root = options.fetch(:root)
   carried, usage_records = Shaka::UsageRecords.carry_from(described, pull)
   settings = publication_settings(root, pull, options, github)
+  warned(settings.privacy)
+  guard_description(github, carried, pull)
   timeline = description_timeline(options.fetch(:timeline), carried, github, pull, settings)
   rendered = render_description(carried, workflow_version, pull, settings, timeline, options, github)
+  [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
+end
+
+# These refusals come before the timings comment is edited, so a refused update leaves it alone.
+def guard_description(github, carried, pull)
   Shaka::DecisionLabels.guard(github, carried, pull['body'])
   Shaka::CheckpointRecommendation.require_decisions!(carried, pull, github.repository)
   Shaka::CheckpointRecommendation.refuse_decisions_under_merge!(carried, pull, github)
-  [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
 end
 
 # Without results, the description still says which published review covers the head.
@@ -222,14 +228,16 @@ end
 
 # Evidence is prepared first; a preview can only replace the rendering that follows it.
 def render_description(carried, version, pull, settings, timeline, options, github) # rubocop:disable Metrics/ParameterLists
-  warned(settings.privacy)
   pull = pull.merge('shaka_changed_files' => Shaka::FeaturePublication.files(github, pull))
   pull = pull.merge('shaka_review_focus' => Shaka::ReviewFocus.resolve(carried, github, pull))
   pull = pull.merge('shaka_risk' => described_risk(carried, github, pull, settings))
-  # Inside the block, so a preview decides on the timings comment with the renderer that writes the body.
+  # Inside the block, so a preview decides on the timings comment with the renderer that writes the body. The
+  # description renders once before the comment is edited, so content the renderer refuses leaves the comment alone.
   Shaka::RenderingPreview.publish(options, pull, github) do
-    linked = options[:timings]&.prepare(github, carried, timeline, pull, settings.time_zone) || timeline
-    Shaka::Publication.description(carried, version, pull, settings, linked, environment: ENV)
+    render = ->(line) { Shaka::Publication.description(carried, version, pull, settings, line, environment: ENV) }
+    unlinked = render.call(timeline)
+    linked = options[:timings]&.prepare(github, carried, timeline, pull, settings.time_zone)
+    linked ? render.call(linked) : unlinked
   end
 end
 

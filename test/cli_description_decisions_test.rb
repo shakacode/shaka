@@ -278,7 +278,8 @@ DESCRIPTION_GH = <<~'RUBY'
   when %r{rules/branches/} then puts '[]'
   when 'markdown'
     abort 'gh: This GitHub API path is not available (HTTP 403)' if ENV['CLOUD']
-    puts JSON.generate('<table></table>' * 10)
+    broken = ENV['BROKEN_COMMENT_TABLES'] && request['text'].to_s.include?('shaka:timings-rendered')
+    puts JSON.generate(broken ? '<p></p>' : '<table></table>' * 10)
   when 'graphql'
     abort 'gh: GitHub GraphQL is not available from Claude Code sessions (HTTP 403)' if ENV['CLOUD']
     if request['query'].to_s.include?('timelineItems')

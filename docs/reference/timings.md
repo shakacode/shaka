@@ -8,8 +8,8 @@ description update, which still shows every timing, and links it from the next u
 After that, each update edits the comment before it publishes the description, so the
 link stays the same and an update notifies no one. Each GitHub account that publishes
 keeps its own comment, and the description links the comment of the account that
-published it last. If two updates post a comment at the same moment, both link the older
-one and the newer one stays unused.
+published it last. If two updates post a comment at the same moment, that account's later
+updates link the older one and the newer one stays unused.
 
 The description keeps one line under the estimated cost that splits the time by what
 the PR waited on:

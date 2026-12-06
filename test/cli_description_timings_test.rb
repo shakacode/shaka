@@ -261,7 +261,7 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
 
   def test_a_comment_that_cannot_be_updated_leaves_every_timing_in_the_description
     existing = { 'PR_COMMENTS' => JSON.generate([own(40)]) }
-    [{ 'TIMINGS_COMMENT' => 'refuse-edit' }, { 'TIMINGS_COMMENT' => 'refuse-read' },
+    [{ 'TIMINGS_COMMENT' => 'refuse-edit' }, { 'TIMINGS_COMMENT' => 'refuse-read' }, { 'BROKEN_COMMENT_TABLES' => '1' },
      { 'COMMENT_GET_BODY' => 'A note a person wrote over the comment.' }].each do |env|
       published, files, output = publish_with_comment(existing.merge(env))
       assert_includes published, '**Totals:**'
@@ -272,11 +272,12 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     end
   end
 
-  def test_a_failed_account_lookup_posts_no_comment
-    published, files, = publish_with_comment('TIMINGS_COMMENT' => 'refuse-viewer')
-
-    assert_includes published, '**Totals:**'
-    assert_nil files['timings-posted.md']
+  def test_a_failed_lookup_or_unrenderable_comment_posts_nothing
+    [{ 'TIMINGS_COMMENT' => 'refuse-viewer' }, { 'BROKEN_COMMENT_TABLES' => '1' }].each do |env|
+      published, files, = publish_with_comment(env)
+      assert_includes published, '**Totals:**'
+      assert_nil files['timings-posted.md']
+    end
   end
 
   def test_refused_and_invalid_updates_post_no_comment
@@ -287,9 +288,9 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
       assert_nil files['timings-posted.md']
     end
     @summary = ''
-    status, files = attempt_with_comment({})
+    status, files = attempt_with_comment({ 'PR_COMMENTS' => JSON.generate([own(40)]) })
     refute_predicate status, :success?
-    assert_nil files['timings-posted.md']
+    assert_nil files['timings.md'], 'invalid content leaves an existing comment alone'
   end
 
   def test_the_comment_is_updated_before_later_steps_can_fail
