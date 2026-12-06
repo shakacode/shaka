@@ -131,8 +131,8 @@ module Shaka
     end
 
     def unpushed(pushed)
-      local = git('rev-parse', '--verify', '--quiet', "refs/heads/#{@branch}^{commit}")
-      return unless local&.match?(SHA)
+      local = git('show-ref', '--verify', '--hash', "refs/heads/#{@branch}")
+      return unless local&.match?(SHA) && present?(local)
       return [] if local == pushed
 
       ["Local commit #{local[0, 7]} is not the head this checkout pushed; push or reconcile it."]
