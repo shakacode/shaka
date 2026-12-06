@@ -143,14 +143,14 @@ class AgentTimeFitTest < Minitest::Test
     def markdown(_body) = '<p>Summary.</p>'
   end
 
-  def test_an_update_near_the_limit_drops_the_oldest_waits_and_writes_no_archive
+  def test_an_update_near_the_limit_keeps_only_totals_and_writes_no_archive
     github = MemoryGitHub.new
     entry = session_with_waits
     github.description(body: padded(entry, over: 100))
     stored = github.stored['body']
 
     assert_equal [true, []], [stored.length <= Shaka::UsageArchive::LIMIT, github.writes]
-    assert_kept_newest_waits(entry, Shaka::AgentTime.read(stored).first)
+    assert_equal [entry.except('waits', 'between_turns')], Shaka::AgentTime.read(stored)
   end
 
   def test_a_body_within_the_limit_or_without_waits_is_unchanged
@@ -161,8 +161,8 @@ class AgentTimeFitTest < Minitest::Test
     assert_equal bare, Shaka::AgentTimeFit.fit(bare, Shaka::UsageArchive::LIMIT)
   end
 
-  # A session with no wait left to drop gives up its empty lists, so it is no longer than a totals-only line.
-  def test_empty_lists_give_way_when_no_wait_is_left_to_drop
+  # Empty lists go too, so the line is never longer than a totals-only one.
+  def test_empty_lists_are_left_out_near_the_limit
     entry = carried_session.merge('waits' => [], 'between_turns' => [])
     text = region("<!-- #{'p' * Shaka::UsageArchive::LIMIT} -->\n#{Shaka::AgentTime.hidden([entry])}")
 
@@ -181,13 +181,17 @@ class AgentTimeFitTest < Minitest::Test
     assert_equal [quote, true], [fitted.lines[1], fitted.length <= text.length - 100]
   end
 
-  private
+  # Fitting keeps the sessions as rendered, even one that would not carry to the next update.
+  def test_fitting_keeps_every_rendered_session
+    fresh = carried_session.merge('id' => 'a' * 16, 'between_turns_ms' => 400 * 86_400_000, 'between_turns' => [])
+    text = region("<!-- #{'p' * Shaka::UsageArchive::LIMIT} -->\n#{Shaka::AgentTime.hidden([carried_session, fresh])}")
 
-  # Fewer waits survive, the newest of them, and every total stays.
-  def assert_kept_newest_waits(entry, kept)
-    assert_operator kept['waits'].size, :<, entry['waits'].size
-    assert_equal [entry['waits'].last(kept['waits'].size), entry.except('waits')], [kept['waits'], kept.except('waits')]
+    fitted = Shaka::AgentTimeFit.fit(text, text.length - 1)
+
+    assert_includes fitted, Shaka::AgentTime.hidden([carried_session, fresh.except('between_turns')])
   end
+
+  private
 
   def session_with_waits
     waits = (0...20).map { |minute| [at(format('10:%02d:00', minute)), at(format('10:%02d:30', minute))] }

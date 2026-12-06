@@ -23,10 +23,11 @@ module Shaka
     MAX_SESSIONS = 10
     ID = /\A[0-9a-f]{16}\z/
     COUNTS = %w[active_ms model_ms waiting_ms between_turns_ms].freeze
-    # Start and end of each question to a person and each wait for their next message. A session written
-    # before these were kept, or cut to its totals by AgentTimeFit, lacks the keys; an empty list means none.
+    # Start and end of each question to a person and each wait for their next message, in whole seconds. A session
+    # written before these were kept, or cut to its totals by AgentTimeFit, lacks the keys; an empty list means no
+    # wait lasted into a later second.
     INTERVALS = %w[waits between_turns].freeze
-    # About 48 characters each; the newest are kept. AgentTimeFit drops more when the description is near its limit.
+    # About 48 characters each; the newest are kept.
     MAX_INTERVALS = 20
     STAMP = /\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\z/
 
