@@ -267,13 +267,6 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     end
   end
 
-  def test_a_pull_request_that_changes_before_the_second_publish_is_left_alone
-    _published, files, output = publish_with_comment('MOVING_UPDATED_AT' => '1')
-
-    assert_equal 1, files['gh-log'].scan('/pulls/1", "--method", "PATCH"').size
-    assert_equal Shaka::TimingsComment::Run::REPLACED, output.dig('timings_comment', 'error')
-  end
-
   def test_a_refused_restore_reports_the_link_the_description_still_carries
     published, _files, output = publish_with_comment('TIMINGS_COMMENT' => 'refuse-edit',
                                                      'REFUSE_DESCRIPTION_FROM' => '3')

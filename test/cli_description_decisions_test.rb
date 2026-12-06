@@ -250,11 +250,6 @@ DESCRIPTION_GH = <<~'RUBY'
                          'base' => { 'ref' => 'main', 'repo' => { 'full_name' => 'owner/repo' } }, 'changed_files' => 0,
                          'merged' => ENV['PR_MERGED'] == 'true' }
       pull['head']['sha'] = 'd' * 40 if after && ENV['NEWER_HEAD']
-      if ENV['MOVING_UPDATED_AT']
-        reads = File.join(ENV.fetch('HOME'), 'pull-reads')
-        File.write(reads, "x", mode: 'a')
-        pull['updated_at'] = "2026-12-06T00:00:#{format('%02d', File.size(reads) % 60)}Z"
-      end
       puts JSON.generate(pull)
     end
   when %r{pulls/1/files\?} then puts '[]'

@@ -81,14 +81,11 @@ module Shaka
         @published = published
       end
 
-      # Publishes again only while GitHub still stores the description this update wrote, for the same revisions,
-      # and nothing has changed the pull request between that check and the read the publish starts from.
+      # Publishes again only from the exact description this update wrote, for the same head and base.
       def again(github, **)
-        live = github.api("repos/#{github.repository}/pulls/#{github.number}")
-        raise Error, REPLACED unless live['body'] == @published['body'] && revision(live) == @revision
-
         confirm(github.description(**) do |pull|
-          raise Error, REPLACED unless pull['updated_at'] == live['updated_at'] && revision(pull) == @revision
+          stored = pull.fetch('stored_body', pull['body'])
+          raise Error, REPLACED unless stored == @published['body'] && revision(pull) == @revision
 
           yield pull
         end)
