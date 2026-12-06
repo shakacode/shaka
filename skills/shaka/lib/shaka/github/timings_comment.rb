@@ -23,16 +23,20 @@ module Shaka
     # One description update's timings comment. While the pull request has none, the description is published
     # with every timing, then the comment is posted and the description is published again with its link, so a
     # refused update writes no comment. Once this account's comment exists, each update links it and edits it after
-    # the description is published, unless a later update's timings are already there. Nothing is ever deleted:
-    # sessions posting at once all link the oldest. When the comment cannot be read or posted, the description keeps
-    # every timing, as it did before the comment existed.
+    # the description is published, unless a later update's timings are already there. When the edit fails, the
+    # description is published again with every timing. A second publish happens only while the description is
+    # still the one this update wrote, so it never replaces a newer update. Nothing is ever deleted: sessions posting
+    # at once all link the oldest. When the comment cannot be read or posted, the description keeps every timing.
     class Run
       NEWER = 'A later update already wrote newer timings to the comment.'
+      REPLACED = 'A newer description update replaced this one, so this update published nothing more.'
 
       def initialize(warn: Kernel.method(:warn)) = @warn = warn
 
       # The timeline to render, naming the comment's URL when it exists and the moment the timings are counted to.
       def prepare(github, content, timeline, pull, time_zone)
+        return if @inline
+
         @github = github
         @identity = PublicationText.identity(content['identity'])
         linked = timeline.merge('rendered_at' => @rendered_at = Time.now.utc)
@@ -47,11 +51,9 @@ module Shaka
       # Publishes the description, then fills the comment it links or, on the first update, posts it and links it.
       def publish(github, **, &)
         published = github.description(**, &)
-        return published.merge('timings_comment' => fill) if @comment
-        return published unless @text && post
+        return published unless @comment || (@text && post)
 
-        linked = github.description(**, &)
-        linked.merge('timings_comment' => fill)
+        linked(github, published, **, &)
       rescue Error => e
         raise unless published
 
@@ -59,6 +61,26 @@ module Shaka
       end
 
       private
+
+      # Links the comment if the description does not yet, fills it, and puts every timing back when that fails.
+      def linked(github, published, **, &)
+        published = again(github, published, **, &) unless published['body'].include?(@comment['html_url'])
+        filled = fill
+        return published.merge('timings_comment' => filled) unless filled.key?('error')
+
+        @inline = true
+        again(github, published, **, &).merge('timings_comment' => filled.merge('linked' => false))
+      end
+
+      # Publishes again only while the description is still the one this update just wrote.
+      def again(github, published, **)
+        github.description(**) do |pull|
+          same = Publishing.managed_region(pull['body']) == Publishing.managed_region(published['body'])
+          raise Error, REPLACED unless same
+
+          yield pull
+        end
+      end
 
       def usable(comment) = (comment if comment&.fetch('html_url', nil).to_s.match?(PublicationLinks::REVIEW_URL))
 

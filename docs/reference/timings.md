@@ -21,8 +21,8 @@ the PR waited on:
   total for those, so the line marks the share with `~`.
 - **Agent** is the rest: the agent working between runs, plus anything no record covers.
 
-When Shaka cannot read or post the comment, the description keeps every timing under
-**Timings** below **Usage and cost**, as it did before the comment existed.
+When Shaka cannot read, post, or update the comment, the description keeps every timing
+under **Timings** below **Usage and cost**, as it did before the comment existed.
 
 The comment starts with the same line, then the stretches:
 
