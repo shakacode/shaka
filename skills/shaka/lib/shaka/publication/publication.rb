@@ -50,7 +50,7 @@ module Shaka
                    environment: nil, host_name: nil)
       raise Error, 'Publication content must be an object.' unless content.is_a?(Hash)
 
-      @content = content
+      @content = description ? TimingsDetails.linked(content, timeline) : content
       @description = description
       @workflow_version = workflow_version
       @pull = pull

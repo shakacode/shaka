@@ -38,6 +38,19 @@ class TimeSplitTest < Minitest::Test
     assert_includes line, 'local checks 1h 0m (60%) · waiting on a person ~40m (40%) · agent ~<1m (<1%)'
   end
 
+  def test_a_check_during_a_labelled_wait_counts_once_as_checks
+    labels = [{ 'name' => 'awaiting-answer', 'added' => true, 'at' => at(10) },
+              { 'name' => 'awaiting-answer', 'added' => false, 'at' => at(40) }]
+    line = details(steps: [step(20, 20)], labels:).time_line
+    assert_includes line, 'local checks 20m (20%) · waiting on a person 10m (10%) · agent ~1h 10m (70%)'
+  end
+
+  def test_only_the_helpers_timeline_can_link_the_comment
+    supplied = { 'summary' => 'x', 'timings_comment' => URL }
+    assert_equal({ 'summary' => 'x' }, Shaka::TimingsDetails.linked(supplied, {}))
+    assert_equal URL, Shaka::TimingsDetails.linked({}, { 'timings_comment' => URL })['timings_comment']
+  end
+
   def test_an_unavailable_timeline_has_no_time_line
     assert_nil Shaka::TimingsDetails.new({ 'unavailable' => 'x' }).time_line(URL)
   end

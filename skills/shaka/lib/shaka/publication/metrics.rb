@@ -66,7 +66,7 @@ module Shaka
       end
     end
 
-    # The helper supplies the comment's URL; without one the description keeps every timing, as it did before.
+    # Only the helper's timeline names the comment; without it the description keeps every timing, as before.
     def timings_comment = @content['timings_comment']
 
     def time_split

@@ -1,8 +1,8 @@
 # Understanding PR timings
 
-Follow the **Timings** link beside Code Review and Checkpoint at the top of the
-description to see how long the PR spent between checkpoints and how long it waited
-for a person to respond. The timings live in their own PR comment, so the description
+Follow the **Timings** link in the row of links at the top of the description to
+see how long the PR spent between checkpoints and how long it waited for a person to
+respond. The timings live in their own PR comment, so the description
 keeps its room for the change itself. Shaka posts that comment once and edits it on
 every update, so the link stays the same and an update notifies no one.
 

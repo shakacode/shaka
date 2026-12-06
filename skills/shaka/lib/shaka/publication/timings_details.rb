@@ -22,6 +22,14 @@ module Shaka
     LEGEND = 'Times are %s wall-clock time. A wait runs from when an attention label goes on until it ' \
              'comes off or the pull request merges or closes.'
     MAX_ROWS = MeasuredSteps::MAX_ROWS
+    LINK = 'timings_comment'
+
+    # Only the helper's timeline names the timings comment, so supplied content cannot add or keep the link,
+    # even when an older installed helper renders through these files.
+    def self.linked(content, timeline)
+      url = timeline.is_a?(Hash) ? timeline[LINK] : nil
+      url ? content.merge(LINK => url) : content.except(LINK)
+    end
 
     def self.refuse_free_form!(items)
       return unless items.any? { |item| item.is_a?(Hash) && item['summary'].to_s.strip.match?(/\Atimings\b/i) }
@@ -145,16 +153,18 @@ module Shaka
         "**Time:** #{RunSummary.elapsed(total)} · #{[*parts, ("[Timings](#{link})" if link)].compact.join(' · ')}"
       end
 
+      # A check that runs while a label marks a wait counts as checks, as the timeline chart draws it.
       def parts(rows, timeline, from, total)
-        checks = covered(spans(Array(timeline['steps']), from, from + total))
+        steps = spans(Array(timeline['steps']), from, from + total)
+        checks = covered(steps)
         asked = asked(timeline)
-        person = [labelled(rows) + asked, total - checks].min
+        person = [covered(steps + waits(rows)) - checks + asked, total - checks].min
         [['local checks', checks, ''], ['waiting on a person', person, asked.positive? ? '~' : ''],
          ['agent', total - checks - person, '~']]
       end
 
       # Waits a label marked, such as for an answer or merge approval.
-      def labelled(rows) = rows.select { it[:wait] }.sum { it[:to] - it[:from] }
+      def waits(rows) = rows.select { it[:wait] }.map { [it[:from], it[:to]] }
 
       # The agent sessions' waits for a person's answers in chat, reported only as totals.
       def asked(timeline) = Array(timeline['agent_time']).sum { it['waiting_ms'].to_i } / 1000.0

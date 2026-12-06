@@ -189,12 +189,18 @@ def rendered_description(described, github, pull, workflow_version, options)
   root = options.fetch(:root)
   carried, usage_records = Shaka::UsageRecords.carry_from(described, pull)
   settings = publication_settings(root, pull, options, github)
+  guard_description(github, carried, pull)
   timeline = description_timeline(options.fetch(:timeline), carried, github, pull, settings)
+  timeline = options[:timings].prepare(github, carried, timeline, pull, settings.time_zone) if options[:timings]
   rendered = render_description(carried, workflow_version, pull, settings, timeline, options, github)
+  [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
+end
+
+# Refusals come before the timings comment is posted, so a refused update writes nothing.
+def guard_description(github, carried, pull)
   Shaka::DecisionLabels.guard(github, carried, pull['body'])
   Shaka::CheckpointRecommendation.require_decisions!(carried, pull, github.repository)
   Shaka::CheckpointRecommendation.refuse_decisions_under_merge!(carried, pull, github)
-  [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
 end
 
 # Without results, the description still says which published review covers the head.
@@ -223,7 +229,6 @@ end
 # Evidence is prepared first; a preview can only replace the rendering that follows it.
 def render_description(carried, version, pull, settings, timeline, options, github) # rubocop:disable Metrics/ParameterLists
   warned(settings.privacy)
-  options[:timings]&.rendered(timeline, pull, settings.time_zone)
   pull = pull.merge('shaka_changed_files' => Shaka::FeaturePublication.files(github, pull))
   pull = pull.merge('shaka_review_focus' => Shaka::ReviewFocus.resolve(carried, github, pull))
   pull = pull.merge('shaka_risk' => described_risk(carried, github, pull, settings))
@@ -246,8 +251,7 @@ def resolved_description(content, github, options)
   content = Shaka::LocalReviewUsage.attach(content, options[:review])
   content = Shaka::UiCheck::Link.resolve(Shaka::DeploymentLink.resolve(content, github), github)
   resolved = Shaka::CheckpointRecommendation.resolve(content, github)
-  resolved = with_human_comments(resolved, options[:comments])
-  options[:timings] ? options[:timings].prepare(github, resolved) : resolved
+  with_human_comments(resolved, options[:comments])
 end
 
 def description_input(content, github, pull, options)
@@ -528,7 +532,7 @@ begin
              description_content = Shaka::DescriptionPreflight.new(supplied).call
              prose, prose_note = description_prose_limits(root, options[:ref])
              notes = prose_note.merge(description_pr_evidence(root, options[:ref]))
-             options = options.merge(timings: Shaka::TimingsComment::Run.new)
+             timings = Shaka::TimingsComment::Run.new
              described = nil
              writer = -> { described && Shaka::PublicationText.identity(described['identity']) }
              Shaka::OpeningPublication.with_safe_path(root:) do |candidate_root, gh, neutral|
@@ -540,10 +544,11 @@ begin
                  Open3.capture3(gh, *argv.drop(1), stdin_data:, chdir: neutral)
                end)
                described = lookup_note = usage_records = carried = kept = timeline = head = recommendation = nil
-               published = github.description(prose:, deferred: true, writer:, supplied: -> { described }) do |pull|
+               published = timings.publish(github, prose:, deferred: true, writer:,
+                                                   supplied: -> { described }) do |pull|
                  described, lookup_note, timeline = description_input(description_content, github, pull, options)
                  rendered, carried, usage_records, kept, timeline = rendered_description(
-                   described, github, pull, workflow_version, options.merge(root:, timeline:)
+                   described, github, pull, workflow_version, options.merge(root:, timeline:, timings:)
                  )
                  head = pull.dig('head', 'sha')
                  recommendation = Shaka::ProvenanceRecommendation.resolve(pull, described['provenance']).kept
@@ -557,7 +562,6 @@ begin
                  result['attention'] = attention if attention
                  result['stale_checkpoint'] = Shaka::PostImplementationStale.new(github).call
                  result['cursor_usage_refresh'] = refresh if refresh
-                 result['timings_comment'] = options[:timings].fill
                end.merge('timing' => Shaka::PublishedTiming.from_publication(published, head:, timeline:, lookup_note:))
              end
            when 'reply'

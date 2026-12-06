@@ -231,6 +231,7 @@ DESCRIPTION_GH = <<~'RUBY'
   case path
   when 'repos/owner/repo/pulls/1'
     if ARGV.include?('PATCH')
+      abort 'description refused' if ENV['REFUSE_DESCRIPTION']
       File.write(File.join(ENV.fetch('HOME'), 'published.md'), request.fetch('body'))
       stored = ENV['CLOUD'] ? { 'body_html' => '<table></table>' * 10 } : {}
       puts JSON.generate(request.merge(stored))
@@ -243,7 +244,9 @@ DESCRIPTION_GH = <<~'RUBY'
                          'merged' => ENV['PR_MERGED'] == 'true')
     end
   when %r{pulls/1/files\?} then puts '[]'
-  when %r{issues/1/comments\?} then puts ENV.fetch('PR_COMMENTS', '[]')
+  when %r{issues/1/comments\?}
+    posted = File.exist?(File.join(ENV.fetch('HOME'), 'timings-posted.md'))
+    puts(posted ? ENV.fetch('PR_COMMENTS_AFTER_POST', '[]') : ENV.fetch('PR_COMMENTS', '[]'))
   when 'repos/owner/repo/issues/1/comments'
     abort "unexpected gh request: #{ARGV.inspect}" unless ENV['TIMINGS_COMMENT'] && ARGV.include?('POST')
     File.write(File.join(ENV.fetch('HOME'), 'timings-posted.md'), request.fetch('body'))
@@ -285,6 +288,7 @@ DESCRIPTION_GH = <<~'RUBY'
     name = ENV['PR_LABEL'].to_s
     puts JSON.generate(name.empty? ? [] : [{ 'name' => name }])
   when %r{issues/1/labels\z}
+    abort 'label refused' if ENV['REFUSE_LABEL']
     File.write(File.join(ENV.fetch('HOME'), 'labeled'), request.fetch('labels').join(','))
     puts JSON.generate([{ 'name' => 'awaiting-answer' }])
   when %r{issues/1/labels/}

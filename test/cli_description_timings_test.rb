@@ -191,6 +191,38 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     assert_includes output.dig('timings_comment', 'error'), 'issues/comments/77'
   end
 
+  def test_sessions_that_post_at_once_keep_the_oldest_comment
+    racing = JSON.generate([own(70), own(77)])
+    published, files, = publish_with_comment('PR_COMMENTS_AFTER_POST' => racing)
+
+    assert_includes published, '[Timings](https://github.com/owner/repo/pull/1#issuecomment-70)'
+    assert_equal "77\n", files['timings-deleted']
+    assert_timings_comment(files['timings.md'])
+  end
+
+  def test_a_refused_update_writes_no_timings_comment
+    body = "<!-- shaka:decisions -->\n## Decisions to make\n\n- Which base?\n"
+    status, files = attempt_with_comment({ 'EXISTING_BODY' => body }, decisions: false)
+
+    refute_predicate status, :success?
+    assert_empty files.compact
+  end
+
+  def test_a_description_refused_after_rendering_deletes_the_placeholder_it_posted
+    status, files = attempt_with_comment({ 'REFUSE_DESCRIPTION' => '1' })
+
+    refute_predicate status, :success?
+    assert_equal "77\n", files['timings-deleted']
+    assert_nil files['timings.md']
+  end
+
+  def test_the_comment_is_filled_before_later_steps_can_fail
+    status, files = attempt_with_comment({ 'REFUSE_LABEL' => '1' }, decisions: true)
+
+    refute_predicate status, :success?
+    assert_timings_comment(files['timings.md'])
+  end
+
   def test_without_a_timings_comment_the_description_keeps_every_timing
     published = publish_timings
 
@@ -202,13 +234,24 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
   private
 
   def publish_with_comment(env = {})
+    in_description_run do |dir, root|
+      output, error, status = run_description(dir, root:, decisions: [], env: { 'TIMINGS_COMMENT' => '1' }.merge(env))
+      assert_predicate status, :success?, error
+      [File.read(File.join(dir, 'published.md')), written(dir), JSON.parse(output)]
+    end
+  end
+
+  def attempt_with_comment(env, decisions: [])
+    in_description_run do |dir, root|
+      _output, _error, status = run_description(dir, root:, decisions:, env: { 'TIMINGS_COMMENT' => '1' }.merge(env))
+      [status, written(dir)]
+    end
+  end
+
+  def in_description_run
     with_repository do |root|
       commit(root)
-      Dir.mktmpdir do |dir|
-        output, error, status = run_description(dir, root:, decisions: [], env: { 'TIMINGS_COMMENT' => '1' }.merge(env))
-        assert_predicate status, :success?, error
-        [File.read(File.join(dir, 'published.md')), written(dir), JSON.parse(output)]
-      end
+      Dir.mktmpdir { |dir| yield dir, root }
     end
   end
 
