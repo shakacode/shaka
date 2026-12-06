@@ -67,7 +67,7 @@ what it leaves out.
 | Who | Does | Gets |
 | --- | --- | --- |
 | One maintainer | Lists the teammates who run finishes and follows the evidence setup steps | A required status that checks each PR for a finish |
-| An author who can write to the repository, on a branch in it, in an emergency | Adds a line such as `Shaka: skip — production outage` to the PR body | A merge without a finish, with the reason shown on the status |
+| An author who can write to the repository, on a branch in it, in an emergency | Adds a line such as `Shaka: skip — production outage` to the PR body | A passing `shaka/evidence` status that shows the reason |
 
 Move to this stage once the team has seen finishes and agrees the record is worth the wait. A
 teammate's finish counts toward `shaka/evidence` only when they are listed under `trusted_users` in
