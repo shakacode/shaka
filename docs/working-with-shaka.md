@@ -202,13 +202,15 @@ To add review or screenshots, append "with review" or "with screenshots" to the 
 | Local validation | No; reads hosted check results | Yes |
 | Adversarial review | Only when asked, such as "with review" | Yes |
 | UI evidence (screenshots, visual diff) | Only when asked, such as "with screenshots" | When the change needs it |
-| Code fixes | Described for the author to apply | Committed |
+| Code fixes | Added as commits on the PR's branch, or described when Shaka cannot push there | Committed |
 | Merge | Never | Per merge preference |
 
 The agent keeps the author's commits, text, and discussion. It writes its own region of the
 description and posts a checkpoint comment. It works out the task from the PR, its linked issues,
 and its commits, and says what it could not find, such as the original prompt. When something needs
-a fix, the agent describes the fix in the description for the author to apply. Then it hands the PR
+a fix, the agent adds an ordinary commit on top of the PR's own branch and lists it in the
+description. It never rewrites the author's commits. When it cannot push there, as for a PR from a
+fork, whose code it never runs, it describes the fix for the author instead. Then it hands the PR
 back for you to merge.
 
 When the checkpoint finds a problem that should hold the merge, the agent adds a warning above the
