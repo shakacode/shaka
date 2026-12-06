@@ -532,7 +532,7 @@ every reviewer that reported its ID. Explicitly fixed, dismissed, and accepted f
 into evidence history; earlier documented defects and risks remain visibly unassessed.
 
 One closed disclosure holds finding details, disposition explanations, decision records,
-preserved triage, and execution metadata. Each reviewed commit then has its own closed
+one line for each triage change, and execution metadata. Each reviewed commit then has its own closed
 disclosure with its subject, coverage summary, and original reports. Missing coverage
 stays UNKNOWN; full coverage notes remain in each original report.
 The newest round's attestation closes the comment, where `merge` reads it.
