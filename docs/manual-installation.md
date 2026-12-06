@@ -122,18 +122,18 @@ you can install Shaka with it instead of the installer. Skip this route if the i
 already installed Shaka: the Skills CLI replaces the installer's skill links with its
 copy, which drops a pinned release, and it may not ask first.
 
-Run every Skills CLI command from a new directory under `/tmp`. Inside a project, or in a
-home directory that is itself an npm project, `npx` can run a `skills` command that
-project provides instead. A plain `mktemp -d` is not enough: on Linux it follows `TMPDIR`,
-which can point inside a project. Install Shaka for your user:
+Run every Skills CLI command from a new directory under `/tmp`, and name `skills@latest`.
+Inside a project, or in a home directory that is itself an npm project, a plain
+`npx skills` can run a `skills` command that the project, or any folder above it,
+provides instead. A plain `mktemp -d` is not enough: on Linux it follows `TMPDIR`, which
+can point inside a project. Install Shaka for your user:
 
 ```sh
-d=$(mktemp -d /tmp/skills.XXXXXX) && cd "${d:?}" && npx skills add shakacode/shaka --skill shaka -g
+d=$(mktemp -d /tmp/skills.XXXXXX) && cd "${d:?}" && npx skills@latest add shakacode/shaka --skill shaka -g
 ```
 
-`npx` runs only after the new directory exists and the shell has entered it. Use the
-same start, `d=$(mktemp -d /tmp/skills.XXXXXX) && cd "${d:?}" &&`, for the `remove` and
-`update` commands below.
+`npx` runs only after the new directory exists and the shell has entered it, and
+`skills@latest` makes it fetch the published Skills CLI.
 
 The Skills CLI finds your coding agents. It puts one copy in `~/.agents/skills/shaka`
 and links the agents that keep skills elsewhere, such as Claude Code, to it. Keep `-g`:
@@ -144,10 +144,15 @@ leaves that agent on the old version while the Skills CLI still reports success.
 
 `npx skills remove` and `npx skills update` act on every coding agent, not only the ones
 that use the copy. Run them only while the Skills CLI copy is your only Shaka install.
-To switch to the installer, finish active Shaka chats, run `npx skills remove shaka -g`
-to remove the copy and its links, then run the installer. If the Skills CLI copy
-replaced an installed Shaka, or you have both, leave `remove` and `update` alone and follow
-[Repair a broken installation](#repair-a-broken-installation).
+To switch to the installer, finish active Shaka chats, remove the copy and its links, and
+then run the installer:
+
+```sh
+d=$(mktemp -d /tmp/skills.XXXXXX) && cd "${d:?}" && npx skills@latest remove shaka -g
+```
+
+If the Skills CLI copy replaced an installed Shaka, or you have both, leave `remove` and
+`update` alone and follow [Repair a broken installation](#repair-a-broken-installation).
 
 A copy has no installer to record its Ruby, so it runs the first `ruby` on `PATH`. A
 project or a login shell may put an older Ruby there; macOS ships Ruby 2.6. Point
@@ -166,17 +171,17 @@ The Skills CLI owns updates for this copy, under the same condition as `remove`.
 active Shaka chats first, as for any [update](#verify-and-update):
 
 ```sh
-d=$(mktemp -d /tmp/skills.XXXXXX) && cd "${d:?}" && npx skills update shaka -g
+d=$(mktemp -d /tmp/skills.XXXXXX) && cd "${d:?}" && npx skills@latest update shaka -g
 ```
 
 Then check each agent that keeps skills outside `~/.agents/skills`. For Claude Code,
-`ls -l ~/.claude/skills/shaka` should show a link to `~/.agents/skills/shaka`. A folder
-there is that agent's own copy, and `update` never repairs a stale one: it compares only
-its record with GitHub. Run the install command above again, choosing Symlink if asked,
-to replace each folder with a link. Start a new chat afterward. Shaka's
-update check does not report new versions for a copy, and you get whatever `main` held
-when the Skills CLI copied it. Use the installer above for a pinned release or update
-notices.
+`ls -ld "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/shaka"` should show a link (`->`) to
+`.agents/skills/shaka`. A folder there is that agent's own copy. `update` rewrites copies
+only when GitHub has a newer Shaka, so a copy an earlier update failed to write stays old.
+Run the install command above again, choosing Symlink if asked, to replace each folder
+with a link, and check again. Start a new chat afterward. Shaka's update check does not
+report new versions for a copy, and you get whatever `main` held when the Skills CLI
+copied it. Use the installer above for a pinned release or update notices.
 
 ## Install your own fork
 
