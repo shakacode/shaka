@@ -60,7 +60,10 @@ module Shaka
       gates!(current, github)
     end
 
-    def verify_hold!(pull) = @hold.verify!(pull)
+    def verify_hold_and_limits!(pull)
+      @hold.verify!(pull)
+      @limits.verify!(pull, @head)
+    end
 
     private
 

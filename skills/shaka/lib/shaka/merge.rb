@@ -67,22 +67,38 @@ module Shaka
     def submit(initial, head)
       return reconcile_queued_replay(initial, approved_snapshot(initial), head) if initial['isInMergeQueue']
 
-      queue = initial.fetch('isMergeQueueEnabled')
-      MergeQueueCommit.refuse_copying!(@github) if queue
-      @submission.call(head, queue:) do
+      @submission.call(head, queue: initial.fetch('isMergeQueueEnabled')) do
         submission_snapshot(initial, head)
       end.merge({ 'merge_approval' => @approval }.compact)
     end
 
     def submission_snapshot(initial, head)
       current = approved_snapshot(initial)
-      verify_snapshot(current, head)
-      @target.unchanged!(initial, current, @github)
-      # Base failures let Auto accept UNSTABLE, and the consent label lookup takes time.
-      verify_gate if @auto && (@base_failures || @label_approval)
+      verify_submission_target(initial, current, head)
+      return current if current['isInMergeQueue']
+
       verify_final_review(head)
+      current = prepare_queue(initial, current, head)
+      return current if current['isInMergeQueue']
+
+      recheck_auto_gates
+      # A QA decision recorded during the queue settings, review, or check reads also applies.
       labels = @required_label_policy&.call
       labels ? verify_qa_submission(labels, current, head) : current
+    end
+
+    def prepare_queue(initial, current, head)
+      prepared = MergeQueueCommit.prepare(@github, current)
+      return current if prepared.equal?(current)
+
+      @label_approval&.present!(prepared)
+      verify_submission_target(initial, prepared, head)
+      prepared
+    end
+
+    def verify_submission_target(initial, current, head)
+      verify_snapshot(current, head)
+      @target.unchanged!(initial, current, @github)
     end
 
     def verify_final_review(head)
@@ -92,11 +108,13 @@ module Shaka
     end
 
     def verify_qa_submission(labels, current, head)
-      labels.verify_and_refresh!(current, consent: @label_approval) { verify_gate }.tap do |fresh|
-        verify_snapshot(fresh, head)
-        @target.verify_hold!(fresh)
+      fresh = labels.verify_and_refresh!(current, consent: @label_approval) do
         verify_final_review(head) if @auto
+        verify_gate
       end
+      verify_snapshot(fresh, head)
+      @target.verify_hold_and_limits!(fresh)
+      fresh
     end
 
     # The walkthrough explains the change; the attestation records that a separate review ran.
@@ -120,7 +138,6 @@ module Shaka
     def verify_snapshot(pull, head, target = nil)
       verify_identity(pull, head)
       target&.validated!(pull, @github)
-      verify_submission_mode(pull)
       verify_native_state(pull)
     end
 
@@ -134,23 +151,5 @@ module Shaka
     end
 
     def nonempty_string?(value) = value.is_a?(String) && !value.empty?
-
-    def verify_submission_mode(pull)
-      queue_enabled = pull['isMergeQueueEnabled']
-      in_queue = pull['isInMergeQueue']
-      verify_queue_state(pull, queue_enabled, in_queue)
-      return if in_queue
-      return if pull.key?('autoMergeRequest') && pull['autoMergeRequest'].nil?
-
-      raise Error, 'Existing or unknown delayed auto-merge blocks immediate merge'
-    end
-
-    def verify_queue_state(pull, queue_enabled, in_queue)
-      booleans = [true, false]
-      raise Error, 'Merge queue state is unknown' unless booleans.include?(queue_enabled) && booleans.include?(in_queue)
-      raise Error, 'Merge queue state is inconsistent' if in_queue && !queue_enabled
-
-      raise Error, 'Merge queue state is inconsistent' unless in_queue || pull.fetch('mergeQueueEntry', false).nil?
-    end
   end
 end

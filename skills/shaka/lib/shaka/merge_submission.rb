@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative 'error'
-require_relative 'merge_queue_commit'
 
 module Shaka
   # Submits an already-verified pull request through its native GitHub path.
@@ -81,10 +80,9 @@ module Shaka
     end
 
     def enqueue(pull, head)
-      MergeQueueCommit.refuse_copying!(@github)
       result = @github.graphql(ENQUEUE_MUTATION, { 'id' => pull.fetch('id'), 'head' => head }, feature: 'merge_queue')
       entry = Hash.try_convert(result['enqueuePullRequest'])&.fetch('mergeQueueEntry', nil)
-      raise Error, 'GitHub did not confirm enqueueing the expected head' unless valid_entry?(entry, head)
+      raise Error, 'GitHub did not confirm enqueueing the expected head' unless valid_entry?(entry)
 
       confirm_queue(head, pull.fetch('baseRefName'), entry)
     end
@@ -119,7 +117,7 @@ module Shaka
 
     def queued_result(pull, head)
       entry = pull['mergeQueueEntry']
-      raise Error, 'GitHub reports queue membership without the expected head entry' unless valid_entry?(entry, head)
+      raise Error, 'GitHub reports queue membership without a valid queue entry' unless valid_entry?(entry)
 
       noted({ 'submission' => 'merge_queue', 'headRefOid' => head, 'mergeQueueEntry' => entry },
             'not_applied_merge_queue')
@@ -127,11 +125,10 @@ module Shaka
 
     def noted(result, outcome) = @message ? result.merge('squash_message' => outcome) : result
 
-    def valid_entry?(entry, head)
-      return false unless entry.is_a?(Hash) && entry['id'].is_a?(String) && !entry['id'].empty?
-
-      entry_head = entry.dig('headCommit', 'oid')
-      entry_head.nil? || entry_head == head
+    # The entry's headCommit is the generated merge-group commit once checks start.
+    # Use the mutation's expectedHeadOid and the PR snapshot to verify the PR head.
+    def valid_entry?(entry)
+      entry.is_a?(Hash) && entry['id'].is_a?(String) && !entry['id'].empty?
     end
   end
 end

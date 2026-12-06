@@ -84,6 +84,18 @@ class MergeAutoBaseFailureTest < Minitest::Test
     assert_blocked(/not passing: lint \(FAILURE\)/)
   end
 
+  def test_a_check_that_fails_during_the_last_review_read_blocks_auto
+    excuse(base_rows: [failing('windows')])
+    reads = 0
+    lint = failing('lint')
+    @client.define_singleton_method(:issue_comments) do
+      head_checks << lint if (reads += 1) == 2
+      super()
+    end
+
+    assert_blocked(/not passing: lint \(FAILURE\)/)
+  end
+
   # A check the settings require stays required although GitHub's own required checks replace that list.
   def test_refuses_a_check_merge_required_checks_names
     @merge = Shaka::Merge.new(@client, seam_required_checks: ['windows'])

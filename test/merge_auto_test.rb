@@ -151,6 +151,7 @@ class MergeAutoFinalReviewTest < Minitest::Test
   def test_enqueue_reports_an_independently_queued_head_without_resubmitting
     ready = snapshot.merge('isMergeQueueEnabled' => true)
     @client.snapshots = [ready, ready.merge('isInMergeQueue' => true, 'mergeQueueEntry' => queue_entry)]
+    @client.queue_settings['squashMergeCommitMessage'] = 'PR_BODY'
 
     result = @merge.call(head: HEAD, base: BASE, walkthrough: 17)
 
@@ -159,11 +160,35 @@ class MergeAutoFinalReviewTest < Minitest::Test
     assert_empty @client.mutations
   end
 
+  def test_enqueue_reports_an_entry_created_during_an_unsafe_defaults_read
+    ready = snapshot.merge('isMergeQueueEnabled' => true)
+    queued = ready.merge('isInMergeQueue' => true, 'mergeQueueEntry' => queue_entry)
+    @client.snapshots = [ready, ready, queued]
+    @client.queue_settings['squashMergeCommitMessage'] = 'PR_BODY'
+
+    assert_queue_result(@merge.call(head: HEAD, base: BASE, walkthrough: 17), queue_entry)
+    assert_empty @client.mutations
+  end
+
   def test_enqueue_refuses_queue_defaults_that_change_during_final_preparation
     @client.snapshots = [snapshot.merge('isMergeQueueEnabled' => true)]
     @merge.risk_gate = risk_gate_that_changes_queue_defaults
 
     assert_blocked(/merge queue copies the PR description/)
+  end
+
+  def test_a_base_change_that_grows_the_diff_during_qa_proof_still_needs_confirmation
+    ready = snapshot
+    @client.snapshots = [ready, ready, ready.merge('changedFiles' => 30)]
+    client = @client
+    approval = Object.new
+    approval.define_singleton_method(:verify_and_refresh!) do |_pull, **, &check|
+      check.call
+      client.snapshot
+    end
+    @merge.required_label_policy = -> { approval }
+
+    assert_blocked(/PR exceeds merge limits \(changed_files 30 > 29\)/)
   end
 
   private

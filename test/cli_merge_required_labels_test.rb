@@ -449,13 +449,18 @@ class CliQaActivationAtSubmitTest < Minitest::Test
   GH
 
   QUEUE_DEFAULTS = <<~GH
-    if request.fetch('query').include?('squashMergeCommitMessage')
-      File.write(ENV.fetch('QA_LATE_RECORD'), 'recorded')
+    query = request.fetch('query')
+    record = ENV.fetch('QA_LATE_RECORD')
+    native_reads = record + '-snapshots'
+    if query.include?('squashMergeCommitMessage')
+      File.write(record, 'recorded') if File.exist?(native_reads) && File.read(native_reads).size >= 2
       queue = { 'mergeQueue' => { 'configuration' => { 'mergeMethod' => 'SQUASH' } } }
       defaults = { 'squashMergeCommitTitle' => 'PR_TITLE', 'squashMergeCommitMessage' => 'BLANK',
                    'pullRequest' => queue }
       puts JSON.generate('data' => { 'repository' => defaults })
       exit 0
+    elsif query.include?('isInMergeQueue')
+      File.open(native_reads, 'a') { |reads| reads << '1' }
     end
     if request.fetch('query').match?(/mergePullRequest|enqueuePullRequest/)
   GH
@@ -478,10 +483,12 @@ class CliQaActivationAtSubmitTest < Minitest::Test
   end
 
   def assert_late_requirement_blocks(root, ref, mutation)
-    _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env: late_requirement(root))
+    env = late_requirement(root)
+    _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
 
     refute_predicate status, :success?
     assert_includes error, 'qa-approved'
+    assert_path_exists env.fetch('QA_LATE_RECORD')
     refute_path_exists mutation
   end
 
