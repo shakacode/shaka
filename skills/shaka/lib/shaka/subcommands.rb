@@ -3,6 +3,7 @@
 require_relative 'branch_head/command'
 require_relative 'checkpoint'
 require_relative 'claim'
+require_relative 'hosts/claude_stop_hook'
 require_relative 'companions/command'
 require_relative 'configure_settings'
 require_relative 'doctor'
@@ -14,6 +15,7 @@ require_relative 'issue_create'
 require_relative 'local_review'
 require_relative 'opening_verdict_command'
 require_relative 'post_implementation'
+require_relative 'pr_record_report'
 require_relative 'prefix'
 require_relative 'prompt_show'
 require_relative 'recommendation'
@@ -42,6 +44,7 @@ module Shaka
       'branch' => entry(BranchHead::Command::OPERATIONS) { |arguments| BranchHead::Command.run(arguments) },
       'checkpoint' => entry { |arguments| Checkpoint.run(arguments) },
       'claim' => entry { |arguments| Claim.run(arguments) },
+      'claude-stop-hook' => entry { |arguments| ClaudeStopHook.run(arguments) },
       'companions' => entry { |arguments| Companions::Command.run(arguments) },
       'configure' => entry(ConfigureSettings::OPERATIONS) { |arguments| ConfigureSettings.run(arguments) },
       'doctor' => entry { |arguments| Doctor.run(arguments) },
@@ -56,6 +59,7 @@ module Shaka
       'issue-create' => entry { |arguments| IssueCreate.run(arguments) },
       'opening-verdict' => entry { |arguments| OpeningVerdictCommand.run(arguments) },
       'post-implementation' => entry(PostImplementation::ACTIONS) { |arguments| PostImplementation.run(arguments) },
+      'pr-record' => entry(PrRecordReport::OPERATIONS) { |arguments| PrRecordReport.run(arguments) },
       'prefix' => entry { |arguments| Prefix.run(arguments) },
       'prompt' => entry(PromptShow::OPERATIONS) { |arguments| PromptShow.run(arguments) },
       'recommendation' => entry { |arguments| Recommendation.run(arguments) },
