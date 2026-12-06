@@ -2,6 +2,7 @@
 
 require_relative 'publication_test'
 require_relative 'github_helper'
+require_relative 'cli_opening_check_fakes'
 require 'shaka/review_reply'
 require 'shaka/walkthrough/notes'
 
@@ -18,7 +19,9 @@ class PublicationRawHtmlTest < Minitest::Test
     "Starts block\n<pre\nwithout closing bracket.", "Wraps a <b\nc> span.",
     '<!-- hidden comment', '<!DOCTYPE html>', '<?xml version="1.0"?>',
     'Escaped backslash \\\\<pre> stays raw.', 'Escaped backticks \\`<pre>\\` stay raw.',
-    "```html\n<pre>unclosed fence", "> ```html\n> <pre>quoted\n\nBare <div> after quote.\n\n```"
+    "```html\n<pre>unclosed fence", "> ```html\n> <pre>quoted\n\nBare <div> after quote.\n\n```",
+    "    ~~~\n\n<pre>\n\n    ~~~\n\nFollowing prose.",
+    "- Item\n\nNormal paragraph.\n\n    ~~~\n\n<pre>\n\n    ~~~"
   ].freeze
   NESTED_DESCRIPTION_CASES = {
     'decisions[0]' => { 'decisions' => ['Keep <pre> or remove it?'] },
@@ -36,8 +39,9 @@ class PublicationRawHtmlTest < Minitest::Test
     'sections[0].body' => { 'sections' => [{ 'heading' => 'Notes', 'body' => 'Bare <div> here.' }] },
     'details[0].body' => { 'details' => [{ 'summary' => 'Extra', 'body' => 'Bare <pre> inside details.' }] },
     'table.rows[0][1]' => { 'table' => { 'columns' => %w[Check Result], 'rows' => [['test', '<pre>fail']] } },
+    'table.rows[0][0]' => { 'table' => { 'columns' => %w[Check Result], 'rows' => [['a\\<br>b', 'ok']] } },
     'steps_besides_merging[0].step' => {
-      'steps_besides_merging' => [{ 'when' => 'after merge', 'step' => 'Update <pre> template', 'who' => 'owner',
+      'steps_besides_merging' => [{ 'when' => 'after merge', 'step' => 'Update \\<br> template', 'who' => 'owner',
                                     'where' => 'app', 'verify' => 'load page' }]
     },
     'risk_record.body' => { 'risk_record' => { 'summary' => 'R1', 'body' => 'Uses <pre> block.' } },
@@ -53,10 +57,7 @@ class PublicationRawHtmlTest < Minitest::Test
 
   def description(**changes) = PublicationRegressionTest.new('content').description_content(**changes)
   def reply(**changes) = { 'identity' => IDENTITY, 'summary' => 'Fixed in abc1234.' }.merge(changes)
-
-  def walkthrough(**changes)
-    { 'identity' => IDENTITY, 'summary' => 'Walkthrough summary.', 'head' => HEAD }.merge(changes)
-  end
+  def walkthrough(**changes) = { 'identity' => IDENTITY, 'summary' => 'Walkthrough.', 'head' => HEAD }.merge(changes)
 
   def test_bare_pre_in_intent_root_cause_is_refused_naming_the_field_and_suggesting_backticks
     intent = INTENT.merge('root_cause' => 'The renderer used JSON.pretty_generate inside <pre>, and more text.')
@@ -102,25 +103,19 @@ class PublicationRawHtmlTest < Minitest::Test
   end
 
   def test_direct_walkthrough_notes_refuse_raw_html_before_github_reads
-    github = client
-    content = walkthrough('notes' => [{ 'path' => 'lib/a.rb', 'from' => 'def bare', 'body' => 'Bare <pre> note.' }])
-
-    error = assert_raises(Shaka::Error) { Shaka::Walkthrough::Notes.resolve(content, github) }
+    note = walkthrough('notes' => [{ 'path' => 'lib/a.rb', 'from' => 'def bare', 'body' => 'Bare <pre> note.' }])
+    error = assert_raises(Shaka::Error) { Shaka::Walkthrough::Notes.resolve(note, client) }
     assert_includes error.message, 'notes[0].body'
     assert_empty @calls
   end
 
   def test_reply_prose_refuses_raw_html_before_any_github_call
-    github = client
-    bad = reply('summary' => 'Fixed the <pre> rendering issue.',
-                'reviews' => ['https://github.com/owner/repo/pull/42#issuecomment-1'])
-
-    error = assert_raises(Shaka::Error) { Shaka::ReviewReply.compose(bad, github) }
+    bad_reply = reply('summary' => 'Fixed the <pre> rendering issue.',
+                      'reviews' => ['https://github.com/owner/repo/pull/42#issuecomment-1'])
+    error = assert_raises(Shaka::Error) { Shaka::ReviewReply.compose(bad_reply, client) }
     assert_includes error.message, 'summary'
     assert_includes error.message, 'backticks'
     assert_empty @calls
-    assert_includes assert_raises(Shaka::Error) { Shaka::Publication.comment(reply('summary' => 'Raw <div>.')) }
-      .message, 'summary'
   end
 end
 
@@ -136,6 +131,9 @@ class PublicationRawHtmlAllowedTest < Minitest::Test
     "````markdown\n```html\n<pre>nested fence</pre>\n```\n````",
     "~~~\n<div>inside tilde fence</div>\n~~~",
     "  ```html\n  <pre>indented fence</pre>\n  ```",
+    "- Example:\n\n  ~~~\n  <pre>list tilde fence</pre>\n  ~~~",
+    "- Example:\n\n    ~~~\n    <pre>four-space list tilde fence</pre>\n    ~~~",
+    "- ~~~\n  <pre>marker-line list fence</pre>\n  ~~~",
     "> ```html\n> <pre>quoted fence</pre>\n> ```",
     'Escaped \<pre> and \\\\\<pre> stay literal.',
     'Autolinks <https://example.com/a> and <mailto:dev@example.com> and <dev@example.com>.',
@@ -146,15 +144,16 @@ class PublicationRawHtmlAllowedTest < Minitest::Test
   ].join("\n\n").freeze
 
   def description(**changes) = PublicationRegressionTest.new('content').description_content(**changes)
+  def reply(**changes) = { 'identity' => PublicationRawHtmlTest::IDENTITY, 'summary' => 'Fixed.' }.merge(changes)
 
   def walkthrough(**changes)
     { 'identity' => PublicationRawHtmlTest::IDENTITY, 'summary' => 'Walkthrough summary.',
       'head' => PublicationRawHtmlTest::HEAD }.merge(changes)
   end
 
-  def reply(**changes) = { 'identity' => PublicationRawHtmlTest::IDENTITY, 'summary' => 'Fixed.' }.merge(changes)
-
-  def test_provenance_omission_reason_refuses_raw_html
+  def test_comment_and_provenance_omission_reason_refuse_raw_html
+    assert_includes assert_raises(Shaka::Error) { Shaka::Publication.comment(reply('summary' => 'Raw <div>.')) }
+      .message, 'summary'
     provenance = PUBLIC_PROVENANCE.merge('task_source' => 'issue', 'task_tracker' => 'linear', 'task_key' => 'ENG-1',
                                          'task_url_omission_reason' => 'Private <pre> tracker.')
     error = assert_raises(Shaka::Error) { Shaka::Publication.description(description('provenance' => provenance)) }
@@ -199,5 +198,71 @@ class PublicationRawHtmlAllowedTest < Minitest::Test
       Shaka::Publication.description(description('risk_record' => { 'summary' => 'R1', 'body' => '</details>' }))
     end
     assert_includes fold_error.message, 'details or summary tags'
+  end
+end
+
+# Exercises the real `shaka description` CLI boundary with resolved deployment and review links.
+class CliDescriptionRawHtmlTest < Minitest::Test
+  include CliOpeningCheckFakes
+
+  COMMAND = SHAKA_COMMAND
+  ROOT = File.expand_path('..', __dir__)
+  SUMMARY = 'Refuses raw HTML outside code.'
+  HEAD = 'c' * 40
+
+  def description_content
+    extra = { 'deployment' => 'https://preview.example/pr-1',
+              'review' => 'https://github.com/owner/repo/pull/1#issuecomment-7' }
+    extra['intent'] = INTENT.merge('root_cause' => @root_cause) if @root_cause
+    super.merge(extra)
+  end
+
+  def fake_gh
+    <<~RUBY
+      require 'json'
+      raw = STDIN.read
+      request = raw.strip.empty? ? {} : JSON.parse(raw)
+      case ARGV[1]
+      when 'repos/owner/repo/pulls/1'
+        if ARGV.include?('PATCH')
+          File.write(File.join(ENV.fetch('HOME'), 'published.md'), request.fetch('body'))
+          puts JSON.generate(request)
+        else
+          puts JSON.generate('body' => '', 'head' => { 'sha' => '#{HEAD}' }, 'changed_files' => 1,
+                             'additions' => 5, 'deletions' => 0)
+        end
+      when 'user' then puts JSON.generate('login' => 'owner')
+      when %r{issues/1/comments} then puts JSON.generate([])
+      when %r{pulls/1/files} then puts JSON.generate([{ 'filename' => 'lib/a.rb', 'status' => 'modified' }])
+      when 'markdown' then puts JSON.generate('<table></table>' * 10)
+      when 'graphql'
+        refs = { 'totalCount' => 0, 'nodes' => [] }
+        puts JSON.generate('data' => { 'repository' => { 'pullRequest' => { 'closingIssuesReferences' => refs } } })
+      else abort "unexpected gh request: \#{ARGV.inspect}"
+      end
+    RUBY
+  end
+
+  def test_cli_description_publishes_clean_prose_with_review_and_deployment_links
+    @root_cause = 'The renderer used `JSON.pretty_generate` inside `<pre>`.'
+    Dir.mktmpdir do |dir|
+      _output, error, status = run_description(dir)
+
+      assert_predicate status, :success?, error
+      assert_includes File.read(File.join(dir, 'published.md')), 'https://preview.example/pr-1'
+    end
+  end
+
+  def test_cli_description_refuses_bare_pre_in_root_cause_before_writing
+    @root_cause = 'The renderer used JSON.pretty_generate inside <pre>, and more text.'
+    Dir.mktmpdir do |dir|
+      _output, error, status = run_description(dir)
+
+      refute_predicate status, :success?
+      assert_includes error, 'intent.root_cause'
+      assert_includes error, '<pre>'
+      assert_includes error, 'backticks'
+      refute_path_exists File.join(dir, 'published.md')
+    end
   end
 end
