@@ -139,7 +139,8 @@ the folders above; your own npm settings, such as a registry in `~/.npmrc`, stil
 `skills@latest` makes `npx` fetch the published Skills CLI. npm still puts every
 `node_modules/.bin` in and above the folder `~/.cache` resolves to, including
 `~/node_modules/.bin` when your home directory is an npm project, ahead of the rest of
-`PATH`, so keep only commands you trust there.
+`PATH`. Keep only commands you trust there. If another account can write to any of those
+folders, use [the installer](#install) instead.
 
 The Skills CLI finds your coding agents. It puts one copy in `~/.agents/skills/shaka`
 and links the agents that keep skills elsewhere, such as Claude Code, to it. Keep `-g`:
