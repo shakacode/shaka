@@ -74,10 +74,10 @@ class RepoViewTest < Minitest::Test
   end
 
   def test_a_bad_repository_argument_is_refused_before_contacting_github
-    [%w[owner], %w[owner/repo extra], %w[owner/..]].each do |args|
+    [%w[owner], %w[owner/repo extra], %w[owner/..], %w[-R/repo], %w[owner/-x]].each do |args|
       status, _, err = run_view(args:)
       assert_equal 1, status, args.inspect
-      assert_includes err, 'Expected at most one OWNER/REPO argument.'
+      assert_match(%r{Expected at most one OWNER/REPO argument|invalid option}, err)
     end
     assert_empty @calls
   end
@@ -91,12 +91,14 @@ class RepoViewTest < Minitest::Test
 
   def test_without_an_argument_a_set_gh_repo_is_refused_before_any_read
     saved = ENV.fetch('GH_REPO', nil)
-    ENV['GH_REPO'] = 'other/example'
-    status, _, err = run_view(args: [])
+    ['other/example', ' '].each do |value|
+      ENV['GH_REPO'] = value
+      status, _, err = run_view(args: [])
 
-    assert_equal 1, status
-    assert_includes err, 'GH_REPO is set; pass OWNER/REPO'
-    assert_empty @calls
+      assert_equal 1, status, value.inspect
+      assert_includes err, 'GH_REPO is set; pass OWNER/REPO'
+      assert_empty @calls
+    end
   ensure
     saved ? ENV['GH_REPO'] = saved : ENV.delete('GH_REPO')
   end

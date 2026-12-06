@@ -14,7 +14,8 @@ module Shaka
     USAGE = 'Usage: shaka repo view [OWNER/REPO]'
     # gh fills these from the current checkout's repository, as `gh repo view` does without an argument.
     CURRENT = '{owner}/{repo}'
-    REPOSITORY = %r{\A[\w-]+/(?!\.{1,2}\z)[\w.-]+\z}
+    # Neither part may start with a hyphen, so gh cannot read the name as an option.
+    REPOSITORY = %r{\A[A-Za-z0-9][\w-]*/(?!\.{1,2}\z)[\w.][\w.-]*\z}
     FIELDS = 'nameWithOwner,owner,visibility,defaultBranchRef'
 
     module_function
@@ -80,7 +81,7 @@ module Shaka
     # while gh repo view reads the checkout, so a set GH_REPO would let the two routes name different repositories.
     def repository(arguments)
       if arguments.empty?
-        return CURRENT unless ENV.fetch('GH_REPO', '').strip != ''
+        return CURRENT if ENV.fetch('GH_REPO', '').empty?
 
         raise Error, 'GH_REPO is set; pass OWNER/REPO so both reads name the same repository.'
       end
