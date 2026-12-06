@@ -248,19 +248,20 @@ end
 # Real-Git fixture repo for testing mid-hook branch switches against actual git ref lookups.
 module ClaudeStopHookRealGitFixtures
   GIT_ENV = Shaka::WorkflowVersion::GIT_ENVIRONMENT.merge(
-    'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_CONFIG_NOSYSTEM' => '1'
+    'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_CONFIG_NOSYSTEM' => '1',
+    'GIT_ATTR_NOSYSTEM' => '1', 'GIT_CEILING_DIRECTORIES' => nil
   ).freeze
 
   private
 
   def with_two_branch_repo
     Dir.mktmpdir do |dir|
-      fixture_git(dir, 'init', '-q', '--initial-branch=main', '--template=')
-      base_sha = commit_file(dir, 'README.md', 'base')
+      fixture_git(dir, 'init', '-q', '--initial-branch=main', '--object-format=sha1', '--template=')
+      base_sha = empty_commit(dir, 'base')
       fixture_git(dir, 'checkout', '-q', '-b', 'other')
-      commit_file(dir, 'other.txt', 'other branch work')
+      empty_commit(dir, 'other branch work')
       fixture_git(dir, 'checkout', '-q', '-b', 'task', base_sha)
-      task_sha = commit_file(dir, 'task.txt', 'task work')
+      task_sha = empty_commit(dir, 'task work')
       fixture_git(dir, 'config', '--local', 'branch.task.shakaAcceptedHead', task_sha)
       yield dir, base_sha
     end
@@ -273,22 +274,30 @@ module ClaudeStopHookRealGitFixtures
     output.strip
   end
 
-  def commit_file(dir, name, content)
-    File.write(File.join(dir, name), content)
-    fixture_git(dir, 'add', name)
-    fixture_git(dir, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', "add #{name}")
+  def empty_commit(dir, message)
+    fixture_git(dir, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
+                'commit', '-q', '--allow-empty', '-m', message)
     fixture_git(dir, 'rev-parse', 'HEAD')
   end
 
-  def run_with_real_git(dir, base_sha, &)
-    runtime = lambda do |cwd|
+  def run_with_real_git(dir, base_sha)
+    ran = false
+    runner = real_git_runner(base_sha) do
+      ran = true
+      yield
+    end
+    hook = Shaka::ClaudeStopHook.new(runner:, runtime: real_git_runtime, push_url: ClaudeStopHookFixtures::PUSH_URL)
+    result = hook.call(JSON.generate('stop_hook_active' => false, 'cwd' => dir))
+    assert ran, 'expected hook to reach handoff'
+    result
+  end
+
+  def real_git_runtime
+    lambda do |cwd|
       root = Shaka::BranchHead::Destination.worktree_root(File.realpath(cwd))
       env, git = Shaka::BranchHead::Destination.runtime(root)
       [root, env.merge(GIT_ENV), git, 'gh']
     end
-    hook = Shaka::ClaudeStopHook.new(runner: real_git_runner(base_sha, &), runtime:,
-                                     push_url: ClaudeStopHookFixtures::PUSH_URL)
-    hook.call(JSON.generate('stop_hook_active' => false, 'cwd' => dir))
   end
 
   def real_git_runner(base_sha)
@@ -375,7 +384,7 @@ class ClaudeStopHookBranchSwitchTest < Minitest::Test
   # Break: reading refs/heads/<branch> must still detect genuine unpushed commits on the task branch.
   def test_real_git_unpushed_commit_on_task_branch_still_blocks
     with_two_branch_repo do |dir, base_sha|
-      head_sha = commit_file(dir, 'extra.txt', 'unpushed')
+      head_sha = empty_commit(dir, 'unpushed')
       status, message = run_with_real_git(dir, base_sha) { JSON.generate('state' => 'OPEN', 'owed' => []) }
       assert_equal Shaka::ClaudeStopHook::BLOCK, status
       assert_includes message, "Local commit #{head_sha[0, 7]} is not the head this checkout pushed"
