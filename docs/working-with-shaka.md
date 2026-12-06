@@ -457,31 +457,35 @@ follow-up work.
 ## Combine retrospectives from several chats or machines
 
 When the evidence sits in chats on different machines or coding hosts, ask the
-agent in each chat to save its evidence to a file outside your checkouts. Pick a
-folder only you can read. The procedure tells the agent to refuse a checkout or a
-folder others can read, but the agent cannot tell when a cloud-synced folder
-shares the file.
+agent in each chat to save its evidence on one retrospective issue:
 
 ```text
-/shaka retrospective of this session: save the evidence records to ~/retros/m5.jsonl
+/shaka retrospective of this session: save the evidence records on a new retrospective issue in OWNER/REPO
 ```
 
-Copy the files to one machine, then ask one agent to combine them:
+The agent opens an issue labeled `retrospective`, or uses the one you name, and
+shows you the comment it will post before posting it. Give the other chats that
+issue's link. Then ask one agent to combine what they posted:
 
 ```text
-/shaka retrospective of the coding sessions saved in ~/retros/m5.jsonl and ~/retros/m1.jsonl
+/shaka retrospective of the records on https://github.com/OWNER/REPO/issues/N
 ```
 
 Pasted summaries lose track of where each result came from, so the same chat can
 be counted twice. Each record names its source chat or page, links back to it, and
 says whether a search found nothing or never ran. When combining, the agent counts
-each source ID once however many files mention it, and lists chats it cannot
+each source ID once however many comments mention it, and lists chats it cannot
 identify as unresolved instead of counting them. It keeps every record visible,
 marks repeats and disagreements, and keeps unsearched sources apart from searches
 that found nothing. Two spellings of one link still count as two sources, and
-evidence that exists only in Shaka's call log stays in the chat report. The files
-can hold chat links and private findings, so the procedure tells the agent never
-to put them in a PR, issue, or commit.
+evidence that exists only in Shaka's call log stays in the chat report.
+
+The procedure tells the agent to write each record as if the issue were public,
+because a private repository can become public later. It leaves out credentials,
+local paths, private repository names, personal details, and quotes from your
+chats, and it lists what it left out when it shows you the comment. Process
+findings, PR links, and chat links stay. Find past retrospectives by filtering
+issues on the `retrospective` label.
 
 ## Suggest improvements to Shaka
 

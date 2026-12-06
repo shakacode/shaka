@@ -4,13 +4,13 @@ Follow this procedure when the user asks for a retrospective of coding sessions,
 PR timings, or review findings across merged PRs.
 Never start one unasked: not after a PR, not on a schedule, and not because a
 session went badly. The request authorizes analysis and a findings report only,
-plus evidence records the user asks to save.
+plus posting evidence records the user asks to save and approves.
 
-When the user asks to save the retrospective's evidence, or to combine saved
-record files from other chats, machines, or hosts, also follow
+When the user asks to save the retrospective's evidence, or to combine the records
+saved on a retrospective issue from other chats, machines, or hosts, also follow
 [retrospective evidence records](retrospective-records.md). For a combine request,
-the named record files are the only evidence: skip the session, companion, and
-call-log steps below, and read no repository files. Combine the files, then
+the issue's records are the only evidence: skip the session, companion, and
+call-log steps below, and read no repository files. Combine the records, then
 [choose a remedy](#choose-a-remedy) with any check state the records do not show
 reported as `UNKNOWN`, and report.
 
@@ -152,7 +152,9 @@ working in another repository, follows the
 
 ## Keep session content private
 
-Keep transcripts, prompts, private paths, operational details, and saved evidence
-records out of issues, PRs, and commits. Publish only a reviewed, public-safe summary of the finding.
+Keep transcripts, prompts, private paths, and operational details out of issues,
+PRs, and commits. Evidence records screened as
+[retrospective evidence records](retrospective-records.md#save-evidence-records)
+describes may go on a retrospective issue. Publish only a reviewed, public-safe summary of the finding.
 Write a reproducible example fresh, with invented data; do not paste session
 excerpts.
