@@ -2,11 +2,43 @@
 
 require_relative 'test_helper'
 require 'json'
+require 'shellwords'
 require 'shaka/help'
 
+module HelpTestIsolation
+  private
+
+  def with_isolated_env
+    Dir.mktmpdir do |dir|
+      home = FileUtils.mkdir_p(File.join(dir, 'home')).first
+      sentinel = File.join(dir, 'contacted')
+      %w[gh git].each { |tool| stub_tool(dir, tool, sentinel) }
+      yield dir, home, sentinel
+    end
+  end
+
+  def stub_tool(dir, name, sentinel)
+    if Gem.win_platform?
+      File.write(File.join(dir, "#{name}.cmd"), "@echo off\r\ntype nul > \"#{sentinel}\"\r\nexit /b 1\r\n")
+    else
+      path = File.join(dir, name)
+      File.write(path, "#!/bin/sh\ntouch -- #{Shellwords.escape(sentinel)}\nexit 1\n")
+      File.chmod(0o755, path)
+    end
+  end
+
+  def run_help(dir, home, *, call_log: 'off')
+    env = { 'HOME' => home, 'PATH' => [dir, ENV.fetch('PATH')].join(File::PATH_SEPARATOR),
+            'SHAKA_NOTICES' => nil, 'SHAKA_CALL_LOG' => call_log }
+    Open3.capture3(env, *SHAKA_COMMAND, 'help', *, chdir: dir)
+  end
+end
+
 class HelpTest < Minitest::Test
+  include HelpTestIsolation
+
   COMMAND = SHAKA_COMMAND
-  REPO_ROOT = File.expand_path('..', __dir__)
+  REPO_ROOT = File.realpath(File.expand_path('..', __dir__))
 
   def test_help_lists_topics_offline_with_default_env_and_writes_no_notice_state
     with_isolated_env do |dir, home, sentinel|
@@ -97,26 +129,6 @@ class HelpTest < Minitest::Test
 
   private
 
-  def with_isolated_env
-    Dir.mktmpdir do |dir|
-      home = FileUtils.mkdir_p(File.join(dir, 'home')).first
-      sentinel = File.join(dir, 'contacted')
-      %w[gh git].each { |tool| stub_tool(File.join(dir, tool), sentinel) }
-      yield dir, home, sentinel
-    end
-  end
-
-  def stub_tool(path, sentinel)
-    File.write(path, "#!/bin/sh\ntouch #{sentinel}\nexit 1\n")
-    File.chmod(0o755, path)
-  end
-
-  def run_help(dir, home, *, call_log: 'off')
-    env = { 'HOME' => home, 'PATH' => "#{dir}:#{ENV.fetch('PATH')}", 'SHAKA_NOTICES' => nil,
-            'SHAKA_CALL_LOG' => call_log }
-    Open3.capture3(env, *COMMAND, 'help', *, chdir: dir)
-  end
-
   def assert_only_call_log_written(home)
     state_dir = File.join(home, '.local/state/shaka')
     assert_equal ['calls.jsonl'], Dir.children(state_dir)
@@ -126,7 +138,7 @@ class HelpTest < Minitest::Test
 end
 
 class HelpCatalogTest < Minitest::Test
-  REPO_ROOT = File.expand_path('..', __dir__)
+  REPO_ROOT = File.realpath(File.expand_path('..', __dir__))
 
   def test_missing_local_docs_omits_local_guide_line
     Dir.mktmpdir do |empty_root|
