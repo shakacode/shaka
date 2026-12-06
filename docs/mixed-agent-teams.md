@@ -7,8 +7,7 @@ stages and move to the next one when the team is ready:
 1. **Automatic review:** eligible PRs get a hosted Claude review.
 2. **Finish before merge:** a teammate who uses Shaka adds Shaka's description and checkpoint to a
    PR written with another agent.
-3. **Require it:** GitHub holds a merge until the `shaka/evidence` status passes, usually after a
-   finish.
+3. **Require it:** make the `shaka/evidence` status, which a finish satisfies, required for merge.
 
 A finished PR carries the record a Shaka PR has: what changed and why, how it was checked, its
 risk, and a merge recommendation for its newest commit. Reviewers read one format, whatever wrote
@@ -67,7 +66,7 @@ what it leaves out.
 
 | Who | Does | Gets |
 | --- | --- | --- |
-| One maintainer | Lists the teammates who run finishes and follows the evidence setup steps | GitHub holds each PR until `shaka/evidence` passes |
+| One maintainer | Lists the teammates who run finishes and follows the evidence setup steps | A required status that a finish satisfies |
 | An author who can write to the repository, on a branch in it, in an emergency | Adds a line such as `Shaka: skip — production outage` to the PR body | A merge without a finish, with the reason shown on the status |
 
 Move to this stage once the team has seen finishes and agrees the record is worth the wait. A
