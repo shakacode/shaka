@@ -146,7 +146,7 @@ def merge_policy(options)
   root = options[:root] || Dir.pwd
   ref = options[:ref]
   seam, source, kind = Shaka::Configuration.resolve_source(root:, ref:)
-  hold = merge_hold(seam, kind)
+  hold = merge_hold(seam, kind, root:, ref:)
   return [nil, hold] if kind == 'private/local'
 
   if options[:auto] && source[:first_setup]
@@ -156,8 +156,16 @@ def merge_policy(options)
   [seam, hold]
 end
 
-def merge_hold(seam, kind)
-  kind == 'private/local' ? Shaka::MergeHold.individual(seam) : Shaka::MergeHold.from(seam)
+def merge_hold(seam, kind, root:, ref:)
+  return Shaka::MergeHold.individual(seam) if kind == 'private/local'
+
+  selected = Shaka::MergeHold.from(seam)
+  return selected unless kind == 'preview/local'
+
+  # A preview cannot turn a team's deliberate hold into a status the agent can remove.
+  team = Shaka::MergeHold.new(Shaka::Configuration.team_hold_labels(root:, ref:))
+  qa = Shaka::Attention::QA_LABEL
+  team.label([qa]) ? Shaka::MergeHold.new((selected.labels + [qa]).uniq(&:downcase)) : selected
 end
 
 def required_task_labels(github, root, ref, hold: nil)
@@ -167,7 +175,7 @@ def required_task_labels(github, root, ref, hold: nil)
   labels = Shaka::Configuration.team_required_labels(root:, ref:)
   labels = Shaka::TaskQa::DEFAULT_APPROVALS if labels.empty?
   selected, _source, kind = Shaka::Configuration.resolve_source(root:, ref:, candidate_commands: false) unless hold
-  conflict = (hold || merge_hold(selected, kind)).label([Shaka::Attention::QA_LABEL, *labels])
+  conflict = (hold || merge_hold(selected, kind, root:, ref:)).label([Shaka::Attention::QA_LABEL, *labels])
   raise Shaka::Error, "Selected hold label #{conflict.inspect} conflicts with the task’s QA labels." if conflict
 
   Shaka::MergeRequiredLabels.new(github, labels)
@@ -181,7 +189,7 @@ def description_qa_attention(github, root, ref, git:)
     return managed unless managed.nil?
 
     seam, _source, kind = Shaka::Configuration.resolve_source(root:, ref:, candidate_commands: false)
-    managed = Shaka::TaskQa.new(github).manages_attention?(hold: merge_hold(seam, kind))
+    managed = Shaka::TaskQa.new(github).manages_attention?(hold: merge_hold(seam, kind, root:, ref:))
   rescue Shaka::Error, SystemCallError
     managed = false
   end
@@ -548,8 +556,10 @@ begin
 
   github = Shaka::GitHub.new(repository, number)
   if %w[pr walkthrough handoff squash-message attention].include?(command) && options[:ref]
-    seam, _source, kind = Shaka::Configuration.resolve_source(root: options[:root] || Dir.pwd, ref: options[:ref])
-    hold = merge_hold(seam, kind)
+    root = options[:root] || Dir.pwd
+    ref = options[:ref]
+    seam, _source, kind = Shaka::Configuration.resolve_source(root:, ref:)
+    hold = merge_hold(seam, kind, root:, ref:)
   elsif command == 'merge'
     seam, hold = merge_policy(options)
   end

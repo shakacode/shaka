@@ -30,14 +30,16 @@ module Shaka
     end
 
     # A preview or individual settings source cannot change the team’s approval label names.
-    def team_required_labels(root:, ref:)
-      return [] unless ref
+    def team_required_labels(root:, ref:) = team_merge(root:, ref:).fetch('required_labels', [])
+    def team_hold_labels(root:, ref:) = team_merge(root:, ref:).fetch('hold_labels', [])
 
-      sha = resolve_commit(root:, ref:, label: 'settings ref')
-      return [] unless Layout.commit(root:, sha:, allow_missing: true)
+    def team_merge(root:, ref:)
+      sha = resolve_commit(root:, ref:, label: 'settings ref') if ref
+      return {} unless sha && Layout.commit(root:, sha:, allow_missing: true)
 
-      trusted(root:, ref: sha, candidate_commands: false).merge.fetch('required_labels')
+      trusted(root:, ref: sha, candidate_commands: false).merge
     end
+    private_class_method :team_merge
 
     # Explicit task selections replace the complete configuration; private fallback
     # settings apply only when the repository has no shared setup.

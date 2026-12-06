@@ -78,21 +78,21 @@ module Shaka
       return current if current['isInMergeQueue']
 
       verify_final_review(head)
-      current = prepare_queue(initial, current, head)
+      recheck_auto_gates
+      current = prepare_queue(current, head)
       return current if current['isInMergeQueue']
 
-      recheck_auto_gates
       # A QA decision recorded during the queue settings, review, or check reads also applies.
       labels = @required_label_policy&.call
       labels ? verify_qa_submission(labels, current, head) : current
     end
 
-    def prepare_queue(initial, current, head)
+    def prepare_queue(current, head)
       prepared = MergeQueueCommit.prepare(@github, current)
       return current if prepared.equal?(current)
 
       @label_approval&.present!(prepared)
-      verify_submission_target(initial, prepared, head)
+      verify_submission_target(current, prepared, head)
       prepared
     end
 
@@ -111,6 +111,7 @@ module Shaka
       fresh = labels.verify_and_refresh!(current, consent: @label_approval) do
         verify_final_review(head) if @auto
         verify_gate
+        prepare_queue(current, head)
       end
       verify_snapshot(fresh, head)
       @target.verify_hold_and_limits!(fresh)

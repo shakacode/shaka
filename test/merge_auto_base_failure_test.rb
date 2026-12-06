@@ -3,43 +3,62 @@
 require_relative 'merge_test'
 require 'shaka/merge_base_failures'
 
-# Under Auto a check the base branch fails too may stay red when the agent names it, and only then.
-class MergeAutoBaseFailureTest < Minitest::Test
-  include MergeFixtures
-
+# Answers the base-tip reads MergeBaseFailures makes, and the auto-merged label calls.
+module MergeAutoBaseFailureApi
   BASE_SHA = 'c' * 40
 
-  # Answers the base-tip reads MergeBaseFailures makes, and the auto-merged label calls.
-  module BaseApi
-    attr_accessor :base_rows, :tips
+  attr_accessor :base_rows, :tips
 
-    def base_reads = (@base_reads ||= [])
-    def labels = (@labels ||= [])
+  def base_reads = (@base_reads ||= [])
+  def labels = (@labels ||= [])
 
-    def branch_tip(branch)
-      base_reads << [:tip, branch]
-      tips&.shift || BASE_SHA
-    end
-
-    def rest_checks(sha)
-      base_reads << [:checks, sha]
-      base_rows
-    end
-
-    def api(path, method: 'GET', **)
-      labels << [method, path]
-      {}
-    end
+  def branch_tip(branch)
+    base_reads << [:tip, branch]
+    tips&.shift || BASE_SHA
   end
+
+  def rest_checks(sha)
+    base_reads << [:checks, sha]
+    base_rows
+  end
+
+  def api(path, method: 'GET', **)
+    labels << [method, path]
+    {}
+  end
+end
+
+module MergeAutoBaseFailureFixtures
+  include MergeFixtures
+
+  BASE_SHA = MergeAutoBaseFailureApi::BASE_SHA
 
   def setup
     super
-    @client.extend(BaseApi)
+    @client.extend(MergeAutoBaseFailureApi)
     @client.head_checks = [passing('Validate'), failing('windows')]
     # GitHub reports UNSTABLE while an optional check fails.
     @client.snapshots = [snapshot.merge('mergeStateStatus' => 'UNSTABLE')]
     @merge.auto = true
   end
+
+  private
+
+  def excuse(base_rows:, names: ['windows'])
+    @client.base_rows = base_rows
+    @merge.base_failures = Shaka::MergeBaseFailures.new(@client, names)
+  end
+
+  def passing(name) = { 'name' => name, 'state' => 'SUCCESS', 'bucket' => 'pass' }
+
+  def failing(name) = { 'name' => name, 'state' => 'FAILURE', 'bucket' => 'fail' }
+
+  def merge = @merge.call(head: HEAD, base: BASE, walkthrough: 17)
+end
+
+# Under Auto a check the base branch fails too may stay red when the agent names it, and only then.
+class MergeAutoBaseFailureTest < Minitest::Test
+  include MergeAutoBaseFailureFixtures
 
   def test_merges_past_a_named_check_the_base_fails_too
     excuse(base_rows: [failing('windows')])
@@ -149,17 +168,20 @@ class MergeAutoBaseFailureTest < Minitest::Test
     assert_blocked(/not CLEAN: "UNSTABLE"/)
     assert_empty @client.base_reads
   end
+end
 
-  private
+class MergeAutoBaseFailureQueueTest < Minitest::Test
+  include MergeAutoBaseFailureFixtures
 
-  def excuse(base_rows:, names: ['windows'])
-    @client.base_rows = base_rows
-    @merge.base_failures = Shaka::MergeBaseFailures.new(@client, names)
+  def test_queue_settings_that_change_during_final_checks_still_block_auto_enqueue
+    excuse(base_rows: [failing('windows')])
+    @client.snapshots = [snapshot.merge('mergeStateStatus' => 'UNSTABLE', 'isMergeQueueEnabled' => true)]
+    reads = 0
+    @client.define_singleton_method(:checks) do
+      queue_settings['squashMergeCommitMessage'] = 'PR_BODY' if (reads += 1) == 2
+      super()
+    end
+
+    assert_blocked(/merge queue copies the PR description/)
   end
-
-  def passing(name) = { 'name' => name, 'state' => 'SUCCESS', 'bucket' => 'pass' }
-
-  def failing(name) = { 'name' => name, 'state' => 'FAILURE', 'bucket' => 'fail' }
-
-  def merge = @merge.call(head: HEAD, base: BASE, walkthrough: 17)
 end

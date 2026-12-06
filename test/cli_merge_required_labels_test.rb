@@ -422,6 +422,17 @@ class CliQaCleanupTest < Minitest::Test
     end
   end
 
+  def test_cleanup_does_not_remove_a_team_hold_omitted_by_the_preview
+    with_merge_repository(merge_policy.merge('hold_labels' => ['awaiting-qa'])) do |root, ref, _mutation|
+      qa_github(root)
+      data = settings(root)
+      data.fetch('merge')['hold_labels'] = ['hold']
+      select_preview(root, write_settings(root, data), default_ref: ref)
+
+      cleanup(root, qa_env(labels: 'awaiting-qa'), ref:, removed: nil)
+    end
+  end
+
   private
 
   def cleanup(root, env, removed:, ref: nil)
