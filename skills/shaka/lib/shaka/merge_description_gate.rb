@@ -34,13 +34,19 @@ module Shaka
       WARNING_MALFORMED
     end
 
-    # Fails closed on damaged Shaka region markers so an extra or missing marker cannot hide open decisions.
+    # Checks the managed region when intact; when region markers are missing or damaged, falls back to the
+    # full body so removing enclosing markers cannot hide a live Decisions to make marker.
+    def open_decisions?(body)
+      text = normalize(body)
+      DecisionLabels.asks_for_decisions?(Publishing.managed_region(text) || text)
+    end
+
+    # Fails closed on surviving open decisions or damaged Shaka region markers.
     def decisions_blocker(body)
       text = normalize(body)
-      region = Publishing.managed_region(text)
-      return OPEN_DECISIONS if region && DecisionLabels.asks_for_decisions?(region)
+      return OPEN_DECISIONS if open_decisions?(text)
 
-      MALFORMED_REGION if region.nil? && region_markers?(text)
+      MALFORMED_REGION if Publishing.managed_region(text).nil? && region_markers?(text)
     end
 
     def region_markers?(text)

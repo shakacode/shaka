@@ -145,6 +145,9 @@ class FinishCheckDescriptionBlockersTest < Minitest::Test
     open, = check(comments: [checkpoint], body: DECISIONS_REGION)
     assert_equal ['failure', ['Open decisions']], open.values_at('state', 'missing')
 
+    unwrapped, = check(comments: [checkpoint], body: "#{Shaka::PublicationSections::MARKER}\n- Ship?")
+    assert_equal ['failure', ['No Shaka description', 'open decisions']], unwrapped.values_at('state', 'missing')
+
     both, = check(comments: [checkpoint('opted_out')], body: "#{WARNING}#{DECISIONS_REGION}")
     assert_equal ['failure', ['Merge warning', 'open decisions']], both.values_at('state', 'missing')
     assert_includes both['description'], 'Merge warning and open decisions'

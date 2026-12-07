@@ -84,12 +84,11 @@ module Shaka
 
       def missing(pull, attested)
         items = [checkpoint_missing(attested, pull.head)].compact
-        managed = Publishing.managed_region(pull.body)
-        append_missing(items, 'No Shaka description', 'no Shaka description') unless managed
-        append_missing(items, 'Merge warning', 'merge warning') if MergeDescriptionGate.warning_blocker(pull.body)
-        if managed && DecisionLabels.asks_for_decisions?(managed.gsub("\r\n", "\n"))
-          append_missing(items, 'Open decisions', 'open decisions')
+        unless Publishing.managed_region(pull.body)
+          append_missing(items, 'No Shaka description', 'no Shaka description')
         end
+        append_missing(items, 'Merge warning', 'merge warning') if MergeDescriptionGate.warning_blocker(pull.body)
+        append_missing(items, 'Open decisions', 'open decisions') if MergeDescriptionGate.open_decisions?(pull.body)
         items
       end
 

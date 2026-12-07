@@ -111,6 +111,7 @@ module Shaka
       raise Error, 'PR must be open and not a draft; mark a draft ready for review with `gh pr ready` first' unless
         pull['state'] == 'OPEN' && pull['isDraft'] == false
 
+      # Checked on both snapshots; GitHub binds mergePullRequest only to expectedHeadOid, not to later body edits.
       MergeDescriptionGate.verify!(pull['body'])
       verify_pull_fields(pull)
     end

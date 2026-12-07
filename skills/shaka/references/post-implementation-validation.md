@@ -72,11 +72,12 @@ disposition `next_action` or a fixed next step. Not ready to merge shows only it
 step, which asks for an answer and says the answer does not approve merging. Do not merge always leaves the
 close-or-replace choice to a maintainer. A report link and the head follow. Its separate marked region survives
 normal description updates. When a ready checkpoint is the latest one and the warning
-names an earlier head, publication removes the warning and reports `cleared`. Once no
+names an earlier head, or waited on a maintainer decision (**Not ready to merge**) for
+this head, publication removes the warning and reports `cleared`. Once no
 warning remains, a ready checkpoint marks a draft PR ready for review, whoever made it a
 draft, and reports `marked_ready`. That starts any review that skips drafts, such as
 `claude-review`, so wait for the configured CI review jobs before the merge handoff.
-A ready checkpoint leaves a warning for its own head, or one naming no head, for
+A ready checkpoint leaves any other warning for its own head, or one naming no head, for
 the maintainer to remove in GitHub, and the PR stays a draft. Ready publications cannot erase a newer blocker.
 Other description writes use best-effort stale-body checks; GitHub offers
 no atomic compare-and-swap for PR descriptions. An opt-out leaves an existing warning
@@ -237,7 +238,8 @@ concern and the change behind it is unchanged; ask again when the concern differ
 To ship the same head after the maintainer explicitly overrides a **Simplify/reframe** verdict,
 also set `disposition.verdict_override` to that one-line decision (same no-`<`/no-backtick rule)
 alongside `accepted_concerns` for every listed concern; the published comment keeps the reviewer's
-**Simplify/reframe** verdict visible.
+**Simplify/reframe** verdict visible. Publish that **Merge** checkpoint first to clear the
+waiting banner, then publish `description` with `decisions: []` to clear **Decisions to make**.
 
 Ruby checks the disposition's head, vocabulary, reason, and next-action field, which only Merge may omit.
 It rejects **Merge** when verification concludes **Do not merge**, concludes **Simplify/reframe**
