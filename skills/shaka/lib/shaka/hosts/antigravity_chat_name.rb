@@ -138,13 +138,42 @@ module Shaka
       private
 
       def trusted_absent?
-        dir_or_absent?(@root, private_only: false) &&
-          [File.dirname(@directory), @directory].all? { |entry| dir_or_absent?(entry, private_only: true) }
+        deepest = deepest_existing_dir
+        return false unless deepest && writable_trusted_dir?(deepest)
+
+        @checked.all? { |entry| trusted_dir_or_absent?(entry) }
       end
 
-      def dir_or_absent?(entry, private_only:)
+      def deepest_existing_dir
+        @checked.reverse_each { |entry| return entry if File.exist?(entry) }
+        nearest_existing_ancestor(@root)
+      end
+
+      def nearest_existing_ancestor(path)
+        current = File.dirname(path)
+        until File.exist?(current)
+          parent = File.dirname(current)
+          return nil if parent == current
+
+          current = parent
+        end
+        current
+      end
+
+      def writable_trusted_dir?(entry)
         stat = File.lstat(entry)
-        stat.directory? && (!private_only || private_entry?(stat))
+        stat.directory? && private_entry?(stat) && writable_dir?(entry, stat)
+      rescue SystemCallError
+        false
+      end
+
+      def writable_dir?(entry, stat)
+        WINDOWS ? File.writable?(entry) : (stat.mode.anybits?(0o200) && File.writable?(entry))
+      end
+
+      def trusted_dir_or_absent?(entry)
+        stat = File.lstat(entry)
+        stat.directory? && private_entry?(stat)
       rescue Errno::ENOENT
         true
       rescue SystemCallError

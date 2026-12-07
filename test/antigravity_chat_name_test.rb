@@ -212,7 +212,18 @@ class AntigravityChatNameTest < Minitest::Test
       assert_update_request(server, { 'pinned' => true, 'title' => 'SHAKA #1529 · New title' })
 
       server.title = 'User custom title'
+      before = server.requests.length
       assert_preserved(env, 'SHAKA PR #1530 · Should not overwrite', 'User custom title')
+      assert_equal before + 1, server.requests.length
+    end
+  end
+
+  def test_replaces_initial_auto_title_through_shipped_script_without_previous
+    with_server(annotations: { 'title' => 'Shaka 1529', 'pinned' => true }) do |server, env|
+      out, status = run_script_with_files(env, 'SHAKA #1529 · Script title', nil)
+      assert_predicate status, :success?
+      assert_equal({ 'status' => 'renamed', 'title' => 'SHAKA #1529 · Script title' }, JSON.parse(out))
+      assert_update_request(server, { 'pinned' => true, 'title' => 'SHAKA #1529 · Script title' })
     end
   end
 
@@ -267,12 +278,11 @@ class AntigravityChatNameTest < Minitest::Test
 
   def run_script_with_files(env, title, previous)
     Dir.mktmpdir do |dir|
-      title_file = write_temp_file(dir, 'title.txt', "#{title}\n")
-      prev_file = write_temp_file(dir, 'prev.txt', "#{previous}\n")
+      args = ['--title-file', write_temp_file(dir, 'title.txt', "#{title}\n")]
+      args += ['--previous-file', write_temp_file(dir, 'prev.txt', "#{previous}\n")] if previous
       isolated = env.merge('RUBYOPT' => '-rnonexistent_shaka_test_gem',
                            'LC_ALL' => nil, 'LC_CTYPE' => nil, 'LANG' => nil)
-      out, err, status = Open3.capture3(isolated, *script_command(SCRIPT), '--title-file', title_file,
-                                        '--previous-file', prev_file)
+      out, err, status = Open3.capture3(isolated, *script_command(SCRIPT), *args)
       assert_equal '', err
       [out, status]
     end
@@ -589,16 +599,34 @@ class AntigravityChatNameStateTrustTest < Minitest::Test
   def test_world_writable_state_dir_preserves_existing_title
     skip 'POSIX permission bits do not apply on Windows' if Shaka::AntigravityChatName::StateStore::WINDOWS
 
-    with_server(annotations: { 'title' => 'User title' }) do |_server, env|
+    with_server(annotations: { 'title' => 'User title' }) do |server, env|
       make_world_writable_shaka_dir(env)
-      assert_preserved(env, 'SHAKA #1392 · Blocked', 'User title')
+      assert_preserved_without_update(server, env, 'SHAKA #1392 · Blocked', 'User title')
     end
   end
 
+  def test_world_writable_state_root_preserves_existing_title
+    skip 'POSIX permission bits do not apply on Windows' if Shaka::AntigravityChatName::StateStore::WINDOWS
+
+    with_server(annotations: { 'title' => 'User title' }) do |server, env|
+      File.chmod(0o777, env['XDG_STATE_HOME'])
+      assert_preserved_without_update(server, env, 'SHAKA #1392 · Blocked', 'User title')
+      FileUtils.mkdir_p(File.join(env['XDG_STATE_HOME'], 'shaka', 'antigravity-titles'), mode: 0o700)
+      assert_preserved_without_update(server, env, 'SHAKA #1392 · Blocked', 'User title')
+    end
+  end
+
+  def test_readonly_state_directories_preserve_existing_title
+    skip 'POSIX permission bits do not apply on Windows' if Shaka::AntigravityChatName::StateStore::WINDOWS
+
+    assert_readonly_dir_preserves { |env| env['XDG_STATE_HOME'] }
+    assert_readonly_dir_preserves { |env| File.join(env['XDG_STATE_HOME'], 'shaka', 'antigravity-titles') }
+  end
+
   def test_corrupt_state_file_preserves_existing_title
-    with_server(annotations: { 'title' => 'User title' }) do |_server, env|
+    with_server(annotations: { 'title' => 'User title' }) do |server, env|
       write_saved_title(env['XDG_STATE_HOME'], "line1\nline2")
-      assert_preserved(env, 'SHAKA #1392 · Blocked', 'User title')
+      assert_preserved_without_update(server, env, 'SHAKA #1392 · Blocked', 'User title')
     end
   end
 
@@ -608,6 +636,24 @@ class AntigravityChatNameStateTrustTest < Minitest::Test
   end
 
   private
+
+  def assert_readonly_dir_preserves
+    with_server(annotations: { 'title' => 'User title' }) do |server, env|
+      dir = yield(env)
+      FileUtils.mkdir_p(dir)
+      File.chmod(0o500, dir)
+      assert_preserved_without_update(server, env, 'SHAKA #1392 · Blocked', 'User title')
+    ensure
+      File.chmod(0o700, dir) if dir && File.directory?(dir)
+    end
+  end
+
+  def assert_preserved_without_update(server, env, title, expected)
+    before = server.requests.length
+    assert_preserved(env, title, expected)
+    assert_equal before + 1, server.requests.length
+    assert server.requests.last[:path].end_with?('/GetConversation')
+  end
 
   def make_world_writable_shaka_dir(env)
     parent = File.join(env['XDG_STATE_HOME'], 'shaka')
