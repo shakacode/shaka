@@ -130,13 +130,13 @@ folder from a plain `mktemp -d` is not enough: on Linux it follows `TMPDIR`, whi
 point inside a project, and in a shared `/tmp` another account can leave commands that
 `npx` runs.
 
-The commands below run `npx` only after a new folder under `~/.cache` exists and the
-shell has entered it. `--prefix "$d"` keeps npm from reading package files and project
-`.npmrc` settings in the folders above; your own npm settings, such as a registry in
-`~/.npmrc`, still apply. `skills@latest` makes `npx` fetch the published Skills CLI. npm
-still puts every `node_modules/.bin` in and above the folder `~/.cache` resolves to,
-including `~/node_modules/.bin` when your home directory is an npm project, ahead of the
-rest of `PATH`. Keep only commands you trust there.
+The commands below run `npx` only after a new folder under `~/.cache` exists and a
+subshell has entered it, so your own shell stays where it was. `--prefix "$d"` keeps npm
+from reading package files and project `.npmrc` settings in the folders above; your own
+npm settings, such as a registry in `~/.npmrc`, still apply. `skills@latest` makes `npx`
+fetch the published Skills CLI. npm still puts every `node_modules/.bin` in and above the
+folder `~/.cache` resolves to, including `~/node_modules/.bin` when your home directory
+is an npm project, ahead of the rest of `PATH`. Keep only commands you trust there.
 
 If another account can write to one of those `node_modules/.bin` folders, to `~/.cache`
 or the folder it resolves to, or to any folder above them, run none of these commands.
@@ -146,7 +146,7 @@ already installed Shaka; otherwise use [the installer](#install).
 Install Shaka for your user:
 
 ```sh
-d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest add shakacode/shaka --skill shaka -g
+(d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest add shakacode/shaka --skill shaka -g)
 ```
 
 The Skills CLI finds your coding agents. It puts one copy in `~/.agents/skills/shaka`
@@ -162,7 +162,7 @@ To switch to the installer, finish active Shaka chats, remove the copy and its l
 then run [the installer](#install):
 
 ```sh
-d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest remove shaka -g
+(d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest remove shaka -g)
 ```
 
 If the Skills CLI copy replaced an installed Shaka, or you have both, leave `remove` and
@@ -185,7 +185,7 @@ The Skills CLI owns updates for this copy, under the same condition as `remove`.
 active Shaka chats first, as for any [update](#verify-and-update):
 
 ```sh
-d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest update shaka -g
+(d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest update shaka -g)
 ```
 
 Then check each agent that keeps skills outside `~/.agents/skills`; the install output
@@ -202,10 +202,11 @@ should list `SKILL.md`; check other agents' skill folders the same way. An error
 line is that agent's own copy, and `update` does not notice one that an earlier update
 failed to write: it can report every skill up to date while that copy stays old.
 
-To replace each folder with a link, run the `add` command above again as written,
-choosing Symlink if asked, and check again. Naming only Claude Code, with
-`-a claude-code` or when it asks which agents to use, can make a folder again. If the
-check still shows a folder, follow [Repair a broken installation](#repair-a-broken-installation).
+To replace each folder with a link, run the `add` command above again as written. If it
+asks which agents to use, select every agent with a copy, choose Symlink if asked, and
+check each folder again. Naming only Claude Code, with `-a claude-code` or when it asks
+which agents to use, can make a folder again. If the check still shows a folder, follow
+[Repair a broken installation](#repair-a-broken-installation).
 
 Start a new chat after updating. Shaka's update check does not report new versions for
 a copy, and you get whatever `main` held when the Skills CLI copied it. Use the installer
