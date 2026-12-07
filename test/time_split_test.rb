@@ -61,14 +61,16 @@ class TimeSplitTest < Minitest::Test
     assert_includes line, 'Waiting on a person ~30m (30%).'
   end
 
-  def test_an_unavailable_timeline_has_no_time_line
+  def test_an_unavailable_timeline_has_no_time_line_and_no_comment
     assert_nil Shaka::TimingsDetails.new({ 'unavailable' => 'x' }).time_line(URL)
+    assert_nil Shaka::TimingsDetails.comment({ 'unavailable' => 'x' })
   end
 
   def test_the_header_link_accepts_only_a_pull_request_comment
     assert_includes Shaka::PublicationLinks.links({ 'timings_comment' => URL, 'deployment' => 'none' }, nil),
                     "[Timings](#{URL})"
-    error = assert_raises(Shaka::Error) { Shaka::PublicationLinks.links({ 'timings_comment' => 'https://x.test', 'deployment' => 'none' }, nil) }
+    supplied = { 'timings_comment' => 'https://x.test', 'deployment' => 'none' }
+    error = assert_raises(Shaka::Error) { Shaka::PublicationLinks.links(supplied, nil) }
     assert_includes error.message, 'timings_comment'
   end
 end

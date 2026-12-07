@@ -42,12 +42,14 @@ module Shaka
       timeline ? [new(timeline, time_zone:).detail(comment)] : []
     end
 
-    # The timings comment's text: the section's summary as its heading, then what the description used to fold.
+    # The timings comment's text: the section's summary as its heading, then what the description used to fold. With
+    # no time split, such as when GitHub supplied no timeline, there is no comment and the description keeps it all.
     def self.comment(timeline, time_zone = nil)
       return unless timeline
 
       details = new(timeline, time_zone:)
-      ["## #{details.summary}", details.time_line, *details.visible_parts].compact.join("\n\n")
+      line = details.time_line or return
+      ["## #{details.summary}", line, *details.visible_parts].join("\n\n")
     end
 
     # The helper sets rendered_at so the description and its timings comment count up to the same moment.
