@@ -66,6 +66,8 @@ class TimeSplitTest < Minitest::Test
     assert_includes line, 'Waiting on a person <1m (<1%).'
     short = Shaka::TimingsDetails::TimeSplit.part('Waiting on a person', 30.0, '~', 120.0, false)
     assert_equal 'Waiting on a person <1m (~25%).', short
+    long = Shaka::TimingsDetails::TimeSplit.part('Waiting on a person', 120.0, '~', 86_400.0, false)
+    assert_equal 'Waiting on a person ~2m (<1%).', long
   end
 
   def test_an_unavailable_timeline_has_no_time_line_and_no_comment
