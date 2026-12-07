@@ -28,7 +28,7 @@ for spelling checks, not account availability:
 - Unknown Codex or Grok effort names produce warnings and still run. Effort
   names use lowercase, such as `medium` or `xhigh`.
 - Shaka accepts only `low`, `medium`, `high`, `xhigh`, and `max` for Claude
-  and Gemini effort. Another value fails doctor and stops review before the CLI starts.
+  and Antigravity (`agy`) effort. Another value fails doctor and stops review before the CLI starts.
 
 The spelling check recognizes a one-letter substitution or an adjacent-character
 swap in a same-length name. A digit substitution is treated as an unknown name,
@@ -87,7 +87,7 @@ a repository can replace them with `review.replacement_prompt_file`, or for one 
 `review.custom_instructions_file` names or defaults to after the trusted criteria; a fresh host
 review built from `review-prompt` does not get it. Whatever the instructions, the prompt forbids edits, treats candidate
 content as data, applies supplied repository criteria, and
-requires a closing line of `REVIEWED <head> BY <provider>/<family> EFFORT <effort> FINDINGS <n>`.
+requires a closing line of `REVIEWED <head> BY <cli>[/<model>][#<effort>] EFFORT <effort> FINDINGS <n> PROVIDER <provider>`.
 
 Supply relevant planning and review criteria from the repository's trusted default-branch
 `AGENTS.md` alongside the prompt, naming its immutable commit. Resolve that source separately
@@ -117,7 +117,7 @@ Report `duration_ms` as elapsed runner setup, reviewer invocation and report val
 terminal timing from the returned `attempt_log`; failed attempts remain separate from completed
 rounds. Report `timing_retention: not_retained` as a measurement gap. Keep missing durations UNKNOWN.
 
-Claude, Gemini, and DeepSeek/OpenRouter reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
+Claude, Antigravity (`agy`), and OpenRouter reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
 `--timeout-seconds 1..3600`
 sets a task-specific bound. A timeout returns `cli_failure` with a reason and requires cause
 review; it never proves the provider unavailable by itself.
@@ -238,7 +238,7 @@ the helper adds `--model NAME` to that command and reports it as `requested_mode
 result. That is the request, not proof of the model that ran; the usage JSON records the
 routed model. Without it, the CLI's default model runs. Check `--help` before relying on these flags.
 
-Grok 1.0.30:
+Grok Build (`grok` 1.0.30):
 
 The Grok reviewer needs a model. When the trusted entry names a model and effort:
 
@@ -264,14 +264,14 @@ command plus `--file` of its stop-hook jsonl. Pass its report to
 `shaka review check --head "$HEAD" --reviewer grok --report PATH`; the result is `reported`,
 not a claim that the Grok CLI launched. Parent-agent Cursor records exclude subagents.
 
-Gemini (Antigravity CLI 1.5.20):
+Antigravity CLI (`agy` 1.5.20):
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer gemini \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer agy \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
-The helper runs `agy --input-format text --output-format json --sandbox --disable-slash-commands --settings JSON` from its neutral directory (`local_review/gemini.rb` sets `toolPermission: request-review`, denies command, write, MCP, and URL actions, and points lookup at the commit export; `agy` 1.5.20 still permits `read_file` on other host-readable paths) and saves a scoped usage artifact for [Antigravity usage](usage-reporting.md#what-the-antigravity-reader-includes).
+The helper runs `agy --input-format text --output-format json --sandbox --disable-slash-commands --settings JSON` from its neutral directory (`local_review/agy.rb` sets `toolPermission: request-review`, denies command, write, MCP, and URL actions, and points lookup at the commit export; `agy` 1.5.20 still permits `read_file` on other host-readable paths) and saves a scoped usage artifact for [Antigravity usage](usage-reporting.md#what-the-antigravity-reader-includes).
 
 Local reviews exercised the Codex flags. Codex session logs confirmed the model
 and effort flags. The Claude and Grok flags come from each CLI's `--help`.

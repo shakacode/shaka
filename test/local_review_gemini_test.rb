@@ -73,7 +73,7 @@ module GeminiReviewRepoFixture
 
   def gemini_review_args(repo, options)
     args = [*COMMAND, 'review', 'run', '--root', repo[:root], '--base', repo[:base], '--head', repo[:head],
-            '--reviewer', 'gemini']
+            '--reviewer', 'agy']
     effort = options.fetch(:effort, 'medium')
     args.push('--effort', effort) if effort
     args.push('--model', options[:model]) if options[:model]
@@ -104,7 +104,7 @@ module GeminiReviewCliFixture
 
   def agy_payload(head, options)
     effort = options.fetch(:effort, 'medium')
-    default_response = "no findings\nREVIEWED #{head} BY gemini EFFORT #{effort} FINDINGS 0 PROVIDER google"
+    default_response = "no findings\nREVIEWED #{head} BY agy EFFORT #{effort} FINDINGS 0 PROVIDER google"
     { 'conversation_id' => options.fetch(:conversation_id, CONVERSATION),
       'status' => options.fetch(:status, 'SUCCESS'), 'response' => options.fetch(:response, default_response),
       'duration_seconds' => 2.5, 'num_turns' => 1, 'usage' => options.fetch(:usage, USAGE),
@@ -129,7 +129,7 @@ module GeminiReviewCliFixture
       if (instruction = prompt.match(/REVIEWED #{head} BY (\\S+) EFFORT (\\S+) FINDINGS/))
         by, effort = instruction.captures
         provider = { 'claude' => 'anthropic', 'codex' => 'openai', 'grok' => 'xai',
-                     'openrouter' => 'deepseek', 'gemini' => 'google' }[by.split(/[#\\/]/).first] || 'unknown'
+                     'openrouter' => 'deepseek', 'agy' => 'google' }[by.split(/[#\\/]/).first] || 'unknown'
         if payload['response'].is_a?(String)
           payload['response'] = payload['response'].sub(/REVIEWED #{head} BY \\S+ EFFORT \\S+ FINDINGS (\\d+)( PROVIDER \\S+)?/,
                                                         "REVIEWED #{head} BY \#{by} EFFORT \#{effort} FINDINGS \\\\1 PROVIDER \#{provider}")
@@ -181,7 +181,7 @@ module GeminiIsolationAssertions
     assert_gemini_paths(invocation.fetch('cwd'), invocation.fetch('export'), repo[:root])
     refute invocation.fetch('env').key?('ANTIGRAVITY_CONVERSATION_ID')
     assert_equal %w[.gitignore AGENTS.md example.txt], invocation.fetch('files')
-    assert_includes invocation.fetch('prompt'), 'Restricted Gemini cannot run Git or shell commands'
+    assert_includes invocation.fetch('prompt'), 'Restricted Antigravity (agy) cannot run Git or shell commands'
     assert_includes invocation.fetch('prompt'), repo[:head]
   end
 
@@ -290,7 +290,7 @@ class LocalReviewGeminiTest < Minitest::Test
 
   def assert_completed_gemini(result, repo, trace)
     assert_equal 'completed', result.fetch('status')
-    assert_equal 'gemini/gemini-4-neon#medium', result.fetch('reviewer')
+    assert_equal 'agy/gemini-4-neon#medium', result.fetch('reviewer')
     assert_equal 'gemini-4-neon-medium', result.fetch('model')
     assert_equal 'gemini-4-neon', result.fetch('requested_model')
     assert_equal 600, result.fetch('timeout_seconds')
@@ -440,7 +440,7 @@ class LocalReviewGeminiOpeningCheckTest < Minitest::Test
 
   def opening_check(root, effort)
     Shaka::OpeningCheck.new(summary: 'Reviewers can now run Gemini locally.', candidate_root: root,
-                            reviewer: 'gemini', effort:, cache_dir: File.join(root, '.cache')).call
+                            reviewer: 'agy', effort:, cache_dir: File.join(root, '.cache')).call
   end
 end
 

@@ -127,7 +127,7 @@ class ReviewerEntryPolicyTest < Minitest::Test
   end
 
   def test_rejects_an_unknown_cli
-    assert_entry_error([{ 'cli' => 'opencode' }], 'must be a supported CLI: claude, codex, grok, gemini, openrouter')
+    assert_entry_error([{ 'cli' => 'opencode' }], 'must be a supported CLI: claude, codex, grok, agy, openrouter')
   end
 
   def test_points_version_1_keys_at_the_cli_and_the_migration

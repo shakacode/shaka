@@ -314,3 +314,53 @@ class MachineReviewersProbeTest < Minitest::Test
     end
   end
 end
+
+class MachineReviewersTestIsolationTest < Minitest::Test
+  PROBE = <<~RUBY
+    require_relative 'test/test_helper'
+    require 'shaka/configuration/machine_reviewers'
+    puts "developer_home=\#{Shaka::Configuration::MachineReviewers.load(home: Dir.home).inspect}"
+    fixture = Shaka::Configuration::MachineReviewers.load(home: ENV.fetch('FIXTURE_HOME'))
+    puts "fixture_home=\#{fixture&.identities&.join(',')}"
+    %w[user.name gc.auto maintenance.auto].each do |key|
+      value, = Open3.capture2e(TEST_GIT, 'config', '--get', key)
+      puts "\#{key}=\#{value.strip}"
+    end
+  RUBY
+
+  def test_test_helper_ignores_developer_local_reviewers_without_changing_home
+    Dir.mktmpdir('shaka-dev-home') do |dev_home|
+      Dir.mktmpdir('shaka-fixture-home') do |fixture_home|
+        write_developer_and_fixture_homes(dev_home, fixture_home)
+        output, status = run_isolation_probe(dev_home, fixture_home)
+
+        assert_predicate status, :success?, output
+        ['developer_home=nil', 'fixture_home=codex', 'user.name=Nested Git',
+         'gc.auto=0', 'maintenance.auto=false'].each { |line| assert_includes output, line }
+      end
+    end
+  end
+
+  private
+
+  def write_developer_and_fixture_homes(dev_home, fixture_home)
+    write_file(dev_home, '.agents/shaka/local-reviewers.yml',
+               "version: 1\nreviewers:\n  - provider: xai\n    model_family: grok\n")
+    write_file(dev_home, '.gitconfig-local', "[user]\n\tname = Nested Git\n")
+    write_file(dev_home, '.gitconfig', "[include]\n\tpath = ~/.gitconfig-local\n[gc]\n\tauto = 50\n")
+    write_file(fixture_home, '.agents/shaka/local-reviewers.yml', "version: 1\nreviewers:\n  - cli: codex\n")
+  end
+
+  def write_file(root, relative, content)
+    path = File.join(root, relative)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, content)
+  end
+
+  def run_isolation_probe(dev_home, fixture_home)
+    env = { 'HOME' => dev_home, 'FIXTURE_HOME' => fixture_home, 'GIT_CONFIG_GLOBAL' => nil,
+            'XDG_CONFIG_HOME' => nil }
+    env['USERPROFILE'] = dev_home if WINDOWS
+    Open3.capture2e(env, RbConfig.ruby, '-e', PROBE, chdir: File.expand_path('..', __dir__))
+  end
+end

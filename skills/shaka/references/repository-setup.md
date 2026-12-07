@@ -164,8 +164,9 @@ and standard script; keep those definitions there.
    completes before merging. Offer the same template to replace an existing Claude review
    workflow that lacks its `depth` step.
 4. Prepare the files with the trusted installed helper. `seam init` creates
-   version-one configuration in `.agents/shaka/`.
-   For an older contract shape, use the [migration procedure](migration.md#migrate-an-older-contract).
+   version-two configuration in `.agents/shaka/`.
+   Upgrade a version-one contract with [Migrate reviewer entries to version 2](migration.md#migrate-reviewer-entries-to-version-2);
+   for a predecessor shape, use [Migrate an older contract](migration.md#migrate-an-older-contract).
 5. Inspect the generated diff, run its checks, and commit it. When the default
    branch has no seam yet, follow [the first setup PR](#review-and-merge-the-first-setup-pr)
    path to review it before publishing and hand it to the maintainer. A migration
@@ -217,7 +218,7 @@ review or merge. Reserve [settings previews](settings-preview.md) for separate t
 2. Choose the local reviewer by hand with the
    [usual selection rules](review.md#choose-a-local-reviewer), treating the
    reviewers `shaka review run` supports as the list, in this order:
-   `claude`, `codex`, `grok`, `gemini`. The same-company and
+   `claude`, `codex`, `grok`, `agy`. The same-provider and
    fresh-session fallbacks still apply. `shaka review run` needs no seam.
 3. Fix its findings, then push and open the setup PR against the default branch,
    since later `--ref` reads come from there. Record in the PR that you used

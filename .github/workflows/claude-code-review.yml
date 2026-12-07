@@ -130,10 +130,11 @@ jobs:
             fixes the issue entirely.
 
             Then post one new top-level comment for this run with `gh pr comment`. Start it
-            with the review depth, head SHA, and checkout SHA. List each issue in one line,
+            with the review depth, model (use your actual model ID, or UNKNOWN if unavailable;
+            do not guess), head SHA, and checkout SHA. List each issue in one line,
             or say that you found no issues; do not summarize the PR. End the comment with
-            this exact plain-text line (replace placeholders):
-            REVIEWED <full head SHA> BY claude EFFORT <effort> FINDINGS <integer> PROVIDER anthropic
+            this exact plain-text line (replace placeholders; omit `/<model>` when the model is unavailable):
+            REVIEWED <full head SHA> BY claude/<model> EFFORT <effort> FINDINGS <integer> PROVIDER anthropic
             Use 0 when there are no findings.
             Only post GitHub comments - don't submit review text as messages.
 
@@ -196,4 +197,12 @@ jobs:
             unavailable "No Claude report with the required closing attestation was posted for this head during this run." error
             exit 1
           fi
-          printf '## Claude review\n\n**REPORT POSTED** for %s. The owner must read its findings before marking review complete.\n' "$REVIEW_HEAD" >> "$GITHUB_STEP_SUMMARY"
+          observed_models=$(jq -r -s '
+            flatten | map(select(type == "object" and .type == "result")) | last |
+            (.modelUsage // {} | if type == "object" then . else {} end) as $mu |
+            ([(.model | select(type == "string" and length > 0) |
+               ($mu[.].canonicalModel? | select(type == "string" and length > 0)) // .)] +
+             ($mu | to_entries | map((.value.canonicalModel? | select(type == "string" and length > 0)) // .key))) |
+            map(gsub("[^A-Za-z0-9_.:/\\[\\]-]"; "?")) | unique | join(", ")
+          ' "$EXECUTION_FILE" 2>/dev/null || true)
+          printf '## Claude review\n\n**REPORT POSTED** for %s (observed model: %s). The owner must read its findings before marking review complete.\n' "$REVIEW_HEAD" "${observed_models:-UNKNOWN}" >> "$GITHUB_STEP_SUMMARY"

@@ -19,8 +19,8 @@ module Shaka
         'overrides.command' => %w[setup test validate validate_local trigger_hosted_ci],
         'overrides.effort' => %w[none minimal low medium high xhigh max ultra],
         'overrides.machine_effort' => %w[none minimal low medium high xhigh max ultra],
-        'overrides.reviewer' => %w[claude codex grok openrouter gemini],
-        'opening_check.reviewer' => %w[claude codex grok openrouter gemini],
+        'overrides.reviewer' => %w[claude codex grok openrouter agy],
+        'opening_check.reviewer' => %w[claude codex grok openrouter agy],
         'opening_check.effort' => %w[none minimal low medium high xhigh max ultra]
       }.freeze
       BOOLEANS = %w[wip.include_checkout_path opening_check.enabled

@@ -23,9 +23,9 @@ module Shaka
       )
     }.freeze
 
-    GEMINI_EFFORTS = %w[low medium high xhigh max].freeze
+    AGY_EFFORTS = %w[low medium high xhigh max].freeze
     PRICED = { 'codex' => ['openai', false], 'claude' => ['anthropic', true],
-               'gemini' => ['google', true] }.freeze
+               'agy' => ['google', true] }.freeze
 
     # Looked up by CLI: the identity's model chooses within the CLI's models, never across CLIs.
     def self.entry(identity)
@@ -38,7 +38,7 @@ module Shaka
     end
 
     def self.efforts_for(cli)
-      return GEMINI_EFFORTS if cli == 'gemini'
+      return AGY_EFFORTS if cli == 'agy'
 
       RepositoryConfig::PostImplementationSchema::EFFORTS.fetch(cli)
     end

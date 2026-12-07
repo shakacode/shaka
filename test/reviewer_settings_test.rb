@@ -137,18 +137,18 @@ class ReviewerSettingsTest < Minitest::Test
   end
 end
 
-class GeminiReviewerSettingsTest < Minitest::Test
-  def test_gemini_known_models_are_quiet_and_typos_warn
-    assert_empty Shaka::ReviewerSettings.notices('gemini', model: 'gemini-4-neon', effort: 'high')
-    assert_empty Shaka::ReviewerSettings.notices('gemini', model: 'gemini-4-argon-low')
+class AgyReviewerSettingsTest < Minitest::Test
+  def test_agy_known_models_are_quiet_and_typos_warn
+    assert_empty Shaka::ReviewerSettings.notices('agy', model: 'gemini-4-neon', effort: 'high')
+    assert_empty Shaka::ReviewerSettings.notices('agy', model: 'gemini-4-argon-low')
 
-    typo = Shaka::ReviewerSettings.notices('gemini', model: 'gemini-4-noen').fetch(0)
+    typo = Shaka::ReviewerSettings.notices('agy', model: 'gemini-4-noen').fetch(0)
     assert_equal 'degraded', typo.fetch('severity')
     assert_includes typo.fetch('summary'), 'gemini-4-neon'
   end
 
-  def test_gemini_invalid_effort_fails
-    bad = Shaka::ReviewerSettings.notices('gemini', effort: 'turbo').fetch(0)
+  def test_agy_invalid_effort_fails
+    bad = Shaka::ReviewerSettings.notices('agy', effort: 'turbo').fetch(0)
     assert_equal 'failed', bad.fetch('severity')
     assert_includes bad.fetch('summary'), 'not one of'
   end

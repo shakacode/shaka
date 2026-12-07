@@ -86,7 +86,7 @@ class ReviewDepthWorkflowTest < Minitest::Test
   end
 
   COMPANIES = { 'claude' => 'anthropic', 'codex' => 'openai', 'grok' => 'xai',
-                'openrouter' => 'deepseek', 'gemini' => 'google' }.freeze
+                'openrouter' => 'deepseek', 'agy' => 'google' }.freeze
 
   private
 

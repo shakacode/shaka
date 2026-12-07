@@ -23,6 +23,9 @@ ENV.delete('SHAKA_PHASE_LOG')
 ENV['SHAKA_NOTICES'] = 'off'
 # A suite run from an Antigravity chat would add that host to every fixture's own, making each ambiguous.
 ENV.delete('ANTIGRAVITY_CONVERSATION_ID')
+# Ignore the developer's own ~/.agents/shaka/local-reviewers.yml (such as a version 1 file during a
+# version 2 upgrade) without changing HOME, so Git, Bundler, and fixture-HOME tests stay intact.
+ENV['SHAKA_IGNORE_MACHINE_REVIEWERS_HOME'] = Dir.home
 # Background maintenance outlives a fixture repository and races Dir.mktmpdir's cleanup.
 # Trial preparation refuses an inherited GIT_CONFIG_PARAMETERS, so a generated global config
 # carries the setting after including the files Git would have read, in Git's own order.

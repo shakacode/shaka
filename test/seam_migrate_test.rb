@@ -879,10 +879,10 @@ class SeamVersionUpgradeTest < Minitest::Test
 
   private
 
-  def with_version_one_contract(first_entry: ['- provider: openai', '  model_family: codex'])
+  def with_version_one_contract(first_entry: ['- provider: openai', '  model_family: codex'], extra: [])
     Dir.mktmpdir('shaka-seam-upgrade') do |root|
       install_wrappers(root)
-      File.write(File.join(root, '.agents/shaka/config.yml'), version_one_contract(first_entry))
+      File.write(File.join(root, '.agents/shaka/config.yml'), version_one_contract(first_entry, extra))
       yield root, snapshot(root)
     end
   end
@@ -906,7 +906,7 @@ class SeamVersionUpgradeTest < Minitest::Test
     assert_includes text, '# Ours: the Codex default.'
   end
 
-  def version_one_contract(first_entry)
+  def version_one_contract(first_entry, extra = [])
     agents = first_entry.map { |line| "    #{line}" } + [
       '    - provider: anthropic',
       '      model_family: claude',
@@ -915,7 +915,116 @@ class SeamVersionUpgradeTest < Minitest::Test
     ]
     lines = ['# Keep this comment.', 'version: 1', 'review:', '  required: meaningful_changes',
              '  ci_review_jobs: [claude-review]', '  local_review_agents:'] + agents +
-            ['merge:', '  preference: ask']
+            ['merge:', '  preference: ask'] + extra
     "#{lines.join("\n")}\n"
+  end
+end
+
+class SeamVersionUpgradeFieldsTest < Minitest::Test
+  include SeamMigrateHelpers
+
+  def test_apply_maps_version_one_google_gemini_to_agy
+    agents = ['- provider: google', '  model_family: gemini', '  model: gemini-4-neon', '  effort: medium']
+    with_contract(agents) do |root|
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+
+      assert_predicate status, :success?, error
+      config = YAML.safe_load_file(File.join(root, '.agents/shaka/config.yml'))
+      assert_equal({ 'cli' => 'agy', 'model' => 'gemini-4-neon', 'effort' => 'medium' },
+                   config.dig('review', 'local_review_agents', 0))
+    end
+  end
+
+  def test_apply_rewrites_version_one_checkpoint_and_opening_check_reviewers
+    agents = ['- provider: google # Keep {team reviewer} comment.',
+              '  model_family: "gemini"# Keep {model rationale} comment.', '  model: gemini-4-neon']
+    extra = ['checkpoint: # Keep {team} checkpoint comment.', '  reviewer: openai/codex # Keep checkpoint comment.',
+             'pr_description:', '  opening_check:', '    "reviewer": "google/gemini"# Keep opening comment.']
+    with_contract(agents, extra:) do |root|
+      assert_preview_preserves_bytes(root)
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+
+      assert_predicate status, :success?, error
+      assert_upgraded_fields(root)
+    end
+  end
+
+  def test_apply_upgrades_checkpoint_reviewer_without_local_review_agents
+    extra = ['checkpoint:', '  reviewer: openai/codex']
+    with_contract(nil, extra:) do |root|
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+
+      assert_predicate status, :success?, error
+      config = YAML.safe_load_file(File.join(root, '.agents/shaka/config.yml'))
+      assert_equal 2, config.fetch('version')
+      assert_equal 'codex', config.dig('checkpoint', 'reviewer')
+    end
+  end
+
+  def test_apply_refuses_an_unsupported_opening_check_reviewer_pair
+    agents = ['- provider: openai', '  model_family: codex']
+    extra = ['pr_description:', '  opening_check:', '    reviewer: anthropic/sonnet']
+    with_contract(agents, extra:) do |root|
+      before = File.read(File.join(root, '.agents/shaka/config.yml'))
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+
+      refute_predicate status, :success?
+      assert_includes error, 'which no supported CLI runs'
+      assert_equal before, File.read(File.join(root, '.agents/shaka/config.yml'))
+    end
+  end
+
+  def test_apply_refuses_flow_style_checkpoint_reviewer_without_writing
+    extra = ['checkpoint: { reviewer: openai/codex }']
+    with_contract(nil, extra:) do |root|
+      path = File.join(root, '.agents/shaka/config.yml')
+      before = File.read(path)
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+
+      refute_predicate status, :success?
+      assert_includes error, 'is not a block mapping'
+      assert_equal before, File.read(path)
+    end
+  end
+
+  private
+
+  def with_contract(first_entry, extra: [])
+    Dir.mktmpdir('shaka-seam-upgrade-fields') do |root|
+      install_wrappers(root)
+      lines = contract_lines(first_entry, extra)
+      File.write(File.join(root, '.agents/shaka/config.yml'), "#{lines.join("\n")}\n")
+      yield root
+    end
+  end
+
+  def contract_lines(first_entry, extra)
+    agents = first_entry ? ['  local_review_agents:'] + first_entry.map { |line| "    #{line}" } : []
+    ['version: 1', 'review:', '  required: meaningful_changes', '  ci_review_jobs: [claude-review]',
+     *agents, 'merge:', '  preference: ask', *extra]
+  end
+
+  def assert_preview_preserves_bytes(root)
+    path = File.join(root, '.agents/shaka/config.yml')
+    before = File.read(path)
+    output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root)
+
+    assert_predicate status, :success?, error
+    assert_equal before, File.read(path)
+    fields = JSON.parse(output).fetch('reviewer_fields').map { |item| item.fetch('field') }
+    assert_equal %w[checkpoint.reviewer pr_description.opening_check.reviewer], fields
+  end
+
+  def assert_upgraded_fields(root)
+    path = File.join(root, '.agents/shaka/config.yml')
+    config = YAML.safe_load_file(path)
+    assert_equal 'agy', config.dig('review', 'local_review_agents', 0, 'cli')
+    assert_equal 'codex', config.dig('checkpoint', 'reviewer')
+    assert_equal 'agy', config.dig('pr_description', 'opening_check', 'reviewer')
+    text = File.read(path)
+    ['# Keep {team reviewer} comment.', '# Keep {model rationale} comment.',
+     '# Keep {team} checkpoint comment.', '# Keep checkpoint comment.', '# Keep opening comment.'].each do |comment|
+      assert_includes text, comment
+    end
   end
 end

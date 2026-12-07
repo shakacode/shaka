@@ -43,7 +43,7 @@ module Shaka
     VALUE_OPTIONS = {
       head: ['--head SHA', 'Revision under review'],
       base: ['--base REF', 'Base the change is measured against'],
-      reviewer: ['--reviewer ID', 'PROVIDER/FAMILY that will review'],
+      reviewer: ['--reviewer ID', 'CLI[/MODEL][#EFFORT] that will review'],
       effort: ['--effort NAME', 'Reasoning effort the reviewer will run with'],
       prompt_file: ['--prompt-file PATH', 'Review instructions replacing the default ones']
     }.freeze
@@ -141,7 +141,7 @@ module Shaka
       ReviewerSelection.normalize(@options.fetch(:reviewer))
     end
 
-    # The company behind the review, carried as its own attestation field now that the
+    # The model provider behind the review, carried as its own attestation field now that the
     # identity no longer names it.
     def option_parser
       OptionParser.new do |flags|

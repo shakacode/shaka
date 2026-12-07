@@ -68,8 +68,9 @@ module Shaka
         raise Error, "#{label} must be a level name such as medium"
       end
 
-      # Rewrites one version 1 reviewer entry; see ReviewerEntrySchema.
+      # Rewrites one version 1 reviewer entry or `provider/model_family` field; see ReviewerEntrySchema.
       def self.upgrade_entry!(entry, label) = ReviewerEntrySchema.upgrade_entry!(entry, label)
+      def self.upgrade_reviewer!(value, label) = ReviewerEntrySchema.upgrade_reviewer!(value, label)
 
       # The model is passed to the reviewer CLI as one argument.
       def self.model_name!(value, label)

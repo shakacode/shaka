@@ -34,7 +34,7 @@ review:
   local_review_agents:
     - cli: claude
       # Ours: Sonnet 5.5, because `claude -p` otherwise runs Haiku 5.5 and weakens the required Anthropic review.
-      model: claude-sonnet-5-5 # Default: the Claude CLI's default model. No effort: the CLI's default.
+      model: claude-sonnet-5-5 # Default: the Claude CLI's default model; a task can override model or effort.
       # hint: Complex or risky changes, such as runtime, trust, or data migrations # Optional: when to prefer this reviewer.
       # replacement_prompt_file: .agents/shaka/review-prompt-claude.md # Default: review.replacement_prompt_file.
     - cli: codex
@@ -42,11 +42,14 @@ review:
       effort: medium
     # Optional: provider_coverage never picks these, so they run only when a task names one.
     # doctor warns about their missing setup only when ~/.agents/shaka/local-reviewers.yml lists them.
-    - cli: openrouter # Needs OPENROUTER_API_KEY; deadline 600 seconds by default.
+    - cli: openrouter # OpenRouter API (DeepSeek model). Needs OPENROUTER_API_KEY; 600s deadline by default.
       model: deepseek/deepseek-v4.1-flash
       effort: low
-    - cli: grok # Runs only when a task names it; the model below is the default the task overrides.
+    - cli: grok # Grok Build CLI. Runs only when a task names it; a task can override model or effort.
       model: grok-4.7
+    - cli: agy # Antigravity CLI (Gemini models). Runs only when a task names it; 600s deadline by default.
+      model: gemini-4-neon
+      effort: medium
 
 checkpoint: # Defaults: the final "did we build the right thing?" check before merge.
   enabled: true # false skips the checkpoint; the PR then needs a visible opt-out note.

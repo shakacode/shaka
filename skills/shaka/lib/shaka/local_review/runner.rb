@@ -26,7 +26,7 @@ module Shaka
   # Native readers are loaded only by the runner; publication uses retained metadata.
   module LocalReviewUsageCapture
     HOSTS = { 'claude' => 'claude-code', 'codex' => 'codex', 'openrouter' => 'openrouter',
-              'gemini' => 'antigravity' }.freeze
+              'agy' => 'antigravity' }.freeze
 
     def self.capture(round)
       host = HOSTS[ReviewerSelection.cli_of(round['reviewer'])]
@@ -44,9 +44,9 @@ module Shaka
                       'this reviewer.',
       'claude' => 'Read-only file lookup in an export of the reviewed commit; actual inspection ' \
                   'coverage is UNKNOWN. Git history and test execution are unavailable.',
-      'gemini' => 'Read-only file lookup via an export of the reviewed commit (file reads are not confined ' \
-                  'to the export); actual inspection coverage is UNKNOWN. Git history and test execution ' \
-                  'are unavailable.'
+      'agy' => 'Read-only file lookup via an export of the reviewed commit (file reads are not confined ' \
+               'to the export); actual inspection coverage is UNKNOWN. Git history and test execution ' \
+               'are unavailable.'
     }.freeze
     DEFAULT_COVERAGE = 'Read-only source lookup permitted; actual inspection coverage is UNKNOWN. ' \
                        'Test execution is prohibited.'
@@ -76,7 +76,7 @@ module Shaka
         cli == 'openrouter'
 
       return claude_lookup_instruction if cli == 'claude'
-      return gemini_lookup_instruction if cli == 'gemini'
+      return agy_lookup_instruction if cli == 'agy'
 
       'For unchanged callers, contracts, and tests, use read-only Git reads against that commit ' \
         '(for example, git -C the-checkout show COMMIT:path).'
@@ -90,10 +90,10 @@ module Shaka
         'files, history, or symbolic links. Report missing context.'
     end
 
-    def gemini_lookup_instruction
+    def agy_lookup_instruction
       export = @options[:commit_export]&.to_json || 'a temporary export of the pinned commit'
-      'Restricted Gemini cannot run Git or shell commands. For unchanged callers, contracts, and tests, read ' \
-        "the pinned commit's files at #{export} with read-only file tools; it holds no untracked " \
+      'Restricted Antigravity (agy) cannot run Git or shell commands. For unchanged callers, contracts, and tests, ' \
+        "read the pinned commit's files at #{export} with read-only file tools; it holds no untracked " \
         'files, history, or symbolic links. Report missing context.'
     end
 

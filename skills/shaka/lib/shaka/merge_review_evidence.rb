@@ -18,8 +18,8 @@ module Shaka
     class Missing < Error; end
 
     # Like LocalReviewEvidence, the line must close the report; ReviewerSelection judges the identity.
-    # The company rides as its own trailing field now that the identity no longer names it; older
-    # lines without one still read for the head they attest.
+    # The model provider rides as its own trailing field now that the identity no longer names it;
+    # older lines without one still read for the head they attest.
     ATTESTATION = /(?:\A|\n)REVIEWED ([0-9a-f]{40}) BY ([^\n]+?) EFFORT (\S+) FINDINGS (\d+)(?: PROVIDER (\S+))?\s*\z/
     # Bounds compare requests when many earlier revisions were reviewed.
     EARLIER_CANDIDATES = 5
@@ -128,7 +128,7 @@ module Shaka
                    "#{rejected.join('; ')}."
                end
       "#{detail} Publish the review report with its closing `REVIEWED <head> BY <cli>[/<model>][#<effort>] " \
-        'EFFORT <effort> FINDINGS <n> PROVIDER <company>` line, or pass --review-waiver REASON when review was ' \
+        'EFFORT <effort> FINDINGS <n> PROVIDER <provider>` line, or pass --review-waiver REASON when review was ' \
         'intentionally skipped or a CI review covered this head.'
     end
   end

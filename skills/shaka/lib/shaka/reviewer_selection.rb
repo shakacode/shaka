@@ -8,10 +8,10 @@ module Shaka
   #
   # What makes a review adversarial is the context, not the model: a fresh session that did not
   # produce the change reviews it honestly, even when it runs the model that wrote it. So there is
-  # no disqualifying identity here and no blocker. A different company is preferred because
-  # different companies notice different things, and the implementation model in a fresh context is
+  # no disqualifying identity here and no blocker. A different model provider is preferred because
+  # different providers notice different things, and the implementation model in a fresh context is
   # an ordinary answer when no other is available. When a round runs several reviewers, the first
-  # still prefers a different company and the rest follow the maintainer's list order.
+  # still prefers a different provider and the rest follow the maintainer's list order.
   #
   # Reviewer identities read as `cli[/model][#effort]`; see ReviewerIdentity.
   class ReviewerSelection
@@ -20,10 +20,10 @@ module Shaka
     AVAILABLE = 'available'
     UNAVAILABLE = 'unavailable'
     NOT_SET_UP = 'not set up on this machine'
-    SAME_COMPANY = 'same company as the implementation'
+    SAME_PROVIDER = 'same provider as the implementation'
     NOTES = {
-      'different_provider' => 'Run %s: a company that did not implement this.',
-      'same_provider' => 'Run %s: no other company is available, and its context is still fresh.',
+      'different_provider' => 'Run %s: a provider that did not implement this.',
+      'same_provider' => 'Run %s: no other provider is available, and its context is still fresh.',
       'same_model' => 'No listed reviewer is available. Run %s in a fresh context, which is a valid ' \
                       'review, and the GitHub reviews still run on the pushed branch.'
     }.freeze
@@ -58,9 +58,9 @@ module Shaka
 
     private
 
-    # Prefer a company that did not implement the change; otherwise any available entry will do.
+    # Prefer a model provider that did not implement the change; otherwise any available entry will do.
     def pick(reasons)
-      [AVAILABLE, SAME_COMPANY].each do |wanted|
+      [AVAILABLE, SAME_PROVIDER].each do |wanted|
         found = reasons.find { |_, why| why == wanted }
         return found.first if found
       end
@@ -70,7 +70,7 @@ module Shaka
     def reason(entry)
       return UNAVAILABLE if unavailable?(entry)
       return NOT_SET_UP if listed?(@not_set_up, entry)
-      return SAME_COMPANY if companies.include?(self.class.company(entry))
+      return SAME_PROVIDER if companies.include?(self.class.company(entry))
 
       AVAILABLE
     end

@@ -14,6 +14,9 @@ module Shaka
       GITLAB_REPOSITORY_ALLOWLIST = '.agents/shaka/trusted-gitlab-actors.yml'
       MACHINE_ALLOWLIST = '~/.agents/trusted-github-actors.yml'
       MACHINE_REVIEWERS = '.agents/shaka/local-reviewers.yml' # Relative to the home directory.
+      # Test suites set this to the developer's HOME so a host local-reviewers.yml does not leak
+      # into tests inheriting HOME, while fixture-HOME tests still load their file.
+      MACHINE_REVIEWERS_IGNORE_HOME = 'SHAKA_IGNORE_MACHINE_REVIEWERS_HOME'
       PACKS = '.agents/shaka/packs' # Companion pack files, under the repository root.
       PERSONAL_SETTINGS = '.agents/shaka/config.yml' # Relative to the home directory.
 
@@ -34,6 +37,18 @@ module Shaka
       GENERATED_FILES = [CONTRACT, POINTER, *COMMANDS.values].freeze
 
       def self.at(root, relative) = File.join(root, relative)
+
+      def self.ignored_machine_reviewers_home?(home)
+        ignored = ENV.fetch(MACHINE_REVIEWERS_IGNORE_HOME, '')
+        !ignored.empty? && resolve_directory(home) == resolve_directory(ignored)
+      end
+
+      def self.resolve_directory(path)
+        File.realpath(path)
+      rescue SystemCallError
+        File.expand_path(path)
+      end
+      private_class_method :resolve_directory
     end
   end
 end

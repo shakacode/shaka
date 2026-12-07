@@ -67,7 +67,7 @@ class RepositoryConfigurationExampleTest < Minitest::Test
 
   def test_review_deadline_defaults_applied_outside_repository_config
     expected = { 'claude' => 600, 'codex' => 300, 'grok' => 300,
-                 'openrouter' => 600, 'gemini' => 600 }
+                 'openrouter' => 600, 'agy' => 600 }
     timeouts = Shaka::Defaults.fetch('runtime', 'review_timeout_seconds')
     expected.each do |reviewer, seconds|
       options = { reviewer: }

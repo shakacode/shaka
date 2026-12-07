@@ -12,16 +12,23 @@ module Shaka
     class ReviewerEntrySchema
       include Validation
 
-      # Version 1 named the CLI `model_family` and its company `provider`.
+      # Version 1 named the CLI `model_family` and its model provider `provider`.
       RETIRED_ENTRY_KEYS = %w[provider model_family].freeze
       REQUIRED_MODEL_CLIS = %w[grok openrouter].freeze
       HINT_LIMIT = 200
       V1_ENTRY_KEYS = %w[provider model_family model effort replacement_prompt_file].freeze
-      V1_PAIRS = %w[openai/codex anthropic/claude xai/grok deepseek/openrouter google/gemini].freeze
+      V1_TO_CLI = {
+        'openai/codex' => 'codex',
+        'anthropic/claude' => 'claude',
+        'xai/grok' => 'grok',
+        'deepseek/openrouter' => 'openrouter',
+        'google/gemini' => 'agy'
+      }.freeze
 
-      # Rewrites one version 1 reviewer entry to its version 2 shape: `model_family` becomes
-      # `cli` and `provider` drops away. Refuses an unsupported pair instead of guessing a CLI,
-      # so callers that keep the original on failure still report the entry precisely.
+      # Rewrites one version 1 reviewer entry to its version 2 shape: each supported pair maps
+      # to its CLI (`google/gemini` becomes `agy`) and `provider` drops away. Refuses an
+      # unsupported pair instead of guessing a CLI, so callers that keep the original on failure
+      # still report the entry precisely.
       def self.upgrade_entry!(entry, label)
         unless entry.is_a?(Hash)
           raise Error, "#{label} must be a mapping to migrate; see #{ReviewSchema::MIGRATION_GUIDE}"
@@ -36,27 +43,42 @@ module Shaka
         pair(entry, label)
       end
 
+      # Maps a version 1 `provider/model_family` reviewer string (such as `checkpoint.reviewer` or
+      # `pr_description.opening_check.reviewer`) to its version 2 CLI, returning nil when the value
+      # is already a bare CLI and refusing an unsupported pair instead of guessing.
+      def self.upgrade_reviewer!(value, label)
+        return nil unless value.is_a?(String) && value.include?('/')
+
+        provider, family, extra = value.split('/', 3).map(&:strip)
+        cli = extra.nil? ? v1_cli(provider, family) : nil
+        return cli if cli
+
+        raise Error, "#{label} uses #{value.inspect}, which no supported CLI runs; name the cli by hand, see " \
+                     "#{ReviewSchema::MIGRATION_GUIDE}, instead of guessing one"
+      end
+
       def self.pair(entry, label)
-        provider = entry['provider'].to_s.strip
-        family = entry['model_family'].to_s.strip
-        return rewritten(entry, family) if supported_pair?(provider, family)
+        cli = v1_cli(entry['provider'].to_s.strip, entry['model_family'].to_s.strip)
+        return rewritten(entry, cli) if cli
 
         raise Error, "#{label} pairs #{entry['provider'].inspect} with #{entry['model_family'].inspect}, " \
                      'which no supported CLI runs; name the cli by hand, see ' \
                      "#{ReviewSchema::MIGRATION_GUIDE}, instead of guessing one"
       end
 
-      def self.supported_pair?(provider, family)
-        !provider.empty? && !family.empty? && V1_PAIRS.include?("#{provider.downcase}/#{family.downcase}")
+      def self.v1_cli(provider, family)
+        return nil if provider.empty? || family.empty?
+
+        V1_TO_CLI["#{provider.downcase}/#{family.downcase}"]
       end
 
-      def self.rewritten(entry, family)
-        { 'cli' => family }.tap do |rewritten|
+      def self.rewritten(entry, cli)
+        { 'cli' => cli }.tap do |rewritten|
           %w[model effort replacement_prompt_file].each { |key| rewritten[key] = entry[key] if entry.key?(key) }
         end
       end
 
-      private_class_method :pair, :rewritten, :supported_pair?
+      private_class_method :pair, :rewritten, :v1_cli
 
       def initialize(entry, index)
         @entry = entry

@@ -4,18 +4,21 @@ require_relative 'error'
 
 module Shaka
   # A reviewer's identity is `cli[/model][#effort]`: the CLI that runs the review, the model
-  # it runs when the entry names one, and the effort when one is set or overridden. The company
-  # follows the CLI (`claude` is Anthropic's), or the model's `company/name` prefix for a CLI
-  # that runs several companies' models. A task's effort override, or a model or effort change
-  # in configuration, runs a different identity.
+  # it runs when the entry names one, and the effort when one is set or overridden. The model
+  # provider follows the CLI (`claude` is Anthropic's), or the model's `provider/name` prefix
+  # for a CLI that runs models from several providers. A task's effort override, or a model or
+  # effort change in configuration, runs a different identity.
   module ReviewerIdentity
     # The CLIs Shaka can launch today; `opencode` joins them once it can run reviews.
-    CLIS = %w[claude codex grok gemini openrouter].freeze
-    COMPANIES = { 'claude' => 'anthropic', 'codex' => 'openai', 'grok' => 'xai', 'gemini' => 'google',
+    CLIS = %w[claude codex grok agy openrouter].freeze
+    COMPANIES = { 'claude' => 'anthropic', 'codex' => 'openai', 'grok' => 'xai', 'agy' => 'google',
                   'openrouter' => 'deepseek' }.freeze
+    # Historical CLI names still resolve to their provider when carried forward in --implementer,
+    # without becoming a supported or runnable reviewer CLI.
+    PROVIDER_ALIASES = { 'gemini' => 'google' }.freeze
 
     # Splits on the first `/` and the last `#`: a model may itself hold a `/`, as an OpenRouter
-    # `company/name` model does, while no part may hold a `#` and no separator may dangle.
+    # `provider/name` model does, while no part may hold a `#` and no separator may dangle.
     def self.parse(text)
       source = text.to_s
       identity, hash, effort = source.rpartition('#')
@@ -41,19 +44,20 @@ module Shaka
     # Lenient on purpose, so availability checks keep working on identities validation refused.
     def self.cli_of(text) = text.to_s.split(%r{[/#]}).first.to_s.strip.downcase
 
-    # The company behind a parsed flag or a configured entry: the CLI's company, or the model's
-    # `company/name` prefix for a CLI that runs several companies' models. A bare company name
-    # in the CLI position names that company, so an old `company/model` implementer still
-    # compares by the company that wrote the change.
+    # The model provider behind a parsed flag or a configured entry: the CLI's provider, or the
+    # model's `provider/name` prefix for a CLI that runs models from several providers. A bare
+    # provider name in the CLI position names that provider, so an old `provider/model`
+    # implementer still compares by the provider that wrote the change.
     def self.company(entry)
       cli = fold(entry['cli'])
       return COMPANIES.fetch(cli) if COMPANIES.key?(cli)
+      return PROVIDER_ALIASES.fetch(cli) if PROVIDER_ALIASES.key?(cli)
       return cli if company?(cli)
 
       fold(entry['model']).split('/').first
     end
 
-    # The company behind an identity string such as `opencode/anthropic/model#high`.
+    # The model provider behind an identity string such as `opencode/anthropic/model#high`.
     def self.company_of(identity) = company(parse(identity))
 
     # Whether an unavailable or not-set-up identity excludes a configured entry: the same CLI,
