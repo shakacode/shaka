@@ -122,7 +122,8 @@ module Shaka
     end
 
     def closing
-      "End with exactly:\nREVIEWED #{head} BY #{reviewer} EFFORT #{effort} FINDINGS <n>"
+      company = ReviewerSelection.company_of(@options.fetch(:reviewer))
+      "End with exactly:\nREVIEWED #{head} BY #{reviewer} EFFORT #{effort} FINDINGS <n> PROVIDER #{company}"
     end
 
     def list(title, items) = ([title] + items.map { |item| "- #{item}" }).join("\n")
@@ -137,13 +138,14 @@ module Shaka
     end
 
     def reviewer
-      identity = ReviewerSelection.parse(@options.fetch(:reviewer))
-      "#{identity.fetch('provider')}/#{identity.fetch('model_family')}"
+      ReviewerSelection.normalize(@options.fetch(:reviewer))
     end
 
+    # The company behind the review, carried as its own attestation field now that the
+    # identity no longer names it.
     def option_parser
       OptionParser.new do |flags|
-        flags.banner = 'Usage: shaka review-prompt --head SHA --base REF --reviewer PROVIDER/FAMILY'
+        flags.banner = 'Usage: shaka review-prompt --head SHA --base REF --reviewer CLI[/MODEL][#EFFORT]'
         VALUE_OPTIONS.each do |key, (option, description)|
           flags.on(option, description) { |value| @options[key] = value }
         end

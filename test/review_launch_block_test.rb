@@ -7,13 +7,13 @@ require_relative 'review_prompt_file_test'
 class ReviewLaunchBlockTest < Minitest::Test
   include ReviewPromptFileFixture
 
-  AGENTS = [{ 'provider' => 'openai', 'model_family' => 'codex' },
-            { 'provider' => 'deepseek', 'model_family' => 'openrouter',
+  AGENTS = [{ 'cli' => 'codex' },
+            { 'cli' => 'openrouter',
               'model' => 'deepseek/deepseek-v4.1-flash', 'effort' => 'low' }].freeze
 
   def test_a_missing_executable_reports_that_no_configured_reviewer_can_start
     with_bare_machine do |head|
-      result = launch('openai/codex')
+      result = launch('codex')
       assert_equal 'executable_missing', result.fetch('failure_stage')
       assert_blocked(result, head)
     end
@@ -21,7 +21,7 @@ class ReviewLaunchBlockTest < Minitest::Test
 
   def test_missing_credentials_report_that_no_configured_reviewer_can_start
     with_bare_machine do |head|
-      result = launch('deepseek/openrouter')
+      result = launch('openrouter')
       assert_equal 'credentials_missing', result.fetch('failure_stage')
       assert_blocked(result, head)
     end
@@ -29,7 +29,7 @@ class ReviewLaunchBlockTest < Minitest::Test
 
   def test_another_configured_reviewer_that_can_start_keeps_the_list_open
     with_bare_machine do
-      result = launch('openai/codex', key: 'test-key')
+      result = launch('codex', key: 'test-key')
       assert_equal 'executable_missing', result.fetch('failure_stage')
       refute result.key?('review_blocked')
     end

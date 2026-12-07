@@ -33,7 +33,7 @@ module Shaka
         machine, machine_error = machine_list
         entries = @inventory.call(review, machine:)
         warnings = readiness(entries, review) + machine_error
-        summary = summary_lines(entries, review, machine_lines(machine, entries) + warnings)
+        summary = summary_lines(entries, review, machine_lines(machine, entries, review) + warnings)
         check('Reviewer CLIs', warnings.empty? ? 'healthy' : 'degraded', summary.join("\n    "),
               guidance: guidance(entries, warnings))
       end
@@ -53,15 +53,37 @@ module Shaka
       end
 
       # One list serves every repository, so an entry this one does not configure is informational.
-      def machine_lines(machine, entries)
+      # A fill the repository already sets, or a model or effort spelling Shaka does not know,
+      # is named too: the machine list changes what runs, so a stale entry misleads.
+      def machine_lines(machine, entries, review)
         return [] unless machine
 
         configured = entries.select { |entry| entry[:configured] }.map { |entry| entry.fetch(:identity) }
-        listed = machine.identities.empty? ? 'none listed' : machine.identities.join(', ')
-        lines = ["Machine reviewers: #{listed} expected on this machine (#{machine.path})."]
-        lines + (machine.identities - configured).map do |identity|
-          "#{identity} in the machine reviewer list is not configured by this repository."
+        repository_entries = Array(review&.fetch('local_review_agents', nil)).grep(Hash)
+        [machine_header(machine)] + machine.machine_entries.flat_map do |entry|
+          machine_line(machine, entry, configured, repository_entries)
         end
+      end
+
+      def machine_header(machine)
+        listed = machine.identities.empty? ? 'none listed' : machine.identities.join(', ')
+        "Machine reviewers: #{listed} expected on this machine (#{machine.path})."
+      end
+
+      def machine_line(machine, entry, configured, repository_entries)
+        identity = Shaka::ReviewerSelection.identity(entry)
+        return ["#{identity} in the machine reviewer list is not configured by this repository."] unless
+          configured.include?(identity)
+        return [fills_nothing_line(identity)] if machine.fills_nothing?(entry, repository_entries)
+
+        machine.spelling_notices(entry).map do |notice|
+          "#{identity} in the machine reviewer list: #{notice.fetch('summary')}"
+        end
+      end
+
+      def fills_nothing_line(identity)
+        "#{identity} in the machine reviewer list fills nothing: the repository already sets " \
+          'its model and effort. Remove the fills or the entry.'
       end
 
       def launch_summary

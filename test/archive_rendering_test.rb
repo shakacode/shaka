@@ -20,7 +20,7 @@ class ArchiveRenderingTest < Minitest::Test
   end
 
   def test_an_attestation_can_follow_the_archive_but_other_prose_cannot
-    footer = "REVIEWED #{'a' * 40} BY openai/codex EFFORT medium FINDINGS 0"
+    footer = "REVIEWED #{'a' * 40} BY codex EFFORT medium FINDINGS 0 PROVIDER openai"
     html = "<details><p>Report.</p></details>\n<p>#{footer}</p>\n"
 
     footer_html = "<p>#{footer}</p>"

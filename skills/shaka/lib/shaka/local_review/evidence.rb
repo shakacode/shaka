@@ -4,8 +4,9 @@ module Shaka
   # Shared commit and reviewer attestation checks for both evidence paths.
   module LocalReviewEvidence
     SHA = /\A[0-9a-f]{40}\z/
-    # The effort and finding count an attestation closes with.
-    CLOSING = /EFFORT (\S+) FINDINGS (\d+)\s*\z/
+    # The effort and finding count an attestation closes with, and the company it names: the
+    # identity no longer carries the company, so the attestation carries it as its own field.
+    CLOSING = /EFFORT (\S+) FINDINGS (\d+)(?: PROVIDER (\S+))?\s*\z/
 
     # A main review comment's header down to its Outcome line. Anchored at the start so no report,
     # and no continuation comment of earlier reports, can write or restate that line.
@@ -28,7 +29,7 @@ module Shaka
       # reject a copied line. The inline group leaves Regexp.escape sequences intact.
       identity = "(?i:#{Regexp.escape(reviewer)})"
       prefix = "(?:\\A|\\n)REVIEWED #{Regexp.escape(head)} BY #{identity} EFFORT "
-      pattern = Regexp.new("#{prefix}#{expected_effort} FINDINGS \\d+\\s*\\z")
+      pattern = Regexp.new("#{prefix}#{expected_effort} FINDINGS \\d+ PROVIDER \\S+\\s*\\z")
       text.match?(pattern)
     end
   end

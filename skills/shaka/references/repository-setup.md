@@ -203,7 +203,7 @@ already require.
 Run `shaka doctor --host HOST` and read its Reviewer CLIs check. Offer each
 reviewer CLI it reports on PATH, putting one from a provider other than the
 current host first. Pass each reviewer the user accepts,
-in that order, as `--local-review-agent PROVIDER/FAMILY`. Omit the flag when none
+in that order, as `--local-review-agent CLI[/MODEL][#EFFORT]`. Omit the flag when none
 is installed or the user declines.
 
 ## Review and merge the first setup PR
@@ -217,7 +217,7 @@ review or merge. Reserve [settings previews](settings-preview.md) for separate t
 2. Choose the local reviewer by hand with the
    [usual selection rules](review.md#choose-a-local-reviewer), treating the
    reviewers `shaka review run` supports as the list, in this order:
-   `anthropic/claude`, `openai/codex`, `xai/grok`, `google/gemini`. The same-provider and
+   `claude`, `codex`, `grok`, `gemini`. The same-company and
    fresh-session fallbacks still apply. `shaka review run` needs no seam.
 3. Fix its findings, then push and open the setup PR against the default branch,
    since later `--ref` reads come from there. Record in the PR that you used

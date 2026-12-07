@@ -36,9 +36,14 @@ module MergeReviewEvidenceFixtures
     @client = Client.new
   end
 
-  def attestation(sha, reviewer: 'openai/codex', author: ACCOUNT, url: 'https://example.test/c/1')
-    { 'user' => { 'login' => author }, 'html_url' => url,
-      'body' => "<!-- shaka:reply:review -->\nNo findings.\n\nREVIEWED #{sha} BY #{reviewer} EFFORT high FINDINGS 0\n" }
+  def attestation(sha, reviewer: 'codex', author: ACCOUNT, url: 'https://example.test/c/1')
+    { 'user' => { 'login' => author }, 'html_url' => url, 'body' => comment_body(sha, reviewer) }
+  end
+
+  def comment_body(sha, reviewer)
+    company = Shaka::ReviewerSelection.company_of(reviewer)
+    "<!-- shaka:reply:review -->\nNo findings.\n\nREVIEWED #{sha} BY #{reviewer} EFFORT high " \
+      "FINDINGS 0 PROVIDER #{company}\n"
   end
 
   def evidence(required: 'meaningful_changes', waiver: nil)
@@ -60,20 +65,20 @@ class MergeReviewEvidenceTest < Minitest::Test
 
     assert_equal 'current_head', result.fetch('basis')
     assert_equal HEAD, result.fetch('reviewed')
-    assert_equal 'openai/codex', result.fetch('reviewer')
+    assert_equal 'codex', result.fetch('reviewer')
     assert_equal 'https://example.test/c/1', result.fetch('comment')
     assert_empty @client.compared
   end
 
   def test_accepts_a_same_model_review
-    @client.comments = [attestation(HEAD, reviewer: 'anthropic/claude')]
+    @client.comments = [attestation(HEAD, reviewer: 'claude')]
 
-    assert_equal 'anthropic/claude', evidence.fetch('reviewer')
+    assert_equal 'claude', evidence.fetch('reviewer')
   end
 
-  # Review identities keep their configured case and may contain spaces, as `review check` accepts.
+  # Review identities keep their configured case; `review check` folds it when it validates.
   def test_accepts_any_identity_the_review_checker_accepts
-    ['OpenAI/Codex', 'acme/my model'].each do |reviewer|
+    ['Codex', 'claude/Claude-Sonnet-5-5#MEDIUM'].each do |reviewer|
       @client.comments = [attestation(HEAD, reviewer:)]
 
       assert_equal reviewer, evidence.fetch('reviewer')
@@ -81,14 +86,14 @@ class MergeReviewEvidenceTest < Minitest::Test
   end
 
   def test_ignores_an_identity_the_review_checker_rejects
-    @client.comments = [attestation(HEAD, reviewer: 'openai/codex/extra')]
+    @client.comments = [attestation(HEAD, reviewer: 'opencode/some-model')]
 
     assert_raises(Shaka::Error) { evidence }
   end
 
   # The attestation closes a report; a quoted or retracted line is not evidence.
   def test_ignores_an_attestation_that_does_not_close_the_comment
-    line = "REVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS 0"
+    line = "REVIEWED #{HEAD} BY codex EFFORT high FINDINGS 0 PROVIDER openai"
     ["```\n#{line}\n```", "#{line}\n\nRetracted: this review was for another branch."].each do |body|
       @client.comments = [{ 'user' => { 'login' => ACCOUNT }, 'body' => body }]
 
@@ -111,7 +116,7 @@ class MergeReviewEvidenceTest < Minitest::Test
 
   def test_ignores_an_attestation_that_is_not_its_own_line
     @client.comments = [{ 'user' => { 'login' => ACCOUNT },
-                          'body' => "Quoted: `REVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS 0`" }]
+                          'body' => "Quoted: `REVIEWED #{HEAD} BY codex EFFORT high FINDINGS 0 PROVIDER openai`" }]
 
     assert_raises(Shaka::Error) { evidence }
   end

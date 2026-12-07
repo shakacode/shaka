@@ -8,7 +8,7 @@ class PublicationBlindReviewTest < Minitest::Test
   VERIFIED = "## Verification\n\n#{Shaka::VerificationLine::MARKER}\n".freeze
   HEAD = "abcdef1#{'0' * 33}".freeze
   VALIDATE = { 'kind' => 'validation', 'command' => 'validate', 'status' => 'completed', 'exit_code' => 0 }.freeze
-  CODEX = { 'kind' => 'review', 'reviewer' => 'openai/codex', 'status' => 'completed', 'head' => HEAD }.freeze
+  CODEX = { 'kind' => 'review', 'reviewer' => 'codex', 'status' => 'completed', 'head' => HEAD }.freeze
   BLIND = CODEX.merge('commands' => { 'ran' => 3, 'succeeded' => 0, 'sandbox_failed' => 3 }).freeze
   GAPS = '**Setup gaps:**'
 
@@ -25,7 +25,7 @@ class PublicationBlindReviewTest < Minitest::Test
     rendered = render(BLIND, BLIND, CODEX)
 
     assert_includes rendered, "#{VERIFIED}**Validation and review:** `validate` passed"
-    assert_includes rendered, "#{GAPS} `openai/codex` could not start its sandbox, so it reviewed only the diff ([why]("
+    assert_includes rendered, "#{GAPS} `codex` could not start its sandbox, so it reviewed only the diff ([why]("
   end
 
   # A review that ran some commands, failed searches the sandbox still ran, or none at all read

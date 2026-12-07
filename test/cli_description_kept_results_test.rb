@@ -12,7 +12,7 @@ class CliDescriptionKeptResultsTest < Minitest::Test
   COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Rewording keeps verified results.'
-  LINE = '**Validation and review:** `validate` passed (exit 0); local review by openai/codex at `ccccccc`.'
+  LINE = '**Validation and review:** `validate` passed (exit 0); local review by codex at `ccccccc`.'
   # A description published before passes dropped their exit code shows the trimmed line on republish.
   SHOWN = LINE.sub(' (exit 0)', '')
   FOLD = "<details>\n<summary>Evidence and limitations</summary>\n\n#{LINE}\n\n</details>".freeze
@@ -80,7 +80,7 @@ class CliDescriptionKeptResultsTest < Minitest::Test
   def test_without_results_a_published_review_of_the_head_is_named
     url = 'https://github.com/owner/repo/pull/1#issuecomment-5'
     comment = { 'user' => { 'login' => 'agent' }, 'html_url' => url,
-                'body' => "Review.\n\nREVIEWED #{'c' * 40} BY openai/codex EFFORT high FINDINGS 0\n" }
+                'body' => "Review.\n\nREVIEWED #{'c' * 40} BY codex EFFORT high FINDINGS 0 PROVIDER openai\n" }
     published, = republish('', env: { 'PR_COMMENTS' => JSON.generate([comment]) })
 
     line = '**Validation and review:** Local validation result unavailable. ' \

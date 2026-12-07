@@ -64,11 +64,9 @@ module Shaka
 
     def candidates(review, skipped)
       entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
-      usable = ->(entry) { skipped.none? { |other| key(other) == key(entry) } }
+      usable = ->(entry) { skipped.none? { |other| ReviewerSelection.same?(other, entry) } }
       ReviewCoverage.candidates(entries, covered(review), usable)
     end
-
-    def key(entry) = entry.values_at('provider', 'model_family').map(&:downcase)
 
     def coverage(review, selection) = ReviewCoverage.coverage(covered(review), selection)
 
@@ -89,7 +87,7 @@ module Shaka
 
     def option_parser
       OptionParser.new do |flags|
-        flags.banner = 'Usage: shaka reviewer --implementer PROVIDER/FAMILY [options]'
+        flags.banner = 'Usage: shaka reviewer --implementer CLI[/MODEL][#EFFORT] [options]'
         flags.on('--root DIR', 'Repository root (default: current directory)') { |v| @options[:root] = v }
         flags.on('--ref REF', 'Read policy from this trusted Git commit') { |v| @options[:ref] = v }
         add_identity_options(flags)
@@ -99,10 +97,10 @@ module Shaka
     end
 
     def add_identity_options(flags)
-      flags.on('--implementer ID', 'PROVIDER/FAMILY that produced part of the change; repeatable') do |v|
+      flags.on('--implementer ID', 'CLI[/MODEL][#EFFORT] that produced part of the change; repeatable') do |v|
         (@options[:implementers] ||= []) << v
       end
-      flags.on('--unavailable ID', 'PROVIDER/FAMILY shown unavailable on evidence; repeatable') do |v|
+      flags.on('--unavailable ID', 'CLI[/MODEL][#EFFORT] shown unavailable on evidence; repeatable') do |v|
         (@options[:unavailable] ||= []) << v
       end
     end

@@ -8,7 +8,7 @@ module PersonalSettingsFixture
 
   PREFERENCES = {
     'version' => 1,
-    'review' => { 'local_review_agents' => [{ 'provider' => 'openai', 'model_family' => 'codex', 'effort' => 'high' }],
+    'review' => { 'local_review_agents' => [{ 'cli' => 'codex', 'effort' => 'high' }],
                   'local_max_rounds' => 3 },
     'prose_limits' => { 'max_sentence_words' => 30 },
     'pr_description' => { 'opening_check' => { 'enabled' => false } },
@@ -109,7 +109,7 @@ class PrivatePersonalSettingsTest < Minitest::Test
   end
 
   def test_a_prompt_file_on_a_reviewer_entry_is_refused
-    entry = { 'provider' => 'openai', 'model_family' => 'codex', 'replacement_prompt_file' => 'review.md' }
+    entry = { 'cli' => 'codex', 'replacement_prompt_file' => 'review.md' }
     with_setup do |root, ref|
       with_personal('version' => 1, 'review' => { 'local_review_agents' => [entry] }) do |path|
         error = assert_raises(Shaka::Error) { setup_with(root, ref).setup }
@@ -133,7 +133,7 @@ class PrivatePersonalSettingsTest < Minitest::Test
   end
 
   MALFORMED_REVIEWERS = {
-    'checkpoint.reviewer' => { 'version' => 1, 'checkpoint' => { 'reviewer' => 'codex' } },
+    'checkpoint.reviewer' => { 'version' => 1, 'checkpoint' => { 'reviewer' => 'codex/' } },
     'pr_description.opening_check.reviewer' => { 'version' => 1,
                                                  'pr_description' => { 'opening_check' => { 'reviewer' => nil } } }
   }.freeze
@@ -151,9 +151,9 @@ class PrivatePersonalSettingsTest < Minitest::Test
   def test_a_reviewer_flag_replaces_the_personal_reviewer_list
     with_setup do |root, ref|
       with_personal do
-        flag = [Shaka::ReviewerSelection.parse('anthropic/claude')]
+        flag = [Shaka::ReviewerSelection.parse('claude')]
         setup_with(root, ref, local_review_agents: flag).setup
-        assert_equal [{ 'provider' => 'anthropic', 'model_family' => 'claude' }],
+        assert_equal [{ 'cli' => 'claude' }],
                      written(root)['review']['local_review_agents']
         assert_equal 3, written(root)['review']['local_max_rounds']
       end

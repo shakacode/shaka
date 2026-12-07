@@ -15,8 +15,8 @@ class LocalReviewCommitExportTest < Minitest::Test
       head = commit_caller_and_link!(root)
       trace = fake_export_reader(root, bin, head)
       output, error, status = run_review(root, base, head, bin, env: { 'REVIEW_TRACE' => trace },
-                                                                reviewer: 'anthropic/claude')
-      result = assert_successful_review(output, error, status, head, 'anthropic/claude')
+                                                                reviewer: 'claude')
+      result = assert_successful_review(output, error, status, head, 'claude#medium')
       assert_export_seen(JSON.parse(File.read(trace)), result, root)
     ensure
       cleanup_artifacts(result)
@@ -31,7 +31,7 @@ class LocalReviewCommitExportTest < Minitest::Test
 
       output, error, status = run_review(root, base, head, bin, env: { 'REVIEW_TRACE' => trace })
 
-      result = assert_successful_review(output, error, status, head, 'openai/codex')
+      result = assert_successful_review(output, error, status, head, 'codex')
       refute_includes JSON.parse(File.read(trace)).fetch('args'), '--add-dir'
     ensure
       cleanup_artifacts(result)
@@ -55,7 +55,7 @@ class LocalReviewCommitExportTest < Minitest::Test
       skip 'this filesystem distinguishes case' unless case_insensitive?(bin)
       head = commit_colliding_paths!(root, paths)
       fake_claude(bin, head)
-      output, _error, status = run_review(root, base, head, bin, reviewer: 'anthropic/claude')
+      output, _error, status = run_review(root, base, head, bin, reviewer: 'claude')
       refute_predicate status, :success?
       assert_includes JSON.parse(output).fetch('reason'), 'collides with another committed path'
     end
@@ -126,7 +126,7 @@ class LocalReviewCommitExportTest < Minitest::Test
       files = Dir.glob('**/*', File::FNM_DOTMATCH, base: export).reject { |path| File.basename(path) == '.' }.sort
       caller = File.read(File.join(export, 'caller.rb'))
       File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ args: ARGV, prompt: STDIN.read, files:, caller: }))
-      puts JSON.generate({ is_error: false, result: "no findings\\nREVIEWED #{head} BY anthropic/claude EFFORT medium FINDINGS 0" })
+      puts JSON.generate({ is_error: false, result: "no findings\\nREVIEWED #{head} BY claude#medium EFFORT medium FINDINGS 0 PROVIDER anthropic" })
     RUBY
     File.join(root, 'claude-invocation.json')
   end
@@ -224,7 +224,7 @@ class PostImplementationCommitExportTest < Minitest::Test
   # Break caught: an opted-out Claude checkpoint exported the commit and could fail before saying opted_out.
   def test_only_an_active_claude_checkpoint_exports
     exports = [{ opt_out: 'Maintainer decision' }, {}].map do |options|
-      Shaka::PostImplementationRunner.new(options.merge(reviewer: 'anthropic/claude')).send(:commit_export?)
+      Shaka::PostImplementationRunner.new(options.merge(reviewer: 'claude')).send(:commit_export?)
     end
     assert_equal [false, true], exports
   end

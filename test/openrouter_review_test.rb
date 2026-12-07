@@ -11,13 +11,13 @@ class OpenrouterReviewTest < Minitest::Test
   include OpenrouterFixture
 
   def test_review_adapter_retains_report_model_and_aggregate_usage
-    assert_includes Shaka::ReviewerSelection::SUPPORTED_REVIEWERS, 'deepseek/openrouter'
+    assert_includes Shaka::ReviewerSelection::CLIS, 'openrouter'
     with_adapter do |cli, options, report|
       response = completion
       with_request(->(*) { response }) do
         assert_nil cli.run('review this diff')
       end
-      assert_includes File.read(report), "REVIEWED #{HEAD} BY deepseek/openrouter"
+      assert_includes File.read(report), "REVIEWED #{HEAD} BY openrouter"
       assert_equal MODEL, options.fetch(:observed_model)
       assert_metadata(options)
     end

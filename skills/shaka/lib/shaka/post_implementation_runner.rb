@@ -75,7 +75,8 @@ module Shaka
 
     def validate_choices!(choices)
       RepositoryConfig::PostImplementationSchema.new(choices).validate
-      raise Error, 'xai/grok requires an explicit model' if choices['reviewer'] == 'xai/grok' && !choices['model']
+      cli = ReviewerSelection.parse(choices['reviewer'].to_s)['cli'].downcase
+      raise Error, 'grok requires an explicit model' if cli == 'grok' && !choices['model']
       raise Error, '--opt-out requires a reason' if @options.key?(:opt_out) &&
                                                     !PostImplementationReport.text?(@options[:opt_out])
     end

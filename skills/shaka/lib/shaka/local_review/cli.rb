@@ -89,7 +89,7 @@ module Shaka
 
     # Codex --json separates native errors from candidate output; stderr is only diagnostic.
     def provider_error_messages(stdout)
-      return [] unless @options[:reviewer] == 'openai/codex'
+      return [] unless ReviewerSelection.cli_of(@options[:reviewer]) == 'codex'
 
       stdout.lines.filter_map { |line| error_event_message(line) }
     end
@@ -149,12 +149,12 @@ module Shaka
     end
 
     def run(prompt)
-      case @options.fetch(:reviewer)
-      when 'openai/codex' then codex(prompt)
-      when 'anthropic/claude' then claude(prompt)
-      when 'xai/grok' then grok(prompt)
-      when 'deepseek/openrouter' then openrouter(prompt)
-      when 'google/gemini' then gemini(prompt)
+      case ReviewerSelection.cli_of(@options.fetch(:reviewer))
+      when 'codex' then codex(prompt)
+      when 'claude' then claude(prompt)
+      when 'grok' then grok(prompt)
+      when 'openrouter' then openrouter(prompt)
+      when 'gemini' then gemini(prompt)
       end
     end
 

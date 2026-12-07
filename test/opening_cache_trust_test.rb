@@ -58,7 +58,7 @@ class OpeningCacheTrustTest < Minitest::Test
 
   def run_check(root)
     Shaka::OpeningCheck.new(summary: '`shaka merge` checks the head.', candidate_root: root,
-                            reviewer: 'anthropic/claude').call
+                            reviewer: 'claude').call
   end
 
   def with_home(root)

@@ -56,7 +56,7 @@ jobs:
                   test("(^|\n)REVIEWED " + $head + " BY [^\n ]+ EFFORT [^\n ]+ FINDINGS [0-9]+"))] |
                 last // empty |
                 if (.body | test("\\A<!-- shaka:reply:local-[^\n]* -->\n# Local Adversarial Review\n\n" +
-                  "<!-- shaka:local-reviewers " + $head + " ([^\n]* )?anthropic/[^ \n]+( [^\n]*)? -->\n"))
+                  "<!-- shaka:local-reviewers " + $head + " [^\n]* PROVIDERS([^\n]*)? anthropic( [^\n]*)? -->\n"))
                 then "shaka \(.html_url)" else "full" end
               ' "$comments" 2> /dev/null) && [ -n "$found" ]; then
               depth=${found%% *}
@@ -133,7 +133,7 @@ jobs:
             with the review depth, head SHA, and checkout SHA. List each issue in one line,
             or say that you found no issues; do not summarize the PR. End the comment with
             this exact plain-text line (replace placeholders):
-            REVIEWED <full head SHA> BY anthropic/claude FINDINGS <integer>
+            REVIEWED <full head SHA> BY claude EFFORT <effort> FINDINGS <integer> PROVIDER anthropic
             Use 0 when there are no findings.
             Only post GitHub comments - don't submit review text as messages.
 
@@ -190,7 +190,7 @@ jobs:
           fi
           if ! jq -e --arg head "$REVIEW_HEAD" --arg started "$REVIEW_STARTED_AT" '
             [.[][] | select(.user.login == "claude[bot]" and .created_at >= $started) |
-             select((.body // "") | test("(^|\\n)REVIEWED " + $head + " BY anthropic/claude FINDINGS [0-9]+[[:space:]]*\\z"))] |
+             select((.body // "") | test("(^|\\n)REVIEWED " + $head + " BY [^\\n ]+ EFFORT [^\\n ]+ FINDINGS [0-9]+ PROVIDER anthropic([[:space:]]|\\z)"))] |
             length > 0
           ' "$comments" > /dev/null; then
             unavailable "No Claude report with the required closing attestation was posted for this head during this run." error

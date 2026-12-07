@@ -16,7 +16,7 @@ class CliOpeningCheckTest < Minitest::Test
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = '`shaka merge` now checks the reviewed head.'
   FALLBACK_ROUTES = [
-    [{ 'replacement_prompt_file' => '.agents/missing.md' }, 'anthropic/claude'],
+    [{ 'replacement_prompt_file' => '.agents/missing.md' }, 'claude'],
     [{}, 'anthropic/other-family'],
     [{}, 'unlisted/model']
   ].freeze
@@ -35,7 +35,7 @@ class CliOpeningCheckTest < Minitest::Test
 
   def test_reviewer_without_trusted_ref_uses_host_fallback
     Dir.mktmpdir do |dir|
-      output, error, status = run_description(dir, reviewer: 'anthropic/claude', ref: false)
+      output, error, status = run_description(dir, reviewer: 'claude', ref: false)
       assert_predicate status, :success?, error
       assert_equal 'host_check', JSON.parse(output).dig('opening', 'status')
       assert_includes JSON.parse(output).dig('opening', 'reason'), '--ref'
@@ -46,7 +46,7 @@ class CliOpeningCheckTest < Minitest::Test
   def test_trusted_setting_allows_a_listed_reviewer
     with_repository do |root|
       commit(root)
-      %w[anthropic/claude ANTHROPIC/CLAUDE].each do |reviewer|
+      %w[claude Claude].each do |reviewer|
         Dir.mktmpdir do |dir|
           _output, error, status = run_description(dir, root:, reviewer:, model: 'claude-haiku')
           assert_predicate status, :success?, error
@@ -59,7 +59,7 @@ class CliOpeningCheckTest < Minitest::Test
   def test_trusted_prompt_reaches_external_model
     with_trusted_prompt do |root|
       Dir.mktmpdir do |dir|
-        output, error, status = run_description(dir, root:, reviewer: 'anthropic/claude')
+        output, error, status = run_description(dir, root:, reviewer: 'claude')
         assert_predicate status, :success?, error
         assert_equal 'flagged', JSON.parse(output).dig('opening', 'status')
         prompt = File.read(File.join(dir, 'opening-prompt.txt'))

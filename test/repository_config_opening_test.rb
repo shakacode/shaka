@@ -34,7 +34,7 @@ class RepositoryConfigOpeningTest < Minitest::Test
 
   def test_rejects_ambiguous_or_invalid_model_choices
     [{ 'reviewer' => 'unlisted/model' },
-     { 'model' => 'no-reviewer' }, { 'reviewer' => 'openai/codex', 'model' => '' },
+     { 'model' => 'no-reviewer' }, { 'reviewer' => 'codex', 'model' => '' },
      { 'effort' => 'not a level' }].each do |opening|
       with_repository('pr_description' => { 'opening_check' => opening }) do |root|
         assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }

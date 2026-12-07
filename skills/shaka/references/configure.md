@@ -33,7 +33,7 @@ that setting.
 Run the saved helper:
 
 ```text
-shaka prompt show (review|checkpoint|opening) --root DIR --ref SHA [--head REV --base REV] [--reviewer PROVIDER/FAMILY]
+shaka prompt show (review|checkpoint|opening) --root DIR --ref SHA [--head REV --base REV] [--reviewer CLI[/MODEL][#EFFORT]]
 ```
 
 - Pass the verified default-branch commit that `seam check --ref` used. The command reads

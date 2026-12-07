@@ -7,14 +7,14 @@ class LocalReviewUsageEdgesTest < Minitest::Test
   include LocalReviewCommentFixture
 
   COMMAND = LocalReviewCodexTest::COMMAND
-  REVIEWERS = %w[anthropic/claude openai/codex].freeze
+  REVIEWERS = %w[claude codex].freeze
   MALFORMED = ['{"type":"result",', '{"type":"result","session_id":"review","usage":[]}',
                '{"type":"turn_context","payload":[]}', "not json\n"].freeze
 
   def test_mixed_legacy_prices_stay_estimates_and_missing_prices_are_partial
     with_captured_review do |ledger, result|
       content = triage_and_remove_source(ledger, result)
-      legacy = { 'head' => 'b' * 40, 'reviewer' => 'openai/codex', 'report' => report('b' * 40, findings: 0),
+      legacy = { 'head' => 'b' * 40, 'reviewer' => 'codex', 'report' => report('b' * 40, findings: 0),
                  'findings' => [], 'estimate' => '$0.02' }
       mixed = content.merge('rounds' => [legacy, *content['rounds']])
       assert_includes Shaka::LocalReviewComment.new(mixed).loop_summary, '$0.44 estimated'
@@ -79,9 +79,9 @@ class LocalReviewUsageEdgesTest < Minitest::Test
   end
 
   def run_native_round(root, base, head, bin, ledger)
-    fake_usage_cli(bin, head, 'anthropic/claude', {})
-    out, err, status = run_review(root, base, head, bin, ledger:, reviewer: 'anthropic/claude')
-    result = assert_successful_review(out, err, status, head, 'anthropic/claude')
+    fake_usage_cli(bin, head, 'claude#medium', 'medium', {})
+    out, err, status = run_review(root, base, head, bin, ledger:, reviewer: 'claude')
+    result = assert_successful_review(out, err, status, head, 'claude#medium')
     assert_equal File.realpath(ledger), result.fetch('ledger')
     triage_and_remove_source(ledger, result)
     result
@@ -156,7 +156,7 @@ class LocalReviewUnknownUsageCopiesTest < Minitest::Test
   COMMAND = LocalReviewCodexTest::COMMAND
 
   def test_unknown_incomplete_round_is_attached_once
-    with_captured_review(reviewer: 'openai/codex') do |ledger, result|
+    with_captured_review(reviewer: 'codex') do |ledger, result|
       triage_and_remove_source(ledger, result)
       record = result.fetch('usage_record')
       refute record.fetch('complete')
@@ -180,7 +180,7 @@ class LocalReviewPartialUsageCopiesTest < Minitest::Test
   COMMAND = LocalReviewCodexTest::COMMAND
 
   def test_incomplete_copied_snapshot_is_attached_once_but_distinct_coverage_survives
-    with_captured_review(reviewer: 'openai/codex') do |ledger, result|
+    with_captured_review(reviewer: 'codex') do |ledger, result|
       triage_and_remove_source(ledger, result)
       record = result.fetch('usage_record')
       refute record.fetch('complete')

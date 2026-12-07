@@ -25,11 +25,11 @@ require_relative '../prompt_section'
 module Shaka
   # Native readers are loaded only by the runner; publication uses retained metadata.
   module LocalReviewUsageCapture
-    HOSTS = { 'anthropic/claude' => 'claude-code', 'openai/codex' => 'codex',
-              'deepseek/openrouter' => 'openrouter', 'google/gemini' => 'antigravity' }.freeze
+    HOSTS = { 'claude' => 'claude-code', 'codex' => 'codex', 'openrouter' => 'openrouter',
+              'gemini' => 'antigravity' }.freeze
 
     def self.capture(round)
-      host = HOSTS[round['reviewer']]
+      host = HOSTS[ReviewerSelection.cli_of(round['reviewer'])]
       return unless host && round['usage']
 
       Usage.new(host:, files: [round['usage']], turns: [], all_turns: true,
@@ -40,20 +40,23 @@ module Shaka
   # Supplies exact-commit source lookup as data to a neutral reviewer.
   module LocalReviewSourceContext
     COVERAGE = {
-      'deepseek/openrouter' => 'Supplied diff only; unchanged source and test execution are unavailable to ' \
-                               'this reviewer.',
-      'anthropic/claude' => 'Read-only file lookup in an export of the reviewed commit; actual inspection ' \
-                            'coverage is UNKNOWN. Git history and test execution are unavailable.',
-      'google/gemini' => 'Read-only file lookup via an export of the reviewed commit (file reads are not confined ' \
-                         'to the export); actual inspection coverage is UNKNOWN. Git history and test execution ' \
-                         'are unavailable.'
+      'openrouter' => 'Supplied diff only; unchanged source and test execution are unavailable to ' \
+                      'this reviewer.',
+      'claude' => 'Read-only file lookup in an export of the reviewed commit; actual inspection ' \
+                  'coverage is UNKNOWN. Git history and test execution are unavailable.',
+      'gemini' => 'Read-only file lookup via an export of the reviewed commit (file reads are not confined ' \
+                  'to the export); actual inspection coverage is UNKNOWN. Git history and test execution ' \
+                  'are unavailable.'
     }.freeze
     DEFAULT_COVERAGE = 'Read-only source lookup permitted; actual inspection coverage is UNKNOWN. ' \
                        'Test execution is prohibited.'
 
     private
 
-    def coverage = COVERAGE.fetch(reviewer, DEFAULT_COVERAGE)
+    def coverage = COVERAGE.fetch(cli, DEFAULT_COVERAGE)
+
+    # The CLI this run launches; the identity may also name its model and effort.
+    def cli = ReviewerSelection.cli_of(reviewer)
 
     # Where the reviewer may look, then the PR description when one was supplied.
     def source_context(marker)
@@ -70,10 +73,10 @@ module Shaka
 
     def source_lookup_instruction
       return 'The API has no filesystem or tools; review the supplied diff and report missing context.' if
-        reviewer == 'deepseek/openrouter'
+        cli == 'openrouter'
 
-      return claude_lookup_instruction if reviewer == 'anthropic/claude'
-      return gemini_lookup_instruction if reviewer == 'google/gemini'
+      return claude_lookup_instruction if cli == 'claude'
+      return gemini_lookup_instruction if cli == 'gemini'
 
       'For unchanged callers, contracts, and tests, use read-only Git reads against that commit ' \
         '(for example, git -C the-checkout show COMMIT:path).'
@@ -145,9 +148,8 @@ module Shaka
     end
 
     def default_timeout_seconds
-      identity = @options[:reviewer].to_s.split('/').map { |part| part.strip.downcase }.join('/')
       timeouts = Defaults.fetch('runtime', 'review_timeout_seconds')
-      timeouts.fetch(identity) { timeouts.fetch('default') }
+      timeouts.fetch(cli) { timeouts.fetch('default') }
     end
 
     def validate_criteria_ref!
@@ -272,7 +274,7 @@ module Shaka
       round = result.slice('head', 'reviewer', 'report', 'prompt_source', 'criteria_ref', 'model', 'usage', 'coverage',
                            'started_at', 'duration_ms', 'timeout_seconds', 'usage_record', 'commands')
       # The observed model comes from Claude's result or native usage, never from the request.
-      round.merge('effort' => effort, 'requested_model' => @options[:model],
+      round.merge('effort' => effort, 'requested_model' => @options[:model], 'hint' => @options[:hint],
                   'review_policy' => @options[:review_policy]).compact
     end
 
@@ -458,15 +460,15 @@ module Shaka
     def validate_reviewer!
       raise Shaka::Error, '--reviewer is required' if @options[:reviewer].to_s.empty?
 
-      @options[:reviewer] = ReviewerSelection.parse(@options.fetch(:reviewer)).values.map(&:downcase).join('/')
-      raise Shaka::Error, 'Unsupported local reviewer' unless ReviewerSelection::SUPPORTED_REVIEWERS.include?(reviewer)
+      @options[:reviewer] = ReviewerSelection.normalize(@options.fetch(:reviewer))
+      raise Shaka::Error, 'Unsupported local reviewer' unless ReviewerSelection::CLIS.include?(cli)
 
       apply_reviewer_settings!
     end
 
     def validate_model!
-      OpenrouterReview.validate!(@options) if reviewer == 'deepseek/openrouter'
-      raise Shaka::Error, '--model is required for xai/grok' if reviewer == 'xai/grok' && @options[:model].to_s.empty?
+      OpenrouterReview.validate!(@options) if cli == 'openrouter'
+      raise Shaka::Error, '--model is required for grok' if cli == 'grok' && @options[:model].to_s.empty?
 
       RepositoryConfig::ReviewSchema.effort_level!(@options[:effort], '--effort') if @options[:effort]
     end

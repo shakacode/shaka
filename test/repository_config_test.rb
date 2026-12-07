@@ -33,9 +33,17 @@ class RepositoryConfigTest < Minitest::Test
   end
 
   def test_rejects_an_unsupported_contract_version
-    with_repository('version' => 2) do |root|
+    with_repository('version' => 3) do |root|
       message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
-      assert_includes message, 'version must be 1'
+      assert_includes message, 'version must be 2'
+    end
+  end
+
+  def test_refuses_a_version_1_contract_with_a_pointer_to_migrate
+    with_repository('version' => 1) do |root|
+      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
+      assert_includes message, 'upgrades version 1'
+      assert_includes message, 'seam migrate --apply'
     end
   end
 

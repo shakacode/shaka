@@ -30,7 +30,7 @@ module ReviewPromptFileFixture
       Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'REVIEW_TRACE' => File.join(root, 'trace.json'),
                        'HOME' => home },
                      *COMMAND, 'review', 'run', '--root', root, '--base', base, '--head', head,
-                     '--reviewer', 'openai/codex', '--criteria-ref', base, *options)
+                     '--reviewer', 'codex', '--criteria-ref', base, *options)
     end
   end
 
@@ -77,7 +77,7 @@ module ReviewPromptFileFixture
 
   # A `checkpoint` entry is its own top-level section, beside the review overrides.
   def seam(review)
-    { 'version' => 1, 'merge' => { 'preference' => 'ask' },
+    { 'version' => 2, 'merge' => { 'preference' => 'ask' },
       'review' => { 'required' => 'none' }.merge(review.except('checkpoint')) }.merge(review.slice('checkpoint'))
   end
 
@@ -86,7 +86,7 @@ module ReviewPromptFileFixture
       #!/usr/bin/env ruby
       require 'json'
       File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ prompt: STDIN.read }))
-      File.write(ARGV.fetch(ARGV.index('-o') + 1), "no findings\\nREVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS 0\\n")
+      File.write(ARGV.fetch(ARGV.index('-o') + 1), "no findings\\nREVIEWED #{head} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\\n")
     RUBY
   end
 
@@ -124,7 +124,7 @@ class ReviewPromptFileTest < Minitest::Test
   end
 
   def test_a_reviewer_prompt_file_overrides_the_repository_prompt_file
-    agents = [{ 'provider' => 'openai', 'model_family' => 'codex',
+    agents = [{ 'cli' => 'codex',
                 'replacement_prompt_file' => '.agents/codex-prompt.md' }]
     review = { 'replacement_prompt_file' => '.agents/review-prompt.md', 'local_review_agents' => agents }
     with_repository(review) do |root, base, head, bin|
@@ -185,7 +185,7 @@ class ReviewPromptFileRenameTest < Minitest::Test
   include ReviewPromptFileFixture
 
   def test_an_old_reviewer_prompt_name_stops_the_review_with_the_request
-    agents = [{ 'provider' => 'openai', 'model_family' => 'codex', 'prompt_file' => '.agents/codex-prompt.md' }]
+    agents = [{ 'cli' => 'codex', 'prompt_file' => '.agents/codex-prompt.md' }]
     with_repository({ 'local_review_agents' => agents }) do |root, base, head, bin|
       result = JSON.parse(run_review(root, base, head, bin).first)
 
@@ -298,12 +298,12 @@ class ReviewPromptSourceTest < Minitest::Test
   include ReviewPromptFileFixture
 
   def test_reports_which_instructions_the_reviewer_received
-    agents = [{ 'provider' => 'openai', 'model_family' => 'codex',
+    agents = [{ 'cli' => 'codex',
                 'replacement_prompt_file' => '.agents/codex-prompt.md' }]
     sources = { {} => 'Shaka default',
                 { 'replacement_prompt_file' => '.agents/review-prompt.md' } =>
                   'review.replacement_prompt_file .agents/review-prompt.md',
-                { 'local_review_agents' => agents } => 'openai/codex replacement_prompt_file .agents/codex-prompt.md' }
+                { 'local_review_agents' => agents } => 'codex replacement_prompt_file .agents/codex-prompt.md' }
     sources.each { |review, source| assert_prompt_source(review, source) }
   end
 

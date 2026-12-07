@@ -101,9 +101,9 @@ module CliAttentionFixture
   def review_comment(outcome)
     { 'user' => { 'login' => 'shaka-agent' }, 'html_url' => 'https://example.test/c/1',
       'body' => "<!-- shaka:reply:local-review-loop-abc-def -->\n# Local Adversarial Review\n\n" \
-                "<!-- shaka:local-reviewers #{HEAD} openai/codex -->\n\n" \
+                "<!-- shaka:local-reviewers #{HEAD} codex -->\n\n" \
                 "**Reviewed revision:** #{HEAD}\n\n**Outcome:** #{outcome}\n\n" \
-                "REVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS 3\n" }
+                "REVIEWED #{HEAD} BY codex EFFORT high FINDINGS 3 PROVIDER openai\n" }
   end
 end
 

@@ -10,24 +10,37 @@ module LocalReviewUsageBridgeFixture
 
   private
 
-  def with_captured_review(reviewer: 'anthropic/claude', **options)
+  def with_captured_review(reviewer: 'claude', **options)
     with_repository do |root, base, head, bin|
       Dir.mktmpdir do |directory|
-        fake_usage_cli(bin, head, reviewer, options)
-        ledger = File.join(directory, 'ledger.json')
-        output, error, status = run_review(root, base, head, bin, ledger:, reviewer:,
-                                                                  env: { 'CODEX_HOME' => directory })
-        result = assert_successful_review(output, error, status, head, reviewer)
-        yield ledger, result
+        effective, effort = effective_identity(reviewer, options)
+        fake_usage_cli(bin, head, effective, effort, options)
+        yield(*capture_round({ root:, base:, head:, bin:, directory: }, reviewer, effective))
       end
     end
   end
 
-  def fake_usage_cli(bin, head, reviewer, options)
-    if reviewer == 'openai/codex'
-      fake_usage_codex(bin, head, **options)
+  def capture_round(run, reviewer, effective)
+    ledger = File.join(run[:directory], 'ledger.json')
+    environment = { 'CODEX_HOME' => run[:directory] }
+    output, error, status = run_review(run[:root], run[:base], run[:head], run[:bin],
+                                       ledger:, reviewer:, env: environment)
+    [ledger, assert_successful_review(output, error, status, run[:head], effective)]
+  end
+
+  # The identity the run actually reviews with: the CLI plus the resolved model and effort.
+  def effective_identity(reviewer, options)
+    cli = reviewer.to_s.split('/').first
+    model = options[:model]
+    effort = options.fetch(:effort, (cli == 'codex' ? nil : 'medium'))
+    [["#{cli}#{"/#{model}" if model}", effort].compact.join('#'), effort || 'UNKNOWN']
+  end
+
+  def fake_usage_cli(bin, head, reviewer, effort, options)
+    if reviewer.split('/').first == 'codex'
+      fake_usage_codex(bin, head, **options.slice(:missing))
     else
-      native = claude_native(head)
+      native = claude_native(head, reviewer, effort)
       native.merge!(options.fetch(:native, {}))
       write_executable(bin, 'claude', "#!/usr/bin/env ruby\nputs #{JSON.generate(native).inspect}\n")
     end
@@ -39,9 +52,9 @@ module LocalReviewUsageBridgeFixture
     JSON.parse(File.read(ledger))
   end
 
-  def claude_native(head)
+  def claude_native(head, reviewer, effort)
     { type: 'result', session_id: THREAD, is_error: false,
-      result: "No findings\nREVIEWED #{head} BY anthropic/claude EFFORT medium FINDINGS 0",
+      result: "No findings\nREVIEWED #{head} BY #{reviewer} EFFORT #{effort} FINDINGS 0 PROVIDER anthropic",
       model: 'claude-opus-5-5', total_cost_usd: 0.42, usage: claude_counters,
       private_text: 'PRIVATE TRANSCRIPT' }
   end
@@ -56,7 +69,7 @@ module LocalReviewUsageBridgeFixture
       #!/usr/bin/env ruby
       require 'json'
       require 'fileutils'
-      File.write(ARGV.fetch(ARGV.index('-o') + 1), "No findings\\nREVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS 0\\n")
+      File.write(ARGV.fetch(ARGV.index('-o') + 1), "No findings\\nREVIEWED #{head} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\\n")
       unless #{missing}
         folder = FileUtils.mkdir_p(File.join(ENV.fetch('CODEX_HOME'), 'sessions', '2026', '10', '16')).first
         File.write(File.join(folder, 'rollout-#{THREAD}.jsonl'), #{codex_records.map { |record| JSON.generate(record) }.join("\n").inspect})

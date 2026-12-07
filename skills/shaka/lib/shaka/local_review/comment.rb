@@ -142,17 +142,20 @@ module Shaka
         raise Error, "Round #{number} head must be a full commit SHA." unless @head.match?(LocalReviewEvidence::SHA)
 
         # Parsed as `merge` parses it, so a comment merge would ignore is never published.
-        @reviewer = ReviewerSelection.parse(field('reviewer')).values.map(&:downcase).join('/')
+        @reviewer = ReviewerSelection.normalize(field('reviewer'))
         @report = read_report
         @findings = LocalReviewFinding.list(spec['findings'], "round #{number} finding")
         check_count!
       end
 
       # The reviewer cell leads with the identity the attestation names; `review reply` reads it back.
-      # Line breaks keep each setting whole when GitHub narrows the column.
+      # Line breaks keep each setting whole when GitHub narrows the column. The hint names the
+      # guidance that led to this reviewer's choice.
       def cells(links)
         effort, = @report.match(CLOSING).captures
-        [@number.to_s, links.commit(@head), "#{@reviewer}<br>model #{optional('model')}<br>effort #{effort}",
+        reviewer_cell = "#{@reviewer}<br>model #{optional('model')}<br>effort #{effort}"
+        reviewer_cell += "<br>hint #{value('hint')}" if value('hint')
+        [@number.to_s, links.commit(@head), reviewer_cell,
          finding_count, usage_record ? LocalReviewUsage.tokens(usage_record) : optional('tokens'), cost]
       end
 

@@ -51,6 +51,7 @@ Older keys are deliberately rejected during this pilot:
 | --- | --- |
 | `review.ci_review_agents`, `review.check`, `review.github_action_check` | `review.ci_review_jobs` |
 | `review.reviewers`, `review.local_reviewers` | `review.local_review_agents` |
+| `review.local_review_agents[].model_family`, `review.local_review_agents[].provider` | `review.local_review_agents[].cli` |
 | `review.pace` | `review.ci_review_wait`; `swift` becomes `one`, `thorough` becomes `all` |
 | `recovery.workspace_path`, `recovery.publish_locations`, `wip.include_locations` | `wip.include_checkout_path`; migration preserves the boolean value |
 | `plan` | Point to the requirements document from `AGENTS.md` |
@@ -124,6 +125,32 @@ held work.
 Keep `version: 1` for configurations supported by Shaka 1.x. Apply the
 [published compatibility policy](https://github.com/shakacode/shaka/blob/main/docs/migration.md#what-stays-compatible-in-1x)
 when planning a change to the contract.
+
+### Migrate reviewer entries to version 2
+
+A version 1 contract names each local reviewer with `provider` and
+`model_family`. Version 2 names the `cli` and derives the company from it, and
+`seam check` refuses a version 1 contract with a pointer here. Run
+`shaka seam migrate --root ROOT` to preview the rewrite, then add `--apply` to
+write `version: 2`. The rewrite renames each entry's `model_family` to `cli`
+and drops `provider`, keeping comments, key order, and every other key. It
+refuses an entry whose `provider`/`model_family` pair no supported CLI runs
+instead of guessing a CLI, and it refuses entries it cannot map one-to-one;
+migrate those by hand following the table above.
+
+After `--apply`, `seam check --root ROOT --local` verifies the rewritten
+contract; fix anything it reports before committing. Repositories that copied
+the packaged Claude review workflow need the same update it carries: match the
+attestation's and the `shaka:local-reviewers` marker's `PROVIDER` company field
+instead of an `anthropic/` prefix. Then follow
+[Coordinate incompatible settings changes](#coordinate-incompatible-settings-changes):
+installations still on Shaka 1.x reject a version 2 contract.
+
+The machine reviewer list (`~/.agents/shaka/local-reviewers.yml`) is not
+rewritten by `seam migrate`. Update it by hand to the same shape: replace
+`provider` and `model_family` with `cli`, keeping `model` and `effort` as
+fills where the repository leaves them unset. A machine entry matches a
+repository entry on `cli`, and on `model` when the repository names one.
 
 Finish by reporting the installed revision, configuration changes, and any
 active tasks still using a previous installation.

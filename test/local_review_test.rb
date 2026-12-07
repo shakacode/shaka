@@ -22,7 +22,7 @@ class LocalReviewCodexTest < Minitest::Test
       output, error, status = run_review(root, base, head, bin, env: { 'REVIEW_TRACE' => trace })
 
       assert_predicate status, :success?, error
-      result = assert_completed(output, head, 'openai/codex')
+      result = assert_completed(output, head, 'codex')
       assert_codex_invocation(trace, root, head)
     ensure
       cleanup_artifacts(result)
@@ -150,7 +150,7 @@ class LocalReviewRubyIsolationTest < Minitest::Test
       environment = { 'RUBYOPT' => project_ruby_options(root), 'REVIEW_TRACE' => "#{root}/trace.json" }
       output, error, status = run_review(root, base, head, bin, env: environment)
       assert_predicate status, :success?, error
-      result = assert_completed(output, head, 'openai/codex')
+      result = assert_completed(output, head, 'codex')
     ensure
       cleanup_artifacts(result)
     end
@@ -175,9 +175,9 @@ class LocalReviewOtherCliTest < Minitest::Test
       fake_claude(bin, head)
 
       output, error, status = run_review(root, base, head, bin,
-                                         env: { 'REVIEW_TRACE' => trace }, reviewer: 'anthropic/claude')
+                                         env: { 'REVIEW_TRACE' => trace }, reviewer: 'claude')
 
-      result = assert_successful_review(output, error, status, head, 'anthropic/claude')
+      result = assert_successful_review(output, error, status, head, 'claude#medium')
       assert_claude_artifacts(result, trace, head)
     ensure
       cleanup_artifacts(result)
@@ -191,9 +191,9 @@ class LocalReviewOtherCliTest < Minitest::Test
       fake_grok(bin, head)
 
       output, error, status = run_review(root, base, head, bin,
-                                         env: { 'REVIEW_TRACE' => trace }, reviewer: 'xai/grok', model: 'grok-4')
+                                         env: { 'REVIEW_TRACE' => trace }, reviewer: 'grok', model: 'grok-4')
 
-      result = assert_successful_review(output, error, status, head, 'xai/grok')
+      result = assert_successful_review(output, error, status, head, 'grok/grok-4#medium')
       assert_grok_invocation(trace)
     ensure
       cleanup_artifacts(result)
@@ -206,8 +206,8 @@ class LocalReviewOtherCliTest < Minitest::Test
       trace = File.join(root, 'claude-invocation.json')
       fake_claude(bin, head)
       output, error, status = run_review(root, base, head, bin, env: { 'REVIEW_TRACE' => trace },
-                                                                reviewer: 'anthropic/claude', model: 'claude-opus-5-5')
-      result = assert_successful_review(output, error, status, head, 'anthropic/claude')
+                                                                reviewer: 'claude', model: 'claude-opus-5-5')
+      result = assert_successful_review(output, error, status, head, 'claude/claude-opus-5-5#medium')
       assert_claude_model(result, trace, 'claude-opus-5-5')
     ensure
       cleanup_artifacts(result)
@@ -219,8 +219,8 @@ class LocalReviewOtherCliTest < Minitest::Test
       trace = File.join(root, 'claude-invocation.json')
       fake_claude(bin, head, effort: 'UNKNOWN')
       output, error, status = run_review(root, base, head, bin,
-                                         env: { 'REVIEW_TRACE' => trace }, reviewer: 'anthropic/claude', effort: nil)
-      result = assert_successful_review(output, error, status, head, 'anthropic/claude')
+                                         env: { 'REVIEW_TRACE' => trace }, reviewer: 'claude', effort: nil)
+      result = assert_successful_review(output, error, status, head, 'claude')
       refute_includes JSON.parse(File.read(trace)).fetch('args'), '--effort'
     ensure
       cleanup_artifacts(result)
@@ -231,10 +231,10 @@ class LocalReviewOtherCliTest < Minitest::Test
   def test_claude_report_with_non_ascii_text_completes_under_us_ascii_default_encoding
     with_repository do |root, base, head, bin|
       fake_claude(bin, head, findings: 'no findings – checked')
-      output, error, status = run_review(root, base, head, bin, reviewer: 'anthropic/claude',
+      output, error, status = run_review(root, base, head, bin, reviewer: 'claude',
                                                                 env: { 'REVIEW_TRACE' => File.join(root, 'trace.json'),
                                                                        'RUBYOPT' => '-EUS-ASCII' })
-      result = assert_successful_review(output, error, status, head, 'anthropic/claude')
+      result = assert_successful_review(output, error, status, head, 'claude#medium')
       assert_includes File.read(result.fetch('report'), encoding: 'UTF-8'), 'no findings – checked'
     ensure
       cleanup_artifacts(result)
@@ -248,8 +248,8 @@ class LocalReviewOtherCliTest < Minitest::Test
       trace = File.join(root, 'claude-invocation.json')
       fake_claude(bin, head)
       env = { 'REVIEW_TRACE' => trace, 'CLAUDE_CODE_REMOTE_SESSION_ID' => 'parent' }
-      output, error, status = run_review(root, base, head, bin, reviewer: 'anthropic/claude', env:)
-      result = assert_successful_review(output, error, status, head, 'anthropic/claude')
+      output, error, status = run_review(root, base, head, bin, reviewer: 'claude', env:)
+      result = assert_successful_review(output, error, status, head, 'claude#medium')
       refute JSON.parse(File.read(trace)).fetch('env').key?('CLAUDE_CODE_REMOTE_SESSION_ID')
     ensure
       cleanup_artifacts(result)
@@ -259,7 +259,7 @@ class LocalReviewOtherCliTest < Minitest::Test
   private
 
   def assert_claude_artifacts(result, trace, head)
-    assert_includes File.read(result.fetch('report')), "REVIEWED #{head} BY anthropic/claude"
+    assert_includes File.read(result.fetch('report')), "REVIEWED #{head} BY claude"
     refute JSON.parse(File.read(result.fetch('usage')))['is_error']
     invocation = JSON.parse(File.read(trace))
     assert_includes invocation.fetch('args'), '--safe-mode'
@@ -288,7 +288,7 @@ class LocalReviewProviderFailureTest < Minitest::Test
   def test_failed_claude_run_records_the_requested_model
     with_repository do |root, base, head, bin|
       write_executable(bin, 'claude', "#!/bin/sh\necho unknown-model >&2\nexit 2\n")
-      output, _error, status = run_review(root, base, head, bin, reviewer: 'anthropic/claude', model: 'typo-model')
+      output, _error, status = run_review(root, base, head, bin, reviewer: 'claude', model: 'typo-model')
       refute_predicate status, :success?
       result = JSON.parse(output)
       assert_equal 'cli_failure', result.fetch('failure_stage')
@@ -301,7 +301,7 @@ class LocalReviewProviderFailureTest < Minitest::Test
   def test_claude_error_json_is_a_cli_failure_but_not_an_automatic_skip
     with_repository do |root, base, head, bin|
       write_executable(bin, 'claude', "#!/bin/sh\nprintf '{\"is_error\":true}'\n")
-      output, _error, status = run_review(root, base, head, bin, reviewer: 'anthropic/claude')
+      output, _error, status = run_review(root, base, head, bin, reviewer: 'claude')
       refute_predicate status, :success?
       result = JSON.parse(output)
       assert_claude_error(result)
@@ -313,7 +313,7 @@ class LocalReviewProviderFailureTest < Minitest::Test
   def test_grok_nonzero_exit_is_not_an_automatic_skip
     with_repository do |root, base, head, bin|
       write_executable(bin, 'grok', "#!/bin/sh\necho invalid-model >&2\nexit 2\n")
-      output, _error, status = run_review(root, base, head, bin, reviewer: 'xai/grok', model: 'typo-4')
+      output, _error, status = run_review(root, base, head, bin, reviewer: 'grok', model: 'typo-4')
       refute_predicate status, :success?
       result = JSON.parse(output)
       assert_grok_model_failure(result)
@@ -325,7 +325,7 @@ class LocalReviewProviderFailureTest < Minitest::Test
   def test_malformed_claude_json_is_report_validation
     with_repository do |root, base, head, bin|
       write_executable(bin, 'claude', "#!/bin/sh\nprintf 'not-json'\n")
-      output, _error, status = run_review(root, base, head, bin, reviewer: 'anthropic/claude')
+      output, _error, status = run_review(root, base, head, bin, reviewer: 'claude')
       refute_predicate status, :success?
       result = JSON.parse(output)
       assert_malformed_claude(result)
@@ -337,7 +337,7 @@ class LocalReviewProviderFailureTest < Minitest::Test
   # Break caught: an unset MODEL variable launches claude --model "" and reads as a CLI failure.
   def test_empty_claude_model_is_a_setup_failure
     with_repository do |root, base, head, bin|
-      output, _error, status = run_review(root, base, head, bin, reviewer: 'anthropic/claude', model: ' ')
+      output, _error, status = run_review(root, base, head, bin, reviewer: 'claude', model: ' ')
       refute_predicate status, :success?
       result = JSON.parse(output)
       assert_equal 'setup_failure', result.fetch('failure_stage')
@@ -378,7 +378,7 @@ class LocalReviewCodexChoicesTest < Minitest::Test
     Dir.mktmpdir('shaka-codex-cli') do |bin|
       launched = File.join(bin, 'launched')
       write_executable(bin, 'codex', "#!/bin/sh\ntouch #{launched}\n")
-      cli = Shaka::LocalReviewCli.new({ reviewer: 'openai/codex', effort: 'high" sandbox_mode="x', timeout_seconds: 5 },
+      cli = Shaka::LocalReviewCli.new({ reviewer: 'codex', effort: 'high" sandbox_mode="x', timeout_seconds: 5 },
                                       root: bin, report: File.join(bin, 'report'), candidate_root: Dir.pwd, path: bin)
       error = assert_raises(Shaka::Error) { cli.run('prompt') }
 
@@ -395,7 +395,7 @@ class LocalReviewCodexChoicesTest < Minitest::Test
       fake_codex(bin, head, effort: 'medium')
       output, error, status = run_review(root, base, head, bin, env: { 'REVIEW_TRACE' => trace },
                                                                 model: 'gpt-6-sol', effort: 'medium')
-      result = assert_successful_review(output, error, status, head, 'openai/codex')
+      result = assert_successful_review(output, error, status, head, 'codex/gpt-6-sol#medium')
       assert_codex_choices(result, trace, 'gpt-6-sol', 'medium')
     ensure
       cleanup_artifacts(result)
@@ -433,7 +433,7 @@ class LocalReviewClaudeProtocolTest < Minitest::Test
       trace = File.join(root, 'stale-claude-trace.json')
       fake_claude(bin, base)
       output, _error, status = run_review(root, base, head, bin,
-                                          reviewer: 'anthropic/claude', env: { 'REVIEW_TRACE' => trace })
+                                          reviewer: 'claude', env: { 'REVIEW_TRACE' => trace })
       result = assert_stale_claude_result(output, status)
     ensure
       cleanup_artifacts(result)
@@ -443,7 +443,7 @@ class LocalReviewClaudeProtocolTest < Minitest::Test
   def test_nonzero_claude_json_stdout_is_preserved_as_private_diagnostic
     with_repository do |root, base, head, bin|
       write_executable(bin, 'claude', "#!/bin/sh\nprintf '{\"error\":\"quota exhausted\"}'\nexit 2\n")
-      output, _error, status = run_review(root, base, head, bin, reviewer: 'anthropic/claude')
+      output, _error, status = run_review(root, base, head, bin, reviewer: 'claude')
       refute_predicate status, :success?
       result = JSON.parse(output)
       assert_equal 'cli_failure', result.fetch('failure_stage')
@@ -456,7 +456,7 @@ class LocalReviewClaudeProtocolTest < Minitest::Test
   def test_non_object_claude_json_is_report_validation
     with_repository do |root, base, head, bin|
       write_executable(bin, 'claude', "#!/bin/sh\nprintf 'null'\n")
-      output, _error, status = run_review(root, base, head, bin, reviewer: 'anthropic/claude')
+      output, _error, status = run_review(root, base, head, bin, reviewer: 'claude')
       refute_predicate status, :success?
       result = JSON.parse(output)
       assert_equal 'report_validation', result.fetch('failure_stage')
@@ -486,7 +486,7 @@ class LocalReviewEvidenceTest < Minitest::Test
       fake_codex(bin, head)
       output, error, status = run_review(root, base, head, bin,
                                          criteria_ref: base, env: { 'REVIEW_TRACE' => trace })
-      result = assert_successful_review(output, error, status, head, 'openai/codex')
+      result = assert_successful_review(output, error, status, head, 'codex')
       assert_criteria_prompt(trace, base, result)
     ensure
       cleanup_artifacts(result)
@@ -498,7 +498,7 @@ class LocalReviewEvidenceTest < Minitest::Test
       report = File.join(root, 'invalid-review.md')
       File.binwrite(report, "\xFF")
       output, _error, status = Open3.capture3(*COMMAND, 'review', 'check', '--head', head,
-                                              '--reviewer', 'openai/codex', '--report', report)
+                                              '--reviewer', 'codex', '--report', report)
       refute_predicate status, :success?
       assert_equal 'not_completed', JSON.parse(output).fetch('status')
     end
@@ -532,7 +532,7 @@ class LocalReviewEvidenceTest < Minitest::Test
     fake_codex(bin, head)
     output, error, status = run_review(root, base, head, bin,
                                        criteria_ref: ref, env: { 'REVIEW_TRACE' => trace })
-    result = assert_successful_review(output, error, status, head, 'openai/codex')
+    result = assert_successful_review(output, error, status, head, 'codex')
     assert_diverged_criteria(root, ref)
     result
   end
@@ -596,7 +596,7 @@ class LocalReviewStdoutFailureTest < Minitest::Test
   def test_grok_stdout_only_failure_retains_diagnostic
     with_repository do |root, base, head, bin|
       write_executable(bin, 'grok', "#!/bin/sh\necho quota-exhausted\nexit 2\n")
-      output, _error, status = run_review(root, base, head, bin, reviewer: 'xai/grok', model: 'grok-4')
+      output, _error, status = run_review(root, base, head, bin, reviewer: 'grok', model: 'grok-4')
       result = assert_stdout_failure(output, status)
     ensure
       cleanup_artifacts(result)
@@ -682,7 +682,7 @@ class LocalReviewContextTest < Minitest::Test
     trace = File.join(root, 'context-trace.json')
     fake_codex(bin, head)
     output, error, status = run_review(root, base, head, bin, options.merge(env: { 'REVIEW_TRACE' => trace }))
-    result = assert_successful_review(output, error, status, head, 'openai/codex')
+    result = assert_successful_review(output, error, status, head, 'codex')
     [result, JSON.parse(File.read(trace)).fetch('prompt')]
   end
 
@@ -724,7 +724,7 @@ class LocalReviewRelativePathTest < Minitest::Test
       path = ":#{File.dirname(RbConfig.ruby)}:/usr/bin:/bin"
       output, error, status = run_review(root, base, head, bin,
                                          cwd: bin, env: { 'PATH' => path, 'REVIEW_TRACE' => trace })
-      result = assert_successful_review(output, error, status, head, 'openai/codex')
+      result = assert_successful_review(output, error, status, head, 'codex')
     ensure
       cleanup_artifacts(result)
     end
@@ -759,7 +759,7 @@ class LocalReviewRelativePathTest < Minitest::Test
       dispatcher_link(bin, head)
       output, error, status = run_review(root, base, head, bin,
                                          env: { 'REVIEW_TRACE' => trace, 'REVIEW_EXPECT_NAME' => 'codex' })
-      result = assert_successful_review(output, error, status, head, 'openai/codex')
+      result = assert_successful_review(output, error, status, head, 'codex')
     ensure
       cleanup_artifacts(result)
     end
@@ -772,7 +772,7 @@ class LocalReviewRelativePathTest < Minitest::Test
     write_ruby_wrapper(bin)
     env = relative_path_env(root, bin)
     output, error, status = run_review(root, base, head, bin, cwd: File.dirname(bin), env: env)
-    result = assert_successful_review(output, error, status, head, 'openai/codex')
+    result = assert_successful_review(output, error, status, head, 'codex')
     assert_includes File.read(env.fetch('RUBY_MARKER')), 'shaka-review-neutral-'
     result
   end
@@ -863,7 +863,7 @@ class LocalReviewPathGuardIntegrationTest < Minitest::Test
       trace = File.join(safe, 'review-trace.json')
       path = "#{bin}:#{safe}:#{ENV.fetch('PATH')}"
       output, error, status = run_review(root, base, head, bin, env: { 'PATH' => path, 'REVIEW_TRACE' => trace })
-      result = assert_successful_review(output, error, status, head, 'openai/codex')
+      result = assert_successful_review(output, error, status, head, 'codex')
     ensure
       cleanup_artifacts(result)
     end
@@ -886,8 +886,8 @@ class LocalReviewCaseIdentityTest < Minitest::Test
       trace = File.join(root, 'mixed-case-trace.json')
       fake_codex(bin, head)
       output, error, status = run_review(root, base, head, bin,
-                                         reviewer: 'OpenAI/Codex', env: { 'REVIEW_TRACE' => trace })
-      result = assert_successful_review(output, error, status, head, 'openai/codex')
+                                         reviewer: 'Codex', env: { 'REVIEW_TRACE' => trace })
+      result = assert_successful_review(output, error, status, head, 'codex')
     ensure
       cleanup_artifacts(result)
     end
@@ -902,7 +902,7 @@ class LocalReviewTimeoutTest < Minitest::Test
   def test_stalled_reviewer_returns_structured_noncompletion
     Dir.mktmpdir('shaka-stalled-reviewer') do |bin|
       write_executable(bin, 'codex', "#!/bin/sh\nexec /bin/sleep 10\n")
-      cli = Shaka::LocalReviewCli.new({ reviewer: 'openai/codex', timeout_seconds: 1, capture_usage: false },
+      cli = Shaka::LocalReviewCli.new({ reviewer: 'codex', timeout_seconds: 1, capture_usage: false },
                                       root: bin, report: File.join(bin, 'report'), candidate_root: Dir.pwd, path: bin)
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       assert_timeout(cli.run('prompt'), started)
@@ -981,10 +981,10 @@ class LocalReviewStatusTest < Minitest::Test
   def test_host_report_is_checked_but_keeps_its_weaker_evidence_kind
     with_repository do |root, _base, head, _bin|
       report = File.join(root, 'host-review.md')
-      File.write(report, "no findings\nREVIEWED #{head} BY anthropic/claude EFFORT medium FINDINGS 0\n")
+      File.write(report, "no findings\nREVIEWED #{head} BY claude EFFORT medium FINDINGS 0 PROVIDER anthropic\n")
 
       output, error, status = Open3.capture3(*COMMAND, 'review', 'check', '--head', head,
-                                             '--reviewer', 'anthropic/claude', '--report', report)
+                                             '--reviewer', 'claude', '--report', report)
 
       assert_predicate status, :success?, error
       result = JSON.parse(output)
@@ -995,13 +995,13 @@ class LocalReviewStatusTest < Minitest::Test
   def test_host_report_normalizes_reviewer_case
     with_repository do |root, _base, head, _bin|
       report = File.join(root, 'host-review.md')
-      File.write(report, "no findings\nREVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS 0\n")
+      File.write(report, "no findings\nREVIEWED #{head} BY Codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\n")
       output, error, status = Open3.capture3(*COMMAND, 'review', 'check', '--head', head,
-                                             '--reviewer', 'OpenAI/Codex', '--report', report)
+                                             '--reviewer', 'Codex', '--report', report)
       assert_predicate status, :success?, error
       result = JSON.parse(output)
       assert_equal 'reported', result.fetch('status')
-      assert_equal 'openai/codex', result.fetch('reviewer')
+      assert_equal 'codex', result.fetch('reviewer')
     end
   end
 
@@ -1022,9 +1022,9 @@ class LocalReviewStatusTest < Minitest::Test
   def test_stale_host_report_is_not_completed
     with_repository do |root, _base, head, _bin|
       report = File.join(root, 'stale-review.md')
-      File.write(report, "REVIEWED #{'0' * 40} BY anthropic/claude EFFORT medium FINDINGS 0\n")
+      File.write(report, "REVIEWED #{'0' * 40} BY claude EFFORT medium FINDINGS 0 PROVIDER anthropic\n")
       output, _error, status = Open3.capture3(*COMMAND, 'review', 'check', '--head', head,
-                                              '--reviewer', 'anthropic/claude', '--report', report)
+                                              '--reviewer', 'claude', '--report', report)
       refute_predicate status, :success?
       assert_equal 'not_completed', JSON.parse(output).fetch('status')
     end
@@ -1033,7 +1033,7 @@ class LocalReviewStatusTest < Minitest::Test
   def test_host_report_requires_reviewer_as_structured_result
     with_repository do |root, _base, head, _bin|
       report = File.join(root, 'review.md')
-      File.write(report, "REVIEWED #{head} BY anthropic/claude EFFORT medium FINDINGS 0\n")
+      File.write(report, "REVIEWED #{head} BY claude EFFORT medium FINDINGS 0 PROVIDER anthropic\n")
       output, _error, status = Open3.capture3(*COMMAND, 'review', 'check', '--head', head, '--report', report)
       refute_predicate status, :success?
       assert_equal 'not_completed', JSON.parse(output).fetch('status')
@@ -1044,7 +1044,7 @@ class LocalReviewStatusTest < Minitest::Test
     with_repository do |root, _base, head, _bin|
       report = File.join(root, 'missing-review.md')
       output, _error, status = Open3.capture3(*COMMAND, 'review', 'check', '--head', head,
-                                              '--reviewer', 'anthropic/claude', '--report', report)
+                                              '--reviewer', 'claude', '--report', report)
       refute_predicate status, :success?
       result = JSON.parse(output)
       assert_equal 'not_completed', result.fetch('status')
@@ -1056,23 +1056,24 @@ end
 class LocalReviewAttestationCaseTest < Minitest::Test
   COMMAND = LocalReviewCodexTest::COMMAND
 
-  # Break caught: review check lowercases the reviewer, then matches it case-sensitively,
-  # so a report that copies the mixed-case line review-prompt requires never counts.
+  # Break caught: review check folds the reviewer, so a report that copies the mixed-case
+  # spelling of the lowercase identity review-prompt requires still counts.
   def test_host_report_accepts_the_mixed_case_line_review_prompt_requires
     with_repository do |root, base, head, _bin|
-      line = "REVIEWED #{head} BY OpenAI/Codex EFFORT UNKNOWN FINDINGS <n>"
-      assert_includes codex_prompt(head, base), line
-      result, error, status = host_check(root, head, "#{line.sub('<n>', '0')}\n", 'OpenAI/Codex')
+      required = "REVIEWED #{head} BY codex EFFORT UNKNOWN FINDINGS <n> PROVIDER openai"
+      assert_includes codex_prompt(head, base), required
+      mixed = required.sub('BY codex', 'BY Codex')
+      result, error, status = host_check(root, head, "#{mixed.sub('<n>', '0')}\n", 'Codex')
       assert_predicate status, :success?, error
       assert_equal 'reported', result.fetch('status')
-      assert_equal 'openai/codex', result.fetch('reviewer')
+      assert_equal 'codex', result.fetch('reviewer')
     end
   end
 
   def test_mixed_case_attestation_rejects_a_different_reviewer
     with_repository do |root, _base, head, _bin|
-      line = "REVIEWED #{head} BY OpenAI/Codex EFFORT UNKNOWN FINDINGS 0\n"
-      result, _error, status = host_check(root, head, line, 'anthropic/claude')
+      line = "REVIEWED #{head} BY Codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\n"
+      result, _error, status = host_check(root, head, line, 'claude')
       refute_predicate status, :success?
       assert_equal 'not_completed', result.fetch('status')
     end
@@ -1080,8 +1081,8 @@ class LocalReviewAttestationCaseTest < Minitest::Test
 
   def test_lowercased_attestation_keyword_is_rejected
     with_repository do |root, _base, head, _bin|
-      line = "reviewed #{head} BY OpenAI/Codex EFFORT UNKNOWN FINDINGS 0\n"
-      result, _error, status = host_check(root, head, line, 'OpenAI/Codex')
+      line = "reviewed #{head} BY Codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\n"
+      result, _error, status = host_check(root, head, line, 'Codex')
       refute_predicate status, :success?
       assert_equal 'not_completed', result.fetch('status')
     end
@@ -1090,18 +1091,18 @@ class LocalReviewAttestationCaseTest < Minitest::Test
   # Break caught: folding the whole attestation would treat EFFORT unknown as EFFORT UNKNOWN.
   def test_attestation_keeps_effort_case_exact
     head = 'a' * 40
-    mixed = "REVIEWED #{head} BY OpenAI/Codex EFFORT unknown FINDINGS 0\n"
-    exact = "REVIEWED #{head} BY OpenAI/Codex EFFORT UNKNOWN FINDINGS 0\n"
+    mixed = "REVIEWED #{head} BY Codex EFFORT unknown FINDINGS 0 PROVIDER openai\n"
+    exact = "REVIEWED #{head} BY Codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\n"
 
-    refute Shaka::LocalReviewEvidence.valid?(mixed, head:, reviewer: 'openai/codex', effort: 'UNKNOWN')
-    assert Shaka::LocalReviewEvidence.valid?(exact, head:, reviewer: 'openai/codex', effort: 'UNKNOWN')
+    refute Shaka::LocalReviewEvidence.valid?(mixed, head:, reviewer: 'codex', effort: 'UNKNOWN')
+    assert Shaka::LocalReviewEvidence.valid?(exact, head:, reviewer: 'codex', effort: 'UNKNOWN')
   end
 
   # Break caught: folding letters inside Regexp.escape turns a tab into the text [Tt].
   def test_folded_reviewer_keeps_escaped_whitespace
     head = 'b' * 40
     reviewer = "a\tb"
-    text = "REVIEWED #{head} BY #{reviewer} EFFORT UNKNOWN FINDINGS 0\n"
+    text = "REVIEWED #{head} BY #{reviewer} EFFORT UNKNOWN FINDINGS 0 PROVIDER probe\n"
 
     assert Shaka::LocalReviewEvidence.valid?(text, head:, reviewer:, effort: 'UNKNOWN')
   end
@@ -1110,7 +1111,7 @@ class LocalReviewAttestationCaseTest < Minitest::Test
 
   def codex_prompt(head, base)
     prompt, error, status = Open3.capture3(*COMMAND, 'review-prompt', '--head', head,
-                                           '--base', base, '--reviewer', 'OpenAI/Codex')
+                                           '--base', base, '--reviewer', 'Codex')
     assert_predicate status, :success?, error
     prompt
   end
@@ -1193,7 +1194,7 @@ class LocalReviewSettingsTest < Minitest::Test
     trace = File.join(root, 'invocation.json')
     fake_claude(bin, head)
     output, _error, status = run_review(root, base, head, bin,
-                                        reviewer: 'anthropic/claude', effort: 'turbo',
+                                        reviewer: 'claude', effort: 'turbo',
                                         env: { 'REVIEW_TRACE' => trace })
     refute_predicate status, :success?
     refute_path_exists trace
@@ -1226,7 +1227,7 @@ class LocalReviewCodexUsageTest < Minitest::Test
       Dir.mktmpdir('shaka-codex-home') do |home|
         fake_codex_with_session(bin, head)
         output, error, status = run_review(root, base, head, bin, env: { 'CODEX_HOME' => home })
-        result = assert_successful_review(output, error, status, head, 'openai/codex')
+        result = assert_successful_review(output, error, status, head, 'codex')
         assert_includes File.read(result.fetch('usage')), '01a0d246-e758-7052-92bc-95afb12a6f60'
         cleanup_artifacts(result)
       end
@@ -1242,7 +1243,7 @@ class LocalReviewCodexUsageTest < Minitest::Test
       require 'fileutils'
       require 'json'
       report = ARGV.fetch(ARGV.index('-o') + 1)
-      File.write(report, "REVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS 0\\n")
+      File.write(report, "REVIEWED #{head} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\\n")
       folder = FileUtils.mkdir_p(File.join(ENV.fetch('CODEX_HOME'), 'sessions', '2026', '09', '23')).first
       meta = JSON.generate(type: 'session_meta', payload: { id: '#{thread}' })
       File.write(File.join(folder, 'rollout-#{thread}.jsonl'), meta)
@@ -1269,13 +1270,12 @@ module LocalReviewLoopSteps
   end
 
   def loop_round(head, findings:, **)
-    write_executable(@bin, 'codex', <<~RUBY)
-      #!/usr/bin/env ruby
-      File.write(#{@trace.inspect}, STDIN.read)
-      File.write(ARGV.fetch(ARGV.index('-o') + 1), "x\\nREVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS #{findings}\\n")
-    RUBY
+    script = LocalReviewEchoScripts.render(LocalReviewEchoScripts::LOOP_CODEX,
+                                           '__HEAD__' => head, '__TRACE__' => @trace.inspect,
+                                           '__FINDINGS__' => findings.to_s)
+    write_executable(@bin, 'codex', script)
     output, error, status = run_review(@root, @base, head, @bin, ledger: @ledger, **)
-    (@results ||= []) << assert_successful_review(output, error, status, head, 'openai/codex')
+    (@results ||= []) << assert_successful_review(output, error, status, head, 'codex')
     @results.last
   end
 
@@ -1318,16 +1318,16 @@ module LocalReviewLoopSteps
   def claude_round(head)
     trace = File.join(File.dirname(@ledger), 'claude-trace')
     fake_claude(@bin, head)
-    output, error, status = run_review(@root, @base, head, @bin, ledger: @ledger, reviewer: 'anthropic/claude',
+    output, error, status = run_review(@root, @base, head, @bin, ledger: @ledger, reviewer: 'claude',
                                                                  env: { 'REVIEW_TRACE' => trace })
-    @results << assert_successful_review(output, error, status, head, 'anthropic/claude')
+    @results << assert_successful_review(output, error, status, head, 'claude#medium')
     JSON.parse(File.read(trace)).fetch('prompt')
   end
 
   # Codex reported one finding and Claude none; one record triages both rounds.
   def assert_one_triage
     assert_includes record_batch(self.class::NIT_FINDING)[1], 'must map each reviewer'
-    output, error, status = record_batch(self.class::NIT_FINDING.merge('reviewers' => { 'openai/codex' => '1' }))
+    output, error, status = record_batch(self.class::NIT_FINDING.merge('reviewers' => { 'codex' => '1' }))
     assert_predicate status, :success?, error
     assert_equal [1, 2], JSON.parse(output).fetch('rounds')
   end
@@ -1442,7 +1442,7 @@ class LocalReviewLoopTest < Minitest::Test
       ledger = JSON.parse(File.read(#{@ledger.inspect}))
       ledger['rounds'][0]['findings'][0]['note'] = 'changed mid-run'
       File.write(#{@ledger.inspect}, JSON.generate(ledger))
-      File.write(ARGV.fetch(ARGV.index('-o') + 1), "x\\nREVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS 0\\n")
+      File.write(ARGV.fetch(ARGV.index('-o') + 1), "x\\nREVIEWED #{head} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\\n")
     RUBY
   end
 
@@ -1632,7 +1632,7 @@ module LocalReviewArguments
   end
 
   def append_review_options(arguments, reviewer, options)
-    default_effort = reviewer.downcase == 'openai/codex' ? nil : 'medium'
+    default_effort = reviewer.downcase == 'codex' ? nil : 'medium'
     arguments.push('--effort', options.fetch(:effort, default_effort)) if options.fetch(:effort, default_effort)
     %w[model criteria-ref description-file timeout-seconds ledger max-review-executions budget-reason].each do |key|
       value = options[key.tr('-', '_').to_sym]
@@ -1681,18 +1681,67 @@ class LocalReviewDirtyWorktreeTest < Minitest::Test
   end
 end
 
+# Echo scripts for the fake reviewer CLIs. Each echoes the prompt's instructed
+# identity back in its attestation, so the runner validates the identity it
+# actually prompted for. Tokens like __HEAD__ are substituted per review;
+# `\#{...}` interpolations run inside the fake. Providers are fixed per CLI:
+# each fake stands in for that CLI.
+module LocalReviewEchoScripts
+  CLAUDE = <<~'RUBY'
+    #!/usr/bin/env ruby
+    require 'json'
+    prompt = STDIN.read
+    File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ args: ARGV, prompt: prompt, env: ENV.slice('CLAUDE_CODE_REMOTE_SESSION_ID') })) if ENV['REVIEW_TRACE']
+    by, effort = prompt.match(/REVIEWED __HEAD__ BY (\S+) EFFORT (\S+) FINDINGS/)&.captures || ['claude', 'medium']
+    puts JSON.generate({ is_error: false, result: "__FINDINGS__\nREVIEWED __HEAD__ BY #{by} EFFORT #{effort} FINDINGS 0 PROVIDER anthropic",
+                         model: __MODEL__, modelUsage: __MODEL_USAGE__ })
+  RUBY
+
+  CODEX = <<~'RUBY'
+    #!/usr/bin/env ruby
+    require 'json'
+    abort 'wrong executable name' if ENV['REVIEW_EXPECT_NAME'] && File.basename($PROGRAM_NAME) != ENV['REVIEW_EXPECT_NAME']
+    prompt = STDIN.read
+    File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ args: ARGV, prompt: prompt, cwd: Dir.pwd })) if ENV['REVIEW_TRACE']
+    by, cli_effort = prompt.match(/REVIEWED __HEAD__ BY (\S+) EFFORT (\S+) FINDINGS/)&.captures || ['codex', __EFFORT__]
+    report = ARGV.fetch(ARGV.index('-o') + 1)
+    isolated = ARGV.each_cons(2).include?(['-c', 'skills.include_instructions=false'])
+    review = isolated ? "no findings\nREVIEWED __HEAD__ BY #{by} EFFORT #{cli_effort} FINDINGS 0 PROVIDER openai\n" : 'Done / In progress / Blocked / Next'
+    File.write(report, review)
+  RUBY
+
+  GROK = <<~'RUBY'
+    #!/usr/bin/env ruby
+    require 'json'
+    prompt = File.read(ARGV.fetch(ARGV.index('--prompt-file') + 1))
+    File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ args: ARGV, prompt: prompt, path: ARGV.fetch(ARGV.index('--prompt-file') + 1) })) if ENV['REVIEW_TRACE']
+    by, effort = prompt.match(/REVIEWED __HEAD__ BY (\S+) EFFORT (\S+) FINDINGS/)&.captures || ['grok', 'medium']
+    puts "no findings\nREVIEWED __HEAD__ BY #{by} EFFORT #{effort} FINDINGS 0 PROVIDER xai\n"
+  RUBY
+
+  LOOP_CODEX = <<~'RUBY'
+    #!/usr/bin/env ruby
+    prompt = STDIN.read
+    File.write(__TRACE__, prompt)
+    by, effort = prompt.match(/REVIEWED __HEAD__ BY (\S+) EFFORT (\S+) FINDINGS/)&.captures || ['codex', 'UNKNOWN']
+    File.write(ARGV.fetch(ARGV.index('-o') + 1), "x\nREVIEWED __HEAD__ BY #{by} EFFORT #{effort} FINDINGS __FINDINGS__ PROVIDER openai\n")
+  RUBY
+
+  def self.render(script, tokens)
+    tokens.reduce(script) { |text, (token, value)| text.gsub(token, value) }
+  end
+end
+
 module LocalReviewClaudeFixtureHelper
   private
 
   def fake_claude(bin, head, **options)
-    write_executable(bin, 'claude', <<~RUBY)
-      #!/usr/bin/env ruby
-      require 'json'
-      File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ args: ARGV, prompt: STDIN.read, env: ENV.slice('CLAUDE_CODE_REMOTE_SESSION_ID') })) if ENV['REVIEW_TRACE']
-      puts JSON.generate({ is_error: false, result: "#{options.fetch(:findings, 'no findings')}\\nREVIEWED #{head} BY anthropic/claude EFFORT #{options.fetch(:effort, 'medium')} FINDINGS 0",
-                           model: #{options[:model].inspect},
-                           modelUsage: #{options[:model_usage].inspect} })
-    RUBY
+    script = LocalReviewEchoScripts.render(LocalReviewEchoScripts::CLAUDE,
+                                           '__HEAD__' => head,
+                                           '__FINDINGS__' => options.fetch(:findings, 'no findings'),
+                                           '__MODEL__' => options[:model].inspect,
+                                           '__MODEL_USAGE__' => options[:model_usage].inspect)
+    write_executable(bin, 'claude', script)
   end
 end
 
@@ -1707,16 +1756,9 @@ module LocalReviewFixture
   private
 
   def fake_codex(bin, head, effort: 'UNKNOWN')
-    write_executable(bin, 'codex', <<~RUBY)
-      #!/usr/bin/env ruby
-      require 'json'
-      abort 'wrong executable name' if ENV['REVIEW_EXPECT_NAME'] && File.basename($PROGRAM_NAME) != ENV['REVIEW_EXPECT_NAME']
-      File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ args: ARGV, prompt: STDIN.read, cwd: Dir.pwd }))
-      report = ARGV.fetch(ARGV.index('-o') + 1)
-      isolated = ARGV.each_cons(2).include?(['-c', 'skills.include_instructions=false'])
-      review = isolated ? "no findings\\nREVIEWED #{head} BY openai/codex EFFORT #{effort} FINDINGS 0\\n" : 'Done / In progress / Blocked / Next'
-      File.write(report, review)
-    RUBY
+    script = LocalReviewEchoScripts.render(LocalReviewEchoScripts::CODEX,
+                                           '__HEAD__' => head, '__EFFORT__' => effort.inspect)
+    write_executable(bin, 'codex', script)
   end
 
   def fake_unattested_codex(bin)
@@ -1728,13 +1770,8 @@ module LocalReviewFixture
   end
 
   def fake_grok(bin, head)
-    write_executable(bin, 'grok', <<~RUBY)
-      #!/usr/bin/env ruby
-      require 'json'
-      prompt = ARGV.fetch(ARGV.index('--prompt-file') + 1)
-      File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ args: ARGV, prompt: File.read(prompt), path: prompt }))
-      puts "no findings\\nREVIEWED #{head} BY xai/grok EFFORT medium FINDINGS 0"
-    RUBY
+    write_executable(bin, 'grok', LocalReviewEchoScripts.render(LocalReviewEchoScripts::GROK,
+                                                                '__HEAD__' => head))
   end
 
   def assert_completed(output, head, reviewer)
@@ -1769,7 +1806,7 @@ module LocalReviewFixture
   end
 
   def run_review(root, base, head, bin, options = {})
-    reviewer = options.fetch(:reviewer, 'openai/codex')
+    reviewer = options.fetch(:reviewer, 'codex')
     arguments = review_arguments(root, base, head, reviewer, options)
     Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}" }.merge(options.fetch(:env, {})), *arguments,
                    chdir: options.fetch(:cwd, Dir.pwd))
@@ -1858,13 +1895,13 @@ module LocalReviewClaudeModelFixture
   def start_claude_review(context, model_usage, model: nil)
     fake_claude(context[:bin], context[:head], model:, model_usage:)
     output, error, status = run_review(context[:root], context[:base], context[:head], context[:bin],
-                                       ledger: context[:ledger], reviewer: 'anthropic/claude')
-    assert_successful_review(output, error, status, context[:head], 'anthropic/claude')
+                                       ledger: context[:ledger], reviewer: 'claude')
+    assert_successful_review(output, error, status, context[:head], 'claude#medium')
   end
 
   def record_claude_usage(ledger, model)
     Tempfile.create(['record-', '.json']) do |file|
-      file.write(JSON.generate('findings' => [], 'usage' => { 'anthropic/claude' => { 'model' => model } }))
+      file.write(JSON.generate('findings' => [], 'usage' => { 'claude#medium' => { 'model' => model } }))
       file.close
       _output, error, status = Open3.capture3(*self.class::COMMAND, 'review', 'record', '--ledger', ledger,
                                               '--content-file', file.path)
@@ -1899,7 +1936,7 @@ class LocalReviewClaudeModelTest < Minitest::Test
       rounds = JSON.parse(File.read(ledger)).fetch('rounds')
       assert_equal MODEL, rounds.first.fetch('model')
       assert_includes Shaka::LocalReviewComment.render('rounds' => rounds),
-                      "| anthropic/claude<br>model #{MODEL}<br>effort"
+                      "| claude#medium<br>model #{MODEL}<br>effort"
     end
   end
 
@@ -1911,7 +1948,7 @@ class LocalReviewClaudeModelTest < Minitest::Test
       rounds = JSON.parse(File.read(ledger)).fetch('rounds')
       assert_equal model, rounds.first.fetch('model')
       assert_includes Shaka::LocalReviewComment.render('rounds' => rounds),
-                      "| anthropic/claude<br>model #{model}<br>effort"
+                      "| claude#medium<br>model #{model}<br>effort"
     end
   end
 

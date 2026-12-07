@@ -9,19 +9,27 @@ module ReviewAgentSettingsFixture
   private
 
   def codex_agent(settings)
-    { 'local_review_agents' => [{ 'provider' => 'openai', 'model_family' => 'codex' }.merge(settings)] }
+    { 'local_review_agents' => [{ 'cli' => 'codex' }.merge(settings)] }
   end
 
-  # Echoes the requested effort into the attestation and records the arguments it received.
+  # Echoes the requested model and effort into the attestation and records the arguments it received.
   def fake_codex(bin, head)
-    write_executable(bin, 'codex', <<~RUBY)
+    write_executable(bin, 'codex', codex_script(head))
+  end
+
+  def codex_script(head)
+    <<~RUBY
       #!/usr/bin/env ruby
       require 'json'
       File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ args: ARGV, prompt: STDIN.read }))
       setting = ARGV.find { |arg| arg.start_with?('model_reasoning_effort=') }
       effort = setting ? setting[/"(.*)"/, 1] : 'UNKNOWN'
+      model = ARGV.each_cons(2).find { |flag, _value| flag == '-m' }&.last
+      by = 'codex'
+      by += "/\#{model}" if model
+      by += "#\#{effort}" unless effort == 'UNKNOWN'
       File.write(ARGV.fetch(ARGV.index('-o') + 1),
-                 "no findings\\nREVIEWED #{head} BY openai/codex EFFORT \#{effort} FINDINGS 0\\n")
+                 "no findings\\nREVIEWED #{head} BY \#{by} EFFORT \#{effort} FINDINGS 0 PROVIDER openai\\n")
     RUBY
   end
 
@@ -145,7 +153,7 @@ end
 # Upgrading a seam keeps each reviewer's model and effort.
 class ReviewAgentSettingsMigrationTest < Minitest::Test
   def test_migration_retains_reviewer_settings
-    agent = { 'provider' => 'openai', 'model_family' => 'codex', 'model' => 'gpt-6-sol', 'effort' => 'medium' }
+    agent = { 'cli' => 'codex', 'model' => 'gpt-6-sol', 'effort' => 'medium' }
     data = { 'version' => 1, 'merge' => { 'preference' => 'ask' },
              'review' => { 'required' => 'none', 'local_review_agents' => [agent] } }
     result = Shaka::Seam::FieldClassifier.new(data).call

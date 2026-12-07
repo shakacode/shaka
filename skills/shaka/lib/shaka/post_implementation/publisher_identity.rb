@@ -1,14 +1,25 @@
 # frozen_string_literal: true
 
+require_relative '../reviewer_selection'
+
 module Shaka
   # Keeps the checkpoint publisher's observed and configured identity distinct.
   module PostImplementationPublisherIdentity
     private
 
     def identity
-      provider, family = (@result['reviewer'] || 'UNKNOWN/UNKNOWN').split('/', 2)
-      PublicationText.identity('agent' => family, 'provider' => provider,
+      cli, company = checkpoint_cli_and_company
+      PublicationText.identity('agent' => cli, 'provider' => company,
                                'model' => headline_model, 'effort' => known(@configuration[3]))
+    end
+
+    # The CLI that ran the checkpoint and the company behind it; an unreadable identity
+    # keeps the old provider/family split so nothing claims a company it cannot name.
+    def checkpoint_cli_and_company
+      parsed = ReviewerSelection.parse(@result['reviewer'].to_s)
+      [parsed['cli'], ReviewerSelection.company(parsed)]
+    rescue Error
+      (@result['reviewer'] || 'UNKNOWN/UNKNOWN').split('/', 2)
     end
 
     def headline_model = known(@configuration[2]) || known(@configuration[1])&.then { |model| "#{model} (configured)" }

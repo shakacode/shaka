@@ -29,7 +29,7 @@ class OpeningCheckProvidersTest < Minitest::Test
     with_claude(nil) do |root, _trace, bin|
       output = JSON.generate(parse('shaka merge', false))
       write_model(bin, 'codex', "File.write(ARGV[ARGV.index('-o') + 1], #{output.inspect})")
-      assert_equal 'flagged', check('`shaka merge` checks the head.', root:, reviewer: 'openai/codex').fetch('status')
+      assert_equal 'flagged', check('`shaka merge` checks the head.', root:, reviewer: 'codex').fetch('status')
     end
   end
 
@@ -37,7 +37,7 @@ class OpeningCheckProvidersTest < Minitest::Test
     with_claude(nil) do |root, _trace, bin|
       output = JSON.generate(parse('Pull requests', true))
       write_model(bin, 'grok', "puts #{output.inspect}")
-      assert_equal 'passed', check('Pull requests show the outcome.', root:, reviewer: 'xai/grok').fetch('status')
+      assert_equal 'passed', check('Pull requests show the outcome.', root:, reviewer: 'grok').fetch('status')
     end
   end
 
@@ -87,7 +87,7 @@ class OpeningCheckProvidersTest < Minitest::Test
       original = Dir.method(:home)
       Dir.define_singleton_method(:home) { raise ArgumentError, 'no home' }
       result = Shaka::OpeningCheck.new(summary: COMMAND_FIRST, candidate_root: root,
-                                       reviewer: 'anthropic/claude').call
+                                       reviewer: 'claude').call
       assert_equal 'flagged', result.fetch('status')
     ensure
       Dir.define_singleton_method(:home, original)

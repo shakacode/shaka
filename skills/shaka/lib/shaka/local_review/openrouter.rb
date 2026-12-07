@@ -12,15 +12,15 @@ module Shaka
   # One fixed model, one bounded request, no tools or automatic model fallback.
   class OpenrouterReview
     MODEL = 'deepseek/deepseek-v4.1-flash'
-    DEFAULT_TIMEOUT_SECONDS = Defaults.fetch('runtime', 'review_timeout_seconds', 'deepseek/openrouter')
+    DEFAULT_TIMEOUT_SECONDS = Defaults.fetch('runtime', 'review_timeout_seconds', 'openrouter')
     EFFORTS = %w[low high max].freeze
     ENDPOINT = URI('https://openrouter.ai/api/v1/chat/completions')
 
     def self.validate!(options)
-      raise Error, "deepseek/openrouter requires --model #{MODEL}" unless options[:model] == MODEL
+      raise Error, "openrouter requires --model #{MODEL}" unless options[:model] == MODEL
       return if options[:effort].nil? || EFFORTS.include?(options[:effort])
 
-      raise Error, "deepseek/openrouter effort must be #{EFFORTS.join(', ')}"
+      raise Error, "openrouter effort must be #{EFFORTS.join(', ')}"
     end
 
     def self.request(prompt, model:, effort:, timeout:)

@@ -13,7 +13,7 @@ review:
 
 checkpoint: # The finished-result checkpoint before merge readiness.
   enabled: true
-  reviewer: openai/codex
+  reviewer: codex
   model: gpt-6.1-sol # Applies only while the reviewer above is selected.
   effort: medium
   # Added after the checkpoint prompt when it exists. Naming it in config.yml makes the file required.
@@ -79,11 +79,11 @@ project_guidance: {} # None: no repository guides for PR evidence, merge readine
 # Defaults for command execution and generated configuration.
 runtime:
   private_setup_include_checkout_path: false
-  review_timeout_seconds: # shaka review run --timeout-seconds, by reviewer.
+  review_timeout_seconds: # shaka review run --timeout-seconds, by reviewer CLI.
     default: 300
-    anthropic/claude: 600 # Large diffs took 264-289 s in reviews that passed.
-    deepseek/openrouter: 600
-    google/gemini: 600
+    claude: 600 # Large diffs took 264-289 s in reviews that passed.
+    openrouter: 600
+    gemini: 600
   pr_watch: # shaka pr watch --interval, --timeout, and --settle.
     interval_seconds: 60
     timeout_seconds: 3600

@@ -1,0 +1,120 @@
+# frozen_string_literal: true
+
+require_relative '../error'
+require_relative '../reviewer_identity'
+require_relative '../reviewer_selection'
+require_relative 'validation'
+
+module Shaka
+  class RepositoryConfig
+    # Validates one reviewer entry of the ordered preference list, and rewrites version 1
+    # entries to the version 2 shape.
+    class ReviewerEntrySchema
+      include Validation
+
+      # Version 1 named the CLI `model_family` and its company `provider`.
+      RETIRED_ENTRY_KEYS = %w[provider model_family].freeze
+      REQUIRED_MODEL_CLIS = %w[grok openrouter].freeze
+      HINT_LIMIT = 200
+      V1_ENTRY_KEYS = %w[provider model_family model effort replacement_prompt_file].freeze
+      V1_PAIRS = %w[openai/codex anthropic/claude xai/grok deepseek/openrouter google/gemini].freeze
+
+      # Rewrites one version 1 reviewer entry to its version 2 shape: `model_family` becomes
+      # `cli` and `provider` drops away. Refuses an unsupported pair instead of guessing a CLI,
+      # so callers that keep the original on failure still report the entry precisely.
+      def self.upgrade_entry!(entry, label)
+        raise Error, "#{label} must be a mapping to migrate; see #{ReviewSchema::MIGRATION_GUIDE}" unless entry.is_a?(Hash)
+
+        extra = entry.keys - V1_ENTRY_KEYS
+        raise Error, "#{label} has unknown key #{extra.first}; migrate it by hand, see #{ReviewSchema::MIGRATION_GUIDE}" unless
+          extra.empty?
+
+        pair(entry, label)
+      end
+
+      def self.pair(entry, label)
+        provider = entry['provider'].to_s.strip
+        family = entry['model_family'].to_s.strip
+        return rewritten(entry, family) if supported_pair?(provider, family)
+
+        raise Error, "#{label} pairs #{entry['provider'].inspect} with #{entry['model_family'].inspect}, " \
+                     'which no supported CLI runs; name the cli by hand, see ' \
+                     "#{ReviewSchema::MIGRATION_GUIDE}, instead of guessing one"
+      end
+
+      def self.supported_pair?(provider, family)
+        !provider.empty? && !family.empty? && V1_PAIRS.include?("#{provider.downcase}/#{family.downcase}")
+      end
+
+      def self.rewritten(entry, family)
+        { 'cli' => family }.tap do |rewritten|
+          %w[model effort replacement_prompt_file].each { |key| rewritten[key] = entry[key] if entry.key?(key) }
+        end
+      end
+
+      private_class_method :pair, :rewritten, :supported_pair?
+
+      def initialize(entry, index)
+        @entry = entry
+        @label = "review.#{ReviewSchema::LOCAL_REVIEW_AGENTS}[#{index}]"
+      end
+
+      def validate
+        mapping!(@entry, @label)
+        retired_entry_keys!
+        keys!(@entry, [ReviewSchema::CLI],
+              [ReviewSchema::MODEL, ReviewSchema::EFFORT, ReviewSchema::HINT, ReviewSchema::PROMPT_FILE], @label)
+        cli!
+        optional!
+        required_model!
+      end
+
+      private
+
+      def retired_entry_keys!
+        old = RETIRED_ENTRY_KEYS & @entry.keys
+        return if old.empty?
+
+        raise Error, "#{@label}.#{old.first} is a version 1 key; name the #{ReviewSchema::CLI} instead and see " \
+                     "#{ReviewSchema::MIGRATION_GUIDE}, or run `shaka seam migrate --apply` to rewrite the entry"
+      end
+
+      def cli!
+        value = @entry[ReviewSchema::CLI]
+        label = "#{@label}.#{ReviewSchema::CLI}"
+        string!(value, label)
+        raise Error, "#{label} must not contain '/'" if value.include?('/')
+        raise Error, "#{label} must not start or end with whitespace" if value != value.strip
+        return if ReviewerIdentity::CLIS.include?(value.downcase)
+
+        raise Error, "#{label} must be a supported CLI: #{ReviewerIdentity::CLIS.join(', ')}"
+      end
+
+      def optional!
+        schema = ReviewSchema
+        if @entry.key?(schema::PROMPT_FILE)
+          prompt_path!(@entry[schema::PROMPT_FILE],
+                       "#{@label}.#{schema::PROMPT_FILE}")
+        end
+        schema.model_name!(@entry[schema::MODEL], "#{@label}.#{schema::MODEL}") if @entry.key?(schema::MODEL)
+        schema.effort_level!(@entry[schema::EFFORT], "#{@label}.#{schema::EFFORT}") if @entry.key?(schema::EFFORT)
+        hint! if @entry.key?(schema::HINT)
+      end
+
+      def hint!
+        value = @entry[ReviewSchema::HINT]
+        label = "#{@label}.#{ReviewSchema::HINT}"
+        return if value.is_a?(String) && !value.strip.empty? && value.length <= HINT_LIMIT && !value.match?(/[\r\n]/)
+
+        raise Error, "#{label} must be 1 to #{HINT_LIMIT} characters of plain single-line text"
+      end
+
+      def required_model!
+        return unless REQUIRED_MODEL_CLIS.include?(@entry[ReviewSchema::CLI].to_s.downcase)
+        return if @entry.key?(ReviewSchema::MODEL)
+
+        raise Error, "#{@label}.#{ReviewSchema::MODEL} is required for the #{@entry[ReviewSchema::CLI]} reviewer"
+      end
+    end
+  end
+end

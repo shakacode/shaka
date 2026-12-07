@@ -11,19 +11,19 @@ class ReviewerCommandTest < Minitest::Test
 
   def test_selects_a_reviewer_from_the_seam
     with_repository do |root|
-      result = reviewer(root, '--implementer', 'anthropic/claude')
+      result = reviewer(root, '--implementer', 'claude')
 
       assert_equal 'different_provider', result.fetch('outcome')
-      assert_equal 'openai/codex', result.fetch('reviewer')
+      assert_equal 'codex', result.fetch('reviewer')
     end
   end
 
   def test_skips_an_unavailable_reviewer
     with_repository do |root|
-      result = reviewer(root, '--implementer', 'anthropic/claude',
-                        '--unavailable', 'openai/codex')
+      result = reviewer(root, '--implementer', 'claude',
+                        '--unavailable', 'codex')
 
-      assert_equal 'xai/grok', result.fetch('reviewer')
+      assert_equal 'grok/grok-test', result.fetch('reviewer')
     end
   end
 
@@ -31,13 +31,13 @@ class ReviewerCommandTest < Minitest::Test
   def test_reads_the_reviewer_list_from_the_trusted_ref
     with_repository do |root|
       commit_repository(root)
-      rewrite_reviewers(root, [{ 'provider' => 'anthropic', 'model_family' => 'claude' }])
+      rewrite_reviewers(root, [{ 'cli' => 'claude' }])
 
-      candidate = reviewer(root, '--implementer', 'anthropic/claude')
-      trusted = reviewer(root, '--ref', 'HEAD', '--implementer', 'anthropic/claude')
+      candidate = reviewer(root, '--implementer', 'claude')
+      trusted = reviewer(root, '--ref', 'HEAD', '--implementer', 'claude')
 
       assert_equal 'same_provider', candidate.fetch('outcome')
-      assert_equal 'openai/codex', trusted.fetch('reviewer')
+      assert_equal 'codex', trusted.fetch('reviewer')
     end
   end
 
@@ -59,13 +59,13 @@ class ReviewerCommandTest < Minitest::Test
     end
   end
 
-  def test_rejects_an_identity_without_a_model_family
+  def test_rejects_a_malformed_implementer_identity
     with_repository do |root|
       _, error, status = Open3.capture3({ 'HOME' => isolated_home(root) }, *COMMAND, 'reviewer', '--root', root,
-                                        '--implementer', 'anthropic')
+                                        '--implementer', 'codex/')
 
       refute_predicate status, :success?
-      assert_includes error, 'PROVIDER/MODEL_FAMILY'
+      assert_includes error, 'CLI[/MODEL][#EFFORT]'
     end
   end
 
@@ -73,7 +73,7 @@ class ReviewerCommandTest < Minitest::Test
 
   def assert_reviewer_rejects(root, expected)
     _, error, status = Open3.capture3({ 'HOME' => isolated_home(root) }, *COMMAND, 'reviewer', '--root', root,
-                                      '--ref', 'HEAD', '--implementer', 'anthropic/claude')
+                                      '--ref', 'HEAD', '--implementer', 'claude')
     assert_includes error, expected, "expected reviewer failure, got status #{status.exitstatus}"
   end
 

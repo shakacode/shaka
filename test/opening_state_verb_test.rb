@@ -78,7 +78,7 @@ class OpeningStateVerbTest < Minitest::Test
     prompt = Shaka::OpeningCheck.new(summary: OPENING, candidate_root: root).send(:model_prompt)
     directory = File.join(File.dirname(root), 'cache')
     FileUtils.mkdir_p(directory)
-    key = Digest::SHA256.hexdigest(['anthropic/claude//low', prompt, OPENING].join("\0"))
+    key = Digest::SHA256.hexdigest(['claude//low', prompt, OPENING].join("\0"))
     File.write(File.join(directory, key), 'passed')
   end
 end

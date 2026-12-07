@@ -19,7 +19,7 @@ require_relative 'validation'
 
 module Shaka
   class RepositoryConfig
-    # Validates the complete version-one repository contract.
+    # Validates the complete version-two repository contract.
     class Schema
       include Validation
 
@@ -67,7 +67,7 @@ module Shaka
       # base_branch is validated only when present. An absent key resolves to the
       # repository's default branch at runtime, which is valid by construction.
       def validate_header
-        raise Error, 'version must be 1' unless @data['version'] == 1
+        raise Error, 'version must be 2' unless @data['version'] == 2
 
         BranchName.explicit!(@data['base_branch'], label: 'base_branch', root: @root) if @data.key?('base_branch')
       end

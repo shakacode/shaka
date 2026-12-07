@@ -12,10 +12,10 @@ module OpenrouterFixture
 
   private
 
-  def completion(head = HEAD)
+  def completion(head = HEAD, identity = 'openrouter')
     { 'id' => 'gen-test', 'model' => MODEL, 'created' => 1_791_343_000,
       'choices' => [{ 'finish_reason' => 'stop', 'message' => {
-        'content' => "No findings.\nREVIEWED #{head} BY deepseek/openrouter EFFORT high FINDINGS 0"
+        'content' => "No findings.\nREVIEWED #{head} BY #{identity} EFFORT high FINDINGS 0 PROVIDER deepseek"
       } }],
       'usage' => { 'prompt_tokens' => 100, 'completion_tokens' => 20, 'total_tokens' => 120,
                    'cost' => 0.0024, 'prompt_tokens_details' => { 'cached_tokens' => 40 },
@@ -43,7 +43,7 @@ module OpenrouterFixture
   end
 
   def with_adapter(**overrides)
-    options = { reviewer: 'deepseek/openrouter', model: MODEL, effort: 'high', head: HEAD,
+    options = { reviewer: 'openrouter', model: MODEL, effort: 'high', head: HEAD,
                 timeout_seconds: 1 }.merge(overrides)
     with_key do
       Tempfile.create('openrouter-report') { |report| yield adapter(options, report.path), options, report.path }

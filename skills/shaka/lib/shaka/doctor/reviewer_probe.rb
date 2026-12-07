@@ -3,6 +3,7 @@
 require 'tmpdir'
 require 'tempfile'
 require_relative 'check'
+require_relative 'reviewer_probe_selection'
 require_relative '../reviewer_selection'
 require_relative '../reviewer_settings'
 require_relative '../local_review/cli'
@@ -67,9 +68,7 @@ module Shaka
       # malformed machine list stops review runs, so it stops the probe too.
       def with_machine_settings(entries)
         machine = Configuration::MachineReviewers.load(home: Dir.home)
-        return entries unless machine
-
-        entries.map { |entry| entry.merge(machine.fill(entry, entry.values_at('provider', 'model_family').join('/'))) }
+        machine ? machine.fill_all(entries) : entries
       end
 
       def probe_entries(entries)
@@ -79,21 +78,15 @@ module Shaka
       end
 
       def selected_entries(entries)
-        return entries unless @reviewers
-
-        selected = @reviewers.map(&:downcase).uniq
-        configured = entries.to_h { |entry| [entry.values_at('provider', 'model_family').join('/').downcase, entry] }
-        missing = selected - configured.keys
-        raise Shaka::Error, "Probe reviewers not configured: #{missing.join(', ')}" unless missing.empty?
-
-        selected.map { |id| configured.fetch(id) }
+        ReviewerProbeSelection.select(entries, @reviewers)
       end
 
       def probe(entry)
-        identity = entry.values_at('provider', 'model_family').join('/').downcase
-        label = entry_label(identity, entry)
+        identity = ReviewerSelection.identity(entry).downcase
+        label = "#{identity} model #{entry.fetch('model',
+                                                 'CLI default')} effort #{entry.fetch('effort', 'CLI default')}"
         return ['degraded', "#{label}: unverified; unsupported CLI adapter."] unless
-          ReviewerSelection::SUPPORTED_REVIEWERS.include?(identity)
+          ReviewerSelection::CLIS.include?(cli(entry))
 
         validate_settings!(identity, entry)
         result = launch(identity, entry)
@@ -102,14 +95,12 @@ module Shaka
         ['failed', "#{label}: not completed: #{first_line(e.message)}"]
       end
 
-      def entry_label(identity, entry)
-        "#{identity} model #{entry.fetch('model', 'CLI default')} effort #{entry.fetch('effort', 'CLI default')}"
-      end
+      def cli(entry) = entry['cli'].to_s.strip.downcase
 
       def validate_settings!(identity, entry)
-        OpenrouterReview.validate!(entry.transform_keys(&:to_sym)) if identity == 'deepseek/openrouter'
+        OpenrouterReview.validate!(entry.transform_keys(&:to_sym)) if cli(entry) == 'openrouter'
         ReviewerSettings.refuse!(ReviewerSettings.notices(identity, model: entry['model'], effort: entry['effort']))
-        raise Shaka::Error, 'model is required for Grok; not launched' if identity == 'xai/grok' && !entry['model']
+        raise Shaka::Error, 'model is required for Grok; not launched' if cli(entry) == 'grok' && !entry['model']
       end
 
       def failed_probe(label, result)
@@ -118,22 +109,28 @@ module Shaka
         ['failed', "#{label}: #{detail}"]
       end
 
+      def launch(identity, entry)
+        validate_tempdir!
+        Dir.mktmpdir('shaka-doctor-probe-') do |neutral|
+          Tempfile.create(['shaka-doctor-probe-', '.txt']) do |report|
+            run_probe(neutral, report.path, launch_options(identity, entry))
+          end
+        end
+      end
+
+      def launch_options(identity, entry)
+        { reviewer: identity, model: entry['model'], effort: entry['effort'],
+          timeout_seconds: @timeout, capture_usage: false }.compact
+      end
+
+      def run_probe(neutral, report, options)
+        LocalReviewCli.new(options, root: neutral, report:, candidate_root: @root, path: @path).run(PROMPT)
+      end
+
       def validate_tempdir!
         directory = File.realpath(Dir.tmpdir)
         raise Shaka::Error, 'Temporary reviewer directory is inside the candidate checkout' if
           directory == @root || directory.start_with?("#{@root}/")
-      end
-
-      def launch(identity, entry)
-        validate_tempdir!
-        options = { reviewer: identity, model: entry['model'], effort: entry['effort'],
-                    timeout_seconds: @timeout, capture_usage: false }.compact
-        Dir.mktmpdir('shaka-doctor-probe-') do |neutral|
-          Tempfile.create(['shaka-doctor-probe-', '.txt']) do |report|
-            LocalReviewCli.new(options, root: neutral, report: report.path, candidate_root: @root, path: @path)
-                          .run(PROMPT)
-          end
-        end
       end
     end
   end

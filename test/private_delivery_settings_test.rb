@@ -29,7 +29,7 @@ class PrivateDeliverySettingsTest < Minitest::Test
       adopt_team
       publish_delivery
       update_team_candidate
-      assert_reviewer('anthropic/claude')
+      assert_reviewer('claude')
       assert_empty invoke('handoff')['owed']
       assert_equal 'seam', invoke('pr')['requiredChecksSource']
     end
@@ -61,7 +61,7 @@ class PrivateDeliverySettingsTest < Minitest::Test
     path = Shaka::Configuration.worktree(root: @root).config_path
     data = YAML.safe_load_file(File.join(@root, path))
     data['merge'].delete('required_checks')
-    data['review']['local_review_agents'] = [{ 'provider' => 'xai', 'model_family' => 'grok' }]
+    data['review']['local_review_agents'] = [{ 'cli' => 'grok' }]
     File.write(File.join(@root, path), YAML.dump(data))
   end
 end

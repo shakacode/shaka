@@ -41,8 +41,8 @@ module Shaka
         flags.on('--startup-review', 'Probe selected reviewers unless review.startup_check is false') do
           options[:startup_review] = true
         end
-        flags.on('--reviewer ID', 'Limit probes to this configured PROVIDER/FAMILY; repeatable') do |value|
-          (options[:reviewers] ||= []) << ReviewerSelection.parse(value).values.join('/')
+        flags.on('--reviewer ID', 'Limit probes to this configured CLI[/MODEL][#EFFORT]; repeatable') do |value|
+          (options[:reviewers] ||= []) << ReviewerSelection.normalize(value)
         end
       end
 

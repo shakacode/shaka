@@ -3,33 +3,75 @@
 require_relative 'test_helper'
 require 'shaka/reviewer_selection'
 
-# Parsing the PROVIDER/MODEL_FAMILY identities the command accepts.
+# Parsing the CLI[/MODEL][#EFFORT] identities the commands accept.
 class ReviewerIdentityTest < Minitest::Test
-  # split('/') drops trailing empties, so a stray slash would have validated.
-  def test_rejects_an_identity_with_a_stray_slash
-    ['openai/gpt/', 'openai/', '/gpt'].each do |text|
+  # partition keeps trailing empties, so a stray separator refuses.
+  def test_rejects_an_identity_with_a_stray_separator
+    ['codex/', 'codex#', '/model', '#effort'].each do |text|
       error = assert_raises(Shaka::Error) { Shaka::ReviewerSelection.parse(text) }
 
-      assert_includes error.message, 'PROVIDER/MODEL_FAMILY'
+      assert_includes error.message, 'CLI[/MODEL][#EFFORT]'
     end
   end
 
-  def test_rejects_an_identity_without_a_model_family
-    error = assert_raises(Shaka::Error) { Shaka::ReviewerSelection.parse('anthropic') }
-
-    assert_includes error.message, 'PROVIDER/MODEL_FAMILY'
+  def test_accepts_a_bare_cli
+    assert_equal({ 'cli' => 'codex' }, Shaka::ReviewerSelection.parse('codex'))
   end
 
-  def test_accepts_a_well_formed_identity
-    assert_equal({ 'provider' => 'openai', 'model_family' => 'codex' },
-                 Shaka::ReviewerSelection.parse('openai/codex'))
+  def test_accepts_a_full_identity
+    assert_equal({ 'cli' => 'claude', 'model' => 'claude-sonnet-5-5', 'effort' => 'medium' },
+                 Shaka::ReviewerSelection.parse('claude/claude-sonnet-5-5#medium'))
+  end
+
+  def test_strips_padding_around_each_part
+    assert_equal({ 'cli' => 'codex', 'model' => 'gpt' }, Shaka::ReviewerSelection.parse(' codex / gpt '))
   end
 
   def test_rejects_an_identity_with_embedded_control_whitespace
-    ["openai/co\ndex", "openai/co\rdex", "openai/co\tdex"].each do |text|
+    ["codex/g\npt", "codex/g\rpt", "codex/g\tpt"].each do |text|
       error = assert_raises(Shaka::Error) { Shaka::ReviewerSelection.parse(text) }
 
-      assert_includes error.message, 'PROVIDER/MODEL_FAMILY'
+      assert_includes error.message, 'CLI[/MODEL][#EFFORT]'
     end
+  end
+
+  def test_refuses_a_model_that_holds_the_effort_separator
+    error = assert_raises(Shaka::Error) { Shaka::ReviewerSelection.parse('codex/a#b#c') }
+
+    assert_includes error.message, 'CLI[/MODEL][#EFFORT]'
+  end
+end
+
+# Identity parsing, rendering, and company derivation behind selection.
+class ReviewerIdentityUnitTest < Minitest::Test
+  S = Shaka::ReviewerSelection
+  def test_parses_cli_model_and_effort
+    assert_equal({ 'cli' => 'codex' }, S.parse('codex'))
+    assert_equal({ 'cli' => 'claude', 'model' => 'claude-sonnet-5-5', 'effort' => 'medium' },
+                 Shaka::ReviewerSelection.parse('claude/claude-sonnet-5-5#medium'))
+    assert_equal({ 'cli' => 'openrouter', 'model' => 'deepseek/deepseek-v4.1-flash' },
+                 Shaka::ReviewerSelection.parse('openrouter/deepseek/deepseek-v4.1-flash'))
+  end
+
+  def test_refuses_malformed_identities
+    ['codex/', 'codex#', '/model', '#effort', 'code x', 'cli/mod#el#eff'].each do |text|
+      error = assert_raises(Shaka::Error) { Shaka::ReviewerSelection.parse(text) }
+
+      assert_includes error.message, 'Reviewer identity must be CLI[/MODEL][#EFFORT]'
+    end
+  end
+
+  def test_renders_identities_as_cli_model_effort
+    assert_equal 'codex', S.identity('cli' => 'codex')
+    assert_equal 'claude/m#high', S.identity('cli' => 'claude', 'model' => 'm',
+                                             'effort' => 'high')
+    assert_equal 'codex/gpt#high', S.normalize('Codex/GPT#High')
+  end
+
+  def test_derives_the_company_from_the_cli_or_model
+    assert_equal 'openai', S.company_of('codex/gpt#high')
+    assert_equal 'deepseek', S.company_of('openrouter/deepseek/deepseek-v4.1-flash#low')
+    assert_equal 'anthropic', S.company_of('opencode/anthropic/claude-fable-5#high')
+    assert_equal 'anthropic', S.company_of('claude')
   end
 end

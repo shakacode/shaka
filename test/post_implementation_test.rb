@@ -37,7 +37,7 @@ class PostImplementationTest < Minitest::Test
     with_repository({ 'checkpoint' => { 'model' => 'old-model',
                                         'effort' => 'low' } }) do |root, base, head, bin|
       fake_claude(bin, head)
-      result, status = run_checkpoint(root, base, head, bin, '--reviewer', 'anthropic/claude', '--model', 'sonnet',
+      result, status = run_checkpoint(root, base, head, bin, '--reviewer', 'claude', '--model', 'sonnet',
                                       '--effort', 'high', '--replacement-prompt-file', '.agents/codex-prompt.md')
       trace = checkpoint_trace(root)
 
@@ -48,12 +48,12 @@ class PostImplementationTest < Minitest::Test
   end
 
   def test_capitalized_trusted_identity_keeps_its_model_when_task_changes_only_case
-    settings = { 'reviewer' => 'Anthropic/Claude', 'model' => 'sonnet' }
+    settings = { 'reviewer' => 'claude', 'model' => 'sonnet' }
     with_repository({ 'checkpoint' => settings }) do |root, base, head, bin|
       fake_claude(bin, head)
-      result, status = run_checkpoint(root, base, head, bin, '--reviewer', 'ANTHROPIC/CLAUDE')
+      result, status = run_checkpoint(root, base, head, bin, '--reviewer', 'CLAUDE')
       assert_predicate status, :success?, result.inspect
-      assert_equal 'anthropic/claude', result.fetch('reviewer')
+      assert_equal 'claude', result.fetch('reviewer')
       assert_equal 'sonnet', option(checkpoint_trace(root), '--model')
     end
   end
@@ -61,14 +61,14 @@ class PostImplementationTest < Minitest::Test
   def test_capitalized_task_identity_uses_the_existing_reviewer_parser
     with_repository do |root, base, head, bin|
       fake_claude(bin, head)
-      result, status = run_checkpoint(root, base, head, bin, '--reviewer', 'Anthropic/Claude', '--model', 'sonnet')
+      result, status = run_checkpoint(root, base, head, bin, '--reviewer', 'Claude', '--model', 'sonnet')
       assert_predicate status, :success?, result.inspect
-      assert_equal 'anthropic/claude', result.fetch('reviewer')
+      assert_equal 'claude', result.fetch('reviewer')
     end
   end
 
   def test_claude_xhigh_reaches_the_cli
-    settings = { 'reviewer' => 'anthropic/claude', 'effort' => 'xhigh' }
+    settings = { 'reviewer' => 'claude', 'effort' => 'xhigh' }
     with_repository({ 'checkpoint' => settings }) do |root, base, head, bin|
       fake_claude(bin, head)
       result, status = run_checkpoint(root, base, head, bin)
@@ -202,7 +202,7 @@ class PostImplementationSchemaTest < Minitest::Test
   include RepositoryConfigTestHelpers
 
   def test_trusted_schema_accepts_and_resolves_checkpoint_prompt
-    settings = { 'reviewer' => 'Anthropic/Claude', 'model' => 'sonnet', 'effort' => 'high',
+    settings = { 'reviewer' => 'claude', 'model' => 'sonnet', 'effort' => 'high',
                  'replacement_prompt_file' => '.agents/checkpoint.md' }
     with_repository('checkpoint' => settings) do |root|
       File.write(File.join(root, '.agents/checkpoint.md'), 'Compare actual outcome and cost')

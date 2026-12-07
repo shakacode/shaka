@@ -31,8 +31,17 @@ module Shaka
     def apply_trusted_settings!
       agent = reviewer_settings(effective_review || {})
       apply_repository_settings!(agent) if agent
+      apply_hint!(agent)
+      apply_machine_fill!(agent)
+    end
+
+    def apply_hint!(agent)
+      @options[:hint] = agent['hint'] if agent&.key?('hint')
+    end
+
+    def apply_machine_fill!(agent)
       machine = Configuration::MachineReviewers.load(home: Dir.home)
-      machine&.fill(agent, reviewer)&.each { |key, value| @options[key.to_sym] ||= value }
+      machine&.fill(agent)&.each { |key, value| @options[key.to_sym] ||= value }
     end
 
     def apply_repository_settings!(agent)
@@ -52,7 +61,18 @@ module Shaka
       validate_model!
       @config_notices = ReviewerSettings.notices(reviewer, model: @options[:model], effort: @options[:effort])
       ReviewerSettings.refuse!(@config_notices)
+      @options[:reviewer] = effective_identity
     end
+
+    # A task's effort override, or a model or effort change in configuration, runs a different
+    # identity: the CLI with the resolved model and effort. The ledger and --unavailable name
+    # the identity that actually ran.
+    def effective_identity
+      ReviewerSelection.identity('cli' => reviewer_cli, 'model' => @options[:model],
+                                 'effort' => @options[:effort])
+    end
+
+    def reviewer_cli = ReviewerSelection.parse(@options[:reviewer].to_s)['cli'].downcase
 
     def trusted_prompt_text
       review = effective_review
@@ -96,17 +116,22 @@ module Shaka
       RepositoryConfig::ReviewSchema.renamed_agent_prompt_files!(review)
       owner, path = agent&.key?(prompt_file) ? ["#{reviewer} ", agent[prompt_file]] : ['review.', review[prompt_file]]
       return if path.nil?
-      raise Shaka::Error, "review #{prompt_file} must be a repository path" unless path.is_a?(String)
+      raise Shaka::Error, "review #{prompt_file} must be a repository path" if path && !path.is_a?(String)
 
       @replacement = ["#{owner}#{prompt_file}", path]
       @prompt_source = @replacement.join(' ')
       path
     end
 
+    # The configured entry this run reviews with: the exact identity first, else the same CLI
+    # whose unset model the task or machine fill resolves.
     def reviewer_settings(review)
       agents = Array(review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS]).grep(Hash)
-      agents.find { |entry| entry.values_at(*ReviewerSelection::IDENTITY).join('/').downcase == reviewer }
+      exact = agents.find { |entry| ReviewerSelection.identity(entry).downcase == reviewer }
+      exact || agents.find { |entry| ReviewerSelection.resolve?(flag_identity, entry) }
     end
+
+    def flag_identity = ReviewerSelection.parse(@options[:reviewer].to_s)
 
     # Names the instructions the reviewer received, for the published review summary.
     def prompt_source

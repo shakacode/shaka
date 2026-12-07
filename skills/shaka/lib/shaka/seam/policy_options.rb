@@ -27,7 +27,8 @@ module Shaka
       end
 
       def add_local_review_agent_flag(flags)
-        flags.on('--local-review-agent PROVIDER/FAMILY', 'Local reviewer in preference order; repeatable') do |value|
+        flags.on('--local-review-agent CLI[/MODEL][#EFFORT]',
+                 'Local reviewer in preference order; repeatable') do |value|
           (@options[:local_review_agents] ||= []) << ReviewerSelection.parse(value)
         end
       end

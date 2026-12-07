@@ -13,30 +13,34 @@ module Shaka
 
     # Neither is priced in the rate card; grok-4.5 is a name the reviewer CLI accepted.
     LISTED = {
-      'deepseek/openrouter' => Entry.new(
+      'openrouter' => Entry.new(
         models: ['deepseek/deepseek-v4.1-flash'], efforts: %w[low high max], closed_effort: true
       ),
-      'xai/grok' => Entry.new(
+      'grok' => Entry.new(
         models: %w[grok-4.5 grok-4.6 grok-4.7],
-        efforts: RepositoryConfig::PostImplementationSchema::EFFORTS.fetch('xai/grok'),
+        efforts: RepositoryConfig::PostImplementationSchema::EFFORTS.fetch('grok'),
         closed_effort: false
       )
     }.freeze
 
     GEMINI_EFFORTS = %w[low medium high xhigh max].freeze
-    PRICED = { 'openai/codex' => ['openai', false], 'anthropic/claude' => ['anthropic', true],
-               'google/gemini' => ['google', true] }.freeze
+    PRICED = { 'codex' => ['openai', false], 'claude' => ['anthropic', true],
+               'gemini' => ['google', true] }.freeze
 
+    # Looked up by CLI: the identity's model chooses within the CLI's models, never across CLIs.
     def self.entry(identity)
-      return LISTED[identity] unless PRICED.key?(identity)
+      cli = ReviewerSelection.cli_of(identity)
+      return LISTED[cli] unless PRICED.key?(cli)
 
-      provider, closed_effort = PRICED.fetch(identity)
-      efforts = efforts_for(identity)
+      provider, closed_effort = PRICED.fetch(cli)
+      efforts = efforts_for(cli)
       Entry.new(models: models_for(provider, efforts), efforts:, closed_effort:)
     end
 
-    def self.efforts_for(identity)
-      identity == 'google/gemini' ? GEMINI_EFFORTS : RepositoryConfig::PostImplementationSchema::EFFORTS.fetch(identity)
+    def self.efforts_for(cli)
+      return GEMINI_EFFORTS if cli == 'gemini'
+
+      RepositoryConfig::PostImplementationSchema::EFFORTS.fetch(cli)
     end
     private_class_method :efforts_for
 

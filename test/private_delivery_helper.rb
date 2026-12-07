@@ -29,9 +29,9 @@ module PrivateDeliveryEvidence
   end
 
   def review_result(*options, head: @ref, error: nil)
-    reviewer = invoke('reviewer', '--implementer', 'openai/codex')['reviewer']
+    reviewer = invoke('reviewer', '--implementer', 'codex')['reviewer']
     Dir.mktmpdir('review-cli', @state) do |bin|
-      write_executable(bin, reviewer.split('/').last, delivery_reviewer)
+      write_executable(bin, reviewer.split(%r{[#/]}).first, delivery_reviewer)
       output, stderr, status = run_review_cli(bin, reviewer, head, options)
       assert_equal error.nil?, status.success?, "#{output}\n#{stderr}"
       assert_includes output + stderr, error if error
@@ -62,7 +62,10 @@ module PrivateDeliveryEvidence
                  STDIN.read
                end
       File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate(args: ARGV, prompt: prompt))
-      report = prompt[/REVIEWED [0-9a-f]{40} BY \S+ EFFORT \S+ FINDINGS/, 0] + " 0\n"
+      match = prompt.match(/REVIEWED ([0-9a-f]{40}) BY (\S+) EFFORT (\S+) FINDINGS/)
+      provider = { 'claude' => 'anthropic', 'codex' => 'openai', 'grok' => 'xai',
+                   'openrouter' => 'deepseek', 'gemini' => 'google' }[match[2].split(/[#\/]/).first] || 'unknown'
+      report = "REVIEWED #{match[1]} BY #{match[2]} EFFORT #{match[3]} FINDINGS 0 PROVIDER #{provider}\n"
       case File.basename($PROGRAM_NAME)
       when 'codex' then File.write(ARGV.fetch(ARGV.index('-o') + 1), report)
       when 'claude' then puts JSON.generate(result: report)
@@ -75,7 +78,7 @@ module PrivateDeliveryEvidence
     wip = HandoffFixtures::WIP.merge('revision' => "feature @ #{@ref}")
     path = File.join(@state, 'description.json')
     File.write(path, JSON.generate(description_content.merge('wip' => wip)))
-    flags = opening ? ['--opening-reviewer', 'anthropic/claude'] : []
+    flags = opening ? ['--opening-reviewer', 'claude'] : []
     session = SESSION_ENV_CLEARED.merge(expected.delete(:env) || {})
     invoke('description', '--content-file', path,
            '--validation-result', validation, '--review-result', review, *flags,
@@ -83,7 +86,7 @@ module PrivateDeliveryEvidence
   end
 
   def assert_reviewer(expected)
-    assert_equal expected, invoke('reviewer', '--implementer', 'openai/codex')['reviewer']
+    assert_equal expected, invoke('reviewer', '--implementer', 'codex')['reviewer']
   end
 
   def assert_stale_handoff(result)

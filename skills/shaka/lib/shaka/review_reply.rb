@@ -123,7 +123,8 @@ module Shaka
       HEADING = /^\#{1,6} ([A-Za-z0-9][A-Za-z0-9 ._-]*)$/
       TOKEN = /\A[A-Za-z0-9][A-Za-z0-9._+-]*\z/
       COLUMNS = %w[Commit Reviewer].freeze
-      # The reviewer cell reads `PROVIDER/FAMILY<br>model MODEL<br>effort EFFORT`.
+      # The reviewer cell reads `CLI[/MODEL][#EFFORT]<br>model MODEL<br>effort EFFORT`, with the
+      # configured hint appended when one led to this reviewer's choice.
       MODEL = /\A\s*model (.*)\z/
 
       def self.line(body:, url:, author: nil) = new(body, url, author).line
@@ -164,7 +165,7 @@ module Shaka
         parsed = parse_reviewer(reviewer)
         return unless parsed
 
-        [token(parsed.fetch('provider')), ledger_model(sha, reviewer), token(effort), sha]
+        [token(ReviewerSelection.company(parsed)), ledger_model(sha, reviewer), token(effort), sha]
       end
 
       def parse_reviewer(reviewer)

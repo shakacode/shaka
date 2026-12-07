@@ -34,8 +34,10 @@ module Shaka
         lib/shaka/{call_log,defaults,error,executable_file,pr_template,prompt_section,repository_identity,stopwatch}.rb
         lib/shaka/packaged_text.rb
         lib/shaka/publication/phases.rb
-        lib/shaka/{review_prompt,reviewer_selection,reviewer_settings,subcommands,version,workflow_version}.rb
-        lib/shaka/repository_config/{post_implementation_schema,prompt_files,review_limit,review_schema}.rb
+        lib/shaka/{review_prompt,reviewer_identity,reviewer_selection,reviewer_settings}.rb
+        lib/shaka/{subcommands,version,workflow_version}.rb
+        lib/shaka/repository_config/{post_implementation_schema,prompt_files,review_limit}.rb
+        lib/shaka/repository_config/{review_schema,reviewer_entry_schema}.rb
         lib/shaka/configuration.rb
         lib/shaka/configuration/machine_reviewers.rb
         lib/shaka/configuration/paths.rb

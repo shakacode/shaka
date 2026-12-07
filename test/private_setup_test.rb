@@ -378,19 +378,19 @@ class PrivateCommandTest < Minitest::Test
 
   def test_cli_setup_records_local_review_agents
     with_setup do |root, ref|
-      args = cli_setup_args(root, ref) + ['--local-review-agent', 'openai/codex']
+      args = cli_setup_args(root, ref) + ['--local-review-agent', 'codex']
       capture_io { assert_equal 0, Shaka::Seam.run(args) }
       config = Shaka::Configuration.private_source(root:, ref:).candidate_config
-      assert_equal [{ 'provider' => 'openai', 'model_family' => 'codex' }],
+      assert_equal [{ 'cli' => 'codex' }],
                    config.review.fetch('local_review_agents')
     end
   end
 
   def test_cli_setup_rejects_repeated_local_review_agents_before_writing
     with_setup do |root, ref|
-      args = cli_setup_args(root, ref) + %w[--local-review-agent openai/codex --local-review-agent OpenAI/Codex]
+      args = cli_setup_args(root, ref) + %w[--local-review-agent codex --local-review-agent Codex]
       _stdout, stderr = capture_io { assert_equal 1, Shaka::Seam.run(args) }
-      assert_includes stderr, 'review.local_review_agents repeats openai/codex'
+      assert_includes stderr, 'review.local_review_agents repeats codex'
       refute_path_exists config_path(root)
     end
   end

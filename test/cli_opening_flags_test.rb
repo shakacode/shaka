@@ -7,7 +7,7 @@ class CliOpeningFlagsTest < Minitest::Test
 
   def test_reviewer_flag_only_applies_to_descriptions
     _output, error, status = Open3.capture3(*COMMAND, 'pr', 'owner/repo', '1',
-                                            '--opening-reviewer', 'anthropic/claude')
+                                            '--opening-reviewer', 'claude')
     refute_predicate status, :success?
     assert_includes error, '--opening-reviewer is only for description and walkthrough'
   end
@@ -27,8 +27,8 @@ class CliOpeningFlagsTest < Minitest::Test
 
   def test_malformed_reviewer_with_a_model_is_a_usage_error
     _output, error, status = Open3.capture3(*COMMAND, 'description', 'owner/repo', '1',
-                                            '--opening-reviewer', 'claude', '--opening-model', 'named-model')
+                                            '--opening-reviewer', 'claude/', '--opening-model', 'named-model')
     refute_predicate status, :success?
-    assert_includes error, 'Reviewer identity must be PROVIDER/MODEL_FAMILY'
+    assert_includes error, 'Reviewer identity must be CLI[/MODEL][#EFFORT]'
   end
 end

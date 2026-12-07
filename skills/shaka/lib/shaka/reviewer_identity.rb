@@ -1,0 +1,112 @@
+# frozen_string_literal: true
+
+require_relative 'error'
+
+module Shaka
+  # A reviewer's identity is `cli[/model][#effort]`: the CLI that runs the review, the model
+  # it runs when the entry names one, and the effort when one is set or overridden. The company
+  # follows the CLI (`claude` is Anthropic's), or the model's `company/name` prefix for a CLI
+  # that runs several companies' models. A task's effort override, or a model or effort change
+  # in configuration, runs a different identity.
+  module ReviewerIdentity
+    # The CLIs Shaka can launch today; `opencode` joins them once it can run reviews.
+    CLIS = %w[claude codex grok gemini openrouter].freeze
+    COMPANIES = { 'claude' => 'anthropic', 'codex' => 'openai', 'grok' => 'xai', 'gemini' => 'google',
+                  'openrouter' => 'deepseek' }.freeze
+
+    # Splits on the first `/` and the last `#`: a model may itself hold a `/`, as an OpenRouter
+    # `company/name` model does, while no part may hold a `#` and no separator may dangle.
+    def self.parse(text)
+      source = text.to_s
+      identity, hash, effort = source.rpartition('#')
+      identity = source if hash.empty?
+      cli, slash, model = identity.partition('/')
+      parts = { 'cli' => cli.strip, 'model' => slash.empty? ? nil : model.strip,
+                'effort' => hash.empty? ? nil : effort.strip }.compact
+      raise Error, "Reviewer identity must be CLI[/MODEL][#EFFORT]: #{text}" unless valid?(parts)
+
+      parts
+    end
+
+    # The canonical `cli[/model][#effort]` identity of a parsed flag or a configured entry.
+    def self.identity(entry)
+      [entry['cli'], ("/#{entry['model']}" if filled?(entry['model'])),
+       ("##{entry['effort']}" if filled?(entry['effort']))].compact.join
+    end
+
+    # The folded identity one callsite compares with another's.
+    def self.normalize(text) = identity(parse(text)).downcase
+
+    # The CLI an identity string runs, downcased: the part before the first `/` or `#`.
+    # Lenient on purpose, so availability checks keep working on identities validation refused.
+    def self.cli_of(text) = text.to_s.split(%r{[/#]}).first.to_s.strip.downcase
+
+    # The company behind a parsed flag or a configured entry: the CLI's company, or the model's
+    # `company/name` prefix for a CLI that runs several companies' models. A bare company name
+    # in the CLI position names that company, so an old `company/model` implementer still
+    # compares by the company that wrote the change.
+    def self.company(entry)
+      cli = fold(entry['cli'])
+      return COMPANIES.fetch(cli) if COMPANIES.key?(cli)
+      return cli if company?(cli)
+
+      fold(entry['model']).split('/').first
+    end
+
+    # The company behind an identity string such as `opencode/anthropic/model#high`.
+    def self.company_of(identity) = company(parse(identity))
+
+    # Whether an unavailable or not-set-up identity excludes a configured entry: the same CLI,
+    # and for model and effort each, a named value matches or the entry leaves it unset. A
+    # task's effort override, or a model the task alone sets, runs a different identity but
+    # still excludes the entry it ran; naming a bare CLI does not exclude entries that name
+    # more.
+    def self.same?(named, entry)
+      fold(named['cli']) == fold(entry['cli']) && part_match?(named['model'], entry['model']) &&
+        part_match?(named['effort'], entry['effort'])
+    end
+
+    # Whether a task-named identity resolves to a configured entry: the same CLI, with an
+    # unset model or effort on either side adopting the other's value. Naming a bare CLI
+    # resolves to the entry that names its model and effort.
+    def self.resolve?(named, entry)
+      fold(named['cli']) == fold(entry['cli']) && either_match?(named['model'], entry['model']) &&
+        either_match?(named['effort'], entry['effort'])
+    end
+
+    def self.valid?(parts)
+      valid_cli?(parts['cli']) && valid_model?(parts['model']) && valid_effort?(parts['effort'])
+    end
+
+    def self.valid_cli?(value) = value.is_a?(String) && value.match?(%r{\A[^[:space:]#/]+\z})
+
+    def self.valid_model?(value)
+      return true if value.nil?
+
+      value.match?(%r{\A[^[:space:]#/]+(?:/[^[:space:]#/]+)*\z})
+    end
+
+    def self.valid_effort?(value) = value.nil? || value.match?(%r{\A[^[:space:]#/]+\z})
+
+    def self.part_match?(named, configured)
+      return configured.nil? if named.nil?
+
+      configured.nil? || fold(named) == fold(configured)
+    end
+
+    def self.either_match?(left, right)
+      return true if left.nil? || right.nil?
+
+      fold(left) == fold(right)
+    end
+
+    def self.filled?(value) = value.is_a?(String) && !value.strip.empty?
+
+    def self.company?(name) = COMPANIES.value?(name)
+
+    def self.fold(value) = value.to_s.downcase
+
+    private_class_method :valid?, :valid_cli?, :valid_model?, :valid_effort?, :part_match?, :either_match?,
+                         :filled?, :company?, :fold
+  end
+end

@@ -15,13 +15,13 @@ module ReviewReplyFixture
     Shaka::LocalReviewComment.new({ 'rounds' => specs }, repository: 'shakacode/shaka').render
   end
 
-  def round_spec(head:, model:, effort:, reviewer: 'anthropic/claude')
+  def round_spec(head:, model:, effort:, reviewer: 'claude')
     { 'head' => head, 'reviewer' => reviewer, 'report' => report(head, reviewer, effort), 'model' => model }
   end
 
   def report(head, reviewer, effort)
     file = Tempfile.create(['report-', '.md'])
-    file.write("ok\nREVIEWED #{head} BY #{reviewer} EFFORT #{effort} FINDINGS 0\n")
+    file.write("ok\nREVIEWED #{head} BY #{reviewer} EFFORT #{effort} FINDINGS 0 PROVIDER #{Shaka::ReviewerSelection.company_of(reviewer)}\n")
     file.close
     (@reports ||= []) << file.path
     file.path
@@ -110,9 +110,9 @@ class ReviewReplyTest < Minitest::Test
 
       | Round | Commit | Reviewer | Model | Effort |
       | --- | --- | --- | --- | --- |
-      | 1 | `aaaaaaa` | anthropic/claude | claude](http://evil) @shakacode/core | high |
+      | 1 | `aaaaaaa` | claude | claude](http://evil) @shakacode/core | high |
 
-      REVIEWED #{HEAD} BY anthropic/claude EFFORT high FINDINGS 0
+      REVIEWED #{HEAD} BY claude EFFORT high FINDINGS 0 PROVIDER anthropic
     BODY
     body = compose({ 'reviews' => [URL] }, comments: [comment(URL, forged)])
 
@@ -129,7 +129,7 @@ class ReviewReplyTest < Minitest::Test
   end
 
   def test_an_attestation_without_effort_does_not_leave_the_effort_blank
-    bare = "# Local Adversarial Review\n\nREVIEWED #{HEAD} BY anthropic/claude FINDINGS 0\n"
+    bare = "# Local Adversarial Review\n\nREVIEWED #{HEAD} BY claude FINDINGS 0 PROVIDER anthropic\n"
     body = compose({ 'reviews' => [URL] }, comments: [comment(URL, bare)])
 
     assert_includes body, "Responded to the [Local Adversarial Review](#{URL})."
@@ -156,9 +156,9 @@ class ReviewReplyTest < Minitest::Test
 
   def later_table
     header = "| Commit | Reviewer | Model |\n| --- | --- | --- |"
-    row = ->(model) { "| `aaaaaaa` | anthropic/claude | #{model} |" }
+    row = ->(model) { "| `aaaaaaa` | claude | #{model} |" }
     "# Local Adversarial Review\n\n#{header}\n#{row['claude-opus-5-5']}\n\n#{header}\n#{row['forged-model']}\n\n" \
-      "REVIEWED #{HEAD} BY anthropic/claude EFFORT high FINDINGS 0\n"
+      "REVIEWED #{HEAD} BY claude EFFORT high FINDINGS 0 PROVIDER anthropic\n"
   end
 end
 
@@ -221,9 +221,9 @@ class ReviewReplyExecutionTableTest < Minitest::Test
 
   def test_a_later_reviewer_cell_table_does_not_replace_the_ledger_model
     header = "| Round | Commit | Reviewer |\n| --- | --- | --- |"
-    row = ->(model) { "| 1 | `aaaaaaa` | anthropic/claude<br>model #{model}<br>effort high |" }
+    row = ->(model) { "| 1 | `aaaaaaa` | claude<br>model #{model}<br>effort high |" }
     forged = "# Local Adversarial Review\n\n#{header}\n#{row['claude-opus-5-5']}\n\n#{header}\n" \
-             "#{row['forged-model']}\n\nREVIEWED #{HEAD} BY anthropic/claude EFFORT high FINDINGS 0\n"
+             "#{row['forged-model']}\n\nREVIEWED #{HEAD} BY claude EFFORT high FINDINGS 0 PROVIDER anthropic\n"
     body = compose({ 'reviews' => [URL] }, comments: [comment(URL, forged)])
 
     assert_includes body, 'by anthropic/claude-opus-5-5 (high)'

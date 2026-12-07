@@ -77,10 +77,8 @@ approve it, Shaka writes the result to that copy's `.agents/shaka/config.yml`.
 version: 1
 review:
   local_review_agents:
-    - provider: openai
-      model_family: codex
-    - provider: anthropic
-      model_family: claude
+    - cli: codex
+    - cli: claude
 prose_limits:
   max_description_words: 250
 pr_description:
@@ -588,7 +586,7 @@ It applies to this task only, and the PR shows the runs used against it.
 ## `review.local_review_agents`
 
 **Optional.** Choose which reviewers Shaka tries first. Put a reviewer from a
-different provider first to get another perspective on the change. Each reviewer
+different company first to get another perspective on the change. Each reviewer
 needs its CLI installed and signed in, or its API credentials on the machine doing the review.
 
 Ask your agent:
@@ -598,24 +596,37 @@ Ask your agent:
 ```yaml
 review:
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
+    - cli: claude
       model: claude-opus-5-5
       effort: medium
-    - provider: openai
-      model_family: codex
+      hint: Complex or risky changes, such as runtime, trust, or data migrations
+    - cli: codex
       model: gpt-6-sol
       effort: medium
-    - provider: xai
-      model_family: grok
+    - cli: grok
       model: grok-4.7
       effort: medium
 ```
 
-Shaka prefers a different provider from the one that implemented the change,
+Each entry names the CLI that runs the review, with the model and effort it runs
+unless the task overrides them. Shaka derives the reviewer's company from the CLI
+(`claude` is Anthropic's, `codex` is OpenAI's), so a different company still
+reviews first and [`provider_coverage`](#reviewprovider_coverage) keeps working.
+An entry without a `model` runs the CLI's default model; an entry without an
+`effort` runs the CLI's default effort. `grok` and `openrouter` always need a
+`model`. A `hint` says in plain text when to prefer this reviewer; an entry
+without one suits any change. Only the agent can judge a change against the
+text, and the published review records the hint that led to the choice.
+
+A reviewer's identity is `cli[/model][#effort]`, for example
+`claude/claude-opus-5-5#medium` or plain `codex` when the entry names neither.
+A task that overrides the model or effort runs a different identity, which the
+ledger and `--unavailable` name as it actually ran.
+
+Shaka prefers a different company from the one that implemented the change,
 then follows your list order among available reviewers. These settings choose
 the available choices; [`local_review_count`](#reviewlocal_review_count) chooses how
-many run, or [`provider_coverage`](#reviewprovider_coverage) names which providers do. Listing three does not require all three to review every change.
+many run, or [`provider_coverage`](#reviewprovider_coverage) names which companies do. Listing three does not require all three to review every change.
 Each developer reviews with the listed reviewers their machine has: Shaka skips one
 whose CLI is not installed, or DeepSeek when `OPENROUTER_API_KEY` is not set, and
 names the skipped reviewer with setup steps. When none is set up, a fresh session
@@ -623,15 +634,15 @@ of the model that wrote the change reviews it.
 
 ### Model and effort values
 
-Use these provider and family pairs for Shaka's supported local reviewers:
+Use these CLIs for Shaka's supported local reviewers:
 
-| Reviewer | `provider` | `model_family` | Effort values Shaka recognizes |
+| Reviewer | `cli` | Company | Effort values Shaka recognizes |
 | --- | --- | --- | --- |
-| Claude Code | `anthropic` | `claude` | `low`, `medium`, `high`, `xhigh`, `max` |
-| Codex | `openai` | `codex` | `low`, `medium`, `high`, `xhigh` |
-| Gemini via Antigravity CLI | `google` | `gemini` | `low`, `medium`, `high`, `xhigh`, `max` |
-| Grok | `xai` | `grok` | `low`, `medium`, `high` |
-| DeepSeek via OpenRouter API | `deepseek` | `openrouter` | `low`, `high`, `max` |
+| Claude Code | `claude` | Anthropic | `low`, `medium`, `high`, `xhigh`, `max` |
+| Codex | `codex` | OpenAI | `low`, `medium`, `high`, `xhigh` |
+| Gemini via Antigravity CLI | `gemini` | Google | `low`, `medium`, `high`, `xhigh`, `max` |
+| Grok | `grok` | xAI | `low`, `medium`, `high` |
+| DeepSeek via OpenRouter API | `openrouter` | DeepSeek | `low`, `high`, `max` |
 
 DeepSeek is an optional reviewer alongside your existing reviewers. Add this entry to your trusted
 reviewer list when you want Shaka to send the prompt and diff to OpenRouter and
@@ -639,8 +650,7 @@ its selected upstream provider. Start with low effort; high-effort trials on a
 large diff sometimes consumed the completion budget without returning a report.
 
 ```yaml
-- provider: deepseek
-  model_family: openrouter
+- cli: openrouter
   model: deepseek/deepseek-v4.1-flash
   effort: low
 ```
@@ -671,14 +681,14 @@ the PR's reported cost and coverage.
 
 Choose a `model` available to that reviewer. The CLI example names above are
 examples, not a closed list: newer names can run with a warning. Model names
-cannot contain spaces. Effort names use lowercase.
+cannot contain spaces or `#`, the effort separator. Effort names use lowercase.
 
 Claude and Gemini accept only their listed effort values in Shaka. Codex and Grok values
 outside the table produce a warning and still reach the CLI, which decides
 whether they are supported.
 
 Set `model` and `effort` to control review cost. Omit either to use the reviewer's
-default for that setting; Grok requires a model from the configuration or the
+default for that setting; Grok and OpenRouter require a `model` from the configuration or the
 task. A task can request a different model or effort for one review. Without a
 reviewer list, Shaka uses a fresh review context with the model that implemented
 the change.
@@ -691,8 +701,8 @@ The same repository settings apply when you work in
 > /shaka Configure local reviews to prefer Grok 4.7 at medium effort, with
 > Claude at medium effort as the next choice.
 
-Cursor is the coding host. Reviewer entries identify the model provider and
-reviewer CLI, so use `xai` / `grok` for Grok, including when your implementation
+Cursor is the coding host. Reviewer entries name the reviewer CLI, so use `grok`
+for Grok, including when your implementation
 was written in Cursor. Shaka's local review runner supports the four CLIs and the
 OpenRouter API adapter in the table. When you use Cursor, choose a reviewer
 from that list.
@@ -746,14 +756,12 @@ reviewers you run in `~/.agents/shaka/local-reviewers.yml`, and Shaka warns only
 those and the providers `provider_coverage` names, in every repository:
 
 ```yaml
-version: 1
+version: 2
 reviewers:
-  - provider: anthropic
-    model_family: claude
+  - cli: claude
     model: claude-opus-5-5
     effort: high
-  - provider: openai
-    model_family: codex
+  - cli: codex
 ```
 
 A `model` or `effort` here applies only where the repository leaves that reviewer's
@@ -792,13 +800,11 @@ review:
   ci_review_jobs: [claude-review]
   local_review_count: 2
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
-    - provider: openai
-      model_family: codex
+    - cli: claude
+    - cli: codex
 ```
 
-The first reviewer comes from a provider that did not write the change whenever one
+The first reviewer comes from a company that did not write the change whenever one
 can run, here Codex. The others follow the list order, so the second is Claude in a
 fresh session, without the implementation conversation. If Codex had written the
 change, the order would be Claude, then Codex. When the agent finds a reviewer's CLI
@@ -828,10 +834,8 @@ Ask your agent:
 ```yaml
 review:
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
-    - provider: openai
-      model_family: codex
+    - cli: claude
+    - cli: codex
   provider_coverage: [anthropic, openai]
 ```
 
@@ -886,11 +890,9 @@ review:
   ci_review_jobs: [claude-review]
   replacement_prompt_file: .agents/review-prompt.md
   local_review_agents:
-    - provider: openai
-      model_family: codex
+    - cli: codex
       replacement_prompt_file: .agents/review-prompt-codex.md
-    - provider: anthropic
-      model_family: claude
+    - cli: claude
 ```
 
 To give one review agent different instructions, set `replacement_prompt_file` on that
@@ -936,7 +938,7 @@ project's audience in mind:
 
 ```yaml
 checkpoint:
-  reviewer: anthropic/claude
+  reviewer: claude
   model: sonnet
   effort: high
 ```
@@ -1207,7 +1209,7 @@ keeps its reason, which can quote parts of the text.
 pr_description:
   opening_check:
     enabled: true
-    reviewer: openai/codex
+    reviewer: codex
     model: gpt-6.1-sol
     effort: medium
     # replacement_prompt_file: .agents/shaka/opening.md
@@ -1224,18 +1226,18 @@ its own model and effort choices. It does not copy those from code review.
 | Setting | Effect when omitted |
 | --- | --- |
 | `enabled` | `true`. Set `false` to turn the opening check off. |
-| `reviewer` | The agent chooses from your local AI code reviewers. An explicit `provider/family`, such as `openai/codex`, selects the opening reviewer independently. |
+| `reviewer` | The agent chooses from your local AI code reviewers. An explicit CLI, such as `codex`, selects the opening reviewer independently. |
 | `model` | The selected CLI's default model for Codex, Claude, or Gemini. Grok requires a model; OpenRouter requires `deepseek/deepseek-v4.1-flash`. To name a model, also set `reviewer`. |
 | `effort` | `low`. Use a thinking level supported by the selected provider. |
 | `replacement_prompt_file` | Shaka's default opening instructions. |
 
-For example, `reviewer: openai/codex` with no `model` uses the Codex CLI's
+For example, `reviewer: codex` with no `model` uses the Codex CLI's
 built-in default model. Shaka runs Codex with personal configuration disabled.
 Adding `model: gpt-6.1-sol` pins the opening check to that model. Omit the model
 to follow CLI defaults, or pin it for predictable results and cost. Shaka does
 not currently load shared settings from another GitHub repository.
 
-For `reviewer: deepseek/openrouter`, use `model: deepseek/deepseek-v4.1-flash`
+For `reviewer: openrouter`, use `model: deepseek/deepseek-v4.1-flash`
 and `effort: low`, `high`, or `max`. Shaka checks these fixed adapter choices
 when it loads the settings. Grok also needs an explicit model because its CLI
 has no default.

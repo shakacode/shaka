@@ -130,7 +130,7 @@ module Shaka
       @reviewer
     end
 
-    def normalized(identity) = ReviewerSelection.parse(identity).values.map(&:downcase).join('/')
+    def normalized(identity) = ReviewerSelection.normalize(identity)
 
     def same_reviewer?(configured)
       !@reviewer || !configured || normalized(@reviewer) == normalized(configured)
@@ -138,18 +138,27 @@ module Shaka
 
     def validate_reviewer!(config)
       requested = normalized(@reviewer)
-      unless allowed_reviewers(config).any? { |identity| normalized(identity) == requested }
+      unless allowed_reviewers(config).any? { |identity| normalized(identity) == requested } ||
+             configured_cli?(config, requested)
         raise Error, 'Opening reviewer is not configured for this repository.'
       end
 
-      raise Error, 'Unsupported local reviewer' unless ReviewerSelection::SUPPORTED_REVIEWERS.include?(requested)
+      raise Error, 'Unsupported local reviewer' unless
+        ReviewerSelection::CLIS.include?(ReviewerSelection.parse(requested)['cli'].downcase)
 
       @reviewer = requested
     end
 
+    # The opening reviewer names a CLI; the configured entry supplies its model and effort.
+    def configured_cli?(config, requested)
+      cli = ReviewerSelection.cli_of(requested)
+      agents = Array(config.review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS]).grep(Hash)
+      agents.any? { |entry| entry['cli'].to_s.strip.downcase == cli }
+    end
+
     def allowed_reviewers(config)
       agents = Array(config.review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS])
-      identities = agents.map { |entry| entry.values_at('provider', 'model_family').join('/') }
+      identities = agents.map { |entry| ReviewerSelection.identity(entry) }
       identities.push(config.opening_check['reviewer']).compact
     end
 

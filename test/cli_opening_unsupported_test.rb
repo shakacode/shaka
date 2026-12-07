@@ -14,15 +14,15 @@ class CliOpeningUnsupportedTest < Minitest::Test
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Pull requests explain the outcome first.'
 
-  def test_listed_unsupported_reviewer_falls_back_with_a_clear_reason
-    review = review_policy('local_review_agents' => [{ 'provider' => 'foo', 'model_family' => 'bar' }])
+  def test_unlisted_reviewer_falls_back_with_a_clear_reason
+    review = review_policy('local_review_agents' => [{ 'cli' => 'codex' }])
     with_repository('pr_description' => { 'opening_check' => {} }, 'review' => review) do |root|
       commit(root)
       Dir.mktmpdir do |dir|
-        output, error, status = run_description(dir, root:, reviewer: 'foo/bar')
+        output, error, status = run_description(dir, root:, reviewer: 'grok')
         assert_predicate status, :success?, error
         assert_equal 'host_check', JSON.parse(output).dig('opening', 'status')
-        assert_includes JSON.parse(output).dig('opening', 'reason'), 'Unsupported local reviewer'
+        assert_includes JSON.parse(output).dig('opening', 'reason'), 'not configured for this repository'
       end
     end
   end

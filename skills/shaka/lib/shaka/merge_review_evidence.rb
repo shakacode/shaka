@@ -18,7 +18,9 @@ module Shaka
     class Missing < Error; end
 
     # Like LocalReviewEvidence, the line must close the report; ReviewerSelection judges the identity.
-    ATTESTATION = /(?:\A|\n)REVIEWED ([0-9a-f]{40}) BY ([^\n]+?) EFFORT (\S+) FINDINGS (\d+)\s*\z/
+    # The company rides as its own trailing field now that the identity no longer names it; older
+    # lines without one still read for the head they attest.
+    ATTESTATION = /(?:\A|\n)REVIEWED ([0-9a-f]{40}) BY ([^\n]+?) EFFORT (\S+) FINDINGS (\d+)(?: PROVIDER (\S+))?\s*\z/
     # Bounds compare requests when many earlier revisions were reviewed.
     EARLIER_CANDIDATES = 5
 
@@ -101,8 +103,8 @@ module Shaka
     end
 
     def reviewer_identity?(text)
-      ReviewerSelection.parse(text)
-      true
+      parsed = ReviewerSelection.parse(text)
+      ReviewerSelection::CLIS.include?(parsed['cli'].downcase)
     rescue Error
       false
     end
@@ -125,8 +127,8 @@ module Shaka
                  "No local-review attestation covers #{head}; earlier attestations do not apply: " \
                    "#{rejected.join('; ')}."
                end
-      "#{detail} Publish the review report with its closing `REVIEWED <head> BY <provider>/<family> " \
-        'EFFORT <effort> FINDINGS <n>` line, or pass --review-waiver REASON when review was ' \
+      "#{detail} Publish the review report with its closing `REVIEWED <head> BY <cli>[/<model>][#<effort>] " \
+        'EFFORT <effort> FINDINGS <n> PROVIDER <company>` line, or pass --review-waiver REASON when review was ' \
         'intentionally skipped or a CI review covered this head.'
     end
   end

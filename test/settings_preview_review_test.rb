@@ -26,7 +26,7 @@ class SettingsPreviewReviewTest < Minitest::Test
     path = File.join(root, '.agents/shaka/config.yml')
     data = YAML.safe_load_file(path)
     data['review']['local_max_rounds'] = 20
-    data['review']['local_review_agents'] = [{ 'provider' => 'openai', 'model_family' => 'codex',
+    data['review']['local_review_agents'] = [{ 'cli' => 'codex',
                                                'model' => 'preview-model' }]
     File.write(path, YAML.dump(data))
     commit!(root, 'preview settings')
@@ -45,7 +45,7 @@ class SettingsPreviewReviewTest < Minitest::Test
       #!/usr/bin/env ruby
       require 'json'
       File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate(prompt: STDIN.read, args: ARGV))
-      File.write(ARGV.fetch(ARGV.index('-o') + 1), "REVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS 0\n")
+      File.write(ARGV.fetch(ARGV.index('-o') + 1), "REVIEWED #{head} BY codex/preview-model EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\n")
     RUBY
   end
 end

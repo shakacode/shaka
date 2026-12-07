@@ -26,7 +26,7 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
 
   def test_several_reviewers_of_one_commit_can_exhaust_the_execution_budget
     defect = NIT.merge('class' => 'defect')
-    other = round(reviewer: 'anthropic/claude', report: report(reviewer: 'anthropic/claude'), findings: [defect])
+    other = round(reviewer: 'claude', report: report(reviewer: 'claude'), findings: [defect])
     content = { 'rounds' => [round(findings: [defect]), other],
                 'local_max_rounds' => 2, 'task_budget' => budget(2, 2) }
     body = Shaka::LocalReviewLoopComment.new(content, subject: ->(_) { 'Subject' }).render

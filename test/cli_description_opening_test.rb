@@ -12,9 +12,9 @@ class CliDescriptionOpeningTest < Minitest::Test
   COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Maintainers can choose how their PR opening is checked.'
-  OPENING = { 'reviewer' => 'anthropic/claude', 'model' => 'chosen-model',
+  OPENING = { 'reviewer' => 'claude', 'model' => 'chosen-model',
               'effort' => 'high', 'replacement_prompt_file' => '.agents/opening.md' }.freeze
-  CODE_REVIEWER = { 'provider' => 'anthropic', 'model_family' => 'claude',
+  CODE_REVIEWER = { 'cli' => 'claude',
                     'model' => 'code-review-model', 'effort' => 'high' }.freeze
 
   def test_nested_settings_and_trusted_prompt_reach_the_reviewer
@@ -26,7 +26,7 @@ class CliDescriptionOpeningTest < Minitest::Test
     with_repository('review' => review, 'pr_description' => { 'opening_check' => {} }) do |root|
       commit(root)
       Dir.mktmpdir do |dir|
-        assert_publication(dir, root, 'flagged', reviewer: 'anthropic/claude')
+        assert_publication(dir, root, 'flagged', reviewer: 'claude')
         args = JSON.parse(File.read(File.join(dir, 'claude-args.json')))
         refute_includes args, '--model'
         assert_includes args.each_cons(2).to_a, ['--effort', 'low']
@@ -45,7 +45,7 @@ class CliDescriptionOpeningTest < Minitest::Test
   end
 
   def test_opening_choices_coexist_with_the_description_credit_opt_out
-    description = { 'show_shaka_credit' => false, 'opening_check' => { 'reviewer' => 'anthropic/claude' } }
+    description = { 'show_shaka_credit' => false, 'opening_check' => { 'reviewer' => 'claude' } }
     with_repository('pr_description' => description) do |root|
       commit(root)
       Dir.mktmpdir do |dir|

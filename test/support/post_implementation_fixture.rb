@@ -40,7 +40,7 @@ module PostImplementationFixture
   def invalid_report(bin, head, kind)
     return fake_checkpoint(bin, head, report_head: 'a' * 40) if kind == :stale
 
-    report = kind == :technical ? "REVIEWED #{head} BY openai/codex EFFORT medium FINDINGS 0" : '{}'
+    report = kind == :technical ? "REVIEWED #{head} BY codex EFFORT medium FINDINGS 0 PROVIDER openai" : '{}'
     write_executable(bin, 'codex', "#!/usr/bin/env ruby\nFile.write(ARGV[ARGV.index('-o')+1], #{report.dump})\n")
   end
 

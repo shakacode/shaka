@@ -24,8 +24,14 @@ module Shaka
 
       self.class.sha!(value['head'], 'recommendation head')
       %w[reviewer reported_as].each { |key| PublicationText.single_line(value[key], "recommendation #{key}") }
-      raise Error, 'Assessment recommendation reviewer must be a lowercase provider/family.' unless
-        value['reviewer'].match?(%r{\A[a-z0-9_-]+/[a-z0-9_-]+\z})
+      raise Error, 'Assessment recommendation reviewer must be a lowercase CLI[/MODEL][#EFFORT] identity.' unless
+        normalized_identity?(value['reviewer'])
+    end
+
+    def normalized_identity?(text)
+      ReviewerSelection.normalize(text) == text
+    rescue Error
+      false
     end
 
     def list!(value, field)

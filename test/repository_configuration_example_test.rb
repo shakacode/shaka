@@ -20,7 +20,7 @@ class RepositoryConfigurationExampleTest < Minitest::Test
   def setup
     config = Shaka::RepositoryConfig.load(root: ROOT)
     @example = YAML.safe_load_file(File.join(ROOT, config.config_path))
-    minimal = { 'version' => 1, 'review' => { 'required' => 'none' }, 'merge' => { 'preference' => 'ask' } }
+    minimal = { 'version' => 2, 'review' => { 'required' => 'none' }, 'merge' => { 'preference' => 'ask' } }
     @defaults = Shaka::RepositoryConfig.load(root: ROOT, source: YAML.dump(minimal),
                                              available_commands: config.commands.values).to_h
   end
@@ -66,8 +66,8 @@ class RepositoryConfigurationExampleTest < Minitest::Test
   end
 
   def test_review_deadline_defaults_applied_outside_repository_config
-    expected = { 'anthropic/claude' => 600, 'openai/codex' => 300, 'xai/grok' => 300,
-                 'deepseek/openrouter' => 600, 'google/gemini' => 600 }
+    expected = { 'claude' => 600, 'codex' => 300, 'grok' => 300,
+                 'openrouter' => 600, 'gemini' => 600 }
     timeouts = Shaka::Defaults.fetch('runtime', 'review_timeout_seconds')
     expected.each do |reviewer, seconds|
       options = { reviewer: }

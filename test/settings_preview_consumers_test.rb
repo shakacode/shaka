@@ -12,11 +12,11 @@ class SettingsPreviewConsumersTest < Minitest::Test
       data = settings(root)
       trusted = set_trusted_count(root, data)
       data['review']['local_review_count'] = 1
-      data['review']['local_review_agents'] = [{ 'provider' => 'xai', 'model_family' => 'grok' },
-                                               { 'provider' => 'openai', 'model_family' => 'codex' }]
+      data['review']['local_review_agents'] = [{ 'cli' => 'grok', 'model' => 'grok-4.5' },
+                                               { 'cli' => 'codex' }]
       select_preview(root, write_settings(root, data))
-      assert_equal ['xai/grok'], reviewer(root, trusted)['reviewers']
-      assert_equal %w[xai/grok openai/codex], reviewer(root, trusted, '--count', '2')['reviewers']
+      assert_equal ['grok/grok-4.5'], reviewer(root, trusted)['reviewers']
+      assert_equal ['grok/grok-4.5', 'codex'], reviewer(root, trusted, '--count', '2')['reviewers']
     end
   end
 
@@ -53,7 +53,7 @@ class SettingsPreviewConsumersTest < Minitest::Test
   def reviewer(root, trusted, *)
     output, error, status = Dir.mktmpdir('shaka-home') do |home|
       Open3.capture3({ 'PATH' => ReviewerCliStubs.path, 'HOME' => home }, *COMMAND, 'reviewer',
-                     '--root', root, '--ref', trusted, '--implementer', 'anthropic/claude', *)
+                     '--root', root, '--ref', trusted, '--implementer', 'claude', *)
     end
     assert_predicate status, :success?, error
     JSON.parse(output)

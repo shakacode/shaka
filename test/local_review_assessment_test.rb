@@ -14,15 +14,15 @@ module SyntheticReviewAssessment
   end
 
   def reviewed_finding
-    append(EARLIER, 'openai/codex', findings: 1)
+    append(EARLIER, 'codex', findings: 1)
     record([NIT.merge('reported_as' => '1')])
   end
 
   def accepted_retry_removal
-    append(EARLIER, 'openai/codex', findings: 1)
+    append(EARLIER, 'codex', findings: 1)
     record([NIT.merge('class' => 'defect', 'disposition' => 'fixed', 'commit' => HEAD,
                       'note' => 'Accepted removal of retry to prevent duplicate writes.', 'reported_as' => '1')])
-    append(HEAD, 'openai/codex', findings: 0)
+    append(HEAD, 'codex', findings: 0)
   end
 
   def triage_changes(body) = body[/### Triage changes.*?(?=\n### )/m].to_s
@@ -35,11 +35,11 @@ module SyntheticReviewAssessment
   def judgments = Shaka::LocalReviewAssessments.new(saved)
 
   def original_recommendation
-    { 'head' => EARLIER, 'reviewer' => 'openai/codex', 'reported_as' => '1' }
+    { 'head' => EARLIER, 'reviewer' => 'codex', 'reported_as' => '1' }
   end
 
   def merged_finding
-    append(HEAD, 'openai/codex', findings: 1)
+    append(HEAD, 'codex', findings: 1)
     record([NIT.merge('id' => 'F2')])
     ledger.assess!(assessment('A2', finding: 'F2', supersedes: ['A1'], attention: 'none'))
   end
@@ -101,7 +101,7 @@ class LocalReviewAssessmentTest < Minitest::Test
   end
 
   def test_identical_retriage_and_usage_enrichment_preserve_the_timestamp_and_actor
-    append(EARLIER, 'openai/codex', findings: 1)
+    append(EARLIER, 'codex', findings: 1)
     record([NIT], by: { 'name' => 'owner', 'role' => 'task_owner' })
     first = first_round
     record([NIT])
@@ -135,7 +135,7 @@ class LocalReviewAssessmentTest < Minitest::Test
 
   def test_assessed_recommendation_mapping_cannot_be_moved_without_superseding_it
     reviewed_finding
-    ref = { 'head' => EARLIER, 'reviewer' => 'openai/codex', 'reported_as' => '1' }
+    ref = { 'head' => EARLIER, 'reviewer' => 'codex', 'reported_as' => '1' }
     ledger.assess!(assessment(recommendation: ref))
     assert_raises(Shaka::Error) { record([NIT.merge('reported_as' => '2')]) }
     merged_finding
@@ -195,7 +195,7 @@ class LocalReviewAssessmentValidationTest < Minitest::Test
      { 'supersedes' => ['A1'] }, { 'finding' => 'absent' }, { 'by' => { 'name' => 'x', 'role' => 'god' } },
      { 'rationale' => "two\nlines" }, { 'action' => { 'taken' => 'not_attempted', 'commits' => [HEAD] } },
      { 'action' => { 'taken' => 'as_proposed', 'attribution' => 'certain' } }, { 'attention' => nil },
-     { 'reward' => 1 }, { 'recommendation' => { 'head' => HEAD, 'reviewer' => 'openai/codex', 'reported_as' => '1' } }]
+     { 'reward' => 1 }, { 'recommendation' => { 'head' => HEAD, 'reviewer' => 'codex', 'reported_as' => '1' } }]
       .map { |fields| assessment.merge(fields) } + [assessment.except('remedy', 'attention')]
   end
 end
@@ -247,9 +247,9 @@ class LocalReviewAssessmentMeaningTest < Minitest::Test
   end
 
   def test_competing_remedies_are_separate_but_problem_validity_is_shared
-    append(EARLIER, 'openai/codex', findings: 1)
-    append(EARLIER, 'anthropic/claude', findings: 1)
-    record([NIT.merge('reviewers' => { 'openai/codex' => '1', 'anthropic/claude' => '2' })])
+    append(EARLIER, 'codex', findings: 1)
+    append(EARLIER, 'claude', findings: 1)
+    record([NIT.merge('reviewers' => { 'codex' => '1', 'claude' => '2' })])
     assess_remedies('confirmed')
     refute judgments.conflict?('F1')
     ledger.assess!(assessment('A3', problem: 'refuted', attention: 'none'))
@@ -259,7 +259,7 @@ class LocalReviewAssessmentMeaningTest < Minitest::Test
   private
 
   def assess_remedies(problem)
-    %w[openai/codex anthropic/claude].each_with_index do |reviewer, index|
+    %w[codex claude].each_with_index do |reviewer, index|
       ledger.assess!(assessment("A#{index + 1}", problem:, attention: 'none',
                                                  remedy: index.zero? ? 'harmful' : 'supported',
                                                  recommendation: { 'head' => EARLIER, 'reviewer' => reviewer,
@@ -273,7 +273,7 @@ class LocalReviewAssessmentMeaningTest < Minitest::Test
     assert_includes body, 'Accepted removal of retry'
     assert_includes body, 'superseded'
     assert_includes body, 'reverted'
-    assert_equal "REVIEWED #{HEAD} BY openai/codex EFFORT UNKNOWN FINDINGS 0", body.lines.last.strip
+    assert_equal "REVIEWED #{HEAD} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai", body.lines.last.strip
   end
 end
 
@@ -354,7 +354,7 @@ class LocalReviewAssessmentPresentationTest < Minitest::Test
 
   def assert_published_assessment(body)
     assert_includes body.split('<details>').first, 'harmful'
-    assert_equal "REVIEWED #{HEAD} BY openai/codex EFFORT UNKNOWN FINDINGS 0", body.lines.last.strip
+    assert_equal "REVIEWED #{HEAD} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai", body.lines.last.strip
   end
 end
 
@@ -362,7 +362,7 @@ class LocalReviewAssessmentMappingTest < Minitest::Test
   include SyntheticReviewAssessment
 
   def test_solo_report_numbers_cannot_name_two_recommendations
-    append(EARLIER, 'openai/codex', findings: 2)
+    append(EARLIER, 'codex', findings: 2)
     first = NIT.merge('reported_as' => '1')
     assert_raises(Shaka::Error) { record([first, first.merge('id' => 'F2')]) }
     record([first, first.merge('id' => 'F2', 'reported_as' => '2')])
@@ -402,7 +402,7 @@ class LocalReviewOrphanProgressTest < Minitest::Test
     ledger.assess!(assessment)
     drop_assessed_reference
     ledger.record!({ 'tokens' => '25' })
-    append(HEAD, 'openai/codex', findings: 1)
+    append(HEAD, 'codex', findings: 1)
     record([NIT.merge('id' => 'F3')])
     assert_includes view.split('<details>').first, 'Assessment reference unavailable'
     assert_equal 'F3', newest_finding['id']
@@ -424,7 +424,7 @@ class LocalReviewTriagePresentationTest < Minitest::Test
   private
 
   def retriage(head, id, name)
-    append(head, 'openai/codex', findings: 1)
+    append(head, 'codex', findings: 1)
     record([NIT.merge('id' => id)])
     record([NIT.merge('id' => id, 'note' => 'Later decision')], by: { 'name' => name, 'role' => 'task_owner' })
   end
@@ -446,7 +446,7 @@ class LocalReviewTriageChangesTest < Minitest::Test
   include SyntheticReviewAssessment
 
   def test_triage_changes_show_one_line_per_changed_finding_without_json
-    append(EARLIER, 'openai/codex', findings: 2)
+    append(EARLIER, 'codex', findings: 2)
     record([NIT.merge('reported_as' => '1'), NIT.merge('id' => 'F2', 'reported_as' => '2')])
     record([NIT.merge('reported_as' => '1', 'disposition' => 'dismissed', 'note' => 'Covered | by "x"'),
             NIT.merge('id' => 'F2', 'reported_as' => '2')])
@@ -474,12 +474,12 @@ class LocalReviewTriageChangesTest < Minitest::Test
   end
 
   def test_an_omitted_finding_and_the_word_none_are_shown_distinctly
-    append(EARLIER, 'openai/codex', findings: 2)
+    append(EARLIER, 'codex', findings: 2)
     record([NIT.merge('reported_as' => '1'), NIT.merge('id' => 'F2', 'reported_as' => '2')])
     record([NIT.merge('reported_as' => '1', 'note' => 'none'), NIT.merge('id' => 'F3', 'reported_as' => '2')])
     lines = plain(triage_changes(view(EARLIER)))
     assert_includes lines, 'note: (none) → `none`'
-    assert_includes lines, 'F2 · openai/codex'
+    assert_includes lines, 'F2 · codex'
     assert_includes lines, 'disposition: `documented` → absent from the next triage'
   end
 

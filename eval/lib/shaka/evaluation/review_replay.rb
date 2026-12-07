@@ -14,12 +14,12 @@ module Shaka
       include ReviewReplayLogin
       include ReviewReplayRecords
 
-      HOSTS = { 'anthropic/claude' => 'claude-code', 'openai/codex' => 'codex' }.freeze
+      HOSTS = { 'claude' => 'claude-code', 'codex' => 'codex' }.freeze
 
       def initialize(options)
         @options = options
         @source, @helper, @reviewer, @directory = options.values_at(:source, :helper, :reviewer, :directory)
-        @host = HOSTS.fetch(@reviewer) { raise ArgumentError, 'Choose anthropic/claude or openai/codex' }
+        @host = HOSTS.fetch(@reviewer.to_s.strip.downcase) { raise ArgumentError, 'Choose claude or codex' }
       end
 
       def run(rows)

@@ -245,12 +245,12 @@ phases:
         work item or an authorized linked document. Do not leave them only in chat.
         Reuse existing task-scoped write permission; reading alone grants none.
       - Before implementation with planned local review, select the reviewers with
-        `reviewer --root DIR --ref TRUSTED_SHA --implementer PROVIDER/FAMILY`, adding `--count N`
+        `reviewer --root DIR --ref TRUSTED_SHA --implementer CLI[/MODEL][#EFFORT]`, adding `--count N`
         when this task asked for a different number of reviewers.
         Resolve [review consent](<{{package_root}}/skills/shaka/references/review-consent.md>)
         for those providers now, reusing covering standing consent without another question.
         For selected configured reviewers, run `doctor --startup-review --root DIR --ref TRUSTED_SHA`, passing
-        `--reviewer PROVIDER/FAMILY` for each one. This honors
+        `--reviewer CLI[/MODEL][#EFFORT]` for each one. This honors
         `review.startup_check`.
         A fresh-host fallback has no CLI probe: establish its review path before implementation
         and record the probe as not applicable.
@@ -412,9 +412,9 @@ phases:
         For a maintainer-authorized task extension, use the absolute execution budget in the
         [local review guide](<{{package_root}}/skills/shaka/references/local-review.md>), retaining the same ledger and history.
       - Choose the reviewer with the saved helper's `reviewer --root DIR --ref REF --implementer
-        PROVIDER/FAMILY`, passing the trusted commit used for `seam check`. Pass `--implementer` once per provider and model family that
+        CLI[/MODEL][#EFFORT]`, passing the trusted commit used for `seam check`. Pass `--implementer` once per reviewer CLI, model, and effort that
         produced part of the change, counting a delegated worker, and `--unavailable
-        PROVIDER/FAMILY` only with `shaka review run` evidence that the documented CLI is missing
+        CLI[/MODEL][#EFFORT]` only with `shaka review run` evidence that the documented CLI is missing
         from `PATH` (`executable_missing`), or a `cli_failure` whose local diagnostic establishes
         missing credentials, exhausted quota, or a provider outage. A nonzero exit alone, an invalid
         flag or model, and a report-validation failure are not availability evidence.
@@ -675,11 +675,11 @@ phases:
         comments OWNER/REPO NUMBER --head SHA
         comments OWNER/REPO ISSUE_NUMBER --issue
         description OWNER/REPO NUMBER --content-file PATH [--root DIR --ref SHA] [--comments COMMENTS_JSON]
-          [--opening-reviewer PROVIDER/FAMILY] [--opening-model MODEL] [--opening-effort LEVEL]
+          [--opening-reviewer CLI] [--opening-model MODEL] [--opening-effort LEVEL]
         reply OWNER/REPO NUMBER --content-file PATH --key NAME [--comment ROOT_COMMENT_ID]
         resolve OWNER/REPO NUMBER --thread THREAD_ID
         walkthrough OWNER/REPO NUMBER --head SHA --content-file PATH --root DIR --ref SHA
-          [--opening-reviewer PROVIDER/FAMILY] [--opening-model MODEL] [--opening-effort LEVEL]
+          [--opening-reviewer CLI] [--opening-model MODEL] [--opening-effort LEVEL]
         attention OWNER/REPO NUMBER --state answer|merge|resume|none [--root DIR --ref SHA] [--review-waiver REASON]
         handoff OWNER/REPO NUMBER [--head SHA] [--woken-by WHAT] [--codex-wake PATH] [--usage-gap REASON] --root DIR --ref SHA
         squash-message OWNER/REPO NUMBER --head SHA --content-file PATH --root DIR --ref SHA
@@ -805,14 +805,14 @@ phases:
         [public review prose rule](<{{package_root}}/skills/shaka/references/review.md#read-public-review-prose-safely>)
         to every public comment you read.
       - To run a chosen CLI reviewer locally, use the saved helper's `review run --root DIR
-        --head SHA --base REF --reviewer PROVIDER/FAMILY [--effort NAME] [--model NAME]
+        --head SHA --base REF --reviewer CLI[/MODEL][#EFFORT] [--effort NAME] [--model NAME]
         [--criteria-ref TRUSTED_SHA] [--ledger PATH]`. A fresh
         host-model review uses `review check --head SHA --reviewer ID --report PATH`, whose
         `reported` result does not claim verified CLI execution. A local review is
         UNVERIFIED until you publish it with `review publish OWNER/REPO NUMBER --content-file PATH`. See
         [invoke a reviewer locally](<{{package_root}}/skills/shaka/references/local-review.md>).
       - Independent review for this task is satisfied by a published local
-        `REVIEWED SHA BY PROVIDER/FAMILY` attestation, or by a verified report from `review.ci_review_jobs`,
+        `REVIEWED SHA BY CLI[/MODEL][#EFFORT]` attestation (with its `PROVIDER` company field), or by a verified report from `review.ci_review_jobs`,
         for the current head. A later nit-only or diagnostic-only SHA does not reopen that wait;
         a SHA that changes runtime, trust, or tests does. A user-requested
         review gate still blocks until it completes. `merge` checks this evidence: it accepts an

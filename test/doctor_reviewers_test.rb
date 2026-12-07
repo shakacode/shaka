@@ -11,8 +11,8 @@ class DoctorReviewersTest < Minitest::Test
   def test_lists_each_configured_cli_and_warns_when_the_requested_count_cannot_run
     report, blocked = with_reviewers(count: 2, available: %w[codex])
 
-    assert_includes report, 'openai/codex: codex on PATH'
-    assert_includes report, 'anthropic/claude: claude missing from PATH'
+    assert_includes report, 'codex: codex on PATH'
+    assert_includes report, 'claude: claude missing from PATH'
     assert_includes report, '1 provider available; 2 reviewers requested'
     assert_includes report, 'docs/settings.md#add-a-second-reviewer'
     refute blocked
@@ -38,7 +38,7 @@ class DoctorReviewersTest < Minitest::Test
       report, blocked = doctor(root:, executable: ->(*) { true })
 
       assert_includes report, '[DEGRADED] Reviewer CLIs'
-      assert_includes report, 'This repository configures deepseek/openrouter reviews'
+      assert_includes report, 'This repository configures openrouter/deepseek/deepseek-v4.1-flash#low reviews'
       assert_includes report, 'Set OPENROUTER_API_KEY'
       refute_includes report, 'Add a second reviewer'
       refute blocked
@@ -58,13 +58,12 @@ class DoctorReviewersTest < Minitest::Test
     end
   end
 
-  def test_a_configured_identity_without_a_cli_adapter_is_reported
-    review = review_policy('local_review_agents' => [{ 'provider' => 'custom', 'model_family' => 'reviewer' }])
-    with_repository('review' => review) do |root|
-      report, blocked = doctor(root:)
-      assert_includes report, 'custom/reviewer: no supported CLI adapter'
-      refute blocked
-    end
+  def test_an_identity_without_a_cli_adapter_is_reported
+    review = { 'local_review_agents' => [{ 'cli' => 'custom' }] }
+    inventory = Shaka::Doctor::CliInventory.new(root: Dir.pwd, environment: { 'PATH' => '', 'HOME' => '' })
+    unsupported = inventory.call(review).find { |entry| entry.fetch(:identity) == 'custom' }
+
+    assert_equal 'custom: no supported CLI adapter.', unsupported.fetch(:summary)
   end
 
   def test_no_configured_reviewers_keeps_fresh_host_review_healthy
@@ -101,12 +100,12 @@ class DoctorReviewersTest < Minitest::Test
   end
 
   def agents
-    [{ 'provider' => 'openai', 'model_family' => 'codex' },
-     { 'provider' => 'anthropic', 'model_family' => 'claude' }]
+    [{ 'cli' => 'codex' },
+     { 'cli' => 'claude' }]
   end
 
   def deepseek_agent
-    { 'provider' => 'deepseek', 'model_family' => 'openrouter',
+    { 'cli' => 'openrouter',
       'model' => 'deepseek/deepseek-v4.1-flash', 'effort' => 'low' }
   end
 end
@@ -117,7 +116,7 @@ class AntigravityDoctorReviewersTest < Minitest::Test
 
   def test_antigravity_accepts_a_non_google_reviewer_as_healthy
     review = review_policy('local_review_count' => 1,
-                           'local_review_agents' => [{ 'provider' => 'openai', 'model_family' => 'codex' }])
+                           'local_review_agents' => [{ 'cli' => 'codex' }])
     with_repository('review' => review) do |root|
       report, blocked = doctor(root:, host: 'antigravity', executable: ->(name, *) { name == 'codex' })
       assert_includes report, '[HEALTHY] Reviewer CLIs'

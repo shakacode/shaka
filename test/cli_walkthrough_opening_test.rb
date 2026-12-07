@@ -56,7 +56,7 @@ class CliWalkthroughOpeningTest < Minitest::Test
     end
   end
 
-  def publish_walkthrough(summary, reviewer: 'anthropic/claude')
+  def publish_walkthrough(summary, reviewer: 'claude')
     path = File.join(@state, 'walkthrough.json')
     link = "[Feature](https://github.com/owner/repo/blob/#{@ref}/feature) carries the change."
     File.write(path, JSON.generate('identity' => { 'agent' => 'Codex' }, 'summary' => summary,

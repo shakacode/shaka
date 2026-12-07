@@ -22,7 +22,7 @@ class OpeningUsageTest < Minitest::Test
       write_fake_codex(bin, output)
       original = Shaka::CodexUsage.method(:announced_session)
       Shaka::CodexUsage.define_singleton_method(:announced_session) { |_| raise 'opening collected usage' }
-      assert_equal 'passed', check('Pull requests show the outcome.', root:, reviewer: 'openai/codex').fetch('status')
+      assert_equal 'passed', check('Pull requests show the outcome.', root:, reviewer: 'codex').fetch('status')
     ensure
       Shaka::CodexUsage.define_singleton_method(:announced_session, original) if original
     end

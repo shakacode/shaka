@@ -73,8 +73,8 @@ class MergeAutoReviewTest < Minitest::Test
   def published_review(*findings)
     Dir.mktmpdir do |dir|
       report = File.join(dir, 'report.md')
-      File.write(report, "REVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS #{findings.size}\n")
-      round = { 'head' => HEAD, 'reviewer' => 'openai/codex', 'report' => report, 'findings' => findings }
+      File.write(report, "REVIEWED #{HEAD} BY codex EFFORT high FINDINGS #{findings.size} PROVIDER openai\n")
+      round = { 'head' => HEAD, 'reviewer' => 'codex', 'report' => report, 'findings' => findings }
       { 'user' => { 'login' => 'shaka-agent' }, 'html_url' => 'https://example.test/c/2',
         'body' => Shaka::LocalReviewLoopComment.new({ 'rounds' => [round] }).render }
     end

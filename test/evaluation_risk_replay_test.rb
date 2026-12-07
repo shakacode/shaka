@@ -28,7 +28,7 @@ class EvaluationRiskReplayTest < Minitest::Test
   end
 
   def test_repeats_replay_each_pair_and_alternate_which_arm_goes_first
-    replay = Shaka::Evaluation::RiskReplay.new(reviewer: 'openai/codex', repeat: 3)
+    replay = Shaka::Evaluation::RiskReplay.new(reviewer: 'codex', repeat: 3)
     calls = []
     replay.define_singleton_method(:replay) { |_row, arm| calls << arm }
 
@@ -38,8 +38,8 @@ class EvaluationRiskReplayTest < Minitest::Test
   end
 
   def test_a_report_without_a_known_rating_is_incomplete
-    replay = Shaka::Evaluation::RiskReplay.new(reviewer: 'openai/codex')
-    result = { 'status' => 'completed', 'head' => 'c' * 40, 'reviewer' => 'openai/codex' }
+    replay = Shaka::Evaluation::RiskReplay.new(reviewer: 'codex')
+    result = { 'status' => 'completed', 'head' => 'c' * 40, 'reviewer' => 'codex' }
 
     refute replay.send(:completed?, result, { 'head' => 'c' * 40 })
     assert replay.send(:completed?, result.merge('risk' => { 'rating' => 'low' }), { 'head' => 'c' * 40 })
@@ -48,19 +48,19 @@ class EvaluationRiskReplayTest < Minitest::Test
   end
 
   def test_each_record_names_its_whole_comparison_and_repeat
-    saved = saved_plans(Shaka::Evaluation::RiskReplay.new(reviewer: 'openai/codex', effort: 'low', repeat: 2))
+    saved = saved_plans(Shaka::Evaluation::RiskReplay.new(reviewer: 'codex', effort: 'low', repeat: 2))
 
     assert_equal [0, 0, 1, 1], saved.map(&:last)
     plans = saved.map(&:first).uniq
     assert_equal 1, plans.size
-    assert_equal({ reviewer: 'openai/codex', effort: 'low', repeats: 2, cases: %w[k01] },
+    assert_equal({ reviewer: 'codex', effort: 'low', repeats: 2, cases: %w[k01] },
                  plans.first.slice(:reviewer, :effort, :repeats, :cases))
   end
 
   def test_repeat_is_refused_outside_a_checkpoint_risk_replay
     Dir.mktmpdir do |directory|
       _, error, status = Open3.capture3(RbConfig.ruby, CLI, '--helper', RbConfig.ruby, '--state', directory,
-                                        '--reviewer', 'openai/codex', '--criteria', 'a' * 40, '--baseline-model', 'a',
+                                        '--reviewer', 'codex', '--criteria', 'a' * 40, '--baseline-model', 'a',
                                         '--candidate-model', 'b', '--repeat', '2', '--preview')
 
       refute_predicate status, :success?
@@ -72,7 +72,7 @@ class EvaluationRiskReplayTest < Minitest::Test
 
   # The checkpoint call the baseline arm makes for a packet copied when the replay started.
   def baseline_arguments(scratch)
-    replay = Shaka::Evaluation::RiskReplay.new(reviewer: 'openai/codex', effort: 'medium',
+    replay = Shaka::Evaluation::RiskReplay.new(reviewer: 'codex', effort: 'medium',
                                                baseline: { criteria: 'a' * 40, model: 'base-model' })
     replay.instance_variable_set(:@packets, { 'k01' => 'frozen packet' })
     row = { 'id' => 'k01', 'base' => 'b' * 40, 'head' => 'c' * 40, 'packet' => 'packets/k01.json' }

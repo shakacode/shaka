@@ -61,6 +61,7 @@ module Shaka
       source = @source || File.read(File.join(@root, config_path), encoding: 'UTF-8')
       DuplicateKeys.check(source, filename: config_path)
       @data = YAML.safe_load(source, permitted_classes: [], permitted_symbols: [], aliases: false)
+      refuse_version_one!
       apply_schema
       self
     rescue Psych::Exception => e
@@ -107,6 +108,12 @@ module Shaka
     def warnings = PromptFiles.warnings(root: @root, sha:, review:)
 
     private
+
+    # Version 1 named reviewers by provider and model family; `seam migrate --apply`
+    # rewrites such a contract to the version 2 shape with reviewer CLIs.
+    def refuse_version_one!
+      raise Error, '`shaka seam migrate --apply` upgrades version 1.' if @data.is_a?(Hash) && @data['version'] == 1
+    end
 
     def apply_schema
       schema = Schema.new(root: @root, data: @data, available_commands: @available_commands,

@@ -17,7 +17,7 @@ module Shaka
     private
 
     def gemini(prompt)
-      ReviewerSettings.refuse!(ReviewerSettings.notices('google/gemini', effort:)) if effort
+      ReviewerSettings.refuse!(ReviewerSettings.notices('gemini', effort:)) if effort
       executable = reviewer_executable('agy')
       return missing('agy') unless executable
 

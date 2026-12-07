@@ -37,7 +37,7 @@ class CliOpeningTermsTest < Minitest::Test
     with_repository do |root|
       commit(root)
       Dir.mktmpdir do |dir|
-        output, error, status = run_description(dir, root:, reviewer: 'anthropic/claude') do
+        output, error, status = run_description(dir, root:, reviewer: 'claude') do
           File.write(File.join(dir, 'unclear-terms.json'), JSON.generate([TERM]))
         end
         assert_predicate status, :success?, error

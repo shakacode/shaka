@@ -9,59 +9,59 @@ require 'shaka/seam/field_classifier'
 class ReviewerCountTest < Minitest::Test
   include ReviewerCommandFixture
 
-  ROSTER = [{ 'provider' => 'anthropic', 'model_family' => 'claude' },
-            { 'provider' => 'openai', 'model_family' => 'codex' },
-            { 'provider' => 'xai', 'model_family' => 'grok' }].freeze
+  ROSTER = [{ 'cli' => 'claude' },
+            { 'cli' => 'codex' },
+            { 'cli' => 'grok' }].freeze
 
   def test_lists_the_single_reviewer_by_default
-    assert_equal ['openai/codex'], select(['anthropic/claude']).fetch('reviewers')
+    assert_equal ['codex'], select(['claude']).fetch('reviewers')
   end
 
   # Claude implements; Codex and a fresh Claude both review the same head.
   def test_fills_later_slots_in_list_order_after_one_different_provider
-    result = select(['anthropic/claude'], count: 2)
+    result = select(['claude'], count: 2)
 
     assert_equal 'different_provider', result.fetch('outcome')
-    assert_equal %w[openai/codex anthropic/claude], result.fetch('reviewers')
+    assert_equal %w[codex claude], result.fetch('reviewers')
   end
 
   def test_skips_unavailable_entries_when_filling_slots
-    result = select(['anthropic/claude'], unavailable: ['anthropic/claude'], count: 2)
+    result = select(['claude'], unavailable: ['claude'], count: 2)
 
-    assert_equal %w[openai/codex xai/grok], result.fetch('reviewers')
+    assert_equal %w[codex grok], result.fetch('reviewers')
   end
 
   def test_runs_only_the_available_reviewers_when_fewer_than_requested
-    result = select(['anthropic/claude'], unavailable: %w[openai/codex xai/grok], count: 3)
+    result = select(['claude'], unavailable: %w[codex grok], count: 3)
 
-    assert_equal ['anthropic/claude'], result.fetch('reviewers')
+    assert_equal ['claude'], result.fetch('reviewers')
   end
 
   def test_same_model_fallback_is_the_only_reviewer
-    result = select(['openai/codex'], reviewers: nil, count: 2)
+    result = select(['codex'], reviewers: nil, count: 2)
 
     assert_equal 'same_model', result.fetch('outcome')
-    assert_equal ['openai/codex'], result.fetch('reviewers')
+    assert_equal ['codex'], result.fetch('reviewers')
   end
 
   def test_requires_a_positive_count
-    error = assert_raises(Shaka::Error) { select(['anthropic/claude'], count: 0) }
+    error = assert_raises(Shaka::Error) { select(['claude'], count: 0) }
 
     assert_includes error.message, 'at least 1'
   end
 
   def test_command_selects_several_reviewers
     with_repository do |root|
-      result = reviewer(root, '--implementer', 'anthropic/claude', '--count', '2')
+      result = reviewer(root, '--implementer', 'claude', '--count', '2')
 
-      assert_equal(%w[openai/codex anthropic/claude], result.fetch('reviewers'))
+      assert_equal(%w[codex claude], result.fetch('reviewers'))
     end
   end
 
   def test_command_rejects_a_count_that_is_not_an_integer
     with_repository do |root|
       _, error, status = Open3.capture3({ 'HOME' => isolated_home(root) }, *COMMAND, 'reviewer', '--root', root,
-                                        '--implementer', 'anthropic/claude', '--count', 'two')
+                                        '--implementer', 'claude', '--count', 'two')
 
       refute_predicate status, :success?
       assert_includes error, '--count'
@@ -73,10 +73,10 @@ class ReviewerCountTest < Minitest::Test
     with_repository do |root|
       set_count(root, 2)
 
-      assert_equal %w[openai/codex anthropic/claude],
-                   reviewer(root, '--implementer', 'anthropic/claude').fetch('reviewers')
-      assert_equal ['openai/codex'],
-                   reviewer(root, '--implementer', 'anthropic/claude', '--count', '1').fetch('reviewers')
+      assert_equal %w[codex claude],
+                   reviewer(root, '--implementer', 'claude').fetch('reviewers')
+      assert_equal ['codex'],
+                   reviewer(root, '--implementer', 'claude', '--count', '1').fetch('reviewers')
     end
   end
 
@@ -84,7 +84,7 @@ class ReviewerCountTest < Minitest::Test
     with_repository do |root|
       set_count(root, 0)
       _, error, status = Open3.capture3({ 'HOME' => isolated_home(root) }, *COMMAND, 'reviewer', '--root', root,
-                                        '--implementer', 'anthropic/claude')
+                                        '--implementer', 'claude')
 
       refute_predicate status, :success?
       assert_includes error, 'review.local_review_count must be a whole number of at least 1'

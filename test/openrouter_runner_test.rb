@@ -9,7 +9,7 @@ class OpenrouterRunnerTest < Minitest::Test
 
   def test_runs_the_review_command_and_records_publishable_diff_only_evidence
     with_review_repository do |root, base, head|
-      response = completion(head)
+      response = completion(head, 'openrouter/deepseek/deepseek-v4.1-flash#high')
       with_request(capturing_request(response)) do
         with_run(root, base, head) do |result, status|
           assert_completed(result, status)
@@ -32,7 +32,7 @@ class OpenrouterRunnerTest < Minitest::Test
   end
 
   def test_default_timeout_reaches_the_api_for_normalized_reviewer_identity
-    assert_request_timeout(600, reviewer: 'DeepSeek / OpenRouter')
+    assert_request_timeout(600, reviewer: 'OpenRouter')
   end
 
   def test_explicit_timeout_overrides_the_deepseek_default
@@ -55,7 +55,8 @@ class OpenrouterRunnerTest < Minitest::Test
 
   def assert_request_timeout(expected, **choices)
     with_review_repository do |root, base, head|
-      with_request(->(_data, **options) { completion(head).tap { assert_equal expected, options.fetch(:timeout) } }) do
+      response = completion(head, 'openrouter/deepseek/deepseek-v4.1-flash#high')
+      with_request(->(_data, **options) { response.tap { assert_equal expected, options.fetch(:timeout) } }) do
         with_run(root, base, head, **choices) do |result, status|
           assert_equal 0, status
           assert_equal 'completed', result.fetch('status')
@@ -86,7 +87,7 @@ class OpenrouterRunnerTest < Minitest::Test
   end
 
   def with_run(root, base, head, **choices)
-    args = { root:, base:, head:, reviewer: 'deepseek/openrouter', model: MODEL, effort: 'high' }.merge(choices)
+    args = { root:, base:, head:, reviewer: 'openrouter', model: MODEL, effort: 'high' }.merge(choices)
     command = ['run', *review_arguments(args)]
     with_key do
       output, error = capture_io { @status = Shaka::LocalReview.run(command) }
@@ -107,6 +108,8 @@ class OpenrouterRunnerTest < Minitest::Test
     body = Shaka::LocalReviewLoopComment.new({ 'rounds' => [round] }, subject: ->(*) { 'fixture' }).render
     assert_includes body, MODEL
     assert_includes body, 'Supplied diff only'
-    assert_equal "REVIEWED #{result.fetch('head')} BY deepseek/openrouter EFFORT high FINDINGS 0", body.lines.last.strip
+    expected = "REVIEWED #{result.fetch('head')} BY openrouter/deepseek/deepseek-v4.1-flash#high " \
+               'EFFORT high FINDINGS 0 PROVIDER deepseek'
+    assert_equal expected, body.lines.last.strip
   end
 end

@@ -7,7 +7,7 @@ require 'shaka/doctor/reviewer_probe'
 
 # Uses fake reviewer executables; no account requests leave the machine.
 module DoctorProbeFixture
-  AGENT = { 'provider' => 'openai', 'model_family' => 'codex', 'model' => 'gpt-6-sol', 'effort' => 'medium' }.freeze
+  AGENT = { 'cli' => 'codex', 'model' => 'gpt-6-sol', 'effort' => 'medium' }.freeze
   # The stub reviewer exits at once, so this limit only matters when a busy machine delays its start.
   LAUNCH_TIMEOUT = 10
 
@@ -122,7 +122,7 @@ class DoctorStartupCommandTest < Minitest::Test
 
   def test_command_probes_a_padded_reviewer_identity
     with_startup_command(enabled: true) do |arguments, trace|
-      arguments[arguments.index('openai/codex')] = ' openai / codex '
+      arguments[arguments.rindex('codex')] = ' Codex '
       _out, error = capture_io { assert_equal 0, Shaka::Doctor.run(arguments) }
       assert_empty error
       assert_equal 1, JSON.parse(File.read(trace)).fetch('count')
@@ -149,18 +149,19 @@ class DoctorStartupCommandTest < Minitest::Test
     end
   end
 
-  def test_unverified_probe_has_a_nonzero_exit_status
+  def test_unconfigured_probe_reviewer_fails_with_a_clear_reason
     with_startup_command(enabled: true, reviewer: 'custom/reviewer') do |arguments, trace|
       out, error = capture_io { assert_equal 1, Shaka::Doctor.run(arguments) }
       assert_empty error
-      assert_equal 'degraded', JSON.parse(out).fetch('status')
+      assert_equal 'failed', JSON.parse(out).fetch('status')
+      assert_includes out, 'Probe reviewers not configured: custom/reviewer'
       refute_path_exists trace
     end
   end
 
   private
 
-  def with_startup_command(enabled:, reviewer: 'openai/codex')
+  def with_startup_command(enabled:, reviewer: 'codex')
     with_probe do |root, path, trace|
       configure_startup_command(root, enabled, reviewer)
       ref = commit_probe_configuration(root)
@@ -174,8 +175,11 @@ class DoctorStartupCommandTest < Minitest::Test
     path = File.join(root, '.agents/shaka/config.yml')
     config = YAML.safe_load_file(path)
     config['review']['startup_check'] = enabled
-    config['review']['local_review_agents'] << { 'provider' => 'xai', 'model_family' => 'grok' }
-    config['review']['local_review_agents'] << Shaka::ReviewerSelection.parse(reviewer) if reviewer != 'openai/codex'
+    config['review']['local_review_agents'] << { 'cli' => 'grok', 'model' => 'grok-4.5' }
+    parsed = Shaka::ReviewerSelection.parse(reviewer)
+    if reviewer != 'codex' && Shaka::ReviewerSelection::CLIS.include?(parsed['cli'].downcase)
+      config['review']['local_review_agents'] << parsed
+    end
     File.write(path, YAML.dump(config))
   end
 
@@ -239,7 +243,7 @@ class DoctorProbeTest < Minitest::Test
 
   def test_malformed_claude_effort_stops_before_probe
     with_probe do |root, path, trace|
-      item = probe(root, path, agent: { 'provider' => 'anthropic', 'model_family' => 'claude', 'effort' => 'turbo' })
+      item = probe(root, path, agent: { 'cli' => 'claude', 'effort' => 'turbo' })
       assert_equal 'failed', item.fetch(:status)
       assert_includes item.fetch(:summary), 'not one of'
       refute_path_exists trace
@@ -344,14 +348,14 @@ class DoctorStartupProbeTest < Minitest::Test
   def test_selected_probe_leaves_unused_fallbacks_unlaunched
     with_probe do |root, path, trace|
       write_codex(path, trace, success: true)
-      review = { 'local_review_agents' => [AGENT, { 'provider' => 'xai', 'model_family' => 'grok' }] }
+      review = { 'local_review_agents' => [AGENT, { 'cli' => 'grok' }] }
       subject = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT,
-                                                 reviewers: ['openai/codex'])
+                                                 reviewers: ['codex'])
       item = subject.call(review)
 
       assert_equal 'healthy', item.fetch(:status)
       assert_equal 1, JSON.parse(File.read(trace)).fetch('count')
-      refute_includes item.fetch(:summary), 'xai/grok'
+      refute_includes item.fetch(:summary), 'grok'
     end
   end
 
@@ -359,10 +363,10 @@ class DoctorStartupProbeTest < Minitest::Test
     with_probe do |root, path, trace|
       write_codex(path, trace, success: true)
       subject = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT,
-                                                 reviewers: %w[openai/codex anthropic/claude])
+                                                 reviewers: %w[codex claude])
       error = assert_raises(Shaka::Error) { subject.call('local_review_agents' => [AGENT]) }
 
-      assert_includes error.message, 'anthropic/claude'
+      assert_includes error.message, 'claude'
       refute_path_exists trace
     end
   end
@@ -371,7 +375,7 @@ class DoctorStartupProbeTest < Minitest::Test
     with_probe do |root, path, trace|
       write_codex(path, trace, success: true)
       review = { 'startup_check' => false, 'local_review_agents' => [AGENT] }
-      options = { root:, path:, timeout: LAUNCH_TIMEOUT, reviewers: ['openai/codex'] }
+      options = { root:, path:, timeout: LAUNCH_TIMEOUT, reviewers: ['codex'] }
       item = Shaka::Doctor::ReviewerProbe.new(**options, startup: true).call(review)
 
       assert_equal 'healthy', item.fetch(:status)
@@ -396,7 +400,7 @@ class DoctorStartupProbeTest < Minitest::Test
       disable_candidate_probe(root)
       write_codex(path, trace, success: false)
       subject = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT, ref:,
-                                                 reviewers: ['openai/codex'], startup: true)
+                                                 reviewers: ['codex'], startup: true)
       item = subject.for_repository
 
       assert_equal 'failed', item.fetch(:status)
@@ -419,7 +423,7 @@ class DoctorGeminiProbeTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include DoctorProbeFixture
 
-  GEMINI = { 'provider' => 'google', 'model_family' => 'gemini', 'model' => 'gemini-4-neon', 'effort' => 'low' }.freeze
+  GEMINI = { 'cli' => 'gemini', 'model' => 'gemini-4-neon', 'effort' => 'low' }.freeze
 
   def test_gemini_probe_launches_isolated_agy
     with_probe do |root, path, trace|

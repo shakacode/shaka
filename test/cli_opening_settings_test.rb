@@ -14,7 +14,7 @@ class CliOpeningSettingsTest < Minitest::Test
   SUMMARY = 'Maintainers can choose how their PR opening is checked.'
 
   def test_configured_reviewer_model_and_effort_reach_the_cli
-    settings = { 'enabled' => true, 'reviewer' => 'anthropic/claude', 'model' => 'chosen-model', 'effort' => 'high' }
+    settings = { 'enabled' => true, 'reviewer' => 'claude', 'model' => 'chosen-model', 'effort' => 'high' }
     with_settings(settings) do |root, dir|
       assert_opening(dir, root, 'flagged')
       assert_arguments(dir, 'claude', '--model', 'chosen-model')
@@ -23,14 +23,14 @@ class CliOpeningSettingsTest < Minitest::Test
   end
 
   def test_enabled_false_disables_the_check
-    with_settings('enabled' => false, 'reviewer' => 'anthropic/claude') do |root, dir|
+    with_settings('enabled' => false, 'reviewer' => 'claude') do |root, dir|
       assert_opening(dir, root, 'disabled')
       refute_path_exists File.join(dir, 'claude-called')
     end
   end
 
   def test_configured_codex_model_works_without_a_different_provider
-    settings = { 'reviewer' => 'openai/codex', 'model' => 'chosen-codex', 'effort' => 'high' }
+    settings = { 'reviewer' => 'codex', 'model' => 'chosen-codex', 'effort' => 'high' }
     with_settings(settings) do |root, dir|
       assert_opening(dir, root, 'passed') { write_fake_codex(dir) }
       assert_arguments(dir, 'codex', '-m', 'chosen-codex')
@@ -39,9 +39,9 @@ class CliOpeningSettingsTest < Minitest::Test
   end
 
   def test_candidate_changes_cannot_choose_another_opening_model
-    with_settings('reviewer' => 'anthropic/claude', 'model' => 'trusted-model') do |root, dir|
+    with_settings('reviewer' => 'claude', 'model' => 'trusted-model') do |root, dir|
       File.write(File.join(root, '.agents/shaka/config.yml'),
-                 YAML.dump(seam('pr_description' => { 'opening_check' => { 'reviewer' => 'openai/codex',
+                 YAML.dump(seam('pr_description' => { 'opening_check' => { 'reviewer' => 'codex',
                                                                            'model' => 'candidate-model' } })))
       assert_opening(dir, root, 'flagged')
       assert_arguments(dir, 'claude', '--model', 'trusted-model')

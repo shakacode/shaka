@@ -73,8 +73,21 @@ module Shaka
 
         renamed = RepositoryConfig::ReviewSchema::RENAMED[source]
         return [nested] if renamed == RepositoryConfig::ReviewSchema::CI_REVIEW_JOBS && nested.is_a?(String)
+        return convert_reviewers(nested) if renamed == RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS
 
         nested
+      end
+
+      # Predecessor reviewers name `model_family` and `provider`; the seam names the CLI.
+      # Entries no supported CLI runs keep their shape, so the schema blocks them precisely.
+      def convert_reviewers(nested)
+        return nested unless nested.is_a?(Array)
+
+        nested.map do |entry|
+          RepositoryConfig::ReviewSchema.upgrade_entry!(entry, 'review.local_review_agents')
+        rescue Error
+          entry
+        end
       end
 
       def store_review(source, key, value)

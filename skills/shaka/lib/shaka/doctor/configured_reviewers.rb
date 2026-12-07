@@ -16,7 +16,7 @@ module Shaka
         local = Array(config.review['local_review_agents']).flat_map do |entry|
           next [] unless entry.is_a?(Hash)
 
-          labeled('Code review', entry.values_at('provider', 'model_family').join('/'), entry)
+          labeled('Code review', Shaka::ReviewerSelection.identity(entry), entry)
         end
         local + opening(config.opening_check) + checkpoint(config.review.fetch(CHECKPOINT::KEY, {}))
       end
@@ -40,7 +40,7 @@ module Shaka
       end
 
       def labeled(label, identity, settings)
-        identity = ReviewerSelection.parse(identity).values.map(&:downcase).join('/')
+        identity = ReviewerSelection.normalize(identity)
         ReviewerSettings.notices(identity, model: settings['model'], effort: settings['effort']).map do |notice|
           notice.merge('summary' => "#{label}: #{notice.fetch('summary')}")
         end

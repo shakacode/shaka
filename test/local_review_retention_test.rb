@@ -12,7 +12,7 @@ module LocalReviewRetentionSteps
   private
 
   def append_round
-    entry = round_entry(EARLIER, 'openai/codex', 0)
+    entry = round_entry(EARLIER, 'codex', 0)
     original = File.read(entry.fetch('report'))
     ledger.append!(base: BASE, round: entry)
     original
@@ -42,7 +42,7 @@ class LocalReviewRetentionTest < Minitest::Test
     FileUtils.rm_f(@reports)
 
     body = Shaka::LocalReviewComment.render(Shaka::LocalReviewBundle.resolve(stored, @directory))
-    assert_includes body, "REVIEWED #{EARLIER} BY openai/codex"
+    assert_includes body, "REVIEWED #{EARLIER} BY codex"
     assert_equal [1], ledger.record!({ 'findings' => [] })
   end
 
@@ -60,13 +60,13 @@ class LocalReviewRetentionTest < Minitest::Test
 
   # Break caught: only publishing found a moved copy, so recording after a move read the old path.
   def test_a_moved_ledger_still_records_and_continues_the_loop
-    append(EARLIER, 'openai/codex', findings: 1)
+    append(EARLIER, 'codex', findings: 1)
     FileUtils.mv(@directory, moved = "#{@directory}-moved")
     FileUtils.rm_f(@reports)
     @path = File.join(moved, 'ledger.json')
 
     assert_equal [1], record([NIT])
-    ledger.check_next!(base: BASE, head: HEAD, reviewer: 'openai/codex')
+    ledger.check_next!(base: BASE, head: HEAD, reviewer: 'codex')
     assert_equal File.join(File.realpath(moved), 'reports'), File.dirname(kept_round.fetch('report'))
   ensure
     FileUtils.rm_rf(moved)
@@ -86,7 +86,7 @@ class LocalReviewRetentionTest < Minitest::Test
   end
 
   def test_a_report_that_cannot_be_copied_appends_no_round
-    entry = round_entry(EARLIER, 'openai/codex', 0)
+    entry = round_entry(EARLIER, 'codex', 0)
     FileUtils.rm_f(entry.fetch('report'))
 
     error = assert_raises(Shaka::Error) { ledger.append!(base: BASE, round: entry) }
@@ -111,7 +111,7 @@ class LocalReviewUnavailableReportTest < Minitest::Test
   def test_an_altered_bundled_report_is_named_as_unavailable
     append_round
     copy = Dir.glob(File.join(@directory, 'reports', '*')).first
-    File.write(copy, "edited\nREVIEWED #{EARLIER} BY openai/codex EFFORT UNKNOWN FINDINGS 0\n")
+    File.write(copy, "edited\nREVIEWED #{EARLIER} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\n")
 
     error = assert_raises(Shaka::Error) { Shaka::LocalReviewBundle.resolve(stored, @directory) }
     assert_includes error.message, "Round 1's report is unavailable"
@@ -131,16 +131,16 @@ class LocalReviewUnavailableReportTest < Minitest::Test
 
   def test_an_earlier_ledger_without_copies_still_reads_its_reports
     path = report(EARLIER, findings: 0)
-    File.write(@path, JSON.generate('base' => BASE, 'rounds' => [{ 'head' => EARLIER, 'reviewer' => 'openai/codex',
+    File.write(@path, JSON.generate('base' => BASE, 'rounds' => [{ 'head' => EARLIER, 'reviewer' => 'codex',
                                                                    'report' => path }]))
 
     resolved = Shaka::LocalReviewBundle.resolve(stored, @directory)
     assert_equal path, resolved.fetch('rounds').first.fetch('report')
-    ledger.check_next!(base: BASE, head: HEAD, reviewer: 'openai/codex')
+    ledger.check_next!(base: BASE, head: HEAD, reviewer: 'codex')
   end
 
   def test_an_earlier_ledger_whose_report_is_gone_is_named_as_unavailable
-    File.write(@path, JSON.generate('rounds' => [{ 'head' => EARLIER, 'reviewer' => 'openai/codex',
+    File.write(@path, JSON.generate('rounds' => [{ 'head' => EARLIER, 'reviewer' => 'codex',
                                                    'report' => File.join(@directory, 'gone.md') }]))
 
     error = assert_raises(Shaka::Error) { Shaka::LocalReviewBundle.resolve(stored, @directory) }

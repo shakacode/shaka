@@ -15,13 +15,16 @@ module Shaka
       REPLACEMENT = 'replacement_prompt_file'
       CUSTOM = 'custom_instructions_file'
       KEYS = ['enabled', 'reviewer', 'model', 'effort', REPLACEMENT, CUSTOM].freeze
-      EFFORTS = { 'openai/codex' => %w[low medium high xhigh max],
-                  'anthropic/claude' => %w[low medium high xhigh max],
-                  'xai/grok' => %w[low medium high] }.freeze
+      EFFORTS = { 'codex' => %w[low medium high xhigh max],
+                  'claude' => %w[low medium high xhigh max],
+                  'grok' => %w[low medium high] }.freeze
       DEFAULTS = Defaults.fetch(SECTION)
       MOVED = "review.#{KEY} moved to the top-level #{SECTION} section".freeze
 
-      def self.reviewer(identity) = ReviewerSelection.parse(identity).values.map(&:downcase).join('/')
+      def self.reviewer(identity) = ReviewerSelection.normalize(identity)
+
+      # The CLI the reviewer runs, which chooses the effort levels it accepts.
+      def self.cli(identity) = ReviewerSelection.parse(identity)['cli'].downcase
 
       # Internal readers keep finding the checkpoint under review; settings write it only as `checkpoint`.
       def self.fold(data)
@@ -66,10 +69,10 @@ module Shaka
         renamed_prompt_file!(@settings, label)
         keys!(@settings, [], KEYS, label)
         validate_enabled(label)
-        reviewer = self.class.reviewer(@settings.fetch('reviewer', DEFAULTS.fetch('reviewer')))
-        raise Error, "#{label}.reviewer must be a supported provider/family" unless EFFORTS.key?(reviewer)
+        cli = self.class.cli(@settings.fetch('reviewer', DEFAULTS.fetch('reviewer')))
+        raise Error, "#{label}.reviewer must name a supported reviewer CLI" unless EFFORTS.key?(cli)
 
-        validate_choices(label, reviewer)
+        validate_choices(label, cli)
         prompt_paths!(@settings, [REPLACEMENT, CUSTOM], label)
       end
 
@@ -82,12 +85,12 @@ module Shaka
         raise Error, "#{label}.enabled must be true or false"
       end
 
-      def validate_choices(label, reviewer)
+      def validate_choices(label, cli)
         ReviewSchema.model_name!(@settings['model'], "#{label}.model") if @settings.key?('model')
         return unless @settings.key?('effort')
-        return if EFFORTS.fetch(reviewer).include?(@settings['effort'])
+        return if EFFORTS.fetch(cli).include?(@settings['effort'])
 
-        raise Error, "#{label}.effort must be #{EFFORTS.fetch(reviewer).join(', ')} for #{reviewer}"
+        raise Error, "#{label}.effort must be #{EFFORTS.fetch(cli).join(', ')} for #{cli}"
       end
     end
   end

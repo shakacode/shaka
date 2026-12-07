@@ -13,10 +13,10 @@ module Shaka
       include Check
 
       SETUP = {
-        'openai/codex' => ['codex', 'https://github.com/openai/codex', 'run `codex login`'],
-        'anthropic/claude' => ['claude', 'https://code.claude.com/docs/en/setup', 'run `claude` and sign in'],
-        'xai/grok' => ['grok', 'https://docs.x.ai/build/overview', 'run `grok` and sign in'],
-        'google/gemini' => ['agy', 'https://antigravity.google/docs/get-started', 'run `agy` and sign in']
+        'codex' => ['codex', 'https://github.com/openai/codex', 'run `codex login`'],
+        'claude' => ['claude', 'https://code.claude.com/docs/en/setup', 'run `claude` and sign in'],
+        'grok' => ['grok', 'https://docs.x.ai/build/overview', 'run `grok` and sign in'],
+        'gemini' => ['agy', 'https://antigravity.google/docs/get-started', 'run `agy` and sign in']
       }.freeze
 
       def initialize(root:, environment:, system: nil)
@@ -31,11 +31,20 @@ module Shaka
       def machine = Configuration::MachineReviewers.load(home: @home)
 
       def call(review, machine: self.machine)
-        configured = review && Array(review['local_review_agents']).map do |entry|
-          entry.values_at('provider', 'model_family').join('/').downcase
-        end
+        entries = review ? Array(review['local_review_agents']).grep(Hash) : []
         covered = review ? ReviewCoverage.names(ReviewCoverage.setting(review, ReviewCoverage::KEY)) : []
-        (SETUP.keys | Array(configured)).map { |identity| entry(identity, configured, covered, machine) }
+        row_identities(entries).map do |identity|
+          entry(identity, entries, configured_identities(entries), covered, machine)
+        end
+      end
+
+      def row_identities(entries)
+        clis = entries.map { |entry| entry['cli'].to_s.strip.downcase }
+        configured_identities(entries) | (SETUP.keys - clis)
+      end
+
+      def configured_identities(entries)
+        entries.map { |entry| ReviewerSelection.identity(entry).downcase }
       end
 
       # Notices cover the reviewers this machine needs: without a machine list, those selection can
@@ -62,16 +71,25 @@ module Shaka
         LocalReviewPathGuard.safe_executable(path, name, root)
       end
 
-      # With provider_coverage, a configured entry from a provider it does not name runs only when a
+      # With provider_coverage, a configured entry from a company it does not name runs only when a
       # task names it.
-      def entry(identity, configured, covered, machine)
-        provider = identity.split('/').first
-        listed = Array(configured).include?(identity)
+      def entry(identity, entries, configured, covered, machine)
+        provider = ReviewerSelection.company_of(identity)
+        listed = configured.include?(identity)
         optional = listed && !covered.empty? && !covered.include?(provider)
-        noticed = machine ? machine.listed?(identity) || covered.include?(provider) : !optional
+        noticed = machine ? machine_noticed?(machine, identity, entries) || covered.include?(provider) : !optional
         result = { identity:, provider:, configured: listed, optional:, noticed: }
         result.merge(lookup(identity, role(result, configured)))
       end
+
+      def machine_noticed?(machine, identity, entries)
+        repository_entry = entries.find { |entry| ReviewerSelection.identity(entry).downcase == identity }
+        return machine.covers_cli?(cli_of(identity)) unless repository_entry
+
+        machine.covers?(repository_entry)
+      end
+
+      def cli_of(identity) = ReviewerSelection.parse(identity)['cli'].downcase
 
       def role(entry, configured)
         return 'configuration unavailable' unless configured
@@ -81,14 +99,16 @@ module Shaka
       end
 
       def lookup(identity, role)
-        return openrouter(role) if identity == 'deepseek/openrouter'
-        return { installed: false, summary: "#{identity}: no supported CLI adapter." } unless SETUP.key?(identity)
+        return openrouter(identity, role) if cli_of(identity) == 'openrouter'
 
-        cli_lookup(identity, role)
+        cli = cli_of(identity)
+        return { installed: false, summary: "#{identity}: no supported CLI adapter." } unless SETUP.key?(cli)
+
+        cli_lookup(identity, cli, role)
       end
 
-      def cli_lookup(identity, role)
-        command, url, sign_in = SETUP.fetch(identity)
+      def cli_lookup(identity, cli, role)
+        command, url, sign_in = SETUP.fetch(cli)
         path = @executable.call(command, @path, @root)
         state = path ? "on PATH#{" at #{path}" if path.is_a?(String)}" : 'missing from PATH'
         { installed: !path.nil? && path != false, summary: "#{identity}: #{command} #{state} (#{role}).",
@@ -98,9 +118,9 @@ module Shaka
           guidance: "Repair the #{command} PATH entry, then rerun `shaka doctor`.", unchecked: true }
       end
 
-      def openrouter(role)
+      def openrouter(identity, role)
         state = @api_key_present ? 'present; API access unverified' : 'missing'
-        { installed: @api_key_present, summary: "deepseek/openrouter: OPENROUTER_API_KEY #{state} (#{role}).",
+        { installed: @api_key_present, summary: "#{identity}: OPENROUTER_API_KEY #{state} (#{role}).",
           guidance: (@api_key_present ? nil : 'Set OPENROUTER_API_KEY for the opt-in DeepSeek API reviewer.') }
       end
     end

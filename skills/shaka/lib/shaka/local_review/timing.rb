@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../call_log'
+require_relative '../reviewer_selection'
 
 module Shaka
   # Retains timing without changing completion or reviewer-fallback rules.
@@ -22,7 +23,8 @@ module Shaka
 
     # Settings are final here: a checkpoint run has merged its trusted reviewer choices.
     def tag_call_log
-      provider = @options[:reviewer].to_s.split('/').first
+      reviewer = @options[:reviewer].to_s
+      provider = reviewer.strip.empty? ? 'UNKNOWN' : ReviewerSelection.company_of(reviewer)
       CallLog.tag(head: @options[:head], repository: @options[:repository], provider:,
                   model: @options[:model], effort: @options[:effort])
     end

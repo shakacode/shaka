@@ -72,7 +72,7 @@ class LocalReviewBudgetTest < Minitest::Test
     in_loop do |head|
       loop_round(head, findings: 0, max_review_executions: 1, budget_reason: 'One review')
       FileUtils.rm(@trace)
-      output, _error, status = run_review(@root, @base, head, @bin, ledger: @ledger, reviewer: 'anthropic/claude')
+      output, _error, status = run_review(@root, @base, head, @bin, ledger: @ledger, reviewer: 'claude')
 
       refute_predicate status, :success?
       assert_equal 'round_cap', JSON.parse(output).fetch('failure_stage')

@@ -33,7 +33,7 @@ module LocalReviewSettingsRereviewFixture
     FileUtils.mkdir_p(File.join(@root, '.agents/shaka/bin'))
     %w[setup validate test].each { |name| executable(File.join(@root, '.agents/shaka/bin', name), "#!/bin/sh\n") }
     File.write(File.join(@root, '.agents/shaka/config.yml'),
-               YAML.dump('version' => 1, 'merge' => { 'preference' => 'ask' }, 'review' => { 'required' => 'none' }))
+               YAML.dump('version' => 2, 'merge' => { 'preference' => 'ask' }, 'review' => { 'required' => 'none' }))
     @base = commit('trusted')
     File.write(File.join(@root, 'example.txt'), "change\n")
     @head = commit('change')
@@ -43,7 +43,7 @@ module LocalReviewSettingsRereviewFixture
     executable(File.join(@bin, 'codex'), <<~RUBY)
       #!/usr/bin/env ruby
       File.write(#{File.join(@bin, 'prompt').inspect}, STDIN.read)
-      File.write(ARGV.fetch(ARGV.index('-o') + 1), "report\\nREVIEWED #{@head} BY openai/codex EFFORT medium FINDINGS #{findings}\\n")
+      File.write(ARGV.fetch(ARGV.index('-o') + 1), "report\\nREVIEWED #{@head} BY codex#medium EFFORT medium FINDINGS #{findings} PROVIDER openai\\n")
     RUBY
   end
 
@@ -58,7 +58,7 @@ module LocalReviewSettingsRereviewFixture
   def review(expect: 0)
     output, = capture_io do
       assert_equal expect, Shaka::LocalReview.run(
-        ['run', '--root', @root, '--base', @base, '--head', @head, '--reviewer', 'openai/codex',
+        ['run', '--root', @root, '--base', @base, '--head', @head, '--reviewer', 'codex',
          '--effort', 'medium', '--settings-ref', @base, '--repository', REPOSITORY, '--ledger', @ledger]
       )
     end
@@ -168,8 +168,8 @@ class LocalReviewSettingsRereviewTest < Minitest::Test
       updated_installation { review }
       record_clean
       body = published
-      assert_includes body, "Round 1 · #{@head[0, 7]} · openai/codex · effort"
-      assert_includes body, "Round 2 · #{@head[0, 7]} · openai/codex · settings re-review · effort"
+      assert_includes body, "Round 1 · #{@head[0, 7]} · codex#medium · effort"
+      assert_includes body, "Round 2 · #{@head[0, 7]} · codex#medium · settings re-review · effort"
       refute_includes body, ledger_rounds.last.fetch('settings')
     end
   end

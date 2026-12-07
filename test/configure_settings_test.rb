@@ -65,10 +65,10 @@ class ConfigureSettingsCommandTest < Minitest::Test
   end
 
   def test_the_checkpoint_shows_the_settings_its_runner_applies
-    with_trusted('checkpoint' => { 'reviewer' => 'anthropic/claude' }) do |root, ref|
+    with_trusted('checkpoint' => { 'reviewer' => 'claude' }) do |root, ref|
       checkpoint = rows(report(root, '--ref', ref)).fetch('checkpoint')
 
-      assert_equal 'anthropic/claude', checkpoint.dig('effective', 'reviewer')
+      assert_equal 'claude', checkpoint.dig('effective', 'reviewer')
       refute checkpoint.fetch('effective').key?('model')
       refute checkpoint.fetch('matches_default')
     end

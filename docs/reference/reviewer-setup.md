@@ -89,8 +89,7 @@ ask for consent each time.
    ```yaml
    review:
      local_review_agents:
-       - provider: anthropic
-         model_family: claude
+       - cli: claude
    ```
 
    Merge the change for tasks that use shared default-branch settings. To try it

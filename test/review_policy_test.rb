@@ -18,94 +18,17 @@ class ReviewPolicyTest < Minitest::Test
       review = Shaka::RepositoryConfig.load(root:).review
 
       assert_equal ['claude-review'], review.fetch('ci_review_jobs')
-      assert_equal 'openai', review.fetch('local_review_agents').first.fetch('provider')
+      assert_equal 'codex', review.fetch('local_review_agents').first.fetch('cli')
     end
   end
 
   def test_loads_the_reviewer_preference_list_in_order
     with_repository do |root|
       review = Shaka::RepositoryConfig.load(root:).review
-      providers = review.fetch('local_review_agents').map { |entry| entry.fetch('provider') }
+      clis = review.fetch('local_review_agents').map { |entry| entry.fetch('cli') }
 
       assert_equal 'meaningful_changes', review.fetch('required')
-      assert_equal %w[openai anthropic], providers
-    end
-  end
-
-  def test_requires_each_reviewer_to_name_its_provider
-    incomplete = [{ 'model_family' => 'claude' }]
-    with_repository('review' => review_policy('local_review_agents' => incomplete)) do |root|
-      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
-
-      assert_includes message, 'missing review.local_review_agents[0] key: provider'
-    end
-  end
-
-  def test_rejects_an_empty_reviewer_preference_list
-    with_repository('review' => review_policy('local_review_agents' => [])) do |root|
-      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
-
-      assert_includes message, 'review.local_review_agents must not be empty'
-    end
-  end
-
-  def test_rejects_a_repeated_reviewer_identity
-    twice = reviewers + [reviewers.first]
-    with_repository('review' => review_policy('local_review_agents' => twice)) do |root|
-      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
-
-      assert_includes message, 'review.local_review_agents repeats openai/codex'
-    end
-  end
-
-  # Comparing joined strings would make "a b"/"c" and "a"/"b c" the same identity.
-  def test_keeps_identities_whose_components_join_alike_distinct
-    shifted = [{ 'provider' => 'a b', 'model_family' => 'c' },
-               { 'provider' => 'a', 'model_family' => 'b c' }]
-    with_repository('review' => review_policy('local_review_agents' => shifted)) do |root|
-      review = Shaka::RepositoryConfig.load(root:).review
-      providers = review.fetch('local_review_agents').map { |entry| entry.fetch('provider') }
-
-      assert_equal ['a b', 'a'], providers
-    end
-  end
-
-  def test_names_the_entry_behind_an_unknown_reviewer_key
-    typo = [reviewers.first, { 'provider' => 'xai', 'model_family' => 'grok', 'draft' => false }]
-    with_repository('review' => review_policy('local_review_agents' => typo)) do |root|
-      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
-
-      assert_includes message, 'unknown review.local_review_agents[1] key: draft'
-    end
-  end
-
-  # `shaka reviewer` strips each component, so a padded value here would never match the
-  # identity the agent passes and a contributing family could pass as eligible.
-  # Selection folds case, so two spellings of one identity must not both validate.
-  def test_rejects_a_repeated_reviewer_identity_differing_only_by_casing
-    cased = reviewers + [{ 'provider' => 'OpenAI', 'model_family' => 'Codex' }]
-    with_repository('review' => review_policy('local_review_agents' => cased)) do |root|
-      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
-
-      assert_includes message, 'review.local_review_agents repeats openai/codex'
-    end
-  end
-
-  def test_rejects_an_identity_component_padded_with_whitespace
-    padded = [{ 'provider' => 'bedrock', 'model_family' => 'claude ' }]
-    with_repository('review' => review_policy('local_review_agents' => padded)) do |root|
-      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
-
-      assert_includes message, 'model_family must not start or end with whitespace'
-    end
-  end
-
-  def test_rejects_an_identity_component_containing_a_slash
-    slashed = [{ 'provider' => 'openai/foo', 'model_family' => 'codex' }]
-    with_repository('review' => review_policy('local_review_agents' => slashed)) do |root|
-      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
-
-      assert_includes message, "provider must not contain '/'"
+      assert_equal %w[codex claude], clis
     end
   end
 
@@ -122,9 +45,9 @@ class ReviewPolicyTest < Minitest::Test
   def test_keeps_reviewer_preferences_when_no_native_gate_is_required
     with_repository('review' => { 'required' => 'none', 'local_review_agents' => reviewers }) do |root|
       review = Shaka::RepositoryConfig.load(root:).review
-      providers = review.fetch('local_review_agents').map { |entry| entry.fetch('provider') }
+      clis = review.fetch('local_review_agents').map { |entry| entry.fetch('cli') }
 
-      assert_equal %w[openai anthropic], providers
+      assert_equal %w[codex claude], clis
     end
   end
 
@@ -134,6 +57,110 @@ class ReviewPolicyTest < Minitest::Test
       message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
 
       assert_includes message, 'review.ci_review_jobs must be omitted when review.required is none'
+    end
+  end
+end
+
+class ReviewerEntryPolicyTest < Minitest::Test
+  include RepositoryConfigTestHelpers
+
+  def assert_entry_error(entries, *messages)
+    with_repository('review' => review_policy('local_review_agents' => entries)) do |root|
+      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
+      messages.each { |expected| assert_includes message, expected }
+    end
+  end
+
+  def test_requires_each_reviewer_to_name_its_cli
+    assert_entry_error([{ 'model' => 'claude-sonnet-5-5' }], 'missing review.local_review_agents[0] key: cli')
+  end
+
+  def test_rejects_an_empty_reviewer_preference_list
+    with_repository('review' => review_policy('local_review_agents' => [])) do |root|
+      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
+
+      assert_includes message, 'review.local_review_agents must not be empty'
+    end
+  end
+
+  def test_rejects_a_repeated_reviewer_identity
+    twice = reviewers + [reviewers.first]
+    with_repository('review' => review_policy('local_review_agents' => twice)) do |root|
+      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
+
+      assert_includes message, 'review.local_review_agents repeats codex'
+    end
+  end
+
+  # The effort joins the identity: the same CLI and model at two efforts are two reviewers.
+  def test_allows_same_cli_and_model_at_different_efforts
+    efforts = [{ 'cli' => 'codex', 'model' => 'gpt-x' },
+               { 'cli' => 'codex', 'model' => 'gpt-x', 'effort' => 'high' }]
+    with_repository('review' => review_policy('local_review_agents' => efforts)) do |root|
+      review = Shaka::RepositoryConfig.load(root:).review
+
+      assert_equal 2, review.fetch('local_review_agents').size
+    end
+  end
+
+  def test_names_the_entry_behind_an_unknown_reviewer_key
+    assert_entry_error([reviewers.first, { 'cli' => 'grok', 'draft' => false }],
+                       'unknown review.local_review_agents[1] key: draft')
+  end
+
+  # Selection folds case, so two spellings of one identity must not both validate.
+  def test_rejects_a_repeated_reviewer_identity_differing_only_by_casing
+    cased = reviewers + [{ 'cli' => 'Codex' }]
+    with_repository('review' => review_policy('local_review_agents' => cased)) do |root|
+      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
+
+      assert_includes message, 'review.local_review_agents repeats codex'
+    end
+  end
+
+  def test_rejects_a_cli_padded_with_whitespace
+    assert_entry_error([{ 'cli' => 'codex ' }], 'cli must not start or end with whitespace')
+  end
+
+  def test_rejects_a_cli_containing_a_slash
+    assert_entry_error([{ 'cli' => 'openai/codex' }], "cli must not contain '/'")
+  end
+
+  def test_rejects_an_unknown_cli
+    assert_entry_error([{ 'cli' => 'opencode' }], 'must be a supported CLI: claude, codex, grok, gemini, openrouter')
+  end
+
+  def test_points_version_1_keys_at_the_cli_and_the_migration
+    assert_entry_error([{ 'provider' => 'openai', 'model_family' => 'codex' }],
+                       'review.local_review_agents[0].provider is a version 1 key',
+                       'name the cli instead', 'seam migrate --apply')
+  end
+
+  def test_requires_a_model_for_grok
+    assert_entry_error([{ 'cli' => 'grok' }], 'review.local_review_agents[0].model is required for the grok reviewer')
+  end
+
+  def test_requires_a_model_for_openrouter
+    assert_entry_error([{ 'cli' => 'openrouter' }],
+                       'review.local_review_agents[0].model is required for the openrouter reviewer')
+  end
+
+  def test_accepts_a_hint_within_its_length_limit
+    hinted = [{ 'cli' => 'claude', 'hint' => 'Complex or risky changes' }]
+    with_repository('review' => review_policy('local_review_agents' => hinted)) do |root|
+      review = Shaka::RepositoryConfig.load(root:).review
+
+      assert_equal 'Complex or risky changes', review.fetch('local_review_agents').first.fetch('hint')
+    end
+  end
+
+  def test_rejects_an_empty_or_overlong_hint
+    [{ 'cli' => 'claude', 'hint' => '  ' }, { 'cli' => 'claude', 'hint' => 'x' * 201 }].each do |entry|
+      with_repository('review' => review_policy('local_review_agents' => [entry])) do |root|
+        message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
+
+        assert_includes message, 'must be 1 to 200 characters of plain single-line text'
+      end
     end
   end
 end

@@ -54,7 +54,7 @@ class LocalReviewCollapseSelectionTest < LocalReviewCollapseSelectionSupport
     assert_equal [0, [1], []], [status, result.fetch('collapsed'), result.fetch('unavailable')]
     body = comment(github, 1)
     assert_includes body, "#{Shaka::LocalReviewHistory::MARKER} https://github.com/o/r/pull/7#issuecomment-2"
-    assert_equal "REVIEWED #{EARLIER} BY openai/codex EFFORT UNKNOWN FINDINGS 1", body.lines.last.strip
+    assert_equal "REVIEWED #{EARLIER} BY codex EFFORT UNKNOWN FINDINGS 1 PROVIDER openai", body.lines.last.strip
     refute_includes comment(github, 2), Shaka::LocalReviewHistory::MARKER
   end
 

@@ -14,11 +14,11 @@ class ReviewerSettingsTest < Minitest::Test
   end
 
   def test_a_blank_model_and_effort_need_no_notice
-    assert_empty notices('openai/codex')
+    assert_empty notices('codex')
   end
 
   def test_a_one_character_model_typo_names_the_known_model
-    notice = notices('openai/codex', model: 'gpt-6-sll').fetch(0)
+    notice = notices('codex', model: 'gpt-6-sll').fetch(0)
 
     assert_equal 'degraded', notice.fetch('severity')
     assert_includes notice.fetch('summary'), 'gpt-6-sll'
@@ -26,7 +26,7 @@ class ReviewerSettingsTest < Minitest::Test
   end
 
   def test_a_one_digit_model_change_is_not_called_a_typo
-    notice = notices('xai/grok', model: 'grok-4.8').fetch(0)
+    notice = notices('grok', model: 'grok-4.8').fetch(0)
 
     assert_equal 'degraded', notice.fetch('severity')
     assert_includes notice.fetch('summary'), 'not a model Shaka knows'
@@ -34,7 +34,7 @@ class ReviewerSettingsTest < Minitest::Test
   end
 
   def test_a_transposed_effort_names_the_known_level
-    notice = notices('openai/codex', effort: 'meduim').fetch(0)
+    notice = notices('codex', effort: 'meduim').fetch(0)
 
     assert_equal 'degraded', notice.fetch('severity')
     assert_includes notice.fetch('summary'), 'meduim'
@@ -42,7 +42,7 @@ class ReviewerSettingsTest < Minitest::Test
   end
 
   def test_a_claude_effort_outside_the_help_list_fails
-    notice = notices('anthropic/claude', effort: 'turbo').fetch(0)
+    notice = notices('claude', effort: 'turbo').fetch(0)
 
     assert_equal 'failed', notice.fetch('severity')
     assert_includes notice.fetch('summary'), 'turbo'
@@ -50,7 +50,7 @@ class ReviewerSettingsTest < Minitest::Test
   end
 
   def test_a_claude_effort_one_character_off_still_fails
-    notice = notices('anthropic/claude', effort: 'meduim').fetch(0)
+    notice = notices('claude', effort: 'meduim').fetch(0)
 
     assert_equal 'failed', notice.fetch('severity')
     assert_includes notice.fetch('summary'), 'medium'
@@ -58,7 +58,7 @@ class ReviewerSettingsTest < Minitest::Test
   end
 
   def test_an_unknown_model_warns_without_selecting_a_replacement
-    notice = notices('openai/codex', model: 'gpt-9-nova').fetch(0)
+    notice = notices('codex', model: 'gpt-9-nova').fetch(0)
 
     assert_equal 'degraded', notice.fetch('severity')
     assert_includes notice.fetch('summary'), 'gpt-9-nova'
@@ -66,14 +66,14 @@ class ReviewerSettingsTest < Minitest::Test
   end
 
   def test_known_models_do_not_prompt_a_switch
-    assert_empty notices('openai/codex', model: 'gpt-6-astra', effort: 'medium')
+    assert_empty notices('codex', model: 'gpt-6-astra', effort: 'medium')
   end
 
   def test_the_packaged_default_reviewer_settings_are_quiet
     defaults = Shaka::Defaults.fetch('checkpoint')
 
     assert_empty notices(defaults.fetch('reviewer'), model: defaults.fetch('model'), effort: defaults.fetch('effort'))
-    assert_empty notices('anthropic/claude', model: 'claude-opus-5-5', effort: 'max')
+    assert_empty notices('claude', model: 'claude-opus-5-5', effort: 'max')
   end
 
   def test_every_effort_the_checkpoint_schema_accepts_is_quiet
@@ -83,7 +83,7 @@ class ReviewerSettingsTest < Minitest::Test
   end
 
   def test_doctor_warns_about_a_misspelled_model
-    agents = [{ 'provider' => 'openai', 'model_family' => 'codex', 'model' => 'gpt-6-sll', 'effort' => 'medium' }]
+    agents = [{ 'cli' => 'codex', 'model' => 'gpt-6-sll', 'effort' => 'medium' }]
     report, blocked = doctor_for(agents)
 
     assert_includes report, '[DEGRADED] Reviewer settings'
@@ -92,7 +92,7 @@ class ReviewerSettingsTest < Minitest::Test
   end
 
   def test_doctor_fails_a_claude_effort_outside_the_list
-    agents = [{ 'provider' => 'anthropic', 'model_family' => 'claude', 'effort' => 'turbo' }]
+    agents = [{ 'cli' => 'claude', 'effort' => 'turbo' }]
     report, blocked = doctor_for(agents)
 
     assert_includes report, '[FAILED] Reviewer settings'
@@ -112,7 +112,7 @@ class ReviewerSettingsTest < Minitest::Test
   end
 
   def test_doctor_preserves_a_known_model_choice
-    agents = [{ 'provider' => 'openai', 'model_family' => 'codex', 'model' => 'gpt-6-astra' }]
+    agents = [{ 'cli' => 'codex', 'model' => 'gpt-6-astra' }]
     report, blocked = doctor_for(agents)
 
     assert_includes report, '[HEALTHY] Reviewer settings'
@@ -130,7 +130,7 @@ class ReviewerSettingsTest < Minitest::Test
   end
 
   def test_an_unlisted_codex_effort_warns_without_blocking
-    notice = notices('openai/codex', effort: 'maximum').fetch(0)
+    notice = notices('codex', effort: 'maximum').fetch(0)
 
     assert_equal 'degraded', notice.fetch('severity')
     assert_includes notice.fetch('summary'), 'maximum'
@@ -139,16 +139,16 @@ end
 
 class GeminiReviewerSettingsTest < Minitest::Test
   def test_gemini_known_models_are_quiet_and_typos_warn
-    assert_empty Shaka::ReviewerSettings.notices('google/gemini', model: 'gemini-4-neon', effort: 'high')
-    assert_empty Shaka::ReviewerSettings.notices('google/gemini', model: 'gemini-4-argon-low')
+    assert_empty Shaka::ReviewerSettings.notices('gemini', model: 'gemini-4-neon', effort: 'high')
+    assert_empty Shaka::ReviewerSettings.notices('gemini', model: 'gemini-4-argon-low')
 
-    typo = Shaka::ReviewerSettings.notices('google/gemini', model: 'gemini-4-noen').fetch(0)
+    typo = Shaka::ReviewerSettings.notices('gemini', model: 'gemini-4-noen').fetch(0)
     assert_equal 'degraded', typo.fetch('severity')
     assert_includes typo.fetch('summary'), 'gemini-4-neon'
   end
 
   def test_gemini_invalid_effort_fails
-    bad = Shaka::ReviewerSettings.notices('google/gemini', effort: 'turbo').fetch(0)
+    bad = Shaka::ReviewerSettings.notices('gemini', effort: 'turbo').fetch(0)
     assert_equal 'failed', bad.fetch('severity')
     assert_includes bad.fetch('summary'), 'not one of'
   end

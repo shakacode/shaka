@@ -21,7 +21,7 @@ module Shaka
 
       def parser
         OptionParser.new do |flags|
-          flags.banner = 'Usage: shaka seam migrate --root DIR --from-ref SHA [--plan | --apply]'
+          flags.banner = 'Usage: shaka seam migrate --root DIR [--from-ref SHA] [--plan | --apply]'
           add_required_flags(flags)
           add_review_flags(flags)
           add_merge_flag(flags)
@@ -31,17 +31,17 @@ module Shaka
 
       def add_required_flags(flags)
         flags.on('--root DIR', 'Repository root') { |value| @options[:root] = value }
-        flags.on('--from-ref REF', 'Immutable predecessor default-branch commit') do |value|
+        flags.on('--from-ref REF', 'Immutable predecessor default-branch commit; omit to upgrade the ' \
+                                   'worktree contract from version 1 to version 2') do |value|
           @options[:from_ref] = value
         end
         flags.on('--plan', 'Write nothing (default)') { @options[:plan] = true }
-        flags.on('--apply', 'Write the classified seam after a successful preflight') { @options[:apply] = true }
+        flags.on('--apply', 'Write the migration after a successful preflight') { @options[:apply] = true }
       end
 
       def require_migrate_options!
         raise OptionParser::InvalidArgument, 'cannot combine --plan with --apply' if @options[:plan] && @options[:apply]
         raise OptionParser::InvalidArgument, '--root is required' unless @options[:root]
-        raise OptionParser::InvalidArgument, '--from-ref is required' unless @options[:from_ref]
       end
 
       def add_review_flags(flags)

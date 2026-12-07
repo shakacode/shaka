@@ -19,7 +19,7 @@ class PublicSettingsTest < Minitest::Test
 
   def test_typed_values_and_known_overrides_survive_but_custom_values_do_not
     snapshot = { 'merge.preference' => 'auto', 'wip.include_checkout_path' => false,
-                 'merge.limits.max_commits' => 3, 'overrides.reviewer' => 'openai/codex',
+                 'merge.limits.max_commits' => 3, 'overrides.reviewer' => 'codex',
                  'overrides.effort' => 'medium', 'overrides.model' => 'private-model' }
     public = Shaka::Evidence::PublicSettings.sanitize(snapshot)
     assert_equal 'auto', public['merge.preference']
@@ -55,7 +55,7 @@ class PublicSettingsTest < Minitest::Test
   end
 
   def test_supported_opening_reviewers_survive_the_public_allowlist
-    reviewers = { 'deepseek/openrouter' => 'deepseek/openrouter', ' OpenAI / Codex ' => 'openai/codex' }
+    reviewers = { 'openrouter' => 'openrouter', ' Codex ' => 'codex' }
     reviewers.each do |reviewer, expected|
       public = Shaka::Evidence::PublicSettings.sanitize('opening_check.reviewer' => reviewer)
       assert_equal expected, public.fetch('opening_check.reviewer')

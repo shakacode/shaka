@@ -36,13 +36,13 @@ class LocalReviewCommitPublishTest < Minitest::Test
 
   def test_deepseek_report_publishes_through_the_same_exact_head_contract
     github = Timeline.new
-    entry = clean(HEAD, 'deepseek/openrouter').merge('model' => 'deepseek/deepseek-v4.1-flash',
-                                                     'coverage' => 'Supplied diff only; no filesystem access.')
+    entry = clean(HEAD, 'openrouter').merge('model' => 'deepseek/deepseek-v4.1-flash',
+                                            'coverage' => 'Supplied diff only; no filesystem access.')
     assert_equal 0, publish(github, 'rounds' => [entry]).first
     body = github.replies.first.last
     assert_includes body, 'deepseek/deepseek-v4.1-flash'
     assert_includes body, 'Supplied diff only'
-    assert_equal "REVIEWED #{HEAD} BY deepseek/openrouter EFFORT UNKNOWN FINDINGS 0", body.lines.last.strip
+    assert_equal "REVIEWED #{HEAD} BY openrouter EFFORT UNKNOWN FINDINGS 0 PROVIDER deepseek", body.lines.last.strip
   end
 
   def test_merge_accepts_the_final_commit_attestation_from_a_timeline_comment
@@ -55,7 +55,7 @@ class LocalReviewCommitPublishTest < Minitest::Test
   def test_a_fix_commit_opens_with_findings_from_the_previous_triage
     fixed = NIT.merge('class' => 'defect', 'disposition' => 'fixed', 'commit' => HEAD)
     github = Timeline.new
-    rounds = [round(EARLIER, findings: [fixed]), clean(HEAD, 'openai/codex')]
+    rounds = [round(EARLIER, findings: [fixed]), clean(HEAD, 'codex')]
     assert_equal 0, publish(github, 'rounds' => rounds).first
 
     body = github.replies.last.last
@@ -67,7 +67,7 @@ class LocalReviewCommitPublishTest < Minitest::Test
 
   def test_an_invalid_later_report_prevents_all_timeline_writes
     github = Timeline.new
-    rounds = [clean(EARLIER, 'openai/codex'), round(report: report(EARLIER))]
+    rounds = [clean(EARLIER, 'codex'), round(report: report(EARLIER))]
 
     assert_equal 1, publish(github, 'rounds' => rounds).first
     assert_empty github.replies
@@ -78,7 +78,7 @@ class LocalReviewCommitPublishTest < Minitest::Test
     def github.api(path)
       super.merge('message' => '<details># Subject `code` [link](https://example.test) *all* ![x](image)</details>')
     end
-    assert_equal 0, publish(github, 'rounds' => [clean(HEAD, 'openai/codex')]).first
+    assert_equal 0, publish(github, 'rounds' => [clean(HEAD, 'codex')]).first
 
     body = github.replies.first.last
     assert_includes body, '&#60;'
@@ -92,7 +92,7 @@ class LocalReviewCommitPublishTest < Minitest::Test
     def github.api(path)
       super.merge('message' => "Don't notify @someone https://example.test")
     end
-    assert_equal 0, publish(github, 'rounds' => [clean(HEAD, 'openai/codex')]).first
+    assert_equal 0, publish(github, 'rounds' => [clean(HEAD, 'codex')]).first
 
     rendered_subject = github.replies.first.last[%r{<code>(.*?)</code>}, 1]
     assert_equal "Don't notify @someone https://example.test", CGI.unescapeHTML(rendered_subject)
@@ -102,8 +102,8 @@ class LocalReviewCommitPublishTest < Minitest::Test
 
   def publish_loop
     github = Timeline.new
-    rounds = [clean(EARLIER, 'openai/codex'), clean(EARLIER, 'anthropic/claude'),
-              clean(HEAD, 'openai/codex'), clean(HEAD, 'anthropic/claude')]
+    rounds = [clean(EARLIER, 'codex'), clean(EARLIER, 'claude'),
+              clean(HEAD, 'codex'), clean(HEAD, 'claude')]
     2.times do
       status, output, = publish(github, 'rounds' => rounds)
       assert_equal 0, status
@@ -117,10 +117,10 @@ class LocalReviewCommitPublishTest < Minitest::Test
   def assert_loop_comment(body)
     once = ["# Local Adversarial Review\n", '**Outcome:**', '**Coverage:**', 'Usage and attribution']
     assert_equal([1] * once.size, once.map { |text| body.scan(text).size })
-    assert_includes body, '| openai/codex: 0 · anthropic/claude: 0 |'
+    assert_includes body, '| codex: 0 · claude: 0 |'
     assert_equal 7, body.scan('<details>').size
     assert_includes CGI.unescapeHTML(body), "[`bbbbbbb`](https://github.com/o/r/commit/#{EARLIER}) <code>Add review"
-    assert_equal "REVIEWED #{HEAD} BY anthropic/claude EFFORT UNKNOWN FINDINGS 0", body.lines.last.strip
+    assert_equal "REVIEWED #{HEAD} BY claude EFFORT UNKNOWN FINDINGS 0 PROVIDER anthropic", body.lines.last.strip
   end
 
   def timeline_comments
@@ -225,7 +225,7 @@ class LocalReviewCommitSizeTest < Minitest::Test
   def assert_closes(body, head, without:)
     assert_includes body, "<summary>Commit #{head[0, 7]}"
     refute_includes body, "<summary>Commit #{without[0, 7]}"
-    assert_equal "REVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS 1", body.lines.last.strip
+    assert_equal "REVIEWED #{head} BY codex EFFORT UNKNOWN FINDINGS 1 PROVIDER openai", body.lines.last.strip
   end
 
   # Exactly one character over the limit with both commits' reports in the main comment.

@@ -7,7 +7,7 @@ class PostImplementationDeadlineTest < Minitest::Test
   include PostImplementationFixture
 
   def test_the_reviewer_chosen_by_settings_sets_the_default_deadline
-    cases = [[{ 'reviewer' => 'anthropic/claude' }, :fake_claude, 600], [{}, :fake_checkpoint, 300]]
+    cases = [[{ 'reviewer' => 'claude' }, :fake_claude, 600], [{}, :fake_checkpoint, 300]]
     cases.each do |settings, fake, deadline|
       with_repository({ 'checkpoint' => settings }) do |root, base, head, bin|
         send(fake, bin, head)
@@ -19,7 +19,7 @@ class PostImplementationDeadlineTest < Minitest::Test
   end
 
   def test_an_explicit_deadline_wins
-    with_repository({ 'checkpoint' => { 'reviewer' => 'anthropic/claude' } }) do |root, base, head, bin|
+    with_repository({ 'checkpoint' => { 'reviewer' => 'claude' } }) do |root, base, head, bin|
       fake_claude(bin, head)
       result, status = run_checkpoint(root, base, head, bin, '--timeout-seconds', '120')
       assert_predicate status, :success?, result.inspect

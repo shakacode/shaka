@@ -86,3 +86,23 @@ Review the settings PR and its checks. If any installation still in use would
 reject the merged settings, finish active tasks and hold new ones before merging,
 then update affected installations and confirm the active installation passes the
 merged settings check before resuming held work.
+
+## Move reviewer settings to version 2
+
+Shaka 2 names each local reviewer by its CLI instead of a provider and model
+family, and the settings format moves to `version: 2`. A 2.x helper refuses a
+`version: 1` contract and points at the migration. To upgrade a repository,
+ask your agent to run `shaka seam migrate` in the checkout: without `--apply`
+it prints the planned rewrite, and with `--apply` it writes `version: 2`,
+renaming each reviewer's `model_family` to `cli` and dropping `provider`.
+Review the plan first when an entry pairs a provider with a model family no
+supported CLI runs: the migration refuses to guess and you name the `cli` by
+hand. Repositories that copied the packaged Claude review workflow need its
+matching update too: match the attestation's and the `shaka:local-reviewers`
+marker's `PROVIDER` company field instead of an `anthropic/` prefix. Then
+follow the same hold-and-update coordination as any other incompatible
+settings change above.
+
+Update `~/.agents/shaka/local-reviewers.yml` by hand; the migration leaves it
+alone. Replace `provider` and `model_family` with `cli`, keeping `model` and
+`effort` where the repository leaves them unset.

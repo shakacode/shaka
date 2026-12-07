@@ -159,10 +159,10 @@ class CheckpointSectionSchemaTest < Minitest::Test
   include RepositoryConfigTestHelpers
 
   def test_checkpoint_section_folds_into_the_review_settings
-    with_repository('checkpoint' => { 'reviewer' => 'anthropic/claude', 'effort' => 'high' }) do |root|
+    with_repository('checkpoint' => { 'reviewer' => 'claude', 'effort' => 'high' }) do |root|
       config = Shaka::RepositoryConfig.load(root:)
 
-      assert_equal({ 'reviewer' => 'anthropic/claude', 'effort' => 'high' }, config.review.fetch('post_implementation'))
+      assert_equal({ 'reviewer' => 'claude', 'effort' => 'high' }, config.review.fetch('post_implementation'))
     end
   end
 

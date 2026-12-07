@@ -33,18 +33,18 @@ class LocalReviewPublishCleanupSupport < Minitest::Test
     # A comment the per-commit publisher left before this PR moved to one loop comment, holding `reports`.
     def add_per_commit_report(head, id, *reports)
       disclosures = reports.each_with_index.map do |report, index|
-        summary = "Round #{index + 1} · #{head[0, 7]} · openai/codex"
+        summary = "Round #{index + 1} · #{head[0, 7]} · codex"
         "<details>\n<summary>#{summary}</summary>\n\n#{report.strip}\n\n</details>"
       end
       body = "# Local Adversarial Review\n\n#{disclosures.join("\n\n")}\n\n" \
-             "REVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS 0\n"
+             "REVIEWED #{head} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\n"
       @comments[id] = { 'id' => id, 'user' => { 'login' => viewer_login }, 'created_at' => '2026-10-04T00:00:00Z',
                         'body' => "<!-- shaka:reply:local-review-#{head} -->\n#{body}" }
     end
 
     def add_continuation(key, head, id)
       body = "# Local Adversarial Review · earlier commits (1)\n\n" \
-             "REVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS 0\n"
+             "REVIEWED #{head} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\n"
       @comments[id] = { 'id' => id, 'user' => { 'login' => viewer_login }, 'created_at' => '2026-10-04T00:00:00Z',
                         'body' => "<!-- shaka:reply:#{key} -->\n#{body}" }
     end
@@ -110,7 +110,7 @@ class LocalReviewPublishCleanupSupport < Minitest::Test
     body = comment(github, 50)
     assert_includes body, Shaka::LocalReviewHistory::MARKER
     assert_includes body, '#issuecomment-1'
-    assert_equal "REVIEWED #{EARLIER} BY openai/codex EFFORT UNKNOWN FINDINGS 0", body.lines.last.strip
+    assert_equal "REVIEWED #{EARLIER} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai", body.lines.last.strip
     [1, 51].each { |id| refute_includes comment(github, id), Shaka::LocalReviewHistory::MARKER }
   end
 
@@ -274,7 +274,7 @@ class LocalReviewPublishPreservationTest < LocalReviewPublishCleanupSupport
 
     visible = current_visible(github)
     assert_includes visible, NIT.fetch('summary')
-    assert_includes visible, '| Unassessed | openai/codex |'
+    assert_includes visible, '| Unassessed | codex |'
     assert_empty github.edits
   end
 

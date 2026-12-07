@@ -85,7 +85,7 @@ module PostImplementationPublicationFixture
     File.write(usage, JSON.generate(type: 'result', result: 'PRIVATE TRANSCRIPT', session_id: 'test',
                                     model: 'observed-model', usage: { input_tokens: 17, output_tokens: 2 }))
     result['usage'] = usage
-    result['reviewer'] = 'anthropic/claude'
+    result['reviewer'] = 'claude'
   end
 
   def with_result
@@ -95,7 +95,7 @@ module PostImplementationPublicationFixture
                                        concerns: [], alternative: 'No change leaves the bug',
                                        verification_adequacy: ADEQUACY, risk: RISK))
       result = { 'purpose' => 'post_implementation', 'status' => 'completed', 'head' => 'a' * 40,
-                 'report' => report, 'reviewer' => 'openai/codex', 'effort' => 'medium',
+                 'report' => report, 'reviewer' => 'codex', 'effort' => 'medium',
                  'prompt_source' => 'Shaka default', 'execution_id' => 'abc12345' }
       yield result, File.join(root, 'result.json')
     end

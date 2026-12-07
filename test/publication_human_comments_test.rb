@@ -580,8 +580,8 @@ class PublicationReviewReplyExcerptTest < Minitest::Test
 
   ANSWER = 'Removed both placeholders. The example now runs in one chat.'
   ATTESTED = "# Local Adversarial Review\n\n| Commit | Reviewer |\n| --- | --- |\n" \
-             "| `aaaaaaa` | anthropic/claude<br>model claude-opus-5-5<br>effort high |\n\n" \
-             "REVIEWED #{'a' * 40} BY anthropic/claude EFFORT high FINDINGS 0\n".freeze
+             "| `aaaaaaa` | claude<br>model claude-opus-5-5<br>effort high |\n\n" \
+             "REVIEWED #{'a' * 40} BY claude EFFORT high FINDINGS 0 PROVIDER anthropic\n".freeze
 
   # Built by `shaka reply` itself, so a change to how it names a review shows up here.
   def test_a_reply_that_names_its_reviews_under_the_identity_line_quotes_its_answer

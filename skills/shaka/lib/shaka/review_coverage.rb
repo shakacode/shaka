@@ -50,13 +50,13 @@ module Shaka
     # The listed providers no reviewer came from.
     def self.uncovered(providers, reviewers) = names(providers) - reviewers.map { |id| provider(id) }
 
-    # The entries selection chooses from: for each covered provider, its first listed entry that
+    # The entries selection chooses from: for each covered company, its first listed entry that
     # can run here, or its first entry when none can, so the gap keeps that entry's reason.
     def self.candidates(entries, providers, usable)
       return entries if names(providers).empty?
 
       chosen = names(providers).filter_map do |name|
-        own = entries.select { |entry| entry['provider'].downcase == name }
+        own = entries.select { |entry| ReviewerSelection.company(entry) == name }
         own.find(&usable) || own.first
       end
       entries.select { |entry| chosen.include?(entry) }
@@ -130,7 +130,7 @@ module Shaka
       "no local review of this commit from `#{name}` (#{reason || 'reason not recorded'})."
     end
 
-    def self.provider(id) = id.split('/').first.downcase
+    def self.provider(id) = ReviewerSelection.company_of(id)
     private_class_method :providers!, :name?, :uncovered, :listed_reasons, :reason, :listed, :reasons, :gap_text,
                          :provider
   end

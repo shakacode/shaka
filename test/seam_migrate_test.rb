@@ -251,7 +251,7 @@ class SeamMigrateApplyTest < Minitest::Test
   end
 
   def assert_retired_keys_removed(config)
-    assert_equal 1, config.fetch('version')
+    assert_equal 2, config.fetch('version')
     refute config.key?('commands')
     refute config.key?('protection')
     refute config.dig('merge', 'method')
@@ -274,8 +274,8 @@ class SeamMigratePolicyOverlayTest < Minitest::Test
       reviewers = report.dig('established', 'review', 'local_review_agents')
 
       assert_equal 'none', report.dig('established', 'review', 'required')
-      assert_equal 'anthropic', reviewers.dig(0, 'provider')
-      assert_equal 'openai', reviewers.dig(1, 'provider')
+      assert_equal 'claude', reviewers.dig(0, 'cli')
+      assert_equal 'codex', reviewers.dig(1, 'cli')
     end
   end
 
@@ -738,7 +738,8 @@ class SeamMigrateCurrentLayoutTest < Minitest::Test
       _output, error, status = migrate(root, sha, '--apply')
 
       assert_predicate status, :success?, error
-      assert_equal CURRENT_SETTINGS, YAML.safe_load_file(File.join(root, '.agents/shaka/config.yml'))
+      assert_equal CURRENT_SETTINGS.merge('version' => 2),
+                   YAML.safe_load_file(File.join(root, '.agents/shaka/config.yml'))
     end
   end
 
@@ -815,5 +816,95 @@ class SeamMigrateCurrentLayoutTest < Minitest::Test
       assert_includes migrate_report(root, sha).fetch('blocking'),
                       'wip.include_locations must be the only boolean wip setting'
     end
+  end
+end
+
+# Upgrading the worktree's own version 1 Shaka contract to version 2, without a predecessor ref.
+class SeamVersionUpgradeTest < Minitest::Test
+  include SeamMigrateHelpers
+
+  def test_plan_shows_the_rewrite_and_writes_nothing
+    with_version_one_contract do |root, before|
+      output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root)
+
+      assert_predicate status, :success?, error
+      report = JSON.parse(output)
+      assert_equal({ 'from' => 1, 'to' => 2 }, report.fetch('version'))
+      assert_equal [{ 'from' => 'openai/codex', 'to' => { 'cli' => 'codex' } },
+                    { 'from' => 'anthropic/claude',
+                      'to' => { 'cli' => 'claude', 'model' => 'claude-sonnet-5-5' } }],
+                   report.fetch('reviewers')
+      assert_equal before, snapshot(root)
+    end
+  end
+
+  def test_apply_rewrites_entries_and_preserves_comments
+    with_version_one_contract do |root, _before|
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+
+      assert_predicate status, :success?, error
+      config = YAML.safe_load_file(File.join(root, '.agents/shaka/config.yml'))
+      assert_equal 2, config.fetch('version')
+      assert_equal [{ 'cli' => 'codex' }, { 'cli' => 'claude', 'model' => 'claude-sonnet-5-5' }],
+                   config.dig('review', 'local_review_agents')
+      text = File.read(File.join(root, '.agents/shaka/config.yml'))
+      assert_includes text, '# Keep this comment.'
+      assert_includes text, '# Ours: the Codex default.'
+    end
+  end
+
+  def test_apply_refuses_an_unsupported_pair_instead_of_guessing_a_cli
+    agents = ['- provider: anthropic', '  model_family: sonnet']
+    with_version_one_contract(first_entry: agents) do |root, _before|
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+
+      refute_predicate status, :success?
+      assert_includes error, 'which no supported CLI runs'
+    end
+  end
+
+  def test_apply_refuses_entries_it_cannot_map_one_to_one
+    agents = ["- provider: openai", "  model_family: codex", "  effort: 3"]
+    with_version_one_contract(first_entry: agents) do |root, _before|
+      before = File.read(File.join(root, '.agents/shaka/config.yml'))
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+
+      refute_predicate status, :success?
+      assert_includes error, 'review.local_review_agents[0].effort must be a level name such as medium'
+      assert_equal before, File.read(File.join(root, '.agents/shaka/config.yml'))
+    end
+  end
+
+  def test_migrate_is_a_no_op_for_a_version_2_contract
+    with_version_one_contract do |root, _before|
+      _output, _error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+      assert_predicate status, :success?
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root)
+
+      refute_predicate status, :success?
+      assert_includes error, 'nothing to migrate'
+    end
+  end
+
+  private
+
+  def with_version_one_contract(first_entry: ['- provider: openai', '  model_family: codex'])
+    Dir.mktmpdir('shaka-seam-upgrade') do |root|
+      install_wrappers(root)
+      File.write(File.join(root, '.agents/shaka/config.yml'), version_one_contract(first_entry))
+      yield root, snapshot(root)
+    end
+  end
+
+  def version_one_contract(first_entry)
+    agents = first_entry.map { |line| "    #{line}" } + [
+      '    - provider: anthropic',
+      '      model_family: claude',
+      '      # Ours: the Codex default.',
+      '      model: claude-sonnet-5-5 # Default: the Claude CLI default model.'
+    ]
+    (['# Keep this comment.', 'version: 1', 'review:', '  required: meaningful_changes',
+      '  ci_review_jobs: [claude-review]', '  local_review_agents:'] + agents +
+     ['merge:', '  preference: ask']).join("\n") + "\n"
   end
 end

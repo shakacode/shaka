@@ -8,6 +8,24 @@ require_relative 'public_triage'
 require_relative 'setup_notices'
 
 module Shaka
+  # The helper-written marker under the title, naming the final batch's reviewers and
+  # their companies for the hosted review to read.
+  class LocalReviewMarker
+    def initialize(rounds) = @rounds = rounds
+
+    def to_s
+      "<!-- shaka:local-reviewers #{head} #{reviewers} PROVIDERS #{companies} -->"
+    end
+
+    private
+
+    def head = @rounds.last.head
+
+    def reviewers = @rounds.map(&:reviewer).uniq.join(' ')
+
+    def companies = @rounds.map { |round| ReviewerSelection.company_of(round.reviewer) }.uniq.join(' ')
+  end
+
   # The whole review loop in one comment: the current outcome once, a row per reviewed commit, one
   # disclosure for findings and execution metadata, and each commit's reports collapsed beneath it.
   # When GitHub's size limit cannot hold every report, the oldest commits' reports move into
@@ -78,13 +96,11 @@ module Shaka
        *LocalReviewBudget.notice(@task_budget, completed: @rounds.size)]
     end
 
-    # Helper-written right under the title, where the hosted review reads which providers reviewed
+    # Helper-written right under the title, where the hosted review reads which companies reviewed
     # this commit; a line a reviewer's report imitates further down does not count.
-    def reviewers_marker = "<!-- shaka:local-reviewers #{@rounds.last.head} #{final_reviewers.join(' ')} -->"
+    def reviewers_marker = LocalReviewMarker.new(final_rounds).to_s
 
     def final_rounds = @rounds.select { |round| round.batch == @rounds.last.batch }
-
-    def final_reviewers = final_rounds.map(&:reviewer).uniq
 
     # Which continuation holds each moved commit section's reports.
     def continuations(moved)

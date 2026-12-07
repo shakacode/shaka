@@ -5,7 +5,7 @@ require_relative 'private_delivery_helper'
 class PrivateCheckpointSettingsTest < Minitest::Test
   include PrivateDeliveryFixture
 
-  CHOICES = { 'reviewer' => 'anthropic/claude', 'model' => 'claude-sonnet-4-6', 'effort' => 'high',
+  CHOICES = { 'reviewer' => 'claude', 'model' => 'claude-sonnet-4-6', 'effort' => 'high',
               'replacement_prompt_file' => '.agents/shaka/checkpoint.md' }.freeze
   COMMITS = { 'totalCount' => 1 }.freeze
   PACKET = CHECKPOINT_CONTENT
@@ -26,7 +26,7 @@ class PrivateCheckpointSettingsTest < Minitest::Test
       File.write(File.join(@root, CHOICES['replacement_prompt_file']), 'PRIVATE CHECKPOINT RULES')
       update_private { |data| data['checkpoint'] = CHOICES }
       result = run_checkpoint
-      assert_equal %w[completed anthropic/claude], result.values_at('status', 'reviewer')
+      assert_equal %w[completed claude], result.values_at('status', 'reviewer')
       assert_equal 'Individual settings (private source)', result['prompt_source']
       assert_trace(['--model', 'claude-sonnet-4-6'], ['--effort', 'high'])
     end

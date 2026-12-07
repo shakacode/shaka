@@ -71,11 +71,11 @@ module ReviewerCommandFixture
   end
 
   def config
-    { 'version' => 1, 'base_branch' => 'main',
+    { 'version' => 2, 'base_branch' => 'main',
       'review' => { 'required' => 'meaningful_changes', 'ci_review_jobs' => ['claude-review'],
-                    'local_review_agents' => [{ 'provider' => 'anthropic', 'model_family' => 'claude' },
-                                              { 'provider' => 'openai', 'model_family' => 'codex' },
-                                              { 'provider' => 'xai', 'model_family' => 'grok' }] },
+                    'local_review_agents' => [{ 'cli' => 'claude' },
+                                              { 'cli' => 'codex' },
+                                              { 'cli' => 'grok', 'model' => 'grok-test' }] },
       'merge' => { 'preference' => 'ask' } }
   end
 end

@@ -2,6 +2,7 @@
 
 require_relative '../post_implementation_report'
 require_relative '../publication/text'
+require_relative '../reviewer_selection'
 require_relative '../usage/codex_usage'
 require_relative '../usage/claude_usage'
 require_relative 'evidence'
@@ -143,10 +144,12 @@ module Shaka
         "<details>\n<summary>Execution details</summary>\n\n#{execution_evidence}\n\n#{usage_text}\n\n</details>"
     end
 
+    def checkpoint_cli = ReviewerSelection.parse(@result['reviewer'].to_s)['cli'].downcase
+
     def native_usage
       return [] unless @result['usage']
 
-      reader = @result['reviewer'] == 'openai/codex' ? CodexUsage : ClaudeUsage
+      reader = checkpoint_cli == 'codex' ? CodexUsage : ClaudeUsage
       source = reader.new([@result['usage']], [], all_turns: true)
       source.responses.values.map { |entry| entry.slice('configuration', 'usage') }
     end

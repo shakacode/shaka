@@ -5,6 +5,7 @@ require_relative '../reviewer_selection'
 require_relative 'validation'
 require_relative 'review_limit'
 require_relative 'post_implementation_schema'
+require_relative 'reviewer_entry_schema'
 
 module Shaka
   class RepositoryConfig
@@ -12,15 +13,15 @@ module Shaka
     class ReviewSchema
       include Validation
 
-      # The validator enforces exactly what selection consumes, so both read one definition.
-      IDENTITY = ReviewerSelection::IDENTITY
       CI_REVIEW_JOBS = 'ci_review_jobs'
       LOCAL_REVIEW_AGENTS = 'local_review_agents'
       LOCAL_REVIEW_COUNT = 'local_review_count'
       PROMPT_FILE = 'replacement_prompt_file'
       CUSTOM_INSTRUCTIONS = 'custom_instructions_file'
+      CLI = 'cli'
       MODEL = 'model'
       EFFORT = 'effort'
+      HINT = 'hint'
       # Codex reads the effort as configuration text, and every reviewer repeats it in the attestation.
       EFFORT_LEVEL = /\A[a-z][a-z-]*\z/
       RENAMED = {
@@ -33,6 +34,7 @@ module Shaka
         'prompt_file' => PROMPT_FILE
       }.freeze
       RETIRED = %w[model_family provider draft].freeze
+      MIGRATION_GUIDE = 'skills/shaka/references/migration.md'
 
       # The flat metadata group became an ordered list, so name the migration rather than
       # reporting an unknown key at a seam the previous release accepted.
@@ -41,7 +43,7 @@ module Shaka
         return if found.empty?
 
         raise Error,
-              "review.#{found.first} moved into review.#{LOCAL_REVIEW_AGENTS}; see skills/shaka/references/migration.md"
+              "review.#{found.first} moved into review.#{LOCAL_REVIEW_AGENTS}; see #{MIGRATION_GUIDE}"
       end
 
       # `check` and `reviewers` did not say which list was the GitHub Action and which was local.
@@ -66,10 +68,14 @@ module Shaka
         raise Error, "#{label} must be a level name such as medium"
       end
 
+      # Rewrites one version 1 reviewer entry; see ReviewerEntrySchema.
+      def self.upgrade_entry!(entry, label) = ReviewerEntrySchema.upgrade_entry!(entry, label)
+
       # The model is passed to the reviewer CLI as one argument.
       def self.model_name!(value, label)
         raise Error, "#{label} must be a non-empty string" unless value.is_a?(String) && !value.strip.empty?
         raise Error, "#{label} must not contain whitespace" if value.match?(/\s/)
+        raise Error, "#{label} must not contain '#', the effort separator" if value.include?('#')
       end
 
       def initialize(review) = @review = review
@@ -125,28 +131,13 @@ module Shaka
       # Selection folds case when it compares identities, so two spellings of one identity must
       # not both validate here.
       def repeated!(reviewers)
-        identities = reviewers.map { |entry| entry.values_at(*IDENTITY).map(&:downcase) }
+        identities = reviewers.map { |entry| ReviewerSelection.identity(entry).downcase }
         repeated = identities.tally.find { |_, count| count > 1 }
-        raise Error, "review.#{LOCAL_REVIEW_AGENTS} repeats #{repeated.first.join('/')}" if repeated
+        raise Error, "review.#{LOCAL_REVIEW_AGENTS} repeats #{repeated.first}" if repeated
       end
 
       def entry!(entry, index)
-        label = "review.#{LOCAL_REVIEW_AGENTS}[#{index}]"
-        mapping!(entry, label)
-        keys!(entry, IDENTITY, [PROMPT_FILE, MODEL, EFFORT], label)
-        IDENTITY.each { |key| component!(entry[key], "#{label}.#{key}") }
-        prompt_path!(entry[PROMPT_FILE], "#{label}.#{PROMPT_FILE}") if entry.key?(PROMPT_FILE)
-        self.class.model_name!(entry[MODEL], "#{label}.#{MODEL}") if entry.key?(MODEL)
-        self.class.effort_level!(entry[EFFORT], "#{label}.#{EFFORT}") if entry.key?(EFFORT)
-      end
-
-      # `shaka reviewer` reads identities as PROVIDER/MODEL_FAMILY and strips each part, so a
-      # padded or slash-bearing value here would not match the identity the agent passes and a
-      # contributing family could pass as eligible.
-      def component!(value, label)
-        string!(value, label)
-        raise Error, "#{label} must not contain '/'" if value.include?('/')
-        raise Error, "#{label} must not start or end with whitespace" if value != value.strip
+        ReviewerEntrySchema.new(entry, index).validate
       end
     end
   end

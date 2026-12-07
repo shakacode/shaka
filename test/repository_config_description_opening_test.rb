@@ -8,7 +8,7 @@ class RepositoryConfigDescriptionOpeningTest < Minitest::Test
   include RepositoryConfigTestHelpers
 
   def test_nested_settings_use_the_existing_effective_opening_api
-    settings = { 'reviewer' => 'openai/codex', 'model' => 'chosen-model' }
+    settings = { 'reviewer' => 'codex', 'model' => 'chosen-model' }
     with_repository('pr_description' => { 'opening_check' => settings }) do |root|
       config = Shaka::RepositoryConfig.load(root:)
       assert_equal settings.merge('enabled' => true, 'effort' => 'low'), config.opening_check

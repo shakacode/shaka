@@ -101,7 +101,7 @@ class WalkthroughHistoryTest < Minitest::Test
   end
 
   def test_an_independent_report_is_not_a_walkthrough
-    report = review_record(7, "REVIEWED #{OLD_SHA} BY openai/codex\n")
+    report = review_record(7, "REVIEWED #{OLD_SHA} BY codex\n")
     github = client(*publish_responses(snapshot_response), response([report]))
     published = github.walkthrough(head: HEAD, body: WALKTHROUGH)
 
@@ -110,7 +110,7 @@ class WalkthroughHistoryTest < Minitest::Test
   end
 
   def test_a_walkthrough_that_quotes_an_attestation_is_still_collapsed
-    quoted = PRIOR.sub('The earlier behavior.', "The earlier behavior.\n\nREVIEWED #{OLD_SHA} BY openai/codex")
+    quoted = PRIOR.sub('The earlier behavior.', "The earlier behavior.\n\nREVIEWED #{OLD_SHA} BY codex")
     published = publish_over(review_record(7, quoted), *collapse_responses(quoted, collapsed(quoted)))
 
     assert_equal [7], published.dig('earlier_walkthroughs', 'collapsed')

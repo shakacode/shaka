@@ -27,7 +27,7 @@ class PublicationUnlabeledCommentsTest < Minitest::Test
     check = ->(result) { [{ 'status' => 'bound', 'original' => result }] }
     { 'status' => 'ready', 'head' => HEAD, 'checks' => {
       'validation' => check.call({ 'command' => 'validate', 'status' => 'completed', 'exit_code' => 0 }),
-      'review' => check.call({ 'reviewer' => 'openai/codex', 'status' => 'completed', 'head' => HEAD })
+      'review' => check.call({ 'reviewer' => 'codex', 'status' => 'completed', 'head' => HEAD })
     } }
   end
 end

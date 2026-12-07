@@ -7,7 +7,7 @@ require 'shaka/local_review'
 module LocalReviewHistoryFixture
   HEAD = 'a' * 40
   PRIOR = 'b' * 40
-  ATTESTATION = "REVIEWED #{PRIOR} BY anthropic/claude EFFORT medium FINDINGS 1".freeze
+  ATTESTATION = "REVIEWED #{PRIOR} BY claude EFFORT medium FINDINGS 1 PROVIDER anthropic".freeze
 
   class GitHub < Shaka::GitHub
     attr_reader :comments, :writes
@@ -97,7 +97,7 @@ module LocalReviewHistoryFixture
     body = "<!-- shaka:reply:#{key} -->\n🤖 Codex · openai · fixture-model · medium\n\n" \
            "# Local Adversarial Review\n\n" \
            "Documented risk: still inspect the retained parser.\n\n" \
-           "REVIEWED #{head} BY anthropic/claude EFFORT medium FINDINGS 1\n"
+           "REVIEWED #{head} BY claude EFFORT medium FINDINGS 1 PROVIDER anthropic\n"
     { 'id' => id, 'created_at' => '2026-10-01T00:00:00Z', 'user' => { 'login' => login }, 'body' => body }
   end
 end
@@ -207,7 +207,7 @@ class LocalReviewHistoryTest < Minitest::Test
 
   def test_a_reviewer_identity_with_html_characters_keeps_its_attestation
     prior = comment(1)
-    prior['body'] = prior['body'].sub('anthropic/claude', 'openai/Codex & Tools')
+    prior['body'] = prior['body'].sub('claude', 'openai/Codex&Tools')
     latest = comment(2, head: HEAD)
     github = GitHub.new([prior, latest])
 
@@ -215,7 +215,7 @@ class LocalReviewHistoryTest < Minitest::Test
 
     assert_equal [1], report['collapsed']
     assert_empty report['unavailable']
-    assert_includes prior['body'].lines.last, 'BY openai/Codex & Tools'
+    assert_includes prior['body'].lines.last, 'BY openai/Codex&Tools'
   end
 end
 
@@ -278,11 +278,11 @@ class LocalReviewAttestationTest < Minitest::Test
   def test_publisher_compatible_reviewer_names_retain_readable_merge_evidence_after_collapse
     prior = comment(1)
     latest = comment(2, head: HEAD)
-    [prior, latest].each { |row| row['body'] = row['body'].gsub('anthropic/claude', 'anthropic/claude:fixture') }
+    [prior, latest].each { |row| row['body'] = row['body'].gsub('claude', 'claude/fixture.model') }
     assert_equal [1], collapse(GitHub.new([prior, latest]), latest)['collapsed']
     found = Shaka::MergeReviewEvidence.new(nil).send(:attestation, prior)
     assert_equal PRIOR, found['reviewed']
-    assert_equal 'anthropic/claude:fixture', found['reviewer']
+    assert_equal 'claude/fixture.model', found['reviewer']
   end
 end
 

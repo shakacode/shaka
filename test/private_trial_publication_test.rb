@@ -66,7 +66,7 @@ module PrivateTrialPublicationHelpers
 
   def review_for(root, ref)
     Tempfile.create(['trial-review-', '.md']) do |report|
-      report.write("Findings: none\nREVIEWED #{@head} BY openai/codex EFFORT medium FINDINGS 0\n")
+      report.write("Findings: none\nREVIEWED #{@head} BY codex EFFORT medium FINDINGS 0 PROVIDER openai\n")
       report.flush
       output, = capture_io do
         args = review_arguments(root, ref, report.path)

@@ -73,7 +73,7 @@ class OpeningCheckTest < Minitest::Test
     with_claude(parse('shaka merge', false)) do |_root, trace|
       assert_nil Shaka::OpeningCheckout.root(Dir.mktmpdir)
       result = Shaka::OpeningCheck.new(summary: COMMAND_FIRST, candidate_root: nil,
-                                       reviewer: 'anthropic/claude').call
+                                       reviewer: 'claude').call
       assert_equal 'not_checked', result.fetch('status')
       refute_path_exists trace
     end

@@ -43,8 +43,9 @@ module MergeWaitReviewFixtures
   def published(findings, head: HEAD, extra_report: '')
     Dir.mktmpdir do |dir|
       report = File.join(dir, 'report.md')
-      File.write(report, "#{extra_report}\nREVIEWED #{head} BY openai/codex EFFORT high FINDINGS #{findings.size}\n")
-      round = { 'head' => head, 'reviewer' => 'openai/codex', 'report' => report, 'findings' => findings }
+      File.write(report,
+                 "#{extra_report}\nREVIEWED #{head} BY codex EFFORT high FINDINGS #{findings.size} PROVIDER openai\n")
+      round = { 'head' => head, 'reviewer' => 'codex', 'report' => report, 'findings' => findings }
       body = Shaka::LocalReviewLoopComment.new({ 'rounds' => [round] }).render
       { 'user' => { 'login' => ACCOUNT }, 'html_url' => 'https://example.test/c/1', 'body' => body }
     end
@@ -141,7 +142,7 @@ class MergeWaitReviewTest < Minitest::Test
   end
 
   def test_a_comment_without_an_outcome_line_is_read_as_a_review
-    body = "# Local Adversarial Review\n\nREVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS 2"
+    body = "# Local Adversarial Review\n\nREVIEWED #{HEAD} BY codex EFFORT high FINDINGS 2 PROVIDER openai"
     @client.comments = [{ 'user' => { 'login' => ACCOUNT }, 'html_url' => 'https://example.test/c/1', 'body' => body }]
 
     assert_equal 'current_head', gate.check!(snapshot)['basis']
@@ -172,7 +173,7 @@ class MergeWaitReviewPublishedCommentTest < Minitest::Test
 
   def test_a_continuation_comment_does_not_hide_the_main_comments_open_findings
     continuation = "# Local Adversarial Review · earlier commits (1)\n\n**Outcome:** No open findings.\n\n" \
-                   "REVIEWED #{EARLIER} BY openai/codex EFFORT high FINDINGS 0\n"
+                   "REVIEWED #{EARLIER} BY codex EFFORT high FINDINGS 0 PROVIDER openai\n"
     main = published([finding('open')])
     @client.comments = [main, main.merge('body' => continuation)]
 

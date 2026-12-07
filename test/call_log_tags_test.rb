@@ -63,7 +63,7 @@ class CallLogTagsTest < Minitest::Test
   def test_values_without_their_shape_are_left_out
     with_log do |log, env|
       call(env, 'pr', 'acme/widgets;private', '12x', '--head', 'private-head')
-      call(env, 'review', 'run', '--root', Dir.pwd, '--base', HEAD, '--head', HEAD, '--reviewer', 'openai/codex',
+      call(env, 'review', 'run', '--root', Dir.pwd, '--base', HEAD, '--head', HEAD, '--reviewer', 'codex',
            '--model', 'private model', '--effort', 'Private!')
 
       first, second = records(log)
@@ -77,7 +77,7 @@ class CallLogTagsTest < Minitest::Test
   def test_review_run_records_its_reviewer_settings_even_when_it_fails
     with_log do |log, env|
       _, status = call(env, 'review', 'run', '--root', Dir.pwd, '--base', HEAD, '--head', HEAD, '--reviewer',
-                       'anthropic/claude', '--model', 'claude-opus-5-5', '--effort', 'high')
+                       'claude', '--model', 'claude-opus-5-5', '--effort', 'high')
       refute_predicate status, :success?
 
       record = records(log).fetch(0)

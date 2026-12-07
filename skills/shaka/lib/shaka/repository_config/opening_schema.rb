@@ -51,10 +51,14 @@ module Shaka
       def validate_reviewer
         return unless @opening.key?('reviewer')
 
-        @reviewer = ReviewerSelection.parse(@opening['reviewer']).values.map(&:downcase).join('/')
-        return if ReviewerSelection::SUPPORTED_REVIEWERS.include?(@reviewer)
+        parsed = ReviewerSelection.parse(@opening['reviewer'])
+        unless parsed['model'].nil? && parsed['effort'].nil? &&
+               ReviewerSelection::CLIS.include?(parsed['cli'].downcase)
 
-        raise Error, "#{@label}.reviewer must be a supported provider/family"
+          raise Error, "#{@label}.reviewer must be a supported reviewer CLI: " \
+                       "#{ReviewerSelection::CLIS.join(', ')}"
+        end
+        @reviewer = parsed['cli'].downcase
       end
 
       def validate_model
@@ -68,7 +72,7 @@ module Shaka
       def validate_provider_options
         validate_grok_model
         validate_gemini_effort
-        return unless @reviewer == 'deepseek/openrouter'
+        return unless @reviewer == 'openrouter'
 
         OpenrouterReview.validate!(model: @opening['model'], effort: @opening['effort'])
       rescue Error => e
@@ -76,13 +80,13 @@ module Shaka
       end
 
       def validate_grok_model
-        return unless @reviewer == 'xai/grok' && !@opening.key?('model')
+        return unless @reviewer == 'grok' && !@opening.key?('model')
 
-        raise Error, "#{@label}.model is required for xai/grok; its CLI has no default model"
+        raise Error, "#{@label}.model is required for grok; its CLI has no default model"
       end
 
       def validate_gemini_effort
-        return unless @reviewer == 'google/gemini' && @opening.key?('effort')
+        return unless @reviewer == 'gemini' && @opening.key?('effort')
 
         ReviewerSettings.refuse!(ReviewerSettings.notices(@reviewer, effort: @opening['effort']))
       end

@@ -11,7 +11,7 @@ class DoctorCoverageTest < Minitest::Test
 
   # Codex and Grok cover two providers, but neither is the covered anthropic.
   def test_a_covered_provider_without_an_installed_reviewer_warns
-    grok = { 'provider' => 'xai', 'model_family' => 'grok', 'model' => 'grok-4.7' }
+    grok = { 'cli' => 'grok', 'model' => 'grok-4.7' }
     review = review_policy('provider_coverage' => %w[anthropic openai], 'local_review_agents' => [agents.first, grok])
     with_repository('review' => review) do |root|
       report, blocked = doctor(root:, executable: ->(*) { true })
@@ -61,8 +61,8 @@ class DoctorCoverageTest < Minitest::Test
       report, = doctor(root:, executable: ->(name, *) { name != 'codex' }, environment: {})
 
       assert_includes report, '[DEGRADED] Reviewer CLIs'
-      assert_includes report, 'This repository configures openai/codex reviews, but local setup is incomplete.'
-      refute_includes report, 'This repository configures deepseek/openrouter reviews'
+      assert_includes report, 'This repository configures codex reviews, but local setup is incomplete.'
+      refute_includes report, 'This repository configures openrouter reviews'
     end
   end
 
@@ -73,16 +73,17 @@ class DoctorCoverageTest < Minitest::Test
       report, = doctor(root:, executable: ->(*) { true }, environment: {})
 
       assert_includes report, '[DEGRADED] Reviewer CLIs'
-      assert_includes report, 'This repository configures deepseek/openrouter reviews, but local setup is incomplete.'
+      assert_includes report, 'This repository configures openrouter/deepseek/deepseek-v4.1-flash reviews, ' \
+                              'but local setup is incomplete.'
     end
   end
 
   private
 
-  def deepseek = { 'provider' => 'deepseek', 'model_family' => 'openrouter', 'model' => 'deepseek/deepseek-v4.1-flash' }
+  def deepseek = { 'cli' => 'openrouter', 'model' => 'deepseek/deepseek-v4.1-flash' }
 
   def agents
-    [{ 'provider' => 'openai', 'model_family' => 'codex' },
-     { 'provider' => 'anthropic', 'model_family' => 'claude' }]
+    [{ 'cli' => 'codex' },
+     { 'cli' => 'claude' }]
   end
 end

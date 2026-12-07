@@ -31,7 +31,7 @@ class LocalReviewPresentationTest < Minitest::Test
     refute_includes visible, 'Missing test'
     assert_equal 1, body.scan('— documented nit').size
     assert_equal 1, body.scan('— fixed in').size
-    assert_equal "REVIEWED #{HEAD} BY openai/codex EFFORT UNKNOWN FINDINGS 1", body.lines.last.strip
+    assert_equal "REVIEWED #{HEAD} BY codex EFFORT UNKNOWN FINDINGS 1 PROVIDER openai", body.lines.last.strip
   end
 
   def test_coverage_limitations_and_unknown_coverage_stay_visible
@@ -55,8 +55,8 @@ class LocalReviewPresentationTest < Minitest::Test
 
   def test_same_head_reporters_do_not_make_a_fixed_finding_look_returned
     fixed = NIT.merge('class' => 'defect', 'disposition' => 'fixed', 'commit' => HEAD)
-    other = round(EARLIER, reviewer: 'anthropic/claude', findings: [fixed],
-                           report: report(EARLIER, reviewer: 'anthropic/claude'))
+    other = round(EARLIER, reviewer: 'claude', findings: [fixed],
+                           report: report(EARLIER, reviewer: 'claude'))
     body = comment([round(EARLIER, findings: [fixed]), other, clean_round]).render
     refute_includes body, 'returned after its fix'
     assert_equal 1, body.scan('— fixed in').size
@@ -94,7 +94,7 @@ class LocalReviewPresentationTest < Minitest::Test
   def commit_parts(body) = body.split('<summary>Commit ', 2).last.split('<details>', 2)
 
   def assert_no_coverage_excerpt(commit_header, summary)
-    assert_includes commit_header, "**Review coverage:**\n\n- openai/codex: #{summary}"
+    assert_includes commit_header, "**Review coverage:**\n\n- codex: #{summary}"
     refute_includes commit_header, '<pre>'
     refute_includes commit_header, 'Unverified report excerpt'
   end
@@ -133,13 +133,13 @@ class ReviewCollationPresentationTest < Minitest::Test
 
   def test_visible_finding_names_every_reporter_once_across_review_rounds
     risk = NIT.merge('class' => 'risk')
-    other = round(reviewer: 'anthropic/claude', findings: [risk],
-                  report: report(reviewer: 'anthropic/claude'))
+    other = round(reviewer: 'claude', findings: [risk],
+                  report: report(reviewer: 'claude'))
     body = comment([round(EARLIER, findings: [risk]), round(findings: [risk]), other]).render
     finding = body.split('<details>').first.lines.find { |line| line.start_with?('| `F1`') }
 
-    assert_includes finding, '| openai/codex, anthropic/claude |'
-    assert_equal 1, finding.scan('openai/codex').size
+    assert_includes finding, '| codex, claude |'
+    assert_equal 1, finding.scan('codex').size
   end
 
   def test_solo_reviews_do_not_show_collation_even_across_commits
@@ -150,8 +150,8 @@ class ReviewCollationPresentationTest < Minitest::Test
 
   def test_same_commit_reviewers_keep_their_finding_mappings
     first = round(findings: [NIT.merge('reported_as' => '1')])
-    other = round(reviewer: 'anthropic/claude', findings: [NIT.merge('reported_as' => '2')],
-                  report: report(reviewer: 'anthropic/claude'))
+    other = round(reviewer: 'claude', findings: [NIT.merge('reported_as' => '2')],
+                  report: report(reviewer: 'claude'))
     body = comment([first, other]).render
     assert_includes body, '**Collated as:** `#1`'
     assert_includes body, '**Collated as:** `#2`'

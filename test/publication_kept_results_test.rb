@@ -12,7 +12,7 @@ module KeptResultsFixture
 
   # Descriptions published before passes dropped their exit code; a republish still reads them.
   def published_line(head)
-    '**Validation and review:** `validate` passed (exit 0); local review by openai/codex ' \
+    '**Validation and review:** `validate` passed (exit 0); local review by codex ' \
       "([attestation](#{URL})) at `#{head[0, 7]}`."
   end
 
@@ -109,7 +109,7 @@ class PublicationKeptResultsTest < Minitest::Test
   def test_a_line_in_the_current_wording_is_kept_on_republish
     with_checkout do |root, ref|
       checks = { 'validation' => [{ 'original' => { 'command' => 'validate', 'exit_code' => 0 } }],
-                 'review' => [{ 'original' => { 'reviewer' => 'openai/codex', 'status' => 'completed' } }] }
+                 'review' => [{ 'original' => { 'reviewer' => 'codex', 'status' => 'completed' } }] }
       line = Shaka::VerificationLine.line({ 'head' => ref, 'checks' => checks }, URL)
       assert_equal current_line(ref), line
 
@@ -172,7 +172,7 @@ class PublicationKeptLinePlacementTest < Minitest::Test
   include KeptResultsFixture
 
   MARKER = Shaka::VerificationLine::MARKER
-  GAP = '**Setup gaps:** `openai/codex` could not start its sandbox, so it reviewed only the diff ' \
+  GAP = '**Setup gaps:** `codex` could not start its sandbox, so it reviewed only the diff ' \
         "([why](#{Shaka::VerificationLine::CONTAINER_GUIDE})).".freeze
 
   def kept(ref) = "#{current_line(ref)} #{Shaka::VerificationLine::KEPT}"

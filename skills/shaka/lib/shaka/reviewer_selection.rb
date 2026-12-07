@@ -1,40 +1,41 @@
 # frozen_string_literal: true
 
 require_relative 'error'
+require_relative 'reviewer_identity'
 
 module Shaka
   # Chooses which local reviewers to run on one head.
   #
   # What makes a review adversarial is the context, not the model: a fresh session that did not
   # produce the change reviews it honestly, even when it runs the model that wrote it. So there is
-  # no disqualifying identity here and no blocker. A different provider is preferred because
-  # different providers notice different things, and the implementation model in a fresh context is
+  # no disqualifying identity here and no blocker. A different company is preferred because
+  # different companies notice different things, and the implementation model in a fresh context is
   # an ordinary answer when no other is available. When a round runs several reviewers, the first
-  # still prefers a different provider and the rest follow the maintainer's list order.
+  # still prefers a different company and the rest follow the maintainer's list order.
+  #
+  # Reviewer identities read as `cli[/model][#effort]`; see ReviewerIdentity.
   class ReviewerSelection
-    IDENTITY = %w[provider model_family].freeze
-    SUPPORTED_REVIEWERS = %w[openai/codex anthropic/claude xai/grok deepseek/openrouter google/gemini].freeze
+    CLIS = ReviewerIdentity::CLIS
+    COMPANIES = ReviewerIdentity::COMPANIES
     AVAILABLE = 'available'
     UNAVAILABLE = 'unavailable'
     NOT_SET_UP = 'not set up on this machine'
-    SAME_PROVIDER = 'same provider as the implementation'
+    SAME_COMPANY = 'same company as the implementation'
     NOTES = {
-      'different_provider' => 'Run %s: a provider that did not implement this.',
-      'same_provider' => 'Run %s: no other provider is available, and its context is still fresh.',
-      'same_model' => 'No listed reviewer is available. Run %s in a fresh context, which is a ' \
-                      'valid review, and the GitHub reviews still run on the pushed branch.'
+      'different_provider' => 'Run %s: a company that did not implement this.',
+      'same_provider' => 'Run %s: no other company is available, and its context is still fresh.',
+      'same_model' => 'No listed reviewer is available. Run %s in a fresh context, which is a valid ' \
+                      'review, and the GitHub reviews still run on the pushed branch.'
     }.freeze
 
-    def self.parse(text)
-      provider, family, extra = text.to_s.split('/', -1)
-      parts = [provider, family]
-      valid = extra.nil? && parts.all? do |part|
-        part.is_a?(String) && part.strip.match?(/\A[^[:space:]]+(?: [^[:space:]]+)*\z/)
-      end
-      raise Error, "Reviewer identity must be PROVIDER/MODEL_FAMILY: #{text}" unless valid
-
-      { 'provider' => provider.strip, 'model_family' => family.strip }
-    end
+    def self.parse(text) = ReviewerIdentity.parse(text)
+    def self.identity(entry) = ReviewerIdentity.identity(entry)
+    def self.normalize(text) = ReviewerIdentity.normalize(text)
+    def self.company(entry) = ReviewerIdentity.company(entry)
+    def self.company_of(identity) = ReviewerIdentity.company_of(identity)
+    def self.same?(named, entry) = ReviewerIdentity.same?(named, entry)
+    def self.resolve?(named, entry) = ReviewerIdentity.resolve?(named, entry)
+    def self.cli_of(text) = ReviewerIdentity.cli_of(text)
 
     # not_set_up lists reviewers whose CLI or API key this machine lacks; they are skipped like
     # unavailable ones but reported under their own reason so the gap stays visible.
@@ -57,9 +58,9 @@ module Shaka
 
     private
 
-    # Prefer a provider that did not implement the change; otherwise any available entry will do.
+    # Prefer a company that did not implement the change; otherwise any available entry will do.
     def pick(reasons)
-      [AVAILABLE, SAME_PROVIDER].each do |wanted|
+      [AVAILABLE, SAME_COMPANY].each do |wanted|
         found = reasons.find { |_, why| why == wanted }
         return found.first if found
       end
@@ -69,7 +70,7 @@ module Shaka
     def reason(entry)
       return UNAVAILABLE if unavailable?(entry)
       return NOT_SET_UP if listed?(@not_set_up, entry)
-      return SAME_PROVIDER if providers.include?(fold(entry['provider']))
+      return SAME_COMPANY if companies.include?(self.class.company(entry))
 
       AVAILABLE
     end
@@ -81,10 +82,15 @@ module Shaka
         'outcome' => outcome,
         'reviewer' => reviewer_for(outcome, selected),
         'reviewers' => order,
-        'implementation_providers' => providers,
-        'considered' => reasons.map { |entry, why| { 'reviewer' => identity(entry), 'reason' => why } },
+        'implementation_providers' => companies,
+        'considered' => reasons.map { |entry, why| considered(entry, why) },
         'note' => note(outcome, order)
       }
+    end
+
+    def considered(entry, reason)
+      { 'reviewer' => self.class.identity(entry), 'reason' => reason,
+        'hint' => entry['hint'] }.compact
     end
 
     def outcome_for(selected, reasons)
@@ -100,11 +106,11 @@ module Shaka
 
       others = reasons.reject { |entry, why| entry.equal?(selected) || [UNAVAILABLE, NOT_SET_UP].include?(why) }
       others = others.map(&:first)
-      [selected, *others].first(@count).map { |entry| identity(entry) }
+      [selected, *others].first(@count).map { |entry| self.class.identity(entry) }
     end
 
     def reviewer_for(outcome, selected)
-      return identity(selected) if selected
+      return self.class.identity(selected) if selected
       return implementer if outcome == 'same_model'
 
       nil
@@ -125,18 +131,10 @@ module Shaka
 
     def unavailable?(entry) = listed?(@unavailable, entry)
 
-    def listed?(list, entry) = list.any? { |blocked| key(blocked) == key(entry) }
+    def listed?(list, entry) = list.any? { |blocked| self.class.same?(blocked, entry) }
 
-    # Compare components and fold case: an identity read from display metadata may be spelled
-    # differently than the seam spells it, and a miss would pick a less preferred reviewer.
-    def key(entry) = entry.values_at(*IDENTITY).map { |part| fold(part) }
+    def companies = @companies ||= @implementers.map { |entry| self.class.company(entry) }.uniq
 
-    def fold(value) = value.to_s.downcase
-
-    def providers = @providers ||= @implementers.map { |entry| fold(entry['provider']) }.uniq
-
-    def implementer = identity(available_implementer || @implementers.first)
-
-    def identity(entry) = entry.values_at(*IDENTITY).join('/')
+    def implementer = self.class.identity(available_implementer || @implementers.first)
   end
 end

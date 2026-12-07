@@ -90,7 +90,7 @@ module MergeFixtures
 
   def attestation_comment
     { 'user' => { 'login' => 'shaka-agent' }, 'html_url' => 'https://example.test/c/1',
-      'body' => "Report\n\nREVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS 0" }
+      'body' => "Report\n\nREVIEWED #{HEAD} BY codex EFFORT high FINDINGS 0 PROVIDER openai" }
   end
 
   def snapshot
@@ -224,7 +224,7 @@ class MergeReviewEvidenceGateTest < Minitest::Test
 
     assert_equal 'MERGED', result.fetch('state')
     assert_equal 'current_head', result.dig('review_evidence', 'basis')
-    assert_equal 'openai/codex', result.dig('review_evidence', 'reviewer')
+    assert_equal 'codex', result.dig('review_evidence', 'reviewer')
   end
 
   def test_refuses_without_review_evidence_before_submitting
@@ -234,7 +234,7 @@ class MergeReviewEvidenceGateTest < Minitest::Test
   end
 
   def test_refuses_evidence_for_another_commit_before_submitting
-    @client.comments.first['body'] = "REVIEWED #{'c' * 40} BY openai/codex EFFORT high FINDINGS 0"
+    @client.comments.first['body'] = "REVIEWED #{'c' * 40} BY codex EFFORT high FINDINGS 0 PROVIDER openai"
 
     assert_blocked(/earlier attestations do not apply/)
   end

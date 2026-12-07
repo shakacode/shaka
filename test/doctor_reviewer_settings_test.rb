@@ -13,7 +13,7 @@ class DoctorReviewerSettingsTest < Minitest::Test
     report, blocked = doctor_with('pr_description' => opening('effort' => 'turbo'))
 
     assert_includes report, '[FAILED] Reviewer settings'
-    assert_includes report, 'Opening check: anthropic/claude effort `turbo`'
+    assert_includes report, 'Opening check: claude effort `turbo`'
     assert blocked
   end
 
@@ -21,7 +21,7 @@ class DoctorReviewerSettingsTest < Minitest::Test
     report, blocked = doctor_with(checkpoint('model' => 'claude-opus-5-6'))
 
     assert_includes report, '[DEGRADED] Reviewer settings'
-    assert_includes report, 'Checkpoint: anthropic/claude model `claude-opus-5-6`'
+    assert_includes report, 'Checkpoint: claude model `claude-opus-5-6`'
     refute blocked
   end
 
@@ -41,12 +41,12 @@ class DoctorReviewerSettingsTest < Minitest::Test
   private
 
   def opening(settings)
-    { 'opening_check' => { 'reviewer' => 'anthropic/claude' }.merge(settings) }
+    { 'opening_check' => { 'reviewer' => 'claude' }.merge(settings) }
   end
 
   # A Claude checkpoint keeps these tests independent of which Codex models the catalog lists.
   def checkpoint(settings)
-    { 'checkpoint' => { 'reviewer' => 'anthropic/claude' }.merge(settings).compact }
+    { 'checkpoint' => { 'reviewer' => 'claude' }.merge(settings).compact }
   end
 
   def doctor_with(sections)

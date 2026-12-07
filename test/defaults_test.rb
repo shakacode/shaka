@@ -21,7 +21,7 @@ class DefaultsTest < Minitest::Test
     %w[review local_max_rounds] => Shaka::RepositoryConfig::ReviewLimit::DEFAULT,
     %w[review ci_review_wait] => Shaka::CiReviewWait::DEFAULT,
     %w[branches name] => Shaka::Claim::Names::DEFAULT,
-    %w[runtime review_timeout_seconds deepseek/openrouter] => Shaka::OpenrouterReview::DEFAULT_TIMEOUT_SECONDS,
+    %w[runtime review_timeout_seconds openrouter] => Shaka::OpenrouterReview::DEFAULT_TIMEOUT_SECONDS,
     %w[runtime pr_watch interval_seconds] => Shaka::PrWatch::DEFAULT_INTERVAL,
     %w[runtime pr_watch timeout_seconds] => Shaka::PrWatch::DEFAULT_TIMEOUT,
     %w[runtime pr_watch settle_seconds] => Shaka::PrWatch::DEFAULT_SETTLE,
@@ -50,7 +50,7 @@ class DefaultsTest < Minitest::Test
   def test_packaged_values_pass_the_repository_schema
     sections = Shaka::Defaults.data.except('runtime')
     review = sections.fetch('review').merge('required' => 'none')
-    source = YAML.dump(sections.merge('version' => 1, 'review' => review))
+    source = YAML.dump(sections.merge('version' => 2, 'review' => review))
 
     assert Shaka::RepositoryConfig.load(root: Dir.pwd, source:, available_commands: [])
   end
@@ -92,7 +92,7 @@ class DefaultsTest < Minitest::Test
   private
 
   def minimal
-    { 'version' => 1, 'review' => { 'required' => 'none' }, 'merge' => { 'preference' => 'ask' } }
+    { 'version' => 2, 'review' => { 'required' => 'none' }, 'merge' => { 'preference' => 'ask' } }
   end
 
   def with_path(path)

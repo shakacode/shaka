@@ -12,8 +12,8 @@ class HandoffReviewTest < Minitest::Test
   def review(findings)
     Dir.mktmpdir do |dir|
       report = File.join(dir, 'report.md')
-      File.write(report, "REVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS #{findings.size}\n")
-      round = { 'head' => HEAD, 'reviewer' => 'openai/codex', 'report' => report, 'findings' => findings }
+      File.write(report, "REVIEWED #{HEAD} BY codex EFFORT high FINDINGS #{findings.size} PROVIDER openai\n")
+      round = { 'head' => HEAD, 'reviewer' => 'codex', 'report' => report, 'findings' => findings }
       comment(9, Shaka::LocalReviewLoopComment.new({ 'rounds' => [round] }).render)
     end
   end

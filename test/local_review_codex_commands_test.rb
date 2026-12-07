@@ -55,7 +55,7 @@ class LocalReviewCodexCommandsTest < Minitest::Test
       STDIN.read
       print File.read(#{CAPTURE.inspect})
       File.write(ARGV.fetch(ARGV.index('-o') + 1),
-                 "no findings\\nREVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS 0\\n")
+                 "no findings\\nREVIEWED #{head} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\\n")
     RUBY
   end
 end

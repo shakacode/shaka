@@ -107,7 +107,7 @@ class CliFeaturePublicationTest < Minitest::Test
     body = File.read(File.join(dir, 'published.md'))
     assert_match(/\| Validation \| Repository settings from commit #{linked} \| validate: \d+s[^|]* \|/, body)
     assert_includes body, '**Validation and review:** `validate` passed; ' \
-                          "local review by openai/codex (host-reported) at `#{@head[0, 7]}`."
+                          "local review by codex (host-reported) at `#{@head[0, 7]}`."
   end
 
   def assert_missing_review(dir, root, arguments)

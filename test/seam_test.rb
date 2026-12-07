@@ -96,7 +96,7 @@ class SeamPointerTest < Minitest::Test
   end
 
   def test_check_refuses_the_local_review_agent_init_option
-    _output, error, status = Open3.capture3(*COMMAND, 'seam', 'check', '--local-review-agent', 'openai/codex')
+    _output, error, status = Open3.capture3(*COMMAND, 'seam', 'check', '--local-review-agent', 'codex')
 
     refute_predicate status, :success?
     assert_includes error, 'init options do not apply to check'

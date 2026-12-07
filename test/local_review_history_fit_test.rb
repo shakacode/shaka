@@ -7,7 +7,7 @@ module LocalReviewHistoryFitSteps
   include LocalReviewCommentFixture
 
   LIMIT = Shaka::LocalReviewLoopComment::LIMIT
-  ATTESTATION = %r{\AREVIEWED #{LocalReviewCommentFixture::HEAD} BY openai/codex EFFORT UNKNOWN FINDINGS \d+\z}
+  ATTESTATION = /\AREVIEWED #{LocalReviewCommentFixture::HEAD} BY codex EFFORT UNKNOWN FINDINGS \d+ PROVIDER openai\z/
 
   private
 

@@ -22,7 +22,7 @@ class DoctorInventoryTest < Minitest::Test
   end
 
   def test_inventory_includes_optional_clis_and_the_selected_executable_path
-    review = review_policy('local_review_agents' => [{ 'provider' => 'openai', 'model_family' => 'codex' }])
+    review = review_policy('local_review_agents' => [{ 'cli' => 'codex' }])
     with_repository('review' => review) do |root|
       report, = doctor(root:, executable: ->(name, *) { name == 'codex' ? '/tools/codex' : nil })
 

@@ -58,7 +58,7 @@ class ReviewerFailureCauseTest < Minitest::Test
   def with_failure(stderr, stdout)
     status = Open3.capture3(RbConfig.ruby, '-e', 'exit 1').last
     Tempfile.create('failure-cause-report') do |report|
-      options = { reviewer: 'openai/codex', timeout_seconds: 1 }
+      options = { reviewer: 'codex', timeout_seconds: 1 }
       cli = Shaka::LocalReviewCli.new(options, root: Dir.tmpdir, report: report.path, candidate_root: Dir.pwd)
       result = cli.send(:process_failure, 'codex exec', status, stderr, stdout)
       yield result

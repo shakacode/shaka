@@ -18,7 +18,7 @@ class LocalReviewCoverageGapTest < Minitest::Test
   end
 
   def test_no_gaps_show_no_notice
-    claude = round(reviewer: 'anthropic/claude', report: report(reviewer: 'anthropic/claude'))
+    claude = round(reviewer: 'claude', report: report(reviewer: 'claude'))
 
     refute_includes loop_body('rounds' => [round, claude], 'provider_coverage' => coverage([])), 'coverage gap'
     refute_includes loop_body('rounds' => [round]), 'coverage gap'
@@ -26,7 +26,7 @@ class LocalReviewCoverageGapTest < Minitest::Test
 
   # Selection chose Codex, whose run then failed, so the copied gaps never named openai.
   def test_a_listed_provider_missing_from_the_final_commit_is_a_gap_without_a_copied_reason
-    claude = round(reviewer: 'anthropic/claude', report: report(reviewer: 'anthropic/claude'))
+    claude = round(reviewer: 'claude', report: report(reviewer: 'claude'))
     body = loop_body('rounds' => [claude], 'provider_coverage' => coverage([]))
 
     assert_includes body, 'no local review of this commit from `openai` (reason not recorded).'
@@ -34,7 +34,7 @@ class LocalReviewCoverageGapTest < Minitest::Test
 
   # Selection named anthropic as a gap, then Codex failed and a fallback Claude review ran.
   def test_ignores_a_stale_gap_for_a_provider_that_reviewed_the_commit
-    claude = round(reviewer: 'anthropic/claude', report: report(reviewer: 'anthropic/claude'))
+    claude = round(reviewer: 'claude', report: report(reviewer: 'claude'))
     body = loop_body('rounds' => [claude], 'provider_coverage' => coverage([GAP]))
 
     refute_includes body, 'from `anthropic`'
@@ -42,7 +42,7 @@ class LocalReviewCoverageGapTest < Minitest::Test
   end
 
   def test_an_earlier_commit_review_does_not_cover_the_final_commit
-    rounds = [round(EARLIER, reviewer: 'anthropic/claude', report: report(EARLIER, reviewer: 'anthropic/claude')),
+    rounds = [round(EARLIER, reviewer: 'claude', report: report(EARLIER, reviewer: 'claude')),
               round(HEAD, findings: [])]
     rounds.last['report'] = report(HEAD, findings: 0)
 
@@ -58,15 +58,15 @@ class LocalReviewCoverageGapTest < Minitest::Test
   end
 
   def test_the_header_names_every_reviewer_of_the_final_commit
-    claude = round(reviewer: 'anthropic/claude', report: report(reviewer: 'anthropic/claude'))
+    claude = round(reviewer: 'claude', report: report(reviewer: 'claude'))
     body = loop_body('rounds' => [round, claude])
 
-    marker = "<!-- shaka:local-reviewers #{HEAD} openai/codex anthropic/claude -->"
+    marker = "<!-- shaka:local-reviewers #{HEAD} codex claude PROVIDERS openai anthropic -->"
     assert body.start_with?("# Local Adversarial Review\n\n#{marker}\n\n"), body
   end
 
   def test_current_batch_reports_count_shortfall_and_sandbox_gap
-    earlier = round(EARLIER, reviewer: 'anthropic/claude', report: report(EARLIER, reviewer: 'anthropic/claude'))
+    earlier = round(EARLIER, reviewer: 'claude', report: report(EARLIER, reviewer: 'claude'))
     current = round(HEAD, findings: []).merge(
       'report' => report(HEAD, findings: 0),
       'review_policy' => { 'local_review_count' => 2, 'provider_coverage' => [] },
@@ -74,9 +74,9 @@ class LocalReviewCoverageGapTest < Minitest::Test
     )
     header = loop_body('rounds' => [earlier, current]).split('**Reviewed commits:**').first
 
-    assert_includes header, "shaka:local-reviewers #{HEAD} openai/codex -->"
+    assert_includes header, "shaka:local-reviewers #{HEAD} codex PROVIDERS openai -->"
     assert_includes header, '**Setup gaps:** 1 of 2 configured reviewers completed.'
-    assert_includes header, '`openai/codex` could not start its sandbox'
+    assert_includes header, '`codex` could not start its sandbox'
   end
 
   def test_saved_provider_policy_names_missing_provider_without_selection_metadata

@@ -30,10 +30,10 @@ module MachineReviewersFixture
     ENV['HOME'] = original
   end
 
-  def claude(settings = {}) = { 'provider' => 'anthropic', 'model_family' => 'claude' }.merge(settings)
-  def codex(settings = {}) = { 'provider' => 'openai', 'model_family' => 'codex' }.merge(settings)
-  def grok = { 'provider' => 'xai', 'model_family' => 'grok', 'model' => 'grok-4.7' }
-  def deepseek = { 'provider' => 'deepseek', 'model_family' => 'openrouter', 'model' => 'deepseek/deepseek-v4.1-flash' }
+  def claude(settings = {}) = { 'cli' => 'claude' }.merge(settings)
+  def codex(settings = {}) = { 'cli' => 'codex' }.merge(settings)
+  def grok = { 'cli' => 'grok', 'model' => 'grok-4.7' }
+  def deepseek = { 'cli' => 'openrouter', 'model' => 'deepseek/deepseek-v4.1-flash' }
 end
 
 class MachineReviewersTest < Minitest::Test
@@ -46,31 +46,38 @@ class MachineReviewersTest < Minitest::Test
     assert_nil Machine.load(home: nil)
   end
 
-  def test_lists_reviewers_by_provider_and_model_family
+  def test_matches_entries_on_cli_and_model
     with_home([claude('model' => 'claude-opus-5-5'), codex]) do |home|
       machine = Machine.load(home:)
 
-      assert machine.listed?('Anthropic/Claude')
-      refute machine.listed?('xai/grok')
+      assert_includes machine.identities, 'claude/claude-opus-5-5'
+      assert machine.covers?('cli' => 'claude')
+      assert machine.covers?('cli' => 'claude', 'model' => 'claude-opus-5-5')
+      refute machine.covers?('cli' => 'claude', 'model' => 'other-model')
+      refute machine.covers?('cli' => 'grok')
     end
   end
 
-  # The repository's value wins; the machine fills only what it leaves unset.
+  # The repository's value wins; the machine fills only what it leaves unset, and only for
+  # the model the repository names.
   def test_fills_only_values_the_repository_entry_leaves_unset
     with_home([claude('model' => 'claude-opus-5-5', 'effort' => 'high')]) do |home|
       machine = Machine.load(home:)
 
-      assert_equal({ 'model' => 'claude-opus-5-5', 'effort' => 'high' }, machine.fill(claude, 'anthropic/claude'))
-      assert_equal({ 'effort' => 'high' }, machine.fill(claude('model' => 'claude-fable-5-1'), 'anthropic/claude'))
-      assert_empty machine.fill(nil, 'openai/codex')
+      assert_equal({ 'model' => 'claude-opus-5-5', 'effort' => 'high' }, machine.fill(claude))
+      assert_equal({ 'effort' => 'high' }, machine.fill(claude('model' => 'claude-opus-5-5')))
+      assert_empty machine.fill(claude('model' => 'claude-fable-5-1'))
+      assert_empty machine.fill(nil)
+      assert_empty machine.fill('cli' => 'codex')
     end
   end
 
   def test_refuses_a_malformed_file_and_names_it
     {
-      [claude, claude('model' => 'claude-opus-5-5')] => 'more than once',
+      [claude, claude] => 'more than once',
       [claude('effort' => 3)] => 'effort must be a level name',
       [claude('prompt' => 'x')] => 'unknown key prompt',
+      [{ 'provider' => 'openai', 'model_family' => 'codex' }] => 'version 1 keys',
       "reviewers: [\n" => 'not valid YAML'
     }.each { |reviewers, message| assert_malformed(reviewers, message) }
   end
@@ -103,7 +110,7 @@ class MachineReviewersDoctorTest < Minitest::Test
         report, = doctor(root:, environment: { 'HOME' => home })
 
         assert_includes report, '[HEALTHY] Reviewer CLIs'
-        assert_includes report, 'Machine reviewers: anthropic/claude, openai/codex expected on this machine'
+        assert_includes report, 'Machine reviewers: claude, codex expected on this machine'
       end
     end
   end
@@ -116,7 +123,8 @@ class MachineReviewersDoctorTest < Minitest::Test
         report, = doctor(root:, environment: { 'HOME' => home }, executable: ->(name, *) { name != 'grok' })
 
         assert_includes report, '[DEGRADED] Reviewer CLIs'
-        assert_includes report, 'This repository configures xai/grok reviews, but local setup is incomplete.'
+        assert_includes report, 'This repository configures grok/grok-4.7 reviews, but local setup is incomplete.'
+        assert_includes report, 'grok/grok-4.7 in the machine reviewer list fills nothing'
       end
     end
   end
@@ -128,7 +136,7 @@ class MachineReviewersDoctorTest < Minitest::Test
       with_home([claude]) do |home|
         report, = doctor(root:, environment: { 'HOME' => home }, executable: ->(name, *) { name != 'codex' })
 
-        assert_includes report, 'This repository configures openai/codex reviews, but local setup is incomplete.'
+        assert_includes report, 'This repository configures codex reviews, but local setup is incomplete.'
       end
     end
   end
@@ -141,7 +149,7 @@ class MachineReviewersDoctorTest < Minitest::Test
         report, = doctor(root:, environment: { 'HOME' => home })
 
         assert_includes report, '[HEALTHY] Reviewer CLIs'
-        assert_includes report, 'xai/grok in the machine reviewer list is not configured by this repository'
+        assert_includes report, 'grok/grok-4.7 in the machine reviewer list is not configured by this repository'
       end
     end
   end
@@ -213,7 +221,7 @@ class MachineReviewersRunTest < Minitest::Test
     Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'REVIEW_TRACE' => File.join(root, 'trace.json'),
                      'HOME' => home },
                    *COMMAND, 'review', 'run', '--root', root, '--base', base, '--head', head,
-                   '--reviewer', 'openai/codex', '--criteria-ref', base, *options)
+                   '--reviewer', 'codex', '--criteria-ref', base, *options)
   end
 
   def machine_arguments(checkout, home, *options)
@@ -236,7 +244,7 @@ class MachineReviewersEvidenceTest < Minitest::Test
       list = [codex('model' => 'gpt-6-astra', 'effort' => 'high')]
       result = with_home(list) { |home| review_with_home(root, ref, home) }
 
-      assert_equal({ 'reviewer' => 'openai/codex', 'machine_model' => 'gpt-6-astra', 'machine_effort' => 'high' },
+      assert_equal({ 'reviewer' => 'codex', 'machine_model' => 'gpt-6-astra', 'machine_effort' => 'high' },
                    result.fetch('task_overrides'))
       assert_equal %w[REDACTED high],
                    result.fetch('public_settings').values_at('overrides.machine_model', 'overrides.machine_effort')
@@ -252,7 +260,7 @@ class MachineReviewersEvidenceTest < Minitest::Test
         review_with_home(root, ref, home, model: 'gpt-6-sol')
       end
 
-      assert_equal({ 'reviewer' => 'openai/codex', 'model' => 'gpt-6-sol', 'machine_effort' => 'high' },
+      assert_equal({ 'reviewer' => 'codex', 'model' => 'gpt-6-sol', 'machine_effort' => 'high' },
                    result.fetch('task_overrides'))
     end
   end
@@ -261,7 +269,7 @@ class MachineReviewersEvidenceTest < Minitest::Test
   def test_review_evidence_reads_a_padded_reviewer_like_the_run
     with_checkout do |root, ref|
       result = with_home([codex('model' => 'gpt-6-astra')]) do |home|
-        review_with_home(root, ref, home, reviewer: ' OpenAI / Codex ')
+        review_with_home(root, ref, home, reviewer: ' codex ')
       end
 
       assert_equal 'gpt-6-astra', result.fetch('task_overrides').fetch('machine_model')
@@ -271,15 +279,15 @@ class MachineReviewersEvidenceTest < Minitest::Test
   # Evidence records only what the run applies: an unlisted reviewer gets no machine values.
   def test_review_evidence_records_nothing_for_an_unlisted_reviewer
     with_checkout do |root, ref|
-      result = with_home([grok]) { |home| review_with_home(root, ref, home, reviewer: 'xai/grok') }
+      result = with_home([grok]) { |home| review_with_home(root, ref, home, reviewer: 'grok') }
 
-      assert_equal({ 'reviewer' => 'xai/grok' }, result.fetch('task_overrides'))
+      assert_equal({ 'reviewer' => 'grok' }, result.fetch('task_overrides'))
     end
   end
 
   private
 
-  def review_with_home(root, ref, home, reviewer: 'openai/codex', model: nil)
+  def review_with_home(root, ref, home, reviewer: 'codex', model: nil)
     with_env_home(home) do
       options = { root:, settings_ref: ref, repository: 'shakacode/shaka', reviewer:, model: }
       Shaka::Evidence::Review.start(options, action: 'run')

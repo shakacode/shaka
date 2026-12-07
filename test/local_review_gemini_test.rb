@@ -73,7 +73,7 @@ module GeminiReviewRepoFixture
 
   def gemini_review_args(repo, options)
     args = [*COMMAND, 'review', 'run', '--root', repo[:root], '--base', repo[:base], '--head', repo[:head],
-            '--reviewer', 'google/gemini']
+            '--reviewer', 'gemini']
     effort = options.fetch(:effort, 'medium')
     args.push('--effort', effort) if effort
     args.push('--model', options[:model]) if options[:model]
@@ -98,20 +98,20 @@ module GeminiReviewCliFixture
 
   def fake_agy(bin, head, **options)
     payload = agy_payload(head, options)
-    script = agy_script(payload, exit_code: options.fetch(:exit_code, 0), stderr: options[:stderr])
+    script = agy_script(payload, head:, exit_code: options.fetch(:exit_code, 0), stderr: options[:stderr])
     write_executable(bin, 'agy', script)
   end
 
   def agy_payload(head, options)
     effort = options.fetch(:effort, 'medium')
-    default_response = "no findings\nREVIEWED #{head} BY google/gemini EFFORT #{effort} FINDINGS 0"
+    default_response = "no findings\nREVIEWED #{head} BY gemini EFFORT #{effort} FINDINGS 0 PROVIDER google"
     { 'conversation_id' => options.fetch(:conversation_id, CONVERSATION),
       'status' => options.fetch(:status, 'SUCCESS'), 'response' => options.fetch(:response, default_response),
       'duration_seconds' => 2.5, 'num_turns' => 1, 'usage' => options.fetch(:usage, USAGE),
       'model' => options[:model], 'timestamp' => options[:timestamp], 'error' => options[:error] }.compact
   end
 
-  def agy_script(payload, exit_code:, stderr:)
+  def agy_script(payload, head:, exit_code:, stderr:)
     <<~RUBY
       #!#{RbConfig.ruby}
       require 'json'
@@ -125,8 +125,18 @@ module GeminiReviewCliFixture
           env: ENV.slice('ANTIGRAVITY_CONVERSATION_ID')
         ))
       end
+      payload = JSON.parse(#{JSON.generate(payload).inspect})
+      if (instruction = prompt.match(/REVIEWED #{head} BY (\\S+) EFFORT (\\S+) FINDINGS/))
+        by, effort = instruction.captures
+        provider = { 'claude' => 'anthropic', 'codex' => 'openai', 'grok' => 'xai',
+                     'openrouter' => 'deepseek', 'gemini' => 'google' }[by.split(/[#\\/]/).first] || 'unknown'
+        if payload['response'].is_a?(String)
+          payload['response'] = payload['response'].sub(/REVIEWED #{head} BY \\S+ EFFORT \\S+ FINDINGS (\\d+)( PROVIDER \\S+)?/,
+                                                        "REVIEWED #{head} BY \#{by} EFFORT \#{effort} FINDINGS \\\\1 PROVIDER \#{provider}")
+        end
+      end
       warn #{stderr.inspect} if #{!stderr.nil?}
-      puts #{JSON.generate(payload).inspect}
+      puts JSON.generate(payload)
       exit #{exit_code}
     RUBY
   end
@@ -280,7 +290,7 @@ class LocalReviewGeminiTest < Minitest::Test
 
   def assert_completed_gemini(result, repo, trace)
     assert_equal 'completed', result.fetch('status')
-    assert_equal 'google/gemini', result.fetch('reviewer')
+    assert_equal 'gemini/gemini-4-neon#medium', result.fetch('reviewer')
     assert_equal 'gemini-4-neon-medium', result.fetch('model')
     assert_equal 'gemini-4-neon', result.fetch('requested_model')
     assert_equal 600, result.fetch('timeout_seconds')
@@ -430,7 +440,7 @@ class LocalReviewGeminiOpeningCheckTest < Minitest::Test
 
   def opening_check(root, effort)
     Shaka::OpeningCheck.new(summary: 'Reviewers can now run Gemini locally.', candidate_root: root,
-                            reviewer: 'google/gemini', effort:, cache_dir: File.join(root, '.cache')).call
+                            reviewer: 'gemini', effort:, cache_dir: File.join(root, '.cache')).call
   end
 end
 

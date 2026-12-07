@@ -172,7 +172,7 @@ class OpenrouterTimingTest < Minitest::Test
 
   def assert_api_timing(root, base, head)
     run_began = Time.now
-    result = Shaka::LocalReviewRunner.new(root:, base:, head:, reviewer: 'deepseek/openrouter',
+    result = Shaka::LocalReviewRunner.new(root:, base:, head:, reviewer: 'openrouter',
                                           model: MODEL, effort: 'high', timeout_seconds: 1).run
     assert_timing(result, run_began)
     assert_equal 1, result.fetch('timeout_seconds')
@@ -185,11 +185,11 @@ class ReviewTimingLedgerConcurrencyTest < Minitest::Test
   include LocalReviewLedgerSteps
 
   def test_parallel_terminal_attempt_writes_preserve_old_rounds_and_every_attempt
-    append(EARLIER, 'openai/codex', findings: 0)
+    append(EARLIER, 'codex', findings: 0)
     parallel_attempts
     saved = JSON.parse(File.read(@path))
     assert_equal 1, saved.fetch('rounds').size
-    assert_equal %w[openai/codex anthropic/claude].sort, attempt_reviewers.sort
+    assert_equal %w[codex claude].sort, attempt_reviewers.sort
     assert_equal [1], ledger.record!({ 'findings' => [] })
   end
 
@@ -200,7 +200,7 @@ class ReviewTimingLedgerConcurrencyTest < Minitest::Test
   end
 
   def parallel_attempts
-    [ledger, ledger].zip(%w[openai/codex anthropic/claude]).map do |reader, reviewer|
+    [ledger, ledger].zip(%w[codex claude]).map do |reader, reviewer|
       reader.rounds
       Thread.new do
         reader.record_attempt!('head' => HEAD, 'reviewer' => reviewer, 'status' => 'not_completed',
@@ -267,7 +267,7 @@ class LocalReviewTimingRecoveryTest < Minitest::Test
     write_executable(bin, 'codex', <<~RUBY_SCRIPT)
       #!/usr/bin/env ruby
       File.write(#{path.inspect}, '{invalid')
-      File.write(ARGV.fetch(ARGV.index('-o') + 1), "REVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS 0\n")
+      File.write(ARGV.fetch(ARGV.index('-o') + 1), "REVIEWED #{head} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\n")
     RUBY_SCRIPT
   end
 end
@@ -313,7 +313,7 @@ class LocalReviewTimingInputTest < Minitest::Test
   private
 
   def input_run(root, base, head, path, **overrides)
-    options = { root:, base:, head:, reviewer: 'openai/codex', ledger: path }.merge(overrides)
+    options = { root:, base:, head:, reviewer: 'codex', ledger: path }.merge(overrides)
     @run_began = Time.now
     Shaka::LocalReviewRunner.new(options).run
   end
