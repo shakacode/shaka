@@ -206,16 +206,30 @@ class AntigravityChatNameTest < Minitest::Test
     end
   end
 
-  def test_preserves_existing_title_without_previous_or_with_mismatched_previous
-    with_server(annotations: { 'title' => 'User title' }) do |server, env|
-      status, parsed = run_with_title_file(env, 'SHAKA #1392 · New title')
-      assert_equal 0, status
-      assert_equal({ 'status' => 'preserved', 'title' => 'User title' }, parsed)
+  def test_replaces_initial_auto_title_and_preserves_later_edits
+    with_server(annotations: { 'title' => 'Shaka 1529', 'pinned' => true }) do |server, env|
+      assert_rename_succeeds(env, 'SHAKA #1529 · New title')
+      assert_update_request(server, { 'pinned' => true, 'title' => 'SHAKA #1529 · New title' })
 
-      status, parsed = run_with_title_file(env, 'SHAKA #1392 · New title', previous: 'SHAKA #1392 · Other')
+      server.title = 'User custom title'
+      assert_preserved(env, 'SHAKA PR #1530 · Should not overwrite', 'User custom title')
+    end
+  end
+
+  def test_preserves_existing_title_when_previous_mismatches
+    with_server(annotations: { 'title' => 'Shaka 1529' }) do |server, env|
+      status, parsed = run_with_title_file(env, 'SHAKA #1529 · New title', previous: 'SHAKA #1529 · Other')
       assert_equal 0, status
-      assert_equal({ 'status' => 'preserved', 'title' => 'User title' }, parsed)
+      assert_equal({ 'status' => 'preserved', 'title' => 'Shaka 1529' }, parsed)
       assert(server.requests.all? { it[:path].end_with?('/GetConversation') })
+    end
+  end
+
+  def test_initial_matching_title_records_state_without_extra_update
+    with_server(annotations: { 'title' => 'SHAKA #1529 · Already set' }) do |server, env|
+      assert_rename_succeeds(env, 'SHAKA #1529 · Already set')
+      assert_equal 1, server.requests.length
+      assert_rename_succeeds(env, 'SHAKA PR #1530 · Follow-up')
     end
   end
 
@@ -533,16 +547,7 @@ class AntigravityChatNameStateTest < Minitest::Test
     assert_concurrent_state_init_succeeds
   end
 
-  def test_symlinked_or_world_writable_state_is_refused_and_home_fallback_works
-    assert_symlinked_state_file_refused
-    assert_symlinked_state_root_refused
-    assert_home_fallback_persists_across_turns
-    assert_world_writable_state_dir_refused
-  end
-
-  private
-
-  def assert_home_fallback_persists_across_turns
+  def test_home_fallback_persists_across_turns
     with_server do |_server, env|
       home_env = env.merge('XDG_STATE_HOME' => '', 'HOME' => env['XDG_STATE_HOME'])
       assert_rename_succeeds(home_env, 'SHAKA #1392 · Home state')
@@ -551,6 +556,8 @@ class AntigravityChatNameStateTest < Minitest::Test
       assert_preserved(root_env, 'SHAKA PR #1405 · Root', 'SHAKA PR #1405 · Home updated')
     end
   end
+
+  private
 
   def assert_persists_under_group_umask(env)
     prior = File.umask(0o002)
@@ -563,18 +570,50 @@ class AntigravityChatNameStateTest < Minitest::Test
   ensure
     File.umask(prior) if prior
   end
+end
 
-  def assert_world_writable_state_dir_refused
-    return if Shaka::AntigravityChatName::StateStore::WINDOWS
+class AntigravityChatNameStateTrustTest < Minitest::Test
+  include AntigravityChatNameTestSupport
+
+  def test_world_writable_state_dir_is_refused_for_untitled_chat
+    skip 'POSIX permission bits do not apply on Windows' if Shaka::AntigravityChatName::StateStore::WINDOWS
 
     with_server do |_server, env|
-      parent = File.join(env['XDG_STATE_HOME'], 'shaka')
-      FileUtils.mkdir_p(parent)
-      File.chmod(0o777, parent)
+      parent = make_world_writable_shaka_dir(env)
       assert_equal [0, { 'status' => 'renamed', 'title' => 'SHAKA #1392 · Public dir', 'state' => 'unsaved' }],
                    run_with_title_file(env, 'SHAKA #1392 · Public dir')
       refute_path_exists File.join(parent, 'antigravity-titles')
     end
+  end
+
+  def test_world_writable_state_dir_preserves_existing_title
+    skip 'POSIX permission bits do not apply on Windows' if Shaka::AntigravityChatName::StateStore::WINDOWS
+
+    with_server(annotations: { 'title' => 'User title' }) do |_server, env|
+      make_world_writable_shaka_dir(env)
+      assert_preserved(env, 'SHAKA #1392 · Blocked', 'User title')
+    end
+  end
+
+  def test_corrupt_state_file_preserves_existing_title
+    with_server(annotations: { 'title' => 'User title' }) do |_server, env|
+      write_saved_title(env['XDG_STATE_HOME'], "line1\nline2")
+      assert_preserved(env, 'SHAKA #1392 · Blocked', 'User title')
+    end
+  end
+
+  def test_symlinked_state_file_and_root_are_refused
+    assert_symlinked_state_file_refused
+    assert_symlinked_state_root_refused
+  end
+
+  private
+
+  def make_world_writable_shaka_dir(env)
+    parent = File.join(env['XDG_STATE_HOME'], 'shaka')
+    FileUtils.mkdir_p(parent)
+    File.chmod(0o777, parent)
+    parent
   end
 
   def assert_symlinked_state_file_refused

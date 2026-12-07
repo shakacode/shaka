@@ -130,84 +130,26 @@ module Shaka
       end
     end
 
-    # Persists the last Shaka-applied title per conversation so later turns need no manual state file.
-    class StateStore
-      SUBDIR = File.join('shaka', 'antigravity-titles')
+    # Path, symlink, and POSIX-private permission checks shared by StateStore reads and writes.
+    module StateTrust
       WINDOWS = RUBY_PLATFORM.match?(/mswin|mingw/)
-      SEP = WINDOWS ? %r{[/\\]} : '/'
-      TRAILING_SEP = WINDOWS ? %r{[/\\]+\z} : %r{/+\z}
       OS_SYMLINKS = %w[/var /tmp /etc].freeze
-
-      def self.from_env(environment)
-        raw_xdg = environment['XDG_STATE_HOME'].to_s
-        unless raw_xdg.empty?
-          xdg = valid_absolute_path(raw_xdg)
-          return xdg ? new(xdg, check_ancestors: true) : nil
-        end
-
-        home = valid_absolute_path(environment['HOME'])
-        home ? new(File.join(home, '.local', 'state'), check_ancestors: false) : nil
-      end
-
-      def self.valid_absolute_path(value)
-        path = value.to_s
-        return nil unless Client.valid_utf8?(path) && !path.strip.empty? && File.absolute_path?(path)
-        return nil if path.split(SEP).intersect?(%w[. ..])
-
-        trimmed = path.sub(TRAILING_SEP, '')
-        File.absolute_path?(trimmed) ? trimmed : nil
-      end
-
-      def initialize(root, check_ancestors: false)
-        @root = root
-        @check_ancestors = check_ancestors
-        @directory = File.join(root, SUBDIR)
-        @checked = [root, File.dirname(@directory), @directory].freeze
-      end
-
-      def read(conversation_id)
-        path = path_for(conversation_id)
-        return nil unless trusted_directory? && trusted_file?(path)
-
-        text = AntigravityChatName.read_file_text(path)
-        valid_saved_title?(text) ? text : nil
-      rescue SystemCallError, IOError
-        nil
-      end
-
-      def write(conversation_id, title)
-        path = path_for(conversation_id)
-        return false if symlink_in_chain?(path) || !directory_ready?
-        return false unless trusted_directory? && !File.symlink?(path)
-
-        write_atomically(path, "#{title}\n")
-        true
-      rescue SystemCallError, IOError
-        false
-      end
 
       private
 
-      def path_for(conversation_id) = File.join(@directory, "#{Digest::SHA256.hexdigest(conversation_id)}.txt")
-
-      def directory_ready?
-        FileUtils.mkdir_p(@root)
-        return false unless File.directory?(@root) && !symlink_in_chain?(@directory)
-
-        [File.dirname(@directory), @directory].all? { |entry| ensure_private_dir?(entry) }
+      def trusted_absent?
+        dir_or_absent?(@root, private_only: false) &&
+          [File.dirname(@directory), @directory].all? { |entry| dir_or_absent?(entry, private_only: true) }
       end
 
-      def ensure_private_dir?(entry)
-        return trusted_dir_entry?(entry) if File.exist?(entry)
-
-        mkdir_private(entry)
-        File.chmod(0o700, entry) unless WINDOWS
-        trusted_dir_entry?(entry)
-      rescue Errno::EEXIST
-        trusted_dir_entry?(entry)
+      def dir_or_absent?(entry, private_only:)
+        stat = File.lstat(entry)
+        stat.directory? && (!private_only || private_entry?(stat))
+      rescue Errno::ENOENT
+        true
+      rescue SystemCallError
+        false
       end
-
-      def mkdir_private(entry) = Dir.mkdir(entry, 0o700)
 
       def trusted_directory?
         return false if symlink_in_chain?(@directory)
@@ -248,6 +190,102 @@ module Shaka
         end
         false
       end
+    end
+
+    # Persists the last Shaka-applied title per conversation so later turns need no manual state file.
+    class StateStore
+      include StateTrust
+
+      SUBDIR = File.join('shaka', 'antigravity-titles')
+      SEP = WINDOWS ? %r{[/\\]} : '/'
+      TRAILING_SEP = WINDOWS ? %r{[/\\]+\z} : %r{/+\z}
+
+      def self.from_env(environment)
+        raw_xdg = environment['XDG_STATE_HOME'].to_s
+        unless raw_xdg.empty?
+          xdg = valid_absolute_path(raw_xdg)
+          return xdg ? new(xdg, check_ancestors: true) : nil
+        end
+
+        home = valid_absolute_path(environment['HOME'])
+        home ? new(File.join(home, '.local', 'state'), check_ancestors: false) : nil
+      end
+
+      def self.valid_absolute_path(value)
+        path = value.to_s
+        return nil unless Client.valid_utf8?(path) && !path.strip.empty? && File.absolute_path?(path)
+        return nil if path.split(SEP).intersect?(%w[. ..])
+
+        trimmed = path.sub(TRAILING_SEP, '')
+        File.absolute_path?(trimmed) ? trimmed : nil
+      end
+
+      def initialize(root, check_ancestors: false)
+        @root = root
+        @check_ancestors = check_ancestors
+        @directory = File.join(root, SUBDIR)
+        @checked = [root, File.dirname(@directory), @directory].freeze
+      end
+
+      def lookup(conversation_id)
+        path = path_for(conversation_id)
+        return [:untrusted, nil] if symlink_in_chain?(path)
+
+        File.lstat(path)
+        read_trusted_file(path)
+      rescue Errno::ENOENT
+        trusted_absent? ? [:absent, nil] : [:untrusted, nil]
+      rescue SystemCallError
+        [:untrusted, nil]
+      end
+
+      def read(conversation_id)
+        state, title = lookup(conversation_id)
+        state == :saved ? title : nil
+      end
+
+      def write(conversation_id, title)
+        path = path_for(conversation_id)
+        return false if symlink_in_chain?(path) || !directory_ready?
+        return false unless trusted_directory? && !File.symlink?(path)
+
+        write_atomically(path, "#{title}\n")
+        true
+      rescue SystemCallError, IOError
+        false
+      end
+
+      private
+
+      def path_for(conversation_id) = File.join(@directory, "#{Digest::SHA256.hexdigest(conversation_id)}.txt")
+
+      def directory_ready?
+        FileUtils.mkdir_p(@root)
+        return false unless File.directory?(@root) && !symlink_in_chain?(@directory)
+
+        [File.dirname(@directory), @directory].all? { |entry| ensure_private_dir?(entry) }
+      end
+
+      def ensure_private_dir?(entry)
+        return trusted_dir_entry?(entry) if File.exist?(entry)
+
+        mkdir_private(entry)
+        File.chmod(0o700, entry) unless WINDOWS
+        trusted_dir_entry?(entry)
+      rescue Errno::EEXIST
+        trusted_dir_entry?(entry)
+      end
+
+      def mkdir_private(entry) = Dir.mkdir(entry, 0o700)
+
+      def read_trusted_file(path)
+        return [:untrusted, nil] unless trusted_directory? && trusted_file?(path)
+
+        text = AntigravityChatName.read_file_text(path)
+        valid_saved_title?(text) ? [:saved, text] : [:untrusted, nil]
+      rescue SystemCallError, IOError
+        [:untrusted, nil]
+      end
 
       def valid_saved_title?(text) = text.valid_encoding? && !text.strip.empty? && !text.match?(/[\r\n]/)
 
@@ -287,11 +325,22 @@ module Shaka
 
       def reconcile_title(current, new_title, previous)
         existing = extract_title(current)
-        expected = previous.nil? ? @state_store&.read(@client.conversation_id) : previous
-        return record_and_return(existing) if existing == new_title && existing == expected
-        return { 'status' => 'preserved', 'title' => existing } if preserve?(existing, expected)
+        state, expected = title_state(previous)
+        return record_and_return(existing) if existing == new_title && matches_or_initial?(state, expected, existing)
+        return { 'status' => 'preserved', 'title' => existing } if preserve?(existing, state, expected)
 
         apply_rename(current, new_title)
+      end
+
+      def title_state(previous)
+        return [:saved, previous] unless previous.nil?
+        return [:untrusted, nil] unless @state_store
+
+        @state_store.lookup(@client.conversation_id)
+      end
+
+      def matches_or_initial?(state, expected, existing)
+        state == :absent || (state == :saved && existing == expected)
       end
 
       def validated_conversation(conversation)
@@ -312,8 +361,10 @@ module Shaka
           !title.include?("\n") && !title.include?("\r")
       end
 
-      def preserve?(existing, previous)
-        !existing.nil? && !existing.empty? && existing != previous
+      def preserve?(existing, state, expected)
+        return false if existing.nil? || existing.empty? || state == :absent
+
+        state != :saved || existing != expected
       end
 
       def apply_rename(current, new_title)
