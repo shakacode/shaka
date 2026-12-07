@@ -87,7 +87,7 @@ module Shaka
 
     # Whether the warning for this head waits on the maintainer; only its generated first line counts.
     def awaiting?(body, repository, current)
-      warning = split(body).first
+      warning = split(body).first.gsub("\r\n", "\n")
       starts = ["#{OPEN}\n#{AWAITING_MARKER}\n", "#{OPEN}\n> **#{LEGACY_AWAITING}**\n"]
       starts.any? { |start| warning.start_with?(start) } && head(body, repository) == current
     end
@@ -111,7 +111,7 @@ module Shaka
       validate(body)
       prefix, rest = body.split(OPEN, 2)
       warning, suffix = rest.split(CLOSE, 2)
-      ["#{OPEN}#{warning}#{CLOSE}\n\n", "#{prefix}#{suffix.delete_prefix("\n\n")}"]
+      ["#{OPEN}#{warning}#{CLOSE}\n\n", "#{prefix}#{suffix.delete_prefix("\r\n\r\n").delete_prefix("\n\n")}"]
     end
 
     def validate(body)

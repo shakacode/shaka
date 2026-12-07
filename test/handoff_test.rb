@@ -270,6 +270,13 @@ class HandoffDescriptionBlockersTest < Minitest::Test
     assert(broken['owed'].any? { |item| item.include?('malformed merge warning') }, broken['owed'].inspect)
   end
 
+  def test_malformed_managed_region_markers_are_owed_under_merge_approval
+    broken = merge_handoff("#{Shaka::Publishing::OPEN_MARK}\n#{description(WIP, 'decisions' => ['Ship?'])}")
+
+    assert(broken['owed'].any? { |item| item.include?('malformed Shaka managed-region') }, broken['owed'].inspect)
+    assert_includes broken['status'], 'malformed description'
+  end
+
   def test_warning_banner_and_decisions_are_not_owed_while_awaiting_an_answer
     body = "#{WARNING}#{description(WIP, 'decisions' => ['Ship as-is?'])}"
 

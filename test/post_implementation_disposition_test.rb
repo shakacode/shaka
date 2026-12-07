@@ -371,4 +371,16 @@ class PostImplementationVerdictOverrideTest < Minitest::Test
       assert_override_cleared(github, result['head'], publish(result, path, github:))
     end
   end
+
+  def test_crlf_waiting_banner_with_open_decisions_clears_on_simplify_override
+    with_result do |result, path|
+      github = publish_awaiting_simplify(result, path)
+      open_body = github.description_body.sub('Feature summary', "#{Shaka::PublicationSections::MARKER}\n- Keep?")
+      github.instance_variable_set(:@description_body, open_body.gsub("\n", "\r\n"))
+      result['disposition'] = override_disposition([CONCERN])
+
+      assert_override_cleared(github, result['head'], publish(result, path, github:))
+      assert_raises(Shaka::Error) { Shaka::MergeDescriptionGate.verify!(github.description_body) }
+    end
+  end
 end

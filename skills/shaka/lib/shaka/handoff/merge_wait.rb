@@ -19,13 +19,10 @@ module Shaka
       return unless merge_requested?
 
       body = pull['body']
-      facts = []
-      if (warning = MergeDescriptionGate.warning_blocker(body))
-        facts << owe('merge warning', warning)
-      end
-      if (decisions = MergeDescriptionGate.decisions_blocker(body))
-        facts << owe('open decisions', decisions)
-      end
+      warning = MergeDescriptionGate.warning_blocker(body)
+      decisions = MergeDescriptionGate.decisions_blocker(body)
+      label = decisions == MergeDescriptionGate::MALFORMED_REGION ? 'malformed description' : 'open decisions'
+      facts = [warning && owe('merge warning', warning), decisions && owe(label, decisions)].compact
       facts.join(' · ') unless facts.empty?
     end
 

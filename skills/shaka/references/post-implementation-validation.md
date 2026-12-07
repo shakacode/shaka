@@ -248,9 +248,7 @@ refuses an empty `decisions` list while the PR's waiting warning names the curre
 GitHub reports that head merged; that merge answers the decision and removes the warning. It refuses a
 non-empty list while this head's latest checkpoint recommends Merge. Publishing Merge is refused
 while the description lists decisions, unless that waiting warning names the current head; it then
-removes the warning. `attention --state merge`, `handoff` under `awaiting-merge-approval`,
-`shaka/evidence`, and `merge` all refuse or fail while the PR body still carries a merge warning
-banner or open **Decisions to make**.
+removes the warning.
 The other three values publish the existing `blocked` attestation, including when
 verification says **Proceed**. A disposition for an older head cannot publish. A failed
 or opted-out execution has no completed verification to attach a disposition to;
