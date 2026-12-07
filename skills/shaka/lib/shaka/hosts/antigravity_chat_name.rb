@@ -139,9 +139,28 @@ module Shaka
 
       def trusted_absent?
         deepest = deepest_existing_dir
-        return false unless deepest && writable_trusted_dir?(deepest)
+        return false unless deepest && writable_trusted_dir?(deepest) && trusted_ancestors?(deepest)
 
         @checked.all? { |entry| trusted_dir_or_absent?(entry) }
+      end
+
+      def trusted_ancestors?(path)
+        return true if WINDOWS
+
+        current = File.dirname(path)
+        until current == File.dirname(current)
+          return false unless trusted_ancestor_dir?(current)
+
+          current = File.dirname(current)
+        end
+        true
+      end
+
+      def trusted_ancestor_dir?(entry)
+        stat = File.stat(entry)
+        stat.directory? && (stat.owned? || stat.uid.zero?) && (stat.mode.nobits?(0o022) || stat.sticky?)
+      rescue SystemCallError
+        false
       end
 
       def deepest_existing_dir
@@ -289,10 +308,29 @@ module Shaka
       def path_for(conversation_id) = File.join(@directory, "#{Digest::SHA256.hexdigest(conversation_id)}.txt")
 
       def directory_ready?
-        FileUtils.mkdir_p(@root)
-        return false unless File.directory?(@root) && !symlink_in_chain?(@directory)
+        return false unless ensure_root_ready? && !symlink_in_chain?(@directory)
 
         [File.dirname(@directory), @directory].all? { |entry| ensure_private_dir?(entry) }
+      end
+
+      def ensure_root_ready?
+        return File.directory?(@root) if File.exist?(@root)
+
+        missing = missing_ancestors(@root)
+        !missing.empty? && missing.all? { |entry| ensure_private_dir?(entry) } && File.directory?(@root)
+      end
+
+      def missing_ancestors(path)
+        entries = []
+        current = path
+        until File.exist?(current)
+          entries.unshift(current)
+          parent = File.dirname(current)
+          return [] if parent == current
+
+          current = parent
+        end
+        entries
       end
 
       def ensure_private_dir?(entry)

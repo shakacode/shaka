@@ -557,6 +557,19 @@ class AntigravityChatNameStateTest < Minitest::Test
     assert_concurrent_state_init_succeeds
   end
 
+  def test_group_umask_created_root_allows_subsequent_new_conversations
+    with_server(annotations: { 'title' => 'Shaka 1529' }) do |server, env|
+      prior = File.umask(0o002)
+      root = File.join(env['XDG_STATE_HOME'], 'fresh-state')
+      target = env.merge('XDG_STATE_HOME' => root)
+      assert_rename_succeeds(target, 'SHAKA #1529 · First chat')
+      server.title = 'Shaka 1530'
+      assert_rename_succeeds(target.merge('ANTIGRAVITY_CONVERSATION_ID' => 'conv-1530'), 'SHAKA #1530 · Second chat')
+    ensure
+      File.umask(prior) if prior
+    end
+  end
+
   def test_home_fallback_persists_across_turns
     with_server do |_server, env|
       home_env = env.merge('XDG_STATE_HOME' => '', 'HOME' => env['XDG_STATE_HOME'])
@@ -613,6 +626,20 @@ class AntigravityChatNameStateTrustTest < Minitest::Test
       assert_preserved_without_update(server, env, 'SHAKA #1392 · Blocked', 'User title')
       FileUtils.mkdir_p(File.join(env['XDG_STATE_HOME'], 'shaka', 'antigravity-titles'), mode: 0o700)
       assert_preserved_without_update(server, env, 'SHAKA #1392 · Blocked', 'User title')
+    end
+  end
+
+  def test_private_root_under_shared_parent_preserves_existing_title
+    skip 'POSIX permission bits do not apply on Windows' if Shaka::AntigravityChatName::StateStore::WINDOWS
+
+    with_server(annotations: { 'title' => 'User title' }) do |server, env|
+      shared_parent = File.join(env['XDG_STATE_HOME'], 'shared')
+      private_root = File.join(shared_parent, 'state')
+      FileUtils.mkdir_p(private_root)
+      File.chmod(0o700, private_root)
+      File.chmod(0o770, shared_parent)
+      assert_preserved_without_update(server, env.merge('XDG_STATE_HOME' => private_root), 'SHAKA #1392 · Blocked',
+                                      'User title')
     end
   end
 
