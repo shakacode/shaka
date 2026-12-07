@@ -128,24 +128,26 @@ home directory that is itself an npm project, a plain `npx skills` can run a `sk
 command, or use npm settings, that the project or a folder above it provides. A new
 folder from a plain `mktemp -d` is not enough: on Linux it follows `TMPDIR`, which can
 point inside a project, and in a shared `/tmp` another account can leave commands that
-`npx` runs. Install Shaka for your user:
+`npx` runs.
 
-```sh
-d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest add shakacode/shaka --skill shaka -g
-```
-
-`npx` runs only after the new folder under `~/.cache` exists and the shell has entered
-it. `--prefix "$d"` keeps npm from reading package files and project `.npmrc` settings in
-the folders above; your own npm settings, such as a registry in `~/.npmrc`, still apply.
-`skills@latest` makes `npx` fetch the published Skills CLI. npm still puts every
-`node_modules/.bin` in and above the folder `~/.cache` resolves to, including
-`~/node_modules/.bin` when your home directory is an npm project, ahead of the rest of
-`PATH`. Keep only commands you trust there.
+The commands below run `npx` only after a new folder under `~/.cache` exists and the
+shell has entered it. `--prefix "$d"` keeps npm from reading package files and project
+`.npmrc` settings in the folders above; your own npm settings, such as a registry in
+`~/.npmrc`, still apply. `skills@latest` makes `npx` fetch the published Skills CLI. npm
+still puts every `node_modules/.bin` in and above the folder `~/.cache` resolves to,
+including `~/node_modules/.bin` when your home directory is an npm project, ahead of the
+rest of `PATH`. Keep only commands you trust there.
 
 If another account can write to one of those `node_modules/.bin` folders, to `~/.cache`
 or the folder it resolves to, or to any folder above them, run none of these commands.
 Follow [Repair a broken installation](#repair-a-broken-installation) if the Skills CLI
 already installed Shaka; otherwise use [the installer](#install).
+
+Install Shaka for your user:
+
+```sh
+d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest add shakacode/shaka --skill shaka -g
+```
 
 The Skills CLI finds your coding agents. It puts one copy in `~/.agents/skills/shaka`
 and links the agents that keep skills elsewhere, such as Claude Code, to it. Keep `-g`:
