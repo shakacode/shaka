@@ -178,8 +178,11 @@ module Shaka
 
       def part(name, seconds, about, total, brief)
         share = seconds / total < 0.005 ? '<1%' : "#{(seconds / total * 100).round}%"
-        shown = brief ? share : RunSummary.elapsed(seconds)
-        "#{name} #{about unless shown.start_with?('<')}#{shown}#{" (#{share})" unless brief}."
+        about = '' if share.start_with?('<')
+        return "#{name} #{about}#{share}." if brief
+
+        elapsed = RunSummary.elapsed(seconds)
+        elapsed.start_with?('<') ? "#{name} #{elapsed} (#{about}#{share})." : "#{name} #{about}#{elapsed} (#{share})."
       end
 
       # Validation, local review and checkpoint runs inside the pull request's time.
