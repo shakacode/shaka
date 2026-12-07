@@ -67,7 +67,8 @@ module Shaka
       # The surviving head line keeps the list marker, indentation, trailing comment, and line
       # ending; only `provider` or `model_family` becomes `cli`.
       def entry_head(line, rewrite)
-        "#{head_prefix(line)}cli: #{rewrite[:entry]['cli']}#{trailing_comment(line)}#{line_ending(line)}"
+        comment = ReviewerFieldPatch.trailing_comment(line)
+        "#{head_prefix(line)}cli: #{rewrite[:entry]['cli']}#{comment}#{line_ending(line)}"
       end
 
       def line_ending(line) = line[/\r?\n\z/] || "\n"
@@ -101,7 +102,7 @@ module Shaka
       def skippable_line?(line) = line.nil? || line.strip.empty? || line.lstrip.start_with?('#')
 
       def refuse_flow_style!(line, rewrite, path)
-        return unless line.include?('{') || line.include?('}')
+        return unless ReviewerFieldPatch.strip_comment(line).match?(/[{}]/)
 
         raise Error, "#{rewrite[:label]} is not a block mapping in #{path}; migrate it by hand, see " \
                      "#{MIGRATION_GUIDE}"
@@ -109,8 +110,6 @@ module Shaka
 
       # The surviving head line keeps the list marker and indentation, with any trailing comment.
       def head_prefix(line) = line[/\A\s*(?:-\s+)?/]
-
-      def trailing_comment(line) = line[/\s+#.*\z/]&.strip&.then { |comment| " #{comment}" } || ''
 
       def verify_patch!(path, patched, rewrites, field_rewrites = [])
         data = YAML.safe_load(patched)

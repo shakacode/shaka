@@ -69,15 +69,17 @@ class TestHomeIsolationTest < Minitest::Test
     reviewers = Shaka::Configuration::MachineReviewers.load(home: Dir.home)
     puts "reviewers=\#{reviewers.inspect}"
     puts "bundle_user_home=\#{ENV.fetch('BUNDLE_USER_HOME')}"
-    puts Open3.capture2e('bundle', 'config', 'get', 'path').first
+    output, status = Open3.capture2e('bundle', 'config', 'get', 'path')
+    abort("bundle config failed: \#{output}") unless status.success?
+    puts output
   RUBY
 
   def test_test_helper_isolates_home_and_preserves_bundler_user_config
     Dir.mktmpdir('shaka-fake-developer-home') do |dev_home|
       write_legacy_reviewers_and_bundle_config(dev_home)
       [nil, ''].each { |bundle_home| assert_isolated_probe(dev_home, bundle_home, File.join(dev_home, '.bundle')) }
-      custom = File.join(dev_home, 'custom-bundle')
-      assert_isolated_probe(dev_home, custom, custom, expected_path: nil)
+      custom = write_custom_bundle_config(dev_home)
+      assert_isolated_probe(dev_home, custom, custom, expected_path: 'vendor/custom-bundle')
     end
   end
 
@@ -89,7 +91,7 @@ class TestHomeIsolationTest < Minitest::Test
     assert_predicate status, :success?, output
     assert_includes output, 'reviewers=nil'
     assert_includes output, "bundle_user_home=#{expected_bundle_home}"
-    assert_includes output, expected_path if expected_path
+    assert_includes output, expected_path
   end
 
   def write_legacy_reviewers_and_bundle_config(home)
@@ -100,8 +102,17 @@ class TestHomeIsolationTest < Minitest::Test
     File.write(File.join(home, '.bundle/config'), "---\nBUNDLE_PATH: \"vendor/isolated-test\"\n")
   end
 
+  def write_custom_bundle_config(home)
+    custom = File.join(home, 'custom-bundle')
+    FileUtils.mkdir_p(custom)
+    File.write(File.join(custom, 'config'), "---\nBUNDLE_PATH: \"vendor/custom-bundle\"\n")
+    custom
+  end
+
   def run_isolated_helper_probe(dev_home, bundle_home)
-    env = { 'HOME' => dev_home, 'BUNDLE_USER_HOME' => bundle_home }
+    env = { 'HOME' => dev_home, 'BUNDLE_USER_HOME' => bundle_home, 'BUNDLE_IGNORE_CONFIG' => nil,
+            'BUNDLE_USER_CONFIG' => nil, 'BUNDLE_PATH' => nil,
+            'BUNDLE_APP_CONFIG' => File.join(dev_home, 'no-app-bundle') }
     env['USERPROFILE'] = dev_home if WINDOWS
     Open3.capture2e(env, RbConfig.ruby, '-e', PROBE, chdir: File.expand_path('..', __dir__))
   end

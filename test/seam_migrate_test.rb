@@ -936,10 +936,11 @@ class SeamVersionUpgradeFieldsTest < Minitest::Test
   end
 
   def test_apply_rewrites_version_one_checkpoint_and_opening_check_reviewers
-    agents = ['- provider: google', '  model_family: gemini', '  model: gemini-4-neon']
+    agents = ['- provider: google # Keep {team reviewer} comment.', '  model_family: gemini', '  model: gemini-4-neon']
     extra = ['checkpoint: # Keep {team} checkpoint comment.', '  reviewer: openai/codex # Keep checkpoint comment.',
              'pr_description:', '  opening_check:', '    reviewer: google/gemini # Keep opening comment.']
     with_contract(agents, extra:) do |root|
+      assert_preview_preserves_bytes(root)
       _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
 
       assert_predicate status, :success?, error
@@ -989,12 +990,24 @@ class SeamVersionUpgradeFieldsTest < Minitest::Test
      *agents, 'merge:', '  preference: ask', *extra]
   end
 
+  def assert_preview_preserves_bytes(root)
+    path = File.join(root, '.agents/shaka/config.yml')
+    before = File.read(path)
+    _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root)
+
+    assert_predicate status, :success?, error
+    assert_equal before, File.read(path)
+  end
+
   def assert_upgraded_fields(root)
     path = File.join(root, '.agents/shaka/config.yml')
     config = YAML.safe_load_file(path)
+    assert_equal 'agy', config.dig('review', 'local_review_agents', 0, 'cli')
     assert_equal 'codex', config.dig('checkpoint', 'reviewer')
     assert_equal 'agy', config.dig('pr_description', 'opening_check', 'reviewer')
     text = File.read(path)
+    assert_includes text, '# Keep {team reviewer} comment.'
+    assert_includes text, '# Keep {team} checkpoint comment.'
     assert_includes text, '# Keep checkpoint comment.'
     assert_includes text, '# Keep opening comment.'
   end

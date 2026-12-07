@@ -10,6 +10,10 @@ module Shaka
       MIGRATION_GUIDE = 'skills/shaka/references/migration.md'
       MAPPING_LINE = /\A(\s*)([A-Za-z0-9_]+)\s*:([^\r\n]*)\r?\n?\z/
 
+      def self.strip_comment(text) = text.sub(/(?:\A|\s+)#[^\r\n]*/, '')
+
+      def self.trailing_comment(line) = line[/\s+#[^\r\n]*/]&.strip&.then { |comment| " #{comment}" } || ''
+
       def self.apply!(path, lines, field_rewrites)
         new(path, lines).apply!(field_rewrites) unless field_rewrites.empty?
       end
@@ -60,8 +64,7 @@ module Shaka
         stack << [indent, key]
         return unless stack.map(&:last) == rewrite[:path_keys][0, stack.size]
 
-        value = rest.sub(/(?:\A|\s+)#.*\z/, '')
-        return unless value.include?('{') || value.include?('}')
+        return unless self.class.strip_comment(rest).match?(/[{}]/)
 
         raise Error, "#{rewrite[:label]} is not a block mapping in #{@path}; " \
                      "migrate it by hand, see #{MIGRATION_GUIDE}"
@@ -69,10 +72,8 @@ module Shaka
 
       def rewritten_line(line, cli)
         indent = line[/\A\s*/]
-        comment = line[/\s+#[^\r\n]*/]
         ending = line[/\r?\n\z/] || "\n"
-        suffix = comment ? " #{comment.strip}" : nil
-        "#{indent}reviewer: #{cli}#{suffix}#{ending}"
+        "#{indent}reviewer: #{cli}#{self.class.trailing_comment(line)}#{ending}"
       end
 
       def skippable?(line) = line.nil? || line.strip.empty? || line.lstrip.start_with?('#')
