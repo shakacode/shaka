@@ -78,7 +78,7 @@ also qualifies. Missing local review capability is reported explicitly.
 Use a new task for a new objective. Keep the existing task while it owns unfinished
 work, or transfer ownership with its branch, revision, checks, remaining work, and
 authority. Recheck live state on resume. Name tasks by repository, verified issue
-or PR, and outcome; preserve user-chosen titles.
+or PR, and outcome; preserve user-chosen titles per [chat naming](launchers-and-sessions.md#name-the-chat).
 
 ### Say what the work is worth
 
@@ -140,7 +140,7 @@ object, because publication would put the machine's own name in the PR.
 **Chat title:** before each WIP publication, read the current title through the
 host's session metadata when available. Review it for private content before
 copying it into `wip.task`; use `UNKNOWN` for a title containing private details
-and leave the actual chat title unchanged. Preserve user-chosen titles.
+and leave the actual chat title unchanged. Preserve user-chosen titles per [chat naming](launchers-and-sessions.md#name-the-chat).
 After a successful agent rename, read the title back and
 refresh the owning unfinished PR's WIP Details before ending the turn. When a
 manual rename is observed on resume or at the next publication, use that title.
