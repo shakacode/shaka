@@ -29,9 +29,7 @@ Ask your agent:
 In Codex, use `$shaka` instead of `/shaka`.
 
 The agent opens a PR that adds the workflow and names the `CLAUDE_CODE_OAUTH_TOKEN` repository
-secret to create. Create it before you merge that PR. Without it, every review job fails. With the
-default [`review.ci_review_wait`](settings.md#reviewci_review_wait), Shaka then waits to merge for
-a review that never arrives.
+secret to create. Create it before you merge that PR, or the review job fails on every PR.
 
 The workflow skips drafts, Dependabot, and PRs from forks, so review those another way. See
 [hosted Claude review](settings.md#hosted-claude-review) for which PRs are eligible, when a PR
