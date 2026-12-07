@@ -147,13 +147,15 @@ module Shaka
       def trusted_ancestors?(path)
         return true if WINDOWS
 
-        current = File.dirname(path)
+        current = File.dirname(File.realpath(path))
         until current == File.dirname(current)
           return false unless trusted_ancestor_dir?(current)
 
           current = File.dirname(current)
         end
         true
+      rescue SystemCallError
+        false
       end
 
       def trusted_ancestor_dir?(entry)
@@ -314,10 +316,7 @@ module Shaka
       end
 
       def ensure_root_ready?
-        return File.directory?(@root) if File.exist?(@root)
-
-        missing = missing_ancestors(@root)
-        !missing.empty? && missing.all? { |entry| ensure_private_dir?(entry) } && File.directory?(@root)
+        missing_ancestors(@root).all? { |entry| ensure_private_dir?(entry) } && File.directory?(@root)
       end
 
       def missing_ancestors(path)
