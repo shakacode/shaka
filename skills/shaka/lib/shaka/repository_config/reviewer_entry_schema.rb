@@ -23,11 +23,15 @@ module Shaka
       # `cli` and `provider` drops away. Refuses an unsupported pair instead of guessing a CLI,
       # so callers that keep the original on failure still report the entry precisely.
       def self.upgrade_entry!(entry, label)
-        raise Error, "#{label} must be a mapping to migrate; see #{ReviewSchema::MIGRATION_GUIDE}" unless entry.is_a?(Hash)
+        unless entry.is_a?(Hash)
+          raise Error, "#{label} must be a mapping to migrate; see #{ReviewSchema::MIGRATION_GUIDE}"
+        end
 
         extra = entry.keys - V1_ENTRY_KEYS
-        raise Error, "#{label} has unknown key #{extra.first}; migrate it by hand, see #{ReviewSchema::MIGRATION_GUIDE}" unless
-          extra.empty?
+        unless extra.empty?
+          raise Error, "#{label} has unknown key #{extra.first}; migrate it by hand, see " \
+                       "#{ReviewSchema::MIGRATION_GUIDE}"
+        end
 
         pair(entry, label)
       end

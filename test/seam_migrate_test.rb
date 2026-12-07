@@ -830,10 +830,7 @@ class SeamVersionUpgradeTest < Minitest::Test
       assert_predicate status, :success?, error
       report = JSON.parse(output)
       assert_equal({ 'from' => 1, 'to' => 2 }, report.fetch('version'))
-      assert_equal [{ 'from' => 'openai/codex', 'to' => { 'cli' => 'codex' } },
-                    { 'from' => 'anthropic/claude',
-                      'to' => { 'cli' => 'claude', 'model' => 'claude-sonnet-5-5' } }],
-                   report.fetch('reviewers')
+      assert_equal planned_reviewers, report.fetch('reviewers')
       assert_equal before, snapshot(root)
     end
   end
@@ -843,13 +840,7 @@ class SeamVersionUpgradeTest < Minitest::Test
       _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
 
       assert_predicate status, :success?, error
-      config = YAML.safe_load_file(File.join(root, '.agents/shaka/config.yml'))
-      assert_equal 2, config.fetch('version')
-      assert_equal [{ 'cli' => 'codex' }, { 'cli' => 'claude', 'model' => 'claude-sonnet-5-5' }],
-                   config.dig('review', 'local_review_agents')
-      text = File.read(File.join(root, '.agents/shaka/config.yml'))
-      assert_includes text, '# Keep this comment.'
-      assert_includes text, '# Ours: the Codex default.'
+      assert_version_two_contract(root)
     end
   end
 
@@ -864,7 +855,7 @@ class SeamVersionUpgradeTest < Minitest::Test
   end
 
   def test_apply_refuses_entries_it_cannot_map_one_to_one
-    agents = ["- provider: openai", "  model_family: codex", "  effort: 3"]
+    agents = ['- provider: openai', '  model_family: codex', '  effort: 3']
     with_version_one_contract(first_entry: agents) do |root, _before|
       before = File.read(File.join(root, '.agents/shaka/config.yml'))
       _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
@@ -896,6 +887,25 @@ class SeamVersionUpgradeTest < Minitest::Test
     end
   end
 
+  def planned_reviewers
+    [{ 'from' => 'openai/codex', 'to' => { 'cli' => 'codex' } },
+     { 'from' => 'anthropic/claude', 'to' => { 'cli' => 'claude', 'model' => 'claude-sonnet-5-5' } }]
+  end
+
+  def upgraded_agents
+    [{ 'cli' => 'codex' }, { 'cli' => 'claude', 'model' => 'claude-sonnet-5-5' }]
+  end
+
+  def assert_version_two_contract(root)
+    path = File.join(root, '.agents/shaka/config.yml')
+    config = YAML.safe_load_file(path)
+    assert_equal 2, config.fetch('version')
+    assert_equal upgraded_agents, config.dig('review', 'local_review_agents')
+    text = File.read(path)
+    assert_includes text, '# Keep this comment.'
+    assert_includes text, '# Ours: the Codex default.'
+  end
+
   def version_one_contract(first_entry)
     agents = first_entry.map { |line| "    #{line}" } + [
       '    - provider: anthropic',
@@ -903,8 +913,9 @@ class SeamVersionUpgradeTest < Minitest::Test
       '      # Ours: the Codex default.',
       '      model: claude-sonnet-5-5 # Default: the Claude CLI default model.'
     ]
-    (['# Keep this comment.', 'version: 1', 'review:', '  required: meaningful_changes',
-      '  ci_review_jobs: [claude-review]', '  local_review_agents:'] + agents +
-     ['merge:', '  preference: ask']).join("\n") + "\n"
+    lines = ['# Keep this comment.', 'version: 1', 'review:', '  required: meaningful_changes',
+             '  ci_review_jobs: [claude-review]', '  local_review_agents:'] + agents +
+            ['merge:', '  preference: ask']
+    "#{lines.join("\n")}\n"
   end
 end
