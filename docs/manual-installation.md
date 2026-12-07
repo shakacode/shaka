@@ -117,10 +117,11 @@ checkout and skill links it uses. Start a new chat, check the installation, and
 
 ## Install with the Skills CLI
 
-If you manage skills with the [Skills CLI](https://github.com/vercel-labs/skills),
-you can install Shaka with it instead of the installer. Skip this route if the installer
-already installed Shaka: the Skills CLI replaces the installer's skill links with its
-copy, which drops a pinned release, and it may not ask first.
+For a new install, use [the installer](#install). This section is for people who already
+manage their skills with the [Skills CLI](https://github.com/vercel-labs/skills) and want
+Shaka there too, or who installed Shaka with it. Skip it if the installer already
+installed Shaka: the Skills CLI replaces the installer's skill links with its copy, which
+drops a pinned release, and it may not ask first.
 
 Run every Skills CLI command the way the commands below do. Inside a project, or in a
 home directory that is itself an npm project, a plain `npx skills` can run a `skills`
