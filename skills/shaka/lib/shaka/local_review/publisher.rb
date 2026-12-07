@@ -9,6 +9,8 @@ module Shaka
   # Preflights every comment, then upserts the main comment and any continuations. A retry resumes
   # partial publication.
   class LocalReviewPublisher
+    PRIMARY_LEDGER = /\A<!-- shaka:reply:(local-review-loop-[0-9a-f]{12}-[0-9a-f]{12}) -->/
+
     def initialize(content, github, repository)
       @content = content
       @github = github
@@ -18,7 +20,7 @@ module Shaka
 
     def publish
       summary = LocalReviewComment.new(@content).loop_summary
-      parts = loop_comment.parts
+      parts = loop_comment.parts(prior_ledger: prior_ledger)
       check = preflight(parts)
       results = parts.map do |part|
         @github.reply(body: part.body, key: part.key, verbatim: part.reports,
@@ -41,10 +43,45 @@ module Shaka
 
     def loop_comment
       @loop_comment ||= LocalReviewLoopComment.new(@content, repository: @repository,
-                                                             usage_url: "https://github.com/#{@repository}/pull/#{@github.number}",
+                                                             usage_url: pull_url,
                                                              published: ->(sha) { !commit(sha).nil? },
                                                              rebased:,
                                                              subject: ->(sha) { subject(sha) })
+    end
+
+    def pull_url = "https://github.com/#{@repository}/pull/#{@github.number}"
+
+    # Only the publisher's own primary reports establish history on this PR.
+    def published_ledgers
+      login = @github.viewer_login
+      raise Error, 'Authenticated GitHub login is unavailable.' if login.to_s.empty?
+
+      ledgers = @github.issue_comments.select do |comment|
+        comment.dig('user', 'login') == login && comment['body'].to_s.match?(PRIMARY_LEDGER)
+      end
+      ledgers.sort_by { |comment| CommentHistory.order(comment) }
+    end
+
+    # A retry of an earlier ledger must never link forward to its successor.
+    def prior_ledger
+      ledgers = published_ledgers
+      index = ledgers.index { |comment| comment.fetch('body')[PRIMARY_LEDGER, 1] == loop_comment.key } || ledgers.size
+      previous = ledgers.take(index)
+      stored_prior_link(ledgers.fetch(index, {}), previous) || prior_link_for(previous)
+    rescue Error => e
+      raise Error, "Prior review ledger could not be checked: #{e.message}"
+    end
+
+    def stored_prior_link(comment, previous)
+      header = comment['body'].to_s[/^#{Regexp.escape(LocalReviewComment::TITLE)}\r?\n.*?(?=\r?\n<details>|\z)/mo]
+      link = header&.match(/(?<=\n)\[Prior\ review\ ledger\]\((?i:#{Regexp.escape(pull_url)})
+                           \#issuecomment-([1-9]\d*)\)(?=\r?\n|\z)/x)
+      link[0] if link && previous.any? { |earlier| earlier['id'] == link[1].to_i }
+    end
+
+    def prior_link_for(previous)
+      prior = previous.reverse.find { |comment| comment.fetch('body').match?(LocalReviewHistory::ATTESTATION) }
+      "[Prior review ledger](#{pull_url}#issuecomment-#{prior.fetch('id')})" if prior
     end
 
     # Also retires comments this ledger replaced: per-commit comments of earlier commits holding only

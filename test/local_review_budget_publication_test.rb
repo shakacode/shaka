@@ -2,6 +2,47 @@
 
 require_relative 'local_review_comment_test'
 
+class LocalReviewReportFallbackTest < Minitest::Test
+  include LocalReviewCommentFixture
+
+  PRIOR = '[Prior review ledger](https://github.com/o/r/pull/7#issuecomment-1234567890)'
+
+  def test_a_full_size_report_uses_the_existing_body_when_the_backlink_cannot_fit
+    original = review(1).send(:main_part, 0)
+    full = review(65_537 - original.size)
+    part, = full.parts(prior_ledger: PRIOR)
+
+    assert_equal 65_536, part.size
+    assert_equal full.send(:main_part, 0).body, part.body
+  end
+
+  def test_a_report_near_the_archive_limit_keeps_the_existing_foldable_body
+    original = review(1).send(:main_part, 0)
+    full = review(65_537 - archived_size(original))
+    part, = full.parts
+
+    assert_equal 65_536, archived_size(part)
+    assert_equal full.send(:main_part, 0).body, part.body
+  end
+
+  private
+
+  def review(length)
+    evidence = report(body: "#{'x' * length}\n", reviewer: 'xai/grok', findings: 0)
+    entry = { 'head' => HEAD, 'reviewer' => 'xai/grok', 'report' => evidence,
+              'findings' => [], 'coverage' => 'verified' }
+    content = { 'rounds' => [entry], 'review_starts' => 1, 'local_max_rounds' => 8 }
+    Shaka::LocalReviewLoopComment.new(content, repository: 'o/r', published: ->(_) { false },
+                                               usage_url: 'https://github.com/o/r/pull/7')
+  end
+
+  def archived_size(part)
+    github = Struct.new(:repository, :number).new('o/r', 7)
+    stored = "<!-- shaka:reply:#{part.key} -->\n#{part.body}"
+    Shaka::LocalReviewHistory.new(github).send(:revised_body, stored, 2).size
+  end
+end
+
 class LocalReviewBudgetPublicationTest < Minitest::Test
   include LocalReviewCommentFixture
 
@@ -14,13 +55,48 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
     assert_includes body, '## Loop bound reached'
     assert_includes body, 'task execution budget (3)'
     assert_includes body, 'Ready task-reassessment prompt'
+    assert_includes body, '**Reviewer starts:** at least 3 (1 completed)'
+    assert_includes body, '**Cap outcome:** task execution budget reached with 1 unresolved defect.'
+  end
+
+  def test_report_separates_reviewed_commits_and_reviewer_starts_at_the_cap
+    other = round(reviewer: 'anthropic/claude',
+                  report: report(reviewer: 'anthropic/claude', findings: 0), findings: [])
+    content = { 'rounds' => [round, other], 'local_max_rounds' => 1, 'review_starts' => 3 }
+    body = Shaka::LocalReviewLoopComment.new(content).render.split('<details>').first
+
+    assert_includes body, '**Commits reviewed:** 1'
+    assert_includes body, '**Reviewer starts:** at least 3 (2 completed)'
+    assert_includes body, '**Cap outcome:** round cap (1 commit) reached with no unresolved defects recorded.'
+  end
+
+  def test_a_report_without_a_ledger_does_not_imply_reserved_starts
+    body = publish('rounds' => [round]).split('<details>').first
+
+    assert_includes body, '**Reviewer starts:** at least 1 (1 completed)'
+    assert_includes body, 'The round cap (8 commits) has room'
+  end
+
+  def test_a_legacy_ledger_at_the_default_cap_reports_the_applied_limit
+    defect = NIT.merge('class' => 'defect', 'disposition' => 'open')
+    rounds = (1..8).map do |number|
+      head = number.to_s * 40
+      findings = number == 8 ? [defect] : []
+      round(head, report: report(head, findings: findings.size), findings:)
+    end
+    body = Shaka::LocalReviewLoopComment.new({ 'rounds' => rounds }).render
+
+    assert_includes body, 'The round cap (8 commits) reached with 1 unresolved defect.'
+    assert_includes body, '## Loop bound reached'
   end
 
   def test_remaining_slots_do_not_show_the_bound_warning
     content = { 'rounds' => [round(findings: [NIT.merge('class' => 'defect')])],
-                'local_max_rounds' => 3, 'task_budget' => budget(2, 3) }
+                'local_max_rounds' => 3, 'review_starts' => 3, 'task_budget' => budget(2, 3) }
     body = publish(content)
     assert_includes body, '2 of 3 review starts'
+    assert_includes body, '**Cap outcome:** task execution budget has reviewer starts remaining.'
+    assert_includes body, 'Excludes at least 1 earlier incomplete reservation.'
     refute_includes body, 'Loop bound reached'
   end
 

@@ -535,12 +535,18 @@ One closed disclosure holds finding details, disposition explanations, decision 
 one line for each triage change, and execution metadata. Each reviewed commit then has its own closed
 disclosure with its subject, coverage summary, and original reports. Missing coverage
 stays UNKNOWN; full coverage notes remain in each original report.
+The main report counts distinct reviewed commits and completed reviews. It gives a lower
+bound for reviewer starts because older helpers can omit failed starts from the ledger.
+It reports whether the cap was reached with open defects. If the ledger has no recorded
+cap, the summary identifies the shipped default it applies. Near the comment limit, Shaka uses the existing
+report format to preserve the full review text and avoid using space needed for archiving.
 The newest round's attestation closes the comment, where `merge` reads it.
 A commit GitHub does not have, such as one a rebase replaced before it was pushed, links to the pull
 request commit with the same subject, author date, and change; without one, it is named without a link or subject.
 
-Republishing the same ledger edits its comment in place; a fresh ledger gets its own comment
-and leaves reports it does not account for untouched. After a rebase or base change starts a
+Republishing the same ledger edits its comment in place. A fresh ledger gets its own comment
+and can link to the preceding report on that PR when the same account published it.
+After a rebase or base change starts a
 fresh ledger, carry the earlier ledger's still-applicable findings into the new one, publish
 it, then fold the earlier ledger's comment with
 `shaka review collapse OWNER/REPO NUMBER --current NEW_ID --superseded OLD_ID`. When reports would pass GitHub's

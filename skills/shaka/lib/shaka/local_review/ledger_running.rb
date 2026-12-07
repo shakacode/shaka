@@ -20,9 +20,8 @@ module Shaka
         check_next!(base:, head:, reviewer:, max_rounds: budget&.limit || max_rounds)
         check_not_running!(head, reviewer)
         yield if block_given?
-        budget&.consume!
-        save_task_budget(base, budget)
-        write_running(running + [hold(head, reviewer)])
+        ledger = start_record(base, budget)
+        write_running(running + [hold(head, reviewer)], ledger:)
       end
     end
 
@@ -32,6 +31,17 @@ module Shaka
     private
 
     def running = data.fetch('running', [])
+
+    def start_record(base, budget)
+      starts = LocalReviewBudget.start_minimum(completed: rounds.size, stored: data['review_starts'],
+                                               budget: budget&.record)
+      ledger = data.merge('review_starts' => starts + 1)
+      return ledger unless budget
+
+      budget.consume!
+      save_task_budget(base, budget, ledger:)
+      data
+    end
 
     # Takes a lock file only this run holds, and returns the mark that names it.
     def hold(head, reviewer)
@@ -78,8 +88,8 @@ module Shaka
       write_running(live)
     end
 
-    def write_running(entries)
-      write(entries.empty? ? data.except('running') : data.merge('running' => entries))
+    def write_running(entries, ledger: data)
+      write(entries.empty? ? ledger.except('running') : ledger.merge('running' => entries))
     end
 
     # Any live review blocks a record: one of this commit is still reading it, and one of a newer
