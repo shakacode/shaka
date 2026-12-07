@@ -199,9 +199,11 @@ class HelpCatalogTest < Minitest::Test
 
     assert_predicate status, :success?, error
     assert_empty error
-    assert_includes output, 'Codex: $rct'
-    assert_includes output, 'Claude Code: /rct-claude'
-    assert_includes output, 'Antigravity: /rct-antigravity'
+    ['Codex: $mct in a master chat, then $rct in each repository chat',
+     'Claude Code: /mct-claude in a master chat, then /rct-claude in each repository chat',
+     'Antigravity: /mct-antigravity in a master chat, then /rct-antigravity in each repository chat'].each do |line|
+      assert_includes output, line
+    end
     refute_includes output.lines, "  /rct\n"
   end
 

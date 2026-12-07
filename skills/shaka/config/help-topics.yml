@@ -122,9 +122,9 @@ topics:
     title: Control towers for parallel work
     summary: Coordinate tasks across repositories using optional master and repository control towers.
     prompts:
-      - "Codex: $rct"
-      - "Claude Code: /rct-claude"
-      - "Antigravity: /rct-antigravity"
+      - "Codex: $mct in a master chat, then $rct in each repository chat"
+      - "Claude Code: /mct-claude in a master chat, then /rct-claude in each repository chat"
+      - "Antigravity: /mct-antigravity in a master chat, then /rct-antigravity in each repository chat"
     url: https://github.com/shakacode/shaka/blob/main/docs/control-towers.md
     aliases: [control-towers, mct, rct]
 

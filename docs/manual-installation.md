@@ -224,7 +224,7 @@ For this checkout, use the Ruby recorded at install, with gems and `RUBYOPT` dis
 
 ```powershell
 $shaka_source = "$HOME\.local\share\shaka\source"
-$shaka_ruby = (Get-Content -LiteralPath "$shaka_source\.git\shaka-ruby" -TotalCount 1).Trim()
+$shaka_ruby = (Get-Content -LiteralPath "$shaka_source\.git\shaka-ruby" -Encoding UTF8 -TotalCount 1).Trim()
 & $shaka_ruby --disable-gems --disable-rubyopt "$shaka_source\skills\shaka\scripts\shaka.rb" help
 ```
 
