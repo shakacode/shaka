@@ -189,11 +189,18 @@ d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx
 ```
 
 Then check each agent that keeps skills outside `~/.agents/skills`; the install output
-lists them as `symlinked` or `copied`. For Claude Code,
-`ls -ld "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/shaka"` should show a link (`->`) to
-`.agents/skills/shaka`; check other agents' skill folders the same way. A folder there
-is that agent's own copy, and `update` does not notice one that an earlier update failed
-to write: it can report every skill up to date while that copy stays old.
+lists them as `symlinked` or `copied`. For Claude Code, run:
+
+```sh
+p="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/shaka"; ls -ld "$p" "$p/SKILL.md"
+```
+
+The first line should show a link (`->`) to `.agents/skills/shaka`, and the second
+should list `SKILL.md`; check other agents' skill folders the same way. An error for
+`SKILL.md` means the link is broken: follow
+[Repair a broken installation](#repair-a-broken-installation). A folder on the first
+line is that agent's own copy, and `update` does not notice one that an earlier update
+failed to write: it can report every skill up to date while that copy stays old.
 
 To replace each folder with a link, run the `add` command above again as written,
 choosing Symlink if asked, and check again. Naming only Claude Code, with
