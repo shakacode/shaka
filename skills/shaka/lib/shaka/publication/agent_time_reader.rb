@@ -20,7 +20,7 @@ module Shaka
 
     Turn = Struct.new(:from, :to, :prompted)
 
-    # Calls whose result was recorded are `finished_calls`, each counted from the task start at the earliest.
+    # Calls that returned a successful result are `finished_calls`, each counted from the task start at the earliest.
     attr_reader :turns, :finished_calls
 
     def self.read(path, since: nil) = new(since).tap { |reader| reader.parse(path) }
@@ -108,7 +108,7 @@ module Shaka
     def claude_block(block, at, message)
       case block['type']
       when 'tool_use' then open_call(block['id'], block['name'], hash(block['input'])['command'], at, message)
-      when 'tool_result' then close_call(block['tool_use_id'], at)
+      when 'tool_result' then close_call(block['tool_use_id'], at, inferred: block['is_error'] == true)
       end
     end
 
@@ -137,7 +137,7 @@ module Shaka
       @open[id] = [at, ToolCategory.call(name, command.is_a?(Array) ? command : command.to_s), message]
     end
 
-    # A call closed at a later record rather than by its own result has an inferred end.
+    # A call closed at a later record, or by a failure such as a session ending under it, has an inferred end.
     def close_call(id, at, inferred: false)
       started, category = @open.delete(id)
       return unless started && at >= clip(started)

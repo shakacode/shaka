@@ -34,6 +34,16 @@ class AgentTimeIntervalsTest < Minitest::Test
     assert_equal [[], 180_000], summarize(records).values_at('waits', 'waiting_ms')
   end
 
+  # A failed question, such as one interrupted when the session ended, has no answer to place.
+  def test_a_failed_question_is_not_listed
+    failed = result('10:40:00', 'q')
+    failed['message']['content'].first['is_error'] = true
+    records = [user('10:00:00', 'Go'), tool_use('10:01:00', 'q', 'AskUserQuestion'), failed,
+               assistant('10:41:00', 'end_turn')]
+
+    assert_equal [[], 39 * 60_000], summarize(records).values_at('waits', 'waiting_ms')
+  end
+
   def test_only_the_newest_gaps_are_kept_and_the_total_covers_all_of_them
     entry = summarize(replies_every_two_minutes(25))
     kept = entry['between_turns']
