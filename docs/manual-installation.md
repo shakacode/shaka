@@ -154,7 +154,9 @@ and links the agents that keep skills elsewhere, such as Claude Code, to it. Kee
 a copy inside a project could be replaced by that project's files. If it asks for an
 installation method, choose Symlink, and leave out `--copy`. Copy puts a separate folder
 in each of those agents' skill directories. An update that cannot write one of them
-leaves that agent on the old version while the Skills CLI still reports success.
+leaves that agent on the old version while the Skills CLI still reports success. If it
+asks which agents to use, selecting Claude Code alone also makes a separate folder,
+without asking. Run the check under the update steps below after installing too.
 
 `npx skills remove` and `npx skills update` act on every coding agent, not only the ones
 that use the copy. Run them only while the Skills CLI copy is your only Shaka install.
