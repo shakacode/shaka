@@ -9,7 +9,7 @@ require_relative 'graphql_refusal'
 module Shaka
   # Opens a task's pull request with an empty body, which `description` then fills. It runs `gh pr create`, and
   # only when GitHub refuses GraphQL, as Claude Code cloud sessions do, opens the same pull request over REST.
-  # Both calls leave the host to gh, as intake's repository check does, so all three reach the same server.
+  # Both calls leave the host to gh, so they reach the same server.
   module PullOpen
     USAGE = 'Usage: shaka pr open OWNER/REPO --head BRANCH --base BRANCH --title TITLE [--draft]'
     REPOSITORY = %r{\A[\w-]+/(?!\.{1,2}\z)[\w.-]+\z}
