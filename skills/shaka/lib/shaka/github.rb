@@ -18,6 +18,7 @@ require_relative 'github/review_evidence_reads'
 require_relative 'github/squash_comment'
 require_relative 'github/start_comment'
 require_relative 'github/walkthrough_notes'
+require_relative 'github/walkthrough_pending'
 
 module Shaka
   # The native pull-request evidence a publication decision depends on.
@@ -64,6 +65,7 @@ module Shaka
     include ReviewEvidenceReads
     include SquashComment
     include WalkthroughNotePosting
+    include WalkthroughPending
 
     attr_reader :repository, :number
 
@@ -98,10 +100,11 @@ module Shaka
     def walkthrough(head:, body:, notes: [], seam_required_checks: nil, prose: ProseLimits.new)
       body = publishable(body)
       WalkthroughText.verify_recognizable!(body, head)
-      changed_lines = ProseLimits.changed_lines(verify_head(head))
-      WalkthroughEvidence.new(self, seam_required_checks:).verify(head, body)
+      pull = verify_head(head, rest: true)
+      @walkthrough_base = pull['baseRefName']
+      WalkthroughEvidence.new(self, seam_required_checks:, pull:).verify(head, body)
       published = record_walkthrough(head, body, notes) do |html|
-        prose.verify!(html, kind: :walkthrough, changed_lines:)
+        prose.verify!(html, kind: :walkthrough, changed_lines: ProseLimits.changed_lines(pull))
       end
       published.merge('earlier_walkthroughs' => WalkthroughHistory.new(self).collapse(published))
     end
@@ -131,20 +134,20 @@ module Shaka
     def reviews_path = "repos/#{@repository}/pulls/#{@number}/reviews"
 
     # Notes count toward the prose limits, so they cannot carry what the body may not.
-    def record_walkthrough(head, body, notes)
-      yield [body, *notes.map { |note| note['body'] }].map { |text| verify_rendering(text) }.join("\n")
-      created = create_walkthrough(head, body, notes)
+    def record_walkthrough(head, body, notes, &)
+      created, rendering = created_walkthrough(head, body, notes, &)
       published = review(created['id'])
       verify_review(published, created['id'], head, body)
       verify_notes(created['id'], notes)
-      verify_head(head, review_id: created['id'])
-      published
+      verify_head(head, review_id: created['id'], rest: true)
+      rendering ? published.merge('rendering' => rendering) : published
     end
 
-    def verify_head(head, review_id: nil)
+    # Only a walkthrough opts in to `rest`, which reads the head over REST where GitHub refuses GraphQL.
+    def verify_head(head, review_id: nil, rest: false)
       raise Error, 'Expected a full commit SHA.' unless head.is_a?(String) && head.match?(/\A[0-9a-f]{40}\z/)
 
-      pr = snapshot
+      pr = rest ? state_snapshot : snapshot
       return pr if pr['state'] == 'OPEN' && pr['headRefOid'] == head
 
       detail = review_id ? " Review #{review_id} was created; inspect the PR before retrying." : ''
