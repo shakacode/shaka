@@ -157,8 +157,6 @@ class LocalReviewUnavailableReportTest < Minitest::Test
   def test_only_a_ledger_in_a_temporary_directory_carries_the_warning
     assert_includes Shaka::LocalReviewBundle.warning(@path), 'temporary directory'
     assert_includes Shaka::LocalReviewBundle.warning('/tmp/shaka-review/ledger.json'), 'temporary directory'
-    assert_nil Shaka::LocalReviewBundle.warning(
-      File.join(ORIGINAL_HOME, '.local/state/shaka/reviews/task/ledger.json')
-    )
+    assert_nil Shaka::LocalReviewBundle.warning(File.join(Dir.home, '.local/state/shaka/reviews/task/ledger.json'))
   end
 end

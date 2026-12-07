@@ -23,6 +23,9 @@ ENV.delete('SHAKA_PHASE_LOG')
 ENV['SHAKA_NOTICES'] = 'off'
 # A suite run from an Antigravity chat would add that host to every fixture's own, making each ambiguous.
 ENV.delete('ANTIGRAVITY_CONVERSATION_ID')
+# Ignore the developer's own ~/.agents/shaka/local-reviewers.yml (such as a version 1 file during a
+# version 2 upgrade) without changing HOME, so Git, Bundler, and fixture-HOME tests stay intact.
+ENV['SHAKA_IGNORE_MACHINE_REVIEWERS_HOME'] = Dir.home
 # Background maintenance outlives a fixture repository and races Dir.mktmpdir's cleanup.
 # Trial preparation refuses an inherited GIT_CONFIG_PARAMETERS, so a generated global config
 # carries the setting after including the files Git would have read, in Git's own order.
@@ -53,24 +56,6 @@ ENV['GIT_CONFIG_GLOBAL'] = File.join(TEST_GIT_CONFIG_DIR, 'config').tap do |path
 end
 
 WINDOWS = RUBY_PLATFORM.match?(/mswin|mingw/)
-
-# Isolate HOME so a developer's own ~/.agents/shaka/ files (such as a version 1
-# local-reviewers.yml during a version 2 upgrade) cannot leak into tests that read Dir.home.
-# Keep Bundler's user config directory when unset so nested `bundle exec` calls still read
-# any bundle path configured in the developer's ~/.bundle/config, and forward Git's default
-# ~/.config/git/config and ~/.gitconfig includes to ORIGINAL_HOME while keeping `~` expansion
-# intact for tests that set their own HOME.
-ORIGINAL_HOME = Dir.home
-ENV['BUNDLE_USER_HOME'] = File.join(ORIGINAL_HOME, '.bundle') if ENV['BUNDLE_USER_HOME'].to_s.empty?
-TEST_HOME_DIR = Dir.mktmpdir('shaka-test-home')
-Minitest.after_run { FileUtils.remove_entry(TEST_HOME_DIR, true) }
-%w[.config/git/config .gitconfig].each do |relative|
-  target = File.join(TEST_HOME_DIR, relative)
-  FileUtils.mkdir_p(File.dirname(target))
-  File.write(target, "[include]\n\tpath = #{TestGitConfig.quoted(File.join(ORIGINAL_HOME, relative))}\n")
-end
-ENV['HOME'] = TEST_HOME_DIR
-ENV['USERPROFILE'] = TEST_HOME_DIR if WINDOWS
 
 # The argv that starts a Shaka helper launcher, the same one the product uses; on Windows
 # that is the launcher's exec line. Elsewhere tests run the launcher itself, and

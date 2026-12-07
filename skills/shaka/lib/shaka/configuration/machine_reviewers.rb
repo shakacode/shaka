@@ -18,9 +18,9 @@ module Shaka
       KEYS = %w[cli model effort].freeze
       FILLS = %w[model effort].freeze
 
-      # Nil when the file is absent or no home directory is known.
+      # Nil when the file is absent, no home is known, or Paths ignores this home for test isolation.
       def self.load(home:)
-        return if home.nil? || home.empty?
+        return if home.nil? || home.empty? || Paths.ignored_machine_reviewers_home?(home)
 
         path = File.join(home, Paths::MACHINE_REVIEWERS)
         return unless File.exist?(path)
