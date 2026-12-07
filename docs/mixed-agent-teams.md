@@ -23,10 +23,14 @@ the code.
 Ask your agent:
 
 ```text
-/shaka Add the hosted Claude review workflow
+/shaka Add the hosted Claude review workflow and list claude-review as a CI review job
 ```
 
 In Codex, use `$shaka` instead of `/shaka`.
+
+The agent opens a PR that adds the workflow and names the `CLAUDE_CODE_OAUTH_TOKEN` repository
+secret to create. Create it before you merge that PR. Without it, every review job fails, and Shaka
+waits to merge for a review that never arrives.
 
 The workflow skips drafts, Dependabot, and PRs from forks, so review those another way. See
 [hosted Claude review](settings.md#hosted-claude-review) for which PRs are eligible, when a PR
