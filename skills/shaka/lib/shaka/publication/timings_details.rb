@@ -169,8 +169,10 @@ module Shaka
       # Waits a label marked, such as for an answer or merge approval.
       def waits(rows) = rows.select { it[:wait] }.map { [it[:from], it[:to]] }
 
-      # The agent sessions' waits for a person's answers in chat, reported only as totals.
-      def asked(timeline) = Array(timeline['agent_time']).sum { it['waiting_ms'].to_i } / 1000.0
+      # The agent sessions' waits for a person in chat, on questions and between turns, reported only as totals.
+      def asked(timeline)
+        Array(timeline['agent_time']).sum { it['waiting_ms'].to_i + it['between_turns_ms'].to_i } / 1000.0
+      end
 
       def part(name, seconds, about, total, brief)
         share = seconds / total < 0.005 ? '<1%' : "#{(seconds / total * 100).round}%"

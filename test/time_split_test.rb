@@ -13,9 +13,9 @@ class TimeSplitTest < Minitest::Test
   def at(minutes) = OPENED + (minutes * 60)
   def step(minute, minutes) = { 'at' => at(minute).iso8601, 'duration_ms' => minutes * 60_000 }
 
-  def details(steps: [], waiting_ms: nil, labels: [])
+  def details(steps: [], waiting_ms: nil, labels: [], between_turns_ms: nil)
     timeline = { 'opened' => OPENED, 'merged' => at(100), 'labels' => labels, 'steps' => steps,
-                 'agent_time' => waiting_ms ? [{ 'waiting_ms' => waiting_ms }] : [] }
+                 'agent_time' => [{ 'waiting_ms' => waiting_ms, 'between_turns_ms' => between_turns_ms }.compact] }
     Shaka::TimingsDetails.new(timeline)
   end
 
@@ -54,6 +54,11 @@ class TimeSplitTest < Minitest::Test
   def test_the_description_and_comment_share_one_rendering_moment
     timeline = { 'opened' => OPENED, 'labels' => [], 'rendered_at' => at(59) }
     assert_equal 'Timings · 59m between checkpoints', Shaka::TimingsDetails.new(timeline).summary
+  end
+
+  def test_replies_between_turns_count_as_waiting_on_a_person
+    line = details(between_turns_ms: 30 * 60_000).time_line
+    assert_includes line, 'Waiting on a person ~30m (30%).'
   end
 
   def test_an_unavailable_timeline_has_no_time_line

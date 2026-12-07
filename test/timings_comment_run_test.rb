@@ -38,6 +38,7 @@ class TimingsCommentRunTest < Minitest::Test
 
     def verify_timings_rendering(_body) = (@calls << :render) && ''
     def post_timings_comment(_body) = (@calls << :post) && { 'id' => 9, 'html_url' => URL }
+    def check_description_structure(_pull) = ''
     def timings_comment_body(_id) = (@calls << :read) && @existing.to_h.fetch('body', '')
     def update_timings_comment(id, _body) = (@calls << :update) && { 'id' => id, 'html_url' => URL }
   end

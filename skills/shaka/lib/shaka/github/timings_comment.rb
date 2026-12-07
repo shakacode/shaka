@@ -5,6 +5,7 @@ require_relative '../error'
 require_relative '../public_comments/bounded_list'
 require_relative '../publication/agent_time'
 require_relative '../publication/links'
+require_relative '../publication/merge_warning_region'
 require_relative '../publication/text'
 require_relative '../publication/timings_details'
 
@@ -81,23 +82,19 @@ module Shaka
         @comment = @text = nil
       end
 
-      # The description write refuses an ambiguous managed region, and timing readers skip one, so such an update
-      # leaves the comment alone and posts nothing.
-      def one_region?(pull)
-        body = pull.to_h['body'].to_s
-        opens, closes = [Publishing::OPEN_MARK, Publishing::CLOSE_MARK].map { body.scan(it).size }
-        return true if opens.zero? && closes.zero?
-        if opens == 1 && closes == 1 && body.index(Publishing::OPEN_MARK) < body.index(Publishing::CLOSE_MARK)
-          return true
-        end
-
+      # Runs the description write's own structure checks first, so a body that write will refuse leaves the comment
+      # alone and posts nothing.
+      def writable_description?(pull)
+        @github.check_description_structure(pull)
+        true
+      rescue Error
         @text = nil
         false
       end
 
       # An owned comment counts as found even when it cannot be linked, so the update never posts another.
       def find(github, pull)
-        return unless one_region?(pull)
+        return unless writable_description?(pull)
 
         found = github.timings_comment
         @found = !found.nil?
@@ -164,6 +161,11 @@ module Shaka
 
     # Edits check rendering before their last read of the comment, so that read stays right before the edit.
     def verify_timings_rendering(body) = verify_rendering(body)
+
+    # The description write's structure checks: its merge-warning region and its managed region.
+    def check_description_structure(pull)
+      merge(MergeWarningRegion.answered_by_merge(pull['body'].to_s, @repository, pull), '')
+    end
 
     def timings_comment_body(id) = api("repos/#{@repository}/issues/comments/#{positive_integer(id)}")['body'].to_s
 
