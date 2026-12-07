@@ -21,7 +21,7 @@ module Shaka
     CLOSE_TAG = %r{</#{TAG_NAME}\s*+>}
     OTHER_HTML = /<!--|<![A-Za-z]+[\s>]|<!\[CDATA\[|<\?/
     # CommonMark §4.6 types 1 & 6 start an HTML block on a line beginning with an open or close
-    # block tag even when the line omits `>` (for example `<pre\n...` or `<div\n...`).
+    # block tag even when the line omits `>` (for example `<pre\n...` or `- <pre\n...`).
     BLOCK_TAGS = %w[
       address article aside base basefont blockquote body caption center col colgroup dd details
       dialog dir div dl dt fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6
@@ -29,13 +29,14 @@ module Shaka
       p param pre script search section style summary table tbody td textarea tfoot th thead title
       tr track ul
     ].join('|')
-    BLOCK_START = %r{\A[ \t>]*</?(?:#{BLOCK_TAGS})(?:[\s/>]|\z)}i
+    BLOCK_START = %r{\A[ \t>]*(?:(?:[-+*]|1[.)])[ \t]+)? {0,3}</?(?:#{BLOCK_TAGS})(?:[\s/>]|\z)}i
 
     # Lines that start or terminate a CommonMark block and cannot be spanned by an inline code span:
     # blank lines, ATX headings, Setext underlines, thematic breaks, and list items.
     BREAK_BODY = /[ \t]*\z| {0,3}\#{1,6}(?:[ \t]|\z)| {0,3}(?:=+|-+)[ \t]*\z| {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*\z/
     ATX_OR_BREAK = /\A(?: {0,3}> ?)*(?:#{BREAK_BODY})/
-    LIST_START = /\A(?: {0,3}> ?)* {0,3}(?:[-+*]|\d{1,9}[.)])[ \t]/
+    LIST_INTERRUPT = /\A(?: {0,3}> ?)* {0,3}(?:[-+*]|1[.)])[ \t]+\S/
+    ORDERED_ITEM = /\A(?: {0,3}> ?)* {0,3}\d{1,9}[.)][ \t]+\S/
 
     # Helper-escaped, structured, or locator-only keys that are not rendered as raw Markdown prose.
     SKIP_TOP = %w[
@@ -69,6 +70,7 @@ module Shaka
         @buffered = []
         @fence = nil
         @list_indent = 0
+        @list_quotes = 0
       end
 
       def call(text)
@@ -119,6 +121,7 @@ module Shaka
       end
 
       def opened_fence(quotes, rest)
+        @list_indent = 0 if quotes != @list_quotes
         if (match = rest.match(LIST_MARKER)) && match[1].length <= @list_indent + 3
           return list_item_fence(quotes, match)
         end
@@ -131,6 +134,7 @@ module Shaka
       # Five or more spaces after a list marker begin an indented code block, not a fence.
       def list_item_fence(quotes, match)
         indented = match[2].length >= 5
+        @list_quotes = quotes
         @list_indent = match[0].length - (indented ? match[2].length - 1 : 0)
         marker = indented ? nil : fence_at(match.post_match, 3)
         marker ? Fence.new(quotes, @list_indent, marker) : nil
@@ -154,60 +158,100 @@ module Shaka
     # (`[label](<dest>)`) while catching raw HTML before any later backtick (e.g. inside attributes).
     module InlineScanner
       INLINE_HTML = Regexp.union(OPEN_TAG, CLOSE_TAG, OTHER_HTML)
-      ESCAPE = /\\[<`\[\]\\]/
-      ANGLE_DEST = /\([ \t]*<[^<>\r\n]*>(?:[ \t]+(?:"[^"\r\n]*"|'[^'\r\n]*'|\([^)\r\n]*\)))?[ \t]*\)/
-      PLAIN = /[^\\`\[\]<]+/
+      ESCAPE = /\\[<`\[\]\\!]/
+      ANGLE_DEST = /\(\s*<[^<>\r\n]*>(?:\s+(?:"[^"\r\n]*"|'[^'\r\n]*'|\([^)\r\n]*\)))?\s*\)/
+      PLAIN = /[^\\`\[\]<!]+/
 
       module_function
 
       def call(chunk)
         scanner = StringScanner.new(chunk)
-        bracket_depth = 0
+        brackets = []
         until scanner.eos?
-          token = step(scanner, bracket_depth)
+          token = step(scanner, brackets)
           return token if token.is_a?(String)
-
-          bracket_depth = token
         end
         nil
       end
 
-      def step(scanner, bracket_depth)
-        return bracket_depth if scanner.skip(PLAIN) || scanner.skip(ESCAPE)
-        return skip_code_span(scanner, bracket_depth) if scanner.peek(1) == '`'
-        return scan_tag(scanner, bracket_depth) if scanner.peek(1) == '<'
+      def step(scanner, brackets)
+        return nil if scanner.skip(PLAIN) || scanner.skip(ESCAPE)
+        return skip_code_span(scanner) if scanner.peek(1) == '`'
+        return scan_tag(scanner) if scanner.peek(1) == '<'
 
-        scan_bracket(scanner, bracket_depth)
+        scan_bracket(scanner, brackets)
+        nil
       end
 
-      def skip_code_span(scanner, bracket_depth)
+      def skip_code_span(scanner)
         ticks = scanner.scan(/`+/)
         pos = scanner.pos
         while scanner.skip_until(/(`+)/)
-          return bracket_depth if scanner[1].length == ticks.length
+          return nil if scanner[1].length == ticks.length
         end
         scanner.pos = pos
-        bracket_depth
+        nil
       end
 
-      def scan_tag(scanner, bracket_depth)
-        match = scanner.scan(INLINE_HTML)
-        return match if match
-
-        scanner.getch
-        bracket_depth
+      def scan_tag(scanner)
+        scanner.scan(INLINE_HTML) || (scanner.getch && nil)
       end
 
-      def scan_bracket(scanner, bracket_depth)
+      def scan_bracket(scanner, brackets)
+        return brackets << :image if scanner.scan('![')
+
         char = scanner.getch
-        return bracket_depth + 1 if char == '['
-        return bracket_depth unless char == ']' && bracket_depth.positive?
+        return brackets << :link if char == '['
 
-        scanner.scan(ANGLE_DEST)
-        bracket_depth - 1
+        close_bracket(scanner, brackets) if char == ']' && !brackets.empty?
       end
 
-      private_class_method :step, :skip_code_span, :scan_tag, :scan_bracket
+      def close_bracket(scanner, brackets)
+        kind = brackets.pop
+        closed_link = scanner.scan(ANGLE_DEST) || scanner.peek(1) == '('
+        brackets.delete(:link) if kind == :link && closed_link
+      end
+
+      private_class_method :step, :skip_code_span, :scan_tag, :scan_bracket, :close_bracket
+    end
+
+    # Keeps ATX headings, Setext underlines, thematic breaks, HTML block-start lines, blockquote
+    # entries, and list items apart so an unclosed backtick cannot pair across a block boundary.
+    class Chunker
+      def self.call(text) = new.call(text)
+
+      def initialize
+        @groups = []
+        @in_list = false
+        @prev_depth = 0
+        @after_break = false
+      end
+
+      def call(text)
+        text.each_line { |line| step(line) }
+        @groups.map(&:join)
+      end
+
+      private
+
+      def step(line)
+        stripped = line.chomp
+        depth = stripped[/\A(?: {0,3}> ?)+/].to_s.count('>')
+        is_break = stripped.match?(ATX_OR_BREAK) || stripped.match?(BLOCK_START)
+        new_chunk, @in_list = transition(stripped, depth, is_break)
+        @groups << [] if @groups.empty? || @after_break || new_chunk
+        @groups.last << line
+        @prev_depth = depth
+        @after_break = is_break
+      end
+
+      def transition(stripped, depth, is_break)
+        return [true, false] if is_break
+        return [true, true] if stripped.match?(LIST_INTERRUPT) || (@in_list && stripped.match?(ORDERED_ITEM))
+        return [true, false] if depth > @prev_depth
+
+        [false, @in_list]
+      end
     end
 
     module_function
@@ -218,34 +262,23 @@ module Shaka
       walk(content.except(*SKIP_TOP), 'content', nil, table_cell: false)
     end
 
-    def refuse_text!(text, path)
+    def refuse_text!(text, path, block: true)
       return unless text.is_a?(String)
 
-      tag = first_tag(text) or return
-      snippet = tag.sub(/\A[ \t>]+/, '').lines.first.to_s.strip
+      tag = first_tag(text, block:) or return
+      snippet = tag[/<[^\r\n]*/].to_s.strip
       raise Error, "#{path} contains raw HTML `#{snippet}` outside code; wrap it in backticks " \
                    'or a fenced code block so GitHub does not parse it as HTML.'
     end
 
-    def first_tag(text)
-      chunks(FenceStripper.call(text.gsub("\r\n", "\n"))).each do |chunk|
+    def first_tag(text, block: true)
+      return InlineScanner.call(text.gsub("\r\n", "\n")) unless block
+
+      Chunker.call(FenceStripper.call(text.gsub("\r\n", "\n"))).each do |chunk|
         match = chunk[BLOCK_START] || InlineScanner.call(chunk)
         return match if match
       end
       nil
-    end
-
-    # Keeps ATX headings, Setext underlines, thematic breaks, HTML block-start lines, and list
-    # items apart so an unclosed backtick on one block cannot pair across a boundary.
-    def chunks(text)
-      text.each_line.slice_when do |before, after|
-        block_line?(before) || block_line?(after) || after.chomp.match?(LIST_START)
-      end.map(&:join)
-    end
-
-    def block_line?(line)
-      stripped = line.chomp
-      stripped.match?(ATX_OR_BREAK) || stripped.match?(BLOCK_START)
     end
 
     def walk(value, path, container, table_cell:)
@@ -254,7 +287,7 @@ module Shaka
       when Array then walk_array(value, path, container, table_cell:)
       when String
         rendered = table_cell ? PublicationText.table_cell(value) : value
-        refuse_text!(rendered, path.delete_prefix('content.'))
+        refuse_text!(rendered, path.delete_prefix('content.'), block: !table_cell)
       end
     end
 
@@ -272,7 +305,7 @@ module Shaka
 
         row.each_with_index do |cell, cell_index|
           refuse_text!(PublicationText.table_cell(cell.to_s),
-                       "#{path.delete_prefix('content.')}[#{row_index}][#{cell_index}]")
+                       "#{path.delete_prefix('content.')}[#{row_index}][#{cell_index}]", block: false)
         end
       end
     end
@@ -287,6 +320,6 @@ module Shaka
       end
     end
 
-    private_class_method :chunks, :block_line?, :walk, :walk_array, :walk_table_rows, :walk_hash
+    private_class_method :walk, :walk_array, :walk_table_rows, :walk_hash
   end
 end

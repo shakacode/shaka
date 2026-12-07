@@ -27,7 +27,8 @@ class PublicationRawHtmlTest < Minitest::Test
     "- a `\n- <pre>\n- b `", 'Text <span title=a\_b>hi</span>', "-     ~~~\n  <pre>\n  ~~~",
     "> First `\n> ===\n> Output <pre> then `", "Show `\n```\ncode\n```\nOutput <pre> then `",
     'Output <pre title="`"> then a literal `.', 'See [example](<pre> and continue.', 'See [<pre>](<README>).',
-    'See \\[example](<br>).', 'Returns List<String> without backticks.'
+    "Outside `\n> Shows <pre> then `", 'See [outer [inner](https://example.com)](<pre>).',
+    "- item\n\n>     ~~~\n>   <pre>\n>     ~~~", "- <pre\nrest", 'See \\[example](<br>).', 'List<String>.'
   ].freeze
   NESTED_DESCRIPTION_CASES = {
     'decisions[0]' => { 'decisions' => ['Keep <pre> or remove it?'] },
@@ -144,6 +145,8 @@ class PublicationRawHtmlAllowedTest < Minitest::Test
     'Autolinks <https://example.com/a> and <mailto:dev@example.com> and <dev@example.com>.',
     'Angle links [README](<README>), [Guide [API [README]]](<README>), and [a `]` b](<README>) work.',
     'Angle URL [#1519](<https://github.com/shakacode/shaka/issues/1519> "issue") works.',
+    "Multiline link [label](<README>\n \"title\") and linked image [![img](https://example.com/a.png)](<README>).",
+    "`multiline code\n2. <pre>` stays code.",
     'Comparisons a < b && c > d, <$0.01, 1<x && y>2, and Map<K, V> stay plain.',
     'Adjacent code spans foo<`bar`baz> and a <div `x`> stay plain.',
     "Separate paragraphs a <b\n\nand c> d stay plain."
@@ -167,11 +170,10 @@ class PublicationRawHtmlAllowedTest < Minitest::Test
   end
 
   def test_stringified_table_cells_and_start_comments_enforce_raw_html
-    rows = [[{ '<br>' => 1 }]]
-    error = assert_raises(Shaka::Error) do
-      Shaka::Publication.description(description('table' => { 'columns' => %w[Cell], 'rows' => rows }))
-    end
-    assert_includes error.message, 'table.rows[0][0]'
+    bad = description('table' => { 'columns' => %w[C], 'rows' => [[{ '<br>' => 1 }]] })
+    assert_includes assert_raises(Shaka::Error) { Shaka::Publication.description(bad) }.message, 'table.rows[0][0]'
+    ok_table = description('table' => { 'columns' => %w[C], 'rows' => [['<pre']] })
+    assert_includes Shaka::Publication.description(ok_table), '| <pre |'
 
     start = { 'identity' => PublicationRawHtmlTest::IDENTITY, 'summary' => 'Starting.',
               'wip' => PublicationWipDetailsTest::WIP }
