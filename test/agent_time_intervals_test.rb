@@ -127,3 +127,16 @@ class AgentTimeIntervalsTest < Minitest::Test
 
   def visible(text) = text.lines.grep_v(Shaka::AgentTime::HIDDEN).join
 end
+
+# Antigravity closes a step with no recorded completion at the next checkpoint; that end is inferred.
+class AgentTimeAntigravityIntervalsTest < Minitest::Test
+  include AntigravityAgentTimeFixture
+
+  def test_only_a_question_with_a_recorded_completion_is_listed
+    open = [ag_user(0, '10:00:00'), ag_planner(1, '10:01:00', ag_tool('ask_question')), ag_generic(2, '10:01:00'),
+            ag_checkpoint(3, '10:03:00')]
+
+    assert_equal [[], 120_000], summarize_raw(open).values_at('waits', 'waiting_ms')
+    assert_equal [[at('10:04:00'), at('10:05:00')]], summarize_raw(antigravity_records)['waits']
+  end
+end
