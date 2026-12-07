@@ -1,11 +1,15 @@
 # frozen_string_literal: true
 
+require 'strscan'
 require_relative '../error'
 require_relative 'text'
 
 module Shaka
   # Refuses raw HTML tags and comments outside code in supplied publication prose so GitHub cannot
   # treat a bare tag such as `<pre>` as markup that swallows the rest of the section.
+  # Uses a bounded Ruby stdlib scanner (no Markdown parser gem): handles top-level, blockquote,
+  # and single-level list fences; multi-level container nesting (such as a blockquote inside a
+  # list item or nested list dedents) is intentionally out of scope.
   module RawHtml
     # CommonMark §6.6 raw HTML: open/close tags, comments (including unclosed `<!--`),
     # declarations, CDATA, and processing instructions.
@@ -25,18 +29,13 @@ module Shaka
       p param pre script search section style summary table tbody td textarea tfoot th thead title
       tr track ul
     ].join('|')
-    BLOCK_START = %r{^[ \t>]*</?(?:#{BLOCK_TAGS})(?:[\s/>]|\z)}i
-    HTML_TOKEN = Regexp.union(OPEN_TAG, CLOSE_TAG, OTHER_HTML, BLOCK_START)
+    BLOCK_START = %r{\A[ \t>]*</?(?:#{BLOCK_TAGS})(?:[\s/>]|\z)}i
 
-    # Lines that start a new CommonMark block and cannot be spanned by an inline code span.
-    ATX_OR_BREAK = /\A(?: {0,3}> ?)*(?:[ \t]*\z| {0,3}\#{1,6}(?:[ \t]|\z)| {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*\z)/
+    # Lines that start or terminate a CommonMark block and cannot be spanned by an inline code span:
+    # blank lines, ATX headings, Setext underlines, thematic breaks, and list items.
+    BREAK_BODY = /[ \t]*\z| {0,3}\#{1,6}(?:[ \t]|\z)| {0,3}(?:=+|-+)[ \t]*\z| {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*\z/
+    ATX_OR_BREAK = /\A(?: {0,3}> ?)*(?:#{BREAK_BODY})/
     LIST_START = /\A(?: {0,3}> ?)* {0,3}(?:[-+*]|\d{1,9}[.)])[ \t]/
-    # Only escapes that affect code spans or raw HTML (`\\`, `\<`, `\``) are masked; leaving other
-    # escapes (such as `\_`) intact keeps `<span title=a\_b>` recognizable as a raw HTML tag.
-    ESCAPED_OR_CODE = /\\[<`\\]|(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)/m
-    # Inline Markdown link destinations in angle brackets (`[README](<README>)`, `[Guide [README]](<README>)`),
-    # keeping link text checked and refusing escaped brackets (`\[example](<br>)`).
-    ANGLE_LINK = /(?<!\\)(\[(?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])*\])\(<[^>\r\n]*>(?=\s|\))/
 
     # Helper-escaped, structured, or locator-only keys that are not rendered as raw Markdown prose.
     SKIP_TOP = %w[
@@ -54,10 +53,11 @@ module Shaka
     # outside code spans so `\<br>` in input becomes `\\<br>` (raw HTML) in emitted Markdown.
     TABLE_CELL_CONTAINERS = %w[table steps_besides_merging wip].freeze
 
-    # Strips only closed CommonMark fenced code blocks (respecting 0-3 space top-level indent,
-    # blockquote depth, and list-nested/quoted fences) so indented code cannot hide raw HTML.
+    # Strips closed CommonMark fenced code blocks (top-level 0-3 space indent, blockquotes, and
+    # single-level list fences), emitting a blank line where a closed fence is dropped so adjacent
+    # paragraphs cannot pair backticks across the removed block.
     class FenceStripper
-      Fence = Struct.new(:outer_q, :min_indent, :inner_q, :marker)
+      Fence = Struct.new(:quotes, :min_indent, :marker)
       QUOTE = /\A(?: {0,3}> ?)+/
       LIST_MARKER = /\A( *)(?:[-+*]|\d{1,9}[.)])( +)/
       FENCE_MARKER = /\A(`{3,}(?=[^`]*\z)|~{3,})/
@@ -81,103 +81,64 @@ module Shaka
       def step(line)
         text = line.chomp
         if @fence
-          outer_q, rest = split_quotes(text, max: @fence.outer_q)
-          return continue_fence(line, outer_q, rest) unless container_ended?(outer_q, rest)
+          body = fence_body(text)
+          return continue_fence(line, body) if body
 
-          close_ended_fence(outer_q)
+          @list_indent = 0 if split_quotes(text, max: @fence.quotes).first < @fence.quotes
+          drop_fence
         end
         open_or_keep(line, *split_quotes(text))
       end
 
-      def container_ended?(outer_q, rest)
-        return true if outer_q < @fence.outer_q
+      def fence_body(text)
+        quotes, rest = split_quotes(text, max: @fence.quotes)
+        return nil if quotes < @fence.quotes
+        return '' if rest.strip.empty?
+        return rest if @fence.min_indent.zero?
 
-        body = peel_list_indent(rest, @fence.min_indent)
-        return true unless body
-
-        @fence.inner_q.positive? && split_quotes(body).first < @fence.inner_q
+        rest[@fence.min_indent..] if rest[/\A */].length >= @fence.min_indent
       end
 
-      def peel_list_indent(rest, min_indent)
-        return rest if min_indent.zero? || rest.strip.empty?
-        return nil if leading_spaces(rest) < min_indent
-
-        rest[min_indent..]
-      end
-
-      def close_ended_fence(outer_q)
-        @list_indent = 0 if outer_q < @fence.outer_q
-        @buffered.clear
-        @fence = nil
-      end
-
-      def continue_fence(line, outer_q, rest)
+      def continue_fence(line, body)
         @buffered << line
-        return unless closing_fence?(outer_q, rest)
+        drop_fence if body.match?(/\A {0,3}#{@fence.marker}#{@fence.marker[0]}*[ \t]*\z/)
+      end
 
+      def drop_fence
+        @out << "\n"
         @buffered.clear
         @fence = nil
       end
 
-      def open_or_keep(line, outer_q, rest)
-        opened = opened_fence(outer_q, rest)
-        if opened
+      def open_or_keep(line, quotes, rest)
+        if (@fence = opened_fence(quotes, rest))
           @buffered.replace([line])
-          @fence = opened
         else
           @out << line
         end
       end
 
-      def opened_fence(outer_q, rest)
+      def opened_fence(quotes, rest)
         if (match = rest.match(LIST_MARKER)) && match[1].length <= @list_indent + 3
-          return list_item_fence(outer_q, match)
+          return list_item_fence(quotes, match)
         end
 
-        update_list_indent(rest)
-        inner_q, after_quote = split_inner_quotes(rest)
-        marker = fence_at(after_quote, inner_q.positive? ? 3 : @list_indent + 3)
-        marker ? Fence.new(outer_q, @list_indent, inner_q, marker) : nil
-      end
-
-      def split_inner_quotes(rest)
-        return [0, rest] unless @list_indent.positive? && leading_spaces(rest) >= @list_indent
-
-        body = rest[@list_indent..]
-        body.match?(QUOTE) ? split_quotes(body) : [0, rest]
+        @list_indent = 0 if !rest.strip.empty? && rest[/\A */].length < @list_indent
+        marker = fence_at(rest, @list_indent + 3)
+        marker ? Fence.new(quotes, @list_indent, marker) : nil
       end
 
       # Five or more spaces after a list marker begin an indented code block, not a fence.
-      def list_item_fence(outer_q, match)
-        indented_code = match[2].length >= 5
-        @list_indent = match[0].length - (indented_code ? match[2].length - 1 : 0)
-        return nil if indented_code
-
-        inner_q, after_quote = split_quotes(match.post_match)
-        marker = fence_at(after_quote, 3)
-        marker ? Fence.new(outer_q, @list_indent, inner_q, marker) : nil
+      def list_item_fence(quotes, match)
+        indented = match[2].length >= 5
+        @list_indent = match[0].length - (indented ? match[2].length - 1 : 0)
+        marker = indented ? nil : fence_at(match.post_match, 3)
+        marker ? Fence.new(quotes, @list_indent, marker) : nil
       end
 
       def fence_at(text, max_indent)
-        indent = leading_spaces(text)
+        indent = text[/\A */].length
         text[indent..][FENCE_MARKER, 1] if indent <= max_indent
-      end
-
-      def update_list_indent(rest)
-        @list_indent = 0 if !rest.strip.empty? && leading_spaces(rest) < @list_indent
-      end
-
-      def closing_fence?(outer_q, rest)
-        return false unless outer_q == @fence.outer_q
-
-        body = @fence.min_indent.positive? ? rest[@fence.min_indent..] : rest
-        return false unless body
-
-        inner_q, after_quote = split_quotes(body)
-        return false unless inner_q == @fence.inner_q
-
-        indent = leading_spaces(after_quote)
-        indent <= 3 && after_quote[indent..].match?(/\A#{@fence.marker}#{@fence.marker[0]}*[ \t]*\z/)
       end
 
       def split_quotes(text, max: nil)
@@ -186,8 +147,67 @@ module Shaka
         prefix = text[max ? /\A(?: {0,3}> ?){0,#{max}}/ : QUOTE].to_s
         [prefix.count('>'), text.delete_prefix(prefix)]
       end
+    end
 
-      def leading_spaces(text) = text[/\A */].length
+    # Single-pass left-to-right inline scanner for one block chunk: skips backslash escapes that
+    # affect HTML/code/links, CommonMark backtick code spans, and angle-bracketed link destinations
+    # (`[label](<dest>)`) while catching raw HTML before any later backtick (e.g. inside attributes).
+    module InlineScanner
+      INLINE_HTML = Regexp.union(OPEN_TAG, CLOSE_TAG, OTHER_HTML)
+      ESCAPE = /\\[<`\[\]\\]/
+      ANGLE_DEST = /\([ \t]*<[^<>\r\n]*>(?:[ \t]+(?:"[^"\r\n]*"|'[^'\r\n]*'|\([^)\r\n]*\)))?[ \t]*\)/
+      PLAIN = /[^\\`\[\]<]+/
+
+      module_function
+
+      def call(chunk)
+        scanner = StringScanner.new(chunk)
+        bracket_depth = 0
+        until scanner.eos?
+          token = step(scanner, bracket_depth)
+          return token if token.is_a?(String)
+
+          bracket_depth = token
+        end
+        nil
+      end
+
+      def step(scanner, bracket_depth)
+        return bracket_depth if scanner.skip(PLAIN) || scanner.skip(ESCAPE)
+        return skip_code_span(scanner, bracket_depth) if scanner.peek(1) == '`'
+        return scan_tag(scanner, bracket_depth) if scanner.peek(1) == '<'
+
+        scan_bracket(scanner, bracket_depth)
+      end
+
+      def skip_code_span(scanner, bracket_depth)
+        ticks = scanner.scan(/`+/)
+        pos = scanner.pos
+        while scanner.skip_until(/(`+)/)
+          return bracket_depth if scanner[1].length == ticks.length
+        end
+        scanner.pos = pos
+        bracket_depth
+      end
+
+      def scan_tag(scanner, bracket_depth)
+        match = scanner.scan(INLINE_HTML)
+        return match if match
+
+        scanner.getch
+        bracket_depth
+      end
+
+      def scan_bracket(scanner, bracket_depth)
+        char = scanner.getch
+        return bracket_depth + 1 if char == '['
+        return bracket_depth unless char == ']' && bracket_depth.positive?
+
+        scanner.scan(ANGLE_DEST)
+        bracket_depth - 1
+      end
+
+      private_class_method :step, :skip_code_span, :scan_tag, :scan_bracket
     end
 
     module_function
@@ -209,16 +229,14 @@ module Shaka
 
     def first_tag(text)
       chunks(FenceStripper.call(text.gsub("\r\n", "\n"))).each do |chunk|
-        # Replacing code spans, escapes, and angle link destinations with NUL prevents adjacent
-        # fragments (such as `foo<` + `` `bar` `` + `baz>`) from joining into a fake tag.
-        match = chunk.gsub(ESCAPED_OR_CODE, "\0").gsub(ANGLE_LINK, "\\1\0")[HTML_TOKEN]
+        match = chunk[BLOCK_START] || InlineScanner.call(chunk)
         return match if match
       end
       nil
     end
 
-    # Keeps ATX headings, thematic breaks, HTML block-start lines, and separate list items apart
-    # so an unclosed backtick on one block cannot pair across a boundary and mask raw HTML.
+    # Keeps ATX headings, Setext underlines, thematic breaks, HTML block-start lines, and list
+    # items apart so an unclosed backtick on one block cannot pair across a boundary.
     def chunks(text)
       text.each_line.slice_when do |before, after|
         block_line?(before) || block_line?(after) || after.chomp.match?(LIST_START)

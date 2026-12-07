@@ -25,7 +25,9 @@ class PublicationRawHtmlTest < Minitest::Test
     "    ~~~\n\n<pre>\n\n    ~~~\n\nFollowing prose.", "- Item\n\nNormal.\n\n    ~~~\n\n<pre>\n\n    ~~~",
     "## Literal `\n<pre>\nFollowing prose `", "> Show a literal `\n> ## Heading\n> Output <pre> then a literal `",
     "- a `\n- <pre>\n- b `", 'Text <span title=a\_b>hi</span>', "-     ~~~\n  <pre>\n  ~~~",
-    'See [<pre>](<README>).', 'See \\[example](<br>).', 'Returns List<String> without backticks.'
+    "> First `\n> ===\n> Output <pre> then `", "Show `\n```\ncode\n```\nOutput <pre> then `",
+    'Output <pre title="`"> then a literal `.', 'See [example](<pre> and continue.', 'See [<pre>](<README>).',
+    'See \\[example](<br>).', 'Returns List<String> without backticks.'
   ].freeze
   NESTED_DESCRIPTION_CASES = {
     'decisions[0]' => { 'decisions' => ['Keep <pre> or remove it?'] },
@@ -74,9 +76,7 @@ class PublicationRawHtmlTest < Minitest::Test
 
   def test_block_and_inline_html_tags_and_comments_are_refused
     RAW_SAMPLES.each do |text|
-      error = assert_raises(Shaka::Error, text.inspect) do
-        Shaka::Publication.description(description('summary' => text))
-      end
+      error = assert_raises(Shaka::Error, text.inspect) { Shaka::Publication.description(description('summary' => text)) }
       assert_includes error.message, 'summary', text.inspect
       assert_includes error.message, 'backticks', text.inspect
     end
@@ -138,14 +138,12 @@ class PublicationRawHtmlAllowedTest < Minitest::Test
     "- Example:\n\n  ~~~\n  <pre>list tilde fence</pre>\n  ~~~",
     "- Example:\n\n    ~~~\n    <pre>four-space list tilde fence</pre>\n    ~~~",
     "- ~~~\n  <pre>marker-line list fence</pre>\n  ~~~",
-    "- > ~~~\n  > <pre>list quoted fence</pre>\n  > ~~~",
-    "10. Example\n    > ~~~\n    > <pre>ordered list quote</pre>\n    > ~~~",
     "> - ~~~\n>   <pre>quoted list fence</pre>\n>   ~~~",
     "> ```html\n> <pre>quoted fence</pre>\n> ```",
     'Escaped \<pre> and \\\\\<pre> stay literal.',
     'Autolinks <https://example.com/a> and <mailto:dev@example.com> and <dev@example.com>.',
-    'Angle links [README](<README>) and [Guide [README]](<README>) work.',
-    'Angle URL [#1519](<https://github.com/shakacode/shaka/issues/1519>) works.',
+    'Angle links [README](<README>), [Guide [API [README]]](<README>), and [a `]` b](<README>) work.',
+    'Angle URL [#1519](<https://github.com/shakacode/shaka/issues/1519> "issue") works.',
     'Comparisons a < b && c > d, <$0.01, 1<x && y>2, and Map<K, V> stay plain.',
     'Adjacent code spans foo<`bar`baz> and a <div `x`> stay plain.',
     "Separate paragraphs a <b\n\nand c> d stay plain."
