@@ -196,6 +196,14 @@ module CliTimingsCommentRun
       'user' => { 'login' => 'agent' }, 'body' => "#{MARK}\n🤖 earlier" }
   end
 
+  def assert_inline(published, files, output, label)
+    assert_includes published, '**Totals:**', label
+    refute_includes published, '[Timings](', label
+    assert_nil files['timings.md'], label
+    assert_nil files['timings-posted.md'], label
+    refute output.dig('timings_comment', 'linked'), label
+  end
+
   def assert_linked(published, url)
     assert_includes published, "[Timings](#{url})"
     assert_match(/^\*\*Time:\*\* .+\. Local checks .+\. Waiting on a person .+\. Agent \S+%\./, published)
@@ -251,20 +259,23 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
   def test_a_comment_that_cannot_be_updated_leaves_every_timing_in_the_description
     UNUPDATABLE.each do |env|
       published, files, output = publish_with_comment({ 'PR_COMMENTS' => JSON.generate([own(40)]) }.merge(env))
-      assert_includes published, '**Totals:**'
-      refute_includes published, '[Timings]('
-      assert_nil files['timings.md']
-      assert_nil files['timings-posted.md']
-      refute output.dig('timings_comment', 'linked')
+      assert_inline(published, files, output, env.inspect)
     end
   end
 
   def test_an_owned_comment_with_an_unusable_link_is_neither_linked_nor_posted_again
-    unusable = own(40).merge('html_url' => 'https://github.com/owner/repo/issues/1#issuecomment-40')
+    unusable = own(40).merge('html_url' => nil)
     published, files, = publish_with_comment('PR_COMMENTS' => JSON.generate([unusable]))
 
     assert_includes published, '**Totals:**'
     assert_nil files['timings-posted.md']
+  end
+
+  def test_an_issues_form_comment_link_is_linked_as_the_pull_request_form
+    issues = own(40).merge('html_url' => 'https://github.com/owner/repo/issues/1#issuecomment-40')
+    published, = publish_with_comment('PR_COMMENTS' => JSON.generate([issues]))
+
+    assert_includes published, "[Timings](#{EXISTING})"
   end
 
   def test_the_first_comment_is_posted_after_the_labels_follow_the_description

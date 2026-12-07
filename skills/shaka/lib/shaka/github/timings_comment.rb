@@ -14,6 +14,7 @@ module Shaka
   module TimingsComment
     TIMINGS_MARK = '<!-- shaka:timings -->'
     TIMINGS_PAGES = 20
+    RENDERED = /^<!-- shaka:timings-rendered (\S+) -->$/
 
     def self.body(identity, text, rendered_at)
       "#{TIMINGS_MARK}\n#{identity}\n\n#{text.strip}\n\n<!-- shaka:timings-rendered #{rendered_at.utc.iso8601(3)} -->\n"
@@ -26,6 +27,7 @@ module Shaka
     # follow it, so a refused update posts nothing and the next update links the comment. Nothing is ever deleted:
     # sessions posting at once all link the oldest from then on.
     class Run
+      NEWER = 'The timings comment already holds later timings, so this update links them as they are.'
       CHANGED = 'The timings comment changed while this update was preparing, so it is left alone.'
       UNMARKED = 'The timings comment no longer carries its marker, so it is left alone.'
 
@@ -35,7 +37,7 @@ module Shaka
         @preview = preview
       end
 
-      # The timeline to render: with the comment's URL once the comment holds these timings, otherwise unchanged.
+      # The timeline to render with the comment's URL once the comment holds current timings, or nil to render inline.
       def prepare(github, content, timeline, pull, time_zone)
         @filled = @found = @comment = nil
         @github = github
@@ -43,9 +45,9 @@ module Shaka
         linked = timeline.merge('rendered_at' => @rendered_at = Time.now.utc)
         @text = text(linked, pull, time_zone)
         @comment = find(github) if @text
-        @comment ? link(linked) : linked
+        link(linked) if @comment
       rescue Error => e
-        unprepared(e, timeline)
+        unprepared(e)
       end
 
       def publish(github, **, &)
@@ -69,11 +71,10 @@ module Shaka
         timeline.merge(TimingsDetails::LINK => @comment['html_url'])
       end
 
-      def unprepared(error, timeline)
+      def unprepared(error)
         @warn.call("shaka: timings stay in the description; the timings comment could not be updated: #{error.message}")
         @filled = { 'linked' => false, 'error' => error.message } if @comment
         @comment = @text = nil
-        timeline
       end
 
       # An owned comment counts as found even when it cannot be linked, so the update never posts another.
@@ -83,7 +84,11 @@ module Shaka
         usable(found)
       end
 
-      def usable(comment) = (comment if comment&.fetch('html_url', nil).to_s.match?(PublicationLinks::REVIEW_URL))
+      # GitHub serves a conversation comment under /pull/ and /issues/; the description links the /pull/ form.
+      def usable(comment)
+        url = comment&.fetch('html_url', nil).to_s.sub(%r{/issues/(\d+)#issuecomment-}, '/pull/\1#issuecomment-')
+        comment.merge('html_url' => url) if url.match?(PublicationLinks::REVIEW_URL)
+      end
 
       # An older renderer, as a rendering preview of an older head loads, makes no timings comment.
       def text(timeline, pull, time_zone)
@@ -106,11 +111,21 @@ module Shaka
         stored = @github.timings_comment_body(@comment['id'])
         raise Error, UNMARKED unless stored.start_with?(TIMINGS_MARK)
         raise Error, CHANGED unless stored == @comment['body']
+        return @comment.slice('id', 'html_url').merge('updated' => false, 'skipped' => NEWER) if later?(stored)
 
         @github.update_timings_comment(@comment['id'], body).merge('updated' => true)
       end
 
       def body = TimingsComment.body(@identity, @text, @rendered_at)
+
+      # Timings rendered after this update began are newer, unless their time is still in the future: a machine
+      # whose clock runs ahead must not keep later updates from replacing them.
+      def later?(stored)
+        time = Time.iso8601(stored[RENDERED, 1].to_s)
+        time > @rendered_at && time <= Time.now.utc
+      rescue ArgumentError
+        false
+      end
     end
 
     # This account's oldest timings comment as listed, with its body, or nil when it has none.

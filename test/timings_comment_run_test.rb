@@ -48,6 +48,19 @@ class TimingsCommentRunTest < Minitest::Test
     assert_equal 'inline', published['body']
   end
 
+  def test_timings_rendered_after_this_update_began_are_later_unless_dated_in_the_future
+    assert later?(-30)
+    refute later?(-90)
+    refute later?(3600), 'a clock running ahead must not freeze the comment'
+  end
+
+  # Whether a comment stamped this many seconds from now holds timings later than an update begun a minute ago.
+  def later?(offset)
+    run = Shaka::TimingsComment::Run.new(warn: ->(_) {})
+    run.instance_variable_set(:@rendered_at, Time.now.utc - 60)
+    run.send(:later?, "<!-- shaka:timings-rendered #{(Time.now.utc + offset).iso8601(3)} -->")
+  end
+
   def test_an_older_renderer_writes_no_comment
     Shaka::TimingsDetails.send(:private, :summary)
     published, calls = publish
