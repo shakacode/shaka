@@ -219,6 +219,10 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
   include CliTimingsCommentRun
 
   EXISTING = 'https://github.com/owner/repo/pull/1#issuecomment-40'
+  # A refused edit or read, broken tables, a person's note over the comment, and a change by another update.
+  UNUPDATABLE = [{ 'TIMINGS_COMMENT' => 'refuse-edit' }, { 'TIMINGS_COMMENT' => 'refuse-read' },
+                 { 'BROKEN_COMMENT_TABLES' => '1' }, { 'COMMENT_GET_BODY' => 'A note by a person.' },
+                 { 'COMMENT_GET_BODY' => "#{Shaka::TimingsComment::TIMINGS_MARK}\n🤖 changed meanwhile" }].freeze
 
   def test_the_first_update_keeps_every_timing_and_posts_the_comment
     published, files, output = publish_with_comment
@@ -244,20 +248,9 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     assert output.dig('timings_comment', 'linked')
   end
 
-  def test_a_comment_changed_by_another_update_meanwhile_keeps_its_timings_and_is_linked
-    changed = { 'PR_COMMENTS' => JSON.generate([own(40)]), 'COMMENT_GET_BODY' => "#{MARK}\n🤖 another update" }
-    published, files, output = publish_with_comment(changed)
-
-    assert_includes published, "[Timings](#{EXISTING})"
-    assert_nil files['timings.md']
-    assert_equal Shaka::TimingsComment::Run::NEWER, output.dig('timings_comment', 'skipped')
-  end
-
   def test_a_comment_that_cannot_be_updated_leaves_every_timing_in_the_description
-    existing = { 'PR_COMMENTS' => JSON.generate([own(40)]) }
-    [{ 'TIMINGS_COMMENT' => 'refuse-edit' }, { 'TIMINGS_COMMENT' => 'refuse-read' }, { 'BROKEN_COMMENT_TABLES' => '1' },
-     { 'COMMENT_GET_BODY' => 'A note a person wrote over the comment.' }].each do |env|
-      published, files, output = publish_with_comment(existing.merge(env))
+    UNUPDATABLE.each do |env|
+      published, files, output = publish_with_comment({ 'PR_COMMENTS' => JSON.generate([own(40)]) }.merge(env))
       assert_includes published, '**Totals:**'
       refute_includes published, '[Timings]('
       assert_nil files['timings.md']

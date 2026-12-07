@@ -14,17 +14,17 @@ updates link the older one and the newer one stays unused.
 The description keeps one line under the estimated cost that splits the time by what
 the PR waited on:
 
-> **Time:** 8h 7m. Local checks 62%. Waiting on a person ~27%. Agent ~12%. [Timings](#)
+> **Time:** 8h 7m. Local checks 62%. Waiting on a person ~27%. Agent ~11%. [Timings](#)
 
 - **Local checks** are the validation, local review, and checkpoint runs, counting
   runs that overlap once.
 - **Waiting on a person** adds the waits an attention label marked to the time the
   agent's sessions report waiting for your answers in chat. The sessions record only a
-  total for those, so the line marks the share with `~`.
+  total for those, so the line marks the share with `~`, except a share under 1%.
 - **Agent** is the rest: the agent working between runs, plus anything no record covers.
 
-When Shaka cannot read or update the comment, or its hidden marker disappears during the
-update, the description keeps every timing under **Timings** below **Usage and cost**, as it did before the comment
+When Shaka cannot read or update the comment, or the comment changes during the update, the
+description keeps every timing under **Timings** below **Usage and cost**, as it did before the comment
 existed. When GitHub's checks refuse a description after Shaka has updated the comment, the
 comment shows the newer timings until the next update. A comment whose marker was removed
 earlier is no longer a timings comment, so the update posts a new one for the next update to link.

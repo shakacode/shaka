@@ -26,7 +26,7 @@ module Shaka
     # follow it, so a refused update posts nothing and the next update links the comment. Nothing is ever deleted:
     # sessions posting at once all link the oldest from then on.
     class Run
-      NEWER = 'Another update changed the comment while this one was preparing, so its timings stay.'
+      CHANGED = 'The timings comment changed while this update was preparing, so it is left alone.'
       UNMARKED = 'The timings comment no longer carries its marker, so it is left alone.'
 
       # A rendering preview checks a head's renderers inside the installed helper, so it writes no comment.
@@ -37,13 +37,12 @@ module Shaka
 
       # The timeline to render: with the comment's URL once the comment holds these timings, otherwise unchanged.
       def prepare(github, content, timeline, pull, time_zone)
+        @filled = @found = @comment = nil
         @github = github
         @identity = PublicationText.identity(content['identity'])
         linked = timeline.merge('rendered_at' => @rendered_at = Time.now.utc)
         @text = text(linked, pull, time_zone)
-        found = (github.timings_comment if @text)
-        @found = !found.nil?
-        @comment = usable(found)
+        @comment = find(github) if @text
         @comment ? link(linked) : linked
       rescue Error => e
         unprepared(e, timeline)
@@ -77,6 +76,13 @@ module Shaka
         timeline
       end
 
+      # An owned comment counts as found even when it cannot be linked, so the update never posts another.
+      def find(github)
+        found = github.timings_comment
+        @found = !found.nil?
+        usable(found)
+      end
+
       def usable(comment) = (comment if comment&.fetch('html_url', nil).to_s.match?(PublicationLinks::REVIEW_URL))
 
       # An older renderer, as a rendering preview of an older head loads, makes no timings comment.
@@ -93,18 +99,16 @@ module Shaka
         nil
       end
 
-      # Reads the comment right before editing it, so a comment whose marker was removed is left alone, and one that
-      # another update changed since this one listed it keeps that update's timings.
+      # Reads the comment right before editing it. A comment whose marker was removed, or that changed since this
+      # update listed it, is left alone, and the description keeps every timing.
       def fill
         @github.verify_timings_rendering(body)
         stored = @github.timings_comment_body(@comment['id'])
         raise Error, UNMARKED unless stored.start_with?(TIMINGS_MARK)
-        return result.merge('updated' => false, 'skipped' => NEWER) unless stored == @comment['body']
+        raise Error, CHANGED unless stored == @comment['body']
 
         @github.update_timings_comment(@comment['id'], body).merge('updated' => true)
       end
-
-      def result = @comment.slice('id', 'html_url')
 
       def body = TimingsComment.body(@identity, @text, @rendered_at)
     end
