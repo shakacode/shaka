@@ -76,8 +76,8 @@ Claude sets `PATH` on each command, so shells it does not start that way keep
 Ruby 3.3.
 
 A cloud session can open a Shaka PR but cannot yet finish one. Claude Code blocks GitHub's
-GraphQL API there, and Shaka uses it to publish the walkthrough, run the final
-checkpoint, and merge. Shaka's doctor reports a
+GraphQL API there, and Shaka uses it to run the final checkpoint and merge. Shaka's doctor
+reports a
 failed **GitHub GraphQL** check. See [reviewers in the cloud](#reviewers-in-the-cloud)
 for what still works. Make the change in the cloud session and let it open the PR,
 then stop that chat and finish the PR in a local session, which takes it over as
@@ -135,6 +135,19 @@ Labeling a ready PR for your merge approval also reads over REST. The label's re
 fields it could not read, such as the review decision and merge queue state; GitHub still
 enforces both when you click merge. Over REST, a required check that a rule ties to one app
 matches any check with that name.
+
+Before publishing a walkthrough someone asked for, Shaka records the request as a PR comment,
+and that comment cannot be posted from the cloud yet, so ask for walkthroughs from a local
+session for now ([#1085](https://github.com/shakacode/shaka/issues/1085) tracks it). When the
+walkthrough command runs in the cloud, it creates the walkthrough as a pending review, which
+only you can see. Shaka checks how GitHub stores it, reads the PR's commit once more, then
+submits it. If a check fails or the PR has moved to a newer commit by that last read, Shaka
+deletes the pending review and nothing is published; if GitHub refuses the deletion, the error
+names the review for you to delete on the PR. A check that fails after submission leaves the
+walkthrough published, so look at the PR before asking for another. Earlier walkthroughs are
+not collapsed and their notes stay, so Shaka refuses new notes there rather than post a second
+set beside them.
+
 Other PR actions still need GraphQL.
 
 The opt-in [DeepSeek reviewer](settings.md#reviewlocal_review_agents) runs through

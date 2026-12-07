@@ -28,8 +28,10 @@ module Shaka
     private
 
     # GitHub refuses the whole review when one note's lines are outside the diff, so nothing is posted.
-    def create_walkthrough(head, body, notes)
-      fields = { event: 'COMMENT', commit_id: head, body: body }
+    # Without `submit`, the review stays pending, visible only to this account, until it is submitted.
+    def create_walkthrough(head, body, notes, submit: true)
+      fields = { commit_id: head, body: body }
+      fields = { event: 'COMMENT' }.merge(fields) if submit
       return post_review(fields) if notes.empty?
 
       refuse_blocking_notes
@@ -53,16 +55,24 @@ module Shaka
 
     # GitHub allows one pending review per person, so this account's unsubmitted review refuses the
     # walkthrough. Looking only after a refusal keeps a normal publication to its usual requests.
+    # A walkthrough an earlier run left pending passed checks for a head that may have moved, so it is
+    # deleted and published again rather than submitted.
     def refuse_pending_review
-      raise Error, PendingReview::MESSAGE if pending_review?
+      review = own_pending_review
+      return unless review
+      raise Error, PendingReview::MESSAGE unless WalkthroughText.rendered?(review['body'].to_s)
+
+      raise Error, "Review #{review['id']} is pending and looks like a walkthrough. If an earlier run left it, " \
+                   'delete it on the pull request and publish the walkthrough again rather than submit it; if it ' \
+                   'is your own draft, submit or discard it.'
     end
 
     # A failed lookup leaves GitHub's own refusal as the report.
-    def pending_review?
+    def own_pending_review
       reviews = PublicComments::BoundedList.new(self, max_pages: 5, label: 'Review listing').call(reviews_path)
-      !PendingReview.find(reviews, viewer).nil?
+      PendingReview.find(reviews, viewer)
     rescue Error
-      false
+      nil
     end
 
     # The current notes stay open until a newer walkthrough, so they would block such a merge.

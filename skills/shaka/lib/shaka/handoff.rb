@@ -73,7 +73,7 @@ module Shaka
     def open_facts(snapshot, live)
       @pull = nil
       checks = snapshot['requiredChecks']
-      [attention_fact(checks, live), draft_fact(snapshot), hold_fact,
+      [attention_fact(checks, live), draft_fact(snapshot), description_blockers_fact, hold_fact,
        checks_fact(checks, snapshot['requiredChecksUnavailable']),
        threads_fact, comment_fact(snapshot), walkthrough_fact(live), review_fact(snapshot), checkpoint_fact(live),
        *record_facts(snapshot, live)].compact

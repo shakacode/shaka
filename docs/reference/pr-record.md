@@ -105,9 +105,12 @@ The reviewer's conclusion is **Proceed**, **Simplify/reframe**, or **Do not merg
 The verification verdict names the weakest claim and the suggested check.
 Substantive unresolved concerns hold readiness and `auto` even when checks pass.
 With **Proceed**, you can explicitly accept a listed concern; the agent records
-it under **Concerns recorded as accepted by the maintainer**. Shaka checks that
-decisions are recorded, not who made them or whether they are sound. Acceptance
-does not override **Simplify/reframe** or **Do not merge**.
+it under **Concerns recorded as accepted by the maintainer**. With **Simplify/reframe**,
+you can also override the verdict to ship the same commit once every listed concern is
+accepted; the agent records that decision under **Verdict override recorded by the
+maintainer** and keeps the reviewer's verdict visible. Shaka checks that
+decisions are recorded, not who made them or whether they are sound. Neither overrides
+**Do not merge**.
 
 The checkpoint also judges verification as **Adequate**, **Adequate, with gaps the
 reviewer judged acceptable**, **Inadequate**, or **Cannot judge**. The reviewer's
@@ -277,7 +280,8 @@ guidance, not findings to fix. For the duplicate-refund fix:
 > retry job only call it.
 
 When a newer walkthrough replaces an older one, it deletes the older notes nobody
-replied to, so they do not repeat as duplicates. Notes with a reply stay. Reply to a note
+replied to, so they do not repeat as duplicates, except in a
+[cloud session](../cloud-sessions.md#reviewers-in-the-cloud). Notes with a reply stay. Reply to a note
 like any review comment, then ask your agent to answer it; it replies and resolves
 the thread.
 

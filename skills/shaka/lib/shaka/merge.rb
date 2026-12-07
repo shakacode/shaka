@@ -12,6 +12,7 @@ require_relative 'merge_limits'
 require_relative 'auto_merged_label'
 require_relative 'merge_walkthrough'
 require_relative 'merge_approval_label'
+require_relative 'merge_description_gate'
 
 module Shaka
   # Applies native GitHub gates; the calling skill must establish merge authority.
@@ -110,6 +111,8 @@ module Shaka
       raise Error, 'PR must be open and not a draft; mark a draft ready for review with `gh pr ready` first' unless
         pull['state'] == 'OPEN' && pull['isDraft'] == false
 
+      # Checked on both snapshots; GitHub binds mergePullRequest only to expectedHeadOid, not to later body edits.
+      MergeDescriptionGate.verify!(pull['body'])
       verify_pull_fields(pull)
     end
 
@@ -119,10 +122,8 @@ module Shaka
     end
 
     def verify_submission_mode(pull)
-      queue_enabled = pull['isMergeQueueEnabled']
-      in_queue = pull['isInMergeQueue']
-      verify_queue_state(pull, queue_enabled, in_queue)
-      return if in_queue
+      verify_queue_state(pull, pull['isMergeQueueEnabled'], pull['isInMergeQueue'])
+      return if pull['isInMergeQueue']
       return if pull.key?('autoMergeRequest') && pull['autoMergeRequest'].nil?
 
       raise Error, 'Existing or unknown delayed auto-merge blocks immediate merge'
