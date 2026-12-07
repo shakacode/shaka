@@ -165,7 +165,8 @@ and standard script; keep those definitions there.
    workflow that lacks its `depth` step.
 4. Prepare the files with the trusted installed helper. `seam init` creates
    version-two configuration in `.agents/shaka/`.
-   For an older contract shape, use the [migration procedure](migration.md#migrate-an-older-contract).
+   Upgrade a version-one contract with [Migrate reviewer entries to version 2](migration.md#migrate-reviewer-entries-to-version-2);
+   for a predecessor shape, use [Migrate an older contract](migration.md#migrate-an-older-contract).
 5. Inspect the generated diff, run its checks, and commit it. When the default
    branch has no seam yet, follow [the first setup PR](#review-and-merge-the-first-setup-pr)
    path to review it before publishing and hand it to the maintainer. A migration

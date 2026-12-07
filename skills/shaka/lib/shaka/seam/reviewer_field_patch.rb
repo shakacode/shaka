@@ -10,9 +10,11 @@ module Shaka
     class ReviewerFieldPatch
       MIGRATION_GUIDE = 'skills/shaka/references/migration.md'
 
-      def self.strip_comment(text) = text.sub(/(?:\A|\s+)#[^\r\n]*/, '')
+      COMMENT = /(?:\s+|(?<=["']))#[^\r\n]*/
 
-      def self.trailing_comment(line) = line[/\s+#[^\r\n]*/]&.strip&.then { |comment| " #{comment}" } || ''
+      def self.strip_comment(text) = text.sub(/(?:\A|\s+|(?<=["']))#[^\r\n]*/, '')
+
+      def self.trailing_comment(line) = line[COMMENT]&.strip&.then { |comment| " #{comment}" } || ''
 
       def self.comment_only_line(line)
         comment = trailing_comment(line)
@@ -46,7 +48,7 @@ module Shaka
       def patch_field!(root, rewrite)
         key_node, value_node = locate_scalar!(root, rewrite)
         line = value_node && @lines[value_node.start_line]
-        unless single_line_plain_scalar?(key_node, value_node, line)
+        unless single_line_scalar?(key_node, value_node, line)
           raise Error, "#{rewrite[:label]} lacks a plain block `reviewer` line in #{@path}; " \
                        "migrate it by hand, see #{MIGRATION_GUIDE}"
         end
@@ -78,7 +80,9 @@ module Shaka
         matches.size == 1 ? matches.first : [nil, nil]
       end
 
-      def single_line_plain_scalar?(key_node, value_node, line)
+      # Accepts plain or quoted single-line scalars without anchors or tags; the patch replaces
+      # the scalar span (including any quotes) with the unquoted CLI name.
+      def single_line_scalar?(key_node, value_node, line)
         return false unless key_node && value_node.is_a?(Psych::Nodes::Scalar) && line
 
         value_node.anchor.nil? && value_node.tag.nil? &&

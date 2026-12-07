@@ -95,11 +95,12 @@ family, and the settings format moves to `version: 2`. A 2.x helper refuses a
 ask your agent to run `shaka seam migrate` in the checkout: without `--apply`
 it prints the planned rewrite, and with `--apply` it writes `version: 2`,
 mapping each supported `provider`/`model_family` pair to `cli` (`google`/`gemini`
-becomes `agy`), dropping `provider`, and updating `checkpoint.reviewer` and
-`pr_description.opening_check.reviewer` when present.
+becomes `agy`), dropping `provider`, and updating single-line block
+`checkpoint.reviewer` and `pr_description.opening_check.reviewer` values when present.
 Review the plan first when an entry pairs a provider with a model family no
-supported CLI runs: the migration refuses to guess and you name the `cli` by
-hand. Repositories that copied the packaged Claude review workflow need its
+supported CLI runs, or uses flow-style (`{...}`) or multiline YAML: the migration
+refuses without writing so you can edit those fields by hand (for example,
+`reviewer: codex` or `reviewer: agy`). Repositories that copied the packaged Claude review workflow need its
 matching update too: match the attestation's and the `shaka:local-reviewers`
 marker's `PROVIDER` field instead of an `anthropic/` prefix. Then
 follow the same hold-and-update coordination as any other incompatible

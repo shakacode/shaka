@@ -937,7 +937,7 @@ class SeamVersionUpgradeFieldsTest < Minitest::Test
 
   def test_apply_rewrites_version_one_checkpoint_and_opening_check_reviewers
     agents = ['- provider: google # Keep {team reviewer} comment.',
-              '  model_family: gemini # Keep {model rationale} comment.', '  model: gemini-4-neon']
+              '  model_family: "gemini"# Keep {model rationale} comment.', '  model: gemini-4-neon']
     extra = ['checkpoint: # Keep {team} checkpoint comment.', '  reviewer: openai/codex # Keep checkpoint comment.',
              'pr_description:', '  opening_check:', '    "reviewer": "google/gemini" # Keep opening comment.']
     with_contract(agents, extra:) do |root|
@@ -974,6 +974,19 @@ class SeamVersionUpgradeFieldsTest < Minitest::Test
     end
   end
 
+  def test_apply_refuses_flow_style_checkpoint_reviewer_without_writing
+    extra = ['checkpoint: { reviewer: openai/codex }']
+    with_contract(nil, extra:) do |root|
+      path = File.join(root, '.agents/shaka/config.yml')
+      before = File.read(path)
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+
+      refute_predicate status, :success?
+      assert_includes error, 'is not a block mapping'
+      assert_equal before, File.read(path)
+    end
+  end
+
   private
 
   def with_contract(first_entry, extra: [])
@@ -994,10 +1007,12 @@ class SeamVersionUpgradeFieldsTest < Minitest::Test
   def assert_preview_preserves_bytes(root)
     path = File.join(root, '.agents/shaka/config.yml')
     before = File.read(path)
-    _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root)
+    output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root)
 
     assert_predicate status, :success?, error
     assert_equal before, File.read(path)
+    fields = JSON.parse(output).fetch('reviewer_fields').map { |item| item.fetch('field') }
+    assert_equal %w[checkpoint.reviewer pr_description.opening_check.reviewer], fields
   end
 
   def assert_upgraded_fields(root)
