@@ -25,7 +25,8 @@ the PR waited on:
 
 When Shaka cannot read or update the comment, or its hidden marker is gone, the description
 keeps every timing under **Timings** below **Usage and cost**, as it did before the comment
-existed.
+existed. When GitHub's checks refuse a description after Shaka has updated the comment, the
+comment shows the newer timings until the next update.
 
 The comment starts with the same line, then the stretches:
 
