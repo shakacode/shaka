@@ -146,7 +146,7 @@ deletes the pending review and nothing is published; if GitHub refuses the delet
 names the review for you to delete on the PR. A check that fails after submission leaves the
 walkthrough published, so look at the PR before asking for another. Earlier walkthroughs are
 not collapsed and their notes stay, so Shaka refuses new notes there rather than post a second
-set beside them; ask your agent to publish the walkthrough without notes.
+set beside them.
 
 Other PR actions still need GraphQL.
 
