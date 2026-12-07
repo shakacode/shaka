@@ -193,7 +193,7 @@ to write: it can report every skill up to date while that copy stays old.
 To replace each folder with a link, run the `add` command above again as written,
 choosing Symlink if asked, and check again. Naming only Claude Code, with
 `-a claude-code` or when it asks which agents to use, can make a folder again. If the
-check still shows a folder, switch to [the installer](#install).
+check still shows a folder, run the `remove` command above, then [the installer](#install).
 
 Start a new chat after updating. Shaka's update check does not report new versions for
 a copy, and you get whatever `main` held when the Skills CLI copied it. Use the installer
