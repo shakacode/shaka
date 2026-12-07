@@ -179,11 +179,13 @@ rules:
     note: >-
       The owner supplies and judges the disposition. Ruby validates a supplied disposition's
       vocabulary, head, reason, and any next action, requires a next action except for Merge,
-      rejects Merge against a blocking conclusion or a concern without a recorded
+      rejects Merge against Do not merge, against Simplify/reframe without a recorded
+      `verdict_override` decision, or against a concern without a recorded
       `accepted_concerns` decision, accepts Merge after maintainer decision unless the verdict is
       Do not merge, refuses a description without decisions while its waiting banner names the
       current head, refuses open decisions while this head's checkpoint recommends Merge and the
-      reverse unless that banner answers them,
+      reverse unless that banner answers them, refuses merge readiness in `attention --state merge`,
+      `handoff`, `shaka/evidence`, and `merge` while a merge warning banner or open decisions remain,
       and publishes other dispositions through the existing blocked attestation. It does not
       infer merge authority, evaluate free-form prose, close a PR, or require the optional field.
   - id: post-implementation-merge-blocker

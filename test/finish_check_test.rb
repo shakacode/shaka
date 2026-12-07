@@ -116,3 +116,43 @@ class FinishCheckTest < Minitest::Test
     assert_equal 140, Shaka::FinishCheck.decide(pull, attested: nil)['description'].length
   end
 end
+
+class FinishCheckDescriptionBlockersTest < Minitest::Test
+  include FinishCheckFixture
+
+  WARNING = "#{Shaka::MergeWarningRegion::OPEN}\n> **Not ready to merge**\n" \
+            "#{Shaka::MergeWarningRegion::CLOSE}\n\n".freeze
+  DECISIONS_REGION = "#{Shaka::Publishing::OPEN_MARK}\n#{Shaka::PublicationSections::MARKER}\n" \
+                     "## Decisions to make\n- Ship?\n#{Shaka::Publishing::CLOSE_MARK}".freeze
+
+  def test_a_merge_warning_banner_fails_even_with_a_passing_or_opted_out_checkpoint
+    %w[ready opted_out].each do |state|
+      result, = check(comments: [checkpoint(state)], body: "#{WARNING}#{REGION}")
+
+      assert_equal 'failure', result['state'], state
+      assert_equal ['Merge warning'], result['missing']
+      assert_includes result['description'], 'Merge warning'
+    end
+  end
+
+  def test_malformed_warning_markers_fail
+    broken, = check(comments: [checkpoint], body: "#{Shaka::MergeWarningRegion::OPEN}\n#{REGION}")
+
+    assert_equal ['failure', ['Merge warning']], broken.values_at('state', 'missing')
+  end
+
+  def test_open_decisions_and_combined_blockers_fail
+    open, = check(comments: [checkpoint], body: DECISIONS_REGION)
+    assert_equal ['failure', ['Open decisions']], open.values_at('state', 'missing')
+
+    both, = check(comments: [checkpoint('opted_out')], body: "#{WARNING}#{DECISIONS_REGION}")
+    assert_equal ['failure', ['Merge warning', 'open decisions']], both.values_at('state', 'missing')
+    assert_includes both['description'], 'Merge warning and open decisions'
+  end
+
+  def test_skip_override_still_passes_with_a_warning_banner
+    result, = check(comments: [], body: "#{WARNING}#{REGION}\nShaka: skip — hotfix")
+
+    assert_equal %w[success override], result.values_at('state', 'basis')
+  end
+end

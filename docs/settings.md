@@ -460,7 +460,8 @@ The status passes when one of these holds, and otherwise fails with what is
 missing:
 
 - The newest counted checkpoint covers the commit and is `ready` or `opted_out`,
-  and the PR body holds Shaka's description. A checkpoint is
+  and the PR body holds Shaka's description with no merge-warning banner or open
+  **Decisions to make**. A checkpoint is
   [opted out](#checkpoint) when the repository turns checkpoints off or the
   user or trusted instructions skip it for one task.
 - The PR's author can write to this repository, the branch is in it, and the body

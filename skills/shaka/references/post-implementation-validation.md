@@ -195,7 +195,7 @@ Choose one fixed value; Ruby parses these values, so they are not configurable:
 | Recommendation | Meaning and next step |
 | --- | --- |
 | Merge | The result is appropriate to ship. Complete required checks, reviews, and the task's Ask or Auto path. |
-| Merge after maintainer decision | You would merge, but unaccepted concerns, a Simplify/reframe verdict, or another question waits on the maintainer. Ask in description `decisions`. After the answer, record each accepted concern, or run the checkpoint again with the decision in its evidence packet. A recommendation inside a decision agrees with this disposition. |
+| Merge after maintainer decision | You would merge, but unaccepted concerns, a Simplify/reframe verdict, or another question waits on the maintainer. Ask in description `decisions`. After the answer, record each accepted concern (and `verdict_override` to ship past Simplify/reframe on the same head), or run the checkpoint again with the decision in its evidence packet. A recommendation inside a decision agrees with this disposition. |
 | Revise before merge | The direction is sound. Name the specific changes, make them, then repeat affected verification and review. |
 | Reconsider approach | Working code revealed a wrong or disproportionate solution. Explain why and propose an alternative through the existing maintainer decision path. |
 | Do not merge | Recommend abandoning or replacing this PR, with the reason and next step. The maintainer decides whether to close it. |
@@ -234,16 +234,23 @@ the `comments` command admits from a maintainer; do not infer one from silence, 
 word, or merge approval. Write the decision on one line without `<` or backticks. Ask through the existing decision path when
 it is missing. Repeat an entry for a later head only when its report lists the same
 concern and the change behind it is unchanged; ask again when the concern differs.
+To ship the same head after the maintainer explicitly overrides a **Simplify/reframe** verdict,
+also set `disposition.verdict_override` to that one-line decision (same no-`<`/no-backtick rule)
+alongside `accepted_concerns` for every listed concern; the published comment keeps the reviewer's
+**Simplify/reframe** verdict visible.
 
 Ruby checks the disposition's head, vocabulary, reason, and next-action field, which only Merge may omit.
-It rejects **Merge** when verification has a blocking conclusion, or lists a concern
-without a matching `accepted_concerns` entry, and never verifies who made a decision.
+It rejects **Merge** when verification concludes **Do not merge**, concludes **Simplify/reframe**
+without `verdict_override`, or lists a concern without a matching `accepted_concerns` entry,
+refuses `verdict_override` outside **Merge** over **Simplify/reframe**, and never verifies who made a decision.
 It accepts **Merge after maintainer decision** unless the verdict is Do not merge. `description`
 refuses an empty `decisions` list while the PR's waiting warning names the current head, unless
 GitHub reports that head merged; that merge answers the decision and removes the warning. It refuses a
 non-empty list while this head's latest checkpoint recommends Merge. Publishing Merge is refused
 while the description lists decisions, unless that waiting warning names the current head; it then
-removes the warning.
+removes the warning. `attention --state merge`, `handoff` under `awaiting-merge-approval`,
+`shaka/evidence`, and `merge` all refuse or fail while the PR body still carries a merge warning
+banner or open **Decisions to make**.
 The other three values publish the existing `blocked` attestation, including when
 verification says **Proceed**. A disposition for an older head cannot publish. A failed
 or opted-out execution has no completed verification to attach a disposition to;

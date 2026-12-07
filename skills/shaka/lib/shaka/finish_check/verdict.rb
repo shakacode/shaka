@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../merge_description_gate'
 require_relative '../post_implementation/evidence'
 require_relative '../publication/managed_region'
 require_relative '../handoff/wip_note'
@@ -74,7 +75,7 @@ module Shaka
         return status('success', "Shaka finished #{pull.head[0, 7]}.", 'finished') if missing.empty?
 
         # What is missing comes first, so shortening for the status cuts the note, never the items.
-        items = "#{missing.join(' and ')} for #{pull.head[0, 7]}."
+        items = "#{join_missing(missing)} for #{pull.head[0, 7]}."
         note = skip_reason(pull.body) ? ' Skip line ignored for this PR.' : ''
         failure(items, note, pull).merge('missing' => missing)
       end
@@ -82,14 +83,29 @@ module Shaka
       private
 
       def missing(pull, attested)
-        checkpoint = if attested.nil? then 'No checkpoint'
-                     elsif attested['head'] != pull.head then "Stale checkpoint from #{attested['head'][0, 7]}"
-                     elsif !PostImplementationEvidence::PASSING.include?(attested['state'])
-                       "Checkpoint #{attested['state'].tr('_', ' ')}"
-                     end
-        return [checkpoint].compact if Publishing.managed_region(pull.body)
+        items = [checkpoint_missing(attested, pull.head)].compact
+        unless Publishing.managed_region(pull.body)
+          append_missing(items, 'No Shaka description', 'no Shaka description')
+        end
+        append_missing(items, 'Merge warning', 'merge warning') if MergeDescriptionGate.warning_blocker(pull.body)
+        append_missing(items, 'Open decisions', 'open decisions') if MergeDescriptionGate.decisions_blocker(pull.body)
+        items
+      end
 
-        checkpoint ? [checkpoint, 'no Shaka description'] : ['No Shaka description']
+      def checkpoint_missing(attested, head)
+        return 'No checkpoint' if attested.nil?
+        return "Stale checkpoint from #{attested['head'][0, 7]}" if attested['head'] != head
+        return if PostImplementationEvidence::PASSING.include?(attested['state'])
+
+        "Checkpoint #{attested['state'].tr('_', ' ')}"
+      end
+
+      def append_missing(items, first, later) = items << (items.empty? ? first : later)
+
+      def join_missing(items)
+        return items.join(' and ') if items.size <= 2
+
+        "#{items[0...-1].join(', ')}, and #{items.last}"
       end
 
       # Keeps every missing item and a prompt in the status, shortening the note first and falling back to a

@@ -63,7 +63,7 @@ module Shaka
 
       def state_fields(pull)
         merged = pull['merged'] == true
-        { 'id' => pull['node_id'], 'number' => pull['number'], 'url' => pull['html_url'],
+        { 'id' => pull['node_id'], 'number' => pull['number'], 'url' => pull['html_url'], 'body' => pull['body'],
           'state' => merged ? 'MERGED' : pull['state'].to_s.upcase, 'isDraft' => pull['draft'], 'merged' => merged,
           # Before merge, REST's merge_commit_sha names a test merge, not a merge commit.
           'mergeCommit' => merged ? { 'oid' => pull['merge_commit_sha'] } : nil,

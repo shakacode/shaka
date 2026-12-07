@@ -11,14 +11,15 @@ module CliAttentionFixture
     require 'json'
     path = ARGV[1].to_s
     pull = { 'number' => 1, 'headRefOid' => 'a' * 40, 'baseRefName' => 'main', 'state' => 'OPEN',
-             'isDraft' => ENV['PR_DRAFT'] == 'true' }
+             'isDraft' => ENV['PR_DRAFT'] == 'true', 'body' => ENV.fetch('PR_BODY', '') }
     if ENV['GRAPHQL_REFUSED'] && (ARGV[0, 2] == %w[api graphql] || ARGV[0, 2] == %w[pr checks])
       warn 'gh: GitHub GraphQL is not available from Claude Code sessions; use the REST API. (HTTP 403)'
       exit 1
     elsif path == 'repos/owner/repo/pulls/1'
+      body = File.exist?("#{ENV.fetch('LABEL_FILE')}.warned") ? ENV.fetch('PR_LATE_BODY', '') : ENV.fetch('PR_BODY', '')
       puts JSON.generate('number' => 1, 'node_id' => 'PR_1', 'state' => 'open', 'draft' => ENV['PR_DRAFT'] == 'true',
-                         'merged' => false, 'mergeable_state' => 'clean', 'head' => { 'sha' => 'a' * 40 },
-                         'base' => { 'ref' => 'main' })
+                         'body' => body, 'merged' => false, 'mergeable_state' => 'clean',
+                         'head' => { 'sha' => 'a' * 40 }, 'base' => { 'ref' => 'main' })
     elsif path.start_with?("repos/owner/repo/commits/#{'a' * 40}/check-runs")
       runs = JSON.parse(ENV.fetch('PR_CHECKS', '[]')).map do |row|
         { 'name' => row['name'], 'head_sha' => 'a' * 40, 'status' => 'completed', 'conclusion' => row['state'] }
@@ -41,6 +42,7 @@ module CliAttentionFixture
       pull['baseRefName'] = 'release' if retargeted
       pull['headRefOid'] = 'b' * 40 if File.exist?("#{ENV.fetch('LABEL_FILE')}.moved")
       pull['isDraft'] = true if File.exist?("#{ENV.fetch('LABEL_FILE')}.drafted")
+      pull['body'] = ENV.fetch('PR_LATE_BODY', '') if File.exist?("#{ENV.fetch('LABEL_FILE')}.warned")
       end
       puts JSON.generate('data' => { 'repository' => { 'pullRequest' => pull } })
     elsif ARGV[0, 2] == %w[pr checks]
@@ -62,8 +64,8 @@ module CliAttentionFixture
       puts '[]'
     elsif path.include?('/issues/1/labels')
       File.write("#{ENV.fetch('LABEL_FILE')}.deleted", '') if ARGV.include?('DELETE')
-      if %w[retarget_labels draft_labels].include?(ENV['PR_CHANGE'])
-        marker = ENV['PR_CHANGE'] == 'draft_labels' ? 'drafted' : 'retargeted'
+      if %w[retarget_labels draft_labels warn_labels].include?(ENV['PR_CHANGE'])
+        marker = { 'draft_labels' => 'drafted', 'warn_labels' => 'warned' }.fetch(ENV['PR_CHANGE'], 'retargeted')
         File.write("#{ENV.fetch('LABEL_FILE')}.#{marker}", '')
         puts JSON.generate([{ 'name' => 'awaiting-resume' }])
       else
@@ -291,6 +293,52 @@ class CliAttentionWithoutSettingsTest < Minitest::Test
       refute_predicate status, :success?
       assert_includes error, '--review-waiver'
       refute_path_exists written
+    end
+  end
+end
+
+class CliAttentionDescriptionGateTest < Minitest::Test
+  include CliAttentionFixture
+
+  WARNING = "#{Shaka::MergeWarningRegion::OPEN}\n#{Shaka::MergeWarningRegion::AWAITING_MARKER}\n" \
+            "> **#{Shaka::MergeWarningRegion::AWAITING.first}**\n#{Shaka::MergeWarningRegion::CLOSE}\n\nSummary".freeze
+  DECISIONS = "#{Shaka::Publishing::OPEN_MARK}\n#{Shaka::PublicationSections::MARKER}\n## Decisions to make\n" \
+              "- Ship as-is?\n#{Shaka::Publishing::CLOSE_MARK}".freeze
+
+  def test_merge_handoff_refuses_a_merge_warning_banner_or_open_decisions
+    [[WARNING, 'merge warning banner'], [Shaka::MergeWarningRegion::OPEN, 'malformed merge warning'],
+     [DECISIONS, 'Decisions to make']].each do |body, expected|
+      assert_refused({ 'PR_BODY' => body }, expected)
+      assert_refused({ 'GRAPHQL_REFUSED' => '1', 'PR_BODY' => body }, expected)
+    end
+  end
+
+  def test_merge_handoff_refuses_a_warning_added_before_labeling
+    assert_refused({ 'PR_CHANGE' => 'warn_labels', 'PR_LATE_BODY' => WARNING }, 'merge warning banner')
+    refute_path_exists "#{@label_file}.deleted"
+  end
+
+  def test_fenced_decisions_marker_does_not_block_merge_handoff
+    fenced = "#{Shaka::Publishing::OPEN_MARK}\n```md\n#{Shaka::PublicationSections::MARKER}\n```\n" \
+             "#{Shaka::Publishing::CLOSE_MARK}"
+    with_policy('meaningful_changes') do |root, ref|
+      _output, error, status = label(root, ref, comments: [review_comment(CLEAN_OUTCOME)],
+                                                env: { 'PR_BODY' => fenced })
+
+      assert_predicate status, :success?, error
+      assert_path_exists @label_file
+    end
+  end
+
+  private
+
+  def assert_refused(env, message)
+    with_policy('meaningful_changes') do |root, ref|
+      _output, error, status = label(root, ref, comments: [review_comment(CLEAN_OUTCOME)], env:)
+
+      refute_predicate status, :success?
+      assert_includes error, message
+      refute_path_exists @label_file
     end
   end
 end

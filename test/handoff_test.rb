@@ -234,3 +234,45 @@ class HandoffDraftTest < Minitest::Test
     assert_empty handoff(draft: true).fetch('owed')
   end
 end
+
+class HandoffDescriptionBlockersTest < Minitest::Test
+  include HandoffHarness
+
+  WARNING = "#{Shaka::MergeWarningRegion::OPEN}\n#{Shaka::MergeWarningRegion::AWAITING_MARKER}\n" \
+            "> **#{Shaka::MergeWarningRegion::AWAITING.first}**\n#{Shaka::MergeWarningRegion::CLOSE}\n\n".freeze
+
+  def merge_handoff(body) = handoff(labels: ['awaiting-merge-approval'], body:)
+
+  def test_merge_approval_with_a_warning_banner_is_owed
+    result = merge_handoff("#{WARNING}#{description}")
+
+    assert(result['owed'].any? { |item| item.include?('merge warning banner') }, result['owed'].inspect)
+    assert_includes result['status'], 'merge warning'
+  end
+
+  def test_merge_approval_with_open_decisions_is_owed
+    result = merge_handoff(description(WIP, 'decisions' => ['Ship as-is?']))
+
+    assert(result['owed'].any? { |item| item.include?('Decisions to make') })
+    assert_includes result['status'], 'open decisions'
+  end
+
+  def test_merge_approval_with_both_warning_and_open_decisions_owes_both
+    both = merge_handoff("#{WARNING}#{description(WIP, 'decisions' => ['Ship as-is?'])}")
+
+    assert(both['owed'].any? { |item| item.include?('merge warning banner') })
+    assert(both['owed'].any? { |item| item.include?('Decisions to make') })
+  end
+
+  def test_malformed_warning_markers_are_owed_under_merge_approval
+    broken = merge_handoff("#{Shaka::MergeWarningRegion::OPEN}\n#{description}")
+
+    assert(broken['owed'].any? { |item| item.include?('malformed merge warning') }, broken['owed'].inspect)
+  end
+
+  def test_warning_banner_and_decisions_are_not_owed_while_awaiting_an_answer
+    body = "#{WARNING}#{description(WIP, 'decisions' => ['Ship as-is?'])}"
+
+    assert_empty handoff(labels: ['awaiting-answer'], body:).fetch('owed')
+  end
+end
