@@ -4,8 +4,58 @@ require_relative 'test_helper'
 require 'json'
 require 'shaka/timings_report'
 
+# Sample merged pull requests and report execution without GitHub.
+module TimingsReportFixtures
+  private
+
+  def pull_with_agent_time
+    session = { 'id' => 'a' * 16, 'host' => 'Codex', 'active_ms' => 900_000, 'model_ms' => 600_000, 'waiting_ms' => 0,
+                'between_turns_ms' => 0, 'tools' => { 'validation' => 300_000 } }
+    pull(1, '2026-11-03T12:00:00Z', [step(1000)]).tap do |made|
+      made['body'] = made['body'].sub('<!-- shaka:end -->', "#{Shaka::AgentTime.hidden([session])}\n<!-- shaka:end -->")
+    end
+  end
+
+  # Two with timings, one from a fork, and one without timings.
+  def mixed_pulls
+    [pull(1, '2026-11-03T12:00:00Z', [step(600_000, phases: { 'tests' => 400_000 }, exit: 1)]),
+     pull(2, '2026-11-11T12:00:00Z', [step(200_000, phases: { 'tests' => 100_000 }), review(60_000)]),
+     pull(3, '2026-11-11T13:00:00Z', [step(100_000)], cross: true), pull(4, '2026-11-11T14:00:00Z', [])]
+  end
+
+  def run_report(pulls, *extra)
+    output, = capture_io do
+      arguments = ['report', '--repository', 'shakacode/shaka', '--since', '2026-11-01', *extra]
+      assert_equal 0, Shaka::TimingsReport.run(arguments, fetch: ->(_options) { pulls })
+    end
+    output
+  end
+
+  def pull(number, merged, steps, cross: false)
+    timing = '<!-- task-timing {"task_started_at":"2026-11-03T10:00:00Z"} -->'
+    body = "<!-- shaka:begin -->\n<!-- shaka:estimated-cost -->\n<details>\n" \
+           "<summary>Timings · historical</summary>\n\n#{Shaka::TimelineSteps.hidden(steps)}\n" \
+           "#{timing if number == 1}\n</details>\n<!-- shaka:end -->"
+    { 'number' => number, 'url' => "https://github.com/shakacode/shaka/pull/#{number}", 'mergedAt' => merged,
+      'createdAt' => '2026-11-03T11:00:00Z', 'isCrossRepository' => cross, 'body' => body }
+  end
+
+  def step(duration, phases: nil, exit: 0, failed: nil)
+    { 'id' => format('%016x', duration), 'command' => 'evidence run', 'check' => 'validate',
+      'at' => '2026-11-03T10:30:00Z', 'duration_ms' => duration, 'exit' => exit, 'phases' => phases,
+      'failed_tests' => failed }.compact
+  end
+
+  def review(duration)
+    { 'id' => format('%016x', duration + 1), 'command' => 'review run', 'at' => '2026-11-03T10:40:00Z',
+      'duration_ms' => duration, 'exit' => 0 }
+  end
+end
+
 # Merged pull requests' carried timings add up into a ranked list and a weekly trend.
 class TimingsReportTest < Minitest::Test
+  include TimingsReportFixtures
+
   def test_ranks_buckets_and_groups_weeks
     report = JSON.parse(run_report(mixed_pulls, '--format', 'json'))
 
@@ -56,6 +106,18 @@ class TimingsReportTest < Minitest::Test
     assert_equal 2 * 3_600_000, report['slowest'].first['task_to_merge_ms']
   end
 
+  # Saving in GitHub's editor can leave CRLF endings, which would hide the archive guard's markers.
+  def test_crlf_line_endings_with_an_archive_guard_still_read
+    edited = pull_with_agent_time
+    edited['body'] = Shaka::Publishing.with_archive_guard(edited['body']).gsub("\n", "\r\n")
+
+    report = JSON.parse(run_report([edited], '--format', 'json'))
+
+    assert_equal 1, report['with_timings']
+    assert_equal 2 * 3_600_000, report.dig('slowest', 0, 'task_to_merge_ms')
+    assert_equal(['Agent: model', 'Agent: validation', 'Validation'], report['buckets'].map { |b| b['name'] })
+  end
+
   def test_markdown_lists_the_ranked_table_first
     output = run_report([pull(1, '2026-11-03T12:00:00Z', [step(600_000)])])
 
@@ -95,50 +157,5 @@ class TimingsReportTest < Minitest::Test
     _output, error = capture_io { assert_equal 1, Shaka::TimingsReport.run(%w[report --since 2026-11-01]) }
 
     assert_includes error, 'Usage: shaka timings report'
-  end
-
-  private
-
-  def pull_with_agent_time
-    session = { 'id' => 'a' * 16, 'host' => 'Codex', 'active_ms' => 900_000, 'model_ms' => 600_000, 'waiting_ms' => 0,
-                'between_turns_ms' => 0, 'tools' => { 'validation' => 300_000 } }
-    pull(1, '2026-11-03T12:00:00Z', [step(1000)]).tap do |made|
-      made['body'] = made['body'].sub('<!-- shaka:end -->', "#{Shaka::AgentTime.hidden([session])}\n<!-- shaka:end -->")
-    end
-  end
-
-  # Two with timings, one from a fork, and one without timings.
-  def mixed_pulls
-    [pull(1, '2026-11-03T12:00:00Z', [step(600_000, phases: { 'tests' => 400_000 }, exit: 1)]),
-     pull(2, '2026-11-11T12:00:00Z', [step(200_000, phases: { 'tests' => 100_000 }), review(60_000)]),
-     pull(3, '2026-11-11T13:00:00Z', [step(100_000)], cross: true), pull(4, '2026-11-11T14:00:00Z', [])]
-  end
-
-  def run_report(pulls, *extra)
-    output, = capture_io do
-      arguments = ['report', '--repository', 'shakacode/shaka', '--since', '2026-11-01', *extra]
-      assert_equal 0, Shaka::TimingsReport.run(arguments, fetch: ->(_options) { pulls })
-    end
-    output
-  end
-
-  def pull(number, merged, steps, cross: false)
-    timing = '<!-- task-timing {"task_started_at":"2026-11-03T10:00:00Z"} -->'
-    body = "<!-- shaka:begin -->\n<!-- shaka:estimated-cost -->\n<details>\n" \
-           "<summary>Timings · historical</summary>\n\n#{Shaka::TimelineSteps.hidden(steps)}\n" \
-           "#{timing if number == 1}\n</details>\n<!-- shaka:end -->"
-    { 'number' => number, 'url' => "https://github.com/shakacode/shaka/pull/#{number}", 'mergedAt' => merged,
-      'createdAt' => '2026-11-03T11:00:00Z', 'isCrossRepository' => cross, 'body' => body }
-  end
-
-  def step(duration, phases: nil, exit: 0, failed: nil)
-    { 'id' => format('%016x', duration), 'command' => 'evidence run', 'check' => 'validate',
-      'at' => '2026-11-03T10:30:00Z', 'duration_ms' => duration, 'exit' => exit, 'phases' => phases,
-      'failed_tests' => failed }.compact
-  end
-
-  def review(duration)
-    { 'id' => format('%016x', duration + 1), 'command' => 'review run', 'at' => '2026-11-03T10:40:00Z',
-      'duration_ms' => duration, 'exit' => 0 }
   end
 end
