@@ -59,7 +59,9 @@ module Shaka
         stack.pop while stack.any? && stack.last.first >= indent
         stack << [indent, key]
         return unless stack.map(&:last) == rewrite[:path_keys][0, stack.size]
-        return unless rest.include?('{') || rest.include?('}')
+
+        value = rest.sub(/(?:\A|\s+)#.*\z/, '')
+        return unless value.include?('{') || value.include?('}')
 
         raise Error, "#{rewrite[:label]} is not a block mapping in #{@path}; " \
                      "migrate it by hand, see #{MIGRATION_GUIDE}"

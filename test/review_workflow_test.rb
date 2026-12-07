@@ -157,6 +157,22 @@ class ReviewWorkflowModelTest < Minitest::Test
     assert_includes summary, '(observed model: claude-sonnet-5-5)'
   end
 
+  def test_canonical_model_is_preferred_over_context_suffixed_usage_key
+    usage = { 'claude-opus-5[1m]' => { 'canonicalModel' => 'claude-opus-5' } }
+    output, status, summary = run_result([result.merge(modelUsage: usage)], comments: [report])
+
+    assert_predicate status, :success?, output
+    assert_includes summary, '(observed model: claude-opus-5)'
+  end
+
+  def test_raw_context_suffixed_usage_key_keeps_brackets_when_canonical_absent
+    usage = { 'claude-opus-5[1m]' => {} }
+    output, status, summary = run_result([result.merge(modelUsage: usage)], comments: [report])
+
+    assert_predicate status, :success?, output
+    assert_includes summary, '(observed model: claude-opus-5[1m])'
+  end
+
   def test_missing_execution_model_reports_unknown_in_step_summary
     output, status, summary = run_result([result], comments: [report])
 

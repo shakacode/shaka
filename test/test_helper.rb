@@ -59,7 +59,7 @@ WINDOWS = RUBY_PLATFORM.match?(/mswin|mingw/)
 # Keep Bundler's user config directory when unset so nested `bundle exec` calls still read
 # any bundle path configured in the developer's ~/.bundle/config.
 ORIGINAL_HOME = Dir.home
-ENV['BUNDLE_USER_HOME'] ||= File.join(ORIGINAL_HOME, '.bundle')
+ENV['BUNDLE_USER_HOME'] = File.join(ORIGINAL_HOME, '.bundle') if ENV['BUNDLE_USER_HOME'].to_s.empty?
 TEST_HOME_DIR = Dir.mktmpdir('shaka-test-home')
 Minitest.after_run { FileUtils.remove_entry(TEST_HOME_DIR, true) }
 ENV['HOME'] = TEST_HOME_DIR

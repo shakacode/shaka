@@ -937,13 +937,25 @@ class SeamVersionUpgradeFieldsTest < Minitest::Test
 
   def test_apply_rewrites_version_one_checkpoint_and_opening_check_reviewers
     agents = ['- provider: google', '  model_family: gemini', '  model: gemini-4-neon']
-    extra = ['checkpoint:', '  reviewer: openai/codex # Keep checkpoint comment.',
+    extra = ['checkpoint: # Keep {team} checkpoint comment.', '  reviewer: openai/codex # Keep checkpoint comment.',
              'pr_description:', '  opening_check:', '    reviewer: google/gemini # Keep opening comment.']
     with_contract(agents, extra:) do |root|
       _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
 
       assert_predicate status, :success?, error
       assert_upgraded_fields(root)
+    end
+  end
+
+  def test_apply_upgrades_checkpoint_reviewer_without_local_review_agents
+    extra = ['checkpoint:', '  reviewer: openai/codex']
+    with_contract(nil, extra:) do |root|
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+
+      assert_predicate status, :success?, error
+      config = YAML.safe_load_file(File.join(root, '.agents/shaka/config.yml'))
+      assert_equal 2, config.fetch('version')
+      assert_equal 'codex', config.dig('checkpoint', 'reviewer')
     end
   end
 
@@ -965,12 +977,16 @@ class SeamVersionUpgradeFieldsTest < Minitest::Test
   def with_contract(first_entry, extra: [])
     Dir.mktmpdir('shaka-seam-upgrade-fields') do |root|
       install_wrappers(root)
-      lines = ['version: 1', 'review:', '  required: meaningful_changes', '  ci_review_jobs: [claude-review]',
-               '  local_review_agents:'] + first_entry.map { |line| "    #{line}" } +
-              ['merge:', '  preference: ask'] + extra
+      lines = contract_lines(first_entry, extra)
       File.write(File.join(root, '.agents/shaka/config.yml'), "#{lines.join("\n")}\n")
       yield root
     end
+  end
+
+  def contract_lines(first_entry, extra)
+    agents = first_entry ? ['  local_review_agents:'] + first_entry.map { |line| "    #{line}" } : []
+    ['version: 1', 'review:', '  required: meaningful_changes', '  ci_review_jobs: [claude-review]',
+     *agents, 'merge:', '  preference: ask', *extra]
   end
 
   def assert_upgraded_fields(root)

@@ -164,7 +164,7 @@ and standard script; keep those definitions there.
    completes before merging. Offer the same template to replace an existing Claude review
    workflow that lacks its `depth` step.
 4. Prepare the files with the trusted installed helper. `seam init` creates
-   version-one configuration in `.agents/shaka/`.
+   version-two configuration in `.agents/shaka/`.
    For an older contract shape, use the [migration procedure](migration.md#migrate-an-older-contract).
 5. Inspect the generated diff, run its checks, and commit it. When the default
    branch has no seam yet, follow [the first setup PR](#review-and-merge-the-first-setup-pr)

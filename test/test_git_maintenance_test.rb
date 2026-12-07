@@ -75,16 +75,22 @@ class TestHomeIsolationTest < Minitest::Test
   def test_test_helper_isolates_home_and_preserves_bundler_user_config
     Dir.mktmpdir('shaka-fake-developer-home') do |dev_home|
       write_legacy_reviewers_and_bundle_config(dev_home)
-      output, status = run_isolated_helper_probe(dev_home)
-
-      assert_predicate status, :success?, output
-      assert_includes output, 'reviewers=nil'
-      assert_includes output, "bundle_user_home=#{File.join(dev_home, '.bundle')}"
-      assert_includes output, 'vendor/isolated-test'
+      [nil, ''].each { |bundle_home| assert_isolated_probe(dev_home, bundle_home, File.join(dev_home, '.bundle')) }
+      custom = File.join(dev_home, 'custom-bundle')
+      assert_isolated_probe(dev_home, custom, custom, expected_path: nil)
     end
   end
 
   private
+
+  def assert_isolated_probe(dev_home, bundle_home, expected_bundle_home, expected_path: 'vendor/isolated-test')
+    output, status = run_isolated_helper_probe(dev_home, bundle_home)
+
+    assert_predicate status, :success?, output
+    assert_includes output, 'reviewers=nil'
+    assert_includes output, "bundle_user_home=#{expected_bundle_home}"
+    assert_includes output, expected_path if expected_path
+  end
 
   def write_legacy_reviewers_and_bundle_config(home)
     FileUtils.mkdir_p(File.join(home, '.agents/shaka'))
@@ -94,8 +100,8 @@ class TestHomeIsolationTest < Minitest::Test
     File.write(File.join(home, '.bundle/config'), "---\nBUNDLE_PATH: \"vendor/isolated-test\"\n")
   end
 
-  def run_isolated_helper_probe(dev_home)
-    env = { 'HOME' => dev_home, 'BUNDLE_USER_HOME' => nil }
+  def run_isolated_helper_probe(dev_home, bundle_home)
+    env = { 'HOME' => dev_home, 'BUNDLE_USER_HOME' => bundle_home }
     env['USERPROFILE'] = dev_home if WINDOWS
     Open3.capture2e(env, RbConfig.ruby, '-e', PROBE, chdir: File.expand_path('..', __dir__))
   end

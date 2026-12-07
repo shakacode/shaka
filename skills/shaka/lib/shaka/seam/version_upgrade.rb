@@ -60,11 +60,11 @@ module Shaka
 
       def agent_entries(path, data)
         review = data['review']
-        unless review.is_a?(Hash) && review['local_review_agents'].is_a?(Array)
-          raise Error, "#{path} has no review.local_review_agents to migrate"
+        unless review.is_a?(Hash) && (review['local_review_agents'].nil? || review['local_review_agents'].is_a?(Array))
+          raise Error, "#{path} review.local_review_agents must be a list to migrate"
         end
 
-        review['local_review_agents']
+        review['local_review_agents'] || []
       end
 
       def rewrite_entry(path, entry, index)

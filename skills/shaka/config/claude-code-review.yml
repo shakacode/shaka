@@ -199,8 +199,10 @@ jobs:
           fi
           observed_models=$(jq -r -s '
             flatten | map(select(type == "object" and .type == "result")) | last |
-            (([.model | select(type == "string" and length > 0)] +
-              ((.modelUsage // {}) | if type == "object" then keys else [] end)) |
-             map(gsub("[^A-Za-z0-9_.:/-]"; "?")) | unique | join(", "))
+            (.modelUsage // {} | if type == "object" then . else {} end) as $mu |
+            ([(.model | select(type == "string" and length > 0) |
+               ($mu[.].canonicalModel? | select(type == "string" and length > 0)) // .)] +
+             ($mu | to_entries | map((.value.canonicalModel? | select(type == "string" and length > 0)) // .key))) |
+            map(gsub("[^A-Za-z0-9_.:/\\[\\]-]"; "?")) | unique | join(", ")
           ' "$EXECUTION_FILE" 2>/dev/null || true)
           printf '## Claude review\n\n**REPORT POSTED** for %s (observed model: %s). The owner must read its findings before marking review complete.\n' "$REVIEW_HEAD" "${observed_models:-UNKNOWN}" >> "$GITHUB_STEP_SUMMARY"

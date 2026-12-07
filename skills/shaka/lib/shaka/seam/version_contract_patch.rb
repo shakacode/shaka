@@ -36,8 +36,9 @@ module Shaka
       end
 
       def agent_item_ranges(path, lines, count)
-        start = list_start!(path, lines)
-        items = AgentItemScan.new(lines, start).run
+        return [] if count.zero?
+
+        items = AgentItemScan.new(lines, list_start!(path, lines)).run
         unless items.size == count
           raise Error, "#{path} review.local_review_agents holds #{items.size} block items for " \
                        "#{count} entries; migrate it by hand, see #{MIGRATION_GUIDE}"
@@ -109,10 +110,7 @@ module Shaka
       # The surviving head line keeps the list marker and indentation, with any trailing comment.
       def head_prefix(line) = line[/\A\s*(?:-\s+)?/]
 
-      def trailing_comment(line)
-        comment = line[/\s+#.*\z/]
-        comment ? " #{comment.strip}" : ''
-      end
+      def trailing_comment(line) = line[/\s+#.*\z/]&.strip&.then { |comment| " #{comment}" } || ''
 
       def verify_patch!(path, patched, rewrites, field_rewrites = [])
         data = YAML.safe_load(patched)
@@ -130,11 +128,13 @@ module Shaka
       end
 
       def agents_match?(agents, rewrites)
+        return agents.nil? || agents == [] if rewrites.empty?
+
         agents.is_a?(Array) && agents.size == rewrites.size &&
           agents.each_with_index.all? { |entry, index| rewritten_entry_matches?(entry, rewrites[index][:entry]) }
       end
 
-      def patch_agents(data) = data.is_a?(Hash) && data['review'].is_a?(Hash) && data['review']['local_review_agents']
+      def patch_agents(data) = data['review'].is_a?(Hash) ? data['review']['local_review_agents'] : nil
 
       def rewritten_entry_matches?(entry, planned)
         entry.is_a?(Hash) && entry['cli'] == planned['cli'] &&
