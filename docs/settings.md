@@ -460,7 +460,8 @@ The status passes when one of these holds, and otherwise fails with what is
 missing:
 
 - The newest counted checkpoint covers the commit and is `ready` or `opted_out`,
-  and the PR body holds Shaka's description. A checkpoint is
+  and the PR body holds Shaka's description with no merge-warning banner or open
+  **Decisions to make**. A checkpoint is
   [opted out](#checkpoint) when the repository turns checkpoints off or the
   user or trusted instructions skip it for one task.
 - The PR's author can write to this repository, the branch is in it, and the body
@@ -952,9 +953,11 @@ The checkpoint also rates the PR's risk as low, medium, or high, raised to high 
 change the rating, see [Change how risk is rated](#change-how-risk-is-rated).
 
 The PR records the conclusion, reasons, execution settings, and available native
-usage. A failed invocation stays incomplete. “Simplify/reframe”, “Do not merge”, or
-unresolved substantive concerns block readiness and `auto`; green technical checks
-and changed settings do not clear them. Earlier executions stay visible on the PR.
+usage. A failed invocation stays incomplete. “Do not merge”, unresolved substantive
+concerns, and “Simplify/reframe” (unless the maintainer explicitly overrides it and
+accepts every listed concern, as described in
+[the PR record guide](reference/pr-record.md#checkpoint)) block readiness and `auto`;
+green technical checks and changed settings do not clear them. Earlier executions stay visible on the PR.
 Setting `enabled: false` in the selected configuration opts out and
 requires a visible note. Individual setup applies these choices too. Final
 preparation accepts an individual opt-out only after its note is published on the PR.

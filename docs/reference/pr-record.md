@@ -105,9 +105,12 @@ The reviewer's conclusion is **Proceed**, **Simplify/reframe**, or **Do not merg
 The verification verdict names the weakest claim and the suggested check.
 Substantive unresolved concerns hold readiness and `auto` even when checks pass.
 With **Proceed**, you can explicitly accept a listed concern; the agent records
-it under **Concerns recorded as accepted by the maintainer**. Shaka checks that
-decisions are recorded, not who made them or whether they are sound. Acceptance
-does not override **Simplify/reframe** or **Do not merge**.
+it under **Concerns recorded as accepted by the maintainer**. With **Simplify/reframe**,
+you can also override the verdict to ship the same commit once every listed concern is
+accepted; the agent records that decision under **Verdict override recorded by the
+maintainer** and keeps the reviewer's verdict visible. Shaka checks that
+decisions are recorded, not who made them or whether they are sound. Neither overrides
+**Do not merge**.
 
 The checkpoint also judges verification as **Adequate**, **Adequate, with gaps the
 reviewer judged acceptable**, **Inadequate**, or **Cannot judge**. The reviewer's

@@ -140,11 +140,12 @@ end
 class GitHubStateSnapshotTest < Minitest::Test
   include GitHubHelper
 
-  PULL = { 'number' => 42, 'state' => 'open', 'head' => { 'sha' => HEAD }, 'base' => { 'ref' => 'main' } }.freeze
+  PULL = { 'number' => 42, 'state' => 'open', 'body' => 'PR body',
+           'head' => { 'sha' => HEAD }, 'base' => { 'ref' => 'main' } }.freeze
 
   def test_only_the_refusal_reads_over_rest
     snapshot = client(response({}, status: 1, http_status: 403), response(PULL)).state_snapshot
-    assert_equal ['OPEN', HEAD, 'rest'], snapshot.values_at('state', 'headRefOid', 'readOver')
+    assert_equal ['OPEN', HEAD, 'rest', 'PR body'], snapshot.values_at('state', 'headRefOid', 'readOver', 'body')
 
     assert_raises(Shaka::Error) { client(response({}, status: 1, http_status: 502)).state_snapshot }
     assert_equal 1, @calls.size

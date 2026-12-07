@@ -2,6 +2,7 @@
 
 require_relative 'attention'
 require_relative 'merge_approval_label'
+require_relative 'merge_description_gate'
 require_relative 'merge_wait_review'
 require_relative 'status'
 
@@ -12,7 +13,7 @@ module Shaka
   class MergeHandoff
     def initialize(github, seam_required_checks:, review:)
       @github = github
-      @status = Status.new(github, seam_required_checks:, rest_fallback: true)
+      @status = Status.new(github, seam_required_checks:, rest_fallback: true, include_body: true)
       @review = MergeWaitReview.new(github, **review)
     end
 
@@ -37,14 +38,16 @@ module Shaka
       raise Error, 'PR base changed while preparing the merge wait; retry.' if base != snapshot['baseRefName']
     end
 
-    # A draft cannot be merged, so asking a person to merge it contradicts what GitHub shows them.
+    # A draft or a description with a warning banner or open decisions contradicts asking a person to merge.
     def open!(snapshot)
       raise Error, 'Pull request is not open.' unless snapshot['state'] == 'OPEN'
-      return if snapshot['isDraft'] == false
+      if snapshot['isDraft'] != false
+        raise Error, "PR ##{@github.number} is a draft, which GitHub cannot merge. Mark it ready for review " \
+                     "(`gh pr ready #{@github.number} --repo #{@github.repository}`), wait for the checks and " \
+                     'reviews that starts, then retry.'
+      end
 
-      raise Error, "PR ##{@github.number} is a draft, which GitHub cannot merge. Mark it ready for review " \
-                   "(`gh pr ready #{@github.number} --repo #{@github.repository}`), wait for the checks and " \
-                   'reviews that starts, then retry.'
+      MergeDescriptionGate.verify!(snapshot['body'])
     end
   end
 end
