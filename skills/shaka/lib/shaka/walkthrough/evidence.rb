@@ -18,7 +18,7 @@ module Shaka
     def initialize(github, seam_required_checks: nil, pull: {})
       @github = github
       @seam_required_checks = seam_required_checks
-      @checks = pull['readOver'] == 'rest' ? github.over_rest : github
+      @checks = pull['readOver'] == 'rest' ? github.over_rest(first: pull) : github
     end
 
     def verify(head, body)

@@ -140,10 +140,10 @@ A walkthrough is created as a pending review, which only you can see. Shaka chec
 stores it, reads the PR's commit once more, then submits it. If a check fails or the PR has moved
 to a newer commit by that last read, Shaka deletes the pending review and nothing is published;
 if GitHub refuses the deletion, the error names the review for you to delete on the PR. A check
-that fails after submission leaves the walkthrough published, so look at the PR before
-publishing again. Earlier
-walkthroughs are not collapsed and their notes stay, so Shaka refuses new notes there rather than
-post a second set beside them: ask your agent to publish the walkthrough without notes.
+that fails after submission leaves the walkthrough published, so look at the PR before asking
+for another. Earlier walkthroughs are not collapsed and their notes stay, so Shaka refuses new
+notes there rather than post a second set beside them; ask your agent to publish the walkthrough
+without notes.
 
 Other PR actions still need GraphQL.
 
