@@ -21,9 +21,23 @@ class TimingsCommentRunTest < Minitest::Test
       { 'body' => linked&.key?('timings_comment') ? 'linked' : 'inline' }
     end
 
-    def timings_comment = (@calls << :list) && nil
+    # A comment another update wrote after this one began: stamped when it is listed.
+    def later!
+      @later = true
+    end
+
+    def timings_comment
+      @calls << :list
+      return unless @later
+
+      sleep 0.01
+      stamp = "<!-- shaka:timings-rendered #{Time.now.utc.iso8601(3)} -->"
+      @existing = { 'id' => 9, 'html_url' => URL, 'body' => "#{Shaka::TimingsComment::TIMINGS_MARK}\n#{stamp}" }
+    end
+
+    def verify_timings_rendering(_body) = (@calls << :render) && ''
     def post_timings_comment(_body) = (@calls << :post) && { 'id' => 9, 'html_url' => URL }
-    def timings_comment_body(_id) = (@calls << :read) && ''
+    def timings_comment_body(_id) = (@calls << :read) && @existing.to_h.fetch('body', '')
     def update_timings_comment(id, _body) = (@calls << :update) && { 'id' => id, 'html_url' => URL }
   end
 
@@ -59,6 +73,17 @@ class TimingsCommentRunTest < Minitest::Test
     run = Shaka::TimingsComment::Run.new(warn: ->(_) {})
     run.instance_variable_set(:@rendered_at, Time.now.utc - 60)
     run.send(:later?, "<!-- shaka:timings-rendered #{(Time.now.utc + offset).iso8601(3)} -->")
+  end
+
+  def test_a_comment_from_an_update_that_began_later_is_linked_and_left_alone
+    run = Shaka::TimingsComment::Run.new(warn: ->(_) {})
+    github = FakeGitHub.new(run)
+    github.later!
+    published = run.publish(github)
+
+    assert_equal 'linked', published['body']
+    refute_includes github.calls, :update
+    assert_equal Shaka::TimingsComment::Run::NEWER, published.dig('timings_comment', 'skipped')
   end
 
   def test_an_older_renderer_writes_no_comment

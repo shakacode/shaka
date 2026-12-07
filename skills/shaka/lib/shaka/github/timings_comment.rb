@@ -42,7 +42,7 @@ module Shaka
         @filled = @found = @comment = nil
         @github = github
         @identity = PublicationText.identity(content['identity'])
-        linked = timeline.merge('rendered_at' => @rendered_at = Time.now.utc)
+        linked = timeline.merge('rendered_at' => @rendered_at ||= Time.now.utc)
         @text = text(linked, pull, time_zone)
         @comment = find(github) if @text
         link(linked) if @comment
@@ -50,7 +50,10 @@ module Shaka
         unprepared(e)
       end
 
+      # The timings are stamped before the update reads anything, so a comment written by an update that began
+      # later counts as newer even when this one renders after it.
       def publish(github, **, &)
+        @rendered_at = Time.now.utc
         published = github.description(**, &)
         @filled ? published.merge('timings_comment' => @filled) : published
       end
