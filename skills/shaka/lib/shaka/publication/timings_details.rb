@@ -64,7 +64,7 @@ module Shaka
       sessions = Array(@timeline['agent_time'])
       shown = comment ? ["Read every timing in [the timings comment](#{comment})."] : visible_parts
       parts = [*shown, TimelineSteps.hidden(steps, dropped), TaskTiming.hidden(@timeline), AgentTime.hidden(sessions)]
-      { 'summary' => summary, 'body' => parts.compact.join("\n\n") }
+      { 'summary' => comment ? "#{SUMMARY} · in the timings comment" : summary, 'body' => parts.compact.join("\n\n") }
     end
 
     def visible_parts = visible(Array(@timeline['steps']), @timeline.fetch('dropped_steps', 0))

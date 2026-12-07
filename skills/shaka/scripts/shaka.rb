@@ -574,7 +574,7 @@ begin
                  recommendation = Shaka::ProvenanceRecommendation.resolve(pull, described['provenance']).kept
                  rendered
                end
-               attention = Shaka::DecisionLabels.sync(github, carried)
+               attention = timings.after_labels(published) { Shaka::DecisionLabels.sync(github, carried) }
                opening = described_opening(options.merge(root:), described)
                refresh = Shaka::CursorUsageRefresh.bind(repository, number, carried['usage']) if carried.is_a?(Hash)
                notes = kept_notes(notes.merge(Shaka::ClosingIssues.note(described, github)), kept, recommendation)

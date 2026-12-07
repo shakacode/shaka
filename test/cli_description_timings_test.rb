@@ -244,9 +244,9 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     assert output.dig('timings_comment', 'linked')
   end
 
-  def test_an_older_update_leaves_newer_timings_in_place_and_still_links_them
-    later = own(40).merge('body' => "#{MARK}\n🤖 later\n\n<!-- shaka:timings-rendered 2999-01-01T00:00:00.000Z -->")
-    published, files, output = publish_with_comment('PR_COMMENTS' => JSON.generate([later]))
+  def test_a_comment_changed_by_another_update_meanwhile_keeps_its_timings_and_is_linked
+    changed = { 'PR_COMMENTS' => JSON.generate([own(40)]), 'COMMENT_GET_BODY' => "#{MARK}\n🤖 another update" }
+    published, files, output = publish_with_comment(changed)
 
     assert_includes published, "[Timings](#{EXISTING})"
     assert_nil files['timings.md']
@@ -264,6 +264,31 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
       assert_nil files['timings-posted.md']
       refute output.dig('timings_comment', 'linked')
     end
+  end
+
+  def test_an_owned_comment_with_an_unusable_link_is_neither_linked_nor_posted_again
+    unusable = own(40).merge('html_url' => 'https://github.com/owner/repo/issues/1#issuecomment-40')
+    published, files, = publish_with_comment('PR_COMMENTS' => JSON.generate([unusable]))
+
+    assert_includes published, '**Totals:**'
+    assert_nil files['timings-posted.md']
+  end
+
+  def test_the_first_comment_is_posted_after_the_labels_follow_the_description
+    _status, files = attempt_with_comment({}, decisions: true)
+    log = files['gh-log']
+
+    assert_operator log.index('issues/1/labels", "--method", "POST"'), :<,
+                    log.index('issues/1/comments", "--method", "POST"')
+  end
+
+  def test_a_merge_approval_label_set_during_the_update_still_refuses_it
+    env = { 'PR_COMMENTS' => JSON.generate([own(40)]), 'LABEL_AFTER_EDIT' => 'awaiting-merge-approval' }
+    status, files = attempt_with_comment(env, decisions: true)
+
+    refute_predicate status, :success?
+    assert files['timings.md'], 'the first guard passed, so the comment was edited'
+    refute_includes files['gh-log'], 'repos/owner/repo/pulls/1", "--method", "PATCH'
   end
 
   def test_a_failed_lookup_or_unrenderable_comment_posts_nothing

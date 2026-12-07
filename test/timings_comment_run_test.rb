@@ -30,26 +30,28 @@ class TimingsCommentRunTest < Minitest::Test
   def publish(preview: false)
     run = Shaka::TimingsComment::Run.new(warn: ->(_) {}, preview:)
     github = FakeGitHub.new(run)
-    [run.publish(github), github.calls]
+    published = run.publish(github)
+    run.after_labels(published) { github.calls << :labels }
+    [published, github.calls]
   end
 
   def test_the_first_update_publishes_inline_then_posts_the_comment
     published, calls = publish
-    assert_equal %i[description list post], calls
+    assert_equal %i[description list labels post], calls
     assert_equal 'inline', published['body']
     assert published.dig('timings_comment', 'posted')
   end
 
   def test_a_rendering_preview_writes_no_comment
     published, calls = publish(preview: true)
-    assert_equal %i[description], calls
+    assert_equal %i[description labels], calls
     assert_equal 'inline', published['body']
   end
 
   def test_an_older_renderer_writes_no_comment
     Shaka::TimingsDetails.send(:private, :summary)
     published, calls = publish
-    assert_equal %i[description], calls
+    assert_equal %i[description labels], calls
     assert_equal 'inline', published['body']
   ensure
     Shaka::TimingsDetails.send(:public, :summary)

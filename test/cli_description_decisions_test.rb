@@ -296,6 +296,8 @@ DESCRIPTION_GH = <<~'RUBY'
     end
   when %r{issues/1/labels\?}
     name = ENV['PR_LABEL'].to_s
+    edited = File.exist?(File.join(ENV.fetch('HOME'), 'timings.md'))
+    name = ENV['LABEL_AFTER_EDIT'].to_s if ENV['LABEL_AFTER_EDIT'] && edited
     puts JSON.generate(name.empty? ? [] : [{ 'name' => name }])
   when %r{issues/1/labels\z}
     abort 'label refused' if ENV['REFUSE_LABEL']

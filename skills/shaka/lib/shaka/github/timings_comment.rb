@@ -13,7 +13,6 @@ module Shaka
   # and edited in place afterwards, so its link never changes and an update notifies no one.
   module TimingsComment
     TIMINGS_MARK = '<!-- shaka:timings -->'
-    RENDERED = /^<!-- shaka:timings-rendered (\S+) -->$/
     TIMINGS_PAGES = 20
 
     def self.body(identity, text, rendered_at)
@@ -23,11 +22,11 @@ module Shaka
     # One description update's timings comment, with one description write per update. When this account already
     # has a timings comment, the comment is edited with the new timings first and the description then links it;
     # when the edit fails, the description keeps every timing instead. On a pull request's first update the
-    # description keeps every timing and the comment is posted once that description is published, so a refused
-    # update posts nothing and the next update links the comment. Nothing is ever deleted: sessions posting at once
-    # all link the oldest from then on.
+    # description keeps every timing and the comment is posted once that description is published and its labels
+    # follow it, so a refused update posts nothing and the next update links the comment. Nothing is ever deleted:
+    # sessions posting at once all link the oldest from then on.
     class Run
-      NEWER = 'A later update already wrote newer timings to the comment.'
+      NEWER = 'Another update changed the comment while this one was preparing, so its timings stay.'
       UNMARKED = 'The timings comment no longer carries its marker, so it is left alone.'
 
       # A rendering preview checks a head's renderers inside the installed helper, so it writes no comment.
@@ -42,20 +41,26 @@ module Shaka
         @identity = PublicationText.identity(content['identity'])
         linked = timeline.merge('rendered_at' => @rendered_at = Time.now.utc)
         @text = text(linked, pull, time_zone)
-        @comment = (usable(github.timings_comment) if @text)
+        found = (github.timings_comment if @text)
+        @found = !found.nil?
+        @comment = usable(found)
         @comment ? link(linked) : linked
       rescue Error => e
         unprepared(e, timeline)
       end
 
-      # Publishes the description, then posts the timings comment when the pull request has none yet.
       def publish(github, **, &)
         published = github.description(**, &)
-        return published.merge('timings_comment' => @filled) if @filled
-        return published unless @text && !@comment
+        @filled ? published.merge('timings_comment' => @filled) : published
+      end
 
-        posted = post
-        posted ? published.merge('timings_comment' => posted.merge('posted' => true, 'linked' => false)) : published
+      # Runs the label sync, then posts the timings comment when this account has none yet. Posting only after the
+      # labels follow this update's description keeps the post from delaying them.
+      def after_labels(published)
+        result = yield
+        posted = (post if @text && !@found)
+        published['timings_comment'] = posted.merge('posted' => true, 'linked' => false) if posted
+        result
       end
 
       private
@@ -88,29 +93,24 @@ module Shaka
         nil
       end
 
-      # Reads the comment right before editing it, so a comment whose marker was removed, or that already holds
-      # later timings, is left alone.
+      # Reads the comment right before editing it, so a comment whose marker was removed is left alone, and one that
+      # another update changed since this one listed it keeps that update's timings.
       def fill
         @github.verify_timings_rendering(body)
         stored = @github.timings_comment_body(@comment['id'])
         raise Error, UNMARKED unless stored.start_with?(TIMINGS_MARK)
-        return @comment.merge('updated' => false, 'skipped' => NEWER) if newer?(stored)
+        return result.merge('updated' => false, 'skipped' => NEWER) unless stored == @comment['body']
 
         @github.update_timings_comment(@comment['id'], body).merge('updated' => true)
       end
 
-      def body = TimingsComment.body(@identity, @text, @rendered_at)
+      def result = @comment.slice('id', 'html_url')
 
-      def newer?(stored)
-        time = stored[RENDERED, 1]
-        time && Time.iso8601(time) > @rendered_at
-      rescue ArgumentError
-        false
-      end
+      def body = TimingsComment.body(@identity, @text, @rendered_at)
     end
 
-    # This account's oldest timings comment, or nil when it has none.
-    def timings_comment = own_timings_comments.min_by { it['id'] }&.slice('id', 'html_url')
+    # This account's oldest timings comment as listed, with its body, or nil when it has none.
+    def timings_comment = own_timings_comments.min_by { it['id'] }&.slice('id', 'html_url', 'body')
 
     # Posts a timings comment. Like the description, it passes GitHub's rendering check before it is written.
     # Sessions posting at once each post one; later updates link this account's oldest.
