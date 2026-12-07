@@ -48,7 +48,7 @@ module CliPublicationRun
 
   def command_environment(environment, dir)
     hosts = Shaka::PublisherAttribution::HOST_VARIABLES.to_h { |variable| [variable, nil] }
-    hosts.merge(environment, 'PATH' => "#{dir}:#{ENV.fetch('PATH')}", 'HOME' => dir)
+    hosts.merge(environment, 'PATH' => FakeCommand.path(dir), 'HOME' => dir)
   end
 end
 

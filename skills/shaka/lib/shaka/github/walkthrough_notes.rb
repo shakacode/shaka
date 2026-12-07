@@ -8,6 +8,12 @@ require_relative '../walkthrough/notes'
 module Shaka
   # Posts a walkthrough review with its inline notes and confirms GitHub kept every note.
   module WalkthroughNotePosting
+    # Deletes an inline review comment. GitHub answers with 204 and no body, so there is no JSON to read;
+    # --include keeps the headers that name the permission a refusal wanted.
+    def delete_comment(id)
+      capture(['gh', 'api', "repos/#{@repository}/pulls/comments/#{positive_integer(id)}", '-X', 'DELETE', '--include'])
+    end
+
     RESOLUTION_QUERY = <<~GRAPHQL
       query($owner: String!, $name: String!, $number: Int!) {
         repository(owner: $owner, name: $name) {

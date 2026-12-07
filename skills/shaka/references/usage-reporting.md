@@ -358,7 +358,8 @@ report.
 
 Rate notes and source links apply only to supported provider/model pairs. A
 supported model with missing counters still gets the rate note and an explanation
-of its unknown estimate. The table's model is the one actually priced.
+of its unknown estimate, except behind a Codex custom provider, whose list-rate note
+appears only beside an amount it priced. The table's model is the one actually priced.
 
 ### Anthropic details
 

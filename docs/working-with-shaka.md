@@ -202,13 +202,15 @@ To add review or screenshots, append "with review" or "with screenshots" to the 
 | Local validation | No; reads hosted check results | Yes |
 | Adversarial review | Only when asked, such as "with review" | Yes |
 | UI evidence (screenshots, visual diff) | Only when asked, such as "with screenshots" | When the change needs it |
-| Code fixes | Described for the author to apply | Committed |
+| Code fixes | Added as commits on the PR's branch, or described when Shaka cannot push there | Committed |
 | Merge | Never | Per merge preference |
 
 The agent keeps the author's commits, text, and discussion. It writes its own region of the
 description and posts a checkpoint comment. It works out the task from the PR, its linked issues,
 and its commits, and says what it could not find, such as the original prompt. When something needs
-a fix, the agent describes the fix in the description for the author to apply. Then it hands the PR
+a fix, the agent adds an ordinary commit on top of the PR's own branch and lists it in the
+description. It never rewrites the author's commits. When it cannot push there, as for a PR from a
+fork, whose code it never runs, it describes the fix for the author instead. Then it hands the PR
 back for you to merge.
 
 When the checkpoint finds a problem that should hold the merge, the agent adds a warning above the
@@ -451,6 +453,39 @@ Give Shaka the repository and the PR numbers or range you want to review.
 The agent groups published review findings by cause, links the evidence, and
 reports which checks or guidance could help. It waits for you to choose any
 follow-up work.
+
+## Combine retrospectives from several chats or machines
+
+When the evidence sits in chats on different machines or coding hosts, ask the
+agent in each chat to save its evidence on one retrospective issue:
+
+```text
+/shaka retrospective of this session: save the evidence records on a new retrospective issue in OWNER/REPO
+```
+
+The agent proposes an issue labeled `retrospective`, or uses the one you name, and
+shows you the issue, label, and comment before it creates or posts anything. Give
+the other chats that issue's link. Then ask one agent to combine what they posted.
+Combining uses only the comments Shaka's comment reader admits, and the agent names
+any it withheld:
+
+```text
+/shaka retrospective of the records on https://github.com/OWNER/REPO/issues/N
+```
+
+Pasted summaries lose track of where each result came from, so the same chat can
+be counted twice. Each record names its source chat or page, links back to it, and
+says whether a search found nothing or never ran. When combining, the agent counts
+each chat link or page once however many comments mention it, and lists chats
+without a link as unresolved instead of counting them. It keeps every record visible,
+marks repeats and disagreements, and keeps unsearched sources apart from searches
+that found nothing. Two spellings of one link still count as two sources, and
+evidence that exists only in Shaka's call log stays in the chat report.
+
+The procedure tells the agent to write each record as if the issue were public,
+because a private repository can become public later, and to list anything it
+left out when it shows you the comment. Find past retrospectives by filtering
+issues on the `retrospective` label.
 
 ## Suggest improvements to Shaka
 

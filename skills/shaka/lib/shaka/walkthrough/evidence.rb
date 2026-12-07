@@ -10,6 +10,9 @@ module Shaka
   class WalkthroughEvidence
     FILE_PAGES = 10
     TERMINAL_BUCKETS = %w[pass fail skipping cancel].freeze
+    # FinishCheck::CONTEXT passes only after the checkpoint that follows the walkthrough, so the walkthrough
+    # cannot cite its result.
+    EVIDENCE_CONTEXT = 'shaka/evidence'
 
     # `pull` is the snapshot the caller read; one read over REST means GraphQL is refused, so checks are read there too.
     def initialize(github, seam_required_checks: nil, pull: {})
@@ -55,7 +58,7 @@ module Shaka
     end
 
     def gate_names
-      (completed_names(required_rows) + review_names).uniq
+      (completed_names(required_rows) + review_names).uniq - [EVIDENCE_CONTEXT]
     end
 
     def required_rows = RequiredChecks.new(@checks, seam_names: @seam_required_checks).call.fetch('checks')

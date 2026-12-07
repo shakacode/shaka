@@ -30,7 +30,7 @@ module ConfigurationBoundaryFileIO
     publication/comment_attachments.rb
     doctor/companion_skills.rb evidence/trusted_command.rb packaged_text.rb local_review/codex_home.rb
     local_review/gemini.rb usage/antigravity_print_result.rb install/antigravity_plugin.rb
-    install/antigravity_plugin_verification.rb
+    install/antigravity_plugin_verification.rb finish/command.rb
   ].freeze
 end
 

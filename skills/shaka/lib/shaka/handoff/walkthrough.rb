@@ -28,7 +28,7 @@ module Shaka
       # Any walkthrough this account published, bound to its commit or not, makes later heads owe one.
       def published? = reviews.any? { |review| own_walkthrough?(review) }
 
-      def account = @account ||= @github.api('user')['login']
+      def account = @account ||= @github.viewer_login
 
       private
 

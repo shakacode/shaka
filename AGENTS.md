@@ -67,6 +67,8 @@ is the reusable default.
 
 ## Skill architecture and review
 
+- When editing agent-facing text in skills, references, workflows, or embedded
+  prompts, follow [Editing skill instructions](contributing/development.md#editing-skill-instructions).
 - Keep agent instructions to non-obvious decisions, constraints, and routing.
   Evidence interpretation, scope, and human acceptance require agent judgment.
 - Load conditional procedures only when their condition applies. Moving text
@@ -179,7 +181,8 @@ breaks it, and say which reason applies.
 
 Before acting on this repository's Shaka settings:
 
-- Confirm the repository with `gh repo view --json owner,visibility,defaultBranchRef`.
+- Confirm the repository with `gh repo view --json owner,visibility,defaultBranchRef`. Where
+  GitHub refuses GraphQL, use the trusted installed `shaka repo view OWNER/REPO` instead.
 - Resolve the default branch to its current commit, `SHA`. Load and validate
   `.agents/shaka/config.yml` with the trusted installed `shaka seam check --root . --ref SHA`
   command. Without `--ref`, the command grants no policy or merge authority.
