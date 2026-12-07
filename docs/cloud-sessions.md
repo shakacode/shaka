@@ -136,14 +136,17 @@ fields it could not read, such as the review decision and merge queue state; Git
 enforces both when you click merge. Over REST, a required check that a rule ties to one app
 matches any check with that name.
 
-A walkthrough is created as a pending review, which only you can see. Shaka checks how GitHub
-stores it, reads the PR's commit once more, then submits it. If a check fails or the PR has moved
-to a newer commit by that last read, Shaka deletes the pending review and nothing is published;
-if GitHub refuses the deletion, the error names the review for you to delete on the PR. A check
-that fails after submission leaves the walkthrough published, so look at the PR before asking
-for another. Earlier walkthroughs are not collapsed and their notes stay, so Shaka refuses new
-notes there rather than post a second set beside them; ask your agent to publish the walkthrough
-without notes.
+Before publishing a walkthrough someone asked for, Shaka records the request as a PR comment,
+and that comment cannot be posted from the cloud yet, so ask for walkthroughs from a local
+session for now ([#1085](https://github.com/shakacode/shaka/issues/1085) tracks it). When the
+walkthrough command runs in the cloud, it creates the walkthrough as a pending review, which
+only you can see. Shaka checks how GitHub stores it, reads the PR's commit once more, then
+submits it. If a check fails or the PR has moved to a newer commit by that last read, Shaka
+deletes the pending review and nothing is published; if GitHub refuses the deletion, the error
+names the review for you to delete on the PR. A check that fails after submission leaves the
+walkthrough published, so look at the PR before asking for another. Earlier walkthroughs are
+not collapsed and their notes stay, so Shaka refuses new notes there rather than post a second
+set beside them; ask your agent to publish the walkthrough without notes.
 
 Other PR actions still need GraphQL.
 
