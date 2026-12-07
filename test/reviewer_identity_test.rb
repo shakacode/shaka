@@ -74,5 +74,6 @@ class ReviewerIdentityUnitTest < Minitest::Test
     assert_equal 'anthropic', S.company_of('opencode/anthropic/claude-fable-5#high')
     assert_equal 'anthropic', S.company_of('claude')
     assert_equal 'google', S.company_of('agy/gemini-4-neon#medium')
+    assert_equal 'google', S.company_of('gemini/gemini-4-neon#medium')
   end
 end

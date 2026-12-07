@@ -936,9 +936,10 @@ class SeamVersionUpgradeFieldsTest < Minitest::Test
   end
 
   def test_apply_rewrites_version_one_checkpoint_and_opening_check_reviewers
-    agents = ['- provider: google # Keep {team reviewer} comment.', '  model_family: gemini', '  model: gemini-4-neon']
+    agents = ['- provider: google # Keep {team reviewer} comment.',
+              '  model_family: gemini # Keep {model rationale} comment.', '  model: gemini-4-neon']
     extra = ['checkpoint: # Keep {team} checkpoint comment.', '  reviewer: openai/codex # Keep checkpoint comment.',
-             'pr_description:', '  opening_check:', '    reviewer: google/gemini # Keep opening comment.']
+             'pr_description:', '  opening_check:', '    "reviewer": "google/gemini" # Keep opening comment.']
     with_contract(agents, extra:) do |root|
       assert_preview_preserves_bytes(root)
       _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
@@ -1006,9 +1007,9 @@ class SeamVersionUpgradeFieldsTest < Minitest::Test
     assert_equal 'codex', config.dig('checkpoint', 'reviewer')
     assert_equal 'agy', config.dig('pr_description', 'opening_check', 'reviewer')
     text = File.read(path)
-    assert_includes text, '# Keep {team reviewer} comment.'
-    assert_includes text, '# Keep {team} checkpoint comment.'
-    assert_includes text, '# Keep checkpoint comment.'
-    assert_includes text, '# Keep opening comment.'
+    ['# Keep {team reviewer} comment.', '# Keep {model rationale} comment.',
+     '# Keep {team} checkpoint comment.', '# Keep checkpoint comment.', '# Keep opening comment.'].each do |comment|
+      assert_includes text, comment
+    end
   end
 end

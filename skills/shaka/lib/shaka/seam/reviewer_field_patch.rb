@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'yaml'
 require_relative '../error'
 
 module Shaka
@@ -8,11 +9,15 @@ module Shaka
     # and `pr_description.opening_check.reviewer`) during the version 1->2 contract upgrade.
     class ReviewerFieldPatch
       MIGRATION_GUIDE = 'skills/shaka/references/migration.md'
-      MAPPING_LINE = /\A(\s*)([A-Za-z0-9_]+)\s*:([^\r\n]*)\r?\n?\z/
 
       def self.strip_comment(text) = text.sub(/(?:\A|\s+)#[^\r\n]*/, '')
 
       def self.trailing_comment(line) = line[/\s+#[^\r\n]*/]&.strip&.then { |comment| " #{comment}" } || ''
+
+      def self.comment_only_line(line)
+        comment = trailing_comment(line)
+        "#{line[/\A\s*/]}#{comment.lstrip}#{line[/\r?\n\z/] || "\n"}" unless comment.empty?
+      end
 
       def self.apply!(path, lines, field_rewrites)
         new(path, lines).apply!(field_rewrites) unless field_rewrites.empty?
@@ -30,53 +35,55 @@ module Shaka
       end
 
       def apply!(field_rewrites)
-        field_rewrites.each { |rewrite| patch_field!(rewrite) }
+        root = Psych.parse(@lines.join)&.root
+        field_rewrites.each { |rewrite| patch_field!(root, rewrite) }
+      rescue Psych::Exception => e
+        raise Error, "#{@path} rewrite is not valid YAML (#{e.message.lines.first.strip}); nothing was written"
       end
 
       private
 
-      def patch_field!(rewrite)
-        index = find_field_line(rewrite[:path_keys], rewrite)
-        unless index
+      def patch_field!(root, rewrite)
+        key_node, value_node = locate_scalar!(root, rewrite)
+        line = value_node && @lines[value_node.start_line]
+        unless single_line_plain_scalar?(key_node, value_node, line)
           raise Error, "#{rewrite[:label]} lacks a plain block `reviewer` line in #{@path}; " \
                        "migrate it by hand, see #{MIGRATION_GUIDE}"
         end
 
-        @lines[index] = rewritten_line(@lines[index], rewrite[:to])
+        @lines[value_node.start_line] = "#{line[0...value_node.start_column]}#{rewrite[:to]}" \
+                                        "#{line[value_node.end_column..]}"
       end
 
-      def find_field_line(path_keys, rewrite)
-        stack = []
-        @lines.each_with_index do |line, index|
-          next if skippable?(line)
-
-          match = line.match(MAPPING_LINE)
-          next unless match
-
-          update_stack(stack, match[1].length, match[2], match[3], rewrite)
-          return index if stack.map(&:last) == path_keys
+      def locate_scalar!(root, rewrite)
+        node = root
+        key_node = nil
+        rewrite[:path_keys].each do |key|
+          refuse_non_block!(node, rewrite)
+          key_node, node = find_pair(node, key)
+          break unless node
         end
-        nil
+        [key_node, node]
       end
 
-      def update_stack(stack, indent, key, rest, rewrite)
-        stack.pop while stack.any? && stack.last.first >= indent
-        stack << [indent, key]
-        return unless stack.map(&:last) == rewrite[:path_keys][0, stack.size]
-
-        return unless self.class.strip_comment(rest).match?(/[{}]/)
+      def refuse_non_block!(node, rewrite)
+        return if node.is_a?(Psych::Nodes::Mapping) && node.style == Psych::Nodes::Mapping::BLOCK
 
         raise Error, "#{rewrite[:label]} is not a block mapping in #{@path}; " \
                      "migrate it by hand, see #{MIGRATION_GUIDE}"
       end
 
-      def rewritten_line(line, cli)
-        indent = line[/\A\s*/]
-        ending = line[/\r?\n\z/] || "\n"
-        "#{indent}reviewer: #{cli}#{self.class.trailing_comment(line)}#{ending}"
+      def find_pair(mapping, key)
+        matches = mapping.children.each_slice(2).select { |k, _| k.is_a?(Psych::Nodes::Scalar) && k.value == key }
+        matches.size == 1 ? matches.first : [nil, nil]
       end
 
-      def skippable?(line) = line.nil? || line.strip.empty? || line.lstrip.start_with?('#')
+      def single_line_plain_scalar?(key_node, value_node, line)
+        return false unless key_node && value_node.is_a?(Psych::Nodes::Scalar) && line
+
+        value_node.anchor.nil? && value_node.tag.nil? &&
+          [key_node.start_line, key_node.end_line, value_node.start_line, value_node.end_line].uniq.size == 1
+      end
     end
   end
 end

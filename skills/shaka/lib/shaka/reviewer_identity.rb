@@ -13,6 +13,9 @@ module Shaka
     CLIS = %w[claude codex grok agy openrouter].freeze
     COMPANIES = { 'claude' => 'anthropic', 'codex' => 'openai', 'grok' => 'xai', 'agy' => 'google',
                   'openrouter' => 'deepseek' }.freeze
+    # Historical CLI names still resolve to their provider when carried forward in --implementer,
+    # without becoming a supported or runnable reviewer CLI.
+    PROVIDER_ALIASES = { 'gemini' => 'google' }.freeze
 
     # Splits on the first `/` and the last `#`: a model may itself hold a `/`, as an OpenRouter
     # `provider/name` model does, while no part may hold a `#` and no separator may dangle.
@@ -48,6 +51,7 @@ module Shaka
     def self.company(entry)
       cli = fold(entry['cli'])
       return COMPANIES.fetch(cli) if COMPANIES.key?(cli)
+      return PROVIDER_ALIASES.fetch(cli) if PROVIDER_ALIASES.key?(cli)
       return cli if company?(cli)
 
       fold(entry['model']).split('/').first

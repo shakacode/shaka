@@ -61,7 +61,7 @@ module Shaka
         family, provider = find_entry_keys(lines, first, last, rewrite, path)
         head, other = [family, provider].sort
         lines[head] = entry_head(lines[head], rewrite)
-        lines[other] = nil
+        lines[other] = ReviewerFieldPatch.comment_only_line(lines[other])
       end
 
       # The surviving head line keeps the list marker, indentation, trailing comment, and line

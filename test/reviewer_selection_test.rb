@@ -131,11 +131,13 @@ class ReviewerSelectionTest < Minitest::Test
 
   def test_supports_agy_for_cross_provider_selection
     assert_includes Shaka::ReviewerSelection::CLIS, 'agy'
+    refute_includes Shaka::ReviewerSelection::CLIS, 'gemini'
     roster = [{ 'cli' => 'agy' },
               { 'cli' => 'claude' }]
 
     assert_equal 'agy', select(['claude'], reviewers: roster).fetch('reviewer')
     assert_equal 'claude', select(['agy'], reviewers: roster).fetch('reviewer')
+    assert_equal 'claude', select(['gemini/gemini-4-neon#medium'], reviewers: roster).fetch('reviewer')
   end
 end
 
