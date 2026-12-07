@@ -277,11 +277,13 @@ class HandoffDescriptionBlockersTest < Minitest::Test
     assert_includes broken['status'], 'malformed description'
   end
 
-  def test_unwrapped_decisions_marker_is_owed_under_merge_approval
-    unwrapped = merge_handoff("#{Shaka::PublicationSections::MARKER}\n## Decisions to make\n- Ship?")
-
-    assert(unwrapped['owed'].any? { |item| item.include?('Decisions to make') }, unwrapped['owed'].inspect)
-    assert_includes unwrapped['status'], 'open decisions'
+  def test_unwrapped_or_outside_decisions_marker_is_owed_under_merge_approval
+    ["#{Shaka::PublicationSections::MARKER}\n## Decisions to make\n- Ship?",
+     "#{description}\n\n#{Shaka::PublicationSections::MARKER}\n## Decisions to make\n- Ship?"].each do |body|
+      result = merge_handoff(body)
+      assert(result['owed'].any? { |item| item.include?('Decisions to make') }, result['owed'].inspect)
+      assert_includes result['status'], 'open decisions'
+    end
   end
 
   def test_warning_banner_and_decisions_are_not_owed_while_awaiting_an_answer

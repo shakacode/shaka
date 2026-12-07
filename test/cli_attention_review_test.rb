@@ -306,12 +306,15 @@ class CliAttentionDescriptionGateTest < Minitest::Test
   DECISIONS = "#{Shaka::Publishing::OPEN_MARK}\n#{Shaka::PublicationSections::MARKER}\n## Decisions to make\n" \
               "- Ship as-is?\n#{Shaka::Publishing::CLOSE_MARK}".freeze
   UNWRAPPED_DECISIONS = "#{Shaka::PublicationSections::MARKER}\n## Decisions to make\n- Ship as-is?".freeze
+  OUTSIDE_DECISIONS = "#{Shaka::Publishing::OPEN_MARK}\nClean.\n#{Shaka::Publishing::CLOSE_MARK}\n\n" \
+                      "#{UNWRAPPED_DECISIONS}".freeze
   MALFORMED_REGION = "#{Shaka::Publishing::OPEN_MARK}\nSummary\n#{Shaka::Publishing::OPEN_MARK}".freeze
 
   def test_merge_handoff_refuses_a_merge_warning_banner_or_open_decisions
     [[WARNING, 'merge warning banner'], [Shaka::MergeWarningRegion::OPEN, 'malformed merge warning'],
      [DECISIONS, 'Decisions to make'], [UNWRAPPED_DECISIONS, 'Decisions to make'],
-     [MALFORMED_REGION, 'malformed Shaka managed-region']].each do |body, expected|
+     [OUTSIDE_DECISIONS, 'Decisions to make'], [MALFORMED_REGION, 'malformed Shaka managed-region']]
+      .each do |body, expected|
       assert_refused({ 'PR_BODY' => body }, expected)
       assert_refused({ 'GRAPHQL_REFUSED' => '1', 'PR_BODY' => body }, expected)
     end

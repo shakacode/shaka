@@ -141,14 +141,20 @@ class FinishCheckDescriptionBlockersTest < Minitest::Test
     assert_equal ['failure', ['Merge warning']], broken.values_at('state', 'missing')
   end
 
-  def test_open_decisions_and_combined_blockers_fail
+  def test_open_decisions_fail_inside_outside_or_without_region
     open, = check(comments: [checkpoint], body: DECISIONS_REGION)
     assert_equal ['failure', ['Open decisions']], open.values_at('state', 'missing')
 
+    outside, = check(comments: [checkpoint], body: "#{REGION}\n\n#{Shaka::PublicationSections::MARKER}\n- Ship?")
+    assert_equal ['failure', ['Open decisions']], outside.values_at('state', 'missing')
+
     unwrapped, = check(comments: [checkpoint], body: "#{Shaka::PublicationSections::MARKER}\n- Ship?")
     assert_equal ['failure', ['No Shaka description', 'open decisions']], unwrapped.values_at('state', 'missing')
+  end
 
+  def test_combined_warning_and_open_decisions_fail
     both, = check(comments: [checkpoint('opted_out')], body: "#{WARNING}#{DECISIONS_REGION}")
+
     assert_equal ['failure', ['Merge warning', 'open decisions']], both.values_at('state', 'missing')
     assert_includes both['description'], 'Merge warning and open decisions'
   end

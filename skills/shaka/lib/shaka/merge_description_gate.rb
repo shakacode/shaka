@@ -12,7 +12,8 @@ module Shaka
     WARNING_PRESENT = 'PR description still carries a merge warning banner; settle the checkpoint or remove the ' \
                       'warning before merging.'
     WARNING_MALFORMED = 'PR description has malformed merge warning markers; repair them before merging.'
-    OPEN_DECISIONS = 'PR description still lists open Decisions to make; publish `decisions: []` once answered.'
+    OPEN_DECISIONS = 'PR description still lists open Decisions to make; publish `decisions: []` once answered, ' \
+                     "or remove any leftover decisions marker outside Shaka's section."
     MALFORMED_REGION = 'PR description has malformed Shaka managed-region markers; repair them before merging.'
 
     module_function
@@ -34,12 +35,9 @@ module Shaka
       WARNING_MALFORMED
     end
 
-    # Checks the managed region when intact; when region markers are missing or damaged, falls back to the
-    # full body so removing enclosing markers cannot hide a live Decisions to make marker.
-    def open_decisions?(body)
-      text = normalize(body)
-      DecisionLabels.asks_for_decisions?(Publishing.managed_region(text) || text)
-    end
+    # Scans the whole body outside code fences so a surviving decisions marker outside a restored
+    # managed region still blocks merge readiness.
+    def open_decisions?(body) = DecisionLabels.asks_for_decisions?(normalize(body))
 
     # Fails closed on surviving open decisions or damaged Shaka region markers.
     def decisions_blocker(body)

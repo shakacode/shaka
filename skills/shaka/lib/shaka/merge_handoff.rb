@@ -13,7 +13,7 @@ module Shaka
   class MergeHandoff
     def initialize(github, seam_required_checks:, review:)
       @github = github
-      @status = Status.new(github, seam_required_checks:, rest_fallback: true)
+      @status = Status.new(github, seam_required_checks:, rest_fallback: true, include_body: true)
       @review = MergeWaitReview.new(github, **review)
     end
 
