@@ -133,8 +133,9 @@ A version 1 contract names each local reviewer with `provider` and
 `seam check` refuses a version 1 contract with a pointer here. Run
 `shaka seam migrate --root ROOT` to preview the rewrite, then add `--apply` to
 write `version: 2`. The rewrite maps each supported `provider`/`model_family` pair to
-`cli` (`google`/`gemini` becomes `agy`) and drops `provider`, keeping comments, key
-order, and every other key. It
+`cli` (`google`/`gemini` becomes `agy`), drops `provider`, and updates any version 1
+`checkpoint.reviewer` or `pr_description.opening_check.reviewer` value, keeping
+comments, key order, and every other key. It
 refuses an entry whose `provider`/`model_family` pair no supported CLI runs
 instead of guessing a CLI, and it refuses entries it cannot map one-to-one;
 migrate those by hand following the table above.

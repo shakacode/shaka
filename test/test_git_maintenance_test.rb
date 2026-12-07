@@ -61,3 +61,42 @@ class TestGitMaintenanceTest < Minitest::Test
     output.strip
   end
 end
+
+class TestHomeIsolationTest < Minitest::Test
+  PROBE = <<~RUBY
+    require_relative 'test/test_helper'
+    require 'shaka/configuration/machine_reviewers'
+    reviewers = Shaka::Configuration::MachineReviewers.load(home: Dir.home)
+    puts "reviewers=\#{reviewers.inspect}"
+    puts "bundle_user_home=\#{ENV.fetch('BUNDLE_USER_HOME')}"
+    puts Open3.capture2e('bundle', 'config', 'get', 'path').first
+  RUBY
+
+  def test_test_helper_isolates_home_and_preserves_bundler_user_config
+    Dir.mktmpdir('shaka-fake-developer-home') do |dev_home|
+      write_legacy_reviewers_and_bundle_config(dev_home)
+      output, status = run_isolated_helper_probe(dev_home)
+
+      assert_predicate status, :success?, output
+      assert_includes output, 'reviewers=nil'
+      assert_includes output, "bundle_user_home=#{File.join(dev_home, '.bundle')}"
+      assert_includes output, 'vendor/isolated-test'
+    end
+  end
+
+  private
+
+  def write_legacy_reviewers_and_bundle_config(home)
+    FileUtils.mkdir_p(File.join(home, '.agents/shaka'))
+    File.write(File.join(home, '.agents/shaka/local-reviewers.yml'),
+               "version: 1\nreviewers:\n  - provider: xai\n    model_family: grok\n")
+    FileUtils.mkdir_p(File.join(home, '.bundle'))
+    File.write(File.join(home, '.bundle/config'), "---\nBUNDLE_PATH: \"vendor/isolated-test\"\n")
+  end
+
+  def run_isolated_helper_probe(dev_home)
+    env = { 'HOME' => dev_home, 'BUNDLE_USER_HOME' => nil }
+    env['USERPROFILE'] = dev_home if WINDOWS
+    Open3.capture2e(env, RbConfig.ruby, '-e', PROBE, chdir: File.expand_path('..', __dir__))
+  end
+end

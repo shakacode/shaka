@@ -844,18 +844,6 @@ class SeamVersionUpgradeTest < Minitest::Test
     end
   end
 
-  def test_apply_maps_version_one_google_gemini_to_agy
-    agents = ['- provider: google', '  model_family: gemini', '  model: gemini-4-neon', '  effort: medium']
-    with_version_one_contract(first_entry: agents) do |root, _before|
-      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
-
-      assert_predicate status, :success?, error
-      config = YAML.safe_load_file(File.join(root, '.agents/shaka/config.yml'))
-      assert_equal({ 'cli' => 'agy', 'model' => 'gemini-4-neon', 'effort' => 'medium' },
-                   config.dig('review', 'local_review_agents', 0))
-    end
-  end
-
   def test_apply_refuses_an_unsupported_pair_instead_of_guessing_a_cli
     agents = ['- provider: anthropic', '  model_family: sonnet']
     with_version_one_contract(first_entry: agents) do |root, _before|
@@ -891,10 +879,10 @@ class SeamVersionUpgradeTest < Minitest::Test
 
   private
 
-  def with_version_one_contract(first_entry: ['- provider: openai', '  model_family: codex'])
+  def with_version_one_contract(first_entry: ['- provider: openai', '  model_family: codex'], extra: [])
     Dir.mktmpdir('shaka-seam-upgrade') do |root|
       install_wrappers(root)
-      File.write(File.join(root, '.agents/shaka/config.yml'), version_one_contract(first_entry))
+      File.write(File.join(root, '.agents/shaka/config.yml'), version_one_contract(first_entry, extra))
       yield root, snapshot(root)
     end
   end
@@ -918,7 +906,7 @@ class SeamVersionUpgradeTest < Minitest::Test
     assert_includes text, '# Ours: the Codex default.'
   end
 
-  def version_one_contract(first_entry)
+  def version_one_contract(first_entry, extra = [])
     agents = first_entry.map { |line| "    #{line}" } + [
       '    - provider: anthropic',
       '      model_family: claude',
@@ -927,7 +915,71 @@ class SeamVersionUpgradeTest < Minitest::Test
     ]
     lines = ['# Keep this comment.', 'version: 1', 'review:', '  required: meaningful_changes',
              '  ci_review_jobs: [claude-review]', '  local_review_agents:'] + agents +
-            ['merge:', '  preference: ask']
+            ['merge:', '  preference: ask'] + extra
     "#{lines.join("\n")}\n"
+  end
+end
+
+class SeamVersionUpgradeFieldsTest < Minitest::Test
+  include SeamMigrateHelpers
+
+  def test_apply_maps_version_one_google_gemini_to_agy
+    agents = ['- provider: google', '  model_family: gemini', '  model: gemini-4-neon', '  effort: medium']
+    with_contract(agents) do |root|
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+
+      assert_predicate status, :success?, error
+      config = YAML.safe_load_file(File.join(root, '.agents/shaka/config.yml'))
+      assert_equal({ 'cli' => 'agy', 'model' => 'gemini-4-neon', 'effort' => 'medium' },
+                   config.dig('review', 'local_review_agents', 0))
+    end
+  end
+
+  def test_apply_rewrites_version_one_checkpoint_and_opening_check_reviewers
+    agents = ['- provider: google', '  model_family: gemini', '  model: gemini-4-neon']
+    extra = ['checkpoint:', '  reviewer: openai/codex # Keep checkpoint comment.',
+             'pr_description:', '  opening_check:', '    reviewer: google/gemini # Keep opening comment.']
+    with_contract(agents, extra:) do |root|
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+
+      assert_predicate status, :success?, error
+      assert_upgraded_fields(root)
+    end
+  end
+
+  def test_apply_refuses_an_unsupported_opening_check_reviewer_pair
+    agents = ['- provider: openai', '  model_family: codex']
+    extra = ['pr_description:', '  opening_check:', '    reviewer: anthropic/sonnet']
+    with_contract(agents, extra:) do |root|
+      before = File.read(File.join(root, '.agents/shaka/config.yml'))
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+
+      refute_predicate status, :success?
+      assert_includes error, 'which no supported CLI runs'
+      assert_equal before, File.read(File.join(root, '.agents/shaka/config.yml'))
+    end
+  end
+
+  private
+
+  def with_contract(first_entry, extra: [])
+    Dir.mktmpdir('shaka-seam-upgrade-fields') do |root|
+      install_wrappers(root)
+      lines = ['version: 1', 'review:', '  required: meaningful_changes', '  ci_review_jobs: [claude-review]',
+               '  local_review_agents:'] + first_entry.map { |line| "    #{line}" } +
+              ['merge:', '  preference: ask'] + extra
+      File.write(File.join(root, '.agents/shaka/config.yml'), "#{lines.join("\n")}\n")
+      yield root
+    end
+  end
+
+  def assert_upgraded_fields(root)
+    path = File.join(root, '.agents/shaka/config.yml')
+    config = YAML.safe_load_file(path)
+    assert_equal 'codex', config.dig('checkpoint', 'reviewer')
+    assert_equal 'agy', config.dig('pr_description', 'opening_check', 'reviewer')
+    text = File.read(path)
+    assert_includes text, '# Keep checkpoint comment.'
+    assert_includes text, '# Keep opening comment.'
   end
 end

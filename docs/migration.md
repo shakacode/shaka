@@ -95,7 +95,8 @@ family, and the settings format moves to `version: 2`. A 2.x helper refuses a
 ask your agent to run `shaka seam migrate` in the checkout: without `--apply`
 it prints the planned rewrite, and with `--apply` it writes `version: 2`,
 mapping each supported `provider`/`model_family` pair to `cli` (`google`/`gemini`
-becomes `agy`) and dropping `provider`.
+becomes `agy`), dropping `provider`, and updating `checkpoint.reviewer` and
+`pr_description.opening_check.reviewer` when present.
 Review the plan first when an entry pairs a provider with a model family no
 supported CLI runs: the migration refuses to guess and you name the `cli` by
 hand. Repositories that copied the packaged Claude review workflow need its

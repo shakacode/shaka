@@ -19,6 +19,8 @@ module Shaka
     module VersionUpgrade
       include VersionContractPatch
 
+      REVIEWER_FIELDS = [%w[checkpoint reviewer], %w[pr_description opening_check reviewer]].freeze
+
       def upgrade_self
         path = Configuration.path(root, :CONTRACT)
         plan = upgrade_plan(path)
@@ -31,12 +33,12 @@ module Shaka
 
       def upgrade_plan(path)
         text = read_contract(path)
-        rewrites = agent_entries(path, parse_contract(path, text)).each_with_index.map do |entry, index|
-          rewrite_entry(path, entry, index)
-        end
-        patched = patch_contract(path, text, rewrites)
-        verify_patch!(path, patched, rewrites)
-        { text:, patched:, rewrites: }
+        data = parse_contract(path, text)
+        rewrites = agent_entries(path, data).each_with_index.map { |entry, index| rewrite_entry(path, entry, index) }
+        fields = reviewer_field_rewrites(path, data)
+        patched = patch_contract(path, text, rewrites, fields)
+        verify_patch!(path, patched, rewrites, fields)
+        { text:, patched:, rewrites:, fields: }
       end
 
       def read_contract(path)
@@ -72,10 +74,33 @@ module Shaka
         { label:, from: pair, entry: rewritten }
       end
 
+      def reviewer_field_rewrites(path, data)
+        REVIEWER_FIELDS.filter_map do |path_keys|
+          value = dig_field(data, path_keys)
+          label = "#{path} #{path_keys.join('.')}"
+          cli = RepositoryConfig::ReviewSchema.upgrade_reviewer!(value, label)
+          { path_keys:, label:, from: value.strip.downcase, to: cli } if cli
+        end
+      end
+
+      def dig_field(data, path_keys)
+        path_keys.reduce(data) { |node, key| node.is_a?(Hash) ? node[key] : nil }
+      end
+
       def plan_report(path, plan)
-        { 'contract' => path.delete_prefix("#{root}/"), 'version' => { 'from' => 1, 'to' => 2 },
-          'reviewers' => plan[:rewrites].map { |rewrite| { 'from' => rewrite[:from], 'to' => rewrite[:entry] } },
-          'apply' => 'run with --apply to write the rewrite' }
+        report = { 'contract' => path.delete_prefix("#{root}/"), 'version' => { 'from' => 1, 'to' => 2 },
+                   'reviewers' => reviewer_plans(plan), 'apply' => 'run with --apply to write the rewrite' }
+        return report if plan[:fields].empty?
+
+        report.merge('reviewer_fields' => plan[:fields].map { |item| field_plan(item) })
+      end
+
+      def reviewer_plans(plan)
+        plan[:rewrites].map { |rewrite| { 'from' => rewrite[:from], 'to' => rewrite[:entry] } }
+      end
+
+      def field_plan(item)
+        { 'field' => item[:path_keys].join('.'), 'from' => item[:from], 'to' => item[:to] }
       end
 
       def apply_upgrade(path, plan)

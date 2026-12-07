@@ -772,7 +772,7 @@ reviewers you run in `~/.agents/shaka/local-reviewers.yml`, and Shaka warns only
 those and the providers `provider_coverage` names, in every repository:
 
 ```yaml
-version: 2
+version: 1
 reviewers:
   - cli: claude
     model: claude-opus-5-5
@@ -1740,7 +1740,7 @@ individual settings supply it. Incomplete or invalid individual settings use the
 
 ## `version`
 
-**Required. Currently `1`.** This identifies the configuration format, not the
+**Required. Currently `2`.** This identifies the configuration format, not the
 installed Shaka release.
 
 Unknown keys and invalid values produce an error. Link requirements and design

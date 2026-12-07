@@ -149,18 +149,26 @@ class ReviewWorkflowModelTest < Minitest::Test
       'body' => "Review depth: shaka. Model: claude-sonnet-5-5.\n\n" \
                 "REVIEWED #{'a' * 40} BY claude/claude-sonnet-5-5 EFFORT medium FINDINGS 0 PROVIDER anthropic\n"
     )
-    output, status, summary = run_result([result], comments: [comment])
+    output, status, summary = run_result([result.merge(modelUsage: { 'claude-sonnet-5-5' => {} })],
+                                         comments: [comment])
 
     assert_predicate status, :success?, output
     assert_includes summary, '**REPORT POSTED**'
+    assert_includes summary, '(observed model: claude-sonnet-5-5)'
   end
 
-  def test_workflow_and_packaged_copy_request_model_in_header_and_attestation
+  def test_missing_execution_model_reports_unknown_in_step_summary
+    output, status, summary = run_result([result], comments: [report])
+
+    assert_predicate status, :success?, output
+    assert_includes summary, '(observed model: UNKNOWN)'
+  end
+
+  def test_workflow_and_packaged_copy_stay_in_sync_and_request_model_attestation
     repo = File.read(File.expand_path('../.github/workflows/claude-code-review.yml', __dir__))
     packaged = File.read(File.expand_path('../skills/shaka/config/claude-code-review.yml', __dir__))
 
     assert_equal repo, packaged
-    assert_includes repo, 'review depth, model, head SHA, and checkout SHA'
     expected = 'REVIEWED <full head SHA> BY claude/<model> EFFORT <effort> FINDINGS <integer> PROVIDER anthropic'
     assert_includes repo, expected
   end

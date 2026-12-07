@@ -43,6 +43,20 @@ module Shaka
         pair(entry, label)
       end
 
+      # Maps a version 1 `provider/model_family` reviewer string (such as `checkpoint.reviewer` or
+      # `pr_description.opening_check.reviewer`) to its version 2 CLI, returning nil when the value
+      # is already a bare CLI and refusing an unsupported pair instead of guessing.
+      def self.upgrade_reviewer!(value, label)
+        return nil unless value.is_a?(String) && value.include?('/')
+
+        provider, family, extra = value.split('/', 3).map(&:strip)
+        cli = extra.nil? ? v1_cli(provider, family) : nil
+        return cli if cli
+
+        raise Error, "#{label} uses #{value.inspect}, which no supported CLI runs; name the cli by hand, see " \
+                     "#{ReviewSchema::MIGRATION_GUIDE}, instead of guessing one"
+      end
+
       def self.pair(entry, label)
         cli = v1_cli(entry['provider'].to_s.strip, entry['model_family'].to_s.strip)
         return rewritten(entry, cli) if cli
