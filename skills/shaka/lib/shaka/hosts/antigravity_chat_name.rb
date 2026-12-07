@@ -138,21 +138,17 @@ module Shaka
       private
 
       def trusted_absent?
+        return false if symlinked_ancestor?(@root)
+
         deepest = deepest_existing_dir
-        return false unless deepest && writable_trusted_dir?(deepest) && trusted_ancestors?(deepest)
+        return false unless deepest && writable_trusted_dir?(deepest) && ancestors_private?(deepest)
 
         @checked.all? { |entry| trusted_dir_or_absent?(entry) }
       end
 
-      def trusted_ancestors?(path)
+      def ancestors_private?(path)
         return true if WINDOWS
 
-        [path, File.realpath(path)].uniq.all? { |start| ancestors_private?(start) }
-      rescue SystemCallError
-        false
-      end
-
-      def ancestors_private?(path)
         current = File.dirname(path)
         until current == File.dirname(current)
           return false unless trusted_ancestor_dir?(current)
@@ -198,7 +194,7 @@ module Shaka
 
       def trusted_dir_or_absent?(entry)
         stat = File.lstat(entry)
-        stat.directory? && private_entry?(stat)
+        stat.directory? && private_entry?(stat) && writable_dir?(entry, stat)
       rescue Errno::ENOENT
         true
       rescue SystemCallError

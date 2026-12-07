@@ -627,6 +627,19 @@ module AntigravityChatNameTrustTestSupport
     end
   end
 
+  def assert_readonly_root_with_writable_children_preserves
+    with_server(annotations: { 'title' => 'User title' }) do |server, env|
+      root = env['XDG_STATE_HOME']
+      leaf = File.join(root, 'shaka', 'antigravity-titles')
+      FileUtils.mkdir_p(leaf, mode: 0o700)
+      File.chmod(0o500, root)
+      assert_preserved_without_update(server, env, 'SHAKA #1392 · Blocked', 'User title')
+      assert_empty Dir.children(leaf)
+    ensure
+      File.chmod(0o700, root) if root && File.directory?(root)
+    end
+  end
+
   def build_symlinked_home_under_shared_parent(base)
     shared = File.join(base, 'shared')
     real_home, state_dir = build_private_home_state_tree(File.join(shared, 'home'))
@@ -641,6 +654,16 @@ module AntigravityChatNameTrustTestSupport
     FileUtils.mkdir_p(shared)
     File.symlink(real_home, link = File.join(shared, 'home-link'))
     File.chmod(0o770, shared)
+    [link, state_dir]
+  end
+
+  def build_chained_home_symlink_through_shared_dir(base)
+    real_home, state_dir = build_private_home_state_tree(File.join(base, 'target-home'))
+    shared = File.join(base, 'shared-hop')
+    FileUtils.mkdir_p(shared)
+    File.symlink(real_home, mid = File.join(shared, 'mid-link'))
+    File.chmod(0o770, shared)
+    File.symlink(mid, link = File.join(base, 'private-home-link'))
     [link, state_dir]
   end
 
@@ -707,7 +730,8 @@ class AntigravityChatNameStateTrustTest < Minitest::Test
 
     with_server(annotations: { 'title' => 'User title' }) do |server, env|
       [build_symlinked_home_under_shared_parent(env['XDG_STATE_HOME']),
-       build_shared_parent_for_home_symlink(env['XDG_STATE_HOME'])].each do |link, state_dir|
+       build_shared_parent_for_home_symlink(env['XDG_STATE_HOME']),
+       build_chained_home_symlink_through_shared_dir(env['XDG_STATE_HOME'])].each do |link, state_dir|
         home_env = env.merge('XDG_STATE_HOME' => '', 'HOME' => link)
         assert_preserved_without_update(server, home_env, 'SHAKA #1392 · Blocked', 'User title')
         assert_empty Dir.children(state_dir)
@@ -720,6 +744,7 @@ class AntigravityChatNameStateTrustTest < Minitest::Test
 
     assert_readonly_dir_preserves { |env| env['XDG_STATE_HOME'] }
     assert_readonly_dir_preserves { |env| File.join(env['XDG_STATE_HOME'], 'shaka', 'antigravity-titles') }
+    assert_readonly_root_with_writable_children_preserves
   end
 
   def test_corrupt_state_file_preserves_existing_title
