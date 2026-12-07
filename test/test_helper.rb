@@ -57,11 +57,18 @@ WINDOWS = RUBY_PLATFORM.match?(/mswin|mingw/)
 # Isolate HOME so a developer's own ~/.agents/shaka/ files (such as a version 1
 # local-reviewers.yml during a version 2 upgrade) cannot leak into tests that read Dir.home.
 # Keep Bundler's user config directory when unset so nested `bundle exec` calls still read
-# any bundle path configured in the developer's ~/.bundle/config.
+# any bundle path configured in the developer's ~/.bundle/config, and forward Git's default
+# ~/.config/git/config and ~/.gitconfig includes to ORIGINAL_HOME while keeping `~` expansion
+# intact for tests that set their own HOME.
 ORIGINAL_HOME = Dir.home
 ENV['BUNDLE_USER_HOME'] = File.join(ORIGINAL_HOME, '.bundle') if ENV['BUNDLE_USER_HOME'].to_s.empty?
 TEST_HOME_DIR = Dir.mktmpdir('shaka-test-home')
 Minitest.after_run { FileUtils.remove_entry(TEST_HOME_DIR, true) }
+%w[.config/git/config .gitconfig].each do |relative|
+  target = File.join(TEST_HOME_DIR, relative)
+  FileUtils.mkdir_p(File.dirname(target))
+  File.write(target, "[include]\n\tpath = #{TestGitConfig.quoted(File.join(ORIGINAL_HOME, relative))}\n")
+end
 ENV['HOME'] = TEST_HOME_DIR
 ENV['USERPROFILE'] = TEST_HOME_DIR if WINDOWS
 

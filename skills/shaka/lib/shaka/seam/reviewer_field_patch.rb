@@ -53,8 +53,9 @@ module Shaka
                        "migrate it by hand, see #{MIGRATION_GUIDE}"
         end
 
-        @lines[value_node.start_line] = "#{line[0...value_node.start_column]}#{rewrite[:to]}" \
-                                        "#{line[value_node.end_column..]}"
+        suffix = line[value_node.end_column..]
+        separator = suffix.start_with?('#') ? ' ' : ''
+        @lines[value_node.start_line] = "#{line[0...value_node.start_column]}#{rewrite[:to]}#{separator}#{suffix}"
       end
 
       def locate_scalar!(root, rewrite)

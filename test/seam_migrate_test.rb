@@ -939,7 +939,7 @@ class SeamVersionUpgradeFieldsTest < Minitest::Test
     agents = ['- provider: google # Keep {team reviewer} comment.',
               '  model_family: "gemini"# Keep {model rationale} comment.', '  model: gemini-4-neon']
     extra = ['checkpoint: # Keep {team} checkpoint comment.', '  reviewer: openai/codex # Keep checkpoint comment.',
-             'pr_description:', '  opening_check:', '    "reviewer": "google/gemini" # Keep opening comment.']
+             'pr_description:', '  opening_check:', '    "reviewer": "google/gemini"# Keep opening comment.']
     with_contract(agents, extra:) do |root|
       assert_preview_preserves_bytes(root)
       _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
