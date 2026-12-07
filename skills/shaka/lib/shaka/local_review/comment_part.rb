@@ -7,6 +7,8 @@ module Shaka
   # One review comment to publish. `summaries` lists every disclosure summary in the order GitHub must show them;
   # `reports` lists the reviewer reports it quotes verbatim.
   LocalReviewCommentPart = Struct.new(:key, :body, :attestation, :summaries, :reports) do
+    def fits_with_archive_footer?(limit) = size + attestation.size <= limit
+
     def size = "<!-- shaka:reply:#{key} -->\n#{body}".length
 
     # Reports are published verbatim, so a stray fence or disclosure tag in one can swallow the rest

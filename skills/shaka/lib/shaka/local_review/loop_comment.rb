@@ -46,36 +46,38 @@ module Shaka
     # The main comment first, keeping the newest commits' reports that fit; the rest follow, oldest first.
     # Moved reports stay whole in those comments, so history lines shorten only when the newest commit's
     # reports alone leave too little room.
-    def parts
+    def parts(prior_ledger: nil)
+      progress = [*@bound.progress, *prior_ledger]
       (0...@commits.size).each do |moved|
         main = main_part(moved)
         next if main.size > LIMIT && moved < @commits.size - 1
 
-        return [fitted(main, moved), *earlier_parts(@commits.take(moved))].each { |part| check_size!(part) }
+        return [fitted(main, moved, progress), *earlier_parts(@commits.take(moved))].each { |part| check_size!(part) }
       end
     end
 
     private
 
-    def fitted(main, moved) = main.size > LIMIT ? main_part(moved, history_levels(main.size - LIMIT)) : main
+    def fitted(main, moved, progress)
+      return main_part(moved, LocalReviewPublicTriage.fit(@history, main.size - LIMIT)) if main.size > LIMIT
 
-    def history_levels(excess) = LocalReviewPublicTriage.fit(@history, excess)
+      main_part(moved, progress:).then { |part| part.fits_with_archive_footer?(LIMIT - ARCHIVE_ROOM) ? part : main }
+    end
 
-    def main_part(moved, levels = {})
+    def main_part(moved, levels = {}, progress: [])
       shown = @commits.drop(moved)
-      blocks = [*header, commit_table(continuations(@commits.take(moved))), findings(levels), *shown.map(&:to_s),
-                @rounds.last.attestation]
+      blocks = [*header(progress), commit_table(continuations(@commits.take(moved))), findings(levels),
+                *shown.map(&:to_s), @rounds.last.attestation]
       LocalReviewCommentPart.new(key, "#{blocks.join("\n\n")}\n", @rounds.last.attestation,
                                  [FINDINGS, *shown.flat_map(&:summaries)], reports_of(shown))
     end
 
-    def header
+    def header(progress)
       [TITLE, reviewers_marker, "**Reviewed revision:** #{@links.commit(@rounds.last.head)}", *@attention.visible,
-       *@assessment_view.unavailable, coverage, usage_link,
+       *progress, *@assessment_view.unavailable, coverage, usage_link,
        *LocalReviewSetupNotices.lines(final_rounds, @provider_coverage), *fallback_notice,
        *settings_notice,
-       *LocalReviewBound.new(@rounds, @max_rounds, budget: @task_budget).lines,
-       *LocalReviewBudget.notice(@task_budget, completed: @rounds.size)]
+       *@bound.lines, *LocalReviewBudget.notice(@task_budget, completed: @rounds.size)]
     end
 
     # Helper-written right under the title, where the hosted review reads which providers reviewed
@@ -93,9 +95,7 @@ module Shaka
       end
     end
 
-    def earlier_parts(moved)
-      earlier_groups(moved).each_with_index.map { |group, index| earlier_part(group, index + 1) }
-    end
+    def earlier_parts(moved) = earlier_groups(moved).map.with_index(1) { |group, index| earlier_part(group, index) }
 
     # Packs the oldest commits into as few continuation comments as the limit allows, in ledger order.
     def earlier_groups(moved)
