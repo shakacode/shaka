@@ -35,6 +35,7 @@ For changes to Shaka itself, use the
 | Explain visible changes on the new capture | [Annotated screenshots and optional pixel diagnostics](visual-diff.md) |
 | Report model, token, and cost evidence | [Usage reporting](usage-reporting.md) |
 | Run a requested session retrospective | [Retrospective](retrospective.md) |
+| Save or combine retrospective evidence on an issue | [Retrospective evidence records](retrospective-records.md) |
 | Offer an issue for a verified Shaka gap | [Issue offers](shaka-issue-offer.md) |
 | Read public issue and review discussions | [Public comments](public-comments-safety.md) |
 | Operate a control tower | [Control towers](control-towers.md) |

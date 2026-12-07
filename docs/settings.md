@@ -273,9 +273,9 @@ To let the agent merge one of them anyway, approve it as you would a PR past
 [`merge.limits`](#mergelimits). The agent labels each PR it merges under `auto` `auto-merged`, so you
 can review them later ([exceptions](reference/pr-record.md#merge-approval)).
 
-Try it before you switch to `auto`. While `preference` is still `ask`, each checkpoint comment
-says whether `auto` would merge the PR, and if not, why: for example, `db/migrate/1_add_index.rb`
-is in high-risk area `database`.
+When a rule determines the rating, the checkpoint's **Risk** line names the rule and a matching
+file. If the checkpoint includes **What automatic merging would do**, expand it to see additional
+reasons automatic merging would hold the PR, such as a hold label or a size limit.
 
 ## `merge.hold_labels`
 
@@ -299,7 +299,8 @@ settings can add merge gates but never remove one. If your file lists `[do-not-m
 
 The hold governs only Shaka. GitHub does not know about it, so it does not stop anyone from
 clicking merge, and it does not take a PR out of a merge queue it has already joined. While
-`preference` is `ask`, the ready checkpoint's Auto merge preview names a hold label the PR carries.
+`preference` is `ask`, **What automatic merging would do** tells you if a hold
+label would block a PR the checkpoint recommends merging. Check the PR's labels to see which one applies.
 
 ## `review.startup_check`
 
@@ -446,6 +447,92 @@ secret you need to create. The workflow waits up to two minutes for the local
 review before choosing the full review; edit `LOCAL_REVIEW_WAIT_SECONDS` in it to
 change that. Only the PR author's own comment selects the short pass, so another
 person's comment cannot weaken review of someone else's PR.
+
+## Require a Shaka finish before merge
+
+Shaka's merge helper checks evidence only when an agent merges, so a person who
+clicks Merge on GitHub skips it. To require a Shaka finish on every PR, including
+PRs written with other coding agents, add the
+[evidence workflow](https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml)
+and require the `shaka/evidence` status it sets on each PR's newest commit.
+
+The status passes when one of these holds, and otherwise fails with what is
+missing:
+
+- The newest counted checkpoint covers the commit and is `ready` or `opted_out`,
+  and the PR body holds Shaka's description. A checkpoint is
+  [opted out](#checkpoint) when the repository turns checkpoints off or the
+  user or trusted instructions skip it for one task.
+- The PR's author can write to this repository, the branch is in it, and the body
+  has a visible line `Shaka: skip — REASON`. The status repeats the reason.
+- The author is exempt. The template exempts `dependabot[bot]`.
+
+Checkpoints count from users listed under `trusted_users` in
+`.agents/shaka/trusted-github-actors.yml` on the default branch, and from the PR's
+author while the branch is in this repository and they can write here. Bots and
+teams do not count.
+
+### Turn it on
+
+Ask your agent:
+
+```text
+/shaka Add the Shaka evidence workflow from
+https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml
+```
+
+In Codex, use `$shaka` instead of `/shaka`.
+
+The agent copies it to `.github/workflows/shaka-evidence.yml` and pins
+`SHAKA_REVISION` to the Shaka commit it runs. Update the pin when you update
+Shaka. The job runs that copy of Shaka and never runs the PR's code. Then:
+
+1. On a public repository, add a policy under **Settings → Actions → Policies**
+   that allows `pull_request_target` and `issue_comment` for that workflow file.
+   GitHub blocks every run until you do.
+2. Merge the workflow into the default branch. GitHub runs it only from there,
+   whatever branch a PR targets.
+3. Recheck each open PR by editing its body, so every head has a status.
+4. In the default branch's ruleset, require `shaka/evidence` with
+   **GitHub Actions** as its source. Skip this on a branch with a merge queue,
+   because the workflow does not report on queued commits.
+
+Until step 4 the status blocks no merge on GitHub. Shaka's Auto merges wait for
+it once it has reported on the PR's newest commit. It updates when a PR opens or
+changes and when a collaborator comments. Edit the PR body to recheck by hand.
+
+### When the status fails
+
+Someone whose checkpoint counts asks their agent on the PR:
+
+```text
+/shaka Finish https://github.com/OWNER/REPO/pull/NUMBER
+```
+
+A contributor from a fork asks a listed teammate. For a PR that Shaka is still
+delivering, whose description shows WIP Details, or one that changes Shaka's
+settings, use `/shaka` with the PR URL instead.
+
+For an urgent merge, add a line such as `Shaka: skip — production outage` to
+the PR body, outside any comment or code block. It counts only when the PR's
+author can write here and the branch is in this repository.
+
+### What the check does not prove
+
+The check proves that a checkpoint covers the commit and that the PR body has
+Shaka's marked description region, which may be empty or date from an earlier
+commit. It does not prove
+that the checkpoint was careful. The author or a listed user could post a
+checkpoint by hand, and a writer's own PR can carry the skip line, whose reason
+stays visible. It also has these limits:
+
+- GitHub keeps one status per commit, so open PRs that share their newest commit
+  share it.
+- An earlier result stays until a recheck succeeds: after a run that fails or
+  never starts, or after you remove someone's write access or delist a user.
+- A PR's own workflow job named `shaka/evidence` passes the rule until Shaka
+  writes its status. Require approval before workflows from outside contributors
+  run, and review changes under `.github/workflows`.
 
 ## `review.ci_review_wait`
 
@@ -861,7 +948,7 @@ A task's explicit choices take precedence. See
 for what the checkpoint means for your merge decision.
 
 The checkpoint also rates the PR's risk as low, medium, or high, raised to high inside a
-[high-risk area](#high_risk_areas), and says what that rating asks of the merge. To
+[high-risk area](#high_risk_areas), and offers review guidance for the rating. To
 change the rating, see [Change how risk is rated](#change-how-risk-is-rated).
 
 The PR records the conclusion, reasons, execution settings, and available native

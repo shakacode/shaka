@@ -532,9 +532,9 @@ every reviewer that reported its ID. Explicitly fixed, dismissed, and accepted f
 into evidence history; earlier documented defects and risks remain visibly unassessed.
 
 One closed disclosure holds finding details, disposition explanations, decision records,
-preserved triage, and execution metadata. Each reviewed commit then has its own closed
-disclosure with its subject, coverage excerpts, and original reports. Coverage excerpts remain
-attributed, unverified literal text. Missing or ambiguous coverage stays UNKNOWN.
+one line for each triage change, and execution metadata. Each reviewed commit then has its own closed
+disclosure with its subject, coverage summary, and original reports. Missing coverage
+stays UNKNOWN; full coverage notes remain in each original report.
 The newest round's attestation closes the comment, where `merge` reads it.
 A commit GitHub does not have, such as one a rebase replaced before it was pushed, links to the pull
 request commit with the same subject, author date, and change; without one, it is named without a link or subject.
@@ -545,7 +545,8 @@ fresh ledger, carry the earlier ledger's still-applicable findings into the new 
 it, then fold the earlier ledger's comment with
 `shaka review collapse OWNER/REPO NUMBER --current NEW_ID --superseded OLD_ID`. When reports would pass GitHub's
 65,536-character limit, the oldest commits' reports move into `earlier commits` continuation
-comments. One commit whose reports cannot fit any comment is refused: shorten its reports and
+comments. If the main comment still does not fit, history lines shorten, then are counted,
+earliest change first. One commit whose reports cannot fit any comment is refused: shorten its reports and
 publish again. All comments are rendered and checked before any is posted, except where GitHub
 refuses that preview: then each is checked once stored, and earlier ones can stay posted when a
 later one fails. After a partial failure, retry the same content file to update posted entries and

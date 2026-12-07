@@ -16,7 +16,8 @@ module Shaka
                      'pull' => 'READ' }.freeze
 
       GRAPHQL_GUIDANCE = 'Fix the cause GitHub names, or finish pull requests from a session where GitHub ' \
-                         "GraphQL works; Shaka's pull request commands other than `shaka pr` still need it."
+                         'GraphQL works. Here `shaka pr` reads status and `shaka pr open` opens the PR; finishing it ' \
+                         'still needs GraphQL.'
 
       INSTALLATION_READ = 'installation/repositories?per_page=1'
       INSTALLATION_GUIDANCE = 'Commands that find their own comments refuse an app token, because every run of the ' \

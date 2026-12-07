@@ -115,6 +115,105 @@ The installer links `shaka` inside each selected directory and reports which
 checkout and skill links it uses. Start a new chat, check the installation, and
 [set up your project](getting-started.md#2-set-up-your-project).
 
+## Install with the Skills CLI
+
+For a new install, use [the installer](#install). This section is for people who already
+manage their skills with the [Skills CLI](https://github.com/vercel-labs/skills) and want
+Shaka there too, or who installed Shaka with it. Skip it if the installer already
+installed Shaka: the Skills CLI replaces the installer's skill links with its copy, which
+drops a pinned release, and it may not ask first.
+
+Run every Skills CLI command the way the commands below do. Inside a project, or in a
+home directory that is itself an npm project, a plain `npx skills` can run a `skills`
+command, or use npm settings, that the project or a folder above it provides. A new
+folder from a plain `mktemp -d` is not enough: on Linux it follows `TMPDIR`, which can
+point inside a project, and in a shared `/tmp` another account can leave commands that
+`npx` runs.
+
+The commands below run `npx` only after a new folder under `~/.cache` exists and a
+subshell has entered it, so your own shell stays where it was. `--prefix "$d"` keeps npm
+from reading package files and project `.npmrc` settings in the folders above; your own
+npm settings, such as a registry in `~/.npmrc`, still apply. `skills@latest` makes `npx`
+fetch the published Skills CLI. npm still puts every `node_modules/.bin` in and above the
+folder `~/.cache` resolves to, including `~/node_modules/.bin` when your home directory
+is an npm project, ahead of the rest of `PATH`. Keep only commands you trust there.
+
+If another account can write to one of those `node_modules/.bin` folders, to `~/.cache`
+or the folder it resolves to, or to any folder above them, run none of these commands.
+Follow [Repair a broken installation](#repair-a-broken-installation) if the Skills CLI
+already installed Shaka; otherwise use [the installer](#install).
+
+Install Shaka for your user:
+
+```sh
+(d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest add shakacode/shaka --skill shaka -g)
+```
+
+The Skills CLI finds your coding agents. It puts one copy in `~/.agents/skills/shaka`
+and links the agents that keep skills elsewhere, such as Claude Code, to it. Keep `-g`:
+a copy inside a project could be replaced by that project's files. If it asks for an
+installation method, choose Symlink, and leave out `--copy`. Copy puts a separate folder
+in each of those agents' skill directories. An update that cannot write one of them
+leaves that agent on the old version while the Skills CLI still reports success. If it
+asks which agents to use, selecting Claude Code alone also makes a separate folder,
+without asking. Run the check under the update steps below after installing too.
+
+`npx skills remove` and `npx skills update` act on every coding agent, not only the ones
+that use the copy. Run them only while the Skills CLI copy is your only Shaka install.
+To switch to the installer, finish active Shaka chats, remove the copy and its links, and
+then run [the installer](#install):
+
+```sh
+(d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest remove shaka -g)
+```
+
+If the Skills CLI copy replaced an installed Shaka, or you have both, leave `remove` and
+`update` alone and follow [Repair a broken installation](#repair-a-broken-installation).
+
+A copy has no installer to record its Ruby, so it runs the first `ruby` on `PATH`. A
+project or a login shell may put an older Ruby there; macOS ships Ruby 2.6. Point
+Shaka at Ruby 3.4 or later where your coding agent inherits it, such as your shell
+profile (`~/.zprofile`):
+
+```sh
+export SHAKA_RUBY="$HOME/.local/share/mise/installs/ruby/3.4.6/bin/ruby"
+```
+
+Use the Ruby binary itself, not a version manager's shim, which can pick an older Ruby
+again inside a project. In a shell where Ruby 3.4 is active,
+`ruby -e 'puts RbConfig.ruby'` prints that path. Start a new agent session afterward.
+
+The Skills CLI owns updates for this copy, under the same condition as `remove`. Finish
+active Shaka chats first, as for any [update](#verify-and-update):
+
+```sh
+(d=$(mkdir -p ~/.cache && mktemp -d ~/.cache/skills.XXXXXX) && cd "${d:?}" && npx --prefix "$d" skills@latest update shaka -g)
+```
+
+Then check each agent that keeps skills outside `~/.agents/skills`; the install output
+lists them as `symlinked` or `copied`. For Claude Code, run:
+
+```sh
+p="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/shaka"; ls -ld "$p" "$p/SKILL.md"
+```
+
+The first line should show a link (`->`) to `.agents/skills/shaka`, and the second
+should list `SKILL.md`; check other agents' skill folders the same way. An error for
+`SKILL.md` means the link is broken: follow
+[Repair a broken installation](#repair-a-broken-installation). A folder on the first
+line is that agent's own copy, and `update` does not notice one that an earlier update
+failed to write: it can report every skill up to date while that copy stays old.
+
+To replace each folder with a link, run the `add` command above again as written. If it
+asks which agents to use, select every agent with a copy, choose Symlink if asked, and
+check each folder again. Naming only Claude Code, with `-a claude-code` or when it asks
+which agents to use, can make a folder again. If the check still shows a folder, follow
+[Repair a broken installation](#repair-a-broken-installation).
+
+Start a new chat after updating. Shaka's update check does not report new versions for
+a copy, and you get whatever `main` held when the Skills CLI copied it. Use the installer
+above for a pinned release or update notices.
+
 ## Install your own fork
 
 See [create and install a fork](fork-and-hack.md#fork-and-install) or
