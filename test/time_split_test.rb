@@ -21,7 +21,7 @@ class TimeSplitTest < Minitest::Test
 
   def test_overlapping_checks_count_once_and_the_rest_is_the_agent
     line = details(steps: [step(10, 30), step(20, 30), step(90, 20)]).time_line(URL)
-    assert_equal '**Time:** 1h 40m. Local checks 50m (50%). Waiting on a person <1m (<1%). Agent ~50m (50%). ' \
+    assert_equal '**Time:** 1h 40m. Local checks 50%. Waiting on a person <1%. Agent ~50%. ' \
                  "[Timings](#{URL})", line
   end
 

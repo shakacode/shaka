@@ -198,7 +198,7 @@ module CliTimingsCommentRun
 
   def assert_linked(published, url)
     assert_includes published, "[Timings](#{url})"
-    assert_match(/^\*\*Time:\*\* .+\. Local checks .+\. Waiting on a person .+\. Agent ~/, published)
+    assert_match(/^\*\*Time:\*\* .+\. Local checks .+\. Waiting on a person .+\. Agent \S+%\./, published)
     assert_includes published, "Read every timing in [the timings comment](#{url})."
     refute_includes published, '**Totals:**'
     assert_includes published, '<!-- shaka:stats '

@@ -150,8 +150,9 @@ module Shaka
         total = rows.map { it[:to] }.max - from
         return unless total.positive?
 
-        parts = parts(rows, timeline, from, total).map { |name, seconds, about| part(name, seconds, about, total) }
-        # Short sentences, so a repository's sentence limit never refuses this generated line.
+        parts = parts(rows, timeline, from, total).map { |name, sec, about| part(name, sec, about, total, link) }
+        # Short sentences, so a repository's prose limits never refuse this generated line. The linked description
+        # gives only the shares; the comment adds each duration.
         ["**Time:** #{RunSummary.elapsed(total)}.", *parts, ("[Timings](#{link})" if link)].compact.join(' ')
       end
 
@@ -171,10 +172,10 @@ module Shaka
       # The agent sessions' waits for a person's answers in chat, reported only as totals.
       def asked(timeline) = Array(timeline['agent_time']).sum { it['waiting_ms'].to_i } / 1000.0
 
-      def part(name, seconds, about, total)
+      def part(name, seconds, about, total, brief)
         share = seconds / total < 0.005 ? '<1%' : "#{(seconds / total * 100).round}%"
-        elapsed = RunSummary.elapsed(seconds)
-        "#{name} #{about unless elapsed.start_with?('<')}#{elapsed} (#{share})."
+        shown = brief ? share : RunSummary.elapsed(seconds)
+        "#{name} #{about unless shown.start_with?('<')}#{shown}#{" (#{share})" unless brief}."
       end
 
       # Validation, local review and checkpoint runs inside the pull request's time.

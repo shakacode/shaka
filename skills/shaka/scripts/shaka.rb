@@ -193,10 +193,12 @@ def rendered_description(described, github, pull, workflow_version, options)
   guard_description(github, carried, pull)
   timeline = description_timeline(options.fetch(:timeline), carried, github, pull, settings)
   rendered = render_description(carried, workflow_version, pull, settings, timeline, options, github)
+  guard_description(github, carried, pull)
   [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
 end
 
-# These refusals come before the timings comment is edited, so a refused update leaves it alone.
+# These refusals run before the timings comment is edited, so a refused update leaves it alone, and again right
+# before the write, as they did before the comment existed, so a label set meanwhile still refuses.
 def guard_description(github, carried, pull)
   Shaka::DecisionLabels.guard(github, carried, pull['body'])
   Shaka::CheckpointRecommendation.require_decisions!(carried, pull, github.repository)
