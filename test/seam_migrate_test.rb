@@ -844,6 +844,18 @@ class SeamVersionUpgradeTest < Minitest::Test
     end
   end
 
+  def test_apply_maps_version_one_google_gemini_to_agy
+    agents = ['- provider: google', '  model_family: gemini', '  model: gemini-4-neon', '  effort: medium']
+    with_version_one_contract(first_entry: agents) do |root, _before|
+      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+
+      assert_predicate status, :success?, error
+      config = YAML.safe_load_file(File.join(root, '.agents/shaka/config.yml'))
+      assert_equal({ 'cli' => 'agy', 'model' => 'gemini-4-neon', 'effort' => 'medium' },
+                   config.dig('review', 'local_review_agents', 0))
+    end
+  end
+
   def test_apply_refuses_an_unsupported_pair_instead_of_guessing_a_cli
     agents = ['- provider: anthropic', '  model_family: sonnet']
     with_version_one_contract(first_entry: agents) do |root, _before|

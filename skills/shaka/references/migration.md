@@ -129,11 +129,12 @@ when planning a change to the contract.
 ### Migrate reviewer entries to version 2
 
 A version 1 contract names each local reviewer with `provider` and
-`model_family`. Version 2 names the `cli` and derives the company from it, and
+`model_family`. Version 2 names the `cli` and derives the model provider from it, and
 `seam check` refuses a version 1 contract with a pointer here. Run
 `shaka seam migrate --root ROOT` to preview the rewrite, then add `--apply` to
-write `version: 2`. The rewrite renames each entry's `model_family` to `cli`
-and drops `provider`, keeping comments, key order, and every other key. It
+write `version: 2`. The rewrite maps each supported `provider`/`model_family` pair to
+`cli` (`google`/`gemini` becomes `agy`) and drops `provider`, keeping comments, key
+order, and every other key. It
 refuses an entry whose `provider`/`model_family` pair no supported CLI runs
 instead of guessing a CLI, and it refuses entries it cannot map one-to-one;
 migrate those by hand following the table above.
@@ -141,7 +142,7 @@ migrate those by hand following the table above.
 After `--apply`, `seam check --root ROOT --local` verifies the rewritten
 contract; fix anything it reports before committing. Repositories that copied
 the packaged Claude review workflow need the same update it carries: match the
-attestation's and the `shaka:local-reviewers` marker's `PROVIDER` company field
+attestation's and the `shaka:local-reviewers` marker's `PROVIDER` field
 instead of an `anthropic/` prefix. Then follow
 [Coordinate incompatible settings changes](#coordinate-incompatible-settings-changes):
 installations still on Shaka 1.x reject a version 2 contract.

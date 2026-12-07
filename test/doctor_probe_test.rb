@@ -423,7 +423,7 @@ class DoctorGeminiProbeTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include DoctorProbeFixture
 
-  GEMINI = { 'cli' => 'gemini', 'model' => 'gemini-4-neon', 'effort' => 'low' }.freeze
+  GEMINI = { 'cli' => 'agy', 'model' => 'gemini-4-neon', 'effort' => 'low' }.freeze
 
   def test_gemini_probe_launches_isolated_agy
     with_probe do |root, path, trace|

@@ -13,9 +13,9 @@ module Shaka
   class Seam
     # Upgrades the worktree's own version 1 Shaka contract to version 2 in place: `seam migrate
     # --root DIR` plans the rewrite, and `--apply` writes it. A predecessor migration still
-    # needs `--from-ref`. The rewrite renames each reviewer's `model_family` to `cli` and drops
-    # `provider` (see VersionContractPatch); it refuses an entry whose pair is not supported
-    # instead of guessing a CLI.
+    # needs `--from-ref`. The rewrite maps each reviewer's `provider`/`model_family` pair to
+    # `cli` (`google/gemini` becomes `agy`) and drops `provider` (see VersionContractPatch);
+    # it refuses an entry whose pair is not supported instead of guessing a CLI.
     module VersionUpgrade
       include VersionContractPatch
 

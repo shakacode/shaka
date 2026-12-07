@@ -348,7 +348,7 @@ commit being merged. The agent posts the review report as a PR comment, and the
 report's last line names the commit and the reviewer:
 
 ```text
-REVIEWED <commit> BY <provider>/<family> EFFORT <effort> FINDINGS <count>
+REVIEWED <commit> BY <cli>[/<model>][#<effort>] EFFORT <effort> FINDINGS <count> PROVIDER <provider>
 ```
 
 `merge` counts only comments from the GitHub account running the merge, and only
@@ -585,13 +585,15 @@ It applies to this task only, and the PR shows the runs used against it.
 
 ## `review.local_review_agents`
 
-**Optional.** Choose which reviewers Shaka tries first. Put a reviewer from a
-different company first to get another perspective on the change. Each reviewer
-needs its CLI installed and signed in, or its API credentials on the machine doing the review.
+**Optional.** List the reviewer CLI, model, and effort combinations Shaka can
+choose from, in preference order. Each entry pairs the CLI or API route that
+runs the review with the model and effort that shape its perspective and depth.
+Each listed reviewer needs its CLI installed and signed in, or its API
+credentials set, on the machine running the review.
 
 Ask your agent:
 
-> /shaka Prefer Claude for code review.
+> /shaka Prefer Claude for code review
 
 ```yaml
 review:
@@ -603,15 +605,23 @@ review:
     - cli: codex
       model: gpt-6-sol
       effort: medium
-    - cli: grok
+    - cli: grok # Grok Build CLI
       model: grok-4.7
+      effort: medium
+    - cli: agy # Antigravity CLI
+      model: gemini-4-neon
       effort: medium
 ```
 
-Each entry names the CLI that runs the review, with the model and effort it runs
-unless the task overrides them. Shaka derives the reviewer's company from the CLI
-(`claude` is Anthropic's, `codex` is OpenAI's), so a different company still
-reviews first and [`provider_coverage`](#reviewprovider_coverage) keeps working.
+Each entry names the `cli` (or API route) that launches the review, along with
+the entry's default `model` and `effort` unless a task overrides them. Because
+the combination of model and effort shapes the review, you can list the same
+CLI more than once with different models, efforts, and `hint`s. Shaka derives
+each entry's model provider from the CLI or model (`claude` is Anthropic,
+`codex` is OpenAI, `agy` is Google, `grok` is xAI, and the OpenRouter DeepSeek
+model is DeepSeek) so cross-provider preference and
+[`provider_coverage`](#reviewprovider_coverage) keep working without a separate
+`provider` field.
 An entry without a `model` runs the CLI's default model; an entry without an
 `effort` runs the CLI's default effort. `grok` and `openrouter` always need a
 `model`. A `hint` says in plain text when to prefer this reviewer; an entry
@@ -623,31 +633,37 @@ A reviewer's identity is `cli[/model][#effort]`, for example
 A task that overrides the model or effort runs a different identity, which the
 ledger and `--unavailable` name as it actually ran.
 
-Shaka prefers a different company from the one that implemented the change,
+Shaka prefers a model provider other than the one that implemented the change,
 then follows your list order among available reviewers. These settings choose
 the available choices; [`local_review_count`](#reviewlocal_review_count) chooses how
-many run, or [`provider_coverage`](#reviewprovider_coverage) names which companies do. Listing three does not require all three to review every change.
+many run, or [`provider_coverage`](#reviewprovider_coverage) names which model providers do. Listing three does not require all three to review every change.
 Each developer reviews with the listed reviewers their machine has: Shaka skips one
-whose CLI is not installed, or DeepSeek when `OPENROUTER_API_KEY` is not set, and
+whose CLI is not installed, or OpenRouter when `OPENROUTER_API_KEY` is not set, and
 names the skipped reviewer with setup steps. When none is set up, a fresh session
 of the model that wrote the change reviews it.
 
 ### Model and effort values
 
-Use these CLIs for Shaka's supported local reviewers:
+Use these CLIs and routes for Shaka's supported local reviewers:
 
-| Reviewer | `cli` | Company | Effort values Shaka recognizes |
+| Reviewer | `cli` | Model provider | Effort values Shaka recognizes |
 | --- | --- | --- | --- |
 | Claude Code | `claude` | Anthropic | `low`, `medium`, `high`, `xhigh`, `max` |
 | Codex | `codex` | OpenAI | `low`, `medium`, `high`, `xhigh` |
-| Gemini via Antigravity CLI | `gemini` | Google | `low`, `medium`, `high`, `xhigh`, `max` |
-| Grok | `grok` | xAI | `low`, `medium`, `high` |
-| DeepSeek via OpenRouter API | `openrouter` | DeepSeek | `low`, `high`, `max` |
+| Antigravity CLI (Gemini models) | `agy` | Google | `low`, `medium`, `high`, `xhigh`, `max` |
+| Grok Build | `grok` | xAI | `low`, `medium`, `high` |
+| OpenRouter API (DeepSeek model) | `openrouter` | DeepSeek | `low`, `high`, `max` |
 
-DeepSeek is an optional reviewer alongside your existing reviewers. Add this entry to your trusted
-reviewer list when you want Shaka to send the prompt and diff to OpenRouter and
-its selected upstream provider. Start with low effort; high-effort trials on a
-large diff sometimes consumed the completion budget without returning a report.
+Need a reviewer CLI that Shaka does not support yet? Open an issue or pull
+request on [shakacode/shaka](https://github.com/shakacode/shaka/issues) naming
+the CLI and how it runs non-interactively.
+
+The `openrouter` entry runs a DeepSeek model through the OpenRouter API as an
+optional reviewer alongside your CLI reviewers. Add this entry to your trusted
+reviewer list when you want Shaka to send the prompt and diff through
+OpenRouter to its selected upstream host. Start with low effort; high-effort
+trials on a large diff sometimes consumed the completion budget without
+returning a report.
 
 ```yaml
 - cli: openrouter
@@ -683,12 +699,12 @@ Choose a `model` available to that reviewer. The CLI example names above are
 examples, not a closed list: newer names can run with a warning. Model names
 cannot contain spaces or `#`, the effort separator. Effort names use lowercase.
 
-Claude and Gemini accept only their listed effort values in Shaka. Codex and Grok values
+Claude and Antigravity (`agy`) accept only their listed effort values in Shaka. Codex and Grok Build values
 outside the table produce a warning and still reach the CLI, which decides
 whether they are supported.
 
 Set `model` and `effort` to control review cost. Omit either to use the reviewer's
-default for that setting; Grok and OpenRouter require a `model` from the configuration or the
+default for that setting; Grok Build and OpenRouter require a `model` from the configuration or the
 task. A task can request a different model or effort for one review. Without a
 reviewer list, Shaka uses a fresh review context with the model that implemented
 the change.
@@ -715,7 +731,7 @@ a **Reviewer settings** notice on the published local review. Check the spelling
 and confirm that the model and effort are available to your reviewer. Shaka
 keeps your chosen model; it does not substitute another one.
 
-Most warnings allow the review to run. An unsupported Claude or Gemini effort stops it;
+Most warnings allow the review to run. An unsupported Claude or Antigravity (`agy`) effort stops it;
 choose one of its listed effort values to continue.
 
 Put project-specific review criteria in `AGENTS.md`. To check that your AI accounts
@@ -735,10 +751,10 @@ with the account that should pay for reviews:
 - Claude Code: follow the [official setup](https://code.claude.com/docs/en/setup),
   then run `claude` and sign in. Keep the
   normal sign-in; Shaka does not use `--bare`, which ignores it.
-- Grok: follow the [Grok Build setup](https://docs.x.ai/build/overview), then run
+- Grok Build: follow the [Grok Build setup](https://docs.x.ai/build/overview), then run
   `grok` and sign in. Shaka looks for `grok`; another program named `agent` is
-  not evidence of an installed Grok reviewer.
-- Gemini (Antigravity): follow the [Antigravity setup](https://antigravity.google/docs/get-started),
+  not evidence of an installed Grok Build reviewer.
+- Antigravity (`agy`): follow the [Antigravity setup](https://antigravity.google/docs/get-started),
   then run `agy` and sign in. Shaka runs `agy` with shell, write, MCP, and URL actions denied
   and a default 600-second review timeout (file reads are not confined to the commit export).
 
@@ -804,7 +820,7 @@ review:
     - cli: codex
 ```
 
-The first reviewer comes from a company that did not write the change whenever one
+The first reviewer comes from a model provider that did not write the change whenever one
 can run, here Codex. The others follow the list order, so the second is Claude in a
 fresh session, without the implementation conversation. If Codex had written the
 change, the order would be Claude, then Codex. When the agent finds a reviewer's CLI
@@ -1227,7 +1243,7 @@ its own model and effort choices. It does not copy those from code review.
 | --- | --- |
 | `enabled` | `true`. Set `false` to turn the opening check off. |
 | `reviewer` | The agent chooses from your local AI code reviewers. An explicit CLI, such as `codex`, selects the opening reviewer independently. |
-| `model` | The selected CLI's default model for Codex, Claude, or Gemini. Grok requires a model; OpenRouter requires `deepseek/deepseek-v4.1-flash`. To name a model, also set `reviewer`. |
+| `model` | The selected CLI's default model for Codex, Claude, or Antigravity (`agy`). Grok Build requires a model; OpenRouter requires `deepseek/deepseek-v4.1-flash`. To name a model, also set `reviewer`. |
 | `effort` | `low`. Use a thinking level supported by the selected provider. |
 | `replacement_prompt_file` | Shaka's default opening instructions. |
 

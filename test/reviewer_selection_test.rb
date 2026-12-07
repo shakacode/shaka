@@ -98,7 +98,7 @@ class ReviewerSelectionTest < Minitest::Test
     reasons = select(['claude'], unavailable: ['codex'])
               .fetch('considered').to_h { |row| [row.fetch('reviewer'), row.fetch('reason')] }
 
-    assert_equal 'same company as the implementation', reasons.fetch('claude')
+    assert_equal 'same provider as the implementation', reasons.fetch('claude')
     assert_equal 'unavailable', reasons.fetch('codex')
     assert_equal 'available', reasons.fetch('grok')
   end
@@ -129,13 +129,13 @@ class ReviewerSelectionTest < Minitest::Test
     assert_includes error.message, 'implementer identity is required'
   end
 
-  def test_supports_google_gemini_for_cross_company_selection
-    assert_includes Shaka::ReviewerSelection::CLIS, 'gemini'
-    roster = [{ 'cli' => 'gemini' },
+  def test_supports_agy_for_cross_provider_selection
+    assert_includes Shaka::ReviewerSelection::CLIS, 'agy'
+    roster = [{ 'cli' => 'agy' },
               { 'cli' => 'claude' }]
 
-    assert_equal 'gemini', select(['claude'], reviewers: roster).fetch('reviewer')
-    assert_equal 'claude', select(['gemini'], reviewers: roster).fetch('reviewer')
+    assert_equal 'agy', select(['claude'], reviewers: roster).fetch('reviewer')
+    assert_equal 'claude', select(['agy'], reviewers: roster).fetch('reviewer')
   end
 end
 

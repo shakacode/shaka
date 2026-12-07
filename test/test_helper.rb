@@ -54,6 +54,14 @@ end
 
 WINDOWS = RUBY_PLATFORM.match?(/mswin|mingw/)
 
+# Isolate HOME so a developer's own ~/.agents/shaka/ files (such as a version 1
+# local-reviewers.yml during a version 2 upgrade) cannot leak into tests that read Dir.home.
+ORIGINAL_HOME = Dir.home
+TEST_HOME_DIR = Dir.mktmpdir('shaka-test-home')
+Minitest.after_run { FileUtils.remove_entry(TEST_HOME_DIR, true) }
+ENV['HOME'] = TEST_HOME_DIR
+ENV['USERPROFILE'] = TEST_HOME_DIR if WINDOWS
+
 # The argv that starts a Shaka helper launcher, the same one the product uses; on Windows
 # that is the launcher's exec line. Elsewhere tests run the launcher itself, and
 # test/ruby_launcher_test.rb covers what it adds.

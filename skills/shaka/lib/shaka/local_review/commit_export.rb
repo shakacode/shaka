@@ -7,9 +7,10 @@ require_relative '../executable_file'
 require_relative '../reviewer_selection'
 
 module Shaka
-  # Gives restricted Claude and Gemini the reviewed commit's files without untracked files, Git history, or links out.
+  # Gives restricted Claude and Antigravity (`agy`) the reviewed commit's files without untracked files, Git history,
+  # or links out.
   module LocalReviewCommitExport
-    READERS = %w[claude gemini].freeze
+    READERS = %w[claude agy].freeze
     # Regular files only: links can point anywhere on disk and submodules hold no files here.
     ENTRY = /\A100(?:644|755) blob (\h+)\t(.+)\z/m
     # Bounds how many blobs one Git call holds in memory at a time.

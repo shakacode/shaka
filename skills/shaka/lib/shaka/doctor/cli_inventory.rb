@@ -16,7 +16,7 @@ module Shaka
         'codex' => ['codex', 'https://github.com/openai/codex', 'run `codex login`'],
         'claude' => ['claude', 'https://code.claude.com/docs/en/setup', 'run `claude` and sign in'],
         'grok' => ['grok', 'https://docs.x.ai/build/overview', 'run `grok` and sign in'],
-        'gemini' => ['agy', 'https://antigravity.google/docs/get-started', 'run `agy` and sign in']
+        'agy' => ['agy', 'https://antigravity.google/docs/get-started', 'run `agy` and sign in']
       }.freeze
 
       def initialize(root:, environment:, system: nil)
@@ -71,8 +71,8 @@ module Shaka
         LocalReviewPathGuard.safe_executable(path, name, root)
       end
 
-      # With provider_coverage, a configured entry from a company it does not name runs only when a
-      # task names it.
+      # With provider_coverage, a configured entry from a model provider it does not name runs only
+      # when a task names it.
       def entry(identity, entries, configured, covered, machine)
         provider = ReviewerSelection.company_of(identity)
         listed = configured.include?(identity)

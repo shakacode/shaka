@@ -94,12 +94,13 @@ family, and the settings format moves to `version: 2`. A 2.x helper refuses a
 `version: 1` contract and points at the migration. To upgrade a repository,
 ask your agent to run `shaka seam migrate` in the checkout: without `--apply`
 it prints the planned rewrite, and with `--apply` it writes `version: 2`,
-renaming each reviewer's `model_family` to `cli` and dropping `provider`.
+mapping each supported `provider`/`model_family` pair to `cli` (`google`/`gemini`
+becomes `agy`) and dropping `provider`.
 Review the plan first when an entry pairs a provider with a model family no
 supported CLI runs: the migration refuses to guess and you name the `cli` by
 hand. Repositories that copied the packaged Claude review workflow need its
 matching update too: match the attestation's and the `shaka:local-reviewers`
-marker's `PROVIDER` company field instead of an `anthropic/` prefix. Then
+marker's `PROVIDER` field instead of an `anthropic/` prefix. Then
 follow the same hold-and-update coordination as any other incompatible
 settings change above.
 

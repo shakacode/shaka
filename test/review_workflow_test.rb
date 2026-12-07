@@ -127,3 +127,41 @@ class ReviewWorkflowTest < Minitest::Test
     assert_includes output, 'Could not verify the PR report'
   end
 end
+
+class ReviewWorkflowModelTest < Minitest::Test
+  include ReviewWorkflowHelper
+
+  def setup
+    @directory = Dir.mktmpdir('review-result-model')
+    @summary = File.join(@directory, 'summary.md')
+    @execution = File.join(@directory, 'execution.json')
+    workflow = YAML.load_file(File.expand_path('../.github/workflows/claude-code-review.yml', __dir__))
+    steps = workflow.dig('jobs', 'claude-review', 'steps')
+    @script = steps.find { |step| step.dig('env', 'EXECUTION_FILE') }.fetch('run')
+  end
+
+  def teardown
+    FileUtils.remove_entry(@directory)
+  end
+
+  def test_bot_report_with_model_in_identity_completes_the_check
+    comment = report.merge(
+      'body' => "Review depth: shaka. Model: claude-sonnet-5-5.\n\n" \
+                "REVIEWED #{'a' * 40} BY claude/claude-sonnet-5-5 EFFORT medium FINDINGS 0 PROVIDER anthropic\n"
+    )
+    output, status, summary = run_result([result], comments: [comment])
+
+    assert_predicate status, :success?, output
+    assert_includes summary, '**REPORT POSTED**'
+  end
+
+  def test_workflow_and_packaged_copy_request_model_in_header_and_attestation
+    repo = File.read(File.expand_path('../.github/workflows/claude-code-review.yml', __dir__))
+    packaged = File.read(File.expand_path('../skills/shaka/config/claude-code-review.yml', __dir__))
+
+    assert_equal repo, packaged
+    assert_includes repo, 'review depth, model, head SHA, and checkout SHA'
+    expected = 'REVIEWED <full head SHA> BY claude/<model> EFFORT <effort> FINDINGS <integer> PROVIDER anthropic'
+    assert_includes repo, expected
+  end
+end

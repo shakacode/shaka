@@ -115,7 +115,7 @@ The Antigravity desktop app and the `agy` CLI differ in what Shaka can use:
   command exit wakes have been observed while a desktop chat stays open, but
   live comment-triggered wake after an Ask handoff is not yet verified.
 - **`agy` CLI:** Runs interactive terminal sessions or non-interactive print
-  mode (`agy -p`). Shaka uses print mode for its `google` / `gemini` local
+  mode (`agy -p`). Shaka uses print mode for its `agy` local
   reviewer adapter when configured in [reviewer settings](settings.md#reviewlocal_review_agents);
   interactive `agy` sessions have not been verified end to end for desktop
   host detection or the built-in `browser` subagent.

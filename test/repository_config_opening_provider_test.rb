@@ -33,13 +33,13 @@ class RepositoryConfigOpeningProviderTest < Minitest::Test
     end
   end
 
-  def test_gemini_opening_check_uses_closed_effort_list
-    with_repository('pr_description' => { 'opening_check' => { 'reviewer' => 'gemini',
+  def test_agy_opening_check_uses_closed_effort_list
+    with_repository('pr_description' => { 'opening_check' => { 'reviewer' => 'agy',
                                                                'effort' => 'turbo' } }) do |root|
       error = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }
       assert_includes error.message, 'not one of'
     end
-    with_repository('pr_description' => { 'opening_check' => { 'reviewer' => 'gemini' } }) do |root|
+    with_repository('pr_description' => { 'opening_check' => { 'reviewer' => 'agy' } }) do |root|
       assert_equal 'low', Shaka::RepositoryConfig.load(root:).opening_check.fetch('effort')
     end
   end

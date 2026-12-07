@@ -130,10 +130,10 @@ jobs:
             fixes the issue entirely.
 
             Then post one new top-level comment for this run with `gh pr comment`. Start it
-            with the review depth, head SHA, and checkout SHA. List each issue in one line,
+            with the review depth, model, head SHA, and checkout SHA. List each issue in one line,
             or say that you found no issues; do not summarize the PR. End the comment with
-            this exact plain-text line (replace placeholders):
-            REVIEWED <full head SHA> BY claude EFFORT <effort> FINDINGS <integer> PROVIDER anthropic
+            this exact plain-text line (replace placeholders; omit `/<model>` only if the model is unavailable):
+            REVIEWED <full head SHA> BY claude/<model> EFFORT <effort> FINDINGS <integer> PROVIDER anthropic
             Use 0 when there are no findings.
             Only post GitHub comments - don't submit review text as messages.
 

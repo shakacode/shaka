@@ -68,10 +68,11 @@ class ReviewerIdentityUnitTest < Minitest::Test
     assert_equal 'codex/gpt#high', S.normalize('Codex/GPT#High')
   end
 
-  def test_derives_the_company_from_the_cli_or_model
+  def test_derives_the_provider_from_the_cli_or_model
     assert_equal 'openai', S.company_of('codex/gpt#high')
     assert_equal 'deepseek', S.company_of('openrouter/deepseek/deepseek-v4.1-flash#low')
     assert_equal 'anthropic', S.company_of('opencode/anthropic/claude-fable-5#high')
     assert_equal 'anthropic', S.company_of('claude')
+    assert_equal 'google', S.company_of('agy/gemini-4-neon#medium')
   end
 end

@@ -71,7 +71,7 @@ module Shaka
 
       def validate_provider_options
         validate_grok_model
-        validate_gemini_effort
+        validate_agy_effort
         return unless @reviewer == 'openrouter'
 
         OpenrouterReview.validate!(model: @opening['model'], effort: @opening['effort'])
@@ -85,8 +85,8 @@ module Shaka
         raise Error, "#{@label}.model is required for grok; its CLI has no default model"
       end
 
-      def validate_gemini_effort
-        return unless @reviewer == 'gemini' && @opening.key?('effort')
+      def validate_agy_effort
+        return unless @reviewer == 'agy' && @opening.key?('effort')
 
         ReviewerSettings.refuse!(ReviewerSettings.notices(@reviewer, effort: @opening['effort']))
       end

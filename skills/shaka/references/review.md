@@ -111,7 +111,7 @@ Pass `--implementer` once per reviewer CLI, model, and effort that produced part
 a delegated worker. Pass `--ref` with the immutable commit that intake resolved and that `seam check` used.
 When rebasing refreshes trusted review settings, use the refreshed commit for reviewer selection on the rebased head.
 Pass `--unavailable` only with recorded evidence that the selected local path
-cannot run. For every listed CLI (`claude`, `codex`, `grok`, and `gemini`), the only qualifying evidence is that the
+cannot run. For every listed CLI (`claude`, `codex`, `grok`, and `agy`), the only qualifying evidence is that the
 documented CLI is missing from `PATH`, or that the documented reviewer command ran with its shown
 flags and itself reported a failure such as missing credentials, exhausted quota, or a provider
 outage. Added or removed flags do not establish unavailability. A helper-side setup or evidence-write

@@ -64,7 +64,7 @@ module PrivateDeliveryEvidence
       File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate(args: ARGV, prompt: prompt))
       match = prompt.match(/REVIEWED ([0-9a-f]{40}) BY (\S+) EFFORT (\S+) FINDINGS/)
       provider = { 'claude' => 'anthropic', 'codex' => 'openai', 'grok' => 'xai',
-                   'openrouter' => 'deepseek', 'gemini' => 'google' }[match[2].split(/[#\/]/).first] || 'unknown'
+                   'openrouter' => 'deepseek', 'agy' => 'google' }[match[2].split(/[#\/]/).first] || 'unknown'
       report = "REVIEWED #{match[1]} BY #{match[2]} EFFORT #{match[3]} FINDINGS 0 PROVIDER #{provider}\n"
       case File.basename($PROGRAM_NAME)
       when 'codex' then File.write(ARGV.fetch(ARGV.index('-o') + 1), report)

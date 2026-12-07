@@ -13,7 +13,7 @@ module Shaka
 
     DISPLAY_NAMES = {
       'agent' => { 'codex' => 'Codex', 'claude' => 'Claude', 'grok' => 'Grok', 'gemini' => 'Gemini',
-                   'antigravity' => 'Antigravity' },
+                   'agy' => 'Antigravity', 'antigravity' => 'Antigravity' },
       'provider' => { 'openai' => 'OpenAI', 'anthropic' => 'Anthropic', 'xai' => 'xAI',
                       'google' => 'Google', 'deepseek' => 'DeepSeek' }
     }.freeze

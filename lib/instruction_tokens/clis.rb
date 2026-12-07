@@ -2,7 +2,7 @@
 
 require 'json'
 require_relative '../../skills/shaka/lib/shaka/local_review/codex_exec'
-require_relative '../../skills/shaka/lib/shaka/local_review/gemini'
+require_relative '../../skills/shaka/lib/shaka/local_review/agy'
 
 module InstructionTokens
   # CLI invocations and response parsers for counting startup instruction tokens.
@@ -23,7 +23,7 @@ module InstructionTokens
     AGY_STEPS = %w[user_input agent_response].freeze
     AGY_SETTINGS = JSON.generate(
       'toolPermission' => 'request-review',
-      'permissions' => { 'deny' => (Shaka::LocalReviewGemini::DENY_PERMISSIONS + ['read_file(*)']).freeze }
+      'permissions' => { 'deny' => (Shaka::LocalReviewAgy::DENY_PERMISSIONS + ['read_file(*)']).freeze }
     ).freeze
 
     ALL = {
