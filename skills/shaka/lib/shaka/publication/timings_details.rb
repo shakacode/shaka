@@ -151,7 +151,8 @@ module Shaka
         return unless total.positive?
 
         parts = parts(rows, timeline, from, total).map { |name, seconds, about| part(name, seconds, about, total) }
-        "**Time:** #{RunSummary.elapsed(total)} · #{[*parts, ("[Timings](#{link})" if link)].compact.join(' · ')}"
+        # Short sentences, so a repository's sentence limit never refuses this generated line.
+        ["**Time:** #{RunSummary.elapsed(total)}.", *parts, ("[Timings](#{link})" if link)].compact.join(' ')
       end
 
       # A check that runs while a label marks a wait counts as checks, as the timeline chart draws it.
@@ -160,8 +161,8 @@ module Shaka
         checks = covered(steps)
         asked = asked(timeline)
         person = [covered(steps + waits(rows)) - checks + asked, total - checks].min
-        [['local checks', checks, ''], ['waiting on a person', person, asked.positive? ? '~' : ''],
-         ['agent', total - checks - person, '~']]
+        [['Local checks', checks, ''], ['Waiting on a person', person, asked.positive? ? '~' : ''],
+         ['Agent', total - checks - person, '~']]
       end
 
       # Waits a label marked, such as for an answer or merge approval.
@@ -173,7 +174,7 @@ module Shaka
       def part(name, seconds, about, total)
         share = seconds / total < 0.005 ? '<1%' : "#{(seconds / total * 100).round}%"
         elapsed = RunSummary.elapsed(seconds)
-        "#{name} #{about unless elapsed.start_with?('<')}#{elapsed} (#{share})"
+        "#{name} #{about unless elapsed.start_with?('<')}#{elapsed} (#{share})."
       end
 
       # Validation, local review and checkpoint runs inside the pull request's time.

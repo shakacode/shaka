@@ -250,7 +250,6 @@ DESCRIPTION_GH = <<~'RUBY'
     if File.exist?(posted)
       comments += [{ 'id' => 77, 'html_url' => 'https://github.com/owner/repo/pull/1#issuecomment-77',
                      'user' => { 'login' => 'agent' }, 'body' => File.read(posted) }]
-      comments = JSON.parse(ENV['PR_COMMENTS_AFTER_POST']) if ENV['PR_COMMENTS_AFTER_POST']
     end
     puts JSON.generate(comments)
   when 'repos/owner/repo/issues/1/comments'

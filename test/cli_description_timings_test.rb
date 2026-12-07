@@ -198,7 +198,7 @@ module CliTimingsCommentRun
 
   def assert_linked(published, url)
     assert_includes published, "[Timings](#{url})"
-    assert_match(/^\*\*Time:\*\* .+ · local checks .+ · waiting on a person .+ · agent ~/, published)
+    assert_match(/^\*\*Time:\*\* .+\. Local checks .+\. Waiting on a person .+\. Agent ~/, published)
     assert_includes published, "Read every timing in [the timings comment](#{url})."
     refute_includes published, '**Totals:**'
     assert_includes published, '<!-- shaka:stats '
@@ -242,12 +242,6 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     assert_operator log.index('issues/comments/40", "--method", "PATCH"'), :<,
                     log.index('/pulls/1", "--method", "PATCH"')
     assert output.dig('timings_comment', 'linked')
-  end
-
-  def test_sessions_that_post_at_once_report_the_oldest_comment
-    _published, _files, output = publish_with_comment('PR_COMMENTS_AFTER_POST' => JSON.generate([own(70), own(77)]))
-
-    assert_equal 'https://github.com/owner/repo/pull/1#issuecomment-70', output.dig('timings_comment', 'html_url')
   end
 
   def test_an_older_update_leaves_newer_timings_in_place_and_still_links_them

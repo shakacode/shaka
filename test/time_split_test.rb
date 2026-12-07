@@ -21,7 +21,7 @@ class TimeSplitTest < Minitest::Test
 
   def test_overlapping_checks_count_once_and_the_rest_is_the_agent
     line = details(steps: [step(10, 30), step(20, 30), step(90, 20)]).time_line(URL)
-    assert_equal '**Time:** 1h 40m · local checks 50m (50%) · waiting on a person <1m (<1%) · agent ~50m (50%) · ' \
+    assert_equal '**Time:** 1h 40m. Local checks 50m (50%). Waiting on a person <1m (<1%). Agent ~50m (50%). ' \
                  "[Timings](#{URL})", line
   end
 
@@ -29,20 +29,20 @@ class TimeSplitTest < Minitest::Test
     labels = [{ 'name' => 'awaiting-answer', 'added' => true, 'at' => at(60) },
               { 'name' => 'awaiting-answer', 'added' => false, 'at' => at(70) }]
     line = details(waiting_ms: 20 * 60_000, labels:).time_line
-    assert_includes line, 'waiting on a person ~30m (30%) · agent ~1h 10m (70%)'
+    assert_includes line, 'Waiting on a person ~30m (30%). Agent ~1h 10m (70%).'
     refute_includes line, '[Timings]'
   end
 
   def test_reported_waits_never_push_the_agent_below_zero
     line = details(steps: [step(0, 60)], waiting_ms: 600 * 60_000).time_line
-    assert_includes line, 'local checks 1h 0m (60%) · waiting on a person ~40m (40%) · agent <1m (<1%)'
+    assert_includes line, 'Local checks 1h 0m (60%). Waiting on a person ~40m (40%). Agent <1m (<1%).'
   end
 
   def test_a_check_during_a_labelled_wait_counts_once_as_checks
     labels = [{ 'name' => 'awaiting-answer', 'added' => true, 'at' => at(10) },
               { 'name' => 'awaiting-answer', 'added' => false, 'at' => at(40) }]
     line = details(steps: [step(20, 20)], labels:).time_line
-    assert_includes line, 'local checks 20m (20%) · waiting on a person 10m (10%) · agent ~1h 10m (70%)'
+    assert_includes line, 'Local checks 20m (20%). Waiting on a person 10m (10%). Agent ~1h 10m (70%).'
   end
 
   def test_only_the_helpers_timeline_can_link_the_comment
