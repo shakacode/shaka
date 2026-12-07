@@ -138,13 +138,10 @@ class HelpTest < Minitest::Test
   end
 end
 
-class HelpCatalogTest < Minitest::Test
-  REPO_ROOT = File.realpath(File.expand_path('..', __dir__))
-
+class HelpLocalGuideSafetyTest < Minitest::Test
   def test_missing_local_docs_omits_local_guide_line
     Dir.mktmpdir do |empty_root|
-      catalog = Shaka::Help::Catalog.load(source_root: empty_root)
-      topic = catalog.find('setup')
+      topic = Shaka::Help::Catalog.load(source_root: empty_root).find('setup')
       assert_nil topic['local_doc']
       refute_includes Shaka::Help::Formatter.topic(topic), 'Local guide:'
     end
@@ -155,8 +152,7 @@ class HelpCatalogTest < Minitest::Test
       docs_dir = FileUtils.mkdir_p(File.join(parent_dir, 'docs')).first
       File.write(File.join(docs_dir, 'getting-started.md'), "# Unrelated guide\n")
 
-      catalog = Shaka::Help::Catalog.load(source_root: parent_dir)
-      topic = catalog.find('setup')
+      topic = Shaka::Help::Catalog.load(source_root: parent_dir).find('setup')
       assert_nil topic['local_doc']
       refute_includes Shaka::Help::Formatter.topic(topic), 'Local guide:'
     end
@@ -174,6 +170,58 @@ class HelpCatalogTest < Minitest::Test
       refute_includes Shaka::Help::Formatter.topic(topic), 'Local guide:'
     end
   end
+
+  def test_writable_local_guide_omits_local_guide_line
+    with_fake_guide do |checkout, guide|
+      assert_equal File.realpath(guide), local_setup_doc(checkout)
+      File.chmod(0o664, guide)
+      assert_nil local_setup_doc(checkout)
+    end
+  end
+
+  def test_writable_local_docs_directory_omits_local_guide_line
+    with_fake_guide do |checkout, guide|
+      File.chmod(0o775, File.dirname(guide))
+      assert_nil local_setup_doc(checkout)
+    end
+  end
+
+  private
+
+  def with_fake_guide
+    skip 'POSIX file modes unavailable on Windows' if Gem.win_platform?
+
+    Dir.mktmpdir do |dir|
+      checkout = create_fake_checkout(File.join(dir, 'checkout'))
+      guide = File.join(checkout, 'docs', 'getting-started.md')
+      File.write(guide, "# Getting started\n")
+      File.chmod(0o644, guide)
+      yield checkout, guide
+    end
+  end
+
+  def local_setup_doc(checkout)
+    Shaka::Help::Catalog.load(source_root: checkout).find('setup')['local_doc']
+  end
+
+  def create_fake_checkout(root)
+    %w[shaka.gemspec docs/sidebars.json skills/shaka/SKILL.md].each do |rel|
+      path = File.join(root, rel)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, '')
+    end
+    root
+  end
+
+  def symlink_or_skip(target, link)
+    File.symlink(target, link)
+  rescue NotImplementedError, Errno::EACCES
+    skip 'Symlinks unavailable in this environment'
+  end
+end
+
+class HelpCatalogTest < Minitest::Test
+  REPO_ROOT = File.realpath(File.expand_path('..', __dir__))
 
   def test_corrupt_or_missing_catalog_raises_shaka_error
     Dir.mktmpdir do |dir|
@@ -236,20 +284,5 @@ class HelpCatalogTest < Minitest::Test
     File.readlines(path, encoding: 'UTF-8').grep(/\A#+ /).map do |line|
       line.sub(/\A#+ /, '').strip.downcase.gsub(/[^\w\s-]/, '').gsub(/\s+/, '-')
     end
-  end
-
-  def create_fake_checkout(root)
-    %w[shaka.gemspec docs/sidebars.json skills/shaka/SKILL.md].each do |rel|
-      path = File.join(root, rel)
-      FileUtils.mkdir_p(File.dirname(path))
-      File.write(path, '')
-    end
-    root
-  end
-
-  def symlink_or_skip(target, link)
-    File.symlink(target, link)
-  rescue NotImplementedError, Errno::EACCES
-    skip 'Symlinks unavailable in this environment'
   end
 end

@@ -2,11 +2,14 @@
 
 require 'yaml'
 require_relative '../error'
+require_relative '../install/directory_safety'
 
 module Shaka
   class Help
     # Loads the packaged topic catalog and resolves topic IDs, aliases, and local installed docs.
     class Catalog
+      include Install::DirectorySafety
+
       PATH = File.expand_path('../../../config/help-topics.yml', __dir__)
       SOURCE_ROOT = File.expand_path('../../../../..', __dir__)
       DOCS_PREFIX = 'https://github.com/shakacode/shaka/blob/main/'
@@ -77,7 +80,20 @@ module Shaka
         root_real = real_directory(@source_root)
         return unless root_real && shaka_checkout?(root_real)
 
-        resolved_in_root(root_real, doc)
+        resolved = resolved_in_root(root_real, doc)
+        resolved if resolved && safe_local_doc?(root_real, doc, resolved)
+      end
+
+      def safe_local_doc?(root_real, doc, resolved)
+        return false unless resolved == File.join(root_real, doc)
+
+        entry = File.lstat(resolved)
+        return false unless entry.file? && trusted_owner?(entry) && !entry.mode.anybits?(0o022)
+
+        verify_safe_directory(File.dirname(resolved), 'Local guide directory')
+        true
+      rescue ArgumentError, SystemCallError
+        false
       end
 
       def real_directory(dir)
