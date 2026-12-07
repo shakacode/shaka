@@ -17,23 +17,24 @@ class TimingsCommentRunTest < Minitest::Test
 
     def description(**)
       @calls << :description
+      stamp_existing if @written_before_render
       linked = @run.prepare(self, { 'identity' => {} }, TIMELINE, {}, nil)
       { 'body' => linked&.key?('timings_comment') ? 'linked' : 'inline' }
     end
 
-    # A comment another update wrote after this one began: stamped when it is listed.
+    # A comment another update wrote after this one began but before it rendered, as a stalled update meets it.
     def later!
-      @later = true
+      @written_before_render = true
     end
 
-    def timings_comment
-      @calls << :list
-      return unless @later
-
+    def stamp_existing
       sleep 0.01
       stamp = "<!-- shaka:timings-rendered #{Time.now.utc.iso8601(3)} -->"
       @existing = { 'id' => 9, 'html_url' => URL, 'body' => "#{Shaka::TimingsComment::TIMINGS_MARK}\n#{stamp}" }
+      sleep 0.01
     end
+
+    def timings_comment = (@calls << :list) && @existing
 
     def verify_timings_rendering(_body) = (@calls << :render) && ''
     def post_timings_comment(_body) = (@calls << :post) && { 'id' => 9, 'html_url' => URL }
@@ -71,7 +72,7 @@ class TimingsCommentRunTest < Minitest::Test
   # Whether a comment stamped this many seconds from now holds timings later than an update begun a minute ago.
   def later?(offset)
     run = Shaka::TimingsComment::Run.new(warn: ->(_) {})
-    run.instance_variable_set(:@rendered_at, Time.now.utc - 60)
+    run.instance_variable_set(:@began, Time.now.utc - 60)
     run.send(:later?, "<!-- shaka:timings-rendered #{(Time.now.utc + offset).iso8601(3)} -->")
   end
 

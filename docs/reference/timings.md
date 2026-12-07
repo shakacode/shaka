@@ -11,8 +11,8 @@ keeps its own comment, and the description links the comment of the account that
 published it last. If two updates post a comment at the same moment, that account's later
 updates link the older one and the newer one stays unused.
 
-The description keeps one line under the estimated cost that splits the time by what
-the PR waited on:
+Once the description links the comment, it keeps one line under the estimated cost that
+splits the time by what the PR waited on:
 
 > **Time:** 8h 7m. Local checks 62%. Waiting on a person ~27%. Agent ~11%. [Timings](#)
 

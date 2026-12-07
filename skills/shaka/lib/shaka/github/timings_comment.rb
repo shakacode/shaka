@@ -42,7 +42,8 @@ module Shaka
         @filled = @found = @comment = nil
         @github = github
         @identity = PublicationText.identity(content['identity'])
-        linked = timeline.merge('rendered_at' => @rendered_at ||= Time.now.utc)
+        @began ||= Time.now.utc
+        linked = timeline.merge('rendered_at' => Time.now.utc)
         @text = text(linked, pull, time_zone)
         @comment = find(github) if @text
         link(linked) if @comment
@@ -50,10 +51,10 @@ module Shaka
         unprepared(e)
       end
 
-      # The timings are stamped before the update reads anything, so a comment written by an update that began
-      # later counts as newer even when this one renders after it.
+      # The comment is stamped with when the update began, before it read anything, so a comment from an update that
+      # began later counts as newer even when this one renders after it. The timings themselves count to the render.
       def publish(github, **, &)
-        @rendered_at = Time.now.utc
+        @began = Time.now.utc
         published = github.description(**, &)
         @filled ? published.merge('timings_comment' => @filled) : published
       end
@@ -119,13 +120,13 @@ module Shaka
         @github.update_timings_comment(@comment['id'], body).merge('updated' => true)
       end
 
-      def body = TimingsComment.body(@identity, @text, @rendered_at)
+      def body = TimingsComment.body(@identity, @text, @began)
 
       # Timings rendered after this update began are newer, unless their time is still in the future: a machine
       # whose clock runs ahead must not keep later updates from replacing them.
       def later?(stored)
         time = Time.iso8601(stored[RENDERED, 1].to_s)
-        time > @rendered_at && time <= Time.now.utc
+        time > @began && time <= Time.now.utc
       rescue ArgumentError
         false
       end

@@ -278,6 +278,17 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     assert_includes published, "[Timings](#{EXISTING})"
   end
 
+  def test_a_decisions_update_counts_its_new_wait_to_the_render
+    in_description_run do |dir, root|
+      env = { 'TIMINGS_COMMENT' => '1', 'PR_COMMENTS' => JSON.generate([own(40)]) }
+      _output, error, status = run_description(dir, root:, decisions: true, env:)
+      assert_predicate status, :success?, error
+      line = File.read(File.join(dir, 'published.md'))[/^\*\*Time:\*\*.*?(?= \[Timings\])/]
+      refute_includes line, '-'
+      assert(line.scan(/(\d+)%/).flatten.map(&:to_i).all? { it <= 100 }, line)
+    end
+  end
+
   def test_the_first_comment_is_posted_after_the_labels_follow_the_description
     _status, files = attempt_with_comment({}, decisions: true)
     log = files['gh-log']
