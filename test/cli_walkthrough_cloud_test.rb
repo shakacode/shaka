@@ -97,6 +97,15 @@ class CliWalkthroughCloudTest < Minitest::Test
     end
   end
 
+  def test_a_retarget_while_the_review_is_pending_deletes_it
+    with_cloud do
+      alter_pull { |pull| pull['moved_base'] = 'release' }
+      invoke('walkthrough', '--head', @ref, '--content-file', walkthrough_file,
+             exit_code: 1, error: 'base changed to release while the walkthrough was pending.')
+      assert_nil posted('repos/owner/repo/pulls/1/reviews/7/events')
+    end
+  end
+
   def test_a_failed_submission_leaves_the_review_for_the_person_to_inspect
     with_cloud do
       alter_pull { |pull| pull['submit_fails'] = true }

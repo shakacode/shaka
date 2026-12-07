@@ -46,12 +46,19 @@ module Shaka
       submitting = false
       begin
         yield stored_body(id, head, body)
-        verify_head(head, rest: true)
+        same_base!(verify_head(head, rest: true))
         submitting = true
         submit_pending(id)
       rescue StandardError, Interrupt => e # any failure before submission starts, even an interrupt, deletes it
         submitting ? raise : discard_pending(id, e)
       end
+    end
+
+    # The gates the walkthrough cites came from the base read first, so a retarget meanwhile deletes it.
+    def same_base!(pull)
+      return if pull['baseRefName'] == @walkthrough_base
+
+      raise Error, "The pull request's base changed to #{pull['baseRefName']} while the walkthrough was pending."
     end
 
     def pending_id(pending)

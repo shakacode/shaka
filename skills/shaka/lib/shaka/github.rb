@@ -101,6 +101,7 @@ module Shaka
       body = publishable(body)
       WalkthroughText.verify_recognizable!(body, head)
       pull = verify_head(head, rest: true)
+      @walkthrough_base = pull['baseRefName']
       WalkthroughEvidence.new(self, seam_required_checks:, pull:).verify(head, body)
       published = record_walkthrough(head, body, notes) do |html|
         prose.verify!(html, kind: :walkthrough, changed_lines: ProseLimits.changed_lines(pull))

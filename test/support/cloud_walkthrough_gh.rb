@@ -32,7 +32,8 @@ result = case ARGV[1].to_s
              'html_url' => 'https://github.com/owner/repo/pull/1', 'user' => { 'login' => 'shaka-agent' },
              # `moved_head` names a commit the PR moves to once a review exists.
              'head' => { 'sha' => (review && pull['moved_head']) || head, 'repo' => repo },
-             'base' => { 'ref' => 'main', 'repo' => repo },
+             # `moved_base` names a base the PR is retargeted to once a review exists.
+             'base' => { 'ref' => (review && pull['moved_base']) || 'main', 'repo' => repo },
              'labels' => [], 'changed_files' => 1, 'additions' => 1, 'deletions' => 0, 'commits' => 1 }
          when %r{/pulls/1/files} then [{ 'filename' => 'feature' }]
          when %r{/contents\?ref=} then [{ 'name' => 'feature', 'type' => 'file' }]
