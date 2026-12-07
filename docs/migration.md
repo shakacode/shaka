@@ -100,9 +100,10 @@ becomes `agy`), dropping `provider`, and updating single-line block
 Review the plan first when an entry pairs a provider with a model family no
 supported CLI runs, or uses flow-style (`{...}`) or multiline YAML: the migration
 refuses without writing so you can edit those fields by hand (for example,
-`reviewer: codex` or `reviewer: agy`). Repositories that copied the packaged Claude review workflow need its
-matching update too: match the attestation's and the `shaka:local-reviewers`
-marker's `PROVIDER` field instead of an `anthropic/` prefix. Then
+`reviewer: codex` for `checkpoint.reviewer`, or `reviewer: agy` for
+`pr_description.opening_check.reviewer`). Repositories that copied the packaged Claude review workflow need its
+matching update too: match the attestation's `PROVIDER` field and the `shaka:local-reviewers`
+marker's `PROVIDERS` field instead of an `anthropic/` prefix. Then
 follow the same hold-and-update coordination as any other incompatible
 settings change above.
 

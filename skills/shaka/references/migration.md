@@ -137,13 +137,14 @@ write `version: 2`. The rewrite maps each supported `provider`/`model_family` pa
 `checkpoint.reviewer` or `pr_description.opening_check.reviewer` values, keeping
 comments, key order, and every other key. It refuses an unsupported pair, flow-style
 (`{...}`), or multiline layout without writing; migrate those by hand (for example,
-`reviewer: codex` or `reviewer: agy`).
+`reviewer: codex` for `checkpoint.reviewer`, or `reviewer: agy` for
+`pr_description.opening_check.reviewer`).
 
 After `--apply`, `seam check --root ROOT --local` verifies the rewritten
 contract; fix anything it reports before committing. Repositories that copied
 the packaged Claude review workflow need the same update it carries: match the
-attestation's and the `shaka:local-reviewers` marker's `PROVIDER` field
-instead of an `anthropic/` prefix. Then follow
+attestation's `PROVIDER` field and the `shaka:local-reviewers` marker's `PROVIDERS`
+field instead of an `anthropic/` prefix. Then follow
 [Coordinate incompatible settings changes](#coordinate-incompatible-settings-changes):
 installations still on Shaka 1.x reject a version 2 contract.
 
