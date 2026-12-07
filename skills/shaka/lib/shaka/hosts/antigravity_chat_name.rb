@@ -147,15 +147,19 @@ module Shaka
       def trusted_ancestors?(path)
         return true if WINDOWS
 
-        current = File.dirname(File.realpath(path))
+        [path, File.realpath(path)].uniq.all? { |start| ancestors_private?(start) }
+      rescue SystemCallError
+        false
+      end
+
+      def ancestors_private?(path)
+        current = File.dirname(path)
         until current == File.dirname(current)
           return false unless trusted_ancestor_dir?(current)
 
           current = File.dirname(current)
         end
         true
-      rescue SystemCallError
-        false
       end
 
       def trusted_ancestor_dir?(entry)

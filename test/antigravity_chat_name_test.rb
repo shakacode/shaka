@@ -184,36 +184,6 @@ module AntigravityChatNameTestSupport
     end
   end
 
-  def assert_preserved_without_update(server, env, title, expected)
-    before = server.requests.length
-    assert_preserved(env, title, expected)
-    assert_equal before + 1, server.requests.length
-    assert server.requests.last[:path].end_with?('/GetConversation')
-  end
-
-  def assert_readonly_dir_preserves
-    with_server(annotations: { 'title' => 'User title' }) do |server, env|
-      dir = yield(env)
-      FileUtils.mkdir_p(dir)
-      File.chmod(0o500, dir)
-      assert_preserved_without_update(server, env, 'SHAKA #1392 · Blocked', 'User title')
-    ensure
-      File.chmod(0o700, dir) if dir && File.directory?(dir)
-    end
-  end
-
-  def build_symlinked_home_under_shared_parent(base)
-    shared = File.join(base, 'shared')
-    real_home = File.join(shared, 'home')
-    state_dir = File.join(real_home, '.local', 'state', 'shaka', 'antigravity-titles')
-    FileUtils.mkdir_p(state_dir)
-    [real_home, File.join(real_home, '.local'), File.join(real_home, '.local', 'state'),
-     File.dirname(state_dir), state_dir].each { |dir| File.chmod(0o700, dir) }
-    File.chmod(0o770, shared)
-    File.symlink(real_home, link = File.join(base, 'home-link'))
-    [link, state_dir]
-  end
-
   def inject_eexist_race(store)
     store.define_singleton_method(:mkdir_private) do |entry|
       Dir.mkdir(entry, 0o700)
@@ -638,8 +608,54 @@ class AntigravityChatNameStateTest < Minitest::Test
   end
 end
 
+module AntigravityChatNameTrustTestSupport
+  def assert_preserved_without_update(server, env, title, expected)
+    before = server.requests.length
+    assert_preserved(env, title, expected)
+    assert_equal before + 1, server.requests.length
+    assert server.requests.last[:path].end_with?('/GetConversation')
+  end
+
+  def assert_readonly_dir_preserves
+    with_server(annotations: { 'title' => 'User title' }) do |server, env|
+      dir = yield(env)
+      FileUtils.mkdir_p(dir)
+      File.chmod(0o500, dir)
+      assert_preserved_without_update(server, env, 'SHAKA #1392 · Blocked', 'User title')
+    ensure
+      File.chmod(0o700, dir) if dir && File.directory?(dir)
+    end
+  end
+
+  def build_symlinked_home_under_shared_parent(base)
+    shared = File.join(base, 'shared')
+    real_home, state_dir = build_private_home_state_tree(File.join(shared, 'home'))
+    File.chmod(0o770, shared)
+    File.symlink(real_home, link = File.join(base, 'home-link'))
+    [link, state_dir]
+  end
+
+  def build_shared_parent_for_home_symlink(base)
+    real_home, state_dir = build_private_home_state_tree(File.join(base, 'real-home'))
+    shared = File.join(base, 'shared-link-parent')
+    FileUtils.mkdir_p(shared)
+    File.symlink(real_home, link = File.join(shared, 'home-link'))
+    File.chmod(0o770, shared)
+    [link, state_dir]
+  end
+
+  def build_private_home_state_tree(home)
+    state_dir = File.join(home, '.local', 'state', 'shaka', 'antigravity-titles')
+    FileUtils.mkdir_p(state_dir)
+    [home, File.join(home, '.local'), File.join(home, '.local', 'state'),
+     File.dirname(state_dir), state_dir].each { |dir| File.chmod(0o700, dir) }
+    [home, state_dir]
+  end
+end
+
 class AntigravityChatNameStateTrustTest < Minitest::Test
   include AntigravityChatNameTestSupport
+  include AntigravityChatNameTrustTestSupport
 
   def test_world_writable_state_dir_is_refused_for_untitled_chat
     skip 'POSIX permission bits do not apply on Windows' if Shaka::AntigravityChatName::StateStore::WINDOWS
@@ -690,10 +706,12 @@ class AntigravityChatNameStateTrustTest < Minitest::Test
     skip 'POSIX permission bits do not apply on Windows' if Shaka::AntigravityChatName::StateStore::WINDOWS
 
     with_server(annotations: { 'title' => 'User title' }) do |server, env|
-      link, state_dir = build_symlinked_home_under_shared_parent(env['XDG_STATE_HOME'])
-      home_env = env.merge('XDG_STATE_HOME' => '', 'HOME' => link)
-      assert_preserved_without_update(server, home_env, 'SHAKA #1392 · Blocked', 'User title')
-      assert_empty Dir.children(state_dir)
+      [build_symlinked_home_under_shared_parent(env['XDG_STATE_HOME']),
+       build_shared_parent_for_home_symlink(env['XDG_STATE_HOME'])].each do |link, state_dir|
+        home_env = env.merge('XDG_STATE_HOME' => '', 'HOME' => link)
+        assert_preserved_without_update(server, home_env, 'SHAKA #1392 · Blocked', 'User title')
+        assert_empty Dir.children(state_dir)
+      end
     end
   end
 
