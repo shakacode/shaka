@@ -343,3 +343,17 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     refute_includes published, '**Time:**'
   end
 end
+
+# A description the write will refuse leaves the timings comment alone.
+class CliDescriptionTimingsRefusalTest < Minitest::Test
+  include CliTimingsCommentRun
+
+  def test_a_malformed_managed_region_leaves_the_comment_alone
+    body = "<!-- shaka:begin -->\nold\n<!-- shaka:begin -->\nmore\n<!-- shaka:end -->"
+    status, files = attempt_with_comment({ 'EXISTING_BODY' => body, 'PR_COMMENTS' => JSON.generate([own(40)]) })
+
+    refute_predicate status, :success?
+    assert_nil files['timings.md']
+    assert_nil files['timings-posted.md']
+  end
+end

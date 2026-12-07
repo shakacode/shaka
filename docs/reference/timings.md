@@ -20,7 +20,7 @@ splits the time by what the PR waited on:
   runs that overlap once.
 - **Waiting on a person** adds the waits an attention label marked to the time the
   agent's sessions report waiting for your answers in chat. The sessions record only a
-  total for those, so the line marks the share with `~`, except a share under 1%.
+  total for those, so the line marks the share with `~`, except a share shown as `<1%`.
 - **Agent** is the rest: the agent working between runs, plus anything no record covers.
 
 When Shaka cannot read or update the comment, or the comment changes during the update, the

@@ -45,7 +45,7 @@ module Shaka
         @began ||= Time.now.utc
         linked = timeline.merge('rendered_at' => Time.now.utc)
         @text = text(linked, pull, time_zone)
-        @comment = find(github) if @text
+        @comment = find(github, pull) if @text
         link(linked) if @comment
       rescue Error => e
         unprepared(e)
@@ -81,8 +81,24 @@ module Shaka
         @comment = @text = nil
       end
 
+      # The description write refuses an ambiguous managed region, and timing readers skip one, so such an update
+      # leaves the comment alone and posts nothing.
+      def one_region?(pull)
+        body = pull.to_h['body'].to_s
+        opens, closes = [Publishing::OPEN_MARK, Publishing::CLOSE_MARK].map { body.scan(it).size }
+        return true if opens.zero? && closes.zero?
+        if opens == 1 && closes == 1 && body.index(Publishing::OPEN_MARK) < body.index(Publishing::CLOSE_MARK)
+          return true
+        end
+
+        @text = nil
+        false
+      end
+
       # An owned comment counts as found even when it cannot be linked, so the update never posts another.
-      def find(github)
+      def find(github, pull)
+        return unless one_region?(pull)
+
         found = github.timings_comment
         @found = !found.nil?
         usable(found)
