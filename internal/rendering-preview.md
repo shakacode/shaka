@@ -66,15 +66,20 @@ same-repository PR this guide covers, including one that also needs the preview.
 2. Run the affected command with `skills/shaka/scripts/shaka` from a detached checkout of that head,
    without `--validation-result` or `--review-result`; the PR's helper refuses the installed
    helper's evidence. Afterwards confirm the head again; if it moved, start over on the new head.
-3. Leave each artifact the live run changes as its last publication on that head. An
-   installed-helper publication of that artifact afterwards shows the old output, so run it again.
-4. The description body is the exception. Republish it last with the installed `description` and
-   `--rendering-preview-root`, as [step 3](#preview-the-description) describes, even when no
-   preview is owed: only that run carries the bound evidence and the marker `handoff` requires,
-   and in preview mode it leaves the timings comment as the live run left it. Confirm on GitHub
-   that each live comment still shows the new output. When the body itself differs from the live
-   run's, first copy the live run's changed part into an identity-led PR comment labeled with the
-   head.
+3. Order the last publications on that head by what `description` writes:
+   - An artifact `description` does not write, such as the walkthrough, review comment, or
+     checkpoint: the live run is its last publication. An installed-helper publication afterwards
+     shows the old output, so run it again.
+   - When a preview is owed: publish the installed preview last, as
+     [step 3](#preview-the-description) describes. It writes no timings comment, so the live one
+     stays, but it renders the body with installed data. When the body differs from the live
+     run's, first copy the live run's changed part into an identity-led PR comment labeled with
+     the head, and say on the PR that the body shows the preview.
+   - When no preview is owed, or the preview refuses the PR: the live `description` run publishes
+     last. It keeps the verified validation and review line but drops the per-run table; say so on
+     the PR.
+
+   Confirm on GitHub that each linked artifact shows the new output.
 
 Repeat the live run after each new head.
 
