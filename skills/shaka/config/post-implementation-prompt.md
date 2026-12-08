@@ -29,11 +29,11 @@ none exists.
 Weigh benefit against upkeep with two questions. First, is the outcome wanted?
 An outcome the maintainer asked for or agreed to is settled, including one they
 chose from options; its cost usually appears only during implementation.
-Agreement or a decline counts when the packet quotes or links the maintainer's
-words, not the agent's summary of them. A mechanism the agent proposed to reach
-that outcome is not itself settled. Scope the maintainer never asked for or
-agreed to needs benefit evidence, such as an observed failure, a review finding,
-or a measurement. A prior decision or accepted risk recorded as context is not a
+Agreement counts when the packet quotes or links the maintainer's words, not the
+agent's summary of them. A mechanism the agent proposed to reach that outcome is
+not itself settled. Scope the maintainer never asked for or agreed to needs
+benefit evidence, such as an observed failure, a review finding, or a
+measurement. A prior decision or accepted risk recorded as context is not a
 request. A new check or guard adds little when existing review or checks already
 catch what it prevents. Second, is this the cheapest way to deliver it? Upkeep
 includes dependencies, parsing, abstractions, loaders, configuration, coupling,
