@@ -25,7 +25,7 @@ in `checkpoint.evidence` (see the [default product prompt](../config/post-implem
 for how the reviewer weighs request provenance and prior decisions):
 
 - Benefit evidence answering the task, plus any prior maintainer decisions labeled as
-  context, including alternatives they declined and the cost they saw when choosing.
+  context, including alternatives they declined and the cost they saw when asking.
 - Strongest counter-evidence: evidence against the change, prior decisions or ADRs it touches,
   and unfixed review observations (or “none found” after stating what you checked).
 - Upkeep cost tally across code, configuration, instructions, docs, tests, and failure paths.
