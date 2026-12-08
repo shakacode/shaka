@@ -46,7 +46,7 @@ module Shaka
       if exhausted?
         "#{cap_label} reached with #{defect_count}."
       elsif @budget
-        'task execution budget has reviewer starts remaining.'
+        'task execution budget has slots remaining.'
       else
         "#{cap_label} has room for more reviewed commits."
       end

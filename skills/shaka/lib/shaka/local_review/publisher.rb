@@ -2,6 +2,7 @@
 
 require_relative 'loop_comment'
 require_relative 'history'
+require_relative '../review_attestation'
 require_relative 'rebased_commits'
 require_relative '../publication/deferred_rendering'
 
@@ -73,7 +74,7 @@ module Shaka
     end
 
     def prior_link_for(previous)
-      prior = previous.reverse.find { |comment| comment.fetch('body').match?(LocalReviewHistory::ATTESTATION) }
+      prior = previous.reverse.find { |comment| ReviewAttestation.read_identified(comment.fetch('body')) }
       "[Prior review ledger](#{pull_url}#issuecomment-#{prior.fetch('id')})" if prior
     end
 

@@ -50,7 +50,7 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
     content = { 'rounds' => [round(findings: [NIT.merge('class' => 'defect')])],
                 'local_max_rounds' => 3, 'task_budget' => budget(3, 3) }
     body = publish(content).split('<details>').first
-    assert_includes body, '3 of 3 review starts'
+    assert_includes body, '3 of 3 execution slots used'
     assert_includes body, 'Approved continuation'
     assert_includes body, '## Loop bound reached'
     assert_includes body, 'task execution budget (3)'
@@ -94,16 +94,18 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
     content = { 'rounds' => [round(findings: [NIT.merge('class' => 'defect')])],
                 'local_max_rounds' => 3, 'review_starts' => 3, 'task_budget' => budget(2, 3) }
     body = publish(content)
-    assert_includes body, '2 of 3 review starts'
-    assert_includes body, '**Cap outcome:** task execution budget has reviewer starts remaining.'
+    assert_includes body, '2 of 3 execution slots used'
+    assert_includes body, '**Cap outcome:** task execution budget has slots remaining.'
     refute_includes body, 'Loop bound reached'
   end
 
   def test_publication_counts_attempts_and_skips_failures_before_launch
-    attempts = [{ 'attempted' => true }, { 'attempted' => false }, { 'attempted' => true }]
+    attempts = [{ 'attempted' => true, 'status' => 'completed' },
+                { 'attempted' => true, 'failure_stage' => 'setup_failure', 'reviewer' => 'openai/codex' },
+                { 'attempted' => true, 'failure_stage' => 'cli_failure', 'reviewer' => 'openai/codex' }]
     body = publish({ 'rounds' => [round], 'task_budget' => budget(3, 3) }, attempts:)
     assert_includes body, '**Reviewer starts:** at least 2 (1 completed)'
-    assert_includes body, '3 of 3 review starts'
+    assert_includes body, '3 of 3 execution slots used'
   end
 
   def test_several_reviewers_of_one_commit_can_exhaust_the_execution_budget
@@ -112,7 +114,7 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
     content = { 'rounds' => [round(findings: [defect]), other],
                 'local_max_rounds' => 2, 'task_budget' => budget(2, 2) }
     body = Shaka::LocalReviewLoopComment.new(content, subject: ->(_) { 'Subject' }).render
-    assert_includes body, '2 of 2 review starts'
+    assert_includes body, '2 of 2 execution slots used'
     assert_includes body, 'Loop bound reached'
   end
 

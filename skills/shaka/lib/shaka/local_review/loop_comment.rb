@@ -76,8 +76,8 @@ module Shaka
       [TITLE, reviewers_marker, "**Reviewed revision:** #{@links.commit(@rounds.last.head)}", *@attention.visible,
        *progress, *@assessment_view.unavailable, coverage, usage_link,
        *LocalReviewSetupNotices.lines(final_rounds, @provider_coverage), *fallback_notice,
-       *settings_notice,
-       *@bound.lines, *LocalReviewBudget.notice(@task_budget, completed: @rounds.size)]
+       *settings_notice, *@bound.lines,
+       *LocalReviewBudget.notice(@task_budget, completed: @rounds.size, describe_slots: !progress.empty?)]
     end
 
     # Helper-written right under the title, where the hosted review reads which providers reviewed

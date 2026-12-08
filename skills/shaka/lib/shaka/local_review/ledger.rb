@@ -19,6 +19,8 @@ module Shaka
     ATTEMPT_FIELDS = %w[head reviewer status attempted failure_stage failure_cause started_at
                         duration_ms timeout_seconds requested_model requested_effort model prompt_source
                         criteria_ref coverage].freeze
+    CLI_REVIEWERS = %w[anthropic/claude openai/codex xai/grok google/gemini].freeze
+    AFTER_LAUNCH = %w[cli_failure report_validation].freeze
 
     def attempt_log = "#{path}.attempts.jsonl"
 
@@ -48,7 +50,11 @@ module Shaka
 
     def launched?(line)
       entry = JSON.parse(line)
-      entry.is_a?(Hash) && entry['attempted'] == true
+      return false unless entry.is_a?(Hash) && entry['attempted'] == true
+
+      # A setup failure can retain attempted=true even when the process was refused.
+      entry['status'] == 'completed' ||
+        (CLI_REVIEWERS.include?(entry['reviewer']) && AFTER_LAUNCH.include?(entry['failure_stage']))
     rescue JSON::ParserError
       false
     end
