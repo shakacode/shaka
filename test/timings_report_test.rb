@@ -41,11 +41,12 @@ module TimingsReportFixtures
       'createdAt' => '2026-11-03T11:00:00Z', 'isCrossRepository' => cross, 'body' => body }
   end
 
-  # Its description links comment 8; comment 7, posted by anyone, is not linked.
+  # Its description links comment 8; comment 7, posted by anyone, is linked only from a quote in the summary above.
   def moved_pull
-    link = format(Shaka::TimingsDetails::READ_ALL, 'https://github.com/shakacode/shaka/pull/1#issuecomment-8')
+    quoted, link = [7, 8].map { format(Shaka::TimingsDetails::READ_ALL, "https://github.com/shakacode/shaka/pull/1#issuecomment-#{it}") }
     pull(1, '2026-11-03T12:00:00Z', []).merge('comments' => [timings_comment(7, [step(9000)]),
                                                              timings_comment(8, [step(600_000)])])
+                                       .tap { it['body'] = it['body'].sub('<!-- shaka:begin -->', "\\0\n#{quoted}") }
                                        .tap { it['body'] = it['body'].sub('<!-- shaka:end -->', "#{link}\n\\0") }
   end
 
@@ -148,6 +149,18 @@ class TimingsReportTest < Minitest::Test
     assert_equal 2, report['with_timings']
     assert_equal([['Validation', 660_000]], report['buckets'].map { |bucket| bucket.values_at('name', 'total_ms') })
     assert_equal 2 * 3_600_000, report['slowest'].find { it['number'] == 1 }['task_to_merge_ms']
+  end
+
+  # An update that could not list the comment rendered without its link; the author's own comment still counts.
+  def test_without_a_link_the_authors_oldest_timings_comment_is_read
+    author = { 'login' => 'maintainer' }
+    pulled = pull(1, '2026-11-03T12:00:00Z', []).merge('author' => author)
+    pulled['comments'] =
+      [timings_comment(7, [step(9000)]), timings_comment(8, [step(600_000)]).merge('author' => author)]
+
+    report = JSON.parse(run_report([pulled], '--format', 'json'))
+
+    assert_equal([['Validation', 600_000]], report['buckets'].map { |bucket| bucket.values_at('name', 'total_ms') })
   end
 
   def test_a_timings_comment_the_description_does_not_link_is_not_read

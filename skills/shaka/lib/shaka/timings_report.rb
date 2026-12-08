@@ -19,7 +19,7 @@ module Shaka
     module_function
 
     # The timings comment a description links carries the hidden timing lines since they moved there.
-    FIELDS = "#{MergedPulls::FIELDS},comments".freeze
+    FIELDS = "#{MergedPulls::FIELDS},comments,author".freeze
 
     def run(arguments, fetch: ->(options) { MergedPulls.fetch(options, fields: FIELDS) })
       options = MergedPulls.parse(arguments.dup, OPERATIONS, USAGE)

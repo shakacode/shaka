@@ -89,6 +89,9 @@ class TimingsCommentRunTest < Minitest::Test
   end
 
   def test_a_rendering_preview_writes_no_comment
+    run = Shaka::TimingsComment::Run.new(warn: ->(_) {}, preview: true)
+    assert_nil run.lookup(github = FakeGitHub.new(run))
+    assert_empty github.calls, 'a preview lists no comment'
     published, calls = publish(preview: true)
     assert_equal %i[description labels], calls
     assert_equal 'inline', published['body']

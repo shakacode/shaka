@@ -67,10 +67,10 @@ module Shaka
       [previous, *times].compact.min
     end
 
-    # The timings comment and the description can both carry a marker, as TimelineSteps.carried_text says; the
-    # earliest of each time stands.
+    # The timings comment and the description can both carry a marker, as CarriedTimings says; the earliest of each
+    # time stands.
     def carried_from(pull, now)
-      saved = [from_text(TimelineSteps.comment_text(pull).to_s, now), read(pull['body'], now)]
+      saved = [from_text(CarriedTimings.comment(pull).to_s, now), read(pull['body'], now)]
       FIELDS.to_h { |key| [key, saved.filter_map { |times| times[key] }.min] }.compact
     end
 

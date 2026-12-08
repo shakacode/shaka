@@ -29,6 +29,7 @@ description keeps every timing under **Timings** below **Usage and cost**, as it
 existed. When the description write is refused after Shaka has updated the comment, the
 comment shows the newer timings until the next update. A comment whose marker was removed
 earlier is no longer a timings comment, so the update posts a new one for the next update to link.
+The steps and agent time that the old comment saved do not carry over to the new one.
 
 The comment opens with **Where the time went**: a bar of 20 colored squares, one color per
 part of that split, and a table with each part's time, share, and what it is made of, such as

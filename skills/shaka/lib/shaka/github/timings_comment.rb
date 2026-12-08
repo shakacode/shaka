@@ -42,6 +42,8 @@ module Shaka
       # this update edits come from one read. After a failed listing the update edits no comment, so it never
       # replaces the comment's timings with the smaller set the description alone carries.
       def lookup(github)
+        return if @preview
+
         @listed = [github.timings_comment, nil]
         @listed.first
       rescue StandardError => e

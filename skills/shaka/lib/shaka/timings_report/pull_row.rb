@@ -6,6 +6,7 @@ require_relative '../publication/agent_time'
 require_relative '../publication/task_timing'
 require_relative '../publication/timeline_steps'
 require_relative '../publication/timings_details'
+require_relative '../github/timings_comment'
 
 module Shaka
   module TimingsReport
@@ -16,14 +17,14 @@ module Shaka
       module_function
 
       # The linked comment is the one the description's publisher keeps. Only a writer can edit the description, so
-      # a comment anyone else posts is never read.
-      LINKED = Regexp.new(Regexp.escape(TimingsDetails::READ_ALL).sub('%s', '\S+#issuecomment-(\d+)'))
+      # a comment anyone else posts is never read. The generated line comes after any summary that quotes it.
+      LINKED = Regexp.new("^#{Regexp.escape(TimingsDetails::READ_ALL).sub('%s', '\S+#issuecomment-(\d+)')}$")
 
       def call(pull)
         return if pull['isCrossRepository']
 
         source = source(pull)
-        text = TimelineSteps.carried_text(source)
+        text = CarriedTimings.text(source)
         steps, dropped = TimelineSteps.from_text(text)
         sessions = AgentTime.from_text(text)
         return if steps.empty? && sessions.empty?
@@ -47,10 +48,18 @@ module Shaka
         { 'merged_at' => merged.iso8601, 'task_to_merge_ms' => ((merged - started) * 1000).round }
       end
 
+      # Without a link, as after an update that could not list the comment, the pull request author's oldest timings
+      # comment stands in: a same-repository author could push to the repository.
       def comment(pull, region)
-        id = region.to_s[LINKED, 1] or return
-        linked = Array(pull['comments']).grep(Hash).find { it['url'].to_s.end_with?("#issuecomment-#{id}") }
-        linked['body'] if linked
+        id = region.to_s.scan(LINKED).last&.first
+        timings = Array(pull['comments']).grep(Hash).select { it['body'].to_s.start_with?(TimingsComment::TIMINGS_MARK) }
+        (id ? linked(timings, id) : authored(timings, pull.dig('author', 'login')))&.fetch('body', nil)
+      end
+
+      def linked(timings, id) = timings.find { it['url'].to_s.end_with?("#issuecomment-#{id}") }
+
+      def authored(timings, login)
+        timings.select { login && it.dig('author', 'login') == login }.min_by { it['createdAt'].to_s }
       end
 
       def failures(steps) = steps.count { |step| failed?(step) }

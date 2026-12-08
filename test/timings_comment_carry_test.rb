@@ -33,6 +33,23 @@ class TimingsCommentCarryTest < Minitest::Test
     assert_equal Time.iso8601(START), started(pull)
   end
 
+  # The comment kept steps 1-50; a failed edit then left steps 2-51 inline, having dropped step 1. Step 1 counts once.
+  def test_a_step_both_lines_account_for_is_dropped_once
+    steps = (1..51).map { |n| step(hex(n), format('2026-10-18T08:%02d:00Z', n)) }
+    pull = pull(region(Shaka::TimelineSteps.hidden(steps.drop(1), 1)), comment: Shaka::TimelineSteps.hidden(steps.first(50)))
+    attached = attached_steps(pull)
+
+    assert_equal [50, 1], [attached['steps'].size, attached['dropped_steps']]
+  end
+
+  # Ten sessions; a failed edit from session 1 moved it last inline. The next session keeps 1 and drops the oldest, 2.
+  def test_the_session_that_updated_inline_keeps_its_place
+    ids = (1..10).map { hex(it) }
+    pull = pull(region(sessions_line([*ids.drop(1), ids.first], ids.first)), comment: sessions_line(ids))
+
+    assert_equal [*ids.drop(2), ids.first, hex(11)], kept_session_ids(pull, hex(11))
+  end
+
   # A comment posted before the hidden lines moved there carries none of them.
   def test_a_comment_without_the_hidden_lines_leaves_the_description_to_read
     pull = pull(region(lines('c' * 16)), comment: "<!-- shaka:timings -->\n## Timings · 1h")
@@ -62,9 +79,7 @@ class TimingsCommentCarryTest < Minitest::Test
   private
 
   def lines(id, start = START, active: 1000)
-    step = { 'id' => id, 'command' => 'evidence run', 'check' => 'validate', 'at' => '2026-10-18T08:05:00Z',
-             'duration_ms' => 60_000, 'exit' => 0 }
-    [Shaka::TimelineSteps.hidden([step]), Shaka::TaskTiming.hidden('task_started_at' => Time.iso8601(start)),
+    [Shaka::TimelineSteps.hidden([step(id)]), Shaka::TaskTiming.hidden('task_started_at' => Time.iso8601(start)),
      Shaka::AgentTime.hidden([session(id, active)])].join("\n")
   end
 
@@ -88,10 +103,24 @@ class TimingsCommentCarryTest < Minitest::Test
       'base' => { 'repo' => { 'full_name' => REPOSITORY } } }.compact
   end
 
-  def step_ids(pull)
+  def step_ids(pull) = attached_steps(pull)['steps'].map { it['id'] }
+
+  def hex(number) = format('%016x', number)
+
+  def kept_session_ids(pull, current)
+    Shaka::AgentTime.attach({ 'agent_time_current' => session(current, 1000) }, pull)['agent_time'].map { it['id'] }
+  end
+
+  # The session named by grown has larger totals than the rest.
+  def sessions_line(ids, grown = nil) = Shaka::AgentTime.hidden(ids.map { session(it, it == grown ? 5000 : 1000) })
+
+  def attached_steps(pull)
     github = Struct.new(:repository).new(REPOSITORY)
-    timeline = Shaka::TimelineSteps.attach({ 'commits' => [] }, github, pull, env: { 'SHAKA_CALL_LOG' => nil })
-    timeline['steps'].map { it['id'] }
+    Shaka::TimelineSteps.attach({ 'commits' => [] }, github, pull, env: { 'SHAKA_CALL_LOG' => nil })
+  end
+
+  def step(id, at = '2026-10-18T08:05:00Z')
+    { 'id' => id, 'command' => 'evidence run', 'check' => 'validate', 'at' => at, 'duration_ms' => 60_000, 'exit' => 0 }
   end
 
   def session_ids(pull) = Shaka::AgentTime.attach({}, pull)['agent_time'].map { it['id'] }
