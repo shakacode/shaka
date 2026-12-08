@@ -82,17 +82,10 @@ module Shaka
       return write(data.except('running')) if entries.empty?
 
       updated = data.merge('running' => entries)
-      id = running_identity
-      updated['id'] = id if id
+      # A new ledger can tag attempts immediately. An ID-less ledger with reports keeps
+      # its existing publication identity until the usual append path assigns an ID.
+      updated['id'] ||= identity if rounds.empty?
       write(updated)
-    end
-
-    # Old ledgers derive their id from a report that may have been lost. Attribution is optional
-    # while marking a start. Appending a round still checks the ledger's usual identity.
-    def running_identity
-      identity
-    rescue SystemCallError
-      nil
     end
 
     # Any live review blocks a record: one of this commit is still reading it, and one of a newer
