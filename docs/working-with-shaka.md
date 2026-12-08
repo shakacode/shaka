@@ -437,12 +437,12 @@ timing records and local logging controls.
 /shaka retrospective of PR timings since 2026-11-01: rank what to speed up
 ```
 
-The agent adds up the timings that merged PRs carry in their timings comments, or in
-the descriptions of PRs published before those comments held them. It ranks
+The agent adds up the timings that merged PRs carry in the timings comment their
+description links, or in the description itself for PRs published before those
+comments held them. It ranks
 where the time went, such as validation phases, local review, and the agent's own
 model and tool time, then shows how each week compares. PRs opened from forks are
-left out, because their authors can edit those numbers, and so is a timings comment
-from an account without write access to the repository.
+left out, because their authors can edit those numbers.
 
 ## Find repeated review findings across merged PRs
 

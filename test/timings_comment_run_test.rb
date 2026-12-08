@@ -116,6 +116,7 @@ class TimingsCommentRunTest < Minitest::Test
     assert_equal 'linked', published['body']
     refute_includes github.calls, :update
     assert_equal Shaka::TimingsComment::Run::NEWER, published.dig('timings_comment', 'skipped')
+    assert_match(/shaka:timings-rendered/, run.linked_text, 'verification reads the comment the description links')
   end
 
   def test_an_unexpected_listing_keeps_every_timing_inline_and_posts_nothing

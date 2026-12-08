@@ -79,7 +79,7 @@ class TimelineStepsTest < Minitest::Test
     rows = [['1', 123_456_789_012], ['2', 'A' * 12]].map { |id, sha| good.merge('id' => id * 16, 'commit' => sha) }
     carried = carried(body([good, *rows, checked.merge('commit' => 'a' * 12)]))
 
-    assert_equal([HEAD[0, 12], nil, nil, nil], carried.map { |step| step['commit'] })
+    assert_equal({ HEAD[0, 12] => 1, nil => 3 }, commit_counts(carried))
   end
 
   # Ruby's bundled JSON can decode an unpaired surrogate into an invalid string, which a regex raises on.

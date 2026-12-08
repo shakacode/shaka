@@ -208,9 +208,9 @@ def rendered_description(described, github, pull, workflow_version, options)
   [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
 end
 
-# A description that links its timings comment carries the task start in the comment this update wrote.
+# A description that links its timings comment carries the task start in that comment.
 def published_timing(published, head, timeline, lookup_note, timings)
-  Shaka::PublishedTiming.from_publication(published, head:, timeline:, lookup_note:, comment: timings.written)
+  Shaka::PublishedTiming.from_publication(published, head:, timeline:, lookup_note:, comment: timings.linked_text)
 end
 
 # Earlier updates' timings are carried in this account's timings comment, which is listed once for the whole update.

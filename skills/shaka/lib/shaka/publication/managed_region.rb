@@ -23,16 +23,5 @@ module Shaka
       close = text.index(CLOSE_MARK)
       text[(open + OPEN_MARK.length)...close] if open < close
     end
-
-    # This account's timings comment, when the description command listed it and it carries the hidden timing lines.
-    # The comment is the helper's own, so all of it is read.
-    def self.timings_comment(pull)
-      body = pull['shaka_timings_comment'].to_s.gsub("\r\n", "\n")
-      body if body.match?(/^<!-- timeline-steps \{/)
-    end
-
-    # The text holding an earlier update's hidden timing lines: the timings comment, or the description's own region,
-    # where updates kept them before they moved to the comment.
-    def self.timings_text(pull) = timings_comment(pull) || managed_region(pull['body']).to_s
   end
 end

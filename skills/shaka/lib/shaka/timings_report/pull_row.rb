@@ -5,26 +5,25 @@ require_relative '../publication/phases'
 require_relative '../publication/agent_time'
 require_relative '../publication/task_timing'
 require_relative '../publication/timeline_steps'
-require_relative '../github/timings_comment'
+require_relative '../publication/timings_details'
 
 module Shaka
   module TimingsReport
-    # One merged pull request's measured time, read from its timings comment, or from the helper's own region of
-    # its description when it was published before the hidden timing lines moved to the comment.
+    # One merged pull request's measured time, read from the timings comment its description links and from the
+    # helper's own region of that description, which carried the hidden timing lines before they moved to the comment.
     # A pull request from a fork is skipped, because its author can edit those numbers.
     module PullRow
       module_function
 
-      # Anyone can comment on a public pull request, so only a timings comment from an account with write access counts,
-      # as only such an account could edit the description that carried these lines before.
-      WRITERS = %w[OWNER MEMBER COLLABORATOR].freeze
+      # The linked comment is the one the description's publisher keeps. Only a writer can edit the description, so
+      # a comment anyone else posts is never read.
+      LINKED = Regexp.new(Regexp.escape(TimingsDetails::READ_ALL).sub('%s', '\S+#issuecomment-(\d+)'))
 
       def call(pull)
         return if pull['isCrossRepository']
 
-        # A person who saved the description in GitHub's editor may have left CRLF line endings.
-        source = { 'body' => pull['body'].to_s.gsub("\r\n", "\n"), 'shaka_timings_comment' => comment(pull) }
-        text = Publishing.timings_text(source)
+        source = source(pull)
+        text = TimelineSteps.carried_text(source)
         steps, dropped = TimelineSteps.from_text(text)
         sessions = AgentTime.from_text(text)
         return if steps.empty? && sessions.empty?
@@ -35,6 +34,12 @@ module Shaka
                                                                'buckets' => buckets(steps, sessions) }
       end
 
+      # A person who saved the description in GitHub's editor may have left CRLF line endings.
+      def source(pull)
+        body = pull['body'].to_s.gsub("\r\n", "\n")
+        { 'body' => body, 'shaka_timings_comment' => comment(pull, Publishing.managed_region(body)) }
+      end
+
       # When it merged and how long it took from the recorded task start, or from opening without one.
       def span(source, pull)
         merged = Time.iso8601(pull['mergedAt'])
@@ -42,15 +47,10 @@ module Shaka
         { 'merged_at' => merged.iso8601, 'task_to_merge_ms' => ((merged - started) * 1000).round }
       end
 
-      # The oldest timings comment that carries the hidden lines, as the description command links the oldest.
-      def comment(pull)
-        Array(pull['comments']).filter_map do |comment|
-          next unless comment.is_a?(Hash) && WRITERS.include?(comment['authorAssociation'])
-
-          body = comment['body'].to_s
-          [comment['createdAt'].to_s, body] if body.start_with?(TimingsComment::TIMINGS_MARK) &&
-                                               Publishing.timings_comment('shaka_timings_comment' => body)
-        end.min&.last
+      def comment(pull, region)
+        id = region.to_s[LINKED, 1] or return
+        linked = Array(pull['comments']).grep(Hash).find { it['url'].to_s.end_with?("#issuecomment-#{id}") }
+        linked['body'] if linked
       end
 
       def failures(steps) = steps.count { |step| failed?(step) }

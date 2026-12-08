@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative '../error'
-require_relative 'managed_region'
 require_relative 'timeline_steps'
 require_relative 'run_summary'
 require_relative 'time_zone'
@@ -68,9 +67,11 @@ module Shaka
       [previous, *times].compact.min
     end
 
+    # The timings comment and the description can both carry a marker, as TimelineSteps.carried_text says; the
+    # earliest of each time stands.
     def carried_from(pull, now)
-      comment = Publishing.timings_comment(pull)
-      comment ? from_text(comment, now) : read(pull['body'], now)
+      saved = [from_text(TimelineSteps.comment_text(pull).to_s, now), read(pull['body'], now)]
+      FIELDS.to_h { |key| [key, saved.filter_map { |times| times[key] }.min] }.compact
     end
 
     # In the description, only the marker in the generated Timings section counts.

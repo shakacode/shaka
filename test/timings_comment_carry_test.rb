@@ -5,21 +5,32 @@ require 'shaka/publication/agent_time'
 require 'shaka/publication/task_timing'
 require 'shaka/publication/timeline_steps'
 
-# An update carries earlier timings from this account's timings comment, and from the description of a pull
-# request whose comment does not carry them yet.
+# An update carries earlier timings from this account's timings comment and from the description, which keeps them
+# while the comment cannot be updated and on pull requests published before they moved.
 class TimingsCommentCarryTest < Minitest::Test
   REPOSITORY = 'owner/repo'
   NOW = Time.utc(2026, 10, 18, 9)
   START = '2026-10-18T07:00:00Z'
   LATER = '2026-10-18T07:30:00Z'
 
-  def test_the_comment_is_read_instead_of_the_description
-    comment = "<!-- shaka:timings -->\r\n#{lines('d' * 16, LATER)}"
-    pull = pull(region(lines('c' * 16)), comment:)
+  # A description that links the comment carries no hidden lines.
+  def test_a_linked_description_carries_from_the_comment
+    pull = pull(region('Read every timing in the timings comment.'),
+                comment: "<!-- shaka:timings -->\r\n#{lines('d' * 16, LATER)}")
 
     assert_equal ['d' * 16], step_ids(pull)
     assert_equal ['d' * 16], session_ids(pull)
     assert_equal Time.iso8601(LATER), started(pull)
+  end
+
+  # After a failed comment edit the description holds the newer timings, so a later update from another machine
+  # keeps both: every step, each session's larger totals, and the earliest start.
+  def test_timings_left_in_the_description_after_a_failed_edit_are_kept
+    pull = failed_edit_pull
+
+    assert_equal ['c' * 16, 'd' * 16], step_ids(pull).sort
+    assert_equal({ 'c' * 16 => 9000, 'd' * 16 => 1000 }, session_totals(pull))
+    assert_equal Time.iso8601(START), started(pull)
   end
 
   # A comment posted before the hidden lines moved there carries none of them.
@@ -50,14 +61,25 @@ class TimingsCommentCarryTest < Minitest::Test
 
   private
 
-  def lines(id, start = START)
+  def lines(id, start = START, active: 1000)
     step = { 'id' => id, 'command' => 'evidence run', 'check' => 'validate', 'at' => '2026-10-18T08:05:00Z',
              'duration_ms' => 60_000, 'exit' => 0 }
-    session = { 'id' => id, 'host' => 'Codex', 'active_ms' => 1000, 'model_ms' => 500, 'waiting_ms' => 0,
-                'between_turns_ms' => 0, 'tools' => {} }
     [Shaka::TimelineSteps.hidden([step]), Shaka::TaskTiming.hidden('task_started_at' => Time.iso8601(start)),
-     Shaka::AgentTime.hidden([session])].join("\n")
+     Shaka::AgentTime.hidden([session(id, active)])].join("\n")
   end
+
+  def session(id, active)
+    { 'id' => id, 'host' => 'Codex', 'active_ms' => active, 'model_ms' => 500, 'waiting_ms' => 0,
+      'between_turns_ms' => 0, 'tools' => {} }
+  end
+
+  # The comment still holds an earlier total for session c; the description holds its newer one.
+  def failed_edit_pull
+    comment = "#{lines('d' * 16, LATER)}\n#{Shaka::AgentTime.hidden([session('c' * 16, 1000)])}"
+    pull(region(lines('c' * 16, START, active: 9000)), comment:)
+  end
+
+  def session_totals(pull) = Shaka::AgentTime.attach({}, pull)['agent_time'].to_h { [it['id'], it['active_ms']] }
 
   def region(text) = "<!-- shaka:begin -->\n#{text}\n<!-- shaka:end -->"
 

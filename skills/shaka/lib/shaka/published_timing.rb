@@ -8,7 +8,7 @@ module Shaka
   module PublishedTiming
     module_function
 
-    # A description that links its timings comment carries the task start there, in the comment this update wrote.
+    # A description that links its timings comment carries the task start there, so verification reads that comment.
     def from_publication(published, head:, timeline:, lookup_note:, comment: nil)
       check(published['body'], head: published.dig('head', 'sha') || head, timeline:, lookup_note:, comment:)
     end
@@ -28,7 +28,12 @@ module Shaka
       result('unverified', 'Stored timing record is unreadable.', lookup_note)
     end
 
-    def saved(body, comment, now) = TaskTiming.carried_from({ 'body' => body, 'shaka_timings_comment' => comment }, now)
+    # A rendering preview of an older head loads its TaskTiming, which reads only the description.
+    def saved(body, comment, now)
+      return TaskTiming.read(body, now) unless TaskTiming.respond_to?(:carried_from)
+
+      TaskTiming.carried_from({ 'body' => body, 'shaka_timings_comment' => comment }, now)
+    end
 
     def metrics_region(body) = UsageEstimate.metrics(Publishing.managed_region(body).to_s).to_s
 

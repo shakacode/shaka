@@ -34,7 +34,7 @@ module Shaka
     def attach(timeline, github, pull, env: ENV)
       fresh = logged(CallLog.path(env), github.repository, Array(timeline['commits']),
                      Doctor::MachineAlias.publishable(env))
-      carried, dropped = same_repository?(pull) ? from_text(Publishing.timings_text(pull)) : [[], 0]
+      carried, dropped = same_repository?(pull) ? from_text(carried_text(pull)) : [[], 0]
       kept, dropped = retain(merge(carried, unseen(fresh, carried, dropped)), dropped)
       timeline.merge('steps' => kept, 'dropped_steps' => dropped)
     end
@@ -66,20 +66,26 @@ module Shaka
     # The dropped count travels with the steps, so a later reader knows the history is partial.
     def hidden(steps, dropped = 0) = "<!-- timeline-steps #{JSON.generate('steps' => steps, 'dropped' => dropped)} -->"
 
-    # Only the helper's own region is read, so a step quoted elsewhere in the body is not carried.
+    # This account's timings comment, when the description command listed it and it carries the hidden timing lines.
+    def comment_text(pull)
+      body = pull['shaka_timings_comment'].to_s.gsub("\r\n", "\n")
+      body if body.match?(HIDDEN)
+    end
+
+    # Every place an earlier update left the hidden timing lines, read together: the timings comment, and the
+    # description, which keeps them while the comment cannot be updated and on pull requests published before they
+    # moved. The comment is the helper's own, so all of it is read; in the description only its own region is.
+    def carried_text(pull) = [comment_text(pull), Publishing.managed_region(pull['body'])].compact.join("\n")
+
     def read(body) = from_text(Publishing.managed_region(body).to_s)
 
+    # Each line found adds its steps; the largest dropped count stands for the history no line keeps.
     def from_text(text)
-      line = text[HIDDEN, 1]
-      data = line ? JSON.parse(line) : {}
-      return [[], 0] unless data.is_a?(Hash)
-
-      dropped = data['dropped']
-      dropped = 0 unless dropped.is_a?(Integer) && dropped.positive?
-      [Array(data['steps']).filter_map { |step| checked(step) }, dropped]
-    rescue JSON::ParserError
-      [[], 0]
+      found = text.scan(HIDDEN).filter_map { |(line)| parse(line) }
+      [merge(found.flat_map { |data| Array(data['steps']).filter_map { |step| checked(step) } }), dropped(found)]
     end
+
+    def dropped(found) = found.map { it['dropped'] }.select { it.is_a?(Integer) && it.positive? }.max || 0
 
     def logged(path, repository, commits, machine)
       return [] if path.nil? || commits.empty?

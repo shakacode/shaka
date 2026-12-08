@@ -28,7 +28,7 @@ module Shaka
     def attach(timeline, pull)
       return timeline unless timeline && pull
 
-      carried = TimelineSteps.same_repository?(pull) ? from_text(Publishing.timings_text(pull)) : []
+      carried = TimelineSteps.same_repository?(pull) ? from_text(TimelineSteps.carried_text(pull)) : []
       fresh = timeline['agent_time_current']
       sessions = (carried.reject { |entry| entry['id'] == fresh&.fetch('id') } + [fresh].compact)
       timeline.except('agent_time_current').merge('agent_time' => sessions.last(MAX_SESSIONS))
@@ -36,10 +36,16 @@ module Shaka
 
     def read(body) = from_text(Publishing.managed_region(body).to_s)
 
+    # A session's totals only grow, so where two lines name one session its larger totals are the later ones.
     def from_text(text)
-      line = text[HIDDEN, 1]
-      data = line ? JSON.parse(line) : {}
-      data.is_a?(Hash) ? Array(data['sessions']).filter_map { |entry| checked(entry) }.last(MAX_SESSIONS) : []
+      found = text.scan(HIDDEN).flat_map { |(line)| sessions(line) }
+      found.group_by { |entry| entry['id'] }.values.map { |entries| entries.max_by { it['active_ms'] } }
+           .last(MAX_SESSIONS)
+    end
+
+    def sessions(line)
+      data = JSON.parse(line)
+      data.is_a?(Hash) ? Array(data['sessions']).filter_map { |entry| checked(entry) } : []
     rescue JSON::ParserError
       []
     end

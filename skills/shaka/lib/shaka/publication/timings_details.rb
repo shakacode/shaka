@@ -24,6 +24,7 @@ module Shaka
     MAX_ROWS = MeasuredSteps::MAX_ROWS
     LINK = 'timings_comment'
     FOLD = '<details><summary>Timeline, stretches and steps</summary>'
+    READ_ALL = 'Read every timing in [the timings comment](%s).'
 
     # Only the helper's timeline names the timings comment, so supplied content cannot add or keep the link,
     # even when an older installed helper renders through these files.
@@ -62,7 +63,7 @@ module Shaka
     end
 
     def detail(comment = nil)
-      parts = comment ? ["Read every timing in [the timings comment](#{comment})."] : [*visible_parts, *hidden_parts]
+      parts = comment ? [format(READ_ALL, comment)] : [*visible_parts, *hidden_parts]
       { 'summary' => comment ? "#{SUMMARY} · in the timings comment" : summary, 'body' => parts.compact.join("\n\n") }
     end
 

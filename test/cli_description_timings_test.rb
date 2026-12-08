@@ -372,14 +372,16 @@ end
 class CliDescriptionTimingsCarryTest < Minitest::Test
   include CliTimingsCommentRun
 
-  # The comment the update edits is the one it carried the earlier timings from, not the description.
+  # The update carries the steps of the comment it edits, and any a description left inline kept from a failed edit.
   def test_a_later_update_carries_the_steps_its_comment_holds
     comment = own(40).merge('body' => "#{MARK}\n🤖 earlier\n\n#{Shaka::TimelineSteps.hidden([carried_step('d')])}")
-    published, files, = publish_with_comment('PR_COMMENTS' => JSON.generate([comment]),
-                                             'EXISTING_BODY' => described(carried_step('c')))
+    [["<!-- shaka:begin -->\n<!-- shaka:end -->\n", ['d' * 16]],
+     [described(carried_step('c')), ['c' * 16, 'd' * 16]]].each do |body, ids|
+      published, files, = publish_with_comment('PR_COMMENTS' => JSON.generate([comment]), 'EXISTING_BODY' => body)
 
-    assert_linked(published, CliDescriptionTimingsCommentTest::EXISTING)
-    assert_equal ['d' * 16], carried_ids(files['timings.md'])
+      assert_linked(published, CliDescriptionTimingsCommentTest::EXISTING)
+      assert_equal ids, carried_ids(files['timings.md'])
+    end
   end
 
   # A comment posted before the hidden lines moved carries none, so the description's are kept.

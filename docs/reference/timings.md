@@ -225,11 +225,10 @@ the rest of the description still publishes.
 The steps come from Shaka's timing log on the machine that ran them. A step
 belongs to the PR when it reviewed one of the PR's commits, or, for a validation
 run, when it tested exactly the files a commit holds. Each description update keeps
-the steps earlier updates saved in the timings comment, so steps from another session or
-machine stay listed. A PR whose comment does not hold them yet, because its last update
-came from an older Shaka, keeps the ones its description carries. Each account reads only
-its own comment, so when a second account starts updating a PR, its comment starts with
-the steps logged on its own machine.
+the steps earlier updates saved, so steps from another session or machine stay listed.
+Shaka saves them in the timings comment, and in the description while it shows every
+timing, and reads both. Each account reads only its own comment, so when a second account
+starts updating a PR, its comment starts with the steps logged on its own machine.
 
 Limits:
 

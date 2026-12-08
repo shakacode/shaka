@@ -49,12 +49,12 @@ module Shaka
         nil
       end
 
-      # The comment text GitHub confirmed for this update, or nil when this update wrote none.
-      def written = (@written if @filled&.fetch('updated', false))
+      # The text GitHub holds for the comment this update's description links, or nil when it links none.
+      def linked_text = (@linked_text if @filled&.fetch('linked', false))
 
       # The timeline to render with the comment's URL once the comment holds current timings, or nil to render inline.
       def prepare(github, content, timeline, pull, time_zone)
-        @filled = @found = @comment = @written = nil
+        @filled = @found = @comment = @linked_text = nil
         @github = github
         @identity = PublicationText.identity(content['identity'])
         @began ||= Time.now.utc
@@ -146,10 +146,12 @@ module Shaka
         stored = @github.timings_comment_body(@comment['id'])
         raise Error, UNMARKED unless stored.start_with?(TIMINGS_MARK)
         raise Error, CHANGED unless stored == @comment['body']
+
+        @linked_text = stored
         return @comment.slice('id', 'html_url').merge('updated' => false, 'skipped' => NEWER) if later?(stored)
 
         updated = @github.update_timings_comment(@comment['id'], body).merge('updated' => true)
-        @written = body
+        @linked_text = body
         updated
       end
 

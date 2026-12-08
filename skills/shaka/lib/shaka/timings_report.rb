@@ -18,7 +18,7 @@ module Shaka
 
     module_function
 
-    # The timings comment carries the hidden timing lines of pull requests published since they moved there.
+    # The timings comment a description links carries the hidden timing lines since they moved there.
     FIELDS = "#{MergedPulls::FIELDS},comments".freeze
 
     def run(arguments, fetch: ->(options) { MergedPulls.fetch(options, fields: FIELDS) })
