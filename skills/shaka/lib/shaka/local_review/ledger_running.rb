@@ -81,7 +81,18 @@ module Shaka
     def write_running(entries)
       return write(data.except('running')) if entries.empty?
 
-      write(data.merge('id' => identity, 'running' => entries))
+      updated = data.merge('running' => entries)
+      id = running_identity
+      updated['id'] = id if id
+      write(updated)
+    end
+
+    # Old ledgers derive their id from a report that may have been lost. Attribution is optional
+    # while marking a start. Appending a round still checks the ledger's usual identity.
+    def running_identity
+      identity
+    rescue SystemCallError
+      nil
     end
 
     # Any live review blocks a record: one of this commit is still reading it, and one of a newer

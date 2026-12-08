@@ -16,6 +16,7 @@ module Shaka
     LIMIT = 65_536
     # Cleanup wraps a continuation in an archive disclosure, so it must fit with room to spare.
     ARCHIVE_ROOM = 2_000
+    ARCHIVE_LIMIT = LIMIT - ARCHIVE_ROOM
     # Keyed by the ledger's first reviewed commit and its identity, so the same loop republishes in
     # place while a fresh ledger gets its own comment, even from the same commit. A ledger written
     # before identities existed, or a host review's content file, falls back to its first report.
@@ -52,16 +53,18 @@ module Shaka
         main = main_part(moved)
         next if main.size > LIMIT && moved < @commits.size - 1
 
-        return [fitted(main, moved, progress, archive), *earlier_parts(@commits.take(moved))].each { check_size!(it) }
+        return [fitted(main, moved, progress, archive).check_size!(LIMIT), *earlier_parts(@commits.take(moved))]
       end
     end
 
     private
 
     def fitted(main, moved, progress, measure)
-      return main_part(moved, LocalReviewPublicTriage.fit(@history, main.size - LIMIT)) if main.size > LIMIT
+      levels = main.size > LIMIT ? LocalReviewPublicTriage.fit(@history, main.size - LIMIT) : {}
+      enriched = main_part(moved, levels, progress:)
+      return enriched if enriched.fits_archive?(LIMIT, reserve: ARCHIVE_ROOM, measure:)
 
-      main_part(moved, progress:).then { it.fits_archive?(LIMIT, reserve: ARCHIVE_ROOM, measure:) ? it : main }
+      levels.empty? ? main : main_part(moved, levels)
     end
 
     def main_part(moved, levels = {}, progress: [])
@@ -95,12 +98,14 @@ module Shaka
       end
     end
 
-    def earlier_parts(moved) = earlier_groups(moved).map.with_index(1) { |group, index| earlier_part(group, index) }
+    def earlier_parts(moved)
+      earlier_groups(moved).map.with_index(1) { |group, index| earlier_part(group, index).check_size!(ARCHIVE_LIMIT) }
+    end
 
     # Packs the oldest commits into as few continuation comments as the limit allows, in ledger order.
     def earlier_groups(moved)
       moved.each_with_object([]) do |commit, groups|
-        if groups.empty? || earlier_part(groups.last + [commit], groups.size).size > LIMIT - ARCHIVE_ROOM
+        if groups.empty? || earlier_part(groups.last + [commit], groups.size).size > ARCHIVE_LIMIT
           groups << [commit]
         else
           groups.last << commit
@@ -119,13 +124,6 @@ module Shaka
     end
 
     def reports_of(commits) = commits.flat_map(&:rounds).map(&:published_report)
-
-    def check_size!(part)
-      return if part.size <= (part.key == key ? LIMIT : LIMIT - ARCHIVE_ROOM)
-
-      raise Error, "Review comment #{part.key} exceeds GitHub’s 65536-character limit even with one commit's " \
-                   'reports; shorten its reports.'
-    end
 
     def commit_table(notes)
       rows = @commits.map do |commit|

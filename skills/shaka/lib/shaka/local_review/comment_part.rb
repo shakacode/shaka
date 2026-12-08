@@ -16,6 +16,13 @@ module Shaka
 
     def size = marked_body.length
 
+    def check_size!(limit)
+      return self if size <= limit
+
+      raise Error, "Review comment #{key} exceeds GitHub’s 65536-character limit even with one commit's " \
+                   'reports; shorten its reports.'
+    end
+
     # Reports are published verbatim, so a stray fence or disclosure tag in one can swallow the rest
     # of the comment. GitHub's own rendering decides that; a regex over Markdown cannot.
     def check_rendering!(html)

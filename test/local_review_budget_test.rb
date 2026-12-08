@@ -87,12 +87,21 @@ class LocalReviewBudgetTest < Minitest::Test
       write_executable(@bin, 'codex', "#!/bin/sh\nexit 42\n")
       options = { ledger: @ledger, max_review_executions: 1, budget_reason: 'One launch' }
       first = JSON.parse(run_review(@root, @base, head, @bin, options).first)
-      second = JSON.parse(run_review(@root, @base, head, @bin, options).first)
+      second = budget_retry(head, options)
 
       assert first.fetch('attempted')
       refute second.fetch('attempted')
       assert_equal 'round_cap', second.fetch('failure_stage')
       assert_failed_budget
+    end
+  end
+
+  def test_missing_legacy_report_does_not_prevent_reviewer_launch
+    in_loop do |head|
+      settle_legacy_ledger_with_missing_report(head)
+      assert_unattributed_launch(next_head(1))
+      assert_equal 2, stored.dig('task_budget', 'used')
+      refute stored.key?('running')
     end
   end
 
@@ -122,6 +131,29 @@ class LocalReviewBudgetTest < Minitest::Test
     refute_path_exists @trace
     assert_budget(15, 15)
   end
+
+  def settle_legacy_ledger_with_missing_report(head)
+    loop_round(head, findings: 0)
+    record([])
+    FileUtils.rm(stored.fetch('rounds').first.fetch('report'))
+    File.write(@ledger, JSON.generate(stored.except('id')))
+  end
+
+  def assert_unattributed_launch(head)
+    write_executable(@bin, 'codex', "#!/bin/sh\nprintf launched > #{@trace}\nexit 42\n")
+    options = { ledger: @ledger, max_review_executions: 2, budget_reason: 'One more review' }
+    result = JSON.parse(run_review(@root, @base, head, @bin, options).first)
+    assert_equal 'cli_failure', result.fetch('failure_stage'), result['reason']
+    assert_equal 'launched', File.read(@trace)
+    refute last_attempt.key?('ledger_id')
+  end
+
+  def budget_retry(head, options)
+    assert_equal stored.fetch('id'), last_attempt.fetch('ledger_id')
+    JSON.parse(run_review(@root, @base, head, @bin, options).first)
+  end
+
+  def last_attempt = JSON.parse(File.readlines("#{@ledger}.attempts.jsonl").last)
 
   def assert_failed_budget
     assert_equal 1, stored.dig('task_budget', 'used')
