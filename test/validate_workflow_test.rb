@@ -4,7 +4,6 @@ require_relative 'test_helper'
 require 'fileutils'
 require 'json'
 require 'shellwords'
-require 'tempfile'
 require 'yaml'
 
 # rubocop:disable-next Metrics/ClassLength
@@ -77,16 +76,11 @@ class ValidateWorkflowTest < Minitest::Test
   end
 
   def test_timed_untracked_whitespace_preserves_failure_with_closed_stderr
-    root = validation_fixture
-    File.write(File.join(root, 'docs/bad.md'), "bad  \n")
-    Tempfile.create('validate-docs-phases') do |log|
-      _, timed = run_local_validation(root, { 'SHAKA_PHASE_LOG' => log.path }, close_stderr: true)
-      phases = log.readlines.map { |entry| JSON.parse(entry).fetch('phase') }
-      assert_equal 1, timed.exitstatus
-      assert_equal %w[whitespace whitespace], phases
+    Dir.mktmpdir('validate-docs-phases') do |directory|
+      root = validation_fixture(File.join(directory, 'checkout'))
+      File.write(File.join(root, 'docs/bad.md'), "bad  \n")
+      assert_timed_whitespace_failure(root, File.join(directory, 'phases.jsonl'))
     end
-  ensure
-    FileUtils.remove_entry(root) if root && File.exist?(root)
   end
 
   def test_phase_log_preserves_a_final_newline_in_the_filename
@@ -332,6 +326,15 @@ class ValidateWorkflowTest < Minitest::Test
   end
 
   private
+
+  def assert_timed_whitespace_failure(root, log)
+    plain, plain_status = run_local_validation(root, { 'SHAKA_PHASE_LOG' => nil }, close_stderr: true)
+    timed, timed_status = run_local_validation(root, { 'SHAKA_PHASE_LOG' => log }, close_stderr: true)
+    refute_predicate plain_status, :success?
+    assert_equal [plain, plain_status.exitstatus], [timed, timed_status.exitstatus]
+    phases = File.readlines(log).map { |entry| JSON.parse(entry).fetch('phase') }
+    assert_equal %w[whitespace whitespace], phases
+  end
 
   def effective_environment(step)
     @workflow.fetch('env', {}).merge(@workflow.dig('jobs', 'validate', 'env') || {})
