@@ -15,12 +15,27 @@ require 'etc'
 require 'json'
 require 'tempfile'
 
+def append_phase_log(log, entry)
+  return if log.empty?
+
+  flags = File::WRONLY | File::APPEND | File::CREAT
+  flags |= File::NONBLOCK if File.const_defined?(:NONBLOCK)
+  flags |= File::NOFOLLOW if File.const_defined?(:NOFOLLOW)
+  File.open(log, flags, 0o600) do |file|
+    stat = file.stat
+    file.puts JSON.generate(entry) if stat.file? && stat.nlink == 1
+  end
+rescue SystemCallError => e
+  warn "Could not append to the validation phase log: #{e.message}"
+end
+
 # By default, one worker per processor up to 4, then half the processors up to 8. Tests spawn many
 # subprocesses, and the spare processors keep them fast. On 18 processors, 8 workers took two-thirds
 # of 4 workers' time.
 cores = Etc.nprocessors
 workers = Integer(ENV.fetch('SHAKA_TEST_WORKERS', [[cores / 2, 4].max, cores, 8].min))
 abort 'SHAKA_TEST_WORKERS must be at least 1' if workers < 1
+managed_log = ENV.fetch('SHAKA_MANAGED_PHASE_LOG', '')
 # --changed [BASE] runs only the tests a change since BASE's merge base can reach, for quick reruns
 # and validate-local; hosted validate runs the whole suite for code changes and this selection for documentation
 # changes. It runs none when no test reads the change.
@@ -29,14 +44,37 @@ if ARGV.first == '--changed'
   require_relative '../test/support/changed_tests'
   selector = ChangedTests.new(File.expand_path('..', __dir__))
   base = ARGV[1] || 'origin/main'
-  selected = selector.tests_for(selector.files.changes(base), base: selector.files.merge_base(base))
+  selection_phase = 'select-tests'
+  started = Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond) unless managed_log.empty?
+  begin
+    selected = selector.tests_for(selector.files.changes(base), base: selector.files.merge_base(base)) do |reason, path|
+      next unless started
+
+      selection_phase = "select-full-#{reason}"
+      explanation = {
+        'no-changes' => 'no changed files', 'foundation' => 'change can affect the entire suite',
+        'unsupported' => 'unsupported change status', 'unmapped' => 'change cannot be mapped to tests'
+      }.fetch(reason)
+      puts "Running the whole suite (#{[explanation, path&.inspect].compact.join(': ')})"
+    end
+    selection_phase = selected.empty? ? 'select-empty' : 'select-scoped' if selected
+  ensure
+    if started
+      duration = Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond) - started
+      append_phase_log(managed_log, 'phase' => selection_phase, 'duration_ms' => duration)
+    end
+  end
   if selected == []
     puts 'No test reads the changed files'
     exit
   end
-  puts selected ? "Running #{selected.size} test files the change can reach" : 'Running the whole suite'
+  puts "Running #{selected.size} test files the change can reach" if selected
+  puts 'Running the whole suite' if !selected && !started
   ARGV.replace(selected || [])
   Dir.chdir(File.expand_path('..', __dir__))
+elsif ARGV.empty? && !managed_log.empty?
+  puts 'Running the whole suite (full run requested)'
+  append_phase_log(managed_log, 'phase' => 'select-full-requested', 'duration_ms' => 0)
 end
 whole_suite = ARGV.empty?
 files = (whole_suite ? Dir.glob('test/**/*_test.rb') : ARGV).map { |path| File.expand_path(path) }
@@ -126,12 +164,7 @@ WorkerPlan.write(record, seconds, whole: whole_suite) if results.all?
 
 failed = failed.reject(&:empty?).uniq.sort
 puts "Failing test classes: #{failed.join(', ')}" if failed.any?
-phase_log = ENV.fetch('SHAKA_PHASE_LOG', '')
-begin
-  File.write(phase_log, "#{JSON.generate('failed_tests' => failed)}\n", mode: 'a') if failed.any? && !phase_log.empty?
-rescue SystemCallError => e
-  warn "Could not record failing test classes: #{e.message}"
-end
+append_phase_log(ENV.fetch('SHAKA_PHASE_LOG', ''), 'failed_tests' => failed) if failed.any?
 
 counted = %w[runs assertions failures errors skips].to_h { |name| [name.to_sym, totals[name]] }
 split = recorded == '{}' ? 'split by class name' : 'balanced by recorded class times'

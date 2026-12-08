@@ -195,8 +195,16 @@ a second line names the models and machines that ran them. The machine reads
 
 When a validation script reports its phases, a line adds them up across runs, for
 example `Validation phases: tests 8m 20s · rubocop 1m 40s (2 of 3 validation runs
-reported phases)`. [Configure your repository](../configure-repository.md#show-where-validation-time-goes)
-explains how a script reports them. When the machine slept while steps ran, such as
+reported phases)`. In Shaka's own validation, a `select-*` phase shows how the
+runner selected tests. `select-scoped` means it found relevant tests and `select-empty`
+means none applied. For a full-suite fallback, the phase name gives the reason,
+such as `select-full-unmapped` when the runner cannot map a change to tests.
+`select-full-requested` means validation ran the full suite directly.
+The `tests` time includes selection. These phase records come from Shaka-managed
+validation.
+
+[Configure your repository](../configure-repository.md#show-where-validation-time-goes)
+explains how a script reports phases. When the machine slept while steps ran, such as
 a laptop closed during validation, `Machine asleep during steps` says how much of the
 step time that was.
 

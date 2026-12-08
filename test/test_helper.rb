@@ -19,6 +19,7 @@ end
 ENV['SHAKA_CALL_LOG'] = 'off'
 # A runner a test spawns must not report its fixtures' failures into the validation run's own phase log.
 ENV.delete('SHAKA_PHASE_LOG')
+ENV.delete('SHAKA_MANAGED_PHASE_LOG')
 # This checkout is not the developer's linked installation, so every spawned call would say so.
 ENV['SHAKA_NOTICES'] = 'off'
 # A suite run from an Antigravity chat would add that host to every fixture's own, making each ambiguous.
