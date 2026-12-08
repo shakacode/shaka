@@ -152,14 +152,14 @@ module Shaka
 
       def same_model?(machine_entry, repository_entry)
         model = repository_entry['model']
-        model.nil? || !machine_entry.key?('model') || machine_entry['model'].to_s.strip.casecmp?(model.to_s.strip)
+        model.nil? || !machine_entry.key?('model') || machine_entry['model'] == model
       end
 
       def fill_for(machine_entry, repository_entry)
         machine_entry.slice(*FILLS).reject { |key, _| repository_entry.key?(key) }
       end
 
-      def identity(entry) = ReviewerSelection.identity(entry).downcase
+      def identity(entry) = ReviewerIdentity.invocation_key(entry)
     end
   end
 end

@@ -54,6 +54,14 @@ class ReviewerIdentityTest < Minitest::Test
     assert_equal ['codex'], filtered.fetch('reviewers')
   end
 
+  def test_excluding_a_model_route_keeps_a_case_distinct_route_available
+    entries = %w[Route route].map { |model| { 'cli' => 'codex', 'model' => model, 'effort' => 'high' } }
+    selector = Shaka::ReviewerSelection.new(reviewers: entries, implementers: [{ 'cli' => 'claude' }],
+                                            unavailable: [entries.first])
+
+    assert_equal ['codex/route#high'], selector.call.fetch('reviewers')
+  end
+
   def test_checkpoint_settings_precedence_for_full_identities
     schema = Shaka::RepositoryConfig::PostImplementationSchema
     settings = { 'reviewer' => 'codex/other-model#low', 'model' => 'chosen-model', 'effort' => 'high' }

@@ -81,6 +81,17 @@ class MachineReviewersTest < Minitest::Test
     end
   end
 
+  def test_case_distinct_machine_models_keep_their_own_fills
+    entries = [codex('model' => 'Route', 'effort' => 'high'), codex('model' => 'route', 'effort' => 'high')]
+    with_home(entries) do |home|
+      machine = Machine.load(home:)
+
+      assert_equal %w[codex/Route#high codex/route#high], machine.identities
+      assert_equal({ 'effort' => 'high' }, machine.fill(codex('model' => 'route')))
+      assert_empty machine.fill(codex('model' => 'ROUTE'))
+    end
+  end
+
   def test_refuses_a_malformed_file_and_names_it
     {
       [claude, claude] => 'more than once',

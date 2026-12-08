@@ -103,12 +103,19 @@ class ReviewerEntryPolicyTest < Minitest::Test
     end
   end
 
+  def test_allows_distinct_model_routes_on_the_same_cli
+    entries = %w[Route route].map { |model| { 'cli' => 'codex', 'model' => model } }
+    with_repository('review' => review_policy('local_review_agents' => entries)) do |root|
+      assert_equal entries, Shaka::RepositoryConfig.load(root:).review.fetch('local_review_agents')
+    end
+  end
+
   def test_names_the_entry_behind_an_unknown_reviewer_key
     assert_entry_error([reviewers.first, { 'cli' => 'grok', 'draft' => false }],
                        'unknown review.local_review_agents[1] key: draft')
   end
 
-  # Selection folds case, so two spellings of one identity must not both validate.
+  # Selection folds CLI names, so two spellings of one CLI must not both validate.
   def test_rejects_a_repeated_reviewer_identity_differing_only_by_casing
     cased = reviewers + [{ 'cli' => 'Codex' }]
     with_repository('review' => review_policy('local_review_agents' => cased)) do |root|

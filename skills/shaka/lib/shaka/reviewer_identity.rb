@@ -115,9 +115,9 @@ module Shaka
     end
 
     def self.excluded?(named, entry, configured)
-      exact = identity(named).downcase
-      return true if identity(entry).casecmp?(exact)
-      return false if configured.any? { |candidate| identity(candidate).casecmp?(exact) }
+      exact = invocation_key(named)
+      return true if invocation_key(entry) == exact
+      return false if configured.any? { |candidate| invocation_key(candidate) == exact }
 
       same?(named, entry)
     end
@@ -151,7 +151,7 @@ module Shaka
     def self.part_match?(named, configured)
       return configured.nil? if named.nil?
 
-      configured.nil? || fold(named) == fold(configured)
+      configured.nil? || named == configured
     end
 
     def self.either_match?(left, right) = left.nil? || right.nil? || left == right

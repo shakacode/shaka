@@ -132,10 +132,9 @@ module Shaka
         repeated!(reviewers)
       end
 
-      # Selection folds case when it compares identities, so two spellings of one identity must
-      # not both validate here.
+      # Selection folds the CLI name while preserving the model and effort for each invocation.
       def repeated!(reviewers)
-        identities = reviewers.map { |entry| ReviewerSelection.identity(entry).downcase }
+        identities = reviewers.map { |entry| ReviewerIdentity.invocation_key(entry) }
         repeated = identities.tally.find { |_, count| count > 1 }
         raise Error, "review.#{LOCAL_REVIEW_AGENTS} repeats #{repeated.first}" if repeated
       end
