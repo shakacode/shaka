@@ -66,11 +66,8 @@ class ReviewDepthWorkflowTest < Minitest::Test # rubocop:disable Metrics/ClassLe
 
   def test_a_published_two_reviewer_comment_selects_the_shaka_pass
     claude = round(HEAD, reviewer: 'claude', report: report(HEAD, reviewer: 'claude'))
-    part = Shaka::LocalReviewLoopComment.new({ 'rounds' => [round(HEAD), claude] }, subject: ->(_) { 'S' }).parts.first
-    comment = { 'user' => { 'login' => 'author' }, 'html_url' => REPORT_URL,
-                'body' => "<!-- shaka:reply:#{part.key} -->\n#{part.body}" }
 
-    assert_equal SHAKA, depth([comment])
+    assert_equal SHAKA, depth([published_comment([round(HEAD), claude])])
   end
 
   def test_a_v2_comment_must_end_with_a_valid_footer_before_shortening_review
@@ -98,15 +95,13 @@ class ReviewDepthWorkflowTest < Minitest::Test # rubocop:disable Metrics/ClassLe
   end
 
   def test_an_unknown_provider_can_close_a_batch_without_earning_anthropic_coverage
-    footer = "REVIEWED #{HEAD} BY cursor/auto EFFORT UNKNOWN FINDINGS 0 PROVIDER UNKNOWN"
-    with_claude = local_review
-    without_claude = local_review(reviewers: 'codex')
-    [with_claude, without_claude].each do |comment|
-      comment['body'] = comment.fetch('body').sub(/^REVIEWED .*$/, footer)
-    end
+    path = report
+    File.write(path, "REVIEWED #{HEAD} BY cursor/auto EFFORT UNKNOWN FINDINGS 0 PROVIDER UNKNOWN\n")
+    unknown = round(reviewer: 'cursor/auto', report: path, findings: [])
+    claude = round(reviewer: 'claude', report: report(reviewer: 'claude'))
 
-    assert_equal SHAKA, depth([with_claude])
-    assert_equal FULL, depth([without_claude])
+    assert_equal FULL, depth([published_comment([unknown])])
+    assert_equal SHAKA, depth([published_comment([claude, unknown])])
   end
 
   def test_unreadable_comments_select_the_full_review
@@ -121,6 +116,11 @@ class ReviewDepthWorkflowTest < Minitest::Test # rubocop:disable Metrics/ClassLe
                 'openrouter' => 'deepseek', 'agy' => 'google' }.freeze
 
   private
+
+  def published_comment(rounds)
+    part = Shaka::LocalReviewLoopComment.new({ 'rounds' => rounds }).parts.first
+    local_review(key: part.key, body: part.body)
+  end
 
   def local_review(head: HEAD, login: 'author', key: 'local-review-loop-b45c4a9e2c80-77e4a72e9aa7', body: nil,
                    reviewers: 'codex claude')

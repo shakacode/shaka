@@ -120,8 +120,11 @@ module Shaka
 
     def reviewer_for(selected) = selected ? self.class.identity(selected) : implementer
 
-    # Prefer an implementer with a working CLI; any implementer can still review in a fresh host context.
-    def available_implementer = @implementers.find { |entry| self.class.company(entry) && !unavailable?(entry) }
+    # Prefer a known provider among available contributors without ruling out an available fresh host.
+    def available_implementer
+      available = @implementers.reject { |entry| unavailable?(entry) }
+      available.find { |entry| self.class.company(entry) } || available.first
+    end
 
     # A note naming only the first reviewer reads as the whole round, so it names the rest too.
     def note(outcome, order)

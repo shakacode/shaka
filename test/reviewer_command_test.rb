@@ -30,7 +30,7 @@ class ReviewerCommandTest < Minitest::Test
   def test_unknown_provider_can_still_review_in_a_fresh_context
     with_repository do |root|
       rewrite_reviewers(root, [{ 'cli' => 'codex' }], coverage: ['cursor'])
-      result = reviewer(root, '--implementer', 'cursor/auto', '--unavailable', 'codex')
+      result = reviewer(root, '--implementer', 'cursor/auto', '--implementer', 'codex', '--unavailable', 'codex')
 
       assert_equal ['same_model', 'cursor/auto'], result.values_at('outcome', 'reviewer')
       missing = result.dig('provider_coverage', 'gaps').map { |gap| gap['provider'] }
