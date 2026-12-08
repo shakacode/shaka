@@ -79,7 +79,13 @@ module Shaka
     end
 
     def write_running(entries)
-      write(entries.empty? ? data.except('running') : data.merge('running' => entries))
+      return write(data.except('running')) if entries.empty?
+
+      updated = data.merge('running' => entries)
+      # A new ledger can tag attempts immediately. An ID-less ledger with reports keeps
+      # its existing publication identity until the usual append path assigns an ID.
+      updated['id'] ||= identity if rounds.empty?
+      write(updated)
     end
 
     # Any live review blocks a record: one of this commit is still reading it, and one of a newer

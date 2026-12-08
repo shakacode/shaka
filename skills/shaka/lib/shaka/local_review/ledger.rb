@@ -18,9 +18,23 @@ module Shaka
     # Keep attribution and terminal state, never prompt, report, diagnostic or error prose.
     ATTEMPT_FIELDS = %w[head reviewer status attempted failure_stage failure_cause started_at
                         duration_ms timeout_seconds requested_model requested_effort model prompt_source
-                        criteria_ref coverage].freeze
+                        criteria_ref coverage ledger_id].freeze
+    CLI_REVIEWERS = %w[anthropic/claude openai/codex xai/grok google/gemini].freeze
+    AFTER_LAUNCH = %w[cli_failure report_validation].freeze
 
     def attempt_log = "#{path}.attempts.jsonl"
+
+    def report_id = data['id']
+
+    # Reservations before a launch do not count. A missing or incomplete attempt log can
+    # only lower this count, so the report combines it with the number of completed rounds.
+    def observed_starts(ledger_id)
+      return 0 unless ledger_id.is_a?(String) && !ledger_id.empty? && File.file?(attempt_log)
+
+      File.foreach(attempt_log, encoding: 'UTF-8').count { |line| launched?(line, ledger_id) }
+    rescue SystemCallError
+      0
+    end
 
     # Reuse the ledger lock, but do not parse or rewrite its history: even a refused
     # pre-start retry or a corrupt ledger still has a measurable terminal outcome.
@@ -32,6 +46,19 @@ module Shaka
           file.write("#{JSON.generate(attempt)}\n")
         end
       end
+    end
+
+    private
+
+    def launched?(line, ledger_id)
+      entry = JSON.parse(line)
+      return false unless entry.is_a?(Hash) && entry['attempted'] == true && entry['ledger_id'] == ledger_id
+
+      # A setup failure can retain attempted=true even when the process was refused.
+      entry['status'] == 'completed' ||
+        (CLI_REVIEWERS.include?(entry['reviewer']) && AFTER_LAUNCH.include?(entry['failure_stage']))
+    rescue JSON::ParserError
+      false
     end
   end
 
