@@ -16,6 +16,32 @@ class EvidenceValidateLocalTest < Minitest::Test
     end
   end
 
+  def test_validate_local_receives_the_managed_phase_log
+    with_checkout do |root, _ref|
+      ref = add_validate_local(root, <<~'SH')
+        #!/bin/sh
+        test -n "$SHAKA_MANAGED_PHASE_LOG" && test "$SHAKA_MANAGED_PHASE_LOG" = "$SHAKA_PHASE_LOG" || exit 1
+        printf '%s\n' '{"phase":"tests","duration_ms":7}' >> "$SHAKA_MANAGED_PHASE_LOG"
+      SH
+
+      validation = run_check(root, ref, command: 'validate_local')
+      assert_equal({ 'tests' => 7 }, validation.fetch('phases'))
+    end
+  end
+
+  def test_phase_log_uses_a_system_temp_directory_when_tmpdir_is_in_the_checkout
+    original = ENV.fetch('TMPDIR', nil)
+    Dir.mktmpdir('checkout') do |root|
+      ENV['TMPDIR'] = root
+      Shaka::Evidence::PhaseLog.with_file(root:) do |log|
+        assert_path_exists log
+        refute_includes File.realpath(log), "#{File.realpath(root)}#{File::SEPARATOR}"
+      end
+    end
+  ensure
+    ENV['TMPDIR'] = original
+  end
+
   def test_validate_local_run_is_refused_until_the_trusted_ref_has_it
     with_checkout do |root, base|
       add_validate_local(root)
@@ -54,9 +80,9 @@ class EvidenceValidateLocalTest < Minitest::Test
 
   private
 
-  def add_validate_local(root)
+  def add_validate_local(root, source = "#!/bin/sh\nexit 0\n")
     path = File.join(root, '.agents/shaka/bin/validate-local')
-    File.write(path, "#!/bin/sh\nexit 0\n")
+    File.write(path, source)
     File.chmod(0o755, path)
     git(root, 'add', '-A')
     commit(root)

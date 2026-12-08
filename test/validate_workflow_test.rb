@@ -83,16 +83,13 @@ class ValidateWorkflowTest < Minitest::Test
     end
   end
 
-  def test_phase_log_preserves_a_final_newline_in_the_filename
-    skip 'Windows filenames cannot contain newlines' if Gem.win_platform?
-
+  def test_standalone_docs_validation_does_not_add_timing_records
     Dir.mktmpdir('validate-docs-phases') do |directory|
       root = validation_fixture(File.join(directory, 'checkout'))
       File.write(File.join(root, 'docs/guide.md'), "# Revised guide\n")
-      log = File.join(directory, "phases.jsonl\n")
+      log = File.join(directory, 'phases.jsonl')
       assert_predicate run_local_validation(root, { 'SHAKA_PHASE_LOG' => log }).last, :success?
-      assert_path_exists log
-      refute_path_exists log.chomp
+      refute_path_exists log
     end
   end
 
@@ -105,7 +102,7 @@ class ValidateWorkflowTest < Minitest::Test
       log = File.join(directory, 'phases.jsonl')
       File.link(File.join(root, 'README.md'), log)
       File.write(guide, "# Revised guide\n")
-      assert_predicate run_local_validation(root, { 'SHAKA_PHASE_LOG' => log }).last, :success?
+      assert_predicate run_local_validation(root, { 'SHAKA_MANAGED_PHASE_LOG' => log }).last, :success?
       assert_equal "[Guide](docs/guide.md)\n", File.read(log)
     end
   end
@@ -329,7 +326,8 @@ class ValidateWorkflowTest < Minitest::Test
 
   def assert_timed_whitespace_failure(root, log)
     plain, plain_status = run_local_validation(root, { 'SHAKA_PHASE_LOG' => nil }, close_stderr: true)
-    timed, timed_status = run_local_validation(root, { 'SHAKA_PHASE_LOG' => log }, close_stderr: true)
+    File.write(log, '')
+    timed, timed_status = run_local_validation(root, { 'SHAKA_MANAGED_PHASE_LOG' => log }, close_stderr: true)
     refute_predicate plain_status, :success?
     assert_equal [plain, plain_status.exitstatus], [timed, timed_status.exitstatus]
     phases = File.readlines(log).map { |entry| JSON.parse(entry).fetch('phase') }

@@ -11,7 +11,6 @@ module ValidateLocalStubs
   SCRIPT = '.agents/shaka/bin/validate-local'
   # Keeps the developer's Git settings, such as signing or hooks, out of the scratch repository.
   GIT_ENV = { 'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_CONFIG_NOSYSTEM' => '1' }.freeze
-  TIMING_HELPERS = %w[bin/validation-phase.sh bin/validation_phase.rb].freeze
   SOURCES = [SCRIPT, 'bin/docs-only-change'].freeze
 
   LOGGING_STUB = <<~SH
@@ -71,11 +70,9 @@ module ValidateLocalStubs
     entries.map { |entry| entry.fetch('phase') }
   end
 
-  def stage_ignored_helpers_on_an_older_head
-    File.open(File.join(@root, '.git/info/exclude'), 'a') { |file| file.puts(*TIMING_HELPERS) }
-    File.write(File.join(@root, TIMING_HELPERS.first), "echo unexpected timing helper\nexit 0\n")
-    File.write(File.join(@root, TIMING_HELPERS.last), '')
-    git('add', '-f', '--', *TIMING_HELPERS)
+  def managed_phase_log
+    File.write(phase_log, '')
+    { 'SHAKA_PHASE_LOG' => phase_log, 'SHAKA_MANAGED_PHASE_LOG' => phase_log }
   end
 end
 
@@ -114,7 +111,7 @@ class ValidateLocalTest < Minitest::Test
     File.write(File.join(@root, 'bin/docs-only-change'), "#!/bin/sh\nexit 0\n")
     commit('Misclassified change')
 
-    environment = { 'STUB_FAIL_MKTEMP' => 'yes', 'SHAKA_PHASE_LOG' => phase_log }
+    environment = managed_phase_log.merge('STUB_FAIL_MKTEMP' => 'yes')
     output, status = validate_local(environment, close_stderr: true)
 
     assert_equal 2, status.exitstatus
@@ -149,22 +146,11 @@ class ValidateLocalTest < Minitest::Test
     File.write(File.join(@root, 'lib/example.rb'), "x = 2\n")
     commit('Change Ruby')
 
-    _output, status = validate_local({ 'STUB_FAIL' => 'run-tests', 'SHAKA_PHASE_LOG' => phase_log })
+    _output, status = validate_local(managed_phase_log.merge('STUB_FAIL' => 'run-tests'))
 
     assert_equal 37, status.exitstatus
     refute_includes log, 'ruby-check'
     assert_equal %w[whitespace whitespace docs-navigation tests], recorded_phases
-  end
-
-  def test_ignored_helpers_staged_on_an_older_head_cannot_replace_validation
-    stage_ignored_helpers_on_an_older_head
-
-    output, status = validate_local({ 'SHAKA_PHASE_LOG' => phase_log })
-
-    assert_predicate status, :success?, output
-    assert_includes log, "run-tests --changed #{@base}"
-    refute_includes output, 'unexpected timing helper'
-    assert_includes recorded_phases, 'tests'
   end
 
   private

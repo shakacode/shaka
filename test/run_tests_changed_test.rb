@@ -24,44 +24,39 @@ class RunTestsChangedTest < Minitest::Test
     assert_equal "No test reads the changed files\n", run_changed('select-empty')
   end
 
-  def test_unsafe_log_paths_do_not_change_selection_or_write_logs
-    write_unreferenced_page
-    checkout_log = File.join(@root, 'phases.jsonl')
-    external_log = File.join(@scratch, 'phases.jsonl')
-
-    # Repeat the checkout path to catch a log that would become input to the next run.
-    [checkout_log, checkout_log, "#{external_log}/"].each do |log|
-      output, status = run_runner(log)
-
-      assert_predicate status, :success?, output
-      assert_equal "No test reads the changed files\n", output
-    end
-    [checkout_log, external_log].each { |log| refute_path_exists log }
-  end
-
-  def test_selection_and_failure_use_the_same_relative_log_outside_the_checkout
+  def test_standalone_failure_still_reports_failing_test_classes
     write_test('Alpha', assertion: "flunk 'sample failure'")
 
-    output, status = run_runner('phases.jsonl', directory: @scratch)
+    log = File.join(@scratch, 'phases.jsonl')
+    output, status = run_runner(log, managed: false)
 
     assert_equal 1, status.exitstatus, output
-    entries = File.readlines(File.join(@scratch, 'phases.jsonl')).map { |line| JSON.parse(line) }
-    assert_equal 'select-scoped', entries.fetch(0).fetch('phase')
-    assert_equal({ 'failed_tests' => ['AlphaTest'] }, entries.fetch(1))
-    refute_path_exists File.join(@root, 'phases.jsonl')
+    assert_equal({ 'failed_tests' => ['AlphaTest'] }, JSON.parse(File.read(log)))
   end
 
-  def test_selection_log_resolves_parent_segments_after_directory_symlinks
-    write_unreferenced_page
-    real_parent = File.join(@scratch, 'actual')
-    FileUtils.mkdir_p(File.join(real_parent, 'child'))
-    File.symlink('actual/child', File.join(@scratch, 'alias'))
+  def test_standalone_failure_leaves_a_hard_link_to_a_tracked_file_untouched
+    skip 'Hard-link probe requires a POSIX filesystem' if Gem.win_platform?
 
-    output, status = run_runner('alias/../phases.jsonl', directory: @scratch)
+    tracked = File.join(@root, 'test/beta_test.rb')
+    original = File.binread(tracked)
+    log = File.join(@scratch, 'phases.jsonl')
+    File.link(tracked, log)
+    write_test('Alpha', assertion: "flunk 'sample failure'")
+    output, status = run_runner(log, managed: false)
+
+    assert_equal 1, status.exitstatus, output
+    assert_equal original, File.binread(tracked)
+  end
+
+  def test_standalone_fallback_keeps_its_existing_output
+    File.write(File.join(@root, 'unmapped.txt'), "Unknown input\n")
+    log = File.join(@scratch, 'phases.jsonl')
+
+    output, status = run_runner(log, managed: false)
 
     assert_predicate status, :success?, output
-    assert_equal 'select-empty', JSON.parse(File.read(File.join(real_parent, 'phases.jsonl'))).fetch('phase')
-    refute_path_exists File.join(@scratch, 'phases.jsonl')
+    assert_equal "Running the whole suite\n", output.lines.first
+    refute_path_exists log
   end
 
   def test_a_scoped_run_reports_selection_and_only_runs_the_reachable_test
@@ -75,8 +70,6 @@ class RunTestsChangedTest < Minitest::Test
 
   def test_an_unmapped_change_reports_the_reason_and_runs_both_tests
     File.write(File.join(@root, 'unmapped.txt'), "Unknown input\n")
-    File.open(File.join(@root, '.git/info/exclude'), 'a') { |file| file.puts 'bin/validation_phase.rb' }
-    File.write(File.join(@root, 'bin/validation_phase.rb'), "abort 'unexpected phase helper'\n")
 
     output = run_changed('select-full-unmapped')
 
@@ -111,9 +104,11 @@ class RunTestsChangedTest < Minitest::Test
     output
   end
 
-  def run_runner(log, directory: @root)
+  def run_runner(log, managed: true)
     command = ['bundle', 'exec', RbConfig.ruby, File.join(@root, 'bin/run-tests'), '--changed', 'main']
-    Open3.capture2e(runner_environment(log), *command, chdir: directory)
+    environment = runner_environment(log)
+    environment['SHAKA_MANAGED_PHASE_LOG'] = log if managed
+    Open3.capture2e(environment, *command, chdir: @root)
   end
 
   def runner_environment(log)

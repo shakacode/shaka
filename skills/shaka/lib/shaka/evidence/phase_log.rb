@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'pathname'
 require 'tmpdir'
 require_relative '../publication/failed_tests'
 require_relative '../publication/phases'
@@ -15,17 +16,27 @@ module Shaka
     # kept; any other line is skipped.
     module PhaseLog
       VARIABLE = 'SHAKA_PHASE_LOG'
+      MANAGED_VARIABLE = 'SHAKA_MANAGED_PHASE_LOG'
       MAX_BYTES = 64 * 1024
 
       module_function
 
       # Yields the file path to hand the command and returns the block's value with what the command reported.
-      def with_file
-        Dir.mktmpdir('shaka-phases') do |directory|
+      def with_file(root:)
+        parent = external_parent(root)
+        return [yield(nil), {}] unless parent
+
+        Dir.mktmpdir('shaka-phases', parent) do |directory|
           path = File.join(directory, 'phases.jsonl')
           File.write(path, '', perm: 0o600)
           value = yield path
           [value, read(path)]
+        end
+      end
+
+      def external_parent(root)
+        [Dir.tmpdir, Etc.systmpdir].find do |path|
+          Pathname.new(path).realpath.ascend.none? { |directory| File.identical?(directory, root) }
         end
       end
 
