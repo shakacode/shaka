@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../merge_description_gate'
 require_relative '../merge_wait_review'
 
 module Shaka
@@ -15,6 +16,17 @@ module Shaka
 
       label = merge_requested? ? Attention::LABELS.fetch('merge') : Attention::QA_LABEL
       owe('draft', "#{label} is set on a draft; mark the PR ready for review, or remove the label.")
+    end
+
+    def description_blockers_fact
+      return unless merge_requested?
+
+      body = pull['body']
+      warning = MergeDescriptionGate.warning_blocker(body)
+      decisions = MergeDescriptionGate.decisions_blocker(body)
+      label = decisions == MergeDescriptionGate::MALFORMED_REGION ? 'malformed description' : 'open decisions'
+      facts = [warning && owe('merge warning', warning), decisions && owe(label, decisions)].compact
+      facts.join(' · ') unless facts.empty?
     end
 
     # Agent work with findings open is not a merge wait. No review may be a stated skip, which GitHub

@@ -11,9 +11,10 @@ module Shaka
     # fence in an earlier section cannot drop a published question.
     # The opener is atomic, so it cannot shrink to let a later shorter fence close it.
     # As in CommonMark, a backtick opener's info string has no backticks; such a line is inline code.
+    # CommonMark fenced blocks allow at most three leading spaces; four spaces is indented code.
     FENCE = /
-      ^[ \t]*(?<fence>(?>(?<mark>[`~])\k<mark>{2,}))(?:(?<=~)[^\n]*|[^`\n]*)\n
-      .*?^[ \t]*\k<fence>\k<mark>*[ \t]*$
+      ^[ ]{0,3}(?<fence>(?>(?<mark>[`~])\k<mark>{2,}))(?:(?<=~)[^\n]*|[^`\n]*)\n
+      .*?^[ ]{0,3}\k<fence>\k<mark>*[ \t]*$
     /mx
 
     def self.guard(github, content, existing_body = nil)

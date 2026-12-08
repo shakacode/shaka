@@ -423,17 +423,32 @@ class CliQaCleanupTest < Minitest::Test
   end
 
   def test_cleanup_does_not_remove_a_team_hold_omitted_by_the_preview
-    with_merge_repository(merge_policy.merge('hold_labels' => ['awaiting-qa'])) do |root, ref, _mutation|
-      qa_github(root)
-      data = settings(root)
-      data.fetch('merge')['hold_labels'] = ['hold']
-      select_preview(root, write_settings(root, data), default_ref: ref)
-
+    with_team_hold_omitted_by_preview do |root, ref, _mutation|
       cleanup(root, qa_env(labels: 'awaiting-qa'), ref:, removed: nil)
     end
   end
 
+  def test_an_unflagged_merge_uses_the_preview_while_cleanup_preserves_the_team_label
+    with_team_hold_omitted_by_preview do |root, ref, mutation|
+      env = qa_env(labels: 'awaiting-qa', required: false)
+      cleanup(root, env, ref:, removed: nil)
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+      assert_predicate status, :success?, error
+      assert_path_exists mutation
+    end
+  end
+
   private
+
+  def with_team_hold_omitted_by_preview
+    with_merge_repository(merge_policy.merge('hold_labels' => ['awaiting-qa'])) do |root, ref, mutation|
+      qa_github(root)
+      data = settings(root)
+      data.fetch('merge')['hold_labels'] = ['hold']
+      select_preview(root, write_settings(root, data), default_ref: ref)
+      yield root, ref, mutation
+    end
+  end
 
   def cleanup(root, env, removed:, ref: nil)
     written = File.join(root, 'attention-label')

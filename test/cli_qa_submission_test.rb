@@ -22,12 +22,15 @@ class CliQaSubmissionTest < Minitest::Test
     end
   GH
 
-  QUEUE_RESPONSE = <<~GH
+  QUEUE_RESPONSE = <<~'GH'
     query = request.fetch('query')
     entry = { 'id' => 'queue-fixture', 'headCommit' => { 'oid' => head } }
+    settings_reads = ENV['QA_QUEUE_SETTINGS_READS']
     if query.include?('squashMergeCommitMessage')
+      count = File.exist?(settings_reads.to_s) ? File.read(settings_reads).to_i : 0
+      File.write(settings_reads, count + 1) if settings_reads
       queue = { 'mergeQueue' => { 'configuration' => { 'mergeMethod' => 'SQUASH' } } }
-      defaults = { 'squashMergeCommitTitle' => 'PR_TITLE', 'squashMergeCommitMessage' => 'BLANK',
+      defaults = { 'squashMergeCommitTitle' => 'PR_TITLE', 'squashMergeCommitMessage' => count.zero? ? 'BLANK' : 'PR_BODY',
                    'pullRequest' => queue }
       puts JSON.generate('data' => { 'repository' => defaults })
       exit 0
@@ -37,6 +40,10 @@ class CliQaSubmissionTest < Minitest::Test
       exit 0
     elsif File.exist?(ENV.fetch('MUTATION_FILE'))
       pull.merge!('isInMergeQueue' => true, 'mergeQueueEntry' => entry)
+    elsif File.exist?(settings_reads.to_s) && File.read(settings_reads).to_i == 2
+      observed = "#{settings_reads}-queued"
+      pull.merge!('isInMergeQueue' => true, 'mergeQueueEntry' => entry) if !File.exist?(observed) || ENV['QA_STAYS_QUEUED']
+      File.write(observed, 'observed')
     end
     if request.fetch('query').include?('mergePullRequest')
   GH
@@ -51,7 +58,32 @@ class CliQaSubmissionTest < Minitest::Test
     end
   end
 
+  def test_unsafe_queue_defaults_allow_observation_only
+    [false, true].each do |stays|
+      with_gate do |root, ref, mutation|
+        enable_queue(root)
+        env = qa_env(event('qa-writer')).merge('QA_QUEUE_SETTINGS_READS' => File.join(root, 'queue-reads'),
+                                               'QA_STAYS_QUEUED' => ('1' if stays))
+        assert_observation_only(root, ref, mutation, env, stays:)
+      end
+    end
+  end
+
   private
+
+  def assert_observation_only(root, ref, mutation, env, stays:)
+    output, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+    assert_path_exists "#{env.fetch('QA_QUEUE_SETTINGS_READS')}-queued"
+    refute_path_exists mutation
+    if stays
+      assert_predicate status, :success?, error
+      assert_equal 'queue-fixture', JSON.parse(output).dig('mergeQueueEntry', 'id')
+    else
+      refute_predicate status, :success?
+      assert_includes error, 'left the merge queue'
+    end
+  end
 
   def assert_repush_refused(root, ref, mutation)
     env = activity_env(root, qa_env(event('qa-writer')))

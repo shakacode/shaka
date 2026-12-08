@@ -278,6 +278,7 @@ DESCRIPTION_GH = <<~'RUBY'
   case path
   when 'repos/owner/repo/pulls/1'
     if ARGV.include?('PATCH')
+      abort 'description refused' if ENV['REFUSE_DESCRIPTION']
       File.write(File.join(ENV.fetch('HOME'), 'published.md'), request.fetch('body'))
       stored = ENV['CLOUD'] ? { 'body_html' => '<table></table>' * 10 } : {}
       puts JSON.generate(request.merge(stored))
@@ -293,13 +294,41 @@ DESCRIPTION_GH = <<~'RUBY'
   when 'repos/owner/repo/git/matching-refs/shaka/qa-required/1/decision'
     record = { 'ref' => 'refs/shaka/qa-required/1/decision', 'object' => { 'type' => 'commit', 'sha' => 'b' * 40 } }
     puts JSON.generate(ENV['PR_QA_RECORDED'] ? [record] : [])
-  when %r{issues/1/comments\?} then puts ENV.fetch('PR_COMMENTS', '[]')
-  when 'user' then puts JSON.generate('login' => 'agent')
+  when %r{issues/1/comments\?}
+    posted = File.join(ENV.fetch('HOME'), 'timings-posted.md')
+    comments = JSON.parse(ENV.fetch('PR_COMMENTS', '[]'))
+    if File.exist?(posted)
+      comments += [{ 'id' => 77, 'html_url' => 'https://github.com/owner/repo/pull/1#issuecomment-77',
+                     'user' => { 'login' => 'agent' }, 'body' => File.read(posted) }]
+    end
+    puts JSON.generate(comments)
+  when 'repos/owner/repo/issues/1/comments'
+    abort "unexpected gh request: #{ARGV.inspect}" unless ENV['TIMINGS_COMMENT'] && ARGV.include?('POST')
+    File.write(File.join(ENV.fetch('HOME'), 'timings-posted.md'), request.fetch('body'))
+    puts JSON.generate('id' => 77, 'html_url' => 'https://github.com/owner/repo/pull/1#issuecomment-77',
+                       'body' => request.fetch('body'))
+  when %r{\Arepos/owner/repo/issues/comments/(\d+)\z}
+    abort "unexpected gh request: #{ARGV.inspect}" unless ENV['TIMINGS_COMMENT']
+    id = Regexp.last_match(1).to_i
+    if ARGV.include?('GET')
+      abort 'comment read refused' if ENV['TIMINGS_COMMENT'] == 'refuse-read'
+      known = JSON.parse(ENV.fetch('PR_COMMENTS', '[]')).find { it['id'] == id }
+      puts JSON.generate('id' => id, 'body' => ENV.fetch('COMMENT_GET_BODY') { known.to_h['body'].to_s })
+    else
+      abort 'timings edit refused' if ENV['TIMINGS_COMMENT'] == 'refuse-edit'
+      File.write(File.join(ENV.fetch('HOME'), 'timings.md'), request.fetch('body'))
+      puts JSON.generate('id' => id, 'html_url' => "https://github.com/owner/repo/pull/1#issuecomment-#{id}",
+                         'body' => request.fetch('body'))
+    end
+  when 'user'
+    abort 'viewer refused' if ENV['TIMINGS_COMMENT'] == 'refuse-viewer'
+    puts JSON.generate('login' => 'agent')
   when 'checks' then puts ENV.fetch('PR_CHECKS') { abort 'no checks' }
   when %r{rules/branches/} then puts '[]'
   when 'markdown'
     abort 'gh: This GitHub API path is not available (HTTP 403)' if ENV['CLOUD']
-    puts JSON.generate('<table></table>' * 10)
+    broken = ENV['BROKEN_COMMENT_TABLES'] && request['text'].to_s.include?('shaka:timings-rendered')
+    puts JSON.generate(broken ? '<p></p>' : '<table></table>' * 10)
   when 'graphql'
     abort 'gh: GitHub GraphQL is not available from Claude Code sessions (HTTP 403)' if ENV['CLOUD']
     if request['query'].to_s.include?('timelineItems')
@@ -320,8 +349,11 @@ DESCRIPTION_GH = <<~'RUBY'
     end
   when %r{issues/1/labels\?}
     name = ENV['PR_LABEL'].to_s
+    edited = File.exist?(File.join(ENV.fetch('HOME'), 'timings.md'))
+    name = ENV['LABEL_AFTER_EDIT'].to_s if ENV['LABEL_AFTER_EDIT'] && edited
     puts JSON.generate(name.empty? ? [] : [{ 'name' => name }])
   when %r{issues/1/labels\z}
+    abort 'label refused' if ENV['REFUSE_LABEL']
     File.write(File.join(ENV.fetch('HOME'), 'labeled'), request.fetch('labels').join(','))
     puts JSON.generate([{ 'name' => 'awaiting-answer' }])
   when %r{issues/1/labels/}

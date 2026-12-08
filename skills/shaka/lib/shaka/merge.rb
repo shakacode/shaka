@@ -13,6 +13,7 @@ require_relative 'merge_limits'
 require_relative 'auto_merged_label'
 require_relative 'merge_walkthrough'
 require_relative 'merge_approval_label'
+require_relative 'merge_description_gate'
 
 module Shaka
   # Applies native GitHub gates; the calling skill must establish merge authority.
@@ -108,14 +109,17 @@ module Shaka
     end
 
     def verify_qa_submission(labels, current, head)
+      prepared = current
       fresh = labels.verify_and_refresh!(current, consent: @label_approval) do
         verify_final_review(head) if @auto
         verify_gate
-        prepare_queue(current, head)
+        prepared = prepare_queue(current, head)
       end
       verify_snapshot(fresh, head)
       @target.verify_hold_and_limits!(fresh)
-      fresh
+      return fresh if fresh['isInMergeQueue'] || !prepared['isInMergeQueue']
+
+      raise Error, 'PR left the merge queue while verifying required labels; retry only after a meaningful change'
     end
 
     # The walkthrough explains the change; the attestation records that a separate review ran.
@@ -147,6 +151,7 @@ module Shaka
       raise Error, 'PR must be open and not a draft; mark a draft ready for review with `gh pr ready` first' unless
         pull['state'] == 'OPEN' && pull['isDraft'] == false
 
+      MergeDescriptionGate.verify!(pull['body'])
       raise Error, 'GitHub PR identity is missing' unless nonempty_string?(pull['id'])
       raise Error, 'GitHub PR base is missing' unless nonempty_string?(pull['baseRefName'])
     end

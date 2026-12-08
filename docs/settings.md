@@ -273,9 +273,10 @@ To let the agent merge one of them anyway, approve it as you would a PR past
 [`merge.limits`](#mergelimits). The agent labels each PR it merges under `auto` `auto-merged`, so you
 can review them later ([exceptions](reference/pr-record.md#merge-approval)).
 
-To try it while `preference` is `ask`, read the checkpoint's Auto merge preview. It covers risk,
-size, hold labels, and verification adequacy. The [QA handoff](#mergerequired_labels) reports
-pending approval labels.
+When a rule determines the rating, the checkpoint's **Risk** line names the rule and a matching
+file. If the checkpoint includes **What automatic merging would do**, expand it to see additional
+reasons automatic merging would hold the PR, such as a hold label or a size limit.
+The [QA handoff](#mergerequired_labels) reports pending approval labels.
 
 ## `merge.hold_labels`
 
@@ -299,7 +300,8 @@ settings can add merge gates but never remove one. If your file lists `[do-not-m
 
 The hold governs only Shaka. GitHub does not know about it, so it does not stop anyone from
 clicking merge, and it does not take a PR out of a merge queue it has already joined. While
-`preference` is `ask`, the ready checkpoint's Auto merge preview names a hold label the PR carries.
+`preference` is `ask`, **What automatic merging would do** tells you if a hold
+label would block a PR the checkpoint recommends merging. Check the PR's labels to see which one applies.
 
 ## `merge.required_labels`
 
@@ -494,7 +496,8 @@ The status passes when one of these holds, and otherwise fails with what is
 missing:
 
 - The newest counted checkpoint covers the commit and is `ready` or `opted_out`,
-  and the PR body holds Shaka's description. A checkpoint is
+  and the PR body holds Shaka's description with no merge-warning banner or open
+  **Decisions to make**. A checkpoint is
   [opted out](#checkpoint) when the repository turns checkpoints off or the
   user or trusted instructions skip it for one task.
 - The PR's author can write to this repository, the branch is in it, and the body
@@ -524,14 +527,16 @@ Shaka. The job runs that copy of Shaka and never runs the PR's code. Then:
 1. On a public repository, add a policy under **Settings → Actions → Policies**
    that allows `pull_request_target` and `issue_comment` for that workflow file.
    GitHub blocks every run until you do.
-2. Recheck each open PR by editing its body, so every head has a status.
-3. In the default branch's ruleset, require `shaka/evidence` with
+2. Merge the workflow into the default branch. GitHub runs it only from there,
+   whatever branch a PR targets.
+3. Recheck each open PR by editing its body, so every head has a status.
+4. In the default branch's ruleset, require `shaka/evidence` with
    **GitHub Actions** as its source. Skip this on a branch with a merge queue,
    because the workflow does not report on queued commits.
 
-Until step 3 the status blocks no merge on GitHub. Shaka's Auto merges wait for
-it once it has reported on the PR's newest commit. It updates when a PR opens or changes and when a
-collaborator comments. Edit the PR body to recheck by hand.
+Until step 4 the status blocks no merge on GitHub. Shaka's Auto merges wait for
+it once it has reported on the PR's newest commit. It updates when a PR opens or
+changes and when a collaborator comments. Edit the PR body to recheck by hand.
 
 ### When the status fails
 
@@ -980,13 +985,15 @@ A task's explicit choices take precedence. See
 for what the checkpoint means for your merge decision.
 
 The checkpoint also rates the PR's risk as low, medium, or high, raised to high inside a
-[high-risk area](#high_risk_areas), and says what that rating asks of the merge. To
+[high-risk area](#high_risk_areas), and offers review guidance for the rating. To
 change the rating, see [Change how risk is rated](#change-how-risk-is-rated).
 
 The PR records the conclusion, reasons, execution settings, and available native
-usage. A failed invocation stays incomplete. “Simplify/reframe”, “Do not merge”, or
-unresolved substantive concerns block readiness and `auto`; green technical checks
-and changed settings do not clear them. Earlier executions stay visible on the PR.
+usage. A failed invocation stays incomplete. “Do not merge”, unresolved substantive
+concerns, and “Simplify/reframe” (unless the maintainer explicitly overrides it and
+accepts every listed concern, as described in
+[the PR record guide](reference/pr-record.md#checkpoint)) block readiness and `auto`;
+green technical checks and changed settings do not clear them. Earlier executions stay visible on the PR.
 Setting `enabled: false` in the selected configuration opts out and
 requires a visible note. Individual setup applies these choices too. Final
 preparation accepts an individual opt-out only after its note is published on the PR.
@@ -1594,7 +1601,8 @@ text says.
 
 **Optional. Default: `UTC`.**
 
-Shows the times in a PR description's Timings section in this zone. Use a name from the
+Shows the times in a PR's timings comment, or the description's Timings section, in this
+zone. Use a name from the
 [time zone database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), so
 daylight saving follows the date. With `America/Los_Angeles`, the task start reads
 `11:00 PDT` in summer and `10:00 PST` in winter, and the tables name the zone below them:
