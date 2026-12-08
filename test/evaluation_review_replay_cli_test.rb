@@ -21,7 +21,7 @@ class EvaluationReviewReplayCliTest < Minitest::Test
   end
 
   def test_a_completed_replay_matches_its_model_and_effort
-    replay = Shaka::Evaluation::ReviewReplay.new(reviewer: 'codex', baseline: { model: 'Model-A' }, effort: 'medium')
+    replay = Shaka::Evaluation::ReviewReplay.new(reviewer: 'Codex', baseline: { model: 'Model-A' }, effort: 'medium')
     row = { 'head' => 'a' * 40 }
     result = row.merge('status' => 'completed', 'reviewer' => 'codex/Model-A#medium')
 

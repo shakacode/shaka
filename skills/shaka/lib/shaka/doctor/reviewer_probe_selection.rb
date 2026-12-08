@@ -11,7 +11,9 @@ module Shaka
       def select(entries, reviewers)
         return entries unless reviewers
 
-        matches = reviewers.to_h { |identity| [identity, ReviewerSelection.configured_entry(entries, identity)] }
+        matches = reviewers.to_h do |identity|
+          [identity, ReviewerSelection.configured_entry(entries, identity, qualified_exact: true)]
+        end
         missing = matches.select { |_, entry| entry.nil? }.keys
         raise Shaka::Error, "Probe reviewers not configured: #{missing.join(', ')}" unless missing.empty?
 

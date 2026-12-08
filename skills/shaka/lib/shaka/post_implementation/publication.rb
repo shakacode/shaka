@@ -144,8 +144,6 @@ module Shaka
         "<details>\n<summary>Execution details</summary>\n\n#{execution_evidence}\n\n#{usage_text}\n\n</details>"
     end
 
-    def checkpoint_cli = ReviewerSelection.parse(@result['reviewer'].to_s)['cli'].downcase
-
     def native_usage
       return [] unless @result['usage']
 

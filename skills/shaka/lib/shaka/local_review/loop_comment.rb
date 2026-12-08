@@ -14,7 +14,8 @@ module Shaka
     def initialize(rounds) = @rounds = rounds
 
     def to_s
-      "<!-- shaka:local-reviewers #{head} #{reviewers} PROVIDERS #{companies} -->"
+      providers = " PROVIDERS #{companies}" if @rounds.last.attestation[LocalReviewEvidence::CLOSING, 3]
+      "<!-- shaka:local-reviewers #{head} #{reviewers}#{providers} -->"
     end
 
     private

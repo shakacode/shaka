@@ -182,6 +182,17 @@ class MachineReviewersRunTest < Minitest::Test
   include MachineReviewersFixture
   include ReviewAgentSettingsFixture
 
+  def test_selection_reports_a_shortfall_when_machine_fills_collapse_two_presets
+    requested = codex('model' => 'gpt-6-sol', 'effort' => 'medium')
+    review = { 'local_review_agents' => [codex, requested], 'local_review_count' => 2 }
+    with_repository(review) do |root, base, _head, bin|
+      selected = with_home([requested]) { |home| selection_with_home(root, base, bin, home) }
+
+      assert_equal ['codex'], selected.fetch('reviewers')
+      assert_equal 1, selected.fetch('review_count_shortfall')
+    end
+  end
+
   def test_machine_model_and_effort_fill_what_the_repository_leaves_unset
     with_repository(codex_agent('effort' => 'medium')) do |*checkout|
       with_home([codex('model' => 'gpt-6-astra', 'effort' => 'high')]) do |home|
@@ -224,6 +235,14 @@ class MachineReviewersRunTest < Minitest::Test
   end
 
   private
+
+  def selection_with_home(root, ref, bin, home)
+    environment = { 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'HOME' => home }
+    arguments = ['reviewer', '--root', root, '--ref', ref, '--implementer', 'claude']
+    output, error, status = Open3.capture3(environment, *COMMAND, *arguments)
+    assert_predicate status, :success?, "#{output}\n#{error}"
+    JSON.parse(output)
+  end
 
   def run_with_home(checkout, home, *options)
     root, base, head, bin = checkout

@@ -189,6 +189,16 @@ class LocalReviewLegacyCommentTest < Minitest::Test
     assert_includes rendered, 'PROVIDERS acme openai -->'
     assert_includes rendered, "REVIEWED #{HEAD} BY #{legacy} EFFORT UNKNOWN FINDINGS 1"
   end
+
+  def test_republishing_a_legacy_round_keeps_its_marker_in_legacy_format
+    path = report(HEAD, reviewer: 'anthropic/claude')
+    File.write(path, File.read(path).sub(' PROVIDER anthropic', ''))
+    content = { 'rounds' => [round(HEAD, reviewer: 'anthropic/claude', report: path)] }
+    body = Shaka::LocalReviewLoopComment.new(content).render
+
+    assert_includes body, "<!-- shaka:local-reviewers #{HEAD} anthropic/claude -->"
+    assert body.strip.end_with?("REVIEWED #{HEAD} BY anthropic/claude EFFORT UNKNOWN FINDINGS 1")
+  end
 end
 
 # Publishes the rendered comment under one stable key.

@@ -37,11 +37,13 @@ module Shaka
     def self.resolve?(named, entry) = ReviewerIdentity.resolve?(named, entry)
     def self.cli_of(text) = ReviewerIdentity.cli_of(text)
 
-    def self.configured_entry(entries, identity)
+    def self.configured_entry(entries, identity, qualified_exact: false)
       named = parse(identity)
       canonical = self.identity(named)
       exact = entries.find { |entry| self.identity(entry).casecmp?(canonical) }
-      exact || entries.find { |entry| resolve?(named, entry) }
+      return exact if exact || (qualified_exact && named.size > 1)
+
+      entries.find { |entry| resolve?(named, entry) }
     end
 
     # not_set_up lists reviewers whose CLI or API key this machine lacks; they are skipped like

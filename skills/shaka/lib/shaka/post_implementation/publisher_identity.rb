@@ -16,11 +16,16 @@ module Shaka
     # The CLI that ran the checkpoint and the company behind it; an unreadable identity
     # keeps the old provider/family split so nothing claims a company it cannot name.
     def checkpoint_cli_and_company
-      parsed = ReviewerSelection.parse(@result['reviewer'].to_s)
+      reviewer = @result['reviewer'].to_s
+      return reviewer.split('/', 2).reverse if ReviewerIdentity.legacy?(reviewer)
+
+      parsed = ReviewerSelection.parse(reviewer)
       [parsed['cli'], ReviewerSelection.company(parsed)]
     rescue Error
       (@result['reviewer'] || 'UNKNOWN/UNKNOWN').split('/', 2)
     end
+
+    def checkpoint_cli = checkpoint_cli_and_company.first.to_s.downcase
 
     def headline_model = known(@configuration[2]) || known(@configuration[1])&.then { |model| "#{model} (configured)" }
   end

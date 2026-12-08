@@ -19,8 +19,9 @@ module Shaka
 
       def initialize(options)
         @options = options
-        @source, @helper, @reviewer, @directory = options.values_at(:source, :helper, :reviewer, :directory)
-        @host = HOSTS.fetch(@reviewer.to_s.strip.downcase) { raise ArgumentError, 'Choose claude or codex' }
+        @source, @helper, reviewer, @directory = options.values_at(:source, :helper, :reviewer, :directory)
+        @reviewer = reviewer.to_s.strip.downcase
+        @host = HOSTS.fetch(@reviewer) { raise ArgumentError, 'Choose claude or codex' }
       end
 
       def run(rows)

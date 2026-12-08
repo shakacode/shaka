@@ -2,6 +2,7 @@
 
 require_relative 'test_helper'
 require 'shaka/reviewer_selection'
+require 'shaka/doctor/reviewer_probe_selection'
 require 'shaka/repository_config/post_implementation_schema'
 
 # Parsing the CLI[/MODEL][#EFFORT] identities the commands accept.
@@ -29,6 +30,15 @@ class ReviewerIdentityTest < Minitest::Test
     specific = default.merge('model' => 'gpt-6-sol', 'effort' => 'high')
 
     assert_equal specific, Shaka::ReviewerSelection.configured_entry([default, specific], 'Codex/gpt-6-sol#high')
+  end
+
+  def test_qualified_startup_probe_does_not_use_a_bare_fallback
+    entries = [{ 'cli' => 'codex' }]
+    error = assert_raises(Shaka::Error) do
+      Shaka::Doctor::ReviewerProbeSelection.select(entries, ['codex/Model-A#high'])
+    end
+
+    assert_includes error.message, 'Probe reviewers not configured'
   end
 
   def test_excluding_a_configured_identity_keeps_its_bare_sibling_available

@@ -48,9 +48,13 @@ module Shaka
 
     def select_reviewers(review, unavailable, not_set_up)
       entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
+      requested = count(review)
       selector = ReviewerSelection.new(reviewers: entries, implementers: identities(:implementers, required: true),
-                                       unavailable:, not_set_up:, count: count(review))
-      selector.call(eligible: candidates(review, unavailable + not_set_up))
+                                       unavailable:, not_set_up:, count: requested)
+      result = selector.call(eligible: candidates(review, unavailable + not_set_up))
+      shortfall = requested - result.fetch('reviewers').size
+      result['review_count_shortfall'] = shortfall if shortfall.positive?
+      result
     end
 
     def setup(inventory)
@@ -70,7 +74,17 @@ module Shaka
     def candidates(review, skipped)
       entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
       usable = ->(entry) { skipped.none? { |other| ReviewerIdentity.excluded?(other, entry, entries) } }
-      ReviewCoverage.candidates(entries, covered(review), usable)
+      distinct_candidates(ReviewCoverage.candidates(entries, covered(review), usable), usable)
+    end
+
+    def distinct_candidates(entries, usable)
+      machine = Configuration::MachineReviewers.load(home: Dir.home)
+      return entries unless machine
+
+      attempts = Set.new
+      entries.select do |entry|
+        !usable.call(entry) || attempts.add?(ReviewerSelection.identity(entry.merge(machine.fill(entry))).downcase)
+      end
     end
 
     def coverage(review, selection) = ReviewCoverage.coverage(covered(review), selection)
