@@ -46,22 +46,22 @@ module Shaka
     # The main comment first, keeping the newest commits' reports that fit; the rest follow, oldest first.
     # Moved reports stay whole in those comments, so history lines shorten only when the newest commit's
     # reports alone leave too little room.
-    def parts(prior_ledger: nil)
+    def parts(prior_ledger: nil, archive: nil)
       progress = [*@bound.progress, *prior_ledger]
       (0...@commits.size).each do |moved|
         main = main_part(moved)
         next if main.size > LIMIT && moved < @commits.size - 1
 
-        return [fitted(main, moved, progress), *earlier_parts(@commits.take(moved))].each { |part| check_size!(part) }
+        return [fitted(main, moved, progress, archive), *earlier_parts(@commits.take(moved))].each { check_size!(it) }
       end
     end
 
     private
 
-    def fitted(main, moved, progress)
+    def fitted(main, moved, progress, measure)
       return main_part(moved, LocalReviewPublicTriage.fit(@history, main.size - LIMIT)) if main.size > LIMIT
 
-      main_part(moved, progress:).then { |part| part.fits_with_archive_footer?(LIMIT - ARCHIVE_ROOM) ? part : main }
+      main_part(moved, progress:).then { it.fits_archive?(LIMIT, reserve: ARCHIVE_ROOM, measure:) ? it : main }
     end
 
     def main_part(moved, levels = {}, progress: [])

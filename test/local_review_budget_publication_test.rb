@@ -19,10 +19,20 @@ class LocalReviewReportFallbackTest < Minitest::Test
   def test_a_report_near_the_archive_limit_keeps_the_existing_foldable_body
     original = review(1).send(:main_part, 0)
     full = review(65_537 - archived_size(original))
-    part, = full.parts
+    part, = full.parts(archive: history.method(:archive_size))
 
     assert_equal 65_536, archived_size(part)
     assert_equal full.send(:main_part, 0).body, part.body
+  end
+
+  def test_reports_below_the_actual_archive_limit_keep_the_fields
+    full = review(63_000)
+    part, = full.parts(prior_ledger: PRIOR, archive: history.method(:archive_size))
+
+    assert_operator part.size, :>, 63_536
+    assert_operator history.archive_size(part.marked_body), :<=, 65_536
+    assert_includes part.body, PRIOR
+    assert_includes part.body, '**Cap outcome:**'
   end
 
   private
@@ -37,9 +47,12 @@ class LocalReviewReportFallbackTest < Minitest::Test
   end
 
   def archived_size(part)
+    history.send(:revised_body, part.marked_body, 2).size
+  end
+
+  def history
     github = Struct.new(:repository, :number).new('o/r', 7)
-    stored = "<!-- shaka:reply:#{part.key} -->\n#{part.body}"
-    Shaka::LocalReviewHistory.new(github).send(:revised_body, stored, 2).size
+    Shaka::LocalReviewHistory.new(github)
   end
 end
 
