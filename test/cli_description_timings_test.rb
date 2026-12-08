@@ -217,7 +217,7 @@ module CliTimingsCommentRun
     assert_match(/^<!-- shaka:timings-rendered \S+ -->$/, body)
     assert_includes body, '## Timings · 1'
     assert_includes body, '**Totals:**'
-    assert_match(/^\*\*Time:\*\* /, body)
+    assert_match(/^\| 🟦 Local checks \| .+ \|$/, body)
     refute_includes body, '<!-- timeline-steps', 'carried data stays in the description'
   end
 end

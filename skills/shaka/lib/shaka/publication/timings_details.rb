@@ -23,6 +23,7 @@ module Shaka
              'comes off or the pull request merges or closes.'
     MAX_ROWS = MeasuredSteps::MAX_ROWS
     LINK = 'timings_comment'
+    FOLD = '<details><summary>Timeline, stretches and steps</summary>'
 
     # Only the helper's timeline names the timings comment, so supplied content cannot add or keep the link,
     # even when an older installed helper renders through these files.
@@ -48,8 +49,8 @@ module Shaka
       return unless timeline
 
       details = new(timeline, time_zone:)
-      line = details.time_line or return
-      ["## #{details.summary}", line, *details.visible_parts].join("\n\n")
+      details.time_line or return
+      ["## #{details.summary}", *details.charts, FOLD, *details.visible_parts, '</details>'].join("\n\n")
     end
 
     # The helper sets rendered_at so the description and its timings comment count up to the same moment.
@@ -78,6 +79,14 @@ module Shaka
       return if timeline_gap || timing_rows.empty?
 
       TimeSplit.line(timing_rows, @timeline, link)
+    end
+
+    # The comment's charts: where the time went, then one row per round of checks. Any failure to draw them leaves
+    # the folded timeline and tables, which the comment always carries.
+    def charts
+      [TimeSplit.where(timing_rows, @timeline), Rounds.table(Array(@timeline['steps']), timing_rows, @zone)].compact
+    rescue StandardError
+      []
     end
 
     private
@@ -147,9 +156,71 @@ module Shaka
     module TimeSplit
       module_function
 
-      def line(rows, timeline, link)
+      SQUARES = 20
+      COLORS = { 'Local checks' => '🟦', 'Waiting on a person' => '🟨', 'Agent' => '🟩' }.freeze
+
+      def window(rows)
         from = rows.map { it[:from] }.min
-        total = rows.map { it[:to] }.max - from
+        [from, rows.map { it[:to] }.max - from]
+      end
+
+      # The comment's split: a bar of colored squares, then each part's time, share and what it is made of.
+      def where(rows, timeline)
+        from, total = window(rows)
+        return unless total.positive?
+
+        parts = parts(rows, timeline, from, total)
+        table = parts.map do |name, sec, about|
+          "| #{COLORS[name]} #{name} | #{about}#{RunSummary.elapsed(sec)} | #{share(sec, total)} | " \
+            "#{made_of(name, rows, timeline, from, total)} |"
+        end
+        ["### Where the time went · #{RunSummary.elapsed(total)}", squares(parts, total),
+         ['| Waiting on | Time | Share | Made of |', '| --- | ---: | ---: | --- |', *table].join("\n")]
+      end
+
+      # Each part gets its rounded share of the squares; leftovers go to the parts rounded down the most.
+      def squares(parts, total)
+        counts = counts(parts.map { |_, sec, _| sec.fdiv(total) * SQUARES })
+        parts.zip(counts).map { |(name, _, _), count| COLORS[name] * count }.join
+      end
+
+      def counts(cells)
+        whole = cells.map(&:floor)
+        cells.each_index.sort_by { whole[it] - cells[it] }.first(SQUARES - whole.sum).each { whole[it] += 1 }
+        whole
+      end
+
+      def made_of(name, rows, timeline, from, total)
+        case name
+        when 'Local checks' then checks_made_of(spans_by_kind(Array(timeline['steps']), from, from + total))
+        when 'Waiting on a person' then person_made_of(rows, timeline)
+        else 'thinking, editing, git and GitHub'
+        end
+      end
+
+      def checks_made_of(kinds)
+        { 'evidence run' => 'validation', 'review run' => 'review', 'post-implementation run' => 'checkpoint' }
+          .filter_map { |kind, noun| (n = kinds[kind]) && "#{n} #{noun} #{n == 1 ? 'run' : 'runs'}" }
+          .join(', ').then { it.empty? ? 'none recorded' : it }
+      end
+
+      def person_made_of(rows, timeline)
+        labelled = waits(rows).sum { |a, b| b - a }
+        asked = asked(timeline)
+        parts = []
+        parts << "#{RunSummary.elapsed(labelled)} labelled waits" if labelled.positive?
+        parts << "~#{RunSummary.elapsed(asked)} answering the agent in chat, reported as a total" if asked.positive?
+        parts.empty? ? 'none recorded' : parts.join(', ')
+      end
+
+      def spans_by_kind(steps, from, to)
+        steps.select { spans([it], from, to).any? }.group_by { it['command'] }.transform_values(&:size)
+      end
+
+      def share(seconds, total) = seconds / total < 0.005 ? '<1%' : "#{(seconds / total * 100).round}%"
+
+      def line(rows, timeline, link)
+        from, total = window(rows)
         return unless total.positive?
 
         parts = parts(rows, timeline, from, total).map { |name, sec, about| part(name, sec, about, total, link) }
@@ -177,7 +248,7 @@ module Shaka
       end
 
       def part(name, seconds, about, total, brief)
-        share = seconds / total < 0.005 ? '<1%' : "#{(seconds / total * 100).round}%"
+        share = share(seconds, total)
         return "#{name} #{about unless share.start_with?('<')}#{share}." if brief
 
         # The estimate marker goes on the duration, or on the share when the duration reads <1m.
@@ -204,6 +275,80 @@ module Shaka
           out.any? && a <= out.last[1] ? out.last[1] = [out.last[1], b].max : out << [a, b]
         end
         merged.sum { |a, b| b - a }
+      end
+    end
+
+    # One row per round of checks. A round's validation runs come first; the next validation after a review starts
+    # a new round, and a checkpoint closes one.
+    module Rounds
+      module_function
+
+      HEADER = ['| Round | Started | Since last round | Validation | Review | Checkpoint |',
+                '| --- | --- | ---: | --- | --- | --- |'].freeze
+      NOTE = 'Since last round is the agent fixing what the last round found, plus any wait on a person.'
+
+      def table(steps, rows, zone)
+        rounds = group(runs(steps))
+        return if rounds.empty?
+
+        shown = lines(rounds, TimeSplit.window(rows).first, zone).last(MAX_ROWS)
+        ["### Rounds · #{rounds.size}", [*HEADER, *shown].join("\n"), omitted(rounds.size, shown.size), NOTE].compact
+      end
+
+      def lines(rounds, previous, zone)
+        rounds.each_with_index.map do |round, i|
+          start = round.first[:from]
+          row = cells(i + 1, round, TimeZone.strftime(start, zone, '%m-%d %H:%M'), since(previous, start))
+          previous = round.map { it[:to] }.max
+          row
+        end
+      end
+
+      def runs(steps)
+        runs = steps.filter_map do |step|
+          from = Time.iso8601(step['at'].to_s)
+          { kind: step['command'], from:, to: from + (step['duration_ms'].to_i / 1000.0), ok: step['exit'].to_i.zero? }
+        rescue ArgumentError
+          nil
+        end
+        runs.sort_by { it[:from] }
+      end
+
+      def group(runs)
+        runs.each_with_object([]) do |run, rounds|
+          last = rounds.last
+          rounds << [] if last.nil? || closed?(last, run)
+          rounds.last << run
+        end
+      end
+
+      def closed?(round, run)
+        kinds = round.map { it[:kind] }
+        kinds.include?('post-implementation run') ||
+          (run[:kind] == 'evidence run' && kinds.include?('review run'))
+      end
+
+      def cells(number, round, started, since)
+        kinds = round.group_by { it[:kind] }
+        validation = Array(kinds['evidence run']).map { "#{length(it)} #{it[:ok] ? '✓' : '✗'}" }.join(', ')
+        "| #{number} | #{started} | #{since} | #{validation.empty? ? '—' : validation} | " \
+          "#{checks(kinds['review run'])} | #{checks(kinds['post-implementation run'])} |"
+      end
+
+      # Reviewers run side by side, so a round's review time counts their overlap once.
+      def checks(runs)
+        return '—' unless runs
+
+        time = RunSummary.elapsed(TimeSplit.covered(runs.map { [it[:from], it[:to]] }))
+        runs.all? { it[:ok] } ? time : "#{time} ✗"
+      end
+
+      def since(from, to) = to > from ? RunSummary.elapsed(to - from) : '—'
+
+      def length(run) = RunSummary.elapsed(run[:to] - run[:from])
+
+      def omitted(all, shown)
+        "Showing the latest #{shown} of #{all} rounds." if all > shown
       end
     end
   end

@@ -29,7 +29,17 @@ existed. When the description write is refused after Shaka has updated the comme
 comment shows the newer timings until the next update. A comment whose marker was removed
 earlier is no longer a timings comment, so the update posts a new one for the next update to link.
 
-The comment starts with the same line, adding each duration, then the stretches:
+The comment opens with **Where the time went**: a bar of 20 colored squares, one color per
+part of that split, and a table with each part's time, share, and what it is made of, such as
+how many validation runs the local checks took.
+
+Next, **Rounds** gives one row per round of checks: when it started, the time since the
+last round ended, and how long its validation, review, and checkpoint runs took, with ✗ on
+a failed run. A round's validation runs come first, and the next validation after a review
+starts a new round, so the time since the last round is the agent fixing what that round
+found, plus any wait on a person in between. A checkpoint closes the round it runs in.
+
+Below those, the comment folds the chart and tables that follow on this page, starting with the stretches:
 
 | Stretch | From | To | Time |
 | --- | --- | --- | ---: |
