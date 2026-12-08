@@ -13,17 +13,18 @@ module Shaka
 
       # Only an update may record a pull, because it validates the fetched origin tree before advancing.
       def refuse_drift
-        refuse_pending_tower_install
+        refuse_interrupted_tower_write
         return unless @record && drifted?
         return if !release? && @action == :update && pulled?
 
         raise ArgumentError, drift_message
       end
 
-      def refuse_pending_tower_install
-        return unless @action == :install && Package.pending_codex_towers?(@record)
+      def refuse_interrupted_tower_write
+        return unless %i[install update].include?(@action) && Package.codex_tower_record?(@record)
+        return unless @record['pending_revision'] || staging_path
 
-        raise ArgumentError, "A Codex tower update has a pending revision. #{Display::TOWER_RECOVERY}"
+        raise ArgumentError, "A Codex tower update has staging or a pending revision. #{Display::TOWER_RECOVERY}"
       end
 
       # A pull of the registered branch leaves HEAD between the recorded revision and origin.

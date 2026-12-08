@@ -12,7 +12,10 @@ module Shaka
                        'https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md#repair-a-broken-installation'
 
       def self.install_reminder(helper, release:, towers:)
-        return 'Use update-check for scheduled Codex tower checks. Inspect and install an exact revision.' if towers
+        if towers
+          return 'Use update-check for scheduled Codex tower checks. Inspect an exact revision before switching. See ' \
+                 'https://github.com/shakacode/shaka/blob/main/docs/control-towers.md#switch-codex-tower-versions'
+        end
 
         if release
           return "Pinned Shaka release #{release}; install another version in a new directory with --take-over, " \

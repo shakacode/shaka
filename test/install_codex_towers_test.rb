@@ -113,41 +113,67 @@ class InstallCodexTowerPendingRepairTest < Minitest::Test
   def test_pending_update_stays_intact_when_ruby_is_missing
     installed = default_install('--with-rct')
     paths = interrupt_before_fast_forward(installed)
-    before = pending_snapshot(installed, paths)
+    before = installation_snapshot(installed, paths)
     report = status(installed)
     assert_equal ['B7', nil], report.values_at('state', 'next_command')
     assert_includes report.fetch('findings').map { |finding| finding['id'] }, 'B8'
-    assert_pending_repair_refuses(installed, '--repair')
-    assert_equal before, pending_snapshot(installed, paths)
+    assert_recovery_required(installed, '--repair')
+    assert_equal before, installation_snapshot(installed, paths)
   end
 
   def test_reinstall_and_missing_link_repair_preserve_pending_update
     installed = default_install('--with-rct')
     paths = interrupt_before_fast_forward(installed)
-    before = pending_snapshot(installed, paths)
-    assert_pending_repair_refuses(installed)
-    assert_equal before, pending_snapshot(installed, paths)
+    before = installation_snapshot(installed, paths)
+    assert_recovery_required(installed)
+    assert_equal before, installation_snapshot(installed, paths)
 
     File.unlink(tower_link)
     assert_pending_blocks_repair(installed, 'B9')
-    assert_equal before.merge(link: false), pending_snapshot(installed, paths)
+    assert_equal before.merge(link: false), installation_snapshot(installed, paths)
   end
 
   def test_pending_update_blocks_split_and_orphan_repair
     installed = default_install('--with-rct')
     paths = interrupt_before_fast_forward(installed)
     paths.concat(install_cursor)
-    before = pending_snapshot(installed, paths)
+    before = installation_snapshot(installed, paths)
     assert_pending_blocks_repair(installed, 'C5')
-    assert_equal before, pending_snapshot(installed, paths)
+    assert_equal before, installation_snapshot(installed, paths)
 
     File.unlink(tower_link)
     File.unlink(File.join(@home, '.agents/skills/shaka'))
     assert_pending_blocks_repair(installed, 'C1')
-    assert_equal before.merge(link: false), pending_snapshot(installed, paths)
+    assert_equal before.merge(link: false), installation_snapshot(installed, paths)
+  end
+
+  def test_staging_only_update_blocks_writes_even_when_ruby_and_a_link_are_missing
+    installed = default_install('--with-rct')
+    paths = abandoned_staging(installed)
+    assert_staged_writes_refused(installed, paths)
+
+    File.write(paths.first, "/missing/ruby\n")
+    File.unlink(tower_link)
+    assert_staged_writes_refused(installed, paths)
   end
 
   private
+
+  def abandoned_staging(installed)
+    marker = stage_update(installed, 'HEAD')
+    data = File.join(File.read(marker).strip, 'ignored.fixture')
+    File.open(File.join(installed, '.git/info/exclude'), 'a') { |file| file.puts 'ignored.fixture' }
+    File.write(data, 'unrecorded staging data')
+    [File.join(installed, '.git/shaka-ruby'), File.join(installed, '.git/shaka-install.json'), marker, data]
+  end
+
+  def assert_staged_writes_refused(installed, paths)
+    before = installation_snapshot(installed, paths)
+    assert_equal ['B7', nil], status(installed).values_at('state', 'next_command')
+    assert_recovery_required(installed)
+    %w[--update --repair].each { |flag| assert_recovery_required(installed, flag) }
+    assert_equal before, installation_snapshot(installed, paths)
+  end
 
   def install_cursor
     git('-C', @root, 'fetch', '-q', 'origin', 'main')
@@ -160,7 +186,7 @@ class InstallCodexTowerPendingRepairTest < Minitest::Test
     report = status(installed)
     assert_equal ['B7', nil], report.values_at('state', 'next_command')
     assert_includes report.fetch('findings').map { |finding| finding['id'] }, other_state
-    assert_pending_repair_refuses(installed, '--repair')
+    assert_recovery_required(installed, '--repair')
     assert_equal before, snapshot
   end
 
@@ -174,18 +200,18 @@ class InstallCodexTowerPendingRepairTest < Minitest::Test
     pending = git('-C', installed, 'rev-parse', 'FETCH_HEAD').strip
     File.write(path, JSON.generate(record.merge('pending_revision' => pending)))
     File.write(ruby, "/missing/ruby\n")
-    [path, ruby, stage_pending_worktree(installed, pending)]
+    [path, ruby, stage_update(installed, pending)]
   end
 
-  def stage_pending_worktree(installed, pending)
-    staging = File.join(Dir.mktmpdir('shaka-update', @directory), 'source')
+  def stage_update(installed, pending)
+    staging = File.join(File.realpath(Dir.mktmpdir('shaka-update', @directory)), 'source')
     git('-C', installed, 'worktree', 'add', '--quiet', '--detach', staging, pending)
     record = File.join(installed, '.git/shaka-update-staging')
     File.write(record, "#{staging}\n")
     record
   end
 
-  def pending_snapshot(installed, paths)
+  def installation_snapshot(installed, paths)
     { head: git('-C', installed, 'rev-parse', 'HEAD'),
       link: (File.symlink?(tower_link) ? File.readlink(tower_link) : File.exist?(tower_link)),
       worktrees: git('-C', installed, 'worktree', 'list', '--porcelain'),
@@ -194,7 +220,7 @@ class InstallCodexTowerPendingRepairTest < Minitest::Test
 
   def tower_link = File.join(@home, '.agents/skills/rct')
 
-  def assert_pending_repair_refuses(installed, *)
+  def assert_recovery_required(installed, *)
     output, process = Open3.capture2e(environment, RbConfig.ruby, File.join(installed, 'bin/install'), *)
     refute_predicate process, :success?, output
     assert_includes output, '#repair-a-broken-installation'

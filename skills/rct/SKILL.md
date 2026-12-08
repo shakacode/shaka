@@ -33,9 +33,7 @@ to resolve the project and record the resolution method.
 
 Read this chat's earlier setup. If its receipt or completion names a different
 repository ID, stop and ask the user to open a separate chat for this repository.
-Keep the existing title and pin. A new name with the same ID keeps the same
-repository. Tell the master about prior name-only ownership and wait for it to
-verify that registration before changing the title or pin.
+Keep the existing title and pin. A new name with the same ID keeps the same repository.
 
 The current Git root defines the RCT boundary. A parent folder or product may
 contain several related repositories, but one RCT never owns more than one. A
@@ -75,8 +73,9 @@ candidate checkout. Retain its absolute `scripts/shaka` path and resolve the dis
 
 Record this chat as a candidate. Use the native follow-up that starts or resumes
 the verified MCT. Pass the canonical GitHub repository name and ID, this chat's
-ID and host, verified project and resolution method, default branch, and
-one-repository scope. State that setup grants no delivery or transfer authority.
+ID and host, verified project and resolution method, default branch,
+one-repository scope, and any earlier name-only ownership from this chat.
+State that setup grants no delivery or transfer authority.
 
 Wait once with the bounded native task wait. Read the verified master's response
 to this setup request. For an approval, read the master's current record for the

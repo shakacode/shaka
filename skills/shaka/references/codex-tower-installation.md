@@ -45,8 +45,8 @@ Obtain approval for the canonical destination path, full SHA, and the hosts,
 links, and hooks in the [take-over inventory](official-installation.md#check-links-and-hooks).
 Record approval in the current chat for interrupted recovery. After approval
 and immediately before invoking take-over, inspect the inventory again. Compare
-the source checkouts, recorded host skills, live links, and hooks with the
-approved inventory. Recheck the canonical path, inspected full HEAD SHA, and
+the source checkouts, recorded host skills, interrupted-update findings, live
+links, and hooks with the approved inventory. Recheck the canonical path, inspected full HEAD SHA, and
 cleanliness of every source checkout that supplies affected links, the
 destination, and the invoking installer. If anything changed, preserve records
 and links and get approval after inspecting the new state.
@@ -56,18 +56,14 @@ and links and get approval after inspecting the new state.
 Before changing the revision tower links load, compare both revisions' MCT and RCT instructions.
 Apply these checks if the rules may differ or compatibility is uncertain.
 
-1. Ask the maintainer to pause new setups. Let existing reservations complete
-   with their recorded owners. If the active revision already changed, use the
-   verified owner set from before the change. If that evidence is missing,
-   keep setup paused and ask the maintainer to restore a verifiable installation.
-   Otherwise have the existing master reconcile every reserved or registered
-   owner under the source rules. Apply
-   [legacy ownership verification](#verify-legacy-ownership) to an older
-   registration. For current records, use **Coordinate through existing
-   owners** in `$mct`.
-   Record the verified repository IDs and owner chats across hosts. If any
-   owner cannot be verified, keep setup paused and report the blocker before the
-   active revision changes.
+1. Ask the maintainer to pause new setups and let recorded reservations complete.
+   If the revision already changed, use the verified owner set from before it.
+   Otherwise have the existing master reconcile owners under the source rules. Use
+   [legacy ownership verification](#verify-legacy-ownership) for older records
+   and **Coordinate through existing owners** in `$mct` for current records.
+   Record the verified repository IDs and owner chats across hosts.
+   If any owner or prior evidence is missing, keep setup paused and ask the
+   maintainer to restore a verifiable installation.
 2. After verifying the new installation and any release settings, reload
    `$mct` in the existing master. Verify receipts, completion, and sidebar state
    for the same owners recorded before the move. If an acknowledgment, owner,
@@ -76,23 +72,20 @@ Apply these checks if the rules may differ or compatibility is uncertain.
 
 ### Verify legacy ownership
 
-Read the matching native acknowledgment from the original master and owner
-chats and verify the owner's title and pin. Tie the historical registration to
-the current verified GitHub repository ID with a trusted historical record
-showing that ID. When that evidence is missing, ask the maintainer to confirm explicitly
-that the same previously acknowledged chat owns that repository ID. Record the
-confirmation in the master chat for both sides of the switch. A name or current
-origin alone is insufficient. If the acknowledgment or confirmation is
-unverifiable, keep setup paused.
+Verify the original master and owner's native acknowledgment and the owner's
+title and pin. Tie that registration to the current verified GitHub ID with
+trusted historical evidence or explicit maintainer confirmation of the same
+acknowledged owner. Record the confirmation in the master chat for both sides
+of the switch. A name or current origin alone is insufficient. If acknowledgment
+or ID evidence cannot be verified, keep setup paused.
 
 ### Check project settings for a release switch
 
 Before moving any links, confirm the incoming helper passes the
 [project settings checks](migration.md#project-settings-check-criteria)
-for each Shaka project affected by the links or hooks that will move. Confirm
-the complete project list with the maintainer if the current workspace does
-not establish it. If the list is uncertain or a check fails, keep the current
-installation in place.
+for every project affected by the links or hooks that move. Confirm the project
+list with the maintainer if the workspace cannot establish it. Keep the active
+installation if the list is uncertain or a check fails.
 
 ## Recover a Codex tower installation
 
@@ -102,14 +95,22 @@ afterward. Apply the [ownership checks](#preserve-owners-when-tower-rules-may-ch
 around any revision change. If the checks are unavailable, keep setup paused
 and ask the maintainer how to restore a verifiable installation.
 
-Check all status findings for a pending revision (B7) before any write. Show
-the recorded SHA, pending SHA, and current HEAD. Ask the maintainer which
-revision to restore and keep setup paused. Preserve the records, staging
-checkout, and links while they decide. If Ruby is missing, use a trusted Ruby
-3.4 or later for read-only `ruby DIR/bin/install --status`. If HEAD already
-changed and the rules may differ, verify the owners before resuming setup.
+Check all status findings for an interrupted update (B7) before any repair,
+including missing Ruby. Use trusted Ruby 3.4 or later for read-only
+`ruby DIR/bin/install --status` if needed. Preserve staging and its marker.
+If a pending SHA exists, report it with the recorded SHA and current HEAD.
+Keep setup paused and leave records and links in place until the maintainer
+chooses a recovery target. Verify owners before resuming if HEAD changed and
+the rules may differ.
 
-For missing Ruby (B8), run read-only status with trusted Ruby 3.4 or later.
+For staging without a pending SHA, confirm the updater stopped. If the source
+still matches its recorded SHA and links, use the approved recovery take-over
+below into a separate checkout with the same origin, branch or release, and SHA.
+At the final approval check, confirm that no pending SHA appeared. Keep the old
+checkout, retired record, and staging evidence for the maintainer. If the source
+cannot be verified, report the blocker and leave setup paused.
+
+For missing Ruby (B8) without B7, run read-only status with trusted Ruby 3.4 or later.
 On a clean dedicated checkout at its recorded SHA, use that Ruby and approval
 to run `bin/install`. For a development checkout, use take-over below.
 Use [switching tower versions](#switch-codex-tower-versions) for any revision change.
@@ -163,13 +164,3 @@ a clean checkout, and approval, preserve the pulled HEAD in a separate
 checkout. Run `git reset --keep RECORDED_SHA` in the registered checkout and verify it
 before choosing an inspected revision. If rules may differ, keep setup paused
 and ask the maintainer how to restore a verified installation.
-
-For staging-only B7 at the recorded SHA, confirm the updater has stopped.
-With approval, run the dedicated checkout's `bin/install`. If it hosts
-development, keep its branches and worktrees. Verify `.git/shaka-update-staging`
-names the updater's clean, detached worktree with no host links into it or
-commits absent from existing refs. Get approval to remove only that worktree.
-With the installer stopped and no pending SHA, recheck the marker and recorded HEAD.
-Run `git -C DIR worktree remove STAGING` without force. Remove the unchanged marker
-after Git succeeds. On failure preserve what remains and ask the maintainer.
-Confirm B7 clears and `install --verify` passes, allowing a development warning.

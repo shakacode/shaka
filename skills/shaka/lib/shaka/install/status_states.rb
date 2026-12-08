@@ -39,8 +39,8 @@ module Shaka
       # update use bin/install, not the helper, so they still run when the recorded Ruby is gone.
       # E1 and a worktree checkout's C3 come early: their fix is a fresh install, which makes the checkout's
       # other problems moot. A checkout that only hosts development ranks as C3-development, after the B states.
-      # Keep pending tower evidence available before proposing writes to checkouts or host links.
-      PROBLEMS = %w[B10 B7-tower-pending C1 E1 C3 B9 C5 B5 B4 B3 B6 B2 B11 B1 B7 B8 B12 C3-development A9].freeze
+      # Keep interrupted tower evidence available before proposing writes to checkouts or host links.
+      PROBLEMS = %w[B10 B7-tower-interrupted C1 E1 C3 B9 C5 B5 B4 B3 B6 B2 B11 B1 B7 B8 B12 C3-development A9].freeze
       HEALTHY = %w[A5 A4 A3 A6 A2 A1 A10 A8].freeze
 
       module_function

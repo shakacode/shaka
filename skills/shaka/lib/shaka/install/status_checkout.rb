@@ -86,12 +86,7 @@ module Shaka
         target = @record['pending_revision']
         return staging unless target
 
-        detail = "an update to #{target[0, 7]} did not finish"
-        if codex_towers?
-          return finding('B7', detail, decision: Display::TOWER_RECOVERY).merge('rank' => 'B7-tower-pending')
-        end
-
-        finding('B7', detail, command: "#{installer} --update")
+        interrupted_update("an update to #{target[0, 7]} did not finish")
       end
 
       # The update removes it after waiting for any update still running, which holds the same lock.
@@ -99,8 +94,14 @@ module Shaka
         path = staging_path
         return unless path
 
-        recovery_update('B7', "an update's temporary checkout #{path} was not removed; that update is still running " \
-                              'or was interrupted', command: "#{installer} --update")
+        interrupted_update("an update's temporary checkout #{path} was not removed; that update is still running " \
+                           'or was interrupted')
+      end
+
+      def interrupted_update(detail)
+        return finding('B7', detail, command: "#{installer} --update") unless codex_towers?
+
+        finding('B7', detail, decision: Display::TOWER_RECOVERY).merge('rank' => 'B7-tower-interrupted')
       end
 
       def ruby
@@ -125,7 +126,7 @@ module Shaka
         finding(id, detail, command:)
       end
 
-      def codex_towers? = Package.codex_towers?(@record.fetch('targets').flat_map { |target| target['names'] })
+      def codex_towers? = Package.codex_tower_record?(@record)
 
       # A plain install refuses a checkout used for development; an update only warns, and also records Ruby.
       def ruby_step = development? ? "#{installer} --update" : installer
