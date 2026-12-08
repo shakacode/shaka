@@ -49,7 +49,7 @@ class EvidenceValidateLocalTest < Minitest::Test
         test -z "$SHAKA_PHASE_LOG$SHAKA_MANAGED_PHASE_LOG" || exit 1
         exit 37
       SH
-      result = without_external_temp(root) { run_check(root, ref, command: 'validate_local', expected_exit: 1) }
+      result = without_phase_log { run_check(root, ref, command: 'validate_local', expected_exit: 1) }
 
       assert_equal 37, result.fetch('exit_code')
       refute result.key?('phases')
@@ -95,15 +95,16 @@ class EvidenceValidateLocalTest < Minitest::Test
 
   private
 
-  def without_external_temp(root)
-    original_tmpdir = ENV.fetch('TMPDIR', nil)
-    original_systmpdir = Etc.method(:systmpdir)
-    ENV['TMPDIR'] = root
-    Etc.define_singleton_method(:systmpdir) { File.join(root, 'missing') }
+  def without_phase_log
+    original = Dir.method(:mktmpdir)
+    Dir.define_singleton_method(:mktmpdir) do |prefix, *arguments, &block|
+      raise Errno::EACCES if prefix == 'shaka-phases'
+
+      original.call(prefix, *arguments, &block)
+    end
     yield
   ensure
-    ENV['TMPDIR'] = original_tmpdir
-    Etc.define_singleton_method(:systmpdir, original_systmpdir)
+    Dir.define_singleton_method(:mktmpdir, original)
   end
 
   def add_validate_local(root, source = "#!/bin/sh\nexit 0\n")
