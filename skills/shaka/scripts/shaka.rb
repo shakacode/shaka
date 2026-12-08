@@ -386,7 +386,7 @@ def confirmation_flags(flags, options)
 end
 
 def opening_flags(flags, options)
-  flags.on('--opening-reviewer ID', 'Configured provider/family for an opening check') do |value|
+  flags.on('--opening-reviewer CLI', 'Configured CLI for an opening check') do |value|
     options[:opening_reviewer] = value
   end
   flags.on('--opening-model MODEL', 'Model for the opening reviewer') { |value| options[:opening_model] = value }

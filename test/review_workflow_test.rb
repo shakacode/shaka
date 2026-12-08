@@ -186,6 +186,16 @@ class ReviewWorkflowModelTest < Minitest::Test
     assert_includes summary, 'UNAVAILABLE'
   end
 
+  def test_hosted_model_components_must_be_nonempty
+    %w[sonnet/ /sonnet sonnet//latest].each do |model|
+      body = "REVIEWED #{'a' * 40} BY claude/#{model} EFFORT low FINDINGS 0 PROVIDER anthropic\n"
+      _output, status, summary = run_result([result], comments: [report.merge('body' => body)])
+
+      refute_predicate status, :success?
+      assert_includes summary, 'UNAVAILABLE'
+    end
+  end
+
   def test_canonical_model_is_preferred_over_context_suffixed_usage_key
     usage = { 'claude-opus-5[1m]' => { 'canonicalModel' => 'claude-opus-5' } }
     output, status, summary = run_result([result.merge(modelUsage: usage)], comments: [report])

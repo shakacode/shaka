@@ -207,7 +207,7 @@ class LocalReviewHistoryTest < Minitest::Test
 
   def test_a_reviewer_identity_with_html_characters_keeps_its_attestation
     prior = comment(1)
-    prior['body'] = prior['body'].sub('claude', 'openai/Codex&Tools')
+    prior['body'] = prior['body'].sub('BY claude', 'BY openai/Codex&Tools').sub(' PROVIDER anthropic', '')
     latest = comment(2, head: HEAD)
     github = GitHub.new([prior, latest])
 
@@ -221,6 +221,16 @@ end
 
 class LocalReviewCollapseCommandTest < Minitest::Test
   include LocalReviewHistoryFixture
+
+  def test_a_retained_v1_attestation_with_spaces_can_be_collapsed
+    prior = comment(1)
+    prior['body'] = prior['body'].sub('BY claude', 'BY acme/my model').sub(' PROVIDER anthropic', '')
+    latest = comment(2, head: HEAD)
+    result = collapse(GitHub.new([prior, latest]), latest)
+
+    assert_equal [1], result['collapsed']
+    assert_includes prior.fetch('body').lines.last, 'BY acme/my model'
+  end
 
   def test_collapse_command_reports_confirmed_cleanup
     github = GitHub.new([comment(1), comment(2, head: HEAD)])

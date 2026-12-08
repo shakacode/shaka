@@ -569,7 +569,7 @@ phases:
         and `effort` select this check independently of code review; the same provider as the
         implementer is allowed. Let the helper apply these settings without reconstructing them
         as flags. Without a configured opening reviewer, use the ordered local code-review
-        selection and pass `--opening-reviewer`. Explicit task choices use that flag plus
+        selection and pass its CLI to `--opening-reviewer`. Explicit task choices use that flag plus
         optional `--opening-model` and `--opening-effort`; changing provider drops an inherited
         model and returns effort to low unless the task supplied replacements.
         Codex and Claude use CLI defaults without an opening model; Grok and OpenRouter require

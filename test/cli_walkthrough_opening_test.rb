@@ -47,6 +47,15 @@ class CliWalkthroughOpeningTest < Minitest::Test
     end
   end
 
+  def test_a_qualified_opening_selector_does_not_launch_a_reviewer
+    with_walkthrough_opening do
+      published = publish_walkthrough(PERSON_ACTS, reviewer: 'claude/sonnet#high')
+      assert_equal 'host_check', published.dig('opening', 'status')
+      assert_includes published.dig('opening', 'reason'), 'must name a bare CLI'
+      refute_path_exists File.join(@state, 'opening-prompt.txt')
+    end
+  end
+
   private
 
   def with_walkthrough_opening

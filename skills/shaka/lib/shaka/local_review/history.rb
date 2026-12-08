@@ -4,7 +4,7 @@ require 'optparse'
 require_relative '../call_log'
 require_relative '../publication/comment_history'
 require_relative '../publication/evidence_history'
-require_relative '../merge_review_evidence'
+require_relative 'evidence'
 require_relative 'bot_history'
 
 module Shaka
@@ -17,7 +17,7 @@ module Shaka
     KEY = /\A<!-- shaka:reply:#{KEYS} -->\n/
     PER_COMMIT = /\A<!-- shaka:reply:local-review-[0-9a-f]{40} -->\n/
     SUMMARY = 'Earlier local review'
-    ATTESTATION = MergeReviewEvidence::ATTESTATION
+    ATTESTATION = LocalReviewEvidence::ATTESTATION
 
     # Automatic publication only retires reports whose findings the current ledger accounts for.
     def initialize(github, ids: nil)
@@ -125,13 +125,7 @@ module Shaka
     # Returning to a reviewed head can make its comment older than the existing pointer.
     def keep_pointer?(previous, latest) = previous == latest
 
-    def attestation(body)
-      found = body.match(ATTESTATION)
-      ReviewerSelection.parse(found[2]) if found
-      found
-    rescue Error
-      nil
-    end
+    def attestation(body) = LocalReviewEvidence.attestation(body)
 
     def footer(content) = "\n#{attestation(content)[0].strip}\n"
 

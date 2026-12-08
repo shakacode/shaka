@@ -164,6 +164,23 @@ end
 
 # On #1097 a reply opened with the review it answered, so on the maintainer's own thread the
 # agent's answer read as the maintainer's until the identity line under it.
+class ReviewReplyModelCaseTest < Minitest::Test
+  def test_the_reply_uses_the_attested_case_distinct_round
+    body = <<~BODY
+      # Local Adversarial Review
+
+      | Commit | Reviewer | Model |
+      | --- | --- | --- |
+      | aaaaaaa | codex/Route#high | Model-A |
+      | aaaaaaa | codex/route#high | Model-B |
+
+      REVIEWED #{'a' * 40} BY codex/Route#high EFFORT high FINDINGS 0 PROVIDER openai
+    BODY
+    line = Shaka::ReviewReply::Evidence.line(body:, url: ReviewReplyTest::URL)
+    assert_includes line, 'by openai/Model-A (high)'
+  end
+end
+
 class ReviewReplyOrderTest < Minitest::Test
   include ReviewReplyFixture
 

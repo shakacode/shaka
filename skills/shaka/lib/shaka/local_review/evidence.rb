@@ -9,6 +9,9 @@ module Shaka
     # The effort and finding count an attestation closes with, and the company it names: the
     # identity no longer carries the company, so the attestation carries it as its own field.
     CLOSING = /EFFORT (\S+) FINDINGS (\d+)(?: PROVIDER (\S+))?\s*\z/
+    ATTESTATION = /(?:\A|\n)REVIEWED ([0-9a-f]{40}) BY ([^\n]+?) EFFORT (\S+) FINDINGS (\d+)(?: PROVIDER (\S+))?\s*\z/
+    V2_HEADER = Regexp.new('\A(?:<!-- shaka:reply:local-[^\r\n]* -->\r?\n)?# Local Adversarial Review\r?\n\r?\n' \
+                           '<!-- shaka:local-reviewers [^\r\n]+ PROVIDERS [^\r\n]* -->\r?\n').freeze
 
     # A main review comment's header down to its Outcome line. Anchored at the start so no report,
     # and no continuation comment of earlier reports, can write or restate that line.
@@ -21,6 +24,17 @@ module Shaka
       # GitHub's web editor stores CRLF, and the attestation that goes with this line tolerates it.
       outcome = body.gsub("\r\n", "\n")[OUTCOME, 1]
       outcome && outcome[/\A(\d+) findings? needs? attention/, 1].to_i
+    end
+
+    # Every consumer of a published footer uses the same grammar, including retained v1 evidence.
+    def self.attestation(body)
+      return unless body.valid_encoding?
+
+      match = body.match(ATTESTATION)
+      return unless match
+
+      head, reviewer = match.captures
+      match if valid?(body, head:, reviewer:, legacy: !V2_HEADER.match?(body))
     end
 
     def self.valid?(text, head:, reviewer:, effort: nil, legacy: false)

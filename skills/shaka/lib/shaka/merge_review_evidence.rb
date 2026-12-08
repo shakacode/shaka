@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'error'
-require_relative 'reviewer_selection'
+require_relative 'local_review/evidence'
 require_relative 'merge_review_comparison'
 require_relative 'merge_tree_proof'
 require_relative 'post_implementation_report'
@@ -17,12 +17,6 @@ module Shaka
     # No published review covers the head and no waiver was given.
     class Missing < Error; end
 
-    # Like LocalReviewEvidence, the line must close the report; ReviewerSelection judges the identity.
-    # Version 1 embedded the provider in the identity. Fresh host reviews may also name a
-    # non-runnable CLI, so verify the identity and provider without requiring a local adapter.
-    ATTESTATION = /(?:\A|\n)REVIEWED ([0-9a-f]{40}) BY ([^\n]+?) EFFORT (\S+) FINDINGS (\d+)(?: PROVIDER (\S+))?\s*\z/
-    V2_HEADER = Regexp.new('\A(?:<!-- shaka:reply:local-[^\r\n]* -->\r?\n)?# Local Adversarial Review\r?\n\r?\n' \
-                           '<!-- shaka:local-reviewers [^\r\n]+ PROVIDERS [^\r\n]* -->\r?\n').freeze
     # Bounds compare requests when many earlier revisions were reviewed.
     EARLIER_CANDIDATES = 5
 
@@ -97,22 +91,11 @@ module Shaka
     end
 
     def attestation(comment)
-      body = comment['body'].to_s
-      sha, reviewer, effort, findings, provider = body.match(ATTESTATION)&.captures
-      return unless sha && reviewer_identity?(reviewer, provider, effort)
-      return if !provider && V2_HEADER.match?(body)
+      sha, reviewer, effort, findings = LocalReviewEvidence.attestation(comment['body'].to_s)&.captures
+      return unless sha
 
       { 'reviewed' => sha, 'reviewer' => reviewer, 'effort' => effort,
         'findings' => findings.to_i, 'comment' => comment['html_url'] }.compact
-    end
-
-    def reviewer_identity?(text, provider, effort)
-      return ReviewerIdentity.legacy?(text) unless provider
-
-      identity = ReviewerIdentity.parse(text)
-      identity.fetch('effort', effort) == effort && ReviewerIdentity.provider_matches?(text, provider)
-    rescue Error
-      false
     end
 
     def published_evidence(found, head, comparison, rejected)

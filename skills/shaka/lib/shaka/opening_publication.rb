@@ -138,13 +138,16 @@ module Shaka
 
     def validate_reviewer!(config)
       requested = normalized(@reviewer)
+      if ReviewerSelection.parse(requested).size != 1
+        raise Error, 'Opening reviewer must name a bare CLI. Use --opening-model and --opening-effort separately.'
+      end
+
       unless allowed_reviewers(config).any? { |identity| normalized(identity) == requested } ||
              configured_cli?(config, requested)
         raise Error, 'Opening reviewer is not configured for this repository.'
       end
 
-      raise Error, 'Unsupported local reviewer' unless
-        ReviewerSelection::CLIS.include?(ReviewerSelection.parse(requested)['cli'].downcase)
+      raise Error, 'Unsupported local reviewer' unless ReviewerSelection::CLIS.include?(requested)
 
       @reviewer = requested
     end

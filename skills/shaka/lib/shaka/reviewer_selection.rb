@@ -89,7 +89,7 @@ module Shaka
       order = run_order(selected, reasons)
       {
         'outcome' => outcome,
-        'reviewer' => reviewer_for(outcome, selected),
+        'reviewer' => reviewer_for(selected),
         'reviewers' => order,
         'implementation_providers' => companies,
         'considered' => reasons.map { |entry, why| considered(entry, why) },
@@ -118,15 +118,10 @@ module Shaka
       [selected, *others].first(@count).map { |entry| self.class.identity(entry) }
     end
 
-    def reviewer_for(outcome, selected)
-      return self.class.identity(selected) if selected
-      return implementer if outcome == 'same_model'
-
-      nil
-    end
+    def reviewer_for(selected) = selected ? self.class.identity(selected) : implementer
 
     # Prefer an implementer with a working CLI; any implementer can still review in a fresh host context.
-    def available_implementer = @implementers.find { |entry| !unavailable?(entry) }
+    def available_implementer = @implementers.find { |entry| self.class.company(entry) && !unavailable?(entry) }
 
     # A note naming only the first reviewer reads as the whole round, so it names the rest too.
     def note(outcome, order)
@@ -144,6 +139,9 @@ module Shaka
 
     def companies = @companies ||= @implementers.map { |entry| self.class.company(entry) }.uniq
 
-    def implementer = ReviewerIdentity.reviewable_identity(available_implementer || @implementers.first)
+    def implementer
+      entry = available_implementer || @implementers.find { |candidate| self.class.company(candidate) }
+      ReviewerIdentity.reviewable_identity(entry || @implementers.first)
+    end
   end
 end

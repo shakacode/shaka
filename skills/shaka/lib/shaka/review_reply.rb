@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'error'
-require_relative 'merge_review_evidence'
+require_relative 'local_review/evidence'
 require_relative 'publication/agent_post'
 require_relative 'publication/publication'
 require_relative 'reviewer_selection'
@@ -161,19 +161,10 @@ module Shaka
       end
 
       def identity
-        sha, reviewer, effort, = @body.match(MergeReviewEvidence::ATTESTATION)&.captures
-        parsed = parse_reviewer(reviewer)
-        return unless parsed
-
-        [token(ReviewerSelection.company(parsed)), ledger_model(sha, reviewer), token(effort), sha]
-      end
-
-      def parse_reviewer(reviewer)
+        sha, reviewer, effort = LocalReviewEvidence.attestation(@body)&.captures
         return unless reviewer
 
-        ReviewerSelection.parse(reviewer)
-      rescue Error
-        nil
+        [token(ReviewerIdentity.attested_company(reviewer)), ledger_model(sha, reviewer), token(effort), sha]
       end
 
       def ledger_model(sha, reviewer)
@@ -187,7 +178,9 @@ module Shaka
       end
 
       def match_row?(cells, sha, reviewer)
-        cells[:commit].include?(sha[0, 7]) && cells[:reviewer].casecmp?(reviewer)
+        cells[:commit].include?(sha[0, 7]) && ReviewerIdentity.same_attestation?(cells[:reviewer], reviewer)
+      rescue Error
+        false
       end
 
       def ledger_rows

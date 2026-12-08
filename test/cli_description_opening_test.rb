@@ -44,6 +44,19 @@ class CliDescriptionOpeningTest < Minitest::Test
     end
   end
 
+  def test_a_qualified_opening_selector_cannot_launch_a_different_invocation
+    review = review_policy('local_review_agents' => [CODE_REVIEWER])
+    with_repository('review' => review, 'pr_description' => { 'opening_check' => {} }) do |root|
+      commit(root)
+      Dir.mktmpdir do |dir|
+        output, error, status = run_description(dir, root:, ref: true, reviewer: 'claude/sonnet#high')
+        assert_predicate status, :success?, error
+        assert_includes JSON.parse(output).dig('opening', 'reason'), 'must name a bare CLI'
+        refute_path_exists File.join(dir, 'claude-called')
+      end
+    end
+  end
+
   def test_opening_choices_coexist_with_the_description_credit_opt_out
     description = { 'show_shaka_credit' => false, 'opening_check' => { 'reviewer' => 'claude' } }
     with_repository('pr_description' => description) do |root|

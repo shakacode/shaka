@@ -129,6 +129,15 @@ class ReviewerSelectionTest < Minitest::Test
     assert_includes error.message, 'implementer identity is required'
   end
 
+  def test_names_a_provider_known_implementer_for_the_fresh_session
+    implementers = %w[cursor/auto codex]
+    result = select(implementers, reviewers: [])
+    assert_equal 'same_model', result.fetch('outcome')
+    assert_equal 'codex', result.fetch('reviewer')
+    unavailable = select(implementers, unavailable: ['codex'], reviewers: [])
+    assert_equal ['codex'], unavailable.fetch('reviewers')
+  end
+
   def test_supports_agy_for_cross_provider_selection
     assert_includes Shaka::ReviewerSelection::CLIS, 'agy'
     refute_includes Shaka::ReviewerSelection::CLIS, 'gemini'
