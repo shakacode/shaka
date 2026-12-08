@@ -71,11 +71,12 @@ same-repository PR this guide covers, including one that also needs the preview.
    Afterwards confirm the head again; if it moved, start over on the new head.
 3. Copy the changed part of each live output into one identity-led PR comment labeled with the
    head. For a review-comment or checkpoint renderer, quote the rendered output from the PR's
-   tests and say so.
+   tests and say so. Leave out `REVIEWED` lines and Shaka's HTML markers: `merge` reads them.
 4. Republish what carries evidence with the installed helper, last: the review comment, the
    checkpoint, and the description through `--rendering-preview-root` as
-   [step 3](#preview-the-description) describes, even when no preview is owed. The preview is
-   bound to the reviewed head, keeps the bound evidence and marker, and writes no timings
+   [step 3](#preview-the-description) describes, even when no preview is owed. Pass this head's
+   `--validation-result` and `--review-result`: a preview keeps no earlier evidence line. It is
+   bound to the reviewed head, carries the bound evidence and marker, and writes no timings
    comment, so a live timings comment stays. If the preview refuses a PR that owes none, publish
    the description without it; that rewrites the timings comment, so link the excerpt instead.
    A live walkthrough can stay as its last publication.
