@@ -2,7 +2,9 @@
 
 require_relative 'test_helper'
 require 'fileutils'
+require 'json'
 require 'shellwords'
+require 'tempfile'
 require 'yaml'
 
 # rubocop:disable-next Metrics/ClassLength
@@ -72,6 +74,46 @@ class ValidateWorkflowTest < Minitest::Test
     assert_includes output, 'trailing whitespace'
   ensure
     FileUtils.remove_entry(root) if root && File.exist?(root)
+  end
+
+  def test_timed_untracked_whitespace_preserves_failure_with_closed_stderr
+    root = validation_fixture
+    File.write(File.join(root, 'docs/bad.md'), "bad  \n")
+    Tempfile.create('validate-docs-phases') do |log|
+      _, timed = run_local_validation(root, { 'SHAKA_PHASE_LOG' => log.path }, close_stderr: true)
+      phases = log.readlines.map { |entry| JSON.parse(entry).fetch('phase') }
+      assert_equal 1, timed.exitstatus
+      assert_equal %w[whitespace whitespace], phases
+    end
+  ensure
+    FileUtils.remove_entry(root) if root && File.exist?(root)
+  end
+
+  def test_phase_log_preserves_a_final_newline_in_the_filename
+    skip 'Windows filenames cannot contain newlines' if Gem.win_platform?
+
+    Dir.mktmpdir('validate-docs-phases') do |directory|
+      root = validation_fixture(File.join(directory, 'checkout'))
+      File.write(File.join(root, 'docs/guide.md'), "# Revised guide\n")
+      log = File.join(directory, "phases.jsonl\n")
+      assert_predicate run_local_validation(root, { 'SHAKA_PHASE_LOG' => log }).last, :success?
+      assert_path_exists log
+      refute_path_exists log.chomp
+    end
+  end
+
+  def test_external_hard_link_cannot_change_a_tracked_file
+    skip 'Hard-link probe requires a POSIX filesystem' if Gem.win_platform?
+
+    Dir.mktmpdir('validate-docs-phases') do |directory|
+      root = validation_fixture(File.join(directory, 'checkout'))
+      guide = File.join(root, 'docs/guide.md')
+      log = File.join(directory, 'phases.jsonl')
+      File.link(File.join(root, 'README.md'), log)
+      File.write(guide, "# Revised guide\n")
+      assert_predicate run_local_validation(root, { 'SHAKA_PHASE_LOG' => log }).last, :success?
+      assert_equal "[Guide](docs/guide.md)\n", File.read(log)
+    end
   end
 
   def test_documentation_fast_path_rejects_a_page_missing_from_navigation
@@ -307,8 +349,7 @@ class ValidateWorkflowTest < Minitest::Test
     output
   end
 
-  def validation_fixture
-    root = Dir.mktmpdir('validate-docs')
+  def validation_fixture(root = Dir.mktmpdir('validate-docs'))
     FileUtils.mkdir_p([File.join(root, '.agents/shaka/bin'), File.join(root, 'bin'), File.join(root, 'docs'),
                        File.join(root, 'lib')])
     install_validation_scripts(root)
@@ -393,8 +434,11 @@ class ValidateWorkflowTest < Minitest::Test
   end
 
   # A developer's BASH_ENV can put the real git ahead of a fake one on PATH.
-  def run_local_validation(root, environment = {}, chdir: root)
-    Open3.capture2e(fixture_environment(root, environment), File.join(root, '.agents/shaka/bin/validate'), chdir:)
+  def run_local_validation(root, environment = {}, chdir: root, close_stderr: false)
+    command = [fixture_environment(root, environment), File.join(root, '.agents/shaka/bin/validate')]
+    return Open3.capture2(*command, chdir:, err: :close) if close_stderr
+
+    Open3.capture2e(*command, chdir:)
   end
 
   def run_documentation_step(root, environment = {})
