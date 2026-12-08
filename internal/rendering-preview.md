@@ -65,13 +65,14 @@ same-repository PR this guide covers, including one that also needs the preview.
    stop if either differs.
 2. Run the affected command with `skills/shaka/scripts/shaka` from a detached checkout of that head,
    without `--validation-result` or `--review-result`; the PR's helper refuses the installed
-   helper's evidence.
+   helper's evidence. Afterwards confirm the head again; if it moved, start over on the new head.
 3. Leave each artifact the live run changes as its last publication on that head. An
    installed-helper publication of that artifact afterwards shows the old output, so run it again.
-4. The description is the exception: its last publication stays installed, with the preview when
-   one is owed, because only that run carries the bound validation and review evidence and the
-   preview marker `handoff` requires. Before that publication, copy the changed part of the live
-   run's description into an identity-led PR comment labeled with the head, and show it as
+4. Anything `description` writes, its body or a comment such as timings, is the exception: the
+   installed `description` publishes last, with the preview when one is owed, because only that
+   run carries the bound validation and review evidence and the marker `handoff` requires. It
+   can restore installed output, so before it runs, copy the changed part of the live run's output
+   into an identity-led PR comment labeled with the head, and show that comment as
    [Show the new output first](#show-the-new-output-first) describes.
 
 Repeat the live run after each new head.
