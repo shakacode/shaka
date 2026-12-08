@@ -17,7 +17,8 @@ splits the time by what the PR waited on:
 > **Time:** 8h 7m. Local checks 62%. Waiting on a person ~27%. Agent ~11%. [Timings](#)
 
 - **Local checks** are the validation, local review, and checkpoint runs, counting
-  runs that overlap once.
+  runs that overlap once. A check that runs during a labelled wait counts here, so
+  that wait adds only its minutes without a check to the next part.
 - **Waiting on a person** adds the waits an attention label marked to the time the
   agent's sessions report waiting for your answers in chat. The sessions record only a
   total for those, so the line marks the share with `~`, except a share shown as `<1%`.
