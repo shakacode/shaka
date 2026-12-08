@@ -130,7 +130,7 @@ module Shaka
       "no local review of this commit from `#{name}` (#{reason || 'reason not recorded'})."
     end
 
-    def self.provider(id) = ReviewerSelection.company_of(id)
+    def self.provider(id) = ReviewerIdentity.attested_company(id)
     private_class_method :providers!, :name?, :uncovered, :listed_reasons, :reason, :listed, :reasons, :gap_text,
                          :provider
   end

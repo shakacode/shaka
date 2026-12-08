@@ -54,11 +54,11 @@ module Shaka
       @count = count
     end
 
-    def call
+    def call(eligible: @reviewers)
       raise Error, 'At least one implementer identity is required.' if @implementers.empty?
       raise Error, 'The reviewer count must be at least 1.' unless @count.is_a?(Integer) && @count.positive?
 
-      reasons = @reviewers.map { |entry| [entry, reason(entry)] }
+      reasons = eligible.map { |entry| [entry, reason(entry)] }
       selected = pick(reasons)
       verdict(selected, reasons)
     end

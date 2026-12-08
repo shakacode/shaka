@@ -42,10 +42,15 @@ module Shaka
       inventory = Doctor::CliInventory.new(root:, environment: ENV).call(review)
       unavailable = identities(:unavailable)
       not_set_up = Doctor::CliInventory.not_set_up(inventory)
-      result = ReviewerSelection.new(reviewers: candidates(review, unavailable + not_set_up),
-                                     implementers: identities(:implementers, required: true),
-                                     unavailable:, not_set_up:, count: count(review)).call
+      result = select_reviewers(review, unavailable, not_set_up)
       result.merge('provider_coverage' => coverage(review, result), **setup(inventory))
+    end
+
+    def select_reviewers(review, unavailable, not_set_up)
+      entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
+      selector = ReviewerSelection.new(reviewers: entries, implementers: identities(:implementers, required: true),
+                                       unavailable:, not_set_up:, count: count(review))
+      selector.call(eligible: candidates(review, unavailable + not_set_up))
     end
 
     def setup(inventory)

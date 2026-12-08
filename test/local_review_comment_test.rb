@@ -178,6 +178,17 @@ class LocalReviewLegacyCommentTest < Minitest::Test
     assert_includes result, "REVIEWED #{EARLIER} BY anthropic/claude EFFORT UNKNOWN FINDINGS 1"
     assert result.strip.end_with?("REVIEWED #{HEAD} BY codex EFFORT UNKNOWN FINDINGS 1 PROVIDER openai")
   end
+
+  def test_renders_legacy_model_names_with_spaces_in_the_current_batch
+    path = report(HEAD, reviewer: 'codex')
+    legacy = 'acme/my model'
+    File.write(path, "REVIEWED #{HEAD} BY #{legacy} EFFORT UNKNOWN FINDINGS 1\n")
+    content = { 'rounds' => [round(HEAD, reviewer: legacy, report: path), round] }
+    rendered = Shaka::LocalReviewLoopComment.new(content).render
+
+    assert_includes rendered, 'PROVIDERS acme openai -->'
+    assert_includes rendered, "REVIEWED #{HEAD} BY #{legacy} EFFORT UNKNOWN FINDINGS 1"
+  end
 end
 
 # Publishes the rendered comment under one stable key.

@@ -138,7 +138,7 @@ module Shaka
     end
 
     def reviewer
-      ReviewerSelection.normalize(@options.fetch(:reviewer))
+      ReviewerIdentity.canonical(@options.fetch(:reviewer))
     end
 
     # The model provider behind the review, carried as its own attestation field now that the

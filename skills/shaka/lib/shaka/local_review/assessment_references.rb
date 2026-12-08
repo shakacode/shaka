@@ -24,12 +24,12 @@ module Shaka
 
       self.class.sha!(value['head'], 'recommendation head')
       %w[reviewer reported_as].each { |key| PublicationText.single_line(value[key], "recommendation #{key}") }
-      raise Error, 'Assessment recommendation reviewer must be a lowercase CLI[/MODEL][#EFFORT] identity.' unless
+      raise Error, 'Assessment recommendation reviewer must be a canonical CLI[/MODEL][#EFFORT] identity.' unless
         normalized_identity?(value['reviewer'])
     end
 
     def normalized_identity?(text)
-      ReviewerSelection.normalize(text) == text
+      ReviewerIdentity.canonical(text) == text
     rescue Error
       false
     end

@@ -143,7 +143,7 @@ module Shaka
 
         # Parsed as `merge` parses it, so a comment merge would ignore is never published.
         name = field('reviewer')
-        @reviewer = ReviewerIdentity.legacy?(name) ? name : ReviewerSelection.normalize(name)
+        @reviewer = ReviewerIdentity.legacy?(name) ? name : ReviewerIdentity.canonical(name)
         @report = read_report
         @findings = LocalReviewFinding.list(spec['findings'], "round #{number} finding")
         check_count!

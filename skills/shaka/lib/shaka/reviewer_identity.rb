@@ -17,6 +17,7 @@ module Shaka
     # without becoming a supported or runnable reviewer CLI.
     PROVIDER_ALIASES = { 'gemini' => 'google' }.freeze
     LEGACY_PART = %r{\A[^[:space:]/]+(?: [^[:space:]/]+)*\z}
+    HOST_IDENTITIES = (CLIS + PROVIDER_ALIASES.keys + %w[cursor opencode antigravity claude-code pi]).freeze
 
     # Splits on the first `/` and the last `#`: a model may itself hold a `/`, as an OpenRouter
     # `provider/name` model does, while no part may hold a `#` and no separator may dangle.
@@ -40,6 +41,11 @@ module Shaka
 
     # The folded identity one callsite compares with another's.
     def self.normalize(text) = identity(parse(text)).downcase
+
+    def self.canonical(text)
+      entry = parse(text)
+      identity(entry.merge('cli' => fold(entry['cli'])))
+    end
 
     # The CLI an identity string runs, downcased: the part before the first `/` or `#`.
     # Lenient on purpose, so availability checks keep working on identities validation refused.
@@ -77,7 +83,14 @@ module Shaka
 
     def self.legacy?(identity)
       parts = identity.to_s.split('/', -1).map(&:strip)
-      parts.size == 2 && !CLIS.include?(fold(parts.first)) && parts.all? { |part| part.match?(LEGACY_PART) }
+      parts.size == 2 && !HOST_IDENTITIES.include?(fold(parts.first)) && parts.all? { |part| part.match?(LEGACY_PART) }
+    end
+
+    def self.attested_company(identity)
+      return company_of(identity) unless legacy?(identity)
+
+      provider = fold(identity.partition('/').first.strip)
+      provider if provider.match?(/\A[a-z0-9_.-]+\z/)
     end
 
     # Whether an unavailable or not-set-up identity excludes a configured entry: the same CLI,

@@ -117,3 +117,9 @@ alone. Replace `provider` and `model_family` with `cli`, keeping `model` and
 `effort` where the repository leaves them unset. A machine entry without a
 model can supply effort for any model under that CLI. A matching model-specific
 entry takes precedence.
+
+If you use individual setup preferences in `~/.agents/shaka/config.yml`, keep
+that preferences file at `version: 1`. Convert its local reviewers to `cli`
+entries and change any `checkpoint.reviewer` or
+`pr_description.opening_check.reviewer` provider/CLI pair to the CLI name.
+New individual setups copy these preferences into a version 2 repository contract.

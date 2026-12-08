@@ -84,12 +84,16 @@ module Shaka
       end
 
       def completed?(result, row, arm)
-        return false unless result['status'] == 'completed' && result['head'] == row.fetch('head')
+        return false unless completed_head?(result, row)
 
         identity = ReviewerIdentity.parse(result['reviewer'])
         matches_arm?(identity, arm)
       rescue Shaka::Error
         false
+      end
+
+      def completed_head?(result, row)
+        result['status'] == 'completed' && result['head'] == row.fetch('head')
       end
 
       def matches_arm?(identity, arm)

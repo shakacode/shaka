@@ -1089,6 +1089,15 @@ class LocalReviewAttestationCaseTest < Minitest::Test
     end
   end
 
+  def test_current_attestations_preserve_model_case
+    head = 'a' * 40
+    reviewer = 'codex/Model-A#medium'
+    footer = "REVIEWED #{head} BY Codex/Model-A#medium EFFORT medium FINDINGS 0 PROVIDER openai"
+
+    assert Shaka::LocalReviewEvidence.valid?(footer, head:, reviewer:)
+    refute Shaka::LocalReviewEvidence.valid?(footer.sub('Model-A', 'model-a'), head:, reviewer:)
+  end
+
   def test_qualified_fresh_host_prompt_produces_valid_evidence
     with_repository do |root, base, head, _bin|
       reviewer = 'cursor/openai/gpt-6.2-sol'

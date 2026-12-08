@@ -38,13 +38,14 @@ class EvaluationRiskReplayTest < Minitest::Test
   end
 
   def test_a_report_without_a_known_rating_is_incomplete
-    replay = Shaka::Evaluation::RiskReplay.new(reviewer: 'codex')
-    result = { 'status' => 'completed', 'head' => 'c' * 40, 'reviewer' => 'codex' }
+    replay = Shaka::Evaluation::RiskReplay.new(reviewer: 'codex', baseline: { model: 'gpt-6-sol' })
+    row = { 'head' => 'c' * 40 }
+    result = row.merge('status' => 'completed', 'reviewer' => 'codex', 'requested_model' => 'gpt-6-sol')
 
-    refute replay.send(:completed?, result, { 'head' => 'c' * 40 })
-    assert replay.send(:completed?, result.merge('risk' => { 'rating' => 'low' }), { 'head' => 'c' * 40 })
+    refute replay.send(:completed?, result, row, :baseline)
+    assert replay.send(:completed?, result.merge('risk' => { 'rating' => 'low' }), row, :baseline)
     refute replay.send(:completed?, result.merge('risk' => Shaka::PostImplementationReport::LEGACY_RISK),
-                       { 'head' => 'c' * 40 })
+                       row, :baseline)
   end
 
   def test_each_record_names_its_whole_comparison_and_repeat

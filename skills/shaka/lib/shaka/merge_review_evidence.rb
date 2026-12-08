@@ -95,8 +95,10 @@ module Shaka
     end
 
     def attestation(comment)
-      sha, reviewer, effort, findings, provider = comment['body'].to_s.match(ATTESTATION)&.captures
+      body = comment['body'].to_s
+      sha, reviewer, effort, findings, provider = body.match(ATTESTATION)&.captures
       return unless sha && reviewer_identity?(reviewer, provider)
+      return if !provider && body.match?(/^<!-- shaka:local-reviewers .+ PROVIDERS .* -->$/)
 
       { 'reviewed' => sha, 'reviewer' => reviewer, 'effort' => effort,
         'findings' => findings.to_i, 'comment' => comment['html_url'] }.compact

@@ -38,6 +38,10 @@ class ReviewerIdentityTest < Minitest::Test
                                             implementers: [{ 'cli' => 'claude' }], unavailable: [preset]).call
 
     assert_equal ['codex'], selected.fetch('reviewers')
+    selector = Shaka::ReviewerSelection.new(reviewers: [default, preset],
+                                            implementers: [{ 'cli' => 'claude' }], unavailable: [preset])
+    filtered = selector.call(eligible: [default])
+    assert_equal ['codex'], filtered.fetch('reviewers')
   end
 
   def test_checkpoint_settings_precedence_for_full_identities

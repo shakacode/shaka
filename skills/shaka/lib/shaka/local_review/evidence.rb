@@ -38,10 +38,18 @@ module Shaka
 
     def self.attestation_prefix(head, reviewer, effort)
       expected_effort = effort ? Regexp.escape(effort) : '\S+'
-      # Fold reviewer case only. The inline group leaves Regexp.escape sequences intact.
-      identity = "(?i:#{Regexp.escape(reviewer)})"
+      identity = reviewer_pattern(reviewer)
       "(?:\\A|\\n)REVIEWED #{Regexp.escape(head)} BY #{identity} EFFORT #{expected_effort} FINDINGS \\d+"
     end
-    private_class_method :attestation_prefix
+
+    def self.reviewer_pattern(reviewer)
+      return "(?i:#{Regexp.escape(reviewer)})" if ReviewerIdentity.legacy?(reviewer)
+
+      entry = ReviewerIdentity.parse(reviewer)
+      cli = entry.fetch('cli')
+      settings = ReviewerIdentity.identity(entry).delete_prefix(cli)
+      "(?i:#{Regexp.escape(cli)})#{Regexp.escape(settings)}"
+    end
+    private_class_method :attestation_prefix, :reviewer_pattern
   end
 end

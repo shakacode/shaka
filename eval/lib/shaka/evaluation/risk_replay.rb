@@ -68,7 +68,12 @@ module Shaka
         end
       end
 
-      def completed?(result, row) = super && self.class.rated?(result)
+      def completed?(result, row, arm)
+        return false unless completed_head?(result, row) && self.class.rated?(result)
+
+        identity = { 'cli' => result['reviewer'], 'model' => result['requested_model'], 'effort' => result['effort'] }
+        matches_arm?(identity, arm)
+      end
 
       def save_run(id, case_id, arm, record)
         super(id, case_id, arm, record.merge('comparison' => @comparison, 'repeat' => @repeat))

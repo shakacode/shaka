@@ -22,7 +22,7 @@ case more than once with each setting:
 ```sh
 eval/bin/review-replay --checkpoint-risk --repeat 3 \
   --helper /absolute/path/to/installed/scripts/shaka \
-  --reviewer openai/codex --criteria BASE_SETTINGS_SHA \
+  --reviewer codex --criteria BASE_SETTINGS_SHA \
   --baseline-model BASE_MODEL --candidate-model CANDIDATE_MODEL \
   --state PRIVATE_STATE_DIR --budget SHARED_BUDGET_DIR --pr PR_NUMBER --cap 15 --preview
 ```
