@@ -85,9 +85,11 @@ Handle requests one at a time, including requests that arrive during the same
 turn. Use native project and chat listings to identify hosts and page their
 histories for possible owners. Look up records by the verified GitHub repository
 ID so a name change retains the owner. Look up the requesting chat in the same
-records. If it already owns or reserves a different repository ID, refuse setup
-and direct it to use a separate chat. Preserve the existing reservation even
-when acknowledgment is pending. Read the current master's latest record
+history, including earlier ownership recorded by name. Apply the legacy check
+to that registration before deciding on the requested repository. Pause if the
+prior ID cannot be verified. If the chat owns or reserves a different ID, refuse
+setup and direct it to a separate chat. A pending acknowledgment keeps its
+reservation. Read the current master's latest record
 for that ID. If absent, check its earlier acknowledgments, then any predecessor's
 records, including archived history when needed. For an earlier registration,
 follow [legacy ownership verification](../shaka/references/codex-tower-installation.md#verify-legacy-ownership).

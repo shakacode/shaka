@@ -293,8 +293,8 @@ setting `shaka_helper`. If the helper says its recorded Ruby is unavailable,
 use Ruby 3.4 or later and run `ruby "$shaka_source/bin/install" --status`.
 If a Codex tower installation reports missing Ruby, start
 with [repair a broken installation](#repair-a-broken-installation) before
-running a repair command. For other installations, run
-`ruby "$shaka_source/bin/install"` from that checkout.
+running a repair command. For other installations, follow the step status gives
+you with Ruby 3.4 or later.
 
 Check the result with `"$shaka_helper" install --verify`. To inspect an update
 to a branch installation, run `"$shaka_helper" install --status` and resolve any

@@ -79,13 +79,19 @@ class UpdateCheckSavedAnswerTest < Minitest::Test
   end
 
   def test_codex_tower_checks_point_to_an_inspected_install
-    [check('ahead', skills: %w[shaka mct]), check('identical', head: PULLED, skills: %w[shaka rct])].each do |result|
-      guidance = result.fetch('guidance')
-      assert_includes guidance, 'inspect and install an exact revision'
-      refute_includes guidance, 'install --update'
-    end
-
+    guidance = check('ahead', skills: %w[shaka mct]).fetch('guidance')
+    assert_includes guidance, 'inspect and install an exact revision'
+    refute_includes guidance, 'install --update'
     assert_includes check('ahead', skills: %w[shaka mct-claude]).fetch('guidance'), 'install --update'
+  end
+
+  def test_tower_drift_points_to_recovery
+    [true, false].each do |is_pull|
+      result = check('identical', head: PULLED, skills: %w[shaka rct], pulled: ['', '', is_pull])
+      assert_equal ['drift', ('not_a_pull' unless is_pull)], result.values_at('status', 'reason')
+      assert_includes result.fetch('guidance'), '#repair-a-broken-installation'
+      refute_includes result.fetch('guidance'), 'Return the checkout'
+    end
   end
 
   # Answers that need no request are worked out again, so a moved or unreadable checkout is reported at once.

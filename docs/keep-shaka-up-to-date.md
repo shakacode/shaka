@@ -47,7 +47,7 @@ the reminder off or run the command yourself, see
 ## Schedule a daily update or check
 
 ```text
-Schedule a daily Shaka update using https://shaka.shakacode.com/docs/keep-shaka-up-to-date
+Schedule a daily Shaka update check using https://shaka.shakacode.com/docs/keep-shaka-up-to-date
 ```
 
 For a Codex tower installation or a daily notice, ask for a daily update check.

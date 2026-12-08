@@ -34,7 +34,8 @@ to resolve the project and record the resolution method.
 Read this chat's earlier setup. If its receipt or completion names a different
 repository ID, stop and ask the user to open a separate chat for this repository.
 Keep the existing title and pin. A new name with the same ID keeps the same
-repository. Let the master reconcile any earlier registration recorded by name.
+repository. Tell the master about prior name-only ownership and wait for it to
+verify that registration before changing the title or pin.
 
 The current Git root defines the RCT boundary. A parent folder or product may
 contain several related repositories, but one RCT never owns more than one. A

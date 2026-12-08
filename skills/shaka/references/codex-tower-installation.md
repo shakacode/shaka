@@ -22,8 +22,7 @@ scheduled check.
 
 ## Switch Codex tower versions
 
-Use this procedure for changes to the active revision or checkout of a Codex
-tower installation. [Stop any scheduled installer](#stop-a-scheduled-install-before-using-codex-towers)
+[Stop any scheduled installer](#stop-a-scheduled-install-before-using-codex-towers)
 and verify the active installation before reconciling owners.
 If status shows a mismatch or interrupted update, follow
 [installation recovery](#recover-a-codex-tower-installation)
@@ -36,7 +35,8 @@ or [published release](official-installation.md#prepare-a-published-release).
 Apply the [ownership checks](#preserve-owners-when-tower-rules-may-change)
 before and after the switch.
 Follow the [link and hook checks](official-installation.md#check-links-and-hooks).
-For a release, [choose the release installer](official-installation.md#choose-an-installer-for-a-release-switch).
+Use the registered installer for a branch. For a release,
+[choose the release installer](official-installation.md#choose-an-installer-for-a-release-switch).
 Verify the installer and destination at their inspected commits.
 For a release, [check project settings](#check-project-settings-for-a-release-switch).
 Follow [the approved take-over check](#check-the-approved-take-over).
@@ -59,11 +59,11 @@ Obtain approval for the canonical destination path, full SHA, and the hosts,
 links, and hooks in the [take-over inventory](official-installation.md#check-links-and-hooks).
 Record approval in the current chat for interrupted recovery. After approval
 and immediately before invoking take-over, inspect the inventory again. Compare
-the checkout that owns the source links, both records' host directories and
-skill selections, live link targets, and hooks with the approved inventory. Confirm the approved
-destination path and full HEAD SHA, the invoking installer's inspected full
-HEAD SHA, and both clean checkouts. If anything changed, leave records and
-links in place and obtain approval after inspecting the new state.
+the source checkouts, recorded host skills, live links, and hooks with the
+approved inventory. Recheck the canonical path, inspected full HEAD SHA, and
+cleanliness of every source checkout that supplies affected links, the
+destination, and the invoking installer. If anything changed, preserve records
+and links and get approval after inspecting the new state.
 
 ### Preserve owners when tower rules may change
 
@@ -128,13 +128,10 @@ checkout, and links while they decide. If Ruby is missing, use a trusted Ruby
 3.4 or later for read-only `ruby DIR/bin/install --status`. If HEAD already
 changed and the rules may differ, verify the owners before resuming setup.
 
-If the recorded Ruby is missing (B8), run read-only `ruby DIR/bin/install --status`
-with a trusted Ruby 3.4 or later. For a clean dedicated checkout at its recorded
-SHA, run the verified `bin/install` with that Ruby and approval to record it.
-For a development checkout, use the inspected-destination take-over below.
-Route `--update` and changes to a different revision through
-[switching tower versions](#switch-codex-tower-versions)
-once the recorded installation is verified.
+For missing Ruby (B8), run read-only status with trusted Ruby 3.4 or later.
+On a clean dedicated checkout at its recorded SHA, use that Ruby and approval
+to run `bin/install`. For a development checkout, use take-over below.
+Use [switching tower versions](#switch-codex-tower-versions) for any revision change.
 
 Before recovery take-over, follow the
 [link and hook checks](official-installation.md#check-links-and-hooks) and apply the
@@ -147,9 +144,8 @@ Check the resulting record, exact SHA, and affected links after take-over. For a
 recheck project settings with the newly active helper. Keep setup paused until
 project settings and any required ownership checks pass.
 
-For split records (C5), identify which checkout owns each link and verify the
-proposed destination's SHA against its record. Check each owner under the
-rules of the checkout that currently supplies its tower skill. The approved
+For split records (C5), verify the destination's recorded SHA and which
+checkout supplies each link. Verify owners under their active rules. Approved
 take-over can reunite the records before combined status passes.
 
 After an interrupted take-over, verify the destination path and full HEAD SHA
@@ -167,47 +163,27 @@ setup paused and leave records and links in place. Restoring a record or
 retrying requires maintainer direction and the
 [approved take-over check](#check-the-approved-take-over).
 
-For an unsupported source location (E1) or a development checkout with
-missing Ruby (B8), confirm the clean source matches its recorded SHA and
-verify every recorded link. Use those checks when `install --verify` cannot
-run there. Prepare a supported checkout at the
-[inspected branch revision](installation.md#install-an-inspected-branch-revision)
-or [detached release tag](official-installation.md#prepare-a-published-release).
-For a release, confirm the detached HEAD matches the inspected tag,
-then [choose the release installer](official-installation.md#choose-an-installer-for-a-release-switch).
+For E1 or a development checkout with missing Ruby (B8), verify the source's
+cleanliness, recorded SHA, and links when `install --verify` cannot run. Follow the
+preparation, take-over, and verification in [switching versions](#switch-codex-tower-versions).
+Run the verified installer with trusted Ruby 3.4 or later.
 
-With approval and a trusted Ruby, run the verified source's
-`bin/install --take-over --directory DIR --repository URL --branch BRANCH`
-for a branch. For a release, run the chosen, verified installer with
-`--release VERSION` in place of `--branch BRANCH`. Complete the verification
-steps above before resuming setup.
+For C3, preserve the linked worktree and leave migration to the maintainer.
+Apply the ownership checks around any revision change.
 
-If the Codex tower checkout is itself a linked worktree (C3), preserve it and
-keep setup paused. Prepare an inspected revision in a separate checkout and
-show the maintainer the affected links. Leave link migration from the
-unregistered worktree to the maintainer. Apply the ownership checks before
-the move and after verifying the new installation if the rules may differ.
+For a checkout behind its record (B11), verify that the proposed fast-forward
+targets the full recorded SHA. Apply the [ownership checks](#preserve-owners-when-tower-rules-may-change)
+around the in-place revision change. Leave HEAD in place if a source owner
+cannot be verified. After the approved fast-forward, check status and verify
+the installation before the post-move ownership check and setup resumption.
 
-If status shows a Codex tower checkout behind its record (B11), pause setup.
-Verify the suggested fast-forward targets the full recorded SHA. Compare the
-live and recorded tower rules and apply the
-[ownership checks](#preserve-owners-when-tower-rules-may-change) around the
-fast-forward, even though the links stay in place. If the source owners cannot
-be verified, leave HEAD in place and report the blocker. Run the approved
-fast-forward, check status, and verify the restored installation before the
-post-move ownership check or any resumption of setup.
+For a manual pull (B1), inspect both revisions. With compatible tower rules,
+a clean checkout, and approval, preserve the pulled HEAD in a separate
+checkout. Run `git reset --keep RECORDED_SHA` in the registered checkout and verify it
+before choosing an inspected revision. If rules may differ, keep setup paused
+and ask the maintainer how to restore a verified installation.
 
-If a Codex tower checkout was pulled past its record (B1), pause setup and
-inspect both revisions. For an approved recovery with compatible tower rules
-and a clean checkout, preserve the pulled HEAD in a separate checkout. Run
-`git reset --keep RECORDED_SHA` in the registered installation and verify it.
-Then use the inspected-revision procedure to install the chosen commit.
-If the tower rules may differ, ask the maintainer how to
-restore a verified installation before resuming setup.
-
-If a Codex tower check reports an interrupted update (B7), first confirm the
-updater has stopped. When status names only a temporary update checkout and
-HEAD still matches the recorded revision, run the registered checkout's
-`bin/install` with approval to clear the temporary checkout at the same revision.
-Check status again. Resume only after verifying the installation and completing
-any required ownership checks.
+If B7 names only a temporary checkout and HEAD matches the recorded SHA,
+confirm the updater has stopped. Run the registered checkout's `bin/install`
+with approval. Verify the installation and any required ownership checks before
+resuming setup.

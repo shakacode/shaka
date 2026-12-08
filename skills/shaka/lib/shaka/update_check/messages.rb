@@ -2,6 +2,7 @@
 
 require 'shellwords'
 require_relative '../install/antigravity_plugin'
+require_relative '../install/display'
 require_relative '../skills_cli'
 require_relative '../install/status_healthy'
 require_relative '../install/status_inventory'
@@ -62,22 +63,22 @@ module Shaka
 
       def current = answer('current', "This installed revision matches #{@target}.")
 
-      def drift(head)
-        return answer('drift', "#{moved(head)} #{Notice::TOWER_GUIDANCE}") if codex_towers?
+      def drift(head, reason = nil)
+        return answer('drift', "#{moved(head)} #{Install::Display::TOWER_RECOVERY}", reason) if codex_towers?
 
         answer('drift', "#{moved(head)} It matches #{@target}; run #{Shellwords.escape(@helper)} install --update " \
                         'to record it.')
       end
 
       def not_a_pull(head)
+        return drift(head, 'not_a_pull') if codex_towers?
+
         answer('drift', "#{moved(head)} That is not a pull of the recorded revision from #{@target}, so " \
                         "`install --update` will stop. Return the checkout to #{recorded[0, 7]}, or keep changes " \
                         "in a separate development checkout; see #{GUIDE}.", 'not_a_pull')
       end
 
-      def moved(head)
-        "Your checkout #{@checkout} is at #{head[0, 7]}, but its installation record names #{recorded[0, 7]}."
-      end
+      def moved(head) = "#{@checkout} is at #{head[0, 7]}, but its installation record names #{recorded[0, 7]}."
 
       # The checkout's commit was on the registered branch when it was last fetched, so the branch moved.
       def branch_moved(head)

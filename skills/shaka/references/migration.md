@@ -28,8 +28,8 @@ installation, use its installed `shaka` helper directly):
 For an ordinary settings migration with an already suitable installed Shaka, use
 that trusted installed helper and skip the separate checkout and installation
 switch below. For a release cutover, prepare a separate detached tag checkout
-via [Install a published release](official-installation.md#install-a-published-release)
-(stop before `bin/install`) while the previous installation stays active. Use
+via [Prepare a published release](official-installation.md#prepare-a-published-release)
+while the previous installation stays active. Use
 the absolute path to that checkout's `skills/shaka/scripts/shaka` with
 `SHAKA_RUBY` set to the absolute path to Ruby 3.4 or later (on native Windows,
 invoke `RUBY --disable-gems --disable-rubyopt …\skills\shaka\scripts\shaka.rb`).
