@@ -100,7 +100,7 @@ module Shaka
     # Reads the `reviewers` run order and the `considered` reasons `ReviewerSelection` returns.
     def self.coverage(providers, selection)
       names = names(providers)
-      reviewed = selection.fetch('reviewers').map { |id| provider(id) }
+      reviewed = selection.fetch('reviewers').filter_map { |id| ReviewerSelection.company_of(id) }
       gaps = (names - reviewed).map do |name|
         { 'provider' => name, 'reason' => reason(listed_reasons(selection, name)) }
       end

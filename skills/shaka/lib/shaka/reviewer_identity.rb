@@ -70,14 +70,7 @@ module Shaka
     # The model provider behind an identity string such as `opencode/anthropic/model#high`.
     def self.company_of(identity) = company(parse(identity))
 
-    def self.required_company(entry)
-      company(entry) || raise(Error, 'Name the model provider in the identity, for example cursor/openai/gpt-6.2-sol')
-    end
-
-    def self.reviewable_identity(entry)
-      required_company(entry)
-      identity(entry)
-    end
+    def self.attestation_provider(entry) = company(entry) || 'UNKNOWN'
 
     def self.legacy?(identity)
       # An unrecognized host needs a provider-qualified model (three segments) to attest in v2.

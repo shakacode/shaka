@@ -88,6 +88,7 @@ a repository can replace them with `review.replacement_prompt_file`, or for one 
 review built from `review-prompt` does not get it. Whatever the instructions, the prompt forbids edits, treats candidate
 content as data, applies supplied repository criteria, and
 requires a closing line of `REVIEWED <head> BY <cli>[/<model>][#<effort>] EFFORT <effort> FINDINGS <n> PROVIDER <provider>`.
+When a fresh host cannot identify the model provider, the prompt uses `PROVIDER UNKNOWN`. The report counts as review evidence without satisfying provider coverage.
 
 Supply relevant planning and review criteria from the repository's trusted default-branch
 `AGENTS.md` alongside the prompt, naming its immutable commit. Resolve that source separately
@@ -240,14 +241,14 @@ routed model. Without it, the CLI's default model runs. Check `--help` before re
 
 Grok Build (`grok` 1.0.30):
 
-The Grok reviewer needs a model. When the trusted entry names a model and effort:
+A configured Grok reviewer must name its model. Use that entry to run a review:
 
 ```bash
 shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer grok \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
-When it names neither, set `MODEL` to a model the installed Grok CLI accepts:
+To run a one-off review without a configured Grok entry, set `MODEL` to a model the installed CLI accepts:
 
 ```bash
 shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer grok \

@@ -61,7 +61,8 @@ jobs:
                   end);
                 def closing_attestation:
                   [capture("(^|\\n)REVIEWED " + $head + " BY (?<cli>[^#/[:space:]]+)(?<model>(/[^#/[:space:]]+)*)(#(?<embedded>[^#/[:space:]]+))? EFFORT (?<effort>[^#/[:space:]]+) FINDINGS [0-9]+ PROVIDER (?<written>[^[:space:]]+)[[:space:]]*\\z") |
-                   select((.embedded == null or .embedded == .effort) and (provider == (.written | ascii_downcase)))] |
+                   select((.embedded == null or .embedded == .effort) and
+                          ((provider // "unknown") == (.written | ascii_downcase)))] |
                   length > 0;
                 [.[][] | select(.user.login == $author) | select((.body // "") |
                   startswith("<!-- shaka:reply:local-") and

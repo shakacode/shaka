@@ -44,7 +44,12 @@ module Shaka
     end
 
     def self.report_identity(text, reviewer)
-      return ReviewerIdentity.canonical(reviewer) if text.valid_encoding? && text[ATTESTATION, 5]
+      footer = text.match(ATTESTATION) if text.valid_encoding?
+      footer_identity(footer, reviewer)
+    end
+
+    def self.footer_identity(footer, reviewer)
+      return ReviewerIdentity.canonical(reviewer) if footer && footer[5]
 
       ReviewerIdentity.legacy_identity(reviewer)
     end
@@ -61,7 +66,8 @@ module Shaka
     # A retained v1 footer names its literal provider before the slash. A v2 footer
     # carries it separately, so historical provider names never turn into CLI aliases.
     def self.provider(attestation)
-      return attestation[5].downcase if attestation[5]
+      written = attestation[5]
+      return written.casecmp?('UNKNOWN') ? nil : written.downcase if written
 
       attestation[2].partition('/').first.strip.downcase[/\A[a-z0-9_.-]+\z/]
     end
@@ -88,7 +94,7 @@ module Shaka
         ReviewerIdentity.invocation_key(entry) == ReviewerIdentity.canonical(reviewer) &&
         effort.match?(ReviewerIdentity::EFFORT_PATTERN) &&
         entry.fetch('effort', effort) == effort &&
-        ReviewerIdentity.company(entry).to_s.casecmp?(provider)
+        ReviewerIdentity.attestation_provider(entry).casecmp?(provider)
     end
     private_class_method :valid_footer?, :v1_footer?, :v2_footer?
   end

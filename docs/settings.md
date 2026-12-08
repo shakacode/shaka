@@ -709,9 +709,10 @@ Claude and Antigravity (`agy`) accept only their listed effort values in Shaka. 
 outside the table produce a warning and still reach the CLI, which decides
 whether they are supported.
 
-Set `model` and `effort` to control review cost. Omit either to use the reviewer's
-default for that setting; Grok Build and OpenRouter require a `model` from the configuration or the
-task. A task can request a different model or effort for one review. Without a
+Set `model` and `effort` to control review cost. Where a reviewer has a default,
+omit its setting to use that default. A configured Grok Build or OpenRouter entry
+must name its model. For a one-off invocation without an entry, supply the model
+on the command line. A task can request a different model or effort for one review. Without a
 reviewer list, Shaka uses a fresh review context with the model that implemented
 the change.
 

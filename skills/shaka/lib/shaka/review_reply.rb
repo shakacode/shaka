@@ -164,12 +164,13 @@ module Shaka
         footer = LocalReviewEvidence.attestation(@body)
         return unless footer
 
-        sha, reviewer, effort = footer.captures
-        [token(LocalReviewEvidence.provider(footer)), ledger_model(sha, reviewer), token(effort), sha]
+        sha, _reviewer, effort = footer.captures
+        [token(LocalReviewEvidence.provider(footer)), ledger_model(footer), token(effort), sha]
       end
 
-      def ledger_model(sha, reviewer)
-        row = ledger_rows.reverse.find { |cells| match_row?(cells, sha, reviewer) }
+      def ledger_model(footer)
+        reviewer = LocalReviewEvidence.footer_identity(footer, footer[2])
+        row = ledger_rows.reverse.find { |cells| match_row?(cells, footer, reviewer) }
         token(row && row[:model])
       end
 
@@ -178,8 +179,9 @@ module Shaka
         text.match?(TOKEN) ? text : 'UNKNOWN'
       end
 
-      def match_row?(cells, sha, reviewer)
-        cells[:commit].include?(sha[0, 7]) && ReviewerIdentity.same_attestation?(cells[:reviewer], reviewer)
+      def match_row?(cells, footer, reviewer)
+        cells[:commit].include?(footer[1][0, 7]) &&
+          LocalReviewEvidence.footer_identity(footer, cells[:reviewer]) == reviewer
       rescue Error
         false
       end

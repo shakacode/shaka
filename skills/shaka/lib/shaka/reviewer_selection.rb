@@ -137,11 +137,11 @@ module Shaka
 
     def listed?(list, entry) = list.any? { |blocked| ReviewerIdentity.excluded?(blocked, entry, @reviewers) }
 
-    def companies = @companies ||= @implementers.map { |entry| self.class.company(entry) }.uniq
+    def companies = @companies ||= @implementers.filter_map { |entry| self.class.company(entry) }.uniq
 
     def implementer
       entry = available_implementer || @implementers.find { |candidate| self.class.company(candidate) }
-      ReviewerIdentity.reviewable_identity(entry || @implementers.first)
+      ReviewerIdentity.invocation_key(entry || @implementers.first)
     end
   end
 end

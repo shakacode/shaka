@@ -165,6 +165,20 @@ end
 # On #1097 a reply opened with the review it answered, so on the maintainer's own thread the
 # agent's answer read as the maintainer's until the identity line under it.
 class ReviewReplyModelCaseTest < Minitest::Test
+  def test_the_reply_uses_the_model_recorded_for_a_legacy_identity
+    body = <<~BODY
+      # Local Adversarial Review
+
+      | Commit | Reviewer | Model |
+      | --- | --- | --- |
+      | aaaaaaa | claude/route | model-from-review |
+
+      REVIEWED #{'a' * 40} BY claude/Route EFFORT high FINDINGS 0
+    BODY
+    line = Shaka::ReviewReply::Evidence.line(body:, url: ReviewReplyTest::URL)
+    assert_includes line, 'by claude/model-from-review (high)'
+  end
+
   def test_the_reply_uses_the_attested_case_distinct_round
     body = <<~BODY
       # Local Adversarial Review

@@ -97,6 +97,18 @@ class ReviewDepthWorkflowTest < Minitest::Test # rubocop:disable Metrics/ClassLe
     assert_equal FULL, depth([comment])
   end
 
+  def test_an_unknown_provider_can_close_a_batch_without_earning_anthropic_coverage
+    footer = "REVIEWED #{HEAD} BY cursor/auto EFFORT UNKNOWN FINDINGS 0 PROVIDER UNKNOWN"
+    with_claude = local_review
+    without_claude = local_review(reviewers: 'codex')
+    [with_claude, without_claude].each do |comment|
+      comment['body'] = comment.fetch('body').sub(/^REVIEWED .*$/, footer)
+    end
+
+    assert_equal SHAKA, depth([with_claude])
+    assert_equal FULL, depth([without_claude])
+  end
+
   def test_unreadable_comments_select_the_full_review
     assert_equal FULL, depth(nil)
   end

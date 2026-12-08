@@ -27,6 +27,17 @@ class ReviewerCommandTest < Minitest::Test
     end
   end
 
+  def test_unknown_provider_can_still_review_in_a_fresh_context
+    with_repository do |root|
+      rewrite_reviewers(root, [{ 'cli' => 'codex' }], coverage: ['cursor'])
+      result = reviewer(root, '--implementer', 'cursor/auto', '--unavailable', 'codex')
+
+      assert_equal ['same_model', 'cursor/auto'], result.values_at('outcome', 'reviewer')
+      missing = result.dig('provider_coverage', 'gaps').map { |gap| gap['provider'] }
+      assert_equal ['cursor'], missing
+    end
+  end
+
   # A candidate that rewrites review.local_review_agents must not be able to nominate its own family.
   def test_reads_the_reviewer_list_from_the_trusted_ref
     with_repository do |root|

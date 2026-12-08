@@ -1134,6 +1134,20 @@ class LocalReviewAttestationCaseTest < Minitest::Test
     end
   end
 
+  def test_a_fresh_host_without_a_known_provider_can_report_without_provider_credit
+    with_repository do |root, base, head, _bin|
+      reviewer = 'cursor/auto'
+      footer = fresh_host_footer(head, base, reviewer)
+      result, error, status = host_check(root, head, footer, reviewer)
+
+      assert_predicate status, :success?, error
+      assert_nil result.fetch('reviewer_provider')
+      assert_includes footer, 'PROVIDER UNKNOWN'
+      forged = footer.sub('PROVIDER UNKNOWN', 'PROVIDER openai')
+      refute Shaka::LocalReviewEvidence.valid?(forged, head:, reviewer:)
+    end
+  end
+
   def test_lowercased_attestation_keyword_is_rejected
     with_repository do |root, _base, head, _bin|
       line = "reviewed #{head} BY Codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\n"
