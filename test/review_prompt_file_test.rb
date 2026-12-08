@@ -28,7 +28,7 @@ module ReviewPromptFileFixture
   def run_review(root, base, head, bin, *options)
     Dir.mktmpdir('shaka-home') do |home|
       Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'REVIEW_TRACE' => File.join(root, 'trace.json'),
-                       'HOME' => home },
+                       'HOME' => home, 'OPENROUTER_API_KEY' => nil },
                      *COMMAND, 'review', 'run', '--root', root, '--base', base, '--head', head,
                      '--reviewer', 'codex', '--criteria-ref', base, *options)
     end
@@ -173,6 +173,25 @@ class ReviewPromptFileTest < Minitest::Test
       refute_path_exists File.join(root, 'trace.json')
     end
   end
+
+  def test_a_task_model_does_not_make_a_model_free_configured_entry_valid
+    { 'grok' => 'grok-4.7', 'openrouter' => 'deepseek/deepseek-v4.1-flash' }.each do |cli, model|
+      assert_missing_trusted_model_stops_launch(cli, model)
+    end
+  end
+
+  def assert_missing_trusted_model_stops_launch(cli, model)
+    with_repository({ 'local_review_agents' => [{ 'cli' => cli }] }) do |root, base, head, bin|
+      write_executable(bin, cli, "#!/bin/sh\nprintf launched > \"$REVIEW_TRACE\"\nexit 1\n")
+      output, = run_review(root, base, head, bin, '--reviewer', cli, '--model', model)
+      result = JSON.parse(output)
+
+      assert_equal 'setup_failure', result.fetch('failure_stage')
+      assert_includes result.fetch('reason'), "model is required for the #{cli} reviewer"
+      refute_path_exists File.join(root, 'trace.json')
+    end
+  end
+  private :assert_missing_trusted_model_stops_launch
 
   def test_an_unusable_prompt_file_stops_the_review_with_the_reason
     with_repository({ 'replacement_prompt_file' => '.agents/empty-prompt.md' }) do |root, base, head, bin|

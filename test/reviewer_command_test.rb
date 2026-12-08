@@ -38,6 +38,19 @@ class ReviewerCommandTest < Minitest::Test
     end
   end
 
+  def test_an_exact_failed_invocation_reaches_the_fresh_host_fallback
+    with_repository do |root|
+      path = File.join(root, '.agents/shaka/config.yml')
+      settings = YAML.safe_load_file(path)
+      settings.fetch('review').delete('local_review_agents')
+      File.write(path, YAML.dump(settings))
+      codex = 'codex/gpt-6-sol#medium'
+      result = reviewer(root, '--implementer', 'cursor/auto', '--implementer', codex, '--unavailable-invocation', codex)
+
+      assert_equal ['same_model', 'cursor/auto'], result.values_at('outcome', 'reviewer')
+    end
+  end
+
   # A candidate that rewrites review.local_review_agents must not be able to nominate its own family.
   def test_reads_the_reviewer_list_from_the_trusted_ref
     with_repository do |root|

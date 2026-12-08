@@ -56,13 +56,13 @@ module Shaka
       @count = count
     end
 
-    def call(eligible: @reviewers)
+    def call(eligible: @reviewers, unavailable_invocations: [])
       raise Error, 'At least one implementer identity is required.' if @implementers.empty?
       raise Error, 'The reviewer count must be at least 1.' unless @count.is_a?(Integer) && @count.positive?
 
       reasons = eligible.map { |entry| [entry, reason(entry)] }
       selected = pick(reasons)
-      verdict(selected, reasons)
+      verdict(selected, reasons, unavailable_invocations)
     end
 
     private
@@ -84,12 +84,12 @@ module Shaka
       AVAILABLE
     end
 
-    def verdict(selected, reasons)
+    def verdict(selected, reasons, unavailable_invocations)
       outcome = outcome_for(selected, reasons)
-      order = run_order(selected, reasons)
+      order = run_order(selected, reasons, unavailable_invocations)
       {
         'outcome' => outcome,
-        'reviewer' => reviewer_for(selected),
+        'reviewer' => order.first,
         'reviewers' => order,
         'implementation_providers' => companies,
         'considered' => reasons.map { |entry, why| considered(entry, why) },
@@ -110,20 +110,12 @@ module Shaka
     end
 
     # The preferred reviewer first, then other available entries in list order up to the count.
-    def run_order(selected, reasons)
-      return [implementer] unless selected
+    def run_order(selected, reasons, unavailable_invocations)
+      return [implementer(unavailable_invocations)] unless selected
 
       others = reasons.reject { |entry, why| entry.equal?(selected) || [UNAVAILABLE, NOT_SET_UP].include?(why) }
       others = others.map(&:first)
       [selected, *others].first(@count).map { |entry| self.class.identity(entry) }
-    end
-
-    def reviewer_for(selected) = selected ? self.class.identity(selected) : implementer
-
-    # Prefer a known provider among available contributors without ruling out an available fresh host.
-    def available_implementer
-      available = @implementers.reject { |entry| unavailable?(entry) }
-      available.find { |entry| self.class.company(entry) } || available.first
     end
 
     # A note naming only the first reviewer reads as the whole round, so it names the rest too.
@@ -142,9 +134,14 @@ module Shaka
 
     def companies = @companies ||= @implementers.filter_map { |entry| self.class.company(entry) }.uniq
 
-    def implementer
-      entry = available_implementer || @implementers.find { |candidate| self.class.company(candidate) }
-      ReviewerIdentity.invocation_key(entry || @implementers.first)
+    # Keep exact invocation failures separate from the configured entry's wildcard exclusion rules.
+    def implementer(unavailable_invocations)
+      available = @implementers.reject do |entry|
+        unavailable?(entry) || unavailable_invocations.include?(ReviewerIdentity.invocation_key(entry))
+      end
+      ReviewerIdentity.invocation_key(preferred_implementer(available) || preferred_implementer(@implementers))
     end
+
+    def preferred_implementer(entries) = entries.find { |entry| self.class.company(entry) } || entries.first
   end
 end

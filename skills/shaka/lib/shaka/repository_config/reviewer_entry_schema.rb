@@ -78,6 +78,17 @@ module Shaka
         end
       end
 
+      # The configured model must be valid even when a task supplies an override.
+      def self.validate_model!(entry, label)
+        return ReviewSchema.model_name!(entry[ReviewSchema::MODEL], "#{label}.#{ReviewSchema::MODEL}") if
+          entry.key?(ReviewSchema::MODEL)
+
+        cli = entry[ReviewSchema::CLI]
+        return unless REQUIRED_MODEL_CLIS.include?(cli.to_s.downcase)
+
+        raise Error, "#{label}.#{ReviewSchema::MODEL} is required for the #{cli} reviewer"
+      end
+
       private_class_method :pair, :rewritten, :v1_cli
 
       def initialize(entry, index)
@@ -92,7 +103,6 @@ module Shaka
               [ReviewSchema::MODEL, ReviewSchema::EFFORT, ReviewSchema::HINT, ReviewSchema::PROMPT_FILE], @label)
         cli!
         optional!
-        required_model!
       end
 
       private
@@ -122,7 +132,7 @@ module Shaka
           prompt_path!(@entry[schema::PROMPT_FILE],
                        "#{@label}.#{schema::PROMPT_FILE}")
         end
-        schema.model_name!(@entry[schema::MODEL], "#{@label}.#{schema::MODEL}") if @entry.key?(schema::MODEL)
+        self.class.validate_model!(@entry, @label)
         schema.effort_level!(@entry[schema::EFFORT], "#{@label}.#{schema::EFFORT}") if @entry.key?(schema::EFFORT)
         hint! if @entry.key?(schema::HINT)
       end
@@ -133,13 +143,6 @@ module Shaka
         return if value.is_a?(String) && !value.strip.empty? && value.length <= HINT_LIMIT && !value.match?(/[\r\n]/)
 
         raise Error, "#{label} must be 1 to #{HINT_LIMIT} characters of plain single-line text"
-      end
-
-      def required_model!
-        return unless REQUIRED_MODEL_CLIS.include?(@entry[ReviewSchema::CLI].to_s.downcase)
-        return if @entry.key?(ReviewSchema::MODEL)
-
-        raise Error, "#{@label}.#{ReviewSchema::MODEL} is required for the #{@entry[ReviewSchema::CLI]} reviewer"
       end
     end
   end

@@ -49,14 +49,14 @@ module Shaka
 
     def apply_repository_settings!(agent)
       schema = RepositoryConfig::ReviewSchema
-      { model: [schema::MODEL, :model_name!], effort: [schema::EFFORT, :effort_level!] }
-        .each do |option, (key, check)|
-          next if @options[option] || !agent.key?(key)
+      label = "review.#{schema::LOCAL_REVIEW_AGENTS}"
+      RepositoryConfig::ReviewerEntrySchema.validate_model!(agent, label)
+      @options[:model] ||= agent[schema::MODEL]
 
-          # This read skips the schema, so a bad value must fail here as setup, not later in the CLI.
-          schema.public_send(check, agent[key], "review.local_review_agents #{key}")
-          @options[option] = agent[key]
-        end
+      return if @options[:effort] || !agent.key?(schema::EFFORT)
+
+      schema.effort_level!(agent[schema::EFFORT], "#{label}.#{schema::EFFORT}")
+      @options[:effort] = agent[schema::EFFORT]
     end
 
     def apply_reviewer_settings!
