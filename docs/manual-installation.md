@@ -346,8 +346,8 @@ with an older installer from before the reminder was on by default.
 ### Repair a broken installation
 
 If you use Codex control towers, keep setup paused while repairing the
-installation. Use the tower recovery procedure for a missing Ruby, a pulled
-checkout, interrupted work, or links split across checkouts.
+installation. Use the tower recovery procedure for missing Ruby, missing or
+split links, local commits, a pulled checkout, or interrupted work.
 
 ```text
 Follow https://github.com/shakacode/shaka/blob/main/skills/shaka/references/codex-tower-installation.md#recover-a-codex-tower-installation

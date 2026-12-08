@@ -184,6 +184,9 @@ selection. An explicit repository or branch overrides the gem default.
 
 #### Choose an installer for a release switch
 
+For Codex towers, [choose a tower installer](codex-tower-installation.md#choose-a-tower-installer).
+For other installations, use the following release selection.
+
 Prefer the registered installer when its `--help` lists `--release`.
 Otherwise run `DIR/bin/install`. Pass `--skills-dir SKILLS_DIR` with the
 intended owner's recorded skills directory when replacing a custom-only
@@ -263,8 +266,10 @@ or `install --repair`, which can run several steps. Follow
 Update validates the fetched tree before advancing the recorded origin branch. Dirty tracked or untracked files, unexpected checkout changes,
 and divergent updates stop it. After a manual pull of the registered branch,
 `install --update` fetches again and can advance beyond the pulled revision.
-Local commits still stop it. Preserve changes in a development checkout;
-do not reset them to make installation succeed, except through the step status names or `install --repair`, which keep them on a branch first. Repair missing Ruby records by
+Local commits still stop it. Preserve changes in a development checkout.
+Use the approved status step, `install --repair`, or
+[tower recovery](codex-tower-installation.md#recover-a-codex-tower-installation)
+to keep those commits before returning to the recorded revision. Repair missing Ruby records by
 running `bin/install` with Ruby 3.4 or later. Maintenance uses registered selections;
 change hosts or towers through installation first. For installations without
 Codex towers, a known interrupted update completes on the next installation or update run.

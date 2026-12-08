@@ -107,7 +107,7 @@ class InstallCodexTowersTest < Minitest::Test
   end
 end
 
-class InstallCodexTowerTakeOverTest < Minitest::Test
+class InstallCodexTowerRecoveryTest < Minitest::Test
   include InstallScenarioSupport
   include InstallRepairSupport
 
@@ -146,6 +146,21 @@ class InstallCodexTowerTakeOverTest < Minitest::Test
   def test_repair_leaves_local_tower_commits_in_place
     commit(@installed, 'local tower change')
     assert_recovery_decision('B2')
+  end
+
+  def test_missing_ruby_alone_requires_a_recovery_decision
+    File.write(File.join(@installed, '.git/shaka-ruby'), "/missing/ruby\n")
+    assert_recovery_decision('B8')
+  end
+
+  def test_missing_tower_link_can_be_restored_at_the_recorded_sha
+    link = File.join(@home, '.agents/skills/rct')
+    before = File.read(install_record(@installed))
+    File.unlink(link)
+    run_next(status(@installed), 'B9')
+    assert_equal before, File.read(install_record(@installed))
+    assert_equal File.join(File.realpath(@installed), 'skills/rct'), File.realpath(link)
+    run_install(@installed, '--verify')
   end
 
   private

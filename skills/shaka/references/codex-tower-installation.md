@@ -24,9 +24,8 @@ Inspect the incoming MCT and RCT instructions and prepare the separate
 [release checkout](official-installation.md#prepare-a-published-release).
 
 Apply the [ownership checks](#preserve-owners-when-tower-rules-may-change) around the switch.
-Use the registered installer for a branch or
-[choose the release installer](official-installation.md#choose-an-installer-for-a-release-switch).
-Verify the installer and destination at their inspected SHAs. For a release,
+[Choose a tower installer](#choose-a-tower-installer) and verify both it and
+the destination at their inspected SHAs. For a release,
 [check project settings](#check-project-settings-for-a-release-switch).
 Follow [the approved take-over check](#check-the-approved-take-over), then run
 `bin/install --take-over --directory DIR --repository URL --branch BRANCH`.
@@ -37,8 +36,23 @@ resuming work and keep the previous checkout for rollback.
 With approval, [move an existing check](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md#move-an-installation-with-a-scheduled-check)
 or [schedule a new one](#use-a-daily-check-for-codex-towers).
 
+### Choose a tower installer
+
+Inspect the revision that will run `bin/install`. Its take-over must acquire
+both checkout locks and then reject a pending Codex tower source record before
+moving any links or records. Use the registered installer if it has that
+check and supports the selected branch or release. Otherwise select the incoming
+installer or another inspected checkout with the check. If none is available,
+keep the current installation in place and tell the maintainer.
+
+Use trusted Ruby 3.4 or later if the recorded Ruby is missing. Pass
+`--skills-dir SKILLS_DIR` for a custom skills folder or to identify the
+source when several installations are registered. Use the verified source's
+recorded skills folder. Keep the invoking commit in the approved inventory.
+
 ### Check the approved take-over
 
+For any tower take-over or retry, [choose a tower installer](#choose-a-tower-installer).
 Obtain approval for the canonical destination path, full SHA, and the hosts,
 links, and hooks in the [take-over inventory](official-installation.md#check-links-and-hooks).
 Record approval in the current chat for interrupted recovery. After approval
@@ -113,6 +127,10 @@ On a clean dedicated checkout at its recorded SHA, use that Ruby and approval
 to run `bin/install`. For a development checkout, use take-over below.
 Use [switching tower versions](#switch-codex-tower-versions) for any revision change.
 
+For a missing link (B9) without B7, verify the dedicated, clean checkout is at
+its recorded SHA and that the step status names restores the link from that
+checkout. With approval run that step, check status, and verify the installation.
+
 Before recovery take-over, follow the
 [link and hook checks](official-installation.md#check-links-and-hooks) and apply the
 [ownership checks](#preserve-owners-when-tower-rules-may-change) before and after
@@ -157,8 +175,8 @@ around the in-place revision change. Leave HEAD in place if a source owner
 cannot be verified. After the approved fast-forward, check status and verify
 the installation before the post-move ownership check and setup resumption.
 
-For a manual pull (B1), inspect both revisions. With compatible tower rules,
-a clean checkout, and approval, preserve the pulled HEAD in a separate
-checkout. Run `git reset --keep RECORDED_SHA` in the registered checkout and verify it
-before choosing an inspected revision. If rules may differ, keep setup paused
+For local commits (B2) or a manual pull (B1), inspect both revisions and keep
+the current HEAD on a branch or in a separate checkout. With compatible tower
+rules, a clean checkout, and approval, run `git reset --keep RECORDED_SHA` in
+the registered checkout and verify it. If rules may differ, keep setup paused
 and ask the maintainer how to restore a verified installation.
