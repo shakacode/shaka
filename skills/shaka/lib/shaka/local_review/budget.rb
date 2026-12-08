@@ -6,11 +6,6 @@ require 'cgi'
 module Shaka
   # A maintainer's absolute task limit survives retries and overlapping continuation prompts.
   class LocalReviewBudget
-    def self.start_minimum(completed:, stored:, budget:)
-      recorded = stored if stored.is_a?(Integer)
-      [completed, budget&.fetch('used'), recorded].compact.max
-    end
-
     def self.validate_options!(options)
       selected = options.values_at(:max_review_executions, :budget_reason)
       return if selected.all?(&:nil?)
@@ -35,9 +30,8 @@ module Shaka
       return [] if stored.nil?
 
       record = new(stored, completed:).record
-      reason = CGI.escapeHTML(record['reason'])
       ["**Task review budget:** #{record['used']} of #{record['limit']} review starts, including failed launches. " \
-       "#{reason}"]
+       "#{CGI.escapeHTML(record['reason'])}"]
     end
 
     def initialize(stored, completed:, limit: nil, reason: nil)
@@ -119,8 +113,8 @@ module Shaka
       check_nothing_running! if selection && !stored
     end
 
-    def save_task_budget(base, budget, ledger: data)
-      write(ledger.merge('base' => base, 'task_budget' => budget.record, 'local_max_rounds' => budget.limit)) if budget
+    def save_task_budget(base, budget)
+      write(data.merge('base' => base, 'task_budget' => budget.record, 'local_max_rounds' => budget.limit)) if budget
     end
   end
 end

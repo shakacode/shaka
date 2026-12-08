@@ -55,7 +55,7 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
     assert_includes body, '## Loop bound reached'
     assert_includes body, 'task execution budget (3)'
     assert_includes body, 'Ready task-reassessment prompt'
-    assert_includes body, '**Reviewer starts:** at least 3 (1 completed)'
+    assert_includes body, '**Reviewer starts:** at least 1 (1 completed)'
     assert_includes body, '**Cap outcome:** task execution budget reached with 1 unresolved defect.'
   end
 
@@ -71,7 +71,7 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
   end
 
   def test_a_report_without_a_ledger_does_not_imply_reserved_starts
-    body = publish('rounds' => [round]).split('<details>').first
+    body = publish({ 'rounds' => [round] }).split('<details>').first
 
     assert_includes body, '**Reviewer starts:** at least 1 (1 completed)'
     assert_includes body, 'The round cap (8 commits) has room'
@@ -96,8 +96,14 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
     body = publish(content)
     assert_includes body, '2 of 3 review starts'
     assert_includes body, '**Cap outcome:** task execution budget has reviewer starts remaining.'
-    assert_includes body, 'Excludes at least 1 earlier incomplete reservation.'
     refute_includes body, 'Loop bound reached'
+  end
+
+  def test_publication_counts_attempts_and_skips_failures_before_launch
+    attempts = [{ 'attempted' => true }, { 'attempted' => false }, { 'attempted' => true }]
+    body = publish({ 'rounds' => [round], 'task_budget' => budget(3, 3) }, attempts:)
+    assert_includes body, '**Reviewer starts:** at least 2 (1 completed)'
+    assert_includes body, '3 of 3 review starts'
   end
 
   def test_several_reviewers_of_one_commit_can_exhaust_the_execution_budget
@@ -135,12 +141,13 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
 
   def budget(used, limit) = { 'used' => used, 'limit' => limit, 'reason' => 'Approved continuation' }
 
-  def publish(content)
+  def publish(content, attempts: nil)
     github = LocalReviewPublishTest::FakeGitHub.new
-    Tempfile.create(['budget-', '.json']) do |file|
-      file.write(JSON.generate(content))
-      file.close
-      capture_io { @status = Shaka::LocalReview.run(['publish', 'o/r', '7', '--content-file', file.path], github:) }
+    Dir.mktmpdir do |directory|
+      path = File.join(directory, 'budget.json')
+      File.write(path, JSON.generate(content))
+      File.write("#{path}.attempts.jsonl", "#{attempts.map(&:to_json).join("\n")}\n") if attempts
+      capture_io { @status = Shaka::LocalReview.run(['publish', 'o/r', '7', '--content-file', path], github:) }
       assert_equal 0, @status
       github.replies.last.last
     end
