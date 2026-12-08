@@ -23,19 +23,25 @@ module Shaka
       outcome && outcome[/\A(\d+) findings? needs? attention/, 1].to_i
     end
 
-    def self.valid?(text, head:, reviewer:, effort: nil)
+    def self.valid?(text, head:, reviewer:, effort: nil, legacy: false)
       return false unless text.valid_encoding?
 
-      expected_effort = effort ? Regexp.escape(effort) : '\S+'
-      # Fold reviewer case only. review-prompt keeps the given spelling; an exact match would
-      # reject a copied line. The inline group leaves Regexp.escape sequences intact.
-      identity = "(?i:#{Regexp.escape(reviewer)})"
-      prefix = "(?:\\A|\\n)REVIEWED #{Regexp.escape(head)} BY #{identity} EFFORT "
-      pattern = Regexp.new("#{prefix}#{expected_effort} FINDINGS \\d+ PROVIDER (\\S+)\\s*\\z")
+      closing = attestation_prefix(head, reviewer, effort)
+      return true if legacy && ReviewerIdentity.legacy?(reviewer) && text.match?(Regexp.new("#{closing}\\s*\\z"))
+
+      pattern = Regexp.new("#{closing} PROVIDER (\\S+)\\s*\\z")
       provider = text[pattern, 1]
       !provider.nil? && ReviewerIdentity.provider_matches?(reviewer, provider)
     rescue Shaka::Error
       false
     end
+
+    def self.attestation_prefix(head, reviewer, effort)
+      expected_effort = effort ? Regexp.escape(effort) : '\S+'
+      # Fold reviewer case only. The inline group leaves Regexp.escape sequences intact.
+      identity = "(?i:#{Regexp.escape(reviewer)})"
+      "(?:\\A|\\n)REVIEWED #{Regexp.escape(head)} BY #{identity} EFFORT #{expected_effort} FINDINGS \\d+"
+    end
+    private_class_method :attestation_prefix
   end
 end

@@ -64,7 +64,7 @@ module Shaka
 
     def candidates(review, skipped)
       entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
-      usable = ->(entry) { skipped.none? { |other| ReviewerSelection.same?(other, entry) } }
+      usable = ->(entry) { skipped.none? { |other| ReviewerIdentity.excluded?(other, entry, entries) } }
       ReviewCoverage.candidates(entries, covered(review), usable)
     end
 

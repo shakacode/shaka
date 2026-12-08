@@ -167,6 +167,19 @@ class LocalReviewCommentTest < Minitest::Test
   end
 end
 
+class LocalReviewLegacyCommentTest < Minitest::Test
+  include LocalReviewCommentFixture
+
+  def test_preserves_a_legacy_attestation_in_a_mixed_version_review
+    legacy = report(EARLIER, reviewer: 'anthropic/claude')
+    File.write(legacy, File.read(legacy).sub(' PROVIDER anthropic', ''))
+    result = render('rounds' => [round(EARLIER, reviewer: 'anthropic/claude', report: legacy), round])
+
+    assert_includes result, "REVIEWED #{EARLIER} BY anthropic/claude EFFORT UNKNOWN FINDINGS 1"
+    assert result.strip.end_with?("REVIEWED #{HEAD} BY codex EFFORT UNKNOWN FINDINGS 1 PROVIDER openai")
+  end
+end
+
 # Publishes the rendered comment under one stable key.
 class LocalReviewPublishTest < Minitest::Test
   include LocalReviewCommentFixture

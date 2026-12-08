@@ -6,6 +6,7 @@ require_relative 'native_usage'
 require_relative 'review_replay_fixture'
 require_relative 'review_replay_login'
 require_relative 'review_replay_records'
+require_relative '../../../../skills/shaka/lib/shaka/reviewer_identity'
 
 module Shaka
   module Evaluation
@@ -78,12 +79,23 @@ module Shaka
         id = @budget.reserve
         record, status = capture_record(arguments, root, id)
         digest = save_run(id, row.fetch('id'), arm, record)
-        complete = status.success? && completed?(record.fetch('result'), row)
+        complete = status.success? && completed?(record.fetch('result'), row, arm)
         finish(id, record.fetch('usage'), digest, complete)
       end
 
-      def completed?(result, row)
-        result['status'] == 'completed' && result['head'] == row.fetch('head') && result['reviewer'] == @reviewer
+      def completed?(result, row, arm)
+        return false unless result['status'] == 'completed' && result['head'] == row.fetch('head')
+
+        identity = ReviewerIdentity.parse(result['reviewer'])
+        matches_arm?(identity, arm)
+      rescue Shaka::Error
+        false
+      end
+
+      def matches_arm?(identity, arm)
+        effort = @options[:effort]
+        identity['cli'] == @reviewer && identity['model'] == @options.fetch(arm).fetch(:model) &&
+          (!effort || identity['effort'] == effort)
       end
 
       def finish(id, usage, digest, complete)

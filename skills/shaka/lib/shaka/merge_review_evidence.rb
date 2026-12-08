@@ -21,7 +21,6 @@ module Shaka
     # Version 1 embedded the provider in the identity. Fresh host reviews may also name a
     # non-runnable CLI, so verify the identity and provider without requiring a local adapter.
     ATTESTATION = /(?:\A|\n)REVIEWED ([0-9a-f]{40}) BY ([^\n]+?) EFFORT (\S+) FINDINGS (\d+)(?: PROVIDER (\S+))?\s*\z/
-    LEGACY_IDENTITY_PART = %r{\A[^[:space:]/]+(?: [^[:space:]/]+)*\z}
     # Bounds compare requests when many earlier revisions were reviewed.
     EARLIER_CANDIDATES = 5
 
@@ -106,8 +105,7 @@ module Shaka
     def reviewer_identity?(text, provider)
       return ReviewerIdentity.provider_matches?(text, provider) if provider
 
-      parts = text.split('/', -1)
-      parts.size == 2 && parts.all? { |part| part.strip.match?(LEGACY_IDENTITY_PART) }
+      ReviewerIdentity.legacy?(text)
     rescue Error
       false
     end

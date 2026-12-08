@@ -56,7 +56,7 @@ module Shaka
         @ref = ref
         @repository = repository
         @action = action
-        @task_overrides = { 'reviewer' => options[:reviewer]&.downcase,
+        @task_overrides = { 'reviewer' => options[:reviewer],
                             'model' => options[:model], 'effort' => options[:effort] }.compact
       end
 

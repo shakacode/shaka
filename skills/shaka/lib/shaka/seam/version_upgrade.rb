@@ -124,7 +124,7 @@ module Shaka
 
       def verify_upgrade_or_restore(path, plan, mode)
         verify_upgraded_candidate
-      rescue Shaka::Error
+      rescue Shaka::Error, SystemCallError
         replace_upgrade(path, plan[:text], plan[:patched], mode)
         raise
       end

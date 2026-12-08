@@ -109,6 +109,8 @@ use a local Claude review to shorten its hosted pass. Repositories keeping
 the previous workflow still get a full hosted Claude review. Existing local
 version 1 attestations still count for the revisions they cover. Follow the
 hold-and-update coordination above for installations that need the new settings.
+Finish other work on the checkout and keep its settings file closed for edits
+while the migration runs.
 
 Update `~/.agents/shaka/local-reviewers.yml` by hand; the migration leaves it
 alone. Replace `provider` and `model_family` with `cli`, keeping `model` and

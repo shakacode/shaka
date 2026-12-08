@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require_relative '../eval/lib/shaka/evaluation/review_replay'
 
 class EvaluationReviewReplayCliTest < Minitest::Test
   CLI = File.expand_path('../eval/bin/review-replay', __dir__)
@@ -17,6 +18,15 @@ class EvaluationReviewReplayCliTest < Minitest::Test
       assert_includes error, 'Use the trusted installed Shaka helper'
       assert_empty Dir.children(directory)
     end
+  end
+
+  def test_a_completed_replay_matches_its_model_and_effort
+    replay = Shaka::Evaluation::ReviewReplay.new(reviewer: 'codex', baseline: { model: 'Model-A' }, effort: 'medium')
+    row = { 'head' => 'a' * 40 }
+    result = row.merge('status' => 'completed', 'reviewer' => 'codex/Model-A#medium')
+
+    assert replay.send(:completed?, result, row, :baseline)
+    refute replay.send(:completed?, result.merge('reviewer' => 'codex/model-a#medium'), row, :baseline)
   end
 
   def test_rejects_an_unknown_case_bank_before_building_fixtures

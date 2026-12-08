@@ -31,6 +31,15 @@ class ReviewerIdentityTest < Minitest::Test
     assert_equal specific, Shaka::ReviewerSelection.configured_entry([default, specific], 'Codex/gpt-6-sol#high')
   end
 
+  def test_excluding_a_configured_identity_keeps_its_bare_sibling_available
+    default = { 'cli' => 'codex' }
+    preset = default.merge('model' => 'gpt-6-sol', 'effort' => 'high')
+    selected = Shaka::ReviewerSelection.new(reviewers: [default, preset],
+                                            implementers: [{ 'cli' => 'claude' }], unavailable: [preset]).call
+
+    assert_equal ['codex'], selected.fetch('reviewers')
+  end
+
   def test_checkpoint_settings_precedence_for_full_identities
     schema = Shaka::RepositoryConfig::PostImplementationSchema
     settings = { 'reviewer' => 'codex/other-model#low', 'model' => 'chosen-model', 'effort' => 'high' }

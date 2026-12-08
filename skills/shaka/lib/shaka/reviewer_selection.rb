@@ -138,7 +138,7 @@ module Shaka
 
     def unavailable?(entry) = listed?(@unavailable, entry)
 
-    def listed?(list, entry) = list.any? { |blocked| self.class.same?(blocked, entry) }
+    def listed?(list, entry) = list.any? { |blocked| ReviewerIdentity.excluded?(blocked, entry, @reviewers) }
 
     def companies = @companies ||= @implementers.map { |entry| self.class.company(entry) }.uniq
 

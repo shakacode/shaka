@@ -285,6 +285,17 @@ class MachineReviewersEvidenceTest < Minitest::Test
     end
   end
 
+  def test_review_evidence_preserves_case_distinct_model_arguments
+    with_checkout do |root, ref|
+      models = %w[Model-A model-a].map do |model|
+        with_home(nil) { |home| review_with_home(root, ref, home, reviewer: "codex/#{model}") }
+      end
+
+      assert_equal(%w[codex/Model-A codex/model-a], models.map { |run| run.dig('task_overrides', 'reviewer') })
+      refute_equal models.first.fetch('settings'), models.last.fetch('settings')
+    end
+  end
+
   # Evidence records only what the run applies: an unlisted reviewer gets no machine values.
   def test_review_evidence_records_nothing_for_an_unlisted_reviewer
     with_checkout do |root, ref|

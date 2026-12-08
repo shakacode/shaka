@@ -72,6 +72,7 @@ module Shaka
         source = capture.call(git, '-C', root, 'show', "#{sha}:#{Paths::CONTRACT}")
         RepositoryConfig::DuplicateKeys.check(source, filename: Paths::CONTRACT)
         data = YAML.safe_load(source, permitted_classes: [], permitted_symbols: [], aliases: false)
+        RepositoryConfig.refuse_version_one!(data)
         RepositoryConfig::PostImplementationSchema.fold(data)
       rescue Psych::Exception => e
         raise Error, "Invalid #{Paths::CONTRACT} at #{sha}: #{e.message}"

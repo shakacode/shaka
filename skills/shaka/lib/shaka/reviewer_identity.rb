@@ -16,6 +16,7 @@ module Shaka
     # Historical CLI names still resolve to their provider when carried forward in --implementer,
     # without becoming a supported or runnable reviewer CLI.
     PROVIDER_ALIASES = { 'gemini' => 'google' }.freeze
+    LEGACY_PART = %r{\A[^[:space:]/]+(?: [^[:space:]/]+)*\z}
 
     # Splits on the first `/` and the last `#`: a model may itself hold a `/`, as an OpenRouter
     # `provider/name` model does, while no part may hold a `#` and no separator may dangle.
@@ -74,6 +75,11 @@ module Shaka
       company_of(identity).to_s.casecmp?(provider)
     end
 
+    def self.legacy?(identity)
+      parts = identity.to_s.split('/', -1).map(&:strip)
+      parts.size == 2 && !CLIS.include?(fold(parts.first)) && parts.all? { |part| part.match?(LEGACY_PART) }
+    end
+
     # Whether an unavailable or not-set-up identity excludes a configured entry: the same CLI,
     # and for model and effort each, a named value matches or the entry leaves it unset. A
     # task's effort override, or a model the task alone sets, runs a different identity but
@@ -82,6 +88,14 @@ module Shaka
     def self.same?(named, entry)
       fold(named['cli']) == fold(entry['cli']) && part_match?(named['model'], entry['model']) &&
         part_match?(named['effort'], entry['effort'])
+    end
+
+    def self.excluded?(named, entry, configured)
+      exact = identity(named).downcase
+      return true if identity(entry).casecmp?(exact)
+      return false if configured.any? { |candidate| identity(candidate).casecmp?(exact) }
+
+      same?(named, entry)
     end
 
     # Whether a task-named identity resolves to a configured entry: the same CLI, with an
