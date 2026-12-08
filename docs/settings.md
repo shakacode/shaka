@@ -326,8 +326,9 @@ follows the usual merge path. On private repositories, the account needs Content
 to check for a record, including on PRs that do not need QA. Shaka pauses merge and handoff
 when GitHub cannot confirm whether a record exists.
 
-Shaka labels a PR waiting for approval `awaiting-qa` and names the pending labels. A collaborator
-removes and reapplies an older approval after a new push. Label names match without regard to
+During regular delivery, Shaka sets `awaiting-qa` and names the pending labels.
+A [Finish](working-with-shaka.md#finish-a-teammates-pr) reports pending labels in its checkpoint.
+A collaborator removes and reapplies an older approval after a new push. Label names match without regard to
 case. Hold labels and Shaka's status and merge-consent labels cannot be required approvals.
 GitHub identifies the account that applied a label. Have the QA approver apply it from
 their own write-access account.

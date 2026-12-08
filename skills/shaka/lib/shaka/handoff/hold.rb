@@ -32,7 +32,7 @@ module Shaka
     def qa_evidence(snapshot)
       return {} if held_label || @labels.any? { |label| label.casecmp?(Attention::LABELS['answer']) }
 
-      @required_labels&.handoff(snapshot) || {}
+      @required_labels&.handoff(snapshot, confirm_events: true) || {}
     end
 
     def qa_record_fact
@@ -72,7 +72,7 @@ module Shaka
     # One label names the decision the PR waits on.
     def label_fact(checks)
       return woken_fact if @woken_by && !held?(checks)
-      return owe('no awaiting label', 'Set the attention label for what the PR waits on.') if @labels.empty?
+      return empty_attention_fact if @labels.empty?
       return owe(@labels.join('+'), "Keep exactly one attention label; found #{list}.") if @labels.length > 1
 
       if merge_requested? && !passing?(checks)
@@ -80,6 +80,14 @@ module Shaka
       end
       report_stale_qa_wait
       @labels.first
+    end
+
+    def empty_attention_fact
+      if @qa_policy_error && @names.any? { |label| label.casecmp?(Attention::QA_LABEL) }
+        return 'QA attention unverified'
+      end
+
+      owe('no awaiting label', 'Set the attention label for what the PR waits on.')
     end
 
     def report_stale_qa_wait

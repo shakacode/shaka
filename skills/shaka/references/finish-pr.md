@@ -13,7 +13,7 @@ below.
    `pull/NUMBER/head`, with the PR's base branch fetched too, and run every command below from it.
    Confirm the repository with `gh repo view OWNER/REPO --json owner,visibility,defaultBranchRef`,
    resolve the default branch to `TRUSTED_SHA`, and load settings with `seam check --root DIR --ref
-   TRUSTED_SHA`. Every `--ref` below is `TRUSTED_SHA`.
+   TRUSTED_SHA`. Pass this ref to every `finish` invocation so QA verification uses the same policy.
 2. Run the saved helper's `finish OWNER/REPO NUMBER --root DIR --ref TRUSTED_SHA`. Add `--review` only when the prompt
    asks for review, such as "with review", and `--screenshots` only when it asks for UI evidence,
    such as "with screenshots". A `ready-for-shaka` label requests a finish; it adds no step and
@@ -32,7 +32,7 @@ below.
 ## Reread before each publication
 
 Before each publication (a review comment, captures, the description, or the checkpoint), rerun
-`finish --reread --since PLAN`, where `PLAN` is the saved plan the evidence came from. Add
+`finish --reread --since PLAN --root DIR --ref TRUSTED_SHA`, using the saved plan for that evidence. Add
 `--drafted` when this finish published a blocked checkpoint after saving `PLAN`. Act on its
 `reread.action`:
 
@@ -71,7 +71,7 @@ details item of the description for the author to apply, with `fixes.reason`.
 When `fixes.push` is true, check out `fixes.branch` under its own name at the plan's `head` and add
 ordinary commits. A finish runs no local validation; hosted checks on the new head test the fix.
 Read every commit you will push for credentials, as Verify says. Then run `finish OWNER/REPO NUMBER
---push TIP --since PLAN --root DIR`, where `TIP` is the last commit you read. It refuses a draft,
+--push TIP --since PLAN --root DIR --ref TRUSTED_SHA`, with `TIP` set to the last commit you read. It refuses a draft,
 anything that would make a reread restart, and a branch that moved past `TIP`, and it never
 rewrites. Act on its exit status:
 
@@ -143,8 +143,8 @@ or a request was recorded on it with `reply --key walkthrough-request`. Record a
 prompt, or one that `comments` admits, that way before treating it as due. Publish a due walkthrough
 for the head with `walkthrough` before a ready checkpoint, which refuses without it.
 
-Before a ready publication, run `finish` without `--reread`, and stop in two cases: when it refuses
-a draft, report it, because publication would mark the draft ready; when the plan reports
+Before a ready publication, rerun the initial `finish` command with `--ref TRUSTED_SHA` and stop in
+two cases: when it refuses a draft, report it, because publication would mark the draft ready; when the plan reports
 `merge_warning`, ask a maintainer to resolve and remove that warning. Also read `pr OWNER/REPO
 NUMBER --root DIR --ref TRUSTED_SHA`: while a required check, native or from trusted settings, is
 missing, pending, or failing, choose Revise before merge instead of Merge. Leave out `shaka/evidence`,
