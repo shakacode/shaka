@@ -6,7 +6,9 @@ require_relative '../branch_head/destination'
 require_relative '../error'
 require_relative '../finish'
 require_relative '../github'
+require_relative '../merge_required_labels'
 require_relative '../publication/feature_guard'
+require_relative '../task_qa'
 
 module Shaka
   class Finish
@@ -45,6 +47,16 @@ module Shaka
         [github.rest_checks(pull['headRefOid']), paths.any? { |path| Configuration::FeatureGuard.configuration?(path) }]
       end
 
+      def qa_state(pull, root:, ref:)
+        github = GitHub.new(@repository, pull['number'], runner: @runner)
+        required = TaskQa.new(github).required?
+        return { 'qaRequired' => false } unless required
+
+        { 'qaRequired' => true }.merge(qa_approval(github, pull, root:, ref:))
+      rescue Error => e
+        { 'qaRequired' => required, 'requiredLabelsUnavailable' => e.message }.compact
+      end
+
       # Nil when the checkout lacks either commit, so a reread can ask for a fetch instead of guessing.
       def self.merge_base(root, pull)
         heads = pull.values_at('headRefOid', 'baseRefOid')
@@ -58,6 +70,20 @@ module Shaka
       end
 
       private
+
+      def qa_approval(github, pull, root:, ref:)
+        raise Error, 'Pass --ref with the trusted default-branch commit to verify QA.' unless
+          TaskQa::COMMIT.match?(ref.to_s)
+
+        snapshot = github.rest_snapshot
+        target = %w[state headRefOid baseRefName]
+        unless snapshot.values_at(*target) == pull.values_at(*target)
+          raise Error, 'The pull request changed during the QA check. Reread the finish plan.'
+        end
+
+        names = TaskQa.approval_names(root:, ref:)
+        MergeRequiredLabels.new(github, names).handoff(snapshot, confirm_events: true)
+      end
 
       def gh_json(argv, what)
         output, error, status = @runner.call(argv, stdin_data: '')

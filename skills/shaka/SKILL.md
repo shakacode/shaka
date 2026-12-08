@@ -23,7 +23,6 @@ and stop after its welcome or diagnostic. For a requested `retrospective` of cod
 merged PRs, follow the [retrospective procedure](references/retrospective.md) and stop at its findings.
 To finish an open PR written without Shaka, such as `Finish PR_URL`, follow the
 [finish procedure](references/finish-pr.md) and stop after its hand-back.
-When the prompt requires QA, use the full task workflow below with the PR URL.
 For a request to review documentation together, one topic at a time, follow the
 [guided documentation review](references/guided-documentation-review.md) and stop after each
 topic.

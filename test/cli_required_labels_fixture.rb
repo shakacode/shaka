@@ -14,7 +14,7 @@ module CliRequiredLabelsFixture
 
     if ARGV[0, 2] == %w[api repos/owner/repo/git/matching-refs/shaka/qa-required/1/decision]
       if ENV['QA_RECORD_DENIED']
-        warn 'gh: cannot read the QA record (HTTP 404)'
+        warn "gh: cannot read the QA record (HTTP #{ENV.fetch('QA_RECORD_DENIED')})"
         exit 1
       end
 

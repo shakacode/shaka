@@ -177,8 +177,7 @@ def required_task_labels(github, root, ref, hold: nil)
   return unless Shaka::TaskQa.new(github).required?
   raise Shaka::Error, 'Pass --ref with the trusted default-branch commit for a task requiring QA.' if ref.to_s.empty?
 
-  labels = Shaka::Configuration.team_required_labels(root:, ref:)
-  labels = Shaka::TaskQa::DEFAULT_APPROVALS if labels.empty?
+  labels = Shaka::TaskQa.approval_names(root:, ref:)
   selected, _source, kind = Shaka::Configuration.resolve_source(root:, ref:, candidate_commands: false) unless hold
   conflict = qa_hold(hold || merge_hold(selected, kind), root:, ref:).label([Shaka::Attention::QA_LABEL, *labels])
   raise Shaka::Error, "Selected hold label #{conflict.inspect} conflicts with the task’s QA labels." if conflict
@@ -710,7 +709,7 @@ begin
                                         review: merge_wait.merge(waiver: options[:review_waiver]), walkthrough_publish:)
                            .tap do |handoff|
                              handoff.hold = hold
-                             handoff.required_labels = task_labels.call
+                             handoff.required_label_policy = task_labels
                              handoff.qa_expected = options[:qa_required]
                              handoff.usage_gap = options[:usage_gap]
                            end

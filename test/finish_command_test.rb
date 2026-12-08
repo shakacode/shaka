@@ -29,6 +29,7 @@ module FinishCommandCapture
     when %r{/check-runs} then checks['check-runs']
     when %r{/status} then { 'sha' => pull['headRefOid'], 'total_count' => 0 }.merge(checks['status'])
     when %r{/pulls/\d+/files} then [{ 'filename' => file, 'status' => 'modified' }]
+    when %r{/git/matching-refs/shaka/qa-required/} then []
     else flunk("Unexpected command: #{call}")
     end
   end
@@ -166,6 +167,7 @@ class FinishCommandTest < Minitest::Test
         pr*) echo '#{JSON.generate(PULL)}' ;;
         repo*) echo '{"defaultBranchRef":{"name":"main"}}' ;;
         *files*) echo '[{"filename":"app.rb","status":"modified"}]' ;;
+        *matching-refs*) echo '[]' ;;
         *check-runs*) echo '{"total_count":0,"check_runs":[]}' ;;
         *) echo '{"sha":"#{HEAD}","total_count":0,"statuses":[]}' ;;
       esac
@@ -175,5 +177,51 @@ class FinishCommandTest < Minitest::Test
   def script(file, body)
     File.write(file, "#!/bin/sh\n#{body}\n")
     File.chmod(0o755, file)
+  end
+end
+
+class FinishCommandQaTest < Minitest::Test
+  include FinishCommandCapture
+
+  STATUS = FinishTest::STATUS
+  PULL = FinishTest::PULL
+  HEAD = FinishTest::HEAD
+
+  def test_a_fork_finish_reads_a_record_without_changing_its_authority
+    pull = PULL.merge('isCrossRepository' => true)
+    ref = IO.popen(%w[git rev-parse HEAD], &:read).strip
+    base = finish_runner(pull)
+    output, status = capture do
+      Shaka::Finish::Command.run(%W[acme/app 7 --ref #{ref}], runner: finish_qa_runner(base))
+    end
+
+    plan = JSON.parse(output)
+    assert_equal [0, true, ['qa-approved'], 'never', false],
+                 [status, *plan.values_at('qaRequired', 'requiredLabelsPending', 'merge'), plan.dig('fixes', 'push')]
+  end
+
+  def test_a_denied_qa_record_is_not_a_verified_absence
+    denied = finish_qa_runner(finish_runner(PULL), denied: true)
+    output, status = capture { Shaka::Finish::Command.run(%w[acme/app 7], runner: denied) }
+    assert_equal 0, status
+    plan = JSON.parse(output)
+    refute plan.key?('qaRequired')
+    assert_includes plan.fetch('requiredLabelsUnavailable'), 'Cannot read the QA decision record'
+  end
+
+  private
+
+  def finish_qa_runner(base, denied: false)
+    lambda do |argv, stdin_data:|
+      rows = case argv[2]
+             when 'repos/acme/app/git/matching-refs/shaka/qa-required/7/decision'
+               next ['', 'gh: cannot read the QA record (HTTP 403)', STATUS.new(1)] if denied
+
+               [{ 'ref' => 'refs/shaka/qa-required/7/decision', 'object' => { 'type' => 'commit', 'sha' => HEAD } }]
+             when 'repos/acme/app/pulls/7'
+               { 'number' => 7, 'state' => 'open', 'head' => { 'sha' => HEAD }, 'base' => { 'ref' => 'main' } }
+             end
+      rows ? [JSON.generate(rows), '', STATUS.new(0)] : base.call(argv, stdin_data:)
+    end
   end
 end

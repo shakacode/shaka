@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'attention'
+require_relative 'configuration'
 require_relative 'defaults'
 require_relative 'error'
 
@@ -10,6 +11,11 @@ module Shaka
     ISSUE_LABEL = 'qa-required'
     DEFAULT_APPROVALS = Defaults.fetch('runtime', 'qa_approval_labels')
     COMMIT = /\A[0-9a-f]{40}\z/
+
+    def self.approval_names(root:, ref:)
+      labels = Configuration.team_required_labels(root:, ref:)
+      labels.empty? ? DEFAULT_APPROVALS : labels
+    end
 
     def initialize(github)
       @github = github

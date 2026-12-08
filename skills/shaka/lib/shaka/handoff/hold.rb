@@ -11,6 +11,14 @@ module Shaka
 
     private
 
+    def read_qa_policy
+      @qa_policy_error = nil
+      @required_labels = @required_label_policy.call if @required_label_policy
+    rescue Error => e
+      @required_labels = nil
+      @qa_policy_error = e.message
+    end
+
     # Reads the PR's labels once for both the attention label and the hold.
     def read_labels(snapshot)
       attention = Attention.new(@github, manage_qa: !@required_labels.nil?)
@@ -28,13 +36,16 @@ module Shaka
     end
 
     def qa_record_fact
+      return owe('QA record unavailable', @qa_policy_error) if @qa_policy_error
       return unless @qa_expected && !@required_labels
 
       owe('QA record pending', 'GitHub has no QA decision record for this PR. Run record-qa before stopping.')
     end
 
     def qa_details(snapshot)
-      return {} unless snapshot['state'] == 'OPEN' && @required_labels
+      return {} unless snapshot['state'] == 'OPEN'
+      return { 'requiredLabelsUnavailable' => @qa_policy_error } if @qa_policy_error
+      return {} unless @required_labels
 
       @qa.merge('qaRequired' => true)
     end

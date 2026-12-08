@@ -31,7 +31,7 @@ module Shaka
 
     OWED_EXIT = 2
     SHORT = 7
-    attr_writer :required_labels, :qa_expected
+    attr_writer :required_labels, :qa_expected, :required_label_policy
 
     # A Stop hook or script can refuse to end the turn on this status without parsing the report.
     def self.exit_status(result) = result.fetch('owed').empty? ? 0 : OWED_EXIT
@@ -40,7 +40,7 @@ module Shaka
     def initialize(github, seam_required_checks: nil, post_implementation: nil, review: nil, walkthrough_publish: nil)
       @github = github
       @walkthrough_publish = walkthrough_publish || RepositoryConfig::WalkthroughSchema.gate(nil)
-      @status = Status.new(github, seam_required_checks:)
+      @status = Status.new(github, seam_required_checks:, rest_fallback: true)
       @checkpoint = PostImplementationEvidence.new(github, **post_implementation) if post_implementation
       @review = MergeWaitReview.new(github, **review) if review
     end
@@ -54,11 +54,11 @@ module Shaka
       live = pr.fetch('headRefOid')
       @owed = []
       @notes = []
-      @labels = []
       @owed << "PR head moved to #{live}; reread the PR before stopping." if head && head != live
       facts = pr['state'] == 'OPEN' ? open_facts(pr, live) : []
       { 'status' => ["PR ##{@github.number} #{pr['state']} head #{live[0, SHORT]}", *facts].join(' · '),
-        'owed' => @owed, 'notes' => @notes, 'head' => live, 'state' => pr['state'] }.merge(qa_details(pr))
+        'owed' => @owed, 'notes' => @notes, 'head' => live, 'state' => pr['state'] }
+        .merge(qa_details(pr), pr.slice('readOver', 'unknownFields'))
     end
 
     private
@@ -73,6 +73,7 @@ module Shaka
 
     def open_facts(snapshot, live)
       @pull = nil
+      read_qa_policy
       checks = snapshot['requiredChecks']
       [attention_fact(snapshot, live), draft_fact(snapshot), description_blockers_fact, hold_fact,
        checks_fact(checks, snapshot['requiredChecksUnavailable']),
@@ -107,6 +108,8 @@ module Shaka
     # A merge queue takes no message, so the agent passes on what the queue writes instead.
     def squash_fact(snapshot, live)
       return unless merge_requested?
+      return note('merge method unread', 'Confirm the merge method and message in GitHub.') if
+        snapshot['readOver'] == 'rest'
 
       queue = MergeQueueCommit.for(@github, snapshot)
       return note('merge queue', queue.note) if queue

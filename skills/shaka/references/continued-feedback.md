@@ -108,6 +108,7 @@ mixes praise with a request is feedback, not merge approval.
 
 **Withdraw readiness.** For actionable feedback, run `attention --state none --root DIR --ref SHA`
 with the trusted settings to remove the awaiting label. Without settings, leave out those flags.
+The helper preserves `awaiting-qa` until it can verify the QA policy.
 Update WIP Details with the feedback URL, next action, and a statement that the QA or merge
 handoff is withdrawn pending assessment. Do this even if no code change is needed. The monitor does not change labels.
 

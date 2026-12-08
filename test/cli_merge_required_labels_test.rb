@@ -328,7 +328,7 @@ class CliTaskQaActivationTest < Minitest::Test
 
   def test_an_unavailable_qa_record_blocks_submission
     with_gate do |root, ref, mutation|
-      env = qa_env(labels: '', required: false).merge('QA_RECORD_DENIED' => '1')
+      env = qa_env(labels: '', required: false).merge('QA_RECORD_DENIED' => '404')
       _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
 
       refute_predicate status, :success?
@@ -642,6 +642,19 @@ class CliQaRestHandoffTest < Minitest::Test
     end
   end
 
+  def test_rest_handoff_reports_pending_and_verified_qa_without_graphql
+    with_rest_handoff do |root, ref, env|
+      pending = rest_qa_handoff(root, ref, env.merge('PR_LABELS' => 'awaiting-qa'))
+      assert_equal 'rest', pending.fetch('readOver')
+      assert_includes pending.fetch('unknownFields'), 'isMergeQueueEnabled'
+      assert_equal (1..9).map { |number| "qa-#{number}" }, pending.fetch('requiredLabelsPending')
+
+      approved = rest_qa_handoff(root, ref, env)
+      fields = %w[qaRequired requiredLabelsPending requiredLabelsUnavailable]
+      assert_equal [true, nil, nil], approved.values_at(*fields)
+    end
+  end
+
   def test_one_missing_rest_permission_blocks_the_merge_handoff
     with_rest_handoff do |root, ref, env|
       result = rest_attention(root, ref, env.merge('QA_PERMISSION_DENIED' => 'qa-writer9'))
@@ -673,6 +686,14 @@ class CliQaRestHandoffTest < Minitest::Test
     output, error, status = run_command('attention', 'owner/repo', '1', '--state', 'merge', '--root', root, '--ref',
                                         ref, root:, env:)
     assert_predicate status, :success?, error
+
+    JSON.parse(output)
+  end
+
+  def rest_qa_handoff(root, ref, env)
+    output, error, status = run_command('handoff', 'owner/repo', '1', '--qa-required', '--head', HEAD,
+                                        '--root', root, '--ref', ref, root:, env:)
+    assert_equal 2, status.exitstatus, error # The synthetic PR still owes WIP Details and usage.
 
     JSON.parse(output)
   end
