@@ -78,13 +78,13 @@ module Shaka
     def time_line(link = nil)
       return if timeline_gap || timing_rows.empty?
 
-      TimeSplit.line(timing_rows, @timeline, link)
+      TimeSplit.line(split_rows, @timeline, link)
     end
 
     # The comment's charts: where the time went, then one row per round of checks. Any failure to draw them leaves
     # the folded timeline and tables, which the comment always carries.
     def charts
-      [TimeSplit.where(timing_rows, @timeline), Rounds.table(Array(@timeline['steps']), @zone)].compact
+      [TimeSplit.where(split_rows, @timeline), Rounds.table(Array(@timeline['steps']), @zone)].compact
     rescue StandardError
       []
     end
@@ -107,6 +107,9 @@ module Shaka
     end
 
     def timing_rows = @timing_rows ||= TimingStretches.new(@timeline, @now).rows
+
+    # The split ends at this render: a label GitHub dated later than this machine's clock adds no time.
+    def split_rows = timing_rows.filter_map { |row| (to = [row[:to], @now].min) > row[:from] && row.merge(to:) }
 
     def stretches(chart)
       rows = timing_rows

@@ -87,6 +87,6 @@ class TimeSplitTest < Minitest::Test
     labels = [{ 'name' => 'awaiting-answer', 'added' => true, 'at' => at(60) }]
     timeline = { 'opened' => OPENED, 'labels' => labels, 'steps' => [], 'agent_time' => [] }
     line = Shaka::TimingsDetails.new(timeline, now: at(50)).time_line
-    assert_includes line, 'Waiting on a person <1m (<1%). Agent ~1h 0m (100%).'
+    assert_includes line, '**Time:** 50m. Local checks <1m (<1%). Waiting on a person <1m (<1%). Agent ~50m (100%).'
   end
 end
