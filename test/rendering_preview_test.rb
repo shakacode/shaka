@@ -156,10 +156,10 @@ class RenderingPreviewNoPathTest < Minitest::Test
     end
   end
 
-  # The note names the file and sends the agent to a linked live run, whatever its exact words.
+  # The note names the file and sends the agent to the trusted guide, whatever its exact words.
   def assert_live_run_note(notes, path)
     assert_equal 1, notes.size, path
-    assert_match(/\ANo preview exists for #{Regexp.escape(path)}\. .*live run of the PR's own helper.*link/,
+    assert_match(%r{\ANo preview exists for #{Regexp.escape(path)}\. .*internal/rendering-preview\.md.*link},
                  notes.first)
   end
 

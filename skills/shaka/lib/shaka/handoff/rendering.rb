@@ -5,8 +5,7 @@ require_relative '../publication/rendering_preview'
 module Shaka
   # Checks self-hosted publication rendering after the final description read.
   module HandoffRendering
-    NO_PREVIEW = "Show the change with a live run of the PR's own helper, as the default-branch " \
-                 'internal/rendering-preview.md describes, and link the result.'
+    NO_PREVIEW = 'Show the change as the default-branch internal/rendering-preview.md describes, and link it.'
 
     private
 

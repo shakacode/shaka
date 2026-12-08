@@ -19,7 +19,8 @@ A PR that changes no file a preview loads, and at least one it cannot load, also
 preview, and `description --rendering-preview-root` refuses it. The files it cannot load are
 walkthrough, review-comment, and checkpoint renderers, and files below the publication directory.
 A description marker cannot attest to them. On a same-repository PR, `handoff` names them in a note
-and owes nothing for them; show them with a [live run](#live-run-of-the-prs-own-helper).
+and owes nothing for them; show them as
+[Live run of the PR's own helper](#live-run-of-the-prs-own-helper) describes.
 
 1. Confirm `gh pr view` reports `isCrossRepository` false. Only accounts with write
    access can push such a branch. Otherwise, skip the republish.
@@ -64,21 +65,25 @@ same-repository PR this guide covers, including one that also needs the preview.
 1. Inspect the diff as [step 2](#preview-the-description) describes. Confirm
    `gh pr view --json headRefOid,isCrossRepository` reports the reviewed head and `false`;
    stop if either differs.
-2. Run the affected `description` or `walkthrough` command with `skills/shaka/scripts/shaka`
-   from a detached checkout of that head, without `--validation-result` or `--review-result`;
+2. Create a fresh detached worktree at that head and confirm `git rev-parse HEAD` reports it and
+   `git status --porcelain` is empty. Run the affected `description` or `walkthrough` command
+   with its `skills/shaka/scripts/shaka`, without `--validation-result` or `--review-result`;
    the PR's helper refuses the installed helper's evidence. Never run its `review publish` or
    `post-implementation publish`: `merge` reads what they publish.
    Afterwards confirm the head again; if it moved, start over on the new head.
 3. Copy the changed part of each live output into one identity-led PR comment labeled with the
    head. For a review-comment or checkpoint renderer, quote the rendered output from the PR's
    tests and say so. Leave out `REVIEWED` lines and Shaka's HTML markers: `merge` reads them.
-4. Republish what carries evidence with the installed helper, last: the review comment, the
-   checkpoint, and the description through `--rendering-preview-root` as
-   [step 3](#preview-the-description) describes, even when no preview is owed. Pass this head's
-   `--validation-result` and `--review-result`: a preview keeps no earlier evidence line. It is
-   bound to the reviewed head, carries the bound evidence and marker, and writes no timings
-   comment, so a live timings comment stays. If the preview refuses a PR that owes none, publish
-   the description without it; that rewrites the timings comment, so link the excerpt instead.
+4. Republish what carries evidence with the installed helper, last:
+   - The review comment and the checkpoint, as usual.
+   - The description, through `--rendering-preview-root` as [step 3](#preview-the-description)
+     describes, even when no preview is owed, with this head's `--validation-result` and
+     `--review-result`; a preview keeps no earlier evidence line. The preview is bound to the
+     reviewed head, carries the bound evidence and marker, and writes no timings comment, so a
+     live timings comment stays.
+   - If the preview refuses a PR that owes none, publish the description without it. That
+     rewrites the timings comment, so link the excerpt instead.
+
    A live walkthrough can stay as its last publication.
 
 Write `verification.summary` before step 4 so it links the excerpt comment and each live artifact
