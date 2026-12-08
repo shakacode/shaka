@@ -335,9 +335,10 @@ module Shaka
         end
       end
 
+      # Only a checkpoint that finished closes its round; a failed attempt stays in the round it retries.
       def closed?(round, run)
         kinds = round.map { it[:kind] }
-        kinds.include?('post-implementation run') ||
+        round.any? { it[:kind] == 'post-implementation run' && it[:ok] } ||
           (run[:kind] == 'evidence run' && kinds.include?('review run'))
       end
 
@@ -353,7 +354,8 @@ module Shaka
         return '—' unless runs
 
         time = RunSummary.elapsed(TimeSplit.covered(runs.map { [it[:from], it[:to]] }))
-        runs.all? { it[:ok] } ? time : "#{time} ✗"
+        failed = runs.count { !it[:ok] }
+        failed.zero? ? time : "#{time}, #{failed} ✗"
       end
 
       def since(from, to) = from && to > from ? RunSummary.elapsed(to - from) : '—'

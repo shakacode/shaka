@@ -71,6 +71,13 @@ class TimingsChartsTest < Minitest::Test
     assert_includes text, '### Rounds · 1'
   end
 
+  def test_a_failed_checkpoint_stays_in_the_round_it_retries
+    text = comment([step('post-implementation run', 10, 1, exit: 1), step('post-implementation run', 12, 1, exit: 1),
+                    step('evidence run', 20, 10), step('post-implementation run', 40, 2)])
+    assert_includes text, '### Rounds · 1'
+    assert_includes text, '| 1 | 10-18 08:10 | — | 10m ✓ | — | 4m, 2 ✗ |'
+  end
+
   def test_no_steps_means_no_rounds_table
     refute_includes comment([]), '### Rounds'
   end
