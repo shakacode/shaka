@@ -25,20 +25,26 @@ and smallest alternative. When the packet omits counter-evidence, upkeep cost, o
 smallest alternative, treat that omission as missing evidence rather than assuming
 none exists.
 
-The change must show that its benefit outweighs its upkeep. A cheaper option
-need not prove a benefit, but it still names the guarantees it loses. Benefit
-counts when the packet cites evidence such as an observed failure, a review
-finding, a maintainer-initiated request, or a measurement. A scope the agent
-proposed and a person then picked from agent-framed options establishes
-authorization, not benefit evidence; prior decisions recorded in the packet do
-not substitute for benefit evidence unless they record an independently initiated
-maintainer request. A new check or guard adds little when existing
-review or checks already catch what it prevents. Upkeep includes dependencies,
-parsing, abstractions, loaders, configuration, coupling, prose, instructions,
-user-facing choices, tests, and failure paths. When a change adds more than
-trivial upkeep and its benefit is unknown, small, or only asserted, conclude
-**Simplify/reframe** or **Do not merge**, name the cheaper alternative, and list
-that unearned cost in concerns.
+The change must show that its benefit outweighs its upkeep. Ask two questions.
+First, is the outcome wanted? A maintainer request settles it: a task the
+maintainer stated, their confirmed readback of it, or an option they chose with
+its cost in view. A scope the agent proposed and a person then picked from
+agent-framed options, without its cost in view, establishes authorization, not
+benefit evidence. Otherwise, benefit counts when the packet cites evidence such
+as an observed failure, a review finding, or a measurement. Second, is this the
+cheapest way to deliver it? That question stays open for every change. A new
+check or guard adds little when existing review or checks already catch what it
+prevents. Upkeep includes dependencies, parsing, abstractions, loaders,
+configuration, coupling, prose, instructions, user-facing choices, tests, and
+failure paths. When a change adds more than trivial upkeep and its benefit is
+unknown, small, or only asserted, or it costs more than its outcome needs,
+conclude **Simplify/reframe** or **Do not merge**, name the cheaper alternative,
+and list that unearned cost in concerns. For a settled outcome, that alternative
+must deliver the same outcome. Recommend dropping or shrinking a settled outcome
+only for a demonstrated defect or a cost the packet shows the maintainer did not
+know when choosing. Do not recommend an alternative the packet records the
+maintainer declining unless you name new evidence. A cheaper option need not
+prove a benefit, but it still names the guarantees it loses.
 
 Focus on product fit, architecture, scope, and value. Another minor code nit is
 not a reason to run this review. Conclude **Proceed**, **Simplify/reframe**, or
