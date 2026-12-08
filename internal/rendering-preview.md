@@ -51,7 +51,8 @@ and owes nothing for them; show them with a [live run](#live-run-of-the-prs-own-
 
 Repeat after each new head and after any later installed-helper publication overwrites the
 preview. Usage refresh invalidates the marker when it replaces rendered usage. Every other
-command, including seam, evidence, review, and merge, stays installed.
+command, including seam, evidence, `review run`, and merge, stays installed; the
+[live run](#live-run-of-the-prs-own-helper) is the only other exception.
 
 ## Live run of the PR's own helper
 
@@ -67,9 +68,12 @@ same-repository PR this guide covers, including one that also needs the preview.
    without `--validation-result` or `--review-result`; the PR's helper refuses the installed
    helper's evidence. Afterwards confirm the head again; if it moved, start over on the new head.
 3. Order the last publications on that head by what `description` writes:
-   - An artifact `description` does not write, such as the walkthrough, review comment, or
-     checkpoint: the live run is its last publication. An installed-helper publication afterwards
-     shows the old output, so run it again.
+   - The walkthrough: the live `walkthrough` run is its last publication. An installed-helper
+     publication afterwards shows the old output, so run it again.
+   - The review comment and checkpoint carry the evidence `merge` reads, so their last
+     publication stays installed. Run the live `review publish` or `post-implementation publish`
+     first, copy its changed part into an identity-led PR comment labeled with the head, then
+     republish with the installed helper.
    - When a preview is owed: publish the installed preview last, as
      [step 3](#preview-the-description) describes. It writes no timings comment, so the live one
      stays, but it renders the body with installed data. When the body differs from the live
@@ -78,11 +82,10 @@ same-repository PR this guide covers, including one that also needs the preview.
    - When no preview is owed: the live `description` run publishes last. It keeps the verified
      validation and review line but drops the per-run table; say so on the PR.
 
-   Write `verification.summary` once the live artifacts exist, so the last description
-   publication links them. A refused preview that `handoff` owes follows
-   [step 5](#preview-the-description). Confirm on GitHub that each linked artifact shows the new
-   output, and that a live review comment still ends with the `REVIEWED` attestation `merge` reads;
-   if it does not, republish it with the installed helper and keep the live output in an excerpt.
+   Write `verification.summary` after the other last publications, so the last description
+   publication links artifacts and excerpts that stay. A refused preview that `handoff` owes
+   follows [step 5](#preview-the-description). Confirm on GitHub that each linked artifact shows
+   the new output.
 
 Repeat the live run after each new head.
 
