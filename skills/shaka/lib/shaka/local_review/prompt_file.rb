@@ -119,7 +119,7 @@ module Shaka
       RepositoryConfig::ReviewSchema.renamed_agent_prompt_files!(review)
       owner, path = agent&.key?(prompt_file) ? ["#{reviewer} ", agent[prompt_file]] : ['review.', review[prompt_file]]
       return if path.nil?
-      raise Shaka::Error, "review #{prompt_file} must be a repository path" if path && !path.is_a?(String)
+      raise Shaka::Error, "review #{prompt_file} must be a repository path" unless path.is_a?(String)
 
       @replacement = ["#{owner}#{prompt_file}", path]
       @prompt_source = @replacement.join(' ')

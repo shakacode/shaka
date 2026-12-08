@@ -191,7 +191,7 @@ jobs:
           if ! jq -e --arg head "$REVIEW_HEAD" --arg started "$REVIEW_STARTED_AT" '
             [.[][] | select(.user.login == "claude[bot]" and .created_at >= $started) |
              select((.body // "") |
-               capture("(^|\\n)REVIEWED " + $head + " BY claude(/[^#/[:space:]]+)*(#(?<embedded>[^#/[:space:]]+))? EFFORT (?<effort>[^#/[:space:]]+) FINDINGS [0-9]+ PROVIDER anthropic[[:space:]]*\\z") |
+               capture("(^|\\n)REVIEWED " + $head + " BY (?i:claude)(/[^#/[:space:]]+)*(#(?<embedded>[^#/[:space:]]+))? EFFORT (?<effort>[^#/[:space:]]+) FINDINGS [0-9]+ PROVIDER (?i:anthropic)[[:space:]]*\\z") |
                (.embedded == null or .embedded == .effort))] |
             length > 0
           ' "$comments" > /dev/null; then

@@ -85,6 +85,17 @@ class LocalReviewCoverageGapTest < Minitest::Test
     assert_includes loop_body('rounds' => [current]), 'no local review of this commit from `anthropic`'
   end
 
+  def test_counts_case_distinct_modern_host_reviews_without_a_setup_gap
+    policy = { 'local_review_count' => 2, 'provider_coverage' => [] }
+    rounds = %w[openai/Route openai/route].map do |reviewer|
+      round(reviewer:, report: report(reviewer:), review_policy: policy)
+    end
+
+    body = loop_body('rounds' => rounds)
+    assert_includes body, 'openai/Route openai/route PROVIDERS openai -->'
+    refute_includes body, '**Setup gaps:**'
+  end
+
   private
 
   def coverage(gaps) = { 'providers' => BOTH, 'gaps' => gaps }

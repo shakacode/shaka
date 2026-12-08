@@ -31,7 +31,7 @@ module Shaka
       return unless body.valid_encoding?
 
       match = body.match(ATTESTATION)
-      match if match && valid_footer?(match, match[2], nil, !V2_HEADER.match?(body))
+      match if match && valid_footer?(match, match[2], nil, true)
     end
 
     def self.valid?(text, head:, reviewer:, effort: nil, legacy: false)
@@ -54,9 +54,14 @@ module Shaka
       return false if effort && effort != actual_effort
       return v2_footer?(written, reviewer, actual_effort, provider) if provider
 
-      legacy && ReviewerIdentity.legacy?(written) && ReviewerIdentity.same_attestation?(written, reviewer)
+      legacy && v1_footer?(match, reviewer)
     rescue Shaka::Error
       false
+    end
+
+    def self.v1_footer?(match, reviewer)
+      !V2_HEADER.match?(match.string) &&
+        ReviewerIdentity.legacy?(match[2]) && ReviewerIdentity.same_attestation?(match[2], reviewer)
     end
 
     def self.v2_footer?(written, reviewer, effort, provider)
@@ -67,6 +72,6 @@ module Shaka
         entry.fetch('effort', effort) == effort &&
         ReviewerIdentity.company(entry).to_s.casecmp?(provider)
     end
-    private_class_method :valid_footer?, :v2_footer?
+    private_class_method :valid_footer?, :v1_footer?, :v2_footer?
   end
 end

@@ -70,7 +70,7 @@ module Shaka
     def self.omitted_reviewers!(verdict)
       results = Array(verdict.dig('checks', 'review')).map { |entry| entry['original'] }
       omitted = results.flat_map { |result| batch_reviewers(result) }.uniq -
-                results.map { |result| ReviewerIdentity.attestation_identity(result.fetch('reviewer')) }
+                results.map { |result| result.fetch('reviewer') }
       return if omitted.empty?
 
       raise Error, "#{omitted.join(', ')} also reviewed this commit in the review ledger; pass each " \
@@ -83,7 +83,6 @@ module Shaka
       return [] unless ledger.is_a?(String) && File.file?(ledger)
 
       LocalReviewLedger.new(ledger).batch_reviewers(result['round'], head: result['head'], reviewer: result['reviewer'])
-                       .map { |name| ReviewerIdentity.attestation_identity(name) }
     end
 
     # Returns the public settings snapshot, the trusted review settings, and the loaded settings. A bad personal

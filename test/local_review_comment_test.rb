@@ -283,6 +283,26 @@ class LocalReviewPublishTest < Minitest::Test
     assert_includes body, "| 1 | [`aaaaaaa`](https://github.com/o/r/commit/#{HEAD}) |"
   end
 
+  def test_v2_generated_comment_with_a_legacy_footer_is_rejected_throughout
+    reviewer = 'openai/codex'
+    path = report
+    github = FakeGitHub.new
+    body = v2_comment_with_legacy_footer(reviewer)
+    File.write(path, body)
+    check = Shaka::LocalReviewReportCheck.new(head: HEAD, reviewer:, report: path)
+
+    status, _out, error = publish(github, 'rounds' => [round(reviewer:, report: path, findings: [])])
+    assert_equal ['not_completed', 1, [], nil],
+                 [check.run.fetch('status'), status, github.replies, Shaka::LocalReviewEvidence.attestation(body)]
+    assert_includes error, 'report does not close with REVIEWED'
+  end
+
+  def v2_comment_with_legacy_footer(reviewer)
+    "# Local Adversarial Review\n\n<!-- shaka:local-reviewers #{HEAD} codex PROVIDERS openai -->\n\n" \
+      "REVIEWED #{HEAD} BY #{reviewer} EFFORT high FINDINGS 0\n"
+  end
+  private :v2_comment_with_legacy_footer
+
   def test_publishes_a_cap_warning_and_keeps_the_attestation_last
     defect = NIT.merge('class' => 'defect')
     github = FakeGitHub.new

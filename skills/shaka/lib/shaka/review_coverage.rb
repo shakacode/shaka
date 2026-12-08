@@ -37,14 +37,14 @@ module Shaka
     def self.setting(review, key) = review.fetch(key) { Defaults.fetch('review', key) }
 
     # How far the reviewers of the final commit fall short of `count`, or nil when they do not.
-    # With coverage, only a reviewer from a listed provider covers it. Configuration refuses a
-    # repeated reviewer, so a reviewer with several results counts once.
+    # Reviewers carry the canonical identities from their results or rounds. With coverage, only
+    # a listed provider counts. Otherwise, multiple results for an invocation count once.
     def self.shortfall(review, reviewers)
       providers = names(setting(review, KEY))
       missing = uncovered(providers, reviewers)
       configured = count(review)
       completed = if providers.empty?
-                    reviewers.map { |reviewer| ReviewerIdentity.attestation_identity(reviewer) }.uniq.size
+                    reviewers.uniq.size
                   else
                     configured - missing.size
                   end

@@ -149,6 +149,18 @@ class ReviewPromptFileTest < Minitest::Test
     end
   end
 
+  def test_a_boolean_replacement_prompt_stops_the_review_before_launch
+    with_repository({ 'replacement_prompt_file' => false }) do |root, base, head, bin|
+      output, _error, status = run_review(root, base, head, bin)
+      result = JSON.parse(output)
+
+      refute_predicate status, :success?, result.inspect
+      assert_equal 'setup_failure', result.fetch('failure_stage')
+      assert_includes result.fetch('reason'), 'replacement_prompt_file must be a repository path'
+      refute_path_exists File.join(root, 'trace.json')
+    end
+  end
+
   def test_an_unusable_prompt_file_stops_the_review_with_the_reason
     with_repository({ 'replacement_prompt_file' => '.agents/empty-prompt.md' }) do |root, base, head, bin|
       reason = JSON.parse(run_review(root, base, head, bin).first).fetch('reason')

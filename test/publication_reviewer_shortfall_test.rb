@@ -23,7 +23,7 @@ class PublicationReviewerShortfallTest < Minitest::Test
 
     assert_nil Shaka::ReviewCoverage.shortfall({}, ['codex'])
     assert_equal shortfall(2, 1, []), Shaka::ReviewCoverage.shortfall(count, ['codex'])
-    assert_equal shortfall(2, 1, []), Shaka::ReviewCoverage.shortfall(count, %w[codex Codex])
+    assert_equal shortfall(2, 1, []), Shaka::ReviewCoverage.shortfall(count, %w[codex codex])
   end
 
   # The fixture's one bound review is a host-reported codex review, which counts.
@@ -61,6 +61,14 @@ class PublicationReviewerShortfallTest < Minitest::Test
       assert_includes error.message, (reviewers - [reviewer]).first
     end
     assert_nil prepared_shortfall(policy, rounds:, supplied: reviewers)
+  end
+
+  def test_publication_counts_case_distinct_modern_host_reviews
+    reviewers = %w[openai/Route#medium openai/route#medium]
+    policy = { 'local_review_count' => 2 }
+
+    assert_nil prepared_shortfall(policy, supplied: reviewers)
+    assert_equal shortfall(2, 1, []), prepared_shortfall(policy, supplied: %w[openai/Route#medium OpenAI/Route#medium])
   end
 
   # A review of another commit, or one under settings since replaced, belongs to another batch.

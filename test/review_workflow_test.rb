@@ -200,11 +200,13 @@ class ReviewWorkflowModelTest < Minitest::Test
   end
 
   def test_hosted_and_ruby_footer_checks_agree_on_model_and_effort_grammar
-    head = 'a' * 40
-    cases = [%w[claude UNKNOWN], %w[claude/api/Model-A#high high], %w[claude/api//Model-A high],
-             %w[claude/Model-A#high low], %w[claude#high/extra high/extra], %w[claude#high#extra high]]
-    cases.each do |identity, effort|
-      body = "REVIEWED #{head} BY #{identity} EFFORT #{effort} FINDINGS 0 PROVIDER anthropic\n"
+    cases = [%w[claude UNKNOWN anthropic], %w[claude/api/Model-A#high high anthropic],
+             %w[Claude/Model-A#high high anthropic], %w[CLAUDE/Model-A#high high Anthropic],
+             %w[claude/api//Model-A high anthropic], %w[claude/Model-A#high low anthropic],
+             %w[claude#high/extra high/extra anthropic], %w[claude#high#extra high anthropic],
+             %w[claude/Model-A#high high openai]]
+    cases.each do |identity, effort, provider|
+      body = "REVIEWED #{'a' * 40} BY #{identity} EFFORT #{effort} FINDINGS 0 PROVIDER #{provider}\n"
       _output, status, = run_result([result], comments: [report.merge('body' => body)])
 
       assert_equal !Shaka::LocalReviewEvidence.attestation(body).nil?, status.success?, body
