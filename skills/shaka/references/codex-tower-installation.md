@@ -24,12 +24,9 @@ Inspect the incoming MCT and RCT instructions and prepare the separate
 [release checkout](official-installation.md#prepare-a-published-release).
 
 Apply the [ownership checks](#preserve-owners-when-tower-rules-may-change) around the switch.
-[Choose a tower installer](#choose-a-tower-installer) and verify both it and
-the destination at their inspected SHAs. For a release,
+[Choose a tower installer](#choose-a-tower-installer). For a release,
 [check project settings](#check-project-settings-for-a-release-switch).
-Follow [the approved take-over check](#check-the-approved-take-over), then run
-`bin/install --take-over --directory DIR --repository URL --branch BRANCH`.
-Use `--release VERSION` in place of `--branch BRANCH` for a release. Verify the
+Follow [the approved take-over check](#check-the-approved-take-over). Verify the
 installed SHA and links. Recheck release settings with the active helper before
 resuming work and keep the previous checkout for rollback.
 
@@ -38,11 +35,12 @@ or [schedule a new one](#use-a-daily-check-for-codex-towers).
 
 ### Choose a tower installer
 
-Inspect the revision that will run `bin/install`. Its take-over must acquire
-both checkout locks and then reject a pending Codex tower source record before
-moving any links or records. Use the registered installer if it has that
-check and supports the selected branch or release. Otherwise select the incoming
-installer or another inspected checkout with the check. If none is available,
+Inspect the revision that will run `bin/install`. It must support the selected
+branch or release and `--expect-revision`. Verify that it checks the destination
+SHA and any pending source record with both checkout locks held, before moving
+links or records. Use the registered installer if it meets these conditions.
+Otherwise select the incoming installer or another inspected checkout that does.
+If none is available,
 keep the current installation in place and tell the maintainer.
 
 Use trusted Ruby 3.4 or later if the recorded Ruby is missing. Pass
@@ -60,8 +58,15 @@ and immediately before invoking take-over, inspect the inventory again. Compare
 the source checkouts, recorded host skills, interrupted-update findings, live
 links, and hooks with the approved inventory. Recheck the canonical path, inspected full HEAD SHA, and
 cleanliness of every source checkout that supplies affected links, the
-destination, and the invoking installer. If anything changed, preserve records
-and links and get approval after inspecting the new state.
+destination, and the invoking installer. Keep other Git commands out of the
+prepared destination during the move. If anything changed, preserve records and
+links and get approval after inspecting the new state.
+
+From the selected installer, run
+`bin/install --take-over --directory DIR --expect-revision SHA --repository URL --branch BRANCH`.
+Use the approved destination SHA, and use `--release VERSION` in place of
+`--branch BRANCH` for a release. Add `--recover-pending` only for the approved
+pending recovery below.
 
 ### Preserve owners when tower rules may change
 
@@ -110,17 +115,21 @@ and ask the maintainer how to restore a verifiable installation.
 
 Check all status findings for an interrupted update (B7) before any repair,
 including missing Ruby. Preserve staging and its marker.
-If a pending SHA exists, report it with the recorded SHA and current HEAD.
-Keep setup paused and leave records and links in place until the maintainer
-chooses a recovery target. Verify owners before resuming if HEAD changed and
-the rules may differ.
+If a pending SHA exists, report it with the recorded SHA and current HEAD. When
+HEAD is one of those two SHAs and source ownership can be verified, offer to
+complete the pending revision by taking over into a separate clean checkout at
+that exact pending SHA, from the recorded origin and branch or release. With
+approval, use the recovery take-over below with `--recover-pending` and
+`--expect-revision` set to the approved pending SHA. Keep the old checkout,
+retired record, and staging evidence. If the maintainer wants a different target
+or the source cannot be verified, report the blocker and leave setup paused.
 
-For staging without a pending SHA, confirm the updater stopped. If the source
-still matches its recorded SHA and links, use the approved recovery take-over
-below into a separate checkout with the same origin, branch or release, and SHA.
-At the final approval check, confirm that no pending SHA appeared. Keep the old
-checkout, retired record, and staging evidence for the maintainer. If the source
-cannot be verified, report the blocker and leave setup paused.
+For staging without a pending SHA, the same recovery take-over can use the
+original recorded SHA. Verify the active checkout at that SHA and establish its
+ownership from the record and remaining links. A missing link can be restored
+with the move if its recorded target is verified and no other owner claims it.
+Confirm at the final approval check that no pending SHA appeared. Preserve the
+old checkout, retired record, and staging evidence.
 
 For missing Ruby (B8) without B7, run read-only status with trusted Ruby 3.4 or later.
 On a clean dedicated checkout at its recorded SHA, use that Ruby and approval
@@ -161,10 +170,10 @@ setup paused and leave records and links in place. Restoring a record or
 retrying requires maintainer direction and the
 [approved take-over check](#check-the-approved-take-over).
 
-For E1 or a development checkout with missing Ruby (B8), verify the source's
+For E1 or a development checkout (C3), verify the source's
 cleanliness, recorded SHA, and links when `install --verify` cannot run. Follow the
-preparation, take-over, and verification in [switching versions](#switch-codex-tower-versions).
-Run the verified installer with trusted Ruby 3.4 or later.
+destination preparation, approval, and verification above. Run the verified
+installer with trusted Ruby 3.4 or later if the recorded Ruby is missing (B8).
 
 For an install inside a linked worktree (C3), leave migration to the maintainer.
 Apply the ownership checks around any revision change.
@@ -176,7 +185,7 @@ cannot be verified. After the approved fast-forward, check status and verify
 the installation before the post-move ownership check and setup resumption.
 
 For local commits (B2) or a manual pull (B1), inspect both revisions and keep
-the current HEAD on a branch or in a separate checkout. With compatible tower
+the current HEAD in a separate development checkout. With compatible tower
 rules, a clean checkout, and approval, run `git reset --keep RECORDED_SHA` in
 the registered checkout and verify it. If rules may differ, keep setup paused
 and ask the maintainer how to restore a verified installation.

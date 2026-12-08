@@ -39,6 +39,7 @@ module Shaka
         plugin_target = antigravity_plugin_target(action)
         return run_antigravity_plugin(action, plugin_target) if plugin_target
 
+        verify_prepared_destination
         prepare_checkout(action)
         return verify(targets_for(action)) if action == :verify
 

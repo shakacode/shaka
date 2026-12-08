@@ -8,15 +8,55 @@ module Shaka
     module TakeOverOwner
       private
 
+      def checkout_lock_directories = [@checkout.root, @owner.root].map { |root| File.join(root, '.git') }.sort
+
       # Read the current owner while take-over holds both checkout locks.
       def take_over_record
         record = @owner.read_record or
           raise ArgumentError, "#{@owner.root} is no longer registered; run bin/install --take-over again"
-        if Package.codex_tower_record?(record) && record['pending_revision']
+        if @options[:recover_pending]
+          verify_pending_source(record)
+        elsif Package.codex_tower_record?(record) && record['pending_revision']
           raise ArgumentError, "The source tower installation has a pending revision. #{Display::TOWER_RECOVERY}"
         end
 
         record
+      end
+
+      def verify_pending_source(record)
+        if Package.codex_tower_record?(record) && record['pending_revision'] == @options[:expected_revision] &&
+           record.values_at('revision', 'pending_revision').include?(@owner.revision)
+          return
+        end
+
+        raise ArgumentError, 'The source does not match the approved pending Codex tower revision'
+      end
+
+      def verify_prepared_destination
+        return unless @options[:expected_revision]
+        return if File.directory?(File.join(@checkout.root, '.git'))
+
+        raise ArgumentError, 'Prepare a dedicated take-over checkout at the approved revision first'
+      end
+
+      def verify_take_over_destination(owner)
+        verify_expected_revision
+        return unless @options[:recover_pending]
+
+        selection = [@checkout.repository, @checkout.branch, @checkout.release]
+        return if selection == owner.values_at('repository', 'branch', 'release')
+
+        raise ArgumentError, 'Pending tower recovery must keep the source repository and branch or release'
+      end
+
+      def verify_expected_revision
+        expected = @options[:expected_revision]
+        return unless expected
+
+        head = @checkout.revision
+        return if head == expected
+
+        raise ArgumentError, "Take-over checkout is at #{head}; approved revision is #{expected}"
       end
 
       # The checkout whose `shaka` links the host skills directories point at, other than this one. A registered

@@ -164,7 +164,9 @@ inspect the checked-out files before running any script in `DIR`.
 - **First installation:** run
   `DIR/bin/install --release VERSION --directory DIR --agent HOST` (or pass
   `--skills-dir SKILLS_DIR` for a custom skills directory).
-- **Switching from an existing installation:**
+- **Switching a Codex tower installation:** use
+  [switching tower versions](codex-tower-installation.md#switch-codex-tower-versions).
+- **Switching an installation without Codex towers:**
   1. Follow [Before take-over](#before-take-over) and prepare a fresh `DIR` above.
   2. For any affected Shaka project (from the workspace, or ask when outside a
      project), confirm `DIR`'s helper passes

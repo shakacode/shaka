@@ -244,8 +244,8 @@ Which Shaka version am I using, and is an update available?
 ```
 
 The agent can check the source checkout, skill links, and Ruby. Shaka never
-installs updates on its own; [keep Shaka up to date](keep-shaka-up-to-date.md)
-shows how to schedule a daily update or update check. Finish active
+installs updates on its own. [Keep Shaka up to date](keep-shaka-up-to-date.md)
+shows how to schedule daily maintenance. Use read-only checks for Codex towers. Finish active
 Shaka chats before updating. Then ask the agent to update and verify the
 installation, and start a new chat. Updates can stop if the installed checkout
 has local changes or its history no longer matches the recorded branch.

@@ -148,6 +148,13 @@ class InstallCodexTowerRecoveryTest < Minitest::Test
     assert_recovery_decision('B2')
   end
 
+  def test_development_status_keeps_tower_links_in_place
+    git('-C', @installed, 'branch', 'local-development')
+    problem = status(@installed).fetch('findings').find { |finding| finding['id'] == 'C3' }
+    assert_nil problem.fetch('next_command')
+    assert_includes problem.fetch('decision'), '#repair-a-broken-installation'
+  end
+
   def test_missing_ruby_alone_requires_a_recovery_decision
     File.write(File.join(@installed, '.git/shaka-ruby'), "/missing/ruby\n")
     assert_recovery_decision('B8')

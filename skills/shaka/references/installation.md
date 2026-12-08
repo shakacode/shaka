@@ -65,7 +65,10 @@ For a fork, add the official repository as `upstream`.
 Inspect that revision before invoking take-over, which runs the incoming
 helper. Pass the prepared checkout as the destination.
 
-From the currently registered checkout's trusted installer, run
+For a Codex tower install, stop here and use
+[Switch Codex tower versions](codex-tower-installation.md#switch-codex-tower-versions)
+with the prepared fork checkout. For other installs, use the registered
+checkout's trusted installer to run
 `bin/install --take-over --directory DIR --repository URL --branch BRANCH`;
 use `--release VERSION` for a pinned release. Keep the old checkout and remotes
 intact. Run `bin/install --verify` from the newly active checkout. If take-over
@@ -82,7 +85,10 @@ destination, check the saved origin and branch or release and compare
 `git -C DIR rev-parse HEAD` with the saved commit. Stop before take-over
 if the destination is empty, the source differs, or HEAD does not match.
 
-Run `bin/install --take-over` from a trusted checkout, such as the retained
+For a Codex tower rollback, use
+[Switch Codex tower versions](codex-tower-installation.md#switch-codex-tower-versions)
+with the checked destination at the saved SHA. For other rollbacks, run
+`bin/install --take-over` from a trusted checkout, such as the retained
 official checkout. Pass the checked destination with `--directory`, the saved
 URL with `--repository`, and the saved `--branch` or `--release`.
 Pass `--skills-dir DIR` for an active custom skills directory so the
