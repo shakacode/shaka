@@ -20,7 +20,7 @@ module Shaka
 
     def self.check_repeats!(rounds)
       raise Error, 'Two rounds review the same commit with the same reviewer; each round reviews a new head.' unless
-        rounds.uniq { |round| [*round.batch, round.reviewer] }.size == rounds.size
+        rounds.uniq { |round| [*round.batch, round.reviewer_invocation] }.size == rounds.size
 
       listed_together!(rounds.map(&:head))
       listed_together!(rounds.map(&:batch))

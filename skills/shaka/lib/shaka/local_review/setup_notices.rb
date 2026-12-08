@@ -13,7 +13,9 @@ module Shaka
       policy = rounds.last.review_policy
       reviewers = rounds.map(&:reviewer).uniq
       coverage = provider_coverage(selection, policy)
-      shortfall = ReviewCoverage.shortfall(policy, reviewers) if policy && coverage['providers'].empty?
+      if policy && coverage['providers'].empty?
+        shortfall = ReviewCoverage.shortfall(policy, rounds.map(&:reviewer_invocation))
+      end
       reviews = rounds.map { |round| { 'reviewer' => round.reviewer, 'commands' => round.commands } }
       [*ReviewCoverage.notice(coverage, reviewers, redact: LocalReviewFallback::LOCAL_PATH),
        VerificationLine.review_setup_gaps(reviews, shortfall:)].compact

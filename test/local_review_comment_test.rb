@@ -198,6 +198,29 @@ class LocalReviewLegacyCommentTest < Minitest::Test
     assert_includes body, "<!-- shaka:local-reviewers #{HEAD} opencode/claude -->"
     assert body.strip.end_with?("REVIEWED #{HEAD} BY opencode/claude EFFORT UNKNOWN FINDINGS 1")
   end
+
+  def test_recovers_a_v1_review_whose_provider_is_now_a_cli_name
+    reviewer = 'claude/route'
+    path = report
+    header = "# Local Adversarial Review\n\n<!-- shaka:local-reviewers #{HEAD} #{reviewer} -->\n\n"
+    File.write(path, "#{header}REVIEWED #{HEAD} BY #{reviewer} EFFORT high FINDINGS 0\n")
+    check = Shaka::LocalReviewReportCheck.new(head: HEAD, reviewer:, report: path)
+    assert_equal 'reported', check.run.fetch('status')
+    assert_equal reviewer, Shaka::LocalReviewEvidence.attestation(File.read(path))[2]
+    content = { 'rounds' => [round(reviewer:, report: path, findings: [])] }
+    rendered = Shaka::LocalReviewLoopComment.new(content).render
+    assert_includes rendered, "REVIEWED #{HEAD} BY #{reviewer} EFFORT high FINDINGS 0"
+  end
+
+  def test_rejects_duplicate_rounds_using_two_spellings_for_one_effort
+    rounds = %w[codex/Route codex/Route#medium].map do |reviewer|
+      path = report(reviewer:, findings: 0)
+      File.write(path, "REVIEWED #{HEAD} BY #{reviewer} EFFORT medium FINDINGS 0 PROVIDER openai\n")
+      round(reviewer:, report: path, findings: [])
+    end
+
+    assert_raises(Shaka::Error) { render('rounds' => rounds) }
+  end
 end
 
 # Publishes the rendered comment under one stable key.

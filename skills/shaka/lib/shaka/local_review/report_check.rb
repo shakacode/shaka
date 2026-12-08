@@ -42,13 +42,11 @@ module Shaka
 
       text = File.read(path, encoding: 'UTF-8')
       reviewer = LocalReviewEvidence.report_identity(text, @options.fetch(:reviewer))
-      unless LocalReviewEvidence.valid?(text, head:, reviewer:, legacy: true)
-        return { 'status' => 'not_completed', 'head' => head,
-                 'reason' => 'Report has no matching current-head review attestation',
-                 'same_model_fallback_available' => true }
-      end
+      raise Error, 'Report has no matching current-head review attestation' unless
+        LocalReviewEvidence.valid?(text, head:, reviewer:, legacy: true)
 
       { 'status' => 'reported', 'head' => head, 'reviewer' => reviewer,
+        'reviewer_invocation' => LocalReviewEvidence.invocation(text, reviewer),
         'evidence' => 'host_report', 'cli_invocation_verified' => false, 'report' => path }
     end
 

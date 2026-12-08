@@ -39,8 +39,8 @@ module Shaka
 
     def self.configured_entry(entries, identity)
       named = parse(identity)
-      canonical = self.identity(named)
-      exact = entries.find { |entry| self.identity(entry).casecmp?(canonical) }
+      key = ReviewerIdentity.invocation_key(named)
+      exact = entries.find { |entry| ReviewerIdentity.invocation_key(entry) == key }
       return exact if exact
 
       entries.find { |entry| resolve?(named, entry) }

@@ -72,6 +72,17 @@ class ReviewDepthWorkflowTest < Minitest::Test
     assert_equal SHAKA, depth([comment])
   end
 
+  def test_a_v2_comment_must_end_with_a_valid_footer_before_shortening_review
+    valid = local_review
+    body = valid.fetch('body')
+    invalid = [body.sub(' PROVIDER openai', ''), "#{body}\nMore text.",
+               body.sub(' PROVIDER openai', ' PROVIDER anthropic'),
+               body.sub('BY codex EFFORT medium', 'BY codex#high EFFORT medium')]
+
+    invalid.each { |text| assert_equal FULL, depth([valid.merge('body' => text)]) }
+    assert_equal SHAKA, depth([valid])
+  end
+
   def test_unreadable_comments_select_the_full_review
     assert_equal FULL, depth(nil)
   end

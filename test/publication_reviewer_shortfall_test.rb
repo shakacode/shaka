@@ -71,6 +71,12 @@ class PublicationReviewerShortfallTest < Minitest::Test
     assert_equal shortfall(2, 1, []), prepared_shortfall(policy, supplied: %w[openai/Route#medium OpenAI/Route#medium])
   end
 
+  def test_publication_counts_embedded_and_separate_effort_once
+    reviewers = %w[codex/Route codex/Route#medium]
+
+    assert_equal shortfall(2, 1, []), prepared_shortfall({ 'local_review_count' => 2 }, supplied: reviewers)
+  end
+
   # A review of another commit, or one under settings since replaced, belongs to another batch.
   def test_publication_keeps_the_gap_for_rounds_outside_the_supplied_batch
     rounds = [['claude', 'b' * 40, 'now'], ['claude', :head, 'before'],

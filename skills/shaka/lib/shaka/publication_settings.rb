@@ -34,8 +34,7 @@ module Shaka
       FeaturePublication.check(github:, pull:, flow: options.fetch(:publication_flow, 'feature'))
       repository = github.repository
       verdict = verify(root:, ref:, repository:, pull:, options:)
-      required = verdict&.key?('checks')
-      current, review, config = (current_settings(root:, ref:, repository:, required:) if ref)
+      current, review, config = (current_settings(root:, ref:, repository:, required: verdict&.key?('checks')) if ref)
       new(verdict:, current:, location_diagnostic: ref ? UNAVAILABLE_SETTINGS : MISSING_REF, repository:,
           reviewer_shortfall: reviewer_shortfall(verdict, review), time_zone: config&.time_zone,
           ignored_human_comments: config&.pr_description&.fetch('ignored_human_comments', nil),
@@ -101,7 +100,9 @@ module Shaka
     def self.reviewer_shortfall(verdict, review)
       return unless verdict&.key?('checks') && review
 
-      reviewers = Array(verdict.dig('checks', 'review')).filter_map { |entry| entry.dig('original', 'reviewer') }
+      reviewers = Array(verdict.dig('checks', 'review')).filter_map do |entry|
+        entry.fetch('original', {}).values_at('reviewer_invocation', 'reviewer').compact.first
+      end
       return if reviewers.empty? && verdict['review_required'] == false
 
       ReviewCoverage.shortfall(review, reviewers)

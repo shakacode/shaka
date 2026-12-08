@@ -46,7 +46,16 @@ module Shaka
     def self.report_identity(text, reviewer)
       return ReviewerIdentity.canonical(reviewer) if text.valid_encoding? && text[ATTESTATION, 5]
 
-      ReviewerIdentity.attestation_identity(reviewer)
+      ReviewerIdentity.legacy_identity(reviewer)
+    end
+
+    # A v2 report may put its effort only after EFFORT or also embed it in BY.
+    # Both spellings identify the same invocation. Call after validating the footer.
+    def self.invocation(text, reviewer)
+      effort, _, provider = text.match(CLOSING).captures
+      return reviewer unless provider
+
+      ReviewerIdentity.invocation_key(ReviewerIdentity.parse(reviewer), effort: (effort unless effort == 'UNKNOWN'))
     end
 
     def self.valid_footer?(match, reviewer, effort, legacy)
@@ -61,7 +70,8 @@ module Shaka
 
     def self.v1_footer?(match, reviewer)
       !V2_HEADER.match?(match.string) &&
-        ReviewerIdentity.legacy?(match[2]) && ReviewerIdentity.same_attestation?(match[2], reviewer)
+        ReviewerIdentity.legacy_shape?(match[2]) &&
+        ReviewerIdentity.legacy_identity(match[2]) == ReviewerIdentity.legacy_identity(reviewer)
     end
 
     def self.v2_footer?(written, reviewer, effort, provider)

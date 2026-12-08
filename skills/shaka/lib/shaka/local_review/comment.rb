@@ -133,6 +133,8 @@ module Shaka
 
       attr_reader :head, :reviewer, :findings, :number
 
+      def reviewer_invocation = LocalReviewEvidence.invocation(@report, reviewer)
+
       def initialize(spec, number)
         raise Error, "Local review round #{number} must be an object." unless spec.is_a?(Hash)
 

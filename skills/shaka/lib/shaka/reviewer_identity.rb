@@ -80,18 +80,21 @@ module Shaka
     end
 
     def self.legacy?(identity)
-      parts = identity.to_s.split('/', -1).map(&:strip)
       # An unrecognized host needs a provider-qualified model (three segments) to attest in v2.
-      return false unless parts.size == 2 && parts.all? { |part| part.match?(LEGACY_PART) }
+      return false unless legacy_shape?(identity)
 
+      parts = legacy_parts(identity)
       parts.any? { |part| part.include?(' ') } || !ATTESTING_CLIS.include?(fold(parts.first))
     end
 
-    def self.attestation_identity(text)
-      return canonical(text) unless legacy?(text)
-
-      text.split('/').map(&:strip).join('/').downcase
+    def self.legacy_shape?(identity)
+      parts = legacy_parts(identity)
+      parts.size == 2 && parts.all? { |part| part.match?(LEGACY_PART) }
     end
+
+    def self.legacy_identity(identity) = legacy_parts(identity).join('/').downcase
+
+    def self.attestation_identity(text) = legacy?(text) ? legacy_identity(text) : canonical(text)
 
     def self.same_attestation?(left, right) = attestation_identity(left) == attestation_identity(right)
 
@@ -151,11 +154,7 @@ module Shaka
       configured.nil? || fold(named) == fold(configured)
     end
 
-    def self.either_match?(left, right)
-      return true if left.nil? || right.nil?
-
-      fold(left) == fold(right)
-    end
+    def self.either_match?(left, right) = left.nil? || right.nil? || left == right
 
     def self.filled?(value) = value.is_a?(String) && !value.strip.empty?
 
@@ -163,7 +162,9 @@ module Shaka
 
     def self.fold(value) = value.to_s.downcase
 
+    def self.legacy_parts(identity) = identity.to_s.split('/', -1).map(&:strip)
+
     private_class_method :valid?, :valid_cli?, :valid_model?, :valid_effort?, :part_match?, :either_match?,
-                         :filled?, :company?, :fold
+                         :filled?, :company?, :fold, :legacy_parts
   end
 end

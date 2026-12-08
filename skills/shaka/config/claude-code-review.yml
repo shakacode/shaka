@@ -51,11 +51,24 @@ jobs:
           while :; do
             if gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$REVIEW_PR/comments" > "$comments" 2> /dev/null &&
               found=$(jq -r --arg head "$REVIEW_HEAD" --arg author "$PR_AUTHOR" '
+                def provider:
+                  (.cli | ascii_downcase) as $cli |
+                  {"claude":"anthropic","codex":"openai","grok":"xai","agy":"google",
+                   "gemini":"google","openrouter":"deepseek"} as $providers |
+                  $providers[$cli] //
+                  (if ([$providers[]] | index($cli)) then $cli else
+                    (.model // "" | split("/") | if length > 2 then .[1] | ascii_downcase else null end)
+                  end);
+                def closing_attestation:
+                  [capture("(^|\\n)REVIEWED " + $head + " BY (?<cli>[^#/[:space:]]+)(?<model>(/[^#/[:space:]]+)*)(#(?<embedded>[^#/[:space:]]+))? EFFORT (?<effort>[^#/[:space:]]+) FINDINGS [0-9]+ PROVIDER (?<written>[^[:space:]]+)[[:space:]]*\\z") |
+                   select((.embedded == null or .embedded == .effort) and (provider == (.written | ascii_downcase)))] |
+                  length > 0;
                 [.[][] | select(.user.login == $author) | select((.body // "") |
                   startswith("<!-- shaka:reply:local-") and
                   test("(^|\n)REVIEWED " + $head + " BY [^\n ]+ EFFORT [^\n ]+ FINDINGS [0-9]+"))] |
                 last // empty |
-                if (.body | test("\\A<!-- shaka:reply:local-[^\n]* -->\n# Local Adversarial Review\n\n" +
+                if (.body | closing_attestation and
+                  test("\\A<!-- shaka:reply:local-[^\n]* -->\n# Local Adversarial Review\n\n" +
                   "<!-- shaka:local-reviewers " + $head + " [^\n]* PROVIDERS([^\n]*)? anthropic( [^\n]*)? -->\n"))
                 then "shaka \(.html_url)" else "full" end
               ' "$comments" 2> /dev/null) && [ -n "$found" ]; then

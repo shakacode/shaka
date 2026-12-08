@@ -16,8 +16,8 @@ module ReviewPromptFileFixture
 
   private
 
-  def review_prompt(root, base, head, bin)
-    output, error, status = run_review(root, base, head, bin)
+  def review_prompt(root, base, head, bin, *options)
+    output, error, status = run_review(root, base, head, bin, *options)
     assert_predicate status, :success?, "#{output}\n#{error}"
     File.unlink(JSON.parse(output).fetch('report'))
     # The diff shows both versions of a changed prompt file as data; only the instructions matter here.
@@ -132,6 +132,19 @@ class ReviewPromptFileTest < Minitest::Test
 
       assert_includes prompt, 'Codex-only instructions'
       refute_includes prompt, 'Trusted repository instructions'
+    end
+  end
+
+  def test_a_case_distinct_model_uses_the_bare_reviewer_prompt
+    default = { 'cli' => 'codex', 'replacement_prompt_file' => '.agents/review-prompt.md' }
+    preset = default.merge('model' => 'Route', 'effort' => 'high',
+                           'replacement_prompt_file' => '.agents/codex-prompt.md')
+    with_repository({ 'local_review_agents' => [preset, default] }) do |root, base, head, bin|
+      fake_codex(bin, head, reviewer: 'codex/route#high', effort: 'high')
+      instructions = review_prompt(root, base, head, bin, '--reviewer', 'codex/route#high')
+
+      assert_includes instructions, 'Trusted repository instructions'
+      refute_includes instructions, 'Codex-only instructions'
     end
   end
 
