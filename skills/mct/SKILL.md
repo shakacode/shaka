@@ -115,8 +115,8 @@ repository name and ID and this master's ID. An acknowledgment includes all
 facts from the current record and its native transcript item ID. State that
 registration releases no paused work, assigns no backlog,
 creates no worker, and changes no merge authority. Check the send result; queued
-or delivered means sent, not consumed or completed. Report a failed send with the
-observed error and tell the candidate how to retry. Read the existing decision
+or delivered means sent, not consumed or completed. Report a failed send and the
+retry step in the master chat. Read the existing decision
 before resending. Treat the registration as pending receipt until verified.
 
 Refuse mismatched facts with `MCT registration error: registration facts do not

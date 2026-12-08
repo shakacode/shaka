@@ -39,11 +39,10 @@ Follow the [link and hook checks](official-installation.md#check-links-and-hooks
 For a release, [choose the release installer](official-installation.md#choose-an-installer-for-a-release-switch).
 Verify the installer and destination at their inspected commits.
 For a release, [check project settings](#check-project-settings-for-a-release-switch).
-Before take-over, record the maintainer's approved destination path and full
-SHA in the current chat so interrupted recovery can compare them.
+Follow [the approved take-over check](#check-the-approved-take-over).
 Run the verified installer's
-`bin/install --take-over --directory DIR --repository URL --branch BRANCH`
-with approval. Use `--release VERSION` in place of `--branch BRANCH`
+`bin/install --take-over --directory DIR --repository URL --branch BRANCH`.
+Use `--release VERSION` in place of `--branch BRANCH`
 for a release.
 Verify the installed SHA and links, and keep the previous checkout for
 rollback. For a release, recheck project settings with the newly active helper
@@ -53,6 +52,16 @@ If the maintainer wants an advisory schedule at the active helper, use
 [daily check setup](#use-a-daily-check-for-codex-towers) to replace a stopped
 installer. To retarget an existing check with approval, follow
 [move a scheduled check](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md#move-an-installation-with-a-scheduled-check).
+
+### Check the approved take-over
+
+Obtain approval for the canonical destination path, full SHA, and links that
+will move. Record that approval in the current chat for interrupted recovery.
+After approval and immediately before invoking take-over, confirm that the
+destination still resolves to that path and full HEAD SHA. Confirm the invoking
+installer still matches its inspected full HEAD SHA and both checkouts remain
+clean. If a check fails, leave records and links in place and obtain approval
+after inspecting the new state.
 
 ### Preserve owners when tower rules may change
 
@@ -127,16 +136,14 @@ Route `--update` and changes to a different revision through
 [switching tower versions](#switch-codex-tower-versions)
 once the recorded installation is verified.
 
-Before running any recovery take-over, check the invoking installer's
-checkout and the destination for local changes. Both must be clean and their
-full HEAD SHAs must match the inspected commits. Follow the
-[link and hook checks](official-installation.md#check-links-and-hooks)
-and obtain approval for the destination, SHA, and links that will move.
-Apply the [ownership checks](#preserve-owners-when-tower-rules-may-change)
-before and after the move. For a release destination, including a pinned C5
+Before recovery take-over, follow the
+[link and hook checks](official-installation.md#check-links-and-hooks) and apply the
+[ownership checks](#preserve-owners-when-tower-rules-may-change) before and after
+the move. For a release destination, including a pinned C5
 destination, [check project settings](#check-project-settings-for-a-release-switch)
-with the incoming helper before moving links or restoring a record. Check the
-resulting record, exact SHA, and affected links after take-over. For a release,
+with the incoming helper before moving links or restoring a record. Follow
+[the approved take-over check](#check-the-approved-take-over) before each invocation.
+Check the resulting record, exact SHA, and affected links after take-over. For a release,
 recheck project settings with the newly active helper. Keep setup paused until
 project settings and any required ownership checks pass.
 
@@ -147,7 +154,8 @@ take-over can reunite the records before combined status passes.
 
 After any interrupted take-over, verify the destination path and full HEAD
 SHA against the original approval before restoring a record, retrying, or
-accepting a complete destination. If the approval is unavailable or the path
+accepting a complete destination. Before invoking a retry, use
+[the same approval check](#check-the-approved-take-over). If the approval is unavailable or the path
 or SHA differs, keep setup paused and report the mismatch to the maintainer
 without changing records or links. A different revision requires the full
 [version switch procedure](#switch-codex-tower-versions) from a verified

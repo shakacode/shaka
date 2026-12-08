@@ -86,7 +86,12 @@ module Shaka
         target = @record['pending_revision']
         return staging unless target
 
-        recovery_update('B7', "an update to #{target[0, 7]} did not finish", command: "#{installer} --update")
+        detail = "an update to #{target[0, 7]} did not finish"
+        if codex_towers?
+          return finding('B7', detail, decision: Display::TOWER_RECOVERY).merge('rank' => 'B7-tower-pending')
+        end
+
+        finding('B7', detail, command: "#{installer} --update")
       end
 
       # The update removes it after waiting for any update still running, which holds the same lock.

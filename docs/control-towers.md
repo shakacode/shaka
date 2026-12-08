@@ -29,11 +29,11 @@ Install Shaka's control towers for Codex
    to the master.
 
 You can keep your current chat if the repository is saved as a Codex project on
-that computer. Setup needs exactly one matching project. If the repository already
-has a Codex tower, setup links to that chat. A new tower gets its title and pin
-after the master acknowledges its registration. If the owner chat becomes
-unavailable, ask the maintainer to restore access. Setup preserves the
-existing registration.
+that computer. Setup needs exactly one matching project and a verified master.
+When the master identifies an existing repository tower, setup links to its chat.
+A new tower gets its title and pin after the master acknowledges its registration.
+If the owner chat becomes unavailable, ask the maintainer to restore access.
+Setup preserves the existing registration.
 
 In Claude Code, use `/mct-claude` and `/rct-claude` instead. In Antigravity, ask
 your agent to install Shaka's control towers for Antigravity, then use

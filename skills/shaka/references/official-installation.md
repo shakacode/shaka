@@ -262,8 +262,8 @@ and divergent updates stop it. After a manual pull of the registered branch,
 Local commits still stop it. Preserve changes in a development checkout;
 do not reset them to make installation succeed, except through the step status names or `install --repair`, which keep them on a branch first. Repair missing Ruby records by
 running `bin/install` with Ruby 3.4 or later. Maintenance uses registered selections;
-change hosts or towers through installation first. A known interrupted update
-completes on the next installation or update run.
+change hosts or towers through installation first. For installations without
+Codex towers, a known interrupted update completes on the next installation or update run.
 
 For a native Antigravity plugin at `~/.gemini/config/plugins/shaka`, verify it offline from a trusted checkout with
 `ruby TRUSTED_DIR/bin/install --directory ~/.gemini/config/plugins/shaka --verify` (or `--status`) so unverified

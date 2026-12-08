@@ -129,12 +129,40 @@ class InstallCodexTowerPendingRepairTest < Minitest::Test
     assert_equal before, pending_snapshot(installed, paths)
 
     File.unlink(tower_link)
-    assert_equal ['B9', nil], status(installed).values_at('state', 'next_command')
-    assert_pending_repair_refuses(installed, '--repair')
+    assert_pending_blocks_repair(installed, 'B9')
+    assert_equal before.merge(link: false), pending_snapshot(installed, paths)
+  end
+
+  def test_pending_update_blocks_split_and_orphan_repair
+    installed = default_install('--with-rct')
+    paths = interrupt_before_fast_forward(installed)
+    paths.concat(install_cursor)
+    before = pending_snapshot(installed, paths)
+    assert_pending_blocks_repair(installed, 'C5')
+    assert_equal before, pending_snapshot(installed, paths)
+
+    File.unlink(tower_link)
+    File.unlink(File.join(@home, '.agents/skills/shaka'))
+    assert_pending_blocks_repair(installed, 'C1')
     assert_equal before.merge(link: false), pending_snapshot(installed, paths)
   end
 
   private
+
+  def install_cursor
+    git('-C', @root, 'fetch', '-q', 'origin', 'main')
+    run_install(@root, '--directory', @root, '--repository', @remote, '--agent', 'cursor')
+    %w[shaka-install.json shaka-ruby].map { |name| File.join(@root, '.git', name) }
+  end
+
+  def assert_pending_blocks_repair(installed, other_state)
+    before = snapshot
+    report = status(installed)
+    assert_equal ['B7', nil], report.values_at('state', 'next_command')
+    assert_includes report.fetch('findings').map { |finding| finding['id'] }, other_state
+    assert_pending_repair_refuses(installed, '--repair')
+    assert_equal before, snapshot
+  end
 
   def interrupt_before_fast_forward(installed)
     path = File.join(installed, '.git/shaka-install.json')
