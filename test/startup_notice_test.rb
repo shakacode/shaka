@@ -54,14 +54,14 @@ class StartupNoticeTest < Minitest::Test
 
   def test_update_check_caches_only_a_registered_checkout
     cache = Shaka::UpdateCheck::Cache.path(@home)
-    with_home { Shaka::UpdateCheck.new(identity: { 'source' => {} }, branch: 'main', helper: 'h').remember(answer('current')) }
+    with_home { Shaka::UpdateCheck.new(source: {}, branch: 'main', helper: 'h').remember(answer('current')) }
     refute_path_exists cache
-    with_home { Shaka::UpdateCheck.new(identity: { 'source' => {} }, branch: 'main', helper: 'h', checkout: @root).remember(answer('drift')) }
+    with_home { Shaka::UpdateCheck.new(source: {}, branch: 'main', helper: 'h', checkout: @root).remember(answer('drift')) }
     assert_equal 'drift', JSON.parse(File.read(cache)).dig('result', 'status')
   end
 
   def test_a_failed_check_is_not_saved_so_the_reminder_continues
-    check = Shaka::UpdateCheck.new(identity: { 'source' => {} }, branch: 'main', helper: 'h', checkout: @root)
+    check = Shaka::UpdateCheck.new(source: {}, branch: 'main', helper: 'h', checkout: @root)
     with_home { check.remember(answer('unknown')) }
     refute_path_exists Shaka::UpdateCheck::Cache.path(@home)
     assert_match(/not checked/, notice)

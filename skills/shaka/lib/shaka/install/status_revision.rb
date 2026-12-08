@@ -97,8 +97,8 @@ module Shaka
       end
 
       def pulled(head)
-        finding('B1', "checkout #{head[0, 7]} is a pull of #{tracking_name} past the recorded #{recorded[0, 7]}",
-                command: "#{installer} --update")
+        detail = "checkout #{head[0, 7]} is a pull of #{tracking_name} past the recorded #{recorded[0, 7]}"
+        recovery_update('B1', detail, command: "#{installer} --update")
       end
 
       def recorded = @record['revision']

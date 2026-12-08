@@ -36,9 +36,15 @@ module Shaka
                  "checkout #{revision[0, 7]})."
         return "#{detail} Release #{@release} must remain at its recorded commit." if release?
 
-        return "#{detail} Run #{Shellwords.escape(helper)} install --update to record it." if pulled?
+        return "#{detail} #{pulled_step}" if pulled?
 
         "#{detail} It must match #{Refusal.url(@repository)} #{@branch}. Next: #{drift_step}"
+      end
+
+      def pulled_step
+        return Display::TOWER_RECOVERY if Package.codex_towers?(@record.dig('identity', 'skills'))
+
+        "Run #{Shellwords.escape(helper)} install --update to record it."
       end
 
       # The same steps install --status gives: catch up a checkout that is behind, or keep local commits on

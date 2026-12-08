@@ -14,6 +14,8 @@ module Shaka
 
       private
 
+      def codex_towers? = Install::Package.codex_towers?(@source['skills'])
+
       def saved(head) = (Cache.reuse(@checkout, installed: installed(head, @target), home:) if @checkout)
 
       # What a saved answer describes: the checkout's HEAD commit, the revision its record names, and the
@@ -21,7 +23,7 @@ module Shaka
       # answer worked out locally is never repeated in place of a GitHub comparison.
       def installed(head, compared)
         state = { 'commit' => head, 'revision' => @source['revision'], 'compared' => compared }
-        state['codex_towers'] = true if @codex_towers
+        state['codex_towers'] = true if codex_towers?
         state
       end
 

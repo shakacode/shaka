@@ -42,7 +42,7 @@ class UpdateCheckRealGitTest < Minitest::Test
     runner = lambda do |argv, directory|
       argv.first == 'git' ? Shaka::UpdateCheck::Launch.capture(argv, directory) : ['{"status":"identical"}', '', true]
     end
-    Shaka::UpdateCheck.new(identity: { 'source' => SOURCE.merge('revision' => recorded) }, branch: 'main', checkout:,
+    Shaka::UpdateCheck.new(source: SOURCE.merge('revision' => recorded), branch: 'main', checkout:,
                            helper: '/installed/shaka', runner:).result
   end
 

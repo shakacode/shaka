@@ -57,13 +57,13 @@ module Shaka
         return not_a_pull(checkout_head) if checkout_head != recorded
 
         release = @branch.delete_prefix('refs/tags/v')
-        answer('custom', Notice.pinned_release_guidance(release, towers: @codex_towers), 'pinned_release')
+        answer('custom', Notice.pinned_release_guidance(release, towers: codex_towers?), 'pinned_release')
       end
 
       def current = answer('current', "This installed revision matches #{@target}.")
 
       def drift(head)
-        return answer('drift', "#{moved(head)} #{Notice::TOWER_GUIDANCE}") if @codex_towers
+        return answer('drift', "#{moved(head)} #{Notice::TOWER_GUIDANCE}") if codex_towers?
 
         answer('drift', "#{moved(head)} It matches #{@target}; run #{Shellwords.escape(@helper)} install --update " \
                         'to record it.')
@@ -102,7 +102,7 @@ module Shaka
       end
 
       def update_guidance
-        return Notice::TOWER_GUIDANCE if @checkout && @codex_towers
+        return Notice::TOWER_GUIDANCE if @checkout && codex_towers?
         return Notice.install_update_guidance(@helper) if @checkout
 
         "This copy is not a registered installation; install Shaka through #{GUIDE} to update it. " \

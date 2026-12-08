@@ -47,7 +47,36 @@ class InstallCodexTowersTest < Minitest::Test
     refute_path_exists File.join(@skills_dir, 'mct')
   end
 
+  def test_healthy_status_offers_an_advisory_check
+    installed, = install_codex_towers
+    installer = File.join(installed, 'bin/install')
+    output, process = Open3.capture2e({ 'HOME' => @home }, RbConfig.ruby, installer, '--status')
+    assert_predicate process, :success?, output
+    assert_includes output, 'update-check'
+    refute_includes output, 'install --update'
+  end
+
+  def test_pulled_checkout_routes_to_tower_recovery
+    installed, = install_codex_towers
+    update_source
+    git('-C', installed, 'pull', '-q', '--ff-only')
+    output, process = invoke('--directory', installed, '--status', '--json')
+    assert_predicate process, :success?, output
+    state = JSON.parse(output)
+    assert_equal 'B1', state.fetch('state')
+    assert_nil state['next_command']
+    assert_includes state.fetch('decision'), 'codex-tower-installation.md'
+    assert_recovery_refusal(installed)
+  end
+
   private
+
+  def assert_recovery_refusal(installed)
+    output, process = invoke('--directory', installed, '--verify')
+    refute_predicate process, :success?, output
+    assert_includes output, 'codex-tower-installation.md'
+    refute_includes output, 'install --update'
+  end
 
   def install_codex_towers
     installed = File.join(@directory, 'installation')

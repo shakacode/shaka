@@ -8,6 +8,8 @@ module Shaka
   module Install
     # Labels managed copies in Codex and describes how to update installed skills.
     module Display
+      TOWER_RECOVERY = 'Follow Codex tower recovery in codex-tower-installation.md before changing the installation.'
+
       def self.install_reminder(helper, release:, towers:)
         return 'Use update-check for scheduled Codex tower checks. Inspect and install an exact revision.' if towers
 

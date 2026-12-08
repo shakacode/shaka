@@ -64,11 +64,11 @@ Inspect the next Shaka revision for my Codex tower installation and install that
 Before changing versions, the agent
 [stops any scheduled installer](keep-shaka-up-to-date.md#stop-a-scheduled-check),
 verifies the active installation, and checks the incoming registration rules.
-If they may differ, pause new setups and let in-flight setups finish or stop them.
-In that case ask the master to verify every registered or pending owner,
-including its receipt, title, and pin. If the master cannot verify an owner,
-keep the current version in place. After changing the rules, rerun `$mct`
-and confirm it recognizes the same owners before resuming setup. To keep daily notices, either
+If they may differ, the agent asks you to pause new setups while existing
+reservations finish with their recorded owners. The agent verifies the owners
+with the master and keeps the current version in place if any owner cannot be
+verified. After the switch, the agent reloads `$mct` in the existing master
+and confirms the same owners before setup resumes. To keep daily notices, either
 [replace a stopped installer with a check](keep-shaka-up-to-date.md#schedule-a-daily-update-or-check)
 or [point an existing check at the active helper](keep-shaka-up-to-date.md#move-an-installation-with-a-scheduled-check).
 

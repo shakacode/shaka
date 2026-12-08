@@ -194,7 +194,7 @@ class AntigravityPluginManifestTest < Minitest::Test
       plugin = create_minimal_plugin(home)
       identity = Shaka::Doctor::InstallationIdentity.read(root: plugin, home:)
       assert_equal ['antigravity_plugin', Shaka::VERSION], [identity.dig('source', 'kind'), identity['version']]
-      update = Shaka::UpdateCheck.new(identity:, branch: 'main', helper: '/h').result
+      update = Shaka::UpdateCheck.new(source: identity['source'], branch: 'main', helper: '/h').result
       assert_equal %w[custom antigravity_plugin], update.values_at('status', 'reason')
       assert_includes update['guidance'], GITHUB_UPDATE
       assert_includes update['guidance'], 'repeat the original install command'

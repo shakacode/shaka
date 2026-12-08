@@ -39,6 +39,8 @@ Follow the [link and hook checks](official-installation.md#check-links-and-hooks
 For a release, [choose the release installer](official-installation.md#choose-an-installer-for-a-release-switch).
 Verify the installer and destination at their inspected commits.
 For a release, [check project settings](#check-project-settings-for-a-release-switch).
+Before take-over, record the maintainer's approved destination path and full
+SHA in the current chat so interrupted recovery can compare them.
 Run the verified installer's
 `bin/install --take-over --directory DIR --repository URL --branch BRANCH`
 with approval. Use `--release VERSION` in place of `--branch BRANCH`
@@ -63,8 +65,13 @@ Apply these checks if the rules may differ or compatibility is uncertain.
    verified owner set from before the change. If that evidence is missing,
    keep setup paused and ask the maintainer to restore a verifiable installation.
    Otherwise have the existing master reconcile every reserved or registered
-   owner under the source rules. Use the receipt, completion, and sidebar
-   checks in **Coordinate through existing owners** in the installed `$mct` skill.
+   owner under the source rules. For a legacy registration, read matching
+   native send and receipt evidence from the original master and owner chats.
+   Read back the owner's title and pin. Tie the historical registration to the
+   stable repository ID using a native record from that registration or an
+   authenticated historical record the maintainer supplies. A matching name
+   or current origin alone cannot prove the historical ID. For registrations
+   under the new rules, use **Coordinate through existing owners** in `$mct`.
    Record the verified repository IDs and owner chats across hosts. If any
    owner cannot be verified, keep setup paused and report the blocker before the
    active revision changes.

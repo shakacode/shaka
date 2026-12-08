@@ -282,7 +282,7 @@ $shaka_ruby = (Get-Content -LiteralPath "$shaka_source\.git\shaka-ruby" -Encodin
 & $shaka_ruby --disable-gems --disable-rubyopt "$shaka_source\skills\shaka\scripts\shaka.rb" help
 ```
 
-If that Ruby is missing, rerun the installer with Ruby 3.4 or newer.
+If that Ruby is missing, use the Ruby 3.4 or later status steps below.
 To open one topic, run that same command and add the topic name after `help`.
 Use `install --status` in place of `help` to check the checkout.
 This example is only for a checkout that recorded Ruby.

@@ -45,9 +45,10 @@ module Shaka
 
     def self.installed
       identity = Doctor::InstallationIdentity.read
-      record = installed_record(identity.fetch('source'))
+      source = identity.fetch('source').merge('skills' => identity['skills'])
+      record = installed_record(source)
       branch = record ? Install::ReleaseCheckout.reference(record) : 'main'
-      new(identity:, branch:, helper: File.join(ROOT, 'skills/shaka/scripts/shaka'), checkout: (ROOT if record))
+      new(source:, branch:, helper: File.join(ROOT, 'skills/shaka/scripts/shaka'), checkout: (ROOT if record))
     end
 
     def self.installed_record(source)
@@ -62,12 +63,11 @@ module Shaka
 
     # Only a registered installation has a checkout, and its comparison starts from the checkout's
     # HEAD commit rather than the revision its record names.
-    def initialize(identity:, branch:, helper:, checkout: nil, runner: Launch.method(:capture))
-      @source = identity.fetch('source')
+    def initialize(source:, branch:, helper:, checkout: nil, runner: Launch.method(:capture))
+      @source = source
       @branch = branch
       @helper = helper
       @checkout = checkout
-      @codex_towers = Install::Package.codex_towers?(identity['skills'])
       @runner = runner
     end
 

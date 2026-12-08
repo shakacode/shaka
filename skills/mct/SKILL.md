@@ -129,8 +129,9 @@ status alone.
 
 ## Coordinate through existing owners
 
-Reconcile ownership as above on resume and before routing. Verify the owner's
-inbound acknowledgment came from the master using native sender metadata
+Reconcile ownership as above on resume and before routing. Read the owner's
+history with `read_thread` and `includeOutputs: true`. Page to the native
+follow-up item. Verify the acknowledgment using the item's sender metadata
 or a native link from the master's verified send to that exact inbound item.
 Match receipt and completion to the latest
 registration record, including its item ID and facts. Verify title and pin

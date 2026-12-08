@@ -10,8 +10,7 @@ class UpdateCheckNoticeTest < Minitest::Test
   def check(ahead_by, oldest)
     answer = JSON.generate({ 'status' => 'ahead', 'ahead_by' => ahead_by, 'oldest' => oldest })
     runner = ->(argv, _) { argv.first == 'git' ? ["#{'a' * 40}\n", '', true] : [answer, '', true] }
-    Shaka::UpdateCheck.new(identity: { 'source' => SOURCE }, branch: 'main', checkout: '/installed',
-                           helper: '/installed/shaka',
+    Shaka::UpdateCheck.new(source: SOURCE, branch: 'main', checkout: '/installed', helper: '/installed/shaka',
                            runner:).result
   end
 
