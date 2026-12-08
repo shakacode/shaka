@@ -137,8 +137,6 @@ module Shaka
       labels.map { |label| label['name'] }
     end
 
-    def attention?(name)
-      LABELS.value?(name.downcase) || (name.casecmp?(QA_LABEL) && @manage_qa.call)
-    end
+    def attention?(name) = LABELS.value?(name.downcase) || (name.casecmp?(QA_LABEL) && @manage_qa.call)
   end
 end
