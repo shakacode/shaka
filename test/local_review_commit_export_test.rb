@@ -132,6 +132,67 @@ class LocalReviewCommitExportTest < Minitest::Test
   end
 end
 
+class LocalReviewCodexCommitExportTest < Minitest::Test
+  include LocalReviewFixture
+
+  COMMAND = LocalReviewCodexTest::COMMAND
+
+  def test_codex_launcher_receives_only_the_pinned_source_export
+    with_repository do |root, base, head, bin|
+      File.write(File.join(root, 'pr-description.txt'), 'untracked')
+      trace = fake_codex_reader(root, bin, head)
+      env = { 'SHAKA_CODEX_COMMIT_EXPORT' => '1', 'REVIEW_TRACE' => trace }
+      output, error, status = run_review(root, base, head, bin, env:)
+      result = assert_successful_review(output, error, status, head, 'openai/codex')
+      assert_export_handoff(JSON.parse(File.read(trace)), result)
+    ensure
+      cleanup_artifacts(result)
+    end
+  end
+
+  def test_codex_ignores_an_inherited_export_without_opt_in
+    with_repository do |root, base, head, bin|
+      trace = fake_codex_reader(root, bin, head)
+      env = { 'SHAKA_CODEX_COMMIT_EXPORT' => '0', 'SHAKA_REVIEW_COMMIT_DIR' => root, 'REVIEW_TRACE' => trace }
+      output, error, status = run_review(root, base, head, bin, env:)
+      result = assert_successful_review(output, error, status, head, 'openai/codex')
+      assert_codex_default(JSON.parse(File.read(trace)))
+    ensure
+      cleanup_artifacts(result)
+    end
+  end
+
+  private
+
+  def assert_codex_default(launch)
+    assert_nil launch.fetch('export')
+    assert_includes launch.fetch('prompt'), 'git -C the-checkout show COMMIT:path'
+  end
+
+  def assert_export_handoff(launch, result)
+    export = launch.fetch('export')
+    assert_includes launch.fetch('prompt'), export.to_json
+    refute_includes launch.fetch('prompt'), 'git -C the-checkout show COMMIT:path'
+    refute_path_exists export
+    assert_equal %w[AGENTS.md example.txt], launch.fetch('files')
+    assert_includes result.fetch('coverage'), 'The launcher controls file access'
+    assert_equal({ 'ran' => 1, 'succeeded' => 1, 'sandbox_failed' => 0 }, result.fetch('commands'))
+  end
+
+  def fake_codex_reader(root, bin, head)
+    write_executable(bin, 'codex', <<~RUBY)
+      #!/usr/bin/env ruby
+      require 'json'
+      export = ENV['SHAKA_REVIEW_COMMIT_DIR']
+      files = export ? Dir.children(export).sort : []
+      File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ export:, prompt: STDIN.read, files: }))
+      File.write(ARGV.fetch(ARGV.index('-o') + 1), "no findings\nREVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS 0")
+      puts JSON.generate({ type: 'item.completed', item: { type: 'command_execution', status: 'completed' } })
+    RUBY
+    File.join(root, 'codex-export-invocation.json')
+  end
+end
+
 # Exercises export parsing and path checks directly, where a Git checkout cannot hold the input.
 class LocalReviewCommitExportUnitTest < Minitest::Test
   # Stands in for the runner: replies to each Git call with fixed output.
