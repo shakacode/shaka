@@ -51,7 +51,7 @@ and owes nothing for them; show them with a [live run](#live-run-of-the-prs-own-
 
 Repeat after each new head and after any later installed-helper publication overwrites the
 preview. Usage refresh invalidates the marker when it replaces rendered usage. Every other
-command, including seam, evidence, `review run`, and merge, stays installed; the
+command, including seam, evidence, review, and merge, stays installed; the
 [live run](#live-run-of-the-prs-own-helper) is the only other exception.
 
 ## Live run of the PR's own helper
@@ -64,19 +64,21 @@ same-repository PR this guide covers, including one that also needs the preview.
 1. Inspect the diff as [step 2](#preview-the-description) describes. Confirm
    `gh pr view --json headRefOid,isCrossRepository` reports the reviewed head and `false`;
    stop if either differs.
-2. Run the affected `description`, `walkthrough`, or `review publish` command with
-   `skills/shaka/scripts/shaka` from a detached checkout of that head, without
-   `--validation-result` or `--review-result`; the PR's helper refuses the installed helper's
-   evidence. Never run its `post-implementation publish`: that publication changes merge state.
+2. Run the affected `description` or `walkthrough` command with `skills/shaka/scripts/shaka`
+   from a detached checkout of that head, without `--validation-result` or `--review-result`;
+   the PR's helper refuses the installed helper's evidence. Never run its `review publish` or
+   `post-implementation publish`: `merge` reads what they publish.
    Afterwards confirm the head again; if it moved, start over on the new head.
 3. Copy the changed part of each live output into one identity-led PR comment labeled with the
-   head. For a checkpoint renderer, quote the rendered output from the PR's tests and say so.
+   head. For a review-comment or checkpoint renderer, quote the rendered output from the PR's
+   tests and say so.
 4. Republish what carries evidence with the installed helper, last: the review comment, the
    checkpoint, and the description through `--rendering-preview-root` as
    [step 3](#preview-the-description) describes, even when no preview is owed. The preview is
    bound to the reviewed head, keeps the bound evidence and marker, and writes no timings
    comment, so a live timings comment stays. If the preview refuses a PR that owes none, publish
-   the description without it. A live walkthrough can stay as its last publication.
+   the description without it; that rewrites the timings comment, so link the excerpt instead.
+   A live walkthrough can stay as its last publication.
 
 Write `verification.summary` before step 4 so it links the excerpt comment and each live artifact
 that stays. Confirm on GitHub that each linked artifact shows the new output.
