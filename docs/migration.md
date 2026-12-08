@@ -101,11 +101,13 @@ Review the plan first when an entry pairs a provider with a model family no
 supported CLI runs, or uses flow-style (`{...}`) or multiline YAML: the migration
 refuses without writing so you can edit those fields by hand (for example,
 `reviewer: codex` for `checkpoint.reviewer`, or `reviewer: agy` for
-`pr_description.opening_check.reviewer`). Repositories that copied the packaged Claude review workflow need its
+`pr_description.opening_check.reviewer`). Add an explicit `model` to any Grok or OpenRouter entry that
+relied on a task to supply one. Repositories that copied the packaged Claude review workflow need its
 matching update too: match the attestation's `PROVIDER` field and the `shaka:local-reviewers`
 marker's `PROVIDERS` field instead of an `anthropic/` prefix. Then
 follow the same hold-and-update coordination as any other incompatible
-settings change above.
+settings change above. Re-review any open PR that still relies on a version 1
+review attestation after the upgrade.
 
 Update `~/.agents/shaka/local-reviewers.yml` by hand; the migration leaves it
 alone. Replace `provider` and `model_family` with `cli`, keeping `model` and

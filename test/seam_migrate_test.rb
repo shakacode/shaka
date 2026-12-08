@@ -903,6 +903,8 @@ class SeamVersionUpgradeTest < Minitest::Test
     assert_equal upgraded_agents, config.dig('review', 'local_review_agents')
     text = File.read(path)
     assert_includes text, '# Keep this comment.'
+    assert_includes text, 'version: 2 # Settings format.'
+    assert_includes text, 'local_review_agents: # Reviewers for this repository.'
     assert_includes text, '# Ours: the Codex default.'
   end
 
@@ -913,8 +915,8 @@ class SeamVersionUpgradeTest < Minitest::Test
       '      # Ours: the Codex default.',
       '      model: claude-sonnet-5-5 # Default: the Claude CLI default model.'
     ]
-    lines = ['# Keep this comment.', 'version: 1', 'review:', '  required: meaningful_changes',
-             '  ci_review_jobs: [claude-review]', '  local_review_agents:'] + agents +
+    lines = ['# Keep this comment.', 'version: 1 # Settings format.', 'review:', '  required: meaningful_changes',
+             '  ci_review_jobs: [claude-review]', '  local_review_agents: # Reviewers for this repository.'] + agents +
             ['merge:', '  preference: ask'] + extra
     "#{lines.join("\n")}\n"
   end

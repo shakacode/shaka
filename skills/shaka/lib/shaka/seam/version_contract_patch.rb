@@ -26,7 +26,7 @@ module Shaka
       end
 
       def patch_version!(path, lines)
-        found = lines.index { |line| line.match?(/\A\s*version\s*:\s*1\s*(#.*)?\z/) }
+        found = lines.index { |line| line.chomp.match?(/\A\s*version\s*:\s*1\s*(#.*)?\z/) }
         unless found
           raise Error, "#{path} version line is not a plain `version: 1`; migrate it by hand, see " \
                        "#{MIGRATION_GUIDE}"
@@ -48,7 +48,7 @@ module Shaka
       end
 
       def list_start!(path, lines)
-        start = lines.index { |line| line.match?(/\A\s*local_review_agents\s*:\s*(#.*)?\z/) }
+        start = lines.index { |line| line.chomp.match?(/\A\s*local_review_agents\s*:\s*(#.*)?\z/) }
         unless start
           raise Error, "#{path} review.local_review_agents is not a block list; migrate it by hand, see " \
                        "#{MIGRATION_GUIDE}"

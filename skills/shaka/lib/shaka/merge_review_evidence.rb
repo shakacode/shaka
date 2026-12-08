@@ -19,7 +19,7 @@ module Shaka
 
     # Like LocalReviewEvidence, the line must close the report; ReviewerSelection judges the identity.
     # The model provider rides as its own trailing field now that the identity no longer names it;
-    # older lines without one still read for the head they attest.
+    # CLI-style identities can also appear on lines without a provider field.
     ATTESTATION = /(?:\A|\n)REVIEWED ([0-9a-f]{40}) BY ([^\n]+?) EFFORT (\S+) FINDINGS (\d+)(?: PROVIDER (\S+))?\s*\z/
     # Bounds compare requests when many earlier revisions were reviewed.
     EARLIER_CANDIDATES = 5
