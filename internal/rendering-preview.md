@@ -5,8 +5,9 @@ publishes on a PR, such as the description, walkthrough, review comment, or chec
 Read it from the default branch with `git show REF:internal/rendering-preview.md`, where
 `REF` is the trusted default-branch commit; a PR's own copy cannot govern that PR.
 
-The maintainer wants to see the change applied on the PR itself. This is the
-maintainer's one exception to the skill's rule against running a branch-provided helper.
+The maintainer wants to see the change applied on the PR itself. The preview and the live run
+below are the maintainer's one exception to the skill's rule against running a branch-provided
+helper.
 
 ## Preview the description
 
@@ -39,9 +40,9 @@ and owes nothing for them; show them with a [live run](#live-run-of-the-prs-own-
 4. Inspect the actual PR description on GitHub at desktop and mobile widths: headings,
    diff totals and bucket paths, visible token cost, and expanded evidence and metadata.
    Show it as [Show the new output first](#show-the-new-output-first) describes. A fixture
-   comment is supporting evidence and does not replace self-preview. Run the installed `handoff`; it requires the
-   current-head preview marker for Shaka publication changes. For a review comment, confirm its last line is still the
-   `REVIEWED` attestation that `merge` reads.
+   comment is supporting evidence and does not replace self-preview. Run the installed
+   `handoff`; it requires the current-head preview marker for Shaka publication changes. For a
+   review comment, confirm its last line is still the `REVIEWED` attestation that `merge` reads.
 5. If preview, `handoff`, or attestation checks fail, restore the installed rendering and
    resolve the failure before handoff. A head
    that lacks an installed renderer, or whose files require each other in a cycle, is refused:
@@ -59,20 +60,27 @@ or anything the description command computes outside the publication directory, 
 up in `skills/shaka/scripts/shaka.rb`. Check whether the PR changes any of these on every
 same-repository PR this guide covers, including one that also needs the preview.
 
-Run the affected command with `skills/shaka/scripts/shaka` from a detached checkout of the reviewed
-head, after inspecting its diff as [step 2](#preview-the-description) describes. Pass no
-`--validation-result` or `--review-result`: the PR's helper refuses the installed helper's
-evidence, and `description` keeps the verified line already on the PR. Make it the last publication of each artifact it changes on that head: an
-installed-helper publication of that artifact afterwards shows the old output, so run it again.
-The description is the one exception, because `handoff` requires the preview's marker. When the
-PR also needs the preview, publish the description with it after the live run; if the preview
-then shows an older description, keep the live run's rendered description in an identity-led PR
-comment and show that comment in the verification summary.
+1. Inspect the diff as [step 2](#preview-the-description) describes. Confirm
+   `gh pr view --json headRefOid,isCrossRepository` reports the reviewed head and `false`;
+   stop if either differs.
+2. Run the affected command with `skills/shaka/scripts/shaka` from a detached checkout of that head,
+   without `--validation-result` or `--review-result`; the PR's helper refuses the installed
+   helper's evidence.
+3. Leave each artifact the live run changes as its last publication on that head. An
+   installed-helper publication of that artifact afterwards shows the old output, so run it again.
+4. The description is the exception: its last publication stays installed, with the preview when
+   one is owed, because only that run carries the bound validation and review evidence and the
+   preview marker `handoff` requires. Before that publication, copy the changed part of the live
+   run's description into an identity-led PR comment labeled with the head, and show it as
+   [Show the new output first](#show-the-new-output-first) describes.
+
+Repeat the live run after each new head.
 
 ## Show the new output first
 
 Set the description's `verification.summary` to one line that links each live artifact on this
 PR the change affects and shows the changed part: a Markdown image of a screenshot published as
 [UI evidence publication](../skills/shaka/references/ui-verification.md#publish-ui-evidence)
-describes, or a link to an identity-led comment quoting the rendered excerpt. A sentence saying
-the output rendered is not evidence.
+describes, or a link to an identity-led comment quoting the rendered excerpt. When several
+artifacts changed, one such comment can show each. A sentence saying the output rendered is not
+evidence.

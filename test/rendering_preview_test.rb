@@ -152,9 +152,15 @@ class RenderingPreviewNoPathTest < Minitest::Test
       result = rendering_fact(github, body)
       assert_empty result.fetch('owed'), path
       assert_nil result.fetch('fact'), path
-      assert_equal ["No preview exists for #{path}. #{Shaka::HandoffRendering::NO_PREVIEW}"],
-                   result.fetch('notes')
+      assert_live_run_note(result.fetch('notes'), path)
     end
+  end
+
+  # The note names the file and sends the agent to a linked live run, whatever its exact words.
+  def assert_live_run_note(notes, path)
+    assert_equal 1, notes.size, path
+    assert_match(/\ANo preview exists for #{Regexp.escape(path)}\. .*live run of the PR's own helper.*link/,
+                 notes.first)
   end
 
   def test_an_installed_file_beside_a_no_preview_renderer_gives_nothing_to_preview
