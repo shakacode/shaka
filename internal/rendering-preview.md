@@ -81,7 +81,8 @@ same-repository PR this guide covers, including one that also needs the preview.
    Write `verification.summary` once the live artifacts exist, so the last description
    publication links them. A refused preview that `handoff` owes follows
    [step 5](#preview-the-description). Confirm on GitHub that each linked artifact shows the new
-   output.
+   output, and that a live review comment still ends with the `REVIEWED` attestation `merge` reads;
+   if it does not, republish it with the installed helper and keep the live output in an excerpt.
 
 Repeat the live run after each new head.
 
