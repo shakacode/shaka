@@ -28,7 +28,7 @@ module Shaka
           verify_take_over_destination(owner)
           targets = take_over_targets(owner)
           links = targets.map { |target| links_for(target, previous_source: @owner.root) }
-          links.each { |entry| entry.check(@checkout.root) }
+          preflight_take_over_links(links)
           move(targets, links)
           verify(targets)
         end
@@ -47,7 +47,7 @@ module Shaka
         with_host_locks(links) do
           preserve_release_pin
           recorded = identity(targets)
-          verify_expected_revision
+          verify_take_over_approval(links)
           record_ruby
           move_links(links) { @checkout.save(targets, recorded) }
         end

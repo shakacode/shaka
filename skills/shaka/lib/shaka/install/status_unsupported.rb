@@ -8,8 +8,7 @@ require_relative 'status_states'
 
 module Shaka
   module Install
-    # Reports source checkouts Shaka no longer supports, each with the one command that replaces it. A linked
-    # worktree is cloned again into the default location; a checkout under the settings path is taken over.
+    # Reports source checkouts Shaka no longer supports and the command or decision to replace them.
     class StatusUnsupported
       DECIDE = "Reinstall into ~/#{Locations::SOURCE} from the branch you use, with the hosts, skills " \
                'folders, and towers you use (one bin/install run per host whose towers differ); ' \

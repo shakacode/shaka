@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'refusal'
+require_relative 'take_over_approval'
 
 module Shaka
   module Install
@@ -9,6 +10,18 @@ module Shaka
       private
 
       def checkout_lock_directories = [@checkout.root, @owner.root].map { |root| File.join(root, '.git') }.sort
+
+      def take_over_source(invoking)
+        path = @options[:approval_file]
+        return owning_checkout(@selected, @skills_dir, registered_source(invoking)) unless path
+
+        @approval = TakeOverApproval.new(path)
+        Checkout.new(@approval.source).tap do |checkout|
+          raise ArgumentError, 'Use the approved canonical source checkout' unless checkout.root == @approval.source
+
+          checkout.verify_directories
+        end
+      end
 
       # Read the current owner while take-over holds both checkout locks.
       def take_over_record
@@ -24,7 +37,7 @@ module Shaka
       end
 
       def verify_pending_source(record)
-        if Package.codex_tower_record?(record) && record['pending_revision'] == @options[:expected_revision] &&
+        if Package.codex_tower_record?(record) && record['pending_revision'] == @approval.revision &&
            record.values_at('revision', 'pending_revision').include?(@owner.revision)
           return
         end
@@ -33,14 +46,14 @@ module Shaka
       end
 
       def verify_prepared_destination
-        return unless @options[:expected_revision]
-        return if File.directory?(File.join(@checkout.root, '.git'))
+        return unless @approval
+        return if @checkout.root == @approval.destination && File.directory?(File.join(@checkout.root, '.git'))
 
         raise ArgumentError, 'Prepare a dedicated take-over checkout at the approved revision first'
       end
 
       def verify_take_over_destination(owner)
-        verify_expected_revision
+        @approval&.verify_destination(@checkout)
         return unless @options[:recover_pending]
 
         selection = [@checkout.repository, @checkout.branch, @checkout.release]
@@ -49,14 +62,17 @@ module Shaka
         raise ArgumentError, 'Pending tower recovery must keep the source repository and branch or release'
       end
 
-      def verify_expected_revision
-        expected = @options[:expected_revision]
-        return unless expected
+      def preflight_take_over_links(links)
+        @approval&.verify_links(links)
+        links.each { |entry| entry.check(@checkout.root) }
+      end
 
-        head = @checkout.revision
-        return if head == expected
+      def verify_take_over_approval(links)
+        return unless @approval
 
-        raise ArgumentError, "Take-over checkout is at #{head}; approved revision is #{expected}"
+        @approval.verify_source(@owner)
+        @approval.verify_destination(@checkout)
+        @approval.verify_links(links)
       end
 
       # The checkout whose `shaka` links the host skills directories point at, other than this one. A registered

@@ -29,6 +29,8 @@ module Shaka
 
       def snapshot = @names.to_h { |name| [name, old_target(name)] }
 
+      def approval_links = snapshot.transform_keys { |name| destination(name) }
+
       # Restores only links that differ from the snapshot, so a host that never switched is left alone.
       def restore_locked(previous) = restore_links(@names.reject { old_target(it) == previous[it] }, previous)
 

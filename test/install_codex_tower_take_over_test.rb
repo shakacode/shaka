@@ -3,9 +3,52 @@
 require_relative 'install_repair_support'
 require 'timeout'
 
+module InstallTakeOverApprovalFixture
+  private
+
+  def take_over_args(sha)
+    file = File.join(@directory, 'approval.json')
+    links = [host_link, @tower_link].to_h { |path| [path, (File.readlink(path) if File.symlink?(path))] }
+    approval = { source: File.realpath(@installed), source_revision: revision(@installed),
+                 destination: File.realpath(@destination), revision: sha, links: }
+    File.write(file, JSON.generate(approval))
+    ['--take-over', '--directory', @destination, '--approval-file', file]
+  end
+
+  def revision(checkout) = git('-C', checkout, 'rev-parse', 'HEAD').strip
+
+  def add_source_host_link
+    directory = FileUtils.mkdir_p(File.join(@home, '.cursor/skills')).first
+    target = { 'directory' => directory, 'names' => ['shaka'] }
+    link = File.join(directory, 'shaka')
+    File.symlink(File.realpath(File.join(@installed, 'skills/shaka')), link)
+    record = JSON.parse(File.binread(@record))
+    File.write(@record, JSON.generate(record.merge('targets' => record.fetch('targets') + [target])))
+    link
+  end
+
+  def assert_healthy_destination(pending)
+    assert_equal pending, revision(@destination)
+    assert_equal File.join(File.realpath(@destination), 'skills/shaka'), File.realpath(host_link)
+    assert_equal File.join(File.realpath(@destination), 'skills/rct'), File.realpath(@tower_link)
+    run_install(@destination, '--verify')
+    assert_equal 'ok', status(@destination).fetch('severity')
+  end
+
+  def assert_retired_source(prior_record, staging)
+    refute_path_exists @record
+    retired = Dir.glob(File.join(File.dirname(@record), 'shaka-install.retired-*.json'))
+    assert_equal 1, retired.size
+    assert_equal prior_record, File.binread(retired.first)
+    assert_equal "#{staging}\n", File.read(File.join(@installed, '.git/shaka-update-staging'))
+    assert_path_exists staging
+  end
+end
+
 class InstallCodexTowerTakeOverTest < Minitest::Test
   include InstallScenarioSupport
   include InstallRepairSupport
+  include InstallTakeOverApprovalFixture
 
   def setup
     super
@@ -38,19 +81,26 @@ class InstallCodexTowerTakeOverTest < Minitest::Test
   def test_recovers_exact_pending_revision_and_preserves_previous_checkout
     pending, staging = prepare_pending_revision
     prior_record = File.binread(@record)
-    File.unlink(@tower_link)
+    File.unlink(host_link)
 
-    run_install(@installed, *take_over_args(pending), '--recover-pending')
+    run_install(@destination, *take_over_args(pending), '--recover-pending')
 
     assert_healthy_destination(pending)
     assert_retired_source(prior_record, staging)
   end
 
+  def test_refuses_a_host_added_while_waiting_for_the_source_lock
+    added = nil
+    output, process = take_over_waiting_for_source { added = add_source_host_link }
+
+    refute_predicate process, :success?, output
+    assert_includes output, 'Take-over host links differ from the approved inventory'
+    assert_equal File.realpath(File.join(@installed, 'skills/shaka')), File.realpath(added)
+    assert_path_exists @record
+    assert_unmoved
+  end
+
   private
-
-  def take_over_args(sha) = ['--take-over', '--directory', @destination, '--expect-revision', sha]
-
-  def revision(checkout) = git('-C', checkout, 'rev-parse', 'HEAD').strip
 
   def assert_unmoved
     assert_equal File.join(File.realpath(@installed), 'skills/shaka'), File.realpath(host_link)
@@ -107,21 +157,5 @@ class InstallCodexTowerTakeOverTest < Minitest::Test
     git('-C', @installed, 'worktree', 'add', '-q', '--detach', stage, pending)
     File.write(File.join(@installed, '.git/shaka-update-staging'), "#{stage}\n")
     stage
-  end
-
-  def assert_healthy_destination(pending)
-    assert_equal pending, revision(@destination)
-    assert_equal File.join(File.realpath(@destination), 'skills/rct'), File.realpath(@tower_link)
-    run_install(@destination, '--verify')
-    assert_equal 'ok', status(@destination).fetch('severity')
-  end
-
-  def assert_retired_source(prior_record, staging)
-    refute_path_exists @record
-    retired = Dir.glob(File.join(File.dirname(@record), 'shaka-install.retired-*.json'))
-    assert_equal 1, retired.size
-    assert_equal prior_record, File.binread(retired.first)
-    assert_equal "#{staging}\n", File.read(File.join(@installed, '.git/shaka-update-staging'))
-    assert_path_exists staging
   end
 end

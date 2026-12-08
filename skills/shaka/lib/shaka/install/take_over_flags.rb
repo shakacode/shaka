@@ -4,16 +4,14 @@ module Shaka
   module Install
     # Parses the selections specific to a take-over.
     module TakeOverFlags
-      COMMIT_ID = /\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/
-
       private
 
       def take_over_options(parser)
         parser.on('--take-over', 'Move every host link from the checkout that owns them to this one') do
           @options[:take_over] = true
         end
-        parser.on('--expect-revision SHA', 'Require the approved commit in the prepared take-over checkout') do |sha|
-          @options[:expected_revision] = sha
+        parser.on('--approval-file PATH', 'Verify the approved take-over checkouts, commits, and links') do |path|
+          @options[:approval_file] = path
         end
         parser.on('--recover-pending', 'Take over an interrupted Codex tower update at its approved pending SHA') do
           @options[:recover_pending] = true
@@ -21,20 +19,20 @@ module Shaka
       end
 
       def validate_take_over
-        validate_expected_revision
+        validate_approval_file
         return if !@options[:take_over] ||
                   (@actions.empty? && @options[:agents].empty? && @options[:names] == ['shaka'])
 
-        raise ArgumentError, 'Use --take-over alone or with --directory, --repository, --branch, or --skills-dir'
+        raise ArgumentError, 'Use --take-over alone or with an approval file and source or destination options'
       end
 
-      def validate_expected_revision
-        expected = @options[:expected_revision]
-        raise ArgumentError, '--recover-pending requires --expect-revision' if @options[:recover_pending] && !expected
-        return unless expected
-        return if @options[:take_over] && @options[:directory] && COMMIT_ID.match?(expected)
+      def validate_approval_file
+        approval_file = @options[:approval_file]
+        raise ArgumentError, '--recover-pending needs --approval-file' if @options[:recover_pending] && !approval_file
+        return unless approval_file
+        return if @options[:take_over] && @options[:directory]
 
-        raise ArgumentError, '--expect-revision requires --take-over, --directory, and a full commit SHA'
+        raise ArgumentError, '--approval-file requires --take-over and --directory'
       end
     end
   end

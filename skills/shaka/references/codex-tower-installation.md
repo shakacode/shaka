@@ -36,9 +36,9 @@ or [schedule a new one](#use-a-daily-check-for-codex-towers).
 ### Choose a tower installer
 
 Inspect the revision that will run `bin/install`. It must support the selected
-branch or release and `--expect-revision`. Verify that it checks the destination
-SHA and any pending source record with both checkout locks held, before moving
-links or records. Use the registered installer if it meets these conditions.
+branch or release and `--approval-file`. Verify that it checks the approved
+checkouts, SHAs, affected links, and any pending source record under the
+take-over locks. Use the registered installer if it meets these conditions.
 Otherwise select the incoming installer or another inspected checkout that does.
 If none is available,
 keep the current installation in place and tell the maintainer.
@@ -51,9 +51,16 @@ recorded skills folder. Keep the invoking commit in the approved inventory.
 ### Check the approved take-over
 
 For any tower take-over or retry, [choose a tower installer](#choose-a-tower-installer).
-Obtain approval for the canonical destination path, full SHA, and the hosts,
-links, and hooks in the [take-over inventory](official-installation.md#check-links-and-hooks).
-Record approval in the current chat for interrupted recovery. After approval
+Obtain approval for the canonical source and destination paths and full SHAs,
+and the hosts, links, and hooks in the
+[take-over inventory](official-installation.md#check-links-and-hooks).
+Record approval in the current chat for interrupted recovery. Save the approved
+copy in a local JSON file outside the repository with `source` and `destination`
+for the canonical paths, `source_revision` and `revision` for their full SHAs, and
+a `links` object. Its keys are the full recorded host link paths that would
+move, including from a split destination. Each value is the current raw target
+from `readlink`, or `null` when the link is absent. Keep the approved file intact.
+After approval
 and immediately before invoking take-over, inspect the inventory again. Compare
 the source checkouts, recorded host skills, interrupted-update findings, live
 links, and hooks with the approved inventory. Recheck the canonical path, inspected full HEAD SHA, and
@@ -63,9 +70,10 @@ prepared destination during the move. If anything changed, preserve records and
 links and get approval after inspecting the new state.
 
 From the selected installer, run
-`bin/install --take-over --directory DIR --expect-revision SHA --repository URL --branch BRANCH`.
-Use the approved destination SHA, and use `--release VERSION` in place of
-`--branch BRANCH` for a release. Add `--recover-pending` only for the approved
+`bin/install --take-over --directory DIR --approval-file FILE --repository URL --branch BRANCH`.
+Use `--release VERSION` in place of `--branch BRANCH` for a release.
+The approved source path also identifies the old installation if its `shaka`
+link is missing. Add `--recover-pending` only for the approved
 pending recovery below.
 
 ### Preserve owners when tower rules may change
@@ -119,13 +127,13 @@ If a pending SHA exists, report it with the recorded SHA and current HEAD. When
 HEAD is one of those two SHAs and source ownership can be verified, offer to
 complete the pending revision by taking over into a separate clean checkout at
 that exact pending SHA, from the recorded origin and branch or release. With
-approval, use the recovery take-over below with `--recover-pending` and
-`--expect-revision` set to the approved pending SHA. Keep the old checkout,
+approval, set the destination SHA in the approval file to the pending SHA and
+use the recovery take-over below with `--recover-pending`. Keep the old checkout,
 retired record, and staging evidence. If the maintainer wants a different target
 or the source cannot be verified, report the blocker and leave setup paused.
 
-For staging without a pending SHA, the same recovery take-over can use the
-original recorded SHA. Verify the active checkout at that SHA and establish its
+For staging without a pending SHA, use a recovery take-over at the original
+recorded SHA without `--recover-pending`. Verify the active checkout and establish its
 ownership from the record and remaining links. A missing link can be restored
 with the move if its recorded target is verified and no other owner claims it.
 Confirm at the final approval check that no pending SHA appeared. Preserve the
