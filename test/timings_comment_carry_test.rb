@@ -33,9 +33,10 @@ class TimingsCommentCarryTest < Minitest::Test
     assert_equal Time.iso8601(START), started(pull)
   end
 
-  # The comment kept steps 1-50; a failed edit then left steps 2-51 inline, having dropped step 1. Step 1 counts once.
+  # The comment kept steps 1-50; a failed edit then left steps 2-51 inline, having dropped step 1, which started in
+  # the same second as step 2. Step 1 counts once.
   def test_a_step_both_lines_account_for_is_dropped_once
-    steps = (1..51).map { |n| step(hex(n), format('2026-10-18T08:%02d:00Z', n)) }
+    steps = (1..51).map { |n| step(hex(n), format('2026-10-18T08:%02d:00Z', [n, 2].max)) }
     pull = pull(region(Shaka::TimelineSteps.hidden(steps.drop(1), 1)), comment: Shaka::TimelineSteps.hidden(steps.first(50)))
     attached = attached_steps(pull)
 

@@ -49,7 +49,7 @@ module Shaka
       end
 
       # Without a link, as after an update that could not list the comment, the pull request author's oldest timings
-      # comment stands in: a same-repository author could push to the repository.
+      # comment stands in. The author can edit the description this report already trusts, so this trusts no one new.
       def comment(pull, region)
         id = region.to_s.scan(LINKED).last&.first
         timings = Array(pull['comments']).grep(Hash).select { it['body'].to_s.start_with?(TimingsComment::TIMINGS_MARK) }

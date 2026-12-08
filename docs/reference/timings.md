@@ -26,7 +26,8 @@ splits the time by what the PR waited on:
 
 When Shaka cannot read or update the comment, or the comment changes during the update, the
 description keeps every timing under **Timings** below **Usage and cost**, as it did before the comment
-existed. When the description write is refused after Shaka has updated the comment, the
+existed. If Shaka could not read the comment, the timings the comment saved are missing from that update
+and return with the next one that reads it. When the description write is refused after Shaka has updated the comment, the
 comment shows the newer timings until the next update. A comment whose marker was removed
 earlier is no longer a timings comment, so the update posts a new one for the next update to link.
 The steps and agent time that the old comment saved do not carry over to the new one.

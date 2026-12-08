@@ -176,12 +176,13 @@ module Shaka
 
     def text(pull) = [comment(pull), Publishing.managed_region(pull['body'])].compact.join("\n")
 
-    # How many of a line's dropped steps no line keeps: it dropped only steps older than its oldest kept one.
+    # How many of a line's dropped steps no line keeps: it dropped only steps that sort before its oldest kept one,
+    # in the start time and id order retention cuts by.
     def dropped(kept, dropped, steps)
       return 0 unless dropped.is_a?(Integer) && dropped.positive?
 
-      oldest = kept.map { it['at'] }.min
-      oldest ? [dropped - steps.count { it['at'] < oldest }, 0].max : dropped
+      oldest = kept.map { it.values_at('at', 'id') }.min
+      oldest ? [dropped - steps.count { (it.values_at('at', 'id') <=> oldest).negative? }, 0].max : dropped
     end
   end
 end
