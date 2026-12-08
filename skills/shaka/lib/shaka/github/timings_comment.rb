@@ -48,7 +48,8 @@ module Shaka
         @text = text(linked, pull, time_zone)
         @comment = find(github, pull) if @text
         link(linked) if @comment
-      rescue Error => e
+      # Any failure, such as a comment listing in an unexpected shape, keeps every timing in the description.
+      rescue StandardError => e
         unprepared(e)
       end
 

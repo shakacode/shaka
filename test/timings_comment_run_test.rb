@@ -34,7 +34,9 @@ class TimingsCommentRunTest < Minitest::Test
       sleep 0.01
     end
 
-    def timings_comment = (@calls << :list) && @existing
+    def timings_comment = (@calls << :list) && (@broken ? raise(NoMethodError, 'unexpected listing') : @existing)
+
+    def broken! = (@broken = true)
 
     def verify_timings_rendering(_body) = (@calls << :render) && ''
     def post_timings_comment(_body) = (@calls << :post) && { 'id' => 9, 'html_url' => URL }
@@ -86,6 +88,19 @@ class TimingsCommentRunTest < Minitest::Test
     assert_equal 'linked', published['body']
     refute_includes github.calls, :update
     assert_equal Shaka::TimingsComment::Run::NEWER, published.dig('timings_comment', 'skipped')
+  end
+
+  def test_an_unexpected_listing_keeps_every_timing_inline_and_posts_nothing
+    warnings = []
+    run = Shaka::TimingsComment::Run.new(warn: ->(message) { warnings << message })
+    github = FakeGitHub.new(run)
+    github.broken!
+    published = run.publish(github)
+    run.after_labels(published) { github.calls << :labels }
+
+    assert_equal 'inline', published['body']
+    assert_equal %i[description list labels], github.calls
+    assert_match(/timings stay in the description/, warnings.join)
   end
 
   def test_an_older_renderer_writes_no_comment
