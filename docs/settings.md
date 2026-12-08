@@ -1565,7 +1565,8 @@ text says.
 
 **Optional. Default: `UTC`.**
 
-Shows the times in a PR description's Timings section in this zone. Use a name from the
+Shows the times in a PR's timings comment, or the description's Timings section, in this
+zone. Use a name from the
 [time zone database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), so
 daylight saving follows the date. With `America/Los_Angeles`, the task start reads
 `11:00 PDT` in summer and `10:00 PST` in winter, and the tables name the zone below them:

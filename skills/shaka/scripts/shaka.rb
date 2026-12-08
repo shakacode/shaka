@@ -199,12 +199,20 @@ def rendered_description(described, github, pull, workflow_version, options)
   root = options.fetch(:root)
   carried, usage_records = Shaka::UsageRecords.carry_from(described, pull)
   settings = publication_settings(root, pull, options, github)
+  warned(settings.privacy)
+  guard_description(github, carried, pull)
   timeline = description_timeline(options.fetch(:timeline), carried, github, pull, settings)
   rendered = render_description(carried, workflow_version, pull, settings, timeline, options, github)
+  guard_description(github, carried, pull)
+  [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
+end
+
+# These refusals run before the timings comment is edited, so a refused update leaves it alone, and again right
+# before the write, as they did before the comment existed, so a label set meanwhile still refuses.
+def guard_description(github, carried, pull)
   Shaka::DecisionLabels.guard(github, carried, pull['body'])
   Shaka::CheckpointRecommendation.require_decisions!(carried, pull, github.repository)
   Shaka::CheckpointRecommendation.refuse_decisions_under_merge!(carried, pull, github)
-  [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
 end
 
 # Without results, the description still says which published review covers the head.
@@ -232,12 +240,16 @@ end
 
 # Evidence is prepared first; a preview can only replace the rendering that follows it.
 def render_description(carried, version, pull, settings, timeline, options, github) # rubocop:disable Metrics/ParameterLists
-  warned(settings.privacy)
   pull = pull.merge('shaka_changed_files' => Shaka::FeaturePublication.files(github, pull))
   pull = pull.merge('shaka_review_focus' => Shaka::ReviewFocus.resolve(carried, github, pull))
   pull = pull.merge('shaka_risk' => described_risk(carried, github, pull, settings))
+  # Inside the block, so a preview decides on the timings comment with the renderer that writes the body. The
+  # description renders once before the comment is edited, so content the renderer refuses leaves the comment alone.
   Shaka::RenderingPreview.publish(options, pull, github) do
-    Shaka::Publication.description(carried, version, pull, settings, timeline, environment: ENV)
+    render = ->(line) { Shaka::Publication.description(carried, version, pull, settings, line, environment: ENV) }
+    unlinked = render.call(timeline)
+    linked = options[:timings]&.prepare(github, carried, timeline, pull, settings.time_zone)
+    linked ? render.call(linked) : unlinked
   end
 end
 
@@ -288,6 +300,10 @@ def opening_result(options, summary, prose: nil)
   Shaka::OpeningPublication.new(root: options[:root] || Dir.pwd, ref: options[:ref],
                                 reviewer: options[:opening_reviewer], model: options[:opening_model],
                                 effort: options[:opening_effort]).call(summary, prose:)
+end
+
+def described_opening(options, described)
+  opening_result(options, described['summary'], prose: Shaka::OpeningProse.call(described))
 end
 
 # The user's privacy choice, after saying why a file Shaka could not read hides the path.
@@ -537,6 +553,7 @@ begin
              description_content = Shaka::DescriptionPreflight.new(supplied).call
              prose, prose_note = description_prose_limits(root, options[:ref])
              notes = prose_note.merge(description_pr_evidence(root, options[:ref]))
+             timings = Shaka::TimingsComment::Run.new(preview: !options[:rendering_preview_root].nil?)
              described = nil
              writer = -> { described && Shaka::PublicationText.identity(described['identity']) }
              Shaka::OpeningPublication.with_safe_path(root:) do |candidate_root, gh, neutral|
@@ -548,18 +565,18 @@ begin
                  Open3.capture3(gh, *argv.drop(1), stdin_data:, chdir: neutral)
                end)
                described = lookup_note = usage_records = carried = kept = timeline = head = recommendation = nil
-               published = github.description(prose:, deferred: true, writer:, supplied: -> { described }) do |pull|
+               published = timings.publish(github, prose:, deferred: true, writer:,
+                                                   supplied: -> { described }) do |pull|
                  described, lookup_note, timeline = description_input(description_content, github, pull, options)
                  rendered, carried, usage_records, kept, timeline = rendered_description(
-                   described, github, pull, workflow_version, options.merge(root:, timeline:)
+                   described, github, pull, workflow_version, options.merge(root:, timeline:, timings:)
                  )
                  head = pull.dig('head', 'sha')
                  recommendation = Shaka::ProvenanceRecommendation.resolve(pull, described['provenance']).kept
                  rendered
                end
-               attention = Shaka::DecisionLabels.sync(github, carried)
-               opening = opening_result(options.merge(root:), described['summary'],
-                                        prose: Shaka::OpeningProse.call(described))
+               attention = timings.after_labels(published) { Shaka::DecisionLabels.sync(github, carried) }
+               opening = described_opening(options.merge(root:), described)
                refresh = Shaka::CursorUsageRefresh.bind(repository, number, carried['usage']) if carried.is_a?(Hash)
                notes = kept_notes(notes.merge(Shaka::ClosingIssues.note(described, github)), kept, recommendation)
                published.merge('opening' => opening, 'usage_records' => usage_records).merge(notes).tap do |result|

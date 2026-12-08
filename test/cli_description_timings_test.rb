@@ -5,6 +5,7 @@ require_relative 'agent_time_fixture'
 require 'shaka/publication/task_timing'
 require 'shaka/publication/timeline_steps'
 require 'shaka/publication/throughput_stats'
+require 'shaka/github/timings_comment'
 
 # Shared helpers for CLI description timings tests.
 module CliDescriptionTimingsRun
@@ -22,7 +23,8 @@ module CliDescriptionTimingsRun
 
   def description_content
     super.merge('task_started_at' => @task_started_at,
-                'details' => [{ 'summary' => 'Capture limits', 'body' => 'Fixture capture evidence.' }])
+                'details' => [{ 'summary' => 'Capture limits', 'body' => 'Fixture capture evidence.' }],
+                **(@summary ? { 'summary' => @summary } : {}))
   end
 
   private
@@ -148,5 +150,210 @@ class CliDescriptionAgentTimeTest < Minitest::Test
     published = publish_timings { |dir| session_env(dir).merge(antigravity_session_env(dir).compact) }
     assert_empty Shaka::AgentTime.read(published)
     refute_includes published, '**Agent time:**'
+  end
+end
+
+# Runs the description with the fake GitHub that keeps a timings comment.
+module CliTimingsCommentRun
+  include CliDescriptionTimingsRun
+
+  POSTED = 'https://github.com/owner/repo/pull/1#issuecomment-77'
+  MARK = Shaka::TimingsComment::TIMINGS_MARK
+
+  private
+
+  def publish_with_comment(env = {})
+    in_description_run do |dir, root|
+      output, error, status = run_description(dir, root:, decisions: [], env: { 'TIMINGS_COMMENT' => '1' }.merge(env))
+      assert_predicate status, :success?, error
+      [File.read(File.join(dir, 'published.md')), written(dir), JSON.parse(output)]
+    end
+  end
+
+  def attempt_with_comment(env, decisions: [])
+    in_description_run do |dir, root|
+      _output, _error, status = run_description(dir, root:, decisions:, env: { 'TIMINGS_COMMENT' => '1' }.merge(env))
+      [status, written(dir)]
+    end
+  end
+
+  def in_description_run
+    with_repository do |root|
+      commit(root)
+      Dir.mktmpdir { |dir| yield dir, root }
+    end
+  end
+
+  def written(dir)
+    %w[timings-posted.md timings.md gh-log].to_h do |name|
+      path = File.join(dir, name)
+      [name, File.exist?(path) ? File.read(path) : nil]
+    end
+  end
+
+  def own(id)
+    { 'id' => id, 'html_url' => "https://github.com/owner/repo/pull/1#issuecomment-#{id}",
+      'user' => { 'login' => 'agent' }, 'body' => "#{MARK}\n🤖 earlier" }
+  end
+
+  def assert_inline(published, files, output, label)
+    assert_includes published, '**Totals:**', label
+    refute_includes published, '[Timings](', label
+    assert_nil files['timings.md'], label
+    assert_nil files['timings-posted.md'], label
+    refute output.dig('timings_comment', 'linked'), label
+  end
+
+  def assert_linked(published, url)
+    assert_includes published, "[Timings](#{url})"
+    assert_match(/^\*\*Time:\*\* .+\. Local checks .+\. Waiting on a person .+\. Agent \S+%\./, published)
+    assert_includes published, "Read every timing in [the timings comment](#{url})."
+    refute_includes published, '**Totals:**'
+    assert_includes published, '<!-- shaka:stats '
+  end
+
+  def assert_timings_comment(body)
+    assert body.start_with?("#{MARK}\n🤖 "), body
+    assert_match(/^<!-- shaka:timings-rendered \S+ -->$/, body)
+    assert_includes body, '## Timings · 1'
+    assert_includes body, '**Totals:**'
+    assert_match(/^\| 🟦 Local checks \| .+ \|$/, body)
+    refute_includes body, '<!-- timeline-steps', 'carried data stays in the description'
+  end
+end
+
+# The description links one timings comment that the helper posts once and edits on every later update.
+class CliDescriptionTimingsCommentTest < Minitest::Test
+  include CliTimingsCommentRun
+
+  EXISTING = 'https://github.com/owner/repo/pull/1#issuecomment-40'
+  # A refused edit or read, broken tables, a person's note over the comment, and a change by another update.
+  UNUPDATABLE = [{ 'TIMINGS_COMMENT' => 'refuse-edit' }, { 'TIMINGS_COMMENT' => 'refuse-read' },
+                 { 'BROKEN_COMMENT_TABLES' => '1' }, { 'COMMENT_GET_BODY' => 'A note by a person.' },
+                 { 'COMMENT_GET_BODY' => "#{Shaka::TimingsComment::TIMINGS_MARK}\n🤖 changed meanwhile" }].freeze
+
+  def test_the_first_update_keeps_every_timing_and_posts_the_comment
+    published, files, output = publish_with_comment
+
+    assert_includes published, '**Totals:**'
+    refute_includes published, '[Timings]('
+    assert_timings_comment(files['timings-posted.md'])
+    assert_equal 1, files['gh-log'].scan('/pulls/1", "--method", "PATCH"').size
+    assert_equal({ 'id' => 77, 'html_url' => POSTED, 'posted' => true, 'linked' => false },
+                 output['timings_comment'])
+  end
+
+  def test_later_updates_edit_the_oldest_own_comment_before_linking_it
+    comments = [own(91), own(40), { 'id' => 12, 'user' => { 'login' => 'someone' }, 'body' => "#{MARK}\nNot ours" }]
+    published, files, output = publish_with_comment('PR_COMMENTS' => JSON.generate(comments))
+
+    assert_linked(published, EXISTING)
+    assert_nil files['timings-posted.md']
+    assert_timings_comment(files['timings.md'])
+    log = files['gh-log']
+    assert_operator log.index('issues/comments/40", "--method", "PATCH"'), :<,
+                    log.index('/pulls/1", "--method", "PATCH"')
+    assert output.dig('timings_comment', 'linked')
+  end
+
+  def test_a_comment_that_cannot_be_updated_leaves_every_timing_in_the_description
+    UNUPDATABLE.each do |env|
+      published, files, output = publish_with_comment({ 'PR_COMMENTS' => JSON.generate([own(40)]) }.merge(env))
+      assert_inline(published, files, output, env.inspect)
+    end
+  end
+
+  def test_an_owned_comment_with_an_unusable_link_is_neither_linked_nor_posted_again
+    unusable = own(40).merge('html_url' => nil)
+    published, files, = publish_with_comment('PR_COMMENTS' => JSON.generate([unusable]))
+
+    assert_includes published, '**Totals:**'
+    assert_nil files['timings-posted.md']
+  end
+
+  def test_an_issues_form_comment_link_is_linked_as_the_pull_request_form
+    issues = own(40).merge('html_url' => 'https://github.com/owner/repo/issues/1#issuecomment-40')
+    published, = publish_with_comment('PR_COMMENTS' => JSON.generate([issues]))
+
+    assert_includes published, "[Timings](#{EXISTING})"
+  end
+
+  def test_a_decisions_update_counts_its_new_wait_to_the_render
+    in_description_run do |dir, root|
+      env = { 'TIMINGS_COMMENT' => '1', 'PR_COMMENTS' => JSON.generate([own(40)]) }
+      _output, error, status = run_description(dir, root:, decisions: true, env:)
+      assert_predicate status, :success?, error
+      line = File.read(File.join(dir, 'published.md'))[/^\*\*Time:\*\*.*?(?= \[Timings\])/]
+      refute_includes line, '-'
+      assert(line.scan(/(\d+)%/).flatten.map(&:to_i).all? { it <= 100 }, line)
+    end
+  end
+
+  def test_the_first_comment_is_posted_after_the_labels_follow_the_description
+    _status, files = attempt_with_comment({}, decisions: true)
+    log = files['gh-log']
+
+    assert_operator log.index('issues/1/labels", "--method", "POST"'), :<,
+                    log.index('issues/1/comments", "--method", "POST"')
+  end
+
+  def test_a_merge_approval_label_set_during_the_update_still_refuses_it
+    env = { 'PR_COMMENTS' => JSON.generate([own(40)]), 'LABEL_AFTER_EDIT' => 'awaiting-merge-approval' }
+    status, files = attempt_with_comment(env, decisions: true)
+
+    refute_predicate status, :success?
+    assert files['timings.md'], 'the first guard passed, so the comment was edited'
+    refute_includes files['gh-log'], 'repos/owner/repo/pulls/1", "--method", "PATCH'
+  end
+
+  def test_a_failed_lookup_or_unrenderable_comment_posts_nothing
+    [{ 'TIMINGS_COMMENT' => 'refuse-viewer' }, { 'BROKEN_COMMENT_TABLES' => '1' }].each do |env|
+      published, files, = publish_with_comment(env)
+      assert_includes published, '**Totals:**'
+      assert_nil files['timings-posted.md']
+    end
+  end
+
+  def test_refused_and_invalid_updates_post_no_comment
+    decided = "<!-- shaka:decisions -->\n## Decisions to make\n\n- Which base?\n"
+    [[{ 'EXISTING_BODY' => decided }, false], [{ 'REFUSE_DESCRIPTION' => '1' }, []]].each do |env, decisions|
+      status, files = attempt_with_comment(env, decisions:)
+      refute_predicate status, :success?
+      assert_nil files['timings-posted.md']
+    end
+    @summary = ''
+    status, files = attempt_with_comment({ 'PR_COMMENTS' => JSON.generate([own(40)]) })
+    refute_predicate status, :success?
+    assert_nil files['timings.md'], 'invalid content leaves an existing comment alone'
+  end
+
+  def test_the_comment_is_updated_before_later_steps_can_fail
+    env = { 'REFUSE_LABEL' => '1', 'PR_COMMENTS' => JSON.generate([own(40)]) }
+    status, files = attempt_with_comment(env, decisions: true)
+
+    refute_predicate status, :success?
+    assert_timings_comment(files['timings.md'])
+  end
+
+  def test_without_a_timings_comment_the_description_keeps_every_timing
+    published = publish_timings
+
+    assert_includes published, '**Totals:**'
+    refute_includes published, '[Timings]('
+    refute_includes published, '**Time:**'
+  end
+end
+
+# A description the write will refuse leaves the timings comment alone.
+class CliDescriptionTimingsRefusalTest < Minitest::Test
+  include CliTimingsCommentRun
+
+  def test_a_malformed_managed_region_leaves_the_comment_alone
+    body = "<!-- shaka:begin -->\nold\n<!-- shaka:begin -->\nmore\n<!-- shaka:end -->"
+    status, files = attempt_with_comment({ 'EXISTING_BODY' => body, 'PR_COMMENTS' => JSON.generate([own(40)]) })
+
+    refute_predicate status, :success?
+    assert_nil files['timings.md']
+    assert_nil files['timings-posted.md']
   end
 end
