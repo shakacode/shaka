@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../reviewer_selection'
+require_relative '../reviewer_identity'
 
 module Shaka
   # Shared commit and reviewer attestation checks for both evidence paths.
@@ -31,10 +31,9 @@ module Shaka
       # reject a copied line. The inline group leaves Regexp.escape sequences intact.
       identity = "(?i:#{Regexp.escape(reviewer)})"
       prefix = "(?:\\A|\\n)REVIEWED #{Regexp.escape(head)} BY #{identity} EFFORT "
-      provider = ReviewerSelection.company_of(reviewer).to_s
-      expected_provider = provider.empty? ? '\\S+' : "(?i:#{Regexp.escape(provider)})"
-      pattern = Regexp.new("#{prefix}#{expected_effort} FINDINGS \\d+ PROVIDER #{expected_provider}\\s*\\z")
-      text.match?(pattern)
+      pattern = Regexp.new("#{prefix}#{expected_effort} FINDINGS \\d+ PROVIDER (\\S+)\\s*\\z")
+      provider = text[pattern, 1]
+      !provider.nil? && ReviewerIdentity.provider_matches?(reviewer, provider)
     rescue Shaka::Error
       false
     end

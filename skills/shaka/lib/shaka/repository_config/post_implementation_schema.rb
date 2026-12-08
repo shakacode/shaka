@@ -21,8 +21,6 @@ module Shaka
       DEFAULTS = Defaults.fetch(SECTION)
       MOVED = "review.#{KEY} moved to the top-level #{SECTION} section".freeze
 
-      def self.reviewer(identity) = ReviewerSelection.normalize(identity)
-
       # The CLI the reviewer runs, which chooses the effort levels it accepts.
       def self.cli(identity) = ReviewerSelection.parse(identity)['cli'].downcase
 
@@ -41,16 +39,18 @@ module Shaka
       # The settings a checkpoint runs with: packaged defaults, then the repository's, then this task's. The
       # default model belongs to the default reviewer, so another reviewer chosen without a model drops it.
       def self.effective(settings, overrides = {})
-        choices = DEFAULTS.merge(settings).merge(overrides)
-        selected = choices.fetch('reviewer')
-        identity = ReviewerSelection.parse(selected)
-        choices['reviewer'] = cli(selected)
-        choices.delete('model') if discard_model?(settings, choices, overrides)
-        %w[model effort].each do |key|
-          choices[key] = identity[key] if identity.key?(key) && !overrides.key?(key)
-        end
+        configured = identity_options(settings['reviewer']).merge(settings)
+        requested = identity_options(overrides['reviewer']).merge(overrides)
+        choices = DEFAULTS.merge(configured).merge(requested)
+        choices['reviewer'] = cli(choices.fetch('reviewer'))
+        choices.delete('model') if discard_model?(configured, choices, requested)
         choices
       end
+
+      def self.identity_options(reviewer)
+        reviewer ? ReviewerSelection.parse(reviewer).slice('model', 'effort') : {}
+      end
+      private_class_method :identity_options
 
       def self.discard_model?(settings, choices, overrides)
         return false if overrides.key?('model')

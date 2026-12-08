@@ -2,6 +2,7 @@
 
 require_relative 'test_helper'
 require 'shaka/reviewer_selection'
+require 'shaka/repository_config/post_implementation_schema'
 
 # Parsing the CLI[/MODEL][#EFFORT] identities the commands accept.
 class ReviewerIdentityTest < Minitest::Test
@@ -28,6 +29,15 @@ class ReviewerIdentityTest < Minitest::Test
     specific = default.merge('model' => 'gpt-6-sol', 'effort' => 'high')
 
     assert_equal specific, Shaka::ReviewerSelection.configured_entry([default, specific], 'Codex/gpt-6-sol#high')
+  end
+
+  def test_checkpoint_settings_precedence_for_full_identities
+    schema = Shaka::RepositoryConfig::PostImplementationSchema
+    settings = { 'reviewer' => 'codex/other-model#low', 'model' => 'chosen-model', 'effort' => 'high' }
+    task = { 'reviewer' => 'codex/task-model#medium', 'effort' => 'xhigh' }
+
+    assert_equal %w[chosen-model high], schema.effective(settings).values_at('model', 'effort')
+    assert_equal %w[task-model xhigh], schema.effective(settings, task).values_at('model', 'effort')
   end
 
   def test_strips_padding_around_each_part

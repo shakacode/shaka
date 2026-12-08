@@ -23,10 +23,14 @@ module Shaka
 
     # Settings are final here: a checkpoint run has merged its trusted reviewer choices.
     def tag_call_log
-      reviewer = @options[:reviewer].to_s
-      provider = reviewer.strip.empty? ? 'UNKNOWN' : ReviewerSelection.company_of(reviewer)
-      CallLog.tag(head: @options[:head], repository: @options[:repository], provider:,
+      CallLog.tag(head: @options[:head], repository: @options[:repository], provider: call_log_provider,
                   model: @options[:model], effort: @options[:effort])
+    end
+
+    def call_log_provider
+      ReviewerSelection.company_of(@options[:reviewer]) || 'UNKNOWN'
+    rescue Shaka::Error
+      'UNKNOWN'
     end
 
     # Timing covers setup, invocation and report validation, before local evidence retention.

@@ -18,6 +18,17 @@ class LocalReviewArgumentErrorTest < Minitest::Test
     assert_unlaunched('', 'unexpected argument ""')
   end
 
+  def test_malformed_identity_returns_the_setup_failure
+    with_repository do |root, base, head, _bin|
+      output, _error, status = Open3.capture3(*review_arguments(root, base, head, 'codex#', {}))
+
+      refute_predicate status, :success?
+      result = JSON.parse(output)
+      assert_equal 'setup_failure', result.fetch('failure_stage')
+      assert_includes result.fetch('reason'), 'Reviewer identity must be'
+    end
+  end
+
   # The result records what was asked for, as every other `review run` outcome does.
   def test_parse_failure_keeps_the_requested_model_and_effort
     with_repository do |root, base, head, _bin|

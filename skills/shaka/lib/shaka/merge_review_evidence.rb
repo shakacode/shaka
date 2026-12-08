@@ -103,13 +103,10 @@ module Shaka
     end
 
     def reviewer_identity?(text, provider)
-      identity = ReviewerSelection.parse(text)
-      return true unless provider
+      return ReviewerIdentity.provider_matches?(text, provider) if provider
 
-      cli = identity.fetch('cli').downcase
-      return false unless ReviewerSelection::CLIS.include?(cli) || identity['model']&.include?('/')
-
-      ReviewerSelection.company(identity).to_s.casecmp?(provider)
+      ReviewerSelection.parse(text)
+      true
     rescue Error
       false
     end

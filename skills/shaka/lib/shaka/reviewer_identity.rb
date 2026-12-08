@@ -60,6 +60,15 @@ module Shaka
     # The model provider behind an identity string such as `opencode/anthropic/model#high`.
     def self.company_of(identity) = company(parse(identity))
 
+    def self.provider_matches?(identity, provider)
+      entry = parse(identity)
+      cli = fold(entry.fetch('cli'))
+      known_cli = COMPANIES.key?(cli) || PROVIDER_ALIASES.key?(cli) || company?(cli)
+      return false unless known_cli || entry['model']&.include?('/')
+
+      company(entry).to_s.casecmp?(provider)
+    end
+
     # Whether an unavailable or not-set-up identity excludes a configured entry: the same CLI,
     # and for model and effort each, a named value matches or the entry leaves it unset. A
     # task's effort override, or a model the task alone sets, runs a different identity but
