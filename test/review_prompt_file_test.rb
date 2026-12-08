@@ -224,9 +224,21 @@ class ReviewPromptFileTest < Minitest::Test
   end
 end
 
-# A trusted commit still using a reviewer's old prompt name stops the review with the rename to ask for.
-class ReviewPromptFileRenameTest < Minitest::Test
+# Invalid reviewer fields in a trusted commit stop the launch with the setting to correct.
+class ReviewPromptFileTrustedSettingsTest < Minitest::Test
   include ReviewPromptFileFixture
+
+  def test_a_task_override_does_not_make_an_unsupported_openrouter_preset_valid
+    entry = { 'cli' => 'openrouter', 'model' => 'another-model' }
+    with_repository({ 'local_review_agents' => [entry] }) do |root, base, head, bin|
+      output, = run_review(root, base, head, bin, '--reviewer', 'openrouter', '--model', 'deepseek/deepseek-v4.1-flash')
+      result = JSON.parse(output)
+
+      assert_equal 'setup_failure', result.fetch('failure_stage')
+      assert_includes result.fetch('reason'), 'openrouter requires --model deepseek/deepseek-v4.1-flash'
+      refute result.fetch('attempted')
+    end
+  end
 
   def test_an_old_reviewer_prompt_name_stops_the_review_with_the_request
     agents = [{ 'cli' => 'codex', 'prompt_file' => '.agents/codex-prompt.md' }]

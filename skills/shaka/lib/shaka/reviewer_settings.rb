@@ -2,6 +2,7 @@
 
 require_relative 'usage/rate_card'
 require_relative 'repository_config/post_implementation_schema'
+require_relative 'local_review/openrouter'
 
 module Shaka
   # Names Shaka already prices or has seen a reviewer CLI accept.
@@ -14,7 +15,7 @@ module Shaka
     # Neither is priced in the rate card; grok-4.5 is a name the reviewer CLI accepted.
     LISTED = {
       'openrouter' => Entry.new(
-        models: ['deepseek/deepseek-v4.1-flash'], efforts: %w[low high max], closed_effort: true
+        models: [OpenrouterReview::MODEL], efforts: OpenrouterReview::EFFORTS, closed_effort: true
       ),
       'grok' => Entry.new(
         models: %w[grok-4.5 grok-4.6 grok-4.7],

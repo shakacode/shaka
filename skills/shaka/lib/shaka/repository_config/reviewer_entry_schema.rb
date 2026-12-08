@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../error'
+require_relative '../local_review/openrouter'
 require_relative '../reviewer_identity'
 require_relative '../reviewer_selection'
 require_relative 'validation'
@@ -79,14 +80,14 @@ module Shaka
       end
 
       # The configured model must be valid even when a task supplies an override.
-      def self.validate_model!(entry, label)
-        return ReviewSchema.model_name!(entry[ReviewSchema::MODEL], "#{label}.#{ReviewSchema::MODEL}") if
-          entry.key?(ReviewSchema::MODEL)
+      def self.validate_model_settings!(entry, label)
+        cli = entry[ReviewSchema::CLI].to_s.downcase
+        required = REQUIRED_MODEL_CLIS.include?(cli)
+        return unless required || entry.key?(ReviewSchema::MODEL)
 
-        cli = entry[ReviewSchema::CLI]
-        return unless REQUIRED_MODEL_CLIS.include?(cli.to_s.downcase)
-
-        raise Error, "#{label}.#{ReviewSchema::MODEL} is required for the #{cli} reviewer"
+        model = entry.fetch(ReviewSchema::MODEL) { raise Error, "#{label}.model is required for the #{cli} reviewer" }
+        ReviewSchema.model_name!(model, "#{label}.#{ReviewSchema::MODEL}")
+        OpenrouterReview.validate!(model:, effort: entry[ReviewSchema::EFFORT]) if cli == 'openrouter'
       end
 
       private_class_method :pair, :rewritten, :v1_cli
@@ -132,7 +133,7 @@ module Shaka
           prompt_path!(@entry[schema::PROMPT_FILE],
                        "#{@label}.#{schema::PROMPT_FILE}")
         end
-        self.class.validate_model!(@entry, @label)
+        self.class.validate_model_settings!(@entry, @label)
         schema.effort_level!(@entry[schema::EFFORT], "#{@label}.#{schema::EFFORT}") if @entry.key?(schema::EFFORT)
         hint! if @entry.key?(schema::HINT)
       end

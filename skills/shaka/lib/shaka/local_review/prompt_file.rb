@@ -50,7 +50,7 @@ module Shaka
     def apply_repository_settings!(agent)
       schema = RepositoryConfig::ReviewSchema
       label = "review.#{schema::LOCAL_REVIEW_AGENTS}"
-      RepositoryConfig::ReviewerEntrySchema.validate_model!(agent, label)
+      RepositoryConfig::ReviewerEntrySchema.validate_model_settings!(agent, label)
       @options[:model] ||= agent[schema::MODEL]
 
       return if @options[:effort] || !agent.key?(schema::EFFORT)

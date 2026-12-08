@@ -152,6 +152,13 @@ class ReviewerEntryPolicyTest < Minitest::Test
                        'review.local_review_agents[0].model is required for the openrouter reviewer')
   end
 
+  def test_an_openrouter_preset_must_use_supported_model_and_effort
+    preset = { 'cli' => 'openrouter', 'model' => 'another-model' }
+    assert_entry_error([preset], 'openrouter requires --model deepseek/deepseek-v4.1-flash')
+    allowed_model = preset.merge('model' => 'deepseek/deepseek-v4.1-flash', 'effort' => 'medium')
+    assert_entry_error([allowed_model], 'openrouter effort must be low, high, max')
+  end
+
   def test_accepts_a_hint_within_its_length_limit
     hinted = [{ 'cli' => 'claude', 'hint' => 'Complex or risky changes' }]
     with_repository('review' => review_policy('local_review_agents' => hinted)) do |root|

@@ -56,11 +56,11 @@ module Shaka
       @count = count
     end
 
-    def call(eligible: @reviewers, unavailable_invocations: [])
+    def call(eligible: @reviewers, unavailable_invocations: [], excluded_presets: @unavailable)
       raise Error, 'At least one implementer identity is required.' if @implementers.empty?
       raise Error, 'The reviewer count must be at least 1.' unless @count.is_a?(Integer) && @count.positive?
 
-      reasons = eligible.map { |entry| [entry, reason(entry)] }
+      reasons = eligible.map { |entry| [entry, reason(entry, excluded_presets)] }
       selected = pick(reasons)
       verdict(selected, reasons, unavailable_invocations)
     end
@@ -76,8 +76,8 @@ module Shaka
       nil
     end
 
-    def reason(entry)
-      return UNAVAILABLE if unavailable?(entry)
+    def reason(entry, excluded_presets)
+      return UNAVAILABLE if listed?(excluded_presets, entry)
       return NOT_SET_UP if listed?(@not_set_up, entry)
       return SAME_PROVIDER if companies.include?(self.class.company(entry))
 

@@ -112,3 +112,23 @@ class ReviewerCommandTest < Minitest::Test
     raise output unless status.success?
   end
 end
+
+class ReviewerPresetFallbackCommandTest < Minitest::Test
+  include ReviewerCommandFixture
+
+  PRESET = { 'cli' => 'codex', 'model' => 'gpt-6-sol', 'effort' => 'medium' }.freeze
+
+  def test_a_failed_machine_filled_invocation_does_not_exclude_a_bare_contributor
+    with_repository do |root|
+      rewrite_reviewers(root, [{ 'cli' => 'codex' }])
+      directory = File.join(isolated_home(root), '.agents/shaka')
+      FileUtils.mkdir_p(directory)
+      File.write(File.join(directory, 'local-reviewers.yml'), YAML.dump('version' => 1, 'reviewers' => [PRESET]))
+      result = reviewer(root, '--implementer', 'codex', '--implementer', 'cursor/auto',
+                        '--unavailable-invocation', 'codex/gpt-6-sol#medium')
+
+      assert_equal %w[same_model codex], result.values_at('outcome', 'reviewer')
+      assert_equal 'unavailable', result.fetch('considered').first.fetch('reason')
+    end
+  end
+end
