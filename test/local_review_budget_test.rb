@@ -98,10 +98,19 @@ class LocalReviewBudgetTest < Minitest::Test
 
   def test_missing_legacy_report_does_not_prevent_reviewer_launch
     in_loop do |head|
-      settle_legacy_ledger_with_missing_report(head)
+      settle_legacy_ledger(head)
+      FileUtils.rm(stored.fetch('rounds').first.fetch('report'))
       assert_unattributed_launch(next_head(1))
       assert_equal 2, stored.dig('task_budget', 'used')
       refute stored.key?('running')
+    end
+  end
+
+  def test_failed_launch_keeps_a_legacy_ledgers_publication_identity
+    in_loop do |head|
+      settle_legacy_ledger(head)
+      assert_unattributed_launch(next_head(1))
+      refute stored.key?('id')
     end
   end
 
@@ -132,10 +141,9 @@ class LocalReviewBudgetTest < Minitest::Test
     assert_budget(15, 15)
   end
 
-  def settle_legacy_ledger_with_missing_report(head)
+  def settle_legacy_ledger(head)
     loop_round(head, findings: 0)
     record([])
-    FileUtils.rm(stored.fetch('rounds').first.fetch('report'))
     File.write(@ledger, JSON.generate(stored.except('id')))
   end
 
