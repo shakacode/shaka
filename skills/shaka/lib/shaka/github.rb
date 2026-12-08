@@ -17,6 +17,7 @@ require_relative 'github/rest_reads'
 require_relative 'github/review_evidence_reads'
 require_relative 'github/squash_comment'
 require_relative 'github/start_comment'
+require_relative 'github/timings_comment'
 require_relative 'github/walkthrough_notes'
 require_relative 'github/walkthrough_pending'
 
@@ -64,6 +65,7 @@ module Shaka
     include RestReads
     include ReviewEvidenceReads
     include SquashComment
+    include TimingsComment
     include WalkthroughNotePosting
     include WalkthroughPending
 

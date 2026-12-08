@@ -1,7 +1,47 @@
 # Understanding PR timings
 
-Open **Timings** below **Usage and cost** to see how long the PR spent between
-checkpoints and how long it waited for a person to respond.
+Follow the **Timings** link in the row of links at the top of the description to
+see how long the PR spent between checkpoints and how long it waited for a person to
+respond. The timings live in their own PR comment, so the description
+keeps its room for the change itself. Shaka posts that comment after the PR's first
+description update, which still shows every timing, and links it from the next update.
+After that, each update edits the comment before it publishes the description, so the
+link stays the same and an update notifies no one. Each GitHub account that publishes
+keeps its own comment, and the description links the comment of the account that
+published it last. If two updates post a comment at the same moment, that account's later
+updates link the older one and the newer one stays unused.
+
+Once the description links the comment, it keeps one line under the estimated cost that
+splits the time by what the PR waited on:
+
+> **Time:** 8h 7m. Local checks 62%. Waiting on a person ~27%. Agent ~11%. [Timings](#)
+
+- **Local checks** are the validation, local review, and checkpoint runs, counting
+  runs that overlap once. A check that runs during a labelled wait counts here, so
+  that wait adds only its minutes without a check to the next part.
+- **Waiting on a person** adds the waits an attention label marked to the time the
+  agent's sessions report waiting for your answers in chat. The sessions record only a
+  total for those, so the line marks the share with `~`, except a share shown as `<1%`.
+- **Agent** is the rest: the agent working between runs, plus anything no record covers.
+
+When Shaka cannot read or update the comment, or the comment changes during the update, the
+description keeps every timing under **Timings** below **Usage and cost**, as it did before the comment
+existed. When the description write is refused after Shaka has updated the comment, the
+comment shows the newer timings until the next update. A comment whose marker was removed
+earlier is no longer a timings comment, so the update posts a new one for the next update to link.
+
+The comment opens with **Where the time went**: a bar of 20 colored squares, one color per
+part of that split, and a table with each part's time, share, and what it is made of, such as
+how many validation runs the local checks took.
+
+Next, **Rounds** gives one row per round of checks: when it started, the wall-clock time
+since the previous round ended, and how long its validation, review, and checkpoint runs
+took, with ✗ on a failed run. That gap is usually the agent fixing what the previous round
+found, but it also holds any wait on a person; the first round has no previous one, so it
+shows a dash. A round's validation runs come first, the next validation after a review
+starts a new round, and a checkpoint closes the round it runs in.
+
+Below those, the comment folds the chart and tables that follow on this page, starting with the stretches:
 
 | Stretch | From | To | Time |
 | --- | --- | --- | ---: |

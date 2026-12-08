@@ -14,7 +14,10 @@ module CliPublicationRun
     when 'repos/owner/repo' then puts JSON.generate('visibility' => 'private')
     when %r{repos/owner/repo/issues/1/comments}
       if ARGV.include?('POST')
-        File.write(File.join(ENV.fetch('HOME'), 'published.md'), request.fetch('body'))
+        # The timings comment posts after the description; only a reply is the publication under test.
+        unless request.fetch('body').start_with?('<!-- shaka:timings -->')
+          File.write(File.join(ENV.fetch('HOME'), 'published.md'), request.fetch('body'))
+        end
         puts JSON.generate(request)
       else
         puts JSON.generate([{ 'id' => 9, 'html_url' => '#{REVIEW_URL}', 'body' => "# Review\\n",
