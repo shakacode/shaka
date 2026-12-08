@@ -96,10 +96,8 @@ module Shaka
 
       @target = "#{repository} #{@branch}"
       head = checkout_head
-      head == recorded || pulled?(head) ? github(repository, head) : not_a_pull(head)
+      head == recorded || pulled?(head) ? branch_answer(repository, head) : not_a_pull(head)
     end
-
-    def github(repository, head) = saved(head) || ask(repository, head)
 
     def ask(repository, head)
       @compared = @target

@@ -188,6 +188,9 @@ Otherwise run `DIR/bin/install`. Pass `--skills-dir SKILLS_DIR` with the
 intended owner's recorded skills directory when replacing a custom-only
 installation or when more than one registered checkout exists. Pass
 `--repository URL` when changing origins.
+
+#### Maintain or restore a release
+
 To roll back, [restore the saved installation](installation.md#restore-the-saved-installation).
 Keep both checkouts so active chats can use the previous helper. Release `install --update` checks
 that the remote tag still resolves to the recorded commit; it never advances to `main`

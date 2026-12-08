@@ -86,11 +86,12 @@ class UpdateCheckSavedAnswerTest < Minitest::Test
   end
 
   def test_tower_drift_points_to_recovery
-    [true, false].each do |is_pull|
-      result = check('identical', head: PULLED, skills: %w[shaka rct], pulled: ['', '', is_pull])
+    %w[identical ahead].product([true, false]).each do |upstream, is_pull|
+      result = check(upstream, head: PULLED, skills: %w[shaka rct], pulled: ['', '', is_pull])
       assert_equal ['drift', ('not_a_pull' unless is_pull)], result.values_at('status', 'reason')
       assert_includes result.fetch('guidance'), '#repair-a-broken-installation'
       refute_includes result.fetch('guidance'), 'Return the checkout'
+      refute_predicate self, :github_asked?
     end
   end
 

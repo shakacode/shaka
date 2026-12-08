@@ -16,6 +16,12 @@ module Shaka
 
       def codex_towers? = Install::Package.codex_towers?(@source['skills'])
 
+      def branch_answer(repository, head)
+        return drift(head) if codex_towers? && head != recorded
+
+        saved(head) || ask(repository, head)
+      end
+
       def saved(head) = (Cache.reuse(@checkout, installed: installed(head, @target), home:) if @checkout)
 
       # What a saved answer describes: the checkout's HEAD commit, the revision its record names, and the

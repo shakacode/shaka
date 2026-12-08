@@ -1,57 +1,43 @@
 # Maintain a Codex tower installation
 
-Read this procedure for installation, version changes, or repair that affects
-Codex tower skills. Use `update-check` for advisory checks.
+Use `update-check` for advisory checks on Codex tower installations.
 
 ## Stop a scheduled install before using Codex towers
 
-Stop any existing `install --update` schedule without interrupting the
-installer. Follow
-[the schedule stop steps](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md#stop-a-scheduled-check).
-Afterward, read `install --status`. Use
-[installation recovery](#recover-a-codex-tower-installation)
-if the installation needs repair before setup or ownership reconciliation.
+Use [the schedule stop steps](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md#stop-a-scheduled-check)
+for any `install --update` schedule, letting active installers finish. Run
+`install --status` and follow [recovery](#recover-a-codex-tower-installation)
+if the installation needs repair.
 
 ## Use a daily check for Codex towers
 
-Set up, enable, or move a check only when the maintainer requests the schedule
-change. Leave a stopped installer disabled until that request.
-Use the [daily check setup](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md#schedule-a-daily-update-or-check)
-to schedule `update-check` at the active helper's absolute path. Verify one
-scheduled check.
+When the maintainer requests a schedule change, use
+[daily check setup](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md#schedule-a-daily-update-or-check)
+with `update-check` at the active helper's absolute path. Verify one scheduled run.
 
 ## Switch Codex tower versions
 
 [Stop any scheduled installer](#stop-a-scheduled-install-before-using-codex-towers)
 and verify the active installation before reconciling owners.
-If status shows a mismatch or interrupted update, follow
-[installation recovery](#recover-a-codex-tower-installation)
-to restore the recorded installation before selecting another revision.
-Ask the maintainer to finish active Shaka chats. Identify the incoming revision
-and inspect its MCT and RCT registration instructions. Prepare a separate
-checkout at the [inspected branch commit](installation.md#install-an-inspected-branch-revision)
-or [published release](official-installation.md#prepare-a-published-release).
+If status shows drift or interruption, use [installation recovery](#recover-a-codex-tower-installation)
+before selecting a revision. Ask the maintainer to finish active Shaka chats.
+Inspect the incoming MCT and RCT instructions and prepare the separate
+[branch commit](installation.md#install-an-inspected-branch-revision) or
+[release checkout](official-installation.md#prepare-a-published-release).
 
-Apply the [ownership checks](#preserve-owners-when-tower-rules-may-change)
-before and after the switch.
-Follow the [link and hook checks](official-installation.md#check-links-and-hooks).
-Use the registered installer for a branch. For a release,
+Apply the [ownership checks](#preserve-owners-when-tower-rules-may-change) around the switch.
+Use the registered installer for a branch or
 [choose the release installer](official-installation.md#choose-an-installer-for-a-release-switch).
-Verify the installer and destination at their inspected commits.
-For a release, [check project settings](#check-project-settings-for-a-release-switch).
-Follow [the approved take-over check](#check-the-approved-take-over).
-Run the verified installer's
+Verify the installer and destination at their inspected SHAs. For a release,
+[check project settings](#check-project-settings-for-a-release-switch).
+Follow [the approved take-over check](#check-the-approved-take-over), then run
 `bin/install --take-over --directory DIR --repository URL --branch BRANCH`.
-Use `--release VERSION` in place of `--branch BRANCH`
-for a release.
-Verify the installed SHA and links, and keep the previous checkout for
-rollback. For a release, recheck project settings with the newly active helper
-before resuming held work.
+Use `--release VERSION` in place of `--branch BRANCH` for a release. Verify the
+installed SHA and links. Recheck release settings with the active helper before
+resuming work and keep the previous checkout for rollback.
 
-If the maintainer wants an advisory schedule at the active helper, use
-[daily check setup](#use-a-daily-check-for-codex-towers) to replace a stopped
-installer. To retarget an existing check with approval, follow
-[move a scheduled check](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md#move-an-installation-with-a-scheduled-check).
+With approval, [move an existing check](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md#move-an-installation-with-a-scheduled-check)
+or [schedule a new one](#use-a-daily-check-for-codex-towers).
 
 ### Check the approved take-over
 
@@ -67,8 +53,7 @@ and links and get approval after inspecting the new state.
 
 ### Preserve owners when tower rules may change
 
-Before any switch or recovery action that changes the revision loaded by tower
-links, compare the MCT and RCT registration instructions at the two revisions.
+Before changing the revision tower links load, compare both revisions' MCT and RCT instructions.
 Apply these checks if the rules may differ or compatibility is uncertain.
 
 1. Ask the maintainer to pause new setups. Let existing reservations complete
@@ -84,12 +69,10 @@ Apply these checks if the rules may differ or compatibility is uncertain.
    owner cannot be verified, keep setup paused and report the blocker before the
    active revision changes.
 2. After verifying the new installation and any release settings, reload
-   `$mct` in the existing master. Require the same receipt, completion, and
-   sidebar checks and compare the full owner set with the set recorded before
-   the move. A missing or mismatched acknowledgment, an unverifiable owner,
-   or a different owner set keeps setup paused. Report what could not be
-   verified to the maintainer. Resume setup only after the master confirms
-   the same owners.
+   `$mct` in the existing master. Verify receipts, completion, and sidebar state
+   for the same owners recorded before the move. If an acknowledgment, owner,
+   or the full owner set cannot be verified, report it and keep setup paused.
+   Resume only after the master confirms the same owners.
 
 ### Verify legacy ownership
 
@@ -113,13 +96,11 @@ installation in place.
 
 ## Recover a Codex tower installation
 
-Pause setup and [stop any scheduled installer](#stop-a-scheduled-install-before-using-codex-towers)
-before any repair. Inspect status again after the job has stopped. Run one
-approved recovery action at a time and verify status after each action. If a
-status command changes the active revision, use the
-[ownership checks](#preserve-owners-when-tower-rules-may-change) before and
-afterward. If you cannot apply the checks, keep setup paused and ask the
-maintainer how to restore a verifiable installation.
+Pause setup and [stop any scheduled installer](#stop-a-scheduled-install-before-using-codex-towers).
+Read status again. Get approval for each recovery action and recheck status
+afterward. Apply the [ownership checks](#preserve-owners-when-tower-rules-may-change)
+around any revision change. If the checks are unavailable, keep setup paused
+and ask the maintainer how to restore a verifiable installation.
 
 Check all status findings for a pending revision (B7) before any write. Show
 the recorded SHA, pending SHA, and current HEAD. Ask the maintainer which
@@ -168,7 +149,7 @@ cleanliness, recorded SHA, and links when `install --verify` cannot run. Follow 
 preparation, take-over, and verification in [switching versions](#switch-codex-tower-versions).
 Run the verified installer with trusted Ruby 3.4 or later.
 
-For C3, preserve the linked worktree and leave migration to the maintainer.
+For an install inside a linked worktree (C3), leave migration to the maintainer.
 Apply the ownership checks around any revision change.
 
 For a checkout behind its record (B11), verify that the proposed fast-forward
@@ -183,7 +164,12 @@ checkout. Run `git reset --keep RECORDED_SHA` in the registered checkout and ver
 before choosing an inspected revision. If rules may differ, keep setup paused
 and ask the maintainer how to restore a verified installation.
 
-If B7 names only a temporary checkout and HEAD matches the recorded SHA,
-confirm the updater has stopped. Run the registered checkout's `bin/install`
-with approval. Verify the installation and any required ownership checks before
-resuming setup.
+For staging-only B7 at the recorded SHA, confirm the updater has stopped.
+With approval, run the dedicated checkout's `bin/install`. If it hosts
+development, keep its branches and worktrees. Verify `.git/shaka-update-staging`
+names the updater's clean, detached worktree with no host links into it or
+commits absent from existing refs. Get approval to remove only that worktree.
+With the installer stopped and no pending SHA, recheck the marker and recorded HEAD.
+Run `git -C DIR worktree remove STAGING` without force. Remove the unchanged marker
+after Git succeeds. On failure preserve what remains and ask the maintainer.
+Confirm B7 clears and `install --verify` passes, allowing a development warning.
