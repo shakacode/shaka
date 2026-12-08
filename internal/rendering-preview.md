@@ -64,28 +64,22 @@ same-repository PR this guide covers, including one that also needs the preview.
 1. Inspect the diff as [step 2](#preview-the-description) describes. Confirm
    `gh pr view --json headRefOid,isCrossRepository` reports the reviewed head and `false`;
    stop if either differs.
-2. Run the affected command with `skills/shaka/scripts/shaka` from a detached checkout of that head,
-   without `--validation-result` or `--review-result`; the PR's helper refuses the installed
-   helper's evidence. Afterwards confirm the head again; if it moved, start over on the new head.
-3. Order the last publications on that head by what `description` writes:
-   - The walkthrough: the live `walkthrough` run is its last publication. An installed-helper
-     publication afterwards shows the old output, so run it again.
-   - The review comment and checkpoint carry the evidence `merge` reads, so their last
-     publication stays installed. Run the live `review publish` or `post-implementation publish`
-     first, copy its changed part into an identity-led PR comment labeled with the head, then
-     republish with the installed helper.
-   - When a preview is owed: publish the installed preview last, as
-     [step 3](#preview-the-description) describes. It writes no timings comment, so the live one
-     stays, but it renders the body with installed data. When the body differs from the live
-     run's, first copy the live run's changed part into an identity-led PR comment labeled with
-     the head, and say on the PR that the body shows the preview.
-   - When no preview is owed: the live `description` run publishes last. It keeps the verified
-     validation and review line but drops the per-run table; say so on the PR.
+2. Run the affected `description`, `walkthrough`, or `review publish` command with
+   `skills/shaka/scripts/shaka` from a detached checkout of that head, without
+   `--validation-result` or `--review-result`; the PR's helper refuses the installed helper's
+   evidence. Never run its `post-implementation publish`: that publication changes merge state.
+   Afterwards confirm the head again; if it moved, start over on the new head.
+3. Copy the changed part of each live output into one identity-led PR comment labeled with the
+   head. For a checkpoint renderer, quote the rendered output from the PR's tests and say so.
+4. Republish what carries evidence with the installed helper, last: the review comment, the
+   checkpoint, and the description through `--rendering-preview-root` as
+   [step 3](#preview-the-description) describes, even when no preview is owed. The preview is
+   bound to the reviewed head, keeps the bound evidence and marker, and writes no timings
+   comment, so a live timings comment stays. If the preview refuses a PR that owes none, publish
+   the description without it. A live walkthrough can stay as its last publication.
 
-   Write `verification.summary` after the other last publications, so the last description
-   publication links artifacts and excerpts that stay. A refused preview that `handoff` owes
-   follows [step 5](#preview-the-description). Confirm on GitHub that each linked artifact shows
-   the new output.
+Write `verification.summary` before step 4 so it links the excerpt comment and each live artifact
+that stays. Confirm on GitHub that each linked artifact shows the new output.
 
 Repeat the live run after each new head.
 
