@@ -84,7 +84,7 @@ module Shaka
     # The comment's charts: where the time went, then one row per round of checks. Any failure to draw them leaves
     # the folded timeline and tables, which the comment always carries.
     def charts
-      [TimeSplit.where(timing_rows, @timeline), Rounds.table(Array(@timeline['steps']), timing_rows, @zone)].compact
+      [TimeSplit.where(timing_rows, @timeline), Rounds.table(Array(@timeline['steps']), @zone)].compact
     rescue StandardError
       []
     end
@@ -193,7 +193,7 @@ module Shaka
       def made_of(name, rows, timeline, from, total)
         case name
         when 'Local checks' then checks_made_of(spans_by_kind(Array(timeline['steps']), from, from + total))
-        when 'Waiting on a person' then person_made_of(rows, timeline)
+        when 'Waiting on a person' then person_made_of(rows, timeline, from, total)
         else 'thinking, editing, git and GitHub'
         end
       end
@@ -204,14 +204,17 @@ module Shaka
           .join(', ').then { it.empty? ? 'none recorded' : it }
       end
 
-      def person_made_of(rows, timeline)
-        labelled = waits(rows).sum { |a, b| b - a }
+      # Labelled waits count only where no check ran, as the split counts them.
+      def person_made_of(rows, timeline, from, total)
+        labelled = labelled(rows, spans(Array(timeline['steps']), from, from + total))
         asked = asked(timeline)
         parts = []
         parts << "#{RunSummary.elapsed(labelled)} labelled waits" if labelled.positive?
         parts << "~#{RunSummary.elapsed(asked)} answering the agent in chat, reported as a total" if asked.positive?
         parts.empty? ? 'none recorded' : parts.join(', ')
       end
+
+      def labelled(rows, checks) = covered(checks + waits(rows)) - covered(checks)
 
       def spans_by_kind(steps, from, to)
         steps.select { spans([it], from, to).any? }.group_by { it['command'] }.transform_values(&:size)
@@ -285,13 +288,14 @@ module Shaka
 
       HEADER = ['| Round | Started | Since last round | Validation | Review | Checkpoint |',
                 '| --- | --- | ---: | --- | --- | --- |'].freeze
-      NOTE = 'Since last round is the agent fixing what the last round found, plus any wait on a person.'
+      NOTE = 'Since last round is the wall-clock time from the end of the previous round, ' \
+             'such as the agent fixing what it found or a wait on a person.'
 
-      def table(steps, rows, zone)
+      def table(steps, zone)
         rounds = group(runs(steps))
         return if rounds.empty?
 
-        shown = lines(rounds, TimeSplit.window(rows).first, zone).last(MAX_ROWS)
+        shown = lines(rounds, nil, zone).last(MAX_ROWS)
         ["### Rounds · #{rounds.size}", [*HEADER, *shown].join("\n"), omitted(rounds.size, shown.size), NOTE].compact
       end
 
@@ -343,7 +347,7 @@ module Shaka
         runs.all? { it[:ok] } ? time : "#{time} ✗"
       end
 
-      def since(from, to) = to > from ? RunSummary.elapsed(to - from) : '—'
+      def since(from, to) = from && to > from ? RunSummary.elapsed(to - from) : '—'
 
       def length(run) = RunSummary.elapsed(run[:to] - run[:from])
 

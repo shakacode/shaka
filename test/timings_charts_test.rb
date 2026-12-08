@@ -39,6 +39,13 @@ class TimingsChartsTest < Minitest::Test
                           'reported as a total |'
   end
 
+  def test_labelled_waits_count_only_where_no_check_ran
+    labels = [{ 'name' => 'awaiting-answer', 'added' => true, 'at' => at(10) },
+              { 'name' => 'awaiting-answer', 'added' => false, 'at' => at(40) }]
+    text = Shaka::TimingsDetails.comment(timeline([step('evidence run', 20, 20)]).merge('labels' => labels), 'UTC')
+    assert_includes text, '| 🟨 Waiting on a person | 10m | 10% | 10m labelled waits |'
+  end
+
   def test_every_square_goes_to_some_part
     parts = [['Local checks', 1, ''], ['Waiting on a person', 1, ''], ['Agent', 1, '']]
     assert_equal 20, Shaka::TimingsDetails::TimeSplit.squares(parts, 3).each_char.count
@@ -47,7 +54,7 @@ class TimingsChartsTest < Minitest::Test
   def test_a_round_ends_at_its_review_and_a_checkpoint_closes_one
     text = comment(rounds)
     assert_includes text, '### Rounds · 2'
-    assert_includes text, '| 1 | 10-18 08:10 | 10m | 10m ✗, 9m ✓ | 6m | — |'
+    assert_includes text, '| 1 | 10-18 08:10 | — | 10m ✗, 9m ✓ | 6m | — |'
     assert_includes text, '| 2 | 10-18 08:40 | 4m | 10m ✓ | 2m | 1m |'
     assert_includes text, '| 🟦 Local checks | 38m | 38% | 3 validation runs, 3 review runs, 1 checkpoint run |'
   end

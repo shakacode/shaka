@@ -117,7 +117,8 @@ module Shaka
 
       def post
         usable(@github.post_timings_comment(body))
-      rescue Error => e
+      # The description is already published, so any failure here only warns.
+      rescue StandardError => e
         @warn.call("shaka: the timings comment could not be posted; the next update tries again: #{e.message}")
         nil
       end

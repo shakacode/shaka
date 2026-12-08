@@ -33,11 +33,12 @@ The comment opens with **Where the time went**: a bar of 20 colored squares, one
 part of that split, and a table with each part's time, share, and what it is made of, such as
 how many validation runs the local checks took.
 
-Next, **Rounds** gives one row per round of checks: when it started, the time since the
-last round ended, and how long its validation, review, and checkpoint runs took, with ✗ on
-a failed run. A round's validation runs come first, and the next validation after a review
-starts a new round, so the time since the last round is the agent fixing what that round
-found, plus any wait on a person in between. A checkpoint closes the round it runs in.
+Next, **Rounds** gives one row per round of checks: when it started, the wall-clock time
+since the previous round ended, and how long its validation, review, and checkpoint runs
+took, with ✗ on a failed run. That gap is usually the agent fixing what the previous round
+found, but it also holds any wait on a person; the first round has no previous one, so it
+shows a dash. A round's validation runs come first, the next validation after a review
+starts a new round, and a checkpoint closes the round it runs in.
 
 Below those, the comment folds the chart and tables that follow on this page, starting with the stretches:
 

@@ -39,7 +39,15 @@ class TimingsCommentRunTest < Minitest::Test
     def broken! = (@broken = true)
 
     def verify_timings_rendering(_body) = (@calls << :render) && ''
-    def post_timings_comment(_body) = (@calls << :post) && { 'id' => 9, 'html_url' => URL }
+
+    def post_timings_comment(_body)
+      @calls << :post
+      raise Errno::EMFILE if @post_fails
+
+      { 'id' => 9, 'html_url' => URL }
+    end
+
+    def post_fails! = (@post_fails = true)
     def check_description_structure(_pull) = ''
     def timings_comment_body(_id) = (@calls << :read) && @existing.to_h.fetch('body', '')
     def update_timings_comment(id, _body) = (@calls << :update) && { 'id' => id, 'html_url' => URL }
@@ -101,6 +109,18 @@ class TimingsCommentRunTest < Minitest::Test
     assert_equal 'inline', published['body']
     assert_equal %i[description list labels], github.calls
     assert_match(/timings stay in the description/, warnings.join)
+  end
+
+  def test_a_failed_post_after_publication_only_warns
+    warnings = []
+    run = Shaka::TimingsComment::Run.new(warn: ->(message) { warnings << message })
+    github = FakeGitHub.new(run)
+    github.post_fails!
+    published = run.publish(github)
+    run.after_labels(published) { github.calls << :labels }
+
+    refute published.key?('timings_comment')
+    assert_match(/could not be posted/, warnings.join)
   end
 
   def test_an_older_renderer_writes_no_comment
