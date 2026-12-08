@@ -2,8 +2,12 @@
 
 When you install from a GitHub branch, Shaka checks for updates about once a day.
 It checks on the first use in a chat and leaves installation to you.
-If you want to update daily, schedule `install --update`, or schedule a daily
-check and update between chats.
+
+For Codex tower installations, schedule `update-check` and
+[install an inspected revision](control-towers.md#switch-codex-tower-versions)
+when you are ready to update. Stop any existing scheduled install using the
+[stop steps below](#stop-a-scheduled-check) before switching it to a daily check.
+Other installations can schedule an update or a check.
 
 For a pinned release, the check reports only the pinned version and
 `install --update` keeps it; ask your agent about
@@ -46,12 +50,13 @@ the reminder off or run the command yourself, see
 Schedule a daily Shaka update using https://shaka.shakacode.com/docs/keep-shaka-up-to-date
 ```
 
-To get only a notice, ask for a daily update check instead. Ask your agent to
-identify the installed helper and follow the steps for your system, then run the
-job once and read its log. You can also follow the steps yourself.
+For a Codex tower installation or a daily notice, ask for a daily update check.
+Ask your agent to identify the installed helper and follow the steps for your
+system, then run the job once and read its log. You can also follow the steps yourself.
 
-The steps below schedule a check. To schedule the update itself, change only
-the command. On macOS, replace `<string>update-check</string>` with
+The steps below schedule a check. For installations without Codex towers, you
+can schedule the update itself by changing the command. On macOS, replace
+`<string>update-check</string>` with
 `<string>install</string>` and `<string>--update</string>`. On Linux and in the
 WSL command, replace `update-check` with `install --update`. Keep the example
 job names so the stop steps below still apply.
@@ -77,11 +82,12 @@ reports success.
 
 Before enabling a schedule, use the helper from your registered installation.
 Run `"$shaka_helper" install --status` using the [terminal setup steps](manual-installation.md#verify-and-update).
-Confirm the inventory identifies that checkout as your installed branch. For a
+Confirm the inventory identifies that checkout as your installed branch or release. For a
 PR trial, switch back to the helper from your registered installation. Then run
 `"$shaka_helper" update-check` once with that helper.
-Continue when the result is `current`, `recent`, or `available`. For other
-results, follow the returned guidance first. If the reason is
+Continue when the result is `current`, `recent`, `available`, or
+`custom` with reason `pinned_release`. For other results, follow the
+returned guidance first. If the reason is
 `unsupported_source` or `development_source`, ask your agent to compare with
 official Shaka `main`. To inspect the branch you installed from, use the
 [manual comparison](manual-installation.md#verify-and-update).
@@ -220,11 +226,16 @@ installation inside that distribution.
 
 ## Stop a scheduled check
 
-- On macOS, unload the LaunchAgent with
+- On macOS, check the job state with
+  `launchctl print "gui/$(id -u)/com.shakacode.update-check"`.
+  If the job runs an install, wait for it to finish and unload it between
+  scheduled runs. Unload the LaunchAgent with
   `launchctl bootout "gui/$(id -u)/com.shakacode.update-check"` and move its plist
   out of `~/Library/LaunchAgents` to keep it from loading at the next login.
 - On Linux, run `systemctl --user disable --now shaka-update-check.timer`.
-- On Windows, disable the task in Task Scheduler.
+  Wait for any running `shaka-update-check.service` to finish.
+- On Windows, disable the task in Task Scheduler and wait for any running
+  instance to finish.
 
 ## Move an installation with a scheduled check
 

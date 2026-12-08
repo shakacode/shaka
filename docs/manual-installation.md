@@ -291,8 +291,10 @@ Use a native Antigravity plugin from chat with `/shaka help`.
 If you installed elsewhere, set `shaka_source` to the active checkout before
 setting `shaka_helper`. If the helper says its recorded Ruby is unavailable,
 use Ruby 3.4 or later and run `ruby "$shaka_source/bin/install" --status`.
-Status shows the next step. When it asks you to reinstall to record Ruby again,
-run `ruby "$shaka_source/bin/install"` from that checkout.
+If status asks you to record Ruby again for a Codex tower installation, start
+with [repair a broken installation](#repair-a-broken-installation) before
+running a repair command. For other installations, run
+`ruby "$shaka_source/bin/install"` from that checkout.
 
 Check the result with `"$shaka_helper" install --verify`. To inspect an update
 to a branch installation, run `"$shaka_helper" install --status` and resolve any
@@ -310,20 +312,25 @@ git fetch origin "refs/heads/${shaka_branch:?Set the registered Shaka branch fir
 The log shows commits on the installed side (`<`) and the branch side (`>`),
 even if both versions have the same file contents. The comparison leaves your
 installed files and skill links in place.
-After active chats finish, run `"$shaka_helper" install --update` to apply a
-branch update. The updater fetches the branch again when it runs.
+For Codex tower installations, follow
+[switch Codex tower versions](control-towers.md#switch-codex-tower-versions) to
+install the inspected revision. For other branch installations, finish active
+chats and run `"$shaka_helper" install --update`. The updater fetches the branch
+again when it runs.
 For a pinned release, use the [tested release prompt](#keep-a-tested-release)
 to install a newer release.
 
-Before running `"$shaka_helper" install --repair`, check the status output.
-If it proposes a take-over for a split installation, the command names the
-checkout that will receive the skill links. Check which agents will switch.
-If a Claude Code or Antigravity startup hook follows a link that moves, new chats
-in that tool will run the new checkout. Run repair if you want that move.
+For a Codex tower installation that needs recovery, start with
+[repair a broken installation](#repair-a-broken-installation).
+For other installations, check status before running `install --repair`.
+That command can run multiple steps.
+If status proposes taking over a split installation, check which agents will
+switch. A Claude Code or Antigravity startup hook that follows a moved link
+will use the destination checkout for new chats.
 If status gives you a decision instead of a command, leave the links in place
 and ask your agent to inspect the checkouts before you choose which to keep.
 
-Repair keeps local commits on a `kept-<commit>` branch and renames unused
+The bulk repair command keeps local commits on a `kept-<commit>` branch and renames unused
 records so you can inspect them later. It deletes only the temporary checkout
 left by an interrupted update. It stops when it needs a decision.
 
@@ -349,6 +356,13 @@ what it found first. If your old installation lives in `~/.agents/shaka`, ask th
 agent to move it to a dedicated checkout and verify the skill links. Keep the old
 checkout until the new one works.
 
+If a Codex tower move was interrupted or its links are split between
+checkouts, ask your agent to verify the installation records and the intended
+destination commit before approving a repair. First
+[stop any scheduled installer](keep-shaka-up-to-date.md#stop-a-scheduled-check).
+Keep tower setup paused until the agent verifies the installed checkout and
+skill links.
+
 ## Develop Shaka in a separate clone
 
 ```text
@@ -366,15 +380,16 @@ Move my Shaka installation to its own checkout. Preserve my branches, worktrees,
 and local changes. Verify the installation afterward
 ```
 
-If you scheduled a daily check, [point it to the new checkout](keep-shaka-up-to-date.md#move-an-installation-with-a-scheduled-check)
-after moving the installation.
+For a Codex tower installation, use
+[switch Codex tower versions](control-towers.md#switch-codex-tower-versions)
+for any move. For other installations, [point an existing daily check to the new checkout](keep-shaka-up-to-date.md#move-an-installation-with-a-scheduled-check).
 
 The agent checks which copy is installed and explains what it needs to move.
 Ask it to confirm your development work is still available before removing any
 old checkout.
 
 <details>
-<summary>Move Shaka's skill links to a dedicated checkout</summary>
+<summary>Move skill links for installations without Codex towers</summary>
 
 Run the command below from the checkout your coding agents currently use.
 It moves every skill link registered to that checkout. Check which agents

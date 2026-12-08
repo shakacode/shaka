@@ -21,7 +21,8 @@ module Shaka
         case @source['kind']
         when 'antigravity_plugin' then antigravity_plugin
         when 'uninstalled' then uninstalled
-        when 'revision' then @release ? pinned_release : compare(@source['repository'].to_s[GITHUB, 1])
+        when 'revision'
+          @branch.start_with?('refs/tags/v') ? pinned_release : compare(@source['repository'].to_s[GITHUB, 1])
         else development
         end
       end
@@ -55,13 +56,15 @@ module Shaka
       def pinned_release
         return not_a_pull(checkout_head) if checkout_head != recorded
 
-        answer('custom', "Pinned release #{@release}; install another version in a new directory with --take-over. " \
-                         'Keep this checkout for active chats and rollback.', 'pinned_release')
+        release = @branch.delete_prefix('refs/tags/v')
+        answer('custom', Notice.pinned_release_guidance(release, towers: @codex_towers), 'pinned_release')
       end
 
       def current = answer('current', "This installed revision matches #{@target}.")
 
       def drift(head)
+        return answer('drift', "#{moved(head)} #{Notice::TOWER_GUIDANCE}") if @codex_towers
+
         answer('drift', "#{moved(head)} It matches #{@target}; run #{Shellwords.escape(@helper)} install --update " \
                         'to record it.')
       end
@@ -99,13 +102,11 @@ module Shaka
       end
 
       def update_guidance
-        unless @checkout
-          return "This copy is not a registered installation; install Shaka through #{GUIDE} to update it. " \
-                 'Keep PR trial copies for active chats.'
-        end
+        return Notice::TOWER_GUIDANCE if @checkout && @codex_towers
+        return Notice.install_update_guidance(@helper) if @checkout
 
-        "Finish active Shaka chats, run #{Shellwords.escape(@helper)} install --update, then start a new chat. " \
-          'Continue this task with its saved helper.'
+        "This copy is not a registered installation; install Shaka through #{GUIDE} to update it. " \
+          'Keep PR trial copies for active chats.'
       end
 
       def custom

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'shellwords'
 require_relative 'checkout'
 require_relative 'locations'
 require_relative 'official_links'
@@ -70,13 +69,10 @@ module Shaka
       end
 
       def update_reminder
-        if @checkout.release?
-          return puts "Pinned Shaka release #{@checkout.record['release']}; install another version in a new " \
-                      'directory with --take-over, keeping this checkout for active chats and rollback.'
-        end
-
-        puts "Keep Shaka updated: #{Shellwords.escape(File.join(@checkout.root, 'skills/shaka/scripts/shaka'))} " \
-             'install --update (finish active Shaka chats first; start a new chat afterward).'
+        helper = File.join(@checkout.root, 'skills/shaka/scripts/shaka')
+        release = @checkout.record['release'] if @checkout.release?
+        towers = Package.codex_towers?(@checkout.record.dig('identity', 'skills'))
+        puts Display.install_reminder(helper, release:, towers:)
       end
 
       def update(targets)

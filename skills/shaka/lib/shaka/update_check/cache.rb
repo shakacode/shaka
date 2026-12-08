@@ -4,6 +4,7 @@ require 'fileutils'
 require 'json'
 require 'time'
 require_relative '../install/locations'
+require_relative '../install/package'
 
 module Shaka
   class UpdateCheck
@@ -46,20 +47,24 @@ module Shaka
       end
 
       # The saved result with its check time, while it is under REUSE_SECONDS old and describes the same
-      # commit, revision, and comparison. install --update can change the first two.
+      # commit, revision, comparison, and update guidance for the installed skills.
       def reuse(checkout, installed:, home:, now: Time.now)
         entry = read(checkout, home:)
+        return unless entry['codex_towers'] == installed['codex_towers']
         return unless installed.values.all? && entry['result'].is_a?(Hash) && entry.slice(*installed.keys) == installed
 
         entry['result'].merge('checked_at' => entry['checked_at']) if fresh?(entry['checked_at'], now, REUSE_SECONDS)
       end
 
-      # Whether the entry describes the revision the checkout's installation record names now. Read from
-      # the record file, because the startup notice runs no command.
+      # Whether the answer describes the current revision and skill selection. The startup notice
+      # reads the installation record instead of running a command.
       def current?(entry, checkout)
         record = JSON.parse(File.read(File.join(checkout, '.git', Install::Locations::RECORD)))
-        revision = record.dig('identity', 'source', 'revision') if record.is_a?(Hash)
-        !revision.nil? && entry['revision'] == revision
+        return false unless record.is_a?(Hash)
+
+        revision = record.dig('identity', 'source', 'revision')
+        towers = Install::Package.codex_towers?(record.dig('identity', 'skills'))
+        !revision.nil? && entry['revision'] == revision && towers == (entry['codex_towers'] == true)
       rescue SystemCallError, JSON::ParserError, TypeError
         false
       end

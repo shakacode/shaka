@@ -45,20 +45,26 @@ start the installer as `ruby PATH\bin\install`, since Windows cannot run the ext
 
 Default: `~/.local/share/shaka/source`; respect chosen locations with `--directory DIR`.
 The installer refuses `~/.agents/` and every directory under it, where settings live, and
-refuses `~/.gemini/config/plugins/`, where Antigravity keeps native plugins. An install
-registered there refuses every action. Follow [Before take-over](#before-take-over), run the
-command its message names, then tell the user
-the old checkout can be deleted. Never delete it for them. When the message names a decision instead, show it
-to the user; never move the default location's contents yourself.
+refuses `~/.gemini/config/plugins/`, where Antigravity keeps native plugins.
+To recover a Codex tower installation there, use
+[installation recovery](codex-tower-installation.md#recover-a-codex-tower-installation). For other
+installations, follow [Before take-over](#before-take-over) and use the
+command the refusal names, or show its decision to the user.
+Keep the old checkout until the new installation verifies and let the user
+decide what to do with it and any contents at the default location.
 Use the registered helper to preserve an existing installation’s chosen path; the default applies to new installations.
 Keep it for direct links and develop separately. `~/agent-tools/shaka` is an optional example.
 Every action refuses a checkout that is itself a linked worktree. Show the user the step that refusal ends with,
 and run neither that step nor the registered helper's status for it.
+For Codex towers, use the linked-worktree guidance under
+[installation recovery](codex-tower-installation.md#recover-a-codex-tower-installation).
 Installation refuses a checkout with linked worktrees or extra local branches; verify and update warn.
-To move links off such a development clone, follow [Before take-over](#before-take-over)
-and run the take-over its message names. When it names commands that
-remove worktrees or branches instead, show them to the user. Never delete the checkout's branches or worktrees
-for the user.
+To move Codex tower links off a development clone, use
+[switching tower versions](codex-tower-installation.md#switch-codex-tower-versions)
+for an inspected destination. For other installs, follow
+[Before take-over](#before-take-over) and use the take-over its message names.
+Show the user any steps that remove worktrees or branches and leave those
+steps to them.
 This directory is the Shaka source, not configuration; each project keeps its settings in its own `.agents/shaka/`.
 
 <a id="use-shaka-in-claude-code"></a>
@@ -82,8 +88,13 @@ Add `--with-mct` for the Codex master, `--with-rct` for its repository tower,
 `--with-claude-towers` for Claude towers, or `--with-antigravity-towers` for
 Antigravity towers. Codex flags are independent; both
 may be selected. Default installation includes only Shaka.
-If an older installer lacks a tower flag, update Shaka first, then run
-`bin/install` to select that tower.
+Before adding Codex tower skills to an existing installation,
+[stop any scheduled install](codex-tower-installation.md#stop-a-scheduled-install-before-using-codex-towers).
+If the installer lacks a Codex tower flag, install an inspected revision
+through [switching tower versions](codex-tower-installation.md#switch-codex-tower-versions)
+before selecting the tower. If the maintainer wants a daily check after setup,
+follow [daily check setup](codex-tower-installation.md#use-a-daily-check-for-codex-towers).
+For other tower flags, update Shaka first.
 Use installer-owned or root-owned protected files and directories, without group
 or world write access. Reinstallation preserves recognized towers and registered hosts.
 Ask the user to start a new chat and look for **Shaka**. If the list is stale,
@@ -93,6 +104,12 @@ For an existing permission error, remove group/world write access from the named
 paths you own, or select a protected location. Preserve file contents and executable bits.
 
 ## Before take-over
+
+For a Codex tower version switch, follow
+[switching tower versions](codex-tower-installation.md#switch-codex-tower-versions)
+before moving any links and before resuming setup afterward.
+
+### Check links and hooks
 
 Before any take-over, record the active checkout, origin, branch or release,
 commit, linked hosts and skills directories, and any Shaka Claude Code or
@@ -105,6 +122,12 @@ the user's approval for the wider change before running take-over.
 ## Verify and update
 
 ### Install a published release
+
+When switching an existing Codex tower installation, use
+[switching tower versions](codex-tower-installation.md#switch-codex-tower-versions)
+to authorize and carry out the move.
+
+#### Prepare a published release
 
 Verify that `vVERSION` is a published GitHub release, never a draft or
 unpublished tag (exclude prereleases unless the user explicitly requested a
@@ -135,6 +158,8 @@ Confirm `git -C DIR branch --show-current` and
 `git -C DIR for-each-ref --format='%(refname)' refs/heads/` are empty, then
 inspect the checked-out files before running any script in `DIR`.
 
+#### Install or switch to the prepared release
+
 - **First installation:** run
   `DIR/bin/install --release VERSION --directory DIR --agent HOST` (or pass
   `--skills-dir SKILLS_DIR` for a custom skills directory).
@@ -143,12 +168,8 @@ inspect the checked-out files before running any script in `DIR`.
   2. For any affected Shaka project (from the workspace, or ask when outside a
      project), confirm `DIR`'s helper passes
      [Project settings check criteria](migration.md#project-settings-check-criteria).
-  3. Run `bin/install --take-over --directory DIR --release VERSION`. Prefer the
-     registered installer when its `--help` lists `--release`; otherwise run
-     `DIR/bin/install`. Pass `--skills-dir SKILLS_DIR` with the intended owner's
-     recorded skills directory when replacing a custom-only install or when more
-     than one registered checkout exists, and `--repository URL` when changing
-     origins.
+  3. [Choose the release installer](#choose-an-installer-for-a-release-switch) and
+     run `bin/install --take-over --directory DIR --release VERSION`.
   4. Re-run step 2's check with the newly active installation before resuming
      held work.
 
@@ -159,6 +180,14 @@ Source installations without either flag retain the pilot's `main` default.
 New gem installations select their own version. To reuse an existing custom installation,
 run its registered helper or pass `--directory DIR`; installation there keeps its source
 selection. An explicit repository or branch overrides the gem default.
+
+#### Choose an installer for a release switch
+
+Prefer the registered installer when its `--help` lists `--release`.
+Otherwise run `DIR/bin/install`. Pass `--skills-dir SKILLS_DIR` with the
+intended owner's recorded skills directory when replacing a custom-only
+installation or when more than one registered checkout exists. Pass
+`--repository URL` when changing origins.
 To roll back, [restore the saved installation](installation.md#restore-the-saved-installation).
 Keep both checkouts so active chats can use the previous helper. Release `install --update` checks
 that the remote tag still resolves to the recorded commit; it never advances to `main`
@@ -178,27 +207,34 @@ In PowerShell, replace both example paths and double any single quote inside a p
 ```
 
 When a procedure calls `scripts/shaka`, keep its subcommand and arguments.
-If the recorded Ruby is unavailable, restore it or rerun the installer with a
-trusted Ruby 3.4 or newer.
+If the recorded Ruby is unavailable, use a trusted Ruby 3.4 or later to read
+`ruby DIR/bin/install --status`. For a Codex tower installation, use
+[tower recovery](codex-tower-installation.md#recover-a-codex-tower-installation)
+before writing any installation records. Other installations can follow the
+repair step in status with approval.
 
 ### Maintain a branch installation
 
 The installer prints an update reminder for every host and custom skills directory.
 
-`update-check` compares the checkout's HEAD commit with its registered origin branch from any folder. `drift` means
-the checkout moved; its guidance says whether `install --update` can record the move. An `unknown` result names its reason.
-For 23 hours after a GitHub comparison, `update-check` repeats that answer with its `checked_at` time while HEAD,
-the recorded revision, and the compared branch stay the same.
+`update-check` compares the checkout's HEAD commit with its registered origin branch from any folder.
+`drift` means the checkout moved. An `unknown` result names its reason.
+For 23 hours after a GitHub comparison, `update-check` repeats that answer with its
+`checked_at` time while HEAD, the recorded revision, the compared branch, and
+the presence of Codex tower skills stay the same.
 `bin/install --agent claude` and `--agent antigravity` add a `SessionStart` hook that reports the saved `update-check`
 answer when each chat starts (`~/.claude/settings.json` or `~/.gemini/config/hooks.json`); `--no-session-hook` removes
 it, and `install --update` leaves it unchanged.
-For a request to update Shaka automatically or every day, say that Shaka never
-installs updates on its own, then follow [keep Shaka up to date](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md)
-to offer a scheduled `install --update`, a daily check, or this hook in Claude Code or Antigravity.
+For a daily schedule, follow [keep Shaka up to date](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md).
+For Codex towers, use the [tower installation procedure](codex-tower-installation.md)
+for scheduling, version changes, and repair. The commands that change an
+installation below apply to other installations.
 Use the registered helper at its literal absolute path. On native Windows,
 use the [PowerShell invocation above](#run-the-helper-in-powershell). See
 [Antigravity setup](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity) for Antigravity
 approval matching.
+
+Ask the user to finish active Shaka chats before updating the linked checkout.
 
 ```bash
 /path/to/shaka/skills/shaka/scripts/shaka install --verify
@@ -209,16 +245,21 @@ approval matching.
 Verification checks checkout identity, cleanliness, links, and Ruby without changes.
 When verification or update refuses, except for a linked-worktree refusal (show its step instead),
 or the user asks which install is in use, run the registered helper's `install --status`
-(`--json` for tools) and relay its state, location, and next step. When the helper stops because
+(`--json` for tools) and relay its state and location. When the helper stops because
 its recorded Ruby is unavailable, run `ruby DIR/bin/install --status` with Ruby 3.4 or later instead.
-Status is read-only and offline; run the next command it names only with the user's approval.
-`install --repair` runs the next commands status names that repair can run, until a decision
-remains. Check status first. If repair will run take-over to reunite a split
-installation, follow [Before take-over](#before-take-over). Run repair only with
-the user's approval and relay its final state.
+Status is read-only and offline. For a healthy Codex tower installation, use
+`update-check` for update advice and the
+[tower version switch](codex-tower-installation.md#switch-codex-tower-versions)
+for an update request. For an unhealthy tower installation, use
+[tower recovery](codex-tower-installation.md#recover-a-codex-tower-installation).
+For other installations, relay the status next step and get approval before running it
+or `install --repair`, which can run several steps. Follow
+[Before take-over](#before-take-over) for a split install and relay the final state.
+
 Update validates the fetched tree before advancing the recorded origin branch. Dirty tracked or untracked files, unexpected checkout changes,
 and divergent updates stop it. After a manual pull of the registered branch,
-`install --update` records the pulled revision; local commits still stop it. Preserve changes in a development checkout;
+`install --update` fetches again and can advance beyond the pulled revision.
+Local commits still stop it. Preserve changes in a development checkout;
 do not reset them to make installation succeed, except through the step status names or `install --repair`, which keep them on a branch first. Repair missing Ruby records by
 running `bin/install` with Ruby 3.4 or later. Maintenance uses registered selections;
 change hosts or towers through installation first. A known interrupted update
@@ -230,8 +271,8 @@ plugin code does not run first. For an official GitHub install, update with
 `agy plugin install https://github.com/shakacode/shaka`. For other sources, repeat
 the original install command.
 
-Ask the user to finish active Shaka chats before updating the linked checkout. Doctor reads recorded identity;
-verification rechecks it. Project settings use [repository migration](migration.md).
+Doctor reads recorded identity and verification rechecks it.
+Project settings use [repository migration](migration.md).
 
 ## Teams and forks
 

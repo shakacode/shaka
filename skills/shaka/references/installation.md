@@ -73,6 +73,9 @@ reports an error, check which checkout owns the links before retrying.
 
 <a id="restore-the-saved-installation"></a>
 
+Follow [Before take-over](official-installation.md#before-take-over) before
+restoring a saved installation.
+
 To switch back, use the retained checkout if it is a supported destination.
 Otherwise prepare a supported checkout at the saved revision. In the actual
 destination, check the saved origin and branch or release and compare
@@ -98,10 +101,13 @@ the tested commit to the fork's install branch with the user's authorization.
 If it is already published, skip the push. Fetch that branch and confirm its
 tip contains the tested commit. Stop if the commit is absent, the push fails,
 or publishing requires authorization the user has not given.
-Use `install --update` when the latest branch tip is acceptable. It fetches
-and verifies the tip it receives.
+Follow [branch maintenance](official-installation.md#maintain-a-branch-installation)
+when the latest branch tip is acceptable. The updater fetches and verifies the
+tip it receives.
 
-Use take-over when the request is to install the exact tested or inspected commit.
+### Install an inspected branch revision
+
+Use take-over to install the exact tested or inspected commit.
 Clone directly at the install branch in a separate directory, with the Windows line-ending options
 above. In that clean
 clone, run `git -C DIR reset --keep TESTED_SHA` to set the branch to the tested

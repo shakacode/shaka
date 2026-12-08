@@ -54,6 +54,8 @@ class InstallCodexTowersTest < Minitest::Test
     output, status = invoke('--directory', installed, '--repository', @remote,
                             '--agent', 'codex', '--with-rct', '--with-mct')
     assert_predicate status, :success?, output
+    assert_includes output, 'Use update-check for scheduled Codex tower checks.'
+    refute_includes output, 'install --update'
     skills = File.join(@home, '.agents/skills')
     assert_equal %w[mct rct shaka], Dir.children(skills).reject { |name| name.start_with?('.') }.sort
     [installed, skills]

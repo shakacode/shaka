@@ -66,6 +66,28 @@ class UpdateCheckSavedAnswerTest < Minitest::Test
     assert_equal [SHA, SHA, TARGET, CURRENT], saved.values_at('commit', 'revision', 'compared', 'result')
   end
 
+  def test_changing_tower_skills_refreshes_guidance_at_the_same_revision
+    save('available')
+    [%w[shaka mct], %w[shaka]].each do |skills|
+      instance = checker('ahead', checkout: @checkout, home: @home, skills:)
+      result = instance.result
+      assert_predicate self, :github_asked?
+      command = result.fetch('guidance').include?('install --update')
+      assert_equal skills == %w[shaka], command
+      instance.remember(result)
+    end
+  end
+
+  def test_codex_tower_checks_point_to_an_inspected_install
+    [check('ahead', skills: %w[shaka mct]), check('identical', head: PULLED, skills: %w[shaka rct])].each do |result|
+      guidance = result.fetch('guidance')
+      assert_includes guidance, 'inspect and install an exact revision'
+      refute_includes guidance, 'install --update'
+    end
+
+    assert_includes check('ahead', skills: %w[shaka mct-claude]).fetch('guidance'), 'install --update'
+  end
+
   # Answers that need no request are worked out again, so a moved or unreadable checkout is reported at once.
   def test_answers_without_a_request_ignore_the_saved_one
     save('available')

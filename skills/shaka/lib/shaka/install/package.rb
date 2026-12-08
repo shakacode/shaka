@@ -29,6 +29,8 @@ module Shaka
         names.is_a?(Array) && names.include?('shaka') && names.uniq == names && (names - ALLOWED).empty?
       end
 
+      def self.codex_towers?(names) = Array(names).intersect?(%w[mct rct])
+
       def initialize(root, source, names, tree)
         @root = root
         @source = source

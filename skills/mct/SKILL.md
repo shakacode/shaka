@@ -48,9 +48,9 @@ State this chat's ID, title, pin state, and verified tower set. Setup performs n
 repository registration or delivery dispatch. Then wait for registration or an
 explicit assignment.
 
-This is an agent procedure, not an atomic uniqueness lock. Concurrent setups can
-both pass their earlier reads. Refresh ownership before each registration or
-assignment; report conflicting masters and stop for the user to resolve them.
+Overlapping master setups can both pass discovery. Refresh master ownership
+before registering a repository or assigning work. If multiple masters qualify,
+report the conflicting chats and wait for the maintainer to resolve them.
 
 ## Verify and acknowledge registrations
 
@@ -70,28 +70,55 @@ mismatched request. Read the named RCT with
 - its current checkout selects exactly one Git root belonging to that project;
   a derived isolated worktree is valid;
 - remotes and live metadata select the same unambiguous `OWNER/REPOSITORY`,
-  default branch, owner, and visibility;
-- its transcript records repository tower setup for that exact repository; and
-- no other active RCT records completed registration for that repository.
+  default branch, owner, and visibility, and the live GitHub repository ID
+  matches the request; and
+- its transcript records candidacy for that exact repository.
 
-Inspect likely RCTs' transcripts, including older turns needed for their setup
-and acknowledgment. Incomplete ownership reads stop registration. An existing
-registration for the same RCT is reused. A different registered RCT requires a
-confirmed handoff; an old timestamp or an idle chat is insufficient.
+Read repository policy from the freshly fetched default branch before making
+a registration decision. Keep each RCT scoped to one repository. A master's
+project grants no authority in an RCT's project. Keep private priorities,
+operational data, and links out of public repositories.
 
-Read repository policy from the freshly fetched default branch, never from the
-candidate checkout. Keep each RCT scoped to one repository; a master chat's own
-project does not select or authorize work in an RCT's project. Keep private
-priorities, operational data, and links out of public repositories.
+### Reconcile repository ownership
+
+Handle requests one at a time, including requests that arrive during the same
+turn. Use native project and chat listings to identify hosts and page their
+histories for possible owners. Look up records by the verified GitHub repository
+ID so a name change retains the owner. Read the current master's latest record
+for that ID. If absent, check its earlier acknowledgments, then any predecessor's
+records, including archived history when needed. For legacy ownership, require
+a matching sent and received acknowledgment and independent evidence tying the
+earlier registration to this repository ID. A reused name cannot establish
+that tie. If a read fails, name it and stop. If ownership is unclear, ask the
+maintainer to resolve it before continuing.
+
+If the reserved owner's chat is unavailable, name the failed read and ask the
+maintainer to restore access before retrying. Keep the reservation in place.
+When another chat owns the repository, refuse setup, link that chat, and leave
+its registration as it was.
+When the same chat reruns setup, keep it as owner. Reuse the record if the
+verified facts still match. If the canonical name, project, or default branch
+changed, record the updated facts for the same owner and acknowledge them again.
+Convert a verified legacy registration to a new record only when that owner
+reruns setup.
+
+Before acknowledging a new, recovered, or updated record, write it as
+master-authored commentary. Include the repository name and ID, master chat ID,
+RCT chat ID and host, verified project and resolution method, and default branch.
+Read the record back with `read_thread` before sending the acknowledgment. The
+record reserves the repository for the named chat even if sending fails or the
+candidate times out. If readback fails, end the turn and reconcile the record
+before processing another request.
 
 The invoked setup skill authorizes replies to requesting RCTs. Use
-`send_message_to_thread` to acknowledge or refuse in the verified requesting chat,
-naming the exact repository, RCT ID, resolved project and resolution method,
-default branch, and this
-master's ID. State that registration releases no paused work, assigns no backlog,
+`send_message_to_thread` to reply in the verified requesting chat. Include the
+repository name and ID and this master's ID. An acknowledgment includes all
+facts from the current record and its native transcript item ID. State that
+registration releases no paused work, assigns no backlog,
 creates no worker, and changes no merge authority. Check the send result; queued
 or delivered means sent, not consumed or completed. Report a failed send with the
-observed error and one recovery action. Do not treat an undelivered reply as settled.
+observed error and tell the candidate how to retry. Read the existing decision
+before resending. Treat the registration as pending receipt until verified.
 
 Refuse mismatched facts with `MCT registration error: registration facts do not
 match`, or another registered owner with `MCT registration error: repository
@@ -102,10 +129,15 @@ status alone.
 
 ## Coordinate through existing owners
 
-Derive the tower set from live chats and their recorded registrations. Reconcile
-it on resume and before routing work; it needs no portfolio ledger, database,
-coordination service, sidebar group, or automatic monitor. Codex masters coordinate
-Codex towers; do not assume access to Claude sessions.
+Reconcile ownership as above on resume and before routing. Verify the owner's
+inbound acknowledgment came from the master using native sender metadata
+or a native link from the master's verified send to that exact inbound item.
+Match receipt and completion to the latest
+registration record, including its item ID and facts. Verify title and pin
+readback. For a legacy owner with no current record, apply the same legacy ID
+and receipt checks as registration, and verify its setup title and pin readback.
+If any part is unclear, pause routing and ask the owner to rerun `$rct`.
+Codex masters coordinate Codex towers.
 
 Keep cross-repository priorities, dependencies, and decisions clear. Read-only
 inspection needs no new chat. Route implementation and PR repair through the
