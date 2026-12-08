@@ -40,8 +40,8 @@ module Shaka
     def report_result(path, head)
       return missing_reviewer(head) if @options[:reviewer].to_s.empty?
 
-      reviewer = ReviewerIdentity.attestation_identity(@options.fetch(:reviewer))
       text = File.read(path, encoding: 'UTF-8')
+      reviewer = LocalReviewEvidence.report_identity(text, @options.fetch(:reviewer))
       unless LocalReviewEvidence.valid?(text, head:, reviewer:, legacy: true)
         return { 'status' => 'not_completed', 'head' => head,
                  'reason' => 'Report has no matching current-head review attestation',

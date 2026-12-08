@@ -113,10 +113,12 @@ class DoctorStartupCommandTest < Minitest::Test
   include DoctorProbeFixture
 
   def test_command_passes_selected_reviewers_to_the_adapter
-    with_startup_command(enabled: true) do |arguments, trace|
+    with_startup_command(enabled: true, reviewer: 'codex/Route#high') do |arguments, trace|
       _out, error = capture_io { assert_equal 0, Shaka::Doctor.run(arguments) }
       assert_empty error
-      assert_equal 1, JSON.parse(File.read(trace)).fetch('count')
+      invocation = JSON.parse(File.read(trace))
+      assert_equal 1, invocation.fetch('count')
+      assert_includes invocation.fetch('args').each_cons(2).to_a, ['-m', 'Route']
     end
   end
 
@@ -168,12 +170,12 @@ class DoctorStartupCommandTest < Minitest::Test
     end
   end
 
-  def test_an_unconfigured_preset_stops_all_requested_probes
-    with_startup_command(enabled: true) do |arguments, trace|
-      arguments += ['--reviewer', 'codex/gpt-6-astra#medium']
+  def test_a_case_mismatched_preset_stops_all_requested_probes
+    with_startup_command(enabled: true, reviewer: 'codex/Route#high') do |arguments, trace|
+      arguments += ['--reviewer', 'codex/route#high']
       out, error = capture_io { assert_equal 1, Shaka::Doctor.run(arguments) }
       assert_empty error
-      assert_includes out, 'Probe reviewers not configured: codex/gpt-6-astra#medium'
+      assert_includes out, 'Probe reviewers not configured: codex/route#high'
       refute_path_exists trace
     end
   end

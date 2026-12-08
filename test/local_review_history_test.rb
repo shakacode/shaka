@@ -224,12 +224,12 @@ class LocalReviewCollapseCommandTest < Minitest::Test
 
   def test_a_retained_v1_attestation_with_spaces_can_be_collapsed
     prior = comment(1)
-    prior['body'] = prior['body'].sub('BY claude', 'BY acme/my model').sub(' PROVIDER anthropic', '')
+    prior['body'] = prior['body'].sub('BY claude', 'BY claude/my model').sub(' PROVIDER anthropic', '')
     latest = comment(2, head: HEAD)
     result = collapse(GitHub.new([prior, latest]), latest)
 
     assert_equal [1], result['collapsed']
-    assert_includes prior.fetch('body').lines.last, 'BY acme/my model'
+    assert_includes prior.fetch('body').lines.last, 'BY claude/my model'
   end
 
   def test_collapse_command_reports_confirmed_cleanup

@@ -31,48 +31,42 @@ module Shaka
       return unless body.valid_encoding?
 
       match = body.match(ATTESTATION)
-      return unless match
-
-      head, reviewer = match.captures
-      match if valid?(body, head:, reviewer:, legacy: !V2_HEADER.match?(body))
+      match if match && valid_footer?(match, match[2], nil, !V2_HEADER.match?(body))
     end
 
     def self.valid?(text, head:, reviewer:, effort: nil, legacy: false)
       return false unless text.valid_encoding?
 
-      closing = attestation_prefix(head, reviewer, embedded_effort(reviewer, effort))
-      return true if legacy && ReviewerIdentity.legacy?(reviewer) && text.match?(Regexp.new("#{closing}\\s*\\z"))
+      match = text.match(ATTESTATION)
+      return false unless match && match[1] == head
 
-      pattern = Regexp.new("#{closing} PROVIDER (\\S+)\\s*\\z")
-      provider = text[pattern, 1]
-      !provider.nil? && ReviewerIdentity.provider_matches?(reviewer, provider)
+      valid_footer?(match, reviewer, effort, legacy)
+    end
+
+    def self.report_identity(text, reviewer)
+      return ReviewerIdentity.canonical(reviewer) if text.valid_encoding? && text[ATTESTATION, 5]
+
+      ReviewerIdentity.attestation_identity(reviewer)
+    end
+
+    def self.valid_footer?(match, reviewer, effort, legacy)
+      _, written, actual_effort, _, provider = match.captures
+      return false if effort && effort != actual_effort
+      return v2_footer?(written, reviewer, actual_effort, provider) if provider
+
+      legacy && ReviewerIdentity.legacy?(written) && ReviewerIdentity.same_attestation?(written, reviewer)
     rescue Shaka::Error
       false
     end
 
-    def self.embedded_effort(reviewer, supplied)
-      return supplied if ReviewerIdentity.legacy?(reviewer)
-
-      embedded = ReviewerIdentity.parse(reviewer)['effort']
-      raise Error, 'Attestation effort conflicts with reviewer identity' if supplied && embedded && supplied != embedded
-
-      supplied || embedded
+    def self.v2_footer?(written, reviewer, effort, provider)
+      entry = ReviewerIdentity.parse(written)
+      ReviewerIdentity.identity(entry) == written &&
+        ReviewerIdentity.invocation_key(entry) == ReviewerIdentity.canonical(reviewer) &&
+        effort.match?(ReviewerIdentity::EFFORT_PATTERN) &&
+        entry.fetch('effort', effort) == effort &&
+        ReviewerIdentity.company(entry).to_s.casecmp?(provider)
     end
-
-    def self.attestation_prefix(head, reviewer, effort)
-      expected_effort = effort ? Regexp.escape(effort) : '\S+'
-      identity = reviewer_pattern(reviewer)
-      "(?:\\A|\\n)REVIEWED #{Regexp.escape(head)} BY #{identity} EFFORT #{expected_effort} FINDINGS \\d+"
-    end
-
-    def self.reviewer_pattern(reviewer)
-      return "(?i:#{Regexp.escape(reviewer)})" if ReviewerIdentity.legacy?(reviewer)
-
-      entry = ReviewerIdentity.parse(reviewer)
-      cli = entry.fetch('cli')
-      settings = ReviewerIdentity.identity(entry).delete_prefix(cli)
-      "(?i:#{Regexp.escape(cli)})#{Regexp.escape(settings)}"
-    end
-    private_class_method :attestation_prefix, :reviewer_pattern, :embedded_effort
+    private_class_method :valid_footer?, :v2_footer?
   end
 end

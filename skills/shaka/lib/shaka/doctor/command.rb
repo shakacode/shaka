@@ -42,7 +42,7 @@ module Shaka
           options[:startup_review] = true
         end
         flags.on('--reviewer ID', 'Limit probes to this configured CLI[/MODEL][#EFFORT]; repeatable') do |value|
-          (options[:reviewers] ||= []) << ReviewerSelection.normalize(value)
+          (options[:reviewers] ||= []) << ReviewerIdentity.canonical(value)
         end
       end
 

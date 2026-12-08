@@ -16,8 +16,10 @@ module Shaka
     # Historical CLI names still resolve to their provider when carried forward in --implementer,
     # without becoming a supported or runnable reviewer CLI.
     PROVIDER_ALIASES = { 'gemini' => 'google' }.freeze
+    ATTESTING_CLIS = (CLIS + PROVIDER_ALIASES.keys).freeze
     LEGACY_PART = %r{\A[^[:space:]/]+(?: [^[:space:]/]+)*\z}
     MODEL_PATTERN = %r{\A[^[:space:]#/]+(?:/[^[:space:]#/]+)*\z}
+    EFFORT_PATTERN = %r{\A[^[:space:]#/]+\z}
 
     # Splits on the first `/` and the last `#`: a model may itself hold a `/`, as an OpenRouter
     # `provider/name` model does, while no part may hold a `#` and no separator may dangle.
@@ -77,15 +79,12 @@ module Shaka
       identity(entry)
     end
 
-    def self.provider_matches?(identity, provider)
-      company_of(identity).to_s.casecmp?(provider)
-    end
-
     def self.legacy?(identity)
       parts = identity.to_s.split('/', -1).map(&:strip)
       # An unrecognized host needs a provider-qualified model (three segments) to attest in v2.
-      parts.size == 2 && !CLIS.include?(fold(parts.first)) && !PROVIDER_ALIASES.key?(fold(parts.first)) &&
-        parts.all? { |part| part.match?(LEGACY_PART) }
+      return false unless parts.size == 2 && parts.all? { |part| part.match?(LEGACY_PART) }
+
+      parts.any? { |part| part.include?(' ') } || !ATTESTING_CLIS.include?(fold(parts.first))
     end
 
     def self.attestation_identity(text)
@@ -144,7 +143,7 @@ module Shaka
       value.match?(MODEL_PATTERN)
     end
 
-    def self.valid_effort?(value) = value.nil? || value.match?(%r{\A[^[:space:]#/]+\z})
+    def self.valid_effort?(value) = value.nil? || value.match?(EFFORT_PATTERN)
 
     def self.part_match?(named, configured)
       return configured.nil? if named.nil?

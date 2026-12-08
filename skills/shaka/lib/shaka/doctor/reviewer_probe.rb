@@ -83,7 +83,7 @@ module Shaka
       end
 
       def probe(entry)
-        identity = ReviewerSelection.identity(entry).downcase
+        identity = ReviewerIdentity.invocation_key(entry)
         label = "#{identity} model #{entry.fetch('model',
                                                  'CLI default')} effort #{entry.fetch('effort', 'CLI default')}"
         return ['degraded', "#{label}: unverified; unsupported CLI adapter."] unless

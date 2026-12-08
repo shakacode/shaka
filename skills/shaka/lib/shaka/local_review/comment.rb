@@ -142,7 +142,6 @@ module Shaka
         raise Error, "Round #{number} head must be a full commit SHA." unless @head.match?(LocalReviewEvidence::SHA)
 
         # Parsed as `merge` parses it, so a comment merge would ignore is never published.
-        @reviewer = ReviewerIdentity.attestation_identity(field('reviewer'))
         @report = read_report
         @findings = LocalReviewFinding.list(spec['findings'], "round #{number} finding")
         check_count!
@@ -264,6 +263,8 @@ module Shaka
         path = field('report')
         text = File.read(path, encoding: 'UTF-8')
         raise Error, "Round #{@number} report is not UTF-8." unless text.valid_encoding?
+
+        @reviewer = LocalReviewEvidence.report_identity(text, field('reviewer'))
         unless LocalReviewEvidence.valid?(text, head: @head, reviewer: @reviewer, legacy: true)
           raise Error, "Round #{@number} report does not close with REVIEWED #{@head} BY #{@reviewer}."
         end

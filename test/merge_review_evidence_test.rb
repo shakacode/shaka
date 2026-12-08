@@ -236,7 +236,7 @@ class LegacyMergeReviewEvidenceTest < Minitest::Test
   include MergeReviewEvidenceFixtures
 
   def test_accepts_version_one_evidence_for_the_exact_head
-    ['openai/codex', 'acme/my model', 'opencode/claude'].each do |reviewer|
+    ['openai/codex', 'acme/my model', 'opencode/claude', 'claude/my model'].each do |reviewer|
       body = "REVIEWED #{HEAD} BY #{reviewer} EFFORT high FINDINGS 0"
       @client.comments = [{ 'user' => { 'login' => ACCOUNT }, 'body' => body }]
 
@@ -252,10 +252,12 @@ class LegacyMergeReviewEvidenceTest < Minitest::Test
   end
 
   def test_v2_attestation_with_conflicting_effort_does_not_count
-    comment = attestation(HEAD, reviewer: 'codex#high')
-    @client.comments = [comment.merge('body' => comment.fetch('body').sub(' EFFORT high ', ' EFFORT low '))]
+    %w[codex#high openai/codex#high].each do |reviewer|
+      comment = attestation(HEAD, reviewer:)
+      @client.comments = [comment.merge('body' => comment.fetch('body').sub(' EFFORT high ', ' EFFORT low '))]
 
-    assert_raises(Shaka::Error) { evidence }
+      assert_raises(Shaka::Error) { evidence }
+    end
   end
 
   def test_a_quoted_provider_marker_does_not_invalidate_a_legacy_attestation
