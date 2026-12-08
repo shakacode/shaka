@@ -20,7 +20,7 @@ module Shaka
 
     def publish
       summary = LocalReviewComment.new(@content).loop_summary
-      parts = loop_comment.parts(prior_ledger: prior_ledger)
+      parts = loop_comment.parts(prior_ledger: prior_ledger, archive: method(:archive_size))
       check = preflight(parts)
       results = parts.map do |part|
         @github.reply(body: part.body, key: part.key, verbatim: part.reports,
@@ -31,6 +31,8 @@ module Shaka
     end
 
     private
+
+    def archive_size(body) = LocalReviewHistory.new(@github).archive_size(body)
 
     # Every part is checked before any is written. Where GitHub refuses its renderer, each part is
     # checked once stored and taken back if it fails, so earlier parts may already be live.

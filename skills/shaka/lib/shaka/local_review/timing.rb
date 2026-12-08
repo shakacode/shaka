@@ -39,7 +39,7 @@ module Shaka
     def retain_attempt(result)
       return result unless @options[:ledger]
 
-      tagged = @started && ledger.report_id ? result.merge('ledger_id' => ledger.report_id) : result
+      tagged = @attempt_ledger_id ? result.merge('ledger_id' => @attempt_ledger_id) : result
       ledger.record_attempt!(tagged)
       result.merge('attempt_log' => ledger.attempt_log, 'timing_retention' => 'retained')
     rescue Shaka::Error, SystemCallError, JSON::ParserError, ArgumentError, TypeError => e

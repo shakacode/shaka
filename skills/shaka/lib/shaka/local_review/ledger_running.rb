@@ -79,7 +79,9 @@ module Shaka
     end
 
     def write_running(entries)
-      write(entries.empty? ? data.except('running') : data.merge('running' => entries))
+      return write(data.except('running')) if entries.empty?
+
+      write(data.merge('id' => identity, 'running' => entries))
     end
 
     # Any live review blocks a record: one of this commit is still reading it, and one of a newer
