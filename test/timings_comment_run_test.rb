@@ -38,6 +38,11 @@ class TimingsCommentRunTest < Minitest::Test
 
     def broken! = (@broken = true)
 
+    def fixed!(existing)
+      @broken = false
+      @existing = existing
+    end
+
     def verify_timings_rendering(_body) = (@calls << :render) && ''
 
     def post_timings_comment(_body)
@@ -66,6 +71,21 @@ class TimingsCommentRunTest < Minitest::Test
     assert_equal %i[description list labels post], calls
     assert_equal 'inline', published['body']
     assert published.dig('timings_comment', 'posted')
+  end
+
+  # The timeline carried nothing from a comment it could not list, so this update must not replace that comment's
+  # timings, even when a second listing would find it.
+  def test_a_failed_listing_before_the_render_edits_and_posts_nothing
+    run = Shaka::TimingsComment::Run.new(warn: ->(_) {})
+    github = FakeGitHub.new(run)
+    github.broken!
+    assert_nil run.lookup(github)
+    github.fixed!({ 'id' => 9, 'html_url' => URL, 'body' => Shaka::TimingsComment::TIMINGS_MARK })
+    published = run.publish(github)
+    run.after_labels(published) { github.calls << :labels }
+
+    assert_equal %i[list description labels], github.calls
+    assert_equal 'inline', published['body']
   end
 
   def test_a_rendering_preview_writes_no_comment

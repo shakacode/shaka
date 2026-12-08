@@ -74,7 +74,7 @@ class CliDescriptionTimingsTest < Minitest::Test
         assert_predicate status, :success?, error
         published = File.read(File.join(dir, 'published.md'))
         assert_includes published, '**Measured steps:** Validation 13m (1 run) · Local review 58s (1 run on 1 commit)'
-        assert_equal 2, Shaka::TimelineSteps.carried(published).size
+        assert_equal 2, Shaka::TimelineSteps.read(published).first.size
       end
     end
   end
@@ -191,6 +191,15 @@ module CliTimingsCommentRun
     end
   end
 
+  def carried_step(letter)
+    { 'id' => letter * 16, 'command' => 'evidence run', 'check' => 'validate', 'at' => '2026-10-18T08:05:00Z',
+      'duration_ms' => 60_000, 'exit' => 0 }
+  end
+
+  def described(step) = "<!-- shaka:begin -->\n#{Shaka::TimelineSteps.hidden([step])}\n<!-- shaka:end -->\n"
+
+  def carried_ids(text) = Shaka::TimelineSteps.from_text(text).first.map { it['id'] }
+
   def own(id)
     { 'id' => id, 'html_url' => "https://github.com/owner/repo/pull/1#issuecomment-#{id}",
       'user' => { 'login' => 'agent' }, 'body' => "#{MARK}\n🤖 earlier" }
@@ -209,6 +218,7 @@ module CliTimingsCommentRun
     assert_match(/^\*\*Time:\*\* .+\. Local checks .+\. Waiting on a person .+\. Agent \S+%\./, published)
     assert_includes published, "Read every timing in [the timings comment](#{url})."
     refute_includes published, '**Totals:**'
+    refute_includes published, '<!-- timeline-steps', 'the hidden timing lines live in the comment'
     assert_includes published, '<!-- shaka:stats '
   end
 
@@ -218,7 +228,7 @@ module CliTimingsCommentRun
     assert_includes body, '## Timings · 1'
     assert_includes body, '**Totals:**'
     assert_match(/^\| 🟦 Local checks \| .+ \|$/, body)
-    refute_includes body, '<!-- timeline-steps', 'carried data stays in the description'
+    assert_match(/^<!-- timeline-steps \{.+\} -->$/, body, 'the next update carries its timings from the comment')
   end
 end
 
@@ -355,5 +365,29 @@ class CliDescriptionTimingsRefusalTest < Minitest::Test
     refute_predicate status, :success?
     assert_nil files['timings.md']
     assert_nil files['timings-posted.md']
+  end
+end
+
+# An update carries the earlier timings from the comment it edits, or from the description before they moved.
+class CliDescriptionTimingsCarryTest < Minitest::Test
+  include CliTimingsCommentRun
+
+  # The comment the update edits is the one it carried the earlier timings from, not the description.
+  def test_a_later_update_carries_the_steps_its_comment_holds
+    comment = own(40).merge('body' => "#{MARK}\n🤖 earlier\n\n#{Shaka::TimelineSteps.hidden([carried_step('d')])}")
+    published, files, = publish_with_comment('PR_COMMENTS' => JSON.generate([comment]),
+                                             'EXISTING_BODY' => described(carried_step('c')))
+
+    assert_linked(published, CliDescriptionTimingsCommentTest::EXISTING)
+    assert_equal ['d' * 16], carried_ids(files['timings.md'])
+  end
+
+  # A comment posted before the hidden lines moved carries none, so the description's are kept.
+  def test_a_comment_without_the_hidden_lines_keeps_the_descriptions
+    published, files, = publish_with_comment('PR_COMMENTS' => JSON.generate([own(40)]),
+                                             'EXISTING_BODY' => described(carried_step('c')))
+
+    assert_linked(published, CliDescriptionTimingsCommentTest::EXISTING)
+    assert_equal ['c' * 16], carried_ids(files['timings.md'])
   end
 end

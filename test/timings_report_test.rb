@@ -40,6 +40,23 @@ module TimingsReportFixtures
       'createdAt' => '2026-11-03T11:00:00Z', 'isCrossRepository' => cross, 'body' => body }
   end
 
+  def moved_pull
+    pull(1, '2026-11-03T12:00:00Z', []).merge('comments' => [timings_comment('NONE', [step(9000)]),
+                                                             timings_comment('COLLABORATOR', [step(600_000)])])
+  end
+
+  # Its timings comment was posted before the hidden lines moved there.
+  def older_pull
+    comment = { 'authorAssociation' => 'OWNER', 'body' => "#{Shaka::TimingsComment::TIMINGS_MARK}\n## Timings" }
+    pull(2, '2026-11-11T12:00:00Z', [step(60_000)]).merge('comments' => [comment])
+  end
+
+  def timings_comment(association, steps)
+    timing = '<!-- task-timing {"task_started_at":"2026-11-03T10:00:00Z"} -->'
+    { 'authorAssociation' => association, 'createdAt' => '2026-11-03T11:30:00Z',
+      'body' => "#{Shaka::TimingsComment::TIMINGS_MARK}\r\n## Timings\r\n#{Shaka::TimelineSteps.hidden(steps)}\r\n#{timing}" }
+  end
+
   def step(duration, phases: nil, exit: 0, failed: nil)
     { 'id' => format('%016x', duration), 'command' => 'evidence run', 'check' => 'validate',
       'at' => '2026-11-03T10:30:00Z', 'duration_ms' => duration, 'exit' => exit, 'phases' => phases,
@@ -116,6 +133,23 @@ class TimingsReportTest < Minitest::Test
     assert_equal 1, report['with_timings']
     assert_equal 2 * 3_600_000, report.dig('slowest', 0, 'task_to_merge_ms')
     assert_equal(['Agent: model', 'Agent: validation', 'Validation'], report['buckets'].map { |b| b['name'] })
+  end
+
+  # Since the hidden lines moved to the timings comment, a description carries none; the comment counts only when an
+  # account with write access posted it, and a pull request whose comment has none keeps its description's.
+  def test_timings_come_from_a_writers_timings_comment
+    report = JSON.parse(run_report([moved_pull, older_pull], '--format', 'json'))
+
+    assert_equal 2, report['with_timings']
+    assert_equal([['Validation', 660_000]], report['buckets'].map { |bucket| bucket.values_at('name', 'total_ms') })
+    assert_equal 2 * 3_600_000, report['slowest'].find { it['number'] == 1 }['task_to_merge_ms']
+  end
+
+  def test_an_outsiders_timings_comment_is_not_read
+    pulled = pull(1, '2026-11-03T12:00:00Z', [])
+    pulled['comments'] = [timings_comment('CONTRIBUTOR', [step(600_000)])]
+
+    assert_equal 0, JSON.parse(run_report([pulled], '--format', 'json'))['with_timings']
   end
 
   def test_markdown_lists_the_ranked_table_first

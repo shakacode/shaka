@@ -38,7 +38,7 @@ module Shaka
       raise Error, 'Publication timings are read from the pull request timeline, not supplied as a details item.'
     end
 
-    # With a timings comment, the description keeps only the link and the hidden lines; the comment shows the rest.
+    # With a timings comment, the description keeps only the link; the comment shows the rest.
     def self.for(timeline, time_zone = nil, comment: nil)
       timeline ? [new(timeline, time_zone:).detail(comment)] : []
     end
@@ -50,7 +50,8 @@ module Shaka
 
       details = new(timeline, time_zone:)
       details.time_line or return
-      ["## #{details.summary}", *details.charts, FOLD, *details.visible_parts, '</details>'].join("\n\n")
+      ["## #{details.summary}", *details.charts, FOLD, *details.visible_parts, '</details>', *details.hidden_parts]
+        .join("\n\n")
     end
 
     # The helper sets rendered_at so the description and its timings comment count up to the same moment.
@@ -61,16 +62,19 @@ module Shaka
     end
 
     def detail(comment = nil)
-      steps = Array(@timeline['steps'])
-      dropped = @timeline.fetch('dropped_steps', 0)
-      # The hidden line lets the next update, from any session, keep these steps.
-      sessions = Array(@timeline['agent_time'])
-      shown = comment ? ["Read every timing in [the timings comment](#{comment})."] : visible_parts
-      parts = [*shown, TimelineSteps.hidden(steps, dropped), TaskTiming.hidden(@timeline), AgentTime.hidden(sessions)]
+      parts = comment ? ["Read every timing in [the timings comment](#{comment})."] : [*visible_parts, *hidden_parts]
       { 'summary' => comment ? "#{SUMMARY} · in the timings comment" : summary, 'body' => parts.compact.join("\n\n") }
     end
 
     def visible_parts = visible(Array(@timeline['steps']), @timeline.fetch('dropped_steps', 0))
+
+    # The hidden lines let the next update, from any session, keep these timings. They travel with the full
+    # timings: in the timings comment, or in the description while it keeps every timing.
+    def hidden_parts
+      steps = Array(@timeline['steps'])
+      [TimelineSteps.hidden(steps, @timeline.fetch('dropped_steps', 0)), TaskTiming.hidden(@timeline),
+       AgentTime.hidden(Array(@timeline['agent_time']))].compact
+    end
 
     def summary = "#{SUMMARY} · #{timeline_gap ? 'timeline unavailable' : totals(timing_rows)}"
 

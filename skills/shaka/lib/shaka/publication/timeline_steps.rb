@@ -13,7 +13,7 @@ require_relative 'provenance'
 module Shaka
   # Collects a pull request's measured steps: the validation, local review, and product
   # checkpoint runs this machine's call log tagged with one of its commits, plus the steps an
-  # earlier update carried in the body from any session or machine. A step whose record is
+  # earlier update carried from any session or machine. A step whose record is
   # unreadable is left out, so neither source can block publication.
   module TimelineSteps
     NAMES = { 'evidence run' => 'Validation', 'review run' => 'Local review',
@@ -34,7 +34,7 @@ module Shaka
     def attach(timeline, github, pull, env: ENV)
       fresh = logged(CallLog.path(env), github.repository, Array(timeline['commits']),
                      Doctor::MachineAlias.publishable(env))
-      carried, dropped = same_repository?(pull) ? read(pull['body']) : [[], 0]
+      carried, dropped = same_repository?(pull) ? from_text(Publishing.timings_text(pull)) : [[], 0]
       kept, dropped = retain(merge(carried, unseen(fresh, carried, dropped)), dropped)
       timeline.merge('steps' => kept, 'dropped_steps' => dropped)
     end
@@ -66,11 +66,11 @@ module Shaka
     # The dropped count travels with the steps, so a later reader knows the history is partial.
     def hidden(steps, dropped = 0) = "<!-- timeline-steps #{JSON.generate('steps' => steps, 'dropped' => dropped)} -->"
 
-    def carried(body) = read(body).first
-
     # Only the helper's own region is read, so a step quoted elsewhere in the body is not carried.
-    def read(body)
-      line = Publishing.managed_region(body).to_s[HIDDEN, 1]
+    def read(body) = from_text(Publishing.managed_region(body).to_s)
+
+    def from_text(text)
+      line = text[HIDDEN, 1]
       data = line ? JSON.parse(line) : {}
       return [[], 0] unless data.is_a?(Hash)
 
@@ -123,7 +123,7 @@ module Shaka
                            'commit' => (record['head'][0, 12] unless record['command'] == 'evidence run')))
     end
 
-    # Carried steps come from an editable body, so every field is checked again before it renders.
+    # Carried steps come from editable text, so every field is checked again before it renders.
     def checked(step)
       return unless step.is_a?(Hash) && valid_identity?(step) && valid_timing?(step)
 

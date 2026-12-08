@@ -225,8 +225,11 @@ the rest of the description still publishes.
 The steps come from Shaka's timing log on the machine that ran them. A step
 belongs to the PR when it reviewed one of the PR's commits, or, for a validation
 run, when it tested exactly the files a commit holds. Each description update keeps
-the steps earlier updates published, so steps from another session or machine
-stay listed.
+the steps earlier updates saved in the timings comment, so steps from another session or
+machine stay listed. A PR whose comment does not hold them yet, because its last update
+came from an older Shaka, keeps the ones its description carries. Each account reads only
+its own comment, so when a second account starts updating a PR, its comment starts with
+the steps logged on its own machine.
 
 Limits:
 
@@ -239,7 +242,7 @@ Limits:
 - Only the PR's latest 100 commits are matched.
 - On a PR from a fork, whose author can edit its description, earlier updates'
   steps are not kept. Only steps logged on the machine making the update appear.
-- The description keeps the latest 50 steps, and the bars and totals cover only
+- Shaka keeps the latest 50 steps, and the bars and totals cover only
   those. The table shows the latest 30 of its rows. The section notes either cut.
 - A step logged on a machine that never updated the description afterward is
   missing, so treat the totals as what was recorded, not the whole task.
@@ -272,7 +275,7 @@ recorded task start, or the PR's first commit when no start was recorded. It wor
 for Claude Code, Codex, and Antigravity. If environment markers for more than one
 host are set, Shaka skips reading a fresh transcript and keeps eligible
 same-repository carried sessions. Only the totals reach the
-description; commands, prompts, and output stay on your machine. A command started in
+PR; commands, prompts, and output stay on your machine. A command started in
 the background counts only the moment it took to start, so its time appears under
 measured steps instead. A command still running when the description updates counts
 up to the agent's last action, and one that started before the task start counts from the start. Each session keeps its latest totals, so a session that never

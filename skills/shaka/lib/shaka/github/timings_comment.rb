@@ -38,9 +38,23 @@ module Shaka
         @preview = preview
       end
 
+      # Lists this account's timings comment before the timeline is built, so the timings it carries and the comment
+      # this update edits come from one read. After a failed listing the update edits no comment, so it never
+      # replaces the comment's timings with the smaller set the description alone carries.
+      def lookup(github)
+        @listed = [github.timings_comment, nil]
+        @listed.first
+      rescue StandardError => e
+        @listed = [nil, e]
+        nil
+      end
+
+      # The comment text GitHub confirmed for this update, or nil when this update wrote none.
+      def written = (@written if @filled&.fetch('updated', false))
+
       # The timeline to render with the comment's URL once the comment holds current timings, or nil to render inline.
       def prepare(github, content, timeline, pull, time_zone)
-        @filled = @found = @comment = nil
+        @filled = @found = @comment = @written = nil
         @github = github
         @identity = PublicationText.identity(content['identity'])
         @began ||= Time.now.utc
@@ -97,7 +111,9 @@ module Shaka
       def find(github, pull)
         return unless writable_description?(pull)
 
-        found = github.timings_comment
+        found, error = @listed || [github.timings_comment]
+        raise error if error
+
         @found = !found.nil?
         usable(found)
       end
@@ -132,7 +148,9 @@ module Shaka
         raise Error, CHANGED unless stored == @comment['body']
         return @comment.slice('id', 'html_url').merge('updated' => false, 'skipped' => NEWER) if later?(stored)
 
-        @github.update_timings_comment(@comment['id'], body).merge('updated' => true)
+        updated = @github.update_timings_comment(@comment['id'], body).merge('updated' => true)
+        @written = body
+        updated
       end
 
       def body = TimingsComment.body(@identity, @text, @began)

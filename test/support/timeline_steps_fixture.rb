@@ -34,6 +34,8 @@ module TimelineStepsFixture
 
   def body(steps, dropped: 0) = region(Shaka::TimelineSteps.hidden(steps, dropped))
 
+  def carried(body) = Shaka::TimelineSteps.read(body).first
+
   def commands(steps) = steps.map { |step| step['command'] }
 
   def pull(body, head: REPOSITORY)

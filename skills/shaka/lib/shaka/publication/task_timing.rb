@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../error'
+require_relative 'managed_region'
 require_relative 'timeline_steps'
 require_relative 'run_summary'
 require_relative 'time_zone'
@@ -26,7 +27,7 @@ module Shaka
     end
 
     def attach(timeline, content, pull, now: Time.now.utc)
-      saved = TimelineSteps.same_repository?(pull) ? read(pull['body'], now) : {}
+      saved = TimelineSteps.same_repository?(pull) ? carried_from(pull, now) : {}
       saved.delete('task_started_at') if after_opening?(saved['task_started_at'], timeline)
       started = start(content['task_started_at'], saved, timeline, now) || usage_start(content, timeline, now)
       first = first_validation(timeline, saved, now)
@@ -67,10 +68,20 @@ module Shaka
       [previous, *times].compact.min
     end
 
+    def carried_from(pull, now)
+      comment = Publishing.timings_comment(pull)
+      comment ? from_text(comment, now) : read(pull['body'], now)
+    end
+
+    # In the description, only the marker in the generated Timings section counts.
     def read(body, now)
       region = Publishing.managed_region(body).to_s
       metrics = UsageEstimate.metrics(region)
-      records = (metrics ? timing_details(metrics) : region).scan(MARKER)
+      from_text(metrics ? timing_details(metrics) : region, now)
+    end
+
+    def from_text(text, now)
+      records = text.scan(MARKER)
       line = records.first.first if records.one?
       data = line ? JSON.parse(line) : {}
       return {} unless data.is_a?(Hash)

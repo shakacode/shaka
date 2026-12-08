@@ -28,21 +28,23 @@ module Shaka
     def attach(timeline, pull)
       return timeline unless timeline && pull
 
-      carried = TimelineSteps.same_repository?(pull) ? read(pull['body']) : []
+      carried = TimelineSteps.same_repository?(pull) ? from_text(Publishing.timings_text(pull)) : []
       fresh = timeline['agent_time_current']
       sessions = (carried.reject { |entry| entry['id'] == fresh&.fetch('id') } + [fresh].compact)
       timeline.except('agent_time_current').merge('agent_time' => sessions.last(MAX_SESSIONS))
     end
 
-    def read(body)
-      line = Publishing.managed_region(body).to_s[HIDDEN, 1]
+    def read(body) = from_text(Publishing.managed_region(body).to_s)
+
+    def from_text(text)
+      line = text[HIDDEN, 1]
       data = line ? JSON.parse(line) : {}
       data.is_a?(Hash) ? Array(data['sessions']).filter_map { |entry| checked(entry) }.last(MAX_SESSIONS) : []
     rescue JSON::ParserError
       []
     end
 
-    # Carried sessions come from an editable body, so every field is checked before it renders.
+    # Carried sessions come from editable text, so every field is checked before it renders.
     def checked(entry)
       return unless identified?(entry)
 
