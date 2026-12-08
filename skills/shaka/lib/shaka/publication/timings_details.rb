@@ -291,6 +291,7 @@ module Shaka
     module Rounds
       module_function
 
+      ORDER = ['evidence run', 'review run', 'post-implementation run'].freeze
       HEADER = ['| Round | Started | Since last round | Validation | Review | Checkpoint |',
                 '| --- | --- | ---: | --- | --- | --- |'].freeze
       NOTE = 'Since last round is the wall-clock time from the end of the previous round, ' \
@@ -320,8 +321,11 @@ module Shaka
         rescue ArgumentError
           nil
         end
-        runs.sort_by { it[:from] }
+        # The log keeps whole seconds, so runs that start together sort in the order a round runs them.
+        runs.sort_by { [it[:from], rank(it)] }
       end
+
+      def rank(run) = ORDER.index(run[:kind]) || ORDER.size
 
       def group(runs)
         runs.each_with_object([]) do |run, rounds|

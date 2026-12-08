@@ -66,6 +66,11 @@ class TimingsChartsTest < Minitest::Test
     assert_includes text, '| Stretch | From | To | Time |'
   end
 
+  def test_a_review_starting_in_the_same_second_stays_in_its_round
+    text = comment([step('review run', 10, 2), step('evidence run', 10, 0)])
+    assert_includes text, '### Rounds · 1'
+  end
+
   def test_no_steps_means_no_rounds_table
     refute_includes comment([]), '### Rounds'
   end
