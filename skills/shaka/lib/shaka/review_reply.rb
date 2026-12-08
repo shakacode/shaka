@@ -161,10 +161,11 @@ module Shaka
       end
 
       def identity
-        sha, reviewer, effort = LocalReviewEvidence.attestation(@body)&.captures
-        return unless reviewer
+        footer = LocalReviewEvidence.attestation(@body)
+        return unless footer
 
-        [token(ReviewerIdentity.attested_company(reviewer)), ledger_model(sha, reviewer), token(effort), sha]
+        sha, reviewer, effort = footer.captures
+        [token(LocalReviewEvidence.provider(footer)), ledger_model(sha, reviewer), token(effort), sha]
       end
 
       def ledger_model(sha, reviewer)

@@ -39,9 +39,9 @@ module Shaka
     # How far the reviewers of the final commit fall short of `count`, or nil when they do not.
     # Reviewers carry the canonical identities from their results or rounds. With coverage, only
     # a listed provider counts. Otherwise, multiple results for an invocation count once.
-    def self.shortfall(review, reviewers)
+    def self.shortfall(review, reviewers, observed: reviewers.map { |id| provider(id) })
       providers = names(setting(review, KEY))
-      missing = uncovered(providers, reviewers)
+      missing = providers - observed
       configured = count(review)
       completed = if providers.empty?
                     reviewers.uniq.size
@@ -51,8 +51,12 @@ module Shaka
       { 'configured' => configured, 'completed' => completed, 'missing' => missing } if completed < configured
     end
 
-    # The listed providers no reviewer came from.
-    def self.uncovered(providers, reviewers) = names(providers) - reviewers.map { |id| provider(id) }
+    # Bound review results preserve the provider read from the actual footer when one is available.
+    def self.observed_shortfall(review, results)
+      reviewers = results.map { |result| result.fetch('reviewer_invocation') { result.fetch('reviewer') } }
+      observed = results.map { |result| result.fetch('reviewer_provider') { provider(result.fetch('reviewer')) } }
+      shortfall(review, reviewers, observed:)
+    end
 
     # The entries selection chooses from: for each covered company, its first listed entry that
     # can run here, or its first entry when none can, so the gap keeps that entry's reason.
@@ -122,10 +126,9 @@ module Shaka
     def self.notice(coverage, reviewed, redact:)
       return [] if coverage.nil?
 
-      providers = listed(coverage)
+      gaps = listed(coverage) - reviewed
       reasons = reasons(coverage['gaps'], redact)
-      gaps = uncovered(providers, reviewed).map { |name| gap_text(name, reasons[name]) }
-      gaps.empty? ? [] : ["**Review coverage gap:** #{gaps.join(' ')}"]
+      gaps.empty? ? [] : ["**Review coverage gap:** #{gaps.map { |name| gap_text(name, reasons[name]) }.join(' ')}"]
     end
 
     def self.listed(coverage)
@@ -149,7 +152,7 @@ module Shaka
     end
 
     def self.provider(id) = ReviewerIdentity.attested_company(id)
-    private_class_method :providers!, :name?, :uncovered, :listed_reasons, :reason, :listed, :reasons, :gap_text,
+    private_class_method :providers!, :name?, :listed_reasons, :reason, :listed, :reasons, :gap_text,
                          :provider
   end
 end

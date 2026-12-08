@@ -33,7 +33,7 @@ module Shaka
       def call(review, machine: self.machine)
         entries = review ? Array(review['local_review_agents']).grep(Hash) : []
         covered = review ? ReviewCoverage.names(ReviewCoverage.setting(review, ReviewCoverage::KEY)) : []
-        configured = entries.to_h { |entry| [ReviewerSelection.identity(entry).downcase, entry] }
+        configured = entries.to_h { |entry| [ReviewerIdentity.invocation_key(entry), entry] }
         row_identities(entries).map do |identity|
           entry(identity, configured[identity], covered, machine)
         end
@@ -45,7 +45,7 @@ module Shaka
       end
 
       def configured_identities(entries)
-        entries.map { |entry| ReviewerSelection.identity(entry).downcase }
+        entries.map { |entry| ReviewerIdentity.invocation_key(entry) }
       end
 
       # Notices cover the reviewers this machine needs: without a machine list, those selection can

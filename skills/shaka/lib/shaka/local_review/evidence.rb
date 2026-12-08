@@ -58,6 +58,14 @@ module Shaka
       ReviewerIdentity.invocation_key(ReviewerIdentity.parse(reviewer), effort: (effort unless effort == 'UNKNOWN'))
     end
 
+    # A retained v1 footer names its literal provider before the slash. A v2 footer
+    # carries it separately, so historical provider names never turn into CLI aliases.
+    def self.provider(attestation)
+      return attestation[5].downcase if attestation[5]
+
+      attestation[2].partition('/').first.strip.downcase[/\A[a-z0-9_.-]+\z/]
+    end
+
     def self.valid_footer?(match, reviewer, effort, legacy)
       _, written, actual_effort, _, provider = match.captures
       return false if effort && effort != actual_effort

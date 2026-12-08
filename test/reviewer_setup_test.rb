@@ -65,6 +65,19 @@ class ReviewerSetupTest < Minitest::Test
                  Shaka::Doctor::CliInventory.not_set_up(entries)
   end
 
+  def test_missing_cli_excludes_both_case_distinct_presets
+    with_repository do |root|
+      entries = %w[Route route].map { |model| { 'cli' => 'codex', 'model' => model, 'effort' => 'high' } }
+      rewrite_reviewers(root, entries)
+      result = selection_with_path(root, '/usr/bin:/bin', '--implementer', 'claude')
+
+      expected = %w[codex/Route#high codex/route#high].map { |id| [id, 'not set up on this machine'] }
+      assert_equal 'same_model', result.fetch('outcome')
+      considered = result.fetch('considered').map { |entry| entry.values_at('reviewer', 'reason') }
+      assert_equal expected, considered
+    end
+  end
+
   private
 
   def missing_setup_selection(root, marker)

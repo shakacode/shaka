@@ -5,7 +5,8 @@ require_relative 'local_review_comment_test'
 require 'json'
 require 'yaml'
 
-class ReviewDepthWorkflowTest < Minitest::Test
+# Exercise the packaged depth script with one GitHub fixture.
+class ReviewDepthWorkflowTest < Minitest::Test # rubocop:disable Metrics/ClassLength
   include LocalReviewCommentFixture
 
   ROOT = File.expand_path('..', __dir__)
@@ -81,6 +82,19 @@ class ReviewDepthWorkflowTest < Minitest::Test
 
     invalid.each { |text| assert_equal FULL, depth([valid.merge('body' => text)]) }
     assert_equal SHAKA, depth([valid])
+  end
+
+  def test_mixed_rounds_credit_the_legacy_provider_literally
+    path = report
+    File.write(path, "REVIEWED #{HEAD} BY claude/route EFFORT high FINDINGS 0\n")
+    legacy = round(reviewer: 'claude/route', report: path, findings: [])
+    policy = { 'providers' => %w[anthropic openai], 'gaps' => [] }
+    part = Shaka::LocalReviewLoopComment.new({ 'rounds' => [legacy, round], 'provider_coverage' => policy }).parts.first
+    comment = local_review(key: part.key, body: part.body)
+
+    assert_includes part.body, 'PROVIDERS claude openai -->'
+    assert_includes part.body, 'no local review of this commit from `anthropic`'
+    assert_equal FULL, depth([comment])
   end
 
   def test_unreadable_comments_select_the_full_review

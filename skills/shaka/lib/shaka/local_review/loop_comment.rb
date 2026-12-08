@@ -24,7 +24,7 @@ module Shaka
 
     def reviewers = @rounds.map(&:reviewer).uniq.join(' ')
 
-    def companies = @rounds.filter_map { |round| ReviewerIdentity.attested_company(round.reviewer) }.uniq.join(' ')
+    def companies = @rounds.filter_map(&:reviewer_provider).uniq.join(' ')
   end
 
   # The whole review loop in one comment: the current outcome once, a row per reviewed commit, one

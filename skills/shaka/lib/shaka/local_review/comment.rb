@@ -135,6 +135,8 @@ module Shaka
 
       def reviewer_invocation = LocalReviewEvidence.invocation(@report, reviewer)
 
+      def reviewer_provider = LocalReviewEvidence.provider(@report.match(LocalReviewEvidence::ATTESTATION))
+
       def initialize(spec, number)
         raise Error, "Local review round #{number} must be an object." unless spec.is_a?(Hash)
 

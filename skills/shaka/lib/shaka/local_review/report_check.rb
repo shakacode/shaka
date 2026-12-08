@@ -47,6 +47,7 @@ module Shaka
 
       { 'status' => 'reported', 'head' => head, 'reviewer' => reviewer,
         'reviewer_invocation' => LocalReviewEvidence.invocation(text, reviewer),
+        'reviewer_provider' => LocalReviewEvidence.provider(text.match(LocalReviewEvidence::ATTESTATION)),
         'evidence' => 'host_report', 'cli_invocation_verified' => false, 'report' => path }
     end
 

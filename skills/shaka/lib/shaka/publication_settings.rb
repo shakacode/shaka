@@ -100,12 +100,10 @@ module Shaka
     def self.reviewer_shortfall(verdict, review)
       return unless verdict&.key?('checks') && review
 
-      reviewers = Array(verdict.dig('checks', 'review')).filter_map do |entry|
-        entry.fetch('original', {}).values_at('reviewer_invocation', 'reviewer').compact.first
-      end
-      return if reviewers.empty? && verdict['review_required'] == false
+      results = Array(verdict.dig('checks', 'review')).filter_map { |entry| entry['original'] }
+      return if results.empty? && verdict['review_required'] == false
 
-      ReviewCoverage.shortfall(review, reviewers)
+      ReviewCoverage.observed_shortfall(review, results)
     end
 
     def initialize(verdict: nil, current: nil, location_diagnostic: MISSING_REF, repository: nil, # rubocop:disable Metrics/ParameterLists
