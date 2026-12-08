@@ -75,11 +75,13 @@ same-repository PR this guide covers, including one that also needs the preview.
      stays, but it renders the body with installed data. When the body differs from the live
      run's, first copy the live run's changed part into an identity-led PR comment labeled with
      the head, and say on the PR that the body shows the preview.
-   - When no preview is owed, or the preview refuses the PR: the live `description` run publishes
-     last. It keeps the verified validation and review line but drops the per-run table; say so on
-     the PR.
+   - When no preview is owed: the live `description` run publishes last. It keeps the verified
+     validation and review line but drops the per-run table; say so on the PR.
 
-   Confirm on GitHub that each linked artifact shows the new output.
+   Write `verification.summary` once the live artifacts exist, so the last description
+   publication links them. A refused preview that `handoff` owes follows
+   [step 5](#preview-the-description). Confirm on GitHub that each linked artifact shows the new
+   output.
 
 Repeat the live run after each new head.
 
