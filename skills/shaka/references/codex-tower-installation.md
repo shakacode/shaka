@@ -111,13 +111,13 @@ afterward. If you cannot apply the checks, keep setup paused and ask the
 maintainer how to restore a verifiable installation.
 
 Check all status findings for an interrupted update with a pending revision
-(B7) before any write. If Ruby is missing too, use a trusted Ruby 3.4 or later
-for read-only `ruby DIR/bin/install --status`. Record HEAD and the pending
-revision and ask the maintainer how to restore a verifiable installation.
-Keep setup paused and preserve the records, staging checkout, and links.
-Plain `bin/install` can clear the pending revision, so wait for that decision
-before repairing Ruby. If HEAD already changed, apply the post-move ownership
-check when the rules may differ.
+(B7) before any write. For any pending revision, record HEAD and the pending
+SHA and ask the maintainer how to restore a verifiable installation. Keep
+setup paused and preserve the records, staging checkout, and links. If Ruby
+is missing too, use a trusted Ruby 3.4 or later for read-only
+`ruby DIR/bin/install --status` and wait for the decision before repairing
+Ruby. If HEAD already changed, apply the post-move ownership check when the
+rules may differ.
 
 If the recorded Ruby is missing (B8), run read-only `ruby DIR/bin/install --status`
 with a trusted Ruby 3.4 or later. For a clean dedicated checkout at its recorded

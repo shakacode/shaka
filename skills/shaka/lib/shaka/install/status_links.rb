@@ -2,6 +2,7 @@
 
 require 'shellwords'
 require_relative 'locations'
+require_relative 'package'
 require_relative 'status_split'
 require_relative 'status_states'
 
@@ -37,6 +38,10 @@ module Shaka
       end
 
       def link(checkout, path, name)
+        if Package.pending_codex_towers?(checkout.record)
+          return finding('B9', path, 'link needs repair during a pending Codex tower update',
+                         decision: Display::TOWER_RECOVERY)
+        end
         return missing(checkout, path) unless present?(path)
         return finding('B9', path, 'is not a link', decision: 'Move this path aside, then rerun bin/install.') unless
           File.symlink?(path)

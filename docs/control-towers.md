@@ -60,7 +60,7 @@ handoff before moving work between environments.
 Ask your agent to inspect and install an exact revision.
 
 ```text
-Follow the version-switch steps in https://github.com/shakacode/shaka/blob/main/docs/control-towers.md#switch-codex-tower-versions
+Follow https://github.com/shakacode/shaka/blob/main/skills/shaka/references/codex-tower-installation.md#switch-codex-tower-versions
 Install an inspected revision and verify the same tower owners before and after switching
 ```
 

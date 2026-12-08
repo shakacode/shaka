@@ -31,6 +31,11 @@ module Shaka
 
       def self.codex_towers?(names) = Array(names).intersect?(%w[mct rct])
 
+      def self.pending_codex_towers?(record)
+        record&.fetch('pending_revision', nil) &&
+          codex_towers?(record.fetch('targets').flat_map { |target| target.fetch('names') })
+      end
+
       def initialize(root, source, names, tree)
         @root = root
         @source = source
