@@ -27,8 +27,9 @@ none exists.
 
 The change must show that its benefit outweighs its upkeep. Ask two questions.
 First, is the outcome wanted? A task the maintainer stated settles it; a
-confirmed readback records that task. A scope the agent proposed and a person
-then picked from agent-framed options establishes authorization, not benefit
+confirmed readback records that task. A prior decision or accepted risk recorded
+as context is not a stated task. A scope the agent proposed and a person then
+picked from agent-framed options establishes authorization, not benefit
 evidence. Otherwise, benefit counts when the packet cites evidence such as an
 observed failure, a review finding, or a measurement. Second, is this the
 cheapest way to deliver it? That question stays open for every change. A new
@@ -43,8 +44,9 @@ must deliver the same outcome, unless the packet shows a defect in the outcome
 itself or a cost the maintainer did not know when asking; only then recommend
 dropping or shrinking it. Do not recommend an alternative the packet records the
 maintainer declining unless you name new evidence. When no cheaper way to the
-same outcome remains, say so and report the cost. A cheaper option need not
-prove a benefit, but it still names the guarantees it loses.
+same outcome remains, say so and report the cost; that known cost alone does not
+block. A cheaper option need not prove a benefit, but it still names the
+guarantees it loses.
 
 Focus on product fit, architecture, scope, and value. Another minor code nit is
 not a reason to run this review. Conclude **Proceed**, **Simplify/reframe**, or
