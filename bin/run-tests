@@ -35,6 +35,7 @@ end
 cores = Etc.nprocessors
 workers = Integer(ENV.fetch('SHAKA_TEST_WORKERS', [[cores / 2, 4].max, cores, 8].min))
 abort 'SHAKA_TEST_WORKERS must be at least 1' if workers < 1
+managed_log = ENV.fetch('SHAKA_MANAGED_PHASE_LOG', '')
 # --changed [BASE] runs only the tests a change since BASE's merge base can reach, for quick reruns
 # and validate-local; hosted validate runs the whole suite for code changes and this selection for documentation
 # changes. It runs none when no test reads the change.
@@ -43,7 +44,6 @@ if ARGV.first == '--changed'
   require_relative '../test/support/changed_tests'
   selector = ChangedTests.new(File.expand_path('..', __dir__))
   base = ARGV[1] || 'origin/main'
-  managed_log = ENV.fetch('SHAKA_MANAGED_PHASE_LOG', '')
   selection_phase = 'select-tests'
   started = Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond) unless managed_log.empty?
   begin
@@ -72,6 +72,9 @@ if ARGV.first == '--changed'
   puts 'Running the whole suite' if !selected && !started
   ARGV.replace(selected || [])
   Dir.chdir(File.expand_path('..', __dir__))
+elsif ARGV.empty? && !managed_log.empty?
+  puts 'Running the whole suite (full run requested)'
+  append_phase_log(managed_log, 'phase' => 'select-full-requested', 'duration_ms' => 0)
 end
 whole_suite = ARGV.empty?
 files = (whole_suite ? Dir.glob('test/**/*_test.rb') : ARGV).map { |path| File.expand_path(path) }

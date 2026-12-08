@@ -199,6 +199,7 @@ reported phases)`. In Shaka's own validation, a `select-*` phase shows how the
 runner selected tests. `select-scoped` means it found relevant tests and `select-empty`
 means none applied. For a full-suite fallback, the phase name gives the reason,
 such as `select-full-unmapped` when the runner cannot map a change to tests.
+`select-full-requested` means validation ran the full suite directly.
 The `tests` time includes selection. These phase records come from Shaka-managed
 validation.
 

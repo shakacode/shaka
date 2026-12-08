@@ -21,7 +21,7 @@ class RunTestsChangedTest < Minitest::Test
   def test_the_runner_runs_nothing_when_no_test_reads_the_change
     write_unreferenced_page
 
-    assert_equal "No test reads the changed files\n", run_changed('select-empty')
+    assert_equal "No test reads the changed files\n", run_managed('select-empty')
   end
 
   def test_standalone_failure_still_reports_failing_test_classes
@@ -62,7 +62,7 @@ class RunTestsChangedTest < Minitest::Test
   def test_a_scoped_run_reports_selection_and_only_runs_the_reachable_test
     File.open(File.join(@root, 'test/alpha_test.rb'), 'a') { |file| file.puts '# changed' }
 
-    output = run_changed('select-scoped')
+    output = run_managed('select-scoped')
 
     assert_includes output, 'Running 1 test files the change can reach'
     assert_includes output, 'Total: 1 runs'
@@ -71,9 +71,15 @@ class RunTestsChangedTest < Minitest::Test
   def test_an_unmapped_change_reports_the_reason_and_runs_both_tests
     File.write(File.join(@root, 'unmapped.txt'), "Unknown input\n")
 
-    output = run_changed('select-full-unmapped')
+    output = run_managed('select-full-unmapped')
 
     assert_includes output, 'Running the whole suite (change cannot be mapped to tests: "unmapped.txt")'
+    assert_includes output, 'Total: 2 runs'
+  end
+
+  def test_a_managed_run_of_the_full_suite_reports_that_it_was_requested
+    output = run_managed('select-full-requested', selection: [])
+
     assert_includes output, 'Total: 2 runs'
   end
 
@@ -93,9 +99,9 @@ class RunTestsChangedTest < Minitest::Test
     RUBY
   end
 
-  def run_changed(expected_phase)
+  def run_managed(expected_phase, selection: %w[--changed main])
     log = File.join(@scratch, 'phases.jsonl')
-    output, status = run_runner(log)
+    output, status = run_runner(log, selection:)
 
     assert_predicate status, :success?, output
     entry = JSON.parse(File.read(log))
@@ -104,8 +110,8 @@ class RunTestsChangedTest < Minitest::Test
     output
   end
 
-  def run_runner(log, managed: true)
-    command = ['bundle', 'exec', RbConfig.ruby, File.join(@root, 'bin/run-tests'), '--changed', 'main']
+  def run_runner(log, managed: true, selection: %w[--changed main])
+    command = ['bundle', 'exec', RbConfig.ruby, File.join(@root, 'bin/run-tests'), *selection]
     environment = runner_environment(log)
     environment['SHAKA_MANAGED_PHASE_LOG'] = log if managed
     Open3.capture2e(environment, *command, chdir: @root)

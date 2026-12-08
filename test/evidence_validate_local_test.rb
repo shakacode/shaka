@@ -42,6 +42,21 @@ class EvidenceValidateLocalTest < Minitest::Test
     ENV['TMPDIR'] = original
   end
 
+  def test_validation_keeps_its_exit_status_when_a_phase_log_cannot_be_allocated
+    with_checkout do |root, _base|
+      ref = add_validate_local(root, <<~SH)
+        #!/bin/sh
+        test -z "$SHAKA_PHASE_LOG$SHAKA_MANAGED_PHASE_LOG" || exit 1
+        exit 37
+      SH
+      result = without_external_temp(root) { run_check(root, ref, command: 'validate_local', expected_exit: 1) }
+
+      assert_equal 37, result.fetch('exit_code')
+      refute result.key?('phases')
+      refute result.fetch('inputs_changed')
+    end
+  end
+
   def test_validate_local_run_is_refused_until_the_trusted_ref_has_it
     with_checkout do |root, base|
       add_validate_local(root)
@@ -79,6 +94,17 @@ class EvidenceValidateLocalTest < Minitest::Test
   end
 
   private
+
+  def without_external_temp(root)
+    original_tmpdir = ENV.fetch('TMPDIR', nil)
+    original_systmpdir = Etc.method(:systmpdir)
+    ENV['TMPDIR'] = root
+    Etc.define_singleton_method(:systmpdir) { File.join(root, 'missing') }
+    yield
+  ensure
+    ENV['TMPDIR'] = original_tmpdir
+    Etc.define_singleton_method(:systmpdir, original_systmpdir)
+  end
 
   def add_validate_local(root, source = "#!/bin/sh\nexit 0\n")
     path = File.join(root, '.agents/shaka/bin/validate-local')

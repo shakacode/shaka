@@ -23,21 +23,31 @@ module Shaka
 
       # Yields the file path to hand the command and returns the block's value with what the command reported.
       def with_file(root:)
-        parent = external_parent(root)
-        return [yield(nil), {}] unless parent
+        log = temporary_log(root)
+        return [yield(nil), {}] unless log
 
-        Dir.mktmpdir('shaka-phases', parent) do |directory|
-          path = File.join(directory, 'phases.jsonl')
-          File.write(path, '', perm: 0o600)
-          value = yield path
-          [value, read(path)]
-        end
+        [yield(log), read(log)]
+      ensure
+        FileUtils.remove_entry(File.dirname(log), true) if log
       end
 
-      def external_parent(root)
-        [Dir.tmpdir, Etc.systmpdir].find do |path|
-          Pathname.new(path).realpath.ascend.none? { |directory| File.identical?(directory, root) }
-        end
+      def temporary_log(root)
+        [Dir.tmpdir, Etc.systmpdir].uniq.lazy.filter_map { |parent| allocate_log(parent, root) }.first
+      rescue ArgumentError # Dir.tmpdir can have no usable candidate.
+        nil
+      end
+
+      def allocate_log(parent, root)
+        parent = Pathname.new(parent).realpath
+        return if parent.ascend.any? { |path| File.identical?(path, root) }
+
+        directory = Dir.mktmpdir('shaka-phases', parent.to_s)
+        log = File.join(directory, 'phases.jsonl')
+        File.write(log, '', perm: 0o600)
+        log
+      rescue SystemCallError, IOError
+        FileUtils.remove_entry(directory, true) if directory
+        nil
       end
 
       # Opens without waiting and reads only a regular file, so a command that swaps the file for a pipe,
