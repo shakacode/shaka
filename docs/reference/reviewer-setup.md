@@ -25,7 +25,8 @@ The exclusions are your instruction to the agent, not a limit on the reviewer.
 A reviewer given the checkout path can read other files its own sandbox allows,
 so keep secrets out of the checkout. The Claude reviewer reads a copy of the
 reviewed commit's files instead, so it never sees untracked files such as `.env`;
-the Codex reviewer can.
+the default Codex reviewer can. For a managed launcher, see
+[Hand committed source to an isolated Codex launcher](#hand-committed-source-to-an-isolated-codex-launcher).
 
 Shaka tells the agent to read each diff for real credentials before review and to
 report any it finds in chat. No scanner backs that instruction, so an unusual key
@@ -41,6 +42,16 @@ sends that provider the review packet. It then runs a tiny reviewer access check
 enabled by
 [`review.startup_check`](../settings.md#reviewstartup_check). Standing consent is
 reused without another question. In Codex, tool approval is separate.
+
+## Hand committed source to an isolated Codex launcher
+
+If you operate a Codex reviewer launcher with a filesystem sandbox, install
+it as `codex` on Shaka's `PATH` outside the candidate checkout. Set
+`SHAKA_CODEX_COMMIT_EXPORT=1` in the environment that starts Shaka.
+Shaka passes the temporary source directory to the launcher as
+`SHAKA_REVIEW_COMMIT_DIR` and removes it when the review exits. The source
+contains regular files from the exact reviewed commit. The launcher enforces
+the reviewer's filesystem and network access.
 
 ## Approve private-code reviews in Codex
 

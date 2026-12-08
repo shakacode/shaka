@@ -7,8 +7,7 @@ require_relative '../executable_file'
 require_relative '../reviewer_selection'
 
 module Shaka
-  # Gives restricted Claude and Antigravity (`agy`) the reviewed commit's files without untracked files, Git history,
-  # or links out.
+  # Exports the reviewed commit without untracked files, Git history, or links out.
   module LocalReviewCommitExport
     READERS = %w[claude agy].freeze
     # Regular files only: links can point anywhere on disk and submodules hold no files here.
@@ -31,7 +30,9 @@ module Shaka
       end
     end
 
-    def commit_export? = READERS.include?(ReviewerSelection.cli_of(reviewer))
+    def commit_export? = READERS.include?(ReviewerSelection.cli_of(reviewer)) || codex_commit_export?
+
+    def codex_commit_export? = ReviewerSelection.cli_of(reviewer) == 'codex' && ENV['SHAKA_CODEX_COMMIT_EXPORT'] == '1'
 
     # Raw blobs, not a checkout: checkout filters, which the candidate's attributes select, could
     # run commands or write decrypted or downloaded content that the commit does not hold.
