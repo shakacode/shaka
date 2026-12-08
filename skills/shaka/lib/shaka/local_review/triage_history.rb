@@ -61,7 +61,7 @@ module Shaka
       raise Error, 'A solo reported_as must be a short finding number or label.' unless
         label.is_a?(String) && label.match?(LocalReviewLedgerBatch::LABEL)
 
-      [[rounds[batch.first].fetch('reviewer').downcase, label]]
+      [[ReviewerIdentity.attestation_identity(rounds[batch.first].fetch('reviewer')), label]]
     end
 
     def preserve_triage(round, mine, actor)

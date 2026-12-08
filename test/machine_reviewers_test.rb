@@ -325,7 +325,50 @@ class MachineReviewerFallbackTest < Minitest::Test
     end
   end
 
+  def test_case_distinct_invocations_share_one_ledger_and_publish_distinct_rounds
+    preset = codex('model' => 'gpt-6-sol', 'effort' => 'high')
+    review = { 'local_review_agents' => [codex, preset], 'local_review_count' => 2 }
+    with_repository(review) do |*checkout|
+      with_home([preset.merge('model' => 'GPT-6-sol')]) do |home|
+        assert_distinct_reviews(run_distinct_presets(checkout, home), review)
+      end
+    end
+  end
+
   private
+
+  def assert_distinct_reviews(rounds, review)
+    identities = rounds.map { |round| round.fetch('reviewer') }
+    assert_equal %w[codex/GPT-6-sol#high codex/gpt-6-sol#high], identities
+    assert_equal(%w[0 1], rounds.map { |round| round.fetch('tokens') })
+    assert_nil Shaka::ReviewCoverage.shortfall(review, identities)
+  end
+
+  def run_distinct_presets(checkout, home)
+    root, base, _head, bin = checkout
+    ledger = File.join(home, 'review-ledger.json')
+    selected = selection_with_home(root, base, bin, home).fetch('reviewers')
+    selected.each { |reviewer| run_preset(checkout, home, reviewer, ledger) }
+    content = JSON.parse(File.read(ledger))
+    assert_match(/FINDINGS 0 PROVIDER openai\z/, Shaka::LocalReviewLoopComment.new(content).render.strip)
+    record_distinct_presets(home, ledger, content.fetch('rounds'))
+  end
+
+  def run_preset(checkout, home, reviewer, ledger)
+    output, error, status = run_with_home(checkout, home, '--reviewer', reviewer, '--ledger', ledger)
+    assert_predicate status, :success?, "#{output}\n#{error}"
+    File.unlink(File.join(checkout.first, 'trace.json'))
+  end
+
+  def record_distinct_presets(home, ledger, rounds)
+    usage = rounds.each_with_index.to_h { |round, index| [round.fetch('reviewer'), { 'tokens' => index.to_s }] }
+    packet = File.join(home, 'triage.json')
+    File.write(packet, JSON.generate('findings' => [], 'usage' => usage))
+    _output, error, status = Open3.capture3(*SHAKA_COMMAND, 'review', 'record', '--ledger', ledger,
+                                            '--content-file', packet)
+    assert_predicate status, :success?, error
+    JSON.parse(File.read(ledger)).fetch('rounds')
+  end
 
   def fallback_after_effort_failure(checkout, home)
     root, base, _head, bin = checkout

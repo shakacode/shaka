@@ -3,10 +3,11 @@
 require_relative 'test_helper'
 require 'shaka/review_prompt'
 require 'shaka/local_review/finding'
+require 'shaka/local_review/evidence'
 require 'tmpdir'
 
 # The instructions a locally invoked reviewer receives.
-class ReviewPromptTest < Minitest::Test
+module ReviewPromptCliFixture
   BASE = %w[--base main --head abc1234 --reviewer codex].freeze
 
   def render(*extra)
@@ -17,6 +18,10 @@ class ReviewPromptTest < Minitest::Test
 
     out
   end
+end
+
+class ReviewPromptTest < Minitest::Test
+  include ReviewPromptCliFixture
 
   def test_names_the_revision_reviewer_and_effort
     prompt = render('--effort', 'high')
@@ -135,5 +140,26 @@ class ReviewPromptTest < Minitest::Test
     error = Shaka::ReviewPrompt.file_error(Shaka::ReviewPrompt::MAX_INSTRUCTIONS_BYTES + 1) { flunk 'read the file' }
 
     assert_equal 'exceeds 100 KB', error
+  end
+end
+
+class ReviewPromptAttestationTest < Minitest::Test
+  include ReviewPromptCliFixture
+
+  def test_qualified_effort_is_consistent_in_the_identity_and_footer
+    prompt = render('--reviewer', 'codex#high')
+    overridden = render('--reviewer', 'codex#high', '--effort', 'low')
+
+    assert_includes prompt, 'BY codex#high EFFORT high'
+    assert_includes overridden, 'BY codex#low EFFORT low'
+  end
+
+  def test_host_evidence_rejects_a_conflicting_effort
+    head = 'a' * 40
+    prompt = render('--head', head, '--reviewer', 'codex#high')
+    footer = prompt.lines.grep(/\AREVIEWED/).last.sub('<n>', '0')
+
+    assert Shaka::LocalReviewEvidence.valid?(footer, head:, reviewer: 'codex#high')
+    refute Shaka::LocalReviewEvidence.valid?(footer.sub(' EFFORT high ', ' EFFORT low '), head:, reviewer: 'codex#high')
   end
 end

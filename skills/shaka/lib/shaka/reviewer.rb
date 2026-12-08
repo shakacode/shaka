@@ -50,7 +50,7 @@ module Shaka
 
     def select_reviewers(review, unavailable, not_set_up, machine)
       entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
-      keys = ReviewerIdentity.effective_keys(entries, machine)
+      keys = ReviewCoverage.effective_keys(entries, machine)
       unavailable = ReviewCoverage.unavailable_aliases(entries, unavailable, keys, failed_invocations)
       requested = count(review)
       selector = ReviewerSelection.new(reviewers: entries, implementers: identities(:implementer, required: true),

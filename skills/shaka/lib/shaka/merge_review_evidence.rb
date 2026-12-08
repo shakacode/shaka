@@ -99,17 +99,18 @@ module Shaka
     def attestation(comment)
       body = comment['body'].to_s
       sha, reviewer, effort, findings, provider = body.match(ATTESTATION)&.captures
-      return unless sha && reviewer_identity?(reviewer, provider)
+      return unless sha && reviewer_identity?(reviewer, provider, effort)
       return if !provider && V2_HEADER.match?(body)
 
       { 'reviewed' => sha, 'reviewer' => reviewer, 'effort' => effort,
         'findings' => findings.to_i, 'comment' => comment['html_url'] }.compact
     end
 
-    def reviewer_identity?(text, provider)
-      return ReviewerIdentity.provider_matches?(text, provider) if provider
+    def reviewer_identity?(text, provider, effort)
+      return ReviewerIdentity.legacy?(text) unless provider
 
-      ReviewerIdentity.legacy?(text)
+      identity = ReviewerIdentity.parse(text)
+      identity.fetch('effort', effort) == effort && ReviewerIdentity.provider_matches?(text, provider)
     rescue Error
       false
     end

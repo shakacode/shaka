@@ -77,6 +77,9 @@ module Shaka
         raise Error, "#{label} must be a non-empty string" unless value.is_a?(String) && !value.strip.empty?
         raise Error, "#{label} must not contain whitespace" if value.match?(/\s/)
         raise Error, "#{label} must not contain '#', the effort separator" if value.include?('#')
+        return if value.match?(ReviewerIdentity::MODEL_PATTERN)
+
+        raise Error, "#{label} must have nonempty slash-separated model components"
       end
 
       def initialize(review) = @review = review

@@ -1071,3 +1071,45 @@ class SeamVersionUpgradeFieldsTest < Minitest::Test
     comments.each { |comment| assert_includes text, comment }
   end
 end
+
+class SeamVersionUpgradePromptPathTest < Minitest::Test
+  include SeamMigrateHelpers
+
+  def test_a_quoted_prompt_path_with_braces_is_preserved
+    Dir.mktmpdir('seam-upgrade-prompt') do |root|
+      install_wrappers(root)
+      contract = File.join(root, '.agents/shaka/config.yml')
+      text = version_one_with_prompt
+      File.write(contract, text)
+      assert_migration_preserves_prompt(root, contract, text)
+    end
+  end
+
+  private
+
+  def assert_migration_preserves_prompt(root, path, original)
+    prompt = File.join(root, '.agents/shaka/{team}/review.md')
+    FileUtils.mkdir_p(File.dirname(prompt))
+    File.write(prompt, 'Inspect reviewer settings.')
+    _, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--plan')
+    assert_predicate status, :success?, error
+    assert_equal original, File.read(path)
+    _, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+    assert_predicate status, :success?, error
+    assert_includes File.read(path), 'replacement_prompt_file: ".agents/shaka/{team}/review.md" # Keep this path'
+  end
+
+  def version_one_with_prompt
+    <<~YAML
+      version: 1
+      review:
+        required: none
+        local_review_agents:
+          - provider: openai
+            model_family: codex
+            replacement_prompt_file: ".agents/shaka/{team}/review.md" # Keep this path
+      merge:
+        preference: ask
+    YAML
+  end
+end

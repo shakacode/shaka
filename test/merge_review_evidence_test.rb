@@ -42,7 +42,8 @@ module MergeReviewEvidenceFixtures
 
   def comment_body(sha, reviewer)
     company = Shaka::ReviewerSelection.company_of(reviewer)
-    "<!-- shaka:reply:review -->\nNo findings.\n\nREVIEWED #{sha} BY #{reviewer} EFFORT high " \
+    effort = Shaka::ReviewerIdentity.parse(reviewer).fetch('effort', 'high')
+    "<!-- shaka:reply:review -->\nNo findings.\n\nREVIEWED #{sha} BY #{reviewer} EFFORT #{effort} " \
       "FINDINGS 0 PROVIDER #{company}\n"
   end
 
@@ -235,7 +236,7 @@ class LegacyMergeReviewEvidenceTest < Minitest::Test
   include MergeReviewEvidenceFixtures
 
   def test_accepts_version_one_evidence_for_the_exact_head
-    ['openai/codex', 'acme/my model'].each do |reviewer|
+    ['openai/codex', 'acme/my model', 'opencode/claude'].each do |reviewer|
       body = "REVIEWED #{HEAD} BY #{reviewer} EFFORT high FINDINGS 0"
       @client.comments = [{ 'user' => { 'login' => ACCOUNT }, 'body' => body }]
 
@@ -246,6 +247,13 @@ class LegacyMergeReviewEvidenceTest < Minitest::Test
   def test_providerless_cli_identity_does_not_count_as_legacy_evidence
     body = "REVIEWED #{HEAD} BY codex EFFORT high FINDINGS 0"
     @client.comments = [{ 'user' => { 'login' => ACCOUNT }, 'body' => body }]
+
+    assert_raises(Shaka::Error) { evidence }
+  end
+
+  def test_v2_attestation_with_conflicting_effort_does_not_count
+    comment = attestation(HEAD, reviewer: 'codex#high')
+    @client.comments = [comment.merge('body' => comment.fetch('body').sub(' EFFORT high ', ' EFFORT low '))]
 
     assert_raises(Shaka::Error) { evidence }
   end

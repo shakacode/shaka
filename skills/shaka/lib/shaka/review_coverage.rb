@@ -43,7 +43,11 @@ module Shaka
       providers = names(setting(review, KEY))
       missing = uncovered(providers, reviewers)
       configured = count(review)
-      completed = providers.empty? ? reviewers.map(&:downcase).uniq.size : configured - missing.size
+      completed = if providers.empty?
+                    reviewers.map { |reviewer| ReviewerIdentity.attestation_identity(reviewer) }.uniq.size
+                  else
+                    configured - missing.size
+                  end
       { 'configured' => configured, 'completed' => completed, 'missing' => missing } if completed < configured
     end
 
@@ -69,6 +73,11 @@ module Shaka
       end
       blocked_keys = effective_keys.values_at(*blocked) + failed_invocations
       unavailable + entries.select { |entry| blocked_keys.include?(effective_keys.fetch(entry)) }
+    end
+
+    def self.effective_keys(entries, machine)
+      effective = machine ? machine.fill_all(entries) : entries
+      entries.zip(effective.map { |entry| ReviewerIdentity.invocation_key(entry) }).to_h
     end
 
     def self.names(providers) = providers.map(&:downcase).uniq

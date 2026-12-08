@@ -72,7 +72,7 @@ module Shaka
     def recommendation_available?(entry, rounds)
       ref = entry.recommendation
       rounds.any? do |round|
-        round['head'] == ref['head'] && round['reviewer'].casecmp?(ref['reviewer']) &&
+        round['head'] == ref['head'] && ReviewerIdentity.same_attestation?(round['reviewer'], ref['reviewer']) &&
           round.fetch('findings', []).any? do |finding|
             finding['id'] == entry.finding && finding['reported_as'] == ref['reported_as']
           end

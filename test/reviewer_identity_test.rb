@@ -80,6 +80,15 @@ class ReviewerIdentityTest < Minitest::Test
 
     assert_includes error.message, 'CLI[/MODEL][#EFFORT]'
   end
+
+  def test_seam_model_validation_uses_the_identity_grammar
+    schema = Shaka::RepositoryConfig::ReviewSchema
+    error = assert_raises(Shaka::Error) { schema.model_name!('route/', 'review.local_review_agents[0].model') }
+
+    assert_includes error.message, 'review.local_review_agents[0].model must have nonempty slash-separated'
+    schema.model_name!('route/model', 'review.local_review_agents[0].model')
+    assert_equal 'route/model', Shaka::ReviewerIdentity.parse('codex/route/model').fetch('model')
+  end
 end
 
 # Identity parsing, rendering, and company derivation behind selection.

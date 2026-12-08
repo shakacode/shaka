@@ -2,6 +2,7 @@
 
 require_relative '../error'
 require_relative '../publication/text'
+require_relative '../reviewer_identity'
 require_relative 'ledger_settings'
 
 module Shaka
@@ -103,7 +104,7 @@ module Shaka
       return solo_claim(finding) if named.nil? && batch.one?
 
       mapping!(finding['id'], named)
-      named.map { |reviewer, label| [reviewer.downcase, label] }
+      named.map { |reviewer, label| [ReviewerIdentity.attestation_identity(reviewer), label] }
     end
 
     def mapping!(id, named)
@@ -123,7 +124,7 @@ module Shaka
 
     # Usage for one reviewer's round: under `usage` by reviewer, or at the top level for one round.
     def usage_for(content, reviewer)
-      named = (content['usage'] || {}).find { |name, _| name.casecmp?(reviewer) }&.last
+      named = content.fetch('usage', {}).find { |name, _| ReviewerIdentity.same_attestation?(name, reviewer) }&.last
       (named || (batch.one? ? content : {})).slice(*USAGE)
     end
 
@@ -145,6 +146,8 @@ module Shaka
       check_collation!(findings)
     end
 
-    def same_reviewer?(round, reviewer) = round['reviewer'].to_s.casecmp?(reviewer.to_s)
+    def same_reviewer?(round, reviewer)
+      ReviewerIdentity.same_attestation?(round.fetch('reviewer'), reviewer)
+    end
   end
 end

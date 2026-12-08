@@ -102,7 +102,7 @@ module Shaka
       def skippable_line?(line) = line.nil? || line.strip.empty? || line.lstrip.start_with?('#')
 
       def refuse_flow_style!(line, rewrite, path)
-        return unless ReviewerFieldPatch.strip_comment(line).match?(/[{}]/)
+        return unless line.match?(/\A\s*-\s*\{/)
 
         raise Error, "#{rewrite[:label]} is not a block mapping in #{path}; migrate it by hand, see " \
                      "#{MIGRATION_GUIDE}"

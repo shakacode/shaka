@@ -17,7 +17,7 @@ module Shaka
     # without becoming a supported or runnable reviewer CLI.
     PROVIDER_ALIASES = { 'gemini' => 'google' }.freeze
     LEGACY_PART = %r{\A[^[:space:]/]+(?: [^[:space:]/]+)*\z}
-    HOST_IDENTITIES = (CLIS + PROVIDER_ALIASES.keys + %w[cursor opencode antigravity claude-code pi]).freeze
+    MODEL_PATTERN = %r{\A[^[:space:]#/]+(?:/[^[:space:]#/]+)*\z}
 
     # Splits on the first `/` and the last `#`: a model may itself hold a `/`, as an OpenRouter
     # `provider/name` model does, while no part may hold a `#` and no separator may dangle.
@@ -83,7 +83,9 @@ module Shaka
 
     def self.legacy?(identity)
       parts = identity.to_s.split('/', -1).map(&:strip)
-      parts.size == 2 && !HOST_IDENTITIES.include?(fold(parts.first)) && parts.all? { |part| part.match?(LEGACY_PART) }
+      # An unrecognized host needs a provider-qualified model (three segments) to attest in v2.
+      parts.size == 2 && !CLIS.include?(fold(parts.first)) && !PROVIDER_ALIASES.key?(fold(parts.first)) &&
+        parts.all? { |part| part.match?(LEGACY_PART) }
     end
 
     def self.attestation_identity(text)
@@ -91,6 +93,8 @@ module Shaka
 
       text.split('/').map(&:strip).join('/').downcase
     end
+
+    def self.same_attestation?(left, right) = attestation_identity(left) == attestation_identity(right)
 
     def self.attested_company(identity)
       return company_of(identity) unless legacy?(identity)
@@ -116,12 +120,9 @@ module Shaka
       same?(named, entry)
     end
 
-    def self.effective_keys(entries, machine)
-      effective = machine ? machine.fill_all(entries) : entries
-      entries.zip(effective.map { |entry| invocation_key(entry) }).to_h
+    def self.invocation_key(entry, effort: entry['effort'])
+      identity(entry.merge('cli' => fold(entry['cli']), 'effort' => effort))
     end
-
-    def self.invocation_key(entry) = identity(entry.merge('cli' => fold(entry['cli'])))
 
     # Whether a task-named identity resolves to a configured entry: the same CLI, with an
     # unset model or effort on either side adopting the other's value. Naming a bare CLI
@@ -140,7 +141,7 @@ module Shaka
     def self.valid_model?(value)
       return true if value.nil?
 
-      value.match?(%r{\A[^[:space:]#/]+(?:/[^[:space:]#/]+)*\z})
+      value.match?(MODEL_PATTERN)
     end
 
     def self.valid_effort?(value) = value.nil? || value.match?(%r{\A[^[:space:]#/]+\z})

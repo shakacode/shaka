@@ -134,15 +134,13 @@ module Shaka
     # An unset shell variable expands to empty, which would render `EFFORT  FINDINGS`.
     def effort
       value = @options[:effort].to_s.strip
-      value.empty? ? 'UNKNOWN' : value
+      value.empty? ? reviewer_choice.fetch('effort', 'UNKNOWN') : value
     end
 
-    def reviewer
-      ReviewerIdentity.canonical(@options.fetch(:reviewer))
-    end
+    def reviewer = ReviewerIdentity.invocation_key(reviewer_choice, effort: (effort if reviewer_choice.key?('effort')))
 
-    # The model provider behind the review, carried as its own attestation field now that the
-    # identity no longer names it.
+    def reviewer_choice = ReviewerIdentity.parse(@options.fetch(:reviewer))
+
     def option_parser
       OptionParser.new do |flags|
         flags.banner = 'Usage: shaka review-prompt --head SHA --base REF --reviewer CLI[/MODEL][#EFFORT]'

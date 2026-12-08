@@ -46,7 +46,7 @@ module Shaka
     def check_not_running!(head, reviewer)
       elsewhere = running.find { |entry| entry['head'] != head && live?(entry) }
       raise Error, "Wait for #{elsewhere['reviewer']} to finish reviewing #{elsewhere['head']}." if elsewhere
-      return unless live(head).any? { |entry| entry['reviewer'].to_s.casecmp?(reviewer.to_s) }
+      return unless live(head).any? { |entry| same_reviewer?(entry, reviewer) }
 
       raise Error, "#{reviewer} is already reviewing #{head}; wait for that review."
     end

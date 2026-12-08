@@ -5,6 +5,9 @@ require_relative 'evidence_fixture'
 class EvidenceReviewTest < Minitest::Test
   include EvidenceFixture
 
+  LEGACY_IDENTITIES = [['acme/my model', 'acme/my model'], ['opencode/claude', 'opencode/claude'],
+                       [' OpenAI / Codex ', 'openai/codex']].freeze
+
   def test_review_check_records_committed_content_and_settings
     with_checkout('review' => review_policy('local_review_count' => 2)) do |root, ref|
       result = review_check(root, ref)
@@ -55,7 +58,7 @@ class EvidenceReviewTest < Minitest::Test
     machine = File.join(home, '.agents/shaka')
     FileUtils.mkdir_p(machine)
     File.write(File.join(machine, 'local-reviewers.yml'), "version: 1\nreviewers:\n  - cli: codex\n")
-    [['acme/my model', 'acme/my model'], [' OpenAI / Codex ', 'openai/codex']].each do |flag, identity|
+    LEGACY_IDENTITIES.each do |flag, identity|
       result = check_legacy_report(root, ref, home, flag, identity)
       assert_equal 'reported', result.fetch('status')
       assert_equal identity, result.fetch('reviewer')

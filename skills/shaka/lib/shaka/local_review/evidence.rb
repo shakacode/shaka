@@ -26,7 +26,7 @@ module Shaka
     def self.valid?(text, head:, reviewer:, effort: nil, legacy: false)
       return false unless text.valid_encoding?
 
-      closing = attestation_prefix(head, reviewer, effort)
+      closing = attestation_prefix(head, reviewer, embedded_effort(reviewer, effort))
       return true if legacy && ReviewerIdentity.legacy?(reviewer) && text.match?(Regexp.new("#{closing}\\s*\\z"))
 
       pattern = Regexp.new("#{closing} PROVIDER (\\S+)\\s*\\z")
@@ -34,6 +34,15 @@ module Shaka
       !provider.nil? && ReviewerIdentity.provider_matches?(reviewer, provider)
     rescue Shaka::Error
       false
+    end
+
+    def self.embedded_effort(reviewer, supplied)
+      return supplied if ReviewerIdentity.legacy?(reviewer)
+
+      embedded = ReviewerIdentity.parse(reviewer)['effort']
+      raise Error, 'Attestation effort conflicts with reviewer identity' if supplied && embedded && supplied != embedded
+
+      supplied || embedded
     end
 
     def self.attestation_prefix(head, reviewer, effort)
@@ -50,6 +59,6 @@ module Shaka
       settings = ReviewerIdentity.identity(entry).delete_prefix(cli)
       "(?i:#{Regexp.escape(cli)})#{Regexp.escape(settings)}"
     end
-    private_class_method :attestation_prefix, :reviewer_pattern
+    private_class_method :attestation_prefix, :reviewer_pattern, :embedded_effort
   end
 end
