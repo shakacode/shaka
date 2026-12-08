@@ -96,40 +96,6 @@ class LocalReviewBudgetTest < Minitest::Test
     end
   end
 
-  def test_default_ledger_records_a_failed_start_and_successful_retry
-    in_loop do |head|
-      fail_reviewer_start(head)
-      loop_round(head, findings: 0)
-
-      assert_equal 2, stored.fetch('review_starts')
-
-      loop_round(next_head(1), findings: 0, max_review_executions: 3, budget_reason: 'Three authorized')
-      assert_equal 3, stored.fetch('review_starts')
-      assert_equal 2, stored.dig('task_budget', 'used')
-    end
-  end
-
-  def test_legacy_ledger_records_newly_observed_starts
-    in_loop do |head|
-      File.write(@ledger, JSON.generate('rounds' => []))
-      fail_reviewer_start(head)
-
-      assert_equal 1, stored.fetch('review_starts')
-      assert_empty stored.fetch('rounds')
-    end
-  end
-
-  def test_new_failed_start_builds_on_completions_from_an_older_helper
-    in_loop do |head|
-      loop_round(head, findings: 0)
-      loop_round(next_head(1), findings: 0)
-      File.write(@ledger, JSON.generate(stored.merge('review_starts' => 1)))
-      fail_reviewer_start(next_head(2))
-
-      assert_equal 3, stored.fetch('review_starts')
-    end
-  end
-
   def test_setup_failure_before_launch_keeps_the_slot_for_the_corrected_run
     in_loop do |head|
       options = { max_review_executions: 1, budget_reason: 'One review' }
@@ -142,12 +108,6 @@ class LocalReviewBudgetTest < Minitest::Test
   end
 
   private
-
-  def fail_reviewer_start(head)
-    write_executable(@bin, 'codex', "#!/bin/sh\nexit 42\n")
-    failed = JSON.parse(run_review(@root, @base, head, @bin, ledger: @ledger).first)
-    assert failed.fetch('attempted')
-  end
 
   def assert_unlaunched_setup_failure(head, options)
     missing_base = '1234567890abcdef1234567890abcdef12345678'
@@ -171,25 +131,6 @@ end
 
 class LocalReviewBudgetValidationTest < Minitest::Test
   include LocalReviewBudgetSteps
-
-  def test_marker_failure_keeps_the_reduced_budget
-    in_loop do |head|
-      ledger = Shaka::LocalReviewLedger.new(@ledger)
-      start = { base: @base, head:, reviewer: 'openai/codex' }
-      reserve_then_finish(ledger, **start)
-      reserve_then_finish(ledger, **start, budget: { limit: 8, reason: 'Eight authorized' })
-      def ledger.hold(*) = raise(Errno::ENOSPC)
-
-      assert_raises(Errno::ENOSPC) { ledger.start!(**start, budget: { limit: 2, reason: 'Two authorized' }) }
-      assert_equal 3, stored.fetch('review_starts')
-      assert_raises(Shaka::LocalReviewLedger::RoundCap) { ledger.start!(**start) }
-    end
-  end
-
-  def reserve_then_finish(ledger, **)
-    ledger.start!(**)
-    ledger.finish!
-  end
 
   def test_budget_requires_a_positive_total_a_reason_and_a_ledger
     in_loop do |head|

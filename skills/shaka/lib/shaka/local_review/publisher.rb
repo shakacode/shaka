@@ -66,17 +66,10 @@ module Shaka
     def prior_ledger
       ledgers = published_ledgers
       index = ledgers.index { |comment| comment.fetch('body')[PRIMARY_LEDGER, 1] == loop_comment.key } || ledgers.size
-      previous = ledgers.take(index)
-      stored_prior_link(ledgers.fetch(index, {}), previous) || prior_link_for(previous)
+      prior_link_for(ledgers.take(index))
     rescue Error => e
-      raise Error, "Prior review ledger could not be checked: #{e.message}"
-    end
-
-    def stored_prior_link(comment, previous)
-      header = comment['body'].to_s[/^#{Regexp.escape(LocalReviewComment::TITLE)}\r?\n.*?(?=\r?\n<details>|\z)/mo]
-      link = header&.match(/(?<=\n)\[Prior\ review\ ledger\]\((?i:#{Regexp.escape(pull_url)})
-                           \#issuecomment-([1-9]\d*)\)(?=\r?\n|\z)/x)
-      link[0] if link && previous.any? { |earlier| earlier['id'] == link[1].to_i }
+      warn "shaka: Prior review ledger could not be checked: #{e.message}"
+      nil
     end
 
     def prior_link_for(previous)

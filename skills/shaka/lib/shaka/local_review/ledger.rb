@@ -22,6 +22,16 @@ module Shaka
 
     def attempt_log = "#{path}.attempts.jsonl"
 
+    # Reservations before a launch do not count. A missing or incomplete attempt log can
+    # only lower this count, so the report combines it with the number of completed rounds.
+    def observed_starts
+      return 0 unless File.file?(attempt_log)
+
+      File.foreach(attempt_log, encoding: 'UTF-8').count { |line| launched?(line) }
+    rescue SystemCallError
+      0
+    end
+
     # Reuse the ledger lock, but do not parse or rewrite its history: even a refused
     # pre-start retry or a corrupt ledger still has a measurable terminal outcome.
     def record_attempt!(result)
@@ -32,6 +42,15 @@ module Shaka
           file.write("#{JSON.generate(attempt)}\n")
         end
       end
+    end
+
+    private
+
+    def launched?(line)
+      entry = JSON.parse(line)
+      entry.is_a?(Hash) && entry['attempted'] == true
+    rescue JSON::ParserError
+      false
     end
   end
 

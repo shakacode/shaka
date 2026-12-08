@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative 'summary'
-require_relative 'budget'
 require_relative '../packaged_text'
 require_relative '../repository_config/review_schema'
 
@@ -17,7 +16,7 @@ module Shaka
       @rounds = rounds
       @max_rounds = max_rounds
       @budget = budget
-      @starts = starts
+      @starts = starts.is_a?(Integer) ? starts : 0
       @known_cap = known_cap
     end
 
@@ -31,7 +30,7 @@ module Shaka
     def progress
       source = 'Using the shipped default since the ledger has no recorded cap. The ' unless @known_cap
       ["**Commits reviewed:** #{reviewed_commits} · **Reviewer starts:** #{start_count} (#{@rounds.size} completed)",
-       "**Cap outcome:** #{source}#{outcome}#{budget_accounting}"]
+       "**Cap outcome:** #{source}#{outcome}"]
     end
 
     private
@@ -39,7 +38,7 @@ module Shaka
     def reviewed_commits = @rounds.map(&:head).uniq.size
 
     def start_count
-      minimum = LocalReviewBudget.start_minimum(completed: @rounds.size, stored: @starts, budget: @budget)
+      minimum = [@rounds.size, @starts].max
       "at least #{minimum}"
     end
 
@@ -51,14 +50,6 @@ module Shaka
       else
         "#{cap_label} has room for more reviewed commits."
       end
-    end
-
-    def budget_accounting
-      return unless @budget && @starts.is_a?(Integer) && @starts > @budget.fetch('used')
-
-      excluded = @starts - @budget.fetch('used')
-      noun = excluded == 1 ? 'reservation' : 'reservations'
-      " Excludes at least #{excluded} earlier incomplete #{noun}."
     end
 
     def unresolved = @unresolved ||= LocalReviewSummary.new(@rounds).unresolved_defects
