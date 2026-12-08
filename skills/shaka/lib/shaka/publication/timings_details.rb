@@ -185,6 +185,7 @@ module Shaka
       end
 
       def counts(cells)
+        cells = cells.map { [it, 0].max }
         whole = cells.map(&:floor)
         cells.each_index.sort_by { whole[it] - cells[it] }.first(SQUARES - whole.sum).each { whole[it] += 1 }
         whole
@@ -243,7 +244,8 @@ module Shaka
       end
 
       # Waits a label marked, such as for an answer or merge approval.
-      def waits(rows) = rows.select { it[:wait] }.map { [it[:from], it[:to]] }
+      # A label GitHub dated after this machine rendered gives a reversed wait, which covers no time.
+      def waits(rows) = rows.select { it[:wait] && it[:to] > it[:from] }.map { [it[:from], it[:to]] }
 
       # The agent sessions' waits for a person in chat, on questions and between turns, reported only as totals.
       def asked(timeline)

@@ -82,4 +82,11 @@ class TimeSplitTest < Minitest::Test
     error = assert_raises(Shaka::Error) { Shaka::PublicationLinks.links(supplied, nil) }
     assert_includes error.message, 'timings_comment'
   end
+
+  def test_a_label_dated_after_the_render_covers_no_time
+    labels = [{ 'name' => 'awaiting-answer', 'added' => true, 'at' => at(60) }]
+    timeline = { 'opened' => OPENED, 'labels' => labels, 'steps' => [], 'agent_time' => [] }
+    line = Shaka::TimingsDetails.new(timeline, now: at(50)).time_line
+    assert_includes line, 'Waiting on a person <1m (<1%). Agent ~1h 0m (100%).'
+  end
 end
