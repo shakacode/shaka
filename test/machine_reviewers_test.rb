@@ -185,6 +185,17 @@ class MachineReviewersDoctorTest < Minitest::Test
       end
     end
   end
+
+  def test_doctor_recognizes_a_qualified_machine_fill_for_a_bare_repository_entry
+    preset = codex('model' => 'gpt-6-astra', 'effort' => 'high')
+    with_repository('review' => review_policy('local_review_agents' => [codex])) do |root|
+      with_home([preset]) do |home|
+        report, = doctor(root:, environment: { 'HOME' => home })
+        assert_includes report, 'Machine reviewers: codex/gpt-6-astra#high expected on this machine'
+        refute_includes report, 'not configured by this repository'
+      end
+    end
+  end
 end
 
 require_relative 'review_agent_settings_test'
@@ -201,6 +212,18 @@ class MachineReviewersRunTest < Minitest::Test
 
       assert_equal ['codex'], selected.fetch('reviewers')
       assert_equal 1, selected.fetch('review_count_shortfall')
+    end
+  end
+
+  def test_selection_skips_an_effectively_identical_alias_after_a_reviewer_is_unavailable
+    preset = codex('model' => 'gpt-6-sol', 'effort' => 'medium')
+    with_repository({ 'local_review_agents' => [codex, preset] }) do |root, base, _head, bin|
+      with_home([preset]) do |home|
+        assert_equal 'codex', selection_with_home(root, base, bin, home).fetch('reviewer')
+        result = selection_with_home(root, base, bin, home, '--unavailable', 'codex')
+        assert_equal 'same_model', result.fetch('outcome')
+        assert_equal ['claude'], result.fetch('reviewers')
+      end
     end
   end
 
@@ -247,10 +270,10 @@ class MachineReviewersRunTest < Minitest::Test
 
   private
 
-  def selection_with_home(root, ref, bin, home)
+  def selection_with_home(root, ref, bin, home, *)
     environment = { 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'HOME' => home }
     arguments = ['reviewer', '--root', root, '--ref', ref, '--implementer', 'claude']
-    output, error, status = Open3.capture3(environment, *COMMAND, *arguments)
+    output, error, status = Open3.capture3(environment, *COMMAND, *arguments, *)
     assert_predicate status, :success?, "#{output}\n#{error}"
     JSON.parse(output)
   end

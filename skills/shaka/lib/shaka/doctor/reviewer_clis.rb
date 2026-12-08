@@ -33,7 +33,7 @@ module Shaka
         machine, machine_error = machine_list
         entries = @inventory.call(review, machine:)
         warnings = readiness(entries, review) + machine_error
-        summary = summary_lines(entries, review, machine_lines(machine, entries, review) + warnings)
+        summary = summary_lines(entries, review, machine_lines(machine, review) + warnings)
         check('Reviewer CLIs', warnings.empty? ? 'healthy' : 'degraded', summary.join("\n    "),
               guidance: guidance(entries, warnings))
       end
@@ -55,13 +55,12 @@ module Shaka
       # One list serves every repository, so an entry this one does not configure is informational.
       # A fill the repository already sets, or a model or effort spelling Shaka does not know,
       # is named too: the machine list changes what runs, so a stale entry misleads.
-      def machine_lines(machine, entries, review)
+      def machine_lines(machine, review)
         return [] unless machine
 
-        configured = entries.select { |entry| entry[:configured] }.map { |entry| entry.fetch(:identity) }
         repository_entries = Array(review&.fetch('local_review_agents', nil)).grep(Hash)
         [machine_header(machine)] + machine.machine_entries.flat_map do |entry|
-          machine_line(machine, entry, configured, repository_entries)
+          machine_line(machine, entry, repository_entries)
         end
       end
 
@@ -70,10 +69,10 @@ module Shaka
         "Machine reviewers: #{listed} expected on this machine (#{machine.path})."
       end
 
-      def machine_line(machine, entry, configured, repository_entries)
+      def machine_line(machine, entry, repository_entries)
         identity = Shaka::ReviewerSelection.identity(entry)
         return ["#{identity} in the machine reviewer list is not configured by this repository."] unless
-          configured.include?(identity)
+          repository_entries.any? { |candidate| machine.matches_entry?(entry, candidate) }
         return [fills_nothing_line(identity)] if machine.fills_nothing?(entry, repository_entries)
 
         machine.spelling_notices(entry).map do |notice|

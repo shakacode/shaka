@@ -86,11 +86,12 @@ module Shaka
       parts.size == 2 && !HOST_IDENTITIES.include?(fold(parts.first)) && parts.all? { |part| part.match?(LEGACY_PART) }
     end
 
+    def self.attestation_identity(text) = legacy?(text) ? text : canonical(text)
+
     def self.attested_company(identity)
       return company_of(identity) unless legacy?(identity)
 
-      provider = fold(identity.partition('/').first.strip)
-      provider if provider.match?(/\A[a-z0-9_.-]+\z/)
+      fold(identity.partition('/').first.strip)[/\A[a-z0-9_.-]+\z/]
     end
 
     # Whether an unavailable or not-set-up identity excludes a configured entry: the same CLI,
@@ -109,6 +110,19 @@ module Shaka
       return false if configured.any? { |candidate| identity(candidate).casecmp?(exact) }
 
       same?(named, entry)
+    end
+
+    # Selection returns configured names. If a request failed, exclude any configured name
+    # that would run the same model and effort after machine fills.
+    def self.unavailable_aliases(entries, unavailable, effective_keys)
+      blocked = entries.select { |entry| unavailable.any? { |named| excluded?(named, entry, entries) } }
+      blocked_keys = effective_keys.values_at(*blocked)
+      unavailable + entries.select { |entry| blocked_keys.include?(effective_keys.fetch(entry)) }
+    end
+
+    def self.effective_keys(entries, machine)
+      effective = machine ? machine.fill_all(entries) : entries
+      entries.zip(effective.map { |entry| identity(entry).downcase }).to_h
     end
 
     # Whether a task-named identity resolves to a configured entry: the same CLI, with an

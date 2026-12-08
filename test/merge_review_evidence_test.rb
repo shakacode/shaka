@@ -249,4 +249,21 @@ class LegacyMergeReviewEvidenceTest < Minitest::Test
 
     assert_raises(Shaka::Error) { evidence }
   end
+
+  def test_a_quoted_provider_marker_does_not_invalidate_a_legacy_attestation
+    marker = "<!-- shaka:local-reviewers #{HEAD} codex PROVIDERS openai -->"
+    body = "A quoted example:\n\n```\n#{marker}\n```\n\nREVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS 0"
+    @client.comments = [{ 'user' => { 'login' => ACCOUNT }, 'body' => body }]
+
+    assert_equal 'openai/codex', evidence.fetch('reviewer')
+  end
+
+  def test_a_v2_generated_header_requires_a_provider_on_its_closing_attestation
+    header = "<!-- shaka:reply:local-review-example -->\n# Local Adversarial Review\n\n"
+    body = "#{header}<!-- shaka:local-reviewers #{HEAD} codex PROVIDERS openai -->\n\n" \
+           "REVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS 0"
+    @client.comments = [{ 'user' => { 'login' => ACCOUNT }, 'body' => body }]
+
+    assert_raises(Shaka::Error) { evidence }
+  end
 end

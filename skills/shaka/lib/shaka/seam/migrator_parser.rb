@@ -9,6 +9,8 @@ module Shaka
     module MigratorParser
       include PolicyOptions
 
+      PREDECESSOR_POLICY_FLAGS = %i[review_policy ci_review_jobs merge_preference].freeze
+
       private
 
       def parse!
@@ -42,6 +44,9 @@ module Shaka
       def require_migrate_options!
         raise OptionParser::InvalidArgument, 'cannot combine --plan with --apply' if @options[:plan] && @options[:apply]
         raise OptionParser::InvalidArgument, '--root is required' unless @options[:root]
+        return if @options[:from_ref] || !@options.keys.intersect?(PREDECESSOR_POLICY_FLAGS)
+
+        raise OptionParser::InvalidArgument, 'review and merge policy options require --from-ref'
       end
 
       def add_review_flags(flags)

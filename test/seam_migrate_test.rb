@@ -954,6 +954,19 @@ end
 class SeamVersionUpgradeFieldsTest < Minitest::Test
   include SeamMigrateHelpers
 
+  POLICY_FLAGS = [%w[--review-policy none], %w[--ci-review-job claude-review], %w[--merge-preference auto]].freeze
+
+  def test_worktree_upgrade_refuses_predecessor_policy_flags_without_writing
+    with_contract(nil) do |root|
+      %w[--plan --apply].product(POLICY_FLAGS).each do |mode, flag|
+        _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, mode, *flag)
+        refute_predicate status, :success?
+        assert_includes error, 'require --from-ref'
+        assert_equal "#{contract_lines(nil, []).join("\n")}\n", File.read(File.join(root, '.agents/shaka/config.yml'))
+      end
+    end
+  end
+
   def test_apply_maps_version_one_google_gemini_to_agy
     agents = ['- provider: google', '  model_family: gemini', '  model: gemini-4-neon', '  effort: medium']
     with_contract(agents) do |root|
@@ -1042,8 +1055,8 @@ class SeamVersionUpgradeFieldsTest < Minitest::Test
 
     assert_predicate status, :success?, error
     assert_equal before, File.read(path)
-    fields = JSON.parse(output).fetch('reviewer_fields').map { |item| item.fetch('field') }
-    assert_equal %w[checkpoint.reviewer pr_description.opening_check.reviewer], fields
+    assert_equal(%w[checkpoint.reviewer pr_description.opening_check.reviewer],
+                 JSON.parse(output).fetch('reviewer_fields').map { it.fetch('field') })
   end
 
   def assert_upgraded_fields(root)
@@ -1053,9 +1066,8 @@ class SeamVersionUpgradeFieldsTest < Minitest::Test
     assert_equal 'codex', config.dig('checkpoint', 'reviewer')
     assert_equal 'agy', config.dig('pr_description', 'opening_check', 'reviewer')
     text = File.read(path)
-    ['# Keep {team reviewer} comment.', '# Keep {model rationale} comment.',
-     '# Keep {team} checkpoint comment.', '# Keep checkpoint comment.', '# Keep opening comment.'].each do |comment|
-      assert_includes text, comment
-    end
+    comments = ['# Keep {team reviewer} comment.', '# Keep {model rationale} comment.',
+                '# Keep {team} checkpoint comment.', '# Keep checkpoint comment.', '# Keep opening comment.']
+    comments.each { |comment| assert_includes text, comment }
   end
 end

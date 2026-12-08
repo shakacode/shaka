@@ -21,6 +21,8 @@ module Shaka
     # Version 1 embedded the provider in the identity. Fresh host reviews may also name a
     # non-runnable CLI, so verify the identity and provider without requiring a local adapter.
     ATTESTATION = /(?:\A|\n)REVIEWED ([0-9a-f]{40}) BY ([^\n]+?) EFFORT (\S+) FINDINGS (\d+)(?: PROVIDER (\S+))?\s*\z/
+    V2_HEADER = Regexp.new('\A(?:<!-- shaka:reply:local-[^\r\n]* -->\r?\n)?# Local Adversarial Review\r?\n\r?\n' \
+                           '<!-- shaka:local-reviewers [^\r\n]+ PROVIDERS [^\r\n]* -->\r?\n').freeze
     # Bounds compare requests when many earlier revisions were reviewed.
     EARLIER_CANDIDATES = 5
 
@@ -98,7 +100,7 @@ module Shaka
       body = comment['body'].to_s
       sha, reviewer, effort, findings, provider = body.match(ATTESTATION)&.captures
       return unless sha && reviewer_identity?(reviewer, provider)
-      return if !provider && body.match?(/^<!-- shaka:local-reviewers .+ PROVIDERS .* -->$/)
+      return if !provider && V2_HEADER.match?(body)
 
       { 'reviewed' => sha, 'reviewer' => reviewer, 'effort' => effort,
         'findings' => findings.to_i, 'comment' => comment['html_url'] }.compact

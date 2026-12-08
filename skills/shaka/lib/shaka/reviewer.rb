@@ -39,19 +39,27 @@ module Shaka
 
     def selection
       review = config.review
-      inventory = Doctor::CliInventory.new(root:, environment: ENV).call(review)
+      source = Doctor::CliInventory.new(root:, environment: ENV)
+      machine = source.machine
+      inventory = source.call(review, machine:)
       unavailable = identities(:unavailable)
       not_set_up = Doctor::CliInventory.not_set_up(inventory)
-      result = select_reviewers(review, unavailable, not_set_up)
+      result = select_reviewers(review, unavailable, not_set_up, machine)
       result.merge('provider_coverage' => coverage(review, result), **setup(inventory))
     end
 
-    def select_reviewers(review, unavailable, not_set_up)
+    def select_reviewers(review, unavailable, not_set_up, machine)
       entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
+      keys = ReviewerIdentity.effective_keys(entries, machine)
+      unavailable = ReviewerIdentity.unavailable_aliases(entries, unavailable, keys)
       requested = count(review)
       selector = ReviewerSelection.new(reviewers: entries, implementers: identities(:implementers, required: true),
                                        unavailable:, not_set_up:, count: requested)
-      result = selector.call(eligible: candidates(review, unavailable + not_set_up))
+      result = selector.call(eligible: candidates(review, entries, unavailable + not_set_up, keys))
+      with_shortfall(result, requested)
+    end
+
+    def with_shortfall(result, requested)
       shortfall = requested - result.fetch('reviewers').size
       result['review_count_shortfall'] = shortfall if shortfall.positive?
       result
@@ -71,19 +79,15 @@ module Shaka
       @options[:count]
     end
 
-    def candidates(review, skipped)
-      entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
+    def candidates(review, entries, skipped, keys)
       usable = ->(entry) { skipped.none? { |other| ReviewerIdentity.excluded?(other, entry, entries) } }
-      distinct_candidates(ReviewCoverage.candidates(entries, covered(review), usable), usable)
+      distinct_candidates(ReviewCoverage.candidates(entries, covered(review), usable), usable, keys)
     end
 
-    def distinct_candidates(entries, usable)
-      machine = Configuration::MachineReviewers.load(home: Dir.home)
-      return entries unless machine
-
+    def distinct_candidates(entries, usable, keys)
       attempts = Set.new
       entries.select do |entry|
-        !usable.call(entry) || attempts.add?(ReviewerSelection.identity(entry.merge(machine.fill(entry))).downcase)
+        !usable.call(entry) || attempts.add?(keys.fetch(entry))
       end
     end
 

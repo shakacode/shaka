@@ -94,7 +94,7 @@ module Shaka
       def covers?(repository_entry)
         return false unless repository_entry.is_a?(Hash)
 
-        @entries.each_value.any? { |machine_entry| match?(machine_entry, repository_entry) }
+        @entries.each_value.any? { |machine_entry| matches_entry?(machine_entry, repository_entry) }
       end
 
       # Whether the machine list names this CLI at all.
@@ -122,8 +122,12 @@ module Shaka
       def fills_nothing?(machine_entry, repository_entries)
         return false unless machine_entry.keys.intersect?(FILLS)
 
-        matched = Array(repository_entries).grep(Hash).select { |entry| match?(machine_entry, entry) }
+        matched = Array(repository_entries).grep(Hash).select { |entry| matches_entry?(machine_entry, entry) }
         matched.any? && matched.all? { |entry| fill_for(machine_entry, entry).empty? }
+      end
+
+      def matches_entry?(machine_entry, repository_entry)
+        same_cli?(machine_entry, repository_entry) && same_model?(machine_entry, repository_entry)
       end
 
       # The catalog notices for this machine entry's fills, such as an unknown model spelling.
@@ -135,15 +139,11 @@ module Shaka
       private
 
       def match(repository_entry)
-        matches = @entries.each_value.select { |machine_entry| match?(machine_entry, repository_entry) }
+        matches = @entries.each_value.select { |machine_entry| matches_entry?(machine_entry, repository_entry) }
         model = repository_entry['model']
         return matches.first unless model
 
         matches.find { |entry| entry['model'] } || matches.first
-      end
-
-      def match?(machine_entry, repository_entry)
-        same_cli?(machine_entry, repository_entry) && same_model?(machine_entry, repository_entry)
       end
 
       def same_cli?(machine_entry, repository_entry)
