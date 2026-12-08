@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require_relative 'support/fake_command'
 require 'json'
 
 # Shared subprocess probes for verifying lazy module loading in isolation.
@@ -22,11 +23,11 @@ module LazyLoadProbe
     JSON.parse(output)
   end
 
-  def loaded_by_cli(*, expect_success: true)
-    _output, error, status = Open3.capture3(ENV_BASE, RbConfig.ruby, '--disable-gems', '-e', cli_probe_script,
-                                            SHAKA_SCRIPT, *)
-    assert_predicate status, :success?, error if expect_success
-    parse_loaded_marker(error)
+  def loaded_by_cli(*, env: {})
+    output, error, status = Open3.capture3(ENV_BASE.merge(env), RbConfig.ruby, '--disable-gems', '-e', cli_probe_script,
+                                           SHAKA_SCRIPT, *)
+    assert_predicate status, :success?, error
+    [parse_loaded_marker(error), output]
   end
 
   def cli_probe_script
@@ -96,8 +97,30 @@ end
 class CliLazyLoadingTest < Minitest::Test
   include LazyLoadProbe
 
+  THREAD_ID = 'PRRT_kwDOtest123'
+  RESOLVE_GH = <<~RUBY.freeze
+    require 'json'
+    payload = if ARGV.include?('user')
+                { 'login' => 'justin808' }
+              elsif STDIN.read.include?('resolveReviewThread')
+                { 'data' => { 'resolveReviewThread' => {
+                  'thread' => { 'id' => '#{THREAD_ID}', 'isResolved' => true }
+                } } }
+              else
+                comment = { 'author' => { 'login' => 'justin808' }, 'body' => '<!-- shaka:reply:r1 -->Fixed.' }
+                thread = { 'id' => '#{THREAD_ID}', 'isResolved' => false,
+                           'comments' => { 'nodes' => [{ 'author' => { 'login' => 'rev' }, 'body' => 'Fix' }, comment],
+                                           'pageInfo' => { 'hasNextPage' => false, 'endCursor' => nil } } }
+                { 'data' => { 'repository' => { 'pullRequest' => {
+                  'reviewThreads' => { 'nodes' => [thread],
+                                       'pageInfo' => { 'hasNextPage' => false, 'endCursor' => nil } }
+                } } } }
+              end
+    print "HTTP/1.1 200 OK\\r\\n\\r\\n\#{JSON.generate(payload)}"
+  RUBY
+
   def test_workflow_subcommand_skips_unrelated_libraries
-    loaded = loaded_by_cli('workflow', '--help')
+    loaded, = loaded_by_cli('workflow', '--help')
 
     assert_includes loaded, 'shaka/workflow.rb'
     %w[shaka/doctor.rb shaka/github.rb shaka/local_review.rb shaka/merge.rb
@@ -107,7 +130,7 @@ class CliLazyLoadingTest < Minitest::Test
   end
 
   def test_early_dispatches_skip_unrelated_libraries
-    loaded = loaded_by_cli('repo', 'view', '--help')
+    loaded, = loaded_by_cli('repo', 'view', '--help')
 
     assert_includes loaded, 'shaka/repo_view.rb'
     %w[shaka/doctor.rb shaka/merge.rb shaka/publication/publication.rb shaka/workflow.rb].each do |path|
@@ -116,7 +139,7 @@ class CliLazyLoadingTest < Minitest::Test
   end
 
   def test_welcome_without_arguments_skips_unrelated_libraries
-    loaded = loaded_by_cli
+    loaded, = loaded_by_cli
 
     assert_includes loaded, 'shaka/welcome.rb'
     %w[shaka/doctor.rb shaka/github.rb shaka/merge.rb shaka/workflow.rb].each do |path|
@@ -124,12 +147,17 @@ class CliLazyLoadingTest < Minitest::Test
     end
   end
 
-  def test_owner_repo_command_skips_unrelated_subcommands_and_commands
-    loaded = loaded_by_cli('resolve', 'owner/repo', '1', expect_success: false)
+  def test_valid_owner_repo_command_skips_subcommand_implementations
+    Dir.mktmpdir('shaka-lazy-resolve') do |dir|
+      FakeCommand.write(dir, 'gh', RESOLVE_GH, interpreter: '/usr/bin/env ruby')
+      loaded, output = loaded_by_cli('resolve', 'owner/repo', '1', '--thread', THREAD_ID,
+                                     env: { 'PATH' => FakeCommand.path(dir) })
 
-    %w[shaka/doctor.rb shaka/github.rb shaka/merge.rb shaka/publication/publication.rb
-       shaka/workflow.rb].each do |path|
-      refute_includes loaded, path
+      assert_equal({ 'thread_id' => THREAD_ID, 'is_resolved' => true }, JSON.parse(output))
+      assert_includes loaded, 'shaka/github.rb'
+      %w[shaka/doctor.rb shaka/local_review.rb shaka/seam.rb shaka/workflow.rb].each do |path|
+        refute_includes loaded, path
+      end
     end
   end
 

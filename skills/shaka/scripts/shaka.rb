@@ -52,9 +52,58 @@ if Shaka::Subcommands::TABLE.key?(ARGV.first)
 end
 
 require 'optparse'
+require_relative '../lib/shaka/github'
+require_relative '../lib/shaka/github/pull_timeline'
+require_relative '../lib/shaka/publication/timeline_steps'
+require_relative '../lib/shaka/usage/agent_time_session'
 require_relative '../lib/shaka/attention'
 require_relative '../lib/shaka/ci_review_wait'
+require_relative '../lib/shaka/configuration'
 require_relative '../lib/shaka/configuration/feature_guard'
+require_relative '../lib/shaka/configuration/personal_privacy'
+require_relative '../lib/shaka/merge_handoff'
+require_relative '../lib/shaka/post_implementation/evidence'
+require_relative '../lib/shaka/post_implementation/stale'
+require_relative '../lib/shaka/handoff'
+require_relative '../lib/shaka/hosts/codex_wake'
+require_relative '../lib/shaka/hosts/codex_task_start'
+require_relative '../lib/shaka/public_comments'
+require_relative '../lib/shaka/closing_issues'
+require_relative '../lib/shaka/decision_labels'
+require_relative '../lib/shaka/publication/deployment_link'
+require_relative '../lib/shaka/publication/checkpoint_recommendation'
+require_relative '../lib/shaka/merge'
+require_relative '../lib/shaka/merge_approval_label'
+require_relative '../lib/shaka/merge_base_failures'
+require_relative '../lib/shaka/merge_hold'
+require_relative '../lib/shaka/merge_risk_gate'
+require_relative '../lib/shaka/merge_limits'
+require_relative '../lib/shaka/opening_publication'
+require_relative '../lib/shaka/opening_prose'
+require_relative '../lib/shaka/publication/squash_message'
+require_relative '../lib/shaka/guidance'
+require_relative '../lib/shaka/publication/publication'
+require_relative '../lib/shaka/publication_settings'
+require_relative '../lib/shaka/prose_limits'
+require_relative '../lib/shaka/description_preflight'
+require_relative '../lib/shaka/published_timing'
+require_relative '../lib/shaka/publication/rendering_preview'
+require_relative '../lib/shaka/repository_config/walkthrough_schema'
+require_relative '../lib/shaka/review_focus'
+require_relative '../lib/shaka/review_reply'
+require_relative '../lib/shaka/reviewer_selection'
+require_relative '../lib/shaka/local_review/path_guard'
+require_relative '../lib/shaka/local_review/usage'
+require_relative '../lib/shaka/task_start'
+require_relative '../lib/shaka/status'
+require_relative '../lib/shaka/trusted_config_source'
+require_relative '../lib/shaka/ui_check/link'
+require_relative '../lib/shaka/usage/publisher_attribution'
+require_relative '../lib/shaka/usage/cursor_usage_refresh'
+require_relative '../lib/shaka/walkthrough/code_links'
+require_relative '../lib/shaka/walkthrough/notes'
+require_relative '../lib/shaka/walkthrough/due'
+require_relative '../lib/shaka/workflow_version'
 
 COMMANDS = %w[pr comments description reply start resolve walkthrough merge attention squash-message handoff].freeze
 
@@ -77,14 +126,12 @@ def with_human_comments(described, path)
 end
 
 def merge_limits(options, seam)
-  require_relative '../lib/shaka/merge_limits'
   Shaka::MergeLimits.new(seam ? seam.merge.fetch('limits') : {}, confirmed_head: options[:confirmed_head])
 end
 
 # merge.auto_merge_max_risk limits what an agent may merge without a confirmed head to that risk level and
 # below. Without trusted settings the packaged level and high-risk areas apply.
 def auto_merge_gate(seam, checkpoint, confirmed_head)
-  require_relative '../lib/shaka/merge_risk_gate'
   Shaka::MergeRiskGate.new(seam, checkpoint, confirmed_head:)
 end
 
@@ -97,7 +144,6 @@ end
 # Returns the merge policy seam and the hold labels that apply. Individual settings grant no policy, but their hold
 # labels still stop a merge. A first-setup preview keeps Ask after adoption.
 def merge_policy(options)
-  require_relative '../lib/shaka/configuration'
   root = options[:root] || Dir.pwd
   ref = options[:ref]
   seam, source, kind = Shaka::Configuration.resolve_source(root:, ref:)
@@ -112,48 +158,7 @@ def merge_policy(options)
 end
 
 def merge_hold(seam, kind)
-  require_relative '../lib/shaka/merge_hold'
   kind == 'private/local' ? Shaka::MergeHold.individual(seam) : Shaka::MergeHold.from(seam)
-end
-
-# Private trial settings carry no trusted commit, so they cannot relax a walkthrough gate either.
-def walkthrough_publish_gate(seam)
-  require_relative '../lib/shaka/repository_config/walkthrough_schema'
-  Shaka::RepositoryConfig::WalkthroughSchema.gate((seam if seam&.sha))
-end
-
-def load_description_libraries
-  require_relative '../lib/shaka/description_preflight'
-  require_relative '../lib/shaka/opening_publication'
-  require_relative '../lib/shaka/opening_prose'
-  require_relative '../lib/shaka/publication/publication'
-  require_relative '../lib/shaka/workflow_version'
-  require_relative '../lib/shaka/decision_labels'
-  require_relative '../lib/shaka/closing_issues'
-  require_relative '../lib/shaka/post_implementation/stale'
-  require_relative '../lib/shaka/published_timing'
-  load_description_context_libraries
-end
-
-def load_description_context_libraries
-  require_relative '../lib/shaka/github/pull_timeline'
-  require_relative '../lib/shaka/publication/timeline_steps'
-  require_relative '../lib/shaka/usage/agent_time_session'
-  require_relative '../lib/shaka/usage/cursor_usage_refresh'
-  require_relative '../lib/shaka/hosts/codex_task_start'
-  require_relative '../lib/shaka/publication/deployment_link'
-  require_relative '../lib/shaka/publication/checkpoint_recommendation'
-  require_relative '../lib/shaka/publication/rendering_preview'
-  require_relative '../lib/shaka/review_focus'
-  load_description_evidence_libraries
-end
-
-def load_description_evidence_libraries
-  require_relative '../lib/shaka/guidance'
-  require_relative '../lib/shaka/local_review/path_guard'
-  require_relative '../lib/shaka/local_review/usage'
-  require_relative '../lib/shaka/post_implementation/evidence'
-  require_relative '../lib/shaka/ui_check/link'
 end
 
 # Reads effective limits through the opening check's guarded Git; unavailable settings are reported.
@@ -491,22 +496,14 @@ begin
     raise Shaka::Error, '--opening-effort requires --opening-reviewer.'
   end
 
-  if options[:opening_reviewer]
-    require_relative '../lib/shaka/reviewer_selection'
-    Shaka::ReviewerSelection.parse(options[:opening_reviewer])
-  end
+  Shaka::ReviewerSelection.parse(options[:opening_reviewer]) if options[:opening_reviewer]
 
   raise Shaka::Error, '--codex-wake is only for handoff.' if options[:codex_wake] && command != 'handoff'
 
-  if command == 'handoff'
-    require_relative '../lib/shaka/hosts/codex_wake'
-    native_wake = Shaka::CodexWake.check(options, repository, number)
-  end
+  native_wake = Shaka::CodexWake.check(options, repository, number) if command == 'handoff'
 
-  require_relative '../lib/shaka/github'
   github = Shaka::GitHub.new(repository, number)
   if %w[pr walkthrough handoff squash-message attention].include?(command) && options[:ref]
-    require_relative '../lib/shaka/configuration'
     seam, _source, kind = Shaka::Configuration.resolve_source(root: options[:root] || Dir.pwd, ref: options[:ref])
     hold = merge_hold(seam, kind)
   elsif command == 'merge'
@@ -519,25 +516,22 @@ begin
 
   checkpoint = { enabled: !seam&.sha || seam.review.dig('post_implementation', 'enabled') != false }
   merge_wait = { required: (seam.review['required'] if seam&.sha), root: options[:root] || Dir.pwd }
+  # Private trial settings carry no trusted commit, so they cannot relax a walkthrough gate either.
+  walkthrough_publish = Shaka::RepositoryConfig::WalkthroughSchema.gate((seam if seam&.sha))
   if %w[merge squash-message].include?(command)
-    require_relative '../lib/shaka/post_implementation/evidence'
     head = options.fetch(:head)
     Shaka::PostImplementationEvidence.new(github, **checkpoint).call(head)
   end
   result = case command
-           when 'pr'
-             require_relative '../lib/shaka/status'
-             Shaka::Status.new(github, seam_required_checks:, rest_fallback: true, base_checks: true).call
+           when 'pr' then Shaka::Status.new(github, seam_required_checks:, rest_fallback: true, base_checks: true).call
            when 'comments'
              issue_only = options.fetch(:issue_only, false)
              raise OptionParser::InvalidArgument, '--head does not apply to issues' if issue_only && options[:head]
 
-             require_relative '../lib/shaka/public_comments'
              Shaka::PublicComments::Reader.new(github).call(issue_only:,
                                                             expected_head: issue_only ? nil : options[:head],
                                                             merged: options.fetch(:merged, false))
            when 'description'
-             load_description_libraries
              root = options[:root] || Dir.pwd
              supplied = content(options.fetch(:content_file))
              description_content = Shaka::DescriptionPreflight.new(supplied).call
@@ -575,8 +569,6 @@ begin
                end.merge('timing' => Shaka::PublishedTiming.from_publication(published, head:, timeline:, lookup_note:))
              end
            when 'reply'
-             require_relative '../lib/shaka/usage/publisher_attribution'
-             require_relative '../lib/shaka/review_reply'
              # A review lookup contacts GitHub, so a missing key fails before that lookup.
              key = options.fetch(:key)
              attributed = Shaka::PublisherAttribution.prepare(content(options.fetch(:content_file)))
@@ -584,10 +576,6 @@ begin
              github.reply(body: Shaka::ReviewReply.compose(attributed, github, publisher_note:),
                           key: key, comment: options[:comment])
            when 'start'
-             require_relative '../lib/shaka/usage/publisher_attribution'
-             require_relative '../lib/shaka/configuration/personal_privacy'
-             require_relative '../lib/shaka/publication_settings'
-             require_relative '../lib/shaka/task_start'
              started = Shaka::PublisherAttribution.prepare(content(options.fetch(:content_file)))
              privacy = warned(Shaka::Configuration::PersonalPrivacy.load)
              body = Shaka::TaskStart.compose(started, path_redaction: start_redaction(options, repository, privacy))
@@ -595,22 +583,11 @@ begin
            when 'resolve'
              github.resolve_thread(options.fetch(:thread))
            when 'walkthrough'
-             require_relative '../lib/shaka/usage/publisher_attribution'
-             require_relative '../lib/shaka/publication/publication'
-             require_relative '../lib/shaka/walkthrough/code_links'
-             require_relative '../lib/shaka/walkthrough/notes'
-             require_relative '../lib/shaka/prose_limits'
-             require_relative '../lib/shaka/opening_publication'
              body, notes, summary = walkthrough_parts(options, github)
              github.walkthrough(head: options.fetch(:head), body:, notes:, seam_required_checks:,
                                 prose: Shaka::ProseLimits.from_ref(root: options[:root] || Dir.pwd, ref: options[:ref]))
                    .merge('opening' => opening_result(options, summary))
            when 'merge'
-             require_relative '../lib/shaka/publication/squash_message'
-             require_relative '../lib/shaka/merge'
-             require_relative '../lib/shaka/merge_base_failures'
-             require_relative '../lib/shaka/merge_approval_label'
-             require_relative '../lib/shaka/walkthrough/due'
              head = options.fetch(:head)
              review = { required: seam&.review&.fetch('required'), waiver: options[:review_waiver],
                         root: options[:root] || Dir.pwd,
@@ -625,7 +602,7 @@ begin
              merge.auto = options[:auto]
              merge.base_failures = options[:base_failures] &&
                                    Shaka::MergeBaseFailures.new(github, options[:base_failures])
-             merge.walkthrough_due = Shaka::WalkthroughDue.new(github, publish: walkthrough_publish_gate(seam))
+             merge.walkthrough_due = Shaka::WalkthroughDue.new(github, publish: walkthrough_publish)
              merge.risk_gate = auto_merge_gate(seam, review.fetch(:checkpoint), options[:confirmed_head])
              merge.hold = hold
              merge.label_approval = options[:label_approval] && Shaka::MergeApprovalLabel.new(github)
@@ -634,23 +611,19 @@ begin
            when 'attention'
              state = options.fetch(:state)
              if state == 'merge'
-               require_relative '../lib/shaka/merge_handoff'
                review = merge_wait.merge(waiver: options[:review_waiver])
                Shaka::MergeHandoff.new(github, seam_required_checks:, review:).call
              else
-               require_relative '../lib/shaka/post_implementation/stale'
                # Leaving the merge wait means the PR changes; a checkpoint for an older head must not look ready.
                labels = Shaka::Attention.new(github).call(state:)
                labels.merge('stale_checkpoint' => Shaka::PostImplementationStale.new(github).call)
              end
            when 'squash-message'
-             require_relative '../lib/shaka/publication/squash_message'
              message = Shaka::SquashMessage.for(github, content(options.fetch(:content_file)))
              github.squash_comment(head: options.fetch(:head), message:).merge(message.reference_check)
            when 'handoff'
-             require_relative '../lib/shaka/handoff'
              Shaka::Handoff.new(github, seam_required_checks:, post_implementation: checkpoint, review: merge_wait,
-                                        walkthrough_publish: walkthrough_publish_gate(seam))
+                                        walkthrough_publish:)
                            .tap do |handoff|
                              handoff.hold = hold
                              handoff.usage_gap = options[:usage_gap]
