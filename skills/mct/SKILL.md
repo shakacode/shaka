@@ -135,8 +135,9 @@ status alone.
 
 Reconcile ownership as above on resume and before routing. Read the owner's
 history with `read_thread` and `includeOutputs: true`. Page to the native
-`send_message_to_thread` item. Verify the acknowledgment using its sender metadata
-or a native link from the master's verified send to that exact inbound item.
+`send_message_to_thread` item. Verify the acknowledgment's native sender matches
+the master. Only if sender metadata is absent, require a native link from the
+master's verified send to that exact inbound item.
 Match receipt and completion to the latest
 registration record, including its item ID and facts. Verify title and pin
 readback. For a legacy owner with no current record, apply the same legacy ID

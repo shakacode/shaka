@@ -23,7 +23,7 @@ Install Shaka's control towers for Codex
 1. Open your existing master chat or choose one to coordinate your projects.
    After a Shaka update, first
    [stop any scheduled installer](keep-shaka-up-to-date.md#stop-a-scheduled-check)
-   and ask your agent to verify the installation. Run `$mct` before setting up a
+   and ask your agent to check status and verify the installation. Run `$mct` before setting up a
    repository tower.
 2. In each repository's checkout or worktree, run `$rct` to connect its chat
    to the master.

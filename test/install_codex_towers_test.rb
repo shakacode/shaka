@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'official_install_support'
-require_relative 'install_scenario_support'
+require_relative 'install_repair_support'
 require 'yaml'
 
 class InstallCodexTowersTest < Minitest::Test
@@ -104,6 +104,80 @@ class InstallCodexTowersTest < Minitest::Test
     metadata = YAML.safe_load(File.read(path).split('---', 3)[1])
     assert_equal 'mct', metadata.fetch('name')
     refute_empty metadata.fetch('description')
+  end
+end
+
+class InstallCodexTowerTakeOverTest < Minitest::Test
+  include InstallScenarioSupport
+  include InstallRepairSupport
+
+  def setup
+    super
+    @installed = local_install('--with-rct')
+  end
+
+  def test_take_over_refuses_a_pending_source_before_moving_links
+    target = clone_to(File.join(@directory, 'destination'))
+    mark_pending
+    before = snapshot
+    output, process = take_over(target)
+    refute_predicate process, :success?, output
+    assert_includes output, 'source tower installation has a pending revision'
+    assert_equal before, snapshot
+    refute_path_exists install_record(target)
+  end
+
+  def test_same_sha_take_over_leaves_the_source_staging_intact
+    target = clone_to(File.join(@directory, 'destination'))
+    staging, marker = stage_update
+    output, process = take_over(target)
+    assert_predicate process, :success?, output
+    assert_equal "#{staging}\n", File.read(marker)
+    assert_path_exists staging
+    assert_equal File.join(File.realpath(target), 'skills/shaka'), File.realpath(host_link)
+    assert_equal git('-C', @installed, 'rev-parse', 'HEAD'), git('-C', target, 'rev-parse', 'HEAD')
+  end
+
+  def test_repair_leaves_a_tower_split_in_place
+    run_install(@root, '--directory', @root, '--repository', @remote, '--agent', 'cursor')
+    assert_recovery_decision('C5')
+  end
+
+  def test_repair_leaves_local_tower_commits_in_place
+    commit(@installed, 'local tower change')
+    assert_recovery_decision('B2')
+  end
+
+  private
+
+  def assert_recovery_decision(state)
+    assert_equal [state, nil], status(@installed).values_at('state', 'next_command')
+    before = snapshot
+    output, process = repair(@installed)
+    refute_predicate process, :success?, output
+    assert_includes output, '#repair-a-broken-installation'
+    assert_equal before, snapshot
+  end
+
+  def install_record(checkout) = File.join(checkout, '.git/shaka-install.json')
+
+  def mark_pending
+    path = install_record(@installed)
+    record = JSON.parse(File.read(path))
+    File.write(path, JSON.generate(record.merge('pending_revision' => record.fetch('revision'))))
+  end
+
+  def stage_update
+    staging = File.join(File.realpath(Dir.mktmpdir('shaka-update', @directory)), 'source')
+    git('-C', @installed, 'worktree', 'add', '-q', '--detach', staging)
+    marker = File.join(@installed, '.git/shaka-update-staging')
+    File.write(marker, "#{staging}\n")
+    [staging, marker]
+  end
+
+  def take_over(target)
+    installer = File.join(@installed, 'bin/install')
+    Open3.capture2e(environment, RbConfig.ruby, installer, '--take-over', '--directory', target)
   end
 end
 

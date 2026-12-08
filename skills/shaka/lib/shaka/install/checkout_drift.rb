@@ -42,6 +42,8 @@ module Shaka
       def drift_message
         detail = "Installation revision changed outside the update procedure (recorded #{@record['revision'][0, 7]}, " \
                  "checkout #{revision[0, 7]})."
+        return "#{detail} #{Display::TOWER_RECOVERY}" if Package.codex_tower_record?(@record)
+
         return "#{detail} Release #{@release} must remain at its recorded commit." if release?
 
         return "#{detail} #{pulled_step}" if pulled?
@@ -50,8 +52,6 @@ module Shaka
       end
 
       def pulled_step
-        return Display::TOWER_RECOVERY if Package.codex_towers?(@record.dig('identity', 'skills'))
-
         "Run #{Shellwords.escape(helper)} install --update to record it."
       end
 

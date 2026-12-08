@@ -90,6 +90,7 @@ Antigravity towers. Codex flags are independent; both
 may be selected. Default installation includes only Shaka.
 Before adding Codex tower skills to an existing installation,
 [stop any scheduled install](codex-tower-installation.md#stop-a-scheduled-install-before-using-codex-towers).
+Read status and follow [tower recovery](codex-tower-installation.md#recover-a-codex-tower-installation) if needed.
 If the installer lacks a Codex tower flag, install an inspected revision
 through [switching tower versions](codex-tower-installation.md#switch-codex-tower-versions)
 before selecting the tower. If the maintainer wants a daily check after setup,

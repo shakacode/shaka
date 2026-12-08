@@ -82,7 +82,7 @@ to this setup request. For an approval, read the master's current record for the
 verified GitHub repository ID and the inbound acknowledgment in this chat's own
 transcript. Include tool outputs when rereading the native
 `send_message_to_thread` envelope.
-Verify its native sender. If sender metadata is absent, require a
+Verify its native sender matches the master. Only if sender metadata is absent, require a
 native link from the master's verified send to that exact inbound item.
 Match the record's native item ID and
 registration facts. A repeat can reuse a verified receipt for the same record.

@@ -59,12 +59,15 @@ module Shaka
         local_commits(head)
       end
 
-      # The commits stay on a new branch; reset --keep refuses rather than overwrite an edited file.
-      # A kept branch left by an earlier attempt already holds these commits, so the step can run again; one
-      # moved to another commit makes git branch refuse the name, so a person decides.
       def local_commits(head)
-        detail = "checkout #{head[0, 7]} has commits that #{tracking_name} lacks (recorded #{recorded[0, 7]}); " \
-                 'the step keeps them on a branch and returns the checkout to its record'
+        detail = "checkout #{head[0, 7]} has commits that #{tracking_name} lacks (recorded #{recorded[0, 7]})"
+        return finding('B2', detail, decision: Display::TOWER_RECOVERY) if codex_towers?
+
+        keep_local_commits(head, "#{detail}; the step keeps them on a branch and returns the checkout to its record")
+      end
+
+      # An earlier attempt can leave the kept branch in place. If it moved, a person chooses which commits to keep.
+      def keep_local_commits(head, detail)
         name = "kept-#{value('rev-parse', '--short', 'HEAD')}"
         kept = value('rev-parse', '--verify', '--quiet', "refs/heads/#{name}")
         if kept && kept != head

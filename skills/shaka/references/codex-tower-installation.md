@@ -5,9 +5,7 @@ Use `update-check` for advisory checks on Codex tower installations.
 ## Stop a scheduled install before using Codex towers
 
 Use [the schedule stop steps](https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md#stop-a-scheduled-check)
-for any `install --update` schedule, letting active installers finish. Run
-`install --status` and follow [recovery](#recover-a-codex-tower-installation)
-if the installation needs repair.
+for any `install --update` schedule, letting active installers finish.
 
 ## Use a daily check for Codex towers
 
@@ -18,9 +16,9 @@ with `update-check` at the active helper's absolute path. Verify one scheduled r
 ## Switch Codex tower versions
 
 [Stop any scheduled installer](#stop-a-scheduled-install-before-using-codex-towers)
-and verify the active installation before reconciling owners.
-If status shows drift or interruption, use [installation recovery](#recover-a-codex-tower-installation)
-before selecting a revision. Ask the maintainer to finish active Shaka chats.
+and read `install --status`. Use [installation recovery](#recover-a-codex-tower-installation)
+for drift or interruption. Verify the active installation before reconciling
+owners. Ask the maintainer to finish active Shaka chats.
 Inspect the incoming MCT and RCT instructions and prepare the separate
 [branch commit](installation.md#install-an-inspected-branch-revision) or
 [release checkout](official-installation.md#prepare-a-published-release).
@@ -90,14 +88,14 @@ installation if the list is uncertain or a check fails.
 ## Recover a Codex tower installation
 
 Pause setup and [stop any scheduled installer](#stop-a-scheduled-install-before-using-codex-towers).
-Read status again. Get approval for each recovery action and recheck status
+Read `install --status`. If the helper cannot run, use `ruby DIR/bin/install --status`
+with trusted Ruby 3.4 or later. Get approval for each recovery action and recheck status
 afterward. Apply the [ownership checks](#preserve-owners-when-tower-rules-may-change)
 around any revision change. If the checks are unavailable, keep setup paused
 and ask the maintainer how to restore a verifiable installation.
 
 Check all status findings for an interrupted update (B7) before any repair,
-including missing Ruby. Use trusted Ruby 3.4 or later for read-only
-`ruby DIR/bin/install --status` if needed. Preserve staging and its marker.
+including missing Ruby. Preserve staging and its marker.
 If a pending SHA exists, report it with the recorded SHA and current HEAD.
 Keep setup paused and leave records and links in place until the maintainer
 chooses a recovery target. Verify owners before resuming if HEAD changed and

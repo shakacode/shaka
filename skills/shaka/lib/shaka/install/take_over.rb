@@ -23,8 +23,9 @@ module Shaka
       # Both checkout locks in path order, so two opposite take-overs cannot wait on each other.
       def take_over
         with_locks(checkout_lock_directories) do
+          owner = take_over_record
           @checkout.prepare(:install)
-          targets = take_over_targets
+          targets = take_over_targets(owner)
           links = targets.map { |target| links_for(target, previous_source: @owner.root) }
           links.each { |entry| entry.check(@checkout.root) }
           move(targets, links)
@@ -59,9 +60,7 @@ module Shaka
         raise ArgumentError, 'Release tag changed since the previous installation; keep its checkout and investigate'
       end
 
-      def take_over_targets
-        owner = @owner.read_record or
-          raise ArgumentError, "#{@owner.root} is no longer registered; run bin/install --take-over again"
+      def take_over_targets(owner)
         recorded = (@checkout.record&.fetch('targets') || []) + owner.fetch('targets')
         recorded.group_by { |target| target.fetch('directory') }.map do |directory, entries|
           { 'directory' => directory, 'names' => entries.flat_map { |target| target.fetch('names') }.uniq }

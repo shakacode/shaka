@@ -8,6 +8,17 @@ module Shaka
     module TakeOverOwner
       private
 
+      # Read the current owner while take-over holds both checkout locks.
+      def take_over_record
+        record = @owner.read_record or
+          raise ArgumentError, "#{@owner.root} is no longer registered; run bin/install --take-over again"
+        if Package.codex_tower_record?(record) && record['pending_revision']
+          raise ArgumentError, "The source tower installation has a pending revision. #{Display::TOWER_RECOVERY}"
+        end
+
+        record
+      end
+
       # The checkout whose `shaka` links the host skills directories point at, other than this one. A registered
       # checkout running the installer is a candidate too, so its own hint works for a custom skills directory.
       def owning_checkout(selected, skills_dir, invoking)
