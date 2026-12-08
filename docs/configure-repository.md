@@ -75,8 +75,8 @@ for checkout ownership and script setup.
 
 A PR's [timings](reference/timings.md) can split each validation run into its
 phases, such as tests and lint, so you can see which one to speed up. When Shaka
-runs a script, `SHAKA_PHASE_LOG` names a file. Have the script append one JSON
-line per phase:
+runs a script, `SHAKA_PHASE_LOG` names the log file if Shaka can create one.
+Have the script append one JSON line per phase:
 
 ```sh
 start=$(date +%s)
@@ -91,7 +91,7 @@ The script records the phase even when the tests fail, then exits with their sta
 Shaka keeps up to eight phases per run. A name starts with a lowercase letter,
 then lowercase letters, digits, `-`, or `_`, up to 24 characters; Shaka skips a
 line it cannot use. Shaka's own [`bin/validate`](https://github.com/shakacode/shaka/blob/main/bin/validate)
-reports its four phases this way.
+reports its phases this way.
 
 Your test runner can also name the test classes that failed, so you can tell a
 flaky test from a real failure. Append one line such as

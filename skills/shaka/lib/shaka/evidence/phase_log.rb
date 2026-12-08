@@ -9,8 +9,9 @@ require_relative '../publication/phases'
 module Shaka
   module Evidence
     # Lets a fixed command report how long each of its own phases took, so a slow validation run
-    # shows which part was slow. `evidence run` names an empty file in SHAKA_PHASE_LOG, and the
-    # command may append one JSON line per phase, such as {"phase":"tests","duration_ms":250000}, and
+    # shows which part was slow. When it can allocate an empty file outside the checkout,
+    # `evidence run` sets SHAKA_PHASE_LOG. The command may append a line per phase, such as
+    # {"phase":"tests","duration_ms":250000}, and
     # a line naming the test classes that failed, such as {"failed_tests":["SettingsTest"]}. The command
     # is candidate code and both are published, so only the shapes `Phases` and `FailedTests` allow are
     # kept; any other line is skipped.
