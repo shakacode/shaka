@@ -68,12 +68,13 @@ same-repository PR this guide covers, including one that also needs the preview.
    helper's evidence. Afterwards confirm the head again; if it moved, start over on the new head.
 3. Leave each artifact the live run changes as its last publication on that head. An
    installed-helper publication of that artifact afterwards shows the old output, so run it again.
-4. Anything `description` writes, its body or a comment such as timings, is the exception: the
-   installed `description` publishes last, with the preview when one is owed, because only that
-   run carries the bound validation and review evidence and the marker `handoff` requires. It
-   can restore installed output, so before it runs, copy the changed part of the live run's output
-   into an identity-led PR comment labeled with the head, and show that comment as
-   [Show the new output first](#show-the-new-output-first) describes.
+4. The description body is the exception. Republish it last with the installed `description` and
+   `--rendering-preview-root`, as [step 3](#preview-the-description) describes, even when no
+   preview is owed: only that run carries the bound evidence and the marker `handoff` requires,
+   and in preview mode it leaves the timings comment as the live run left it. Confirm on GitHub
+   that each live comment still shows the new output. When the body itself differs from the live
+   run's, first copy the live run's changed part into an identity-led PR comment labeled with the
+   head.
 
 Repeat the live run after each new head.
 
