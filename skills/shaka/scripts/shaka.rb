@@ -3,7 +3,6 @@
 require_relative '../lib/shaka/ruby_requirement'
 
 require 'json'
-require 'optparse'
 require_relative '../lib/shaka/call_log'
 
 Shaka::CallLog.start(ARGV.dup)
@@ -16,90 +15,95 @@ require_relative '../lib/shaka/startup_notice'
 
 Shaka::StartupNotice.call(ARGV)
 
-require_relative '../lib/shaka/github'
-require_relative '../lib/shaka/github/pull_timeline'
-require_relative '../lib/shaka/publication/timeline_steps'
-require_relative '../lib/shaka/usage/agent_time_session'
-require_relative '../lib/shaka/attention'
-require_relative '../lib/shaka/merge_handoff'
-require_relative '../lib/shaka/post_implementation/stale'
-require_relative '../lib/shaka/pr_watch/command'
-require_relative '../lib/shaka/pr_watch/stats_command'
-require_relative '../lib/shaka/pull_open'
-require_relative '../lib/shaka/handoff'
-require_relative '../lib/shaka/hosts/codex_wake'
-require_relative '../lib/shaka/hosts/codex_task_start'
-require_relative '../lib/shaka/issue_create'
-require_relative '../lib/shaka/public_comments'
-require_relative '../lib/shaka/checkpoint'
-require_relative '../lib/shaka/claim'
-require_relative '../lib/shaka/closing_issues'
-require_relative '../lib/shaka/decision_labels'
-require_relative '../lib/shaka/publication/deployment_link'
-require_relative '../lib/shaka/publication/checkpoint_recommendation'
-require_relative '../lib/shaka/doctor'
-require_relative '../lib/shaka/evidence/command'
-require_relative '../lib/shaka/enforcement'
-require_relative '../lib/shaka/merge'
-require_relative '../lib/shaka/merge_base_failures'
-require_relative '../lib/shaka/merge_risk_gate'
-require_relative '../lib/shaka/merge_limits'
-require_relative '../lib/shaka/opening_publication'
-require_relative '../lib/shaka/opening_prose'
-require_relative '../lib/shaka/publication/squash_message'
-require_relative '../lib/shaka/prefix'
-require_relative '../lib/shaka/guidance'
-require_relative '../lib/shaka/publication/publication'
-require_relative '../lib/shaka/description_preflight'
-require_relative '../lib/shaka/published_timing'
-require_relative '../lib/shaka/publication/rendering_preview'
-require_relative '../lib/shaka/review_focus'
-require_relative '../lib/shaka/review_reply'
-require_relative '../lib/shaka/task_start'
-require_relative '../lib/shaka/recommendation'
-require_relative '../lib/shaka/repos'
-require_relative '../lib/shaka/review_prompt'
-require_relative '../lib/shaka/local_review'
-require_relative '../lib/shaka/post_implementation'
-require_relative '../lib/shaka/reviewer'
-require_relative '../lib/shaka/seam'
-require_relative '../lib/shaka/status'
 require_relative '../lib/shaka/subcommands'
-require_relative '../lib/shaka/trusted_config_source'
-require_relative '../lib/shaka/usage/usage'
-require_relative '../lib/shaka/usage/publisher_attribution'
-require_relative '../lib/shaka/usage/cursor_usage_refresh'
-require_relative '../lib/shaka/walkthrough/code_links'
-require_relative '../lib/shaka/walkthrough/notes'
-require_relative '../lib/shaka/walkthrough/due'
-require_relative '../lib/shaka/trial/command'
-require_relative '../lib/shaka/work'
-require_relative '../lib/shaka/workflow'
-require_relative '../lib/shaka/workflow_version'
-require_relative '../lib/shaka/welcome'
-require_relative '../lib/shaka/update_check'
 
-exit Shaka::Welcome.run if ARGV.empty?
+if ARGV.empty?
+  require_relative '../lib/shaka/welcome'
+  exit Shaka::Welcome.run
+end
 
 if ARGV.first == 'pr' && ARGV[1] == 'watch'
+  require_relative '../lib/shaka/pr_watch/command'
   ARGV.shift(2)
   exit Shaka::PrWatch::Command.run(ARGV)
 end
 
 if ARGV.first == 'pr' && ARGV[1] == 'stats'
+  require_relative '../lib/shaka/pr_watch/stats_command'
   ARGV.shift(2)
   exit Shaka::PrWatch::StatsCommand.run(ARGV)
 end
 
 if ARGV.first == 'pr' && ARGV[1] == 'open'
+  require_relative '../lib/shaka/pull_open'
   ARGV.shift(2)
   exit Shaka::PullOpen.run(ARGV)
+end
+
+if ARGV.first == 'repo' && ARGV[1] == 'view'
+  require_relative '../lib/shaka/repo_view'
+  ARGV.shift(2)
+  exit Shaka::RepoView.run(ARGV)
 end
 
 if Shaka::Subcommands::TABLE.key?(ARGV.first)
   subcommand = Shaka::Subcommands::TABLE.fetch(ARGV.shift)
   exit subcommand.run.call(ARGV)
 end
+
+require 'optparse'
+require_relative '../lib/shaka/github'
+require_relative '../lib/shaka/github/pull_timeline'
+require_relative '../lib/shaka/publication/timeline_steps'
+require_relative '../lib/shaka/usage/agent_time_session'
+require_relative '../lib/shaka/attention'
+require_relative '../lib/shaka/ci_review_wait'
+require_relative '../lib/shaka/configuration'
+require_relative '../lib/shaka/configuration/feature_guard'
+require_relative '../lib/shaka/configuration/personal_privacy'
+require_relative '../lib/shaka/merge_handoff'
+require_relative '../lib/shaka/post_implementation/evidence'
+require_relative '../lib/shaka/post_implementation/stale'
+require_relative '../lib/shaka/handoff'
+require_relative '../lib/shaka/hosts/codex_wake'
+require_relative '../lib/shaka/hosts/codex_task_start'
+require_relative '../lib/shaka/public_comments'
+require_relative '../lib/shaka/closing_issues'
+require_relative '../lib/shaka/decision_labels'
+require_relative '../lib/shaka/publication/deployment_link'
+require_relative '../lib/shaka/publication/checkpoint_recommendation'
+require_relative '../lib/shaka/merge'
+require_relative '../lib/shaka/merge_approval_label'
+require_relative '../lib/shaka/merge_base_failures'
+require_relative '../lib/shaka/merge_hold'
+require_relative '../lib/shaka/merge_risk_gate'
+require_relative '../lib/shaka/merge_limits'
+require_relative '../lib/shaka/opening_publication'
+require_relative '../lib/shaka/opening_prose'
+require_relative '../lib/shaka/publication/squash_message'
+require_relative '../lib/shaka/guidance'
+require_relative '../lib/shaka/publication/publication'
+require_relative '../lib/shaka/publication_settings'
+require_relative '../lib/shaka/prose_limits'
+require_relative '../lib/shaka/description_preflight'
+require_relative '../lib/shaka/published_timing'
+require_relative '../lib/shaka/publication/rendering_preview'
+require_relative '../lib/shaka/repository_config/walkthrough_schema'
+require_relative '../lib/shaka/review_focus'
+require_relative '../lib/shaka/review_reply'
+require_relative '../lib/shaka/reviewer_selection'
+require_relative '../lib/shaka/local_review/path_guard'
+require_relative '../lib/shaka/local_review/usage'
+require_relative '../lib/shaka/task_start'
+require_relative '../lib/shaka/status'
+require_relative '../lib/shaka/trusted_config_source'
+require_relative '../lib/shaka/ui_check/link'
+require_relative '../lib/shaka/usage/publisher_attribution'
+require_relative '../lib/shaka/usage/cursor_usage_refresh'
+require_relative '../lib/shaka/walkthrough/code_links'
+require_relative '../lib/shaka/walkthrough/notes'
+require_relative '../lib/shaka/walkthrough/due'
+require_relative '../lib/shaka/workflow_version'
 
 COMMANDS = %w[pr comments description reply start resolve walkthrough merge attention squash-message handoff].freeze
 
@@ -195,12 +199,20 @@ def rendered_description(described, github, pull, workflow_version, options)
   root = options.fetch(:root)
   carried, usage_records = Shaka::UsageRecords.carry_from(described, pull)
   settings = publication_settings(root, pull, options, github)
+  warned(settings.privacy)
+  guard_description(github, carried, pull)
   timeline = description_timeline(options.fetch(:timeline), carried, github, pull, settings)
   rendered = render_description(carried, workflow_version, pull, settings, timeline, options, github)
+  guard_description(github, carried, pull)
+  [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
+end
+
+# These refusals run before the timings comment is edited, so a refused update leaves it alone, and again right
+# before the write, as they did before the comment existed, so a label set meanwhile still refuses.
+def guard_description(github, carried, pull)
   Shaka::DecisionLabels.guard(github, carried, pull['body'])
   Shaka::CheckpointRecommendation.require_decisions!(carried, pull, github.repository)
   Shaka::CheckpointRecommendation.refuse_decisions_under_merge!(carried, pull, github)
-  [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
 end
 
 # Without results, the description still says which published review covers the head.
@@ -228,12 +240,16 @@ end
 
 # Evidence is prepared first; a preview can only replace the rendering that follows it.
 def render_description(carried, version, pull, settings, timeline, options, github) # rubocop:disable Metrics/ParameterLists
-  warned(settings.privacy)
   pull = pull.merge('shaka_changed_files' => Shaka::FeaturePublication.files(github, pull))
   pull = pull.merge('shaka_review_focus' => Shaka::ReviewFocus.resolve(carried, github, pull))
   pull = pull.merge('shaka_risk' => described_risk(carried, github, pull, settings))
+  # Inside the block, so a preview decides on the timings comment with the renderer that writes the body. The
+  # description renders once before the comment is edited, so content the renderer refuses leaves the comment alone.
   Shaka::RenderingPreview.publish(options, pull, github) do
-    Shaka::Publication.description(carried, version, pull, settings, timeline, environment: ENV)
+    render = ->(line) { Shaka::Publication.description(carried, version, pull, settings, line, environment: ENV) }
+    unlinked = render.call(timeline)
+    linked = options[:timings]&.prepare(github, carried, timeline, pull, settings.time_zone)
+    linked ? render.call(linked) : unlinked
   end
 end
 
@@ -286,6 +302,10 @@ def opening_result(options, summary, prose: nil)
                                 effort: options[:opening_effort]).call(summary, prose:)
 end
 
+def described_opening(options, described)
+  opening_result(options, described['summary'], prose: Shaka::OpeningProse.call(described))
+end
+
 # The user's privacy choice, after saying why a file Shaka could not read hides the path.
 def warned(privacy)
   warn "shaka: #{privacy.warning}" if privacy.warning
@@ -303,6 +323,7 @@ end
 # Only walkthrough adds its input contract; every other command shows just the shared options.
 def help_flag(flags, command)
   flags.on('-h', '--help', 'Show usage') do
+    flags.banner = usage_banner
     puts flags
     puts File.read(File.expand_path('../config/walkthrough-help.md', __dir__), encoding: 'UTF-8') if
       command == 'walkthrough'
@@ -313,7 +334,8 @@ end
 def usage_banner
   lines = ["shaka (#{COMMANDS.join('|')}) OWNER/REPO NUMBER [options]", 'shaka pr watch OWNER/REPO NUMBER [options]',
            'shaka pr stats OWNER/REPO NUMBER --ref SHA [--root DIR]',
-           'shaka pr open OWNER/REPO --head BRANCH --base BRANCH --title TITLE [--draft]']
+           'shaka pr open OWNER/REPO --head BRANCH --base BRANCH --title TITLE [--draft]',
+           'shaka repo view OWNER/REPO']
   lines += Shaka::Subcommands.usage_lines
   "Usage: #{lines.join("\n       ")}\n" \
     "Run a command with --help, after its operation when it takes one, for its options.\n" \
@@ -400,7 +422,6 @@ end
 options = {}
 invoked = ARGV.dup
 parser = OptionParser.new do |flags|
-  flags.banner = usage_banner
   flags.on('--head SHA', 'Expected current PR head') { |value| options[:head] = value }
   flags.on('--content-file PATH', 'Publication content as JSON') { |value| options[:content_file] = value }
   flags.on('--body-file PATH', 'Rendered walkthrough Markdown; see walkthrough --help') { |v| options[:body_file] = v }
@@ -428,7 +449,10 @@ end
 begin
   parser.parse!(ARGV)
   command, repository, number = ARGV
-  raise OptionParser::InvalidArgument, parser.to_s unless ARGV.length == 3 && COMMANDS.include?(command)
+  unless ARGV.length == 3 && COMMANDS.include?(command)
+    parser.banner = usage_banner
+    raise OptionParser::InvalidArgument, parser.to_s
+  end
   raise OptionParser::InvalidArgument, '--issue is only for comments' if options[:issue_only] && command != 'comments'
   raise OptionParser::InvalidArgument, '--merged is only for comments' if options[:merged] && command != 'comments'
 
@@ -529,6 +553,7 @@ begin
              description_content = Shaka::DescriptionPreflight.new(supplied).call
              prose, prose_note = description_prose_limits(root, options[:ref])
              notes = prose_note.merge(description_pr_evidence(root, options[:ref]))
+             timings = Shaka::TimingsComment::Run.new(preview: !options[:rendering_preview_root].nil?)
              described = nil
              writer = -> { described && Shaka::PublicationText.identity(described['identity']) }
              Shaka::OpeningPublication.with_safe_path(root:) do |candidate_root, gh, neutral|
@@ -540,18 +565,18 @@ begin
                  Open3.capture3(gh, *argv.drop(1), stdin_data:, chdir: neutral)
                end)
                described = lookup_note = usage_records = carried = kept = timeline = head = recommendation = nil
-               published = github.description(prose:, deferred: true, writer:, supplied: -> { described }) do |pull|
+               published = timings.publish(github, prose:, deferred: true, writer:,
+                                                   supplied: -> { described }) do |pull|
                  described, lookup_note, timeline = description_input(description_content, github, pull, options)
                  rendered, carried, usage_records, kept, timeline = rendered_description(
-                   described, github, pull, workflow_version, options.merge(root:, timeline:)
+                   described, github, pull, workflow_version, options.merge(root:, timeline:, timings:)
                  )
                  head = pull.dig('head', 'sha')
                  recommendation = Shaka::ProvenanceRecommendation.resolve(pull, described['provenance']).kept
                  rendered
                end
-               attention = Shaka::DecisionLabels.sync(github, carried)
-               opening = opening_result(options.merge(root:), described['summary'],
-                                        prose: Shaka::OpeningProse.call(described))
+               attention = timings.after_labels(published) { Shaka::DecisionLabels.sync(github, carried) }
+               opening = described_opening(options.merge(root:), described)
                refresh = Shaka::CursorUsageRefresh.bind(repository, number, carried['usage']) if carried.is_a?(Hash)
                notes = kept_notes(notes.merge(Shaka::ClosingIssues.note(described, github)), kept, recommendation)
                published.merge('opening' => opening, 'usage_records' => usage_records).merge(notes).tap do |result|

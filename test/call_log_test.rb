@@ -2,12 +2,17 @@
 
 require_relative 'evidence_fixture'
 require 'time'
+require 'shaka/branch_head/command'
 require 'shaka/configure_settings'
+require 'shaka/evidence/command'
+require 'shaka/local_review'
 require 'shaka/post_implementation'
+require 'shaka/pr_record_report'
 require 'shaka/prompt_show'
 require 'shaka/repos'
 require 'shaka/subcommands'
 require 'shaka/seam'
+require 'shaka/timings_report'
 require 'shaka/trial/command'
 
 class CallLogTest < Minitest::Test

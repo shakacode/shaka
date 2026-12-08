@@ -18,8 +18,8 @@ module Shaka
     VARIABLE = 'SHAKA_CALL_LOG'
     # Only these names are recorded, so a mistyped call cannot put an argument in the log.
     COMMANDS = %w[attention branch checkpoint claim claude-stop-hook comments companions configure description doctor
-                  enforcement evidence finish finish-check guidance handoff install issue-create merge
-                  opening-verdict post-implementation pr pr-record prefix prompt recommendation reply repos resolve
+                  enforcement evidence finish finish-check guidance handoff help install issue-create merge
+                  opening-verdict post-implementation pr pr-record prefix prompt recommendation reply repo repos resolve
                   review review-prompt reviewer seam squash-message start timings trial ui-check update-check usage
                   walkthrough work workflow].freeze
     # Commands whose second word selects the operation; any other second word is an argument.
