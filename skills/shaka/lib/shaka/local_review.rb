@@ -115,7 +115,7 @@ module Shaka
     def published_content
       path = File.expand_path(@options[:content_file])
       resolved = LocalReviewBundle.resolve(content, File.dirname(path))
-      resolved.merge('review_starts' => LocalReviewLedger.new(path).observed_starts)
+      resolved.merge('review_starts' => LocalReviewLedger.new(path).observed_starts(resolved['id']))
     end
 
     def publish_parser
