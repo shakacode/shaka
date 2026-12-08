@@ -41,10 +41,12 @@ with the target release.
 
 ## Adopt required approval labels
 
-Existing settings keep their behavior. To adopt [required approval labels](settings.md#mergerequired_labels),
-update the Shaka installations that deliver tasks before marking work `qa-required`.
+Existing settings files remain valid. To adopt [required approval labels](settings.md#mergerequired_labels),
+update the Shaka installations that deliver tasks before setting `merge.required_labels`
+or marking work `qa-required`.
 If QA previously removed a hold label, mark work items `qa-required` to use the new workflow.
-The agent needs Contents write access to record a flagged task in the PR’s base repository.
+For private repositories, give the agent Contents read access to look up the QA decision before
+merge or handoff. Recording a flagged task needs Contents write access in the PR's base repository.
 Keep `hold_labels` for maintainer holds. Set `merge.required_labels` to customize which PR labels
 flagged tasks require.
 

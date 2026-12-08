@@ -85,7 +85,7 @@ module Shaka
     def attention_fact(snapshot, live)
       read_labels(snapshot)
       return ready_attention_fact(snapshot) unless walkthrough_reader.pending?
-      if merge_requested? && walkthrough_reader.revision == live
+      if readiness_wait? && walkthrough_reader.revision == live
         return note(ready_attention_fact(snapshot), PendingReview::MESSAGE)
       end
 

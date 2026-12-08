@@ -29,7 +29,7 @@ module Shaka
     # nil when the PR's base has no merge queue, so the caller keeps the prepared message.
     def self.for(github, pull) = (new(read(github)) if pull['isMergeQueueEnabled'] == true)
 
-    # Read defaults before the last approval checks. An existing entry needs no write.
+    # An existing entry needs no write. A new enqueue also rechecks the defaults at submission.
     def self.prepare(github, pull)
       return pull unless pull['isMergeQueueEnabled']
 

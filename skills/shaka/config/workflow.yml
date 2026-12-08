@@ -499,7 +499,6 @@ phases:
         to the pushed head before publishing the review or description.
       - After opening or adopting a PR for a task known to require QA, including a draft,
         run `record-qa OWNER/REPO NUMBER --head SHA` before publishing its description.
-        Preserve the intake decision in the task plan. On resume, `handoff` reports `qaRequired`.
       - When a local review ran, publish it with
         `review publish OWNER/REPO NUMBER --content-file PATH`, passing the ledger, or a content
         file for a fresh host review; nothing from the loop reaches GitHub before the push, and publishing again updates its one comment in place.
@@ -953,19 +952,8 @@ phases:
         required rendering preview on the PR itself. Inspect the live result. A sample comment
         does not complete self-preview; a failed preview blocks handoff until resolved.
         Repeat after a new head or later publication.
-      - Once the PR is out of draft, required checks and reviews pass, and maintainer decisions
-        and other blockers are resolved, run `handoff --qa-required --head SHA --root DIR --ref SHA`
-        for a task requiring QA.
-        For `requiredLabelsPending`, run `attention --state qa --head SHA` with trusted settings.
-        If merge or merge attention finds missing approvals, refresh the handoff and use the same QA wait.
-        Leave approval labels for the human approver to apply. Name the pending labels in WIP Details.
-        `pr watch` does not wake on approval labels. Name who will resume after QA approves and
-        give them the Shaka invocation with the PR URL. Keep `awaiting-qa` during that wait.
-        When a review waiver was
-        authorized for this head, pass the same `--review-waiver REASON` with `--head SHA` to
-        QA attention and the final handoff.
-        After approval, refresh the head and clear the QA wait with `attention --state none --root DIR --ref SHA`
-        as work resumes. Continue under the existing Ask or Auto authority.
+      - For a task requiring QA, follow the [QA handoff](<{{package_root}}/skills/shaka/references/qa-approval.md>)
+        once the PR is out of draft and the other gates are satisfied.
       - `merge` refuses a PR over the trusted `merge.limits` for changed files, changed lines, or
         commits, or whose size GitHub does not report. It also refuses any head whose checkpoint
         rating is above the trusted `merge.auto_merge_max_risk` or that changes a high-risk file. That refusal switches

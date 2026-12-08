@@ -317,16 +317,20 @@ merge:
 ```
 
 Add `qa-required` to the linked issue in GitHub, Linear, Jira, or Shortcut, or include “Require QA on
-this pull request” in the initial task prompt. Shaka records that choice in the base repository
+this pull request” in the initial task prompt. For an existing PR, start with `$shaka PR_URL`
+and include any QA request. Shaka records that choice in the base repository
 under `refs/shaka/qa-required/<PR number>/decision`. The record carries forward through pushes,
 description edits, and label changes. Creating it requires repository Contents write access.
 The `qa-required` label on a PR has no effect. If GitHub confirms there is no record, the PR
-follows the usual merge path. An unreadable record stops Shaka's merge and handoff.
+follows the usual merge path. On private repositories, the account needs Contents read access
+to check for a record, including on PRs that do not need QA. Shaka pauses merge and handoff
+when GitHub cannot confirm whether a record exists.
 
 Shaka labels a PR waiting for approval `awaiting-qa` and names the pending labels. A collaborator
 removes and reapplies an older approval after a new push. Label names match without regard to
 case. Hold labels and Shaka's status and merge-consent labels cannot be required approvals.
-For tasks requiring QA, pass the trusted settings `--ref` to `attention`.
+GitHub identifies the account that applied a label. Have the QA approver apply it from
+their own write-access account.
 
 A [hold label](#mergehold_labels) blocks while present. A required label blocks until Shaka
 can verify a current approval. Under Ask, the maintainer still merges on GitHub, approves in

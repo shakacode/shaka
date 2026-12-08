@@ -288,7 +288,7 @@ DESCRIPTION_GH = <<~'RUBY'
                          'created_at' => ENV.fetch('PR_CREATED_AT', '2026-10-18T08:00:00Z'),
                          'head' => { 'sha' => 'c' * 40, 'repo' => { 'full_name' => ENV.fetch('PR_HEAD_REPO', 'owner/repo') } },
                          'base' => { 'ref' => 'main', 'repo' => { 'full_name' => 'owner/repo' } }, 'changed_files' => 0,
-                         'merged' => ENV['PR_MERGED'] == 'true', 'draft' => ENV['PR_DRAFT'] == 'true')
+                         'merged' => ENV['PR_MERGED'] == 'true')
     end
   when %r{pulls/1/files\?} then puts '[]'
   when 'repos/owner/repo/git/matching-refs/shaka/qa-required/1/decision'
@@ -332,12 +332,9 @@ DESCRIPTION_GH = <<~'RUBY'
   when 'graphql'
     abort 'gh: GitHub GraphQL is not available from Claude Code sessions (HTTP 403)' if ENV['CLOUD']
     if request['query'].to_s.include?('timelineItems')
-      names = ENV.fetch('PR_TIMELINE_LABEL', 'awaiting-answer').split(',')
-      labels = names.each_with_index.map do |name, index|
-        { '__typename' => 'LabeledEvent', 'createdAt' => "2026-10-18T08:#{10 + index}:00Z",
-          'label' => { 'name' => name } }
-      end
-      items = { 'pageInfo' => { 'hasNextPage' => false }, 'nodes' => labels }
+      waited = { '__typename' => 'LabeledEvent', 'createdAt' => '2026-10-18T08:10:00Z',
+                 'label' => { 'name' => 'awaiting-answer' } }
+      items = { 'pageInfo' => { 'hasNextPage' => false }, 'nodes' => [waited] }
       commits = JSON.parse(ENV.fetch('PR_COMMITS', '[]'))
       first = commits.first(1).map { |node| { 'commit' => node['commit'].slice('committedDate') } }
       pull = { 'createdAt' => ENV.fetch('PR_TIMELINE_OPENED', '2026-10-18T08:00:00Z'), 'firstCommit' => { 'nodes' => first },
