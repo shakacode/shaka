@@ -32,9 +32,11 @@ class LocalReviewPublishCleanupSupport < Minitest::Test
       @comments.fetch(id)['body'] = @comments.fetch(id).fetch('body').gsub("\n", "\r\n")
     end
 
-    def remove_attestation(id)
+    def invalidate_attestation(id)
       comment = @comments.fetch(id)
-      comment['body'] = comment.fetch('body').lines[0...-1].join
+      lines = comment.fetch('body').lines
+      lines[-1] = lines.last.sub(/ BY .*? EFFORT /, ' BY unknown EFFORT ')
+      comment['body'] = lines.join
     end
 
     def archive(id, successor)
@@ -212,7 +214,7 @@ class LocalReviewPriorLedgerTest < LocalReviewPublishCleanupSupport
     ledgers = (1..4).map { |index| loop_content.merge('id' => index.to_s * 12) }
     ledgers.each { |ledger| publish(github, ledger) }
     github.archive(3, 4)
-    github.remove_attestation(2)
+    github.invalidate_attestation(2)
 
     assert_equal 0, publish(github, ledgers[2], repository: 'O/R').first
     assert_includes comment(github, 3), '[Prior review ledger](https://github.com/O/R/pull/7#issuecomment-1)'

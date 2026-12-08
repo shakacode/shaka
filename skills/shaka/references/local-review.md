@@ -536,8 +536,7 @@ one line for each triage change, and execution metadata. Each reviewed commit th
 disclosure with its subject, coverage summary, and original reports. Missing coverage
 stays UNKNOWN; full coverage notes remain in each original report.
 Keep the ledger's `.attempts.jsonl` beside it to include observed reviewer starts in the
-report. The start count is a lower bound. Review budget reservations can include failures
-before a reviewer starts.
+report.
 The newest round's attestation closes the comment, where `merge` reads it.
 A commit GitHub does not have, such as one a rebase replaced before it was pushed, links to the pull
 request commit with the same subject, author date, and change; without one, it is named without a link or subject.

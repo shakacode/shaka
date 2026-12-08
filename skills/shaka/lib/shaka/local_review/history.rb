@@ -19,6 +19,12 @@ module Shaka
     SUMMARY = 'Earlier local review'
     ATTESTATION = MergeReviewEvidence::ATTESTATION
 
+    def self.attestation(body)
+      body.match(ATTESTATION)&.tap { |found| ReviewerSelection.parse(found[2]) }
+    rescue Error
+      nil
+    end
+
     # Automatic publication only retires reports whose findings the current ledger accounts for.
     def initialize(github, ids: nil)
       super(github)
@@ -125,13 +131,7 @@ module Shaka
     # Returning to a reviewed head can make its comment older than the existing pointer.
     def keep_pointer?(previous, latest) = previous == latest
 
-    def attestation(body)
-      found = body.match(ATTESTATION)
-      ReviewerSelection.parse(found[2]) if found
-      found
-    rescue Error
-      nil
-    end
+    def attestation(body) = LocalReviewHistory.attestation(body)
 
     def footer(content) = "\n#{attestation(content)[0].strip}\n"
 
