@@ -26,12 +26,12 @@ smallest alternative, treat that omission as missing evidence rather than assumi
 none exists.
 
 The change must show that its benefit outweighs its upkeep. Ask two questions.
-First, is the outcome wanted? A task the maintainer stated settles it; a
-confirmed readback records that task. A prior decision or accepted risk recorded
-as context is not a stated task. A scope the agent proposed and a person then
-picked from agent-framed options establishes authorization, not benefit
-evidence. Otherwise, benefit counts when the packet cites evidence such as an
-observed failure, a review finding, or a measurement. Second, is this the
+First, is the outcome wanted? A task the maintainer stated settles it, as does
+their confirmed readback of that task. A prior decision or accepted risk
+recorded as context is not a stated task. A scope the agent proposed and a
+person then picked from agent-framed options establishes authorization, not
+benefit evidence. Otherwise, benefit counts when the packet cites evidence such
+as an observed failure, a review finding, or a measurement. Second, is this the
 cheapest way to deliver it? That question stays open for every change. A new
 check or guard adds little when existing review or checks already catch what it
 prevents. Upkeep includes dependencies, parsing, abstractions, loaders,
