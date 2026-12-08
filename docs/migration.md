@@ -89,9 +89,9 @@ merged settings check before resuming held work.
 
 ## Move reviewer settings to version 2
 
-Shaka 2 names each local reviewer by its CLI instead of a provider and model
-family, and the settings format moves to `version: 2`. A 2.x helper refuses a
-`version: 1` contract and points at the migration. To upgrade a repository,
+The version 2 settings name each local reviewer by its CLI in place of the
+provider and model family. A helper that uses version 2 settings requires
+migration for a version 1 contract. To upgrade a repository,
 ask your agent to run `shaka seam migrate --root .` in the checkout: without `--apply`
 it prints the planned rewrite, and with `--apply` it writes `version: 2`,
 mapping each supported `provider`/`model_family` pair to `cli` (`google`/`gemini`

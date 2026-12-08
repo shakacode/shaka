@@ -64,18 +64,18 @@ module Shaka
       # Evidence checks replay these recorded values instead of reading another machine's list.
       def machine_values(review)
         # The runner reads the identity through the same parser, so padding cannot split the two.
-        reviewer = @task_overrides['reviewer'] && ReviewerSelection.parse(@task_overrides['reviewer'])
+        reviewer = @task_overrides['reviewer']
         machine = reviewer && Configuration::MachineReviewers.load(home: Dir.home)
         return {} unless machine
 
-        applied = machine.fill(reviewer_entry(review, reviewer)).reject { |key, _| @task_overrides.key?(key) }
+        identity = ReviewerSelection.parse(reviewer)
+        applied = machine.fill(reviewer_entry(review, reviewer)).except(*@task_overrides.keys, *identity.keys)
         applied.transform_keys { |key| "machine_#{key}" }
       end
 
       def reviewer_entry(review, reviewer)
-        Array(review&.fetch('local_review_agents', nil)).grep(Hash).find do |entry|
-          ReviewerSelection.resolve?(reviewer, entry)
-        end
+        entries = Array(review&.fetch('local_review_agents', nil)).grep(Hash)
+        ReviewerSelection.configured_entry(entries, reviewer)
       end
 
       def capture_before

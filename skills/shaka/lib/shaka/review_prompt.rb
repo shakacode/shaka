@@ -122,7 +122,7 @@ module Shaka
     end
 
     def closing
-      company = ReviewerSelection.company_of(@options.fetch(:reviewer))
+      company = ReviewerIdentity.required_company(ReviewerIdentity.parse(@options.fetch(:reviewer)))
       "End with exactly:\nREVIEWED #{head} BY #{reviewer} EFFORT #{effort} FINDINGS <n> PROVIDER #{company}"
     end
 

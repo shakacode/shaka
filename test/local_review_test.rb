@@ -1089,6 +1089,17 @@ class LocalReviewAttestationCaseTest < Minitest::Test
     end
   end
 
+  def test_qualified_fresh_host_prompt_produces_valid_evidence
+    with_repository do |root, base, head, _bin|
+      reviewer = 'cursor/openai/gpt-6.2-sol'
+      footer = fresh_host_footer(head, base, reviewer)
+      result, _error, status = host_check(root, head, footer, reviewer)
+
+      assert_predicate status, :success?, result.inspect
+      assert_equal 'host_report', result.fetch('evidence')
+    end
+  end
+
   def test_lowercased_attestation_keyword_is_rejected
     with_repository do |root, _base, head, _bin|
       line = "reviewed #{head} BY Codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\n"
@@ -1117,6 +1128,14 @@ class LocalReviewAttestationCaseTest < Minitest::Test
   end
 
   private
+
+  def fresh_host_footer(head, base, reviewer)
+    selection = Shaka::ReviewerSelection.new(reviewers: [], implementers: [Shaka::ReviewerSelection.parse(reviewer)])
+    prompt, error, status = Open3.capture3(*COMMAND, 'review-prompt', '--head', head, '--base', base,
+                                           '--reviewer', selection.call.fetch('reviewer'))
+    assert_predicate status, :success?, error
+    prompt.lines.find { |line| line.start_with?('REVIEWED ') }.sub('<n>', '0')
+  end
 
   def codex_prompt(head, base)
     prompt, error, status = Open3.capture3(*COMMAND, 'review-prompt', '--head', head,

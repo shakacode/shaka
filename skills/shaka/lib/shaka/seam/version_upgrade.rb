@@ -108,19 +108,24 @@ module Shaka
 
       def apply_upgrade(path, plan)
         mode = File.stat(path).mode & 0o777
-        raise Error, "#{path} changed during migration; run the command again" unless read_contract(path) == plan[:text]
-
-        Configuration.replace_contract(root:, content: plan[:patched], mode:)
-        verify_upgrade_or_restore(plan[:text], mode)
+        replace_upgrade(path, plan[:patched], plan[:text], mode)
+        verify_upgrade_or_restore(path, plan, mode)
         CheckReport.emit(plan_report(path, plan).merge('apply' => 'written'))
       rescue SystemCallError => e
         raise Error, "#{path} could not be written: #{e.message}"
       end
 
-      def verify_upgrade_or_restore(original, mode)
+      def replace_upgrade(path, content, expected, mode)
+        Configuration.replace_contract(root:, content:, mode:) do
+          Configuration::Layout.worktree(root:)
+          raise Error, "#{path} changed during migration; run the command again" unless read_contract(path) == expected
+        end
+      end
+
+      def verify_upgrade_or_restore(path, plan, mode)
         verify_upgraded_candidate
       rescue Shaka::Error
-        Configuration.replace_contract(root:, content: original, mode:)
+        replace_upgrade(path, plan[:text], plan[:patched], mode)
         raise
       end
 

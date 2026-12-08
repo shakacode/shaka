@@ -730,17 +730,28 @@ class SeamMigrateCurrentLayoutTest < Minitest::Test
     'prose_limits' => { 'max_sentence_words' => 35 }
   }.freeze
 
+  LEGACY_REVIEWER_SELECTORS = CURRENT_SETTINGS.merge(
+    'checkpoint' => { 'enabled' => false, 'reviewer' => 'openai/codex' },
+    'pr_description' => { 'show_shaka_credit' => false, 'opening_check' => { 'reviewer' => 'openai/codex' } }
+  ).freeze
+
   def test_current_settings_carry_over_on_apply
     with_predecessor_repository('control_plane_flow_shape.yml') do |root, _sha|
-      sha = rewrite_yaml(root) { CURRENT_SETTINGS }
+      sha = rewrite_yaml(root) { LEGACY_REVIEWER_SELECTORS }
       assert_empty migrate_report(root, sha).fetch('blocking')
 
       _output, error, status = migrate(root, sha, '--apply')
 
       assert_predicate status, :success?, error
-      assert_equal CURRENT_SETTINGS.merge('version' => 2),
-                   YAML.safe_load_file(File.join(root, '.agents/shaka/config.yml'))
+      assert_current_settings(File.join(root, '.agents/shaka/config.yml'))
     end
+  end
+
+  def assert_current_settings(path)
+    config = YAML.safe_load_file(path)
+    assert_equal 'codex', config.fetch('checkpoint').delete('reviewer')
+    assert_equal({ 'reviewer' => 'codex' }, config.fetch('pr_description').delete('opening_check'))
+    assert_equal CURRENT_SETTINGS.merge('version' => 2), config
   end
 
   def test_an_invalid_current_setting_blocks_in_the_plan
@@ -866,6 +877,13 @@ class SeamVersionUpgradeTest < Minitest::Test
     end
   end
 
+  def test_migration_requires_a_model_before_writing_the_contract
+    [%w[xai grok], %w[deepseek openrouter]].each do |provider, family|
+      agents = ["- provider: #{provider}", "  model_family: #{family}"]
+      assert_missing_model_leaves_contract_unchanged(agents)
+    end
+  end
+
   def test_migrate_is_a_no_op_for_a_version_2_contract
     with_version_one_contract do |root, _before|
       _output, _error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
@@ -878,6 +896,17 @@ class SeamVersionUpgradeTest < Minitest::Test
   end
 
   private
+
+  def assert_missing_model_leaves_contract_unchanged(agents)
+    with_version_one_contract(first_entry: agents) do |root, before|
+      [[], ['--apply']].each do |options|
+        _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, *options)
+        refute_predicate status, :success?
+        assert_includes error, 'model is required'
+        assert_equal before, snapshot(root)
+      end
+    end
+  end
 
   def with_version_one_contract(first_entry: ['- provider: openai', '  model_family: codex'], extra: [])
     Dir.mktmpdir('shaka-seam-upgrade') do |root|

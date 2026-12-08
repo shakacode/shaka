@@ -208,7 +208,24 @@ module Shaka
         return @blocking << 'version' if key == 'version' && value != 1
 
         @retained << key
-        @established[key] = value
+        @established[key] = upgrade_reviewer_setting(key, value)
+      end
+
+      def upgrade_reviewer_setting(key, value)
+        return value unless value.is_a?(Hash)
+        return upgrade_reviewer(value, 'checkpoint.reviewer') if key == 'checkpoint'
+        return value unless key == 'pr_description' && value['opening_check'].is_a?(Hash)
+
+        opening = upgrade_reviewer(value['opening_check'], 'pr_description.opening_check.reviewer')
+        value.merge('opening_check' => opening)
+      end
+
+      def upgrade_reviewer(settings, label)
+        cli = RepositoryConfig::ReviewSchema.upgrade_reviewer!(settings['reviewer'], label)
+        cli ? settings.merge('reviewer' => cli) : settings
+      rescue Error => e
+        @blocking << e.message
+        settings
       end
 
       def classify_merge(value)

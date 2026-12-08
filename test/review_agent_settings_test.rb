@@ -85,6 +85,7 @@ class ReviewAgentSettingsTest < Minitest::Test
       prompt = JSON.parse(File.read(File.join(root, 'trace.json'))).fetch('prompt')
 
       assert_equal 'codex/gpt-6-sol#high', result.fetch('reviewer')
+      assert_equal 'codex/gpt-6-sol#medium', result.fetch('configured_reviewer')
       assert_includes prompt.split('SUPPORTING SOURCE DATA').first, 'Codex-only instructions'
     end
   end

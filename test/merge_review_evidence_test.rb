@@ -85,13 +85,6 @@ class MergeReviewEvidenceTest < Minitest::Test
     end
   end
 
-  def test_accepts_version_one_evidence_for_the_exact_head
-    comment = attestation(HEAD, reviewer: 'openai/codex')
-    @client.comments = [comment.merge('body' => comment.fetch('body').sub(' PROVIDER openai', ''))]
-
-    assert_equal 'openai/codex', evidence.fetch('reviewer')
-  end
-
   def test_ignores_an_identity_the_review_checker_rejects
     @client.comments = [attestation(HEAD, reviewer: 'opencode/some-model')]
 
@@ -235,5 +228,25 @@ class MergeReviewWaiverTest < Minitest::Test
 
   def test_review_required_none_needs_no_evidence
     assert_equal 'not_required', evidence(required: 'none').fetch('basis')
+  end
+end
+
+class LegacyMergeReviewEvidenceTest < Minitest::Test
+  include MergeReviewEvidenceFixtures
+
+  def test_accepts_version_one_evidence_for_the_exact_head
+    ['openai/codex', 'acme/my model'].each do |reviewer|
+      body = "REVIEWED #{HEAD} BY #{reviewer} EFFORT high FINDINGS 0"
+      @client.comments = [{ 'user' => { 'login' => ACCOUNT }, 'body' => body }]
+
+      assert_equal reviewer, evidence.fetch('reviewer')
+    end
+  end
+
+  def test_providerless_cli_identity_does_not_count_as_legacy_evidence
+    body = "REVIEWED #{HEAD} BY codex EFFORT high FINDINGS 0"
+    @client.comments = [{ 'user' => { 'login' => ACCOUNT }, 'body' => body }]
+
+    assert_raises(Shaka::Error) { evidence }
   end
 end

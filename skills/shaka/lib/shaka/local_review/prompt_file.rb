@@ -31,8 +31,7 @@ module Shaka
     def apply_trusted_settings!
       identity = ReviewerSelection.parse(@options.fetch(:reviewer))
       @configured_reviewer = reviewer_settings(effective_review || {})
-      @options[:model] ||= identity['model']
-      @options[:effort] ||= identity['effort']
+      identity.slice('model', 'effort').each { |key, value| @options[key.to_sym] ||= value }
       agent = @configured_reviewer
       apply_repository_settings!(agent) if agent
       apply_hint!(agent)

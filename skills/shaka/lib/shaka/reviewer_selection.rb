@@ -142,6 +142,6 @@ module Shaka
 
     def companies = @companies ||= @implementers.map { |entry| self.class.company(entry) }.uniq
 
-    def implementer = self.class.identity(available_implementer || @implementers.first)
+    def implementer = ReviewerIdentity.reviewable_identity(available_implementer || @implementers.first)
   end
 end

@@ -54,19 +54,24 @@ module Shaka
       return PROVIDER_ALIASES.fetch(cli) if PROVIDER_ALIASES.key?(cli)
       return cli if company?(cli)
 
-      fold(entry['model']).split('/').first
+      model = fold(entry['model'])
+      model.split('/').first if model.include?('/')
     end
 
     # The model provider behind an identity string such as `opencode/anthropic/model#high`.
     def self.company_of(identity) = company(parse(identity))
 
-    def self.provider_matches?(identity, provider)
-      entry = parse(identity)
-      cli = fold(entry.fetch('cli'))
-      known_cli = COMPANIES.key?(cli) || PROVIDER_ALIASES.key?(cli) || company?(cli)
-      return false unless known_cli || entry['model']&.include?('/')
+    def self.required_company(entry)
+      company(entry) || raise(Error, 'Name the model provider in the identity, for example cursor/openai/gpt-6.2-sol')
+    end
 
-      company(entry).to_s.casecmp?(provider)
+    def self.reviewable_identity(entry)
+      required_company(entry)
+      identity(entry)
+    end
+
+    def self.provider_matches?(identity, provider)
+      company_of(identity).to_s.casecmp?(provider)
     end
 
     # Whether an unavailable or not-set-up identity excludes a configured entry: the same CLI,

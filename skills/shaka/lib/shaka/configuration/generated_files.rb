@@ -26,6 +26,7 @@ module Shaka
         target = path(root, :CONTRACT)
         tmp = "#{target}.migrate-#{Process.pid}"
         create_file(tmp, content, mode:)
+        yield if block_given?
         File.rename(tmp, target)
       ensure
         File.delete(tmp) if tmp && File.file?(tmp)

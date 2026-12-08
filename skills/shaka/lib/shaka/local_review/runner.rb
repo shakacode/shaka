@@ -398,6 +398,7 @@ module Shaka
 
     # Records what was asked for on every outcome; the routed model comes only from native usage.
     def with_requested_model(result)
+      result['configured_reviewer'] = ReviewerSelection.identity(@configured_reviewer) if @configured_reviewer
       ReviewerSettings.attach(result, model: @options[:model], effort: @options[:effort], notices: @config_notices)
     end
 

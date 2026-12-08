@@ -632,7 +632,10 @@ text, and the published review records the hint that led to the choice.
 A reviewer's identity is `cli[/model][#effort]`, for example
 `claude/claude-opus-5-5#medium` or plain `codex` when the entry names neither.
 A task that overrides the model or effort runs a different identity, which the
-ledger and `--unavailable` name as it actually ran.
+ledger records. To exclude a failed configured entry, pass its
+`configured_reviewer` from the review result to `--unavailable`. For a fresh
+host that uses models from multiple providers, include the provider in the
+model name, such as `cursor/openai/gpt-6.2-sol`.
 
 Shaka prefers a model provider other than the one that implemented the change,
 then follows your list order among available reviewers. These settings choose

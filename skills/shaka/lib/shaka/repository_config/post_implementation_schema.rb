@@ -21,6 +21,8 @@ module Shaka
       DEFAULTS = Defaults.fetch(SECTION)
       MOVED = "review.#{KEY} moved to the top-level #{SECTION} section".freeze
 
+      def self.reviewer(identity) = ReviewerSelection.normalize(identity)
+
       # The CLI the reviewer runs, which chooses the effort levels it accepts.
       def self.cli(identity) = ReviewerSelection.parse(identity)['cli'].downcase
 

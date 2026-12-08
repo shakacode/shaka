@@ -142,7 +142,8 @@ Run them all on one committed head, wait for each to finish or record its `not_c
 then triage every report together so a problem two reviewers found is fixed once. Keep all of them
 in one ledger, as [the loop guide](local-review.md#run-the-review-loop-with-a-ledger) describes, so
 one comment publishes every reviewer's rounds. For the new head, rerun `reviewer`, adding
-`--unavailable` for any reviewer that has since failed with qualifying evidence. One published
+`--unavailable` for any reviewer that has since failed with qualifying evidence. Use the
+`configured_reviewer` from its result when present, or its `reviewer` otherwise. One published
 attestation for the head satisfies `merge`; note a reviewer that did not complete on the PR.
 
 Move on immediately when an entry is unavailable; do not wait for credits or retry a blocked

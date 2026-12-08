@@ -544,7 +544,7 @@ module SeamInitializerPointerAssertions
     assert_includes pointer, SeamInitializerTestHelpers::GENERATED_MARKER
     assert_includes pointer, "from Shaka #{Shaka::VERSION}"
     refute_includes pointer, 'pilot stage'
-    assert_includes pointer, 'version: 1'
+    assert_includes pointer, 'version: 2'
     refute_includes pointer, 'Shaka V2'
     refute_includes pointer, 'Shaka V1'
     assert_includes pointer, 'https://github.com/shakacode/shaka/blob/main/docs/settings.md'
