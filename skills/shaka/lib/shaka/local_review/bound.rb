@@ -44,7 +44,7 @@ module Shaka
 
     def outcome
       if exhausted?
-        "#{cap_label} reached with #{defect_count}."
+        "#{cap_label} was reached with #{defect_count}."
       elsif @budget
         'task execution budget has slots remaining.'
       else

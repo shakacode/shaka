@@ -56,7 +56,7 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
     assert_includes body, 'task execution budget (3)'
     assert_includes body, 'Ready task-reassessment prompt'
     assert_includes body, '**Reviewer starts:** at least 1 (1 completed)'
-    assert_includes body, '**Cap outcome:** task execution budget reached with 1 unresolved defect.'
+    assert_includes body, '**Cap outcome:** task execution budget was reached with 1 unresolved defect.'
   end
 
   def test_report_separates_reviewed_commits_and_reviewer_starts_at_the_cap
@@ -67,7 +67,7 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
 
     assert_includes body, '**Commits reviewed:** 1'
     assert_includes body, '**Reviewer starts:** at least 3 (2 completed)'
-    assert_includes body, '**Cap outcome:** round cap (1 commit) reached with no unresolved defects recorded.'
+    assert_includes body, '**Cap outcome:** round cap (1 commit) was reached with no unresolved defects recorded.'
   end
 
   def test_a_report_without_a_ledger_does_not_imply_reserved_starts
@@ -86,7 +86,7 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
     end
     body = Shaka::LocalReviewLoopComment.new({ 'rounds' => rounds }).render
 
-    assert_includes body, 'The round cap (8 commits) reached with 1 unresolved defect.'
+    assert_includes body, 'The round cap (8 commits) was reached with 1 unresolved defect.'
     assert_includes body, '## Loop bound reached'
   end
 
@@ -100,12 +100,13 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
   end
 
   def test_publication_counts_attempts_and_skips_failures_before_launch
-    attempts = [{ 'attempted' => true, 'status' => 'completed' },
-                { 'attempted' => true, 'failure_stage' => 'setup_failure', 'reviewer' => 'openai/codex' },
-                { 'attempted' => true, 'failure_stage' => 'cli_failure', 'reviewer' => 'openai/codex' }]
-    body = publish({ 'rounds' => [round], 'task_budget' => budget(3, 3) }, attempts:)
+    content = { 'id' => '111111111111', 'rounds' => [round], 'task_budget' => budget(3, 3) }
+    attempts = [attempt, attempt(stage: 'setup_failure'), attempt(stage: 'cli_failure'), attempt(id: '222222222222')]
+    body = publish(content, attempts:)
     assert_includes body, '**Reviewer starts:** at least 2 (1 completed)'
     assert_includes body, '3 of 3 execution slots used'
+    standalone = publish(content.except('id'), attempts:)
+    assert_includes standalone, '**Reviewer starts:** at least 1 (1 completed)'
   end
 
   def test_several_reviewers_of_one_commit_can_exhaust_the_execution_budget
@@ -129,6 +130,11 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
   end
 
   private
+
+  def attempt(id: '111111111111', stage: nil)
+    { 'attempted' => true, 'ledger_id' => id, 'reviewer' => 'openai/codex',
+      'status' => stage ? 'not_completed' : 'completed', 'failure_stage' => stage }
+  end
 
   def failed_publication(record, github)
     Tempfile.create(['budget-', '.json']) do |file|
