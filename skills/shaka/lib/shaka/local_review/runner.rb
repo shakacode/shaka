@@ -53,7 +53,13 @@ module Shaka
 
     private
 
-    def coverage = COVERAGE.fetch(reviewer, DEFAULT_COVERAGE)
+    def coverage
+      if codex_commit_export?
+        return 'Read-only source lookup via an export of the reviewed commit; actual inspection coverage is UNKNOWN.'
+      end
+
+      COVERAGE.fetch(reviewer, DEFAULT_COVERAGE)
+    end
 
     # Where the reviewer may look, then the PR description when one was supplied.
     def source_context(marker)
@@ -74,6 +80,7 @@ module Shaka
 
       return claude_lookup_instruction if reviewer == 'anthropic/claude'
       return gemini_lookup_instruction if reviewer == 'google/gemini'
+      return codex_export_lookup_instruction if codex_commit_export?
 
       'For unchanged callers, contracts, and tests, use read-only Git reads against that commit ' \
         '(for example, git -C the-checkout show COMMIT:path).'
@@ -92,6 +99,18 @@ module Shaka
       'Restricted Gemini cannot run Git or shell commands. For unchanged callers, contracts, and tests, read ' \
         "the pinned commit's files at #{export} with read-only file tools; it holds no untracked " \
         'files, history, or symbolic links. Report missing context.'
+    end
+
+    def prepare_codex_source_environment
+      @options[:reviewer_environment] = @options.fetch(:reviewer_environment, {}).merge(
+        'SHAKA_REVIEW_COMMIT_DIR' => @options[:commit_export]
+      )
+    end
+
+    def codex_export_lookup_instruction
+      export = @options[:commit_export]&.to_json || 'a temporary export of the pinned commit'
+      "Read the pinned commit's source files at #{export}. The export omits Git history and symlinks. " \
+        'Report missing context.'
     end
 
     def description_context(marker)
@@ -421,6 +440,7 @@ module Shaka
         raise Shaka::Error, 'Temporary reviewer directory is inside the candidate checkout' if
           File.realpath(neutral).start_with?("#{root}/")
 
+        prepare_codex_source_environment if reviewer == 'openai/codex'
         @attempted = true
         LocalReviewCli.new(@options, root: neutral, report: report, candidate_root: root).run(prompt)
       end

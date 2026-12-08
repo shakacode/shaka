@@ -42,6 +42,15 @@ enabled by
 [`review.startup_check`](../settings.md#reviewstartup_check). Standing consent is
 reused without another question. In Codex, tool approval is separate.
 
+### Hand committed source to an isolated Codex launcher
+
+If you operate a Codex reviewer launcher with a filesystem sandbox, set
+`SHAKA_CODEX_COMMIT_EXPORT=1` in the environment that starts Shaka.
+Shaka passes the temporary source directory to the launcher as
+`SHAKA_REVIEW_COMMIT_DIR` and removes it when the review exits. The source
+contains regular files from the exact reviewed commit. The launcher enforces
+the reviewer's filesystem and network access.
+
 ## Approve private-code reviews in Codex
 
 Shaka's local review sends your change to the reviewer you configured, such as
