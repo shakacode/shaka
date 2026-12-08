@@ -16,6 +16,14 @@ class EvidenceReviewTest < Minitest::Test
     end
   end
 
+  def test_settings_bound_check_recovers_a_legacy_report_with_a_machine_list
+    with_checkout do |root, ref|
+      Dir.mktmpdir('legacy-evidence-home') do |home|
+        assert_legacy_report_binding(root, ref, home)
+      end
+    end
+  end
+
   def test_dirty_review_check_stays_provisional_even_if_worktree_tree_matches_head
     with_checkout do |root, ref|
       File.write(File.join(root, 'staged-only'), 'different')
@@ -38,6 +46,32 @@ class EvidenceReviewTest < Minitest::Test
       assert_equal 'observed_during_review', result.fetch('settings_basis')
       refute result.fetch('review_provisional')
       assert_equal 'bound', bind(root, ref, ref, result).fetch('status')
+    end
+  end
+
+  private
+
+  def assert_legacy_report_binding(root, ref, home)
+    machine = File.join(home, '.agents/shaka')
+    FileUtils.mkdir_p(machine)
+    File.write(File.join(machine, 'local-reviewers.yml'), "version: 1\nreviewers:\n  - cli: codex\n")
+    [['acme/my model', 'acme/my model'], [' OpenAI / Codex ', 'openai/codex']].each do |flag, identity|
+      result = check_legacy_report(root, ref, home, flag, identity)
+      assert_equal 'reported', result.fetch('status')
+      assert_equal identity, result.fetch('reviewer')
+      refute result.fetch('cli_invocation_verified')
+      assert_equal 'bound', bind(root, ref, ref, result).fetch('status')
+    end
+  end
+
+  def check_legacy_report(root, ref, home, flag, identity)
+    Tempfile.create(['shaka-legacy-evidence-', '.md']) do |report|
+      report.write("REVIEWED #{ref} BY #{identity} EFFORT medium FINDINGS 0\n")
+      report.flush
+      output, error, status = Open3.capture3({ 'HOME' => home }, *SHAKA_COMMAND,
+                                             'review', *review_arguments(root, ref, report.path, reviewer: flag))
+      assert_predicate status, :success?, error
+      JSON.parse(output)
     end
   end
 end

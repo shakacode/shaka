@@ -21,8 +21,6 @@ module Shaka
       DEFAULTS = Defaults.fetch(SECTION)
       MOVED = "review.#{KEY} moved to the top-level #{SECTION} section".freeze
 
-      def self.reviewer(identity) = ReviewerSelection.normalize(identity)
-
       # The CLI the reviewer runs, which chooses the effort levels it accepts.
       def self.cli(identity) = ReviewerSelection.parse(identity)['cli'].downcase
 
@@ -52,7 +50,6 @@ module Shaka
       def self.identity_options(reviewer)
         reviewer ? ReviewerSelection.parse(reviewer).slice('model', 'effort') : {}
       end
-      private_class_method :identity_options
 
       def self.discard_model?(settings, choices, overrides)
         return false if overrides.key?('model')
@@ -93,9 +90,10 @@ module Shaka
       end
 
       def validate_choices(label, cli)
-        ReviewSchema.model_name!(@settings['model'], "#{label}.model") if @settings.key?('model')
-        return unless @settings.key?('effort')
-        return if EFFORTS.fetch(cli).include?(@settings['effort'])
+        choices = self.class.identity_options(@settings['reviewer']).merge(@settings)
+        ReviewSchema.model_name!(choices['model'], "#{label}.model") if choices.key?('model')
+        return unless choices.key?('effort')
+        return if EFFORTS.fetch(cli).include?(choices['effort'])
 
         raise Error, "#{label}.effort must be #{EFFORTS.fetch(cli).join(', ')} for #{cli}"
       end

@@ -25,6 +25,21 @@ class DoctorReviewerSettingsTest < Minitest::Test
     refute blocked
   end
 
+  def test_an_invalid_embedded_checkpoint_effort_fails_seam_validation
+    report, blocked = doctor_with(checkpoint('reviewer' => 'claude#turbo'))
+
+    assert_includes report, 'checkpoint.effort must be low, medium, high, xhigh, max for claude'
+    assert blocked
+  end
+
+  def test_checkpoint_doctor_uses_the_model_from_the_reviewer_identity
+    report, blocked = doctor_with(checkpoint('reviewer' => 'claude/claude-opus-5-6#high'))
+
+    assert_includes report, '[DEGRADED] Reviewer settings'
+    assert_includes report, 'model `claude-opus-5-6`'
+    refute blocked
+  end
+
   def test_a_checkpoint_reviewer_without_a_model_does_not_inherit_the_default_model
     report, = doctor_with(checkpoint('model' => nil))
 

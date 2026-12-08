@@ -86,7 +86,11 @@ module Shaka
       parts.size == 2 && !HOST_IDENTITIES.include?(fold(parts.first)) && parts.all? { |part| part.match?(LEGACY_PART) }
     end
 
-    def self.attestation_identity(text) = legacy?(text) ? text : canonical(text)
+    def self.attestation_identity(text)
+      return canonical(text) unless legacy?(text)
+
+      text.split('/').map(&:strip).join('/').downcase
+    end
 
     def self.attested_company(identity)
       return company_of(identity) unless legacy?(identity)
@@ -112,18 +116,12 @@ module Shaka
       same?(named, entry)
     end
 
-    # Selection returns configured names. If a request failed, exclude any configured name
-    # that would run the same model and effort after machine fills.
-    def self.unavailable_aliases(entries, unavailable, effective_keys)
-      blocked = entries.select { |entry| unavailable.any? { |named| excluded?(named, entry, entries) } }
-      blocked_keys = effective_keys.values_at(*blocked)
-      unavailable + entries.select { |entry| blocked_keys.include?(effective_keys.fetch(entry)) }
-    end
-
     def self.effective_keys(entries, machine)
       effective = machine ? machine.fill_all(entries) : entries
-      entries.zip(effective.map { |entry| identity(entry).downcase }).to_h
+      entries.zip(effective.map { |entry| invocation_key(entry) }).to_h
     end
+
+    def self.invocation_key(entry) = identity(entry.merge('cli' => fold(entry['cli'])))
 
     # Whether a task-named identity resolves to a configured entry: the same CLI, with an
     # unset model or effort on either side adopting the other's value. Naming a bare CLI

@@ -62,6 +62,15 @@ module Shaka
       entries.select { |entry| chosen.include?(entry) }
     end
 
+    # A failed launch may have task overrides, so its exact invocation also excludes matching presets.
+    def self.unavailable_aliases(entries, unavailable, effective_keys, failed_invocations)
+      blocked = entries.select do |entry|
+        unavailable.any? { |named| ReviewerIdentity.excluded?(named, entry, entries) }
+      end
+      blocked_keys = effective_keys.values_at(*blocked) + failed_invocations
+      unavailable + entries.select { |entry| blocked_keys.include?(effective_keys.fetch(entry)) }
+    end
+
     def self.names(providers) = providers.map(&:downcase).uniq
 
     def self.providers!(providers)

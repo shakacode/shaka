@@ -51,9 +51,9 @@ module Shaka
     def select_reviewers(review, unavailable, not_set_up, machine)
       entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
       keys = ReviewerIdentity.effective_keys(entries, machine)
-      unavailable = ReviewerIdentity.unavailable_aliases(entries, unavailable, keys)
+      unavailable = ReviewCoverage.unavailable_aliases(entries, unavailable, keys, failed_invocations)
       requested = count(review)
-      selector = ReviewerSelection.new(reviewers: entries, implementers: identities(:implementers, required: true),
+      selector = ReviewerSelection.new(reviewers: entries, implementers: identities(:implementer, required: true),
                                        unavailable:, not_set_up:, count: requested)
       result = selector.call(eligible: candidates(review, entries, unavailable + not_set_up, keys))
       with_shortfall(result, requested)
@@ -120,13 +120,14 @@ module Shaka
     end
 
     def add_identity_options(flags)
-      flags.on('--implementer ID', 'CLI[/MODEL][#EFFORT] that produced part of the change; repeatable') do |v|
-        (@options[:implementers] ||= []) << v
-      end
-      flags.on('--unavailable ID', 'CLI[/MODEL][#EFFORT] shown unavailable on evidence; repeatable') do |v|
-        (@options[:unavailable] ||= []) << v
+      { implementer: 'CLI[/MODEL][#EFFORT] that produced part of the change',
+        unavailable: 'Configured CLI[/MODEL][#EFFORT] shown unavailable on evidence',
+        unavailable_invocation: 'Exact reviewer from the failed launch, including task overrides' }.each do |key, help|
+        flags.on("--#{key.to_s.tr('_', '-')} ID", "#{help}; repeatable") { |value| (@options[key] ||= []) << value }
       end
     end
+
+    def failed_invocations = identities(:unavailable_invocation).map { |entry| ReviewerIdentity.invocation_key(entry) }
 
     def help(parser)
       puts parser

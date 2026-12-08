@@ -200,9 +200,31 @@ end
 
 require_relative 'review_agent_settings_test'
 
-class MachineReviewersRunTest < Minitest::Test
+module MachineReviewRunFixture
   include MachineReviewersFixture
   include ReviewAgentSettingsFixture
+
+  private
+
+  def selection_with_home(root, ref, bin, home, *)
+    environment = { 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'HOME' => home }
+    arguments = ['reviewer', '--root', root, '--ref', ref, '--implementer', 'claude']
+    output, error, status = Open3.capture3(environment, *SHAKA_COMMAND, *arguments, *)
+    assert_predicate status, :success?, "#{output}\n#{error}"
+    JSON.parse(output)
+  end
+
+  def run_with_home(checkout, home, *options)
+    root, base, head, bin = checkout
+    Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'REVIEW_TRACE' => File.join(root, 'trace.json'),
+                     'HOME' => home },
+                   *SHAKA_COMMAND, 'review', 'run', '--root', root, '--base', base, '--head', head,
+                   '--reviewer', 'codex', '--criteria-ref', base, *options)
+  end
+end
+
+class MachineReviewersRunTest < Minitest::Test
+  include MachineReviewRunFixture
 
   def test_selection_reports_a_shortfall_when_machine_fills_collapse_two_presets
     requested = codex('model' => 'gpt-6-sol', 'effort' => 'medium')
@@ -270,27 +292,51 @@ class MachineReviewersRunTest < Minitest::Test
 
   private
 
-  def selection_with_home(root, ref, bin, home, *)
-    environment = { 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'HOME' => home }
-    arguments = ['reviewer', '--root', root, '--ref', ref, '--implementer', 'claude']
-    output, error, status = Open3.capture3(environment, *COMMAND, *arguments, *)
-    assert_predicate status, :success?, "#{output}\n#{error}"
-    JSON.parse(output)
-  end
-
-  def run_with_home(checkout, home, *options)
-    root, base, head, bin = checkout
-    Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'REVIEW_TRACE' => File.join(root, 'trace.json'),
-                     'HOME' => home },
-                   *COMMAND, 'review', 'run', '--root', root, '--base', base, '--head', head,
-                   '--reviewer', 'codex', '--criteria-ref', base, *options)
-  end
-
   def machine_arguments(checkout, home, *options)
     output, error, status = run_with_home(checkout, home, *options)
     assert_predicate status, :success?, "#{output}\n#{error}"
     File.unlink(JSON.parse(output).fetch('report'))
     JSON.parse(File.read(File.join(checkout.first, 'trace.json'))).fetch('args')
+  end
+end
+
+class MachineReviewerFallbackTest < Minitest::Test
+  include MachineReviewRunFixture
+
+  def test_fallback_skips_the_effective_invocation_after_an_effort_override
+    presets = [codex('effort' => 'low'), codex('effort' => 'high')]
+    with_repository({ 'local_review_agents' => presets }) do |*checkout|
+      with_home([codex('model' => 'gpt-6-sol')]) do |home|
+        result = fallback_after_effort_failure(checkout, home)
+        assert_equal 'same_model', result.fetch('outcome')
+        assert_equal ['claude'], result.fetch('reviewers')
+      end
+    end
+  end
+
+  def test_fallback_keeps_a_distinct_case_sensitive_model_after_a_machine_fill
+    preset = codex('model' => 'gpt-6-sol', 'effort' => 'high')
+    with_repository({ 'local_review_agents' => [codex, preset] }) do |root, base, _head, bin|
+      with_home([preset.merge('model' => 'GPT-6-sol')]) do |home|
+        result = selection_with_home(root, base, bin, home, '--unavailable', 'codex',
+                                     '--unavailable-invocation', 'codex/GPT-6-sol#high')
+        assert_equal ['codex/gpt-6-sol#high'], result.fetch('reviewers')
+      end
+    end
+  end
+
+  private
+
+  def fallback_after_effort_failure(checkout, home)
+    root, base, _head, bin = checkout
+    write_executable(bin, 'codex', "#!/bin/sh\necho quota-exhausted >&2\nexit 42\n")
+    output, _error, status = run_with_home(checkout, home, '--reviewer', 'codex#low', '--effort', 'high')
+    refute_predicate status, :success?
+    failed = JSON.parse(output)
+    assert_equal 'cli_failure', failed.fetch('failure_stage')
+    assert_equal 'codex/gpt-6-sol#high', failed.fetch('reviewer')
+    selection_with_home(root, base, bin, home, '--unavailable', failed.fetch('configured_reviewer'),
+                        '--unavailable-invocation', failed.fetch('reviewer'))
   end
 end
 

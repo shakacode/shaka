@@ -72,7 +72,7 @@ module Shaka
       end
 
       def probe_entries(entries)
-        distinct = entries.uniq { |entry| ReviewerSelection.identity(entry).downcase }
+        distinct = entries.uniq { |entry| ReviewerIdentity.invocation_key(entry) }
         results = distinct.map { |entry| probe(entry) }
         status = results.map(&:first).max_by { |value| SEVERITY.fetch(value) }
         check('Reviewer availability', status, results.map(&:last).join("\n    "), guidance: GUIDANCE)

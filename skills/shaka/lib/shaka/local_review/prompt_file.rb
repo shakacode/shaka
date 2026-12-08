@@ -68,7 +68,7 @@ module Shaka
     end
 
     # A task's effort override, or a model or effort change in configuration, runs a different
-    # identity: the CLI with the resolved model and effort. The ledger and --unavailable name
+    # identity: the CLI with the resolved model and effort. The ledger and --unavailable-invocation name
     # the identity that actually ran.
     def effective_identity
       ReviewerSelection.identity('cli' => reviewer_cli, 'model' => @options[:model],

@@ -84,9 +84,10 @@ module Shaka
       end
 
       def effective_identity(identity, entry, machine)
-        return identity unless machine && entry
+        return identity unless entry
 
-        ReviewerSelection.identity(entry.merge(machine.fill(entry))).downcase
+        filled = machine ? entry.merge(machine.fill(entry)) : entry
+        ReviewerIdentity.invocation_key(filled)
       end
 
       def noticed?(machine, identity, configured, covered, optional)

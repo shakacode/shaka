@@ -200,6 +200,22 @@ class PostImplementationFailureTest < Minitest::Test
   end
 end
 
+class PostImplementationEmbeddedSettingsTest < Minitest::Test
+  include PostImplementationFixture
+
+  def test_explicit_checkpoint_effort_wins_over_the_embedded_effort
+    settings = { 'checkpoint' => { 'reviewer' => 'claude/sonnet#turbo', 'effort' => 'high' } }
+    with_repository(settings) do |root, base, head, bin|
+      fake_claude(bin, head)
+      result, status = run_checkpoint(root, base, head, bin)
+
+      assert_predicate status, :success?, result.inspect
+      trace = checkpoint_trace(root)
+      assert_equal %w[sonnet high], [option(trace, '--model'), option(trace, '--effort')]
+    end
+  end
+end
+
 class PostImplementationSchemaTest < Minitest::Test
   include RepositoryConfigTestHelpers
 

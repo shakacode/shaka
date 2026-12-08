@@ -28,15 +28,11 @@ module Shaka
         labeled('Opening check', settings['reviewer'], settings)
       end
 
-      # Mirrors PostImplementationRunner#discard_model?: a reviewer other than the default
-      # does not inherit the default reviewer's model.
       def checkpoint(settings)
-        effective = CHECKPOINT::DEFAULTS.merge(settings)
+        effective = CHECKPOINT.effective(settings)
         return [] unless effective['enabled']
 
-        reviewer = CHECKPOINT.reviewer(effective['reviewer'])
-        inherited = !settings.key?('model') && reviewer != CHECKPOINT.reviewer(CHECKPOINT::DEFAULTS['reviewer'])
-        labeled('Checkpoint', reviewer, effective.merge('model' => inherited ? nil : effective['model']))
+        labeled('Checkpoint', effective.fetch('reviewer'), effective)
       end
 
       def labeled(label, identity, settings)

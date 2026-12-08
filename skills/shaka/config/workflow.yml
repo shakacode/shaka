@@ -414,7 +414,8 @@ phases:
       - Choose the reviewer with the saved helper's `reviewer --root DIR --ref REF --implementer
         CLI[/MODEL][#EFFORT]`, passing the trusted commit used for `seam check`. Pass `--implementer` once per reviewer CLI, model, and effort that
         produced part of the change, counting a delegated worker, and `--unavailable
-        CLI[/MODEL][#EFFORT]` only with `shaka review run` evidence that the documented CLI is missing
+        CLI[/MODEL][#EFFORT]` or `--unavailable-invocation CLI[/MODEL][#EFFORT]` only with
+        `shaka review run` evidence that the documented CLI is missing
         from `PATH` (`executable_missing`), or a `cli_failure` whose local diagnostic establishes
         missing credentials, exhausted quota, or a provider outage. A nonzero exit alone, an invalid
         flag or model, and a report-validation failure are not availability evidence.
@@ -454,8 +455,8 @@ phases:
         returns `completed` or a recorded `not_completed`, then triage all their findings together
         in one `review record`, one entry per problem mapping each reviewer that reported it to its
         own finding number, and fix them as one repair batch. Review the new head by rerunning
-        `reviewer`, adding `--unavailable` for any reviewer that has since failed with qualifying
-        evidence.
+        `reviewer`. For qualifying failures, pass the result's `configured_reviewer` via
+        `--unavailable` when present and its effective `reviewer` via `--unavailable-invocation`.
       - For UI changes, meaning anything a person sees on screen other than command-line output,
         follow [UI verification](<{{package_root}}/skills/shaka/references/ui-verification.md#ui-changes>)
         before review. It covers manual use, desktop/mobile captures, annotations, and refresh after

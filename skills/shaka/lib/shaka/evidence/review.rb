@@ -63,8 +63,10 @@ module Shaka
       # The model and effort this machine fills in for the reviewer, by the rule the run applies.
       # Evidence checks replay these recorded values instead of reading another machine's list.
       def machine_values(review)
-        # The runner reads the identity through the same parser, so padding cannot split the two.
         reviewer = @task_overrides['reviewer']
+        # Recovering a legacy report does not resolve a runnable preset or apply machine defaults.
+        return {} if @action == 'check' && ReviewerIdentity.legacy?(reviewer)
+
         machine = reviewer && Configuration::MachineReviewers.load(home: Dir.home)
         return {} unless machine
 
