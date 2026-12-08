@@ -8,16 +8,17 @@ Read it from the default branch with `git show REF:internal/rendering-preview.md
 The maintainer wants to see the change applied on the PR itself. This is the
 maintainer's one exception to the skill's rule against running a branch-provided helper.
 
+## Preview the description
+
 A PR whose only changed publication files are those `RenderingPreview::INSTALLED` names skips
-this procedure: a preview keeps them installed, so it cannot show their change. `handoff` owes
+the preview: a preview keeps them installed, so it cannot show their change. `handoff` owes
 no preview for them and lists them as not previewed.
 
-A PR that changes no file a preview loads, and at least one it cannot load, also skips this
-procedure, and `description --rendering-preview-root` refuses it. The files it cannot load are
+A PR that changes no file a preview loads, and at least one it cannot load, also skips the
+preview, and `description --rendering-preview-root` refuses it. The files it cannot load are
 walkthrough, review-comment, and checkpoint renderers, and files below the publication directory.
 A description marker cannot attest to them. On a same-repository PR, `handoff` names them in a note
-and owes nothing for them. Say on the PR how you checked their rendering, such as a live round trip
-with the PR's own helper.
+and owes nothing for them; show them with a [live run](#live-run-of-the-prs-own-helper).
 
 1. Confirm `gh pr view` reports `isCrossRepository` false. Only accounts with write
    access can push such a branch. Otherwise, skip the republish.
@@ -32,14 +33,13 @@ with the PR's own helper.
    and merge-warning files `RenderingPreview::INSTALLED` names; `handoff` lists any of those the PR
    changed. Head code still runs in the same process, so this is no boundary against the diff
    you inspected. Never copy installation metadata or rewrite evidence to force a match.
-   Other affected artifacts use `skills/shaka/scripts/shaka` from a detached checkout of that
-   head; review their rendering code before running it. Mixed workflow changes do not excuse
-   skipping the supported description preview, which keeps the installed copies of the files it
-   cannot load, including walkthrough code the description calls.
+   Other affected artifacts use a [live run](#live-run-of-the-prs-own-helper). Mixed workflow
+   changes do not excuse skipping the supported description preview, which keeps the installed
+   copies of the files it cannot load, including walkthrough code the description calls.
 4. Inspect the actual PR description on GitHub at desktop and mobile widths: headings,
    diff totals and bucket paths, visible token cost, and expanded evidence and metadata.
-   Record the result under verification. A fixture comment is supporting
-   evidence and does not replace self-preview. Run the installed `handoff`; it requires the
+   Show it as [Show the new output first](#show-the-new-output-first) describes. A fixture
+   comment is supporting evidence and does not replace self-preview. Run the installed `handoff`; it requires the
    current-head preview marker for Shaka publication changes. For a review comment, confirm its last line is still the
    `REVIEWED` attestation that `merge` reads.
 5. If preview, `handoff`, or attestation checks fail, restore the installed rendering and
@@ -51,3 +51,28 @@ with the PR's own helper.
 Repeat after each new head and after any later installed-helper publication overwrites the
 preview. Usage refresh invalidates the marker when it replaces rendered usage. Every other
 command, including seam, evidence, review, and merge, stays installed.
+
+## Live run of the PR's own helper
+
+Use a live run when the preview cannot show the change: a renderer it cannot load, a new PR comment,
+or anything the description command computes outside the publication directory, such as data looked
+up in `skills/shaka/scripts/shaka.rb`. Check whether the PR changes any of these on every
+same-repository PR this guide covers, including one that also needs the preview.
+
+Run the affected command with `skills/shaka/scripts/shaka` from a detached checkout of the reviewed
+head, after inspecting its diff as [step 2](#preview-the-description) describes. Pass no
+`--validation-result` or `--review-result`: the PR's helper refuses the installed helper's
+evidence, and `description` keeps the verified line already on the PR. Make it the last publication of each artifact it changes on that head: an
+installed-helper publication of that artifact afterwards shows the old output, so run it again.
+The description is the one exception, because `handoff` requires the preview's marker. When the
+PR also needs the preview, publish the description with it after the live run; if the preview
+then shows an older description, keep the live run's rendered description in an identity-led PR
+comment and show that comment in the verification summary.
+
+## Show the new output first
+
+Set the description's `verification.summary` to one line that links each live artifact on this
+PR the change affects and shows the changed part: a Markdown image of a screenshot published as
+[UI evidence publication](../skills/shaka/references/ui-verification.md#publish-ui-evidence)
+describes, or a link to an identity-led comment quoting the rendered excerpt. A sentence saying
+the output rendered is not evidence.

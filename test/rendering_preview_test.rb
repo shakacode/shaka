@@ -152,7 +152,7 @@ class RenderingPreviewNoPathTest < Minitest::Test
       result = rendering_fact(github, body)
       assert_empty result.fetch('owed'), path
       assert_nil result.fetch('fact'), path
-      assert_equal ["No preview exists for #{path}. Say on the PR how you checked the rendering."],
+      assert_equal ["No preview exists for #{path}. #{Shaka::HandoffRendering::NO_PREVIEW}"],
                    result.fetch('notes')
     end
   end
