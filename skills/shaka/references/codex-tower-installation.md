@@ -55,13 +55,15 @@ installer. To retarget an existing check with approval, follow
 
 ### Check the approved take-over
 
-Obtain approval for the canonical destination path, full SHA, and links that
-will move. Record that approval in the current chat for interrupted recovery.
-After approval and immediately before invoking take-over, confirm that the
-destination still resolves to that path and full HEAD SHA. Confirm the invoking
-installer still matches its inspected full HEAD SHA and both checkouts remain
-clean. If a check fails, leave records and links in place and obtain approval
-after inspecting the new state.
+Obtain approval for the canonical destination path, full SHA, and the hosts,
+links, and hooks in the [take-over inventory](official-installation.md#check-links-and-hooks).
+Record approval in the current chat for interrupted recovery. After approval
+and immediately before invoking take-over, inspect the inventory again. Compare
+the checkout that owns the source links, both records' host directories and
+skill selections, live link targets, and hooks with the approved inventory. Confirm the approved
+destination path and full HEAD SHA, the invoking installer's inspected full
+HEAD SHA, and both clean checkouts. If anything changed, leave records and
+links in place and obtain approval after inspecting the new state.
 
 ### Preserve owners when tower rules may change
 
@@ -119,14 +121,12 @@ status command changes the active revision, use the
 afterward. If you cannot apply the checks, keep setup paused and ask the
 maintainer how to restore a verifiable installation.
 
-Check all status findings for an interrupted update with a pending revision
-(B7) before any write. For any pending revision, record HEAD and the pending
-SHA and ask the maintainer how to restore a verifiable installation. Keep
-setup paused and preserve the records, staging checkout, and links. If Ruby
-is missing too, use a trusted Ruby 3.4 or later for read-only
-`ruby DIR/bin/install --status` and wait for the decision before repairing
-Ruby. If HEAD already changed, apply the post-move ownership check when the
-rules may differ.
+Check all status findings for a pending revision (B7) before any write. Show
+the recorded SHA, pending SHA, and current HEAD. Ask the maintainer which
+revision to restore and keep setup paused. Preserve the records, staging
+checkout, and links while they decide. If Ruby is missing, use a trusted Ruby
+3.4 or later for read-only `ruby DIR/bin/install --status`. If HEAD already
+changed and the rules may differ, verify the owners before resuming setup.
 
 If the recorded Ruby is missing (B8), run read-only `ruby DIR/bin/install --status`
 with a trusted Ruby 3.4 or later. For a clean dedicated checkout at its recorded
@@ -152,32 +152,20 @@ proposed destination's SHA against its record. Check each owner under the
 rules of the checkout that currently supplies its tower skill. The approved
 take-over can reunite the records before combined status passes.
 
-After any interrupted take-over, verify the destination path and full HEAD
-SHA against the original approval before restoring a record, retrying, or
-accepting a complete destination. Before invoking a retry, use
-[the same approval check](#check-the-approved-take-over). If the approval is unavailable or the path
-or SHA differs, keep setup paused and report the mismatch to the maintainer
-without changing records or links. A different revision requires the full
-[version switch procedure](#switch-codex-tower-versions) from a verified
-installation.
+After an interrupted take-over, verify the destination path and full HEAD SHA
+against the original approval, even if its installation record is complete.
+If the approval is missing or either value differs, report the mismatch and
+preserve records and links. To choose a different revision, use the
+[version switch procedure](#switch-codex-tower-versions) from a verified installation.
 
-Establish the expected host directories and skills from the source record
-and any existing destination record. If the source record was retired, use
-the newest `.git/shaka-install.retired-*.json`
-only after verifying it belongs to the interrupted move and matches the
-source checkout. If the destination has an active record, compare its targets
-and live links with all expected targets. A healthy status alone can miss
-links absent from that record.
-
-If the destination has no record or lacks source targets, retain the active
-source record or restore its verified retired record with approval. Before retrying from that
-source, verify the invoking installer at its inspected SHA whether the source
-record was active or restored. Confirm each affected link points to the source
-or approved destination. If the destination already records and uses every
-expected target, verify the installed SHA against the original approval.
-Apply the post-move settings and ownership checks above. Ask the maintainer
-about any remaining source record.
-Keep setup paused whenever the records, links or destination cannot be verified.
+Compare the destination record and live links with the expected hosts and
+skills in the approved inventory. If all match, verify the installed SHA and
+apply the post-move settings and ownership checks. Keep any retired source
+record. If the destination or inventory is incomplete, report the current
+HEADs, active and retired records, and link targets to the maintainer. Keep
+setup paused and leave records and links in place. Restoring a record or
+retrying requires maintainer direction and the
+[approved take-over check](#check-the-approved-take-over).
 
 For an unsupported source location (E1) or a development checkout with
 missing Ruby (B8), confirm the clean source matches its recorded SHA and

@@ -345,6 +345,17 @@ with an older installer from before the reminder was on by default.
 
 ### Repair a broken installation
 
+If you use Codex control towers, keep setup paused while repairing the
+installation. Use the tower recovery procedure for a missing Ruby, a pulled
+checkout, interrupted work, or links split across checkouts.
+
+```text
+Follow https://github.com/shakacode/shaka/blob/main/skills/shaka/references/codex-tower-installation.md#recover-a-codex-tower-installation
+Inspect my Codex tower installation and ask me about any recovery decision
+```
+
+For other installations, use this prompt.
+
 ```text
 Check my Shaka installation and help me fix what's broken.
 Preserve my changes and tell me if you need a decision
@@ -355,13 +366,6 @@ the result. If an old checkout or local changes need a decision, it explains
 what it found first. If your old installation lives in `~/.agents/shaka`, ask the
 agent to move it to a dedicated checkout and verify the skill links. Keep the old
 checkout until the new one works.
-
-If a Codex tower move was interrupted or its links are split between
-checkouts, ask your agent to verify the installation records and the intended
-destination commit before approving a repair. First
-[stop any scheduled installer](keep-shaka-up-to-date.md#stop-a-scheduled-check).
-Keep tower setup paused until the agent verifies the installed checkout and
-skill links.
 
 ## Develop Shaka in a separate clone
 

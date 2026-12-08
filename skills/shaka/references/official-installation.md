@@ -112,8 +112,8 @@ before moving any links and before resuming setup afterward.
 ### Check links and hooks
 
 Before any take-over, record the active checkout, origin, branch or release,
-commit, linked hosts and skills directories, and any Shaka Claude Code or
-Antigravity `SessionStart` hook. Take-over moves every registered link of the checkout
+commit, each record's host directories and selected skills, live link targets,
+and any Shaka Claude Code or Antigravity `SessionStart` hook. Take-over moves every registered link of the checkout
 it replaces. If a hook follows one of those links, it runs the
 incoming source when a chat starts. Explain which links and hooks are affected.
 If the request covers only one host and another host's link would move, get

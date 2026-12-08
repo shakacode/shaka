@@ -31,6 +31,11 @@ Use native task/project tools and Git/GitHub reads to establish all of these fac
 Follow the shared [Codex project verification procedure](../shaka/references/codex-tower-projects.md)
 to resolve the project and record the resolution method.
 
+Read this chat's earlier setup. If its receipt or completion names a different
+repository ID, stop and ask the user to open a separate chat for this repository.
+Keep the existing title and pin. A new name with the same ID keeps the same
+repository. Let the master reconcile any earlier registration recorded by name.
+
 The current Git root defines the RCT boundary. A parent folder or product may
 contain several related repositories, but one RCT never owns more than one. A
 cross-repository task belongs with the MCT, which coordinates one delivery owner
