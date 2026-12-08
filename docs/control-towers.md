@@ -31,7 +31,9 @@ Install Shaka's control towers for Codex
 You can keep your current chat if the repository is saved as a Codex project on
 that computer. Setup needs exactly one matching project. If the repository already
 has a Codex tower, setup links to that chat. A new tower gets its title and pin
-after the master acknowledges its registration.
+after the master acknowledges its registration. If the owner chat becomes
+unavailable, ask the maintainer to restore access. Setup preserves the
+existing registration.
 
 In Claude Code, use `/mct-claude` and `/rct-claude` instead. In Antigravity, ask
 your agent to install Shaka's control towers for Antigravity, then use
@@ -58,7 +60,8 @@ handoff before moving work between environments.
 Ask your agent to inspect and install an exact revision.
 
 ```text
-Inspect the next Shaka revision for my Codex tower installation and install that revision
+Follow the version-switch steps in https://github.com/shakacode/shaka/blob/main/docs/control-towers.md#switch-codex-tower-versions
+Install an inspected revision and verify the same tower owners before and after switching
 ```
 
 Before changing versions, the agent

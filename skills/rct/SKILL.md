@@ -75,7 +75,8 @@ one-repository scope. State that setup grants no delivery or transfer authority.
 Wait once with the bounded native task wait. Read the verified master's response
 to this setup request. For an approval, read the master's current record for the
 verified GitHub repository ID and the inbound acknowledgment in this chat's own
-transcript. Include tool outputs when rereading the native follow-up envelope.
+transcript. Include tool outputs when rereading the native
+`send_message_to_thread` envelope.
 Verify its native sender. If sender metadata is absent, require a
 native link from the master's verified send to that exact inbound item.
 Match the record's native item ID and

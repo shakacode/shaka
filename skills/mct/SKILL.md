@@ -86,10 +86,9 @@ turn. Use native project and chat listings to identify hosts and page their
 histories for possible owners. Look up records by the verified GitHub repository
 ID so a name change retains the owner. Read the current master's latest record
 for that ID. If absent, check its earlier acknowledgments, then any predecessor's
-records, including archived history when needed. For legacy ownership, require
-a matching sent and received acknowledgment and independent evidence tying the
-earlier registration to this repository ID. A reused name cannot establish
-that tie. If a read fails, name it and stop. If ownership is unclear, ask the
+records, including archived history when needed. For an earlier registration,
+follow [legacy ownership verification](../shaka/references/codex-tower-installation.md#verify-legacy-ownership).
+If a read fails, name it and stop. If ownership is unclear, ask the
 maintainer to resolve it before continuing.
 
 If the reserved owner's chat is unavailable, name the failed read and ask the
@@ -131,7 +130,7 @@ status alone.
 
 Reconcile ownership as above on resume and before routing. Read the owner's
 history with `read_thread` and `includeOutputs: true`. Page to the native
-follow-up item. Verify the acknowledgment using the item's sender metadata
+`send_message_to_thread` item. Verify the acknowledgment using its sender metadata
 or a native link from the master's verified send to that exact inbound item.
 Match receipt and completion to the latest
 registration record, including its item ID and facts. Verify title and pin

@@ -65,13 +65,10 @@ Apply these checks if the rules may differ or compatibility is uncertain.
    verified owner set from before the change. If that evidence is missing,
    keep setup paused and ask the maintainer to restore a verifiable installation.
    Otherwise have the existing master reconcile every reserved or registered
-   owner under the source rules. For a legacy registration, read matching
-   native send and receipt evidence from the original master and owner chats.
-   Read back the owner's title and pin. Tie the historical registration to the
-   stable repository ID using a native record from that registration or an
-   authenticated historical record the maintainer supplies. A matching name
-   or current origin alone cannot prove the historical ID. For registrations
-   under the new rules, use **Coordinate through existing owners** in `$mct`.
+   owner under the source rules. Apply
+   [legacy ownership verification](#verify-legacy-ownership) to an older
+   registration. For current records, use **Coordinate through existing
+   owners** in `$mct`.
    Record the verified repository IDs and owner chats across hosts. If any
    owner cannot be verified, keep setup paused and report the blocker before the
    active revision changes.
@@ -82,6 +79,17 @@ Apply these checks if the rules may differ or compatibility is uncertain.
    or a different owner set keeps setup paused. Report what could not be
    verified to the maintainer. Resume setup only after the master confirms
    the same owners.
+
+### Verify legacy ownership
+
+Read the matching native acknowledgment from the original master and owner
+chats and verify the owner's title and pin. Tie the historical registration to
+the current verified GitHub repository ID with a trusted historical record
+showing that ID. When that evidence is missing, ask the maintainer to confirm explicitly
+that the same previously acknowledged chat owns that repository ID. Record the
+confirmation in the master chat for both sides of the switch. A name or current
+origin alone is insufficient. If the acknowledgment or confirmation is
+unverifiable, keep setup paused.
 
 ### Check project settings for a release switch
 
@@ -101,6 +109,16 @@ status command changes the active revision, use the
 [ownership checks](#preserve-owners-when-tower-rules-may-change) before and
 afterward. If you cannot apply the checks, keep setup paused and ask the
 maintainer how to restore a verifiable installation.
+
+Check all status findings for an interrupted update with a pending revision
+(B7) before any write. If Ruby is missing too, use a trusted Ruby 3.4 or later
+for read-only `ruby DIR/bin/install --status`. Record HEAD and the pending
+revision and ask the maintainer how to restore a verifiable installation.
+Keep setup paused and preserve the records, staging checkout, and links.
+Plain `bin/install` can clear the pending revision, so wait for that decision
+before repairing Ruby. If HEAD already changed, apply the post-move ownership
+check when the rules may differ.
+
 If the recorded Ruby is missing (B8), run read-only `ruby DIR/bin/install --status`
 with a trusted Ruby 3.4 or later. For a clean dedicated checkout at its recorded
 SHA, run the verified `bin/install` with that Ruby and approval to record it.
@@ -195,8 +213,5 @@ If a Codex tower check reports an interrupted update (B7), first confirm the
 updater has stopped. When status names only a temporary update checkout and
 HEAD still matches the recorded revision, run the registered checkout's
 `bin/install` with approval to clear the temporary checkout at the same revision.
-Check status again. If status names a pending revision, record the current HEAD
-and pending revision. Keep setup paused and ask the maintainer how to restore
-a verifiable installation. If HEAD already changed, apply the post-move
-ownership check when the rules may differ. Resume only after verifying the
-installation and completing any required ownership checks.
+Check status again. Resume only after verifying the installation and completing
+any required ownership checks.

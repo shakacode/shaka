@@ -29,8 +29,7 @@ class UpdateCheckReasonTest < Minitest::Test
 
   def test_unreadable_checkout_is_unknown_with_its_reason
     runner = ->(argv, _directory) { argv.first == 'git' ? ['', "fatal: not a git repository\n", false] : flunk }
-    result = Shaka::UpdateCheck.new(source: SOURCE, branch: 'main', checkout: CHECKOUT,
-                                    helper: '/installed/shaka',
+    result = Shaka::UpdateCheck.new(source: SOURCE, branch: 'main', checkout: CHECKOUT, helper: '/installed/shaka',
                                     runner:).result
     assert_equal 'checkout_unreadable', result.fetch('reason')
     assert_includes result.fetch('guidance'), 'fatal: not a git repository. Continue the task'
@@ -79,8 +78,7 @@ class UpdateCheckReasonTest < Minitest::Test
 
   def test_missing_cli_is_advisory_and_names_the_command
     runner = ->(*) { raise Shaka::UpdateCheck::Launch::Unavailable.new('gh_missing', '`gh` was not found on PATH.') }
-    result = Shaka::UpdateCheck.new(source: SOURCE, branch: 'main', helper: '/installed/shaka',
-                                    runner:).result
+    result = Shaka::UpdateCheck.new(source: SOURCE, branch: 'main', helper: '/installed/shaka', runner:).result
     assert_equal %w[unknown gh_missing], [result.fetch('status'), result.fetch('reason')]
     assert_includes result.fetch('guidance'), '`gh` was not found on PATH.'
   end
@@ -102,7 +100,7 @@ class UpdateCheckReasonTest < Minitest::Test
 
   def signed_out_check
     source = { 'kind' => 'revision', 'revision' => 'a' * 40, 'repository' => 'https://github.com/shakacode/shaka.git' }
-    Shaka::UpdateCheck.new(source: source, branch: 'main', helper: '/installed/shaka')
+    Shaka::UpdateCheck.new(source:, branch: 'main', helper: '/installed/shaka')
   end
 
   def with_path(path)

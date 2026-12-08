@@ -291,7 +291,7 @@ Use a native Antigravity plugin from chat with `/shaka help`.
 If you installed elsewhere, set `shaka_source` to the active checkout before
 setting `shaka_helper`. If the helper says its recorded Ruby is unavailable,
 use Ruby 3.4 or later and run `ruby "$shaka_source/bin/install" --status`.
-If status asks you to record Ruby again for a Codex tower installation, start
+If a Codex tower installation reports missing Ruby, start
 with [repair a broken installation](#repair-a-broken-installation) before
 running a repair command. For other installations, run
 `ruby "$shaka_source/bin/install"` from that checkout.

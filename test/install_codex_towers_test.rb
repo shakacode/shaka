@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'official_install_support'
+require_relative 'install_scenario_support'
 require 'yaml'
 
 class InstallCodexTowersTest < Minitest::Test
@@ -65,7 +66,7 @@ class InstallCodexTowersTest < Minitest::Test
     state = JSON.parse(output)
     assert_equal 'B1', state.fetch('state')
     assert_nil state['next_command']
-    assert_includes state.fetch('decision'), 'codex-tower-installation.md'
+    assert_includes state.fetch('decision'), '#repair-a-broken-installation'
     assert_recovery_refusal(installed)
   end
 
@@ -74,7 +75,7 @@ class InstallCodexTowersTest < Minitest::Test
   def assert_recovery_refusal(installed)
     output, process = invoke('--directory', installed, '--verify')
     refute_predicate process, :success?, output
-    assert_includes output, 'codex-tower-installation.md'
+    assert_includes output, '#repair-a-broken-installation'
     refute_includes output, 'install --update'
   end
 
@@ -103,5 +104,46 @@ class InstallCodexTowersTest < Minitest::Test
     metadata = YAML.safe_load(File.read(path).split('---', 3)[1])
     assert_equal 'mct', metadata.fetch('name')
     refute_empty metadata.fetch('description')
+  end
+end
+
+class InstallCodexTowerPendingRepairTest < Minitest::Test
+  include InstallScenarioSupport
+
+  def test_pending_update_stays_intact_when_ruby_is_missing
+    installed = default_install('--with-rct')
+    paths = interrupt_before_fast_forward(installed)
+    before = pending_snapshot(installed, paths)
+    report = status(installed)
+    assert_equal ['B7', nil], report.values_at('state', 'next_command')
+    assert_includes report.fetch('findings').map { |finding| finding['id'] }, 'B8'
+    assert_pending_repair_refuses(installed)
+    assert_equal before, pending_snapshot(installed, paths)
+  end
+
+  private
+
+  def interrupt_before_fast_forward(installed)
+    path = File.join(installed, '.git/shaka-install.json')
+    ruby = File.join(installed, '.git/shaka-ruby')
+    record = JSON.parse(File.binread(path))
+    commit(@root, 'pending fixture update')
+    git('-C', @root, 'push', '-q', @remote, 'HEAD:main')
+    git('-C', installed, 'fetch', '-q', @remote, 'main')
+    pending = git('-C', installed, 'rev-parse', 'FETCH_HEAD').strip
+    File.write(path, JSON.generate(record.merge('pending_revision' => pending)))
+    File.write(ruby, "/missing/ruby\n")
+    [path, ruby]
+  end
+
+  def pending_snapshot(installed, paths)
+    [git('-C', installed, 'rev-parse', 'HEAD'), File.readlink(File.join(@home, '.agents/skills/rct')),
+     paths.map { |path| File.binread(path) }]
+  end
+
+  def assert_pending_repair_refuses(installed)
+    output, process = Open3.capture2e(environment, RbConfig.ruby, File.join(installed, 'bin/install'), '--repair')
+    refute_predicate process, :success?, output
+    assert_includes output, '#repair-a-broken-installation'
   end
 end
