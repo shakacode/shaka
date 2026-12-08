@@ -1079,6 +1079,16 @@ class LocalReviewAttestationCaseTest < Minitest::Test
     end
   end
 
+  def test_host_report_rejects_an_inconsistent_provider
+    with_repository do |root, _base, head, _bin|
+      line = "REVIEWED #{head} BY codex EFFORT medium FINDINGS 0 PROVIDER anthropic\n"
+      result, _error, status = host_check(root, head, line, 'codex')
+
+      refute_predicate status, :success?
+      assert_equal 'not_completed', result.fetch('status')
+    end
+  end
+
   def test_lowercased_attestation_keyword_is_rejected
     with_repository do |root, _base, head, _bin|
       line = "reviewed #{head} BY Codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\n"
@@ -1098,13 +1108,12 @@ class LocalReviewAttestationCaseTest < Minitest::Test
     assert Shaka::LocalReviewEvidence.valid?(exact, head:, reviewer: 'codex', effort: 'UNKNOWN')
   end
 
-  # Break caught: folding letters inside Regexp.escape turns a tab into the text [Tt].
-  def test_folded_reviewer_keeps_escaped_whitespace
+  def test_attestation_rejects_whitespace_in_the_reviewer_identity
     head = 'b' * 40
     reviewer = "a\tb"
     text = "REVIEWED #{head} BY #{reviewer} EFFORT UNKNOWN FINDINGS 0 PROVIDER probe\n"
 
-    assert Shaka::LocalReviewEvidence.valid?(text, head:, reviewer:, effort: 'UNKNOWN')
+    refute Shaka::LocalReviewEvidence.valid?(text, head:, reviewer:, effort: 'UNKNOWN')
   end
 
   private

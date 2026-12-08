@@ -101,14 +101,17 @@ Review the plan first when an entry pairs a provider with a model family no
 supported CLI runs, or uses flow-style (`{...}`) or multiline YAML: the migration
 refuses without writing so you can edit those fields by hand (for example,
 `reviewer: codex` for `checkpoint.reviewer`, or `reviewer: agy` for
-`pr_description.opening_check.reviewer`). Add an explicit `model` to any Grok or OpenRouter entry that
-relied on a task to supply one. Repositories that copied the packaged Claude review workflow need its
-matching update too: match the attestation's `PROVIDER` field and the `shaka:local-reviewers`
-marker's `PROVIDERS` field instead of an `anthropic/` prefix. Then
-follow the same hold-and-update coordination as any other incompatible
-settings change above. Re-review any open PR that still relies on a version 1
-review attestation after the upgrade.
+`pr_description.opening_check.reviewer`). Set a `model` before migration for any
+Grok or OpenRouter entry that relied on a task to supply one.
+
+The packaged Claude review workflow recognizes the new review footer and can
+use a local Claude review to shorten its hosted pass. Repositories keeping
+the previous workflow still get a full hosted Claude review. Existing local
+version 1 attestations still count for the revisions they cover. Follow the
+hold-and-update coordination above for installations that need the new settings.
 
 Update `~/.agents/shaka/local-reviewers.yml` by hand; the migration leaves it
 alone. Replace `provider` and `model_family` with `cli`, keeping `model` and
-`effort` where the repository leaves them unset.
+`effort` where the repository leaves them unset. A machine entry without a
+model can supply effort for any model under that CLI. A matching model-specific
+entry takes precedence.

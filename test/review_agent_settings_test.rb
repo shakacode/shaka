@@ -66,6 +66,29 @@ class ReviewAgentSettingsTest < Minitest::Test
     end
   end
 
+  def test_model_and_effort_in_an_unlisted_identity_reach_the_reviewer
+    with_repository do |root, base, head, bin|
+      args, result = codex_arguments(root, base, head, bin, '--reviewer', 'codex/gpt-6-sol#high')
+
+      assert_equal 'gpt-6-sol', args.fetch(args.index('-m') + 1)
+      assert_includes args, 'model_reasoning_effort="high"'
+      assert_equal 'codex/gpt-6-sol#high', result.fetch('reviewer')
+    end
+  end
+
+  def test_task_effort_override_keeps_the_selected_reviewers_prompt
+    agent = { 'cli' => 'codex', 'model' => 'gpt-6-sol', 'effort' => 'medium',
+              'replacement_prompt_file' => '.agents/codex-prompt.md' }
+    review = { 'local_review_agents' => [{ 'cli' => 'codex' }, agent] }
+    with_repository(review) do |root, base, head, bin|
+      _, result = codex_arguments(root, base, head, bin, '--reviewer', 'codex/gpt-6-sol#medium', '--effort', 'high')
+      prompt = JSON.parse(File.read(File.join(root, 'trace.json'))).fetch('prompt')
+
+      assert_equal 'codex/gpt-6-sol#high', result.fetch('reviewer')
+      assert_includes prompt.split('SUPPORTING SOURCE DATA').first, 'Codex-only instructions'
+    end
+  end
+
   # Break caught: a number in the trusted settings crashes the runner instead of reporting setup failure.
   def test_a_non_text_trusted_setting_is_a_setup_failure
     with_repository(codex_agent('effort' => 3)) do |root, base, head, bin|
@@ -154,8 +177,9 @@ end
 class ReviewAgentSettingsMigrationTest < Minitest::Test
   def test_migration_retains_reviewer_settings
     agent = { 'cli' => 'codex', 'model' => 'gpt-6-sol', 'effort' => 'medium' }
+    legacy = agent.except('cli').merge('provider' => 'openai', 'model_family' => 'codex')
     data = { 'version' => 1, 'merge' => { 'preference' => 'ask' },
-             'review' => { 'required' => 'none', 'local_review_agents' => [agent] } }
+             'review' => { 'required' => 'none', 'local_review_agents' => [legacy] } }
     result = Shaka::Seam::FieldClassifier.new(data).call
 
     assert_empty result.blocking

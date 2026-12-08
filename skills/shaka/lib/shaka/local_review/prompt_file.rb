@@ -29,7 +29,11 @@ module Shaka
     # Effective model and effort apply where the task named none; this machine's list fills what
     # the repository entry leaves unset.
     def apply_trusted_settings!
-      agent = reviewer_settings(effective_review || {})
+      identity = ReviewerSelection.parse(@options.fetch(:reviewer))
+      @configured_reviewer = reviewer_settings(effective_review || {})
+      @options[:model] ||= identity['model']
+      @options[:effort] ||= identity['effort']
+      agent = @configured_reviewer
       apply_repository_settings!(agent) if agent
       apply_hint!(agent)
       apply_machine_fill!(agent)
@@ -110,7 +114,7 @@ module Shaka
     # A reviewer's own file wins over the repository-wide one.
     def configured_prompt_path(review)
       prompt_file = RepositoryConfig::ReviewSchema::PROMPT_FILE
-      agent = reviewer_settings(review)
+      agent = @configured_reviewer
       # This path reads the review section without the schema, so the old name must not be ignored.
       RepositoryConfig::ReviewSchema.renamed!(review)
       RepositoryConfig::ReviewSchema.renamed_agent_prompt_files!(review)
@@ -127,11 +131,8 @@ module Shaka
     # whose unset model the task or machine fill resolves.
     def reviewer_settings(review)
       agents = Array(review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS]).grep(Hash)
-      exact = agents.find { |entry| ReviewerSelection.identity(entry).downcase == reviewer }
-      exact || agents.find { |entry| ReviewerSelection.resolve?(flag_identity, entry) }
+      ReviewerSelection.configured_entry(agents, reviewer)
     end
-
-    def flag_identity = ReviewerSelection.parse(@options[:reviewer].to_s)
 
     # Names the instructions the reviewer received, for the published review summary.
     def prompt_source

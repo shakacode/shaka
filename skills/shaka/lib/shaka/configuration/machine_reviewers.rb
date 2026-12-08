@@ -107,7 +107,7 @@ module Shaka
       # The entries with this machine's fills applied, for the model and effort a run would use.
       def fill_all(entries) = entries.map { |entry| entry.merge(fill(entry)) }
 
-      # A repository entry matches on CLI, and on model when the repository names one. The
+      # Prefer a matching CLI and model, with a model-free entry as a CLI-wide fallback. The
       # machine values a repository entry leaves unset; the repository's own values win, and a
       # reviewer the repository does not list gets none.
       def fill(repository_entry)
@@ -134,10 +134,12 @@ module Shaka
 
       private
 
-      # A machine entry matches a repository entry on CLI, and on model when the repository
-      # names one; the identity then includes any filled values.
       def match(repository_entry)
-        @entries.each_value.find { |machine_entry| match?(machine_entry, repository_entry) }
+        matches = @entries.each_value.select { |machine_entry| match?(machine_entry, repository_entry) }
+        model = repository_entry['model']
+        return matches.first unless model
+
+        matches.find { |entry| entry['model'] } || matches.first
       end
 
       def match?(machine_entry, repository_entry)
@@ -150,7 +152,7 @@ module Shaka
 
       def same_model?(machine_entry, repository_entry)
         model = repository_entry['model']
-        model.nil? || machine_entry['model'].to_s.strip.downcase == model.to_s.strip.downcase
+        model.nil? || !machine_entry.key?('model') || machine_entry['model'].to_s.strip.casecmp?(model.to_s.strip)
       end
 
       def fill_for(machine_entry, repository_entry)

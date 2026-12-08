@@ -23,6 +23,13 @@ class ReviewerIdentityTest < Minitest::Test
                  Shaka::ReviewerSelection.parse('claude/claude-sonnet-5-5#medium'))
   end
 
+  def test_a_full_identity_selects_its_entry_before_a_cli_default
+    default = { 'cli' => 'codex' }
+    specific = default.merge('model' => 'gpt-6-sol', 'effort' => 'high')
+
+    assert_equal specific, Shaka::ReviewerSelection.configured_entry([default, specific], 'Codex/gpt-6-sol#high')
+  end
+
   def test_strips_padding_around_each_part
     assert_equal({ 'cli' => 'codex', 'model' => 'gpt' }, Shaka::ReviewerSelection.parse(' codex / gpt '))
   end

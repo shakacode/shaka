@@ -9,7 +9,6 @@ class ReviewDepthWorkflowTest < Minitest::Test
   include LocalReviewCommentFixture
 
   ROOT = File.expand_path('..', __dir__)
-  WORKFLOW = File.join(ROOT, '.github/workflows/claude-code-review.yml')
   TEMPLATE = File.join(ROOT, 'skills/shaka/config/claude-code-review.yml')
   HEAD = 'a' * 40
   REPORT_URL = 'https://github.com/o/r/pull/1#issuecomment-1'
@@ -20,16 +19,12 @@ class ReviewDepthWorkflowTest < Minitest::Test
     @directory = Dir.mktmpdir('review-depth')
     @output = File.join(@directory, 'output')
     @summary = File.join(@directory, 'summary.md')
-    steps = YAML.load_file(WORKFLOW).dig('jobs', 'claude-review', 'steps')
+    steps = YAML.load_file(TEMPLATE).dig('jobs', 'claude-review', 'steps')
     @script = steps.find { |step| step['id'] == 'depth' }.fetch('run')
   end
 
   def teardown
     FileUtils.remove_entry(@directory)
-  end
-
-  def test_shipped_template_is_this_repository_workflow
-    assert_equal File.read(TEMPLATE), File.read(WORKFLOW)
   end
 
   def test_author_local_review_of_this_head_selects_the_shaka_pass

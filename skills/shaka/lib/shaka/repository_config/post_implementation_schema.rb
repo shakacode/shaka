@@ -42,14 +42,19 @@ module Shaka
       # default model belongs to the default reviewer, so another reviewer chosen without a model drops it.
       def self.effective(settings, overrides = {})
         choices = DEFAULTS.merge(settings).merge(overrides)
-        choices['reviewer'] = reviewer(choices.fetch('reviewer'))
+        selected = choices.fetch('reviewer')
+        identity = ReviewerSelection.parse(selected)
+        choices['reviewer'] = cli(selected)
         choices.delete('model') if discard_model?(settings, choices, overrides)
+        %w[model effort].each do |key|
+          choices[key] = identity[key] if identity.key?(key) && !overrides.key?(key)
+        end
         choices
       end
 
       def self.discard_model?(settings, choices, overrides)
         return false if overrides.key?('model')
-        return true if choices['reviewer'] != reviewer(settings.fetch('reviewer', DEFAULTS.fetch('reviewer')))
+        return true if choices['reviewer'] != cli(settings.fetch('reviewer', DEFAULTS.fetch('reviewer')))
 
         choices['reviewer'] != DEFAULTS.fetch('reviewer') && !settings.key?('model')
       end

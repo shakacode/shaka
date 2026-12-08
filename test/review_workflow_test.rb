@@ -12,7 +12,7 @@ class ReviewWorkflowTest < Minitest::Test
     @directory = Dir.mktmpdir('review-result')
     @summary = File.join(@directory, 'summary.md')
     @execution = File.join(@directory, 'execution.json')
-    workflow = YAML.load_file(File.expand_path('../.github/workflows/claude-code-review.yml', __dir__))
+    workflow = YAML.load_file(File.expand_path('../skills/shaka/config/claude-code-review.yml', __dir__))
     steps = workflow.dig('jobs', 'claude-review', 'steps')
     @script = steps.find { |step| step.dig('env', 'EXECUTION_FILE') }.fetch('run')
   end
@@ -135,13 +135,32 @@ class ReviewWorkflowModelTest < Minitest::Test
     @directory = Dir.mktmpdir('review-result-model')
     @summary = File.join(@directory, 'summary.md')
     @execution = File.join(@directory, 'execution.json')
-    workflow = YAML.load_file(File.expand_path('../.github/workflows/claude-code-review.yml', __dir__))
+    workflow = YAML.load_file(File.expand_path('../skills/shaka/config/claude-code-review.yml', __dir__))
     steps = workflow.dig('jobs', 'claude-review', 'steps')
     @script = steps.find { |step| step.dig('env', 'EXECUTION_FILE') }.fetch('run')
   end
 
   def teardown
     FileUtils.remove_entry(@directory)
+  end
+
+  def test_report_with_wrong_cli_is_unavailable
+    comment = report.merge('body' => report.fetch('body').sub('BY claude', 'BY codex'))
+    _output, status, summary = run_result([result], comments: [comment])
+
+    refute_predicate status, :success?
+    assert_includes summary, 'UNAVAILABLE'
+  end
+
+  def test_repository_workflow_can_review_with_its_existing_attestation
+    workflow = YAML.load_file(File.expand_path('../.github/workflows/claude-code-review.yml', __dir__))
+    steps = workflow.dig('jobs', 'claude-review', 'steps')
+    @script = steps.find { |step| step.dig('env', 'EXECUTION_FILE') }.fetch('run')
+    comment = report.merge('body' => "REVIEWED #{'a' * 40} BY anthropic/claude FINDINGS 0\n")
+    output, status, summary = run_result([result], comments: [comment])
+
+    assert_predicate status, :success?, output
+    assert_includes summary, '**REPORT POSTED**'
   end
 
   def test_bot_report_with_model_in_identity_completes_the_check
@@ -180,12 +199,10 @@ class ReviewWorkflowModelTest < Minitest::Test
     assert_includes summary, '(observed model: UNKNOWN)'
   end
 
-  def test_workflow_and_packaged_copy_stay_in_sync_and_request_model_attestation
-    repo = File.read(File.expand_path('../.github/workflows/claude-code-review.yml', __dir__))
+  def test_packaged_workflow_requests_model_attestation
     packaged = File.read(File.expand_path('../skills/shaka/config/claude-code-review.yml', __dir__))
 
-    assert_equal repo, packaged
     expected = 'REVIEWED <full head SHA> BY claude/<model> EFFORT <effort> FINDINGS <integer> PROVIDER anthropic'
-    assert_includes repo, expected
+    assert_includes packaged, expected
   end
 end

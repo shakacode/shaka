@@ -37,6 +37,13 @@ module Shaka
     def self.resolve?(named, entry) = ReviewerIdentity.resolve?(named, entry)
     def self.cli_of(text) = ReviewerIdentity.cli_of(text)
 
+    def self.configured_entry(entries, identity)
+      named = parse(identity)
+      canonical = self.identity(named)
+      exact = entries.find { |entry| self.identity(entry).casecmp?(canonical) }
+      exact || entries.find { |entry| resolve?(named, entry) }
+    end
+
     # not_set_up lists reviewers whose CLI or API key this machine lacks; they are skipped like
     # unavailable ones but reported under their own reason so the gap stays visible.
     def initialize(reviewers:, implementers:, unavailable: [], not_set_up: [], count: 1)

@@ -58,12 +58,14 @@ class PostImplementationTest < Minitest::Test
     end
   end
 
-  def test_capitalized_task_identity_uses_the_existing_reviewer_parser
+  def test_full_task_identity_reaches_the_checkpoint_cli
     with_repository do |root, base, head, bin|
       fake_claude(bin, head)
-      result, status = run_checkpoint(root, base, head, bin, '--reviewer', 'Claude', '--model', 'sonnet')
+      result, status = run_checkpoint(root, base, head, bin, '--reviewer', 'Claude/sonnet#high')
       assert_predicate status, :success?, result.inspect
       assert_equal 'claude', result.fetch('reviewer')
+      trace = checkpoint_trace(root)
+      assert_equal %w[sonnet high], [option(trace, '--model'), option(trace, '--effort')]
     end
   end
 

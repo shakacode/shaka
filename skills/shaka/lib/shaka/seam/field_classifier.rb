@@ -73,7 +73,7 @@ module Shaka
 
         renamed = RepositoryConfig::ReviewSchema::RENAMED[source]
         return [nested] if renamed == RepositoryConfig::ReviewSchema::CI_REVIEW_JOBS && nested.is_a?(String)
-        return convert_reviewers(nested) if renamed == RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS
+        return convert_reviewers(nested) if (renamed || source) == RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS
 
         nested
       end
@@ -84,6 +84,8 @@ module Shaka
         return nested unless nested.is_a?(Array)
 
         nested.map do |entry|
+          next entry if entry.is_a?(Hash) && entry.key?('cli')
+
           RepositoryConfig::ReviewSchema.upgrade_entry!(entry, 'review.local_review_agents')
         rescue Error
           entry

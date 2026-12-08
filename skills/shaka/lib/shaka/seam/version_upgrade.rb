@@ -4,6 +4,7 @@ require 'open3'
 require 'yaml'
 require_relative '../error'
 require_relative '../reviewer_selection'
+require_relative '../configuration'
 require_relative '../repository_config/review_schema'
 require_relative '../executable_file'
 require_relative 'check_report'
@@ -22,7 +23,8 @@ module Shaka
       REVIEWER_FIELDS = [%w[checkpoint reviewer], %w[pr_description opening_check reviewer]].freeze
 
       def upgrade_self
-        path = Configuration.path(root, :CONTRACT)
+        layout = Configuration::Layout.worktree(root:)
+        path = File.join(root, layout.contract)
         plan = upgrade_plan(path)
         return CheckReport.emit(plan_report(path, plan)) unless @options[:apply]
 
@@ -38,6 +40,7 @@ module Shaka
         fields = reviewer_field_rewrites(path, data)
         patched = patch_contract(path, text, rewrites, fields)
         verify_patch!(path, patched, rewrites, fields)
+        RepositoryConfig.load(root:, source: patched, available_commands: Configuration::Layout::CURRENT.commands.keys)
         { text:, patched:, rewrites:, fields: }
       end
 
@@ -105,25 +108,20 @@ module Shaka
 
       def apply_upgrade(path, plan)
         mode = File.stat(path).mode & 0o777
-        original = File.read(path, encoding: 'UTF-8')
-        write_upgraded_contract(path, plan, mode)
-        verify_upgraded_candidate
+        raise Error, "#{path} changed during migration; run the command again" unless read_contract(path) == plan[:text]
+
+        Configuration.replace_contract(root:, content: plan[:patched], mode:)
+        verify_upgrade_or_restore(plan[:text], mode)
         CheckReport.emit(plan_report(path, plan).merge('apply' => 'written'))
-      rescue Shaka::Error
-        restore_upgraded_contract(path, original, mode)
-        raise
       rescue SystemCallError => e
         raise Error, "#{path} could not be written: #{e.message}"
       end
 
-      def write_upgraded_contract(path, plan, mode)
-        File.write(path, plan[:patched])
-        File.chmod(mode, path)
-      end
-
-      def restore_upgraded_contract(path, original, mode)
-        File.write(path, original)
-        File.chmod(mode, path)
+      def verify_upgrade_or_restore(original, mode)
+        verify_upgraded_candidate
+      rescue Shaka::Error
+        Configuration.replace_contract(root:, content: original, mode:)
+        raise
       end
 
       def verify_upgraded_candidate

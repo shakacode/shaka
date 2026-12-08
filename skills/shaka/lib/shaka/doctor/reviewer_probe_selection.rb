@@ -11,23 +11,12 @@ module Shaka
       def select(entries, reviewers)
         return entries unless reviewers
 
-        selected = reviewers.map { |identity| ReviewerSelection.parse(identity) }
-        refuse_missing(selected, entries)
+        matches = reviewers.to_h { |identity| [identity, ReviewerSelection.configured_entry(entries, identity)] }
+        missing = matches.select { |_, entry| entry.nil? }.keys
+        raise Shaka::Error, "Probe reviewers not configured: #{missing.join(', ')}" unless missing.empty?
 
-        selected.map { |identity| entries.find { |entry| ReviewerSelection.resolve?(identity, entry) } }
+        reviewers.map { |identity| matches.fetch(identity) }
       end
-
-      def refuse_missing(selected, entries)
-        missing = selected.reject do |identity|
-          entries.any? { |entry| ReviewerSelection.resolve?(identity, entry) }
-        end
-        return if missing.empty?
-
-        names = missing.map { |identity| ReviewerSelection.identity(identity) }
-        raise Shaka::Error, "Probe reviewers not configured: #{names.join(', ')}"
-      end
-
-      private_class_method :refuse_missing
     end
   end
 end

@@ -78,11 +78,18 @@ class MergeReviewEvidenceTest < Minitest::Test
 
   # Review identities keep their configured case; `review check` folds it when it validates.
   def test_accepts_any_identity_the_review_checker_accepts
-    ['Codex', 'claude/Claude-Sonnet-5-5#MEDIUM'].each do |reviewer|
+    ['Codex', 'claude/Claude-Sonnet-5-5#MEDIUM', 'opencode/anthropic/claude-fable-5#high'].each do |reviewer|
       @client.comments = [attestation(HEAD, reviewer:)]
 
       assert_equal reviewer, evidence.fetch('reviewer')
     end
+  end
+
+  def test_accepts_version_one_evidence_for_the_exact_head
+    comment = attestation(HEAD, reviewer: 'openai/codex')
+    @client.comments = [comment.merge('body' => comment.fetch('body').sub(' PROVIDER openai', ''))]
+
+    assert_equal 'openai/codex', evidence.fetch('reviewer')
   end
 
   def test_ignores_an_identity_the_review_checker_rejects

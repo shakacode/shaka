@@ -460,7 +460,7 @@ module Shaka
     def validate_reviewer!
       raise Shaka::Error, '--reviewer is required' if @options[:reviewer].to_s.empty?
 
-      @options[:reviewer] = ReviewerSelection.normalize(@options.fetch(:reviewer))
+      @options[:reviewer] = ReviewerSelection.identity(ReviewerSelection.parse(@options.fetch(:reviewer)))
       raise Shaka::Error, 'Unsupported local reviewer' unless ReviewerSelection::CLIS.include?(cli)
 
       apply_reviewer_settings!

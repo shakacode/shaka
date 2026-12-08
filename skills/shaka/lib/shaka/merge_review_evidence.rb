@@ -18,8 +18,8 @@ module Shaka
     class Missing < Error; end
 
     # Like LocalReviewEvidence, the line must close the report; ReviewerSelection judges the identity.
-    # The model provider rides as its own trailing field now that the identity no longer names it;
-    # CLI-style identities can also appear on lines without a provider field.
+    # Version 1 embedded the provider in the identity. Fresh host reviews may also name a
+    # non-runnable CLI, so verify the identity and provider without requiring a local adapter.
     ATTESTATION = /(?:\A|\n)REVIEWED ([0-9a-f]{40}) BY ([^\n]+?) EFFORT (\S+) FINDINGS (\d+)(?: PROVIDER (\S+))?\s*\z/
     # Bounds compare requests when many earlier revisions were reviewed.
     EARLIER_CANDIDATES = 5
@@ -95,16 +95,21 @@ module Shaka
     end
 
     def attestation(comment)
-      sha, reviewer, effort, findings = comment['body'].to_s.match(ATTESTATION)&.captures
-      return unless sha && reviewer_identity?(reviewer)
+      sha, reviewer, effort, findings, provider = comment['body'].to_s.match(ATTESTATION)&.captures
+      return unless sha && reviewer_identity?(reviewer, provider)
 
       { 'reviewed' => sha, 'reviewer' => reviewer, 'effort' => effort,
         'findings' => findings.to_i, 'comment' => comment['html_url'] }.compact
     end
 
-    def reviewer_identity?(text)
-      parsed = ReviewerSelection.parse(text)
-      ReviewerSelection::CLIS.include?(parsed['cli'].downcase)
+    def reviewer_identity?(text, provider)
+      identity = ReviewerSelection.parse(text)
+      return true unless provider
+
+      cli = identity.fetch('cli').downcase
+      return false unless ReviewerSelection::CLIS.include?(cli) || identity['model']&.include?('/')
+
+      ReviewerSelection.company(identity).to_s.casecmp?(provider)
     rescue Error
       false
     end

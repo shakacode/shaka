@@ -72,6 +72,15 @@ class MachineReviewersTest < Minitest::Test
     end
   end
 
+  def test_model_specific_effort_takes_precedence_over_the_cli_default
+    with_home([claude('effort' => 'high'), claude('model' => 'claude-opus-5-5', 'effort' => 'medium')]) do |home|
+      machine = Machine.load(home:)
+
+      assert_equal({ 'effort' => 'medium' }, machine.fill(claude('model' => 'claude-opus-5-5')))
+      assert_equal({ 'effort' => 'high' }, machine.fill(claude('model' => 'claude-fable-5-1')))
+    end
+  end
+
   def test_refuses_a_malformed_file_and_names_it
     {
       [claude, claude] => 'more than once',
