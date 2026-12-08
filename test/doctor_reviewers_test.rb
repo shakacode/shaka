@@ -13,7 +13,7 @@ class DoctorReviewersTest < Minitest::Test
 
     assert_includes report, 'codex: codex on PATH'
     assert_includes report, 'claude: claude missing from PATH'
-    assert_includes report, '1 provider available; 2 reviewers requested'
+    assert_includes report, '1 reviewer preset available; 2 reviewers requested'
     assert_includes report, 'docs/settings.md#add-a-second-reviewer'
     refute blocked
   end
@@ -30,6 +30,18 @@ class DoctorReviewersTest < Minitest::Test
 
     assert_includes report, '[HEALTHY] Reviewer CLIs'
     refute blocked
+  end
+
+  def test_two_distinct_presets_for_one_installed_cli_satisfy_the_count
+    presets = [{ 'cli' => 'codex', 'effort' => 'low' }, { 'cli' => 'codex', 'effort' => 'medium' }]
+    review = review_policy('local_review_count' => 2, 'local_review_agents' => presets)
+    with_repository('review' => review) do |root|
+      report, blocked = doctor(root:, executable: ->(name, *) { name == 'codex' })
+
+      assert_includes report, '[HEALTHY] Reviewer CLIs'
+      refute_includes report, 'reviewers requested'
+      refute blocked
+    end
   end
 
   def test_a_missing_configured_api_key_warns_even_when_other_reviewers_meet_the_count
@@ -82,7 +94,7 @@ class DoctorReviewersTest < Minitest::Test
     with_repository('review' => review) do |root|
       report, blocked = doctor(root:, executable: ->(name, *) { name == 'grok' })
 
-      assert_includes report, '0 providers available; 2 reviewers requested'
+      assert_includes report, '0 reviewer presets available; 2 reviewers requested'
       assert_includes report, 'grok on PATH (optional)'
       refute blocked
     end
@@ -128,7 +140,7 @@ class AntigravityDoctorReviewersTest < Minitest::Test
     review = review_policy('local_review_count' => 1)
     check = Shaka::Doctor::ReviewerClis.new(root: '.', host: 'antigravity', environment: {},
                                             system: Shaka::Doctor::System.default)
-    warnings = check.send(:warnings, [{ installed: true, provider: 'google' }], review)
+    warnings = check.send(:warnings, [{ installed: true, provider: 'google', effective_identity: 'agy' }], review)
     assert_equal ["Only the current host's provider (google) is available; no different-provider CLI was found."],
                  warnings
   end

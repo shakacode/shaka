@@ -71,12 +71,11 @@ module PromptShowFixture
     git!(root, 'rev-parse', 'HEAD').strip.tap { git!(root, 'switch', '--quiet', '-') }
   end
 
-  def review_prompt_sent(root, base, head, bin)
-    fake_codex(bin, head)
-    output, error, status = run_review(root, base, head, bin)
+  def review_prompt_sent(root, base, head, bin, reviewer = 'codex')
+    output, error, status = run_review(root, base, head, bin, '--reviewer', reviewer)
     assert_predicate status, :success?, "#{output}\n#{error}"
     File.unlink(JSON.parse(output).fetch('report'))
-    sent_prompt(root)
+    sent_prompt(root).tap { File.unlink(File.join(root, 'trace.json')) }
   end
 end
 
@@ -86,6 +85,7 @@ class PromptShowTest < Minitest::Test
 
   def test_the_code_review_prompt_matches_what_review_run_sends
     with_change do |root, base, head, bin|
+      fake_codex(bin, head)
       sent = review_prompt_sent(root, base, head, bin)
       document = show(root, 'review', '--ref', base, '--head', head, '--base', base, '--reviewer', 'codex')
 
@@ -93,6 +93,19 @@ class PromptShowTest < Minitest::Test
       assert_includes sources(document), "replacement .agents/review-prompt.md@#{base} (review.replacement_prompt_file)"
       assert_includes sources(document), "AGENTS.md lib/AGENTS.md@#{base}"
       refute_includes sources(document), "AGENTS.md docs/AGENTS.md@#{base}"
+    end
+  end
+
+  def test_qualified_and_configured_reviewer_models_keep_their_case_in_the_preview
+    effective = 'codex/GPT-6-sol#medium'
+    with_change('local_review_agents' => [Shaka::ReviewerIdentity.parse(effective)]) do |root, base, head, bin|
+      fake_codex(bin, head, reviewer: effective, effort: 'medium')
+      %W[codex #{effective}].each do |reviewer|
+        sent = review_prompt_sent(root, base, head, bin, reviewer)
+        document = show(root, 'review', '--ref', base, '--head', head, '--base', base, '--reviewer', reviewer)
+
+        assert_reproduces(sent, document)
+      end
     end
   end
 

@@ -204,8 +204,9 @@ already require.
 Run `shaka doctor --host HOST` and read its Reviewer CLIs check. Offer each
 reviewer CLI it reports on PATH, putting one from a provider other than the
 current host first. Pass each reviewer the user accepts,
-in that order, as `--local-review-agent CLI[/MODEL][#EFFORT]`. Omit the flag when none
-is installed or the user declines.
+in that order, as `--local-review-agent CLI[/MODEL][#EFFORT]`. If the user accepts
+Grok, ask which model to use and pass `--local-review-agent grok/MODEL`. Omit
+the flag when none is installed or the user declines.
 
 ## Review and merge the first setup PR
 

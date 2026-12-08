@@ -33,8 +33,9 @@ module Shaka
       def call(review, machine: self.machine)
         entries = review ? Array(review['local_review_agents']).grep(Hash) : []
         covered = review ? ReviewCoverage.names(ReviewCoverage.setting(review, ReviewCoverage::KEY)) : []
+        configured = entries.to_h { |entry| [ReviewerSelection.identity(entry).downcase, entry] }
         row_identities(entries).map do |identity|
-          entry(identity, entries, configured_identities(entries), covered, machine)
+          entry(identity, configured[identity], covered, machine)
         end
       end
 
@@ -73,26 +74,32 @@ module Shaka
 
       # With provider_coverage, a configured entry from a model provider it does not name runs only
       # when a task names it.
-      def entry(identity, entries, configured, covered, machine)
+      def entry(identity, configured, covered, machine)
         provider = ReviewerSelection.company_of(identity)
-        listed = configured.include?(identity)
-        optional = listed && !covered.empty? && !covered.include?(provider)
-        noticed = machine ? machine_noticed?(machine, identity, entries) || covered.include?(provider) : !optional
-        result = { identity:, provider:, configured: listed, optional:, noticed: }
-        result.merge(lookup(identity, role(result, configured)))
+        optional = !configured.nil? && !covered.empty? && !covered.include?(provider)
+        noticed = noticed?(machine, identity, configured, covered.include?(provider), optional)
+        result = { identity:, provider:, configured: !configured.nil?, optional:, noticed:,
+                   effective_identity: effective_identity(identity, configured, machine) }
+        result.merge(lookup(identity, role(result)))
       end
 
-      def machine_noticed?(machine, identity, entries)
-        repository_entry = entries.find { |entry| ReviewerSelection.identity(entry).downcase == identity }
-        return machine.covers_cli?(cli_of(identity)) unless repository_entry
+      def effective_identity(identity, entry, machine)
+        return identity unless machine && entry
 
-        machine.covers?(repository_entry)
+        ReviewerSelection.identity(entry.merge(machine.fill(entry))).downcase
+      end
+
+      def noticed?(machine, identity, configured, covered, optional)
+        return !optional unless machine
+        return true if covered
+        return machine.covers_cli?(cli_of(identity)) unless configured
+
+        machine.covers?(configured)
       end
 
       def cli_of(identity) = ReviewerSelection.parse(identity)['cli'].downcase
 
-      def role(entry, configured)
-        return 'configuration unavailable' unless configured
+      def role(entry)
         return 'optional' unless entry[:configured]
 
         entry[:optional] ? 'optional: runs only when a task names it' : 'configured'

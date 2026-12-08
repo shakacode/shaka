@@ -75,13 +75,8 @@ module Shaka
       private
 
       def prepare!
-        @options[:reviewer] = (@options[:reviewer] || default_reviewer).then do |identity|
-          ReviewerSelection.normalize(identity)
-        end
-        cli = ReviewerSelection.parse(@options[:reviewer])['cli'].downcase
-        raise Error, 'Unsupported local reviewer' unless ReviewerSelection::CLIS.include?(cli)
-
-        apply_trusted_settings!
+        @options[:reviewer] ||= default_reviewer
+        validate_reviewer!
       end
 
       # The first reviewer the settings list, as `shaka reviewer` would try it.

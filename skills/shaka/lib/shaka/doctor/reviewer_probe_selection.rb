@@ -17,7 +17,7 @@ module Shaka
         missing = matches.select { |_, entry| entry.nil? }.keys
         raise Shaka::Error, "Probe reviewers not configured: #{missing.join(', ')}" unless missing.empty?
 
-        reviewers.map { |identity| matches.fetch(identity) }
+        matches.values
       end
     end
   end

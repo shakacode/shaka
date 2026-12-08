@@ -1005,6 +1005,30 @@ class LocalReviewStatusTest < Minitest::Test
     end
   end
 
+  def test_a_retained_legacy_report_can_be_checked_for_its_exact_head
+    with_repository do |root, _base, head, _bin|
+      report = File.join(root, 'host-review.md')
+      File.write(report, "REVIEWED #{head} BY openai/codex EFFORT medium FINDINGS 0\n")
+      output, error, status = Open3.capture3(*COMMAND, 'review', 'check', '--head', head,
+                                             '--reviewer', 'openai/codex', '--report', report)
+
+      assert_predicate status, :success?, error
+      assert_host_report(JSON.parse(output))
+    end
+  end
+
+  def test_a_new_report_without_a_provider_is_rejected
+    with_repository do |root, _base, head, _bin|
+      report = File.join(root, 'host-review.md')
+      File.write(report, "REVIEWED #{head} BY codex EFFORT medium FINDINGS 0\n")
+      output, _error, status = Open3.capture3(*COMMAND, 'review', 'check', '--head', head,
+                                              '--reviewer', 'codex', '--report', report)
+
+      refute_predicate status, :success?
+      assert_equal 'not_completed', JSON.parse(output).fetch('status')
+    end
+  end
+
   # Break caught: no local review silently appears ready without a concrete explanation.
   def test_missing_review_reports_reason_and_same_model_fallback
     with_repository do |_root, _base, head, _bin|
@@ -1022,9 +1046,9 @@ class LocalReviewStatusTest < Minitest::Test
   def test_stale_host_report_is_not_completed
     with_repository do |root, _base, head, _bin|
       report = File.join(root, 'stale-review.md')
-      File.write(report, "REVIEWED #{'0' * 40} BY claude EFFORT medium FINDINGS 0 PROVIDER anthropic\n")
+      File.write(report, "REVIEWED #{'0' * 40} BY anthropic/claude EFFORT medium FINDINGS 0\n")
       output, _error, status = Open3.capture3(*COMMAND, 'review', 'check', '--head', head,
-                                              '--reviewer', 'claude', '--report', report)
+                                              '--reviewer', 'anthropic/claude', '--report', report)
       refute_predicate status, :success?
       assert_equal 'not_completed', JSON.parse(output).fetch('status')
     end

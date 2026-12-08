@@ -174,6 +174,17 @@ class MachineReviewersDoctorTest < Minitest::Test
       end
     end
   end
+
+  def test_machine_fills_can_collapse_two_installed_presets_into_one
+    preset = codex('effort' => 'low')
+    review = review_policy('local_review_count' => 2, 'local_review_agents' => [codex, preset])
+    with_repository('review' => review) do |root|
+      with_home([preset]) do |home|
+        report, = doctor(root:, environment: { 'HOME' => home }, executable: ->(name, *) { name == 'codex' })
+        assert_includes report, '1 reviewer preset available; 2 reviewers requested'
+      end
+    end
+  end
 end
 
 require_relative 'review_agent_settings_test'

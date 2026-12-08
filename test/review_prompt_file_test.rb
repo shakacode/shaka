@@ -81,12 +81,12 @@ module ReviewPromptFileFixture
       'review' => { 'required' => 'none' }.merge(review.except('checkpoint')) }.merge(review.slice('checkpoint'))
   end
 
-  def fake_codex(bin, head)
+  def fake_codex(bin, head, reviewer: 'codex', effort: 'UNKNOWN')
     write_executable(bin, 'codex', <<~RUBY)
       #!/usr/bin/env ruby
       require 'json'
       File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ prompt: STDIN.read }))
-      File.write(ARGV.fetch(ARGV.index('-o') + 1), "no findings\\nREVIEWED #{head} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai\\n")
+      File.write(ARGV.fetch(ARGV.index('-o') + 1), "no findings\\nREVIEWED #{head} BY #{reviewer} EFFORT #{effort} FINDINGS 0 PROVIDER openai\\n")
     RUBY
   end
 

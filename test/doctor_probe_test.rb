@@ -129,6 +129,15 @@ class DoctorStartupCommandTest < Minitest::Test
     end
   end
 
+  def test_aliases_for_one_preset_launch_only_once
+    with_startup_command(enabled: true) do |arguments, trace|
+      arguments += ['--reviewer', 'Codex', '--reviewer', 'codex/gpt-6-sol#medium']
+      _out, error = capture_io { assert_equal 0, Shaka::Doctor.run(arguments) }
+      assert_empty error
+      assert_equal 1, JSON.parse(File.read(trace)).fetch('count')
+    end
+  end
+
   def test_command_passes_disabled_startup_to_the_adapter
     with_startup_command(enabled: false) do |arguments, trace|
       out, error = capture_io { assert_equal 0, Shaka::Doctor.run(arguments) }
@@ -155,6 +164,16 @@ class DoctorStartupCommandTest < Minitest::Test
       assert_empty error
       assert_equal 'failed', JSON.parse(out).fetch('status')
       assert_includes out, 'Probe reviewers not configured: custom/reviewer'
+      refute_path_exists trace
+    end
+  end
+
+  def test_an_unconfigured_preset_stops_all_requested_probes
+    with_startup_command(enabled: true) do |arguments, trace|
+      arguments += ['--reviewer', 'codex/gpt-6-astra#medium']
+      out, error = capture_io { assert_equal 1, Shaka::Doctor.run(arguments) }
+      assert_empty error
+      assert_includes out, 'Probe reviewers not configured: codex/gpt-6-astra#medium'
       refute_path_exists trace
     end
   end

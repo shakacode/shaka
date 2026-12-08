@@ -42,7 +42,7 @@ module Shaka
 
       reviewer = ReviewerIdentity.canonical(@options.fetch(:reviewer))
       text = File.read(path, encoding: 'UTF-8')
-      unless LocalReviewEvidence.valid?(text, head:, reviewer:)
+      unless LocalReviewEvidence.valid?(text, head:, reviewer:, legacy: true)
         return { 'status' => 'not_completed', 'head' => head,
                  'reason' => 'Report has no matching current-head review attestation',
                  'same_model_fallback_available' => true }
