@@ -626,14 +626,16 @@ model is DeepSeek) so cross-provider preference and
 An entry without a `model` runs the CLI's default model; an entry without an
 `effort` runs the CLI's default effort. `grok` and `openrouter` always need a
 `model`. A `hint` says in plain text when to prefer this reviewer; an entry
-without one suits any change. Only the agent can judge a change against the
-text, and the published review records the hint that led to the choice.
+without one suits any change. The published review shows the selected entry’s
+configured hint when it has one. Only the agent can judge how the hint applies.
 
 A reviewer's identity is `cli[/model][#effort]`, for example
 `claude/claude-opus-5-5#medium` or plain `codex` when the entry names neither.
 A task that overrides the model or effort runs a different identity, which the
 ledger records. To exclude a failed configured entry, pass its
-`configured_reviewer` from the review result to `--unavailable`. For a fresh
+`configured_reviewer` from the review result to `--unavailable`. Pass the
+result’s effective `reviewer` to `--unavailable-invocation` to skip the same
+model and effort, including any task override. For a fresh
 host that uses models from multiple providers, include the provider in the
 model name, such as `cursor/openai/gpt-6.2-sol`.
 

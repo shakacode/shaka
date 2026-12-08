@@ -124,7 +124,7 @@ module Shaka
       TOKEN = /\A[A-Za-z0-9][A-Za-z0-9._+-]*\z/
       COLUMNS = %w[Commit Reviewer].freeze
       # The reviewer cell reads `CLI[/MODEL][#EFFORT]<br>model MODEL<br>effort EFFORT`, with the
-      # configured hint appended when one led to this reviewer's choice.
+      # configured hint appended when the entry supplies one.
       MODEL = /\A\s*model (.*)\z/
 
       def self.line(body:, url:, author: nil) = new(body, url, author).line

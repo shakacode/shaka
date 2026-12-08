@@ -176,6 +176,16 @@ class ReviewWorkflowModelTest < Minitest::Test
     assert_includes summary, '(observed model: claude-sonnet-5-5)'
   end
 
+  def test_a_hosted_attestation_with_conflicting_effort_is_unavailable
+    comment = report.merge(
+      'body' => "REVIEWED #{'a' * 40} BY claude/sonnet#high EFFORT low FINDINGS 0 PROVIDER anthropic\n"
+    )
+    _output, status, summary = run_result([result], comments: [comment])
+
+    refute_predicate status, :success?
+    assert_includes summary, 'UNAVAILABLE'
+  end
+
   def test_canonical_model_is_preferred_over_context_suffixed_usage_key
     usage = { 'claude-opus-5[1m]' => { 'canonicalModel' => 'claude-opus-5' } }
     output, status, summary = run_result([result.merge(modelUsage: usage)], comments: [report])

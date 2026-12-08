@@ -42,6 +42,30 @@ module ReviewAgentSettingsFixture
   end
 end
 
+class ReviewTaskModelValidationTest < Minitest::Test
+  include ReviewAgentSettingsFixture
+
+  def test_invalid_explicit_model_does_not_start_the_cli
+    with_repository do |root, base, head, bin|
+      output, _error, status = run_review(root, base, head, bin, '--model', 'Model#high')
+      refute_predicate status, :success?
+      result = JSON.parse(output)
+      assert_equal 'setup_failure', result.fetch('failure_stage')
+      assert_includes result.fetch('reason'), '--model must not contain'
+      refute result.fetch('attempted')
+      refute_path_exists File.join(root, 'trace.json')
+    end
+  end
+
+  def test_a_valid_qualified_model_reaches_the_cli_without_case_folding
+    with_repository do |root, base, head, bin|
+      args, result = codex_arguments(root, base, head, bin, '--model', 'Route/Model')
+      assert_equal 'Route/Model', args.fetch(args.index('-m') + 1)
+      assert_equal 'codex/Route/Model', result.fetch('reviewer')
+    end
+  end
+end
+
 class ReviewAgentSettingsTest < Minitest::Test
   include ReviewAgentSettingsFixture
 

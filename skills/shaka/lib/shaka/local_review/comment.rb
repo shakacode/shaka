@@ -149,8 +149,7 @@ module Shaka
       end
 
       # The reviewer cell leads with the identity the attestation names; `review reply` reads it back.
-      # Line breaks keep each setting whole when GitHub narrows the column. The hint names the
-      # guidance that led to this reviewer's choice.
+      # Line breaks keep each setting whole when GitHub narrows the column.
       def cells(links)
         effort, = @report.match(CLOSING).captures
         reviewer_cell = "#{@reviewer}<br>model #{optional('model')}<br>effort #{effort}"

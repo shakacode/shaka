@@ -64,8 +64,7 @@ class LocalReviewCommentTest < Minitest::Test
     refute_includes body, '**Reviewer settings:**'
   end
 
-  # The published review records the hint that led to this reviewer's choice.
-  def test_a_configured_hint_names_why_this_reviewer_was_chosen
+  def test_the_published_review_displays_the_configured_hint
     body = render('rounds' => [round(hint: 'Complex or risky changes')])
 
     assert_includes body, '<br>hint Complex or risky changes'

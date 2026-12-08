@@ -458,8 +458,8 @@ module Shaka
         end
       end
       validate_criteria_ref!
-      validate_reviewer_and_timeout!
       validate_model_name!
+      validate_reviewer_and_timeout!
       validate_checkout!
     end
 
@@ -490,6 +490,7 @@ module Shaka
     end
 
     def validate_model!
+      RepositoryConfig::ReviewSchema.model_name!(@options[:model], '--model') if @options[:model]
       OpenrouterReview.validate!(@options) if cli == 'openrouter'
       raise Shaka::Error, '--model is required for grok' if cli == 'grok' && @options[:model].to_s.empty?
 

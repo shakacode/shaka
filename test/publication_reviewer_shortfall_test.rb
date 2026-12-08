@@ -52,6 +52,17 @@ class PublicationReviewerShortfallTest < Minitest::Test
                                             rebuilt: ['claude'])
   end
 
+  def test_publication_requires_both_case_distinct_review_results
+    reviewers = %w[codex/GPT-6-sol#medium codex/gpt-6-sol#medium]
+    rounds = reviewers.map { |reviewer| [reviewer, :head, 'now'] }
+    policy = { 'local_review_count' => 2 }
+    reviewers.each do |reviewer|
+      error = assert_raises(Shaka::Error) { prepared_shortfall(policy, rounds:, supplied: [reviewer]) }
+      assert_includes error.message, (reviewers - [reviewer]).first
+    end
+    assert_nil prepared_shortfall(policy, rounds:, supplied: reviewers)
+  end
+
   # A review of another commit, or one under settings since replaced, belongs to another batch.
   def test_publication_keeps_the_gap_for_rounds_outside_the_supplied_batch
     rounds = [['claude', 'b' * 40, 'now'], ['claude', :head, 'before'],

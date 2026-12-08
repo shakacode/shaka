@@ -105,7 +105,7 @@ module Shaka
     def usage
       "Usage: shaka seam check [--root DIR] [--local | --ref REF]\n       " \
         "shaka seam init --root DIR [options]\n       " \
-        "shaka seam migrate --root DIR --from-ref SHA [--plan | --apply]\n       " \
+        "shaka seam migrate --root DIR [--from-ref SHA] [--plan | --apply]\n       " \
         "shaka seam private setup|check|inspect|list|restore --root DIR [options]\n       " \
         'shaka seam pointer [--readme]'
     end
