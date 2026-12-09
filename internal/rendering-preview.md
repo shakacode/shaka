@@ -40,7 +40,8 @@ and owes nothing for them; show them as
    copies of the files it cannot load, including walkthrough code the description calls.
 4. Inspect the actual PR description on GitHub at desktop and mobile widths: headings,
    diff totals and bucket paths, visible token cost, and expanded evidence and metadata.
-   Show it as [Show the new output first](#show-the-new-output-first) describes. A fixture
+   Show it as [Show the new output first](#show-the-new-output-first) describes, then rerun
+   this step's preview so the description carries the summary. A fixture
    comment is supporting evidence and does not replace self-preview. Run the installed
    `handoff`; it requires the current-head preview marker for Shaka publication changes. For a
    review comment, confirm its last line is still the `REVIEWED` attestation that `merge` reads.
@@ -68,12 +69,13 @@ same-repository PR this guide covers, including one that also needs the preview.
 2. Create a fresh detached worktree at that head and confirm `git rev-parse HEAD` reports it and
    `git status --porcelain` is empty. Run the affected `description` or `walkthrough` command
    with its `skills/shaka/scripts/shaka`, without `--validation-result` or `--review-result`;
-   the PR's helper refuses the installed helper's evidence. Never run its `review publish` or
-   `post-implementation publish`: `merge` reads what they publish.
+   the PR's helper refuses the installed helper's evidence. Run `walkthrough` only when one is
+   already due. Never run its `review publish` or `post-implementation publish`: `merge` reads
+   what they publish.
    Afterwards confirm the head again; if it moved, start over on the new head.
 3. Copy the changed part of each live output into one identity-led PR comment labeled with the
-   head. For a review-comment or checkpoint renderer, quote the rendered output from the PR's
-   tests and say so. Leave out `REVIEWED` lines and Shaka's HTML markers: `merge` reads them.
+   head. For a review-comment, checkpoint, or walkthrough renderer with no live run, quote the
+   rendered output from the PR's tests and say so. Leave out `REVIEWED` lines and Shaka's HTML markers: `merge` reads them.
 4. Republish what carries evidence with the installed helper, last:
    - The review comment and the checkpoint, as usual.
    - The description, through `--rendering-preview-root` as [step 3](#preview-the-description)
