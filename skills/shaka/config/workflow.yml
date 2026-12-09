@@ -432,9 +432,8 @@ phases:
         for permitted native retry or an already-authorized independent alternative; otherwise
         retain `review check --not-run-reason` evidence and report review blocked. It returns `different_provider`,
         `same_provider`, or `same_model`, with a note to copy into the record, and a `reviewers`
-        list in run order. On `review_blocked`, follow its `guidance`. When no CLI can run,
-        follow the [review fallback conditions](<{{package_root}}/skills/shaka/references/review.md#choose-a-local-reviewer>)
-        before acting on a `same_model` selection.
+        list in run order. For `same_model` or `review_blocked` from selection or launch,
+        follow [fallback when no CLI can run](<{{package_root}}/skills/shaka/references/review.md#fallback-when-no-cli-can-run>).
         Run a selected CLI through `shaka review run` as described in
         [invoke a reviewer locally](<{{package_root}}/skills/shaka/references/local-review.md>);
         do not substitute a current-host Task or subagent, or a more expensive same-provider model,

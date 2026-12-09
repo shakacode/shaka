@@ -129,7 +129,7 @@ Three outcomes, none of them an error:
 | --- | --- |
 | `different_provider` | Run this reviewer. Its provider did not implement the change. |
 | `same_provider` | Run this reviewer. No other provider is available, and its context is still fresh. |
-| `same_model` | Nothing listed is available. Run the implementation model in a fresh context, which is a valid review even if its CLI path failed. |
+| `same_model` | Nothing listed is available. Use [fallback when no CLI can run](#fallback-when-no-cli-can-run). |
 
 `reviewer` lists up to the trusted seam's
 [`review.local_review_count`](https://github.com/shakacode/shaka/blob/main/docs/settings.md#reviewlocal_review_count)
@@ -145,19 +145,23 @@ one comment publishes every reviewer's rounds. For the new head, rerun `reviewer
 `--unavailable` for any reviewer that has since failed with qualifying evidence. One published
 attestation for the head satisfies `merge`; note a reviewer that did not complete on the PR.
 
-Move on immediately when an entry is unavailable; do not wait for credits or retry a blocked
-provider. Missing local credentials for a provider are not a problem to solve here — if you have no
-second provider at all, `same_model` is the answer, and the GitHub reviews still run once you push.
-Before opening a fallback, record any required [change of tactic](local-review.md#decide-what-the-next-review-would-prove) for its exact head.
-For a budgeted task, use reviewers that charge its ledger. Report coverage gaps and, if none can run, hand off with the
-remaining balance to a session that can run the ledger-backed review. In other cases the fallback is a new host chat with the implementation model, with no
-implementation conversation or Task/subagent context. Supply the diff and review prompt as data, save its report,
-then use `shaka review check --head SHA --reviewer ID --report PATH`. That result confirms the
-report's exact-head attestation, not a CLI launch; name this weaker evidence in the PR.
-A host that cannot open one, such as a cloud agent, stops review with
-`shaka review check --head SHA --not-run-reason TEXT` and hands it to a session that can start a
-reviewer. A `review_blocked` field in a `reviewer` or `review run` result says no configured
-reviewer can start on this machine; follow its `guidance` instead of trying the others.
+Move on immediately when an entry is unavailable. A `review_blocked` result
+from selection or launch means none of the configured reviewers can start.
+Use the following fallback when no CLI can run.
+
+### Fallback when no CLI can run
+
+Record any required [change of tactic](local-review.md#decide-what-the-next-review-would-prove) for the exact head.
+For a budgeted task, report the coverage gap and hand off the ledger and
+remaining balance to a session that can run a ledger-backed reviewer.
+For other tasks, use a new host chat with the implementation model and no
+implementation conversation or Task/subagent context. Supply the diff and
+review prompt as data, save its report, and use
+`shaka review check --head SHA --reviewer ID --report PATH`. Name this
+exact-head host attestation in the PR.
+If the host cannot open a new chat or review cannot complete, retain
+`shaka review check --head SHA --not-run-reason TEXT` evidence and hand off
+to a session that can resume review.
 
 `shaka review run` invokes a listed CLI and returns `completed` only after a successful process
 and a nonempty report attesting to the requested commit and reviewer. A nonzero result says

@@ -493,9 +493,10 @@ shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
 ## Decide what the next review would prove
 
 After triaging a batch with findings, run the continuation check on the current commit.
-Pass the number of selected reviewers still to start, including a fresh batch
-on the same commit when settings change. Report any provider coverage gap through
-the existing review workflow. Pass zero only when current required review is complete.
+Pass the number of reviewers in the next required batch. Include the reviewers
+of a prospective repair, even if review of the current commit is complete.
+Pass zero when no further review is needed. Report any coverage gap through the
+existing review workflow.
 
 ```bash
 shaka review continuation --ledger "$LEDGER" --head "$HEAD" --reviewers "$COUNT"
@@ -506,17 +507,16 @@ checkpoint. Ruby detects a previously fixed defect by its ledger ID and checks
 whether the budget covers those starts. Reuse the ID for the same defect and use
 the prompt to spot related failures across IDs. When a rebase started a fresh
 ledger, compare its findings with fixed findings in the retained earlier ledger.
-If one returns, follow the same tactic and verification steps before launching
-the repair's review, even if the new ledger's packet has no returned IDs.
-Before repairing, record unresolved findings as `open`, then
-update the same batch with the committed fixes.
+If one returns, follow the tactic and verification steps using the active ledger
+and cite the earlier finding in the tactic. The agent compares across ledgers.
+Before repairing, record findings as `open`, then update the batch with the fixes.
 
 For a returned defect, reuse an applicable checkpoint or run one with the
 returning findings. Test the changed approach through the affected entry
 points. Record JSON with the changed tactic and its verification by adding
 `--content-file PATH` to the command for the revised head. Ruby requires that
-record before launching another reviewer on the repair. Summarize the reason
-and outcome in the existing review notes. Keep the tactic record in the ledger.
+record before launching on a repair with a returned defect in the active ledger.
+Summarize the reason and outcome in the existing review notes.
 
 If the selected reviewers do not fit, use the existing maintainer handoff.
 After approval, pass `--max-review-executions TOTAL --budget-reason TEXT` to the

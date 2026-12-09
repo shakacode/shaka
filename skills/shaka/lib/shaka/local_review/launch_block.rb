@@ -9,9 +9,8 @@ module Shaka
     LAUNCH_FAILURES = %w[executable_missing credentials_missing].freeze
     BLOCKED = 'no_reviewer_can_launch'
     GUIDANCE = 'No configured reviewer can start on this machine; do not try the others. ' \
-               'If this host can open a fresh chat, review there with the implementation model. ' \
-               'Otherwise run `shaka review check --head %<head>s --not-run-reason TEXT` and hand review ' \
-               'to a session that can start a reviewer.'
+               'Follow Fallback when no CLI can run in the review guide. If still blocked, run ' \
+               '`shaka review check --head %<head>s --not-run-reason TEXT` before handing off review.'
 
     module_function
 
