@@ -112,10 +112,16 @@ module Shaka
     def earlier_failed_starts
       return 0 unless File.file?(attempt_log)
 
-      File.foreach(attempt_log).count do |line|
-        attempt = JSON.parse(line)
-        attempt['attempted'] == true && attempt['status'] != 'completed'
-      end
+      File.foreach(attempt_log).count { |line| earlier_failed_start?(JSON.parse(line)) }
+    rescue JSON::ParserError
+      raise Error, 'Reconcile the prior starts before extending a budget with an unreadable attempt log.'
+    end
+
+    def earlier_failed_start?(attempt)
+      return false if attempt['status'] == 'completed'
+
+      legacy_start = attempt['attempted'] == true || attempt['failure_stage'] == 'executable_missing'
+      attempt.fetch('ledger_started', legacy_start)
     end
 
     def check_budget_adoption!(base, stored, selection)

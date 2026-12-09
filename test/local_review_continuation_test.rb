@@ -76,6 +76,19 @@ class LocalReviewContinuationTest < Minitest::Test
     start(4)
   end
 
+  def test_dismissing_a_false_report_does_not_erase_the_earlier_fix
+    seed([%w[F4], %w[F4], %w[F4]])
+    data = JSON.parse(File.read(@path))
+    data.fetch('rounds')[2]['findings'][0] = {
+      'id' => 'F4', 'class' => 'defect', 'summary' => 'A false report', 'disposition' => 'dismissed',
+      'note' => 'The reported case still passes.'
+    }
+    File.write(@path, JSON.generate(data))
+
+    assert_equal ['F4'], @ledger.continuation(head: sha(4), reviewers: 2).fetch('returned_defects')
+    assert_raises(Shaka::Error) { start(4) }
+  end
+
   def test_round_eight_can_review_a_repair_with_two_preapproved_starts_remaining
     seed([[], [], [], [], [], [], %w[F22 F26], %w[F22 F26 F30]], budget: { 'limit' => 19, 'used' => 17 })
 
@@ -115,7 +128,7 @@ class LocalReviewContinuationTest < Minitest::Test
 
   def test_projecting_late_approval_checks_the_pair_before_spending
     seed(Array.new(8) { [] })
-    File.write(@ledger.attempt_log, "{\"attempted\":true,\"status\":\"not_completed\"}\n")
+    File.write(@ledger.attempt_log, "{\"attempted\":false,\"ledger_started\":true,\"status\":\"not_completed\"}\n")
     budget = { limit: 18, reason: 'Maintainer approved eighteen starts total' }
     packet = @ledger.continuation(head: sha(9), reviewers: 2, budget:)
     assert_equal 1, packet.dig('budget', 'remaining')

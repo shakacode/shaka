@@ -500,14 +500,15 @@ update the same batch with the committed fixes.
 For a returned defect, reuse an applicable checkpoint or run one with the
 returning findings. Test the changed approach through the affected entry
 points. Record JSON with the changed tactic and its verification by adding
-\`--content-file PATH\` to the command for the revised head. Ruby requires that
+`--content-file PATH` to the command for the revised head. Ruby requires that
 record before launching another reviewer on the repair. Summarize the reason
 and outcome in the existing review notes. Keep the tactic record in the ledger.
 
 If the selected reviewers do not fit, use the existing maintainer handoff.
-After approval, pass \`--max-review-executions TOTAL --budget-reason TEXT\` to the
+After approval, pass `--max-review-executions TOTAL --budget-reason TEXT` to the
 continuation command to check the balance before launching. This check reserves
-no starts. Pass the same arguments when launching the next review. For a first
+no starts. Pass the same arguments when launching the next review. Without an
+approved execution budget, the launcher still applies the trusted round cap. For a first
 batch with no ledger, compare the approved total with the selected reviewers.
 The budget grants review starts during the task. Merge authority still comes
 from the existing merge workflow.

@@ -9,13 +9,13 @@ module Shaka
 
     def initialize(rounds)
       @batches = rounds.chunk { |round| round.values_at('head', 'settings') }.map(&:last)
-      @previous = findings(@batches[0...-1].flatten).to_h { |finding| [finding.id, finding] }
+      @previously_fixed = findings(@batches[0...-1].flatten).select(&:fixed?).map(&:id)
     end
 
-    def packet(head:, reviewers:, budget:, cap:)
+    def packet(head:, reviewers:, budget:)
       { 'reviewed_head' => reviewed_head, 'next_head' => head, 'reviewers_needed' => reviewers,
         'rounds' => history, 'returned_defects' => returned, 'budget' => budget,
-        'budget_block' => budget_block(head, reviewers, budget, cap), 'prompt' => File.read(PROMPT, encoding: 'UTF-8') }
+        'budget_block' => budget_block(reviewers, budget), 'prompt' => File.read(PROMPT, encoding: 'UTF-8') }
     end
 
     def returned = @returned ||= findings(@batches.last).select { |finding| returned?(finding) }.map(&:id).uniq
@@ -33,7 +33,7 @@ module Shaka
     def reviewed_head = @batches.last.first.fetch('head')
 
     def returned?(finding)
-      finding.kind == 'defect' && (finding.fixed? || finding.open?) && @previous[finding.id]&.fixed?
+      finding.kind == 'defect' && (finding.fixed? || finding.open?) && @previously_fixed.include?(finding.id)
     end
 
     def history
@@ -47,10 +47,8 @@ module Shaka
       rounds.flat_map { |round| LocalReviewFinding.list(round['findings'], 'recorded finding') }
     end
 
-    def budget_block(head, reviewers, budget, cap)
-      return ('execution_budget' if budget.fetch('remaining') < reviewers) if budget
-
-      'round_cap' if head != reviewed_head && history.map { |batch| batch.fetch('head') }.uniq.size >= cap
+    def budget_block(reviewers, budget)
+      'execution_budget' if budget && budget.fetch('remaining') < reviewers
     end
 
     def text(input, key)
@@ -69,8 +67,7 @@ module Shaka
         continuation = LocalReviewContinuation.new(rounds)
         return save_reconsideration(continuation.reconsideration(head, tactic)) if tactic
 
-        continuation.packet(head:, reviewers:, budget: projected_review_budget(budget),
-                            cap: data.fetch('local_max_rounds', RepositoryConfig::ReviewLimit::DEFAULT))
+        continuation.packet(head:, reviewers:, budget: projected_review_budget(budget))
       end
     end
 
