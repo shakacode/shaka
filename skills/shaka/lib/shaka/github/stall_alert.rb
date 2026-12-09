@@ -13,7 +13,8 @@ module Shaka
       def stall_alert(stalled:, cleared:)
         mark = reply_mark(Stalls::ALERT_KEY)
         existing = own_stall_alert(mark)
-        return if stalled.nil? && (existing.nil? || existing['body'].to_s.include?(Stalls::Alert::CLEARED))
+        cleared_mark = "#{mark}\n#{Stalls::Alert::CLEARED}"
+        return if stalled.nil? && (existing.nil? || existing['body'].to_s.start_with?(cleared_mark))
 
         content = "#{mark}\n#{publishable(stalled || cleared)}"
         return existing if existing&.fetch('body', nil) == content

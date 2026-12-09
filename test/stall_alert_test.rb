@@ -28,6 +28,17 @@ class StallAlertTest < Minitest::Test
     assert_equal ['PATCH', updated], [sent_method(3), sent_body(3)]
   end
 
+  # WIP text copied into an alert may quote the cleared marker; only its reserved position counts.
+  def test_a_quoted_cleared_marker_does_not_stop_a_clearance
+    quoted = "#{MARK}\nStalled.\n- State: `#{Shaka::Stalls::Alert::CLEARED}`"
+    updated = "#{MARK}\n#{CLEARED}"
+    github = client(viewer_response, response([keyed(9, quoted)]), html_response('<p>ok</p>'),
+                    response({ 'id' => 9, 'body' => updated }))
+    github.stall_alert(stalled: nil, cleared: CLEARED)
+
+    assert_equal ['PATCH', updated], [sent_method(3), sent_body(3)]
+  end
+
   def test_an_unchanged_alert_is_not_rewritten
     github = client(viewer_response, response([keyed(9, "#{MARK}\nStalled.")]))
 

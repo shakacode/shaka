@@ -32,12 +32,22 @@ class StallsCommandTest < Minitest::Test
                         pull(committed: '2026-12-09T01:00:00Z'), pull(edited: '2026-12-09T02:00:00Z', editor: 'Bot')])
   end
 
-  # Missing comments can only hide activity: a truncated PR gets no new alert but may still clear an old one.
-  def test_a_truncated_history_withholds_an_alert_but_not_a_clearance
-    stalled = truncated(pull(number: 1))
-    recovered = truncated(pull(number: 2, committed: '2026-12-09T01:00:00Z'))
+  def test_a_stall_the_hidden_activity_could_explain_gets_no_alert
+    assert_empty posts([pull(edited: '2026-12-09T02:00:00Z', editor: 'Bot')])
+  end
 
-    assert_equal([[2, nil]], posts([stalled, recovered]).map { it.first(2) })
+  # An agent comment edited recently can sit behind 100 newer comments; the reader fetches them all.
+  def test_the_command_reads_older_comments_before_judging
+    agent = comment("<!-- shaka:usage-journal:v2 -->\nUpdated.", '2026-12-07T02:00:00Z')
+    agent['lastEditedAt'] = '2026-12-09T01:30:00Z'
+    newest = pull(comments: [comment('Ordinary.', '2026-12-09T02:00:00Z')])
+    newest['comments']['pageInfo'] = { 'hasPreviousPage' => true, 'startCursor' => 'p1' }
+    older = { 'pageInfo' => { 'hasPreviousPage' => false }, 'nodes' => [agent] }
+    runner = queued_runner([{ 'repository' => { 'pullRequests' => page([newest]) } },
+                            { 'repository' => { 'pullRequest' => { 'comments' => older } } }])
+    out, = capture_io { Shaka::Stalls::Command.run(%w[shakacode/shaka], runner:, now: NOW, writers: ->(*) { ['justin808'] }) }
+
+    assert_empty JSON.parse(out).fetch('stalled')
   end
 
   def test_the_alert_text_is_the_same_on_a_later_run
@@ -90,9 +100,8 @@ class StallsCommandTest < Minitest::Test
     posted
   end
 
-  def truncated(pull)
-    pull['comments']['totalCount'] = 250
-    pull
+  def queued_runner(responses)
+    ->(*) { [JSON.generate('data' => responses.shift), '', Status.new(true)] }
   end
 
   def paged_runner(pages, cursors)

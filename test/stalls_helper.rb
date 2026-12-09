@@ -16,8 +16,9 @@ module StallsHelper
 
   private
 
-  def scan(pulls, now: NOW, quiet_hours: 2, check_wait_hours: 6, poster: nil)
-    Shaka::Stalls.new(now:, quiet_hours:, check_wait_hours:).call(pulls, poster:)
+  def scan(pulls, now: NOW, quiet_hours: 2, poster: nil, writers: nil)
+    activity = Shaka::Stalls::Activity.new(writers:)
+    Shaka::Stalls.new(now:, quiet_hours:, check_wait_hours: 6, activity:).call(pulls, poster:)
   end
 
   def numbers(result, field = 'number') = result.fetch('stalled').map { it[field] }

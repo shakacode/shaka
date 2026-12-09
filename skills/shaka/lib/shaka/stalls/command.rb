@@ -7,7 +7,9 @@ require_relative '../defaults'
 require_relative '../error'
 require_relative '../github'
 require_relative '../github/stall_alert'
+require_relative '../public_comments/writers'
 require_relative '../stalls'
+require_relative 'reader'
 
 module Shaka
   class Stalls
@@ -16,34 +18,18 @@ module Shaka
     module Command
       QUIET_HOURS = Defaults.fetch('runtime', 'stalls', 'quiet_hours')
       CHECK_WAIT_HOURS = Defaults.fetch('runtime', 'stalls', 'check_wait_hours')
-      PAGE = 25
       REPOSITORY = %r{\A[\w-]+/[\w.-]+\z}
-      QUERY = <<~GRAPHQL.freeze
-        query($owner: String!, $name: String!, $after: String) {
-          repository(owner: $owner, name: $name) {
-            pullRequests(states: OPEN, first: #{PAGE}, after: $after) {
-              pageInfo { hasNextPage endCursor }
-              nodes {
-                number url isCrossRepository body createdAt lastEditedAt editor { __typename }
-                commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }
-                comments(last: 100) {
-                  totalCount
-                  nodes { body createdAt lastEditedAt authorAssociation author { __typename login } }
-                }
-              }
-            }
-          }
-        }
-      GRAPHQL
+      WRITE_PERMISSIONS = %w[write admin].freeze
 
       module_function
 
-      def run(arguments, runner: nil, now: Time.now)
+      # `writers` looks up which logins have write access; it defaults to GitHub's repository permissions.
+      def run(arguments, runner: nil, now: Time.now, writers: nil)
         options = parse(arguments)
         return 0 if options[:help]
         raise Error, 'Expected OWNER/REPO.' unless arguments.length == 1 && arguments.first.match?(REPOSITORY)
 
-        report(scan(arguments.first, options, runner || default_runner, now))
+        report(scan(arguments.first, options, now:, runner:, writers:))
       rescue OptionParser::ParseError, Error, SystemCallError, JSON::ParserError => e
         warn "shaka stalls: #{e.message.gsub(/[\r\n]+/, ' ')}"
         1
@@ -55,40 +41,24 @@ module Shaka
         result.fetch('post_errors', []).empty? ? 0 : 1
       end
 
-      def scan(repository, options, runner, now)
-        poster = (if options[:post]
-                    lambda do |number, stalled, cleared|
-                      GitHub.new(repository, number).stall_alert(stalled:, cleared:)
-                    end
-                  end)
-        Stalls.new(now:, quiet_hours: options[:quiet_hours], check_wait_hours: options[:check_wait_hours])
-              .call(open_pulls(repository, runner), poster:)
+      def scan(repository, options, now:, runner:, writers:)
+        pulls = Reader.new(repository, runner || default_runner).pulls
+        activity = Activity.new(writers: (writers || method(:repository_writers)).call(repository, pulls))
+        Stalls.new(now:, quiet_hours: options[:quiet_hours], check_wait_hours: options[:check_wait_hours],
+                   activity:).call(pulls, poster: (poster(repository) if options[:post]))
       end
 
-      def open_pulls(repository, runner)
-        owner, name = repository.split('/')
-        pulls = []
-        after = nil
-        loop do
-          page = graphql(runner, owner:, name:, after:).dig('repository', 'pullRequests')
-          raise Error, 'GitHub returned no pull request list.' unless page
-
-          pulls.concat(page.fetch('nodes'))
-          return pulls unless page.dig('pageInfo', 'hasNextPage')
-
-          after = page.dig('pageInfo', 'endCursor')
-        end
+      def poster(repository)
+        ->(number, stalled, cleared) { GitHub.new(repository, number).stall_alert(stalled:, cleared:) }
       end
 
-      def graphql(runner, **variables)
-        out, err, status = runner.call(['gh', 'api', 'graphql', '--input', '-'],
-                                       JSON.generate(query: QUERY, variables:))
-        raise Error, "GitHub GraphQL failed: #{err.strip}" unless status.success?
+      # Organization membership alone can mean read access, so each commenter's permission is looked up once.
+      def repository_writers(repository, pulls)
+        logins = Activity.commenters(pulls)
+        return [] if logins.empty?
 
-        response = JSON.parse(out)
-        raise Error, 'GitHub GraphQL returned errors.' if response['errors'] || !response['data'].is_a?(Hash)
-
-        response['data']
+        PublicComments::Writers.new(GitHub.new(repository, pulls.first['number'])).permissions(logins)
+                               .select { |_, permission| WRITE_PERMISSIONS.include?(permission) }.keys
       end
 
       def default_runner = ->(argv, input) { Open3.capture3(*argv, stdin_data: input) }

@@ -44,11 +44,25 @@ class StallsTest < Minitest::Test
     assert_equal [1528], numbers(scan([pull(comments: [note])]))
   end
 
-  def test_a_truncated_comment_history_is_reported
-    truncated = pull
-    truncated['comments']['totalCount'] = 250
+  # The agent's hidden edit came before the bot's, so a bot edit past the threshold still proves the stall.
+  def test_an_old_bot_edit_leaves_the_stall_certain
+    result = scan([pull(edited: '2026-12-08T10:00:00Z', editor: 'Bot')])
 
-    assert_equal ['comment_history_truncated'], numbers(scan([truncated]), 'evidence_incomplete')
+    assert_equal [nil], numbers(result, 'evidence_incomplete')
+  end
+
+  def test_a_member_without_write_access_does_not_count
+    assert_equal [1528], numbers(scan([pull(comments: [takeover])], writers: ['someone-else']))
+    assert_empty numbers(scan([pull(comments: [takeover])], writers: ['justin808']))
+  end
+
+  # GitHub's rollup reports FAILURE while another check is still running.
+  def test_a_running_check_beside_a_failed_one_uses_the_longer_threshold
+    mixed = pull(edited: '2026-12-08T23:15:00Z')
+    mixed['commits']['nodes'][0]['commit']['statusCheckRollup']['contexts'] =
+      { 'nodes' => [{ 'status' => 'COMPLETED' }, { 'status' => 'IN_PROGRESS' }, { 'state' => 'FAILURE' }] }
+
+    assert_empty numbers(scan([mixed]))
   end
 
   def test_the_alert_comment_itself_does_not_clear_the_stall

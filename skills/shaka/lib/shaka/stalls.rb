@@ -3,13 +3,10 @@
 require 'time'
 require_relative 'handoff/wip_note'
 require_relative 'packaged_text'
-require_relative 'publication/agent_post'
 
 module Shaka
-  # Finds open agent PRs whose owning agent went quiet. The clock reads GitHub's timestamps, never the
-  # agent's own Last observed activity cell, whose time zone is free text: the last description edit, the
-  # head commit, and Shaka-marked comments from the owner, organization members, and collaborators.
-  # Bots, and comments from anyone else, do not reset it.
+  # Finds open agent PRs whose owning agent went quiet, as Activity reads it, while WIP Details still says
+  # the agent is working.
   class Stalls
     ALERT_KEY = 'stall-alert'
     ALERT_MARK = "<!-- shaka:reply:#{ALERT_KEY} -->".freeze
@@ -19,12 +16,7 @@ module Shaka
     WAITING = ['awaiting merge approval', 'awaiting answer', 'paused'].freeze
     # Notes the scanner cannot judge, so it neither checks nor posts on them.
     UNREAD = %w[fork no_wip_details].freeze
-    PENDING_CHECKS = %w[PENDING EXPECTED].freeze
     SETTLED = %w[none UNKNOWN].freeze
-    # Agents post under a maintainer's login, so a marked comment from anyone else cannot count as activity.
-    # MEMBER means a member of the owning organization, which may hold only read access.
-    WRITERS = %w[OWNER MEMBER COLLABORATOR].freeze
-    SHAKA_OPENING = /\A(?:<!-- shaka:|#{AgentPost::IDENTITY})/
 
     # The comment text for a flagged PR and for one the check no longer flags.
     module Alert
@@ -52,10 +44,11 @@ module Shaka
       end
     end
 
-    def initialize(now:, quiet_hours:, check_wait_hours:)
+    def initialize(now:, quiet_hours:, check_wait_hours:, activity: Activity.new)
       @now = now
       @quiet_hours = quiet_hours
       @check_wait_hours = check_wait_hours
+      @activity = activity
     end
 
     # Returns the report. With a poster, also hands each readable PR its alert text, or nil, so the poster
@@ -80,14 +73,13 @@ module Shaka
         'skipped' => reasons.values.compact.tally, 'unrecognized_stops' => unrecognized(reasons) }
     end
 
-    # Missing evidence can only hide activity, so it can make a PR look stalled but never active: it
-    # withholds a new alert and never a clearance. A PR that is not flagged reaches the poster only when
-    # its comments may hold an alert the poster owns.
+    # A stall the hidden activity could still explain gets no alert. A PR that is not flagged reaches the
+    # poster only when its comments show an alert marker the poster may own.
     def postable?(pull, reason, alert)
       return false if UNREAD.include?(reason)
       return alert['evidence_incomplete'].nil? if alert
 
-      truncated?(pull) || comments(pull).any? { it['body'].to_s.start_with?(ALERT_MARK) }
+      Array(pull.dig('comments', 'nodes')).any? { it['body'].to_s.start_with?(ALERT_MARK) }
     end
 
     # One PR's failed write must not keep the rest of the repository from its alerts.
@@ -117,26 +109,23 @@ module Shaka
     end
 
     def check(pull)
-      since = last_activity(pull)
-      threshold = pending_checks?(pull) ? @check_wait_hours : @quiet_hours
-      quiet = (@now - since) / 3600.0
-      return if quiet < threshold
+      since = @activity.since(pull)
+      threshold = @activity.pending_checks?(pull) ? @check_wait_hours : @quiet_hours
+      return if hours_since(since) < threshold
 
-      report(pull, since:, quiet:, threshold:)
+      # A bot's description edit is the latest the hidden agent edit can be; past the threshold even then,
+      # the stall is certain.
+      certain = hours_since(@activity.latest_possible(pull)) >= threshold
+      report(pull, since:, threshold:).merge('evidence_incomplete' => (certain ? nil : 'bot_edited_description'))
     end
 
-    def report(pull, since:, quiet:, threshold:)
+    def hours_since(time) = (@now - time) / 3600.0
+
+    def report(pull, since:, threshold:)
       fields = %w[owner stopped_because state next_action unfinished_work].to_h { [it, wip(pull, it)] }
       { 'number' => pull['number'], 'url' => pull['url'], 'quiet_since' => since.utc.iso8601,
-        'quiet_hours' => quiet.floor(1), 'threshold_hours' => threshold,
-        'likely_cause' => likely_cause(fields['stopped_because'], fields['unfinished_work']),
-        'evidence_incomplete' => incomplete(pull) }.merge(fields)
-    end
-
-    def incomplete(pull)
-      return 'comment_history_truncated' if truncated?(pull)
-
-      'bot_edited_description' if bot?(pull['editor'])
+        'quiet_hours' => hours_since(since).floor(1), 'threshold_hours' => threshold,
+        'likely_cause' => likely_cause(fields['stopped_because'], fields['unfinished_work']) }.merge(fields)
     end
 
     # Only what the note records: unfinished work it lists may be unpushed commits, files, or a stash.
@@ -147,37 +136,8 @@ module Shaka
       'unknown'
     end
 
-    def last_activity(pull)
-      times = [description_time(pull), head_commit(pull)&.dig('committedDate')]
-      times += comments(pull).select { agent_comment?(it) }.map { it['lastEditedAt'] || it['createdAt'] }
-      times.compact.map { Time.iso8601(it) }.max
-    end
-
-    # A bot that rewrites the body, such as a summary bot, would otherwise keep a stalled PR looking busy.
-    # GitHub names only the last editor, so a bot's edit hides the agent's last edit: the description then
-    # counts from creation, and the report marks the evidence incomplete.
-    def description_time(pull)
-      bot?(pull['editor']) ? pull['createdAt'] : pull['lastEditedAt'] || pull['createdAt']
-    end
-
-    # Only Shaka's own formats count: its identity line or a hidden shaka: marker, not another tool's marker.
-    def agent_comment?(comment)
-      body = comment['body'].to_s.lstrip
-      WRITERS.include?(comment['authorAssociation']) && !bot?(comment['author']) &&
-        body.match?(SHAKA_OPENING) && !body.start_with?(ALERT_MARK)
-    end
-
-    def bot?(actor) = actor.is_a?(Hash) && (actor['__typename'] == 'Bot' || AgentPost.bot?(actor['login']))
-
-    # The scan reads the latest comments only, so an older agent comment cannot move the clock.
-    def truncated?(pull) = pull.dig('comments', 'totalCount').to_i > comments(pull).size
-
-    def pending_checks?(pull) = PENDING_CHECKS.include?(head_commit(pull)&.dig('statusCheckRollup', 'state'))
-
-    def head_commit(pull) = pull.dig('commits', 'nodes', 0, 'commit')
-
-    def comments(pull) = Array(pull.dig('comments', 'nodes'))
-
     def wip(pull, field) = Handoff::WipNote.value(pull['body'], field)
   end
 end
+
+require_relative 'stalls/activity'

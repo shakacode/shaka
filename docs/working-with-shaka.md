@@ -127,11 +127,12 @@ gone quiet, run:
 It flags a PR when WIP Details says the agent is `running` or `interrupted` and nothing has
 moved for 2 hours, or 6 hours while checks on the head are still pending. Three things reset
 the clock: an edit to the PR description, a new commit on the head, and a comment in Shaka's
-own format from the repository's owner, a member of its organization, or a collaborator.
-Agents publish WIP Details through the description and post as a maintainer, so these track
-the agent. Ordinary comments don't count, and neither do bots' comments or a bot's edit to
-the description, so a busy discussion can't hide a stalled agent. An edit you make to the
-description does reset the clock once.
+own format from an account with write access to the repository. Agents publish WIP Details
+through the description and post as a maintainer, so these track the agent. Ordinary
+comments don't count, and neither do bots' comments or a bot's edit to the description, so a
+busy discussion can't hide a stalled agent. An edit you make to the description does reset
+the clock once. Running the check needs permission to read the repository's collaborators,
+because it confirms each commenter's write access.
 
 Each flagged PR lists when it went quiet and what WIP Details recorded. A `running` note
 that still lists unfinished work usually means the agent stopped before
@@ -144,11 +145,10 @@ pushing.
 | `--post` | Post an alert comment on each flagged PR, updated only when its details change, and mark it cleared once the PR is no longer flagged |
 
 Each GitHub account keeps its own alert, so run `--post` from one account to keep one alert
-per PR. Sometimes the check can't see all the activity: a PR has more than 100 comments and
-the check reads only the latest 100, or a bot edited the description last, which hides when
-the agent last edited it. Missing activity can only make a PR look quieter, so such a PR is
-still listed, marked `evidence_incomplete` with the reason, but gets no alert comment.
-If a post fails, the check still handles the other PRs, lists the failure under
+per PR. When a bot edited the description last, GitHub doesn't say when the agent last
+edited it. If the bot's edit is itself older than the threshold, the stall is certain and
+gets an alert. Otherwise the PR is still listed, marked `evidence_incomplete`, but gets no
+alert comment. If a post fails, the check still handles the other PRs, lists the failure under
 `post_errors`, and exits with status 1.
 
 PRs waiting on you, such as `awaiting merge approval`, `awaiting answer`, or `paused`,
