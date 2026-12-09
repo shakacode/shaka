@@ -110,7 +110,7 @@ class RunTestsShardTest < Minitest::Test
     INVALID_SHARDS.each { |args| refute_predicate run_tests([*args, file], workers: 1).last, :success?, args.inspect }
   end
 
-  def test_nested_runner_subprocesses_do_not_inherit_outer_durations_out
+  def test_nested_runner_subprocesses_do_not_mutate_outer_durations
     inner = [fixture('alpha', %w[one]), fixture('beta', %w[one])]
     outer = nested_runner_fixture(inner)
     out_path = File.join(@directory, 'outer-shard.json')
@@ -119,6 +119,7 @@ class RunTestsShardTest < Minitest::Test
 
     assert_predicate status, :success?, output
     assert_equal %w[alpha#one beta#one], tests_ran
+    refute_path_exists @durations
     assert_equal %w[NestedCallerTest], JSON.parse(File.read(out_path)).keys
   end
 

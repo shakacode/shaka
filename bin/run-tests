@@ -126,8 +126,9 @@ snapshot.flush
 
 utf8_locale = RUBY_PLATFORM.include?('darwin') ? 'en_US.UTF-8' : 'C.UTF-8'
 locale = %w[LC_ALL LC_CTYPE LANG].any? { !ENV.fetch(it, '').empty? } ? {} : { 'LANG' => utf8_locale }
-# Clear SHAKA_TEST_DURATIONS_OUT in workers so tests that spawn nested bin/run-tests stay isolated.
-worker_env = locale.merge('SHAKA_TEST_DURATIONS_OUT' => nil)
+# Disable duration reads/writes in worker subprocesses so nested bin/run-tests calls cannot mutate
+# the outer runner's duration record or output file.
+worker_env = locale.merge('SHAKA_TEST_DURATIONS' => '', 'SHAKA_TEST_DURATIONS_OUT' => nil)
 
 SLOWEST = 10
 
