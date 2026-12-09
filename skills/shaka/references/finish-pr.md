@@ -122,13 +122,13 @@ finish produces, name the rest as unverified, and publish again.
 ## Publish the checkpoint
 
 If the plan reports `requiredLabelsPending` or `requiredLabelsUnavailable`, pause before publishing
-a checkpoint. Report the exact head and any unreadable evidence. Name the pending labels and ask a
-QA approver with write access to apply them after the current push. Repeat Finish after QA is
-verified. This pause leaves the PR's draft state alone.
+a ready checkpoint. Report the head, the pending labels, and any unreadable evidence. Ask a QA
+approver with write access to apply the pending labels after the current push. Within this QA pause:
 
-If a ready checkpoint already covers this head, publish a blocked checkpoint to withdraw that
-recommendation. Tell the maintainer that this makes the PR a draft. After QA is verified, the
-maintainer marks it ready and clears the same-head warning before Finish can recommend Merge again.
+- If a ready checkpoint already covers this head, publish a blocked checkpoint to withdraw the
+  recommendation. Tell the maintainer that this makes the PR a draft. After QA is verified, the
+  maintainer marks it ready and clears the same-head warning before Finish can recommend Merge.
+- Otherwise, leave the PR's draft state as it is and repeat Finish after QA is verified.
 
 Run the [checkpoint](post-implementation-validation.md) with the description content and `--base`
 set to the plan's `merge_base`. When settings set

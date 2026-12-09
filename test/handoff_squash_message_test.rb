@@ -198,4 +198,17 @@ class HandoffMergeQueueTest < Minitest::Test
 
     assert(result['owed'].any? { |item| item.include?('squash commit message') })
   end
+
+  def test_rest_without_queue_evidence_owes_confirmation
+    result = handoff(labels: ['awaiting-merge-approval'],
+                     snapshot_details: { 'readOver' => 'rest', 'unknownFields' => ['isMergeQueueEnabled'] })
+
+    assert_includes result.fetch('owed'), 'Confirm the merge method and commit message in GitHub.'
+  end
+
+  def test_rest_with_a_known_non_queue_base_still_owes_the_message
+    result = handoff(labels: ['awaiting-merge-approval'], queue: false, snapshot_details: { 'readOver' => 'rest' })
+
+    assert(result.fetch('owed').any? { |item| item.include?('squash commit message') })
+  end
 end

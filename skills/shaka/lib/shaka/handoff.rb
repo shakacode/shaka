@@ -108,8 +108,8 @@ module Shaka
     # A merge queue takes no message, so the agent passes on what the queue writes instead.
     def squash_fact(snapshot, live)
       return unless merge_requested?
-      return note('merge method unread', 'Confirm the merge method and message in GitHub.') if
-        snapshot['readOver'] == 'rest'
+      return owe('merge method unread', 'Confirm the merge method and commit message in GitHub.') if
+        snapshot.fetch('unknownFields', []).include?('isMergeQueueEnabled')
 
       queue = MergeQueueCommit.for(@github, snapshot)
       return note('merge queue', queue.note) if queue

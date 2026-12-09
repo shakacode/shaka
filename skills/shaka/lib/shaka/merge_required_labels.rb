@@ -32,7 +32,7 @@ module Shaka
       missing, proof = evidence(pull)
       return { 'requiredLabelsPending' => missing } unless missing.empty?
 
-      block_given? ? yield(proof) : verified_push_time(pull, proof)
+      block_given? ? yield(proof) : verify_current!(pull, proof)
       {}
     rescue Error => e
       { 'requiredLabelsPending' => @labels, 'requiredLabelsUnavailable' => e.message }

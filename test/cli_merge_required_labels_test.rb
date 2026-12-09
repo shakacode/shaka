@@ -515,6 +515,20 @@ class CliQaActivationAtSubmitTest < Minitest::Test
     end
   end
 
+  def test_a_requirement_recorded_during_required_checks_prevents_merge_attention
+    with_gate(prefix: DURING_CHECK_REREAD) do |root, ref, _mutation|
+      path = File.join(root, 'attention-label')
+      env = late_requirement(root).merge('ATTENTION_LABEL' => path)
+      _, error, status = run_command('attention', 'owner/repo', '1', '--state', 'merge', '--head', HEAD,
+                                     '--root', root, '--ref', ref, root:, env:)
+
+      assert_path_exists env.fetch('QA_LATE_RECORD')
+      refute_predicate status, :success?
+      assert_includes error, 'QA'
+      refute_path_exists path
+    end
+  end
+
   def test_a_requirement_recorded_while_reading_queue_defaults_blocks_enqueue
     with_gate do |root, ref, mutation|
       fake = File.join(root, 'fake-bin', 'gh')

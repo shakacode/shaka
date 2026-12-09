@@ -43,10 +43,17 @@ module Shaka
       end
 
       ready = attention.call(state: 'merge', expected: snapshot) do |fresh|
-        @required_labels&.verify_current!(fresh, proof)
+        verify_approval_before_attention!(fresh, proof)
       end
       ready.merge(result, snapshot.slice('readOver', 'unknownFields'),
                   'merge_approval_label' => MergeApprovalLabel.new(@github).ensure_repository_label)
+    end
+
+    def verify_approval_before_attention!(snapshot, proof)
+      return @required_labels.verify_current!(snapshot, proof) if @required_labels
+      return unless @required_label_policy.call
+
+      raise Error, 'QA became required during the handoff. Recheck approvals before marking the PR ready.'
     end
 
     def waiting_for_qa(attention, snapshot, result, details)

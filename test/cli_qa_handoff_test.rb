@@ -61,6 +61,8 @@ class CliQaLateReadinessTest < Minitest::Test
     late = ENV.fetch('LATE_STATE')
     if ARGV[1].include?('/matching-refs/') && !ENV['QA_RECORDED']
       File.write(late, 'check failed')
+    elsif ENV['REVOKE_ON_ACTIVITY'] && ARGV[1].include?('/activity?') && File.exist?(late)
+      File.write(late, 'write revoked')
     elsif ARGV[0, 2] == %w[pr checks]
       File.write(late, 'write revoked') if File.exist?(late) && File.read(late) == 'writer read'
       state = File.exist?(late) && File.read(late) == 'check failed' ? 'FAILURE' : 'SUCCESS'
@@ -94,6 +96,18 @@ class CliQaLateReadinessTest < Minitest::Test
       refute_predicate status, :success?
       assert_includes error, 'qa-approved'
       refute_path_exists mutation
+    end
+  end
+
+  def test_a_writer_revoked_during_the_stop_read_cannot_clear_qa
+    with_late_readiness do |root, ref, _mutation|
+      env = late_environment(root).merge('REVOKE_ON_ACTIVITY' => '1')
+      output, error, status = run_command('handoff', 'owner/repo', '1', '--head', HEAD,
+                                          '--root', root, '--ref', ref, root:, env:)
+      assert_equal 2, status.exitstatus, error
+      report = JSON.parse(output)
+      assert_equal ['qa-approved'], report.fetch('requiredLabelsPending')
+      refute_match(/Clear awaiting-qa/, report.fetch('owed').join)
     end
   end
 

@@ -270,6 +270,16 @@ class FinishCommandQaTest < Minitest::Test
                  [status, *plan.values_at('qaRequired', 'requiredLabelsPending', 'merge')]
   end
 
+  def test_a_writer_revoked_during_a_finish_reread_cannot_clear_qa
+    ref = IO.popen(%w[git rev-parse HEAD], &:read).strip
+    runner = repushed_finish_runner(finish_qa_runner(finish_runner(PULL)), revoke: true)
+    output, status = capture { Shaka::Finish::Command.run(%W[acme/app 7 --reread --ref #{ref}], runner:) }
+
+    plan = JSON.parse(output)
+    assert_equal [0, true, ['qa-approved'], 'never'],
+                 [status, *plan.values_at('qaRequired', 'requiredLabelsPending', 'merge')]
+  end
+
   private
 
   def finish_qa_runner(base, denied: false)
@@ -286,23 +296,24 @@ class FinishCommandQaTest < Minitest::Test
     end
   end
 
-  def repushed_finish_runner(base)
-    activities = [activity(1, '12:01:00'), activity(2, '12:03:00')]
+  def repushed_finish_runner(base, revoke: false)
+    first = activity(1, '12:01:00')
+    activities = [first, revoke ? first : activity(2, '12:03:00')]
     lambda do |argv, stdin_data:|
       path = argv[2]
-      response = path.include?('/activity?') ? [activities.shift] : approval_response(path)
+      response = path.include?('/activity?') ? [activities.shift] : approval_response(path, revoke && activities.empty?)
       response ? [JSON.generate(response), '', STATUS.new(0)] : base.call(argv, stdin_data:)
     end
   end
 
-  def approval_response(path)
+  def approval_response(path, revoked)
     case path
     when 'repos/acme/app/pulls/7' then rest_approved_pull
     when %r{/events\?}
       [{ 'event' => 'labeled', 'created_at' => '2026-11-28T12:02:00Z',
          'actor' => { 'login' => 'qa' }, 'label' => { 'name' => 'qa-approved' } }]
     when %r{/collaborators/qa/permission}
-      { 'permission' => 'write', 'user' => { 'login' => 'qa' } }
+      { 'permission' => revoked ? 'read' : 'write', 'user' => { 'login' => 'qa' } }
     end
   end
 

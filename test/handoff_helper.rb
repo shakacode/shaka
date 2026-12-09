@@ -27,9 +27,10 @@ class HandoffFakeGitHub
 
   def snapshot
     labels = Array(@pull[:labels]).map { |name| { 'name' => name } }
-    { 'state' => @pull[:state], 'headRefOid' => @pull[:head], 'number' => 42, 'isDraft' => @pull.fetch(:draft, false),
-      'author' => { 'login' => @pull.fetch(:author, 'shaka-agent') }, 'isMergeQueueEnabled' => @pull[:queue],
-      'labels' => { 'totalCount' => labels.length, 'nodes' => labels } }
+    data = { 'state' => @pull[:state], 'headRefOid' => @pull[:head], 'number' => 42,
+             'isDraft' => @pull.fetch(:draft, false), 'author' => { 'login' => @pull.fetch(:author, 'shaka-agent') },
+             'isMergeQueueEnabled' => @pull[:queue], 'labels' => { 'totalCount' => labels.length, 'nodes' => labels } }
+    data.merge(@pull.fetch(:snapshot_details, {}))
   end
 
   def required_checks = @pull[:checks]
