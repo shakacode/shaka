@@ -60,14 +60,32 @@ module Shaka
       end
 
       def validate_seed_prompt(copy, label, path)
-        unless Configuration::PrivateInventory.private_path?(root: @root, path:)
-          return TrustedConfigSource.new(root: @root).read_prompt(path, @ref, label)
-        end
+        return TrustedConfigSource.new(root: @root).read_prompt(path, @ref, label) unless private_seed_prompt?(path)
 
-        relative = File.expand_path(path, @root).delete_prefix("#{private_root}/")
-        text = copy.fetch(relative) { raise Error, "Recovery copy is missing #{label} #{path}" }
+        text = seeded_prompt_text(copy, path)
+        raise Error, "Recovery copy is missing #{label} #{path}" unless text
+
         error = ReviewPrompt.file_error(text.bytesize) { text }
         raise Error, "#{label} #{path} #{error}" if error
+      end
+
+      def private_seed_prompt?(path)
+        return true if Configuration::PrivateInventory.private_path?(root: @root, path:)
+
+        case_insensitive_checkout? && Configuration::PrivateInventory.private_path?(root: @root, path: path.downcase)
+      end
+
+      def seeded_prompt_text(copy, path)
+        relative = File.expand_path(path, @root).delete_prefix("#{@root}/").split('/', 3)[2]
+        return copy[relative] if copy.key?(relative)
+        return unless relative && case_insensitive_checkout?
+
+        copy.find { |name, _| name.casecmp?(relative) }&.last
+      end
+
+      # Compare an existing directory entry so this also works for linked worktrees with a .git file.
+      def case_insensitive_checkout?
+        File.identical?(File.join(@root, '.git'), File.join(@root, '.GIT'))
       end
 
       # Seeded copies may hold files setup never generates, such as a custom review prompt.

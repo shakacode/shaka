@@ -159,45 +159,8 @@ class PrivateSeedTest < Minitest::Test
   end
 end
 
-class PrivateLegacySeedTest < Minitest::Test
+module PrivateLegacySeedFixture
   include PrivateSeedFixture
-
-  def test_cli_seeds_a_version_1_copy_without_changing_it
-    with_seed_source do |root, ref, id|
-      backup, original = legacy_backup(root)
-      with_linked_worktree(root) do |worktree|
-        assert_legacy_seed_cli(worktree, ref, id)
-        assert_upgraded_copy(root, worktree, ref)
-        assert_equal original, File.binread(backup)
-      end
-    end
-  end
-
-  def test_unrewritable_copy_leaves_the_destination_and_git_exclude_untouched
-    with_seed_source do |root, ref, id|
-      backup, original = legacy_backup(root, version_line: 'version: 0x1')
-      exclude = File.join(root, '.git/info/exclude')
-      File.write(exclude, "# existing\n")
-      with_linked_worktree(root) do |worktree|
-        assert_raises(Shaka::Error) { seed(worktree, ref, id) }
-        assert_seed_destination_untouched(worktree, exclude)
-        assert_equal original, File.binread(backup)
-      end
-    end
-  end
-
-  def test_migrating_and_inspecting_a_live_source_carries_forward_its_latest_prompt
-    with_seed_source do |root, ref, id|
-      File.binwrite(config_path(root), legacy_backup(root).last)
-      relative = '.agents/shaka/review-prompt.md'
-      File.write(File.join(root, relative), "Latest private instructions.\n")
-      migrate_and_inspect(root)
-      with_linked_worktree(root) do |worktree|
-        assert_legacy_seed_cli(worktree, ref, id)
-        assert_equal "Latest private instructions.\n", File.read(File.join(worktree, relative))
-      end
-    end
-  end
 
   private
 
@@ -229,12 +192,22 @@ class PrivateLegacySeedTest < Minitest::Test
     JSON.parse(output).fetch('status')
   end
 
-  def legacy_backup(root, version_line: 'version: 1')
+  def restore_into_worktree(root, id)
+    Dir.mktmpdir('shaka-recovered-seed') do |directory|
+      copy = File.join(directory, 'inspection')
+      capture_io do
+        assert_equal 0, Shaka::Seam.run(['private', 'restore', '--root', root, '--id', id, '--to', copy])
+      end
+      FileUtils.cp_r(copy, File.dirname(config_path(root)))
+    end
+  end
+
+  def legacy_backup(root, version_line: 'version: 1', prompt: '.agents/shaka/./review-prompt.md')
     path = File.join(recovery(root).storage, 'current/config.yml')
     data = YAML.safe_load_file(path)
     data['version'] = 1
     data['review']['local_review_agents'] = [{ 'provider' => 'openai', 'model_family' => 'codex', 'effort' => 'high' }]
-    data['review']['replacement_prompt_file'] = '.agents/shaka/./review-prompt.md'
+    data['review']['replacement_prompt_file'] = prompt
     text = "#{YAML.dump(data).sub('version: 1', version_line)}# kept for the next task\n# café\n".b
     File.binwrite(path, text)
     [path, text]
@@ -248,5 +221,76 @@ class PrivateLegacySeedTest < Minitest::Test
     assert_equal [{ 'cli' => 'codex', 'effort' => 'high' }], data.dig('review', 'local_review_agents')
     relative = '.agents/shaka/bin/test'
     assert_equal File.binread(File.join(root, relative)), File.binread(File.join(worktree, relative))
+  end
+end
+
+class PrivateLegacySeedTest < Minitest::Test
+  include PrivateLegacySeedFixture
+
+  def test_cli_seeds_a_version_1_copy_without_changing_it
+    with_seed_source do |root, ref, id|
+      backup, original = legacy_backup(root)
+      with_linked_worktree(root) do |worktree|
+        assert_legacy_seed_cli(worktree, ref, id)
+        assert_upgraded_copy(root, worktree, ref)
+        assert_equal original, File.binread(backup)
+      end
+    end
+  end
+
+  def test_unrewritable_copy_leaves_the_destination_and_git_exclude_untouched
+    with_seed_source do |root, ref, id|
+      backup, original = legacy_backup(root, version_line: 'version: 0x1')
+      exclude = File.join(root, '.git/info/exclude')
+      File.write(exclude, "# existing\n")
+      with_linked_worktree(root) do |worktree|
+        assert_raises(Shaka::Error) { seed(worktree, ref, id) }
+        assert_seed_destination_untouched(worktree, exclude)
+        assert_equal original, File.binread(backup)
+      end
+    end
+  end
+
+  def test_seed_resolves_prompt_casing_on_a_case_insensitive_checkout
+    with_seed_source do |root, ref, id|
+      with_linked_worktree(root) do |worktree|
+        git_entry = File.join(worktree, '.git')
+        skip 'case-sensitive filesystem' unless File.identical?(git_entry, File.join(worktree, '.GIT'))
+
+        backup, original = legacy_backup(root, prompt: '.Agents/shaka/Review-Prompt.md')
+        assert_legacy_seed_cli(worktree, ref, id)
+        assert_upgraded_copy(root, worktree, ref)
+        assert_equal original, File.binread(backup)
+      end
+    end
+  end
+end
+
+class PrivateLegacyRestoreTest < Minitest::Test
+  include PrivateLegacySeedFixture
+
+  def test_migrating_and_inspecting_a_live_source_carries_forward_its_latest_prompt
+    with_seed_source do |root, ref, id|
+      File.binwrite(config_path(root), legacy_backup(root).last)
+      relative = '.agents/shaka/review-prompt.md'
+      File.write(File.join(root, relative), "Latest private instructions.\n")
+      migrate_and_inspect(root)
+      with_linked_worktree(root) do |worktree|
+        assert_legacy_seed_cli(worktree, ref, id)
+        assert_equal "Latest private instructions.\n", File.read(File.join(worktree, relative))
+      end
+    end
+  end
+
+  def test_a_restored_version_1_copy_can_be_migrated_and_inspected
+    with_seed_source do |root, ref, id|
+      backup, original = legacy_backup(root)
+      FileUtils.rm_r(File.dirname(config_path(root)))
+      restore_into_worktree(root, id)
+
+      migrate_and_inspect(root)
+      assert_upgraded_copy(root, root, ref)
+      assert_equal original, File.binread(backup.sub('/current/', '/previous/'))
+    end
   end
 end

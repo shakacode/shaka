@@ -66,14 +66,18 @@ default restore uses `previous` and reports that source. Each worktree gets an a
 re-creating a deleted worktree at the same path starts a new copy without replacing
 the old one.
 
+### Refresh a private recovery copy
+
+For a version 1 source, first run `shaka seam migrate --apply --root DIR`. Then run
+`shaka seam private inspect --root DIR` and confirm status `private` before choosing
+the copy or continuing work. Status `partial` leaves the saved copy unchanged.
+Resolve it before relying on the recovered settings.
+
 ### Start another worktree with private settings
 
 Private settings belong to one worktree. Before the first edit in a new worktree of
-a clone whose default branch has no Shaka settings, refresh the source worktree's
-recovery copy if that worktree still exists. For a version 1 source, first run
-`shaka seam migrate --apply --root DIR`. Then run `shaka seam private inspect --root DIR`
-and confirm status `private` before choosing the copy. Status `partial` leaves the
-saved copy unchanged, so resolve it before carrying forward the latest edits.
+a clone whose default branch has no Shaka settings, [refresh the recovery
+copy](#refresh-a-private-recovery-copy) if the source worktree still exists.
 Run `seam private list --root NEW_DIR`, choose the copy by its `path` and `time`, then
 seed the new worktree:
 
@@ -99,11 +103,12 @@ installation resumes. Changed options, or a Shaka update that changed the genera
 defaults, leave a differing prepared copy, so setup refuses to replace it. Compare
 that copy and move it to a safe location before starting fresh with corrected options.
 After `git clean -fdx`, setup refuses to replace a recovery copy that differs
-from the generated defaults. Run `private inspect` after editing private files
-and before cleaning: edits made since the last inspection cannot be recovered
+from the generated defaults. [Refresh the recovery copy](#refresh-a-private-recovery-copy)
+after editing private files and before cleaning. Edits made since the last inspection cannot be recovered
 once clean deletes them. Restore the copy to an outside inspection path, compare it, then
 copy the chosen files back into `.agents/shaka/` only when no tracked team settings
-exist. Run `private inspect` again and continue with the recovered seam. To start
+exist. [Refresh the recovery copy](#refresh-a-private-recovery-copy) in that
+worktree before continuing with the recovered seam. To start
 fresh instead, move the old common-Git recovery directory to a safe location
 before rerunning setup; that deliberate move removes it from `private list`.
 The clone-wide exclusion can hide newly added team files after adoption. Inspect
