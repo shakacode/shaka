@@ -33,7 +33,7 @@ before state.
 
 Build each side-by-side comparison with `shaka ui-check compose --spec SPEC.json --output comparison.html`,
 which fills [before-after-template.html](before-after-template.html) from pane-local
-coordinates, inlines the images, and keeps the stage readable (`shot_width` 200–450):
+coordinates, inlines the images, and keeps the stage under about 1100px (`shot_width` 200–420):
 
 ```json
 {
@@ -54,9 +54,10 @@ overlapping labels, or missed arrows. (Optional per-side `image_width`, `crop_x`
 `crop_y`, and per-callout `y` or `label_position: "above"` adjust framing.)
 
 Use a tool already available on the machine or in the project; installing software
-or adding a dependency just for evidence needs the user's approval. Only when no
-browser can open local HTML, annotate with an existing image tool (such as
-ImageMagick) or publish the clearest labeled pair with `unpaired_reason` in `ui-check`.
+or adding a dependency just for evidence needs the user's approval. When no browser
+tool can open and screenshot the local HTML cleanly, annotate with an existing
+image tool (such as ImageMagick) or publish the clearest labeled before/after pair
+with `unpaired_reason` in `ui-check`.
 
 ## Publish the comparison
 

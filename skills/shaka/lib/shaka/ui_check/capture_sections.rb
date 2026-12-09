@@ -3,6 +3,7 @@
 require_relative '../error'
 require_relative '../publication/comment_attachments'
 require_relative '../publication/text'
+require_relative 'history'
 
 module Shaka
   module UiCheck
@@ -20,7 +21,7 @@ module Shaka
 
         visible = strip_details(body)
         top_images = captures.select { |entry| top_level_static_image?(entry, body:, visible:) }
-        return unless separate_before_after?(top_images)
+        return unless separate_before_after?(top_images, visible:)
 
         raise Error, 'UI check puts separate before and after images in captures. Compose a side-by-side ' \
                      'comparison with shaka ui-check compose (or before-after-template.html), put the comparison ' \
@@ -45,26 +46,50 @@ module Shaka
         !body.include?(ref) || visible.include?(ref)
       end
 
-      def separate_before_after?(entries)
-        labels = entries.map do |entry|
-          path, alt = Captures.split(entry)
-          "#{File.basename(path, '.*')} #{alt}"
-        end
+      def separate_before_after?(entries, visible:)
+        labels = entries.map { |entry| role_label(entry, visible) }
         has_before = labels.any? { |label| label.match?(BEFORE_TOKEN) && !label.match?(AFTER_TOKEN) }
         has_after = labels.any? { |label| label.match?(AFTER_TOKEN) && !label.match?(BEFORE_TOKEN) }
         has_before && has_after
       end
 
+      def role_label(entry, visible)
+        path, alt = Captures.split(entry)
+        body_alts = visible.scan(/!\[([^\]]*)\]\(#{Regexp.escape(path)}\)/).flatten
+        [File.basename(path, '.*'), alt, *body_alts].join(' ')
+      end
+
       # Places unreferenced lead images above collapsed originals so gh does not append them below.
       def render(note:, content:, captures:, originals:)
-        unpaired = content['unpaired_reason'] &&
-                   PublicationText.single_line(content['unpaired_reason'], 'unpaired_reason')
+        unpaired = parse_unpaired_reason(content['unpaired_reason'])
+        check_unplaced_originals(originals, note)
         check_comparison(captures, body: note, unpaired_reason: unpaired)
+        assemble(note, unpaired, captures, originals, content['originals_summary'])
+      end
+
+      def parse_unpaired_reason(raw)
+        return nil if raw.nil?
+
+        reason = PublicationText.single_line(raw, 'unpaired_reason')
+        raise Error, 'UI check unpaired_reason must not contain Shaka history markers.' if History.reserved?(reason)
+
+        reason
+      end
+
+      def check_unplaced_originals(originals, note)
+        placed = originals.map { |entry| Captures.split(entry).first }.select { |path| note.include?("](#{path})") }
+        return if placed.empty?
+
+        raise Error, 'UI check originals must not also be placed in body; remove the body reference so ui-check ' \
+                     "can collapse them: #{placed.join(', ')}"
+      end
+
+      def assemble(note, unpaired, captures, originals, summary)
         parts = [note]
         parts << "Comparison note: #{unpaired}" if unpaired
         if originals.any?
           parts.concat(unplaced_images(captures, note))
-          parts << originals_section(originals, content['originals_summary'])
+          parts << originals_section(originals, summary)
         end
         parts.join("\n\n")
       end

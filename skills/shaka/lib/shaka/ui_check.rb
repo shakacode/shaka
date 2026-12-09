@@ -13,6 +13,7 @@ module Shaka
   # Publishes a UI check comment, carrying earlier captures it leaves out, and folds this
   # account's earlier UI checks beneath it. Also composes annotated before/after HTML comparisons.
   module UiCheck
+    OPERATIONS = %w[compose].freeze
     USAGE = "Usage: shaka ui-check OWNER/REPO NUMBER --head SHA --content-file PATH\n       " \
             'shaka ui-check compose --spec PATH --output PATH'
     COMPOSE_USAGE = 'Usage: shaka ui-check compose --spec PATH --output PATH'
@@ -48,9 +49,6 @@ module Shaka
                              base_dir: File.dirname(File.expand_path(spec_path)))
       puts JSON.pretty_generate(result)
       0
-    rescue Error, OptionParser::ParseError => e
-      warn "shaka: #{e.message}"
-      1
     end
 
     def parse(arguments)

@@ -67,15 +67,16 @@ class UiCheckComposerTest < Minitest::Test
     end
   end
 
-  def test_escapes_above_label_text_and_positions_above_badge
+  def test_escapes_above_label_text_and_preserves_literal_template_tokens
     with_workspace do |dir|
-      callout = { 'title' => 'A & B', 'label_position' => 'above',
+      callout = { 'title' => 'A & {{UNKNOWN_TOKEN}}', 'detail' => '{{BEFORE_CAPTION}}', 'label_position' => 'above',
                   'before' => { 'x' => 10, 'y' => 60, 'width' => 100, 'height' => 40 } }
       spec = base_spec.merge('shot_width' => 420, 'callouts' => [callout])
-      spec['before']['label'] = 'keeps {{AFTER_CAPTION}} literal'
+      spec['before'].merge!('label' => '{{AFTER_CAPTION}}', 'alt' => 'Shot {{ALT_TOKEN}}')
       _result, html = compose(dir, spec)
-      assert_includes html, '<text x="540" y="56">A &amp; B</text>'
-      assert_includes html, 'keeps {{AFTER_CAPTION}} literal'
+      assert_includes html, '<text x="540" y="38">A &amp; {{UNKNOWN_TOKEN}}</text>'
+      assert_includes html, '<text class="sub" x="540" y="60">{{BEFORE_CAPTION}}</text>'
+      assert_includes html, 'alt="Before: Shot {{ALT_TOKEN}}"'
     end
   end
 

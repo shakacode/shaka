@@ -16,7 +16,7 @@ module Shaka
       PADDING = 16
       DEFAULT_SHOT_WIDTH = 390
       DEFAULT_SHOT_HEIGHT = 620
-      SHOT_WIDTH_RANGE = 200..450
+      SHOT_WIDTH_RANGE = 200..420
       SHOT_HEIGHT_RANGE = 100..2400
       HEADER_COMMENT = /\n<!--\n.*?\n-->\n/m
       CALLOUTS_BLOCK = /<!-- shaka:callouts:begin -->.*?<!-- shaka:callouts:end -->/m
@@ -24,6 +24,10 @@ module Shaka
       AFTER_IMG = %r{<div class="shot after"><img [^>]+></div>}
 
       PLACEHOLDER = /\{\{[A-Z0-9_]+\}\}/
+
+      BEFORE_SLOT = '<!-- shaka:slot:before -->'
+      AFTER_SLOT = '<!-- shaka:slot:after -->'
+      CALLOUTS_SLOT = '<!-- shaka:slot:callouts -->'
 
       module_function
 
@@ -48,16 +52,26 @@ module Shaka
 
       def fill_template(parts)
         html = File.read(TEMPLATE, encoding: 'UTF-8').sub(HEADER_COMMENT, "\n")
-        replace_text(replace_callouts(replace_shots(replace_dimensions(html, parts), parts), parts), parts)
+        slotted = mark_slots(replace_dimensions(html, parts))
+        fill_slots(replace_text(slotted, parts), parts)
+      end
+
+      def mark_slots(html)
+        raise Error, 'Comparison template is missing callout markers.' unless html.match?(CALLOUTS_BLOCK)
+
+        html.sub(BEFORE_IMG, BEFORE_SLOT).sub(AFTER_IMG, AFTER_SLOT).sub(CALLOUTS_BLOCK, CALLOUTS_SLOT)
+      end
+
+      def fill_slots(html, parts)
+        rendered = parts[:callouts].map { |callout| callout.render_svg(parts[:shot_width], GAP) }.join("\n")
+        html.sub(BEFORE_SLOT) { parts[:before].render_div }
+            .sub(AFTER_SLOT) { parts[:after].render_div }
+            .sub(CALLOUTS_SLOT) { rendered }
       end
 
       def replace_dimensions(html, parts)
         html.sub('--shot-w: 390px; --shot-h: 620px;',
                  "--shot-w: #{parts[:shot_width]}px; --shot-h: #{parts[:shot_height]}px;")
-      end
-
-      def replace_shots(html, parts)
-        html.sub(BEFORE_IMG) { parts[:before].render_div }.sub(AFTER_IMG) { parts[:after].render_div }
       end
 
       def replace_text(html, parts)
@@ -69,13 +83,6 @@ module Shaka
 
           ComposerFormat.escape(values.fetch(token))
         end
-      end
-
-      def replace_callouts(html, parts)
-        raise Error, 'Comparison template is missing callout markers.' unless html.match?(CALLOUTS_BLOCK)
-
-        rendered = parts[:callouts].map { |callout| callout.render_svg(parts[:shot_width], GAP) }.join("\n")
-        html.sub(CALLOUTS_BLOCK) { rendered }
       end
 
       def write_output(output, html)

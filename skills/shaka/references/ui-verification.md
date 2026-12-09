@@ -34,9 +34,9 @@ Publish them with the saved helper's
 `ui-check OWNER/REPO NUMBER --head SHA --content-file PATH` (GitHub CLI 2.99 or later). The
 content JSON holds `identity`, the Explain writer fields; `body`, the verification note;
 `captures`, each `PATH#ALT TEXT` for lead comparison images and videos (a video takes its path alone);
-optional `originals` (`PATH#ALT TEXT` images folded automatically into collapsed details) and
-`originals_summary`; optional `unpaired_reason` when no side-by-side comparison can be built;
-and optional `retire` and `earlier`. List in `earlier` the comment IDs of this PR's open UI
+optional `originals` (`PATH#ALT TEXT` images folded automatically into collapsed details; leave
+them out of `body`) and `originals_summary`; optional `unpaired_reason` when separate top-level
+`before`/`after`-named images cannot be combined; and optional `retire` and `earlier`. List in `earlier` the comment IDs of this PR's open UI
 checks posted before this command, which it cannot recognize alone. To place a capture, reference its path in `body` as a Markdown image; an unreferenced one
 is appended. The command adds the writer line and the heading that links
 the head, confirms each capture is linked, and folds this account's earlier UI checks.

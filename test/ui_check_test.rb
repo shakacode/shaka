@@ -180,19 +180,24 @@ class UiCheckComparisonTest < Minitest::Test
 
   def test_separate_before_and_after_images_in_captures_refuse_without_unpaired_reason
     github = GitHub.new([])
-    with_files('before-desktop.png', 'after-desktop.png') do |before, after|
+    with_files('before-desktop.png', 'after-desktop.png', 'shot-1.png', 'shot-2.png') do |before, after, s1, s2|
       error = assert_raises(Shaka::Error) do
         publish(github, body: 'Checked.', captures: ["#{before}#Desktop before", "#{after}#Desktop after"])
       end
       assert_includes error.message, 'shaka ui-check compose'
-      assert_includes error.message, 'unpaired_reason'
+      body = "![Before](#{s1})\n\n![After](#{s2})"
+      assert_raises(Shaka::Error) { publish(github, body:, captures: ["#{s1}#Overview", "#{s2}#Overview"]) }
       assert_empty github.posts
     end
   end
 
-  def test_unpaired_reason_allows_separate_before_and_after_and_publishes_the_note
+  def test_unpaired_reason_allows_separate_pairs_and_rejects_history_markers
     github = GitHub.new([])
     with_files('before-desktop.png', 'after-desktop.png') do |before, after|
+      assert_raises(Shaka::Error) do
+        publish(github, body: 'Checked.', captures: ["#{before}#Before", "#{after}#After"],
+                        unpaired_reason: 'See <!-- shaka:ui-history -->')
+      end
       publish(github, body: 'Checked.', captures: ["#{before}#Desktop before", "#{after}#Desktop after"],
                       unpaired_reason: 'No local browser available.')
       assert_includes github.comments.last['body'], 'Comparison note: No local browser available.'
@@ -209,12 +214,13 @@ class UiCheckComparisonTest < Minitest::Test
     end
   end
 
-  def test_originals_refuse_recordings_duplicates_and_capture_overlap
+  def test_originals_refuse_recordings_duplicates_overlap_and_body_placement
     github = GitHub.new([])
     with_files('before.png', 'flow.mp4') do |img, video|
       assert_raises(Shaka::Error) { publish(github, body: 'Checked.', originals: [video]) }
       assert_raises(Shaka::Error) { publish(github, body: 'Checked.', originals: ["#{img}#A", "#{img}#B"]) }
       assert_raises(Shaka::Error) { publish(github, body: 'Checked.', captures: ["#{img}#L"], originals: ["#{img}#R"]) }
+      assert_raises(Shaka::Error) { publish(github, body: "![Before](#{img})", originals: ["#{img}#Raw"]) }
       assert_empty github.posts
     end
   end
