@@ -131,7 +131,7 @@ recorded before the merge. None of them means zero.
 Shaka can read the selected original turn’s timestamp from a local Codex
 session. It also accepts an explicit timestamp or uses a whole-task
 implementation usage report. When the PR branch is in the same repository,
-Shaka can also reuse the start saved in its description. This includes planning and
+Shaka can also reuse the start saved in its timings comment or description. This includes planning and
 implementation before the first commit. The
 **Before first recorded validation** interval shows the elapsed wall-clock time
 from that start to the earliest recorded validation run, including a focused test.

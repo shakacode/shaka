@@ -39,11 +39,9 @@ module Shaka
       end
 
       # Lists this account's timings comment before the timeline is built, so the timings it carries and the comment
-      # this update edits come from one read. After a failed listing the update edits no comment, so it never
-      # replaces the comment's timings with the smaller set the description alone carries.
+      # this update edits come from one read; a rendering preview reads it too, though it writes no comment. After a
+      # failed listing the update edits no comment, so it never replaces the comment's timings with a smaller set.
       def lookup(github)
-        return if @preview
-
         @listed = [github.timings_comment, nil]
         @listed.first
       rescue StandardError => e
