@@ -39,8 +39,8 @@ and owes nothing for them; show them on a [sandbox PR](#show-it-on-a-sandbox-pr)
    copies of the files it cannot load, including walkthrough code the description calls.
 4. Inspect the actual PR description on GitHub at desktop and mobile widths: headings,
    diff totals and bucket paths, visible token cost, and expanded evidence and metadata.
-   Show it as [Show the new output first](#show-the-new-output-first) describes, then rerun
-   step 3's preview so the description carries the summary. A fixture
+   Its `verification.summary` follows [Show the new output first](#show-the-new-output-first);
+   when a sandbox PR is needed, publish it first so the summary can link it. A fixture
    comment is supporting evidence and does not replace self-preview. Run the installed
    `handoff`; it requires the current-head preview marker for Shaka publication changes. For a
    review comment, confirm its last line is still the `REVIEWED` attestation that `merge` reads.
@@ -59,20 +59,24 @@ command on this PR, including seam, evidence, review, and merge, stays installed
 Use a sandbox PR when the preview cannot show the change: a renderer it cannot load, a new PR
 comment, or anything the description command computes outside the publication directory, such
 as data looked up in `skills/shaka/scripts/shaka.rb`. The PR's own helper publishes there, so
-this PR keeps only installed output, including everything `merge` reads.
+this PR keeps only installed output, including everything `merge` reads. This takes precedence
+over republishing this PR's artifacts with the PR's helper.
 
 1. Inspect the diff as [step 2](#preview-the-description) describes, and confirm the PR is from
    this repository.
-2. Push the reviewed head to `sandbox/NUMBER`, where NUMBER is this PR's, replacing any earlier
-   push. Open a draft PR from it against this PR's base titled `Rendering sandbox for #NUMBER,
-   do not merge`, or reuse the open one.
-3. From a fresh detached worktree at that head, with `git status --porcelain` empty, run each
-   affected command with its `skills/shaka/scripts/shaka` against the sandbox PR. Use this PR's
-   content files without `--validation-result` or `--review-result`; the PR's helper refuses the
-   installed helper's evidence. If a command marks the sandbox ready for review, return it to
-   draft.
-4. Repeat after each new head. Close the sandbox PR and delete its branch when this PR merges or
-   closes.
+2. Push the reviewed head plus one empty commit to `sandbox/NUMBER`, where NUMBER is this PR's,
+   replacing any earlier push. The empty commit gives the sandbox its own SHA, so its
+   `shaka/evidence` status cannot replace this PR's. The name deliberately sits outside
+   `branches.name`. Open or reopen a draft PR from it against this PR's base, titled
+   `Rendering sandbox for #NUMBER, do not merge`.
+3. From a fresh detached worktree at the reviewed head, with `git status --porcelain` empty, run
+   each affected `description`, `walkthrough`, or `review publish` command with its
+   `skills/shaka/scripts/shaka` against the sandbox PR, using this PR's content files and no
+   `--validation-result` or `--review-result`. Never run `post-implementation publish` there: a
+   ready checkpoint marks the sandbox ready and starts hosted review. Quote a checkpoint
+   renderer's output from the PR's tests instead.
+4. Link or capture what you need, then close the sandbox PR; its comments stay readable. Repeat
+   after each new head. Delete the branch once this PR merges or closes.
 
 ## Show the new output first
 
