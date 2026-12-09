@@ -36,8 +36,8 @@ module Shaka
 
         parts = parse_spec(spec, base_dir:)
         inputs = [parts[:before].path, parts[:after].path, spec_path, TEMPLATE].compact
-        write_output(output, fill_template(parts), protected_paths: inputs)
-        summary(output, parts)
+        written = write_output(output, fill_template(parts), protected_paths: inputs)
+        summary(written, parts)
       end
 
       def parse_spec(spec, base_dir:)
@@ -91,6 +91,7 @@ module Shaka
         check_output_target(path, protected_paths)
         FileUtils.mkdir_p(File.dirname(path))
         File.write(path, html, encoding: 'UTF-8')
+        File.realpath(path)
       rescue SystemCallError => e
         raise Error, "Comparison HTML could not be written: #{e.message}"
       end
@@ -103,13 +104,11 @@ module Shaka
       end
 
       def same_file?(output, input)
-        return true if File.expand_path(output) == File.expand_path(input)
-
         File.exist?(output) && File.exist?(input) && File.identical?(output, input)
       end
 
       def summary(output, parts)
-        { 'html' => File.expand_path(output), 'stage_width' => (2 * parts[:shot_width]) + GAP + (2 * PADDING),
+        { 'html' => output, 'stage_width' => (2 * parts[:shot_width]) + GAP + (2 * PADDING),
           'shot_width' => parts[:shot_width], 'shot_height' => parts[:shot_height],
           'callouts' => parts[:callouts].length }
       end

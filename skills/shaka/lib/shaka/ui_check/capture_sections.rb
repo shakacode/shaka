@@ -72,12 +72,12 @@ module Shaka
         match ? valid_uploads?(match.captures, published_body, submitted:, captures:) : false
       end
 
-      def current_section(body) = body.to_s.gsub("\r\n", "\n").split('<!-- shaka:ui-history -->', 2).first.to_s
+      def current_section(body) = Publishing.as_stored(body.to_s.gsub("\r\n", "\n").split(History::OPEN, 2).first.to_s)
 
       def generated_prefix(submitted, captures:, originals:)
         current = current_section(submitted)
-        index = current.rindex(generated_block(captures:, originals:))
-        index ? Publishing.as_stored(current[0, index]) : nil
+        index = current.rindex(Publishing.as_stored(generated_block(captures:, originals:)))
+        index ? current[0, index] : nil
       end
 
       def uploaded_block_pattern(captures:, originals:)
@@ -94,13 +94,11 @@ module Shaka
       def valid_uploads?(urls, published_body, submitted:, captures:)
         before = url_counts(submitted)
         after = url_counts(published_body)
-        unique_new_urls?(urls, before, after) &&
+        fresh_urls?(urls, before, after) &&
           added_url_count(before, after) - urls.length <= captures.count { |entry| !Captures.image?(entry) }
       end
 
-      def unique_new_urls?(urls, before, after)
-        urls.uniq.length == urls.length && urls.all? { |u| before[u].zero? && after[u] == 1 }
-      end
+      def fresh_urls?(urls, before, after) = urls.uniq == urls && urls.all? { |u| before[u].zero? && after[u] == 1 }
 
       def added_url_count(before, after) = after.sum { |url, count| [count - before[url], 0].max }
       def url_counts(body) = body.to_s.scan(Captures::URL).tally.tap { |counts| counts.default = 0 }

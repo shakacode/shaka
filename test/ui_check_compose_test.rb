@@ -169,7 +169,7 @@ class UiCheckComposeCliTest < Minitest::Test
       File.write(spec_path, JSON.generate(base_spec))
       stdout, stderr = capture_io { assert_equal 0, Shaka::UiCheck.run(['compose', '--spec', spec_path, '--output', output_path]) }
       assert_empty stderr
-      assert_equal File.expand_path(output_path), JSON.parse(stdout)['html']
+      assert_equal File.realpath(output_path), JSON.parse(stdout)['html']
       assert_path_exists output_path
     end
   end
@@ -202,13 +202,23 @@ class UiCheckComposeCliTest < Minitest::Test
     end
   end
 
-  def test_cli_compose_resolves_spec_and_images_through_directory_symlinks
+  def test_cli_compose_resolves_spec_images_and_output_through_directory_symlinks
     Dir.mktmpdir do |dir|
-      spec_arg, out = build_symlink_fixture(dir)
-      _o, err = capture_io { assert_equal 0, Shaka::UiCheck.run(['compose', '--spec', spec_arg, '--output', out]) }
+      spec_arg, link = build_symlink_fixture(dir)
+      File.write(outer_out = File.join(dir, 'stage.html'), 'stale-outer')
+      stdout, err = capture_io do
+        assert_equal 0, Shaka::UiCheck.run(['compose', '--spec', spec_arg, '--output', "#{link}/../stage.html"])
+      end
       assert_empty err
-      assert_embedded_real_bytes(File.read(out))
+      assert_symlink_output(JSON.parse(stdout)['html'], outer_out, File.join(dir, 'real', 'stage.html'))
+      assert_output_refused(spec_arg, "#{link}/../before.png")
     end
+  end
+
+  def assert_symlink_output(reported, outer_out, real_out)
+    assert_equal File.realpath(real_out), reported
+    assert_equal 'stale-outer', File.read(outer_out)
+    assert_embedded_real_bytes(File.read(reported))
   end
 
   def build_symlink_fixture(dir)
@@ -217,7 +227,7 @@ class UiCheckComposeCliTest < Minitest::Test
     write_symlink_images(dir, real = File.join(dir, 'real'))
     spec = base_spec.merge('before' => base_spec['before'].merge('image' => "#{link}/../before.png"))
     File.write(File.join(real, 'spec.json'), JSON.generate(spec))
-    ["#{link}/../spec.json", File.join(dir, 'stage.html')]
+    ["#{link}/../spec.json", link]
   end
 
   def write_symlink_images(dir, real)

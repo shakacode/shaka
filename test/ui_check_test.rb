@@ -371,11 +371,13 @@ class UiCheckOriginalsReadbackTest < Minitest::Test
     end
   end
 
-  def test_originals_accept_github_null_escape_rewrite_in_note
+  def test_originals_accept_github_null_escape_in_both_stored_spellings
     with_files('lead.png', 'before.png') do |lead, before|
-      gh = github_with_post_rewrite([earlier_check(1, 'home')], ->(b) { Shaka::Publishing.as_stored(b) })
-      res = publish(gh, body: 'Handles \\u0000 escapes.', captures: ["#{lead}#L"], originals: ["#{before}#B"])
-      assert_equal [1], res['collapsed']
+      [->(b) { Shaka::Publishing.as_stored(b) }, ->(b) { b }].each do |transform|
+        gh = github_with_post_rewrite([earlier_check(1, 'home')], transform)
+        res = publish(gh, body: 'Handles \\u0000 escapes.', captures: ["#{lead}#L"], originals: ["#{before}#B"])
+        assert_equal [1], res['collapsed']
+      end
     end
   end
 
