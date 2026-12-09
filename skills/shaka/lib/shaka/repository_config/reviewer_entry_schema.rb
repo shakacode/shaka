@@ -97,7 +97,8 @@ module Shaka
         return if old.empty?
 
         raise Error, "#{label}.#{old.first} is a version 1 key; name the #{ReviewSchema::CLI} instead and see " \
-                     "#{ReviewSchema::MIGRATION_GUIDE}, or run `shaka seam migrate --apply` to rewrite the entry"
+                     "#{ReviewSchema::MIGRATION_GUIDE}, or run `shaka seam migrate --apply` to rewrite the entry. " \
+                     'For individual settings, pass --ref SHA from the verified default branch.'
       end
 
       def self.hint!(value, label)

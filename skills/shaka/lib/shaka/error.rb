@@ -21,7 +21,7 @@ module Shaka
 
   # A version 1 contract needs a migration before it can supply settings.
   class VersionOneSettingsError < Error
-    MESSAGE = 'shaka seam migrate upgrades version 1. Preview with --root DIR and add --apply after review. ' \
+    MESSAGE = 'shaka seam migrate --apply upgrades version 1 after you preview with --root DIR. ' \
               'For individual settings, pass --ref SHA from the verified default branch to both commands.'
 
     def initialize = super(MESSAGE)
