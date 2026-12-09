@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'tempfile'
 require 'yaml'
 
 module Shaka
@@ -24,12 +25,13 @@ module Shaka
 
       def replace_contract(root:, content:, mode:)
         target = path(root, :CONTRACT)
-        tmp = "#{target}.migrate-#{Process.pid}"
-        create_file(tmp, content, mode:)
-        yield if block_given?
-        File.rename(tmp, target)
-      ensure
-        File.delete(tmp) if tmp && File.file?(tmp)
+        Tempfile.create('config.yml.migrate-', File.dirname(target)) do |file|
+          file.write(content)
+          file.chmod(mode)
+          file.close
+          yield if block_given?
+          File.rename(file.path, target)
+        end
       end
 
       private

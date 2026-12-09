@@ -26,10 +26,10 @@ module Shaka
         new(config:, mode:, ref:)
       end
 
-      def self.private_settings(root:, ref:)
+      def self.private_settings(root:, ref:, candidate_source: nil)
         raise Error, '--ref is required for private check' unless ref
 
-        source = Configuration.private_source(root:, ref:)
+        source = Configuration.private_source(root:, ref:, candidate_source:)
         raise Error, "Private settings unavailable (#{source.status}): #{source.blockers.join('; ')}" unless
           source.status == 'complete'
 

@@ -33,9 +33,10 @@ module Shaka
 
     # Read-only preflight of private candidate settings in one Git worktree.
     class PrivateSource
-      def initialize(root:, ref:)
+      def initialize(root:, ref:, candidate_source: nil)
         @root = File.realpath(root)
         @ref = ref
+        @candidate_source = candidate_source
         @blockers = []
       end
 
@@ -128,7 +129,8 @@ module Shaka
       end
 
       def validate_candidate
-        config = RepositoryConfig.load(root: @root) { |label, path| validate_trusted_prompt(label, path) }
+        config = RepositoryConfig.new(root: @root) { |label, path| validate_trusted_prompt(label, path) }
+                                 .load(source: @candidate_source)
         inspect_optional_pair(config)
         config
       rescue Error, SystemCallError, ArgumentError => e

@@ -336,6 +336,7 @@ class PrivateRecoveryRefTest < Minitest::Test
       default = divergent_prompt(root, 'team-review.md', default_only: true)
       _, original = legacy_backup(root, prompt: 'team-review.md')
       File.binwrite(config_path(root), original)
+      assert_private_migration_plan(root, default, expected: 0, unchanged: [config_path(root)])
       migrate_private(root, '--ref', default)
       assert_private_default_check(root, default)
       assert_equal 'private', inspect_status(root, '--ref', default)
@@ -348,6 +349,7 @@ class PrivateRecoveryRefTest < Minitest::Test
       default = divergent_prompt(root, 'team-review.md', default_only: false)
       backup, original = legacy_backup(root, prompt: 'team-review.md')
       File.binwrite(config_path(root), original)
+      assert_private_migration_plan(root, default, expected: 1, unchanged: [config_path(root), backup])
       migrate_private(root, '--ref', default, expected: 1)
       assert_equal original, File.binread(config_path(root))
       assert_equal original, File.binread(backup)
@@ -367,6 +369,15 @@ class PrivateRecoveryRefTest < Minitest::Test
   end
 
   private
+
+  def assert_private_migration_plan(root, default, expected:, unchanged:)
+    before = unchanged.map { |path| File.binread(path) }
+    _, error = capture_io do
+      assert_equal expected, Shaka::Seam.run(['migrate', '--root', root, '--plan', '--ref', default])
+    end
+    assert_includes error, 'team-review.md' if expected == 1
+    assert_equal(before, unchanged.map { |path| File.binread(path) })
+  end
 
   def prepare_stale_prompt(root)
     relative = 'team-review.md'

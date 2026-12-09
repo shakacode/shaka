@@ -23,7 +23,7 @@ module Shaka
     def worktree(root:) = RepositoryConfig.load(root:)
 
     # ref is the caller-verified default-branch commit, not a candidate checkout ref.
-    def private_source(root:, ref:) = PrivateSource.new(root:, ref:).resolve
+    def private_source(root:, ref:, candidate_source: nil) = PrivateSource.new(root:, ref:, candidate_source:).resolve
 
     def trusted(root:, ref:, candidate_commands: true)
       TrustedConfigSource.load(root:, ref:, candidate_commands:)

@@ -61,8 +61,8 @@ module Shaka
 
     private :select_paths
 
-    def load(preview_base: false)
-      source = @source || File.read(File.join(@root, config_path), encoding: 'UTF-8')
+    def load(preview_base: false, source: @source)
+      source ||= File.read(File.join(@root, config_path), encoding: 'UTF-8')
       DuplicateKeys.check(source, filename: config_path)
       @data = YAML.safe_load(source, permitted_classes: [], permitted_symbols: [], aliases: false)
       legacy_preview = preview_base && !PreviewBase.project!(@data).nil?

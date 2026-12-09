@@ -4,6 +4,7 @@ require_relative 'test_helper'
 require 'fileutils'
 require 'json'
 require 'yaml'
+require 'shaka/seam'
 
 module SeamMigrateHelpers
   COMMAND = SHAKA_COMMAND
@@ -841,16 +842,20 @@ class SeamVersionUpgradeTest < Minitest::Test
       assert_predicate status, :success?, error
       report = JSON.parse(output)
       assert_equal({ 'from' => 1, 'to' => 2 }, report.fetch('version'))
-      assert_equal planned_reviewers, report.fetch('reviewers')
+      reviewers = [{ 'from' => 'openai/codex', 'to' => { 'cli' => 'codex' } },
+                   { 'from' => 'anthropic/claude', 'to' => { 'cli' => 'claude', 'model' => 'claude-sonnet-5-5' } }]
+      assert_equal reviewers, report.fetch('reviewers')
       assert_equal before, snapshot(root)
     end
   end
 
-  def test_apply_rewrites_entries_and_preserves_comments
+  def test_apply_rewrites_entries_and_preserves_comments_and_existing_files
     with_version_one_contract do |root, _before|
-      _output, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--apply')
+      leftover = File.join(root, ".agents/shaka/config.yml.migrate-#{Process.pid}")
+      File.binwrite(leftover, 'Previous migration contents')
+      capture_io { assert_equal 0, Shaka::Seam.run(['migrate', '--root', root, '--apply']) }
 
-      assert_predicate status, :success?, error
+      assert_equal 'Previous migration contents', File.binread(leftover)
       assert_version_two_contract(root)
     end
   end
@@ -914,11 +919,6 @@ class SeamVersionUpgradeTest < Minitest::Test
       File.write(File.join(root, '.agents/shaka/config.yml'), version_one_contract(first_entry, extra))
       yield root, snapshot(root)
     end
-  end
-
-  def planned_reviewers
-    [{ 'from' => 'openai/codex', 'to' => { 'cli' => 'codex' } },
-     { 'from' => 'anthropic/claude', 'to' => { 'cli' => 'claude', 'model' => 'claude-sonnet-5-5' } }]
   end
 
   def upgraded_agents

@@ -19,18 +19,25 @@ module Shaka
       def upgrade_self
         layout = Configuration::Layout.worktree(root:)
         path = File.join(root, layout.contract)
-        plan = upgrade_plan(path)
+        private_ref = private_upgrade_ref
+        plan = upgrade_plan(path, private_ref)
         return CheckReport.emit(plan_report(path, plan)) unless @options[:apply]
 
-        apply_upgrade(path, plan)
+        apply_upgrade(path, plan, private_ref)
       end
 
       private
 
-      def upgrade_plan(path)
+      def upgrade_plan(path, private_ref)
         plan = VersionContractPlan.new(path, read_contract(path)).build
-        RepositoryConfig.load(root:, source: plan.fetch(:patched), available_commands: Configuration::Layout::CURRENT.commands.keys)
+        verify_upgrade_plan(plan.fetch(:patched), private_ref)
         plan
+      end
+
+      def verify_upgrade_plan(source, private_ref)
+        return CheckReport.private_settings(root:, ref: private_ref, candidate_source: source) if private_ref
+
+        RepositoryConfig.load(root:, source:, available_commands: Configuration::Layout::CURRENT.commands.keys)
       end
 
       def read_contract(path)
@@ -55,10 +62,10 @@ module Shaka
         { 'field' => item[:path_keys].join('.'), 'from' => item[:from], 'to' => item[:to] }
       end
 
-      def apply_upgrade(path, plan)
+      def apply_upgrade(path, plan, private_ref)
         mode = File.stat(path).mode & 0o777
         replace_upgrade(path, plan[:patched], plan[:text], mode)
-        verify_upgrade_or_restore(path, plan, mode)
+        verify_upgrade_or_restore(path, plan, mode, private_ref)
         CheckReport.emit(plan_report(path, plan).merge('apply' => 'written'))
       rescue SystemCallError => e
         raise Error, "#{path} could not be written: #{e.message}"
@@ -71,15 +78,15 @@ module Shaka
         end
       end
 
-      def verify_upgrade_or_restore(path, plan, mode)
-        verify_upgraded_candidate
+      def verify_upgrade_or_restore(path, plan, mode, private_ref)
+        verify_upgraded_candidate(private_ref)
       rescue Shaka::Error, SystemCallError
         replace_upgrade(path, plan[:text], plan[:patched], mode)
         raise
       end
 
-      def verify_upgraded_candidate
-        return verify_upgraded_private if private_upgrade?
+      def verify_upgraded_candidate(private_ref)
+        return CheckReport.private_settings(root:, ref: private_ref) if private_ref
 
         output, error, status = Open3.capture3(*ExecutableFile.helper_command(shaka_command),
                                                'seam', 'check', '--root', root, '--local')
@@ -89,13 +96,11 @@ module Shaka
         raise Error, "upgraded seam check failed: #{detail}"
       end
 
-      def private_upgrade?
-        File.exist?(File.join(root, '.git')) && PrivateRecovery.new(root:, assign_identity: false).adoption_paths.empty?
-      end
+      def private_upgrade_ref
+        return unless File.exist?(File.join(root, '.git'))
+        return unless PrivateRecovery.new(root:, assign_identity: false).adoption_paths.empty?
 
-      def verify_upgraded_private
-        ref = Configuration.private_recovery_ref(root:, ref: @options[:ref])
-        CheckReport.private_settings(root:, ref:)
+        Configuration.private_recovery_ref(root:, ref: @options[:ref])
       end
 
       def shaka_command = File.expand_path('../../../scripts/shaka', __dir__)
