@@ -295,7 +295,7 @@ class LocalReviewLegacyLedgerRunTest < Minitest::Test
   end
 
   def test_a_current_reviewer_can_join_and_publish_beside_a_legacy_label_it_shares
-    with_repository do |root, base, head, bin|
+    with_repository({ 'local_review_agents' => [{ 'cli' => 'codex', 'model' => 'Route' }] }) do |root, base, head, bin|
       reviewer = 'codex/Route'
       ledger, footer = old_ledger(bin, base, head, reviewer:)
       fake_codex(bin, head, reviewer:)

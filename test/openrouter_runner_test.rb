@@ -104,11 +104,13 @@ class OpenrouterRunnerTest < Minitest::Test
   end
 
   def assert_publishable(result)
+    assert_equal MODEL, result.fetch('model')
+    assert_equal MODEL, result.fetch('requested_model')
     round = result.merge('effort' => 'high')
     body = Shaka::LocalReviewLoopComment.new({ 'rounds' => [round] }, subject: ->(*) { 'fixture' }).render
-    assert_includes body, MODEL
+    refute_includes body, MODEL
     assert_includes body, 'Supplied diff only'
-    expected = "REVIEWED #{result.fetch('head')} BY openrouter/deepseek/deepseek-v4.1-flash#high " \
+    expected = "REVIEWED #{result.fetch('head')} BY openrouter/deepseek/REDACTED#high " \
                'EFFORT high FINDINGS 0 PROVIDER deepseek'
     assert_equal expected, body.lines.last.strip
   end
