@@ -67,18 +67,12 @@ module GitTemplateFixture
     return if @owner_pid == Process.pid
 
     pid = Process.pid
-    root = create_worker_root(pid)
+    root = Dir.mktmpdir("shaka-git-templates-#{pid}-")
     at_exit { FileUtils.rm_rf(root) if Process.pid == pid }
     @owner_pid = pid
     @root = root
     @templates = {}
     @sequence = 0
-  end
-
-  def create_worker_root(pid)
-    parent = ENV.fetch('SHAKA_TEST_TEMPLATE_ROOT', nil)
-    parent = nil if parent.nil? || parent.empty?
-    Dir.mktmpdir(parent ? "gt-#{pid}-" : "shaka-git-templates-#{pid}-", parent)
   end
 
   def build
@@ -122,8 +116,7 @@ module GitTemplateFixture
     nil
   end
 
-  private_class_method :reset_for_fork, :create_worker_root, :build, :build_initial_commit,
-                       :fast_copy_dir, :native_copy_command
+  private_class_method :reset_for_fork, :build, :build_initial_commit, :fast_copy_dir, :native_copy_command
 
   # Rewrites literal path variants inside a copied repository's .git/config file.
   module ConfigPaths

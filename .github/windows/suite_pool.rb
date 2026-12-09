@@ -1,13 +1,10 @@
 # frozen_string_literal: true
 
-require_relative 'suite_slot'
+require 'tempfile'
 
 # Runs each suite file in its own process. One file that cannot load, or that
-# does not exit, is recorded and the rest still run unless unstopped workers fill every slot.
+# does not exit, is recorded and the rest still run.
 class WindowsSuitePool
-  MAX_STOP_ATTEMPTS = 2
-  STOP_GRACE_SECONDS = 5
-
   def initialize(session, workers:, seconds:)
     @session = session
     @workers = workers
@@ -16,107 +13,94 @@ class WindowsSuitePool
     @stop = false
     @queue = []
     @active = []
-    @unstopped = []
   end
 
   def run(files)
     @queue = files.map.with_index(1) { |file, index| { file:, index:, total: files.size } }
-    pump until (@queue.empty? || @stop) && @active.empty?
-    reap_unstopped
+    pump until @queue.empty? && @active.empty?
     @ok
-  ensure
-    cleanup_active
   end
 
   private
 
   def pump
-    reap_unstopped
     start_next while room?
-    @active.reject { |run| busy?(run) }.each { |run| finish(@active.delete(run)) }
+    ready = @active.reject { |run| busy?(run) }
+    ready.each { |run| finish(run) }
+    @active -= ready
     sleep 0.2 if @active.any?
   end
 
-  def room? = !@stop && (@active.size + @unstopped.size) < @workers && @queue.any?
+  def room? = !@stop && @active.size < @workers && @queue.any?
 
   def start_next
     item = @queue.shift
     puts "suite #{item[:index]}/#{item[:total]} #{item[:file]}"
-    @active << WindowsSuiteSlot.open(@session, item[:file], clock + @seconds)
+    log = Tempfile.new('shaka-suite')
+    pid = spawn_file(item[:file], log)
+    @active << { file: item[:file], pid:, log:, deadline: clock + @seconds }
   rescue SystemCallError => e
     @ok = false
     puts "FAIL #{item[:file]}: #{e.class}: #{e.message}"
   end
 
+  def spawn_file(file, log)
+    Process.spawn(@session.suite_child_env, *@session.suite_file_command(file),
+                  chdir: @session.root, out: log.path, err: %i[child out])
+  end
+
   def busy?(run)
-    return false if run.finished?
-    return true if !run.expired && clock < run.deadline
+    finished = Process.wait2(run[:pid], Process::WNOHANG)
+    if finished
+      run[:status] = finished.last
+      return false
+    end
+    return true if clock < run[:deadline]
 
     expire(run)
-    !run.exited?(@session) && run.stop_attempts < MAX_STOP_ATTEMPTS
+    false
   end
 
-  def expire(run) = run.stop(@session, grace_seconds: stop_grace_seconds) { clock }
+  def expire(run)
+    run[:expired] = true
+    @session.stop(run[:pid])
+    run[:status] = wait_briefly(run[:pid], clock + 5)&.last
+  end
+
+  def wait_briefly(pid, grace)
+    found = nil
+    while found.nil? && clock < grace
+      found = Process.wait2(pid, Process::WNOHANG)
+      sleep 0.1 if found.nil? && clock < grace
+    end
+    found
+  end
 
   def finish(run)
-    track_unstopped(run) unless run.exited?(@session)
-    classify(run, run.read_log)
-  ensure
-    cleanup_slot(run)
-  end
-
-  def cleanup_active
-    reap_unstopped
-    @active.each do |run|
-      expire(run) while !run.exited?(@session) && run.stop_attempts < MAX_STOP_ATTEMPTS
-      track_unstopped(run) unless run.exited?(@session)
-      cleanup_slot(run)
-    end
-    @active.clear
-  end
-
-  def reap_unstopped
-    @unstopped.reject! do |run|
-      next false unless run.finished? || run.exited?(@session)
-
-      cleanup_slot(run)
-      true
-    end
-  end
-
-  def cleanup_slot(run)
-    exited = run.exited?(@session)
-    return if run.cleanup(@session) || !exited
-
-    gap(run.file, "failed to remove template cache #{run.templates}", nil)
-  end
-
-  def track_unstopped(run)
-    reap_unstopped
-    @unstopped << run
-    gap(run.file, "failed to stop worker pid=#{run.pid}; kept cache #{run.templates}", nil)
-    stop_queue if @unstopped.size >= @workers
+    output = File.read(run[:log].path)
+    run[:log].close!
+    classify(run, output)
   end
 
   def classify(run, output)
-    return gap(run.file, "still running after #{@seconds}s", output) if run.expired
-    return puts("PASS #{run.file}") if run.status&.success?
+    return gap(run[:file], "still running after #{@seconds}s", output) if run[:expired]
+    return puts("PASS #{run[:file]}") if run[:status]&.success?
     return stop_for_git(output) if output.include?('git executable not found')
 
-    puts output
-    @ok = false
-    puts "FAIL #{run.file}"
+    gap_failure(run[:file], output)
   end
 
   def stop_for_git(output)
     puts output
-    stop_queue
+    @stop = true
+    @queue.clear
     gap('test/test_helper.rb', 'git executable not found; pull request 748 looks up git.exe', nil)
   end
 
-  def stop_queue
-    @stop = true
-    @queue.clear
+  def gap_failure(file, output)
+    puts output
+    @ok = false
+    puts "FAIL #{file}"
   end
 
   def gap(file, reason, output)
@@ -125,6 +109,5 @@ class WindowsSuitePool
     puts "WINDOWS suite gap: #{file} - #{reason}"
   end
 
-  def stop_grace_seconds = STOP_GRACE_SECONDS
   def clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 end
