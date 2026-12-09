@@ -87,15 +87,18 @@ module Shaka
       labels = @required_label_policy.call
       return verify_qa_submission(labels, current) if labels
 
-      # Ref lookup is a separate read. Check the target again before submitting an unflagged PR.
+      # Keep consent and review before the last check pass, then observe any activation during those reads.
+      current = approved_snapshot(current).tap { |fresh| verify_submission_target(current, fresh) }
+      verify_final_review(@head) if @auto
       verify_gate if @auto || @seam_required_checks&.any?
       labels = @required_label_policy.call
-      return verify_qa_submission(labels, current) if labels
+      labels ? verify_qa_submission(labels, current) : final_unflagged_snapshot(current)
+    end
 
-      verify_final_review(@head, check_again: true) if @auto
-      approved_snapshot(current).tap do |fresh|
-        verify_snapshot(fresh)
-        @target.verify_hold_and_limits!(fresh)
+    def final_unflagged_snapshot(current)
+      @github.snapshot.tap do |fresh|
+        @label_approval&.present!(fresh) unless current['isInMergeQueue']
+        verify_snapshot(fresh, final: true)
       end
     end
 
@@ -113,11 +116,10 @@ module Shaka
       @target.unchanged!(initial, current, @github)
     end
 
-    def verify_final_review(head, check_again: false)
+    def verify_final_review(head)
       @review_evidence.final_check(head)
       # A person has not seen the findings in Auto, so open findings stop submission.
       MergeWaitReview.new(@github).refuse_open_findings! if @auto
-      verify_gate if check_again
     end
 
     def verify_qa_submission(labels, current)
@@ -127,8 +129,7 @@ module Shaka
         verify_gate
         prepared = prepare_queue(current)
       end
-      verify_snapshot(fresh)
-      @target.verify_hold_and_limits!(fresh)
+      verify_snapshot(fresh, final: true)
       return fresh if fresh['isInMergeQueue'] || !prepared['isInMergeQueue']
 
       raise Error, 'PR left the merge queue while verifying required labels; retry only after a meaningful change'
@@ -144,18 +145,15 @@ module Shaka
     end
 
     def reconcile_queued_replay(initial, current, head)
-      unless current['state'] == 'MERGED'
-        verify_snapshot(current)
-        @target.unchanged!(initial, current, @github)
-      end
-
+      verify_submission_target(initial, current) unless current['state'] == 'MERGED'
       @submission.reconcile_queued(initial, current, head)
     end
 
-    def verify_snapshot(pull, initial_target = nil)
+    def verify_snapshot(pull, initial_target = nil, final: false)
       @target.verify_identity!(pull)
       initial_target&.validated!(pull, @github)
       verify_native_state(pull)
+      @target.verify_hold_and_limits!(pull) if final
     end
   end
 end

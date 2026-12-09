@@ -12,7 +12,12 @@ module CliMergeLabelApprovalFixture
   LABEL_GH = <<~RUBY_SCRIPT
     path = ARGV[1].to_s
     finding_path = ENV['QA_RECORDED'] ? 'repos/fork/repo/activity?' : 'repos/owner/repo/git/matching-refs/'
-    if ARGV[0, 2] == %w[pr checks] && ARGV.include?('--required') && ENV['QA_LATE_RECORD']
+    final_record = ENV['QA_RECORD_AFTER_REVIEW']
+    if final_record && path.include?('/matching-refs/')
+      File.write(final_record + '-lookup', 'looked up')
+    elsif final_record && ARGV[0, 2] == %w[pr checks] && File.exist?(final_record + '-review')
+      File.write(final_record, 'recorded')
+    elsif ARGV[0, 2] == %w[pr checks] && ARGV.include?('--required') && ENV['QA_LATE_RECORD'] && !final_record
       count = ENV.fetch('QA_LATE_RECORD') + '-checks'
       File.write(ENV.fetch('QA_LATE_RECORD'), 'recorded') if File.exist?(count)
       File.write(count, 'checked')
@@ -24,6 +29,7 @@ module CliMergeLabelApprovalFixture
       puts JSON.generate('user' => { 'login' => ENV.fetch('LABELER') }, 'permission' => ENV.fetch('PERMISSION'))
       exit 0
     elsif ARGV[0] == 'api' && path.start_with?('repos/owner/repo/issues/1/comments?')
+      File.write(final_record + '-review', 'reviewed') if final_record && File.exist?(final_record + '-lookup')
       repush = ENV['QA_LATE_ACTIVITY']
       File.write(repush, 'repushed') if repush && File.exist?(repush + '-started')
       comments = JSON.parse(ENV.fetch('CHECKPOINT_COMMENTS'))
@@ -60,6 +66,8 @@ module CliMergeLabelApprovalFixture
     case late
     when :check then env['QA_LATE_FAILURE'] = File.join(root, 'seam-failed')
     when :record then env['QA_LATE_RECORD'] = File.join(root, 'qa-record')
+    when :record_after_review
+      env['QA_LATE_RECORD'] = env['QA_RECORD_AFTER_REVIEW'] = File.join(root, 'qa-record-after-review')
     when :finding
       env.merge!('QA_LATE_FINDING' => File.join(root, 'new-finding'), 'QA_FINDING_COMMENT' => JSON.generate(finding))
     when :consent then env.merge!(late_consent(root))
@@ -157,6 +165,14 @@ class CliMergeLabelApprovalTest < Minitest::Test
 
   def test_auto_checks_qa_activation_after_final_consent_checks
     labeled('maint', 'write', late: :record) do |_, err, status, mutation|
+      refute_predicate status, :success?
+      assert_includes err, 'qa-approved'
+      refute_path_exists mutation
+    end
+  end
+
+  def test_auto_checks_qa_activation_after_its_late_review_and_required_checks
+    labeled('maint', 'write', late: :record_after_review) do |_, err, status, mutation|
       refute_predicate status, :success?
       assert_includes err, 'qa-approved'
       refute_path_exists mutation

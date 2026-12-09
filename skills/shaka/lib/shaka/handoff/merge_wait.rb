@@ -45,7 +45,7 @@ module Shaka
     end
 
     def description_blockers_fact
-      return unless merge_requested?
+      return unless readiness_wait?
 
       body = pull['body']
       warning = MergeDescriptionGate.warning_blocker(body)

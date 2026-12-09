@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'cli_required_labels_fixture'
+require_relative 'handoff_helper'
 require 'shaka/hosts/claude_stop_hook_process'
 
 class CliQaHandoffTest < Minitest::Test
@@ -38,7 +39,24 @@ class CliQaHandoffTest < Minitest::Test
     end
   end
 
+  def test_stop_reports_a_new_decision_or_warning_during_a_qa_wait
+    with_gate do |root, ref, _mutation|
+      env = qa_env(labels: 'awaiting-qa').merge('PR_BODY' => HandoffFixtures.description)
+      assert_empty stop_owed(root, ref, env)
+
+      decision = HandoffFixtures.description(HandoffFixtures::WIP, 'decisions' => ['Should this behavior change?'])
+      assert_match(/Decisions to make/, stop_owed(root, ref, env, body: decision).join)
+      warning = "#{Shaka::MergeWarningRegion::OPEN}\n#{Shaka::MergeWarningRegion::CLOSE}\n"
+      assert_match(/merge warning/, stop_owed(root, ref, env, body: warning + env.fetch('PR_BODY')).join)
+    end
+  end
+
   private
+
+  def stop_owed(root, ref, env, body: env.fetch('PR_BODY'))
+    comments = JSON.generate([HandoffFixtures.usage_snapshot(HEAD, author: 'qa-writer')])
+    stop_handoff(root, ref, env.merge('PR_BODY' => body, 'PR_COMMENTS' => comments)).fetch('owed')
+  end
 
   def stop_handoff(root, ref, env)
     process = Shaka::ClaudeStopHookProcess

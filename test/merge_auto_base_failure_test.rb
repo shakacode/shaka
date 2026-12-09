@@ -217,9 +217,45 @@ class MergeAutoQaReviewTest < Minitest::Test
       nil
     end
     @client.define_singleton_method(:issue_comments) do
-      head_checks[-1] = change if lookups == 2
+      head_checks[-1] = change if lookups.positive?
       super()
     end
+  end
+end
+
+class MergeAutoQaConsentTest < Minitest::Test
+  include MergeAutoBaseFailureFixtures
+
+  Consent = Struct.new(:check) do
+    def verify!(_pull) = check.call
+    def present!(_pull) = nil
+  end
+
+  def test_a_required_check_failing_during_final_consent_blocks_unflagged_auto
+    late_consent(check_failure: true)
+
+    assert_blocked(/not passing: seam \(FAILURE\)/)
+  end
+
+  def test_unchanged_checks_and_consent_allow_unflagged_auto
+    late_consent(check_failure: false)
+
+    assert_equal 'MERGED', merge.fetch('state')
+  end
+
+  private
+
+  def late_consent(check_failure:)
+    @merge = Shaka::Merge.new(@client, seam_required_checks: ['seam'])
+    @merge.auto = true
+    excuse(base_rows: [failing('windows')])
+    @client.head_checks << passing('seam')
+    qa_read = false
+    @merge.required_label_policy = lambda do
+      qa_read = true
+      nil
+    end
+    @merge.label_approval = Consent.new(-> { @client.head_checks[-1] = failing('seam') if qa_read && check_failure })
   end
 end
 
