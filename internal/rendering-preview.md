@@ -40,7 +40,8 @@ and owes nothing for them; show them on a [sandbox PR](#show-it-on-a-sandbox-pr)
 4. Inspect the actual PR description on GitHub at desktop and mobile widths: headings,
    diff totals and bucket paths, visible token cost, and expanded evidence and metadata.
    Its `verification.summary` follows [Show the new output first](#show-the-new-output-first);
-   when a sandbox PR is needed, publish it first so the summary can link it. A fixture
+   when a sandbox PR is needed, publish it first so the summary can link it. Otherwise capture
+   this render, republish step 3 with the summary, and inspect that final body. A fixture
    comment is supporting evidence and does not replace self-preview. Run the installed
    `handoff`; it requires the current-head preview marker for Shaka publication changes. For a
    review comment, confirm its last line is still the `REVIEWED` attestation that `merge` reads.
@@ -75,7 +76,8 @@ over republishing this PR's artifacts with the PR's helper.
    content, drop `checkpoint` and `post_implementation`; a walkthrough takes the sandbox SHA as
    `--head` and in links pinned to a commit. Never run
    `post-implementation publish` there: a ready checkpoint marks the sandbox ready and starts
-   hosted review. Quote a checkpoint renderer's output from the PR's tests instead.
+   hosted review. Quote a checkpoint renderer's output from the PR's tests instead, as for output
+   computed from result files, such as review usage rows.
 4. Link or capture what you need, then close the sandbox PR and delete its branch; its comments
    stay readable. Use a new sandbox PR for each later head.
 
