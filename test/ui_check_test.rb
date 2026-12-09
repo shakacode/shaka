@@ -285,12 +285,14 @@ class UiCheckOriginalsGuardTest < Minitest::Test
     end
   end
 
-  def test_originals_refuse_embedded_reference_collision_paths
+  def test_originals_refuse_embedded_reference_collision_paths_and_alt_text
     with_files('lead.png', 'before.png', 'after](before.png).png') do |lead, _before, _nested|
       Dir.chdir(File.dirname(lead)) do
-        origs = ['before.png#B', 'after](before.png).png#A']
-        err = assert_refused_without_fold(captures: ['lead.png#L'], originals: origs)
-        assert_includes err.message, 'embed another attachment reference'
+        [['lead.png#L', ['before.png#B', 'after](before.png).png#A']],
+         ['lead.png#Compare [raw](before.png)', ['before.png#B']]].each do |cap, origs|
+          err = assert_refused_without_fold(captures: [cap], originals: origs)
+          assert_includes err.message, 'embed another attachment reference'
+        end
       end
     end
   end

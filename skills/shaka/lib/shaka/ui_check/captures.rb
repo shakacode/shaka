@@ -93,10 +93,16 @@ module Shaka
 
       def check_disjoint_references(entries)
         paths = entries.map { |entry| split(entry).first }
-        collision = paths.any? { |outer| paths.any? { |inner| outer != inner && outer.include?("](#{inner})") } }
-        return unless collision
+        alts = entries.map { |entry| escaped(split(entry).last) }
+        return unless paths.any? { |inner| embeds_reference?(inner, paths, alts) }
 
-        raise Error, 'UI check attachment paths must not embed another attachment reference when originals are used.'
+        raise Error, 'UI check attachment paths and alt text must not embed another attachment reference ' \
+                     'when originals are used.'
+      end
+
+      def embeds_reference?(inner, paths, alts)
+        ref = "](#{inner})"
+        paths.any? { |outer| outer != inner && outer.include?(ref) } || alts.any? { |alt| alt.include?(ref) }
       end
 
       def check_original_image(entry)

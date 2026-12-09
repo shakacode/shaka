@@ -202,6 +202,16 @@ class UiCheckComposeCliTest < Minitest::Test
     end
   end
 
+  def test_cli_compose_refuses_missing_parent_traversal_to_input_or_symlink
+    with_workspace do |dir|
+      File.write(spec = File.join(dir, 'spec.json'), JSON.generate(base_spec))
+      File.write(other = File.join(dir, 'other.txt'), 'keep')
+      File.symlink(other, File.join(dir, 'sym.html'))
+      %w[new-a/../before.png new-b/../sym.html].each { |rel| assert_output_refused(spec, File.join(dir, rel)) }
+      assert_equal [PNG_BYTES, 'keep'], [File.binread(File.join(dir, 'before.png')), File.read(other)]
+    end
+  end
+
   def test_cli_compose_resolves_spec_images_and_output_through_directory_symlinks
     Dir.mktmpdir do |dir|
       spec_arg, link = build_symlink_fixture(dir)

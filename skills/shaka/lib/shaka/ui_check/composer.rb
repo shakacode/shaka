@@ -90,6 +90,7 @@ module Shaka
         path = PublicationText.single_line(output, 'output')
         check_output_target(path, protected_paths)
         FileUtils.mkdir_p(File.dirname(path))
+        check_output_target(path, protected_paths)
         File.write(path, html, encoding: 'UTF-8')
         File.realpath(path)
       rescue SystemCallError => e
