@@ -139,6 +139,20 @@ class LocalReviewUnavailableReportTest < Minitest::Test
     ledger.check_next!(base: BASE, head: HEAD, reviewer: 'codex')
   end
 
+  def test_appending_to_an_earlier_ledger_preserves_its_version_1_report
+    path = report(EARLIER, findings: 0)
+    legacy_footer = "REVIEWED #{EARLIER} BY openai/codex EFFORT UNKNOWN FINDINGS 0"
+    File.write(path, "#{legacy_footer}\n")
+    older = { 'base' => 'main', 'local_max_rounds' => 8,
+              'rounds' => [{ 'head' => EARLIER, 'reviewer' => 'openai/codex', 'report' => path }] }
+    File.write(@path, JSON.generate(older))
+
+    ledger.append!(base: 'main', round: round_entry(HEAD, 'codex', 0))
+    assert_equal Shaka::LocalReviewBundle::VERSION, stored.fetch('version')
+    content = Shaka::LocalReviewBundle.resolve(stored, @directory)
+    assert_includes Shaka::LocalReviewComment.render(content), legacy_footer
+  end
+
   def test_an_earlier_ledger_whose_report_is_gone_is_named_as_unavailable
     File.write(@path, JSON.generate('rounds' => [{ 'head' => EARLIER, 'reviewer' => 'codex',
                                                    'report' => File.join(@directory, 'gone.md') }]))

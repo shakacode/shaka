@@ -204,7 +204,8 @@ class LocalReviewLegacyPublishTest < Minitest::Test
     File.write(entry.fetch('report'), "1. Missing test.\n\n#{footer}\n")
     entry['findings'] = [note]
 
-    assert_equal 0, publish(github, 'base' => EARLIER, 'rounds' => [entry]).first
+    old_ledger = { 'base' => 'main', 'local_max_rounds' => 8, 'rounds' => [entry] }
+    assert_equal 0, publish(github, old_ledger).first
     assert_legacy_merge_evidence(github, footer)
     assert_includes github.replies.first.last, 'Historical finding.'
   end

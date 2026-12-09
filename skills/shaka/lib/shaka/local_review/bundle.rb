@@ -5,7 +5,6 @@ require 'securerandom'
 require 'fileutils'
 require 'tmpdir'
 require_relative '../error'
-require_relative 'evidence'
 require_relative 'finding'
 
 module Shaka
@@ -46,20 +45,26 @@ module Shaka
       version!(parsed)
 
       directory = File.dirname(path)
-      parsed.merge('rounds' => parsed['rounds'].map { |round| relocated(round, directory) })
+      map_rounds(parsed) { |round, _| relocated(round, directory) }
     end
 
     # The content with every report as a readable absolute path, or an error naming the round whose
     # report is gone or no longer matches its hash. A hash detects a change; it cannot restore one.
     def resolve(content, directory)
       version!(content)
-      rounds = content['rounds']
-      return content unless rounds.is_a?(Array)
+      return content unless content['rounds'].is_a?(Array)
 
-      old_ledger = !content.key?('version') && LocalReviewEvidence::SHA.match?(content['base'].to_s)
-      content.merge('rounds' => rounds.each_with_index.map do |round, index|
-        resolved(round, directory, index + 1, old_ledger:)
-      end)
+      map_rounds(content) { |round, index| resolved(round, directory, index) }
+    end
+
+    # Pre-bundle ledgers recorded the base and round limit without a format version.
+    def map_rounds(content)
+      legacy = !content.key?('version') && content.key?('base') && content['local_max_rounds'].is_a?(Integer)
+      rounds = content['rounds'].map.with_index(1) do |round, index|
+        round = round.merge('legacy_report' => true) if legacy && round.is_a?(Hash)
+        yield round, index
+      end
+      content.merge('rounds' => rounds)
     end
 
     def version!(content)
@@ -67,10 +72,7 @@ module Shaka
 
       version = content['version']
       return if version.nil?
-      unless version.is_a?(Integer) && version.positive?
-        raise Error,
-              'Review format version must be a positive integer.'
-      end
+      raise Error, 'Review format version must be a positive integer' unless version.is_a?(Integer) && version.positive?
       raise Error, 'Review content was written by a newer Shaka; update Shaka to use it.' if version > VERSION
     end
 
@@ -107,7 +109,7 @@ module Shaka
       found ? round.merge('report' => found) : round
     end
 
-    def resolved(round, directory, number, old_ledger:)
+    def resolved(round, directory, number)
       return round unless round.is_a?(Hash) && round['report'].is_a?(String)
 
       expected = round['report_sha256']
@@ -116,7 +118,7 @@ module Shaka
       unavailable!(number, "#{file} changed after it was kept") if expected && !matches?(file, expected)
 
       resolved = round.merge('report' => file)
-      resolved['legacy_report'] = true if legacy_report?(directory, expected, old_ledger:)
+      resolved['legacy_report'] = true if kept_copy?(directory, expected)
       resolved
     end
 
@@ -130,9 +132,7 @@ module Shaka
       kept_path(directory, digest) if digest.is_a?(String) && digest.match?(/\A[0-9a-f]{64}\z/)
     end
 
-    def legacy_report?(directory, digest, old_ledger:)
-      return true if old_ledger
-
+    def kept_copy?(directory, digest)
       kept = bundled_path(directory, digest)
       kept && File.file?(kept) && matches?(kept, digest)
     end
@@ -152,7 +152,7 @@ module Shaka
       File.rename(temporary, target)
     end
 
-    private_class_method :temporary?, :relocated, :resolved, :located, :bundled_path, :legacy_report?,
-                         :matches?, :unavailable!, :write
+    private_class_method :temporary?, :relocated, :resolved, :located, :bundled_path, :kept_copy?,
+                         :matches?, :unavailable!, :write, :map_rounds
   end
 end
