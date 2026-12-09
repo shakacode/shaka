@@ -8,8 +8,14 @@ module Shaka
 
       def inventory_for(tree)
         entries = []
-        Dir.children(tree).sort.each { |name| visit_entry(File.join(tree, name), tree, entries) }
+        snapshot_children(tree).sort.each { |name| visit_entry(File.join(tree, name), tree, entries) }
         entries.sort_by { |entry| entry.fetch('path') }
+      end
+
+      def snapshot_children(tree)
+        return Configuration::Paths.private_tree_children(tree) if tree == File.join(@root, PRIVATE_DIRECTORY)
+
+        Dir.children(tree)
       end
 
       def visit_entry(path, tree, entries)

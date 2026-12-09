@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'tempfile'
+require 'tmpdir'
 require 'yaml'
 
 module Shaka
@@ -25,12 +25,11 @@ module Shaka
 
       def replace_contract(root:, content:, mode:)
         target = path(root, :CONTRACT)
-        Tempfile.create('config.yml.migrate-', File.dirname(target)) do |file|
-          file.write(content)
-          file.chmod(mode)
-          file.close
+        Dir.mktmpdir(Paths::CONTRACT_STAGING_PREFIX, File.dirname(target)) do |directory|
+          staged = File.join(directory, File.basename(target))
+          create_file(staged, content, mode:)
           yield if block_given?
-          File.rename(file.path, target)
+          File.rename(staged, target)
         end
       end
 

@@ -37,7 +37,7 @@ module Shaka
       def verify_upgrade_plan(source, private_ref)
         return CheckReport.private_settings(root:, ref: private_ref, candidate_source: source) if private_ref
 
-        RepositoryConfig.load(root:, source:, available_commands: Configuration::Layout::CURRENT.commands.keys)
+        RepositoryConfig.new(root:).load(source:)
       end
 
       def read_contract(path)
@@ -100,7 +100,7 @@ module Shaka
         return unless File.exist?(File.join(root, '.git'))
         return unless PrivateRecovery.new(root:, assign_identity: false).adoption_paths.empty?
 
-        Configuration.private_recovery_ref(root:, ref: @options[:ref])
+        @options[:ref] || raise(Error, 'Private migration requires --ref SHA from the verified default branch.')
       end
 
       def shaka_command = File.expand_path('../../../scripts/shaka', __dir__)

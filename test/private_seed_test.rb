@@ -179,10 +179,10 @@ module PrivateLegacySeedFixture
     assert_equal "# existing\n", File.read(exclude)
   end
 
-  def migrate_and_inspect(root)
+  def migrate_and_inspect(root, ref)
     assert_equal 'partial', inspect_status(root)
     capture_io do
-      assert_equal 0, Shaka::Seam.run(['migrate', '--root', root, '--apply'])
+      assert_equal 0, Shaka::Seam.run(['migrate', '--root', root, '--apply', '--ref', ref])
     end
     assert_equal 'private', inspect_status(root)
   end
@@ -274,7 +274,7 @@ class PrivateLegacyRestoreTest < Minitest::Test
       File.binwrite(config_path(root), legacy_backup(root).last)
       relative = '.agents/shaka/review-prompt.md'
       File.write(File.join(root, relative), "Latest private instructions.\n")
-      migrate_and_inspect(root)
+      migrate_and_inspect(root, ref)
       with_linked_worktree(root) do |worktree|
         assert_legacy_seed_cli(worktree, ref, id)
         assert_equal "Latest private instructions.\n", File.read(File.join(worktree, relative))
@@ -288,7 +288,7 @@ class PrivateLegacyRestoreTest < Minitest::Test
       FileUtils.rm_r(File.dirname(config_path(root)))
       restore_into_worktree(root, id)
 
-      migrate_and_inspect(root)
+      migrate_and_inspect(root, ref)
       assert_upgraded_copy(root, root, ref)
       assert_equal original, File.binread(backup.sub('/current/', '/previous/'))
     end
@@ -300,7 +300,7 @@ class PrivateLegacyRestoreTest < Minitest::Test
       backup, original = legacy_backup(root, prompt: 'team-review.md')
       FileUtils.rm_r(File.dirname(config_path(root)))
       restore_into_worktree(root, id)
-      migrate_and_inspect(root)
+      migrate_and_inspect(root, head(root))
 
       assert_seeded(root, head(root))
       assert_equal original, File.binread(backup.sub('/current/', '/previous/'))
@@ -308,11 +308,11 @@ class PrivateLegacyRestoreTest < Minitest::Test
   end
 
   def test_private_migration_keeps_the_version_1_contract_if_the_prompt_is_unavailable
-    with_seed_source do |root, _ref, _id|
+    with_seed_source do |root, ref, _id|
       _, original = legacy_backup(root, prompt: 'missing-team-review.md')
       File.binwrite(config_path(root), original)
       capture_io do
-        assert_equal 1, Shaka::Seam.run(['migrate', '--root', root, '--apply'])
+        assert_equal 1, Shaka::Seam.run(['migrate', '--root', root, '--apply', '--ref', ref])
       end
       assert_equal original, File.binread(config_path(root))
     end
@@ -412,5 +412,70 @@ class PrivateRecoveryRefTest < Minitest::Test
     capture_io do
       assert_equal 0, Shaka::Seam.run(['private', 'check', '--root', root, '--ref', default])
     end
+  end
+end
+
+class PrivateMigrationRecoveryTest < Minitest::Test
+  include PrivateLegacySeedFixture
+
+  def test_private_migration_requires_the_verified_default_ref
+    with_seed_source do |root, ref, _id|
+      backup, original = legacy_backup(root)
+      File.binwrite(config_path(root), original)
+      assert_refusal_directs_to_the_default(root, ref)
+      assert_migration_requires_ref(root)
+      assert_equal original, File.binread(config_path(root))
+      assert_equal original, File.binread(backup)
+    end
+  end
+
+  def test_recovery_ignores_abandoned_migration_staging
+    with_seed_source do |root, ref, id|
+      _, original = legacy_backup(root)
+      File.binwrite(config_path(root), original)
+      staging = abandoned_staging(root)
+      capture_io { assert_equal 0, Shaka::Seam.run(['migrate', '--root', root, '--ref', ref, '--apply']) }
+      assert_equal 'private', inspect_status(root, '--ref', ref)
+      assert_seed_excludes_staging(root, ref, id, staging)
+      assert_staging_does_not_rotate_recovery(root, ref, staging, original)
+    end
+  end
+
+  private
+
+  def assert_refusal_directs_to_the_default(root, ref)
+    _, error = capture_io do
+      assert_equal 1, Shaka::Seam.run(['private', 'check', '--root', root, '--ref', ref])
+    end
+    assert_includes error, '--ref SHA'
+  end
+
+  def assert_migration_requires_ref(root)
+    _, error = capture_io { assert_equal 1, Shaka::Seam.run(['migrate', '--root', root, '--apply']) }
+    assert_includes error, '--ref SHA'
+  end
+
+  def abandoned_staging(root)
+    staging = File.join(File.dirname(config_path(root)), '.shaka-contract-migration-fixture')
+    FileUtils.mkdir_p(staging)
+    File.binwrite(File.join(staging, 'config.yml'), 'abandoned proposed settings')
+    staging
+  end
+
+  def assert_seed_excludes_staging(root, ref, id, staging)
+    with_linked_worktree(root) do |worktree|
+      assert_equal 'complete', seed(worktree, ref, id).fetch('status')
+      refute_path_exists File.join(File.dirname(config_path(worktree)), File.basename(staging))
+    end
+  end
+
+  def assert_staging_does_not_rotate_recovery(root, ref, staging, original)
+    storage = recovery(root).storage
+    previous = File.join(storage, 'previous', 'config.yml')
+    assert_equal original, File.binread(previous)
+    refute_path_exists File.join(storage, 'current', File.basename(staging))
+    FileUtils.remove_entry(staging)
+    assert_equal 'private', inspect_status(root, '--ref', ref)
+    assert_equal original, File.binread(previous)
   end
 end

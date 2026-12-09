@@ -1075,6 +1075,15 @@ end
 class SeamVersionUpgradePromptPathTest < Minitest::Test
   include SeamMigrateHelpers
 
+  def test_shared_plan_and_apply_refuse_a_missing_review_prompt
+    Dir.mktmpdir('seam-upgrade-shared') do |root|
+      install_wrappers(root)
+      File.write(File.join(root, '.agents/shaka/config.yml'), version_one_with_prompt)
+      commit_repository(root)
+      assert_shared_migration_refuses_missing_prompt(root)
+    end
+  end
+
   def test_a_quoted_prompt_path_with_braces_is_preserved
     Dir.mktmpdir('seam-upgrade-prompt') do |root|
       install_wrappers(root)
@@ -1087,10 +1096,21 @@ class SeamVersionUpgradePromptPathTest < Minitest::Test
 
   private
 
+  def assert_shared_migration_refuses_missing_prompt(root)
+    before = snapshot(root)
+    %w[--plan --apply].each do |flag|
+      _, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, flag)
+      refute_predicate status, :success?
+      assert_includes error, '.agents/shaka/{team}/review.md'
+      assert_equal before, snapshot(root)
+    end
+  end
+
   def assert_migration_preserves_prompt(root, path, original)
     prompt = File.join(root, '.agents/shaka/{team}/review.md')
     FileUtils.mkdir_p(File.dirname(prompt))
     File.write(prompt, 'Inspect reviewer settings.')
+    commit_repository(root)
     _, error, status = Open3.capture3(*COMMAND, 'seam', 'migrate', '--root', root, '--plan')
     assert_predicate status, :success?, error
     assert_equal original, File.read(path)
