@@ -88,8 +88,6 @@ module Shaka
     end
 
     def check_next_head!(choice)
-      blocked = budget_block
-      raise Error, "Review cannot start: #{blocked.tr('_', ' ')}." if blocked && choice == 'continue'
       raise Error, 'Record a reconsider decision when a fixed defect returns.' if
         choice == 'continue' && required_decision
       raise Error, 'Record the reconsider decision for the revised commit.' if

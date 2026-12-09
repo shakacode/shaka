@@ -133,6 +133,16 @@ class LocalReviewContinuationTest < Minitest::Test
     assert_equal 17, JSON.parse(File.read(@path)).dig('task_budget', 'used')
   end
 
+  def test_later_approval_can_resume_a_paused_batch_at_the_round_cap
+    seed(Array.new(8) { [] })
+    @ledger.continuation(head: sha(9), reviewers: 2, decision: decision('ask'))
+    assert_raises(Shaka::LocalReviewLedger::RoundCap) { start(9) }
+    @ledger.continuation(head: sha(9), reviewers: 2, decision: decision('continue'))
+    @ledger.start!(base: BASE, head: sha(9), reviewer: REVIEWER,
+                   budget: { limit: 18, reason: 'Maintainer authorized the repair pair' })
+    assert_equal 17, JSON.parse(File.read(@path)).dig('task_budget', 'used')
+  end
+
   def test_ask_pauses_another_launch_for_the_same_head
     seed([[]])
     @ledger.continuation(head: sha(1), reviewers: 2, decision: decision('ask'))
