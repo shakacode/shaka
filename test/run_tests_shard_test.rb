@@ -26,7 +26,7 @@ class RunTestsShardTest < Minitest::Test
   def test_shards_cover_named_and_anonymous_classes_once_without_a_record
     files = %w[alpha beta gamma].map { |name| fixture(name, %w[one]) } +
             [anonymous_fixture, custom_runnable_fixture]
-    outputs = run_all_shards(files, total: 2, workers: 2)
+    outputs = run_all_shards(files, total: 2, workers: 2, env: { 'SEED' => '1' })
 
     assert_equal %w[alpha#one anon#anonymous beta#one custom#check gamma#one], tests_ran
     assert_match(%r{across 2 workers \(shard 1/2\), split by class name$}, outputs[0])
@@ -35,7 +35,7 @@ class RunTestsShardTest < Minitest::Test
 
   def test_failing_custom_runnable_method_without_test_prefix_fails_its_shard
     files = [fixture('alpha', %w[one]), custom_runnable_fixture(failing: true)]
-    statuses = (1..2).map { |index| run_tests(['--shard', "#{index}/2", *files], workers: 1) }
+    statuses = (1..2).map { |index| run_tests(['--shard', "#{index}/2", *files], workers: 1, env: { 'SEED' => '1' }) }
 
     assert_equal({ false => 1, true => 1 }, statuses.map { it.last.success? }.tally)
     assert_includes statuses.map(&:first).join, 'custom check failed'
@@ -64,16 +64,16 @@ class RunTestsShardTest < Minitest::Test
 
   def test_empty_shard_succeeds_with_zero_runs
     files = %w[alpha beta].map { |name| fixture(name, %w[one]) }
-    output, status = run_tests(['--shard', '3/4', *files], workers: 2)
+    output, status = run_tests(['--shard', '5/5', *files], workers: 2)
 
     assert_predicate status, :success?, output
-    assert_match(%r{^Total: 0 runs, 0 assertions, 0 failures, 0 errors, 0 skips across 2 workers \(shard 3/4\)}, output)
+    assert_match(%r{^Total: 0 runs, 0 assertions, 0 failures, 0 errors, 0 skips across 2 workers \(shard 5/5\)}, output)
     refute_path_exists @marker
   end
 
   def test_sharded_run_keeps_shared_record_immutable_and_writes_durations_out
-    %w[alpha beta].each { |name| fixture(name, %w[one]) }
-    original = '{"AlphaFixtureTest":5.0,"BetaFixtureTest":4.0,"OldTest":1.0}'
+    %w[alpha beta gamma].each { |name| fixture(name, %w[one]) }
+    original = '{"AlphaFixtureTest":10.0,"BetaFixtureTest":1.0,"GammaFixtureTest":1.0,"OldTest":1.0}'
     File.write(@durations, original)
     out_path = File.join(@directory, 'shard-1.json')
 
@@ -129,9 +129,9 @@ class RunTestsShardTest < Minitest::Test
 
   private
 
-  def run_all_shards(files, total:, workers:)
+  def run_all_shards(files, total:, workers:, env: {})
     (1..total).map do |index|
-      output, status = run_tests(['--shard', "#{index}/#{total}", *files], workers:)
+      output, status = run_tests(['--shard', "#{index}/#{total}", *files], workers:, env:)
 
       assert_predicate status, :success?, output
       output

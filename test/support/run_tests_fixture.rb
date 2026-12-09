@@ -19,7 +19,7 @@ module RunTestsFixture
   CUSTOM_RUNNABLE_FIXTURE = <<~RUBY
     require 'minitest/autorun'
     class CustomRunnableFixtureTest < Minitest::Test
-      def self.runnable_methods = ['custom_check']
+      def self.runnable_methods = Minitest.seed == 1 ? ['custom_check'] : []
       def custom_check
         File.write(ENV.fetch('MARKER'), "\#{Process.pid} custom#check\\n", mode: 'a')
         flunk 'custom check failed' if %<failing>s
