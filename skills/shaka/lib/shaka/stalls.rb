@@ -24,6 +24,7 @@ module Shaka
     # Agents post under a maintainer's login, so a marked comment from anyone else cannot count as activity.
     # MEMBER means a member of the owning organization, which may hold only read access.
     WRITERS = %w[OWNER MEMBER COLLABORATOR].freeze
+    SHAKA_OPENING = /\A(?:<!-- shaka:|#{AgentPost::IDENTITY})/
 
     # The comment text for a flagged PR and for one the check no longer flags.
     module Alert
@@ -33,11 +34,11 @@ module Shaka
 
       module_function
 
-      def stalled(alert, now)
-        PackagedText.render('stall-alert.md', quiet: alert['quiet_hours'], threshold: alert['threshold_hours'],
-                                              since: alert['quiet_since'], stopped: alert['stopped_because'],
-                                              state: alert['state'], cause: cause(alert),
-                                              next_action: alert['next_action'], checked: now.utc.iso8601)
+      # Holds no elapsed time, so a later run with the same evidence renders the same text and writes nothing.
+      def stalled(alert)
+        PackagedText.render('stall-alert.md', threshold: alert['threshold_hours'], since: alert['quiet_since'],
+                                              stopped: alert['stopped_because'], state: alert['state'],
+                                              cause: cause(alert), next_action: alert['next_action'])
       end
 
       # The scan cannot tell which changed: the agent acted, handed the PR to a person, or checks went pending.
@@ -79,17 +80,19 @@ module Shaka
         'skipped' => reasons.values.compact.tally, 'unrecognized_stops' => unrecognized(reasons) }
     end
 
-    # A truncated comment history may hide recent agent activity, so its PR gets no write either way.
-    # A PR that is not flagged reaches the poster only when it shows an alert marker the poster may own.
+    # Missing evidence can only hide activity, so it can make a PR look stalled but never active: it
+    # withholds a new alert and never a clearance. A PR that is not flagged reaches the poster only when
+    # its comments may hold an alert the poster owns.
     def postable?(pull, reason, alert)
-      return false if UNREAD.include?(reason) || truncated?(pull)
+      return false if UNREAD.include?(reason)
+      return alert['evidence_incomplete'].nil? if alert
 
-      alert || comments(pull).any? { it['body'].to_s.start_with?(ALERT_MARK) }
+      truncated?(pull) || comments(pull).any? { it['body'].to_s.start_with?(ALERT_MARK) }
     end
 
     # One PR's failed write must not keep the rest of the repository from its alerts.
     def post(poster, pull, alert, errors)
-      poster.call(pull['number'], alert && Alert.stalled(alert, @now), Alert.cleared(@now))
+      poster.call(pull['number'], alert && Alert.stalled(alert), Alert.cleared(@now))
     rescue Error => e
       errors << { 'number' => pull['number'], 'error' => e.message.gsub(/[\r\n]+/, ' ') }
     end
@@ -127,7 +130,13 @@ module Shaka
       { 'number' => pull['number'], 'url' => pull['url'], 'quiet_since' => since.utc.iso8601,
         'quiet_hours' => quiet.floor(1), 'threshold_hours' => threshold,
         'likely_cause' => likely_cause(fields['stopped_because'], fields['unfinished_work']),
-        'comment_history_truncated' => truncated?(pull) }.merge(fields)
+        'evidence_incomplete' => incomplete(pull) }.merge(fields)
+    end
+
+    def incomplete(pull)
+      return 'comment_history_truncated' if truncated?(pull)
+
+      'bot_edited_description' if bot?(pull['editor'])
     end
 
     # Only what the note records: unfinished work it lists may be unpushed commits, files, or a stash.
@@ -145,15 +154,17 @@ module Shaka
     end
 
     # A bot that rewrites the body, such as a summary bot, would otherwise keep a stalled PR looking busy.
-    # GitHub names only the last editor, so a bot's edit leaves the creation time as the description's.
+    # GitHub names only the last editor, so a bot's edit hides the agent's last edit: the description then
+    # counts from creation, and the report marks the evidence incomplete.
     def description_time(pull)
       bot?(pull['editor']) ? pull['createdAt'] : pull['lastEditedAt'] || pull['createdAt']
     end
 
+    # Only Shaka's own formats count: its identity line or a hidden shaka: marker, not another tool's marker.
     def agent_comment?(comment)
-      body = comment['body'].to_s
+      body = comment['body'].to_s.lstrip
       WRITERS.include?(comment['authorAssociation']) && !bot?(comment['author']) &&
-        AgentPost.marked?(body) && !body.start_with?(ALERT_MARK)
+        body.match?(SHAKA_OPENING) && !body.start_with?(ALERT_MARK)
     end
 
     def bot?(actor) = actor.is_a?(Hash) && (actor['__typename'] == 'Bot' || AgentPost.bot?(actor['login']))

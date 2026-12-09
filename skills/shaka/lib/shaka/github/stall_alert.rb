@@ -9,15 +9,24 @@ module Shaka
     # Keeps this account's one stall alert on a pull request.
     module StallAlert
       # Writes `stalled` text, or, with nil, replaces this account's uncleared alert with `cleared` text.
+      # Text identical to the stored alert is not written again.
       def stall_alert(stalled:, cleared:)
         mark = reply_mark(Stalls::ALERT_KEY)
-        account = viewer
-        existing = replies(nil).find { |comment| ours?(comment, mark, account) }
+        existing = own_stall_alert(mark)
         return if stalled.nil? && (existing.nil? || existing['body'].to_s.include?(Stalls::Alert::CLEARED))
 
         content = "#{mark}\n#{publishable(stalled || cleared)}"
+        return existing if existing&.fetch('body', nil) == content
+
         verify_rendering(content)
         confirmed(write_reply(existing, content, nil), content)
+      end
+
+      private
+
+      def own_stall_alert(mark)
+        account = viewer
+        replies(nil).find { |comment| ours?(comment, mark, account) }
       end
     end
 

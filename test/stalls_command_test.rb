@@ -28,11 +28,23 @@ class StallsCommandTest < Minitest::Test
   end
 
   def test_pull_requests_with_nothing_to_write_get_no_post
-    truncated = pull
-    truncated['comments']['totalCount'] = 250
-
     assert_empty posts([pull(cross_repository: true), pull(body: 'Plain body.'),
-                        pull(committed: '2026-12-09T01:00:00Z'), truncated])
+                        pull(committed: '2026-12-09T01:00:00Z'), pull(edited: '2026-12-09T02:00:00Z', editor: 'Bot')])
+  end
+
+  # Missing comments can only hide activity: a truncated PR gets no new alert but may still clear an old one.
+  def test_a_truncated_history_withholds_an_alert_but_not_a_clearance
+    stalled = truncated(pull(number: 1))
+    recovered = truncated(pull(number: 2, committed: '2026-12-09T01:00:00Z'))
+
+    assert_equal([[2, nil]], posts([stalled, recovered]).map { it.first(2) })
+  end
+
+  def test_the_alert_text_is_the_same_on_a_later_run
+    first, = posts([pull])
+    later, = posts([pull], now: NOW + 3600)
+
+    assert_equal first[1], later[1]
   end
 
   def test_a_failed_post_is_reported_and_the_rest_still_post
@@ -72,10 +84,15 @@ class StallsCommandTest < Minitest::Test
 
   private
 
-  def posts(pulls)
+  def posts(pulls, now: NOW)
     posted = []
-    scan(pulls, poster: ->(*args) { posted << args })
+    scan(pulls, now:, poster: ->(*args) { posted << args })
     posted
+  end
+
+  def truncated(pull)
+    pull['comments']['totalCount'] = 250
+    pull
   end
 
   def paged_runner(pages, cursors)

@@ -28,6 +28,13 @@ class StallAlertTest < Minitest::Test
     assert_equal ['PATCH', updated], [sent_method(3), sent_body(3)]
   end
 
+  def test_an_unchanged_alert_is_not_rewritten
+    github = client(viewer_response, response([keyed(9, "#{MARK}\nStalled.")]))
+
+    assert_equal 9, github.stall_alert(stalled: 'Stalled.', cleared: CLEARED)['id']
+    assert_equal 2, @calls.size
+  end
+
   def test_nothing_is_written_without_an_own_uncleared_alert
     [[], [keyed(5, "#{MARK}\nStalled.", 'someone-else')], [keyed(9, "#{MARK}\n#{CLEARED}")]].each do |listed|
       github = client(viewer_response, response(listed))
