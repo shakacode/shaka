@@ -196,6 +196,33 @@ class MergeAutoBaseFailureTest < Minitest::Test
   end
 end
 
+class MergeAutoQaReviewTest < Minitest::Test
+  include MergeAutoBaseFailureFixtures
+
+  def test_a_required_check_that_fails_during_review_after_qa_lookup_blocks_auto
+    @merge = Shaka::Merge.new(@client, seam_required_checks: ['seam'])
+    @merge.auto = true
+    excuse(base_rows: [failing('windows')])
+    @client.head_checks << passing('seam')
+    fail_on_post_qa_review
+
+    assert_blocked(/not passing: seam \(FAILURE\)/)
+  end
+
+  def fail_on_post_qa_review
+    change = failing('seam')
+    lookups = 0
+    @merge.required_label_policy = lambda do
+      lookups += 1
+      nil
+    end
+    @client.define_singleton_method(:issue_comments) do
+      head_checks[-1] = change if lookups == 2
+      super()
+    end
+  end
+end
+
 class MergeAutoBaseFailureQueueTest < Minitest::Test
   include MergeAutoBaseFailureFixtures
 

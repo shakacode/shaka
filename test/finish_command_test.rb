@@ -8,6 +8,7 @@ require 'tmpdir'
 require 'shaka/finish/command'
 require_relative 'cli_merge_fixture'
 require_relative 'finish_test'
+require_relative 'settings_preview_fixture'
 
 # Swaps PATH, captures the command's output, and answers gh for the finish command tests.
 module FinishCommandCapture
@@ -232,13 +233,70 @@ class FinishCommandTest < Minitest::Test
   end
 end
 
+module FinishCommandQaFixture
+  STATUS = FinishTest::STATUS
+  PULL = FinishTest::PULL
+  HEAD = FinishTest::HEAD
+
+  private
+
+  def finish_plan(args, runner)
+    output, status = capture { Shaka::Finish::Command.run(args, runner:) }
+    assert_equal 0, status
+    JSON.parse(output)
+  end
+
+  def finish_qa_runner(base, denied: false)
+    lambda do |argv, stdin_data:|
+      rows = case argv[2]
+             when 'repos/acme/app/git/matching-refs/shaka/qa-required/7/decision'
+               next ['', 'gh: cannot read the QA record (HTTP 403)', STATUS.new(1)] if denied
+
+               [{ 'ref' => 'refs/shaka/qa-required/7/decision', 'object' => { 'type' => 'commit', 'sha' => HEAD } }]
+             when 'repos/acme/app/pulls/7'
+               { 'number' => 7, 'state' => 'open', 'head' => { 'sha' => HEAD }, 'base' => { 'ref' => 'main' } }
+             end
+      rows ? [JSON.generate(rows), '', STATUS.new(0)] : base.call(argv, stdin_data:)
+    end
+  end
+
+  def finish_approval_runner(base, repush: false, revoke: false)
+    first = activity(1, '12:01:00')
+    activities = [first, repush ? activity(2, '12:03:00') : first]
+    lambda do |argv, stdin_data:|
+      path = argv[2]
+      response = path.include?('/activity?') ? [activities.shift] : approval_response(path, revoke && activities.empty?)
+      response ? [JSON.generate(response), '', STATUS.new(0)] : base.call(argv, stdin_data:)
+    end
+  end
+
+  def approval_response(path, revoked)
+    case path
+    when 'repos/acme/app/pulls/7' then rest_approved_pull
+    when %r{/events\?}
+      [{ 'event' => 'labeled', 'created_at' => '2026-11-28T12:02:00Z',
+         'actor' => { 'login' => 'qa' }, 'label' => { 'name' => 'qa-approved' } }]
+    when %r{/collaborators/qa/permission}
+      { 'permission' => revoked ? 'read' : 'write', 'user' => { 'login' => 'qa' } }
+    end
+  end
+
+  def activity(id, time)
+    { 'ref' => 'refs/heads/task', 'after' => HEAD, 'id' => id, 'timestamp' => "2026-11-28T#{time}Z" }
+  end
+
+  def rest_approved_pull
+    head = { 'sha' => HEAD, 'ref' => 'task', 'repo' => { 'full_name' => 'acme/app' } }
+    { 'number' => 7, 'state' => 'open', 'head' => head,
+      'base' => { 'ref' => 'main' }, 'labels' => [{ 'name' => 'qa-approved' }] }
+  end
+end
+
 class FinishCommandQaTest < Minitest::Test
   include FinishCommandCapture
   include CliMergeFixture
 
-  STATUS = FinishTest::STATUS
-  PULL = FinishTest::PULL
-  HEAD = FinishTest::HEAD
+  include FinishCommandQaFixture
 
   def test_a_fork_finish_reads_a_record_without_changing_its_authority
     pull = PULL.merge('isCrossRepository' => true)
@@ -293,57 +351,24 @@ class FinishCommandQaTest < Minitest::Test
       assert_equal [false, nil], finish_plan(args, base).values_at('qaRequired', 'requiredLabelsUnavailable')
     end
   end
+end
 
-  private
+class FinishCommandQaPreviewTest < Minitest::Test
+  include SettingsPreviewFixture
+  include FinishCommandCapture
+  include FinishCommandQaFixture
 
-  def finish_plan(args, runner)
-    output, status = capture { Shaka::Finish::Command.run(args, runner:) }
-    assert_equal 0, status
-    JSON.parse(output)
-  end
+  def test_a_selected_preview_hold_cannot_approve_finish
+    with_preview_repository do |root, ref, _preview|
+      policy = merge_policy.merge('hold_labels' => ['qa-approved'])
+      source = write_settings(root, settings(root).merge('merge' => policy))
+      select_preview(root, source, default_ref: ref)
+      args = %W[acme/app 7 --root #{root} --ref #{ref}]
+      runner = finish_approval_runner(finish_qa_runner(finish_runner(PULL)))
 
-  def finish_qa_runner(base, denied: false)
-    lambda do |argv, stdin_data:|
-      rows = case argv[2]
-             when 'repos/acme/app/git/matching-refs/shaka/qa-required/7/decision'
-               next ['', 'gh: cannot read the QA record (HTTP 403)', STATUS.new(1)] if denied
-
-               [{ 'ref' => 'refs/shaka/qa-required/7/decision', 'object' => { 'type' => 'commit', 'sha' => HEAD } }]
-             when 'repos/acme/app/pulls/7'
-               { 'number' => 7, 'state' => 'open', 'head' => { 'sha' => HEAD }, 'base' => { 'ref' => 'main' } }
-             end
-      rows ? [JSON.generate(rows), '', STATUS.new(0)] : base.call(argv, stdin_data:)
+      plan = finish_plan(args, runner)
+      assert_equal [true, 'never'], plan.values_at('qaRequired', 'merge')
+      assert_match(/hold label .* conflicts with the task/, plan.fetch('requiredLabelsUnavailable'))
     end
-  end
-
-  def finish_approval_runner(base, repush: false, revoke: false)
-    first = activity(1, '12:01:00')
-    activities = [first, repush ? activity(2, '12:03:00') : first]
-    lambda do |argv, stdin_data:|
-      path = argv[2]
-      response = path.include?('/activity?') ? [activities.shift] : approval_response(path, revoke && activities.empty?)
-      response ? [JSON.generate(response), '', STATUS.new(0)] : base.call(argv, stdin_data:)
-    end
-  end
-
-  def approval_response(path, revoked)
-    case path
-    when 'repos/acme/app/pulls/7' then rest_approved_pull
-    when %r{/events\?}
-      [{ 'event' => 'labeled', 'created_at' => '2026-11-28T12:02:00Z',
-         'actor' => { 'login' => 'qa' }, 'label' => { 'name' => 'qa-approved' } }]
-    when %r{/collaborators/qa/permission}
-      { 'permission' => revoked ? 'read' : 'write', 'user' => { 'login' => 'qa' } }
-    end
-  end
-
-  def activity(id, time)
-    { 'ref' => 'refs/heads/task', 'after' => HEAD, 'id' => id, 'timestamp' => "2026-11-28T#{time}Z" }
-  end
-
-  def rest_approved_pull
-    head = { 'sha' => HEAD, 'ref' => 'task', 'repo' => { 'full_name' => 'acme/app' } }
-    { 'number' => 7, 'state' => 'open', 'head' => head,
-      'base' => { 'ref' => 'main' }, 'labels' => [{ 'name' => 'qa-approved' }] }
   end
 end

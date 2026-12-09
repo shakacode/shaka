@@ -150,7 +150,7 @@ def merge_policy(options)
   root = options[:root] || Dir.pwd
   ref = options[:ref]
   seam, source, kind = Shaka::Configuration.resolve_source(root:, ref:)
-  hold = merge_hold(seam, kind)
+  hold = Shaka::MergeHold.for_source(seam, kind)
   return [nil, hold] if kind == 'private/local'
 
   if options[:auto] && source[:first_setup]
@@ -158,10 +158,6 @@ def merge_policy(options)
   end
 
   [seam, hold]
-end
-
-def merge_hold(seam, kind)
-  kind == 'private/local' ? Shaka::MergeHold.individual(seam) : Shaka::MergeHold.from(seam)
 end
 
 # A preview can change the selected merge policy. Shaka still leaves a team's QA-named hold alone.
@@ -188,7 +184,8 @@ def description_qa_attention(github, root, ref, git:)
     return managed unless managed.nil?
 
     seam, _source, kind = Shaka::Configuration.resolve_source(root:, ref:, candidate_commands: false)
-    managed = Shaka::TaskQa.new(github).manages_attention?(hold: qa_hold(merge_hold(seam, kind), root:, ref:))
+    hold = Shaka::MergeHold.for_source(seam, kind)
+    managed = Shaka::TaskQa.new(github).manages_attention?(hold: qa_hold(hold, root:, ref:))
   rescue Shaka::Error, SystemCallError
     managed = false
   end
@@ -393,6 +390,8 @@ end
 
 def handoff_flags(flags, options)
   flags.on('--woken-by WHAT', 'For handoff: what will wake this session') { |value| options[:woken_by] = value }
+  flags.on('--confirmed-merge-method METHOD', Shaka::HandoffMergeWait::MERGE_METHODS,
+           'For REST handoff: merge method confirmed in GitHub') { |value| options[:confirmed_merge_method] = value }
   flags.on('--usage-gap REASON', 'For handoff: why no measured usage can be published') do |value|
     options[:usage_gap] = value
   end
@@ -505,6 +504,9 @@ begin
   if options[:qa_required] && (command != 'handoff' || options[:head].to_s.empty?)
     raise OptionParser::InvalidArgument, '--qa-required is only for handoff with --head'
   end
+  if options[:confirmed_merge_method] && (command != 'handoff' || options.values_at(:head, :base).any?(&:nil?))
+    raise OptionParser::InvalidArgument, '--confirmed-merge-method is only for handoff with --head and --base'
+  end
 
   attention_handoff = command == 'attention' && %w[merge qa].include?(options[:state])
   if options[:review_waiver] && !(%w[merge handoff].include?(command) || attention_handoff)
@@ -574,7 +576,7 @@ begin
     root = options[:root] || Dir.pwd
     ref = options[:ref]
     seam, _source, kind = Shaka::Configuration.resolve_source(root:, ref:)
-    hold = merge_hold(seam, kind)
+    hold = Shaka::MergeHold.for_source(seam, kind)
   elsif command == 'merge'
     seam, hold = merge_policy(options)
   end
@@ -707,6 +709,9 @@ begin
                              handoff.required_label_policy = task_labels
                              handoff.qa_expected = options[:qa_required]
                              handoff.usage_gap = options[:usage_gap]
+                             if options[:confirmed_merge_method]
+                               handoff.merge_method_confirmation = options.slice(:head, :base, :confirmed_merge_method)
+                             end
                            end
                            .call(head: options[:head], woken_by: options[:woken_by])
            end

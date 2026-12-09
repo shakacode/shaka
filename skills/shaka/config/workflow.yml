@@ -691,6 +691,7 @@ phases:
         attention OWNER/REPO NUMBER --state answer|merge|qa|resume|none [--head SHA] [--root DIR --ref SHA] [--review-waiver REASON]
         record-qa OWNER/REPO NUMBER --head SHA
         handoff OWNER/REPO NUMBER [--head SHA] [--qa-required] [--woken-by WHAT] [--codex-wake PATH] [--usage-gap REASON]
+          [--base BRANCH --confirmed-merge-method METHOD]
           [--review-waiver REASON] --root DIR --ref SHA
         squash-message OWNER/REPO NUMBER --head SHA --content-file PATH --root DIR --ref SHA
         merge OWNER/REPO NUMBER --head SHA --base BRANCH [--walkthrough REVIEW_ID] --root DIR
@@ -1155,8 +1156,11 @@ always: |-
   once, prioritizing the primary owner. This also applies after checks pass in other phases.
   When a monitor will cause the coding tool to resume this session for pending work, add
   `--woken-by` naming it in place of a label. Settle each owed item and run it again before
-  stopping. Relay its notes to the user. An Ask handoff's comment-only watch keeps the merge label and omits `--woken-by`;
-  keep that owning chat available while automatic follow-up depends on it. Review-only work reports
+  stopping. Relay its notes to the user. When REST cannot read the method, verify it and the commit message in
+  GitHub. Pass `--head SHA --base BRANCH`
+  with `--confirmed-merge-method queue` or `--confirmed-merge-method squash`. Direct squash still needs its current message.
+  This confirmation grants no merge authority. An Ask handoff's comment-only watch keeps the merge label and
+  omits `--woken-by`. Keep that owning chat available while automatic follow-up depends on it. Review-only work reports
   what `handoff` lists and leaves the PR unchanged. A session
   resuming a PR after a restart, crash, or new chat runs `handoff` without `--head` first, treats
   WIP Details as stale evidence, and continues from the live report.

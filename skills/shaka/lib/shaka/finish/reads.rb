@@ -82,8 +82,16 @@ module Shaka
           raise Error, 'The pull request changed during the QA check. Reread the finish plan.'
         end
 
-        names = OpeningPublication.with_safe_path(root:, select_gh: false) { TaskQa.approval_names(root:, ref:) }
+        names = qa_approval_names(root, ref)
         MergeRequiredLabels.new(github, names).handoff(snapshot)
+      end
+
+      def qa_approval_names(root, ref)
+        OpeningPublication.with_safe_path(root:, select_gh: false) do
+          seam, _source, kind = Configuration.resolve_source(root:, ref:, allow_missing: true,
+                                                             candidate_commands: false)
+          TaskQa.approval_names(root:, ref:, hold: MergeHold.for_source(seam, kind))
+        end
       end
 
       def gh_json(argv, what)

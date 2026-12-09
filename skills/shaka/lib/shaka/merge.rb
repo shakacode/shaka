@@ -67,9 +67,8 @@ module Shaka
     def submit(initial, head)
       return reconcile_queued_replay(initial, approved_snapshot(initial), head) if initial['isInMergeQueue']
 
-      @submission.call(head, queue: initial.fetch('isMergeQueueEnabled')) do
-        submission_snapshot(initial)
-      end.merge({ 'merge_approval' => @approval }.compact)
+      @submission.call(head, queue: initial.fetch('isMergeQueueEnabled')) { submission_snapshot(initial) }
+                 .merge({ 'merge_approval' => @approval }.compact)
     end
 
     def submission_snapshot(initial)
@@ -93,7 +92,7 @@ module Shaka
       labels = @required_label_policy.call
       return verify_qa_submission(labels, current) if labels
 
-      verify_final_review(@head) if @auto
+      verify_final_review(@head, check_again: true) if @auto
       approved_snapshot(current).tap do |fresh|
         verify_snapshot(fresh)
         @target.verify_hold_and_limits!(fresh)
@@ -114,10 +113,11 @@ module Shaka
       @target.unchanged!(initial, current, @github)
     end
 
-    def verify_final_review(head)
+    def verify_final_review(head, check_again: false)
       @review_evidence.final_check(head)
       # A person has not seen the findings in Auto, so open findings stop submission.
       MergeWaitReview.new(@github).refuse_open_findings! if @auto
+      verify_gate if check_again
     end
 
     def verify_qa_submission(labels, current)

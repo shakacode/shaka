@@ -31,7 +31,7 @@ module Shaka
 
     OWED_EXIT = 2
     SHORT = 7
-    attr_writer :required_labels, :qa_expected, :required_label_policy
+    attr_writer :required_labels, :qa_expected, :required_label_policy, :merge_method_confirmation
 
     # A Stop hook or script can refuse to end the turn on this status without parsing the report.
     def self.exit_status(result) = result.fetch('owed').empty? ? 0 : OWED_EXIT
@@ -108,12 +108,15 @@ module Shaka
     # A merge queue takes no message, so the agent passes on what the queue writes instead.
     def squash_fact(snapshot, live)
       return unless merge_requested?
-      return owe('merge method unread', 'Confirm the merge method and commit message in GitHub.') if
-        snapshot.fetch('unknownFields', []).include?('isMergeQueueEnabled')
+      return unread_method_fact(snapshot, live) if snapshot.fetch('unknownFields', []).include?('isMergeQueueEnabled')
 
       queue = MergeQueueCommit.for(@github, snapshot)
       return note('merge queue', queue.note) if queue
 
+      squash_message_fact(live)
+    end
+
+    def squash_message_fact(live)
       head = SquashNote.new(@github).head
       message = "Publish squash commit message for #{live} in the checkpoint; use `squash-message` for opt-out."
       return owe('no squash message', message) unless head

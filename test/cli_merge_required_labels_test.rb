@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'cli_required_labels_fixture'
+require_relative 'handoff_helper'
 require_relative 'settings_preview_fixture'
 
 class CliMergeRequiredLabelsTest < Minitest::Test
@@ -667,10 +668,7 @@ class CliQaRestHandoffTest < Minitest::Test
 
   def test_qa_uses_bounded_rest_permissions_for_distinct_approvers
     with_rest_handoff do |root, ref, env|
-      result = rest_attention(root, ref, env)
-
-      assert_equal 'merge', result.fetch('state')
-      assert_equal 'rest', result.fetch('readOver')
+      assert_equal %w[merge rest], rest_attention(root, ref, env).values_at('state', 'readOver')
     end
   end
 
@@ -693,6 +691,40 @@ class CliQaRestHandoffTest < Minitest::Test
 
       assert_equal 'qa', result.fetch('state')
       assert_includes result.fetch('requiredLabelsUnavailable'), 'qa-writer9'
+    end
+  end
+
+  def test_rest_handoff_accepts_confirmation_for_the_checked_target
+    with_rest_handoff do |root, ref, env|
+      env = env.merge('PR_LABELS' => "#{env.fetch('PR_LABELS')},awaiting-merge-approval",
+                      'PR_BODY' => HandoffFixtures.description)
+      gap = ['--usage-gap', 'No native fixture evidence']
+      pending = rest_qa_handoff(root, ref, env, *gap)
+      assert_match(/Confirm the merge method/, pending.fetch('owed').join)
+
+      clear = rest_qa_handoff(root, ref, env, *gap, '--base', 'main', '--confirmed-merge-method', 'queue', exit_code: 0)
+      assert_empty clear.fetch('owed')
+      assert_includes clear.fetch('unknownFields'), 'isMergeQueueEnabled'
+    end
+  end
+
+  def test_a_confirmed_direct_squash_still_owes_the_current_message
+    with_rest_handoff do |root, ref, env|
+      env = env.merge('PR_LABELS' => "#{env.fetch('PR_LABELS')},awaiting-merge-approval")
+      result = rest_qa_handoff(root, ref, env, '--base', 'main', '--confirmed-merge-method', 'squash')
+
+      assert_match(/Publish squash commit message/, result.fetch('owed').join)
+    end
+  end
+
+  def test_confirmation_for_another_base_cannot_clear_the_merge_method
+    with_rest_handoff do |root, ref, env|
+      env = env.merge('PR_LABELS' => "#{env.fetch('PR_LABELS')},awaiting-merge-approval")
+      _, error, status = run_command('handoff', 'owner/repo', '1', '--root', root, '--ref', ref, '--head', HEAD,
+                                     '--base', 'old-base', '--confirmed-merge-method', 'queue', root:, env:)
+
+      assert_equal 1, status.exitstatus
+      assert_includes error, 'confirmation must match the live head and base'
     end
   end
 
@@ -722,10 +754,10 @@ class CliQaRestHandoffTest < Minitest::Test
     JSON.parse(output)
   end
 
-  def rest_qa_handoff(root, ref, env)
+  def rest_qa_handoff(root, ref, env, *extra, exit_code: 2)
     output, error, status = run_command('handoff', 'owner/repo', '1', '--qa-required', '--head', HEAD,
-                                        '--root', root, '--ref', ref, root:, env:)
-    assert_equal 2, status.exitstatus, error # The synthetic PR still owes WIP Details and usage.
+                                        '--root', root, '--ref', ref, *extra, root:, env:)
+    assert_equal exit_code, status.exitstatus, "#{error}\n#{output}"
 
     JSON.parse(output)
   end

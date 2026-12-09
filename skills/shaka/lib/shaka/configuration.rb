@@ -43,12 +43,12 @@ module Shaka
 
     # Explicit task selections replace the complete configuration; private fallback
     # settings apply only when the repository has no shared setup.
-    def resolve_source(root:, ref:, candidate_commands: true)
+    def resolve_source(root:, ref:, candidate_commands: true, allow_missing: false)
       sha = resolve_commit(root:, ref:, label: 'settings ref')
       preview = SettingsPreview.new(root:).status
       return preview_source(root:, ref: sha, preview:, candidate_commands:) if preview['settings_ref']
 
-      standard_source(root:, ref: sha, candidate_commands:)
+      standard_source(root:, ref: sha, candidate_commands:, allow_missing:)
     end
 
     def preview_source(root:, ref:, preview:, candidate_commands:)
@@ -62,17 +62,16 @@ module Shaka
     end
     private_class_method :preview_source
 
-    def standard_source(root:, ref:, candidate_commands:)
+    def standard_source(root:, ref:, candidate_commands:, allow_missing:)
       source = private_source(root:, ref:)
       if source.trusted_source == 'absent' && !%w[complete absent].include?(source.status)
         raise Error, "Individual settings are not usable (#{source.status}): #{source.blockers.join('; ')}"
       end
 
-      if source.status == 'complete'
-        [source.candidate_config, { private_source: source }, 'private/local']
-      else
-        [trusted(root:, ref:, candidate_commands:), { trusted_ref: ref }, 'trusted/team']
-      end
+      return [source.candidate_config, { private_source: source }, 'private/local'] if source.status == 'complete'
+
+      config = trusted(root:, ref:, candidate_commands:) unless allow_missing && source.trusted_source == 'absent'
+      [config, { trusted_ref: ref }, 'trusted/team']
     end
 
     private_class_method :standard_source
