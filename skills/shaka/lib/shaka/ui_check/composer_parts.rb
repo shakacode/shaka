@@ -48,13 +48,14 @@ module Shaka
     end
 
     # One side (before or after) with an embedded data URI and CSS crop geometry.
-    ComposerSide = Data.define(:role, :data_uri, :label, :caption, :alt, :image_width, :crop_x, :crop_y) do
+    ComposerSide = Data.define(:role, :path, :data_uri, :label, :caption, :alt, :image_width, :crop_x, :crop_y) do
       def self.parse(raw, role:, shot_width:, base_dir:)
         raise Error, "Comparison #{role} must be a JSON object." unless raw.is_a?(Hash)
 
         caption = PublicationText.single_line(raw['caption'], "#{role}.caption")
         alt = raw['alt'].nil? ? caption : PublicationText.single_line(raw['alt'], "#{role}.alt")
-        new(role:, data_uri: read_image(raw['image'], role:, base_dir:), caption:, alt:,
+        path, data_uri = read_image(raw['image'], role:, base_dir:)
+        new(role:, path:, data_uri:, caption:, alt:,
             label: PublicationText.single_line(raw['label'], "#{role}.label"), **crop_args(raw, role, shot_width))
       end
 
@@ -74,7 +75,7 @@ module Shaka
         raise Error, "Comparison #{role}.image must be a readable PNG, JPEG, or WebP file: #{path}" unless
           mime && File.file?(path) && File.readable?(path)
 
-        "data:#{mime};base64,#{[File.binread(path)].pack('m0')}"
+        [path, "data:#{mime};base64,#{[File.binread(path)].pack('m0')}"]
       end
 
       def render_div

@@ -26,8 +26,10 @@ module Shaka
         verify_head(head)
         captures, originals, attachments = Captures.prepare(content)
         earlier = open_checks(PublicationText.list(content['earlier'], 'earlier'))
-        body = body(head, content, captures, originals, earlier)
-        publish_comment(head, body, attachments, earlier)
+        media = { captures:, originals:, note: validated_note(content) }
+        publish_comment(head, body(head, content, media, earlier), attachments, earlier) do |html|
+          CaptureSections.verify_rendering!(html, content:, **media)
+        end
       end
 
       # The newest check still open, or nil. It is the comment a reader opens for the PR's captures:
@@ -46,21 +48,26 @@ module Shaka
 
       def publish_comment(head, body, attachments, earlier)
         check_length(body, attachments)
-        @github.verify_rendering(body)
+        html = @github.verify_rendering(body)
+        yield html if block_given?
         @github.post_comment(body, attachments:)
         report(confirm_uploads(find_published(head), body, attachments), earlier)
       end
 
-      def body(head, content, captures, originals, earlier)
+      def validated_note(content)
         note = PublicationText.required(content['body'], 'body').strip
         raise Error, 'UI check body must not contain Shaka history markers; earlier evidence is carried for you.' if
           History.reserved?(note)
 
-        sections = Captures.render_sections(note:, content:, captures:, originals:)
+        note
+      end
+
+      def body(head, content, media, earlier)
+        sections = Captures.render_sections(content:, **media)
         retired = PublicationText.list(content['retire'], 'retire')
         "#{PublicationText.publisher_identity(content)}\n\n<!-- shaka:ui-check-#{head}-#{@nonce} -->\n" \
           "# Verification for [`#{head[0, 7]}`](#{commit_url(head)})\n\n#{sections}\n" \
-          "#{history(earlier, note, retired, head)}"
+          "#{history(earlier, media[:note], retired, head)}"
       end
 
       def commit_url(sha) = "https://github.com/#{@github.repository}/pull/#{@github.number}/commits/#{sha}"

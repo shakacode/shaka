@@ -56,8 +56,9 @@ overlapping labels, or missed arrows. (Optional per-side `image_width`, `crop_x`
 Use a tool already available on the machine or in the project; installing software
 or adding a dependency just for evidence needs the user's approval. When no browser
 tool can open and screenshot the local HTML cleanly, annotate with an existing
-image tool (such as ImageMagick) or publish the clearest labeled before/after pair
-and note why in the UI check body.
+image tool (such as ImageMagick). If no annotation tool is available either, publish
+the clearest labeled before/after pair with specific captions and explain the
+limitation in the UI check body.
 
 ## Publish the comparison
 

@@ -46,7 +46,7 @@ module Shaka
 
       spec_path = options.fetch(:spec)
       result = Composer.call(spec: content(spec_path), output: options.fetch(:output),
-                             base_dir: File.dirname(File.expand_path(spec_path)))
+                             base_dir: File.dirname(File.expand_path(spec_path)), spec_path:)
       puts JSON.pretty_generate(result)
       0
     end

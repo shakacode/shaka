@@ -32,7 +32,13 @@ module UiCheckFixture
     def snapshot = { 'state' => 'OPEN', 'headRefOid' => head }
     def viewer_login = 'ada'
     def issue_comments = comments.map(&:dup)
-    def verify_rendering(_body, **) = '<details><p>Rendered.</p></details>'
+
+    def verify_rendering(body, **)
+      text = body.gsub(/^```[^\n]*\n.*?(?:^```[ \t]*(?:\n|\z)|\z)/m) do |block|
+        "<pre><code>#{CGI.escapeHTML(block)}</code></pre>"
+      end
+      text.gsub(/!\[([^\]]*)\]\(([^)]+)\)/) { "<img src=\"#{Regexp.last_match(2)}\" alt=\"#{Regexp.last_match(1)}\">" }
+    end
 
     def post_comment(body, attachments: [])
       @posts << body
@@ -199,6 +205,18 @@ class UiCheckComparisonTest < Minitest::Test
       assert_raises(Shaka::Error) { publish(github, body: 'Checked.', captures: ["#{img}#L"], originals: ["#{img}#R"]) }
       assert_raises(Shaka::Error) { publish(github, body: "![Before](#{img})", originals: ["#{img}#Raw"]) }
       assert_empty github.posts
+    end
+  end
+
+  def test_originals_refuse_unclosed_code_fence_or_details_before_posting_or_folding
+    with_files('comparison.png', 'before.png', 'after.png') do |lead, before, after|
+      ["Checked.\n\n```text\nunclosed log", "<details><summary>Log</summary>\n\nUnclosed"].each do |bad|
+        gh = GitHub.new([earlier_check(1, 'home')])
+        err = assert_raises(Shaka::Error) { publish(gh, body: bad, captures: ["#{lead}#L"], originals: ["#{before}#B", "#{after}#A"]) }
+        assert_includes err.message, 'originals disclosure'
+        assert_empty gh.posts
+        refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
+      end
     end
   end
 end

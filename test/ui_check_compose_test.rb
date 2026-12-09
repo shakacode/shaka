@@ -181,4 +181,19 @@ class UiCheckComposeCliTest < Minitest::Test
     _out, err = capture_io { assert_equal 1, Shaka::UiCheck.run(['compose']) }
     assert_includes err, '--spec'
   end
+
+  def test_cli_compose_refuses_to_overwrite_input_captures_symlinks_or_spec
+    with_workspace do |dir|
+      spec_path = File.join(dir, 'spec.json')
+      File.write(spec_path, spec_json = JSON.generate(base_spec))
+      File.symlink(before = File.join(dir, 'before.png'), link = File.join(dir, 'before-link.png'))
+      [before, link, spec_path].each { |out| assert_overwrite_refused(spec_path, out) }
+      assert_equal [PNG_BYTES, spec_json], [File.binread(before), File.read(spec_path)]
+    end
+  end
+
+  def assert_overwrite_refused(spec_path, output)
+    _out, err = capture_io { assert_equal 1, Shaka::UiCheck.run(['compose', '--spec', spec_path, '--output', output]) }
+    assert_includes err, 'must not overwrite'
+  end
 end

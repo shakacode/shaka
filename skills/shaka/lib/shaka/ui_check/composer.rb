@@ -31,11 +31,12 @@ module Shaka
 
       module_function
 
-      def call(spec:, output:, base_dir: Dir.pwd)
+      def call(spec:, output:, base_dir: Dir.pwd, spec_path: nil)
         raise Error, 'Comparison spec must be a JSON object.' unless spec.is_a?(Hash)
 
         parts = parse_spec(spec, base_dir:)
-        write_output(output, fill_template(parts))
+        inputs = [parts[:before].path, parts[:after].path, spec_path, TEMPLATE].compact
+        write_output(output, fill_template(parts), protected_paths: inputs)
         summary(output, parts)
       end
 
@@ -85,12 +86,25 @@ module Shaka
         end
       end
 
-      def write_output(output, html)
+      def write_output(output, html, protected_paths:)
         path = PublicationText.single_line(output, 'output')
+        check_output_target(path, protected_paths)
         FileUtils.mkdir_p(File.dirname(path))
         File.write(path, html, encoding: 'UTF-8')
       rescue SystemCallError => e
         raise Error, "Comparison HTML could not be written: #{e.message}"
+      end
+
+      def check_output_target(path, protected_paths)
+        return unless protected_paths.any? { |input| same_file?(path, input) }
+
+        raise Error, "Comparison output must not overwrite an input file: #{path}"
+      end
+
+      def same_file?(output, input)
+        return true if File.expand_path(output) == File.expand_path(input)
+
+        File.exist?(output) && File.exist?(input) && File.identical?(output, input)
       end
 
       def summary(output, parts)
