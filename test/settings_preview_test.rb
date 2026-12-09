@@ -91,7 +91,10 @@ class SettingsPreviewTest < Minitest::Test
     git(root, 'checkout', '-qb', 'legacy', trusted)
     data = settings(root)
     data['version'] = 1
-    data['review']['local_review_agents'] = [{ 'provider' => 'openai', 'model_family' => 'codex' }]
+    data['review']['local_review_agents'] = %w[openai/codex xai/grok deepseek/openrouter].map do |identity|
+      provider, family = identity.split('/')
+      { 'provider' => provider, 'model_family' => family }
+    end
     legacy = write_settings(root, data)
     git(root, 'checkout', '-q', 'feature')
     legacy

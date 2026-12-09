@@ -7,6 +7,10 @@ module Shaka
     # Validate a v1 preview base by projecting its reviewer fields into the
     # current schema in memory. The caller discards the result.
     module PreviewBase
+      # V1 allowed these CLIs to get their model from the task. These labels
+      # satisfy only the projected shape check and never reach reviewer selection.
+      MISSING_MODELS = { 'grok' => 'preview-only', 'openrouter' => OpenrouterReview::MODEL }.freeze
+
       module_function
 
       def upgrade!(data)
@@ -22,7 +26,10 @@ module Shaka
 
         key = ReviewSchema::LOCAL_REVIEW_AGENTS
         review[key] = review[key].map.with_index do |entry, index|
-          ReviewSchema.upgrade_entry!(entry, "review.#{key}[#{index}]")
+          projected = ReviewSchema.upgrade_entry!(entry, "review.#{key}[#{index}]")
+          model = MISSING_MODELS[projected['cli']]
+          projected['model'] = model if model && !projected.key?('model')
+          projected
         end
       end
 
