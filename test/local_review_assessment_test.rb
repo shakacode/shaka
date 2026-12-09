@@ -82,6 +82,7 @@ module SyntheticReviewAssessment
     content = saved
     last = content.fetch('rounds').rindex { |round| round.fetch('head') == head }
     content['rounds'] = content.fetch('rounds').take(last + 1)
+    content = Shaka::LocalReviewBundle.resolve(content, File.dirname(@path))
     Shaka::LocalReviewLoopComment.new(content, subject: ->(_) { 'Synthetic change' }).render
   end
 end
