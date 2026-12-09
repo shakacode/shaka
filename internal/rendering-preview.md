@@ -64,19 +64,19 @@ over republishing this PR's artifacts with the PR's helper.
 
 1. Inspect the diff as [step 2](#preview-the-description) describes, and confirm the PR is from
    this repository.
-2. Push the reviewed head plus one empty commit to `sandbox/NUMBER`, where NUMBER is this PR's,
-   replacing any earlier push. The empty commit gives the sandbox its own SHA, so its
-   `shaka/evidence` status cannot replace this PR's. The name deliberately sits outside
-   `branches.name`. Open or reopen a draft PR from it against this PR's base, titled
-   `Rendering sandbox for #NUMBER, do not merge`.
+2. Push the reviewed head plus one empty commit to `sandbox/NUMBER`, where NUMBER is this PR's.
+   The empty commit gives the sandbox its own SHA, so its `shaka/evidence` status cannot replace
+   this PR's. The name deliberately sits outside `branches.name`. Open a draft PR from it against
+   this PR's base, titled `Rendering sandbox for #NUMBER, do not merge`.
 3. From a fresh detached worktree at the reviewed head, with `git status --porcelain` empty, run
    each affected `description`, `walkthrough`, or `review publish` command with its
-   `skills/shaka/scripts/shaka` against the sandbox PR, using this PR's content files and no
-   `--validation-result` or `--review-result`. Never run `post-implementation publish` there: a
-   ready checkpoint marks the sandbox ready and starts hosted review. Quote a checkpoint
-   renderer's output from the PR's tests instead.
-4. Link or capture what you need, then close the sandbox PR; its comments stay readable. Repeat
-   after each new head. Delete the branch once this PR merges or closes.
+   `skills/shaka/scripts/shaka` against the sandbox PR, with no `--validation-result` or
+   `--review-result`. Use a copy of this PR's content with the sandbox SHA wherever a head is
+   named: `--head`, and no `checkpoint` or links pinned to this PR's commit. Never run
+   `post-implementation publish` there: a ready checkpoint marks the sandbox ready and starts
+   hosted review. Quote a checkpoint renderer's output from the PR's tests instead.
+4. Link or capture what you need, then close the sandbox PR and delete its branch; its comments
+   stay readable. Use a new sandbox PR for each later head.
 
 ## Show the new output first
 
