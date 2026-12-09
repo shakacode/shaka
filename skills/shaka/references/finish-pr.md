@@ -120,6 +120,15 @@ finish produces, name the rest as unverified, and publish again.
 
 ## Publish the checkpoint
 
+If the plan reports `requiredLabelsPending` or `requiredLabelsUnavailable`, pause before publishing
+a checkpoint. Report the exact head and any unreadable evidence. Name the pending labels and ask a
+QA approver with write access to apply them after the current push. Repeat Finish after QA is
+verified. This pause leaves the PR's draft state alone.
+
+If a ready checkpoint already covers this head, publish a blocked checkpoint to withdraw that
+recommendation. Tell the maintainer that this makes the PR a draft. After QA is verified, the
+maintainer marks it ready and clears the same-head warning before Finish can recommend Merge again.
+
 Run the [checkpoint](post-implementation-validation.md) with the description content and `--base`
 set to the plan's `merge_base`. When settings set
 `project_guidance.merge_readiness`, read it with `guidance merge_readiness --root DIR --ref
@@ -132,11 +141,6 @@ For a `completed` result, add a `disposition`, and for a ready one, `--squash-me
 other results as they are. For Merge after maintainer decision, put the question in description
 `decisions`, which labels the PR `awaiting-answer`. A blocked checkpoint converts the PR to a draft
 with its warning, as on any PR.
-
-When the plan reports `requiredLabelsPending` or `requiredLabelsUnavailable`, name that blocker in
-the checkpoint and withhold a Merge recommendation. For pending approvals, name the labels
-and ask a QA approver with write access to apply them after the current push. Repeat the Finish
-after QA or resolve the unreadable state before recommending Merge.
 
 A walkthrough is due when `walkthrough.publish` is `always`, this account published one on the PR,
 or a request was recorded on it with `reply --key walkthrough-request`. Record a request from the

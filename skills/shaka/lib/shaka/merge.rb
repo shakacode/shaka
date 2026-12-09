@@ -13,7 +13,6 @@ require_relative 'merge_limits'
 require_relative 'auto_merged_label'
 require_relative 'merge_walkthrough'
 require_relative 'merge_approval_label'
-require_relative 'merge_description_gate'
 
 module Shaka
   # Applies native GitHub gates; the calling skill must establish merge authority.
@@ -44,7 +43,7 @@ module Shaka
       initial = approved_snapshot
       @submission.message = squash_message
       @head = head
-      verify_snapshot(initial, head, @target)
+      verify_snapshot(initial, @target)
       gate = verify_gate
       evidence = verify_reviews(head, base, walkthrough, gate).merge(excused_checks(gate, head))
       merged = submit(initial, head)
@@ -69,36 +68,46 @@ module Shaka
       return reconcile_queued_replay(initial, approved_snapshot(initial), head) if initial['isInMergeQueue']
 
       @submission.call(head, queue: initial.fetch('isMergeQueueEnabled')) do
-        submission_snapshot(initial, head)
+        submission_snapshot(initial)
       end.merge({ 'merge_approval' => @approval }.compact)
     end
 
-    def submission_snapshot(initial, head)
+    def submission_snapshot(initial)
       current = approved_snapshot(initial)
-      verify_submission_target(initial, current, head)
+      verify_submission_target(initial, current)
       return current if current['isInMergeQueue']
 
-      verify_final_review(head)
+      verify_final_review(@head)
       recheck_auto_gates
-      current = prepare_queue(current, head)
-      return current if current['isInMergeQueue']
+      current = prepare_queue(current)
+      return current if current['isInMergeQueue'] || !@required_label_policy
 
-      # A QA decision recorded during the queue settings, review, or check reads also applies.
-      labels = @required_label_policy&.call
-      labels ? verify_qa_submission(labels, current, head) : current
+      verify_after_qa_lookup(current)
     end
 
-    def prepare_queue(current, head)
+    def verify_after_qa_lookup(current)
+      # A QA decision recorded during the queue settings, review, or check reads also applies.
+      labels = @required_label_policy.call
+      return verify_qa_submission(labels, current) if labels
+
+      # Ref lookup is a separate read. Check the target again before submitting an unflagged PR.
+      approved_snapshot(current).tap do |fresh|
+        verify_snapshot(fresh)
+        @target.verify_hold_and_limits!(fresh)
+      end
+    end
+
+    def prepare_queue(current)
       prepared = MergeQueueCommit.prepare(@github, current)
       return current if prepared.equal?(current)
 
       @label_approval&.present!(prepared)
-      verify_submission_target(current, prepared, head)
+      verify_submission_target(current, prepared)
       prepared
     end
 
-    def verify_submission_target(initial, current, head)
-      verify_snapshot(current, head)
+    def verify_submission_target(initial, current)
+      verify_snapshot(current)
       @target.unchanged!(initial, current, @github)
     end
 
@@ -108,14 +117,14 @@ module Shaka
       MergeWaitReview.new(@github).refuse_open_findings! if @auto
     end
 
-    def verify_qa_submission(labels, current, head)
+    def verify_qa_submission(labels, current)
       prepared = current
       fresh = labels.verify_and_refresh!(current, consent: @label_approval) do
-        verify_final_review(head) if @auto
+        verify_final_review(@head) if @auto
         verify_gate
-        prepared = prepare_queue(current, head)
+        prepared = prepare_queue(current)
       end
-      verify_snapshot(fresh, head)
+      verify_snapshot(fresh)
       @target.verify_hold_and_limits!(fresh)
       return fresh if fresh['isInMergeQueue'] || !prepared['isInMergeQueue']
 
@@ -133,29 +142,17 @@ module Shaka
 
     def reconcile_queued_replay(initial, current, head)
       unless current['state'] == 'MERGED'
-        verify_snapshot(current, head)
+        verify_snapshot(current)
         @target.unchanged!(initial, current, @github)
       end
 
       @submission.reconcile_queued(initial, current, head)
     end
 
-    def verify_snapshot(pull, head, target = nil)
-      verify_identity(pull, head)
-      target&.validated!(pull, @github)
+    def verify_snapshot(pull, initial_target = nil)
+      @target.verify_identity!(pull)
+      initial_target&.validated!(pull, @github)
       verify_native_state(pull)
     end
-
-    def verify_identity(pull, head)
-      raise Error, 'PR head changed; refresh verification and walkthrough' unless pull['headRefOid'] == head
-      raise Error, 'PR must be open and not a draft; mark a draft ready for review with `gh pr ready` first' unless
-        pull['state'] == 'OPEN' && pull['isDraft'] == false
-
-      MergeDescriptionGate.verify!(pull['body'])
-      raise Error, 'GitHub PR identity is missing' unless nonempty_string?(pull['id'])
-      raise Error, 'GitHub PR base is missing' unless nonempty_string?(pull['baseRefName'])
-    end
-
-    def nonempty_string?(value) = value.is_a?(String) && !value.empty?
   end
 end

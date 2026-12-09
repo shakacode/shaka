@@ -43,7 +43,7 @@ module CliRequiredLabelsFixture
       File.write(ENV['QA_LATE_REMOVAL'], 'removed') if ENV['QA_LATE_REMOVAL']
       activity = JSON.parse(ENV.fetch('QA_ACTIVITY', '[]'))
       if File.exist?(ENV.fetch('QA_LATE_ACTIVITY', ''))
-        activity.first['id'] = 2
+        activity.first.merge!('id' => 2, 'timestamp' => ENV.fetch('QA_REPUSH_AT', activity.first['timestamp']))
       end
       puts JSON.generate(activity)
       exit 0

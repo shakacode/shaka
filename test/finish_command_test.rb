@@ -209,6 +209,16 @@ class FinishCommandQaTest < Minitest::Test
     assert_includes plan.fetch('requiredLabelsUnavailable'), 'Cannot read the QA decision record'
   end
 
+  def test_a_same_sha_repush_during_a_finish_reread_keeps_qa_pending
+    ref = IO.popen(%w[git rev-parse HEAD], &:read).strip
+    runner = repushed_finish_runner(finish_qa_runner(finish_runner(PULL)))
+    output, status = capture { Shaka::Finish::Command.run(%W[acme/app 7 --reread --ref #{ref}], runner:) }
+
+    plan = JSON.parse(output)
+    assert_equal [0, true, ['qa-approved'], 'never'],
+                 [status, *plan.values_at('qaRequired', 'requiredLabelsPending', 'merge')]
+  end
+
   private
 
   def finish_qa_runner(base, denied: false)
@@ -223,5 +233,35 @@ class FinishCommandQaTest < Minitest::Test
              end
       rows ? [JSON.generate(rows), '', STATUS.new(0)] : base.call(argv, stdin_data:)
     end
+  end
+
+  def repushed_finish_runner(base)
+    activities = [activity(1, '12:01:00'), activity(2, '12:03:00')]
+    lambda do |argv, stdin_data:|
+      path = argv[2]
+      response = path.include?('/activity?') ? [activities.shift] : approval_response(path)
+      response ? [JSON.generate(response), '', STATUS.new(0)] : base.call(argv, stdin_data:)
+    end
+  end
+
+  def approval_response(path)
+    case path
+    when 'repos/acme/app/pulls/7' then rest_approved_pull
+    when %r{/events\?}
+      [{ 'event' => 'labeled', 'created_at' => '2026-11-28T12:02:00Z',
+         'actor' => { 'login' => 'qa' }, 'label' => { 'name' => 'qa-approved' } }]
+    when %r{/collaborators/qa/permission}
+      { 'permission' => 'write', 'user' => { 'login' => 'qa' } }
+    end
+  end
+
+  def activity(id, time)
+    { 'ref' => 'refs/heads/task', 'after' => HEAD, 'id' => id, 'timestamp' => "2026-11-28T#{time}Z" }
+  end
+
+  def rest_approved_pull
+    head = { 'sha' => HEAD, 'ref' => 'task', 'repo' => { 'full_name' => 'acme/app' } }
+    { 'number' => 7, 'state' => 'open', 'head' => head,
+      'base' => { 'ref' => 'main' }, 'labels' => [{ 'name' => 'qa-approved' }] }
   end
 end

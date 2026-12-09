@@ -28,6 +28,16 @@ class CliQaHandoffTest < Minitest::Test
     end
   end
 
+  def test_a_same_sha_repush_during_permissions_keeps_handoff_pending
+    with_gate do |root, ref, _mutation|
+      env = qa_env(event('qa-writer'), labels: 'qa-approved,awaiting-qa')
+      race = { 'QA_LATE_ACTIVITY' => File.join(root, 'repushed'), 'QA_REPUSH_AT' => '2026-11-28T12:03:00Z' }
+      pending = stop_handoff(root, ref, env.merge(race))
+      assert_equal ['qa-approved'], pending.fetch('requiredLabelsPending')
+      refute_match(/Clear awaiting-qa/, pending.fetch('owed').join)
+    end
+  end
+
   private
 
   def stop_handoff(root, ref, env)

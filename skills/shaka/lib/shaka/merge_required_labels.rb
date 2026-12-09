@@ -3,6 +3,7 @@
 require 'time'
 require 'uri'
 require_relative 'merge_approval_label'
+require_relative 'merge_target'
 
 module Shaka
   # A required label is an approval of the most recent update to the PR's head branch.
@@ -20,7 +21,7 @@ module Shaka
       refuse_pending!(missing)
       yield
       fresh = @github.snapshot
-      verify_same_branch!(pull, fresh)
+      MergeTarget.verify_same_branch!(pull, fresh)
       current = verify_current!(fresh, proof)
       consent&.present!(fresh)
       consent&.confirm_event!(current[MergeApprovalLabel::NAME])
@@ -29,7 +30,11 @@ module Shaka
 
     def handoff(pull, confirm_events: false)
       missing, proof = evidence(pull, confirm_events:)
-      yield proof if missing.empty? && block_given?
+      if block_given?
+        yield proof if missing.empty?
+      elsif proof && activity_changed?(pull, proof)
+        missing = @labels
+      end
       missing.empty? ? {} : { 'requiredLabelsPending' => missing }
     rescue Error => e
       { 'requiredLabelsPending' => @labels, 'requiredLabelsUnavailable' => e.message }
@@ -44,19 +49,14 @@ module Shaka
       latest = label_changes
       changed = @labels.reject { |label| proof.events[label.downcase] == latest[label.downcase] }
       refuse_pending!(changed)
-      raise Error, 'GitHub branch activity changed; retry.' unless proof.activity == head_activity(pull).first
+      raise Error, 'GitHub branch activity changed; retry.' if activity_changed?(pull, proof)
 
       latest
     end
 
     private
 
-    def verify_same_branch!(before, after)
-      keys = %w[headRefOid headRefName headRepository baseRefName]
-      return if before.values_at(*keys) == after.values_at(*keys)
-
-      raise Error, 'PR head or base changed while verifying required labels.'
-    end
+    def activity_changed?(pull, proof) = proof.activity != head_activity(pull).first
 
     def refuse_pending!(missing)
       return if missing.empty?

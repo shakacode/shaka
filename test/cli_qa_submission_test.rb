@@ -153,3 +153,25 @@ class CliQaSubmissionTest < Minitest::Test
               'QA_FINAL_REPUSH' => File.join(root, 'repushed'))
   end
 end
+
+class CliQaUnflaggedSubmissionTest < Minitest::Test
+  include CliRequiredLabelsFixture
+
+  LATE_UNFLAGGED_HOLD = <<~GH
+    if ARGV[1].to_s.include?('git/matching-refs/') && !ENV['QA_RECORDED']
+      File.write(ENV.fetch('QA_LATE_HOLD'), 'held')
+    end
+  GH
+
+  def test_unflagged_submission_stops_when_a_hold_arrives_during_the_qa_lookup
+    with_gate(prefix: LATE_UNFLAGGED_HOLD) do |root, ref, mutation|
+      env = qa_env(required: false, labels: '').merge('QA_LATE_HOLD' => File.join(root, 'hold'))
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+
+      assert_path_exists env.fetch('QA_LATE_HOLD')
+      refute_predicate status, :success?
+      assert_includes error, 'hold'
+      refute_path_exists mutation
+    end
+  end
+end
