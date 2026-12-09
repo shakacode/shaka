@@ -3,6 +3,7 @@
 require 'digest'
 require 'json'
 require 'stringio'
+require_relative 'git_template_fixture'
 require_relative '../../lib/shaka_release/publish'
 
 # Stand-in `gh` and `gem` scripts that record what publication did in FAKE_STATE.
@@ -59,7 +60,7 @@ module ReleasePublishFixture
     @directory = Dir.mktmpdir('release-publish')
     @state = File.join(@directory, 'state')
     @root = File.join(@directory, 'source')
-    [@state, @root].each { FileUtils.mkdir_p(it) }
+    FileUtils.mkdir_p(@state)
     create_repository
     @env = { 'PATH' => "#{fake_bin}:#{ENV.fetch('PATH')}", 'FAKE_STATE' => @state }
     @approval = write_approval('1.2.0')
@@ -83,16 +84,32 @@ module ReleasePublishFixture
   def release_record = JSON.parse(File.read(state('release')))
 
   def create_repository
-    git('init', '-q', '-b', 'main')
-    configure_identity
-    File.write(File.join(@root, 'README.md'), "release\n")
-    git('add', '.')
-    commit('Release')
-    @commit = git('rev-parse', 'HEAD').strip
+    template = GitTemplateFixture.fetch(:release_publish) { |dir| build_publish_template(dir) }
     remote = File.join(@directory, 'origin.git')
-    git('clone', '-q', '--bare', @root, remote)
-    git('remote', 'add', 'origin', remote)
-    git('config', "url.#{remote}.insteadOf", ShakaRelease::Preflight::REMOTE)
+    GitTemplateFixture.copy(File.join(template, 'source'), @root)
+    GitTemplateFixture.copy(File.join(template, 'origin.git'), remote)
+    GitTemplateFixture.rewrite_git_config(@root, { File.join(template, 'origin.git') => remote })
+    @commit = GitTemplateFixture.head_sha(@root)
+  end
+
+  def build_publish_template(dir)
+    root = File.join(dir, 'source')
+    remote = File.join(dir, 'origin.git')
+    FileUtils.mkdir_p(root)
+    GitTemplateFixture.run_git(root, 'init', '-q', '-b', 'main')
+    GitTemplateFixture.run_git(root, 'config', 'user.name', 'Release Test')
+    GitTemplateFixture.run_git(root, 'config', 'user.email', 'release@example.com')
+    File.write(File.join(root, 'README.md'), "release\n")
+    GitTemplateFixture.run_git(root, 'add', '.')
+    GitTemplateFixture.run_git(root, 'commit', '-qm', 'Release')
+    populate_publish_remote(root, remote)
+  end
+
+  def populate_publish_remote(root, remote)
+    GitTemplateFixture.run_git(root, 'clone', '-q', '--bare', root, remote)
+    GitTemplateFixture.run_git(root, 'remote', 'add', 'origin', remote)
+    GitTemplateFixture.run_git(root, 'config', "url.#{remote}.insteadOf", ShakaRelease::Preflight::REMOTE)
+    [root, remote].each { |repo| GitTemplateFixture.repack(repo) }
   end
 
   # publish creates an annotated tag, which needs a tagger even on a runner without one.
