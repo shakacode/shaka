@@ -48,6 +48,7 @@ module Shaka
 
       def publish_comment(head, body, media, earlier, preview: nil)
         attachments = media[:captures] + media[:originals]
+        CaptureSections.check_comment!(body, **media.slice(:captures, :originals))
         check_length(body, attachments)
         html = @github.verify_rendering(preview ? preview[:body] : body)
         CaptureSections.verify_rendering!(html, preview[:targets]) if preview
@@ -145,12 +146,10 @@ module Shaka
       end
 
       def report(published, earlier)
-        ids = earlier.map { |comment| comment['id'] }
-        folded = ids.empty? ? { 'collapsed' => [], 'unavailable' => [] } : fold(ids, published['id'])
-        { 'comment' => published['html_url'], 'id' => published['id'] }.merge(folded)
+        ids = earlier.map { |c| c['id'] }
+        base = { 'comment' => published['html_url'], 'id' => published['id'], 'collapsed' => [], 'unavailable' => [] }
+        ids.empty? ? base : base.merge(EvidenceHistory.new(@github).collapse(ids, current: published['id']))
       end
-
-      def fold(ids, current) = EvidenceHistory.new(@github).collapse(ids, current:)
     end
   end
 end

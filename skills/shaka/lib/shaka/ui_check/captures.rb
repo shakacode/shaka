@@ -112,6 +112,14 @@ module Shaka
         raise Error, "UI check originals must be image files; leave recordings in captures: #{path}"
       end
 
+      def check_unplaced(attachments, text)
+        placed = attachments.map { |entry| split(entry).first }.select { |path| text.include?("](#{path})") }
+        return if placed.empty?
+
+        raise Error, 'When originals are supplied, leave captures and originals out of body, publisher note, and ' \
+                     "history so ui-check can place lead images above collapsed originals: #{placed.join(', ')}"
+      end
+
       def render_sections(**) = CaptureSections.render(**)
     end
   end

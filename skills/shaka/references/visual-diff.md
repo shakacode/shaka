@@ -49,9 +49,10 @@ coordinates, inlines the images, and keeps the stage under about 1100px (`shot_w
 ```
 
 Open the generated HTML in a browser tool, screenshot `.stage` at 2x device scale
-when supported, and inspect that final PNG before uploading to fix unreadable text,
-overlapping labels, or missed arrows. (Optional per-side `image_width`, `crop_x`,
-`crop_y`, explicit `y` on all callouts, or `label_position: "above"` adjust framing.)
+when supported, and inspect that final PNG at about 880px display width before
+uploading to fix unreadable text, overlapping labels, or missed arrows. (Optional
+per-side `image_width`, `crop_x`, `crop_y`, explicit `y` on all callouts, or
+`label_position: "above"` adjust framing.)
 
 Use a tool already available on the machine or in the project; installing software
 or adding a dependency just for evidence needs the user's approval. When no browser

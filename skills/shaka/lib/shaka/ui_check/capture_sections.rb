@@ -29,8 +29,17 @@ module Shaka
       def render(note:, captures:, originals:, targets: nil)
         return note if originals.empty?
 
-        check_unplaced_attachments(captures + originals, note)
+        Captures.check_unplaced(captures + originals, note)
         "#{note}\n\n#{generated_block(captures:, originals:, targets:)}"
+      end
+
+      def check_comment!(comment, captures:, originals:)
+        return if originals.empty?
+
+        block = generated_block(captures:, originals:)
+        index = comment.rindex(block)
+        outside = index ? "#{comment[0, index]}#{comment[(index + block.length)..]}" : comment
+        Captures.check_unplaced(captures + originals, outside)
       end
 
       def generated_block(captures:, originals:, targets: nil)
@@ -128,14 +137,6 @@ module Shaka
         out = html.dup
         out while out.gsub!(DETAILS_BLOCK, '')
         out
-      end
-
-      def check_unplaced_attachments(attachments, note)
-        placed = attachments.map { |entry| Captures.split(entry).first }.select { |path| note.include?("](#{path})") }
-        return if placed.empty?
-
-        raise Error, 'When originals are supplied, leave captures and originals out of body so ui-check can place ' \
-                     "lead images above collapsed originals: #{placed.join(', ')}"
       end
 
       def lead_images(captures) = captures.select { |entry| Captures.image?(entry) }

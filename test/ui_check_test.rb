@@ -296,6 +296,42 @@ class UiCheckOriginalsGuardTest < Minitest::Test
       end
     end
   end
+
+  def test_originals_refuse_attachment_reference_in_publisher_note_before_real_upload
+    with_files('lead.png', 'before.png') do |lead, before|
+      calls = []
+      err = assert_raises(Shaka::Error) do
+        publish(real_adapter_github(calls), body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"],
+                                            publisher_note: "![Raw](#{before})")
+      end
+      assert_includes err.message, 'leave captures and originals out of body'
+      assert_empty calls
+    end
+  end
+
+  def test_originals_refuse_attachment_reference_in_carried_history
+    with_files('lead.png', 'before.png') do |lead, before|
+      old = earlier_check(1, 'home')
+      old['body'] = "#{old['body']}![Raw](#{before})\n"
+      gh = GitHub.new([old])
+      err = assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+      assert_includes err.message, 'leave captures and originals out of body'
+      assert_empty gh.posts
+      refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
+    end
+  end
+
+  def real_adapter_github(calls)
+    runner = lambda do |argv, **|
+      calls << argv
+      ['', '', Struct.new(:exitstatus).new(0)]
+    end
+    gh = Shaka::GitHub.new('example/test', '1', runner:)
+    gh.define_singleton_method(:snapshot) { { 'state' => 'OPEN', 'headRefOid' => UiCheckFixture::HEAD } }
+    gh.define_singleton_method(:viewer_login) { 'ada' }
+    gh.define_singleton_method(:issue_comments) { [] }
+    gh
+  end
 end
 
 class UiCheckOriginalsReadbackTest < Minitest::Test
