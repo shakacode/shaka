@@ -141,7 +141,7 @@ module Shaka
 
       attr_reader :head, :reviewer, :findings, :number
 
-      def reviewer_invocation = LocalReviewEvidence.invocation(@raw_report, @raw_reviewer)
+      def reviewer_invocation = LocalReviewEvidence.invocation_identity(@raw_report, @raw_reviewer)
 
       def reviewer_provider = LocalReviewEvidence.provider(@report.match(LocalReviewEvidence::ATTESTATION))
 

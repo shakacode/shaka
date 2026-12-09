@@ -63,6 +63,13 @@ module Shaka
       ReviewerIdentity.invocation_key(ReviewerIdentity.parse(reviewer), effort: (effort unless effort == 'UNKNOWN'))
     end
 
+    # Legacy and current reports have independent invocation namespaces. Call after validation.
+    def self.invocation_identity(text, reviewer)
+      return [:current, invocation(text, reviewer)] if text.match(CLOSING)[3]
+
+      [:legacy, ReviewerIdentity.legacy_identity(reviewer)]
+    end
+
     # A retained v1 footer names its literal provider before the slash. A v2 footer
     # carries it separately, so historical provider names never turn into CLI aliases.
     def self.provider(attestation)

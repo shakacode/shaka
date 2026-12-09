@@ -14,10 +14,15 @@ module Shaka
         indexes.find { |index| same?(rounds.fetch(index), reviewer) }
     end
 
-    def same?(round, reviewer)
+    # New review launches always produce a current footer. A legacy provider and a current
+    # CLI may share a spelling without identifying the same reviewer.
+    def same?(round, reviewer, current_only: false)
       report = LocalReviewBundle.report_text(round)
-      LocalReviewEvidence.report_identity(report, round.fetch('reviewer')) ==
-        LocalReviewEvidence.report_identity(report, reviewer)
+      footer = report.match(LocalReviewEvidence::ATTESTATION) if report.valid_encoding?
+      return false if current_only && !footer&.[](5)
+
+      LocalReviewEvidence.footer_identity(footer, round.fetch('reviewer')) ==
+        LocalReviewEvidence.footer_identity(footer, reviewer)
     rescue Shaka::Error
       false
     end

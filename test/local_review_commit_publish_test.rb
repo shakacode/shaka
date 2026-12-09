@@ -263,19 +263,40 @@ class LocalReviewLegacyLedgerRunTest < Minitest::Test
     end
   end
 
+  def test_a_current_reviewer_can_join_and_publish_beside_a_legacy_label_it_shares
+    with_repository do |root, base, head, bin|
+      reviewer = 'codex/Route'
+      ledger, footer = old_ledger(bin, base, head, reviewer:)
+      fake_codex(bin, head, reviewer:)
+      options = ['--ledger', ledger, '--reviewer', reviewer]
+      output, error, status = run_review(root, base, head, bin, *options)
+
+      assert_predicate status, :success?, "#{output}\n#{error}"
+      assert_extended_publication(ledger, footer, head, bin, reviewer:)
+      assert_duplicate_launch_is_blocked(root, base, head, bin, options)
+    end
+  end
+
   private
 
-  def old_ledger(bin, base, earlier)
-    footer = "REVIEWED #{earlier} BY openai/codex EFFORT UNKNOWN FINDINGS 0"
+  def assert_duplicate_launch_is_blocked(root, base, head, bin, options)
+    File.unlink(File.join(root, 'trace.json'))
+    output, error, status = run_review(root, base, head, bin, *options)
+    refute_predicate status, :success?
+    assert_includes output + error, 'Round 2 already reviewed'
+  end
+
+  def old_ledger(bin, base, earlier, reviewer: 'openai/codex')
+    footer = "REVIEWED #{earlier} BY #{reviewer} EFFORT UNKNOWN FINDINGS 0"
     source = File.join(bin, 'previous-report.md')
     File.write(source, "#{footer}\n")
     ledger = File.join(bin, 'ledger.json')
-    entry = { 'head' => earlier, 'reviewer' => 'openai/codex', 'report' => source }
+    entry = { 'head' => earlier, 'reviewer' => reviewer, 'report' => source }
     File.write(ledger, JSON.generate('base' => base, 'local_max_rounds' => 8, 'rounds' => [entry]))
     [ledger, footer]
   end
 
-  def assert_extended_publication(ledger, footer, head, bin)
+  def assert_extended_publication(ledger, footer, head, bin, reviewer: 'codex')
     github = LocalReviewCommitPublishTest::Timeline.new
     content = JSON.parse(File.read(ledger))
     assert_equal Shaka::LocalReviewBundle::VERSION, content.fetch('version')
@@ -283,7 +304,7 @@ class LocalReviewLegacyLedgerRunTest < Minitest::Test
 
     body = github.replies.first.last
     assert_includes body, footer
-    assert_equal "REVIEWED #{head} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai", body.lines.last.strip
+    assert_equal "REVIEWED #{head} BY #{reviewer} EFFORT UNKNOWN FINDINGS 0 PROVIDER openai", body.lines.last.strip
   end
 end
 

@@ -351,11 +351,32 @@ class LocalReviewLegacyTriageTest < Minitest::Test
     assert_equal [1, 2], record([NIT.merge('reviewers' => { 'CLAUDE/route#' => '1' })])
   end
 
+  def test_a_current_invocation_joins_a_legacy_round_with_the_same_label
+    append_legacy_round('claude/Route')
+    ledger.check_next!(base: BASE, head: EARLIER, reviewer: 'claude/Route')
+    append(EARLIER, 'claude/Route', findings: 1)
+
+    error = assert_raises(Shaka::Error) do
+      ledger.check_next!(base: BASE, head: EARLIER, reviewer: 'claude/Route')
+    end
+    assert_includes error.message, 'Round 2 already reviewed'
+  end
+
+  def test_triages_and_publishes_both_formats_with_the_same_label
+    append_legacy_round('claude/Route')
+    append(EARLIER, 'claude/Route', findings: 1)
+    assert_equal [1, 2], record([NIT.merge('reviewers' => { 'round:1' => '1', 'round:2' => '1' })])
+    retained, current = ledger.rounds
+    body = Shaka::LocalReviewLoopComment.new({ 'rounds' => [retained.merge('legacy_report' => true), current] }).render
+    assert_includes body, "BY claude/Route EFFORT UNKNOWN FINDINGS 1\n"
+    assert body.strip.end_with?('BY claude/Route EFFORT UNKNOWN FINDINGS 1 PROVIDER anthropic')
+  end
+
   private
 
-  def append_legacy_round
-    entry = round_entry(EARLIER, 'claude', 1).merge('reviewer' => 'claude/Route#')
-    File.write(entry.fetch('report'), "REVIEWED #{EARLIER} BY claude/Route# EFFORT UNKNOWN FINDINGS 1\n")
+  def append_legacy_round(reviewer = 'claude/Route#')
+    entry = round_entry(EARLIER, 'claude', 1).merge('reviewer' => reviewer)
+    File.write(entry.fetch('report'), "REVIEWED #{EARLIER} BY #{reviewer} EFFORT UNKNOWN FINDINGS 1\n")
     ledger.append!(base: BASE, round: entry)
   end
 end

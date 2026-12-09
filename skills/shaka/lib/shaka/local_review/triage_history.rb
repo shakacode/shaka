@@ -66,7 +66,14 @@ module Shaka
     end
 
     def reviewer_round_index(reviewer)
-      LocalReviewReportIdentity.round_index(rounds, batch, reviewer.to_s)
+      number = reviewer[/\Around:([1-9]\d*)\z/, 1]
+      return batch.find { |index| index + 1 == number.to_i } if number
+
+      if batch.map { |index| rounds[index]['reviewer'] }.count(reviewer) > 1
+        raise Error, "Reviewer #{reviewer} names more than one round; use round:<number>."
+      end
+
+      LocalReviewReportIdentity.round_index(rounds, batch, reviewer)
     end
 
     def preserve_triage(round, mine, actor)

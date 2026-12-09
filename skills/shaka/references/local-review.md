@@ -440,6 +440,10 @@ problem once, and map every reviewer that reported it to that reviewer's own num
 }
 ```
 
+When a retained review and a current review have the same label, use `round:1`,
+`round:2`, or the corresponding ledger round numbers as keys in `reviewers` and
+`usage` to identify each report.
+
 The helper refuses a finding without `reviewers` when the batch has several rounds, one
 reviewer's number claimed by two findings, and a count that differs from any reviewer's
 `FINDINGS n`. It does not read the numbers inside a report, so match each number to the
