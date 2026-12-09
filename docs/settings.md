@@ -341,8 +341,9 @@ chat, or uses [`merge-approved`](#mergepreference) to choose Auto.
 Shaka checks GitHub's recorded branch activity and label events. It needs read access to
 the head repository. If GitHub reports the push and label in the same second, apply the label
 again. If GitHub cannot return activity for the current head, Shaka waits for that evidence.
-The gate applies before Shaka submits a merge or queues the PR. GitHub's own merge control and
-existing queue entries follow GitHub's rules.
+Shaka verifies QA before it submits a merge or queues the PR. GitHub binds that submission to
+the expected commit. Labels, permissions, and branch activity are separate GitHub reads.
+GitHub's own merge control and existing queue entries follow GitHub's rules.
 
 ## `review.startup_check`
 

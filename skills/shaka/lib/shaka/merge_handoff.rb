@@ -22,7 +22,7 @@ module Shaka
     def call(qa_only: false, head: nil)
       snapshot, result = review_snapshot(head)
       proof = nil
-      qa = @required_labels&.handoff(snapshot, confirm_events: true) { |verified| proof = verified } || {}
+      qa = @required_labels&.handoff(snapshot) { |verified| proof = verified } || {}
       if qa_only && qa.empty?
         raise Error, 'No required approval labels are pending. Continue the normal Ask or Auto handoff.'
       end
@@ -60,10 +60,9 @@ module Shaka
       raise Error, 'PR head changed while preparing the handoff; retry.' if head && head != reviewed['headRefOid']
 
       review = @review.check!(reviewed)
-      snapshot = passing_snapshot(reviewed)
       @required_labels = @required_label_policy.call
-      @hold = @selected_hold if @required_labels
-      @hold&.verify!(snapshot)
+      @hold = @required_labels && @selected_hold
+      snapshot = passing_snapshot(reviewed)
       [snapshot, { 'review' => review }.merge(snapshot.slice('readOver', 'unknownFields'))]
     end
 

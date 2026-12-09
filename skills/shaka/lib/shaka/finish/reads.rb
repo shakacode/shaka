@@ -83,7 +83,7 @@ module Shaka
         end
 
         names = OpeningPublication.with_safe_path(root:, select_gh: false) { TaskQa.approval_names(root:, ref:) }
-        MergeRequiredLabels.new(github, names).handoff(snapshot, confirm_events: true)
+        MergeRequiredLabels.new(github, names).handoff(snapshot)
       end
 
       def gh_json(argv, what)

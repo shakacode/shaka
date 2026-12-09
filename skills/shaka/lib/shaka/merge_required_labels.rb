@@ -17,7 +17,7 @@ module Shaka
     end
 
     def verify_and_refresh!(pull, consent: nil)
-      missing, proof = evidence(pull, confirm_events: true)
+      missing, proof = evidence(pull)
       refuse_pending!(missing)
       yield
       fresh = @github.snapshot
@@ -28,14 +28,12 @@ module Shaka
       fresh
     end
 
-    def handoff(pull, confirm_events: false)
-      missing, proof = evidence(pull, confirm_events:)
-      if block_given?
-        yield proof if missing.empty?
-      elsif proof && activity_changed?(pull, proof)
-        missing = @labels
-      end
-      missing.empty? ? {} : { 'requiredLabelsPending' => missing }
+    def handoff(pull)
+      missing, proof = evidence(pull)
+      return { 'requiredLabelsPending' => missing } unless missing.empty?
+
+      block_given? ? yield(proof) : verified_push_time(pull, proof)
+      {}
     rescue Error => e
       { 'requiredLabelsPending' => @labels, 'requiredLabelsUnavailable' => e.message }
     end
@@ -47,16 +45,19 @@ module Shaka
     def verify_current!(pull, proof)
       refuse_pending!(unapplied_labels(pull))
       latest = label_changes
-      changed = @labels.reject { |label| proof.events[label.downcase] == latest[label.downcase] }
-      refuse_pending!(changed)
-      raise Error, 'GitHub branch activity changed; retry.' if activity_changed?(pull, proof)
-
+      refuse_pending!(@labels.reject { |label| proof.events[label.downcase] == latest[label.downcase] })
+      refuse_pending!(@labels - writer_approvals(@labels, latest, verified_push_time(pull, proof)))
       latest
     end
 
     private
 
-    def activity_changed?(pull, proof) = proof.activity != head_activity(pull).first
+    def verified_push_time(pull, proof)
+      activity, pushed_at = head_activity(pull)
+      return pushed_at if activity == proof.activity
+
+      raise Error, 'GitHub branch activity changed; retry.'
+    end
 
     def refuse_pending!(missing)
       return if missing.empty?
@@ -65,11 +66,9 @@ module Shaka
                    'A person with write access adds each label after the current head was pushed.'
     end
 
-    def evidence(pull, confirm_events:)
-      present = present_labels(pull)
-      return [@labels, nil] if present.empty?
-
-      approved_labels(pull, present, confirm_events:)
+    def evidence(pull)
+      labels = present_labels(pull)
+      labels.empty? ? [@labels, nil] : approved_labels(pull, labels)
     rescue Error => e
       raise Error, "Cannot verify required labels (#{@labels.join(', ')}): #{e.message}"
     end
@@ -79,11 +78,11 @@ module Shaka
       @labels.select { |label| names.include?(label.downcase) }
     end
 
-    def approved_labels(pull, present, confirm_events:)
+    def approved_labels(pull, present)
       latest = label_changes
       activity, pushed_at = head_activity(pull)
       approved = writer_approvals(present, latest, pushed_at)
-      return [@labels - approved, nil] unless confirm_events && approved.size == @labels.size
+      return [@labels - approved, nil] unless approved.size == @labels.size
 
       current = label_changes
       missing = approved.reject { |label| latest[label.downcase] == current[label.downcase] }

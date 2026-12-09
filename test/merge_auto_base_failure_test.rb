@@ -2,6 +2,7 @@
 
 require_relative 'merge_test'
 require 'shaka/merge_base_failures'
+require 'shaka/merge_required_labels'
 
 # Answers the base-tip reads MergeBaseFailures makes, and the auto-merged label calls.
 module MergeAutoBaseFailureApi
@@ -126,6 +127,18 @@ class MergeAutoBaseFailureTest < Minitest::Test
     end
 
     assert_blocked(/not passing: seam \(FAILURE\)/)
+  end
+
+  def test_qa_recorded_during_the_final_checks_blocks_auto
+    excuse(base_rows: [failing('windows')])
+    known = false
+    @merge.required_label_policy = lambda do
+      required = known
+      known = true
+      Shaka::MergeRequiredLabels.new(@client, ['qa-approved']) if required
+    end
+
+    assert_blocked(/Waiting for required labels.*qa-approved/)
   end
 
   # A check the settings require stays required although GitHub's own required checks replace that list.

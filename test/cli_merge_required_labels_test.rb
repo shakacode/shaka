@@ -497,6 +497,24 @@ class CliQaActivationAtSubmitTest < Minitest::Test
     end
   end
 
+  DURING_CHECK_REREAD = <<~'GH'
+    record = ENV.fetch('QA_LATE_RECORD')
+    before = "#{record}-empty-lookup"
+    if ARGV[1].include?('/matching-refs/')
+      File.write(before, 'empty lookup') unless File.exist?(record)
+    elsif ARGV[0, 2] == %w[pr checks] && File.exist?(before)
+      File.write(record, 'recorded')
+    end
+  GH
+
+  def test_a_requirement_recorded_in_the_check_reread_stops_submission
+    policy = merge_policy.merge('required_checks' => ['checks'])
+    with_merge_repository(policy) do |root, ref, mutation|
+      qa_github(root, prefix: DURING_CHECK_REREAD)
+      assert_late_requirement_blocks(root, ref, mutation)
+    end
+  end
+
   def test_a_requirement_recorded_while_reading_queue_defaults_blocks_enqueue
     with_gate do |root, ref, mutation|
       fake = File.join(root, 'fake-bin', 'gh')

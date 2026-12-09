@@ -32,7 +32,7 @@ module Shaka
     def qa_evidence(snapshot)
       return {} if held_label || @labels.any? { |label| label.casecmp?(Attention::LABELS['answer']) }
 
-      @required_labels&.handoff(snapshot, confirm_events: true) || {}
+      @required_labels&.handoff(snapshot) || {}
     end
 
     def qa_record_fact
