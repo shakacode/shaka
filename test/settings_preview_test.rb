@@ -176,7 +176,29 @@ class SettingsMigrationPreviewTest < Minitest::Test
     end
   end
 
+  def test_resume_reads_the_existing_pin_in_the_linked_worktree_against_the_v1_default
+    with_preview_repository do |root, trusted, preview|
+      legacy = legacy_settings_commit(root, trusted)
+      git(root, 'checkout', '-q', 'legacy')
+      Dir.mktmpdir('shaka-preview-resume') do |parent|
+        task = File.join(parent, 'task')
+        git(root, 'worktree', 'add', '-q', task, 'feature')
+        select_preview(task, preview, default_ref: legacy)
+        assert_resumed_preview(root, task, legacy)
+      end
+    end
+  end
+
   private
+
+  def assert_resumed_preview(root, task, legacy)
+    assert_nil Shaka::Configuration::SettingsPreview.ref(root:)
+    assert_legacy_base_metadata(task, legacy)
+    assert_selected_v2(task, legacy)
+    output, error, status = Open3.capture3(*COMMAND, 'seam', 'check', '--root', task, '--ref', legacy)
+    assert_predicate status, :success?, "#{output}\n#{error}"
+    assert_nil Shaka::Configuration::SettingsPreview.ref(root:)
+  end
 
   def legacy_settings_commit(root, trusted, opening_reviewer: 'anthropic/claude')
     git(root, 'checkout', '-qb', 'legacy', trusted)

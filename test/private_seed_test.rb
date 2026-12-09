@@ -293,4 +293,37 @@ class PrivateLegacyRestoreTest < Minitest::Test
       assert_equal original, File.binread(backup.sub('/current/', '/previous/'))
     end
   end
+
+  def test_private_migration_reads_a_tracked_prompt_omitted_by_sparse_checkout
+    with_seed_source do |root, _ref, id|
+      configure_sparse_prompt_source(root, 'team-review.md')
+      backup, original = legacy_backup(root, prompt: 'team-review.md')
+      FileUtils.rm_r(File.dirname(config_path(root)))
+      restore_into_worktree(root, id)
+      migrate_and_inspect(root)
+
+      assert_seeded(root, head(root))
+      assert_equal original, File.binread(backup.sub('/current/', '/previous/'))
+    end
+  end
+
+  def test_private_migration_keeps_the_version_1_contract_if_the_prompt_is_unavailable
+    with_seed_source do |root, _ref, _id|
+      _, original = legacy_backup(root, prompt: 'missing-team-review.md')
+      File.binwrite(config_path(root), original)
+      capture_io do
+        assert_equal 1, Shaka::Seam.run(['migrate', '--root', root, '--apply'])
+      end
+      assert_equal original, File.binread(config_path(root))
+    end
+  end
+
+  private
+
+  def configure_sparse_prompt_source(root, relative)
+    File.write(File.join(root, relative), "Trusted review instructions.\n")
+    commit_file(root, relative, 'publish team review instructions')
+    git(root, 'sparse-checkout', 'set', '--no-cone', '/*', "!/#{relative}")
+    refute_path_exists File.join(root, relative)
+  end
 end

@@ -28,6 +28,13 @@ class WorkflowConfigTest < Minitest::Test
     end
   end
 
+  def test_intake_recovers_an_existing_preview_before_checking_settings
+    body = Shaka::WorkflowConfig.load.fetch('phases').first.fetch('body')
+
+    assert_operator body.index('seam preview status'), :<, body.index('seam check --root ROOT --ref REF')
+    assert_includes body, 'For an explicit selection or a recovered active preview'
+  end
+
   def test_rejects_duplicate_keys
     source = valid_source.sub("version: 1\n", "version: 1\nversion: 1\n")
 

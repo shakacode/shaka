@@ -7,7 +7,8 @@ explicit task choices keep precedence. Use the
 [first-setup handoff](repository-setup.md#review-and-merge-the-first-setup-pr)
 for the setup PR itself.
 
-On resume, find the feature branch's original worktree with `git worktree list`.
+On resume, find the feature branch's original worktree in Intake before the
+ordinary `seam check`. Use `git worktree list` and the verified PR's branch.
 Use WIP Details if the checkout path is available. Read `seam preview status`
 there before resolving settings and restore the recorded task choices. If the
 worktree or its selector is missing, pause the trial until it can be recovered.

@@ -5,6 +5,7 @@ require_relative '../error'
 require_relative '../configuration'
 require_relative '../executable_file'
 require_relative 'check_report'
+require_relative 'private_recovery'
 require_relative 'version_contract_plan'
 
 module Shaka
@@ -78,12 +79,26 @@ module Shaka
       end
 
       def verify_upgraded_candidate
+        return verify_upgraded_private if private_upgrade?
+
         output, error, status = Open3.capture3(*ExecutableFile.helper_command(shaka_command),
                                                'seam', 'check', '--root', root, '--local')
         return if status.success?
 
         detail = error.strip.empty? ? output.strip : error.strip
         raise Error, "upgraded seam check failed: #{detail}"
+      end
+
+      def private_upgrade?
+        File.exist?(File.join(root, '.git')) && PrivateRecovery.new(root:, assign_identity: false).adoption_paths.empty?
+      end
+
+      def verify_upgraded_private
+        ref = Configuration.resolve_commit(root:, ref: 'HEAD', label: 'private recovery HEAD')
+        source = Configuration.private_source(root:, ref:)
+        return if source.status == 'complete'
+
+        raise Error, "upgraded private seam check failed: #{source.blockers.join('; ')}"
       end
 
       def shaka_command = File.expand_path('../../../scripts/shaka', __dir__)
