@@ -89,6 +89,7 @@ module ReleasePublishFixture
     GitTemplateFixture.copy(File.join(template, 'source'), @root)
     GitTemplateFixture.copy(File.join(template, 'origin.git'), remote)
     GitTemplateFixture.rewrite_git_config(@root, { File.join(template, 'origin.git') => remote })
+    GitTemplateFixture.rewrite_git_config(remote, { File.join(template, 'source') => @root })
     @commit = GitTemplateFixture.head_sha(@root)
   end
 

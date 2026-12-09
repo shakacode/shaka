@@ -3,7 +3,7 @@
 require_relative 'suite_slot'
 
 # Runs each suite file in its own process. One file that cannot load, or that
-# does not exit, is recorded and the rest still run.
+# does not exit, is recorded and the rest still run unless unstopped workers fill every slot.
 class WindowsSuitePool
   MAX_STOP_ATTEMPTS = 2
   STOP_GRACE_SECONDS = 5

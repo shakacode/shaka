@@ -32,9 +32,11 @@ module GitTemplateFixture
     destination
   end
 
-  # Rewrites literal template paths inside a copied repository's .git/config to the test's own paths.
+  # Rewrites literal template paths inside a copied repository's Git config to the test's own paths.
   def rewrite_git_config(repo_root, replacements)
-    ConfigPaths.rewrite(File.join(repo_root, '.git', 'config'), replacements)
+    config = File.join(repo_root, '.git', 'config')
+    config = File.join(repo_root, 'config') unless File.file?(config)
+    ConfigPaths.rewrite(config, replacements)
   end
 
   # Populates an uninitialized working tree's .git directory from a cached initial commit matching its files.

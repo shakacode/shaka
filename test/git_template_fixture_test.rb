@@ -3,6 +3,7 @@
 require_relative 'test_helper'
 require_relative 'install_scenario_support'
 require_relative 'release_preflight_helpers'
+require_relative 'support/release_publish_fixture'
 require_relative '../.github/windows/session'
 require_relative '../.github/windows/suite_pool'
 require_relative 'support/changed_tests'
@@ -238,14 +239,25 @@ end
 class GitTemplateFixtureReleaseRemoteTest < Minitest::Test
   include ReleasePreflightHelpers
 
-  def test_bare_remote_is_self_contained_without_alternates
+  def test_bare_remote_is_self_contained_and_points_origin_to_checkout
     refute_path_exists File.join(@remote, 'objects', 'info', 'alternates')
+    assert_equal @root, GitTemplateFixture.run_git(@remote, 'config', 'remote.origin.url').strip
     FileUtils.rm_rf(@root)
     Dir.mktmpdir('release-fetch') do |dir|
       output, error, status = Open3.capture3('git', 'clone', '-q', @remote, File.join(dir, 'cloned'))
       assert_predicate status, :success?, "#{output}\n#{error}"
       assert_equal @head, GitTemplateFixture.head_sha(File.join(dir, 'cloned'))
     end
+  end
+end
+
+class GitTemplateFixtureReleasePublishRemoteTest < Minitest::Test
+  include ReleasePublishFixture
+
+  def test_publish_bare_remote_points_origin_to_this_tests_checkout
+    remote = File.join(@directory, 'origin.git')
+    refute_path_exists File.join(remote, 'objects', 'info', 'alternates')
+    assert_equal @root, GitTemplateFixture.run_git(remote, 'config', 'remote.origin.url').strip
   end
 end
 
@@ -460,7 +472,7 @@ class GitTemplateFixtureStaleSlotTest < Minitest::Test
     Dir.mktmpdir('suite-pool-stale') do |dir|
       marker_a, marker_b, release_a = %w[a.txt b.txt release_a].map { |name| File.join(dir, name) }
       session, = flakey_stop_session(dir, stale_unstopped_scripts(dir, marker_a, marker_b, release_a), fail_count: 10)
-      pool = stale_unstopped_pool(session, [marker_a, marker_b], release_a)
+      pool = stale_unstopped_pool(session, marker_a, marker_b, release_a)
       out, = capture_io { refute pool.run(%w[hung_a.rb hung_b.rb queued_test.rb]) }
       assert_includes out, 'PASS queued_test.rb'
       assert_reaped_and_removed(session, marker_a)
@@ -477,24 +489,44 @@ class GitTemplateFixtureStaleSlotTest < Minitest::Test
       'queued_test.rb' => write_marker_child(dir, 'queued_test.rb', File.join(dir, 'queued.txt')) }
   end
 
-  def stale_unstopped_pool(session, markers, release_a)
+  def stale_unstopped_pool(session, marker_a, marker_b, release_a)
+    tracked = []
     pool = WindowsSuitePool.new(session, workers: 2, seconds: 30)
     pool.define_singleton_method(:stop_grace_seconds) { 0.1 }
-    pool.define_singleton_method(:clock) do
-      Process.clock_gettime(Process::CLOCK_MONOTONIC) + (markers.all? { |path| File.exist?(path) } ? 100.0 : 0.0)
-    end
-    install_stale_release(pool, release_a)
+    install_ordered_deadlines(pool, marker_a, marker_b, tracked)
+    install_stale_release(pool, release_a, tracked)
   end
 
-  def install_stale_release(pool, release_a)
+  def install_ordered_deadlines(pool, marker_a, marker_b, tracked)
+    pool.define_singleton_method(:start_next) do
+      super()
+      @active.last.instance_variable_set(:@deadline, clock + 100) if @active.last&.file == 'hung_b.rb'
+    end
+    pool.define_singleton_method(:clock) do
+      offset = File.exist?(marker_a) && File.exist?(marker_b) ? 50.0 : 0.0
+      offset = 150.0 if tracked.include?('hung_a.rb')
+      Process.clock_gettime(Process::CLOCK_MONOTONIC) + offset
+    end
+  end
+
+  def install_stale_release(pool, release_a, tracked)
+    test = self
     pool.define_singleton_method(:track_unstopped) do |run|
       if run.file == 'hung_b.rb'
-        File.write(release_a, 'go')
-        sleep 0.05 until File.exist?("#{release_a}.done")
-        sleep 0.05
+        test.assert_equal ['hung_a.rb'], @unstopped.map(&:file)
+        test.send(:release_and_await_exit, release_a)
       end
       super(run)
+      tracked << run.file
     end
     pool
+  end
+
+  def release_and_await_exit(release_a)
+    File.write(release_a, 'go')
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 5.0
+    sleep 0.05 until File.exist?("#{release_a}.done") || Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+    assert_path_exists "#{release_a}.done"
+    sleep 0.05
   end
 end

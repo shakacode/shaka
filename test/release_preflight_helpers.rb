@@ -111,6 +111,7 @@ module ReleasePreflightHelpers
       GitTemplateFixture.copy(File.join(template, entry), File.join(@directory, entry))
     end
     GitTemplateFixture.rewrite_git_config(@root, { File.join(template, 'origin.git') => @remote })
+    GitTemplateFixture.rewrite_git_config(@remote, { File.join(template, 'source') => @root })
     @head = @template_head = File.read(File.join(template, 'head')).strip
     @template_validation = File.read(File.join(template, 'validation.json'))
     @evidence = JSON.parse(@template_validation)
