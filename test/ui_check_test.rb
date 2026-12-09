@@ -260,6 +260,56 @@ class UiCheckComparisonTest < Minitest::Test
   end
 end
 
+class UiCheckOriginalsGuardTest < Minitest::Test
+  include UiCheckFixture
+
+  def with_files(*names)
+    Dir.mktmpdir do |dir|
+      yield(*names.map { |n| File.join(dir, n).tap { |p| File.write(p, 'data') } })
+    end
+  end
+
+  def assert_refused_without_fold(captures:, originals:, body: 'Checked.')
+    gh = GitHub.new([earlier_check(1, 'home')])
+    err = assert_raises(Shaka::Error) { publish(gh, body:, captures:, originals:) }
+    assert_empty gh.posts
+    refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
+    err
+  end
+
+  def test_originals_refuse_symlink_and_hard_link_aliases
+    with_files('before.png', 'lead.png') do |orig, lead|
+      File.symlink(orig, sym = File.join(File.dirname(orig), 'before-sym.png'))
+      File.link(orig, hard = File.join(File.dirname(orig), 'before-hard.png'))
+      [[[sym], [orig]], [[hard], [orig]], [[lead], [orig, sym]], [[lead, hard], [orig]]].each do |caps, origs|
+        assert_refused_without_fold(captures: caps, originals: origs)
+      end
+    end
+  end
+
+  def test_originals_refuse_misplaced_upload_before_folding
+    with_files('lead.png', 'before.png', 'after.png') do |lead, before, after|
+      gh = GitHub.new([earlier_check(1, 'home')])
+      gh.define_singleton_method(:attach) do |body, path, index|
+        "#{body.sub("](#{path})", '](removed)')}\n![](#{UiCheckFixture.asset("u-#{index}")})\n"
+      end
+      err = assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B", "#{after}#A"]) }
+      assert_includes err.message, 'misplaced lead or original captures'
+      refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
+    end
+  end
+
+  def test_originals_refuse_embedded_reference_collision_paths
+    with_files('lead.png', 'before.png', 'after](before.png).png') do |lead, _before, _nested|
+      Dir.chdir(File.dirname(lead)) do
+        origs = ['before.png#B', 'after](before.png).png#A']
+        err = assert_refused_without_fold(captures: ['lead.png#L'], originals: origs)
+        assert_includes err.message, 'embed another attachment reference'
+      end
+    end
+  end
+end
+
 class UiCheckHistoryTest < Minitest::Test
   include UiCheckFixture
 

@@ -56,22 +56,47 @@ module Shaka
         [captures, originals, attachments]
       end
 
-      # Originals belong in the collapsed disclosure; recordings stay in captures and paths stay unique.
+      # Originals belong in the collapsed disclosure; recordings stay in captures and file identities stay unique.
       def check_originals(originals, captures:)
         return if originals.empty?
         unless captures.any? { |entry| image?(entry) }
           raise Error, 'UI check originals require at least one lead image in captures.'
         end
 
-        overlap = unique_paths(originals, 'originals', images_only: true) & unique_paths(captures, 'captures')
-        raise Error, "UI check lists the same file in captures and originals: #{overlap.join(', ')}" if overlap.any?
+        check_overlap(unique_identities(originals, 'originals', images_only: true),
+                      unique_identities(captures, 'captures'))
+        check_disjoint_references(captures + originals)
       end
 
-      def unique_paths(entries, field, images_only: false)
-        paths = entries.map { |entry| images_only ? check_original_image(entry) : File.expand_path(split(entry).first) }
-        raise Error, "UI check #{field} must not list the same file twice." if paths.uniq!
+      def check_overlap(orig_keys, cap_keys)
+        overlap = orig_keys.keys & cap_keys.keys
+        return if overlap.empty?
 
-        paths
+        paths = overlap.map { |key| orig_keys.fetch(key) }
+        raise Error, "UI check lists the same file in captures and originals: #{paths.join(', ')}"
+      end
+
+      def unique_identities(entries, field, images_only: false)
+        entries.each_with_object({}) do |entry, seen|
+          path = images_only ? check_original_image(entry) : File.expand_path(split(entry).first)
+          key = file_identity(path)
+          raise Error, "UI check #{field} must not list the same file twice." if seen.key?(key)
+
+          seen[key] = path
+        end
+      end
+
+      def file_identity(path)
+        stat = File.stat(path)
+        [stat.dev, stat.ino]
+      end
+
+      def check_disjoint_references(entries)
+        paths = entries.map { |entry| split(entry).first }
+        collision = paths.any? { |outer| paths.any? { |inner| outer != inner && outer.include?("](#{inner})") } }
+        return unless collision
+
+        raise Error, 'UI check attachment paths must not embed another attachment reference when originals are used.'
       end
 
       def check_original_image(entry)

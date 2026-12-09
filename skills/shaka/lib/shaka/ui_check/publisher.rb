@@ -24,12 +24,12 @@ module Shaka
 
       def call(head:, content:)
         verify_head(head)
-        captures, originals, attachments = Captures.prepare(content)
+        captures, originals, = Captures.prepare(content)
         earlier = open_checks(PublicationText.list(content['earlier'], 'earlier'))
-        media = { captures:, originals:, note: validated_note(content) }
+        media = { captures:, originals:, note: CaptureSections.validated_note(content) }
         targets = originals.any? ? CaptureSections.preview_targets(captures:, originals:) : nil
         preview = targets && { body: body(head, content, media, earlier, targets:), targets: }
-        publish_comment(head, body(head, content, media, earlier), attachments, earlier, preview:)
+        publish_comment(head, body(head, content, media, earlier), media, earlier, preview:)
       end
 
       # The newest check still open, or nil. It is the comment a reader opens for the PR's captures:
@@ -46,20 +46,19 @@ module Shaka
           pr['state'] == 'OPEN' && pr['headRefOid'] == head
       end
 
-      def publish_comment(head, body, attachments, earlier, preview: nil)
+      def publish_comment(head, body, media, earlier, preview: nil)
+        attachments = media[:captures] + media[:originals]
         check_length(body, attachments)
         html = @github.verify_rendering(preview ? preview[:body] : body)
         CaptureSections.verify_rendering!(html, preview[:targets]) if preview
         @github.post_comment(body, attachments:)
-        report(confirm_uploads(find_published(head), body, attachments), earlier)
+        report(confirm_published(head, body, attachments, media), earlier)
       end
 
-      def validated_note(content)
-        note = PublicationText.required(content['body'], 'body').strip
-        raise Error, 'UI check body must not contain Shaka history markers; earlier evidence is carried for you.' if
-          History.reserved?(note)
-
-        note
+      def confirm_published(head, body, attachments, media)
+        published = confirm_uploads(find_published(head), body, attachments)
+        CaptureSections.confirm_layout!(published['body'], captures: media[:captures], originals: media[:originals])
+        published
       end
 
       def body(head, content, media, earlier, targets: nil)

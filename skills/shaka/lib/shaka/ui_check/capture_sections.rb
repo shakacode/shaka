@@ -3,6 +3,8 @@
 require 'securerandom'
 require_relative '../error'
 require_relative '../publication/rendered_prose'
+require_relative '../publication/text'
+require_relative 'history'
 
 module Shaka
   module UiCheck
@@ -13,6 +15,13 @@ module Shaka
       SUMMARY = 'Original captures'
 
       module_function
+
+      def validated_note(content)
+        note = PublicationText.required(content['body'], 'body').strip
+        return note unless History.reserved?(note)
+
+        raise Error, 'UI check body must not contain Shaka history markers; earlier evidence is carried for you.'
+      end
 
       # In originals mode, ui-check owns attachment layout: lead images sit above collapsed originals.
       # Optional `targets` substitutes space-free sentinel destinations for GitHub Markdown preview.
@@ -40,7 +49,26 @@ module Shaka
         return if leads_ok && origs_ok
 
         raise Error, 'GitHub did not render the originals disclosure and images; check for unclosed code fences ' \
-                     'or HTML tags in body.'
+                     'or HTML tags in body (or Markdown renderer changes).'
+      end
+
+      # Confirms uploaded lead and original URLs stayed in their intended sections before folding earlier checks.
+      def confirm_layout!(published_body, captures:, originals:)
+        return if originals.empty?
+        return if layout_confirmed?(published_body, captures:, originals:)
+
+        raise Error, 'Uploaded UI check misplaced lead or original captures outside the originals disclosure; ' \
+                     'inspect and edit the comment.'
+      end
+
+      def layout_confirmed?(published_body, captures:, originals:)
+        current = published_body.split('<!-- shaka:ui-history -->', 2).first.to_s
+        before_details, rest = current.split("<details>\n<summary>#{SUMMARY}</summary>", 2)
+        return false unless rest
+
+        inside_details, = rest.split('</details>', 2)
+        Captures.urls(before_details).length >= lead_images(captures).length &&
+          Captures.urls(inside_details).length >= originals.length
       end
 
       def format_entries(entries, targets)
