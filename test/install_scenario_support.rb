@@ -49,10 +49,8 @@ module InstallScenarioSupport
   end
 
   def clone_to(path)
-    copy_official_template_clone(path) || begin
-      git('clone', '-q', @remote, path)
-      path
-    end
+    git('clone', '-q', @remote, path)
+    path
   end
 
   def run_install(root, *)

@@ -29,19 +29,6 @@ module OfficialInstallSupport
     materialize_official_template(key)
   end
 
-  def copy_official_template_clone(path)
-    return nil if File.exist?(path) || !remote_matches_official_template?
-
-    GitTemplateFixture.copy(File.join(@official_template, 'clone'), path)
-    GitTemplateFixture.rewrite_git_config(path, { File.join(@official_template, 'remote.git') => @remote })
-    path
-  end
-
-  def remote_matches_official_template?
-    GitTemplateFixture.remote_refs_state(@remote) ==
-      GitTemplateFixture.remote_refs_state(File.join(@official_template, 'remote.git'))
-  end
-
   def fetch_official_template(key)
     GitTemplateFixture.fetch(key) { |dir| build_official_template(dir, full_skill: key == :official_full_skill) }
   end
@@ -52,9 +39,7 @@ module OfficialInstallSupport
     GitTemplateFixture.run_git(nil, 'init', '--bare', '-q', remote)
     GitTemplateFixture.run_git(remote, 'symbolic-ref', 'HEAD', 'refs/heads/main')
     init_official_template_git(source, remote)
-    clone = File.join(dir, 'clone')
-    GitTemplateFixture.run_git(nil, 'clone', '-q', remote, clone)
-    [source, remote, clone].each { |repo| GitTemplateFixture.repack(repo) }
+    [source, remote].each { |repo| GitTemplateFixture.repack(repo) }
   end
 
   def populate_official_template_source(dir, full_skill:)

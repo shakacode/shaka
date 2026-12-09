@@ -54,6 +54,19 @@ module GitTemplateFixtureTestSupport
     assert_includes run_git(repo, 'config', '--get-regexp', '^url\.'), "url.#{target}.insteadof"
   end
 
+  def setup_backslash_pair(dir, template_remote, target_remote)
+    source = File.join(dir, 'qa\\tpl', 'repo')
+    FileUtils.mkdir_p([File.dirname(template_remote), File.dirname(target_remote)])
+    run_git(dir, 'init', '--bare', '-q', template_remote)
+    run_git(dir, 'init', '-q', '-b', 'main', source)
+    run_git(source, 'remote', 'add', 'origin', template_remote)
+    commit_and_push(source, 'README.md', "base\n")
+    GitTemplateFixture.copy(template_remote, target_remote)
+    repo = GitTemplateFixture.copy(source, File.join(dir, 'qa\\dst', 'repo'))
+    GitTemplateFixture.rewrite_git_config(repo, { template_remote => target_remote })
+    repo
+  end
+
   def assert_isolated_remotes(first_pair, second_pair, template_remote, base_sha)
     first_repo, first_remote = first_pair
     second_repo, second_remote = second_pair
@@ -114,6 +127,20 @@ class GitTemplateFixtureTest < Minitest::Test
       [File.join(dir, 'café', 'remote.git'), File.join(dir, 'path\\1$&+remote.git')].each do |target|
         assert_rewritten_git_config(dir, template_remote, target)
       end
+    end
+  end
+
+  def test_posix_literal_backslash_in_template_and_target_pushes_to_target_remote
+    skip 'Backslashes are path separators on Windows' if WINDOWS
+
+    Dir.mktmpdir('git-template-backslash') do |dir|
+      tpl = File.join(dir, 'qa\\tpl', 'remote.git')
+      dst = File.join(dir, 'qa\\dst', 'remote.git')
+      repo = setup_backslash_pair(dir, tpl, dst)
+      base_sha = remote_main_sha(tpl)
+      commit_and_push(repo, 'extra.txt', 'pushed')
+      assert_equal [dst, base_sha], [run_git(repo, 'config', 'remote.origin.url').strip, remote_main_sha(tpl)]
+      assert_equal GitTemplateFixture.head_sha(repo), remote_main_sha(dst)
     end
   end
 
@@ -197,5 +224,18 @@ class GitTemplateFixtureReleaseAlternatesTest < Minitest::Test
   def test_bare_remote_alternates_point_to_this_tests_checkout
     alternates = File.read(File.join(@remote, 'objects', 'info', 'alternates')).strip
     assert_equal File.join(@root, '.git', 'objects'), alternates
+  end
+
+  def test_sibling_release_fixture_survives_first_instance_teardown
+    sibling = self.class.new('sibling')
+    sibling.setup
+    teardown
+    head = sibling.send(:execute, 'git', 'rev-parse', 'HEAD').strip
+    remote_ref = sibling.send(:execute, 'git', '--git-dir', sibling.instance_variable_get(:@remote),
+                              'rev-parse', 'refs/heads/main').strip
+    assert_equal head, remote_ref
+  ensure
+    sibling&.teardown
+    @directory = Dir.mktmpdir('release-preflight-cleaned') unless File.exist?(@directory)
   end
 end
