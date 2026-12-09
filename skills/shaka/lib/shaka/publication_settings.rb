@@ -68,8 +68,9 @@ module Shaka
     # commit under the same settings, so leaving one's result out would publish it as not reviewing.
     def self.omitted_reviewers!(verdict)
       results = Array(verdict.dig('checks', 'review')).map { |entry| entry['original'] }
-      omitted = results.flat_map { |result| batch_reviewers(result) }.uniq -
-                results.map { |result| result.fetch('reviewer') }
+      omitted = results.flat_map { |result| batch_reviewers(result) }.uniq - results.map do |result|
+        LocalReviewReportIdentity.label(result.fetch('reviewer'), legacy: result['legacy_report'] == true)
+      end
       return if omitted.empty?
 
       raise Error, "#{omitted.join(', ')} also reviewed this commit in the review ledger; pass each " \

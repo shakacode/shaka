@@ -362,6 +362,22 @@ end
 class LocalReviewAssessmentMappingTest < Minitest::Test
   include SyntheticReviewAssessment
 
+  def test_assessment_refuses_an_ambiguous_label
+    record_mixed_reviewers_with_same_label
+    reference = { 'head' => EARLIER, 'reported_as' => '1', 'reviewer' => 'claude/route' }
+    assert_raises(Shaka::Error) { ledger.assess!(assessment(recommendation: reference)) }
+  end
+
+  def test_assessment_round_numbers_identify_both_reports_with_the_same_label
+    record_mixed_reviewers_with_same_label
+    reference = { 'head' => EARLIER, 'reported_as' => '1' }
+    ledger.assess!(assessment(recommendation: reference.merge('reviewer' => 'round:1')))
+    ledger.assess!(assessment('A2', recommendation: reference.merge('reviewer' => 'round:2')))
+
+    history = judgments
+    assert_equal([0, 1], history.entries.map { |entry| history.recommendation_round_index(entry) })
+  end
+
   def test_solo_report_numbers_cannot_name_two_recommendations
     append(EARLIER, 'codex', findings: 2)
     first = NIT.merge('reported_as' => '1')
@@ -379,6 +395,17 @@ class LocalReviewAssessmentMappingTest < Minitest::Test
     entry = history.entries.first
     assert history.historically_available?(entry)
     refute history.available?(entry)
+  end
+
+  private
+
+  def record_mixed_reviewers_with_same_label
+    reviewer = 'claude/route'
+    legacy = round_entry(EARLIER, reviewer, 1)
+    File.write(legacy['report'], File.read(legacy['report']).sub(' PROVIDER anthropic', ''))
+    ledger.append!(base: BASE, round: legacy)
+    append(EARLIER, reviewer, findings: 1)
+    record([NIT.merge('reviewers' => { 'round:1' => '1', 'round:2' => '1' })])
   end
 end
 

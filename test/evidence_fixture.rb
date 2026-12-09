@@ -45,13 +45,14 @@ module EvidenceFixture
     Shaka::Evidence::Result.bind(result, root:, ref:, head:, repository: 'shakacode/shaka')
   end
 
-  def review_check(root, ref, reviewer: 'codex')
+  def review_check(root, ref, reviewer: 'codex', effort: 'medium', legacy: false)
     Tempfile.create(['shaka-review-evidence-', '.md']) do |report|
-      report.write("Findings: none\nREVIEWED #{ref} BY #{reviewer} EFFORT medium FINDINGS 0 PROVIDER #{Shaka::ReviewerSelection.company_of(reviewer)}\n")
+      provider = " PROVIDER #{Shaka::ReviewerSelection.company_of(reviewer)}" unless legacy
+      report.write("Findings: none\nREVIEWED #{ref} BY #{reviewer} EFFORT #{effort} FINDINGS 0#{provider}\n")
       report.flush
-      output, _error = capture_io do
-        assert_equal 0, Shaka::LocalReview.run(review_arguments(root, ref, report.path, reviewer:))
-      end
+      arguments = review_arguments(root, ref, report.path, reviewer:)
+      arguments << '--legacy-report' if legacy
+      output, _error = capture_io { assert_equal 0, Shaka::LocalReview.run(arguments) }
       JSON.parse(output)
     end
   end

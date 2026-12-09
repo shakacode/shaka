@@ -303,7 +303,7 @@ class LocalReviewLegacyLedgerRunTest < Minitest::Test
     assert_equal 0, publish(github, content, bin).first
 
     body = github.replies.first.last
-    assert_includes body, footer
+    assert_includes body, "\n#{footer}\n"
     assert_equal "REVIEWED #{head} BY #{reviewer} EFFORT UNKNOWN FINDINGS 0 PROVIDER openai", body.lines.last.strip
   end
 end

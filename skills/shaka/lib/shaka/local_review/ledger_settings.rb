@@ -20,7 +20,9 @@ module Shaka
       return [] unless round&.values_at('head', 'reviewer') == [head, reviewer]
 
       key = round.values_at('head', 'settings')
-      rounds.select { |other| other.values_at('head', 'settings') == key }.map { |other| other['reviewer'] }
+      rounds.select { |other| other.values_at('head', 'settings') == key }.map do |other|
+        LocalReviewReportIdentity.label(other.fetch('reviewer'), legacy: LocalReviewReportIdentity.legacy?(other))
+      end
     end
 
     private

@@ -49,7 +49,7 @@ module Shaka
 
     # Bound review results preserve the provider read from the actual footer when one is available.
     def self.observed_shortfall(review, results)
-      reviewers = results.map { |result| result.fetch('reviewer_invocation') { result.fetch('reviewer') } }
+      reviewers = results.map { |row| [row['legacy_report'] == true, row['reviewer_invocation'] || row['reviewer']] }
       return shortfall(review, reviewers) if setting(review, KEY).empty?
 
       observed = results.map { |result| result.fetch('reviewer_provider') { provider(result.fetch('reviewer')) } }

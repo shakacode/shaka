@@ -6,13 +6,29 @@ require_relative 'evidence'
 module Shaka
   # Matches completed ledger entries using the identity grammar of each report.
   module LocalReviewReportIdentity
+    ROUND_REFERENCE = /\Around:([1-9]\d*)\z/
+
     module_function
 
-    # Match an exact stored reviewer first, then compare using each retained report's footer format.
+    # An explicit round number must be in the selected set. Otherwise prefer an exact label,
+    # then compare using each report's format. A label shared by two matches is ambiguous.
     def round_index(rounds, indexes, reviewer)
-      indexes.find { |index| rounds.fetch(index).fetch('reviewer') == reviewer } ||
-        indexes.find { |index| same?(rounds.fetch(index), reviewer) }
+      number = reviewer[ROUND_REFERENCE, 1]
+      return indexes.find { |index| index + 1 == number.to_i } if number
+
+      exact = indexes.select { |index| rounds.fetch(index).fetch('reviewer') == reviewer }
+      matches = exact.empty? ? indexes.select { |index| same?(rounds.fetch(index), reviewer) } : exact
+      matches.first if matches.one?
     end
+
+    def legacy?(round)
+      footer = LocalReviewEvidence.attestation(LocalReviewBundle.report_text(round)) if round.key?('report')
+      footer ? footer[5].nil? : round['legacy_report'] == true
+    rescue SystemCallError
+      round['legacy_report'] == true
+    end
+
+    def label(reviewer, legacy:) = legacy ? "#{reviewer} (legacy)" : reviewer
 
     # New review launches always produce a current footer. A legacy provider and a current
     # CLI may share a spelling without identifying the same reviewer.

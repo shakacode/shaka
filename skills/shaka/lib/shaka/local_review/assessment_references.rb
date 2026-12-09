@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'report_identity'
+
 module Shaka
   # Format checks for references and times; availability is checked against the ledger separately.
   module LocalReviewAssessmentReferences
@@ -24,8 +26,10 @@ module Shaka
 
       self.class.sha!(value['head'], 'recommendation head')
       %w[reviewer reported_as].each { |key| PublicationText.single_line(value[key], "recommendation #{key}") }
-      raise Error, 'Assessment recommendation reviewer must be a canonical CLI[/MODEL][#EFFORT] identity.' unless
-        normalized_identity?(value['reviewer'])
+      reviewer = value['reviewer']
+      return if reviewer.match?(LocalReviewReportIdentity::ROUND_REFERENCE) || normalized_identity?(reviewer)
+
+      raise Error, 'Assessment reviewer must be a canonical CLI[/MODEL][#EFFORT] identity or round:<number>.'
     end
 
     def normalized_identity?(text)

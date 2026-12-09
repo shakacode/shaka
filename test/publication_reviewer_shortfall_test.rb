@@ -4,10 +4,72 @@ require_relative 'evidence_fixture'
 require 'shaka/publication/settings'
 require 'shaka/review_coverage'
 
+# Builds a bound set of validation and review results for description publication.
+module PublicationReviewerShortfallFixture
+  include EvidenceFixture
+
+  private
+
+  def shortfall(configured, completed, missing)
+    { 'configured' => configured, 'completed' => completed, 'missing' => missing }
+  end
+
+  # Each round is [reviewer, head, settings]; a supplied reviewer's result names its round at :head
+  # unless it was rebuilt.
+  def prepared_shortfall(review, rounds: [], supplied: ['codex'], rebuilt: [])
+    with_checkout('review' => review_policy(review)) do |root, ref|
+      Dir.mktmpdir do |directory|
+        ledger = ledger_file(directory, rounds, ref)
+        reviews = supplied.map { |reviewer| in_ledger(review_check(root, ref, reviewer:), ledger, ref, rebuilt) }
+        with_results(directory, run_check(root, ref, command: 'validate'), reviews) do |options|
+          return prepare(root, ref, options).reviewer_shortfall
+        end
+      end
+    end
+  end
+
+  def prepare(root, ref, options)
+    pull = { 'changed_files' => 0, 'head' => { 'sha' => ref }, 'base' => { 'sha' => ref } }
+    Shaka::PublicationSettings.prepare(root:, ref:, pull:, options: options.merge(root:), github: empty_diff)
+  end
+
+  def ledger_file(directory, rounds, ref)
+    path = File.join(directory, 'ledger.json')
+    entries = rounds.map do |reviewer, head, settings|
+      { 'head' => head == :head ? ref : head, 'reviewer' => reviewer, 'settings' => settings }
+    end
+    File.write(path, JSON.generate('version' => 3, 'rounds' => entries))
+    path
+  end
+
+  def in_ledger(result, ledger, head, rebuilt)
+    return result if rebuilt.include?(result['reviewer'])
+
+    rounds = JSON.parse(File.read(ledger)).fetch('rounds')
+    index = rounds.index { |round| round == { 'head' => head, 'reviewer' => result['reviewer'], 'settings' => 'now' } }
+    index ? result.merge('ledger' => ledger, 'round' => index + 1) : result
+  end
+
+  def empty_diff
+    Object.new.tap do |github|
+      def github.repository = 'shakacode/shaka'
+      def github.number = 1
+      def github.api_list(_path) = []
+    end
+  end
+
+  def with_results(directory, validation, reviews)
+    paths = [validation, *reviews].each_with_index.map do |result, index|
+      File.join(directory, "result-#{index}.json").tap { |path| File.write(path, JSON.generate(result)) }
+    end
+    yield validation: paths.take(1), review: paths.drop(1)
+  end
+end
+
 # https://github.com/shakacode/shaka/issues/887: the description compares the reviews that completed
 # with the reviewers the trusted settings configure, so a reviewer that could not run stays visible.
 class PublicationReviewerShortfallTest < Minitest::Test
-  include EvidenceFixture
+  include PublicationReviewerShortfallFixture
 
   COVERAGE = { 'provider_coverage' => %w[anthropic openai] }.freeze
 
@@ -84,61 +146,57 @@ class PublicationReviewerShortfallTest < Minitest::Test
 
     assert_equal shortfall(2, 1, ['anthropic']), prepared_shortfall(COVERAGE, rounds:)
   end
+end
 
-  private
+class PublicationMixedFormatShortfallTest < Minitest::Test
+  include PublicationReviewerShortfallFixture
 
-  def shortfall(configured, completed, missing)
-    { 'configured' => configured, 'completed' => completed, 'missing' => missing }
-  end
-
-  # Each round is [reviewer, head, settings]; a supplied reviewer's result names its round at :head
-  # unless it was rebuilt.
-  def prepared_shortfall(review, rounds: [], supplied: ['codex'], rebuilt: [])
-    with_checkout('review' => review_policy(review)) do |root, ref|
+  def test_publication_counts_both_formats_with_the_same_reviewer_label
+    with_checkout('review' => review_policy('local_review_count' => 2)) do |root, ref|
       Dir.mktmpdir do |directory|
-        ledger = ledger_file(directory, rounds, ref)
-        reviews = supplied.map { |reviewer| in_ledger(review_check(root, ref, reviewer:), ledger, ref, rebuilt) }
-        with_results(directory, run_check(root, ref, command: 'validate'), reviews) do |options|
-          return prepare(root, ref, options).reviewer_shortfall
-        end
+        assert_mixed_format_shortfall(root, ref, directory)
       end
     end
   end
 
-  def prepare(root, ref, options)
-    pull = { 'changed_files' => 0, 'head' => { 'sha' => ref }, 'base' => { 'sha' => ref } }
-    Shaka::PublicationSettings.prepare(root:, ref:, pull:, options: options.merge(root:), github: empty_diff)
+  def test_publication_detects_omitted_legacy_review_with_a_current_namesake
+    with_checkout('review' => review_policy('local_review_count' => 2)) do |root, ref|
+      Dir.mktmpdir { |directory| assert_omitted_legacy_review(root, ref, directory) }
+    end
   end
 
-  def ledger_file(directory, rounds, ref)
-    path = File.join(directory, 'ledger.json')
-    entries = rounds.map do |reviewer, head, settings|
-      { 'head' => head == :head ? ref : head, 'reviewer' => reviewer, 'settings' => settings }
+  private
+
+  def assert_mixed_format_shortfall(root, ref, directory)
+    validation = run_check(root, ref, command: 'validate')
+    current = review_check(root, ref, reviewer: 'claude/route', effort: 'UNKNOWN')
+    legacy = review_check(root, ref, reviewer: 'claude/route', effort: 'UNKNOWN', legacy: true)
+    with_results(directory, validation, [current, legacy]) do |options|
+      assert_nil prepare(root, ref, options).reviewer_shortfall
     end
-    File.write(path, JSON.generate('version' => 3, 'rounds' => entries))
+    with_results(directory, validation, [current, current]) do |options|
+      assert_equal shortfall(2, 1, []), prepare(root, ref, options).reviewer_shortfall
+    end
+  end
+
+  def assert_omitted_legacy_review(root, ref, directory)
+    validation = run_check(root, ref, command: 'validate')
+    reviewer = 'claude/route'
+    ledger = mixed_ledger(directory, ref, reviewer)
+    current = review_check(root, ref, reviewer:, effort: 'UNKNOWN').merge('ledger' => ledger, 'round' => 2)
+    with_results(directory, validation, [current]) do |options|
+      error = assert_raises(Shaka::Error) { prepare(root, ref, options) }
+      assert_includes error.message, 'claude/route (legacy) also reviewed this commit'
+    end
+  end
+
+  def mixed_ledger(directory, ref, reviewer)
+    path = ledger_file(directory, [[reviewer, :head, 'now'], [reviewer, :head, 'now']], ref)
+    content = JSON.parse(File.read(path))
+    legacy = File.join(directory, 'retained.md')
+    File.write(legacy, "REVIEWED #{ref} BY #{reviewer} EFFORT UNKNOWN FINDINGS 0\n")
+    content.fetch('rounds').first['report'] = legacy
+    File.write(path, JSON.generate(content))
     path
-  end
-
-  def in_ledger(result, ledger, head, rebuilt)
-    return result if rebuilt.include?(result['reviewer'])
-
-    rounds = JSON.parse(File.read(ledger)).fetch('rounds')
-    index = rounds.index { |round| round == { 'head' => head, 'reviewer' => result['reviewer'], 'settings' => 'now' } }
-    index ? result.merge('ledger' => ledger, 'round' => index + 1) : result
-  end
-
-  def empty_diff
-    Object.new.tap do |github|
-      def github.repository = 'shakacode/shaka'
-      def github.number = 1
-      def github.api_list(_path) = []
-    end
-  end
-
-  def with_results(directory, validation, reviews)
-    paths = [validation, *reviews].each_with_index.map do |result, index|
-      File.join(directory, "result-#{index}.json").tap { |path| File.write(path, JSON.generate(result)) }
-    end
-    yield validation: paths.take(1), review: paths.drop(1)
   end
 end

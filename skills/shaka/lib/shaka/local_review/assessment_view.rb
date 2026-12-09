@@ -110,7 +110,11 @@ module Shaka
 
       index = @history.recommendation_round_index(entry, @history.historical_rounds)
       reviewer = index ? @rounds.fetch(index).fetch('reviewer') : public_text(value.fetch('reviewer'))
-      value.merge('reviewer' => reviewer)
+      reference = value.merge('reviewer' => reviewer)
+      if index && value.fetch('reviewer').match?(LocalReviewReportIdentity::ROUND_REFERENCE)
+        reference['round'] = index + 1
+      end
+      reference
     end
 
     def public_text(value)

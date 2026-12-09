@@ -99,10 +99,11 @@ mapping each supported `provider`/`model_family` pair to `cli` (`google`/`gemini
 becomes `agy`), dropping `provider`, and updating single-line block
 `checkpoint.reviewer` and `pr_description.opening_check.reviewer` values when present.
 Review the plan first when an entry pairs a provider with a model family no
-supported CLI runs. The automatic rewrite requires plain, unquoted keys for
-the settings it changes and single-line block YAML for their values. It refuses
-quoted keys, flow-style (`{...}`) entries, and multiline values without writing,
-so you can edit those fields by hand (for example,
+supported CLI runs. The automatic rewrite requires a plain `version: 1` line
+and a block `local_review_agents` list with plain, unquoted `provider` and
+`model_family` keys. The nested reviewer fields accept quoted keys in single-line
+block mappings. If the tool refuses a layout, it leaves the file intact for a
+manual edit (for example,
 `reviewer: codex` for `checkpoint.reviewer`, or `reviewer: agy` for
 `pr_description.opening_check.reviewer`). Set a `model` before migration for any
 Grok or OpenRouter entry that relied on a task to supply one.
