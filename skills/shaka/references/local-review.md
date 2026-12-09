@@ -455,7 +455,9 @@ For a preapproved task budget or an explicit extension, pass `--max-review-execu
 to `review run --ledger PATH`. Record a public-safe reason describing that authorization.
 TOTAL is an absolute task limit, including all existing ledger reviews; overlapping prompts
 do not add budgets. The selected limit replaces the repository round cap for this ledger. Apply it
-on the first authorized launch and keep the ledger on resume. Allow for the whole
+on the first authorized launch and keep the ledger on resume. When this task
+overrides the reviewer count, pass its full batch size as `review run --reviewers N`
+on each launch. Otherwise Ruby uses the trusted review settings. Allow for the whole
 required batch, including a final review of the repair. If a changed base needs a
 new ledger, retain the prior ledger, record its spend, and use only the remaining
 allowance on the replacement ledger.
@@ -487,9 +489,9 @@ shaka review continuation --ledger "$LEDGER" --head "$HEAD" --reviewers "$COUNT"
 ```
 
 Use the returned prompt with the task scope, the repair diff, and any existing
-checkpoint. The executing agent makes the judgment. Ruby identifies previously
-fixed defects that returned and checks whether the budget can cover the requested
-batch. To plan before repairing, record unresolved findings as `open`, then
+checkpoint. The executing agent makes the judgment. Ruby detects a previously fixed defect by its ledger ID and checks whether the
+budget covers the requested batch. Reuse the ID for the same defect, and use the
+prompt to spot related failures across different IDs. To plan before repairing, record unresolved findings as `open`, then
 update the same batch with the committed fixes.
 
 Save your decision in JSON with `decision` and `reason`. For `reconsider`, also
@@ -498,7 +500,9 @@ applicable checkpoint or run the checkpoint with the returning findings. Test
 the change through the affected entry points.
 Record the decision for the revised head with the same command and
 `--content-file PATH`. A returned defect needs this record before the next
-launch. `stop` and `ask` pause launches until you record a new decision.
+launch. Record a verified tactic even when the budget is currently blocked. The
+next launch still needs room or a newly authorized total. `stop` and `ask` pause
+launches until you record a new decision.
 
 Give public-safe reasons. The review report publishes the decision history.
 A budget refusal leaves findings and review requirements in place. If the next

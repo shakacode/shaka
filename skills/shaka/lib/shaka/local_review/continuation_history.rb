@@ -6,6 +6,8 @@ require_relative 'public_triage'
 module Shaka
   # Adds public-safe decision history to the existing review disclosure.
   module LocalReviewContinuationHistory
+    LOCAL_PATH = %r{(?<![\w./-])(?:~|/|[A-Za-z]:[/\x5c]|\x5c\x5c).*}m
+
     module_function
 
     def section(content, links)
@@ -22,7 +24,7 @@ module Shaka
 
       decision = "- After #{links.commit(entry['head'])}: **#{entry['decision']}**"
       text = entry.values_at('reason', 'tactic', 'verification').compact.map do |value|
-        LocalReviewPublicTriage.code(value.to_s.sub(LocalReviewFallback::LOCAL_PATH, '[path]'))
+        LocalReviewPublicTriage.code(value.to_s.sub(LOCAL_PATH, '[path]'))
       end
       LocalReviewHistoryEntry.new(([decision] + text).join(' · '), decision)
     end

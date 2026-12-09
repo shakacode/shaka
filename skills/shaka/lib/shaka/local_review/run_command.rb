@@ -100,6 +100,7 @@ module Shaka
            ledger max-review-executions budget-reason].each do |key|
           flags.on("--#{key} VALUE") { |value| CallLog.tag(key => @options[key.tr('-', '_').to_sym] = value) }
         end
+        flags.on('--reviewers N', /\A[1-9]\d*\z/) { |value| @options[:reviewers] = value.to_i }
         flags.on('-h', '--help') { @options[:help] = true }
       end
     end

@@ -13,13 +13,15 @@ module Shaka
   module LocalReviewLedgerRunning
     include LocalReviewContinuationLedger
 
+    attr_writer :planned_reviewers
+
     # Checks a round may start and marks its reviewer running. Another commit waits until every
     # review of the current one has finished.
     def start!(base:, head:, reviewer:, max_rounds: RepositoryConfig::ReviewLimit::DEFAULT,
                budget: nil)
       locked do
         budget = task_budget(base, budget)
-        budget&.check_available!
+        budget&.check_available!(review_starts_needed(head))
         check_next!(base:, head:, reviewer:, max_rounds: budget&.limit || max_rounds)
         check_not_running!(head, reviewer)
         yield if block_given?
@@ -35,6 +37,11 @@ module Shaka
     private
 
     def running = data.fetch('running', [])
+
+    def review_starts_needed(head)
+      completed = rounds.count { |round| round.values_at('head', 'settings') == [head, @settings] }
+      [(@planned_reviewers || 1) - completed - live(head).size, 1].max
+    end
 
     # Takes a lock file only this run holds, and returns the mark that names it.
     def hold(head, reviewer)

@@ -72,22 +72,24 @@ module Shaka
       'round_cap' if @head != last_head && @rounds.map { |round| round.fetch('head') }.uniq.size >= @cap
     end
 
+    def ready_to_stop?
+      @head == last_head && batches.last.size >= @reviewers && !pending? && latest.none?(&:fixed?)
+    end
+
     def pending?
       findings(@rounds).group_by(&:id).values.any? { |copies| LocalReviewFinding.pending?(copies) }
     end
 
     def check_decision!(choice)
       check_next_head!(choice) if %w[continue reconsider].include?(choice)
-      return unless choice == 'stop'
+      return unless choice == 'stop' && !ready_to_stop?
 
-      return if @head == last_head && !pending? && latest.none?(&:fixed?)
-
-      raise Error, 'Settle findings and review the repair before stopping.'
+      raise Error, 'Settle findings and review the repair with the required reviewers before stopping.'
     end
 
     def check_next_head!(choice)
       blocked = budget_block
-      raise Error, "Review cannot start: #{blocked.tr('_', ' ')}." if blocked
+      raise Error, "Review cannot start: #{blocked.tr('_', ' ')}." if blocked && choice == 'continue'
       raise Error, 'Record a reconsider decision when a fixed defect returns.' if
         choice == 'continue' && required_decision
       raise Error, 'Record the reconsider decision for the revised commit.' if
@@ -151,10 +153,12 @@ module Shaka
     end
 
     def check_continuation!(head)
-      return if rounds.empty? || head == last_head
+      return if rounds.empty?
 
       entry = latest_continuation
       check_continuation_pause!(entry)
+      return if head == last_head
+
       returned = continuation_facts(head, 1).returned
       return if returned.empty? || verified_tactic?(entry, head, returned)
 
