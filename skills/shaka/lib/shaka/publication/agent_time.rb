@@ -69,7 +69,11 @@ module Shaka
       entry.slice('id', 'host').merge(counts, 'tools' => tools)
     end
 
-    def identified?(entry) = entry.is_a?(Hash) && ID.match?(entry['id'].to_s) && HOSTS.include?(entry['host'])
+    # An id with an invalid encoding, as some JSON versions decode an unpaired surrogate, is dropped, not matched.
+    def identified?(entry)
+      entry.is_a?(Hash) && CallLog.matchable?(entry['id']) && ID.match?(entry['id']) && HOSTS.include?(entry['host'])
+    end
+
     # A total over a year is not a measurement; dropping it keeps the renderer's arithmetic finite.
     def count?(value) = value.is_a?(Integer) && value.between?(0, 365 * 24 * 3_600_000)
 

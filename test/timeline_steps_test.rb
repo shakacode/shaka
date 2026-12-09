@@ -4,6 +4,7 @@ require_relative 'test_helper'
 require 'json'
 require 'tmpdir'
 require 'shaka/publication/timeline_steps'
+require 'shaka/publication/agent_time'
 require_relative 'support/timeline_steps_fixture'
 
 # A pull request's measured steps come from this machine's call log and from the body's earlier updates.
@@ -80,6 +81,14 @@ class TimelineStepsTest < Minitest::Test
     carried = carried(body([good, *rows, checked.merge('commit' => 'a' * 12)]))
 
     assert_equal({ HEAD[0, 12] => 1, nil => 3 }, commit_counts(carried))
+  end
+
+  # A step or session whose id has an invalid encoding is dropped instead of stopping the read.
+  def test_a_carried_row_with_an_invalidly_encoded_id_is_dropped
+    invalid = "\xFF#{'a' * 15}".force_encoding(Encoding::UTF_8)
+
+    assert_nil Shaka::TimelineSteps.checked(logged(review).first.merge('id' => invalid))
+    assert_nil Shaka::AgentTime.checked('id' => invalid, 'host' => 'Codex')
   end
 
   # Ruby's bundled JSON can decode an unpaired surrogate into an invalid string, which a regex raises on.

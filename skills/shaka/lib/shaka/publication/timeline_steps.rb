@@ -150,7 +150,7 @@ module Shaka
     def machine(value) = (value if value.is_a?(String) && ExecutionProvenance::SAFE_VALUE.match?(value))
 
     def valid_identity?(step)
-      ID.match?(step['id'].to_s) && NAMES.key?(step['command']) &&
+      CallLog.matchable?(step['id']) && ID.match?(step['id']) && NAMES.key?(step['command']) &&
         (step['command'] == 'evidence run' ? CHECKS.include?(step['check']) : step['check'].nil?)
     end
 
