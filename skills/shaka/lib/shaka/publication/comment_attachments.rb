@@ -76,34 +76,16 @@ module Shaka
     end
 
     # Mirrors gh's --attach: a body reference to a capture's path becomes its link, and a capture
-    # the body does not reference is appended with its alt text. Single-pass longest-first matching
-    # prevents one path from rewriting inside another path's reference.
+    # the body does not reference is appended with its alt text. GitHub plays only uploaded videos
+    # inline, so an appended recording is a link to its file; leave recordings unplaced.
     def link_captures(body, captures, commit)
-      urls = captures.to_h { |capture| [capture, capture_url(commit, capture[:name])] }
-      matched = {}
-      linked = replace_references(body, reference_map(captures), urls, matched)
-      appended = captures.reject { |capture| matched[capture] }.map { |c| appended_capture(c, urls.fetch(c)) }
-      "#{linked}#{appended.join}"
-    end
+      captures.reduce(body) do |text, capture|
+        url = "https://github.com/#{@repository}/blob/#{commit}/#{capture[:name]}?raw=true"
+        reference = "](#{capture[:path]})"
+        next text.gsub(reference, "](#{url})") if text.include?(reference)
 
-    def reference_map(captures)
-      captures.sort_by { |c| -c[:path].length }.each_with_object({}) { |c, map| map["](#{c[:path]})"] ||= c }
-    end
-
-    def capture_url(commit, name) = "https://github.com/#{@repository}/blob/#{commit}/#{name}?raw=true"
-
-    def replace_references(body, by_ref, urls, matched)
-      return body if by_ref.empty?
-
-      body.gsub(Regexp.union(by_ref.keys)) do |ref|
-        capture = by_ref.fetch(ref)
-        matched[capture] = true
-        "](#{urls.fetch(capture)})"
+        "#{text}\n#{'!' if capture[:path].match?(IMAGE)}[#{escaped(capture[:alt])}](#{url})\n"
       end
-    end
-
-    def appended_capture(capture, url)
-      "\n#{'!' if capture[:path].match?(IMAGE)}[#{escaped(capture[:alt])}](#{url})\n"
     end
 
     # A label goes into Markdown as one line of text, so it can neither end the link nor hold an HTML

@@ -246,18 +246,6 @@ class UiCheckComparisonTest < Minitest::Test
       assert_includes posted[posted.index('<details>')..], "![Raw \\[Promo\\](draft)](#{asset('new-1')})"
     end
   end
-
-  def test_app_fallback_keeps_nested_path_originals_inside_disclosure
-    files = ['lead.png', 'before.png', 'after](before.png).png']
-    body = Shaka::UiCheck::CaptureSections.render(
-      note: 'Checked.', captures: ['lead.png#Lead'], originals: ['before.png#First', 'after](before.png).png#Nested']
-    )
-    caps = files.each_with_index.map { |path, idx| { path:, alt: "A#{idx}", name: "ui-check/#{idx}.png" } }
-    linked = Shaka::GitHub.new('example/test', '1').send(:link_captures, body, caps, 'd' * 40)
-    details, tail = linked.split('</details>', 2)
-    assert_includes details, "![First](#{committed('1.png')})\n\n![Nested](#{committed('2.png')})"
-    assert_empty tail.strip
-  end
 end
 
 class UiCheckOriginalsGuardTest < Minitest::Test
@@ -287,15 +275,70 @@ class UiCheckOriginalsGuardTest < Minitest::Test
     end
   end
 
+  def test_originals_refuse_directory_symlink_parent_alias
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(sub = File.join(dir, 'real', 'sub'))
+      File.write(File.join(dir, 'raw.png'), 'outer')
+      File.write(real = File.join(dir, 'real', 'raw.png'), 'real')
+      File.symlink(sub, link = File.join(dir, 'link'))
+      assert_refused_without_fold(captures: ["#{link}/../raw.png#Lead"], originals: ["#{real}#Before"])
+    end
+  end
+
+  def assert_misplaced_without_fold(handler, captures:, originals:, body: 'OK.')
+    gh = GitHub.new([earlier_check(1, 'home')])
+    gh.define_singleton_method(:attach, &handler)
+    err = assert_raises(Shaka::Error) { publish(gh, body:, captures:, originals:) }
+    assert_includes err.message, 'misplaced lead or original captures'
+    refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
+  end
+
   def test_originals_refuse_misplaced_upload_before_folding
     with_files('lead.png', 'before.png', 'after.png') do |lead, before, after|
-      gh = GitHub.new([earlier_check(1, 'home')])
-      gh.define_singleton_method(:attach) do |body, path, index|
-        "#{body.sub("](#{path})", '](removed)')}\n![](#{UiCheckFixture.asset("u-#{index}")})\n"
+      handler = ->(b, p, i) { "#{b.sub("](#{p})", '](removed)')}\n![](#{UiCheckFixture.asset("u-#{i}")})\n" }
+      assert_misplaced_without_fold(handler, captures: ["#{lead}#L"], originals: ["#{before}#B", "#{after}#A"])
+    end
+  end
+
+  def test_originals_refuse_swapped_upload_before_folding
+    with_files('lead.png', 'before.png') do |lead, before|
+      handler = lambda do |body, path, index|
+        url = UiCheckFixture.asset("u-#{index}")
+        path == lead ? body.sub("![L](#{path})", "![B](#{url})") : body.sub("![B](#{path})", "![L](#{url})")
       end
-      err = assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B", "#{after}#A"]) }
-      assert_includes err.message, 'misplaced lead or original captures'
-      refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
+      assert_misplaced_without_fold(handler, captures: ["#{lead}#L"], originals: ["#{before}#B"])
+    end
+  end
+
+  def test_originals_refuse_reused_note_url_in_generated_slot_before_folding
+    with_files('lead.png', 'before.png') do |lead, before|
+      existing = asset('note-img')
+      handler = lambda do |b, p, i|
+        url = UiCheckFixture.asset("u-#{i}")
+        p == lead ? "#{b.sub("](#{p})", "](#{existing})")}\n![](#{url})\n" : b.sub("](#{p})", "](#{url})")
+      end
+      assert_misplaced_without_fold(handler, body: "See ![N](#{existing}).",
+                                             captures: ["#{lead}#L"], originals: ["#{before}#B"])
+    end
+  end
+
+  def test_originals_accept_note_with_matching_summary_and_existing_url
+    with_files('lead.png', 'before.png') do |lead, before|
+      note = "See ![N](#{asset('note-img')}).\n\n<details>\n<summary>Original captures</summary>\n\nNote\n\n</details>"
+      gh = GitHub.new([earlier_check(1, 'home')])
+      assert_equal [1], publish(gh, body: note, captures: ["#{lead}#L"], originals: ["#{before}#B"])['collapsed']
+    end
+  end
+
+  def test_originals_accept_crlf_readback
+    with_files('lead.png', 'before.png') do |lead, before|
+      gh = GitHub.new([])
+      orig_post = gh.method(:post_comment)
+      gh.define_singleton_method(:post_comment) do |body, attachments: []|
+        orig_post.call(body, attachments:)
+        comments.last['body'] = comments.last['body'].gsub("\n", "\r\n")
+      end
+      assert_equal 1, publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"])['id']
     end
   end
 

@@ -29,16 +29,18 @@ module Shaka
         return note if originals.empty?
 
         check_unplaced_attachments(captures + originals, note)
+        "#{note}\n\n#{generated_block(captures:, originals:, targets:)}"
+      end
+
+      def generated_block(captures:, originals:, targets: nil)
         leads = format_entries(lead_images(captures), targets&.fetch(:leads))
         origs = format_entries(originals, targets&.fetch(:originals))
-        [note, *leads, originals_section(origs)].join("\n\n")
+        [*leads, originals_section(origs)].join("\n\n")
       end
 
       def preview_targets(captures:, originals:, token: SecureRandom.hex(8))
-        {
-          leads: lead_images(captures).each_index.map { |idx| "shaka-preview-#{token}-lead-#{idx}.png" },
-          originals: originals.each_index.map { |idx| "shaka-preview-#{token}-orig-#{idx}.png" }
-        }
+        { leads: lead_images(captures).each_index.map { |idx| "shaka-preview-#{token}-lead-#{idx}.png" },
+          originals: originals.each_index.map { |idx| "shaka-preview-#{token}-orig-#{idx}.png" } }
       end
 
       def verify_rendering!(html, targets)
@@ -53,22 +55,47 @@ module Shaka
       end
 
       # Confirms uploaded lead and original URLs stayed in their intended sections before folding earlier checks.
-      def confirm_layout!(published_body, captures:, originals:)
+      def confirm_layout!(published_body, submitted:, captures:, originals:)
         return if originals.empty?
-        return if layout_confirmed?(published_body, captures:, originals:)
+        return if layout_confirmed?(published_body, submitted:, captures:, originals:)
 
         raise Error, 'Uploaded UI check misplaced lead or original captures outside the originals disclosure; ' \
                      'inspect and edit the comment.'
       end
 
-      def layout_confirmed?(published_body, captures:, originals:)
-        current = published_body.split('<!-- shaka:ui-history -->', 2).first.to_s
-        before_details, rest = current.split("<details>\n<summary>#{SUMMARY}</summary>", 2)
-        return false unless rest
+      def layout_confirmed?(published_body, submitted:, captures:, originals:)
+        prefix = generated_prefix(submitted, captures:, originals:)
+        published = current_section(published_body)
+        return false unless prefix && published.start_with?(prefix)
 
-        inside_details, = rest.split('</details>', 2)
-        Captures.urls(before_details).length >= lead_images(captures).length &&
-          Captures.urls(inside_details).length >= originals.length
+        match = uploaded_block_pattern(captures:, originals:).match(published[prefix.length..])
+        match ? valid_uploads?(match.captures, published_body, submitted:, captures:) : false
+      end
+
+      def current_section(body) = body.to_s.gsub("\r\n", "\n").split('<!-- shaka:ui-history -->', 2).first.to_s
+
+      def generated_prefix(submitted, captures:, originals:)
+        current = current_section(submitted)
+        index = current.rindex(generated_block(captures:, originals:))
+        index ? current[0, index] : nil
+      end
+
+      def uploaded_block_pattern(captures:, originals:)
+        leads = lead_images(captures).map { |entry| image_pattern(entry) }.join("\n\n")
+        origs = originals.map { |entry| image_pattern(entry) }.join("\n\n")
+        %r{\A#{leads}\n\n<details>\n<summary>#{Regexp.escape(SUMMARY)}</summary>\n\n#{origs}\n\n</details>(?:\n|\z)}
+      end
+
+      def image_pattern(entry)
+        "!\\[#{Regexp.escape(Captures.escaped(Captures.split(entry).last))}\\]\\((#{Captures::URL})\\)"
+      end
+
+      def valid_uploads?(urls, published_body, submitted:, captures:)
+        existing = Captures.urls(submitted)
+        return false unless urls.uniq.length == urls.length && urls.none? { |url| existing.include?(url) }
+
+        extra = Captures.urls(published_body) - existing - urls
+        extra.length <= captures.count { |entry| !Captures.image?(entry) }
       end
 
       def format_entries(entries, targets)
@@ -93,18 +120,13 @@ module Shaka
       end
 
       def top_level?(bare, offset)
-        prefix = bare[0, offset]
-        prefix.scan(/<details\b/i).size == prefix.scan(%r{</details>}i).size
+        bare[0, offset].scan(/<details\b/i).size == bare[0, offset].scan(%r{</details>}i).size
       end
 
       def strip_details(html)
-        out = html
-        loop do
-          stripped = out.gsub(DETAILS_BLOCK, '')
-          return out if stripped == out
-
-          out = stripped
-        end
+        out = html.dup
+        out while out.gsub!(DETAILS_BLOCK, '')
+        out
       end
 
       def check_unplaced_attachments(attachments, note)
@@ -116,10 +138,7 @@ module Shaka
       end
 
       def lead_images(captures) = captures.select { |entry| Captures.image?(entry) }
-
-      def originals_section(images)
-        "<details>\n<summary>#{SUMMARY}</summary>\n\n#{images.join("\n\n")}\n\n</details>"
-      end
+      def originals_section(images) = "<details>\n<summary>#{SUMMARY}</summary>\n\n#{images.join("\n\n")}\n\n</details>"
     end
   end
 end

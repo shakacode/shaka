@@ -78,7 +78,7 @@ module Shaka
 
       def unique_identities(entries, field, images_only: false)
         entries.each_with_object({}) do |entry, seen|
-          path = images_only ? check_original_image(entry) : File.expand_path(split(entry).first)
+          path = images_only ? check_original_image(entry) : split(entry).first
           key = file_identity(path)
           raise Error, "UI check #{field} must not list the same file twice." if seen.key?(key)
 
@@ -101,7 +101,7 @@ module Shaka
 
       def check_original_image(entry)
         path, = split(entry)
-        return File.expand_path(path) if path.match?(CommentAttachments::IMAGE)
+        return path if path.match?(CommentAttachments::IMAGE)
 
         raise Error, "UI check originals must be image files; leave recordings in captures: #{path}"
       end
