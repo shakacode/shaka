@@ -188,13 +188,17 @@ class PublicationMixedFormatShortfallTest < Minitest::Test
       error = assert_raises(Shaka::Error) { prepare(root, ref, options) }
       assert_includes error.message, 'claude/route (legacy) also reviewed this commit'
     end
+    legacy = review_check(root, ref, reviewer: 'claude/Route', effort: 'UNKNOWN', legacy: true)
+    with_results(directory, validation, [current, legacy]) { |options| assert_no_shortfall(root, ref, options) }
   end
 
+  def assert_no_shortfall(root, ref, options) = assert_nil prepare(root, ref, options).reviewer_shortfall
+
   def mixed_ledger(directory, ref, reviewer)
-    path = ledger_file(directory, [[reviewer, :head, 'now'], [reviewer, :head, 'now']], ref)
+    path = ledger_file(directory, [['claude/Route', :head, 'now'], [reviewer, :head, 'now']], ref)
     content = JSON.parse(File.read(path))
     legacy = File.join(directory, 'retained.md')
-    File.write(legacy, "REVIEWED #{ref} BY #{reviewer} EFFORT UNKNOWN FINDINGS 0\n")
+    File.write(legacy, "REVIEWED #{ref} BY claude/Route EFFORT UNKNOWN FINDINGS 0\n")
     content.fetch('rounds').first['report'] = legacy
     File.write(path, JSON.generate(content))
     path

@@ -150,6 +150,18 @@ class ReviewerSelectionTest < Minitest::Test
   end
 end
 
+class ReviewerPresetOverrideTest < Minitest::Test
+  def test_an_unconfigured_effort_does_not_choose_between_presets_for_the_same_model
+    medium = { 'cli' => 'codex', 'model' => 'Route', 'effort' => 'medium' }
+    low = medium.merge('effort' => 'low')
+    roster = [low, medium]
+
+    error = assert_raises(Shaka::Error) { Shaka::ReviewerSelection.configured_entry(roster, 'codex/Route#high') }
+    assert_includes error.message, 'Select the exact preset'
+    assert_equal medium, Shaka::ReviewerSelection.configured_entry(roster, 'codex/Route#medium')
+  end
+end
+
 class ReviewerExclusionTest < Minitest::Test
   include ReviewerSelectionCases
 

@@ -21,7 +21,7 @@ module Shaka
 
       key = round.values_at('head', 'settings')
       rounds.select { |other| other.values_at('head', 'settings') == key }.map do |other|
-        LocalReviewReportIdentity.label(other.fetch('reviewer'), legacy: LocalReviewReportIdentity.legacy?(other))
+        ReviewerIdentity.evidence_key(other.fetch('reviewer'), legacy: LocalReviewReportIdentity.legacy?(other))
       end
     end
 

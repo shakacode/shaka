@@ -87,6 +87,15 @@ module Shaka
 
     def self.legacy_identity(identity) = legacy_parts(identity).join('/').downcase
 
+    def self.evidence_key(identity, legacy:)
+      [legacy, legacy ? legacy_identity(identity) : identity]
+    end
+
+    def self.result_key(result, use_invocation: true)
+      invocation = result['reviewer_invocation'] if use_invocation
+      evidence_key(invocation || result.fetch('reviewer'), legacy: result['legacy_report'] == true)
+    end
+
     def self.attestation_identity(text) = legacy?(text) ? legacy_identity(text) : canonical(text)
 
     def self.same_attestation?(left, right) = attestation_identity(left) == attestation_identity(right)

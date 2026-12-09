@@ -401,7 +401,7 @@ class LocalReviewAssessmentMappingTest < Minitest::Test
 
   def record_mixed_reviewers_with_same_label
     reviewer = 'claude/route'
-    legacy = round_entry(EARLIER, reviewer, 1)
+    legacy = round_entry(EARLIER, 'claude/Route', 1)
     File.write(legacy['report'], File.read(legacy['report']).sub(' PROVIDER anthropic', ''))
     ledger.append!(base: BASE, round: legacy)
     append(EARLIER, reviewer, findings: 1)

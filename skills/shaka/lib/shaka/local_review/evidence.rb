@@ -65,9 +65,7 @@ module Shaka
 
     # Legacy and current reports have independent invocation namespaces. Call after validation.
     def self.invocation_identity(text, reviewer)
-      return [:current, invocation(text, reviewer)] if text.match(CLOSING)[3]
-
-      [:legacy, ReviewerIdentity.legacy_identity(reviewer)]
+      ReviewerIdentity.evidence_key(invocation(text, reviewer), legacy: text.match(CLOSING)[3].nil?)
     end
 
     # A retained v1 footer names its literal provider before the slash. A v2 footer

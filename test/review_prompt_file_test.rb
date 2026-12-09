@@ -109,6 +109,32 @@ module ReviewPromptFileFixture
   end
 end
 
+class ReviewPromptEffortOverrideTest < Minitest::Test
+  include ReviewPromptFileFixture
+
+  def test_an_embedded_effort_override_keeps_the_unique_model_presets_prompt
+    preset = { 'cli' => 'codex', 'model' => 'Route', 'effort' => 'medium',
+               'replacement_prompt_file' => '.agents/codex-prompt.md' }
+    with_repository({ 'local_review_agents' => [preset] }) do |root, base, head, bin|
+      fake_codex(bin, head, reviewer: 'codex/Route#high', effort: 'high')
+      assert_configured_prompt(root, base, head, bin, '--reviewer', 'codex/Route#high')
+      File.unlink(File.join(root, 'trace.json'))
+      assert_configured_prompt(root, base, head, bin, '--reviewer', 'codex/Route#medium', '--effort', 'high')
+    end
+  end
+
+  private
+
+  def assert_configured_prompt(root, base, head, bin, *options)
+    output, error, status = run_review(root, base, head, bin, *options)
+    assert_predicate status, :success?, "#{output}\n#{error}"
+    result = JSON.parse(output)
+    assert_equal 'codex/Route#medium', result.fetch('configured_reviewer')
+    assert_equal 'codex/Route#high', result.fetch('reviewer')
+    assert_includes JSON.parse(File.read(File.join(root, 'trace.json'))).fetch('prompt'), 'Codex-only instructions'
+  end
+end
+
 class ReviewPromptFileTest < Minitest::Test
   include ReviewPromptFileFixture
 

@@ -4,6 +4,35 @@ require_relative 'error'
 require_relative 'reviewer_identity'
 
 module Shaka
+  # Resolves a user-selected reviewer to the preset that supplies its prompt and defaults.
+  module ReviewerPresetSelection
+    def self.configured_entry(entries, identity)
+      named = ReviewerIdentity.parse(identity)
+      key = ReviewerIdentity.invocation_key(named)
+      exact = entries.find { |entry| ReviewerIdentity.invocation_key(entry) == key }
+      return exact if exact
+
+      compatible = entries.find { |entry| ReviewerIdentity.resolve?(named, entry) }
+      return compatible unless effort_override?(named, compatible)
+
+      effort_override_entry(entries, named) || compatible
+    end
+
+    def self.effort_override?(named, compatible)
+      named['effort'] && (!compatible || (named['model'] && compatible['model'] != named['model']))
+    end
+
+    # Several presets for one model need an explicit preset name and a separate effort override.
+    def self.effort_override_entry(entries, named)
+      model = named.except('effort')
+      matches = entries.select { |entry| model['model'] == entry['model'] && ReviewerIdentity.resolve?(model, entry) }
+      return matches.first if matches.size <= 1
+
+      raise Error, 'Several presets match this model. Select the exact preset and pass the new level with --effort.'
+    end
+    private_class_method :effort_override?, :effort_override_entry
+  end
+
   # Chooses which local reviewers to run on one head.
   #
   # What makes a review adversarial is the context, not the model: a fresh session that did not
@@ -37,14 +66,7 @@ module Shaka
     def self.resolve?(named, entry) = ReviewerIdentity.resolve?(named, entry)
     def self.cli_of(text) = ReviewerIdentity.cli_of(text)
 
-    def self.configured_entry(entries, identity)
-      named = parse(identity)
-      key = ReviewerIdentity.invocation_key(named)
-      exact = entries.find { |entry| ReviewerIdentity.invocation_key(entry) == key }
-      return exact if exact
-
-      entries.find { |entry| resolve?(named, entry) }
-    end
+    def self.configured_entry(entries, identity) = ReviewerPresetSelection.configured_entry(entries, identity)
 
     # not_set_up lists reviewers whose CLI or API key this machine lacks; they are skipped like
     # unavailable ones but reported under their own reason so the gap stays visible.
