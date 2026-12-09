@@ -109,13 +109,24 @@ module Shaka
       unavailable!(number, "#{round['report']} is missing") unless file
       unavailable!(number, "#{file} changed after it was kept") if expected && !matches?(file, expected)
 
-      round.merge('report' => file)
+      resolved = round.merge('report' => file)
+      resolved['legacy_report'] = true if kept_copy?(directory, expected)
+      resolved
     end
 
     # The recorded path or the copy beside the ledger, preferring one that still matches its hash.
     def located(recorded, digest, directory)
-      present = [recorded, (kept_path(directory, digest) if digest)].compact.select { |file| File.file?(file) }
+      present = [recorded, bundled_path(directory, digest)].compact.select { |file| File.file?(file) }
       present.find { |file| digest && matches?(file, digest) } || present.first
+    end
+
+    def bundled_path(directory, digest)
+      kept_path(directory, digest) if digest.is_a?(String) && digest.match?(/\A[0-9a-f]{64}\z/)
+    end
+
+    def kept_copy?(directory, digest)
+      kept = bundled_path(directory, digest)
+      kept && File.file?(kept) && matches?(kept, digest)
     end
 
     def matches?(file, digest) = Digest::SHA256.file(file).hexdigest == digest
@@ -133,6 +144,7 @@ module Shaka
       File.rename(temporary, target)
     end
 
-    private_class_method :temporary?, :relocated, :resolved, :located, :matches?, :unavailable!, :write
+    private_class_method :temporary?, :relocated, :resolved, :located, :bundled_path, :kept_copy?,
+                         :matches?, :unavailable!, :write
   end
 end

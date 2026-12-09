@@ -20,6 +20,13 @@ module Shaka
       ref ? new(root:, candidate_commands:).load(ref) : RepositoryConfig.load(root:)
     end
 
+    # Validate an existing base before selecting v2 settings. The projected v1
+    # data is discarded and ordinary trusted policy reads still require v2.
+    def self.validate_preview_base(root:, ref:)
+      new(root:, candidate_commands: false).load(ref, preview_base: true)
+      nil
+    end
+
     # An explicit task selection replaces repository settings. Private fallback settings
     # still grant no policy, and a candidate file cannot select itself.
     def self.from_ref(root:, ref:, private_trial: false)
@@ -37,13 +44,13 @@ module Shaka
       @candidate_commands = candidate_commands
     end
 
-    def load(ref)
+    def load(ref, preview_base: false)
       sha = resolve(ref)
       # Refuses a contract that is a symlink or not a file.
       Configuration::Layout.commit(root: @root, sha:, allow_missing: true)
       source = read_at_commit(root: @root, sha:, display_ref: ref)
       config = RepositoryConfig.load(root: @root, source:, available_commands: optional_commands(sha), sha:,
-                                     candidate_commands: @candidate_commands)
+                                     candidate_commands: @candidate_commands, preview_base:)
       validate_prompt_files(config, sha)
       config
     end

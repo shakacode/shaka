@@ -33,7 +33,8 @@ Pass the trusted SHA to `merge --ref`; use `--ci-review-wait MODE` only
 for a recorded task override.
 
 Independent review evidence is either a published
-`REVIEWED <sha> BY <cli>[/<model>][#<effort>]` attestation (with its `PROVIDER` field) or a verified named CI report
+`REVIEWED <sha> BY <cli>[/<model>][#<effort>]` attestation with a `PROVIDER` field, a retained v1 attestation already published
+by the merging account, or a verified named CI report
 for that head. The identity line on a `shaka reply` names the publisher and comes
 first. Under it, a reply that addresses a review has one line per review. Pass each
 comment URL in the reply content `reviews` list. The helper reads that comment's closing

@@ -165,8 +165,9 @@ module Shaka
       # The reviewer cell leads with the identity the attestation names; `review reply` reads it back.
       # Line breaks keep each setting whole when GitHub narrows the column.
       def cells(links)
-        effort, = @report.match(CLOSING).captures
+        effort, _, provider = @report.match(CLOSING).captures
         reviewer_cell = "#{@reviewer}<br>model #{optional('model')}<br>effort #{effort}"
+        reviewer_cell += "<br>provider #{provider}" if provider
         reviewer_cell += "<br>hint #{value('hint')}" if value('hint')
         [@number.to_s, links.commit(@head), reviewer_cell,
          finding_count, usage_record ? LocalReviewUsage.tokens(usage_record) : optional('tokens'), cost]
@@ -280,15 +281,11 @@ module Shaka
 
         @raw_reviewer = LocalReviewEvidence.report_identity(text, field('reviewer'))
         raise Error, "Round #{@number} report does not close with REVIEWED #{@head} BY #{@raw_reviewer}." unless
-          LocalReviewEvidence.valid?(text, head: @head, reviewer: @raw_reviewer, legacy: retained_report?(text))
+          LocalReviewEvidence.valid?(text, head: @head, reviewer: @raw_reviewer, legacy: @spec['legacy_report'] == true)
 
         @report = @public_model.report(text)
         @reviewer = LocalReviewEvidence.report_identity(@report, @report.match(LocalReviewEvidence::ATTESTATION)[2])
         text
-      end
-
-      def retained_report?(text)
-        @spec['legacy_report'] == true || @spec['report_sha256'] == Digest::SHA256.hexdigest(text)
       end
     end
   end

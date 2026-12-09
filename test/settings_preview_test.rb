@@ -16,6 +16,20 @@ class SettingsPreviewTest < Minitest::Test
     end
   end
 
+  def test_migrated_settings_can_preview_against_the_v1_default
+    with_preview_repository do |root, trusted, preview|
+      legacy = legacy_settings_commit(root, trusted)
+
+      select_preview(root, preview, default_ref: legacy)
+      config, provenance, kind = Shaka::Evidence::Inputs.resolve_source(root, legacy)
+      assert_equal 'preview/local', kind
+      assert_equal legacy, provenance[:trusted_ref]
+      assert_equal 'preview-model', config.review['local_review_agents'].first['model']
+      assert_fresh_reviewer(root, legacy)
+      assert_raises(Shaka::Error) { Shaka::Configuration.trusted(root:, ref: legacy) }
+    end
+  end
+
   def test_preview_resumes_in_a_fresh_command_and_does_not_follow_a_moved_branch
     with_preview_repository do |root, trusted, preview|
       select_preview(root, preview)
@@ -72,6 +86,16 @@ class SettingsPreviewTest < Minitest::Test
   end
 
   private
+
+  def legacy_settings_commit(root, trusted)
+    git(root, 'checkout', '-qb', 'legacy', trusted)
+    data = settings(root)
+    data['version'] = 1
+    data['review']['local_review_agents'] = [{ 'provider' => 'openai', 'model_family' => 'codex' }]
+    legacy = write_settings(root, data)
+    git(root, 'checkout', '-q', 'feature')
+    legacy
+  end
 
   def assert_fresh_reviewer(root, trusted)
     output, error, status = Dir.mktmpdir('shaka-home') do |home|

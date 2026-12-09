@@ -813,7 +813,8 @@ phases:
         UNVERIFIED until you publish it with `review publish OWNER/REPO NUMBER --content-file PATH`. See
         [invoke a reviewer locally](<{{package_root}}/skills/shaka/references/local-review.md>).
       - Independent review for this task is satisfied by a published local
-        `REVIEWED SHA BY CLI[/MODEL][#EFFORT]` attestation (with its `PROVIDER` field), or by a verified report from `review.ci_review_jobs`,
+        `REVIEWED SHA BY CLI[/MODEL][#EFFORT]` attestation with a `PROVIDER` field, a retained v1 attestation already published by the
+        merging account, or a verified report from `review.ci_review_jobs`,
         for the current head. A later nit-only or diagnostic-only SHA does not reopen that wait;
         a SHA that changes runtime, trust, or tests does. A user-requested
         review gate still blocks until it completes. `merge` checks this evidence: it accepts an

@@ -123,9 +123,10 @@ module Shaka
       HEADING = /^\#{1,6} ([A-Za-z0-9][A-Za-z0-9 ._-]*)$/
       TOKEN = /\A[A-Za-z0-9][A-Za-z0-9._+-]*\z/
       COLUMNS = %w[Commit Reviewer].freeze
-      # The reviewer cell reads `CLI[/MODEL][#EFFORT]<br>model MODEL<br>effort EFFORT`, with the
-      # configured hint appended when the entry supplies one.
+      # The reviewer cell carries model and effort, and v2 rows also name their provider.
       MODEL = /\A\s*model (.*)\z/
+      EFFORT = /\A\s*effort (.*)\z/
+      PROVIDER = /\A\s*provider (.*)\z/
 
       def self.line(body:, url:, author: nil) = new(body, url, author).line
 
@@ -170,8 +171,12 @@ module Shaka
 
       def ledger_model(footer)
         reviewer = LocalReviewEvidence.footer_identity(footer, footer[2])
-        row = ledger_rows.reverse.find { |cells| match_row?(cells, footer, reviewer) }
-        token(row && row[:model])
+        rows = ledger_rows.reverse.select { |cells| match_row?(cells, footer, reviewer) }
+        token(matching_provider(rows, footer[5])&.fetch(:model))
+      end
+
+      def matching_provider(rows, provider)
+        rows.find { |row| row[:provider]&.casecmp?(provider.to_s) } || rows.find { |row| row[:provider].nil? }
       end
 
       def token(value)
@@ -181,7 +186,8 @@ module Shaka
 
       def match_row?(cells, footer, reviewer)
         cells[:commit].include?(footer[1][0, 7]) &&
-          LocalReviewEvidence.footer_identity(footer, cells[:reviewer]) == reviewer
+          LocalReviewEvidence.footer_identity(footer, cells[:reviewer]) == reviewer &&
+          (cells[:effort].nil? || cells[:effort] == footer[3])
       rescue Error
         false
       end
@@ -200,14 +206,21 @@ module Shaka
         return if COLUMNS.any? { |name| cells[indexes[name]].nil? }
 
         reviewer, *settings = cells[indexes['Reviewer']].split('<br>')
-        { commit: cells[indexes['Commit']], reviewer: reviewer.to_s.strip, model: model(cells, indexes, settings) }
+        { commit: cells[indexes['Commit']], reviewer: reviewer.to_s.strip }.merge(execution(cells, indexes, settings))
+      end
+
+      def execution(cells, indexes, settings)
+        effort = indexes['Effort'] ? cells[indexes['Effort']] : setting(settings, EFFORT)
+        { model: model(cells, indexes, settings), effort:, provider: setting(settings, PROVIDER) }
       end
 
       def model(cells, indexes, settings)
         return cells[indexes['Model']] if indexes['Model']
 
-        settings.filter_map { |part| part[MODEL, 1] }.first
+        setting(settings, MODEL)
       end
+
+      def setting(settings, pattern) = settings.filter_map { |part| part[pattern, 1] }.first
 
       # The round ledger is the first table with Commit and Reviewer columns; a reviewed-commits
       # table can precede it. A later table can sit inside an embedded report, so only the first counts.

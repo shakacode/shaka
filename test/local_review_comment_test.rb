@@ -74,7 +74,8 @@ class LocalReviewCommentTest < Minitest::Test
     body = render('rounds' => [round])
 
     assert body.start_with?("# Local Adversarial Review\n\n| Round | Commit | Reviewer | Findings | Tokens | Cost |")
-    assert_includes body, '| 1 | `aaaaaaa` | codex<br>model gpt-6-sol<br>effort UNKNOWN | ' \
+    assert_includes body, '| 1 | `aaaaaaa` | codex<br>model gpt-6-sol<br>effort UNKNOWN' \
+                          '<br>provider openai | ' \
                           '1 (1 documented) | 41,200 | UNKNOWN |'
     assert_includes body, "|\n\n**Prompt:** Shaka default · criteria `ccccccc`\n"
   end
@@ -102,7 +103,7 @@ class LocalReviewCommentTest < Minitest::Test
   def test_keeps_a_supplied_backslash_and_pipe_inside_one_cell
     body = render('rounds' => [round(model: 'a\\|b')])
 
-    assert_includes body, '| codex<br>model a\\\\\\|b<br>effort UNKNOWN |'
+    assert_includes body, '| codex<br>model a\\\\\\|b<br>effort UNKNOWN<br>provider openai |'
   end
 
   def test_names_missing_criteria_and_a_configured_prompt

@@ -14,6 +14,7 @@ require_relative 'repository_config/duplicate_keys'
 require_relative 'repository_config/schema'
 require_relative 'repository_config/walkthrough_schema'
 require_relative 'repository_config/prompt_files'
+require_relative 'repository_config/preview_base'
 
 module Shaka
   # Loads the small, typed repository contract used by the workflow.
@@ -25,9 +26,8 @@ module Shaka
     attr_reader :base_branch, :commands, :review, :merge, :wip, :walkthrough, :pr_description,
                 :opening_check, :prose_limits, :project_guidance, :sha, :config_path
 
-    def self.load(root: Dir.pwd, source: nil, available_commands: nil, sha: nil, candidate_commands: true,
-                  &prompt_validator)
-      new(root:, source:, available_commands:, sha:, candidate_commands:, &prompt_validator).load
+    def self.load(preview_base: false, **, &prompt_validator)
+      new(**, &prompt_validator).load(preview_base:)
     end
 
     def self.prompt_files(review:, opening:, guidance: {}) = PromptFiles.list(review:, opening:, guidance:)
@@ -36,7 +36,7 @@ module Shaka
       raise Error, 'shaka seam migrate --apply --root . upgrades version 1' if data.is_a?(Hash) && data['version'] == 1
     end
 
-    def initialize(root:, source: nil, available_commands: nil, sha: nil, candidate_commands: true,
+    def initialize(root: Dir.pwd, source: nil, available_commands: nil, sha: nil, candidate_commands: true,
                    &prompt_validator)
       if source && available_commands.nil?
         raise Error, 'available_commands is required when repository policy comes from another source'
@@ -61,10 +61,11 @@ module Shaka
 
     private :select_paths
 
-    def load
+    def load(preview_base: false)
       source = @source || File.read(File.join(@root, config_path), encoding: 'UTF-8')
       DuplicateKeys.check(source, filename: config_path)
       @data = YAML.safe_load(source, permitted_classes: [], permitted_symbols: [], aliases: false)
+      PreviewBase.upgrade!(@data) if preview_base
       self.class.refuse_version_one!(@data)
       apply_schema
       self

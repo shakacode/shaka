@@ -20,8 +20,6 @@ module Shaka
     module VersionUpgrade
       include VersionContractPatch
 
-      REVIEWER_FIELDS = [%w[checkpoint reviewer], %w[pr_description opening_check reviewer]].freeze
-
       def upgrade_self
         layout = Configuration::Layout.worktree(root:)
         path = File.join(root, layout.contract)
@@ -78,7 +76,7 @@ module Shaka
       end
 
       def reviewer_field_rewrites(path, data)
-        REVIEWER_FIELDS.filter_map do |path_keys|
+        RepositoryConfig::ReviewSchema::V1_REVIEWER_FIELDS.filter_map do |path_keys|
           value = dig_field(data, path_keys)
           label = "#{path} #{path_keys.join('.')}"
           cli = RepositoryConfig::ReviewSchema.upgrade_reviewer!(value, label)

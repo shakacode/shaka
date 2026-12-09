@@ -250,6 +250,18 @@ class ReviewReplyExecutionTableTest < Minitest::Test
     assert_includes body, 'by anthropic/claude-opus-5-5 (high)'
   end
 
+  def test_the_reply_uses_the_round_that_supplied_the_mixed_batch_footer
+    current = round_spec(head: HEAD, model: 'current-model', effort: 'high', reviewer: 'claude/route')
+    legacy = legacy_round
+
+    [[current, legacy], [legacy, current]].each do |rounds|
+      published = Shaka::LocalReviewLoopComment.new({ 'rounds' => rounds }).render
+      body = compose({ 'reviews' => [URL] }, comments: [comment(URL, published)])
+      assert_includes body, 'by anthropic/current-model (high)'
+      refute_includes body, 'old-model'
+    end
+  end
+
   def test_a_later_reviewer_cell_table_does_not_replace_the_ledger_model
     header = "| Round | Commit | Reviewer |\n| --- | --- | --- |"
     row = ->(model) { "| 1 | `aaaaaaa` | claude<br>model #{model}<br>effort high |" }
@@ -262,6 +274,13 @@ class ReviewReplyExecutionTableTest < Minitest::Test
   end
 
   private
+
+  def legacy_round
+    spec = round_spec(head: HEAD, model: 'old-model', effort: 'high', reviewer: 'claude/route')
+    path = spec.fetch('report')
+    File.write(path, File.read(path).sub(' PROVIDER anthropic', ''))
+    spec.merge('legacy_report' => true)
+  end
 
   def compose(extra, comments:)
     content = { 'identity' => ReviewReplyTest::IDENTITY, 'summary' => 'Fixed the race.' }.merge(extra)

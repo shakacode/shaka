@@ -78,7 +78,7 @@ module Shaka
         validate_ref!(ref)
         return true unless Layout.commit(root: @root, sha: ref, allow_missing: true)
 
-        TrustedConfigSource.load(root: @root, ref:, candidate_commands: false)
+        TrustedConfigSource.validate_preview_base(root: @root, ref:)
         false
       end
 

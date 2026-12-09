@@ -6,8 +6,8 @@ require_relative 'github_helper'
 module LocalReviewCommitPublicationFixture
   private
 
-  def publish(github, content)
-    Tempfile.create(['content-', '.json']) do |file|
+  def publish(github, content, directory = Dir.tmpdir)
+    Tempfile.create(['content-', '.json'], directory) do |file|
       file.write(JSON.generate(content))
       file.close
       out, err = capture_io do
@@ -165,7 +165,29 @@ class LocalReviewLegacyPublishTest < Minitest::Test
     assert Shaka::LocalReviewEvidence.attestation(github.replies.first.last)
   end
 
+  def test_a_digest_alone_does_not_identify_a_retained_legacy_report
+    github = LocalReviewCommitPublishTest::Timeline.new
+    raw = provider_less_round
+    raw['report_sha256'] = Digest::SHA256.file(raw.fetch('report')).hexdigest
+    assert_equal 1, publish(github, 'rounds' => [raw]).first
+    assert_empty github.replies
+  end
+
+  def test_a_kept_v1_copy_is_usable_after_its_original_path_is_gone
+    github = LocalReviewCommitPublishTest::Timeline.new
+    Dir.mktmpdir do |directory|
+      assert_equal 0, publish(github, { 'rounds' => [relocated_legacy_round(directory)] }, directory).first
+      assert Shaka::LocalReviewEvidence.attestation(github.replies.first.last)
+    end
+  end
+
   private
+
+  def relocated_legacy_round(directory)
+    raw = provider_less_round
+    recorded = Shaka::LocalReviewBundle.store(File.join(directory, 'ledger.json'), raw.fetch('report'))
+    raw.merge(recorded, 'report' => File.join(directory, 'previous-location.md'))
+  end
 
   def provider_less_round
     reviewer = 'openai/codex'

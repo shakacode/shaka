@@ -142,8 +142,14 @@ comments, key order, and every other key. It refuses an unsupported pair, flow-s
 `pr_description.opening_check.reviewer`).
 
 After `--apply`, `seam check --root ROOT --local` verifies the rewritten
-contract; fix anything it reports before committing. Repositories that copied
-the packaged Claude review workflow need the same update it carries: match the
+contract; fix anything it reports before committing. To exercise the committed
+v2 settings before adoption, run `seam preview start --root ROOT --settings-ref
+SETTINGS_SHA --ref DEFAULT_SHA` with the verified 2.x helper. It checks the v1
+default in memory and selects the committed v2 settings for the task. The preview
+grants no merge authority.
+
+Repositories that copied the packaged Claude review workflow need the same
+update it carries: match the
 attestation's `PROVIDER` field and the `shaka:local-reviewers` marker's `PROVIDERS`
 field instead of an `anthropic/` prefix. Then follow
 [Coordinate incompatible settings changes](#coordinate-incompatible-settings-changes):

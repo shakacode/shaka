@@ -35,6 +35,7 @@ module Shaka
       }.freeze
       RETIRED = %w[model_family provider draft].freeze
       MIGRATION_GUIDE = 'skills/shaka/references/migration.md'
+      V1_REVIEWER_FIELDS = [%w[checkpoint reviewer], %w[pr_description opening_check reviewer]].freeze
 
       # The flat metadata group became an ordered list, so name the migration rather than
       # reporting an unknown key at a seam the previous release accepted.
