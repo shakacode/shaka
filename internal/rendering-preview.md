@@ -76,8 +76,8 @@ same-repository PR this guide covers, including one that also needs the preview.
    partway, go straight to step 4 to restore the installed output.
 3. Copy the changed part of each live output into one identity-led PR comment labeled with the
    head. For any changed output with no live run, such as a review comment, checkpoint, reply,
-   or walkthrough that is not due, quote the rendered output from the PR's tests and say so. Leave out `REVIEWED` lines and Shaka's HTML
-   markers: `merge` reads them.
+   or walkthrough that is not due, quote the rendered output from the PR's tests and say so.
+   Leave out `REVIEWED` lines and Shaka's HTML markers: `merge` reads them.
 4. Republish what carries evidence with the installed helper, last:
    - The review comment and the checkpoint, as usual.
    - The description, through `--rendering-preview-root` as [step 3](#preview-the-description)
