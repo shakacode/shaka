@@ -252,8 +252,9 @@ phases:
         For selected configured reviewers, run `doctor --startup-review --root DIR --ref TRUSTED_SHA`, passing
         `--reviewer PROVIDER/FAMILY` for each one. This honors
         `review.startup_check`.
-        A fresh-host fallback has no CLI probe: establish its review path before implementation
-        and record the probe as not applicable.
+        If no CLI can run, apply [fallback when no CLI can run](<{{package_root}}/skills/shaka/references/review.md#fallback-when-no-cli-can-run>)
+        before implementation. When that procedure allows a fresh host chat, establish its
+        review path and record the CLI probe as not applicable.
         Stop before implementation if consent is missing or declined, or a requested probe fails or is unverified.
         A successful probe establishes current access, not approval of a future code transfer.
       - Default to one PR. For larger tasks, read the

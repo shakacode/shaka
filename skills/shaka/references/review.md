@@ -152,8 +152,9 @@ Use the following fallback when no CLI can run.
 ### Fallback when no CLI can run
 
 Record any required [change of tactic](local-review.md#decide-what-the-next-review-would-prove) for the exact head.
-For a budgeted task, report the coverage gap and hand off the ledger and
-remaining balance to a session that can run a ledger-backed reviewer.
+For a budgeted task, report the coverage gap and hand off the approved balance
+and any existing ledger to a session that can run a ledger-backed reviewer. If
+Plan finds the gap, establish that route before implementation.
 For other tasks, use a new host chat with the implementation model and no
 implementation conversation or Task/subagent context. Supply the diff and
 review prompt as data, save its report, and use

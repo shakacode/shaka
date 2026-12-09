@@ -509,9 +509,11 @@ the prompt to spot related failures across IDs. When a rebase started a fresh
 ledger, compare its findings with fixed findings in the retained earlier ledger.
 If one returns, follow the tactic and verification steps using the active ledger
 and cite the earlier finding in the tactic. The agent compares across ledgers.
-Before repairing, record findings as `open`, then update the batch with the fixes.
+Mark unfinished agent-owned findings `open` and keep the dispositions of findings
+that await a maintainer or are settled. After committing a repair, update the
+batch with its fixes.
 
-For a returned defect, reuse an applicable checkpoint or run one with the
+For a returned defect you are repairing, reuse an applicable checkpoint or run one with the
 returning findings. Test the changed approach through the affected entry
 points. Record JSON with the changed tactic and its verification by adding
 `--content-file PATH` to the command for the revised head. Ruby requires that
