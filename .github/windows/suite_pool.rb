@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
+require 'fileutils'
 require 'tempfile'
+require 'tmpdir'
 
 # Runs each suite file in its own process. One file that cannot load, or that
 # does not exit, is recorded and the rest still run.
@@ -19,6 +21,8 @@ class WindowsSuitePool
     @queue = files.map.with_index(1) { |file, index| { file:, index:, total: files.size } }
     pump until @queue.empty? && @active.empty?
     @ok
+  ensure
+    @active.each { |run| FileUtils.rm_rf(run[:templates]) if run[:templates] }
   end
 
   private
@@ -37,16 +41,24 @@ class WindowsSuitePool
     item = @queue.shift
     puts "suite #{item[:index]}/#{item[:total]} #{item[:file]}"
     log = Tempfile.new('shaka-suite')
-    pid = spawn_file(item[:file], log)
-    @active << { file: item[:file], pid:, log:, deadline: clock + @seconds }
+    templates = Dir.mktmpdir('shaka-gt')
+    pid = spawn_file(item[:file], log, templates)
+    @active << { file: item[:file], pid:, log:, templates:, deadline: clock + @seconds }
   rescue SystemCallError => e
-    @ok = false
-    puts "FAIL #{item[:file]}: #{e.class}: #{e.message}"
+    cleanup_failed_start(log, templates, item[:file], e)
   end
 
-  def spawn_file(file, log)
-    Process.spawn(@session.suite_child_env, *@session.suite_file_command(file),
+  def spawn_file(file, log, templates)
+    env = @session.suite_child_env.merge('SHAKA_TEST_TEMPLATE_ROOT' => templates)
+    Process.spawn(env, *@session.suite_file_command(file),
                   chdir: @session.root, out: log.path, err: %i[child out])
+  end
+
+  def cleanup_failed_start(log, templates, file, error)
+    log&.close!
+    FileUtils.rm_rf(templates) if templates
+    @ok = false
+    puts "FAIL #{file}: #{error.class}: #{error.message}"
   end
 
   def busy?(run)
@@ -80,6 +92,8 @@ class WindowsSuitePool
     output = File.read(run[:log].path)
     run[:log].close!
     classify(run, output)
+  ensure
+    FileUtils.rm_rf(run[:templates]) if run[:templates]
   end
 
   def classify(run, output)

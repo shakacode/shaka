@@ -3,6 +3,8 @@
 require_relative 'test_helper'
 require_relative 'install_scenario_support'
 require_relative 'release_preflight_helpers'
+require_relative '../.github/windows/session'
+require_relative '../.github/windows/suite_pool'
 require_relative 'support/changed_tests'
 require_relative 'support/git_template_fixture'
 
@@ -206,8 +208,9 @@ class GitTemplateFixtureTest < Minitest::Test
 
   def test_changed_tests_reaches_shared_fixture_callers
     selected = ChangedTests.new(File.expand_path('..', __dir__)).tests_for([%w[M test/support/git_template_fixture.rb]])
-    %w[test/git_template_fixture_test.rb test/install_scenarios_test.rb test/release_preflight_test.rb
-       test/cli_description_timings_test.rb test/private_delivery_test.rb].each do |file|
+    %w[test/git_template_fixture_test.rb test/official_ruby_test.rb test/install_scenarios_test.rb
+       test/release_preflight_test.rb test/release_publish_test.rb test/cli_opening_check_test.rb
+       test/evidence_binding_test.rb test/private_delivery_test.rb].each do |file|
       assert_includes selected, file
     end
   end
@@ -241,5 +244,50 @@ class GitTemplateFixtureReleaseRemoteTest < Minitest::Test
       assert_predicate status, :success?, "#{output}\n#{error}"
       assert_equal @head, GitTemplateFixture.head_sha(File.join(dir, 'cloned'))
     end
+  end
+end
+
+class GitTemplateFixtureTimeoutCleanupTest < Minitest::Test
+  def test_windows_suite_pool_removes_template_cache_after_forced_timeout
+    Dir.mktmpdir('suite-pool-timeout') do |dir|
+      marker = File.join(dir, 'template-root.txt')
+      script = write_hung_child(dir, marker)
+      pool = timeout_pool(timeout_session(dir, script), marker)
+
+      capture_io { refute pool.run(['hung_test.rb']) }
+      template_root = File.read(marker).strip
+      refute_path_exists template_root
+      refute_path_exists File.dirname(template_root)
+    end
+  end
+
+  private
+
+  def write_hung_child(dir, marker)
+    script = File.join(dir, 'hung_test.rb')
+    helper = File.expand_path('support/git_template_fixture', __dir__)
+    File.write(script, <<~RUBY)
+      require #{helper.inspect}
+      template = GitTemplateFixture.fetch(:timeout_probe) { |d| File.write(File.join(d, 'data'), 'x') }
+      File.write(#{"#{marker}.tmp".inspect}, File.dirname(template))
+      File.rename(#{"#{marker}.tmp".inspect}, #{marker.inspect})
+      sleep 60
+    RUBY
+    script
+  end
+
+  def timeout_session(dir, script)
+    session = WindowsSession.new(dir)
+    session.define_singleton_method(:suite_child_env) { {} }
+    session.define_singleton_method(:suite_file_command) { |_file| [RbConfig.ruby, '--disable-gems', script] }
+    session
+  end
+
+  def timeout_pool(session, marker)
+    pool = WindowsSuitePool.new(session, workers: 1, seconds: 30)
+    pool.define_singleton_method(:clock) do
+      Process.clock_gettime(Process::CLOCK_MONOTONIC) + (File.exist?(marker) ? 100.0 : 0.0)
+    end
+    pool
   end
 end
