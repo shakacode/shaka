@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
-require_relative '../reviewer_identity'
-require_relative 'evidence'
-require_relative 'finding'
+require_relative '../local_review/evidence'
+require_relative '../local_review/finding'
 
 module Shaka
   # Projects a machine-only model out of public evidence while keeping the exact local invocation.
@@ -18,12 +17,13 @@ module Shaka
     end
 
     def identity(reviewer)
-      return reviewer unless @model
+      return reviewer unless @model && reviewer.is_a?(String)
 
-      entry = ReviewerIdentity.parse(reviewer)
-      return reviewer unless entry['model'] == @model
+      cli, slash, rest = reviewer.partition('/')
+      model, hash, effort = rest.partition('#')
+      return reviewer if slash.empty? || model != @model
 
-      ReviewerIdentity.identity(entry.merge('model' => PLACEHOLDER))
+      "#{cli}/#{PLACEHOLDER}#{hash}#{effort}"
     end
 
     def text(value)

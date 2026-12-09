@@ -2,7 +2,7 @@
 
 require_relative '../error'
 require_relative '../publication/text'
-require_relative 'public_model'
+require_relative '../publication/local_review_public_model'
 
 module Shaka
   # The review comment's notice for a reviewer fallback. Recording renders it too, so a ledger

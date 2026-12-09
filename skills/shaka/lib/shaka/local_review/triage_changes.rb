@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'public_triage'
-require_relative 'public_model'
+require_relative '../publication/local_review_public_model'
 
 module Shaka
   # Renders each superseded triage record as one line: when and by whom it was recorded, and each

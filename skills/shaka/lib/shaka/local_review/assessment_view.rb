@@ -4,7 +4,7 @@ require_relative 'assessments'
 require_relative 'attention'
 require_relative 'public_triage'
 require_relative 'triage_changes'
-require_relative 'public_model'
+require_relative '../publication/local_review_public_model'
 
 module Shaka
   # Later judgments affect attention, never the historical review attestation or merge policy.

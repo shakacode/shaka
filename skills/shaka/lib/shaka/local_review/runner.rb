@@ -20,7 +20,7 @@ require_relative 'path_guard'
 require_relative 'process'
 require_relative 'prompt_file'
 require_relative 'custom_instructions'
-require_relative 'public_model'
+require_relative '../publication/local_review_public_model'
 require_relative '../prompt_section'
 
 module Shaka

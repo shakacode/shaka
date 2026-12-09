@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../local_review/public_model'
+require_relative 'local_review_public_model'
 
 module Shaka
   # Writes the repository validation and local review line from their bound results, so no
