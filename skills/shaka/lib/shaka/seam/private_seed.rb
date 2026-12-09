@@ -64,7 +64,7 @@ module Shaka
           return TrustedConfigSource.new(root: @root).read_prompt(path, @ref, label)
         end
 
-        relative = path.delete_prefix("#{PrivateRecovery::PRIVATE_DIRECTORY}/")
+        relative = File.expand_path(path, @root).delete_prefix("#{private_root}/")
         text = copy.fetch(relative) { raise Error, "Recovery copy is missing #{label} #{path}" }
         error = ReviewPrompt.file_error(text.bytesize) { text }
         raise Error, "#{label} #{path} #{error}" if error

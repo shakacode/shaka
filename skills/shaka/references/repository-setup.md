@@ -69,11 +69,13 @@ the old one.
 ### Start another worktree with private settings
 
 Private settings belong to one worktree. Before the first edit in a new worktree of
-a clone whose default branch has no Shaka settings but whose private copies
-`seam private list` reports, run `seam private inspect --root DIR` in the worktree
-whose settings to carry forward, when it still exists, so its latest edits reach its
-copy. Run `seam private list --root NEW_DIR`, choose that copy by its `path` and
-`time`, then seed the new worktree:
+a clone whose default branch has no Shaka settings, refresh the source worktree's
+recovery copy if that worktree still exists. For a version 1 source, first run
+`shaka seam migrate --apply --root DIR`. Then run `shaka seam private inspect --root DIR`
+and confirm status `private` before choosing the copy. Status `partial` leaves the
+saved copy unchanged, so resolve it before carrying forward the latest edits.
+Run `seam private list --root NEW_DIR`, choose the copy by its `path` and `time`, then
+seed the new worktree:
 
 ```bash
 shaka seam private setup --root /path/to/new-worktree --ref DEFAULT_BRANCH_SHA --from ID
@@ -84,8 +86,8 @@ command or review options. The new worktree gets its own identity and copy, so l
 edits in either worktree stay separate. Shaka upgrades a version 1 contract in the
 new copy before activation and keeps the original recovery copy intact. Seeding
 refuses a copy with a symbolic link and names the link. Run setup with its options
-in the new worktree in that case. After an
-interruption, rerun the same command; if it refuses a partly written file, follow
+in the new worktree in that case. After an interruption, rerun the same command.
+If it refuses a partly written file, follow
 [private setup recovery](#recover-private-setup).
 
 ## Recover private setup

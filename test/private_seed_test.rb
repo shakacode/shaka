@@ -186,6 +186,19 @@ class PrivateLegacySeedTest < Minitest::Test
     end
   end
 
+  def test_migrating_and_inspecting_a_live_source_carries_forward_its_latest_prompt
+    with_seed_source do |root, ref, id|
+      File.binwrite(config_path(root), legacy_backup(root).last)
+      relative = '.agents/shaka/review-prompt.md'
+      File.write(File.join(root, relative), "Latest private instructions.\n")
+      migrate_and_inspect(root)
+      with_linked_worktree(root) do |worktree|
+        assert_legacy_seed_cli(worktree, ref, id)
+        assert_equal "Latest private instructions.\n", File.read(File.join(worktree, relative))
+      end
+    end
+  end
+
   private
 
   def assert_legacy_seed_cli(worktree, ref, id)
@@ -198,8 +211,22 @@ class PrivateLegacySeedTest < Minitest::Test
   end
 
   def assert_seed_destination_untouched(worktree, exclude)
-    refute_path_exists config_path(worktree)
+    refute_path_exists File.dirname(config_path(worktree))
+    assert_nil Shaka::Seam::PrivateRecovery.new(root: worktree, assign_identity: false).storage
     assert_equal "# existing\n", File.read(exclude)
+  end
+
+  def migrate_and_inspect(root)
+    assert_equal 'partial', inspect_status(root)
+    capture_io do
+      assert_equal 0, Shaka::Seam.run(['migrate', '--root', root, '--apply'])
+    end
+    assert_equal 'private', inspect_status(root)
+  end
+
+  def inspect_status(root)
+    output, = capture_io { assert_equal 0, Shaka::Seam.run(['private', 'inspect', '--root', root]) }
+    JSON.parse(output).fetch('status')
   end
 
   def legacy_backup(root, version_line: 'version: 1')
@@ -207,7 +234,7 @@ class PrivateLegacySeedTest < Minitest::Test
     data = YAML.safe_load_file(path)
     data['version'] = 1
     data['review']['local_review_agents'] = [{ 'provider' => 'openai', 'model_family' => 'codex', 'effort' => 'high' }]
-    data['review']['replacement_prompt_file'] = '.agents/shaka/review-prompt.md'
+    data['review']['replacement_prompt_file'] = '.agents/shaka/./review-prompt.md'
     text = "#{YAML.dump(data).sub('version: 1', version_line)}# kept for the next task\n# café\n".b
     File.binwrite(path, text)
     [path, text]
@@ -215,6 +242,7 @@ class PrivateLegacySeedTest < Minitest::Test
 
   def assert_upgraded_copy(root, worktree, ref)
     assert_seeded(worktree, ref)
+    assert_includes File.read(config_path(worktree), encoding: 'UTF-8'), '# café'
     data = YAML.safe_load_file(config_path(worktree))
     assert_equal 2, data['version']
     assert_equal [{ 'cli' => 'codex', 'effort' => 'high' }], data.dig('review', 'local_review_agents')
