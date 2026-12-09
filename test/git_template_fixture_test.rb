@@ -207,12 +207,14 @@ class GitTemplateFixtureTest < Minitest::Test
   end
 
   def test_changed_tests_reaches_shared_fixture_callers
-    selected = ChangedTests.new(File.expand_path('..', __dir__)).tests_for([%w[M test/support/git_template_fixture.rb]])
+    selector = ChangedTests.new(File.expand_path('..', __dir__))
+    selected = selector.tests_for([%w[M test/support/git_template_fixture.rb]])
     %w[test/git_template_fixture_test.rb test/official_ruby_test.rb test/install_scenarios_test.rb
        test/release_preflight_test.rb test/release_publish_test.rb test/cli_opening_check_test.rb
        test/evidence_binding_test.rb test/private_delivery_test.rb].each do |file|
       assert_includes selected, file
     end
+    assert_includes selector.tests_for([%w[M .github/windows/suite_pool.rb]]), 'test/git_template_fixture_test.rb'
   end
 end
 
@@ -251,35 +253,62 @@ class GitTemplateFixtureTimeoutCleanupTest < Minitest::Test
   def test_windows_suite_pool_removes_template_cache_after_forced_timeout
     Dir.mktmpdir('suite-pool-timeout') do |dir|
       marker = File.join(dir, 'template-root.txt')
-      script = write_hung_child(dir, marker)
-      pool = timeout_pool(timeout_session(dir, script), marker)
+      script = write_hung_child(dir, 'hung_test.rb', marker)
+      session = timeout_session(dir, { 'hung_test.rb' => script })
+      pool = timeout_pool(session, marker)
 
       capture_io { refute pool.run(['hung_test.rb']) }
-      template_root = File.read(marker).strip
-      refute_path_exists template_root
-      refute_path_exists File.dirname(template_root)
+      assert_reaped_and_removed(session, marker)
+    end
+  end
+
+  def test_windows_suite_pool_reaps_live_worker_before_removing_cache_on_error
+    Dir.mktmpdir('suite-pool-error') do |dir|
+      marker = File.join(dir, 'live-worker.txt')
+      scripts = { 'fail_test.rb' => write_exiting_child(dir, 'fail_test.rb', marker),
+                  'hung_test.rb' => write_hung_child(dir, 'hung_test.rb', marker) }
+      session = timeout_session(dir, scripts)
+      pool = error_on_finish_pool(session)
+
+      capture_io { assert_raises(RuntimeError) { pool.run(%w[fail_test.rb hung_test.rb]) } }
+      assert_reaped_and_removed(session, marker)
     end
   end
 
   private
 
-  def write_hung_child(dir, marker)
-    script = File.join(dir, 'hung_test.rb')
+  def assert_reaped_and_removed(session, marker)
+    pid, template_root = File.read(marker).lines.map(&:strip)
+    refute session.alive?(pid.to_i)
+    refute_path_exists template_root
+    refute_path_exists File.dirname(template_root)
+  end
+
+  def write_hung_child(dir, name, marker)
+    script = File.join(dir, name)
     helper = File.expand_path('support/git_template_fixture', __dir__)
     File.write(script, <<~RUBY)
       require #{helper.inspect}
       template = GitTemplateFixture.fetch(:timeout_probe) { |d| File.write(File.join(d, 'data'), 'x') }
-      File.write(#{"#{marker}.tmp".inspect}, File.dirname(template))
+      File.write(#{"#{marker}.tmp".inspect}, "\#{Process.pid}\\n\#{File.dirname(template)}\\n")
       File.rename(#{"#{marker}.tmp".inspect}, #{marker.inspect})
       sleep 60
     RUBY
     script
   end
 
-  def timeout_session(dir, script)
+  def write_exiting_child(dir, name, marker)
+    script = File.join(dir, name)
+    File.write(script, "sleep 0.05 until File.exist?(#{marker.inspect})\n")
+    script
+  end
+
+  def timeout_session(dir, scripts)
     session = WindowsSession.new(dir)
     session.define_singleton_method(:suite_child_env) { {} }
-    session.define_singleton_method(:suite_file_command) { |_file| [RbConfig.ruby, '--disable-gems', script] }
+    session.define_singleton_method(:suite_file_command) do |file|
+      [RbConfig.ruby, '--disable-gems', scripts.fetch(file)]
+    end
     session
   end
 
@@ -288,6 +317,12 @@ class GitTemplateFixtureTimeoutCleanupTest < Minitest::Test
     pool.define_singleton_method(:clock) do
       Process.clock_gettime(Process::CLOCK_MONOTONIC) + (File.exist?(marker) ? 100.0 : 0.0)
     end
+    pool
+  end
+
+  def error_on_finish_pool(session)
+    pool = WindowsSuitePool.new(session, workers: 2, seconds: 30)
+    pool.define_singleton_method(:classify) { |_run, _output| raise 'parent failure' }
     pool
   end
 end

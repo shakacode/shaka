@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
-require 'fileutils'
-require 'tempfile'
-require 'tmpdir'
+require_relative 'suite_slot'
 
 # Runs each suite file in its own process. One file that cannot load, or that
 # does not exit, is recorded and the rest still run.
@@ -22,7 +20,7 @@ class WindowsSuitePool
     pump until @queue.empty? && @active.empty?
     @ok
   ensure
-    @active.each { |run| FileUtils.rm_rf(run[:templates]) if run[:templates] }
+    cleanup_active
   end
 
   private
@@ -30,8 +28,10 @@ class WindowsSuitePool
   def pump
     start_next while room?
     ready = @active.reject { |run| busy?(run) }
-    ready.each { |run| finish(run) }
-    @active -= ready
+    ready.each do |run|
+      @active.delete(run)
+      finish(run)
+    end
     sleep 0.2 if @active.any?
   end
 
@@ -40,43 +40,28 @@ class WindowsSuitePool
   def start_next
     item = @queue.shift
     puts "suite #{item[:index]}/#{item[:total]} #{item[:file]}"
-    log = Tempfile.new('shaka-suite')
-    templates = Dir.mktmpdir('shaka-gt')
-    pid = spawn_file(item[:file], log, templates)
-    @active << { file: item[:file], pid:, log:, templates:, deadline: clock + @seconds }
+    @active << WindowsSuiteSlot.open(@session, item[:file], clock + @seconds)
   rescue SystemCallError => e
-    cleanup_failed_start(log, templates, item[:file], e)
-  end
-
-  def spawn_file(file, log, templates)
-    env = @session.suite_child_env.merge('SHAKA_TEST_TEMPLATE_ROOT' => templates)
-    Process.spawn(env, *@session.suite_file_command(file),
-                  chdir: @session.root, out: log.path, err: %i[child out])
-  end
-
-  def cleanup_failed_start(log, templates, file, error)
-    log&.close!
-    FileUtils.rm_rf(templates) if templates
     @ok = false
-    puts "FAIL #{file}: #{error.class}: #{error.message}"
+    puts "FAIL #{item[:file]}: #{e.class}: #{e.message}"
   end
 
   def busy?(run)
-    finished = Process.wait2(run[:pid], Process::WNOHANG)
+    finished = Process.wait2(run.pid, Process::WNOHANG)
     if finished
-      run[:status] = finished.last
+      run.status = finished.last
       return false
     end
-    return true if clock < run[:deadline]
+    return true if clock < run.deadline
 
     expire(run)
     false
   end
 
   def expire(run)
-    run[:expired] = true
-    @session.stop(run[:pid])
-    run[:status] = wait_briefly(run[:pid], clock + 5)&.last
+    run.expired = true
+    @session.stop(run.pid)
+    run.status = wait_briefly(run.pid, clock + 5)&.last
   end
 
   def wait_briefly(pid, grace)
@@ -89,19 +74,25 @@ class WindowsSuitePool
   end
 
   def finish(run)
-    output = File.read(run[:log].path)
-    run[:log].close!
-    classify(run, output)
+    classify(run, run.read_log)
   ensure
-    FileUtils.rm_rf(run[:templates]) if run[:templates]
+    run.cleanup(@session)
+  end
+
+  def cleanup_active
+    @active.each do |run|
+      expire(run) unless run.status
+      run.cleanup(@session)
+    end
+    @active.clear
   end
 
   def classify(run, output)
-    return gap(run[:file], "still running after #{@seconds}s", output) if run[:expired]
-    return puts("PASS #{run[:file]}") if run[:status]&.success?
+    return gap(run.file, "still running after #{@seconds}s", output) if run.expired
+    return puts("PASS #{run.file}") if run.status&.success?
     return stop_for_git(output) if output.include?('git executable not found')
 
-    gap_failure(run[:file], output)
+    gap_failure(run.file, output)
   end
 
   def stop_for_git(output)
