@@ -4,7 +4,7 @@ require 'optparse'
 require_relative '../call_log'
 require_relative '../publication/comment_history'
 require_relative '../publication/evidence_history'
-require_relative '../merge_review_evidence'
+require_relative '../review_attestation'
 require_relative 'bot_history'
 
 module Shaka
@@ -17,7 +17,6 @@ module Shaka
     KEY = /\A<!-- shaka:reply:#{KEYS} -->\n/
     PER_COMMIT = /\A<!-- shaka:reply:local-review-[0-9a-f]{40} -->\n/
     SUMMARY = 'Earlier local review'
-    ATTESTATION = MergeReviewEvidence::ATTESTATION
 
     # Automatic publication only retires reports whose findings the current ledger accounts for.
     def initialize(github, ids: nil)
@@ -102,7 +101,7 @@ module Shaka
     # Only a visible report of the pull request head can be current.
     def head_reports(comments)
       head = @github.api("repos/#{@github.repository}/pulls/#{@github.number}").dig('head', 'sha')
-      comments.select { |comment| attestation(comment['body'])[1] == head && active?(comment) }
+      comments.select { |comment| attestation(comment['body']).head == head && active?(comment) }
     end
 
     # A restored head needs its previously archived report republished before it can be current.
@@ -117,7 +116,7 @@ module Shaka
     end
 
     def earlier?(comment, latest)
-      !active?(comment) || attestation(comment['body'])[1] != attestation(latest['body'])[1]
+      !active?(comment) || attestation(comment['body']).head != attestation(latest['body']).head
     end
 
     def per_commit?(comment) = comment['body'].to_s.match?(PER_COMMIT)
@@ -125,15 +124,9 @@ module Shaka
     # Returning to a reviewed head can make its comment older than the existing pointer.
     def keep_pointer?(previous, latest) = previous == latest
 
-    def attestation(body)
-      found = body.match(ATTESTATION)
-      ReviewerSelection.parse(found[2]) if found
-      found
-    rescue Error
-      nil
-    end
+    def attestation(body) = ReviewAttestation.read_identified(body)
 
-    def footer(content) = "\n#{attestation(content)[0].strip}\n"
+    def footer(content) = "\n#{attestation(content).line}\n"
 
     # A review quotes its reviewer reports verbatim, so the archive checks its own wrapper and leaves
     # the earlier review, kept unchanged beneath any old pointer, to the structural archive check.

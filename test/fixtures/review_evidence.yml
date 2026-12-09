@@ -1,0 +1,152 @@
+# How every reader reads the closing REVIEWED line and the shaka:local-reviewers marker.
+# test/review_evidence_table_test.rb runs each row through Shaka::ReviewAttestation, every Ruby
+# reader, and the packaged Claude workflow's depth and result steps. HEAD and OTHER stand for
+# full commit SHAs; the depth and result steps look for HEAD.
+#
+# Attestation columns:
+#   reading   what ReviewAttestation.read finds, or null
+#   identity  the reviewer is PROVIDER/FAMILY, so merge evidence, history, and replies accept it
+#   closing   effort and count the ledger and comment read, when they differ from the reading
+#   depth     the depth step's line test accepts it in an otherwise valid local review comment
+#   hosted    the result step accepts it as claude[bot]'s report for HEAD
+attestations:
+  - name: closing line
+    body: "Report.\n\nREVIEWED HEAD BY openai/codex EFFORT high FINDINGS 2\n"
+    reading: { head: HEAD, reviewer: openai/codex, effort: high, findings: 2 }
+    identity: true
+    depth: true
+    hosted: false
+  - name: CRLF line endings
+    body: "Report.\r\n\r\nREVIEWED HEAD BY openai/codex EFFORT high FINDINGS 0\r\n"
+    reading: { head: HEAD, reviewer: openai/codex, effort: high, findings: 0 }
+    identity: true
+    depth: true
+    hosted: false
+  - name: mixed-case reviewer and UNKNOWN effort
+    body: "REVIEWED HEAD BY OpenAI/Codex EFFORT UNKNOWN FINDINGS 0\n"
+    reading: { head: HEAD, reviewer: OpenAI/Codex, effort: UNKNOWN, findings: 0 }
+    identity: true
+    depth: true
+    hosted: false
+  - name: family with an inner space
+    body: "REVIEWED HEAD BY anthropic/claude opus EFFORT high FINDINGS 1\n"
+    reading: { head: HEAD, reviewer: anthropic/claude opus, effort: high, findings: 1 }
+    identity: true
+    depth: false
+    hosted: false
+  - name: reviewer without a family
+    body: "REVIEWED HEAD BY codex EFFORT high FINDINGS 0\n"
+    reading: { head: HEAD, reviewer: codex, effort: high, findings: 0 }
+    identity: false
+    depth: true
+    hosted: false
+  - name: reviewer holding a tab
+    body: "REVIEWED HEAD BY a\tb EFFORT UNKNOWN FINDINGS 0\n"
+    reading: { head: HEAD, reviewer: "a\tb", effort: UNKNOWN, findings: 0 }
+    identity: false
+    depth: true
+    hosted: false
+  - name: only the last line counts
+    body: "REVIEWED OTHER BY openai/codex EFFORT high FINDINGS 0\nMore.\nREVIEWED HEAD BY openai/codex EFFORT low FINDINGS 3\n"
+    reading: { head: HEAD, reviewer: openai/codex, effort: low, findings: 3 }
+    identity: true
+    depth: true
+    hosted: false
+  - name: another head
+    body: "REVIEWED OTHER BY openai/codex EFFORT high FINDINGS 1\n"
+    reading: { head: OTHER, reviewer: openai/codex, effort: high, findings: 1 }
+    identity: true
+    depth: false
+    hosted: false
+  - name: text after the line
+    body: "REVIEWED HEAD BY openai/codex EFFORT high FINDINGS 0\nReview could not be completed\n"
+    reading: null
+    identity: false
+    depth: true
+    hosted: false
+  - name: quoted inside a sentence
+    body: "Quoted: `REVIEWED HEAD BY openai/codex EFFORT high FINDINGS 0`\n"
+    reading: null
+    identity: false
+    depth: false
+    hosted: false
+  - name: lowercase keyword
+    body: "reviewed HEAD BY openai/codex EFFORT high FINDINGS 0\n"
+    reading: null
+    identity: false
+    closing: { effort: high, findings: 0 }
+    depth: false
+    hosted: false
+  - name: abbreviated commit
+    body: "REVIEWED 1b571dc BY openai/codex EFFORT high FINDINGS 4\n"
+    reading: null
+    identity: false
+    closing: { effort: high, findings: 4 }
+    depth: false
+    hosted: false
+  - name: placeholder count
+    body: "REVIEWED HEAD BY openai/codex EFFORT high FINDINGS <n>\n"
+    reading: null
+    identity: false
+    depth: false
+    hosted: false
+  - name: hosted report
+    body: "Review complete.\n\nREVIEWED HEAD BY anthropic/claude FINDINGS 0\n"
+    reading: null
+    identity: false
+    depth: false
+    hosted: true
+  - name: hosted report followed by text
+    body: "REVIEWED HEAD BY anthropic/claude FINDINGS 0\nReview could not be completed\n"
+    reading: null
+    identity: false
+    depth: false
+    hosted: false
+  - name: hosted report for another head
+    body: "REVIEWED OTHER BY anthropic/claude FINDINGS 2\n"
+    reading: null
+    identity: false
+    depth: false
+    hosted: false
+
+# Marker columns:
+#   reviewers  when present, ReviewAttestation.marker(head, reviewers) renders line
+#   header     LocalReviewEvidence.pending_count reads a header holding this line
+#   claude     the depth step takes the short pass: Claude reviewed HEAD locally
+markers:
+  - name: two reviewers
+    head: HEAD
+    reviewers: [openai/codex, anthropic/claude]
+    line: "<!-- shaka:local-reviewers HEAD openai/codex anthropic/claude -->"
+    header: true
+    claude: true
+  - name: Claude alone
+    head: HEAD
+    reviewers: [anthropic/claude]
+    line: "<!-- shaka:local-reviewers HEAD anthropic/claude -->"
+    header: true
+    claude: true
+  - name: without Claude
+    head: HEAD
+    reviewers: [openai/codex]
+    line: "<!-- shaka:local-reviewers HEAD openai/codex -->"
+    header: true
+    claude: false
+  - name: another head
+    head: OTHER
+    reviewers: [anthropic/claude]
+    line: "<!-- shaka:local-reviewers OTHER anthropic/claude -->"
+    header: true
+    claude: false
+  - name: capitalized provider
+    line: "<!-- shaka:local-reviewers HEAD Anthropic/Claude -->"
+    header: true
+    claude: false
+  - name: no reviewers
+    line: "<!-- shaka:local-reviewers HEAD -->"
+    header: true
+    claude: false
+  - name: misspelled marker
+    line: "<!-- shaka:local-reviewer HEAD anthropic/claude -->"
+    header: false
+    claude: false

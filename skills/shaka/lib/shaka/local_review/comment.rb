@@ -26,7 +26,6 @@ module Shaka
     KEY = 'local-adversarial-review'
     TITLE = '# Local Adversarial Review'
     COLUMNS = %w[Round Commit Reviewer Findings Tokens Cost].freeze
-    CLOSING = LocalReviewEvidence::CLOSING
     LOCAL_PATH = LocalReviewFallback::LOCAL_PATH
     def self.render(content) = new(content).render
 
@@ -151,13 +150,13 @@ module Shaka
       # The reviewer cell leads with the identity the attestation names; `review reply` reads it back.
       # Line breaks keep each setting whole when GitHub narrows the column.
       def cells(links)
-        effort, = @report.match(CLOSING).captures
+        effort, = ReviewAttestation.closing(@report)
         [@number.to_s, links.commit(@head), "#{@reviewer}<br>model #{optional('model')}<br>effort #{effort}",
          finding_count, usage_record ? LocalReviewUsage.tokens(usage_record) : optional('tokens'), cost]
       end
 
       # The attested count, then what became of those findings, such as `2 (1 fixed, 1 documented)`.
-      def finding_count = @report.match(CLOSING)[2] + outcome
+      def finding_count = "#{ReviewAttestation.closing(@report)[1]}#{outcome}"
 
       def usage_record = @spec['usage_record']
 
@@ -169,8 +168,8 @@ module Shaka
       def value(name) = (field(name) unless @spec[name].nil? || @spec[name].to_s.strip.empty?)
 
       def summary
-        effort, findings = @report.match(CLOSING).captures
-        noun = findings == '1' ? 'finding' : 'findings'
+        effort, findings = ReviewAttestation.closing(@report)
+        noun = findings == 1 ? 'finding' : 'findings'
         PublicationText.summary_text("Round #{@number} · #{@head[0, 7]} · #{@reviewer}#{label} · " \
                                      "effort #{effort} · #{findings} #{noun}", 'round summary')
       end
@@ -215,7 +214,7 @@ module Shaka
 
       # Every finding the report counts needs its disposition before the comment can go out.
       def check_count!
-        counted = @report.match(CLOSING)[2].to_i
+        counted = ReviewAttestation.closing(@report)[1]
         return if @findings.size == counted
 
         raise Error, "Round #{@number}'s report counts #{counted} findings; #{@findings.size} were recorded."
@@ -254,7 +253,7 @@ module Shaka
       def notice_effort = configured('effort') || attested_effort
 
       def attested_effort
-        effort, = @report.match(CLOSING).captures
+        effort, = ReviewAttestation.closing(@report)
         effort == 'UNKNOWN' ? nil : effort
       end
 
@@ -263,7 +262,7 @@ module Shaka
         text = File.read(path, encoding: 'UTF-8')
         raise Error, "Round #{@number} report is not UTF-8." unless text.valid_encoding?
         unless LocalReviewEvidence.valid?(text, head: @head, reviewer: @reviewer)
-          raise Error, "Round #{@number} report does not close with REVIEWED #{@head} BY #{@reviewer}."
+          raise Error, "Round #{@number} report does not close with #{ReviewAttestation.opening(@head, @reviewer)}."
         end
 
         text
