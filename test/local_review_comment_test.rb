@@ -67,7 +67,7 @@ class LocalReviewCommentTest < Minitest::Test
   def test_the_published_review_displays_the_configured_hint
     body = render('rounds' => [round(hint: 'Complex or risky changes')])
 
-    assert_includes body, '<br>hint Complex or risky changes'
+    assert_includes body, '<br>hint `Complex or risky changes`'
   end
 
   def test_opens_with_a_title_and_a_summary_row_for_the_round

@@ -123,8 +123,8 @@ module Shaka
       "#{rows.join("\n")}\n\n#{LocalReviewSummary.prompts(@rounds, @links)}"
     end
 
-    # Escaping backslashes first keeps a supplied `\|` from ending its cell early.
-    def line(cells) = "| #{cells.map { |cell| cell.gsub(/[\\|]/) { |char| "\\#{char}" } }.join(' | ')} |"
+    # Preserve code spans such as a path in a reviewer hint while escaping table separators.
+    def line(cells) = "| #{cells.map { |cell| PublicationText.table_cell(cell) }.join(' | ')} |"
 
     def settings_notice
       text = @rounds.flat_map(&:setting_summaries).join(' ')
@@ -168,7 +168,8 @@ module Shaka
         effort, _, provider = @report.match(CLOSING).captures
         reviewer_cell = "#{@reviewer}<br>model #{optional('model')}<br>effort #{effort}"
         reviewer_cell += "<br>provider #{provider}" if provider
-        reviewer_cell += "<br>hint #{value('hint')}" if value('hint')
+        rendered_hint = @public_model.hint(@spec['hint'], @number)
+        reviewer_cell += "<br>hint #{rendered_hint}" if rendered_hint
         [@number.to_s, links.commit(@head), reviewer_cell,
          finding_count, usage_record ? LocalReviewUsage.tokens(usage_record) : optional('tokens'), cost]
       end

@@ -173,6 +173,29 @@ class LocalReviewLegacyPublishTest < Minitest::Test
     assert_empty github.replies
   end
 
+  def test_a_counted_legacy_round_does_not_parse_its_label_as_a_cli_invocation
+    github = LocalReviewCommitPublishTest::Timeline.new
+    raw = provider_less_round.merge('reviewer' => 'claude/route#', 'legacy_report' => true,
+                                    'review_policy' => { 'provider_coverage' => [], 'local_review_count' => 1 })
+    footer = "REVIEWED #{HEAD} BY claude/route# EFFORT UNKNOWN FINDINGS 0"
+    File.write(raw.fetch('report'), "Retained review.\n#{footer}\n")
+
+    assert_equal 0, publish(github, 'rounds' => [raw]).first
+    assert_legacy_merge_evidence(github, footer)
+  end
+
+  def test_a_windows_path_hint_survives_publication
+    github = LocalReviewCommitPublishTest::Timeline.new
+    hint = 'Review C:\runtime changes'
+    source = report(findings: 0)
+    raw = round(report: source, findings: [], hint:)
+
+    assert_equal 0, publish(github, 'rounds' => [raw]).first
+    posted = github.replies.first.last
+    assert_includes posted, "<br>hint `#{hint}`"
+    assert Shaka::LocalReviewEvidence.attestation(posted)
+  end
+
   def test_a_kept_v1_copy_is_usable_after_its_original_path_is_gone
     github = LocalReviewCommitPublishTest::Timeline.new
     Dir.mktmpdir do |directory|
@@ -182,6 +205,16 @@ class LocalReviewLegacyPublishTest < Minitest::Test
   end
 
   private
+
+  def assert_legacy_merge_evidence(github, footer)
+    key, body = github.replies.first
+    assert_equal footer, body.lines.last.strip
+    marked = "<!-- shaka:reply:#{key} -->\n#{body}"
+    evidence = Struct.new(:issue_comments) { def viewer_login = 'agent' }
+    comments = [{ 'user' => { 'login' => 'agent' }, 'body' => marked, 'html_url' => 'https://example.test/review' }]
+    result = Shaka::MergeReviewEvidence.new(evidence.new(comments), required: 'meaningful_changes').call(HEAD)
+    assert_equal 'current_head', result['basis']
+  end
 
   def relocated_legacy_round(directory)
     raw = provider_less_round

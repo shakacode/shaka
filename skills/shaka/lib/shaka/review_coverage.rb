@@ -39,21 +39,19 @@ module Shaka
     # How far the reviewers of the final commit fall short of `count`, or nil when they do not.
     # Reviewers carry the canonical identities from their results or rounds. With coverage, only
     # a listed provider counts. Otherwise, multiple results for an invocation count once.
-    def self.shortfall(review, reviewers, observed: reviewers.map { |id| provider(id) })
+    def self.shortfall(review, reviewers, observed: nil)
       providers = names(setting(review, KEY))
-      missing = providers - observed
+      missing = providers.empty? ? [] : providers - (observed || reviewers.map { |id| provider(id) })
       configured = count(review)
-      completed = if providers.empty?
-                    reviewers.uniq.size
-                  else
-                    configured - missing.size
-                  end
+      completed = providers.empty? ? reviewers.uniq.size : configured - missing.size
       { 'configured' => configured, 'completed' => completed, 'missing' => missing } if completed < configured
     end
 
     # Bound review results preserve the provider read from the actual footer when one is available.
     def self.observed_shortfall(review, results)
       reviewers = results.map { |result| result.fetch('reviewer_invocation') { result.fetch('reviewer') } }
+      return shortfall(review, reviewers) if setting(review, KEY).empty?
+
       observed = results.map { |result| result.fetch('reviewer_provider') { provider(result.fetch('reviewer')) } }
       shortfall(review, reviewers, observed:)
     end

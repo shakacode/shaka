@@ -2,6 +2,7 @@
 
 require_relative '../local_review/evidence'
 require_relative '../local_review/finding'
+require_relative '../local_review/public_triage'
 
 module Shaka
   # Projects a machine-only model out of public evidence while keeping the exact local invocation.
@@ -38,6 +39,16 @@ module Shaka
       return value unless @pattern && value.is_a?(String)
 
       value.gsub(/(?<![[:alnum:]_-])(?:#{@pattern})(?![[:alnum:]_-])/, PLACEHOLDER)
+    end
+
+    def hint(value, number)
+      return if value.nil? || value == ''
+
+      unless value.is_a?(String) && !value.match?(/[\r\n]/)
+        raise Error, "Round #{number} hint must be single-line text."
+      end
+
+      LocalReviewPublicTriage.code(text(value.strip)) unless value.strip.empty?
     end
 
     def finding(record)
