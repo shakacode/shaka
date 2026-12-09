@@ -61,7 +61,8 @@ command, including seam, evidence, review, and merge, stays installed; the
 Use a live run when the preview cannot show the change: a renderer it cannot load, a new PR comment,
 or anything the description command computes outside the publication directory, such as data looked
 up in `skills/shaka/scripts/shaka.rb`. Check whether the PR changes any of these on every
-same-repository PR this guide covers, including one that also needs the preview.
+same-repository PR this guide covers. When a PR also needs the preview, do steps 1 to 3 here
+first; step 4 here then replaces the description republish in the preview steps.
 
 1. Inspect the diff as [step 2](#preview-the-description) describes. Confirm
    `gh pr view --json headRefOid,isCrossRepository` reports the reviewed head and `false`;
@@ -74,7 +75,8 @@ same-repository PR this guide covers, including one that also needs the preview.
    what they publish.
    Afterwards confirm the head again; if it moved, start over on the new head. If the run fails
    partway, republish what it touched with the installed helper, the description without the
-   preview so the timings comment is restored too, and say on the PR that the live run failed.
+   preview so the timings comment is restored too, hide any comment only the PR's helper
+   creates, and say on the PR that the live run failed.
 3. Copy the changed part of each live output into one identity-led PR comment labeled with the
    head. For any changed output with no live run, such as a review comment, checkpoint, reply,
    or walkthrough that is not due, quote the rendered output from the PR's tests and say so.
@@ -86,9 +88,10 @@ same-repository PR this guide covers, including one that also needs the preview.
      `--review-result`; a preview keeps no earlier evidence line. The preview is bound to the
      reviewed head, carries the bound evidence and marker, and writes no timings comment, so a
      live timings comment stays.
-   - If the preview refuses a PR that owes none, or this head's result files are unavailable, as
-     in Finish, publish the description without the preview. That rewrites the timings comment,
-     so link the excerpt instead.
+   - For a PR that owes no preview, if the preview refuses it or this head's result files are
+     unavailable, as in Finish, publish the description without the preview. That rewrites the
+     timings comment, so link the excerpt instead. A preview `handoff` owes always runs; get
+     this head's result files first.
 
    A live walkthrough can stay as its last publication.
 
