@@ -60,7 +60,7 @@ module Shaka
 
     # A standalone report proves the named CLI and effort, but carries no provenance for its model alias.
     def public_fields(footer, invocation)
-      return {} unless footer[5]
+      return { 'legacy_report' => true } unless footer[5]
 
       entry = ReviewerIdentity.parse(invocation)
       { 'public_reviewer' => ReviewerIdentity.identity(entry.except('model')),

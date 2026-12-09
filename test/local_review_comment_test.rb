@@ -217,7 +217,7 @@ class RecoveredReviewPublicationTest < Minitest::Test
     legacy = report(reviewer: 'openai/codex', findings: 0)
     File.write(legacy, File.read(legacy).sub(' PROVIDER openai', ''))
     recovered = check_recovered_report('codex/codex')
-    rounds = [round(reviewer: 'openai/codex', report: legacy, findings: []),
+    rounds = [round(reviewer: 'openai/codex', report: legacy, findings: [], legacy_report: true),
               recovered.slice('head', 'reviewer', 'report', 'unverified_model')]
     body = Shaka::LocalReviewLoopComment.new({ 'rounds' => rounds }).render
 
@@ -247,7 +247,8 @@ class LocalReviewLegacyCommentTest < Minitest::Test
   def test_preserves_a_legacy_attestation_in_a_mixed_version_review
     legacy = report(EARLIER, reviewer: 'anthropic/claude')
     File.write(legacy, File.read(legacy).sub(' PROVIDER anthropic', ''))
-    result = render('rounds' => [round(EARLIER, reviewer: 'anthropic/claude', report: legacy), round])
+    retained = round(EARLIER, reviewer: 'anthropic/claude', report: legacy, legacy_report: true)
+    result = render('rounds' => [retained, round])
 
     assert_includes result, "REVIEWED #{EARLIER} BY anthropic/claude EFFORT UNKNOWN FINDINGS 1"
     assert result.strip.end_with?("REVIEWED #{HEAD} BY codex EFFORT UNKNOWN FINDINGS 1 PROVIDER openai")
@@ -257,7 +258,7 @@ class LocalReviewLegacyCommentTest < Minitest::Test
     path = report(HEAD, reviewer: 'codex')
     legacy = 'acme/my model'
     File.write(path, "REVIEWED #{HEAD} BY #{legacy} EFFORT UNKNOWN FINDINGS 1\n")
-    content = { 'rounds' => [round(HEAD, reviewer: legacy, report: path), round] }
+    content = { 'rounds' => [round(HEAD, reviewer: legacy, report: path, legacy_report: true), round] }
     rendered = Shaka::LocalReviewLoopComment.new(content).render
 
     assert_includes rendered, 'PROVIDERS acme openai -->'
@@ -267,7 +268,7 @@ class LocalReviewLegacyCommentTest < Minitest::Test
   def test_republishing_a_legacy_round_keeps_its_marker_in_legacy_format
     path = report(HEAD, reviewer: 'codex')
     File.write(path, "REVIEWED #{HEAD} BY opencode/claude EFFORT UNKNOWN FINDINGS 1\n")
-    content = { 'rounds' => [round(HEAD, reviewer: 'opencode/claude', report: path)] }
+    content = { 'rounds' => [round(HEAD, reviewer: 'opencode/claude', report: path, legacy_report: true)] }
     body = Shaka::LocalReviewLoopComment.new(content).render
 
     assert_includes body, "<!-- shaka:local-reviewers #{HEAD} opencode/claude -->"
@@ -280,9 +281,9 @@ class LocalReviewLegacyCommentTest < Minitest::Test
     header = "# Local Adversarial Review\n\n<!-- shaka:local-reviewers #{HEAD} #{reviewer} -->\n\n"
     File.write(path, "#{header}REVIEWED #{HEAD} BY #{reviewer} EFFORT high FINDINGS 0\n")
     check = Shaka::LocalReviewReportCheck.new(head: HEAD, reviewer:, report: path, legacy_report: true)
-    assert_equal 'reported', check.run.fetch('status')
-    assert_equal reviewer, Shaka::LocalReviewEvidence.attestation(File.read(path))[2]
-    content = { 'rounds' => [round(reviewer:, report: path, findings: [])] }
+    recovered = check.run
+    assert_equal 'reported', recovered.fetch('status')
+    content = { 'rounds' => [recovered.slice('head', 'reviewer', 'report', 'legacy_report')] }
     rendered = Shaka::LocalReviewLoopComment.new(content).render
     assert_includes rendered, "REVIEWED #{HEAD} BY #{reviewer} EFFORT high FINDINGS 0"
   end

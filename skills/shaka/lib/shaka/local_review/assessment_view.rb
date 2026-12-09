@@ -12,9 +12,7 @@ module Shaka
     def initialize(content, displayed_rounds: nil, links: nil)
       @links = links
       @history = LocalReviewAssessments.new(content)
-      recorded = content.fetch('rounds')
-      @rounds = displayed_rounds || recorded
-      @reviewers = recorded.zip(@rounds).to_h { |raw, shown| [reference_key(raw), shown.fetch('reviewer')] }
+      @rounds = displayed_rounds || content.fetch('rounds')
       @public_model = LocalReviewPublicModel.for_rounds(@rounds)
     end
 
@@ -100,17 +98,18 @@ module Shaka
       state += '; reference unavailable' unless @history.historically_available?(entry)
       # Every recorded field stays, as literal text that Markdown cannot act on.
       data = short ? entry.data.slice(*LocalReviewAssessment::CHOICES.keys) : entry.data
-      values = data.map { |key, value| "#{key}: #{LocalReviewPublicTriage.code(display_value(key, value))}" }.join('; ')
+      values = data.map do |key, value|
+        "#{key}: #{LocalReviewPublicTriage.code(display_value(entry, key, value))}"
+      end.join('; ')
       values += '; other fields stay in the private ledger' if short
       "- #{literal(entry.id)} · #{state}: #{values}"
     end
 
-    def reference_key(ref) = [ref.fetch('head'), ReviewerIdentity.attestation_identity(ref.fetch('reviewer'))]
-
-    def display_value(key, value)
+    def display_value(entry, key, value)
       return public_text(value) unless key == 'recommendation'
 
-      reviewer = @reviewers.fetch(reference_key(value)) { public_text(value.fetch('reviewer')) }
+      index = @history.recommendation_round_index(entry, @history.historical_rounds)
+      reviewer = index ? @rounds.fetch(index).fetch('reviewer') : public_text(value.fetch('reviewer'))
       value.merge('reviewer' => reviewer)
     end
 

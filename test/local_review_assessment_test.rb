@@ -478,7 +478,26 @@ class LocalReviewPrivateTriageTest < Minitest::Test
     assert_includes plain(view(EARLIER)), 'reviewer openai/codex'
   end
 
+  def test_an_assessment_references_the_round_with_the_cited_finding
+    reviewer = 'claude/route'
+    record_legacy_assessment(reviewer)
+    modern = round_entry(EARLIER, reviewer, 0).merge('unverified_model' => 'route')
+    ledger('b' * 64).append!(base: BASE, round: modern)
+
+    body = plain(view(EARLIER))
+    assert_includes body, 'reviewer claude/route, reported_as 1'
+    assert_includes body, 'BY claude/REDACTED'
+  end
+
   private
+
+  def record_legacy_assessment(reviewer)
+    legacy = round_entry(EARLIER, reviewer, 1)
+    File.write(legacy['report'], File.read(legacy['report']).sub(' PROVIDER anthropic', ''))
+    ledger('a' * 64).append!(base: BASE, round: legacy)
+    record([NIT.merge('reported_as' => '1')])
+    ledger.assess!(assessment(recommendation: { 'head' => EARLIER, 'reviewer' => reviewer, 'reported_as' => '1' }))
+  end
 
   def append_retained_review
     legacy = round_entry(EARLIER, 'openai/codex', 1)

@@ -3,8 +3,24 @@
 require_relative 'local_review_comment_test'
 require_relative 'github_helper'
 
+module LocalReviewCommitPublicationFixture
+  private
+
+  def publish(github, content)
+    Tempfile.create(['content-', '.json']) do |file|
+      file.write(JSON.generate(content))
+      file.close
+      out, err = capture_io do
+        @status = Shaka::LocalReview.run(['publish', 'o/r', '7', '--content-file', file.path], github:)
+      end
+      [@status, out, err]
+    end
+  end
+end
+
 class LocalReviewCommitPublishTest < Minitest::Test
   include LocalReviewCommentFixture
+  include LocalReviewCommitPublicationFixture
 
   # A small renderer sufficient for the layout checks, plus keyed upserts like GitHub.
   class Timeline < LocalReviewPublishTest::FakeGitHub
@@ -130,19 +146,32 @@ class LocalReviewCommitPublishTest < Minitest::Test
     end
   end
 
-  def publish(github, content)
-    Tempfile.create(['content-', '.json']) do |file|
-      file.write(JSON.generate(content))
-      file.close
-      out, err = capture_io do
-        @status = Shaka::LocalReview.run(['publish', 'o/r', '7', '--content-file', file.path], github:)
-      end
-      [@status, out, err]
-    end
-  end
-
   def clean(head, reviewer)
     round(head, reviewer:, findings: [], report: report(head, reviewer:, findings: 0))
+  end
+end
+
+class LocalReviewLegacyPublishTest < Minitest::Test
+  include LocalReviewCommentFixture
+  include LocalReviewCommitPublicationFixture
+
+  def test_direct_publication_requires_provenance_for_a_provider_less_report
+    github = LocalReviewCommitPublishTest::Timeline.new
+    raw = provider_less_round
+
+    assert_equal 1, publish(github, 'rounds' => [raw]).first
+    assert_empty github.replies
+    assert_equal 0, publish(github, 'rounds' => [raw.merge('legacy_report' => true)]).first
+    assert Shaka::LocalReviewEvidence.attestation(github.replies.first.last)
+  end
+
+  private
+
+  def provider_less_round
+    reviewer = 'openai/codex'
+    source = report(reviewer:, findings: 0)
+    File.write(source, File.read(source).sub(' PROVIDER openai', ''))
+    round(reviewer:, report: source, findings: [])
   end
 end
 

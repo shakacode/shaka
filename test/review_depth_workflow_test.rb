@@ -84,7 +84,7 @@ class ReviewDepthWorkflowTest < Minitest::Test # rubocop:disable Metrics/ClassLe
   def test_mixed_rounds_credit_the_legacy_provider_literally
     path = report
     File.write(path, "REVIEWED #{HEAD} BY claude/route EFFORT high FINDINGS 0\n")
-    legacy = round(reviewer: 'claude/route', report: path, findings: [])
+    legacy = round(reviewer: 'claude/route', report: path, findings: [], legacy_report: true)
     policy = { 'providers' => %w[anthropic openai], 'gaps' => [] }
     part = Shaka::LocalReviewLoopComment.new({ 'rounds' => [legacy, round], 'provider_coverage' => policy }).parts.first
     comment = local_review(key: part.key, body: part.body)
@@ -98,7 +98,7 @@ class ReviewDepthWorkflowTest < Minitest::Test # rubocop:disable Metrics/ClassLe
     label = 'openai/codex PROVIDERS anthropic'
     path = report
     File.write(path, "REVIEWED #{HEAD} BY #{label} EFFORT high FINDINGS 0\n")
-    legacy = round(reviewer: label, report: path, findings: [])
+    legacy = round(reviewer: label, report: path, findings: [], legacy_report: true)
 
     comment = published_comment([legacy, round])
     assert_includes comment.fetch('body'), 'openai/codex providers anthropic'
@@ -110,7 +110,7 @@ class ReviewDepthWorkflowTest < Minitest::Test # rubocop:disable Metrics/ClassLe
   def test_a_retained_v1_round_does_not_hide_v2_anthropic_coverage_when_it_finishes_last
     path = report
     File.write(path, "REVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS 0\n")
-    legacy = round(reviewer: 'openai/codex', report: path, findings: [])
+    legacy = round(reviewer: 'openai/codex', report: path, findings: [], legacy_report: true)
     claude = round(reviewer: 'claude', report: report(reviewer: 'claude'))
 
     assert_equal SHAKA, depth([published_comment([legacy, claude])])

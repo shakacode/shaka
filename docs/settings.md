@@ -423,10 +423,11 @@ that reviews PRs opened from branches in your repository, and fits teams where o
 some people use Shaka. It skips drafts, Dependabot, and PRs from forks; review those
 another way. It reviews pushes from Cursor cloud agents. A push from another GitHub
 App fails the review job until you add that app to the workflow's `allowed_bots` line.
-When a PR's author already published a Shaka local review of the pushed commit
-with Claude among its reviewers, Claude makes a short pass for serious bugs the
-local reviewers missed. Every other PR gets a full review, including one only
-Codex reviewed locally. Both report only issues Claude can tie to a concrete failure,
+When a PR's author publishes a Shaka local review of the pushed commit with a
+valid version 2 closing attestation and Anthropic in its provider list, hosted
+Claude makes a short pass for serious bugs the local reviewers missed. A review
+with only version 1 evidence can still count for merge while the hosted job takes
+the full pass. Both report only issues Claude can tie to a concrete failure,
 so routine pushes stay quiet.
 
 The agent can offer this during [team setup](configure-repository.md#set-up). For a repository that already uses

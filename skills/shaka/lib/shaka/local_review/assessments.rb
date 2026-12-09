@@ -42,15 +42,28 @@ module Shaka
 
     def available?(entry, rounds = @rounds)
       found = rounds.any? { |round| round.fetch('findings', []).any? { |finding| finding['id'] == entry.finding } }
-      found && (!entry.recommendation || recommendation_available?(entry, rounds))
+      found && (!entry.recommendation || !recommendation_round_index(entry, rounds).nil?)
     end
 
     def historically_available?(entry)
-      rounds = @rounds.map do |round|
+      available?(entry, historical_rounds)
+    end
+
+    def historical_rounds
+      @historical_rounds ||= @rounds.map do |round|
         kept = LocalReviewBundle.earlier_findings(round).flatten(1) + round.fetch('findings', [])
         round.merge('findings' => kept)
       end
-      available?(entry, rounds)
+    end
+
+    def recommendation_round_index(entry, rounds = @rounds)
+      ref = entry.recommendation
+      rounds.find_index do |round|
+        round['head'] == ref['head'] && ReviewerIdentity.same_attestation?(round['reviewer'], ref['reviewer']) &&
+          round.fetch('findings', []).any? do |finding|
+            finding['id'] == entry.finding && finding['reported_as'] == ref['reported_as']
+          end
+      end
     end
 
     def check_append!(entry)
@@ -68,16 +81,6 @@ module Shaka
     end
 
     private
-
-    def recommendation_available?(entry, rounds)
-      ref = entry.recommendation
-      rounds.any? do |round|
-        round['head'] == ref['head'] && ReviewerIdentity.same_attestation?(round['reviewer'], ref['reviewer']) &&
-          round.fetch('findings', []).any? do |finding|
-            finding['id'] == entry.finding && finding['reported_as'] == ref['reported_as']
-          end
-      end
-    end
 
     def disagree?(left, right)
       a = left.data

@@ -480,7 +480,9 @@ shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
 The ledger is the content file. Without one, the content JSON lists `rounds`.
 Copy each round's `head`, `reviewer`, and `report` from its `review run` or
 `review check` result and add its `findings`. Copy `machine_model` or `unverified_model`
-when present so the publisher can hide the model alias. Copy `prompt_source` and
+when present so the publisher can hide the model alias. Copy `legacy_report: true`
+only from explicit retained-report recovery, or use the original ledger with its
+recorded report digest. Copy `prompt_source` and
 `criteria_ref` when supplied. Include
 `review_policy` and `commands` when the result supplies them so the comment
 can report configured shortfalls and sandbox failures. Publishing checks that
