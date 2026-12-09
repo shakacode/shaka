@@ -23,9 +23,9 @@ module Shaka
         create_file(path, content, mode:, &)
       end
 
-      def replace_contract(root:, content:, mode:)
+      def replace_contract(root:, content:, mode:, staging: nil)
         target = path(root, :CONTRACT)
-        Dir.mktmpdir(Paths::CONTRACT_STAGING_PREFIX, File.dirname(target)) do |directory|
+        Dir.mktmpdir('.shaka-contract-migration-', staging || File.dirname(target)) do |directory|
           staged = File.join(directory, File.basename(target))
           create_file(staged, content, mode:)
           yield if block_given?

@@ -102,7 +102,7 @@ module Shaka
 
       def copy_tree(source, destination)
         FileUtils.mkdir_p(destination, mode: 0o700)
-        snapshot_children(source).each do |name|
+        Dir.children(source).each do |name|
           from = File.join(source, name)
           to = File.join(destination, name)
           copy_entry(from, to)

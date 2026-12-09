@@ -418,6 +418,31 @@ end
 class PrivateMigrationRecoveryTest < Minitest::Test
   include PrivateLegacySeedFixture
 
+  def test_migration_preserves_live_edits_in_the_v1_rollback_copy
+    with_seed_source do |root, ref, _id|
+      backup, original = legacy_backup(root)
+      live = "#{original}# edited after the last inspection\n"
+      File.binwrite(config_path(root), live)
+
+      apply_private_migration(root, ref)
+      assert_equal 'private', inspect_status(root, '--ref', ref)
+      assert_equal live, File.binread(backup.sub('/current/', '/previous/'))
+    end
+  end
+
+  def test_recovery_keeps_a_prompt_directory_named_like_migration_staging
+    with_seed_source do |root, ref, id|
+      relative = '.agents/shaka/.shaka-contract-migration-team/review.md'
+      _, original = legacy_backup(root, prompt: relative)
+      File.binwrite(config_path(root), original)
+      write_private_prompt(root, relative)
+
+      apply_private_migration(root, ref)
+      assert_equal 'private', inspect_status(root, '--ref', ref)
+      assert_seed_keeps_prompt(root, ref, id, relative)
+    end
+  end
+
   def test_private_migration_requires_the_verified_default_ref
     with_seed_source do |root, ref, _id|
       backup, original = legacy_backup(root)
@@ -434,7 +459,7 @@ class PrivateMigrationRecoveryTest < Minitest::Test
       _, original = legacy_backup(root)
       File.binwrite(config_path(root), original)
       staging = abandoned_staging(root)
-      capture_io { assert_equal 0, Shaka::Seam.run(['migrate', '--root', root, '--ref', ref, '--apply']) }
+      apply_private_migration(root, ref)
       assert_equal 'private', inspect_status(root, '--ref', ref)
       assert_seed_excludes_staging(root, ref, id, staging)
       assert_staging_does_not_rotate_recovery(root, ref, staging, original)
@@ -442,6 +467,23 @@ class PrivateMigrationRecoveryTest < Minitest::Test
   end
 
   private
+
+  def apply_private_migration(root, ref)
+    capture_io { assert_equal 0, Shaka::Seam.run(['migrate', '--root', root, '--ref', ref, '--apply']) }
+  end
+
+  def write_private_prompt(root, relative)
+    prompt = File.join(root, relative)
+    FileUtils.mkdir_p(File.dirname(prompt))
+    File.binwrite(prompt, "Review carefully.\n")
+  end
+
+  def assert_seed_keeps_prompt(root, ref, id, relative)
+    with_linked_worktree(root) do |worktree|
+      assert_equal 'complete', seed(worktree, ref, id).fetch('status')
+      assert_equal "Review carefully.\n", File.binread(File.join(worktree, relative))
+    end
+  end
 
   def assert_refusal_directs_to_the_default(root, ref)
     _, error = capture_io do
@@ -456,7 +498,7 @@ class PrivateMigrationRecoveryTest < Minitest::Test
   end
 
   def abandoned_staging(root)
-    staging = File.join(File.dirname(config_path(root)), '.shaka-contract-migration-fixture')
+    staging = File.join(recovery(root).common_git_dir, '.shaka-contract-migration-fixture')
     FileUtils.mkdir_p(staging)
     File.binwrite(File.join(staging, 'config.yml'), 'abandoned proposed settings')
     staging

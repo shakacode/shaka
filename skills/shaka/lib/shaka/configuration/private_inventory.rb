@@ -74,8 +74,7 @@ module Shaka
       end
 
       def visit_children(path)
-        names = path == File.join(@root, DIRECTORY) ? Paths.private_tree_children(path) : Dir.children(path)
-        names.sort.each { |name| visit(File.join(path, name)) }
+        Dir.children(path).sort.each { |name| visit(File.join(path, name)) }
       end
 
       def inspect_entry(path, relative, stat, entry)

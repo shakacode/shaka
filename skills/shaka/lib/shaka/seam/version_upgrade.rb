@@ -63,25 +63,35 @@ module Shaka
       end
 
       def apply_upgrade(path, plan, private_ref)
-        mode = File.stat(path).mode & 0o777
-        replace_upgrade(path, plan[:patched], plan[:text], mode)
-        verify_upgrade_or_restore(path, plan, mode, private_ref)
+        if private_ref
+          PrivateRecovery.new(root:).with_migration_backup(plan.fetch(:text)) do |directory|
+            install_upgrade(path, plan, private_ref, staging: directory)
+          end
+        else
+          install_upgrade(path, plan, private_ref)
+        end
         CheckReport.emit(plan_report(path, plan).merge('apply' => 'written'))
       rescue SystemCallError => e
         raise Error, "#{path} could not be written: #{e.message}"
       end
 
-      def replace_upgrade(path, content, expected, mode)
-        Configuration.replace_contract(root:, content:, mode:) do
+      def install_upgrade(path, plan, private_ref, staging: nil)
+        mode = File.stat(path).mode & 0o777
+        replace_upgrade(path, plan[:patched], plan[:text], mode, staging:)
+        verify_upgrade_or_restore(path, plan, mode, private_ref, staging:)
+      end
+
+      def replace_upgrade(path, content, expected, mode, staging:)
+        Configuration.replace_contract(root:, content:, mode:, staging:) do
           Configuration::Layout.worktree(root:)
           raise Error, "#{path} changed during migration; run the command again" unless read_contract(path) == expected
         end
       end
 
-      def verify_upgrade_or_restore(path, plan, mode, private_ref)
+      def verify_upgrade_or_restore(path, plan, mode, private_ref, staging:)
         verify_upgraded_candidate(private_ref)
       rescue Shaka::Error, SystemCallError
-        replace_upgrade(path, plan[:text], plan[:patched], mode)
+        replace_upgrade(path, plan[:text], plan[:patched], mode, staging:)
         raise
       end
 

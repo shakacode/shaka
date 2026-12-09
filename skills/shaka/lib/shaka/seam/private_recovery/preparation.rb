@@ -25,7 +25,35 @@ module Shaka
         partial_checkout_matches?(expected)
       end
 
+      # Capture the original settings before the v1 contract stops being readable by this helper.
+      def with_migration_backup(expected)
+        tree = File.join(@root, PRIVATE_DIRECTORY)
+        assert_safe_tree!(tree)
+        unless File.stat(@git_dir).dev == File.stat(tree).dev
+          raise Error, 'Atomic private migration requires Git metadata and settings on the same filesystem.'
+        end
+
+        with_storage_lock do
+          preserve_migration_source(tree, expected)
+          yield @git_dir
+        end
+      end
+
       private
+
+      def preserve_migration_source(tree, expected)
+        contract = Configuration.path(@root, :CONTRACT)
+        unless adoption_paths.empty? && Configuration.contract_matches?(@root, expected)
+          raise Error, "#{contract} changed during migration; run the command again"
+        end
+
+        safe_inventory
+        save_from(tree) if current_inventory != inventory_for(tree)
+        saved = File.join(@storage, 'current', File.basename(contract))
+        return if File.binread(saved) == expected.b
+
+        raise Error, "#{contract} changed while saving the migration backup; run the command again"
+      end
 
       def partial_checkout_matches?(expected)
         tree = File.join(@root, PRIVATE_DIRECTORY)

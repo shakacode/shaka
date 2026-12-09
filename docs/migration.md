@@ -98,6 +98,8 @@ For individual settings, resolve the verified default-branch commit first and
 pass `--ref "$TRUSTED_SHA"` to both the preview and apply commands. After
 applying, run `seam private inspect --root . --ref "$TRUSTED_SHA"` with the same
 helper and commit to verify the settings and refresh the recovery copy.
+Private migration saves the live version 1 settings before replacing them.
+Keep the settings and Git metadata on the same filesystem for atomic replacement.
 
 With `--apply` the helper writes `version: 2`,
 mapping each supported `provider`/`model_family` pair to `cli` (`google`/`gemini`

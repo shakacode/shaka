@@ -25,8 +25,8 @@ module Shaka
         raise Error, "#{root} is not a Git worktree root" unless File.realpath(top) == @root
 
         @common_git_dir = File.realpath(File.expand_path(git('rev-parse', '--git-common-dir').strip, @root))
-        git_dir = File.realpath(File.expand_path(git('rev-parse', '--git-dir').strip, @root))
-        @storage = storage_for(git_dir, assign_identity)
+        @git_dir = File.realpath(File.expand_path(git('rev-parse', '--git-dir').strip, @root))
+        @storage = storage_for(@git_dir, assign_identity)
       end
 
       def storage_for(git_dir, assign_identity)

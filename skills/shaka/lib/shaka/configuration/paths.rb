@@ -8,7 +8,6 @@ module Shaka
       DIRECTORY = '.agents'
       POINTER = '.agents/shaka.md'
       CONTRACT = '.agents/shaka/config.yml'
-      CONTRACT_STAGING_PREFIX = '.shaka-contract-migration-'
       PRIVATE_EXCLUDE_PATTERN = '/.agents/shaka/'
       COMMAND_DIRECTORY = '.agents/shaka/bin'
       REPOSITORY_ALLOWLIST = '.agents/shaka/trusted-github-actors.yml'
@@ -38,14 +37,6 @@ module Shaka
       GENERATED_FILES = [CONTRACT, POINTER, *COMMANDS.values].freeze
 
       def self.at(root, relative) = File.join(root, relative)
-
-      # An interrupted contract write can leave an owned staging directory beside the contract.
-      def self.private_tree_children(tree)
-        Dir.children(tree).reject do |name|
-          path = File.join(tree, name)
-          name.start_with?(CONTRACT_STAGING_PREFIX) && File.directory?(path) && !File.symlink?(path)
-        end
-      end
 
       def self.ignored_machine_reviewers_home?(home)
         ignored = ENV.fetch(MACHINE_REVIEWERS_IGNORE_HOME, '')
