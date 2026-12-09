@@ -155,6 +155,71 @@ class UiCheckPublisherTest < Minitest::Test
   end
 end
 
+class UiCheckComparisonTest < Minitest::Test
+  include UiCheckFixture
+
+  def with_files(*names)
+    Dir.mktmpdir do |dir|
+      paths = names.map { |name| File.join(dir, name).tap { |path| File.write(path, 'data') } }
+      yield(*paths)
+    end
+  end
+
+  def test_originals_render_in_collapsed_details_below_unreferenced_lead_comparison
+    github = GitHub.new([])
+    with_files('comparison-desktop.png', 'before-desktop.png', 'after-desktop.png') do |lead, before, after|
+      publish(github, body: 'Verified desktop.', captures: ["#{lead}#Desktop before and after"],
+                      originals: ["#{before}#Before desktop", "#{after}#After desktop"],
+                      originals_summary: 'Original captures <1440px>')
+      posted = github.comments.last['body']
+      assert_includes posted, "<details>\n<summary>Original captures &lt;1440px&gt;</summary>"
+      assert_includes posted, "![Desktop before and after](#{asset('new-0')})"
+      assert_operator posted.index(asset('new-0')), :<, posted.index('<details>')
+    end
+  end
+
+  def test_separate_before_and_after_images_in_captures_refuse_without_unpaired_reason
+    github = GitHub.new([])
+    with_files('before-desktop.png', 'after-desktop.png') do |before, after|
+      error = assert_raises(Shaka::Error) do
+        publish(github, body: 'Checked.', captures: ["#{before}#Desktop before", "#{after}#Desktop after"])
+      end
+      assert_includes error.message, 'shaka ui-check compose'
+      assert_includes error.message, 'unpaired_reason'
+      assert_empty github.posts
+    end
+  end
+
+  def test_unpaired_reason_allows_separate_before_and_after_and_publishes_the_note
+    github = GitHub.new([])
+    with_files('before-desktop.png', 'after-desktop.png') do |before, after|
+      publish(github, body: 'Checked.', captures: ["#{before}#Desktop before", "#{after}#Desktop after"],
+                      unpaired_reason: 'No local browser available.')
+      assert_includes github.comments.last['body'], 'Comparison note: No local browser available.'
+    end
+  end
+
+  def test_manually_collapsed_originals_and_video_pairs_are_not_refused
+    github = GitHub.new([])
+    with_files('comparison.png', 'before.png', 'after.png', 'before.mp4', 'after.mp4') do |lead, b, a, vb, va|
+      body = "![Comparison](#{lead})\n\n<details><summary>Originals</summary>\n\n" \
+             "![Before](#{b})\n\n![After](#{a})\n\n</details>"
+      publish(github, body:, captures: ["#{lead}#Comparison", "#{b}#Before", "#{a}#After", vb, va])
+      assert_equal 1, github.posts.length
+    end
+  end
+
+  def test_originals_refuse_recordings_duplicates_and_capture_overlap
+    github = GitHub.new([])
+    with_files('before.png', 'flow.mp4') do |img, video|
+      assert_raises(Shaka::Error) { publish(github, body: 'Checked.', originals: [video]) }
+      assert_raises(Shaka::Error) { publish(github, body: 'Checked.', originals: ["#{img}#A", "#{img}#B"]) }
+      assert_raises(Shaka::Error) { publish(github, body: 'Checked.', captures: ["#{img}#L"], originals: ["#{img}#R"]) }
+      assert_empty github.posts
+    end
+  end
+end
+
 class UiCheckHistoryTest < Minitest::Test
   include UiCheckFixture
 

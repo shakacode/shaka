@@ -12,11 +12,13 @@ Skill point, before using the change by hand: run the saved helper's
 
 For UI changes, meaning anything a person sees on screen other than command-line output,
 use the change by hand on the head you will push, and capture before and after screenshots
-on desktop and mobile, adding a short video when interaction or timing matters. Inspect each capture
-for the intended state and compare the whole affected view for unexpected changes.
+on desktop and mobile, adding a short video when interaction or timing matters. Wait for fonts,
+images, and embeds to render, inspect every capture you will publish (raw and annotated), and
+compare the whole affected view for unexpected changes.
 In Antigravity desktop chats, use the built-in `browser` subagent for interactive UI checks and screenshots when available.
-Follow the [visual-evidence procedure](visual-diff.md) to choose and annotate
-the lead image and keep the original captures available. Label intended and
+For any change to an existing view, compose an annotated Before/After side-by-side image per
+affected viewport with `ui-check compose --spec PATH --output PATH` and
+[visual-diff.md](visual-diff.md), putting raw shots in `originals`. Label intended and
 unexpected changes, and explain any alignment limits. Exact pixel differences are optional
 diagnostic evidence; put them in collapsed details when useful.
 After a later commit that changes runtime behavior, repeat the manual pass and refresh
@@ -31,7 +33,9 @@ Check captures for credentials as part of the workflow's privacy inspection.
 Publish them with the saved helper's
 `ui-check OWNER/REPO NUMBER --head SHA --content-file PATH` (GitHub CLI 2.99 or later). The
 content JSON holds `identity`, the Explain writer fields; `body`, the verification note;
-`captures`, each `PATH#ALT TEXT` (a video takes its path alone, since it has no alt text);
+`captures`, each `PATH#ALT TEXT` for lead comparison images and videos (a video takes its path alone);
+optional `originals` (`PATH#ALT TEXT` images folded automatically into collapsed details) and
+`originals_summary`; optional `unpaired_reason` when no side-by-side comparison can be built;
 and optional `retire` and `earlier`. List in `earlier` the comment IDs of this PR's open UI
 checks posted before this command, which it cannot recognize alone. To place a capture, reference its path in `body` as a Markdown image; an unreferenced one
 is appended. The command adds the writer line and the heading that links

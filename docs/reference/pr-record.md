@@ -236,9 +236,10 @@ PR title and an empty body.
 
 ## Visual evidence
 
-When reviewers need to compare before and after, one annotated image puts both
-views side by side. The original captures can go in collapsed details.
-Recordings can show a flow and animations. The explanation names what was tested
+For changes to an existing screen or page, one annotated image puts Before and After
+side by side with numbered callouts, and Shaka collapses the original captures into
+expandable details. Brand-new screens with no comparable before view lead with an
+annotated after capture. Recordings can show a flow and animations. The explanation names what was tested
 and what remains unverified. When the agent posted a UI check, the **Screenshots** link
 beside **Checkpoint** at the top of the description opens the latest one. The link appears
 when the same GitHub account publishes both. The check's heading names the commit it shows.

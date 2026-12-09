@@ -24,15 +24,10 @@ module Shaka
 
       def call(head:, content:)
         verify_head(head)
-        captures = PublicationText.list(content['captures'], 'captures')
-        Captures.paths(captures)
+        captures, originals, attachments = Captures.prepare(content)
         earlier = open_checks(PublicationText.list(content['earlier'], 'earlier'))
-        body = body(head, content, earlier, PublicationText.list(content['retire'], 'retire'))
-        check_length(body, captures)
-        @github.verify_rendering(body)
-        @github.post_comment(body, attachments: captures)
-        published = confirm_uploads(find_published(head), body, captures)
-        report(published, earlier)
+        body = body(head, content, captures, originals, earlier)
+        publish_comment(head, body, attachments, earlier)
       end
 
       # The newest check still open, or nil. It is the comment a reader opens for the PR's captures:
@@ -49,13 +44,22 @@ module Shaka
           pr['state'] == 'OPEN' && pr['headRefOid'] == head
       end
 
-      def body(head, content, earlier, retired)
+      def publish_comment(head, body, attachments, earlier)
+        check_length(body, attachments)
+        @github.verify_rendering(body)
+        @github.post_comment(body, attachments:)
+        report(confirm_uploads(find_published(head), body, attachments), earlier)
+      end
+
+      def body(head, content, captures, originals, earlier)
         note = PublicationText.required(content['body'], 'body').strip
         raise Error, 'UI check body must not contain Shaka history markers; earlier evidence is carried for you.' if
           History.reserved?(note)
 
+        sections = Captures.render_sections(note:, content:, captures:, originals:)
+        retired = PublicationText.list(content['retire'], 'retire')
         "#{PublicationText.publisher_identity(content)}\n\n<!-- shaka:ui-check-#{head}-#{@nonce} -->\n" \
-          "# Verification for [`#{head[0, 7]}`](#{commit_url(head)})\n\n#{note}\n" \
+          "# Verification for [`#{head[0, 7]}`](#{commit_url(head)})\n\n#{sections}\n" \
           "#{history(earlier, note, retired, head)}"
       end
 

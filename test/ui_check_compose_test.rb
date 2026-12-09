@@ -1,0 +1,122 @@
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+require 'json'
+require 'tmpdir'
+require 'shaka/ui_check'
+
+module UiCheckComposeFixture
+  PNG_BYTES = "\x89PNG\r\n\x1A\nfake".b.freeze
+
+  def with_workspace
+    Dir.mktmpdir do |dir|
+      File.binwrite(File.join(dir, 'before.png'), PNG_BYTES)
+      File.binwrite(File.join(dir, 'after.png'), "#{PNG_BYTES}2")
+      yield dir
+    end
+  end
+
+  def callouts
+    [
+      { 'title' => 'Added tour', 'detail' => 'Below preview',
+        'after' => { 'x' => 20, 'y' => 140, 'width' => 350, 'height' => 180 } },
+      { 'title' => 'Surf shifted', 'y' => 420, 'label_position' => 'above',
+        'before' => { 'x' => 20, 'y' => 200, 'width' => 350, 'height' => 120 },
+        'after' => { 'x' => 20, 'y' => 420, 'width' => 350, 'height' => 120 } }
+    ]
+  end
+
+  def base_spec(before: 'before.png', after: 'after.png')
+    { 'viewport' => '/videos · 390px mobile', 'shot_width' => 390, 'shot_height' => 620,
+      'before' => { 'image' => before, 'label' => 'abc1234 (main)', 'caption' => 'Before state' },
+      'after' => { 'image' => after, 'label' => 'def5678 (PR #1)', 'caption' => 'After state' },
+      'callouts' => callouts }
+  end
+end
+
+class UiCheckComposerTest < Minitest::Test
+  include UiCheckComposeFixture
+
+  def compose(dir, spec, name = 'comparison.html')
+    output = File.join(dir, 'out', name)
+    [Shaka::UiCheck::Composer.call(spec:, output:, base_dir: dir), File.read(output, encoding: 'UTF-8')]
+  end
+
+  def test_composes_standalone_html_with_inline_images_and_callouts
+    with_workspace do |dir|
+      result, html = compose(dir, base_spec)
+      assert_equal 1052, result['stage_width']
+      assert_equal 2, result['callouts']
+      refute_match(/\{\{[A-Z0-9_]+\}\}/, html)
+      assert_includes html, 'src="data:image/png;base64,'
+      assert_includes html, '<text class="num" x="510" y="230">1</text>'
+      assert_includes html, '<rect class="mark" x="650" y="140" width="350" height="180" rx="6"/>'
+      assert_includes html, '<line x1="494" y1="420" x2="374" y2="260" marker-end="url(#arrow)"/>'
+    end
+  end
+
+  def test_supports_custom_crops_and_html_escaping
+    with_workspace do |dir|
+      spec = base_spec.merge('shot_width' => 420, 'shot_height' => 560, 'viewport' => '/docs <beta> & "m"')
+      spec['before'].merge!('image_width' => 840, 'crop_x' => 100, 'crop_y' => 50, 'caption' => 'Old <tag>')
+      result, html = compose(dir, spec)
+      assert_equal 1112, result['stage_width']
+      assert_includes html, 'style="width: 840px; margin: -50px 0 0 -100px"'
+      assert_includes html, '/docs &lt;beta&gt; &amp; &quot;m&quot;'
+      assert_includes html, 'Old &lt;tag&gt;'
+    end
+  end
+
+  def test_escapes_above_label_text_and_positions_above_badge
+    with_workspace do |dir|
+      callout = { 'title' => 'A & B', 'label_position' => 'above',
+                  'before' => { 'x' => 10, 'y' => 60, 'width' => 100, 'height' => 40 } }
+      spec = base_spec.merge('shot_width' => 420, 'callouts' => [callout])
+      spec['before']['label'] = 'keeps {{AFTER_CAPTION}} literal'
+      _result, html = compose(dir, spec)
+      assert_includes html, '<text x="540" y="56">A &amp; B</text>'
+      assert_includes html, 'keeps {{AFTER_CAPTION}} literal'
+    end
+  end
+
+  def test_refuses_unreadable_stage_width_and_invalid_callouts
+    with_workspace do |dir|
+      assert_raises(Shaka::Error) { compose(dir, base_spec.merge('shot_width' => 800)) }
+      assert_raises(Shaka::Error) { compose(dir, base_spec.merge('callouts' => [{ 'title' => 'Orphan' }])) }
+      overflow = [{ 'title' => 'Wide', 'after' => { 'x' => 300, 'y' => 10, 'width' => 120, 'height' => 40 } }]
+      assert_raises(Shaka::Error) { compose(dir, base_spec.merge('callouts' => overflow)) }
+    end
+  end
+
+  def test_refuses_unsupported_or_missing_images
+    with_workspace do |dir|
+      File.write(File.join(dir, 'shot.svg'), '<svg/>')
+      assert_raises(Shaka::Error) { compose(dir, base_spec(before: 'shot.svg')) }
+      assert_raises(Shaka::Error) { compose(dir, base_spec(after: 'missing.png')) }
+    end
+  end
+end
+
+class UiCheckComposeCliTest < Minitest::Test
+  include UiCheckComposeFixture
+
+  def test_cli_compose_writes_html_and_prints_json_summary
+    with_workspace do |dir|
+      spec_path = File.join(dir, 'spec.json')
+      output_path = File.join(dir, 'stage.html')
+      File.write(spec_path, JSON.generate(base_spec))
+      stdout, stderr = capture_io { assert_equal 0, Shaka::UiCheck.run(['compose', '--spec', spec_path, '--output', output_path]) }
+      assert_empty stderr
+      assert_equal File.expand_path(output_path), JSON.parse(stdout)['html']
+      assert_path_exists output_path
+    end
+  end
+
+  def test_cli_compose_help_and_missing_flags
+    stdout, stderr = capture_io { assert_equal 0, Shaka::UiCheck.run(['compose', '--help']) }
+    assert_empty stderr
+    assert_includes stdout, 'shaka ui-check compose --spec PATH --output PATH'
+    _out, err = capture_io { assert_equal 1, Shaka::UiCheck.run(['compose']) }
+    assert_includes err, '--spec'
+  end
+end

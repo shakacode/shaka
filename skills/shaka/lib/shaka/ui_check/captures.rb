@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 require_relative '../error'
+require_relative '../publication/comment_attachments'
+require_relative '../publication/text'
+require_relative 'capture_sections'
 
 module Shaka
   module UiCheck
@@ -17,15 +20,61 @@ module Shaka
       # Each "PATH#ALT TEXT" names a local file for gh to upload.
       def paths(captures)
         captures.map do |capture|
-          raise Error, 'Each UI check capture must be a "PATH#ALT TEXT" string.' unless capture.is_a?(String)
-
-          path = capture.split('#', 2).first
+          path, = split(capture)
           readable = File.file?(path) && File.readable?(path)
           raise Error, "UI check capture is not a readable file: #{path}" unless readable
 
           path
         end
       end
+
+      def split(capture)
+        raise Error, 'Each UI check capture must be a "PATH#ALT TEXT" string.' unless capture.is_a?(String)
+
+        path, alt = capture.split('#', 2)
+        [path, alt.to_s.empty? ? File.basename(path) : alt]
+      end
+
+      def image?(capture) = split(capture).first.match?(CommentAttachments::IMAGE)
+
+      def markdown(capture)
+        path, alt = split(capture)
+        "![#{escaped(alt)}](#{path})"
+      end
+
+      def escaped(label)
+        label.gsub(/[\[\]\\]/) { |char| "\\#{char}" }.gsub('<', '&lt;').gsub(/\s*[\r\n]+\s*/, ' ')
+      end
+
+      # Validates captures and originals, returning [captures, originals, attachments].
+      def prepare(content)
+        captures = PublicationText.list(content['captures'], 'captures')
+        originals = PublicationText.list(content['originals'], 'originals')
+        attachments = captures + originals
+        paths(attachments)
+        check_originals(originals, captures:)
+        [captures, originals, attachments]
+      end
+
+      # Originals belong in the collapsed disclosure; recordings stay in captures and paths stay unique.
+      def check_originals(originals, captures:)
+        return if originals.empty?
+
+        original_paths = originals.map { |entry| check_original_image(entry) }
+        raise Error, 'UI check originals must not list the same file twice.' if original_paths.uniq!
+
+        overlap = original_paths & captures.map { |entry| File.expand_path(split(entry).first) }
+        raise Error, "UI check lists the same file in captures and originals: #{overlap.join(', ')}" if overlap.any?
+      end
+
+      def check_original_image(entry)
+        path, = split(entry)
+        return File.expand_path(path) if path.match?(CommentAttachments::IMAGE)
+
+        raise Error, "UI check originals must be image files; leave recordings in captures: #{path}"
+      end
+
+      def render_sections(**) = CaptureSections.render(**)
     end
   end
 end
