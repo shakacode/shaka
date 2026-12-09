@@ -118,7 +118,10 @@ module GitTemplateFixture
 
   # Rewrites literal path variants inside a copied repository's .git/config file.
   module ConfigPaths
-    SPECIAL_UNQUOTED = /[\\"#;]|^\s|\s$/n
+    SPECIAL_UNQUOTED = /[\\"#;\t\b\n]|^\s|\s$/n
+    GIT_ESCAPES = { '\\'.b => '\\\\'.b, '"'.b => '\\"'.b, "\t".b => '\\t'.b, "\b".b => '\\b'.b,
+                    "\n".b => '\\n'.b }.freeze
+    HEADER_LINE = /\A[ \t]*\[/n
 
     module_function
 
@@ -130,42 +133,63 @@ module GitTemplateFixture
     def replace(text, from, to, config)
       return text if from == to
 
-      updated = variants(from).reduce(text) { |current, (needle, win)| substitute(current, needle, to, windows: win) }
+      header_needles = variants(from, subsection: true)
+      value_needles = variants(from, subsection: false)
+      updated = text.lines.map do |line|
+        subsection = line.match?(HEADER_LINE)
+        replace_line(line, subsection ? header_needles : value_needles, to, subsection:)
+      end.join
       raise ArgumentError, "Template path #{from} not found in #{config}" if updated == text
 
       updated
     end
 
-    def substitute(text, needle, to, windows:)
+    def replace_line(line, needles, to, subsection:)
+      needles.reduce(line) { |current, (needle, win)| substitute(current, needle, to, windows: win, subsection:) }
+    end
+
+    def substitute(text, needle, to, windows:, subsection:)
       return text unless text.include?(needle)
 
       pattern = Regexp.new("(?<quote>\"?)#{Regexp.escape(needle)}\\k<quote>", Regexp::FIXEDENCODING)
-      text.gsub(pattern) { format_value(to, quoted: Regexp.last_match[:quote] == '"', windows:) }
+      text.gsub(pattern) { format_value(to, quoted: Regexp.last_match[:quote] == '"', windows:, subsection:) }
     end
 
-    def format_value(to, quoted:, windows:)
+    def format_value(to, quoted:, windows:, subsection:)
       raw = (windows ? to.tr('/', '\\') : to).b
+      return format_subsection(raw, quoted:) if subsection
       return raw unless quoted || raw.match?(SPECIAL_UNQUOTED)
 
       "\"#{escape_quoted(raw)}\"".b
     end
 
-    def variants(path)
-      roots = [path]
-      roots << File.realpath(path) if File.exist?(path)
-      roots.uniq.flat_map { |value| path_forms(value) }.uniq(&:first).sort_by { -it.first.bytesize }
+    def format_subsection(raw, quoted:)
+      escaped = escape_subsection(raw)
+      quoted ? "\"#{escaped}\"".b : escaped
     end
 
-    def path_forms(value)
+    def variants(path, subsection:)
+      roots = [path]
+      roots << File.realpath(path) if File.exist?(path)
+      roots.uniq.flat_map { |value| path_forms(value, subsection:) }.uniq(&:first).sort_by { -it.first.bytesize }
+    end
+
+    def path_forms(value, subsection:)
       slash = value.b
-      forms = [[slash, false], [escape_quoted(slash), false]]
+      forms = [[slash, false], [escape_for(slash, subsection:), false]]
       return forms unless RUBY_PLATFORM.match?(/mswin|mingw/)
 
       backslash = value.tr('/', '\\').b
-      forms + [[backslash, true], [escape_quoted(backslash), true]]
+      forms + [[backslash, true], [escape_for(backslash, subsection:), true]]
     end
 
-    def escape_quoted(path) = path.b.gsub('\\'.b) { '\\\\'.b }.gsub('"'.b) { '\\"'.b }
+    def escape_for(path, subsection:) = subsection ? escape_subsection(path) : escape_quoted(path)
+
+    def escape_subsection(path) = path.b.gsub('\\'.b) { '\\\\'.b }.gsub('"'.b) { '\\"'.b }
+
+    def escape_quoted(path)
+      path.b.gsub(/[\\"\t\b\n]/n) { |char| GIT_ESCAPES.fetch(char) }
+    end
   end
 
   # Digests non-Git working trees and reads loose HEAD refs without spawning Git.

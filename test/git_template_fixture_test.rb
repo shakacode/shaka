@@ -54,17 +54,33 @@ module GitTemplateFixtureTestSupport
     assert_includes run_git(repo, 'config', '--get-regexp', '^url\.'), "url.#{target}.insteadof"
   end
 
-  def setup_backslash_pair(dir, template_remote, target_remote)
-    source = File.join(dir, 'qa\\tpl', 'repo')
+  def assert_rewritten_push(dir, tpl_dir, dst_dir)
+    tpl = File.join(dir, tpl_dir, 'remote.git')
+    dst = File.join(dir, dst_dir, 'remote.git')
+    repo = setup_special_pair(dir, tpl_dir, dst_dir, tpl, dst)
+    base_sha = remote_main_sha(tpl)
+    commit_and_push(repo, 'extra.txt', 'pushed')
+    assert_equal [dst, base_sha], [run_git(repo, 'config', 'remote.origin.url').strip, remote_main_sha(tpl)]
+    assert_includes run_git(repo, 'config', '--get-regexp', '^url\.'), "url.#{dst}.insteadof"
+    assert_equal GitTemplateFixture.head_sha(repo), remote_main_sha(dst)
+  end
+
+  def setup_special_pair(dir, tpl_dir, dst_dir, template_remote, target_remote)
+    source = File.join(dir, tpl_dir, 'repo')
     FileUtils.mkdir_p([File.dirname(template_remote), File.dirname(target_remote)])
     run_git(dir, 'init', '--bare', '-q', template_remote)
     run_git(dir, 'init', '-q', '-b', 'main', source)
-    run_git(source, 'remote', 'add', 'origin', template_remote)
-    commit_and_push(source, 'README.md', "base\n")
+    configure_special_source(source, template_remote)
     GitTemplateFixture.copy(template_remote, target_remote)
-    repo = GitTemplateFixture.copy(source, File.join(dir, 'qa\\dst', 'repo'))
+    repo = GitTemplateFixture.copy(source, File.join(dir, dst_dir, 'repo'))
     GitTemplateFixture.rewrite_git_config(repo, { template_remote => target_remote })
     repo
+  end
+
+  def configure_special_source(source, template_remote)
+    run_git(source, 'remote', 'add', 'origin', template_remote)
+    run_git(source, 'config', "url.#{template_remote}.insteadOf", 'https://example.invalid/repo.git')
+    commit_and_push(source, 'README.md', "base\n")
   end
 
   def assert_isolated_remotes(first_pair, second_pair, template_remote, base_sha)
@@ -130,17 +146,13 @@ class GitTemplateFixtureTest < Minitest::Test
     end
   end
 
-  def test_posix_literal_backslash_in_template_and_target_pushes_to_target_remote
-    skip 'Backslashes are path separators on Windows' if WINDOWS
+  def test_posix_special_chars_in_template_and_target_push_to_target_remote
+    skip 'Backslashes and tabs are not valid POSIX-style path tests on Windows' if WINDOWS
 
-    Dir.mktmpdir('git-template-backslash') do |dir|
-      tpl = File.join(dir, 'qa\\tpl', 'remote.git')
-      dst = File.join(dir, 'qa\\dst', 'remote.git')
-      repo = setup_backslash_pair(dir, tpl, dst)
-      base_sha = remote_main_sha(tpl)
-      commit_and_push(repo, 'extra.txt', 'pushed')
-      assert_equal [dst, base_sha], [run_git(repo, 'config', 'remote.origin.url').strip, remote_main_sha(tpl)]
-      assert_equal GitTemplateFixture.head_sha(repo), remote_main_sha(dst)
+    Dir.mktmpdir('git-template-special') do |dir|
+      [['qa\\tpl', 'qa\\dst'], ["qa\ttpl", "qa\tdst"]].each do |tpl_dir, dst_dir|
+        assert_rewritten_push(dir, tpl_dir, dst_dir)
+      end
     end
   end
 
@@ -204,7 +216,7 @@ end
 class GitTemplateFixtureInstallCloneTest < Minitest::Test
   include InstallScenarioSupport
 
-  def test_clone_to_falls_back_when_remote_adds_branch_tag_or_changes_head
+  def test_clone_to_observes_added_branch_tag_and_head_change
     git('-C', @root, 'checkout', '-qb', 'stable')
     commit(@root, 'stable branch')
     git('-C', @root, 'push', '-q', 'origin', 'stable')
@@ -218,24 +230,16 @@ class GitTemplateFixtureInstallCloneTest < Minitest::Test
   end
 end
 
-class GitTemplateFixtureReleaseAlternatesTest < Minitest::Test
+class GitTemplateFixtureReleaseRemoteTest < Minitest::Test
   include ReleasePreflightHelpers
 
-  def test_bare_remote_alternates_point_to_this_tests_checkout
-    alternates = File.read(File.join(@remote, 'objects', 'info', 'alternates')).strip
-    assert_equal File.join(@root, '.git', 'objects'), alternates
-  end
-
-  def test_sibling_release_fixture_survives_first_instance_teardown
-    sibling = self.class.new('sibling')
-    sibling.setup
-    teardown
-    head = sibling.send(:execute, 'git', 'rev-parse', 'HEAD').strip
-    remote_ref = sibling.send(:execute, 'git', '--git-dir', sibling.instance_variable_get(:@remote),
-                              'rev-parse', 'refs/heads/main').strip
-    assert_equal head, remote_ref
-  ensure
-    sibling&.teardown
-    @directory = Dir.mktmpdir('release-preflight-cleaned') unless File.exist?(@directory)
+  def test_bare_remote_is_self_contained_without_alternates
+    refute_path_exists File.join(@remote, 'objects', 'info', 'alternates')
+    FileUtils.rm_rf(@root)
+    Dir.mktmpdir('release-fetch') do |dir|
+      output, error, status = Open3.capture3('git', 'clone', '-q', @remote, File.join(dir, 'cloned'))
+      assert_predicate status, :success?, "#{output}\n#{error}"
+      assert_equal @head, GitTemplateFixture.head_sha(File.join(dir, 'cloned'))
+    end
   end
 end
