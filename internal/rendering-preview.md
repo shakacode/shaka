@@ -73,7 +73,8 @@ same-repository PR this guide covers, including one that also needs the preview.
    already due. Never run its `review publish` or `post-implementation publish`: `merge` reads
    what they publish.
    Afterwards confirm the head again; if it moved, start over on the new head. If the run fails
-   partway, go straight to step 4 to restore the installed output.
+   partway, republish what it touched with the installed helper, the description without the
+   preview so the timings comment is restored too, and say on the PR that the live run failed.
 3. Copy the changed part of each live output into one identity-led PR comment labeled with the
    head. For any changed output with no live run, such as a review comment, checkpoint, reply,
    or walkthrough that is not due, quote the rendered output from the PR's tests and say so.
@@ -85,8 +86,9 @@ same-repository PR this guide covers, including one that also needs the preview.
      `--review-result`; a preview keeps no earlier evidence line. The preview is bound to the
      reviewed head, carries the bound evidence and marker, and writes no timings comment, so a
      live timings comment stays.
-   - If the preview refuses a PR that owes none, publish the description without it. That
-     rewrites the timings comment, so link the excerpt instead.
+   - If the preview refuses a PR that owes none, or this head's result files are unavailable, as
+     in Finish, publish the description without the preview. That rewrites the timings comment,
+     so link the excerpt instead.
 
    A live walkthrough can stay as its last publication.
 
