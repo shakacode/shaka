@@ -10,17 +10,21 @@ module Shaka
 
     module_function
 
+    def round_index(rounds, indexes, reviewer)
+      matches = round_indexes(rounds, indexes, reviewer)
+      matches.first if matches.one?
+    end
+
     # An explicit round number must be in the selected set. Otherwise compare using each
     # report's format, so an exact current label cannot conceal a matching legacy label.
-    def round_index(rounds, indexes, reviewer)
+    def round_indexes(rounds, indexes, reviewer)
       number = reviewer[ROUND_REFERENCE, 1]
-      return indexes.find { |index| index + 1 == number.to_i } if number
+      return indexes.select { |index| index + 1 == number.to_i } if number
 
-      matches = indexes.select do |index|
+      indexes.select do |index|
         round = rounds.fetch(index)
         round.fetch('reviewer') == reviewer || same?(round, reviewer)
       end
-      matches.first if matches.one?
     end
 
     def legacy?(round)
@@ -35,18 +39,21 @@ module Shaka
       (keys.uniq - supplied).map { |legacy, reviewer| legacy ? "#{reviewer} (legacy)" : reviewer }
     end
 
-    # New review launches always produce a current footer. A legacy provider and a current
-    # CLI may share a spelling without identifying the same reviewer.
-    def same?(round, reviewer, current_only: false)
-      return false unless round.key?('report')
+    # Preserve the ledger's duplicate guard when a current report goes missing. A report with
+    # known legacy provenance does not block a current reviewer with the same label.
+    def current_invocation?(round, reviewer)
+      !legacy?(round) && current_label?(round, reviewer)
+    end
 
-      report = LocalReviewBundle.report_text(round)
-      footer = report.match(LocalReviewEvidence::ATTESTATION) if report.valid_encoding?
-      return false if current_only && !footer&.[](5)
+    def same?(round, reviewer)
+      return current_label?(round, reviewer) unless legacy?(round)
 
-      LocalReviewEvidence.footer_identity(footer, round.fetch('reviewer')) ==
-        LocalReviewEvidence.footer_identity(footer, reviewer)
-    rescue Shaka::Error, SystemCallError
+      ReviewerIdentity.legacy_identity(round.fetch('reviewer')) == ReviewerIdentity.legacy_identity(reviewer)
+    end
+
+    def current_label?(round, reviewer)
+      ReviewerIdentity.canonical(round.fetch('reviewer')) == ReviewerIdentity.canonical(reviewer)
+    rescue Shaka::Error
       false
     end
   end

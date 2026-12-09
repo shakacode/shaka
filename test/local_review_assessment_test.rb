@@ -397,6 +397,19 @@ class LocalReviewAssessmentMappingTest < Minitest::Test
     refute history.available?(entry)
   end
 
+  def test_a_saved_assessment_stays_available_after_a_settings_rereview
+    reviewer = 'openai/codex'
+    finding = NIT.merge('reported_as' => '1')
+    append(EARLIER, reviewer, findings: 1, settings: 'a' * 64)
+    record([finding])
+    ledger.assess!(assessment(recommendation: { 'head' => EARLIER, 'reviewer' => reviewer, 'reported_as' => '1' }))
+    append(EARLIER, reviewer, findings: 1, settings: 'b' * 64)
+    record([finding])
+
+    history = judgments
+    assert_equal 0, history.recommendation_round_index(history.entries.first)
+  end
+
   private
 
   def record_mixed_reviewers_with_same_label

@@ -277,7 +277,26 @@ class LocalReviewLegacyLedgerRunTest < Minitest::Test
     end
   end
 
+  def test_a_lost_report_does_not_launch_the_reviewer_twice
+    with_repository do |root, base, head, bin|
+      ledger = File.join(bin, 'ledger.json')
+      output, error, status = run_review(root, base, head, bin, '--ledger', ledger)
+      assert_predicate status, :success?, "#{output}\n#{error}"
+      File.unlink(JSON.parse(output).fetch('report'))
+      File.unlink(File.join(root, 'trace.json'))
+      assert_lost_report_blocks_review(root, base, head, bin, ledger)
+    end
+  end
+
   private
+
+  def assert_lost_report_blocks_review(root, base, head, bin, ledger)
+    output, _error, status = run_review(root, base, head, bin, '--ledger', ledger)
+    refute_predicate status, :success?
+    result = JSON.parse(output)
+    refute result.fetch('attempted')
+    assert_includes result.fetch('reason'), 'Round 1 already reviewed'
+  end
 
   def assert_duplicate_launch_is_blocked(root, base, head, bin, options)
     File.unlink(File.join(root, 'trace.json'))

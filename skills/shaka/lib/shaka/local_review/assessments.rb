@@ -41,9 +41,10 @@ module Shaka
       for_finding(id).combination(2).any? { |left, right| disagree?(left, right) }
     end
 
-    def available?(entry, rounds = @rounds)
-      found = rounds.any? { |round| round.fetch('findings', []).any? { |finding| finding['id'] == entry.finding } }
-      found && (!entry.recommendation || !recommendation_round_index(entry, rounds).nil?)
+    def available?(entry, rounds = @rounds, retained: true)
+      return !recommendation_round_index(entry, rounds, retained:).nil? if entry.recommendation
+
+      rounds.any? { |round| round.fetch('findings', []).any? { |finding| finding['id'] == entry.finding } }
     end
 
     def historically_available?(entry)
@@ -57,19 +58,21 @@ module Shaka
       end
     end
 
-    def recommendation_round_index(entry, rounds = @rounds)
+    def recommendation_round_index(entry, rounds = @rounds, retained: true)
       ref = entry.recommendation
-      indexes = rounds.each_index.select do |index|
-        round = rounds.fetch(index)
-        round['head'] == ref['head'] && round.fetch('findings', []).any? do |finding|
-          finding['id'] == entry.finding && finding['reported_as'] == ref['reported_as']
-        end
-      end
-      LocalReviewReportIdentity.round_index(rounds, indexes, ref.fetch('reviewer'))
+      indexes = recommendation_candidates(rounds, entry.finding, ref)
+      matches = LocalReviewReportIdentity.round_indexes(rounds, indexes, ref.fetch('reviewer'))
+      # A later settings re-review can repeat a cited recommendation. A saved label still
+      # points to the first matching batch. New ambiguous references need a round number.
+      matches = original_batch(rounds, matches) if retained && matches.any?
+      matches.first if matches.one?
     end
 
     def check_append!(entry)
-      raise Error, 'Assessment references an unavailable finding or recommendation.' unless available?(entry)
+      unless available?(entry, retained: false)
+        raise Error, 'Assessment references an unavailable finding or recommendation.'
+      end
+
       raise Error, 'Assessment supersedes must name earlier entries in this ledger.' unless
         (entry.supersedes - entries.map(&:id)).empty? && !entry.supersedes.include?(entry.id)
     end
@@ -83,6 +86,20 @@ module Shaka
     end
 
     private
+
+    def recommendation_candidates(rounds, id, ref)
+      rounds.each_index.select do |index|
+        round = rounds.fetch(index)
+        round['head'] == ref['head'] && round.fetch('findings', []).any? do |finding|
+          finding['id'] == id && finding['reported_as'] == ref['reported_as']
+        end
+      end
+    end
+
+    def original_batch(rounds, matches)
+      settings = rounds.fetch(matches.first)['settings']
+      matches.take_while { |index| rounds.fetch(index)['settings'] == settings }
+    end
 
     def disagree?(left, right)
       a = left.data

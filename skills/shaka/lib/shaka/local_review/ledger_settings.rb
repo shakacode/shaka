@@ -39,7 +39,7 @@ module Shaka
     # Joining needs the last batch's settings; a round of an earlier batch on the commit does not block it.
     def joins?(round, head, reviewer)
       head == last_head && @settings == rounds.last['settings'] &&
-        (round['settings'] != @settings || !LocalReviewReportIdentity.same?(round, reviewer, current_only: true))
+        (round['settings'] != @settings || !LocalReviewReportIdentity.current_invocation?(round, reviewer))
     end
 
     # Whether this round starts a new batch on the last head. A record of that head reaches only its

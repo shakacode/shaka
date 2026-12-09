@@ -123,7 +123,26 @@ class ReviewPromptEffortOverrideTest < Minitest::Test
     end
   end
 
+  def test_an_effort_suffix_cannot_choose_between_two_same_model_prompts
+    preset = { 'cli' => 'codex', 'model' => 'Route', 'effort' => 'medium',
+               'replacement_prompt_file' => '.agents/codex-prompt.md' }
+    default = preset.except('effort').merge('replacement_prompt_file' => '.agents/review-prompt.md')
+    with_repository({ 'local_review_agents' => [default, preset] }) do |root, base, head, bin|
+      assert_ambiguous_effort_refused(root, base, head, bin)
+      fake_codex(bin, head, reviewer: 'codex/Route#high', effort: 'high')
+      assert_configured_prompt(root, base, head, bin, '--reviewer', 'codex/Route#medium', '--effort', 'high')
+    end
+  end
+
   private
+
+  def assert_ambiguous_effort_refused(root, base, head, bin)
+    output, _error, status = run_review(root, base, head, bin, '--reviewer', 'codex/Route#high')
+    refute_predicate status, :success?
+    result = JSON.parse(output)
+    refute result.fetch('attempted')
+    assert_includes result.fetch('reason'), 'Select the exact preset'
+  end
 
   def assert_configured_prompt(root, base, head, bin, *options)
     output, error, status = run_review(root, base, head, bin, *options)

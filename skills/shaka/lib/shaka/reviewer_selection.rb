@@ -12,14 +12,8 @@ module Shaka
       exact = entries.find { |entry| ReviewerIdentity.invocation_key(entry) == key }
       return exact if exact
 
-      compatible = entries.find { |entry| ReviewerIdentity.resolve?(named, entry) }
-      return compatible unless effort_override?(named, compatible)
-
-      effort_override_entry(entries, named) || compatible
-    end
-
-    def self.effort_override?(named, compatible)
-      named['effort'] && (!compatible || (named['model'] && compatible['model'] != named['model']))
+      override = effort_override_entry(entries, named) if named['effort']
+      override || entries.find { |entry| ReviewerIdentity.resolve?(named, entry) }
     end
 
     # Several presets for one model need an explicit preset name and a separate effort override.
@@ -30,7 +24,7 @@ module Shaka
 
       raise Error, 'Several presets match this model. Select the exact preset and pass the new level with --effort.'
     end
-    private_class_method :effort_override?, :effort_override_entry
+    private_class_method :effort_override_entry
   end
 
   # Chooses which local reviewers to run on one head.
