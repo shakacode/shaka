@@ -451,10 +451,14 @@ another reviewer of its commit, is refused; run it again.
 The trusted `review.local_max_rounds` (default 8) caps the commits reviewed in this ledger; several reviewers of one commit count once.
 `review run` refuses the next round with `failure_stage: round_cap` before launching a reviewer.
 The ledger records the cap used, and publication uses that value; a ledger with no recorded cap uses the shipped default.
-For an explicit maintainer extension, pass `--max-review-executions TOTAL --budget-reason TEXT`
+For a preapproved task budget or an explicit extension, pass `--max-review-executions TOTAL --budget-reason TEXT`
 to `review run --ledger PATH`. Record a public-safe reason describing that authorization.
 TOTAL is an absolute task limit, including all existing ledger reviews; overlapping prompts
-do not add budgets. The selected limit replaces the repository round cap for this ledger.
+do not add budgets. The selected limit replaces the repository round cap for this ledger. Apply it
+on the first authorized launch and keep the ledger on resume. Allow for the whole
+required batch, including a final review of the repair. If a changed base needs a
+new ledger, retain the prior ledger, record its spend, and use only the remaining
+allowance on the replacement ledger.
 Each permitted review start consumes a slot even if its launch or report fails. The ledger
 retains the limit, consumed starts, reason and prior reviews; subsequent runs reuse it without
 flags. Several reviewers of one commit each consume a slot. Verify human authorization
@@ -472,6 +476,35 @@ the live PR points to the pushed head. Then publish:
 ```bash
 shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
 ```
+
+## Decide what the next review would prove
+
+After triaging a batch with findings, run the continuation check on the current commit.
+Use the number of reviewers required by the resolved task settings.
+
+```bash
+shaka review continuation --ledger "$LEDGER" --head "$HEAD" --reviewers "$COUNT"
+```
+
+Use the returned prompt with the task scope, the repair diff, and any existing
+checkpoint. The executing agent makes the judgment. Ruby identifies previously
+fixed defects that returned and checks whether the budget can cover the requested
+batch. To plan before repairing, record unresolved findings as `open`, then
+update the same batch with the committed fixes.
+
+Save your decision in JSON with `decision` and `reason`. For `reconsider`, also
+give the changed `tactic` and its `verification` on the revised commit. Reuse an
+applicable checkpoint or run the checkpoint with the returning findings. Test
+the change through the affected entry points.
+Record the decision for the revised head with the same command and
+`--content-file PATH`. A returned defect needs this record before the next
+launch. `stop` and `ask` pause launches until you record a new decision.
+
+Give public-safe reasons. The review report publishes the decision history.
+A budget refusal leaves findings and review requirements in place. If the next
+required batch cannot fit, ask for a new absolute total or leave an actionable
+handoff. A budget is authorization to spend reviewer starts during the task. It
+does not by itself schedule a restart or grant merge authority.
 
 ## Publish content
 

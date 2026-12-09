@@ -573,16 +573,22 @@ If the cap prevents review of a last-round fix, the agent also stops before push
 and tells you. Publication still refuses that unreviewed fix; reassess the task
 before continuing.
 
-You can authorize a bounded continuation for one task while preserving its review history:
+Shaka checks whether another review would settle a material finding after each
+batch with findings. When a fixed defect returns, Shaka asks the agent to change
+its approach and verify the new approach before another review.
+
+Authorize the total at the start of an unattended task, or extend it later:
 
 ```text
-Continue this task with at most fifteen review executions in total,
-including its eight existing reviews. Keep merge policy ask. Go
+Run this task with at most twenty review starts total. Keep merge policy ask. Go
 ```
 
-The total counts reviewer runs, not commits: with two reviewers per commit, each round
-uses two. To allow more later, give a larger total; repeating the same one adds nothing.
-It applies to this task only, and the PR shows the runs used against it.
+Each reviewer start counts, including a failed launch or timeout. With two
+reviewers, allow two starts to review the final repair. This allowance replaces
+the commit-round cap for the task's ledger. The agent can continue within the
+allowance, and it stops when the next required batch cannot fit. To extend it,
+give a larger absolute total. Repeating the same total adds nothing. The PR's
+review report shows the recorded continuation decisions and budget used.
 
 ## `review.local_review_agents`
 

@@ -4,6 +4,7 @@ require_relative 'comment'
 require_relative 'attention'
 require_relative 'comment_part'
 require_relative 'commit_section'
+require_relative 'continuation_history'
 require_relative 'public_triage'
 require_relative 'setup_notices'
 
@@ -33,7 +34,7 @@ module Shaka
       @provider_coverage = content['provider_coverage']
       @commits = @rounds.chunk(&:batch).map { |_, rounds| LocalReviewCommitSection.new(rounds, subject, @links) }
       @attention = LocalReviewAttention.new(@rounds, @links, assessments: @assessment_view)
-      @history = @assessment_view.history
+      @history = [LocalReviewContinuationHistory.section(content, @links), *@assessment_view.history].compact
     end
 
     def render = parts.first.body

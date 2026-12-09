@@ -103,7 +103,19 @@ module Shaka
       return unless stored || selection
 
       check_budget_adoption!(base, stored, selection)
-      LocalReviewBudget.new(stored, completed: rounds.size, **(selection || {}))
+      used = stored ? rounds.size : rounds.size + earlier_failed_starts
+      LocalReviewBudget.new(stored, completed: used, **(selection || {}))
+    end
+
+    # Completed reports are already in the ledger. Recover failed starts when a maintainer
+    # first authorizes a total after review has begun.
+    def earlier_failed_starts
+      return 0 unless File.file?(attempt_log)
+
+      File.foreach(attempt_log).count do |line|
+        attempt = JSON.parse(line)
+        attempt['attempted'] == true && attempt['status'] != 'completed'
+      end
     end
 
     def check_budget_adoption!(base, stored, selection)
