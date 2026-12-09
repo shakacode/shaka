@@ -55,18 +55,18 @@ module Shaka
 
       def inventory_index(entries) = entries.to_h { |entry| [entry.fetch('path'), entry] }
 
-      def complete_tree?
+      def complete_tree?(ref:)
         required = [Configuration::Paths::CONTRACT, *Configuration::Paths::REQUIRED_COMMANDS.values,
                     *required_optional_paths]
         required.all? do |relative|
           path = File.join(@root, relative)
           File.file?(path) && !File.symlink?(path) &&
             (relative == Configuration::Paths::CONTRACT || File.executable?(path))
-        end && valid_contract?
+        end && valid_contract?(ref:)
       end
 
-      def valid_contract?
-        ref = git('rev-parse', '--verify', 'HEAD^{commit}').strip
+      def valid_contract?(ref:)
+        ref = Configuration.private_recovery_ref(root: @root, ref:)
         Configuration.private_source(root: @root, ref:).status == 'complete'
       rescue Error
         false

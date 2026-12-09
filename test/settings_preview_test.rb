@@ -182,7 +182,7 @@ class SettingsMigrationPreviewTest < Minitest::Test
       git(root, 'checkout', '-q', 'legacy')
       Dir.mktmpdir('shaka-preview-resume') do |parent|
         task = File.join(parent, 'task')
-        git(root, 'worktree', 'add', '-q', task, 'feature')
+        git(root, 'worktree', 'add', '-q', task, preview_resume_branch(root, legacy))
         select_preview(task, preview, default_ref: legacy)
         assert_resumed_preview(root, task, legacy)
       end
@@ -190,6 +190,16 @@ class SettingsMigrationPreviewTest < Minitest::Test
   end
 
   private
+
+  def preview_resume_branch(root, legacy)
+    existing = { 'number' => 42, 'title' => 'Preview task', 'url' => 'https://github.com/owner/repo/pull/42',
+                 'headRefName' => 'feature', 'body' => 'Fixes #36' }
+    output, status = capture_cli(['36', '--root', root, '--preview-base-ref', legacy], prs: [existing], branches: '')
+    assert_equal 0, status
+    pull = JSON.parse(output).fetch('pull_requests').fetch(0)
+    assert_equal 42, pull.fetch('number')
+    pull.fetch('headRefName')
+  end
 
   def assert_resumed_preview(root, task, legacy)
     assert_nil Shaka::Configuration::SettingsPreview.ref(root:)

@@ -94,11 +94,8 @@ module Shaka
       end
 
       def verify_upgraded_private
-        ref = Configuration.resolve_commit(root:, ref: 'HEAD', label: 'private recovery HEAD')
-        source = Configuration.private_source(root:, ref:)
-        return if source.status == 'complete'
-
-        raise Error, "upgraded private seam check failed: #{source.blockers.join('; ')}"
+        ref = Configuration.private_recovery_ref(root:, ref: @options[:ref])
+        CheckReport.private_settings(root:, ref:)
       end
 
       def shaka_command = File.expand_path('../../../scripts/shaka', __dir__)

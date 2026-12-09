@@ -23,7 +23,7 @@ module Shaka
 
       def parser
         OptionParser.new do |flags|
-          flags.banner = 'Usage: shaka seam migrate --root DIR [--from-ref SHA] [--plan | --apply]'
+          flags.banner = 'Usage: shaka seam migrate --root DIR [--from-ref SHA | --ref SHA] [--plan | --apply]'
           add_required_flags(flags)
           add_review_flags(flags)
           add_merge_flag(flags)
@@ -33,6 +33,9 @@ module Shaka
 
       def add_required_flags(flags)
         flags.on('--root DIR', 'Repository root') { |value| @options[:root] = value }
+        flags.on('--ref SHA', 'Verified default commit for private recovery prompt validation') do |value|
+          @options[:ref] = value
+        end
         flags.on('--from-ref REF', 'Immutable predecessor default-branch commit; omit to upgrade the ' \
                                    'worktree contract from version 1 to version 2') do |value|
           @options[:from_ref] = value
@@ -44,7 +47,13 @@ module Shaka
       def require_migrate_options!
         raise OptionParser::InvalidArgument, 'cannot combine --plan with --apply' if @options[:plan] && @options[:apply]
         raise OptionParser::InvalidArgument, '--root is required' unless @options[:root]
-        return if @options[:from_ref] || !@options.keys.intersect?(PREDECESSOR_POLICY_FLAGS)
+
+        if @options[:from_ref]
+          raise OptionParser::InvalidArgument, 'cannot combine --ref with --from-ref' if @options[:ref]
+
+          return
+        end
+        return unless @options.keys.intersect?(PREDECESSOR_POLICY_FLAGS)
 
         raise OptionParser::InvalidArgument, 'review and merge policy options require --from-ref'
       end

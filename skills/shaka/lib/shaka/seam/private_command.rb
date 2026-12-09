@@ -49,7 +49,7 @@ module Shaka
         return CheckReport.private_settings(root:, ref: @options[:ref]).to_h if operation == 'check'
 
         recovery = recovery_for(operation, root)
-        return recovery.inspect_checkout if operation == 'inspect'
+        return recovery.inspect_checkout(ref: @options[:ref]) if operation == 'inspect'
         return recovery.list if operation == 'list'
 
         recovery.restore(to: @options[:to], id: @options[:id], previous: @options.fetch(:previous, false))
@@ -74,7 +74,7 @@ module Shaka
           flags.banner = 'Usage: shaka seam private setup|check|inspect|list|restore --root DIR [options]'
           flags.on('--root DIR') { |value| @options[:root] = value }
           add_setup_options(flags) if operation == 'setup'
-          flags.on('--ref SHA') { |value| @options[:ref] = value } if operation == 'check'
+          flags.on('--ref SHA') { |value| @options[:ref] = value } if %w[check inspect].include?(operation)
           add_restore_options(flags) if operation == 'restore'
         end
       end

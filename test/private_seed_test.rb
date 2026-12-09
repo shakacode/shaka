@@ -187,8 +187,8 @@ module PrivateLegacySeedFixture
     assert_equal 'private', inspect_status(root)
   end
 
-  def inspect_status(root)
-    output, = capture_io { assert_equal 0, Shaka::Seam.run(['private', 'inspect', '--root', root]) }
+  def inspect_status(root, *flags)
+    output, = capture_io { assert_equal 0, Shaka::Seam.run(['private', 'inspect', '--root', root, *flags]) }
     JSON.parse(output).fetch('status')
   end
 
@@ -318,7 +318,54 @@ class PrivateLegacyRestoreTest < Minitest::Test
     end
   end
 
+  def test_private_migration_uses_the_pinned_default_when_the_task_lacks_its_prompt
+    with_seed_source do |root, _ref, id|
+      default = divergent_prompt(root, 'team-review.md', default_only: true)
+      _, original = legacy_backup(root, prompt: 'team-review.md')
+      File.binwrite(config_path(root), original)
+      migrate_private(root, '--ref', default)
+      assert_private_default_check(root, default)
+      assert_equal 'private', inspect_status(root, '--ref', default)
+      assert_equal id, File.basename(recovery(root).storage)
+    end
+  end
+
+  def test_private_migration_refuses_a_prompt_only_present_on_the_task
+    with_seed_source do |root, _ref, _id|
+      default = divergent_prompt(root, 'team-review.md', default_only: false)
+      backup, original = legacy_backup(root, prompt: 'team-review.md')
+      File.binwrite(config_path(root), original)
+      migrate_private(root, expected: 1)
+      assert_equal original, File.binread(config_path(root))
+      assert_equal original, File.binread(backup)
+      assert_equal 'partial', inspect_status(root, '--ref', default)
+    end
+  end
+
   private
+
+  def divergent_prompt(root, relative, default_only:)
+    base = head(root)
+    git(root, 'branch', 'legacy-task')
+    File.write(File.join(root, relative), "Repository review instructions.\n")
+    commit_file(root, relative, 'add tracked prompt')
+    default = default_only ? head(root) : base
+    git(root, 'update-ref', 'refs/remotes/origin/main', default)
+    git(root, 'checkout', '-q', 'legacy-task') if default_only
+    default
+  end
+
+  def migrate_private(root, *flags, expected: 0)
+    capture_io do
+      assert_equal expected, Shaka::Seam.run(['migrate', '--root', root, '--apply', *flags])
+    end
+  end
+
+  def assert_private_default_check(root, default)
+    capture_io do
+      assert_equal 0, Shaka::Seam.run(['private', 'check', '--root', root, '--ref', default])
+    end
+  end
 
   def configure_sparse_prompt_source(root, relative)
     File.write(File.join(root, relative), "Trusted review instructions.\n")

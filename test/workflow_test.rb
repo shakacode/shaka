@@ -31,6 +31,7 @@ class WorkflowConfigTest < Minitest::Test
   def test_intake_recovers_an_existing_preview_before_checking_settings
     body = Shaka::WorkflowConfig.load.fetch('phases').first.fetch('body')
 
+    assert_operator body.index('claim QUERY --preview-base-ref REF'), :<, body.index('seam preview status')
     assert_operator body.index('seam preview status'), :<, body.index('seam check --root ROOT --ref REF')
     assert_includes body, 'For an explicit selection or a recovered active preview'
   end

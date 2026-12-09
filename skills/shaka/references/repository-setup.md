@@ -68,9 +68,12 @@ the old one.
 
 ### Refresh a private recovery copy
 
-For a version 1 source, first run `shaka seam migrate --apply --root DIR`. Then run
-`shaka seam private inspect --root DIR` and confirm status `private` before choosing
-the copy or continuing work. Status `partial` leaves the saved copy unchanged.
+For a version 1 source, first run
+`shaka seam migrate --apply --root DIR --ref DEFAULT_BRANCH_SHA`. Then run
+`shaka seam private inspect --root DIR --ref DEFAULT_BRANCH_SHA` and confirm status
+`private` before choosing the copy or continuing work. Use the same verified commit
+for both commands so they read external prompts from the default branch. Status
+`partial` leaves the saved copy unchanged.
 Resolve it before relying on the recovered settings.
 
 ### Start another worktree with private settings

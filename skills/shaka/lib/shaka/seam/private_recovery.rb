@@ -44,13 +44,13 @@ module Shaka
         end.sort
       end
 
-      def inspect_checkout
+      def inspect_checkout(ref: nil)
         tree = File.join(@root, PRIVATE_DIRECTORY)
         assert_safe_tree!(tree)
         adopted = adoption_paths
         return report('adopted', adopted, compare_with_checkout) if adopted.any?
 
-        return report('partial', [], compare_with_checkout) if File.directory?(tree) && !complete_tree?
+        return report('partial', [], compare_with_checkout) if File.directory?(tree) && !complete_tree?(ref:)
 
         refresh_from_checkout(tree) if File.directory?(tree)
         report(File.directory?(tree) ? 'private' : 'absent', [], compare_with_checkout)
