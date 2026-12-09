@@ -73,7 +73,7 @@ module Shaka
 
         identity = ReviewerSelection.parse(reviewer)
         model = @task_overrides['model'] || identity['model']
-        applied = machine.fill(reviewer_entry(review, reviewer), model:).except(*@task_overrides.keys, *identity.keys)
+        applied = machine.fill(reviewer_entry(review, reviewer), model).except(*@task_overrides.keys, *identity.keys)
         applied.transform_keys { |key| "machine_#{key}" }
       end
 

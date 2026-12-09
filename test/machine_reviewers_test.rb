@@ -553,14 +553,14 @@ class MachineReviewersEvidenceTest < Minitest::Test
     end
   end
 
-  # A task choice wins, so the machine value it replaces is not recorded.
-  def test_review_evidence_skips_machine_values_the_task_replaces
+  # An effort configured for a different model does not apply to a task model override.
+  def test_review_evidence_skips_machine_values_for_another_model
     with_checkout do |root, ref|
       result = with_home([codex('model' => 'gpt-6-astra', 'effort' => 'high')]) do |home|
         review_with_home(root, ref, home, model: 'gpt-6-sol')
       end
 
-      assert_equal({ 'reviewer' => 'codex', 'model' => 'gpt-6-sol', 'machine_effort' => 'high' },
+      assert_equal({ 'reviewer' => 'codex', 'model' => 'gpt-6-sol' },
                    result.fetch('task_overrides'))
     end
   end
