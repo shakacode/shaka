@@ -178,40 +178,48 @@ class UiCheckComparisonTest < Minitest::Test
     end
   end
 
-  def test_originals_render_in_collapsed_details_below_unreferenced_lead_comparison
+  def test_originals_render_in_collapsed_details_below_lead_comparison_and_keep_recordings
     github = GitHub.new([])
-    with_files('comparison-desktop.png', 'before-desktop.png', 'after-desktop.png') do |lead, before, after|
-      publish(github, body: 'Verified desktop.', captures: ["#{lead}#Desktop before and after"],
-                      originals: ["#{before}#Before desktop", "#{after}#After desktop"],
-                      originals_summary: 'Original captures <1440px>')
+    with_files('comparison.png', 'flow.mp4', 'before.png', 'after.png') do |lead, video, before, after|
+      publish(github, body: 'Verified desktop.', captures: ["#{lead}#Desktop before and after", video],
+                      originals: ["#{before}#Before desktop", "#{after}#After desktop"])
       posted = github.comments.last['body']
-      assert_operator posted.index("![Desktop before and after](#{asset('new-0')})"), :<, posted.index('<details>')
-      details = posted[posted.index("<details>\n<summary>Original captures &lt;1440px&gt;</summary>")..]
-      assert_includes details, "![Before desktop](#{asset('new-1')})\n\n![After desktop](#{asset('new-2')})"
+      lead_part, details = posted.split("<details>\n<summary>Original captures</summary>", 2)
+      assert_includes lead_part, "![Desktop before and after](#{asset('new-0')})"
+      assert_includes details, "![Before desktop](#{asset('new-2')})\n\n![After desktop](#{asset('new-3')})"
+      assert_includes posted, asset('new-1')
     end
   end
 
-  def test_originals_use_default_summary_and_leave_separate_new_screen_captures_allowed
-    first_gh = GitHub.new([])
+  def test_separate_new_screen_captures_remain_allowed_without_originals
+    github = GitHub.new([])
     with_files('before-payment.png', 'after-payment.png') do |first, second|
-      publish(first_gh, body: 'Verified new checkout flow.', captures: ["#{first}#Review order", "#{second}#Confirmed"])
-      assert_equal 1, first_gh.posts.length
-    end
-    second_gh = GitHub.new([])
-    with_files('comparison.png', 'raw.png') do |lead, raw|
-      publish(second_gh, body: "![Comparison](#{lead})", captures: ["#{lead}#Comparison"], originals: ["#{raw}#Raw"])
-      assert_includes second_gh.comments.last['body'], "<details>\n<summary>Original captures</summary>"
+      publish(github, body: 'Verified new checkout flow.', captures: ["#{first}#Review order", "#{second}#Confirmed"])
+      assert_equal 1, github.posts.length
     end
   end
 
-  def test_originals_refuse_missing_lead_recordings_duplicates_overlap_and_body_placement
+  def test_originals_refuse_missing_or_recording_only_leads_duplicates_and_overlap
     github = GitHub.new([])
     with_files('lead.png', 'before.png', 'flow.mp4') do |lead, img, video|
       assert_raises(Shaka::Error) { publish(github, body: 'Checked.', originals: ["#{img}#Raw"]) }
+      assert_raises(Shaka::Error) { publish(github, body: 'Checked.', captures: [video], originals: ["#{img}#Raw"]) }
       assert_raises(Shaka::Error) { publish(github, body: 'Checked.', captures: ["#{lead}#L"], originals: [video]) }
       assert_raises(Shaka::Error) { publish(github, body: 'Checked.', captures: ["#{lead}#L"], originals: ["#{img}#A", "#{img}#B"]) }
+      assert_raises(Shaka::Error) { publish(github, body: 'Checked.', captures: ["#{lead}#A", "#{lead}#B"], originals: ["#{img}#R"]) }
       assert_raises(Shaka::Error) { publish(github, body: 'Checked.', captures: ["#{img}#L"], originals: ["#{img}#R"]) }
-      assert_raises(Shaka::Error) { publish(github, body: "![B](#{img})", captures: ["#{lead}#L"], originals: ["#{img}#Raw"]) }
+      assert_empty github.posts
+    end
+  end
+
+  def test_originals_refuse_inline_capture_or_original_body_placement
+    github = GitHub.new([])
+    with_files('lead.png', 'before.png') do |lead, img|
+      ["![Lead](#{lead})", "<details><summary>L</summary>\n\n![Lead](#{lead})\n\n</details>",
+       "![Raw](#{img})"].each do |placed|
+        err = assert_raises(Shaka::Error) { publish(github, body: placed, captures: ["#{lead}#L"], originals: ["#{img}#R"]) }
+        assert_includes err.message, 'leave captures and originals out of body'
+      end
       assert_empty github.posts
     end
   end
@@ -242,8 +250,7 @@ class UiCheckComparisonTest < Minitest::Test
   def test_app_fallback_keeps_nested_path_originals_inside_disclosure
     files = ['lead.png', 'before.png', 'after](before.png).png']
     body = Shaka::UiCheck::CaptureSections.render(
-      note: 'Checked.', content: {}, captures: ['lead.png#Lead'],
-      originals: ['before.png#First', 'after](before.png).png#Nested']
+      note: 'Checked.', captures: ['lead.png#Lead'], originals: ['before.png#First', 'after](before.png).png#Nested']
     )
     caps = files.each_with_index.map { |path, idx| { path:, alt: "A#{idx}", name: "ui-check/#{idx}.png" } }
     linked = Shaka::GitHub.new('example/test', '1').send(:link_captures, body, caps, 'd' * 40)

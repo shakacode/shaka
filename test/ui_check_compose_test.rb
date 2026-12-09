@@ -184,11 +184,11 @@ class UiCheckComposeCliTest < Minitest::Test
 
   def test_cli_compose_refuses_input_overwrites
     with_workspace do |dir|
-      spec_path = File.join(dir, 'spec.json')
-      File.write(spec_path, spec_json = JSON.generate(base_spec))
+      File.write(spec = File.join(dir, 'spec.json'), spec_json = JSON.generate(base_spec))
       before = File.join(dir, 'before.png')
-      [before, spec_path].each { |out| assert_output_refused(spec_path, out) }
-      assert_equal [PNG_BYTES, spec_json], [File.binread(before), File.read(spec_path)]
+      File.link(before, hard = File.join(dir, 'before-hard.png'))
+      [before, hard, spec, Shaka::UiCheck::Composer::TEMPLATE].each { |out| assert_output_refused(spec, out) }
+      assert_equal [PNG_BYTES, spec_json], [File.binread(before), File.read(spec)]
     end
   end
 

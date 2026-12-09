@@ -27,7 +27,7 @@ module Shaka
         captures, originals, attachments = Captures.prepare(content)
         earlier = open_checks(PublicationText.list(content['earlier'], 'earlier'))
         media = { captures:, originals:, note: validated_note(content) }
-        targets = originals.any? ? CaptureSections.preview_targets(**media) : nil
+        targets = originals.any? ? CaptureSections.preview_targets(captures:, originals:) : nil
         preview = targets && { body: body(head, content, media, earlier, targets:), targets: }
         publish_comment(head, body(head, content, media, earlier), attachments, earlier, preview:)
       end
@@ -63,7 +63,7 @@ module Shaka
       end
 
       def body(head, content, media, earlier, targets: nil)
-        sections = Captures.render_sections(content:, targets:, **media)
+        sections = Captures.render_sections(targets:, **media)
         retired = PublicationText.list(content['retire'], 'retire')
         "#{PublicationText.publisher_identity(content)}\n\n<!-- shaka:ui-check-#{head}-#{@nonce} -->\n" \
           "# Verification for [`#{head[0, 7]}`](#{commit_url(head)})\n\n#{sections}\n" \

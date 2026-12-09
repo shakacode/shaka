@@ -62,9 +62,9 @@ explain the limitation in the UI check body.
 
 ## Publish the comparison
 
-When you have an annotated comparison image, put it in `ui-check`'s `captures` and
-move its raw before and after files to `originals` so `ui-check` folds them into
-collapsed details automatically. Label compared revisions, route/state, viewport, and
+When you have an annotated comparison image, put it in `ui-check`'s `captures`, move
+its raw before and after files to `originals`, and leave those paths out of `body` so
+`ui-check` places the lead image above collapsed details automatically. Label compared revisions, route/state, viewport, and
 alignment limits. A historical example names its original revisions and is a
 presentation trial, not fresh verification of that PR.
 

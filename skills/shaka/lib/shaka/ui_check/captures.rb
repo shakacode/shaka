@@ -59,13 +59,19 @@ module Shaka
       # Originals belong in the collapsed disclosure; recordings stay in captures and paths stay unique.
       def check_originals(originals, captures:)
         return if originals.empty?
-        raise Error, 'UI check originals require at least one lead capture in captures.' if captures.empty?
+        unless captures.any? { |entry| image?(entry) }
+          raise Error, 'UI check originals require at least one lead image in captures.'
+        end
 
-        original_paths = originals.map { |entry| check_original_image(entry) }
-        raise Error, 'UI check originals must not list the same file twice.' if original_paths.uniq!
-
-        overlap = original_paths & captures.map { |entry| File.expand_path(split(entry).first) }
+        overlap = unique_paths(originals, 'originals', images_only: true) & unique_paths(captures, 'captures')
         raise Error, "UI check lists the same file in captures and originals: #{overlap.join(', ')}" if overlap.any?
+      end
+
+      def unique_paths(entries, field, images_only: false)
+        paths = entries.map { |entry| images_only ? check_original_image(entry) : File.expand_path(split(entry).first) }
+        raise Error, "UI check #{field} must not list the same file twice." if paths.uniq!
+
+        paths
       end
 
       def check_original_image(entry)

@@ -16,10 +16,11 @@ on desktop and mobile, adding a short video when interaction or timing matters. 
 images, and embeds to render, inspect every capture you will publish (raw and annotated), and
 compare the whole affected view for unexpected changes.
 In Antigravity desktop chats, use the built-in `browser` subagent for interactive UI checks and screenshots when available.
-For any change to an existing view, compose an annotated Before/After side-by-side image per
-affected viewport with `ui-check compose --spec PATH --output PATH` (see
-[visual-diff.md](visual-diff.md) for layout and fallbacks) and put its raw shots in `originals`. Label intended and
-unexpected changes, and explain any alignment limits. Exact pixel differences are optional
+Follow [visual-diff.md](visual-diff.md) to choose and annotate each lead image: compose an
+annotated Before/After side-by-side per affected viewport with
+`ui-check compose --spec PATH --output PATH` for changes to an existing view (or use its
+documented fallbacks and brand-new-view rules). Label intended and unexpected changes, and
+explain any alignment limits. Exact pixel differences are optional
 diagnostic evidence; put them in collapsed details when useful.
 After a later commit that changes runtime behavior, repeat the manual pass and refresh
 the affected captures and annotations, including any diagnostic differences.
@@ -33,11 +34,12 @@ Check captures for credentials as part of the workflow's privacy inspection.
 Publish them with the saved helper's
 `ui-check OWNER/REPO NUMBER --head SHA --content-file PATH` (GitHub CLI 2.99 or later). The
 content JSON holds `identity`, the Explain writer fields; `body`, the verification note;
-`captures`, each `PATH#ALT TEXT` for lead comparison images and videos (a video takes its path alone);
-optional `originals` (`PATH#ALT TEXT` images folded automatically into collapsed details; leave
-them out of `body`) and `originals_summary`; and optional `retire` and `earlier`. List in `earlier` the comment IDs of this PR's open UI
-checks posted before this command, which it cannot recognize alone. To place a capture, reference its path in `body` as a Markdown image; unreferenced images go above
-collapsed `originals` (or at the end when `originals` is omitted), and unreferenced recordings are appended. The command adds the writer line and the heading that links
+`captures`, each `PATH#ALT TEXT` for lead visuals and videos (a video takes its path alone);
+optional `originals` (`PATH#ALT TEXT` raw images folded automatically into collapsed details
+when `captures` includes at least one lead image; leave `captures` and `originals` out of `body`
+in this mode); and optional `retire` and `earlier`. List in `earlier` the comment IDs of this PR's open UI
+checks posted before this command, which it cannot recognize alone. Without `originals`, reference a
+capture's path in `body` as a Markdown image to place it (unreferenced captures are appended). The command adds the writer line and the heading that links
 the head, confirms each capture is linked, and folds this account's earlier UI checks.
 With a GitHub App installation token, `ui-check` stops with the app-token refusal before uploading.
 Keep the captures and publish them from a session signed in as a person.

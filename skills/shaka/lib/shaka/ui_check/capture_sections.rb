@@ -3,7 +3,6 @@
 require 'securerandom'
 require_relative '../error'
 require_relative '../publication/rendered_prose'
-require_relative '../publication/text'
 
 module Shaka
   module UiCheck
@@ -11,23 +10,24 @@ module Shaka
     module CaptureSections
       DETAILS_BLOCK = %r{<details\b[^>]*>(?:(?!</?details\b).)*</details>}im
       DISCLOSURE = %r{<details\b[^>]*>\s*<summary>.*?</summary>(.*?)</details>}im
+      SUMMARY = 'Original captures'
 
       module_function
 
-      # Places unreferenced lead images above collapsed originals so gh does not append them below.
+      # In originals mode, ui-check owns attachment layout: lead images sit above collapsed originals.
       # Optional `targets` substitutes space-free sentinel destinations for GitHub Markdown preview.
-      def render(note:, content:, captures:, originals:, targets: nil)
+      def render(note:, captures:, originals:, targets: nil)
         return note if originals.empty?
 
-        check_unplaced_originals(originals, note)
-        leads = format_entries(unplaced_entries(captures, note), targets&.fetch(:leads))
+        check_unplaced_attachments(captures + originals, note)
+        leads = format_entries(lead_images(captures), targets&.fetch(:leads))
         origs = format_entries(originals, targets&.fetch(:originals))
-        [note, *leads, originals_section(origs, content['originals_summary'])].join("\n\n")
+        [note, *leads, originals_section(origs)].join("\n\n")
       end
 
-      def preview_targets(captures:, originals:, note:, token: SecureRandom.hex(8))
+      def preview_targets(captures:, originals:, token: SecureRandom.hex(8))
         {
-          leads: unplaced_entries(captures, note).each_index.map { |idx| "shaka-preview-#{token}-lead-#{idx}.png" },
+          leads: lead_images(captures).each_index.map { |idx| "shaka-preview-#{token}-lead-#{idx}.png" },
           originals: originals.each_index.map { |idx| "shaka-preview-#{token}-orig-#{idx}.png" }
         }
       end
@@ -79,24 +79,18 @@ module Shaka
         end
       end
 
-      def check_unplaced_originals(originals, note)
-        placed = originals.map { |entry| Captures.split(entry).first }.select { |path| note.include?("](#{path})") }
+      def check_unplaced_attachments(attachments, note)
+        placed = attachments.map { |entry| Captures.split(entry).first }.select { |path| note.include?("](#{path})") }
         return if placed.empty?
 
-        raise Error, 'UI check originals must not also be placed in body; remove the body reference so ui-check ' \
-                     "can collapse them: #{placed.join(', ')}"
+        raise Error, 'When originals are supplied, leave captures and originals out of body so ui-check can place ' \
+                     "lead images above collapsed originals: #{placed.join(', ')}"
       end
 
-      def unplaced_entries(captures, note)
-        captures.select { |entry| Captures.image?(entry) && !note.include?("](#{Captures.split(entry).first})") }
-      end
+      def lead_images(captures) = captures.select { |entry| Captures.image?(entry) }
 
-      def summary_label(summary)
-        summary.nil? ? 'Original captures' : PublicationText.summary_text(summary, 'originals_summary')
-      end
-
-      def originals_section(images, summary)
-        "<details>\n<summary>#{summary_label(summary)}</summary>\n\n#{images.join("\n\n")}\n\n</details>"
+      def originals_section(images)
+        "<details>\n<summary>#{SUMMARY}</summary>\n\n#{images.join("\n\n")}\n\n</details>"
       end
     end
   end
