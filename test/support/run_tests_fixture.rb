@@ -47,6 +47,21 @@ module RunTestsFixture
     end
   end
 
+  def anonymous_fixture(label = 'anon')
+    File.join(@directory, 'test', "#{label}_test.rb").tap do |path|
+      File.write(path, <<~RUBY)
+        require 'minitest/autorun'
+
+        Class.new(Minitest::Test) do
+          def test_anonymous
+            File.write(ENV.fetch('MARKER'), "\#{Process.pid} #{label}#anonymous\\n", mode: 'a')
+            assert true
+          end
+        end
+      RUBY
+    end
+  end
+
   def fixture_method(name, test, failing)
     <<~RUBY
       def test_#{test}

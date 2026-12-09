@@ -1,11 +1,13 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Runs Minitest files in several worker processes. Every worker loads every file,
-# then keeps its share of the test classes, so each test runs exactly once. Shares are balanced
-# by the class times a passing run recorded in the clone's Git directory; set SHAKA_TEST_DURATIONS
-# to use another file. Without a record, worker N keeps every Nth class by name. Set
-# SHAKA_TEST_WORKERS to choose the count; 1 runs the suite in one process.
+# Runs Minitest files in several worker processes, optionally scoped to one runner shard with
+# `--shard INDEX/TOTAL` or `SHAKA_TEST_SHARD=INDEX/TOTAL`. Every worker loads every file, then
+# keeps its share of the shard's test classes, so each test runs exactly once across all shards
+# and workers. Shares are balanced by the class times a passing run recorded in the clone's Git
+# directory; set SHAKA_TEST_DURATIONS to read another file and SHAKA_TEST_DURATIONS_OUT to write
+# only this run's freshly measured times to a separate file. Without a record, share N keeps every
+# Nth class by name. Set SHAKA_TEST_WORKERS to choose the count; 1 runs the suite in one process.
 # When the shell sets no locale, workers run under C.UTF-8, the locale GitHub's runners set,
 # or under en_US.UTF-8 on macOS, whose older releases lack C.UTF-8.
 # The report ends with the slowest test classes, so a slow suite shows where to look first, and
@@ -14,6 +16,7 @@
 require 'etc'
 require 'json'
 require 'tempfile'
+require_relative '../test/support/worker_plan'
 
 def append_phase_log(log, entry)
   return if log.empty?
@@ -29,12 +32,46 @@ rescue SystemCallError => e
   warn "Could not append to the validation phase log: #{e.message}"
 end
 
+def consume_shard_flag!(argv, index)
+  arg = argv[index]
+  if arg == '--shard'
+    abort 'Usage: bin/run-tests [--shard INDEX/TOTAL] [--changed [BASE] | FILE...]' if index + 1 >= argv.size
+
+    argv.slice!(index, 2).last
+  elsif arg.start_with?('--shard=')
+    argv.slice!(index).delete_prefix('--shard=')
+  end
+end
+
+def extract_shard_flag!(argv)
+  spec = nil
+  index = 0
+  while index < argv.size && argv[index] != '--'
+    value = consume_shard_flag!(argv, index)
+    next index += 1 if value.nil?
+
+    abort 'Duplicate --shard option' if spec
+    spec = value
+  end
+  spec
+end
+
+def extract_shard!(argv)
+  spec = extract_shard_flag!(argv)
+  abort 'Invalid shard ""; expected INDEX/TOTAL with 1 <= INDEX <= TOTAL' if spec == ''
+
+  WorkerPlan.parse_shard(spec || ENV.fetch('SHAKA_TEST_SHARD', ''))
+rescue ArgumentError => e
+  abort e.message
+end
+
 # By default, one worker per processor up to 4, then half the processors up to 8. Tests spawn many
 # subprocesses, and the spare processors keep them fast. On 18 processors, 8 workers took two-thirds
 # of 4 workers' time.
 cores = Etc.nprocessors
 workers = Integer(ENV.fetch('SHAKA_TEST_WORKERS', [[cores / 2, 4].max, cores, 8].min))
 abort 'SHAKA_TEST_WORKERS must be at least 1' if workers < 1
+shard_index, shard_total = extract_shard!(ARGV)
 managed_log = ENV.fetch('SHAKA_MANAGED_PHASE_LOG', '')
 # --changed [BASE] runs only the tests a change since BASE's merge base can reach, for quick reruns
 # and validate-local; hosted validate runs the whole suite for code changes and this selection for documentation
@@ -78,7 +115,6 @@ elsif ARGV.empty? && !managed_log.empty?
 end
 whole_suite = ARGV.empty?
 files = (whole_suite ? Dir.glob('test/**/*_test.rb') : ARGV).map { |path| File.expand_path(path) }
-require_relative '../test/support/worker_plan'
 plan = File.expand_path('../test/support/worker_plan.rb', __dir__)
 record = WorkerPlan.record_path(File.expand_path('..', __dir__))
 # Read once, so a record another run rewrites meanwhile cannot give workers different splits. Workers
@@ -120,10 +156,13 @@ runs = Array.new(workers) do |index|
     #{files.inspect}.each { |path| require path }
     require #{plan.inspect}
     classes = Minitest::Runnable.runnables
-    named, anonymous = classes.partition(&:name)
-    share = WorkerPlan.assign(named.map(&:name), #{workers}, JSON.parse(File.read(#{snapshot.path.inspect})))[#{index}]
+    active = classes.select { |klass| !(klass <= Minitest::Test) || klass.methods_matching(/^test_/).any? }
+    named, anonymous = active.partition(&:name)
+    durations = JSON.parse(File.read(#{snapshot.path.inspect}))
+    shard_names = WorkerPlan.shard(named.map(&:name), #{shard_index}, #{shard_total}, durations)
+    share = WorkerPlan.assign(shard_names, #{workers}, durations)[#{index}]
     kept = named.select { share.include?(it.name) }
-    classes.replace(#{index}.zero? ? kept + anonymous : kept)
+    classes.replace(#{shard_index == 1 && index.zero?} ? kept + anonymous : kept)
     #{RECORDER}
     Minitest.after_run { File.write(#{times.path.inspect}, JSON.generate('seconds' => seconds, 'failed' => failed)) }
   RUBY
@@ -160,7 +199,14 @@ slowest = seconds.reject { |name, _| name.empty? }.max_by(SLOWEST) { |_, value| 
 lines = slowest.map { |name, value| format('  %<seconds>6.1fs %<name>s', seconds: value, name:) }
 puts 'Slowest test classes:', lines if lines.any?
 
-WorkerPlan.write(record, seconds, whole: whole_suite) if results.all?
+durations_out = ENV.fetch('SHAKA_TEST_DURATIONS_OUT', '')
+if results.all?
+  if !durations_out.empty?
+    WorkerPlan.write(durations_out, seconds, whole: true)
+  elsif shard_total == 1
+    WorkerPlan.write(record, seconds, whole: whole_suite)
+  end
+end
 
 failed = failed.reject(&:empty?).uniq.sort
 puts "Failing test classes: #{failed.join(', ')}" if failed.any?
@@ -168,6 +214,8 @@ append_phase_log(ENV.fetch('SHAKA_PHASE_LOG', ''), 'failed_tests' => failed) if 
 
 counted = %w[runs assertions failures errors skips].to_h { |name| [name.to_sym, totals[name]] }
 split = recorded == '{}' ? 'split by class name' : 'balanced by recorded class times'
+shard_label = shard_total > 1 ? " (shard #{shard_index}/#{shard_total})" : ''
 puts format('Total: %<runs>d runs, %<assertions>d assertions, %<failures>d failures, %<errors>d errors, ' \
-            '%<skips>d skips across %<workers>d workers, %<split>s', **counted, workers:, split:)
+            '%<skips>d skips across %<workers>d workers%<shard_label>s, %<split>s',
+            **counted, workers:, shard_label:, split:)
 exit(results.all?)

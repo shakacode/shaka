@@ -1,0 +1,123 @@
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+require_relative 'support/run_tests_fixture'
+require 'fileutils'
+require 'json'
+
+class RunTestsShardTest < Minitest::Test
+  include RunTestsFixture
+
+  INVALID_SHARDS = [
+    [['--shard'], {}],
+    [['--shard', ''], {}],
+    [['--shard='], {}],
+    [['--shard', '0/2'], {}],
+    [['--shard', '3/2'], {}],
+    [['--shard', '1/2', '--shard', '2/2'], {}],
+    [[], { 'SHAKA_TEST_SHARD' => 'bad' }]
+  ].freeze
+
+  def setup
+    @directory = Dir.mktmpdir('run-tests-shard').tap { FileUtils.mkdir_p(File.join(it, 'test')) }
+    @marker = File.join(@directory, 'ran.txt')
+    @durations = File.join(@directory, 'durations.json')
+  end
+
+  def teardown
+    FileUtils.remove_entry(@directory)
+  end
+
+  def test_shards_cover_named_and_anonymous_classes_once_without_a_record
+    files = %w[alpha beta gamma delta].map { |name| fixture(name, %w[one]) } + [anonymous_fixture]
+    outputs = run_all_shards(files, total: 2, workers: 2)
+
+    assert_equal %w[alpha#one anon#anonymous beta#one delta#one gamma#one], tests_ran
+    assert_match(%r{across 2 workers \(shard 1/2\), split by class name$}, outputs[0])
+    assert_match(%r{across 2 workers \(shard 2/2\), split by class name$}, outputs[1])
+  end
+
+  def test_shards_balance_by_recorded_durations_and_keep_anonymous_on_shard_one
+    files = %w[alpha beta gamma].map { |name| fixture(name, %w[one]) } + [anonymous_fixture]
+    File.write(@durations, '{"AlphaFixtureTest":20.0,"BetaFixtureTest":18.0,"GammaFixtureTest":1.0}')
+
+    outputs = run_all_shards(files, total: 2, workers: 2)
+
+    assert_equal %w[alpha#one anon#anonymous beta#one gamma#one], tests_ran
+    assert_match(%r{\(shard 1/2\), balanced by recorded class times$}, outputs[0])
+    assert_match(%r{\(shard 2/2\), balanced by recorded class times$}, outputs[1])
+  end
+
+  def test_env_shard_runs_the_named_shard_and_cli_flag_overrides_it
+    files = %w[alpha beta].map { |name| fixture(name, %w[one]) }
+    out_env, status_env = run_tests(files, workers: 1, env: { 'SHAKA_TEST_SHARD' => '2/2' })
+    out_cli, status_cli = run_tests(['--shard=1/2', *files], workers: 1, env: { 'SHAKA_TEST_SHARD' => '2/2' })
+
+    assert_predicate status_env, :success?, out_env
+    assert_predicate status_cli, :success?, out_cli
+    assert_equal %w[alpha#one beta#one], tests_ran
+  end
+
+  def test_empty_shard_succeeds_with_zero_runs
+    files = %w[alpha beta].map { |name| fixture(name, %w[one]) }
+    output, status = run_tests(['--shard', '3/4', *files], workers: 2)
+
+    assert_predicate status, :success?, output
+    assert_match(%r{^Total: 0 runs, 0 assertions, 0 failures, 0 errors, 0 skips across 2 workers \(shard 3/4\)}, output)
+    refute_path_exists @marker
+  end
+
+  def test_sharded_run_keeps_shared_record_immutable_and_writes_durations_out
+    %w[alpha beta].each { |name| fixture(name, %w[one]) }
+    original = '{"AlphaFixtureTest":5.0,"BetaFixtureTest":4.0,"OldTest":1.0}'
+    File.write(@durations, original)
+    out_path = File.join(@directory, 'shard-1.json')
+
+    output, status = run_tests(['--shard', '1/2'], workers: 1, env: { 'SHAKA_TEST_DURATIONS_OUT' => out_path })
+
+    assert_predicate status, :success?, output
+    assert_equal original, File.read(@durations)
+    assert_equal %w[AlphaFixtureTest], JSON.parse(File.read(out_path)).keys
+  end
+
+  def test_sharded_run_without_durations_out_leaves_shared_record_unchanged
+    %w[alpha beta].each { |name| fixture(name, %w[one]) }
+    original = '{"AlphaFixtureTest":5.0,"BetaFixtureTest":4.0}'
+    File.write(@durations, original)
+
+    output, status = run_tests(['--shard', '2/2'], workers: 1)
+
+    assert_predicate status, :success?, output
+    assert_equal original, File.read(@durations)
+  end
+
+  def test_failing_shard_does_not_write_durations_out
+    fixture('alpha', %w[one], failing: true)
+    out_path = File.join(@directory, 'shard-1.json')
+
+    output, status = run_tests(['--shard', '1/2'], workers: 1, env: { 'SHAKA_TEST_DURATIONS_OUT' => out_path })
+
+    refute_predicate status, :success?, output
+    refute_path_exists out_path
+  end
+
+  def test_invalid_shard_flags_and_env_fail_fast
+    file = fixture('alpha', %w[one])
+    INVALID_SHARDS.each do |args, env|
+      output, status = run_tests([*args, file], workers: 1, env:)
+
+      refute_predicate status, :success?, "expected failure for #{args.inspect} #{env.inspect}: #{output}"
+    end
+  end
+
+  private
+
+  def run_all_shards(files, total:, workers:)
+    (1..total).map do |index|
+      output, status = run_tests(['--shard', "#{index}/#{total}", *files], workers:)
+
+      assert_predicate status, :success?, output
+      output
+    end
+  end
+end
