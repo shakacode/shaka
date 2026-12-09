@@ -230,6 +230,16 @@ def publication_github(repository, number, github_cli, neutral)
   end)
 end
 
+def record_task_qa(repository, number, options)
+  root = Shaka::OpeningCheckout.root(Dir.pwd) || options[:root] || Dir.pwd
+  Shaka::OpeningPublication.with_safe_path(root:, allow_directory: true) do |_root, gh, neutral|
+    raise Shaka::Error, 'GitHub CLI is unavailable; install gh and authenticate.' unless gh
+
+    github = publication_github(repository, number, gh, neutral)
+    Shaka::TaskQa.new(github).record!(options[:head])
+  end
+end
+
 # Returns the description body with the content and usage records it carried from the pull request.
 def rendered_description(described, github, pull, workflow_version, options)
   root = options.fetch(:root)
@@ -700,7 +710,7 @@ begin
            when 'squash-message'
              message = Shaka::SquashMessage.for(github, content(options.fetch(:content_file)))
              github.squash_comment(head: options.fetch(:head), message:).merge(message.reference_check)
-           when 'record-qa' then Shaka::TaskQa.new(github).record!(options[:head])
+           when 'record-qa' then record_task_qa(repository, number, options)
            when 'handoff'
              Shaka::Handoff.new(github, seam_required_checks:, post_implementation: checkpoint,
                                         review: merge_wait.merge(waiver: options[:review_waiver]), walkthrough_publish:)

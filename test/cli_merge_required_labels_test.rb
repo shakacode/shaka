@@ -703,8 +703,8 @@ class CliQaRestHandoffTest < Minitest::Test
       assert_match(/Confirm the merge method/, pending.fetch('owed').join)
 
       clear = rest_qa_handoff(root, ref, env, *gap, '--base', 'main', '--confirmed-merge-method', 'queue', exit_code: 0)
-      assert_empty clear.fetch('owed')
       assert_includes clear.fetch('unknownFields'), 'isMergeQueueEnabled'
+      assert_match(/Only enqueue after verifying.*does not copy the PR description/, clear.fetch('notes').join)
     end
   end
 

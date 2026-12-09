@@ -47,9 +47,10 @@ module Shaka
   class OpeningPublication
     include OpeningPromptSettings
 
-    def self.with_safe_path(root:, select_gh: true)
+    def self.with_safe_path(root:, select_gh: true, allow_directory: false)
       original = ENV.fetch('PATH', nil)
-      candidate_root = OpeningCheckout.root(root) || (raise Error, 'Candidate checkout root is unknown.')
+      candidate_root = OpeningCheckout.root(root) || (File.realpath(root) if allow_directory)
+      raise Error, 'Candidate checkout root is unknown.' unless candidate_root
 
       ENV['PATH'] = LocalReviewPathGuard.safe_path(original.to_s, candidate_root:, drop_candidate: true)
       gh = selected_command(select_gh, original.to_s, candidate_root)

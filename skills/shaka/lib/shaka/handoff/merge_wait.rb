@@ -24,7 +24,7 @@ module Shaka
 
     def unread_method_fact(snapshot, live)
       method = confirmed_merge_method_for(snapshot)
-      return note('merge queue confirmed', 'Ask the maintainer to add this PR to the queue.') if method == 'queue'
+      return confirmed_queue_fact if method == 'queue'
       return squash_message_fact(live) if method == 'squash'
 
       if Handoff::SquashNote.new(@github).head == live
@@ -34,6 +34,12 @@ module Shaka
 
       owe('merge method unread', 'Confirm the merge method and commit message in GitHub. Rerun handoff with ' \
                                  '--head SHA --base BRANCH --confirmed-merge-method queue or squash.')
+    end
+
+    def confirmed_queue_fact
+      note('merge queue confirmed', 'Only enqueue after verifying in GitHub that the queue does not copy the PR ' \
+                                    'description into the merge commit. ' \
+                                    'Leave the PR open if the defaults are unreadable.')
     end
 
     # GitHub cannot merge a draft, so a person sent to merge one finds no button.

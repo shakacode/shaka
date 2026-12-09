@@ -60,14 +60,38 @@ class CliRecordQaTest < Minitest::Test
     end
   end
 
+  def test_recording_from_an_adopted_checkout_leaves_its_wrapper_unrun
+    with_gate(prefix: RECORD) do |root, _ref, _mutation|
+      env = record_env(root)
+      marker = File.join(root, 'wrapper-ran')
+      output, error, status = record(root, HEAD, env, candidate_marker: marker)
+
+      refute_path_exists marker
+      assert_predicate status, :success?, error
+      assert_equal({ 'qaRequired' => true, 'head' => HEAD }, JSON.parse(output))
+      assert_path_exists env.fetch('QA_LATE_RECORD')
+    end
+  end
+
   private
 
   def record_env(root)
     qa_env(labels: '', required: false).merge('QA_LATE_RECORD' => File.join(root, 'recorded-qa'))
   end
 
-  def record(root, head, env)
-    run_command('record-qa', 'owner/repo', '1', '--head', head, root:, env:)
+  def record(root, head, env, candidate_marker: nil)
+    Dir.mktmpdir('record-qa-tools') do |bin|
+      candidate = File.join(root, 'fake-bin', 'gh')
+      FileUtils.cp(candidate, File.join(bin, 'gh'), preserve: true)
+      install_sentinel(candidate, candidate_marker) if candidate_marker
+      path = [File.dirname(candidate), bin, ENV.fetch('PATH')].join(File::PATH_SEPARATOR)
+      Open3.capture3(env.merge('PATH' => path), *COMMAND, 'record-qa', 'owner/repo', '1', '--root', root,
+                     '--head', head, chdir: root)
+    end
+  end
+
+  def install_sentinel(command, marker)
+    File.write(command, "#!/usr/bin/env ruby\nFile.write(#{marker.inspect}, 'ran')\nexit 29\n")
   end
 
   def assert_recorded(root, env)
