@@ -380,19 +380,25 @@ class MachineReviewerPublicationTest < Minitest::Test
     assert_equal 'Used REDACTED.', record.fetch('note')
   end
 
-  def test_public_content_without_a_ledger_accepts_the_machine_model_from_the_result
-    with_repository({ 'local_review_agents' => [codex] }) do |*checkout|
+  def test_public_content_without_a_ledger_keeps_the_hint_and_redacts_the_machine_model
+    reviewer = codex('hint' => 'Use for tests of synthetic-internal-route.')
+    with_repository({ 'local_review_agents' => [reviewer] }) do |*checkout|
       with_home([codex('model' => 'synthetic-internal-route')]) do |home|
         output, error, status = run_with_home(checkout, home)
         assert_predicate status, :success?, "#{output}\n#{error}"
-        result = JSON.parse(output)
-        round = result.slice('head', 'reviewer', 'report', 'machine_model')
-        assert_public_review({ 'rounds' => [round] }, result)
+        assert_public_hint(JSON.parse(output))
       end
     end
   end
 
   private
+
+  def assert_public_hint(result)
+    round = result.slice('head', 'reviewer', 'report', 'machine_model', 'hint')
+    bundle = { 'rounds' => [round] }
+    assert_public_review(bundle, result)
+    assert_includes Shaka::LocalReviewLoopComment.new(bundle).render, 'Use for tests of REDACTED.'
+  end
 
   def review_with_ledger(checkout, home)
     ledger = File.join(home, 'review-ledger.json')

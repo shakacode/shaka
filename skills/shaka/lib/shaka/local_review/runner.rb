@@ -286,6 +286,7 @@ module Shaka
 
       record = LocalReviewUsageCapture.capture(result)
       result = result.merge('usage_record' => record) if record
+      result = result.merge('hint' => @options[:hint]) if @options[:hint]
       return result unless @ledger
 
       @ledger.append!(base: @options[:base], round: ledger_round(result), snapshot: @snapshot, max_rounds: @max_rounds)
@@ -295,9 +296,10 @@ module Shaka
 
     def ledger_round(result)
       round = result.slice('head', 'reviewer', 'report', 'prompt_source', 'criteria_ref', 'model', 'usage', 'coverage',
-                           'started_at', 'duration_ms', 'timeout_seconds', 'usage_record', 'commands', 'machine_model')
+                           'hint', 'started_at', 'duration_ms', 'timeout_seconds', 'usage_record', 'commands',
+                           'machine_model')
       # The observed model comes from Claude's result or native usage, never from the request.
-      round.merge('effort' => effort, 'requested_model' => @options[:model], 'hint' => @options[:hint],
+      round.merge('effort' => effort, 'requested_model' => @options[:model],
                   'review_policy' => @options[:review_policy]).compact
     end
 

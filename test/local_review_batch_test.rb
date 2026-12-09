@@ -342,6 +342,15 @@ class LocalReviewLegacyTriageTest < Minitest::Test
     assert_equal '1', ledger.rounds.first['findings'].first['reported_as']
   end
 
+  def test_a_reviewer_can_join_an_untriaged_legacy_batch
+    append_legacy_round
+    append(EARLIER, 'codex', findings: 0)
+
+    reviewers = ledger.rounds.map { |round| round.fetch('reviewer') }
+    assert_equal ['claude/Route#', 'codex'], reviewers
+    assert_equal [1, 2], record([NIT.merge('reviewers' => { 'CLAUDE/route#' => '1' })])
+  end
+
   private
 
   def append_legacy_round
