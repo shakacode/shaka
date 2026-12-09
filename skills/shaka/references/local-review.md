@@ -497,22 +497,20 @@ whether the budget covers those starts. Reuse the ID for the same defect and use
 the prompt to spot related failures across IDs. Before repairing, record unresolved findings as `open`, then
 update the same batch with the committed fixes.
 
-Save your decision in JSON with `decision` and `reason`. For `reconsider`, also
-give the changed `tactic` and its `verification` on the revised commit. Reuse an
-applicable checkpoint or run the checkpoint with the returning findings. Test
-the change through the affected entry points.
-Record the decision for the revised head with the same command and
-`--content-file PATH`. A returned defect needs this record before the next
-launch. Record a verified tactic even when the budget is currently blocked. The
-next launch still needs room or a newly authorized total. `stop` and `ask` pause
-the workflow until you have new evidence or authorization and record a new decision.
+For a returned defect, reuse an applicable checkpoint or run one with the
+returning findings. Test the changed approach through the affected entry
+points. Record JSON with the changed tactic and its verification by adding
+\`--content-file PATH\` to the command for the revised head. Ruby requires that
+record before launching another reviewer on the repair. Summarize the reason
+and outcome in the existing review notes. Keep the tactic record in the ledger.
 
-Give public-safe reasons. The review report publishes the decision history.
-If the packet says the selected reviewers cannot fit, record `ask` with the
-remaining starts and the repair or finding that needs review. This reason goes
-in the review report when publication is authorized. Request a new absolute
-total or leave an actionable handoff. A budget is authorization to spend reviewer starts during the task. It
-does not by itself schedule a restart or grant merge authority.
+If the selected reviewers do not fit, use the existing maintainer handoff.
+After approval, pass \`--max-review-executions TOTAL --budget-reason TEXT\` to the
+continuation command to check the balance before launching. This check reserves
+no starts. Pass the same arguments when launching the next review. For a first
+batch with no ledger, compare the approved total with the selected reviewers.
+The budget grants review starts during the task. Merge authority still comes
+from the existing merge workflow.
 
 ## Publish content
 

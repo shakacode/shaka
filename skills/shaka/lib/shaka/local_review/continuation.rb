@@ -3,56 +3,41 @@
 require_relative 'finding'
 
 module Shaka
-  # Facts for the agent that decides how to proceed after a recorded review batch.
+  # Summarizes completed review batches without deciding whether their findings warrant another review.
   class LocalReviewContinuation
-    DECISIONS = %w[continue reconsider stop ask].freeze
     PROMPT = File.expand_path('../../../config/review-continuation-prompt.md', __dir__)
 
-    def initialize(rounds, head:, reviewers:, budget:, cap:)
-      @rounds = rounds
-      @head = head
-      @reviewers = reviewers
-      @budget = budget&.merge('remaining' => budget['limit'] - budget['used'])
-      @cap = cap
+    def initialize(rounds)
+      @batches = rounds.chunk { |round| round.values_at('head', 'settings') }.map(&:last)
+      @previous = findings(@batches[0...-1].flatten).to_h { |finding| [finding.id, finding] }
     end
 
-    def packet
-      { 'reviewed_head' => last_head, 'next_head' => @head, 'reviewers_needed' => @reviewers,
-        'rounds' => history, 'returned_defects' => returned, 'required_decision' => required_decision,
-        'budget' => @budget&.except('reason'), 'budget_block' => budget_block,
-        'prompt' => File.read(PROMPT, encoding: 'UTF-8') }
+    def packet(head:, reviewers:, budget:, cap:)
+      { 'reviewed_head' => reviewed_head, 'next_head' => head, 'reviewers_needed' => reviewers,
+        'rounds' => history, 'returned_defects' => returned, 'budget' => budget,
+        'budget_block' => budget_block(head, reviewers, budget, cap), 'prompt' => File.read(PROMPT, encoding: 'UTF-8') }
     end
 
-    def returned = @returned ||= latest.select { |finding| returned?(finding) }.map(&:id).uniq
+    def returned = @returned ||= findings(@batches.last).select { |finding| returned?(finding) }.map(&:id).uniq
 
-    def record(input)
-      raise Error, 'Continuation decision must be an object.' unless input.is_a?(Hash)
+    def reconsideration(head, input)
+      raise Error, 'Reconsideration must be an object.' unless input.is_a?(Hash)
+      raise Error, 'Record the reconsideration for the revised commit.' if head == reviewed_head
 
-      choice = input['decision']
-      raise Error, "Continuation decision must be one of #{DECISIONS.join(', ')}." unless DECISIONS.include?(choice)
-
-      check_decision!(choice)
-      details = { 'head' => last_head, 'next_head' => @head, 'decision' => choice, 'reason' => text(input, 'reason'),
-                  'returned_defects' => returned }
-      return details unless choice == 'reconsider'
-
-      details.merge('tactic' => text(input, 'tactic'), 'verification' => text(input, 'verification'))
+      { 'reviewed_head' => reviewed_head, 'next_head' => head, 'returned_defects' => returned,
+        'tactic' => text(input, 'tactic'), 'verification' => text(input, 'verification') }
     end
 
     private
 
-    def required_decision = ('reconsider' unless returned.empty?)
+    def reviewed_head = @batches.last.first.fetch('head')
 
     def returned?(finding)
-      finding.kind == 'defect' && (finding.fixed? || finding.open?) && previous[finding.id]&.fixed?
+      finding.kind == 'defect' && (finding.fixed? || finding.open?) && @previous[finding.id]&.fixed?
     end
 
-    def last_head = @rounds.last.fetch('head')
-
-    def batches = @batches ||= @rounds.chunk { |round| round.values_at('head', 'settings') }.map(&:last)
-
     def history
-      batches.map do |batch|
+      @batches.map do |batch|
         { 'head' => batch.first.fetch('head'),
           'reviews' => batch.map { |round| round.slice('reviewer', 'findings', 'cost') } }
       end
@@ -62,63 +47,34 @@ module Shaka
       rounds.flat_map { |round| LocalReviewFinding.list(round['findings'], 'recorded finding') }
     end
 
-    def latest = @latest ||= findings(batches.last)
+    def budget_block(head, reviewers, budget, cap)
+      return ('execution_budget' if budget.fetch('remaining') < reviewers) if budget
 
-    def previous = @previous ||= findings(batches[0...-1].flatten).to_h { |finding| [finding.id, finding] }
-
-    def budget_block
-      return ('execution_budget' if @budget.fetch('remaining') < @reviewers) if @budget
-
-      'round_cap' if @head != last_head && @rounds.map { |round| round.fetch('head') }.uniq.size >= @cap
-    end
-
-    def ready_to_stop?
-      @head == last_head && @reviewers.zero? && !pending? && latest.none?(&:fixed?)
-    end
-
-    def pending?
-      findings(@rounds).group_by(&:id).values.any? { |copies| LocalReviewFinding.pending?(copies) }
-    end
-
-    def check_decision!(choice)
-      check_next_head!(choice) if %w[continue reconsider].include?(choice)
-      return unless choice == 'stop' && !ready_to_stop?
-
-      raise Error, 'Settle findings and review the repair with the required reviewers before stopping.'
-    end
-
-    def check_next_head!(choice)
-      raise Error, 'Record a reconsider decision when a fixed defect returns.' if
-        choice == 'continue' && required_decision
-      raise Error, 'Record the reconsider decision for the revised commit.' if
-        choice == 'reconsider' && @head == last_head
+      'round_cap' if head != reviewed_head && history.map { |batch| batch.fetch('head') }.uniq.size >= cap
     end
 
     def text(input, key)
       value = input[key]
       return value.strip if LocalReviewBudget.valid_reason?(value)
 
-      raise Error, "Continuation #{key} must be a nonempty single line of at most 2000 bytes."
+      raise Error, "Reconsideration #{key} must be a nonempty single line of at most 2000 bytes."
     end
   end
 
-  # Keeps decisions beside the findings they used and checks them before a new launch.
+  # Requires a recorded change in tactic before another launch when a fixed defect returns.
   module LocalReviewContinuationLedger
-    def continuation(head:, reviewers:, decision: nil)
+    def continuation(head:, reviewers:, tactic: nil, budget: nil)
       locked do
         check_continuation_batch!
-        facts = continuation_facts(head, reviewers)
-        decision ? save_continuation(facts.record(decision)) : facts.packet
+        continuation = LocalReviewContinuation.new(rounds)
+        return save_reconsideration(continuation.reconsideration(head, tactic)) if tactic
+
+        continuation.packet(head:, reviewers:, budget: projected_review_budget(budget),
+                            cap: data.fetch('local_max_rounds', RepositoryConfig::ReviewLimit::DEFAULT))
       end
     end
 
     private
-
-    def continuation_facts(head, reviewers)
-      budget = LocalReviewBudget.record_from(data, completed: rounds.size)
-      cap = data.fetch('local_max_rounds', RepositoryConfig::ReviewLimit::DEFAULT)
-      LocalReviewContinuation.new(rounds, head:, reviewers:, budget:, cap:)
-    end
 
     def check_continuation_batch!
       check_nothing_running!
@@ -129,30 +85,26 @@ module Shaka
       raise Error, 'Record the whole review batch before deciding what comes next.'
     end
 
-    def save_continuation(entry)
-      prior = data.fetch('continuations', [])
-      write(data.merge('continuations' => prior + [entry])) unless prior.last == entry
+    def projected_review_budget(selection)
+      budget = task_budget(data['base'], selection)
+      return unless budget
+
+      used = budget.record.fetch('used')
+      { 'used' => used, 'limit' => budget.limit, 'remaining' => budget.limit - used }
+    end
+
+    def save_reconsideration(entry)
+      write(data.merge('reconsideration' => entry))
       entry
     end
 
-    def latest_continuation
-      data.fetch('continuations', []).reverse.find do |entry|
-        entry.values_at('head', 'decision') == [last_head, 'reconsider']
-      end
-    end
-
-    def verified_tactic?(entry, head, returned)
-      entry&.values_at('decision', 'next_head', 'returned_defects') == ['reconsider', head, returned]
-    end
-
     def check_continuation!(head)
-      return if rounds.empty?
+      return if rounds.empty? || head == last_head
 
-      entry = latest_continuation
-      return if head == last_head
-
-      returned = continuation_facts(head, 1).returned
-      return if returned.empty? || verified_tactic?(entry, head, returned)
+      returned = LocalReviewContinuation.new(rounds).returned
+      return if returned.empty?
+      return if data['reconsideration']&.values_at('reviewed_head', 'next_head', 'returned_defects') ==
+                [last_head, head, returned]
 
       raise Error, 'A fixed defect returned. Record a verified change of tactic with shaka review continuation.'
     end

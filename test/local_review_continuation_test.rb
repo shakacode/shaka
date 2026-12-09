@@ -42,15 +42,11 @@ module LocalReviewContinuationFixture
     { 'head' => head, 'reviewer' => reviewer, 'report' => report }.merge(ids.empty? ? {} : { 'findings' => findings })
   end
 
-  def decision(value)
-    { 'decision' => value, 'reason' => 'The reported compatibility failures affect normal calls.' }
-  end
-
   def record_reconsider(number)
-    @ledger.continuation(head: sha(number), reviewers: 2, decision: decision('reconsider').merge(
-      'tactic' => 'Share setting resolution between launch and fallback.',
-      'verification' => 'The launch-to-fallback regression passes on the repair commit.'
-    ))
+    @ledger.continuation(head: sha(number), reviewers: 2, tactic: {
+                           'tactic' => 'Share setting resolution between launch and fallback.',
+                           'verification' => 'The launch-to-fallback regression passes on the repair commit.'
+                         })
   end
 
   def start_pair(number)
@@ -74,7 +70,6 @@ class LocalReviewContinuationTest < Minitest::Test
 
     packet = @ledger.continuation(head: sha(4), reviewers: 2)
     assert_equal %w[F4 F6 F7 F8], packet.fetch('returned_defects')
-    assert_equal 'reconsider', packet.fetch('required_decision')
     assert_raises(Shaka::Error) { start(4) }
     record_reconsider(4)
     assert_raises(Shaka::Error) { start(5) }
@@ -102,16 +97,6 @@ class LocalReviewContinuationTest < Minitest::Test
     assert_equal 17, JSON.parse(File.read(@path)).dig('task_budget', 'used')
   end
 
-  def test_continuation_command_cannot_stop_with_a_fix_waiting_for_review
-    seed([%w[F2]])
-    input = File.join(@directory, 'decision.json')
-    File.write(input, JSON.generate(decision('stop')))
-    arguments = ['continuation', '--ledger', @path, '--head', sha(2), '--reviewers', '2']
-    capture_io { assert_equal 0, Shaka::LocalReview.run(arguments) }
-    _output, error = capture_io { assert_equal 1, Shaka::LocalReview.run(arguments + ['--content-file', input]) }
-    assert_includes error, 'with the required reviewers before stopping'
-  end
-
   def test_pending_count_covers_fresh_reviewers_even_on_a_reviewed_commit
     seed([[]], budget: { 'limit' => 3, 'used' => 2 })
 
@@ -125,7 +110,17 @@ class LocalReviewContinuationTest < Minitest::Test
     File.write(input, 'null')
     arguments = ['continuation', '--ledger', @path, '--head', sha(1), '--reviewers', '0', '--content-file', input]
     _output, error = capture_io { assert_equal 1, Shaka::LocalReview.run(arguments) }
-    assert_includes error, 'Continuation decision must be an object.'
+    assert_includes error, 'Reconsideration must be an object.'
+  end
+
+  def test_projecting_late_approval_checks_the_pair_before_spending
+    seed(Array.new(8) { [] })
+    File.write(@ledger.attempt_log, "{\"attempted\":true,\"status\":\"not_completed\"}\n")
+    budget = { limit: 18, reason: 'Maintainer approved eighteen starts total' }
+    packet = @ledger.continuation(head: sha(9), reviewers: 2, budget:)
+    assert_equal 1, packet.dig('budget', 'remaining')
+    assert_equal 'execution_budget', packet.fetch('budget_block')
+    refute JSON.parse(File.read(@path)).key?('task_budget')
   end
 
   def test_late_approval_counts_preexisting_failed_starts
@@ -141,18 +136,7 @@ class LocalReviewContinuationTest < Minitest::Test
   def test_verified_tactic_can_be_recorded_before_budget_extension
     seed([[], [], [], [], [], [], %w[F22], %w[F22]])
     record_reconsider(9)
-    @ledger.continuation(head: sha(9), reviewers: 2, decision: decision('ask'))
     assert_raises(Shaka::LocalReviewLedger::RoundCap) { start(9) }
-    @ledger.start!(base: BASE, head: sha(9), reviewer: REVIEWER,
-                   budget: { limit: 18, reason: 'Maintainer authorized the repair pair' })
-    assert_equal 17, JSON.parse(File.read(@path)).dig('task_budget', 'used')
-  end
-
-  def test_later_approval_can_resume_a_paused_batch_at_the_round_cap
-    seed(Array.new(8) { [] })
-    @ledger.continuation(head: sha(9), reviewers: 2, decision: decision('ask'))
-    assert_raises(Shaka::LocalReviewLedger::RoundCap) { start(9) }
-    @ledger.continuation(head: sha(9), reviewers: 2, decision: decision('continue'))
     @ledger.start!(base: BASE, head: sha(9), reviewer: REVIEWER,
                    budget: { limit: 18, reason: 'Maintainer authorized the repair pair' })
     assert_equal 17, JSON.parse(File.read(@path)).dig('task_budget', 'used')
@@ -178,20 +162,5 @@ class LocalReviewContinuationLaunchTest < Minitest::Test
       assert_equal 2, stored.dig('task_budget', 'used')
       assert_equal(%w[openai/codex anthropic/claude], stored.fetch('rounds').map { |entry| entry.fetch('reviewer') })
     end
-  end
-end
-
-class LocalReviewContinuationRenderingTest < Minitest::Test
-  def test_decision_history_redacts_local_paths_and_keeps_prose_inert
-    head = 'a' * 40
-    entry = { 'head' => head, 'decision' => 'reconsider', 'reason' => 'Test with @test at C:\Users\private\checkout',
-              'tactic' => 'Use /home/someone/private path', 'verification' => 'Checked \Users\shared\checkout' }
-    links = Shaka::LocalReviewLinks.new(nil, nil, nil)
-    rendered = Shaka::LocalReviewContinuationHistory.section({ 'continuations' => [entry] }, links).render.join("\n")
-
-    assert_includes rendered, 'Test with @test at [path]'
-    assert_includes rendered, 'Use [path]'
-    assert_includes rendered, 'Checked [path]'
-    refute_match(/Users|someone|shared/, rendered)
   end
 end

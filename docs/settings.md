@@ -587,8 +587,7 @@ Each reviewer start counts, including a failed launch or timeout. With two
 reviewers, allow two starts to review the final repair. This allowance replaces
 the commit-round cap for the task's ledger. The agent can continue within the
 allowance. The agent checks whether the next selected reviewers fit before launching them. To extend it,
-give a larger absolute total. Repeating the same total adds nothing. The PR's
-review report shows the recorded continuation decisions and budget used.
+give a larger absolute total. Repeating the same total adds nothing. The PR's review report shows the budget used. The review notes can explain a changed tactic.
 
 ## `review.local_review_agents`
 
