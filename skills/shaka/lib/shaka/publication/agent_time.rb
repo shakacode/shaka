@@ -28,7 +28,7 @@ module Shaka
     def attach(timeline, pull)
       return timeline unless timeline && pull
 
-      carried = TimelineSteps.same_repository?(pull) ? from_text(CarriedTimings.text(pull)) : []
+      carried = TimelineSteps.same_repository?(pull) ? from_text(CarriedTimings.texts(pull)) : []
       fresh = timeline['agent_time_current']
       sessions = (carried.reject { |entry| entry['id'] == fresh&.fetch('id') } + [fresh].compact)
       timeline.except('agent_time_current').merge('agent_time' => sessions.last(MAX_SESSIONS))
@@ -38,8 +38,8 @@ module Shaka
 
     # A session's totals only grow, so where two lines name one session its larger totals are the later ones. The
     # later line lists the sessions in the order they last updated, so a session keeps its place there.
-    def from_text(text)
-      found = text.scan(HIDDEN).flat_map { |(line)| sessions(line) }
+    def from_text(texts)
+      found = CarriedTimings.first_lines(texts, HIDDEN).flat_map { |line| sessions(line) }
       latest = largest(found)
       found.reverse.uniq { |entry| entry['id'] }.reverse.map { |entry| latest[entry['id']] }.last(MAX_SESSIONS)
     end

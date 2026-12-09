@@ -118,7 +118,9 @@ class TimingsCommentCarryTest < Minitest::Test
 
   # The comment still holds an earlier total for session c; the description holds its newer one.
   def failed_edit_pull
-    comment = "#{lines('d' * 16, LATER)}\n#{Shaka::AgentTime.hidden([session('c' * 16, 1000)])}"
+    comment = [Shaka::TimelineSteps.hidden([step('d' * 16)]),
+               Shaka::TaskTiming.hidden('task_started_at' => Time.iso8601(LATER)),
+               Shaka::AgentTime.hidden([session('d' * 16, 1000), session('c' * 16, 1000)])].join("\n")
     pull(region(lines('c' * 16, START, active: 9000)), comment:)
   end
 

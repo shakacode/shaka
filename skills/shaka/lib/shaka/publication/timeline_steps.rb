@@ -34,7 +34,7 @@ module Shaka
     def attach(timeline, github, pull, env: ENV)
       fresh = logged(CallLog.path(env), github.repository, Array(timeline['commits']),
                      Doctor::MachineAlias.publishable(env))
-      carried, dropped = same_repository?(pull) ? from_text(CarriedTimings.text(pull)) : [[], 0]
+      carried, dropped = same_repository?(pull) ? from_text(CarriedTimings.texts(pull)) : [[], 0]
       kept, dropped = retain(merge(carried, unseen(fresh, carried, dropped)), dropped)
       timeline.merge('steps' => kept, 'dropped_steps' => dropped)
     end
@@ -68,14 +68,7 @@ module Shaka
 
     def read(body) = from_text(Publishing.managed_region(body).to_s)
 
-    # Each line found adds its steps. A line dropped only steps older than its oldest kept one, so the steps another
-    # line still keeps from that time are not counted as dropped again.
-    def from_text(text)
-      found = text.scan(HIDDEN).filter_map { |(line)| parse(line) }
-                  .map { |data| [Array(data['steps']).filter_map { |step| checked(step) }, data['dropped']] }
-      steps = merge(found.flat_map(&:first))
-      [steps, found.map { |kept, dropped| CarriedTimings.dropped(kept, dropped, steps) }.max || 0]
-    end
+    def from_text(texts) = CarriedTimings.steps(CarriedTimings.first_lines(texts, HIDDEN).filter_map { parse(it) })
 
     def logged(path, repository, commits, machine)
       return [] if path.nil? || commits.empty?
@@ -177,7 +170,20 @@ module Shaka
       body if body.match?(TimelineSteps::HIDDEN)
     end
 
-    def text(pull) = [comment(pull), Publishing.managed_region(pull['body'])].compact.join("\n")
+    def texts(pull) = [comment(pull), Publishing.managed_region(pull['body'])].compact
+
+    # Each text's first line is its record; an example quoted later in it is not.
+    def first_lines(texts, pattern) = Array(texts).filter_map { |text| text[pattern, 1] }
+
+    # Each line adds its steps. A line dropped only steps older than its oldest kept one, so steps another line keeps
+    # are not counted as dropped again.
+    def steps(found)
+      kept = found.map { |data| [checked(data['steps']), data['dropped']] }
+      steps = TimelineSteps.merge(kept.flat_map(&:first))
+      [steps, kept.map { |list, count| dropped(list, count, steps) }.max || 0]
+    end
+
+    def checked(steps) = Array(steps).filter_map { |step| TimelineSteps.checked(step) }
 
     # How many of a line's dropped steps no line keeps: it dropped only steps that sort before its oldest kept one,
     # in the start time and id order retention cuts by.

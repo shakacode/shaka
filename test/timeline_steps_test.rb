@@ -83,6 +83,14 @@ class TimelineStepsTest < Minitest::Test
     assert_equal({ HEAD[0, 12] => 1, nil => 3 }, commit_counts(carried))
   end
 
+  # Only the first line in the description is its record; a fenced example quoted after it is not.
+  def test_an_example_quoted_after_the_record_is_not_carried
+    good, other = logged(review, validation)
+    example = "```\n#{Shaka::TimelineSteps.hidden([other])}\n```"
+
+    assert_equal([good['id']], carried(region("#{Shaka::TimelineSteps.hidden([good])}\n#{example}")).map { it['id'] })
+  end
+
   # A step or session whose id has an invalid encoding is dropped instead of stopping the read.
   def test_a_carried_row_with_an_invalidly_encoded_id_is_dropped
     invalid = "\xFF#{'a' * 15}".force_encoding(Encoding::UTF_8)

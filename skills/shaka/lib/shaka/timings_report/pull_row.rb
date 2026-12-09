@@ -27,7 +27,7 @@ module Shaka
         return if pull['isCrossRepository']
 
         source = source(pull)
-        text = CarriedTimings.text(source)
+        text = CarriedTimings.texts(source)
         steps, dropped = TimelineSteps.from_text(text)
         sessions = AgentTime.from_text(text)
         return if steps.empty? && sessions.empty?
