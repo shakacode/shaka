@@ -10,7 +10,7 @@ require 'yaml'
 class ValidateWorkflowTest < Minitest::Test
   def setup
     @workflow = YAML.load_file(File.expand_path('../.github/workflows/validate.yml', __dir__))
-    @steps = @workflow.dig('jobs', 'validate', 'steps')
+    @steps = @workflow.dig('jobs', 'changes', 'steps')
     @detector_script = @steps.find { |step| step['id'] == 'changes' }.fetch('run')
   end
 
@@ -31,14 +31,16 @@ class ValidateWorkflowTest < Minitest::Test
   end
 
   def test_checkout_has_the_history_needed_for_comparison
-    assert_equal 0, step_using('actions/checkout@').dig('with', 'fetch-depth')
+    %w[changes test rubocop].each do |job|
+      checkout = step_using('actions/checkout@', @workflow.dig('jobs', job, 'steps'))
+
+      assert_equal 0, checkout.dig('with', 'fetch-depth'), "expected fetch-depth: 0 in #{job}"
+    end
   end
 
   def test_detector_and_validation_select_the_base_for_each_event_type
-    steps = @steps.select { |step| step['id'] == 'changes' || step['run'] == 'bin/validate' }
-    assert_equal 2, steps.size
-    steps.each do |step|
-      base = effective_environment(step)['SHAKA_BASE_REF']
+    %w[changes test rubocop].each do |job|
+      base = effective_environment(job)['SHAKA_BASE_REF']
       assert_includes base, "github.event_name == 'pull_request' && github.event.pull_request.base.sha"
       assert_includes base, "github.event_name == 'merge_group' && github.event.merge_group.base_sha"
       assert_includes base, 'github.event.before'
@@ -54,14 +56,17 @@ class ValidateWorkflowTest < Minitest::Test
 
   def test_docs_check_has_its_bundled_parsers_before_it_runs
     setup = step_using('ruby/setup-ruby@')
-    refute setup.key?('if')
+    assert_equal "steps.changes.outputs.docs_only == 'true'", setup['if']
     assert setup.dig('with', 'bundler-cache')
     docs = @steps.find { |step| step['name'] == 'Report documentation-only validation' }
     assert_operator @steps.index(setup), :<, @steps.index(docs)
   end
 
   def test_full_validation_is_skipped_for_docs
-    assert_docs_condition(@steps.find { |step| step['run'] == 'bin/validate' })
+    %w[test rubocop].each do |job|
+      assert_equal "needs.changes.outputs.docs_only != 'true'", @workflow.dig('jobs', job, 'if')
+    end
+    assert_includes @workflow.dig('jobs', 'cache-durations', 'if'), "needs.changes.outputs.docs_only != 'true'"
   end
 
   def test_local_validation_checks_untracked_document_whitespace
@@ -334,9 +339,8 @@ class ValidateWorkflowTest < Minitest::Test
     assert_equal %w[whitespace whitespace], phases
   end
 
-  def effective_environment(step)
-    @workflow.fetch('env', {}).merge(@workflow.dig('jobs', 'validate', 'env') || {})
-             .merge(step.fetch('env', {}))
+  def effective_environment(job)
+    @workflow.fetch('env', {}).merge(@workflow.dig('jobs', job, 'env') || {})
   end
 
   def step_using(action, steps = @steps)
@@ -462,9 +466,5 @@ class ValidateWorkflowTest < Minitest::Test
     [output, status, File.read(decision)]
   ensure
     FileUtils.remove_entry(runner_temp) if runner_temp && File.exist?(runner_temp)
-  end
-
-  def assert_docs_condition(step)
-    assert_equal "steps.changes.outputs.docs_only != 'true'", step['if']
   end
 end
