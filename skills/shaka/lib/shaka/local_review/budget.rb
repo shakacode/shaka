@@ -83,7 +83,7 @@ module Shaka
 
   # Applies the recorded task limit without changing repository policy or losing spent slots.
   module LocalReviewLedgerBudget
-    LEGACY_LAUNCH_FAILURES = %w[executable_missing credentials_missing credentials_invalid].freeze
+    LEGACY_POSSIBLE_STARTS = %w[executable_missing credentials_missing credentials_invalid setup_failure].freeze
 
     def max_rounds(default)
       stored = LocalReviewBudget.record_from(data, completed: rounds.size)
@@ -123,11 +123,8 @@ module Shaka
       return false if attempt['status'] == 'completed'
 
       return attempt.fetch('ledger_started') if attempt.key?('ledger_started')
-      return true if attempt['attempted'] == true || LEGACY_LAUNCH_FAILURES.include?(attempt['failure_stage'])
 
-      return false unless attempt['failure_stage'] == 'setup_failure'
-
-      raise Error, 'Reconcile the ambiguous legacy start and carry the remaining approved allowance to a new ledger.'
+      attempt['attempted'] == true || LEGACY_POSSIBLE_STARTS.include?(attempt['failure_stage'])
     end
 
     def check_budget_adoption!(base, stored, selection)

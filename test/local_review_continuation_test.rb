@@ -158,14 +158,16 @@ class LocalReviewContinuationTest < Minitest::Test
     refute JSON.parse(File.read(@path)).key?('task_budget')
   end
 
-  def test_ambiguous_legacy_setup_failure_requires_reconciliation
-    seed([[]])
+  def test_ambiguous_legacy_failure_keeps_the_conservative_balance_and_tactic_gate
+    seed([%w[F1], %w[F1]])
     File.write(@ledger.attempt_log, "{\"attempted\":false,\"failure_stage\":\"setup_failure\"}\n")
-    budget = { limit: 3, reason: 'Three starts authorized' }
+    budget = { limit: 6, reason: 'Six starts authorized' }
 
-    failure = assert_raises(Shaka::Error) { @ledger.continuation(head: sha(2), reviewers: 1, budget:) }
-    assert_includes failure.message, 'Reconcile the ambiguous legacy start'
-    refute JSON.parse(File.read(@path)).key?('task_budget')
+    packet = @ledger.continuation(head: sha(3), reviewers: 1, budget:)
+    assert_equal 1, packet.dig('budget', 'remaining')
+    assert_raises(Shaka::Error) { @ledger.start!(base: BASE, head: sha(3), reviewer: REVIEWER, budget:) }
+    record_reconsider(3)
+    @ledger.start!(base: BASE, head: sha(3), reviewer: REVIEWER, budget:)
   end
 
   def test_late_approval_counts_preexisting_failed_starts
