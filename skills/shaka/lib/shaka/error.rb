@@ -18,4 +18,11 @@ module Shaka
       stderr[/\(HTTP (\d{3})\)/, 1]&.to_i
     end
   end
+
+  # A version 1 contract needs a migration before it can supply settings.
+  class VersionOneSettingsError < Error
+    MESSAGE = 'shaka seam migrate --apply --root . upgrades version 1'
+
+    def initialize = super(MESSAGE)
+  end
 end
