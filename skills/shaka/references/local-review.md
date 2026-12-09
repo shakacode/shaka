@@ -504,7 +504,11 @@ shaka review continuation --ledger "$LEDGER" --head "$HEAD" --reviewers "$COUNT"
 Use the returned prompt with the task scope, the repair diff, and any existing
 checkpoint. Ruby detects a previously fixed defect by its ledger ID and checks
 whether the budget covers those starts. Reuse the ID for the same defect and use
-the prompt to spot related failures across IDs. Before repairing, record unresolved findings as `open`, then
+the prompt to spot related failures across IDs. When a rebase started a fresh
+ledger, compare its findings with fixed findings in the retained earlier ledger.
+If one returns, follow the same tactic and verification steps before launching
+the repair's review, even if the new ledger's packet has no returned IDs.
+Before repairing, record unresolved findings as `open`, then
 update the same batch with the committed fixes.
 
 For a returned defect, reuse an applicable checkpoint or run one with the
