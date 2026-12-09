@@ -3,6 +3,7 @@
 require_relative 'review_prompt_file_test'
 require_relative 'support/post_implementation_fixture'
 require 'shaka/configuration/settings_preview'
+require 'shaka/local_review/loop_comment'
 
 class SettingsPreviewReviewTest < Minitest::Test
   include ReviewPromptFileFixture
@@ -20,11 +21,43 @@ class SettingsPreviewReviewTest < Minitest::Test
     end
   end
 
+  def test_review_launches_with_a_private_preview_model_against_a_version_1_default
+    with_repository({ 'replacement_prompt_file' => '.agents/review-prompt.md' }) do |root, _base, _head, bin|
+      legacy = legacy_default(root)
+      head = preview_review(root)
+      fake_codex(bin, head)
+      Shaka::Configuration::SettingsPreview.new(root:).start(head)
+      assert_legacy_preview_review(root, legacy, head, bin)
+    end
+  end
+
   private
+
+  def legacy_default(root)
+    path = File.join(root, '.agents/shaka/config.yml')
+    data = YAML.safe_load_file(path)
+    File.write(path, YAML.dump(data.merge('version' => 1)))
+    commit!(root, 'version 1 default')
+    git!(root, 'rev-parse', 'HEAD').strip
+  end
+
+  def assert_legacy_preview_review(root, legacy, head, bin)
+    ledger = File.join(bin, 'ledger.json')
+    output, error, status = run_review(root, legacy, head, bin, '--ledger', ledger,
+                                       '--settings-ref', legacy, '--repository', 'owner/repo')
+    assert_predicate status, :success?, "#{output}\n#{error}"
+    assert_preview_inputs(root, JSON.parse(output))
+    bundle = JSON.parse(File.read(ledger))
+    assert_equal 'codex/preview-model', bundle.dig('rounds', 0, 'reviewer')
+    published = Shaka::LocalReviewLoopComment.new(bundle).render
+    refute_includes published, 'preview-model'
+    assert_includes published, "REVIEWED #{head} BY codex/REDACTED EFFORT UNKNOWN FINDINGS 0 PROVIDER openai"
+  end
 
   def preview_review(root)
     path = File.join(root, '.agents/shaka/config.yml')
     data = YAML.safe_load_file(path)
+    data['version'] = 2
     data['review']['local_max_rounds'] = 20
     data['review']['local_review_agents'] = [{ 'cli' => 'codex',
                                                'model' => 'preview-model' }]

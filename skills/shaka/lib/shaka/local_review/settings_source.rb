@@ -39,10 +39,13 @@ module Shaka
 
     # An explicit override can still name a private model even if the machine applied no fill.
     def private_model(machine, model)
-      return if !model || review_names_model?(trusted_review, model)
-      return model if machine&.names_model?(model)
+      return unless model
 
-      model if private_reviewer_settings? && review_names_model?(effective_review, model)
+      if review_names_model?(effective_review, model)
+        model if private_reviewer_settings?
+      elsif machine&.names_model?(model)
+        model
+      end
     end
 
     def review_names_model?(review, model)

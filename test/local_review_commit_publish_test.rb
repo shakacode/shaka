@@ -2,6 +2,7 @@
 
 require_relative 'local_review_comment_test'
 require_relative 'github_helper'
+require_relative 'review_prompt_file_test'
 
 module LocalReviewCommitPublicationFixture
   private
@@ -241,6 +242,48 @@ class LocalReviewLegacyPublishTest < Minitest::Test
     source = report(reviewer:, findings: 0)
     File.write(source, File.read(source).sub(' PROVIDER openai', ''))
     round(reviewer:, report: source, findings: [])
+  end
+end
+
+class LocalReviewLegacyLedgerRunTest < Minitest::Test
+  include ReviewPromptFileFixture
+  include LocalReviewCommitPublicationFixture
+
+  def test_a_review_run_can_extend_and_republish_an_old_ledger_with_a_pinned_base
+    with_repository do |root, base, earlier, bin|
+      ledger, footer = old_ledger(bin, base, earlier)
+      File.write(File.join(root, 'candidate.md'), "Another change\n")
+      commit!(root, 'another change')
+      head = git!(root, 'rev-parse', 'HEAD').strip
+      fake_codex(bin, head)
+      output, error, status = run_review(root, base, head, bin, '--ledger', ledger)
+
+      assert_predicate status, :success?, "#{output}\n#{error}"
+      assert_extended_publication(ledger, footer, head, bin)
+    end
+  end
+
+  private
+
+  def old_ledger(bin, base, earlier)
+    footer = "REVIEWED #{earlier} BY openai/codex EFFORT UNKNOWN FINDINGS 0"
+    source = File.join(bin, 'previous-report.md')
+    File.write(source, "#{footer}\n")
+    ledger = File.join(bin, 'ledger.json')
+    entry = { 'head' => earlier, 'reviewer' => 'openai/codex', 'report' => source }
+    File.write(ledger, JSON.generate('base' => base, 'local_max_rounds' => 8, 'rounds' => [entry]))
+    [ledger, footer]
+  end
+
+  def assert_extended_publication(ledger, footer, head, bin)
+    github = LocalReviewCommitPublishTest::Timeline.new
+    content = JSON.parse(File.read(ledger))
+    assert_equal Shaka::LocalReviewBundle::VERSION, content.fetch('version')
+    assert_equal 0, publish(github, content, bin).first
+
+    body = github.replies.first.last
+    assert_includes body, footer
+    assert_equal "REVIEWED #{head} BY codex EFFORT UNKNOWN FINDINGS 0 PROVIDER openai", body.lines.last.strip
   end
 end
 
