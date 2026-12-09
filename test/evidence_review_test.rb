@@ -72,7 +72,8 @@ class EvidenceReviewTest < Minitest::Test
       report.write("REVIEWED #{ref} BY #{identity} EFFORT medium FINDINGS 0\n")
       report.flush
       output, error, status = Open3.capture3({ 'HOME' => home }, *SHAKA_COMMAND,
-                                             'review', *review_arguments(root, ref, report.path, reviewer: flag))
+                                             'review', *review_arguments(root, ref, report.path, reviewer: flag),
+                                             '--legacy-report')
       assert_predicate status, :success?, error
       JSON.parse(output)
     end

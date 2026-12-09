@@ -1011,7 +1011,7 @@ class LocalReviewStatusTest < Minitest::Test
       reviewer = 'acme/my model'
       File.write(report, "REVIEWED #{head} BY #{reviewer} EFFORT medium FINDINGS 0\n")
       output, error, status = Open3.capture3(*COMMAND, 'review', 'check', '--head', head,
-                                             '--reviewer', reviewer, '--report', report)
+                                             '--reviewer', reviewer, '--report', report, '--legacy-report')
 
       assert_predicate status, :success?, error
       assert_host_report(JSON.parse(output))

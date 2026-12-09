@@ -74,7 +74,8 @@ module Shaka
 
       raise Error, "#{omitted.join(', ')} also reviewed this commit in the review ledger; pass each " \
                    "reviewer's saved result with its own --review-result. For a lost result, run " \
-                   '`review check` with that reviewer and its report from the ledger.'
+                   '`review check` with that reviewer and its report from the ledger. Pass `--legacy-report` ' \
+                   'only for a known retained version 1 report.'
     end
 
     def self.batch_reviewers(result)

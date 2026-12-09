@@ -128,6 +128,7 @@ module Shaka
       OptionParser.new do |flags|
         flags.banner = 'Usage: shaka review check --head SHA (--reviewer ID --report PATH | --not-run-reason TEXT)'
         flags.separator '  --settings-ref requires --repository and --root.'
+        flags.on('--legacy-report', 'Allow a known retained version 1 report') { @options[:legacy_report] = true }
         %w[head reviewer report not-run-reason root settings-ref repository].each do |key|
           flags.on("--#{key} VALUE") { |value| CallLog.tag(key => @options[key.tr('-', '_').to_sym] = value) }
         end

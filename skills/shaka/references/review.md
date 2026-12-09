@@ -153,7 +153,8 @@ provider. Missing local credentials for a provider are not a problem to solve he
 second provider at all, `same_model` is the answer, and the GitHub reviews still run once you push.
 On a host that can open one, the fallback is a new host chat with the implementation model, with no
 implementation conversation or Task/subagent context. Supply the diff and review prompt as data, save its report,
-then use `shaka review check --head SHA --reviewer ID --report PATH`. That result confirms the
+then use `shaka review check --head SHA --reviewer ID --report PATH`. Add `--legacy-report`
+only for a known retained version 1 report. That result confirms the
 report's exact-head attestation, not a CLI launch; name this weaker evidence in the PR.
 A host that cannot open one, such as a cloud agent, stops review with
 `shaka review check --head SHA --not-run-reason TEXT` and hands it to a session that can start a

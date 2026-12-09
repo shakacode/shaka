@@ -467,7 +467,24 @@ class LocalReviewPrivateTriageTest < Minitest::Test
     assert_includes body, 'Use REDACTED'
   end
 
+  def test_assessment_references_keep_the_public_label_of_the_original_round
+    append_retained_review
+    modern = round_entry(EARLIER, 'codex/codex', 0).merge('unverified_model' => 'codex')
+    ledger.append!(base: BASE, round: modern)
+    record([NIT.merge('reviewers' => { 'openai/codex' => '1' })])
+    ref = { 'head' => EARLIER, 'reviewer' => 'openai/codex', 'reported_as' => '1' }
+    ledger.assess!(assessment(recommendation: ref))
+
+    assert_includes plain(view(EARLIER)), 'reviewer openai/codex'
+  end
+
   private
+
+  def append_retained_review
+    legacy = round_entry(EARLIER, 'openai/codex', 1)
+    File.write(legacy['report'], File.read(legacy['report']).sub(' PROVIDER openai', ''))
+    ledger.append!(base: BASE, round: legacy)
+  end
 
   def collated_machine_finding
     identity = 'codex/private-history-route'

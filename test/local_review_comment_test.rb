@@ -180,6 +180,16 @@ end
 class RecoveredReviewPublicationTest < Minitest::Test
   include LocalReviewCommentFixture
 
+  def test_an_incomplete_v2_report_does_not_fall_back_to_legacy_recovery
+    reviewer = 'codex/private-recovered-route'
+    source = report(reviewer:, findings: 0)
+    File.write(source, File.read(source).sub(' PROVIDER openai', ''))
+
+    result = Shaka::LocalReviewReportCheck.new(head: HEAD, reviewer:, report: source).run
+    assert_equal 'not_completed', result.fetch('status')
+    refute result.key?('report')
+  end
+
   def test_recovered_host_report_keeps_exact_identity_only_in_local_evidence
     reviewer = 'codex/private-recovered-route'
     result = check_recovered_report(reviewer)
@@ -269,7 +279,7 @@ class LocalReviewLegacyCommentTest < Minitest::Test
     path = report
     header = "# Local Adversarial Review\n\n<!-- shaka:local-reviewers #{HEAD} #{reviewer} -->\n\n"
     File.write(path, "#{header}REVIEWED #{HEAD} BY #{reviewer} EFFORT high FINDINGS 0\n")
-    check = Shaka::LocalReviewReportCheck.new(head: HEAD, reviewer:, report: path)
+    check = Shaka::LocalReviewReportCheck.new(head: HEAD, reviewer:, report: path, legacy_report: true)
     assert_equal 'reported', check.run.fetch('status')
     assert_equal reviewer, Shaka::LocalReviewEvidence.attestation(File.read(path))[2]
     content = { 'rounds' => [round(reviewer:, report: path, findings: [])] }

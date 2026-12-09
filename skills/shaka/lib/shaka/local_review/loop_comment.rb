@@ -14,7 +14,7 @@ module Shaka
     def initialize(rounds) = @rounds = rounds
 
     def to_s
-      providers = " PROVIDERS #{companies}" if @rounds.last.attestation[LocalReviewEvidence::CLOSING, 3]
+      providers = " PROVIDERS #{companies}" if @rounds.any?(&:modern_attestation?)
       "<!-- shaka:local-reviewers #{head} #{reviewers}#{providers} -->"
     end
 
@@ -30,7 +30,7 @@ module Shaka
   # The whole review loop in one comment: the current outcome once, a row per reviewed commit, one
   # disclosure for findings and execution metadata, and each commit's reports collapsed beneath it.
   # When GitHub's size limit cannot hold every report, the oldest commits' reports move into
-  # continuation comments; each comment closes with its newest round's attestation, where `merge` reads it.
+  # continuation comments. The main comment closes with a v2 attestation when its final batch has one.
   class LocalReviewLoopComment < LocalReviewComment
     LIMIT = 65_536
     # Cleanup wraps a continuation in an archive disclosure, so it must fit with room to spare.
@@ -83,8 +83,8 @@ module Shaka
     def main_part(moved, levels = {})
       shown = @commits.drop(moved)
       blocks = [*header, commit_table(continuations(@commits.take(moved))), findings(levels), *shown.map(&:to_s),
-                @rounds.last.attestation]
-      LocalReviewCommentPart.new(key, "#{blocks.join("\n\n")}\n", @rounds.last.attestation,
+                final_attestation]
+      LocalReviewCommentPart.new(key, "#{blocks.join("\n\n")}\n", final_attestation,
                                  [FINDINGS, *shown.flat_map(&:summaries)], reports_of(shown))
     end
 
@@ -102,6 +102,8 @@ module Shaka
     def reviewers_marker = LocalReviewMarker.new(final_rounds).to_s
 
     def final_rounds = @rounds.select { |round| round.batch == @rounds.last.batch }
+
+    def final_attestation = (final_rounds.reverse.find(&:modern_attestation?) || @rounds.last).attestation
 
     # Which continuation holds each moved commit section's reports.
     def continuations(moved)

@@ -200,6 +200,8 @@ module Shaka
 
       def attestation = @report.strip.lines.last.strip
 
+      def modern_attestation? = !@report[CLOSING, 3].nil?
+
       # The exact report body shown inside its disclosure, including any model redaction.
       def published_report = @report.strip
 

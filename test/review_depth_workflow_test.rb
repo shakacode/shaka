@@ -107,6 +107,16 @@ class ReviewDepthWorkflowTest < Minitest::Test # rubocop:disable Metrics/ClassLe
     assert_equal SHAKA, depth([published_comment([legacy, round, claude])])
   end
 
+  def test_a_retained_v1_round_does_not_hide_v2_anthropic_coverage_when_it_finishes_last
+    path = report
+    File.write(path, "REVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS 0\n")
+    legacy = round(reviewer: 'openai/codex', report: path, findings: [])
+    claude = round(reviewer: 'claude', report: report(reviewer: 'claude'))
+
+    assert_equal SHAKA, depth([published_comment([legacy, claude])])
+    assert_equal SHAKA, depth([published_comment([claude, legacy])])
+  end
+
   def test_an_unknown_provider_can_close_a_batch_without_earning_anthropic_coverage
     path = report
     File.write(path, "REVIEWED #{HEAD} BY cursor/auto EFFORT UNKNOWN FINDINGS 0 PROVIDER UNKNOWN\n")

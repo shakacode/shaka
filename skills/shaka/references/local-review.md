@@ -539,7 +539,9 @@ One closed disclosure holds finding details, disposition explanations, decision 
 one line for each triage change, and execution metadata. Each reviewed commit then has its own closed
 disclosure with its subject, coverage summary, and original reports. Missing coverage
 stays UNKNOWN; full coverage notes remain in each original report.
-The newest round's attestation closes the comment, where `merge` reads it.
+The main comment closes with the newest version 2 attestation from its final
+batch, or the newest version 1 attestation if that batch only has legacy reports.
+That's where `merge` reads it.
 A commit GitHub does not have, such as one a rebase replaced before it was pushed, links to the pull
 request commit with the same subject, author date, and change; without one, it is named without a link or subject.
 
