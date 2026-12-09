@@ -49,6 +49,15 @@ module LocalReviewContinuationFixture
                          })
   end
 
+  def update_second_batch(disposition, note: nil)
+    data = JSON.parse(File.read(@path))
+    finding = data.fetch('rounds')[2].fetch('findings').first
+    finding.delete('commit')
+    finding['disposition'] = disposition
+    finding['note'] = note if note
+    File.write(@path, JSON.generate(data))
+  end
+
   def start_pair(number)
     [REVIEWER, 'anthropic/claude'].each do |reviewer|
       start(number, reviewer)
@@ -78,12 +87,7 @@ class LocalReviewContinuationTest < Minitest::Test
 
   def test_dismissing_a_false_report_does_not_erase_the_earlier_fix
     seed([%w[F4], %w[F4], %w[F4]])
-    data = JSON.parse(File.read(@path))
-    data.fetch('rounds')[2]['findings'][0] = {
-      'id' => 'F4', 'class' => 'defect', 'summary' => 'A false report', 'disposition' => 'dismissed',
-      'note' => 'The reported case still passes.'
-    }
-    File.write(@path, JSON.generate(data))
+    update_second_batch('dismissed', note: 'The reported case still passes.')
 
     assert_equal ['F4'], @ledger.continuation(head: sha(4), reviewers: 2).fetch('returned_defects')
     assert_raises(Shaka::Error) { start(4) }
@@ -91,15 +95,20 @@ class LocalReviewContinuationTest < Minitest::Test
 
   def test_pending_maintainer_decision_does_not_block_an_independent_repair
     seed([%w[F1], %w[F1 F2]])
-    data = JSON.parse(File.read(@path))
-    data.fetch('rounds')[2]['findings'][0] = {
-      'id' => 'F1', 'class' => 'defect', 'summary' => 'Requires a product choice',
-      'disposition' => 'decision_needed', 'note' => 'The maintainer owns that choice.'
-    }
-    File.write(@path, JSON.generate(data))
+    update_second_batch('decision_needed', note: 'The maintainer owns that choice.')
 
     assert_empty @ledger.continuation(head: sha(3), reviewers: 2).fetch('returned_defects')
     start(3)
+  end
+
+  def test_reopened_returned_defect_remains_active_after_an_independent_repair
+    seed([%w[F1], %w[F1 F2], []])
+    update_second_batch('open')
+
+    assert_equal ['F1'], @ledger.continuation(head: sha(4), reviewers: 2).fetch('returned_defects')
+    assert_raises(Shaka::Error) { start(4) }
+    record_reconsider(4)
+    start(4)
   end
 
   def test_round_eight_can_review_a_repair_with_two_preapproved_starts_remaining
@@ -146,6 +155,16 @@ class LocalReviewContinuationTest < Minitest::Test
     packet = @ledger.continuation(head: sha(9), reviewers: 2, budget:)
     assert_equal 1, packet.dig('budget', 'remaining')
     assert_equal 'execution_budget', packet.fetch('budget_block')
+    refute JSON.parse(File.read(@path)).key?('task_budget')
+  end
+
+  def test_ambiguous_legacy_setup_failure_requires_reconciliation
+    seed([[]])
+    File.write(@ledger.attempt_log, "{\"attempted\":false,\"failure_stage\":\"setup_failure\"}\n")
+    budget = { limit: 3, reason: 'Three starts authorized' }
+
+    failure = assert_raises(Shaka::Error) { @ledger.continuation(head: sha(2), reviewers: 1, budget:) }
+    assert_includes failure.message, 'Reconcile the ambiguous legacy start'
     refute JSON.parse(File.read(@path)).key?('task_budget')
   end
 

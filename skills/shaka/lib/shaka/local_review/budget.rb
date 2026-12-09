@@ -122,8 +122,12 @@ module Shaka
     def earlier_failed_start?(attempt)
       return false if attempt['status'] == 'completed'
 
-      legacy_start = attempt['attempted'] == true || LEGACY_LAUNCH_FAILURES.include?(attempt['failure_stage'])
-      attempt.fetch('ledger_started', legacy_start)
+      return attempt.fetch('ledger_started') if attempt.key?('ledger_started')
+      return true if attempt['attempted'] == true || LEGACY_LAUNCH_FAILURES.include?(attempt['failure_stage'])
+
+      return false unless attempt['failure_stage'] == 'setup_failure'
+
+      raise Error, 'Reconcile the ambiguous legacy start and carry the remaining approved allowance to a new ledger.'
     end
 
     def check_budget_adoption!(base, stored, selection)

@@ -463,8 +463,9 @@ only the remaining allowance. For a later task-wide extension, subtract starts
 already spent on earlier ledgers from the approved total before setting the
 current ledger's limit. For example, approval for 12 total after 8 starts on
 an earlier ledger gives the current ledger a limit of 4.
-When approving a total after an interrupted unbudgeted launch, reconcile any known
-starts missing from the earlier ledger before selecting the allowance.
+For a late approval, reconcile any known starts missing from earlier logs. An
+ambiguous legacy setup failure needs reconciliation and a new ledger with the
+approved remaining allowance. Keep the old ledger as evidence.
 Each permitted review start consumes a slot even if its launch or report fails. The ledger
 retains the limit, consumed starts, reason and prior reviews; subsequent runs reuse it without
 flags. Several reviewers of one commit each consume a slot. Verify human authorization

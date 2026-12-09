@@ -9,7 +9,6 @@ module Shaka
 
     def initialize(rounds)
       @batches = rounds.chunk { |round| round.values_at('head', 'settings') }.map(&:last)
-      @previously_fixed = findings(@batches[0...-1].flatten).select(&:fixed?).map(&:id)
     end
 
     def packet(head:, reviewers:, budget:)
@@ -18,7 +17,9 @@ module Shaka
         'budget_block' => budget_block(reviewers, budget), 'prompt' => File.read(PROMPT, encoding: 'UTF-8') }
     end
 
-    def returned = @returned ||= findings(@batches.last || []).select { |finding| returned?(finding) }.map(&:id).uniq
+    def returned
+      histories.filter_map { |id, occurrences| id if returned?(occurrences) }
+    end
 
     def reconsideration(head, input)
       raise Error, 'Reconsideration must be an object.' unless input.is_a?(Hash)
@@ -32,9 +33,22 @@ module Shaka
 
     def reviewed_head = @batches.last&.first&.fetch('head')
 
-    def returned?(finding)
-      finding.kind == 'defect' && (finding.fixed? || finding.disposition == 'open') &&
-        @previously_fixed.include?(finding.id)
+    def returned?(occurrences)
+      finding, batch = occurrences.last
+      repair_owed = finding.disposition == 'open' || (finding.fixed? && batch == @batches.size - 1)
+      return false unless finding.kind == 'defect' && repair_owed
+
+      occurrences.any? { |earlier, earlier_batch| earlier_batch < batch && earlier.fixed? }
+    end
+
+    def histories
+      @histories ||= indexed_findings.group_by { |finding, _index| finding.id }
+    end
+
+    def indexed_findings
+      @batches.each_with_index.flat_map do |batch, index|
+        findings(batch).map { |finding| [finding, index] }
+      end
     end
 
     def history
