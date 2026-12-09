@@ -165,6 +165,18 @@ class ReviewPromptEffortOverrideTest < Minitest::Test
     end
   end
 
+  def test_model_only_selection_prefers_the_named_model_over_a_generic_preset
+    generic = { 'cli' => 'codex', 'effort' => 'low', 'replacement_prompt_file' => '.agents/review-prompt.md' }
+    named = { 'cli' => 'codex', 'model' => 'Route', 'effort' => 'medium',
+              'replacement_prompt_file' => '.agents/codex-prompt.md' }
+    [[generic, named], [named, generic]].each do |presets|
+      with_repository({ 'local_review_agents' => presets }) do |root, base, head, bin|
+        fake_codex(bin, head, reviewer: 'codex/Route#medium', effort: 'medium')
+        assert_configured_prompt([root, base, head, bin], '--reviewer', 'codex/Route', invocation: 'codex/Route#medium')
+      end
+    end
+  end
+
   private
 
   def assert_ambiguous_effort_refused(root, base, head, bin)
@@ -175,13 +187,13 @@ class ReviewPromptEffortOverrideTest < Minitest::Test
     assert_includes result.fetch('reason'), 'Select the exact preset'
   end
 
-  def assert_configured_prompt(repository, *options, preset: 'codex/Route#medium')
+  def assert_configured_prompt(repository, *options, preset: 'codex/Route#medium', invocation: 'codex/Route#high')
     root, base, head, bin = repository
     output, error, status = run_review(root, base, head, bin, *options)
     assert_predicate status, :success?, "#{output}\n#{error}"
     result = JSON.parse(output)
     assert_equal preset, result.fetch('configured_reviewer')
-    assert_equal 'codex/Route#high', result.fetch('reviewer')
+    assert_equal invocation, result.fetch('reviewer')
     trace = JSON.parse(File.read(File.join(root, 'trace.json')))
     assert_includes trace.fetch('prompt'), 'Codex-only instructions'
     assert_includes trace.fetch('arguments'), 'Route'

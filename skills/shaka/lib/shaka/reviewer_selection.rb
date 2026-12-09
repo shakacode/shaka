@@ -12,15 +12,15 @@ module Shaka
       exact = entries.find { |entry| ReviewerIdentity.invocation_key(entry) == key }
       return exact if exact
 
-      return effort_override_entry(entries, named) if named['effort']
+      candidates = model_candidates(entries, named.except('effort'))
+      return candidates.first unless named['effort']
 
-      entries.find { |entry| ReviewerIdentity.resolve?(named, entry) }
+      effort_override_entry(candidates, named['effort'])
     end
 
     # Several presets for one model need an explicit preset name and a separate effort override.
-    def self.effort_override_entry(entries, named)
-      candidates = model_candidates(entries, named.except('effort'))
-      same_effort = candidates.select { |entry| entry['effort'] == named['effort'] }
+    def self.effort_override_entry(candidates, effort)
+      same_effort = candidates.select { |entry| entry['effort'] == effort }
       matches = same_effort.empty? ? candidates : same_effort
       return matches.first if matches.size <= 1
 
