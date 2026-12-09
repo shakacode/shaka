@@ -124,19 +124,26 @@ gone quiet, run:
 ~/.agents/skills/shaka/scripts/shaka stalls OWNER/REPO
 ```
 
-It flags a PR when WIP Details says the agent is `running` or `interrupted` and the agent
-has done nothing for 2 hours, or 6 hours while checks on the head are still pending. Only
-the agent's own activity counts: a WIP Details edit, a commit on the head, or a comment the
-agent posted. Your comments and bots' comments don't reset the clock, so a busy discussion
-can't hide a stalled agent. Each flagged PR lists when the agent went quiet and a likely
-cause. For example, a `running` note that still lists unfinished work points to a commit
-the agent never pushed.
+It flags a PR when WIP Details says the agent is `running` or `interrupted` and nothing has
+moved for 2 hours, or 6 hours while checks on the head are still pending. Three things reset
+the clock: an edit to the PR description, a new commit on the head, and a comment marked as
+Shaka's from an account with write access to the repository. Agents publish WIP Details
+through the description and post as a maintainer, so these track the agent. Ordinary comments
+and bots' comments don't count, so a busy discussion can't hide a stalled agent. An edit
+you make to the description does reset the clock once.
+
+Each flagged PR lists when it went quiet and what WIP Details recorded. A `running` note
+that still lists unfinished work usually means the agent stopped before
+pushing.
 
 | Option | Effect |
 | --- | --- |
 | `--quiet-hours N` | Flag after `N` quiet hours instead of 2 |
 | `--check-wait-hours N` | Flag after `N` quiet hours instead of 6 while checks are pending |
-| `--post` | Post one alert comment on each flagged PR, edited in place on later runs, and mark it cleared once the agent is active again |
+| `--post` | Post an alert comment on each flagged PR, edited in place on later runs, and mark it cleared once the PR is no longer flagged |
+
+Each GitHub account keeps its own alert, so run `--post` from one account to keep one alert
+per PR.
 
 PRs waiting on you, such as `awaiting merge approval`, `awaiting answer`, or `paused`,
 aren't flagged; their labels already show it. When **Stopped because** holds other text,

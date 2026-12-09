@@ -9,28 +9,25 @@ class StallsCommandTest < Minitest::Test
 
   Status = Struct.new(:success?)
 
-  def test_post_writes_the_alert_and_clears_a_recovered_one
-    recovered = pull(number: 9, committed: '2026-12-09T01:00:00Z',
-                     comments: [alert_comment('Stalled.', '2026-12-08T12:00:00Z')])
-    (stalled, alert), (cleared, text) = posts([pull, recovered])
+  def test_the_poster_gets_alert_text_for_a_stalled_pull_request
+    (number, alert, cleared), = posts([pull])
 
-    assert_equal [1528, 9], [stalled, cleared]
-    assert_includes alert, "unpushed local work (#{RUNNING['unfinished_work']})"
+    assert_equal 1528, number
+    assert_includes alert, "WIP Details lists unfinished work: #{RUNNING['unfinished_work']}"
     assert_includes alert, LAST_EDIT
-    assert_includes text, 'no longer stalled'
+    assert_includes cleared, 'no longer flagged'
   end
 
-  def test_an_alert_clears_once_the_agent_hands_off_to_a_person
-    waiting = pull(wip: RUNNING.merge('stopped_because' => 'awaiting merge approval'),
-                   comments: [alert_comment('Stalled.', '2026-12-08T12:00:00Z')])
+  # The poster clears only an alert its own account posted, so every readable PR reaches it.
+  def test_the_poster_gets_no_alert_for_recovered_or_waiting_pull_requests
+    recovered = pull(number: 9, committed: '2026-12-09T01:00:00Z')
+    waiting = pull(number: 10, wip: RUNNING.merge('stopped_because' => 'awaiting merge approval'))
 
-    assert_equal [1528], posts([waiting]).map(&:first)
+    assert_equal([[9, nil], [10, nil]], posts([recovered, waiting]).map { it.first(2) })
   end
 
-  def test_a_cleared_alert_is_not_rewritten
-    cleared = alert_comment(Shaka::Stalls::Alert.cleared(NOW), '2026-12-08T12:00:00Z')
-
-    assert_empty posts([pull(committed: '2026-12-09T01:00:00Z', comments: [cleared])])
+  def test_unreadable_pull_requests_get_no_post
+    assert_empty posts([pull(cross_repository: true), pull(body: 'Plain body.')])
   end
 
   def test_the_command_reads_every_page_and_prints_the_stalled_pull_requests
@@ -59,7 +56,7 @@ class StallsCommandTest < Minitest::Test
 
   def posts(pulls)
     posted = []
-    scan(pulls, poster: ->(number, body) { posted << [number, body] })
+    scan(pulls, poster: ->(*args) { posted << args })
     posted
   end
 

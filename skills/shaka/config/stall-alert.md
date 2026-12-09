@@ -1,9 +1,9 @@
-**Stall check:** no agent activity on this PR for {{quiet}} hours, past the {{threshold}}-hour threshold.
+**Stall check:** nothing has moved on this PR for {{quiet}} hours, past the {{threshold}}-hour threshold.
 
-- Last agent activity: {{since}}
+- Quiet since: {{since}}
 - Stopped because: {{stopped}}
 - State: {{state}}
 - Likely cause: {{cause}}
 - Next action: {{next_action}}
 
-Agent activity means a WIP Details edit, a commit on the head, or a Shaka-marked comment. Resume the owning chat, or take the PR over as WIP Details describes. Checked at {{checked}}.
+The check counts description edits, commits on the head, and Shaka-marked comments from accounts with write access. Resume the owning chat, or take the PR over as WIP Details describes. Checked at {{checked}}.

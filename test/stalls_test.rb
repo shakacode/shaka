@@ -11,15 +11,26 @@ class StallsTest < Minitest::Test
     bot = comment("<!-- coderabbit-ai-generated:v1 -->\nSummary", '2026-12-08T20:00:00Z', login: 'coderabbitai[bot]')
     alert = scan([pull(comments: [human, bot])]).fetch('stalled').first
 
-    assert_equal [1528, LAST_EDIT, 'unpushed_local_work', 2, 'Verifying the review fixes in the same PR.'],
+    assert_equal [1528, LAST_EDIT, 'unfinished_work_recorded', 2, 'Verifying the review fixes in the same PR.'],
                  alert.values_at('number', 'quiet_since', 'likely_cause', 'threshold_hours', 'state')
   end
 
   def test_an_agent_comment_counts_as_activity
-    agent = comment("<!-- shaka:reply:takeover-3c69 -->\n🤖 Codex · OpenAI · gpt · medium\n\nTook over.",
-                    '2026-12-09T01:30:00Z')
+    assert_empty numbers(scan([pull(comments: [takeover])]))
+  end
 
-    assert_empty numbers(scan([pull(comments: [agent])]))
+  # Anyone can open a comment with a Shaka marker; only accounts with write access post as the agent.
+  def test_a_marked_comment_from_an_outside_account_does_not_count
+    %w[CONTRIBUTOR NONE].each do |association|
+      assert_equal [1528], numbers(scan([pull(comments: [takeover(association)])])), association
+    end
+  end
+
+  def test_a_truncated_comment_history_is_reported
+    truncated = pull
+    truncated['comments']['totalCount'] = 250
+
+    assert_equal [true], numbers(scan([truncated]), 'comment_history_truncated')
   end
 
   def test_the_alert_comment_itself_does_not_clear_the_stall
@@ -74,5 +85,12 @@ class StallsTest < Minitest::Test
 
     assert_empty numbers(result)
     assert_equal({ 'no_wip_details' => 1, 'fork' => 1 }, result.fetch('skipped'))
+  end
+
+  private
+
+  def takeover(association = 'OWNER')
+    comment("<!-- shaka:reply:takeover-3c69 -->\n🤖 Codex · OpenAI · gpt · medium\n\nTook over.",
+            '2026-12-09T01:30:00Z', association:)
   end
 end

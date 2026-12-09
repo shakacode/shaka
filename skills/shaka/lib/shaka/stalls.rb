@@ -6,10 +6,10 @@ require_relative 'packaged_text'
 require_relative 'publication/agent_post'
 
 module Shaka
-  # Finds open agent PRs whose owning agent went quiet. The clock reads only GitHub's timestamps for the
-  # agent's own activity: a WIP Details edit, the head commit, or a Shaka-marked comment from a person's
-  # login. People's and bots' comments do not reset it, and the agent's own Last observed activity cell
-  # is not read, because the agent writes it and its time zone is free text.
+  # Finds open agent PRs whose owning agent went quiet. The clock reads GitHub's timestamps, never the
+  # agent's own Last observed activity cell, whose time zone is free text: the last description edit, the
+  # head commit, and Shaka-marked comments from accounts with write access. Bots' comments, and comments
+  # from anyone else, do not reset it.
   class Stalls
     ALERT_KEY = 'stall-alert'
     ALERT_MARK = "<!-- shaka:reply:#{ALERT_KEY} -->".freeze
@@ -21,11 +21,13 @@ module Shaka
     UNREAD = %w[fork no_wip_details].freeze
     PENDING_CHECKS = %w[PENDING EXPECTED].freeze
     SETTLED = %w[none UNKNOWN].freeze
+    # Agents post under a maintainer's login, so a marked comment from anyone else cannot count as activity.
+    WRITERS = %w[OWNER MEMBER COLLABORATOR].freeze
 
-    # The comment text for a flagged PR and for one that recovered.
+    # The comment text for a flagged PR and for one the check no longer flags.
     module Alert
       CLEARED = '<!-- shaka:stall-cleared -->'
-      CAUSES = { 'unpushed_local_work' => 'unpushed local work',
+      CAUSES = { 'unfinished_work_recorded' => 'WIP Details lists unfinished work',
                  'interrupted' => 'the agent session was interrupted', 'unknown' => 'UNKNOWN' }.freeze
 
       module_function
@@ -37,14 +39,14 @@ module Shaka
                                               next_action: alert['next_action'], checked: now.utc.iso8601)
       end
 
+      # The scan cannot tell which changed: the agent acted, handed the PR to a person, or checks went pending.
       def cleared(now)
-        "#{CLEARED}\n**Stall check:** the agent is active again, so this PR is no longer stalled " \
-          "as of #{now.utc.iso8601}."
+        "#{CLEARED}\n**Stall check:** this PR is no longer flagged as of #{now.utc.iso8601}."
       end
 
       def cause(alert)
         text = CAUSES.fetch(alert['likely_cause'])
-        alert['likely_cause'] == 'unpushed_local_work' ? "#{text} (#{alert['unfinished_work']})" : text
+        alert['likely_cause'] == 'unfinished_work_recorded' ? "#{text}: #{alert['unfinished_work']}" : text
       end
     end
 
@@ -54,7 +56,8 @@ module Shaka
       @check_wait_hours = check_wait_hours
     end
 
-    # Returns the report; with a poster, also writes or clears each PR's one alert comment.
+    # Returns the report. With a poster, also hands each readable PR its alert text, or nil, so the poster
+    # can write the alert or clear one it posted earlier.
     # A Stopped because value outside the documented set is listed, never alerted on: agents write
     # free text there, and most of it names a wait for a person.
     def call(pulls, poster: nil)
@@ -70,10 +73,13 @@ module Shaka
 
     private
 
+    def post(poster, pull, alert)
+      poster&.call(pull['number'], alert && Alert.stalled(alert, @now), Alert.cleared(@now))
+    end
+
     # A fork's author writes its description, so its free text never reaches an alert posted as the maintainer.
     def skip_reason(pull)
       return 'fork' if pull['isCrossRepository']
-
       return 'no_wip_details' unless Handoff::WipNote.value(pull['body'], 'owner')
 
       stopped = wip(pull, 'stopped_because').to_s
@@ -91,38 +97,28 @@ module Shaka
     end
 
     def check(pull)
-      stopped = wip(pull, 'stopped_because').to_s
       since = last_activity(pull)
       threshold = pending_checks?(pull) ? @check_wait_hours : @quiet_hours
       quiet = (@now - since) / 3600.0
       return if quiet < threshold
 
-      report(pull, stopped, since:, quiet:, threshold:)
+      report(pull, since:, quiet:, threshold:)
     end
 
-    def report(pull, stopped, since:, quiet:, threshold:)
-      fields = %w[owner state next_action unfinished_work].to_h { [it, wip(pull, it)] }
-      { 'number' => pull['number'], 'url' => pull['url'], 'stopped_because' => stopped,
-        'quiet_since' => since.utc.iso8601, 'quiet_hours' => quiet.floor(1), 'threshold_hours' => threshold,
-        'likely_cause' => likely_cause(stopped, fields['unfinished_work']) }.merge(fields)
+    def report(pull, since:, quiet:, threshold:)
+      fields = %w[owner stopped_because state next_action unfinished_work].to_h { [it, wip(pull, it)] }
+      { 'number' => pull['number'], 'url' => pull['url'], 'quiet_since' => since.utc.iso8601,
+        'quiet_hours' => quiet.floor(1), 'threshold_hours' => threshold,
+        'likely_cause' => likely_cause(fields['stopped_because'], fields['unfinished_work']),
+        'comment_history_truncated' => truncated?(pull) }.merge(fields)
     end
 
-    # Only what the WIP fields prove: a running agent that lists unfinished work never pushed it.
+    # Only what the note records: unfinished work it lists may be unpushed commits, files, or a stash.
     def likely_cause(stopped, unfinished)
       return stopped if stopped == 'interrupted'
-      return 'unpushed_local_work' if stopped == 'running' && !SETTLED.include?(unfinished.to_s)
+      return 'unfinished_work_recorded' unless SETTLED.include?(unfinished.to_s)
 
       'unknown'
-    end
-
-    def post(poster, pull, alert)
-      return unless poster
-
-      if alert
-        poster.call(pull['number'], Alert.stalled(alert, @now))
-      elsif (previous = alert_comment(pull)) && !previous['body'].include?(Alert::CLEARED)
-        poster.call(pull['number'], Alert.cleared(@now))
-      end
     end
 
     def last_activity(pull)
@@ -133,10 +129,12 @@ module Shaka
 
     def agent_comment?(comment)
       body = comment['body'].to_s
-      !AgentPost.bot?(comment.dig('author', 'login')) && AgentPost.marked?(body) && !body.start_with?(ALERT_MARK)
+      WRITERS.include?(comment['authorAssociation']) && !AgentPost.bot?(comment.dig('author', 'login')) &&
+        AgentPost.marked?(body) && !body.start_with?(ALERT_MARK)
     end
 
-    def alert_comment(pull) = comments(pull).find { it['body'].to_s.start_with?(ALERT_MARK) }
+    # The scan reads the latest comments only, so an older agent comment cannot move the clock.
+    def truncated?(pull) = pull.dig('comments', 'totalCount').to_i > comments(pull).size
 
     def pending_checks?(pull) = PENDING_CHECKS.include?(head_commit(pull)&.dig('statusCheckRollup', 'state'))
 

@@ -32,8 +32,9 @@ module StallsHelper
       'comments' => { 'nodes' => spec[:comments] } }
   end
 
-  def comment(body, created, login: 'justin808')
-    { 'body' => body, 'createdAt' => created, 'lastEditedAt' => nil, 'author' => { 'login' => login } }
+  def comment(body, created, login: 'justin808', association: 'OWNER')
+    { 'body' => body, 'createdAt' => created, 'lastEditedAt' => nil, 'authorAssociation' => association,
+      'author' => { 'login' => login } }
   end
 
   def alert_comment(text, created) = comment("#{Shaka::Stalls::ALERT_MARK}\n#{text}", created)

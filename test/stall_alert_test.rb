@@ -1,0 +1,39 @@
+# frozen_string_literal: true
+
+require_relative 'github_publication_test'
+require 'shaka/github/stall_alert'
+
+# Each account keeps one stall alert per pull request, and clears only an alert it posted.
+class StallAlertTest < Minitest::Test
+  include PublicationFixtures
+
+  MARK = Shaka::Stalls::ALERT_MARK
+  CLEARED = "#{Shaka::Stalls::Alert::CLEARED}\nNo longer flagged.".freeze
+
+  def test_a_first_alert_is_posted
+    posted = "#{MARK}\nStalled."
+    github = client(viewer_response, response([]), html_response('<p>ok</p>'),
+                    response({ 'id' => 9, 'body' => posted }))
+
+    assert_equal 9, github.stall_alert(stalled: 'Stalled.', cleared: CLEARED)['id']
+    assert_equal ['POST', posted], [sent_method(3), sent_body(3)]
+  end
+
+  def test_an_own_alert_is_cleared_in_place
+    updated = "#{MARK}\n#{CLEARED}"
+    github = client(viewer_response, response([keyed(9, "#{MARK}\nStalled.")]), html_response('<p>ok</p>'),
+                    response({ 'id' => 9, 'body' => updated }))
+    github.stall_alert(stalled: nil, cleared: CLEARED)
+
+    assert_equal ['PATCH', updated], [sent_method(3), sent_body(3)]
+  end
+
+  def test_nothing_is_written_without_an_own_uncleared_alert
+    [[], [keyed(5, "#{MARK}\nStalled.", 'someone-else')], [keyed(9, "#{MARK}\n#{CLEARED}")]].each do |listed|
+      github = client(viewer_response, response(listed))
+      github.stall_alert(stalled: nil, cleared: CLEARED)
+
+      assert_equal 2, @calls.size, listed.inspect
+    end
+  end
+end

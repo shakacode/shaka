@@ -3,8 +3,10 @@
 require 'json'
 require 'open3'
 require 'optparse'
+require_relative '../defaults'
 require_relative '../error'
 require_relative '../github'
+require_relative '../github/stall_alert'
 require_relative '../stalls'
 
 module Shaka
@@ -12,8 +14,8 @@ module Shaka
     # `shaka stalls OWNER/REPO`: prints the stalled open PRs as JSON, and with --post keeps one alert
     # comment on each. It runs on demand, so a scheduled workflow can call it later.
     module Command
-      QUIET_HOURS = 2
-      CHECK_WAIT_HOURS = 6
+      QUIET_HOURS = Defaults.fetch('runtime', 'stalls', 'quiet_hours')
+      CHECK_WAIT_HOURS = Defaults.fetch('runtime', 'stalls', 'check_wait_hours')
       PAGE = 25
       REPOSITORY = %r{\A[\w-]+/[\w.-]+\z}
       QUERY = <<~GRAPHQL.freeze
@@ -24,7 +26,10 @@ module Shaka
               nodes {
                 number url isCrossRepository body createdAt lastEditedAt
                 commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }
-                comments(last: 100) { nodes { body createdAt lastEditedAt author { login } } }
+                comments(last: 100) {
+                  totalCount
+                  nodes { body createdAt lastEditedAt authorAssociation author { login } }
+                }
               }
             }
           }
@@ -46,7 +51,11 @@ module Shaka
       end
 
       def scan(repository, options, runner, now)
-        poster = (->(number, body) { GitHub.new(repository, number).reply(body:, key: ALERT_KEY) } if options[:post])
+        poster = (if options[:post]
+                    lambda do |number, stalled, cleared|
+                      GitHub.new(repository, number).stall_alert(stalled:, cleared:)
+                    end
+                  end)
         Stalls.new(now:, quiet_hours: options[:quiet_hours], check_wait_hours: options[:check_wait_hours])
               .call(open_pulls(repository, runner), poster:)
       end
