@@ -34,6 +34,13 @@ class StallsPostTest < Minitest::Test
                         pull(committed: '2026-12-09T01:00:00Z'), pull(edited: '2026-12-09T02:00:00Z', editor: 'Bot')])
   end
 
+  # An unread page may hold this account's alert, so the poster's own full listing decides.
+  def test_an_incomplete_history_reaches_the_poster_to_clear
+    unread = pull.merge('commentsIncomplete' => true)
+
+    assert_equal([[1528, nil]], posts([unread]).map { it.first(2) })
+  end
+
   def test_the_alert_text_is_the_same_on_a_later_run
     first, = posts([pull])
     later, = posts([pull], now: NOW + 3600)

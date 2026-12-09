@@ -124,7 +124,9 @@ gone quiet, run the helper from your installed skill folder, for example in Clau
 ~/.claude/skills/shaka/scripts/shaka stalls OWNER/REPO
 ```
 
-In Codex and Antigravity the helper is `~/.agents/skills/shaka/scripts/shaka`.
+In other tools, replace `~/.claude/skills` with your tool's skills folder, such as
+`~/.agents/skills` for Codex or `~/.gemini/config/plugins/shaka/skills` for Antigravity's
+own plugin install.
 
 It flags a PR when WIP Details says the agent is `running` or `interrupted` and nothing has
 moved for 2 hours, or 6 hours while checks on the head are still pending. Three things reset

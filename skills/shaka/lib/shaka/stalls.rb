@@ -86,10 +86,11 @@ module Shaka
 
     # A confirmed stall reaches the poster with its alert. Any other PR, including one whose stall the hidden
     # activity could explain or whose WIP Details is gone, reaches it without one, so an alert it posted
-    # earlier is cleared; that happens only when its comments show an alert marker. A fork never does.
+    # earlier is cleared; that happens when its comments show an alert marker, or when some went unread and
+    # the poster's own listing must look. A fork never does.
     def postable?(pull, reason, alert)
       return false if reason == 'fork'
-      return true if confirmed?(alert)
+      return true if confirmed?(alert) || pull['commentsIncomplete']
 
       Array(pull.dig('comments', 'nodes')).any? { it['body'].to_s.start_with?(ALERT_MARK) }
     end
