@@ -144,6 +144,17 @@ class LocalReviewCommentTest < Minitest::Test
     refute_includes body, 'Reviewer fallback'
   end
 
+  def test_redacts_a_machine_model_from_a_failed_attempt
+    attempt = { 'reviewer' => 'codex/internal-review-route#medium', 'machine_model' => 'internal-review-route',
+                'failure_stage' => 'cli_failure', 'reason' => 'Model internal-review-route was unavailable.' }
+    fallback = { 'outcome' => 'same_model', 'attempts' => [attempt] }
+    body = render('rounds' => [round], 'fallback' => fallback)
+
+    refute_includes body, 'internal-review-route'
+    assert_includes body, '`codex/REDACTED#medium`'
+    assert_includes body, 'Model REDACTED was unavailable.'
+  end
+
   def test_refuses_a_report_that_does_not_attest_its_round
     error = assert_raises(Shaka::Error) { render('rounds' => [round(report: report(EARLIER))]) }
 

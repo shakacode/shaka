@@ -336,6 +336,18 @@ class MachineReviewerPublicationTest < Minitest::Test
     assert_equal 'Used REDACTED.', record.fetch('note')
   end
 
+  def test_public_content_without_a_ledger_accepts_the_machine_model_from_the_result
+    with_repository({ 'local_review_agents' => [codex] }) do |*checkout|
+      with_home([codex('model' => 'synthetic-internal-route')]) do |home|
+        output, error, status = run_with_home(checkout, home)
+        assert_predicate status, :success?, "#{output}\n#{error}"
+        result = JSON.parse(output)
+        round = result.slice('head', 'reviewer', 'report', 'machine_model')
+        assert_public_review({ 'rounds' => [round] }, result)
+      end
+    end
+  end
+
   private
 
   def review_with_ledger(checkout, home)
@@ -385,6 +397,19 @@ class MachineReviewerFallbackTest < Minitest::Test
         result = fallback_after_effort_failure(checkout, home)
         assert_equal 'same_model', result.fetch('outcome')
         assert_equal ['claude'], result.fetch('reviewers')
+      end
+    end
+  end
+
+  def test_retry_keeps_the_preset_effort_available_after_an_override_fails
+    with_repository({ 'local_review_agents' => [codex('effort' => 'low')] }) do |root, base, head, bin|
+      with_home([codex('model' => 'gpt-6-sol')]) do |home|
+        failed = fail_codex([root, base, head, bin], home, '--reviewer', 'codex#low', '--effort', 'high')
+        result = selection_with_home(root, base, bin, home,
+                                     '--implementer', 'codex#low', '--implementer', 'cursor/auto',
+                                     '--unavailable', failed.fetch('configured_reviewer'),
+                                     '--unavailable-invocation', failed.fetch('reviewer'))
+        assert_equal ['codex#low'], result.fetch('reviewers')
       end
     end
   end

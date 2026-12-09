@@ -478,7 +478,8 @@ shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
 
 The ledger is the content file. Without one, the content JSON lists `rounds`.
 Copy each round's `head`, `reviewer`, and `report` from its `review run` or
-`review check` result and add its `findings`. Copy `prompt_source` and
+`review check` result and add its `findings`. Copy `machine_model` when present
+so the publisher can hide the machine-only name. Copy `prompt_source` and
 `criteria_ref` when supplied. Include
 `review_policy` and `commands` when the result supplies them so the comment
 can report configured shortfalls and sandbox failures. Publishing checks that
@@ -496,7 +497,7 @@ Earlier rounds without captured records still accept `model`, `tokens`, `cost`, 
 `estimate`; subscription estimates belong in `estimate`, never `cost`.
 When `shaka reviewer` did not return `different_provider`, add
 `fallback` with its `outcome` and one `attempts` entry per reviewer tried, copying each
-`reviewer`, `failure_stage`, and `reason` from its `shaka review run` result. Leave
+`reviewer`, `failure_stage`, `reason`, and `machine_model` (when present) from its `shaka review run` result. Leave
 `attempts` empty when selection tried no other reviewer. Copy the last `shaka reviewer`
 result's `provider_coverage` object to the top level unchanged. The helper replaces each `reason`
 from its first absolute or home-directory path onward with `[path]`, so a setup failure does
@@ -518,8 +519,9 @@ not publish a local file location.
 }
 ```
 
-The helper checks that each report closes with the attestation for its round. Reports are
-published verbatim, so before posting it asks GitHub to render the comment and refuses when an
+The helper checks that each report closes with the attestation for its round. It redacts any
+machine-only model name before publishing the report. Before posting it asks GitHub to render
+the comment and refuses when an
 unclosed code fence or a stray disclosure tag in a report would hide the attestation. Where GitHub
 refuses that preview, it checks each comment once stored and restores or deletes one it changed that fails;
 an unchanged comment and a failed undo are named as still published. The

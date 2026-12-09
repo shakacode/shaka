@@ -119,13 +119,13 @@ module Shaka
       identity(entry.merge('cli' => fold(entry['cli']), 'effort' => effort))
     end
 
-    # A retry can supply the preset name and exact invocation from the same failure. The
-    # invocation alone rules out a host fallback, while the alias still excludes the preset.
+    # When a retry supplies both flags for a CLI, the configured alias excludes its preset.
+    # Only the exact invocation excludes a contributor. Task overrides can change both fields.
     def self.unavailable_hosts(presets, unavailable, invocations)
       keys = presets.map { |entry| invocation_key(entry) }
-      failures = invocations.map { |invocation| parse(invocation) }
+      failed_clis = invocations.map { |invocation| cli_of(invocation) }
       unavailable.reject do |entry|
-        keys.include?(invocation_key(entry)) && failures.any? { |failure| resolve?(entry, failure) }
+        keys.include?(invocation_key(entry)) && failed_clis.include?(fold(entry['cli']))
       end
     end
 
