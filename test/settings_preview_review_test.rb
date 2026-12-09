@@ -35,6 +35,7 @@ class SettingsPreviewReviewTest < Minitest::Test
 
   def assert_preview_inputs(root, result)
     assert_equal 'Local settings preview (private source)', result['prompt_source']
+    assert_equal 'preview-model', result['machine_model']
     trace = JSON.parse(File.read(File.join(root, 'trace.json')))
     assert_includes trace['args'].each_cons(2).to_a, ['-m', 'preview-model']
     assert_includes trace['prompt'].split('SUPPORTING SOURCE DATA').first, 'Candidate instructions'

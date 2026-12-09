@@ -27,12 +27,15 @@ module Shaka
       return @effective_review if defined?(@effective_review)
 
       ref = settings_ref
-      @effective_review = if ref == @options[:criteria_ref]
-                            trusted_review || individual_review
-                          else
+      @preview_review = ref != @options[:criteria_ref]
+      @effective_review = if @preview_review
                             trusted_review_settings(ref)
+                          else
+                            trusted_review || individual_review
                           end
     end
+
+    def private_reviewer_settings? = @individual_review || @preview_review
 
     # The configured entry this run reviews with: the exact identity first, else the same CLI
     # whose unset model the task or machine fill resolves.

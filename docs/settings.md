@@ -627,8 +627,9 @@ model is DeepSeek) so cross-provider preference and
 An entry without a `model` runs the CLI's default model; an entry without an
 `effort` runs the CLI's default effort. `grok` and `openrouter` always need a
 `model`. A `hint` says in plain text when to prefer this reviewer; an entry
-without one suits any change. The published review shows the selected entry’s
-configured hint when it has one. Only the agent can judge how the hint applies.
+without one suits any change. The published review shows the selected hint from
+shared repository settings. Hints from an individual setup or a local settings
+preview stay local. Only the agent can judge how the hint applies.
 
 A reviewer's identity is `cli[/model][#effort]`, for example
 `claude/claude-opus-5-5#medium` or plain `codex` when the entry names neither.

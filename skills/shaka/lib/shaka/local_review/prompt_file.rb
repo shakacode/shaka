@@ -39,6 +39,8 @@ module Shaka
     end
 
     def apply_hint!(agent)
+      return if private_reviewer_settings?
+
       @options[:hint] = agent['hint'] if agent&.key?('hint')
     end
 
@@ -53,7 +55,9 @@ module Shaka
       schema = RepositoryConfig::ReviewSchema
       label = "review.#{schema::LOCAL_REVIEW_AGENTS}"
       RepositoryConfig::ReviewerEntrySchema.validate_model_settings!(agent, label)
-      @options[:model] ||= agent[schema::MODEL]
+      model = agent[schema::MODEL]
+      @options[:model] ||= model
+      @machine_model = model if private_reviewer_settings? && @options[:model] == model
 
       return if @options[:effort] || !agent.key?(schema::EFFORT)
 
