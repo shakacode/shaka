@@ -110,16 +110,17 @@ class TimingsCommentRunTest < Minitest::Test
     run.send(:later?, "<!-- shaka:timings-rendered #{(Time.now.utc + offset).iso8601(3)} -->")
   end
 
-  def test_a_comment_from_an_update_that_began_later_is_linked_and_left_alone
+  # Linking it would leave this update's own timings saved nowhere, so they stay inline for the next update to merge.
+  def test_a_comment_from_an_update_that_began_later_is_left_alone_and_every_timing_stays_inline
     run = Shaka::TimingsComment::Run.new(warn: ->(_) {})
     github = FakeGitHub.new(run)
     github.later!
     published = run.publish(github)
 
-    assert_equal 'linked', published['body']
+    assert_equal 'inline', published['body']
     refute_includes github.calls, :update
-    assert_equal Shaka::TimingsComment::Run::NEWER, published.dig('timings_comment', 'skipped')
-    assert_match(/shaka:timings-rendered/, run.linked_text, 'verification reads the comment the description links')
+    assert_equal Shaka::TimingsComment::Run::NEWER, published.dig('timings_comment', 'error')
+    assert_nil run.linked_text
   end
 
   def test_an_unexpected_listing_keeps_every_timing_inline_and_posts_nothing

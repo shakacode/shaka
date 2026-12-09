@@ -24,8 +24,8 @@ splits the time by what the PR waited on:
   total for those, so the line marks the share with `~`, except a share shown as `<1%`.
 - **Agent** is the rest: the agent working between runs, plus anything no record covers.
 
-When Shaka cannot read or update the comment, or the comment changes during the update, the
-description keeps every timing under **Timings** below **Usage and cost**, as it did before the comment
+When Shaka cannot read or update the comment, the comment changes during the update, or another
+update already saved later timings there, the description keeps every timing under **Timings** below **Usage and cost**, as it did before the comment
 existed. If Shaka could not read the comment, that update shows only the timings the description and
 the updating machine hold, and the next update that reads the comment brings the rest back. When the description write is refused after Shaka has updated the comment, the
 comment shows the newer timings until the next update. A comment whose marker was removed

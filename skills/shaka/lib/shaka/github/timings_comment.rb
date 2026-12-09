@@ -28,7 +28,7 @@ module Shaka
     # follow it, so a refused update posts nothing and the next update links the comment. Nothing is ever deleted:
     # sessions posting at once all link the oldest from then on.
     class Run
-      NEWER = 'The timings comment already holds later timings, so this update links them as they are.'
+      NEWER = 'The timings comment already holds later timings, so this update keeps every timing in the description.'
       CHANGED = 'The timings comment changed while this update was preparing, so it is left alone.'
       UNMARKED = 'The timings comment no longer carries its marker, so it is left alone.'
 
@@ -141,16 +141,16 @@ module Shaka
         nil
       end
 
-      # Reads the comment right before editing it. A comment whose marker was removed, or that changed since this
-      # update listed it, is left alone, and the description keeps every timing.
+      # Reads the comment right before editing it. A comment whose marker was removed, that changed since this update
+      # listed it, or that already holds a later update's timings is left alone, and the description keeps every
+      # timing, so the next update merges this one's with the comment's.
       def fill
         @github.verify_timings_rendering(body)
         stored = @github.timings_comment_body(@comment['id'])
         raise Error, UNMARKED unless stored.start_with?(TIMINGS_MARK)
         raise Error, CHANGED unless stored == @comment['body']
 
-        @linked_text = stored
-        return @comment.slice('id', 'html_url').merge('updated' => false, 'skipped' => NEWER) if later?(stored)
+        raise Error, NEWER if later?(stored)
 
         updated = @github.update_timings_comment(@comment['id'], body).merge('updated' => true)
         @linked_text = body
