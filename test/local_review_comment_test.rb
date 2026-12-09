@@ -182,13 +182,40 @@ class RecoveredReviewPublicationTest < Minitest::Test
 
   def test_recovered_host_report_keeps_exact_identity_only_in_local_evidence
     reviewer = 'codex/private-recovered-route'
-    result = Shaka::LocalReviewReportCheck.new(head: HEAD, reviewer:, report: report(reviewer:, findings: 0)).run
-    verdict = { 'head' => HEAD, 'checks' => { 'review' => [{ 'original' => result }] } }
-
+    result = check_recovered_report(reviewer)
     assert_equal reviewer, result.fetch('reviewer')
+    assert_recovered_verification_line(result)
+    public_fields = result.slice('head', 'reviewer', 'report', 'unverified_model')
+    body = Shaka::LocalReviewLoopComment.new({ 'rounds' => [public_fields] }).render
+    refute_includes body, 'private-recovered-route'
+    assert Shaka::LocalReviewEvidence.attestation(body)
+  end
+
+  def test_a_redacted_provider_qualified_host_can_close_a_review_batch
+    model = 'anthropic/private-route'
+    codex = "codex/#{model}"
+    cursor = "cursor/#{model}"
+    rounds = [round(reviewer: codex, report: report(reviewer: codex, findings: 0), machine_model: model, findings: []),
+              round(reviewer: cursor, report: report(reviewer: cursor, findings: 0), findings: [])]
+    body = Shaka::LocalReviewLoopComment.new({ 'rounds' => rounds }).render
+
+    refute_includes body, 'private-route'
+    assert_equal 'anthropic', Shaka::LocalReviewEvidence.attestation(body)&.[](5)
+  end
+
+  private
+
+  def check_recovered_report(reviewer)
+    source = report(reviewer:, findings: 0)
+    File.write(source, File.read(source).sub('EFFORT UNKNOWN', 'EFFORT medium'))
+    Shaka::LocalReviewReportCheck.new(head: HEAD, reviewer:, report: source).run
+  end
+
+  def assert_recovered_verification_line(result)
+    verdict = { 'head' => HEAD, 'checks' => { 'review' => [{ 'original' => result }] } }
     line = Shaka::VerificationLine.render(verdict)
     refute_includes line, 'private-recovered-route'
-    assert_includes line, 'codex (host-reported)'
+    assert_includes line, 'codex#medium (host-reported)'
   end
 end
 

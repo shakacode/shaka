@@ -275,11 +275,11 @@ module Shaka
         raise Error, "Round #{@number} report is not UTF-8." unless text.valid_encoding?
 
         @raw_reviewer = LocalReviewEvidence.report_identity(text, field('reviewer'))
-        unless LocalReviewEvidence.valid?(text, head: @head, reviewer: @raw_reviewer, legacy: true)
-          raise Error, "Round #{@number} report does not close with REVIEWED #{@head} BY #{@raw_reviewer}."
-        end
+        raise Error, "Round #{@number} report does not close with REVIEWED #{@head} BY #{@raw_reviewer}." unless
+          LocalReviewEvidence.valid?(text, head: @head, reviewer: @raw_reviewer, legacy: true)
 
-        @reviewer = @public_model.identity(@raw_reviewer)
+        provider = LocalReviewEvidence.provider(text.match(LocalReviewEvidence::ATTESTATION))
+        @reviewer = @public_model.identity(@raw_reviewer, provider:)
         @report = @public_model.report(text)
         text
       end

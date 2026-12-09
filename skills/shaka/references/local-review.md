@@ -262,7 +262,8 @@ remove web access and subagents.
 If this review is a fresh Cursor chat, report it with
 `shaka usage --host cursor --commit "$(git rev-parse HEAD)" --contribution review` from that chat, or that
 command plus `--file` of its stop-hook jsonl. Pass its report to
-`shaka review check --head "$HEAD" --reviewer grok --report PATH`; the result is `reported`,
+`shaka review check --head "$HEAD" --reviewer cursor/xai/grok-4.7 --report PATH`, using the exact
+identity in its footer. The result is `reported`,
 not a claim that the Grok CLI launched. Parent-agent Cursor records exclude subagents.
 
 Antigravity CLI (`agy` 1.5.20):
@@ -478,8 +479,8 @@ shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
 
 The ledger is the content file. Without one, the content JSON lists `rounds`.
 Copy each round's `head`, `reviewer`, and `report` from its `review run` or
-`review check` result and add its `findings`. Copy `machine_model` when present
-so the publisher can hide the machine-only name. Copy `prompt_source` and
+`review check` result and add its `findings`. Copy `machine_model` or `unverified_model`
+when present so the publisher can hide the model alias. Copy `prompt_source` and
 `criteria_ref` when supplied. Include
 `review_policy` and `commands` when the result supplies them so the comment
 can report configured shortfalls and sandbox failures. Publishing checks that

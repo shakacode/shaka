@@ -50,18 +50,21 @@ module Shaka
 
     def reported_review(text, head:, reviewer:, path:)
       footer = text.match(LocalReviewEvidence::ATTESTATION)
+      invocation = LocalReviewEvidence.invocation(text, reviewer)
+      projection = public_fields(footer, invocation)
       { 'status' => 'reported', 'head' => head, 'reviewer' => reviewer,
-        'public_reviewer' => public_reviewer(footer, reviewer),
-        'reviewer_invocation' => LocalReviewEvidence.invocation(text, reviewer),
+        'reviewer_invocation' => invocation, **projection,
         'reviewer_provider' => LocalReviewEvidence.provider(footer),
         'evidence' => 'host_report', 'cli_invocation_verified' => false, 'report' => path }
     end
 
     # A standalone report proves the named CLI and effort, but carries no provenance for its model alias.
-    def public_reviewer(footer, reviewer)
-      return reviewer unless footer[5]
+    def public_fields(footer, invocation)
+      return {} unless footer[5]
 
-      ReviewerIdentity.identity(ReviewerIdentity.parse(reviewer).except('model'))
+      entry = ReviewerIdentity.parse(invocation)
+      { 'public_reviewer' => ReviewerIdentity.identity(entry.except('model')),
+        'unverified_model' => entry['model'] }.compact
     end
 
     def missing_reviewer(head)
