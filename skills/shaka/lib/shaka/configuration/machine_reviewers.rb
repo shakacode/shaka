@@ -80,11 +80,11 @@ module Shaka
       def initialize(path, entries)
         @path = path
         @raw = entries
-        @entries = entries.to_h { |entry| [identity(entry), entry] }
+        @entries = entries.to_h { |entry| [ReviewerIdentity.invocation_key(entry, effort: nil), entry] }
         raise Error, "#{path} lists a reviewer more than once" unless @entries.size == entries.size
       end
 
-      def identities = @entries.keys
+      def identities = @raw.map { |entry| identity(entry) }
 
       # The machine entries as listed, for doctor reporting.
       def machine_entries = @raw

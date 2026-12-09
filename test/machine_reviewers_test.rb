@@ -177,7 +177,7 @@ class MachineReviewersDoctorTest < Minitest::Test
   def test_a_malformed_file_degrades_and_names_the_path
     review = review_policy('local_review_agents' => [claude, codex])
     with_repository('review' => review) do |root|
-      with_home([claude, claude]) do |home|
+      with_home([claude, claude('effort' => 'high')]) do |home|
         report, = doctor(root:, environment: { 'HOME' => home })
 
         assert_includes report, '[DEGRADED] Reviewer CLIs'
@@ -237,6 +237,19 @@ end
 
 class MachineReviewersRunTest < Minitest::Test
   include MachineReviewRunFixture
+
+  def test_conflicting_machine_defaults_are_refused_before_launch
+    with_repository({ 'local_review_agents' => [codex] }) do |*checkout|
+      with_home([codex, codex('effort' => 'high')]) do |home|
+        output, _error, status = run_with_home(checkout, home)
+        result = JSON.parse(output)
+
+        refute_predicate status, :success?
+        assert_includes result.fetch('reason'), 'more than once'
+        refute_path_exists File.join(checkout.first, 'trace.json')
+      end
+    end
+  end
 
   def test_selection_reports_a_shortfall_when_machine_fills_collapse_two_presets
     requested = codex('model' => 'gpt-6-sol', 'effort' => 'medium')

@@ -90,6 +90,14 @@ end
 class PrivateReviewerPublicationTest < Minitest::Test
   include PrivateDeliveryFixture
 
+  def test_an_embedded_effort_override_keeps_the_same_private_model_redacted
+    assert_private_effort_override('--reviewer', 'claude/synthetic-private-review-route#high')
+  end
+
+  def test_a_separate_effort_override_keeps_the_same_private_model_redacted
+    assert_private_effort_override('--effort', 'high')
+  end
+
   def test_public_delivery_preserves_the_attestation_without_private_reviewer_settings
     with_trial do
       model = 'synthetic-private-review-route'
@@ -105,29 +113,44 @@ class PrivateReviewerPublicationTest < Minitest::Test
 
   private
 
-  def configure_private_reviewer(model, hint)
-    update_private do |data|
-      data['review']['local_review_agents'] = [{ 'cli' => 'claude', 'model' => model, 'hint' => hint }]
+  def assert_private_effort_override(*options)
+    with_trial do
+      model = 'synthetic-private-review-route'
+      hint = 'Synthetic internal review cue'
+      configure_private_reviewer(model, hint, effort: 'medium')
+      result, bundle = publish_private_review_description(*options)
+
+      assert_equal "claude/#{model}#high", result.fetch('reviewer')
+      assert_equal result.fetch('reviewer'), bundle.fetch('rounds').first.fetch('reviewer')
+      assert_public_private_review(bundle, model, hint, effort: 'high')
     end
   end
 
-  def publish_private_review_description
+  def configure_private_reviewer(model, hint, effort: nil)
+    update_private do |data|
+      data['review']['local_review_agents'] = [{ 'cli' => 'claude', 'model' => model,
+                                                 'hint' => hint, 'effort' => effort }.compact]
+    end
+  end
+
+  def publish_private_review_description(*options)
     validation = File.join(@state, 'validation.json')
     review = File.join(@state, 'review.json')
     ledger = File.join(@state, 'ledger.json')
     File.write(validation, validation_result)
-    File.write(review, review_result('--ledger', ledger))
+    File.write(review, review_result('--ledger', ledger, *options))
     publish_description(validation, review)
     [JSON.parse(File.read(review)), JSON.parse(File.read(ledger))]
   end
 
-  def assert_public_private_review(bundle, model, hint)
+  def assert_public_private_review(bundle, model, hint, effort: 'UNKNOWN')
     description = File.read(File.join(@state, 'published.md'))
     review = Shaka::LocalReviewLoopComment.new(bundle).render
     [description, review].each do |body|
       refute_includes body, model
       refute_includes body, hint
     end
-    assert_match(%r{REVIEWED #{@ref} BY claude/REDACTED EFFORT UNKNOWN FINDINGS 0 PROVIDER anthropic\z}, review.strip)
+    footer = "REVIEWED #{@ref} BY claude/REDACTED"
+    assert_match(/#{Regexp.escape(footer)}(?:#high)? EFFORT #{effort} FINDINGS 0 PROVIDER anthropic\z/, review.strip)
   end
 end

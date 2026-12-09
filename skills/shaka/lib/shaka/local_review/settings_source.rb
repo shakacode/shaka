@@ -37,6 +37,14 @@ module Shaka
 
     def private_reviewer_settings? = @individual_review || @preview_review
 
+    # An invocation can miss its preset after an effort override and still name a private model.
+    def private_reviewer_model?(model)
+      return false unless model && private_reviewer_settings?
+
+      entries = effective_review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS]
+      Array(entries).grep(Hash).any? { |entry| entry['model'] == model }
+    end
+
     # The configured entry this run reviews with: the exact identity first, else the same CLI
     # whose unset model the task or machine fill resolves.
     def reviewer_settings(review)

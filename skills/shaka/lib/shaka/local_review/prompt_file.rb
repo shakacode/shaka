@@ -47,17 +47,16 @@ module Shaka
     def apply_machine_fill!(agent)
       machine = Configuration::MachineReviewers.load(home: Dir.home)
       fill = machine&.fill(agent, @options[:model]) || {}
-      @machine_model = fill['model'] unless @options[:model]
+      @machine_model = fill['model']
       fill.each { |key, value| @options[key.to_sym] ||= value }
+      @machine_model ||= @options[:model] if private_reviewer_model?(@options[:model])
     end
 
     def apply_repository_settings!(agent)
       schema = RepositoryConfig::ReviewSchema
       label = "review.#{schema::LOCAL_REVIEW_AGENTS}"
       RepositoryConfig::ReviewerEntrySchema.validate_model_settings!(agent, label)
-      model = agent[schema::MODEL]
-      @options[:model] ||= model
-      @machine_model = model if private_reviewer_settings? && @options[:model] == model
+      @options[:model] ||= agent[schema::MODEL]
 
       return if @options[:effort] || !agent.key?(schema::EFFORT)
 

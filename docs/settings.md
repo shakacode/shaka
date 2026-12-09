@@ -790,10 +790,12 @@ reviewers:
 ```
 
 A `model` or `effort` here applies only where the repository leaves that reviewer's
-value unset, and a model or effort you name for one task wins over both. The list cannot
-add a reviewer the repository does not list. `shaka doctor` shows the list and names
-entries the current repository does not use. If the file is malformed, `shaka doctor`
-names it and local reviews refuse to start until you fix it.
+value unset, and a model or effort you name for one task wins over both. Use at most one
+entry per CLI and model. An entry without a model can supply a CLI-wide default alongside
+a model-specific entry. The list can fill only reviewers already in the repository
+settings. `shaka doctor` shows the list and names entries the current repository does
+not use. If the file is malformed, `shaka doctor` names it and local reviews wait for
+a correction.
 
 ### Run Codex reviews in a container
 
