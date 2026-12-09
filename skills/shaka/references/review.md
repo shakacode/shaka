@@ -39,7 +39,8 @@ for that head. The identity line on a `shaka reply` names the publisher and come
 first. Under it, a reply that addresses a review has one line per review. Pass each
 comment URL in the reply content `reviews` list. The helper reads that comment's closing
 attestation and round ledger and writes the provider, model, effort, reviewed
-commit, and link. Without that attestation, the line says “Responded” and names
+commit, and link. For a packaged Claude review, name `claude[bot]` and label any
+model in the valid footer as reported. Without an attestation, the line says “Responded” and names
 the GitHub author when available; it omits execution fields. On a public repository, a
 comment whose author `comments` excludes gives only its link and author: none of its
 text reaches the reply. This account's own comments are always used. This also avoids

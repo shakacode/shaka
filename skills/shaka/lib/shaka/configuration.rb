@@ -41,7 +41,7 @@ module Shaka
 
     def preview_source(root:, ref:, preview:, candidate_commands:)
       team_setup = Layout.commit(root:, sha: ref, allow_missing: true)
-      TrustedConfigSource.validate_preview_base(root:, ref:) if team_setup
+      TrustedConfigSource.preview_base(root:, ref:) if team_setup
       first_setup = preview['first_setup'] || !team_setup
       preview_ref = preview.fetch('settings_ref')
       config = SettingsPreview.load_config(root:, ref: preview_ref, candidate_commands:)

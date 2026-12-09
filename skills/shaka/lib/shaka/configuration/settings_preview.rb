@@ -29,6 +29,15 @@ module Shaka
         @path = File.join(@directory, 'shaka-settings-preview.json')
       end
 
+      # Intake can confirm the base and choose a branch before it selects any settings.
+      def base(ref)
+        config = base_config(ref)
+        { 'ref' => ref, 'first_setup' => config.nil?, 'base_branch' => config&.base_branch,
+          'repo_prefix' => config&.explicit_settings&.[]('repo_prefix'),
+          'branch_template' => config&.explicit_settings&.dig('branches', 'name'),
+          'grants_policy' => false, 'grants_merge_authority' => false }
+      end
+
       def start(ref, default_ref: nil)
         validate_ref!(ref)
         branch = current_branch
@@ -36,7 +45,7 @@ module Shaka
 
         # Validate with the existing schema and the task's executable entry points.
         self.class.load_config(root: @root, ref:)
-        first_setup = missing_team_settings?(default_ref) || status['first_setup']
+        first_setup = (default_ref && base_config(default_ref).nil?) || status['first_setup']
         record = { 'version' => 1, 'branch' => branch, 'ref' => ref }
         record['first_setup'] = true if first_setup
         save(record)
@@ -72,14 +81,12 @@ module Shaka
 
       private
 
-      def missing_team_settings?(ref)
-        return false unless ref
-
+      def base_config(ref)
         validate_ref!(ref)
-        return true unless Layout.commit(root: @root, sha: ref, allow_missing: true)
+        return unless Layout.commit(root: @root, sha: ref, allow_missing: true)
 
-        TrustedConfigSource.validate_preview_base(root: @root, ref:)
-        false
+        require_relative '../trusted_config_source'
+        TrustedConfigSource.preview_base(root: @root, ref:)
       end
 
       def read_record

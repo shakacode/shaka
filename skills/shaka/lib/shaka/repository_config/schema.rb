@@ -42,7 +42,7 @@ module Shaka
         @config_path = Configuration::Paths::CONTRACT
       end
 
-      def validate
+      def validate(legacy_preview: false)
         mapping!(@data, @config_path)
         reject_retired_root_keys
         keys!(@data, REQUIRED, OPTIONAL, @config_path)
@@ -51,7 +51,7 @@ module Shaka
         # Validate pr_description.opening_check before review prompt collection reads its prompt_file.
         validate_optional
         ProjectGuidanceSchema.new(project_guidance).validate if @data.key?(ProjectGuidanceSchema::KEY)
-        validate_review
+        validate_review(legacy_preview:)
         validate_merge
         ProseLimits.validate!(@data['prose_limits']) if @data.key?('prose_limits')
       end
@@ -97,13 +97,13 @@ module Shaka
                                       candidate_commands: @candidate_commands).validate
       end
 
-      def validate_review
+      def validate_review(legacy_preview:)
         validate_checkpoint
         review = mapping!(@data['review'], 'review')
         ReviewSchema.retired!(review)
         ReviewSchema.renamed!(review)
         keys!(review, ['required'], OPTIONAL_REVIEW_KEYS, 'review')
-        ReviewSchema.new(review).validate
+        ReviewSchema.new(review).validate(legacy_preview:)
         validate_review_options(review)
         local_prompt_files!(PostImplementationSchema.fold(@data)) unless @available_commands
       end

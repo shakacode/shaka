@@ -137,6 +137,8 @@ module Shaka
       end
 
       def line
+        return hosted_claude_line if @author == 'claude[bot]'
+
         evidence = identity
         return response_line unless evidence
 
@@ -146,6 +148,19 @@ module Shaka
       end
 
       private
+
+      # This bot publishes execution metadata in its footer, without a local round ledger.
+      def hosted_claude_line
+        footer = LocalReviewEvidence.attestation(@body)
+        return response_line unless footer && footer[5]&.casecmp?('anthropic')
+
+        reviewer = ReviewerIdentity.parse(footer[2])
+        return response_line unless reviewer['cli'] == 'claude'
+
+        model = token(reviewer['model'])
+        reported = " (reported model `#{model}`)" unless model == 'UNKNOWN'
+        "Responded to the [#{heading}](#{@url}) by `claude[bot]` on `#{footer[1][0, 7]}`#{reported}."
+      end
 
       # Hosted reviews and human comments do not publish Shaka's local attestation.
       # Name their GitHub author without inferring execution metadata from prose.

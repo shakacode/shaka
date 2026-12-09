@@ -26,16 +26,18 @@ module Shaka
       private
 
       def run_operation(preview, operation)
-        return preview.public_send(operation) unless operation == 'start'
+        return preview.public_send(operation) unless %w[start base].include?(operation)
 
-        raise OptionParser::MissingArgument, '--ref DEFAULT_SHA is required for start' unless @options[:default_ref]
+        ref = @options[:default_ref]
+        raise OptionParser::MissingArgument, "--ref DEFAULT_SHA is required for #{operation}" unless ref
+        return preview.base(ref) if operation == 'base'
 
-        preview.start(@options[:settings_ref], default_ref: @options[:default_ref])
+        preview.start(@options[:settings_ref], default_ref: ref)
       end
 
       def option_parser
         OptionParser.new do |flags|
-          flags.banner = 'Usage: shaka seam preview start|stop|status --root DIR ' \
+          flags.banner = 'Usage: shaka seam preview base|start|stop|status --root DIR ' \
                          '[--settings-ref SHA] [--ref DEFAULT_SHA]'
           flags.on('--root DIR') { |value| @options[:root] = value }
           flags.on('--settings-ref SHA') { |value| @options[:settings_ref] = value }
@@ -45,9 +47,11 @@ module Shaka
 
       def validate_operation(operation, parser)
         raise OptionParser::InvalidArgument, parser.to_s unless
-          @arguments.empty? && %w[start stop status].include?(operation)
-        raise OptionParser::InvalidArgument, '--settings-ref and --ref are only for start' if
-          operation != 'start' && @options.values_at(:settings_ref, :default_ref).any?
+          @arguments.empty? && %w[base start stop status].include?(operation)
+        raise OptionParser::InvalidArgument, '--settings-ref is only for start' if
+          operation != 'start' && @options[:settings_ref]
+        raise OptionParser::InvalidArgument, '--ref is only for base or start' if
+          !%w[base start].include?(operation) && @options[:default_ref]
       end
     end
   end

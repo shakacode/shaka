@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'settings_preview_fixture'
+require_relative 'claim_helpers'
 
 class SettingsPreviewTest < Minitest::Test
   include SettingsPreviewFixture
@@ -13,20 +14,6 @@ class SettingsPreviewTest < Minitest::Test
       assert_equal 'preview-model', config.review['local_review_agents'].first['model']
       assert_equal 'ask', Shaka::Configuration.trusted(root:, ref: trusted).merge['preference']
       assert_empty git(root, 'status', '--porcelain')
-    end
-  end
-
-  def test_migrated_settings_can_preview_against_the_v1_default
-    with_preview_repository do |root, trusted, preview|
-      legacy = legacy_settings_commit(root, trusted)
-
-      select_preview(root, preview, default_ref: legacy)
-      config, provenance, kind = Shaka::Evidence::Inputs.resolve_source(root, legacy)
-      assert_equal 'preview/local', kind
-      assert_equal legacy, provenance[:trusted_ref]
-      assert_equal 'preview-model', config.review['local_review_agents'].first['model']
-      assert_fresh_reviewer(root, legacy)
-      assert_raises(Shaka::Error) { Shaka::Configuration.trusted(root:, ref: legacy) }
     end
   end
 
@@ -86,19 +73,6 @@ class SettingsPreviewTest < Minitest::Test
   end
 
   private
-
-  def legacy_settings_commit(root, trusted)
-    git(root, 'checkout', '-qb', 'legacy', trusted)
-    data = settings(root)
-    data['version'] = 1
-    data['review']['local_review_agents'] = %w[openai/codex xai/grok deepseek/openrouter].map do |identity|
-      provider, family = identity.split('/')
-      { 'provider' => provider, 'model_family' => family }
-    end
-    legacy = write_settings(root, data)
-    git(root, 'checkout', '-q', 'feature')
-    legacy
-  end
 
   def assert_fresh_reviewer(root, trusted)
     output, error, status = Dir.mktmpdir('shaka-home') do |home|
@@ -173,5 +147,59 @@ class SettingsPreviewBoundaryTest < Minitest::Test
       assert_raises(Shaka::Error) { selector.start('settings') }
       assert_equal 'inactive', selector.status['status']
     end
+  end
+end
+
+# A new migration preview reads the trusted base and claims its task before activation.
+class SettingsMigrationPreviewTest < Minitest::Test
+  include SettingsPreviewFixture
+  include ClaimHelpers
+
+  def test_migrated_settings_can_preview_against_the_v1_default
+    with_preview_repository do |root, trusted, preview|
+      legacy = legacy_settings_commit(root, trusted)
+      assert_legacy_base_metadata(root, legacy)
+      assert_legacy_claim(root, legacy)
+      select_preview(root, preview, default_ref: legacy)
+      assert_selected_v2(root, legacy)
+    end
+  end
+
+  private
+
+  def legacy_settings_commit(root, trusted)
+    git(root, 'checkout', '-qb', 'legacy', trusted)
+    data = settings(root).merge('version' => 1, 'branches' => { 'name' => 'feature/{issue}/{description}' })
+    data['review']['local_review_agents'] = [
+      { 'provider' => 'xai', 'model_family' => 'grok' },
+      { 'provider' => 'deepseek', 'model_family' => 'openrouter', 'effort' => 'medium' }
+    ]
+    legacy = write_settings(root, data)
+    git(root, 'checkout', '-q', 'feature')
+    legacy
+  end
+
+  def assert_legacy_base_metadata(root, legacy)
+    out, err, status = Open3.capture3(*COMMAND, 'seam', 'preview', 'base', '--root', root, '--ref', legacy)
+    assert_predicate status, :success?, err
+    base = JSON.parse(out)
+    assert_equal 'main', base['base_branch']
+    refute base['grants_merge_authority']
+    refute base['grants_policy']
+  end
+
+  def assert_legacy_claim(root, legacy)
+    args = ['36', '--root', root, '--preview-base-ref', legacy]
+    output, status = capture_cli(args, prs: [], branches: '')
+    assert_equal 0, status
+    assert_equal 'feature/{issue}/{description}', JSON.parse(output)['branch_name']
+  end
+
+  def assert_selected_v2(root, legacy)
+    config, provenance, kind = Shaka::Evidence::Inputs.resolve_source(root, legacy)
+    assert_equal 'preview/local', kind
+    assert_equal legacy, provenance[:trusted_ref]
+    assert_equal 'preview-model', config.review['local_review_agents'].first['model']
+    assert_raises(Shaka::Error) { Shaka::Configuration.trusted(root:, ref: legacy) }
   end
 end

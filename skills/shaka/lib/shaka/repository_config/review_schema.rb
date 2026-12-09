@@ -87,12 +87,12 @@ module Shaka
 
       # A seam with no native gate still declares its reviewer order, because
       # `required: none` drops the repository's named check, not the alternate-review baseline.
-      def validate
+      def validate(legacy_preview: false)
         enum!(@review['required'])
         validate_check
         validate_review_wait
         ReviewLimit.from(@review)
-        local_review_agents!(@review[LOCAL_REVIEW_AGENTS]) if @review.key?(LOCAL_REVIEW_AGENTS)
+        local_review_agents!(@review[LOCAL_REVIEW_AGENTS], legacy_preview:) if @review.key?(LOCAL_REVIEW_AGENTS)
         prompt_paths!(@review, [PROMPT_FILE, CUSTOM_INSTRUCTIONS], 'review')
       end
 
@@ -123,12 +123,14 @@ module Shaka
         raise Error, 'review.ci_review_wait must be none, one, or all'
       end
 
-      def local_review_agents!(reviewers)
+      def local_review_agents!(reviewers, legacy_preview:)
         label = "review.#{LOCAL_REVIEW_AGENTS}"
         raise Error, "#{label} must be a list" unless reviewers.is_a?(Array)
         raise Error, "#{label} must not be empty" if reviewers.empty?
 
         self.class.renamed_agent_prompt_files!(@review)
+        return PreviewBase::Reviewers.new(reviewers).validate if legacy_preview
+
         reviewers.each_with_index { |entry, index| entry!(entry, index) }
         repeated!(reviewers)
       end

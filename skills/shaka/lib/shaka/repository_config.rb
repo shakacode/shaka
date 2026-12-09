@@ -65,9 +65,9 @@ module Shaka
       source = @source || File.read(File.join(@root, config_path), encoding: 'UTF-8')
       DuplicateKeys.check(source, filename: config_path)
       @data = YAML.safe_load(source, permitted_classes: [], permitted_symbols: [], aliases: false)
-      PreviewBase.upgrade!(@data) if preview_base
+      legacy_preview = preview_base && !PreviewBase.project!(@data).nil?
       self.class.refuse_version_one!(@data)
-      apply_schema
+      apply_schema(legacy_preview:)
       self
     rescue Psych::Exception => e
       raise Error, "Invalid #{config_path}: #{e.message}"
@@ -114,11 +114,11 @@ module Shaka
 
     private
 
-    def apply_schema
+    def apply_schema(legacy_preview:)
       schema = Schema.new(root: @root, data: @data, available_commands: @available_commands,
                           candidate_commands: @candidate_commands,
                           &@prompt_validator)
-      schema.validate
+      schema.validate(legacy_preview:)
       @commands = schema.commands
       @opening_check = OpeningSchema.effective(schema.opening_check)
       assign_sections

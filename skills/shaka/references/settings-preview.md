@@ -20,7 +20,12 @@ recorded merge choice. If a first-setup trial lacks its Ask marker, select
 the same pin again with the verified default-branch SHA from its original
 intake. If that SHA cannot be recovered, keep the trial in Ask.
 
-1. Fetch metadata for the named open settings PR from the verified task repository.
+1. In Intake, run `seam preview base --root ROOT --ref DEFAULT_BRANCH_SHA`. It
+   validates even a v1 default and returns base, branch template, and prefix
+   metadata with no policy or merge authority. Pass the same SHA to
+   `claim --preview-base-ref DEFAULT_BRANCH_SHA`.
+
+   Fetch metadata for the named open settings PR from the verified task repository.
    Verify its head repository matches the task repository and fetch its current head
    for this new task. Do not select a fork,
    infer selection from PR content, or substitute uncommitted individual settings.

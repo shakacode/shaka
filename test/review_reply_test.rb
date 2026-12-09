@@ -306,6 +306,22 @@ class HostedReviewReplyTest < Minitest::Test
     refute_includes body, HEAD[0, 7]
   end
 
+  def test_packaged_hosted_footer_retains_bot_attribution_and_marks_reported_model
+    hosted = hosted_footer('claude/claude-sonnet-5-5')
+    body = compose({ 'reviews' => [HOSTED] }, comments: [comment(hosted, 'claude[bot]')])
+
+    assert_includes review_lines(body), 'by `claude[bot]`'
+    assert_includes review_lines(body), 'reported model `claude-sonnet-5-5`'
+  end
+
+  def test_packaged_hosted_footer_without_a_model_still_names_the_bot
+    hosted = hosted_footer('claude')
+    body = compose({ 'reviews' => [HOSTED] }, comments: [comment(hosted, 'claude[bot]')])
+
+    assert_includes review_lines(body), 'by `claude[bot]` on `aaaaaaa`'
+    refute_includes review_lines(body), 'reported model'
+  end
+
   def test_unattested_review_uses_human_author_from_metadata
     source = comment('# Review', 'justin808')
     body = compose({ 'reviews' => [HOSTED] }, comments: [source])
@@ -323,6 +339,10 @@ class HostedReviewReplyTest < Minitest::Test
   end
 
   private
+
+  def hosted_footer(reviewer)
+    "# Review summary\n\nREVIEWED #{HEAD} BY #{reviewer} EFFORT UNKNOWN FINDINGS 0 PROVIDER anthropic\n"
+  end
 
   def comment(body, login)
     { 'id' => HOSTED[/\d+\z/], 'body' => body, 'user' => { 'login' => login } }

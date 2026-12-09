@@ -17,11 +17,11 @@ module Shaka
   # given as a sentence, the same description slug.
   class Claim
     def self.run(arguments, runner: nil)
-      query, root, tracker_branch = parse(arguments)
+      query, root, tracker_branch, preview_ref = parse(arguments)
       return 0 unless query
 
       tracker_branch &&= BranchName.explicit!(tracker_branch, label: '--branch', root: root)
-      subject = new(query: query, root: root, runner: runner, branch_name: branch_name_for(root),
+      subject = new(query: query, root: root, runner: runner, branch_name: branch_name_for(root, preview_ref),
                     tracker_branch: tracker_branch)
       puts JSON.generate(subject.result)
       0
@@ -36,7 +36,8 @@ module Shaka
       parser.parse!(arguments)
       return help(parser) if options[:help]
 
-      [query(arguments, options, parser), repository_root(options.fetch(:root, Dir.pwd)), options[:branch]]
+      [query(arguments, options, parser), repository_root(options.fetch(:root, Dir.pwd)),
+       options[:branch], options[:preview_base_ref]]
     end
 
     # The settings and `.git` sit at the top level, so a subdirectory must not stand in for it.
@@ -61,20 +62,20 @@ module Shaka
         flags.on('--branch NAME', 'Branch name the tracker supplies for this work item') do |value|
           options[:branch] = value
         end
+        flags.on('--preview-base-ref SHA') { |value| options[:preview_base_ref] = value }
         flags.on('--description SLUG', 'Slug for a task with no work item') { |value| options[:description] = value }
         flags.on('-h', '--help', 'Show usage') { options[:help] = true }
       end
     end
 
-    def self.help(parser)
-      puts parser
-      nil
-    end
+    def self.help(parser) = puts(parser)
 
-    def self.branch_name_for(root)
+    def self.branch_name_for(root, preview_ref)
+      return Configuration::SettingsPreview.new(root:).base(preview_ref)['branch_template'] if preview_ref
+
       if File.exist?(File.join(root, '.git')) && Configuration::SettingsPreview.ref(root:)
         ref = Configuration.resolve_commit(root:, ref: Configuration.default_ref(root:), label: 'branch naming ref')
-        return Configuration.trusted(root:, ref:, candidate_commands: false).to_h.dig('branches', 'name') if
+        return TrustedConfigSource.preview_base(root:, ref:).explicit_settings.dig('branches', 'name') if
           Configuration::Layout.commit(root:, sha: ref, allow_missing: true)
       end
       return unless Configuration.contract_entry?(root)

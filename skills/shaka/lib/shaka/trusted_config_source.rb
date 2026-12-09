@@ -21,10 +21,9 @@ module Shaka
     end
 
     # Validate an existing base before selecting v2 settings. The projected v1
-    # data is discarded and ordinary trusted policy reads still require v2.
-    def self.validate_preview_base(root:, ref:)
+    # data is for base validation and labels. Trusted policy reads still require v2.
+    def self.preview_base(root:, ref:)
       new(root:, candidate_commands: false).load(ref, preview_base: true)
-      nil
     end
 
     # An explicit task selection replaces repository settings. Private fallback settings
