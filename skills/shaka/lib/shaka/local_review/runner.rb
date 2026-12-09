@@ -221,7 +221,6 @@ module Shaka
       return yield unless @options[:ledger]
 
       ledger.settings = @options[:ledger_settings]
-      ledger.planned_reviewers = planned_reviewers
       @max_rounds = RepositoryConfig::ReviewLimit.from(effective_review || {})
       prompt = start_ledger(&)
       @started = true
@@ -232,13 +231,6 @@ module Shaka
     # The ledger keeps the supplied basename, including a literal tilde.
     def ledger
       @ledger ||= LocalReviewLedger.new(@options[:ledger], root:, directory: @options[:ledger_directory])
-    end
-
-    def planned_reviewers
-      return @options[:reviewers] if @options[:reviewers]
-
-      review = effective_review || {}
-      [Array(review['provider_coverage']).size, review['local_review_count'].to_i, 1].max
     end
 
     def start_ledger

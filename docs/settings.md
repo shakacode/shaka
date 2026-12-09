@@ -586,7 +586,7 @@ Run this task with at most twenty review starts total. Keep merge policy ask. Go
 Each reviewer start counts, including a failed launch or timeout. With two
 reviewers, allow two starts to review the final repair. This allowance replaces
 the commit-round cap for the task's ledger. The agent can continue within the
-allowance, and it stops when the next required batch cannot fit. To extend it,
+allowance. The agent checks whether the next selected reviewers fit before launching them. To extend it,
 give a larger absolute total. Repeating the same total adds nothing. The PR's
 review report shows the recorded continuation decisions and budget used.
 

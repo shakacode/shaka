@@ -51,8 +51,8 @@ module Shaka
 
     def limit = record.fetch('limit')
 
-    def check_available!(needed = 1)
-      return if record.fetch('used') + needed <= limit
+    def check_available!
+      return unless record.fetch('used') >= limit
 
       raise LocalReviewLedger::RoundCap,
             "Task review execution budget (#{limit}) reached; reassess before reviewing."

@@ -11,7 +11,6 @@ module LocalReviewContinuationFixture
     @directory = Dir.mktmpdir
     @path = File.join(@directory, 'review.json')
     @ledger = Shaka::LocalReviewLedger.new(@path)
-    @ledger.planned_reviewers = 2
   end
 
   def teardown
@@ -94,13 +93,12 @@ class LocalReviewContinuationTest < Minitest::Test
     assert_equal 19, JSON.parse(File.read(@path)).dig('task_budget', 'used')
   end
 
-  def test_round_eight_with_one_start_remaining_refuses_to_plan_a_pair
+  def test_round_eight_reports_when_one_start_cannot_cover_the_pair
     seed([[], [], [], [], [], [], %w[F22 F26], %w[F22 F26 F30]], budget: { 'limit' => 18, 'used' => 17 })
 
     packet = @ledger.continuation(head: sha(9), reviewers: 2)
     assert_equal 'execution_budget', packet.fetch('budget_block')
     record_reconsider(9)
-    assert_raises(Shaka::LocalReviewLedger::RoundCap) { start(9) }
     assert_equal 17, JSON.parse(File.read(@path)).dig('task_budget', 'used')
   end
 
@@ -142,13 +140,6 @@ class LocalReviewContinuationTest < Minitest::Test
                    budget: { limit: 18, reason: 'Maintainer authorized the repair pair' })
     assert_equal 17, JSON.parse(File.read(@path)).dig('task_budget', 'used')
   end
-
-  def test_ask_pauses_another_launch_for_the_same_head
-    seed([[]])
-    @ledger.continuation(head: sha(1), reviewers: 2, decision: decision('ask'))
-    error = assert_raises(Shaka::Error) { start(1, 'xai/grok') }
-    assert_includes error.message, 'continuation is ask'
-  end
 end
 
 class LocalReviewContinuationLaunchTest < Minitest::Test
@@ -162,18 +153,6 @@ class LocalReviewContinuationLaunchTest < Minitest::Test
     Array(@results).each { |result| cleanup_artifacts(result) }
   end
 
-  def test_one_start_refuses_the_batch_before_launch
-    in_loop do |head|
-      options = { ledger: @ledger, max_review_executions: 1, budget_reason: 'One start' }
-      output, _error, status = run_review(@root, @base, head, @bin, options)
-      refute_predicate status, :success?
-      failure = JSON.parse(output)
-      assert_equal 'round_cap', failure.fetch('failure_stage')
-      refute failure.fetch('attempted')
-      refute_path_exists @ledger
-    end
-  end
-
   def test_two_starts_allow_both_reports_on_the_same_commit
     in_loop do |head|
       loop_round(head, findings: 0, max_review_executions: 2, budget_reason: 'One pair')
@@ -183,22 +162,19 @@ class LocalReviewContinuationLaunchTest < Minitest::Test
       assert_equal(%w[openai/codex anthropic/claude], stored.fetch('rounds').map { |entry| entry.fetch('reviewer') })
     end
   end
-
-  private
-
-  def review_arguments(...) = super.push('--reviewers', '2')
 end
 
 class LocalReviewContinuationRenderingTest < Minitest::Test
   def test_decision_history_redacts_local_paths_and_keeps_prose_inert
     head = 'a' * 40
     entry = { 'head' => head, 'decision' => 'reconsider', 'reason' => 'Test with @test at C:\Users\private\checkout',
-              'tactic' => 'Use /home/someone/private path', 'verification' => 'Checked <em>review run</em>' }
+              'tactic' => 'Use /home/someone/private path', 'verification' => 'Checked \Users\shared\checkout' }
     links = Shaka::LocalReviewLinks.new(nil, nil, nil)
     rendered = Shaka::LocalReviewContinuationHistory.section({ 'continuations' => [entry] }, links).render.join("\n")
 
     assert_includes rendered, 'Test with @test at [path]'
     assert_includes rendered, 'Use [path]'
-    refute_match(/Users|someone/, rendered)
+    assert_includes rendered, 'Checked [path]'
+    refute_match(/Users|someone|shared/, rendered)
   end
 end

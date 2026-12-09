@@ -455,12 +455,13 @@ For a preapproved task budget or an explicit extension, pass `--max-review-execu
 to `review run --ledger PATH`. Record a public-safe reason describing that authorization.
 TOTAL is an absolute task limit, including all existing ledger reviews; overlapping prompts
 do not add budgets. The selected limit replaces the repository round cap for this ledger. Apply it
-on the first authorized launch and keep the ledger on resume. When this task
-overrides the reviewer count, pass its full batch size as `review run --reviewers N`
-on each launch. Otherwise Ruby uses the trusted review settings. Allow for the whole
-required batch, including a final review of the repair. If a changed base needs a
-new ledger, retain the prior ledger, record its spend, and use only the remaining
-allowance on the replacement ledger.
+on the first authorized launch and keep the ledger on resume. Before launching
+any batch, compare the starts left with the reviewers selected for the batch,
+including the final review of a repair. Ruby enforces the total at each launch.
+If a changed base needs a
+new ledger, retain the prior ledger and carry forward only the remaining allowance.
+When approving a total after an interrupted unbudgeted launch, reconcile any known
+starts missing from the earlier ledger before selecting the allowance.
 Each permitted review start consumes a slot even if its launch or report fails. The ledger
 retains the limit, consumed starts, reason and prior reviews; subsequent runs reuse it without
 flags. Several reviewers of one commit each consume a slot. Verify human authorization
@@ -502,12 +503,13 @@ Record the decision for the revised head with the same command and
 `--content-file PATH`. A returned defect needs this record before the next
 launch. Record a verified tactic even when the budget is currently blocked. The
 next launch still needs room or a newly authorized total. `stop` and `ask` pause
-launches until you record a new decision.
+the workflow until you have new evidence or authorization and record a new decision.
 
 Give public-safe reasons. The review report publishes the decision history.
-A budget refusal leaves findings and review requirements in place. If the next
-required batch cannot fit, ask for a new absolute total or leave an actionable
-handoff. A budget is authorization to spend reviewer starts during the task. It
+If the packet says the selected reviewers cannot fit, record `ask` with the
+remaining starts and the repair or finding that needs review. This reason goes
+in the review report when publication is authorized. Request a new absolute
+total or leave an actionable handoff. A budget is authorization to spend reviewer starts during the task. It
 does not by itself schedule a restart or grant merge authority.
 
 ## Publish content

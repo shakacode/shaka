@@ -6,7 +6,7 @@ require_relative 'public_triage'
 module Shaka
   # Adds public-safe decision history to the existing review disclosure.
   module LocalReviewContinuationHistory
-    LOCAL_PATH = %r{(?<![\w./-])(?:~|/|[A-Za-z]:[/\x5c]|\x5c\x5c).*}m
+    LOCAL_PATH = %r{(?<![\w./-])(?:~[/\x5c]|/|[A-Za-z]:[/\x5c]|\x5c).*}m
 
     module_function
 
