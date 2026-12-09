@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'digest'
 require_relative 'bundle'
 require_relative 'evidence'
 
@@ -28,10 +29,18 @@ module Shaka
     end
 
     def legacy?(round)
-      footer = LocalReviewEvidence.attestation(LocalReviewBundle.report_text(round)) if round.key?('report')
+      report = verified_report(round) if round.key?('report')
+      footer = LocalReviewEvidence.attestation(report) if report
       footer ? footer[5].nil? : round['legacy_report'] == true
     rescue SystemCallError
       round['legacy_report'] == true
+    end
+
+    def verified_report(round)
+      report = LocalReviewBundle.report_text(round)
+      digest = round['report_sha256']
+      verified = digest ? Digest::SHA256.hexdigest(report) == digest : round['legacy_report'] == true
+      report if verified
     end
 
     def omitted_labels(keys, results)

@@ -12,16 +12,10 @@ module Shaka
 
     def initialize(content)
       @rounds = content.fetch('rounds')
-      @entries = PublicationText.list(content['assessments'], 'assessments').map do |entry|
-        LocalReviewAssessment.new(entry)
-      end
-      seen = []
-      entries.each do |entry|
-        raise Error, 'Assessment IDs must be unique and supersede only earlier entries.' if
-          seen.include?(entry.id) || (entry.supersedes - seen).any?
-
-        seen << entry.id
-      end
+      @assessment_rounds = LocalReviewAssessmentReferences.round_bindings(content)
+      @entries = PublicationText.list(content['assessments'], 'assessments')
+                                .map { |entry| LocalReviewAssessment.new(entry) }
+      check_order!
     end
 
     def active
@@ -41,8 +35,8 @@ module Shaka
       for_finding(id).combination(2).any? { |left, right| disagree?(left, right) }
     end
 
-    def available?(entry, rounds = @rounds, retained: true)
-      return !recommendation_round_index(entry, rounds, retained:).nil? if entry.recommendation
+    def available?(entry, rounds = @rounds)
+      return !recommendation_round_index(entry, rounds).nil? if entry.recommendation
 
       rounds.any? { |round| round.fetch('findings', []).any? { |finding| finding['id'] == entry.finding } }
     end
@@ -58,9 +52,14 @@ module Shaka
       end
     end
 
+    def assessment_round(entry) = @assessment_rounds[entry.id]
+
     def recommendation_round_index(entry, rounds = @rounds, retained: true)
       ref = entry.recommendation
       indexes = recommendation_candidates(rounds, entry.finding, ref)
+      saved_round = assessment_round(entry) if retained
+      return indexes.find { |index| index + 1 == saved_round } if saved_round
+
       matches = LocalReviewReportIdentity.round_indexes(rounds, indexes, ref.fetch('reviewer'))
       # A later settings re-review can repeat a cited recommendation. A saved label still
       # points to the first matching batch. New ambiguous references need a round number.
@@ -69,12 +68,12 @@ module Shaka
     end
 
     def check_append!(entry)
-      unless available?(entry, retained: false)
-        raise Error, 'Assessment references an unavailable finding or recommendation.'
-      end
+      round_index = recommendation_round_index(entry, retained: false) if entry.recommendation
+      available = entry.recommendation ? !round_index.nil? : available?(entry)
+      raise Error, 'Assessment references an unavailable finding or recommendation.' unless available
 
-      raise Error, 'Assessment supersedes must name earlier entries in this ledger.' unless
-        (entry.supersedes - entries.map(&:id)).empty? && !entry.supersedes.include?(entry.id)
+      check_supersedes!(entry)
+      round_index + 1 if round_index
     end
 
     def check_triage!(updated)
@@ -87,6 +86,21 @@ module Shaka
 
     private
 
+    def check_order!
+      seen = []
+      entries.each do |entry|
+        raise Error, 'Assessment IDs must be unique and supersede only earlier entries.' if
+          seen.include?(entry.id) || (entry.supersedes - seen).any?
+
+        seen << entry.id
+      end
+    end
+
+    def check_supersedes!(entry)
+      raise Error, 'Assessment supersedes must name earlier entries in this ledger.' unless
+        (entry.supersedes - entries.map(&:id)).empty? && !entry.supersedes.include?(entry.id)
+    end
+
     def recommendation_candidates(rounds, id, ref)
       rounds.each_index.select do |index|
         round = rounds.fetch(index)
@@ -96,18 +110,21 @@ module Shaka
       end
     end
 
-    def original_batch(rounds, matches)
-      settings = rounds.fetch(matches.first)['settings']
-      matches.take_while { |index| rounds.fetch(index)['settings'] == settings }
-    end
+    def original_batch(rounds, matches) = matches.chunk { |index| rounds.fetch(index).values_at('settings') }.first.last
 
     def disagree?(left, right)
       a = left.data
       b = right.data
       return true if different?(a, b, 'problem')
-      return false if left.recommendation && right.recommendation && left.recommendation != right.recommendation
+      return false if left.recommendation && right.recommendation &&
+                      recommendation_key(left) != recommendation_key(right)
 
       other_judgments_differ?(a, b)
+    end
+
+    def recommendation_key(entry)
+      index = recommendation_round_index(entry, historical_rounds)
+      index ? [index, entry.recommendation.fetch('reported_as')] : entry.recommendation
     end
 
     def other_judgments_differ?(left, right)

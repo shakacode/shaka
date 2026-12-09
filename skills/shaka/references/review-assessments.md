@@ -31,7 +31,8 @@ A synthetic example, with real IDs and full revisions substituted:
 
 When multiple reports use the same reviewer label, put the ledger round reference,
 such as `round:2`, in `recommendation.reviewer`. The selected round must still match
-the head, finding, and original finding number.
+the head, finding, and original finding number. Shaka saves the resolved round so
+later settings re-reviews or triage changes cannot move the assessment to another report.
 
 Keep problem validity, remedy quality, implementation correctness, action, and current
 attention distinct. Omitted judgments stay unknown. Record `direct` attribution only

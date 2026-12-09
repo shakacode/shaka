@@ -22,15 +22,17 @@ module Shaka
       existing = history.entries.find { |item| item.id == entry.id }
       return assessment_retry!(existing, content) if existing
 
-      history.check_append!(entry)
-      write_assessment(history, content)
+      round = history.check_append!(entry)
+      write_assessment(history, content, round)
       entry.id
     end
 
-    def write_assessment(history, content)
+    def write_assessment(history, content, round)
       recorded = content.merge('recorded_at' => Time.now.utc.iso8601)
-      write(data.merge('version' => LocalReviewBundle::VERSION,
-                       'assessments' => history.entries.map(&:data) + [recorded]))
+      updated = data.merge('version' => LocalReviewBundle::VERSION,
+                           'assessments' => history.entries.map(&:data) + [recorded])
+      updated['assessment_rounds'] = data.fetch('assessment_rounds', {}).merge(content.fetch('id') => round) if round
+      write(updated)
     end
 
     def record_current!(content)

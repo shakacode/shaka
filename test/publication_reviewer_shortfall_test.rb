@@ -199,7 +199,7 @@ class PublicationMixedFormatShortfallTest < Minitest::Test
     content = JSON.parse(File.read(path))
     legacy = File.join(directory, 'retained.md')
     File.write(legacy, "REVIEWED #{ref} BY claude/Route EFFORT UNKNOWN FINDINGS 0\n")
-    content.fetch('rounds').first['report'] = legacy
+    content.fetch('rounds').first.merge!('report' => legacy, 'report_sha256' => Digest::SHA256.file(legacy).hexdigest)
     File.write(path, JSON.generate(content))
     path
   end

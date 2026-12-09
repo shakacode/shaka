@@ -284,14 +284,27 @@ class LocalReviewLegacyLedgerRunTest < Minitest::Test
       assert_predicate status, :success?, "#{output}\n#{error}"
       File.unlink(JSON.parse(output).fetch('report'))
       File.unlink(File.join(root, 'trace.json'))
-      assert_lost_report_blocks_review(root, base, head, bin, ledger)
+      assert_lost_report_blocks_review(root, base, head, bin, ['--ledger', ledger])
+    end
+  end
+
+  def test_a_changed_footer_does_not_launch_the_reviewer_twice
+    with_repository do |root, base, head, bin|
+      fake_codex(bin, head, reviewer: 'codex/Route')
+      options = ['--ledger', File.join(bin, 'ledger.json'), '--reviewer', 'codex/Route']
+      output, error, status = run_review(root, base, head, bin, *options)
+      assert_predicate status, :success?, "#{output}\n#{error}"
+      report = JSON.parse(output).fetch('report')
+      File.write(report, File.read(report).sub(' PROVIDER openai', ''))
+      File.unlink(File.join(root, 'trace.json'))
+      assert_lost_report_blocks_review(root, base, head, bin, options)
     end
   end
 
   private
 
-  def assert_lost_report_blocks_review(root, base, head, bin, ledger)
-    output, _error, status = run_review(root, base, head, bin, '--ledger', ledger)
+  def assert_lost_report_blocks_review(root, base, head, bin, options)
+    output, _error, status = run_review(root, base, head, bin, *options)
     refute_predicate status, :success?
     result = JSON.parse(output)
     refute result.fetch('attempted')

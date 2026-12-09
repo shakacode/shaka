@@ -247,6 +247,15 @@ class LocalReviewAssessmentMeaningTest < Minitest::Test
     refute judgments.conflict?('F1')
   end
 
+  def test_label_and_number_references_to_one_report_can_conflict
+    reviewed_finding
+    ledger.assess!(assessment(attention: 'none', recommendation: original_recommendation))
+    numbered = original_recommendation.merge('reviewer' => 'round:1')
+    ledger.assess!(assessment('A2', remedy: 'supported', attention: 'none', recommendation: numbered))
+
+    assert_includes plain(view(EARLIER)), 'Needs decision: conflicting assessments'
+  end
+
   def test_competing_remedies_are_separate_but_problem_validity_is_shared
     append(EARLIER, 'codex', findings: 1)
     append(EARLIER, 'claude', findings: 1)
@@ -410,7 +419,25 @@ class LocalReviewAssessmentMappingTest < Minitest::Test
     assert_equal 0, history.recommendation_round_index(history.entries.first)
   end
 
+  def test_a_new_assessment_keeps_its_later_round_when_earlier_triage_is_displayed
+    record_rereview_with_a_preserved_earlier_recommendation
+    ledger.assess!(assessment(recommendation: original_recommendation))
+
+    history = judgments
+    assert_equal 1, history.recommendation_round_index(history.entries.first, history.historical_rounds)
+    assert_includes plain(view(EARLIER)), 'round 2'
+  end
+
   private
+
+  def record_rereview_with_a_preserved_earlier_recommendation
+    first = NIT.merge('reported_as' => '1')
+    append(EARLIER, 'codex', findings: 1, settings: 'a' * 64)
+    record([first])
+    record([first.merge('reported_as' => '2')])
+    append(EARLIER, 'codex', findings: 1, settings: 'b' * 64)
+    record([first])
+  end
 
   def record_mixed_reviewers_with_same_label
     reviewer = 'claude/route'

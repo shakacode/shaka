@@ -7,6 +7,13 @@ module Shaka
   module LocalReviewAssessmentReferences
     DATE = /\A\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?\z/
 
+    def self.round_bindings(content)
+      rounds = content.fetch('assessment_rounds', {})
+      return rounds if rounds.is_a?(Hash) && rounds.values.all? { |round| round.is_a?(Integer) && round.positive? }
+
+      raise Error, 'Assessment round bindings must map assessment IDs to positive round numbers.'
+    end
+
     private
 
     def check_references!
