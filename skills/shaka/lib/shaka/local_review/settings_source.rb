@@ -37,11 +37,16 @@ module Shaka
 
     def private_reviewer_settings? = @individual_review || @preview_review
 
-    # An invocation can miss its preset after an effort override and still name a private model.
-    def private_reviewer_model?(model)
-      return false unless model && private_reviewer_settings?
+    # An explicit override can still name a private model even if the machine applied no fill.
+    def private_model(machine, model)
+      return if !model || review_names_model?(trusted_review, model)
+      return model if machine&.names_model?(model)
 
-      entries = effective_review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS]
+      model if private_reviewer_settings? && review_names_model?(effective_review, model)
+    end
+
+    def review_names_model?(review, model)
+      entries = review&.[](RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS)
       Array(entries).grep(Hash).any? { |entry| entry['model'] == model }
     end
 

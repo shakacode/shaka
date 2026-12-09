@@ -196,6 +196,19 @@ class LocalReviewLegacyPublishTest < Minitest::Test
     assert Shaka::LocalReviewEvidence.attestation(posted)
   end
 
+  def test_an_old_ledger_can_republish_its_readable_v1_report_and_triage
+    github = LocalReviewCommitPublishTest::Timeline.new
+    entry = provider_less_round
+    note = NIT.merge('disposition' => 'documented', 'note' => 'Historical finding.')
+    footer = "REVIEWED #{HEAD} BY openai/codex EFFORT UNKNOWN FINDINGS 1"
+    File.write(entry.fetch('report'), "1. Missing test.\n\n#{footer}\n")
+    entry['findings'] = [note]
+
+    assert_equal 0, publish(github, 'base' => EARLIER, 'rounds' => [entry]).first
+    assert_legacy_merge_evidence(github, footer)
+    assert_includes github.replies.first.last, 'Historical finding.'
+  end
+
   def test_a_kept_v1_copy_is_usable_after_its_original_path_is_gone
     github = LocalReviewCommitPublishTest::Timeline.new
     Dir.mktmpdir do |directory|

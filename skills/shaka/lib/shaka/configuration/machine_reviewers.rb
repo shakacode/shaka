@@ -49,7 +49,7 @@ module Shaka
 
         identity!(entry, label)
         settings!(entry, label)
-        entry
+        entry.merge('cli' => entry.fetch('cli').strip.downcase)
       end
 
       def self.retired_entry_keys!(entry, label)
@@ -79,15 +79,16 @@ module Shaka
 
       def initialize(path, entries)
         @path = path
-        @raw = entries
         @entries = entries.to_h { |entry| [ReviewerIdentity.invocation_key(entry, effort: nil), entry] }
         raise Error, "#{path} lists a reviewer more than once" unless @entries.size == entries.size
       end
 
-      def identities = @raw.map { |entry| identity(entry) }
+      def identities = machine_entries.map { |entry| identity(entry) }
 
       # The machine entries as listed, for doctor reporting.
-      def machine_entries = @raw
+      def machine_entries = @entries.values
+
+      def names_model?(model) = model && @entries.each_value.any? { |entry| entry['model'] == model }
 
       # Whether any machine entry matches this repository entry: on CLI, and on model when the
       # repository names one.

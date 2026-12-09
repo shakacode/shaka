@@ -5,6 +5,7 @@ require 'securerandom'
 require 'fileutils'
 require 'tmpdir'
 require_relative '../error'
+require_relative 'evidence'
 require_relative 'finding'
 
 module Shaka
@@ -55,7 +56,10 @@ module Shaka
       rounds = content['rounds']
       return content unless rounds.is_a?(Array)
 
-      content.merge('rounds' => rounds.each_with_index.map { |round, index| resolved(round, directory, index + 1) })
+      old_ledger = !content.key?('version') && LocalReviewEvidence::SHA.match?(content['base'].to_s)
+      content.merge('rounds' => rounds.each_with_index.map do |round, index|
+        resolved(round, directory, index + 1, old_ledger:)
+      end)
     end
 
     def version!(content)
@@ -103,7 +107,7 @@ module Shaka
       found ? round.merge('report' => found) : round
     end
 
-    def resolved(round, directory, number)
+    def resolved(round, directory, number, old_ledger:)
       return round unless round.is_a?(Hash) && round['report'].is_a?(String)
 
       expected = round['report_sha256']
@@ -112,7 +116,7 @@ module Shaka
       unavailable!(number, "#{file} changed after it was kept") if expected && !matches?(file, expected)
 
       resolved = round.merge('report' => file)
-      resolved['legacy_report'] = true if kept_copy?(directory, expected)
+      resolved['legacy_report'] = true if legacy_report?(directory, expected, old_ledger:)
       resolved
     end
 
@@ -126,7 +130,9 @@ module Shaka
       kept_path(directory, digest) if digest.is_a?(String) && digest.match?(/\A[0-9a-f]{64}\z/)
     end
 
-    def kept_copy?(directory, digest)
+    def legacy_report?(directory, digest, old_ledger:)
+      return true if old_ledger
+
       kept = bundled_path(directory, digest)
       kept && File.file?(kept) && matches?(kept, digest)
     end
@@ -146,7 +152,7 @@ module Shaka
       File.rename(temporary, target)
     end
 
-    private_class_method :temporary?, :relocated, :resolved, :located, :bundled_path, :kept_copy?,
+    private_class_method :temporary?, :relocated, :resolved, :located, :bundled_path, :legacy_report?,
                          :matches?, :unavailable!, :write
   end
 end

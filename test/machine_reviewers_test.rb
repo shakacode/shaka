@@ -177,7 +177,7 @@ class MachineReviewersDoctorTest < Minitest::Test
   def test_a_malformed_file_degrades_and_names_the_path
     review = review_policy('local_review_agents' => [claude, codex])
     with_repository('review' => review) do |root|
-      with_home([claude, claude('effort' => 'high')]) do |home|
+      with_home([claude, claude('cli' => ' CLAUDE ', 'effort' => 'high')]) do |home|
         report, = doctor(root:, environment: { 'HOME' => home })
 
         assert_includes report, '[DEGRADED] Reviewer CLIs'
@@ -240,7 +240,7 @@ class MachineReviewersRunTest < Minitest::Test
 
   def test_conflicting_machine_defaults_are_refused_before_launch
     with_repository({ 'local_review_agents' => [codex] }) do |*checkout|
-      with_home([codex, codex('effort' => 'high')]) do |home|
+      with_home([codex, codex('cli' => ' CODEX ', 'effort' => 'high')]) do |home|
         output, _error, status = run_with_home(checkout, home)
         result = JSON.parse(output)
 
@@ -382,6 +382,28 @@ class MachineReviewerPublicationTest < Minitest::Test
     end
   end
 
+  def test_an_explicit_machine_model_stays_private
+    model = 'synthetic-internal-route'
+    with_repository({ 'local_review_agents' => [codex] }) do |*checkout|
+      with_home([codex('model' => model, 'effort' => 'medium')]) do |home|
+        result, bundle = review_with_ledger(checkout, home, '--model', model)
+        assert_private_model_stays_local(result, bundle)
+        assert_public_review(bundle, result)
+      end
+    end
+  end
+
+  def test_an_explicit_shared_model_is_public_even_when_the_machine_lists_it
+    model = 'gpt-6-sol'
+    with_repository({ 'local_review_agents' => [codex('model' => model)] }) do |*checkout|
+      with_home([codex('model' => model, 'effort' => 'medium')]) do |home|
+        result, bundle = review_with_ledger(checkout, home, '--model', model)
+        refute result.key?('machine_model')
+        assert_includes Shaka::LocalReviewLoopComment.new(bundle).render, "BY codex/#{model}#medium"
+      end
+    end
+  end
+
   def test_usage_redacts_the_machine_alias_and_keeps_cost_and_routing
     redactor = Shaka::LocalReviewPublicModel.new('synthetic-internal-route')
     cells = { 'model' => 'synthetic-internal-route', 'label' => 'synthetic-internal-route review',
@@ -413,9 +435,10 @@ class MachineReviewerPublicationTest < Minitest::Test
     assert_includes Shaka::LocalReviewLoopComment.new(bundle).render, 'Use for tests of REDACTED.'
   end
 
-  def review_with_ledger(checkout, home)
+  def review_with_ledger(checkout, home, *options)
     ledger = File.join(home, 'review-ledger.json')
-    output, error, status = run_with_home(checkout, home, '--ledger', ledger)
+    output, error, status = run_with_home(checkout, home, '--ledger', ledger, '--settings-ref', checkout[1],
+                                          '--repository', 'owner/repo', *options)
     assert_predicate status, :success?, "#{output}\n#{error}"
     [JSON.parse(output), JSON.parse(File.read(ledger))]
   end
