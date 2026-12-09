@@ -17,7 +17,7 @@ module Shaka
     end
 
     def packet
-      { 'reviewed_head' => last_head, 'next_head' => @head, 'reviewers_needed' => reviewers_needed,
+      { 'reviewed_head' => last_head, 'next_head' => @head, 'reviewers_needed' => @reviewers,
         'rounds' => history, 'returned_defects' => returned, 'required_decision' => required_decision,
         'budget' => @budget&.except('reason'), 'budget_block' => budget_block,
         'prompt' => File.read(PROMPT, encoding: 'UTF-8') }
@@ -66,19 +66,14 @@ module Shaka
 
     def previous = @previous ||= findings(batches[0...-1].flatten).to_h { |finding| [finding.id, finding] }
 
-    def reviewers_needed
-      completed = @head == last_head ? batches.last.size : 0
-      [@reviewers - completed, 0].max
-    end
-
     def budget_block
-      return ('execution_budget' if @budget.fetch('remaining') < reviewers_needed) if @budget
+      return ('execution_budget' if @budget.fetch('remaining') < @reviewers) if @budget
 
       'round_cap' if @head != last_head && @rounds.map { |round| round.fetch('head') }.uniq.size >= @cap
     end
 
     def ready_to_stop?
-      @head == last_head && batches.last.size >= @reviewers && !pending? && latest.none?(&:fixed?)
+      @head == last_head && @reviewers.zero? && !pending? && latest.none?(&:fixed?)
     end
 
     def pending?
@@ -141,7 +136,9 @@ module Shaka
     end
 
     def latest_continuation
-      data.fetch('continuations', []).reverse.find { |entry| entry['head'] == last_head }
+      data.fetch('continuations', []).reverse.find do |entry|
+        entry.values_at('head', 'decision') == [last_head, 'reconsider']
+      end
     end
 
     def verified_tactic?(entry, head, returned)

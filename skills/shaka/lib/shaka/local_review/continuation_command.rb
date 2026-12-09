@@ -9,7 +9,7 @@ module Shaka
       raise OptionParser::InvalidArgument, parser.to_s unless continuation_arguments?
 
       result = LocalReviewLedger.new(@options[:ledger]).continuation(
-        head: @options[:head], reviewers: @options[:reviewers], decision: @options[:content_file] && content
+        head: @options[:head], reviewers: @options[:reviewers], decision: continuation_decision
       )
       puts JSON.pretty_generate(result)
       0
@@ -22,8 +22,17 @@ module Shaka
       end
     end
 
+    def continuation_decision
+      return unless @options[:content_file]
+
+      decision = content
+      raise Error, 'Continuation decision must be an object.' unless decision.is_a?(Hash)
+
+      decision
+    end
+
     def continuation_arguments?
-      @arguments.empty? && @options[:ledger] && @options[:head] && @options[:reviewers]&.positive?
+      @arguments.empty? && @options[:ledger] && @options[:head] && @options[:reviewers] && @options[:reviewers] >= 0
     end
   end
 end

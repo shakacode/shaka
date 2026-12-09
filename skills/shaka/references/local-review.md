@@ -458,8 +458,8 @@ do not add budgets. The selected limit replaces the repository round cap for thi
 on the first authorized launch and keep the ledger on resume. Before launching
 any batch, compare the starts left with the reviewers selected for the batch,
 including the final review of a repair. Ruby enforces the total at each launch.
-If a changed base needs a
-new ledger, retain the prior ledger and carry forward only the remaining allowance.
+If a changed base needs a new ledger, retain the prior ledger and carry forward
+only the remaining allowance.
 When approving a total after an interrupted unbudgeted launch, reconcile any known
 starts missing from the earlier ledger before selecting the allowance.
 Each permitted review start consumes a slot even if its launch or report fails. The ledger
@@ -483,16 +483,18 @@ shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
 ## Decide what the next review would prove
 
 After triaging a batch with findings, run the continuation check on the current commit.
-Use the number of reviewers required by the resolved task settings.
+Pass the number of selected reviewers still to start, including a fresh batch
+on the same commit when settings change. Report any provider coverage gap through
+the existing review workflow. Pass zero only when current required review is complete.
 
 ```bash
 shaka review continuation --ledger "$LEDGER" --head "$HEAD" --reviewers "$COUNT"
 ```
 
 Use the returned prompt with the task scope, the repair diff, and any existing
-checkpoint. The executing agent makes the judgment. Ruby detects a previously fixed defect by its ledger ID and checks whether the
-budget covers the requested batch. Reuse the ID for the same defect, and use the
-prompt to spot related failures across different IDs. To plan before repairing, record unresolved findings as `open`, then
+checkpoint. Ruby detects a previously fixed defect by its ledger ID and checks
+whether the budget covers those starts. Reuse the ID for the same defect and use
+the prompt to spot related failures across IDs. Before repairing, record unresolved findings as `open`, then
 update the same batch with the committed fixes.
 
 Save your decision in JSON with `decision` and `reason`. For `reconsider`, also

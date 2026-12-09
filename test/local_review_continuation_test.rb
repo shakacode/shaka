@@ -112,6 +112,22 @@ class LocalReviewContinuationTest < Minitest::Test
     assert_includes error, 'with the required reviewers before stopping'
   end
 
+  def test_pending_count_covers_fresh_reviewers_even_on_a_reviewed_commit
+    seed([[]], budget: { 'limit' => 3, 'used' => 2 })
+
+    assert_nil @ledger.continuation(head: sha(1), reviewers: 1)['budget_block']
+    assert_equal 'execution_budget', @ledger.continuation(head: sha(1), reviewers: 2)['budget_block']
+  end
+
+  def test_invalid_decision_file_does_not_become_a_packet_request
+    seed([[]])
+    input = File.join(@directory, 'decision.json')
+    File.write(input, 'null')
+    arguments = ['continuation', '--ledger', @path, '--head', sha(1), '--reviewers', '0', '--content-file', input]
+    _output, error = capture_io { assert_equal 1, Shaka::LocalReview.run(arguments) }
+    assert_includes error, 'Continuation decision must be an object.'
+  end
+
   def test_late_approval_counts_preexisting_failed_starts
     seed(Array.new(8) { [] })
     failed = { 'attempted' => true, 'status' => 'not_completed' }
@@ -125,6 +141,7 @@ class LocalReviewContinuationTest < Minitest::Test
   def test_verified_tactic_can_be_recorded_before_budget_extension
     seed([[], [], [], [], [], [], %w[F22], %w[F22]])
     record_reconsider(9)
+    @ledger.continuation(head: sha(9), reviewers: 2, decision: decision('ask'))
     assert_raises(Shaka::LocalReviewLedger::RoundCap) { start(9) }
     @ledger.start!(base: BASE, head: sha(9), reviewer: REVIEWER,
                    budget: { limit: 18, reason: 'Maintainer authorized the repair pair' })
