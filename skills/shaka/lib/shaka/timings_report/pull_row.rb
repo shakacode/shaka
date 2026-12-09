@@ -17,8 +17,11 @@ module Shaka
       module_function
 
       # The linked comment is the one the description's publisher keeps. Only a writer can edit the description, so
-      # a comment anyone else posts is never read. The generated line comes after any summary that quotes it.
-      LINKED = Regexp.new("^#{Regexp.escape(TimingsDetails::READ_ALL).sub('%s', '\S+#issuecomment-(\d+)')}$")
+      # a comment anyone else posts is never read. Only the link that opens the generated Timings section counts, not a
+      # quote of its sentence elsewhere in the description.
+      LINKED = Regexp.new("^<summary>#{TimingsDetails::SUMMARY} · in the timings comment</summary>\n" \
+                          "(?:(?!</details>)[^\n]*\n)*?" \
+                          "#{Regexp.escape(TimingsDetails::READ_ALL).sub('%s', '\S+#issuecomment-(\d+)')}$")
 
       def call(pull)
         return if pull['isCrossRepository']

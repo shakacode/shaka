@@ -6,6 +6,7 @@ require 'shaka/publication/task_timing'
 require 'shaka/publication/timeline_steps'
 require 'shaka/publication/throughput_stats'
 require 'shaka/github/timings_comment'
+require 'shaka/timings_report'
 
 # Shared helpers for CLI description timings tests.
 module CliDescriptionTimingsRun
@@ -219,6 +220,7 @@ module CliTimingsCommentRun
     assert_includes published, "Read every timing in [the timings comment](#{url})."
     refute_includes published, '**Totals:**'
     refute_includes published, '<!-- timeline-steps', 'the hidden timing lines live in the comment'
+    assert_equal [[url[/\d+\z/]]], published.scan(Shaka::TimingsReport::PullRow::LINKED), 'the report finds this link'
     assert_includes published, '<!-- shaka:stats '
   end
 

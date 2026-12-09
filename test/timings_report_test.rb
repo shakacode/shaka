@@ -41,13 +41,18 @@ module TimingsReportFixtures
       'createdAt' => '2026-11-03T11:00:00Z', 'isCrossRepository' => cross, 'body' => body }
   end
 
-  # Its description links comment 8; comment 7, posted by anyone, is linked only from a quote in the summary above.
+  # Its Timings section links comment 8; comment 7, posted by anyone, is linked only from quotes before and after it.
   def moved_pull
-    quoted, link = [7, 8].map { format(Shaka::TimingsDetails::READ_ALL, "https://github.com/shakacode/shaka/pull/1#issuecomment-#{it}") }
-    pull(1, '2026-11-03T12:00:00Z', []).merge('comments' => [timings_comment(7, [step(9000)]),
-                                                             timings_comment(8, [step(600_000)])])
-                                       .tap { it['body'] = it['body'].sub('<!-- shaka:begin -->', "\\0\n#{quoted}") }
-                                       .tap { it['body'] = it['body'].sub('<!-- shaka:end -->', "#{link}\n\\0") }
+    quoted, link = [7, 8].map { |id| linking(id) }
+    generated = "<summary>#{Shaka::TimingsDetails::SUMMARY} · in the timings comment</summary>\n\n#{link}"
+    made = pull(1, '2026-11-03T12:00:00Z', [])
+    made['body'] = made['body'].sub('<!-- shaka:begin -->', "\\0\n#{quoted}")
+                               .sub('<!-- shaka:end -->', "#{generated}\n#{quoted}\n\\0")
+    made.merge('comments' => [timings_comment(7, [step(9000)]), timings_comment(8, [step(600_000)])])
+  end
+
+  def linking(id)
+    format(Shaka::TimingsDetails::READ_ALL, "https://github.com/shakacode/shaka/pull/1#issuecomment-#{id}")
   end
 
   # Its timings comment was posted before the hidden lines moved there.
