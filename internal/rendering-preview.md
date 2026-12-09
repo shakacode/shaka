@@ -75,7 +75,8 @@ same-repository PR this guide covers, including one that also needs the preview.
    Afterwards confirm the head again; if it moved, start over on the new head.
 3. Copy the changed part of each live output into one identity-led PR comment labeled with the
    head. For a review-comment, checkpoint, or walkthrough renderer with no live run, quote the
-   rendered output from the PR's tests and say so. Leave out `REVIEWED` lines and Shaka's HTML markers: `merge` reads them.
+   rendered output from the PR's tests and say so. Leave out `REVIEWED` lines and Shaka's HTML
+   markers: `merge` reads them.
 4. Republish what carries evidence with the installed helper, last:
    - The review comment and the checkpoint, as usual.
    - The description, through `--rendering-preview-root` as [step 3](#preview-the-description)
