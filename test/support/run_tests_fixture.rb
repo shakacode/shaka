@@ -6,6 +6,16 @@ require 'rbconfig'
 # Test files and a launcher for RunTestsTest, which starts bin/run-tests in a temporary directory.
 module RunTestsFixture
   RUNNER = File.expand_path('../../bin/run-tests', __dir__)
+  NESTED_FIXTURE = <<~RUBY
+    require 'minitest/autorun'
+    require 'open3'
+    class NestedCallerTest < Minitest::Test
+      def test_nested
+        out, status = Open3.capture2e(*%<cmd>s)
+        assert status.success? && out.include?('Total: 2 runs'), out
+      end
+    end
+  RUBY
 
   private
 
@@ -60,6 +70,11 @@ module RunTestsFixture
         end
       RUBY
     end
+  end
+
+  def nested_runner_fixture(inner_files)
+    cmd = ['bundle', 'exec', RbConfig.ruby, RUNNER, *inner_files].inspect
+    File.join(@directory, 'nested_caller_test.rb').tap { |path| File.write(path, format(NESTED_FIXTURE, cmd:)) }
   end
 
   def fixture_method(name, test, failing)

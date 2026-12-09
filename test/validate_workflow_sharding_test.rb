@@ -8,27 +8,13 @@ require 'yaml'
 class ValidateWorkflowShardingTest < Minitest::Test
   MAIN_PUSH_GATE = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
   PINNED_USE = %r{\A[\w.-]+/[\w./-]+@[0-9a-f]{40}\z}
+  AGGREGATOR_KEYS = %w[CHANGES_RESULT DOCS_ONLY TEST_RESULT RUBOCOP_RESULT].freeze
   AGGREGATOR_CASES = [
-    [{ 'CHANGES_RESULT' => 'success', 'DOCS_ONLY' => 'false', 'TEST_RESULT' => 'success',
-       'RUBOCOP_RESULT' => 'success' }, true],
-    [{ 'CHANGES_RESULT' => 'success', 'DOCS_ONLY' => 'true', 'TEST_RESULT' => 'skipped',
-       'RUBOCOP_RESULT' => 'skipped' }, true],
-    [{ 'CHANGES_RESULT' => 'failure', 'DOCS_ONLY' => '', 'TEST_RESULT' => 'skipped',
-       'RUBOCOP_RESULT' => 'skipped' }, false],
-    [{ 'CHANGES_RESULT' => 'cancelled', 'DOCS_ONLY' => '', 'TEST_RESULT' => 'skipped',
-       'RUBOCOP_RESULT' => 'skipped' }, false],
-    [{ 'CHANGES_RESULT' => 'success', 'DOCS_ONLY' => 'false', 'TEST_RESULT' => 'failure',
-       'RUBOCOP_RESULT' => 'success' }, false],
-    [{ 'CHANGES_RESULT' => 'success', 'DOCS_ONLY' => 'false', 'TEST_RESULT' => 'success',
-       'RUBOCOP_RESULT' => 'failure' }, false],
-    [{ 'CHANGES_RESULT' => 'success', 'DOCS_ONLY' => 'false', 'TEST_RESULT' => 'skipped',
-       'RUBOCOP_RESULT' => 'success' }, false],
-    [{ 'CHANGES_RESULT' => 'success', 'DOCS_ONLY' => 'false', 'TEST_RESULT' => 'cancelled',
-       'RUBOCOP_RESULT' => 'success' }, false],
-    [{ 'CHANGES_RESULT' => 'success', 'DOCS_ONLY' => '', 'TEST_RESULT' => 'skipped',
-       'RUBOCOP_RESULT' => 'skipped' }, false],
-    [{ 'CHANGES_RESULT' => 'success', 'DOCS_ONLY' => 'true', 'TEST_RESULT' => 'failure',
-       'RUBOCOP_RESULT' => 'skipped' }, false]
+    [%w[success false success success], true], [%w[success true skipped skipped], true],
+    [%w[failure false skipped skipped], false], [%w[cancelled false skipped skipped], false],
+    [%w[success false failure success], false], [%w[success false success failure], false],
+    [%w[success false skipped success], false], [%w[success false cancelled success], false],
+    [['success', '', 'skipped', 'skipped'], false], [%w[success true failure skipped], false]
   ].freeze
 
   def setup
@@ -48,29 +34,40 @@ class ValidateWorkflowShardingTest < Minitest::Test
     end
   end
 
-  def test_runs_four_test_shards_with_main_only_duration_uploads
+  def test_pins_one_durations_cache_key_across_all_four_test_shards
+    lookup = step_using(@jobs.fetch('changes'), 'actions/cache/restore@')
+    restore = step_using(@jobs.fetch('test'), 'actions/cache/restore@')
+    expected_key = '${{ needs.changes.outputs.durations_key }}'
+
+    assert lookup.dig('with', 'lookup-only')
+    assert_equal '${{ steps.durations-lookup.outputs.cache-matched-key }}',
+                 @jobs.dig('changes', 'outputs', 'durations_key')
+    assert_equal ["needs.changes.outputs.durations_key != ''", expected_key, nil, true],
+                 [restore['if'], restore.dig('with', 'key'), restore.dig('with', 'restore-keys'),
+                  restore.dig('with', 'fail-on-cache-miss')]
+  end
+
+  def test_runs_four_test_shards_with_non_blocking_main_only_duration_uploads
     job = @jobs.fetch('test')
     upload = step_using(job, 'actions/upload-artifact@')
+    run_env = step_running(job, 'bin/run-tests').fetch('env')
 
-    assert_equal [1, 2, 3, 4], job.dig('strategy', 'matrix', 'shard')
-    refute job.dig('strategy', 'fail-fast')
-    assert step_using(job, 'actions/cache/restore@')
-    assert_includes step_running(job, 'bin/run-tests').dig('env', 'SHAKA_TEST_DURATIONS_OUT'), MAIN_PUSH_GATE
-    assert_equal MAIN_PUSH_GATE, upload['if']
-    assert upload.dig('with', 'overwrite')
+    assert_equal [[1, 2, 3, 4], false], [job.dig('strategy', 'matrix', 'shard'), job.dig('strategy', 'fail-fast')]
+    refute run_env.key?('SHAKA_TEST_SHARD')
+    assert_includes run_env.fetch('SHAKA_TEST_DURATIONS_OUT'), MAIN_PUSH_GATE
+    assert_equal [MAIN_PUSH_GATE, true, true],
+                 [upload['if'], upload['continue-on-error'], upload.dig('with', 'overwrite')]
   end
 
   def test_runs_rubocop_docs_nav_and_instruction_report_in_parallel_with_main_only_cache_save
     job = @jobs.fetch('rubocop')
-    runs = job.fetch('steps').filter_map { |step| step['run'] }
     save = step_using(job, 'actions/cache/save@')
 
-    assert_equal 'changes', job['needs']
-    assert step_using(job, 'actions/cache/restore@')
-    assert_equal MAIN_PUSH_GATE, save['if']
-    assert(runs.any? { |cmd| cmd.include?('bin/report-instruction-growth') })
-    assert_includes runs, 'ruby bin/check-docs-navigation'
-    assert_includes runs, 'bundle exec rubocop'
+    refute job.key?('env')
+    assert_equal '${{ runner.temp }}/rubocop-cache', step_running(job, 'rubocop').dig('env', 'RUBOCOP_CACHE_ROOT')
+    assert_equal [MAIN_PUSH_GATE, true], [save['if'], save['continue-on-error']]
+    assert step_running(job, 'bin/report-instruction-growth')
+    assert step_running(job, 'bin/check-docs-navigation')
   end
 
   def test_cache_durations_job_merges_four_shards_only_on_main_without_blocking_validate
@@ -87,9 +84,9 @@ class ValidateWorkflowShardingTest < Minitest::Test
     job = @jobs.fetch('validate')
     script = job.fetch('steps').first.fetch('run')
 
-    assert_equal %w[changes test rubocop], job['needs']
-    assert_equal 'always()', job['if']
-    AGGREGATOR_CASES.each do |env, expected|
+    assert_equal [%w[changes test rubocop], 'always()'], [job['needs'], job['if']]
+    AGGREGATOR_CASES.each do |values, expected|
+      env = AGGREGATOR_KEYS.zip(values).to_h
       output, status = Open3.capture2e(env, 'bash', '-c', script)
 
       assert_equal expected, status.success?, "#{env.inspect}: #{output}"

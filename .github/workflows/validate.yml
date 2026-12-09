@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       docs_only: ${{ steps.changes.outputs.docs_only }}
+      durations_key: ${{ steps.durations-lookup.outputs.cache-matched-key }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,6 +45,17 @@ jobs:
             fi
           fi
           echo "docs_only=false" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve test durations cache key
+        id: durations-lookup
+        if: steps.changes.outputs.docs_only != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/shaka-test-durations.json
+          key: test-durations-v1-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            test-durations-v1-${{ runner.os }}-
+          lookup-only: true
 
       - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         if: steps.changes.outputs.docs_only == 'true'
@@ -80,22 +92,22 @@ jobs:
           bundler-cache: true
 
       - name: Restore test class durations
+        if: needs.changes.outputs.durations_key != ''
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/shaka-test-durations.json
-          key: test-durations-v1-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            test-durations-v1-${{ runner.os }}-
+          key: ${{ needs.changes.outputs.durations_key }}
+          fail-on-cache-miss: true
 
       - name: Run test shard ${{ matrix.shard }}/4
         env:
-          SHAKA_TEST_SHARD: ${{ matrix.shard }}/4
           SHAKA_TEST_DURATIONS: ${{ runner.temp }}/shaka-test-durations.json
           SHAKA_TEST_DURATIONS_OUT: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('{0}/shard-{1}-durations.json', runner.temp, matrix.shard) || '' }}
-        run: bundle exec ruby bin/run-tests --shard "$SHAKA_TEST_SHARD"
+        run: bundle exec ruby bin/run-tests --shard "${{ matrix.shard }}/4"
 
       - name: Upload shard durations
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-durations-shard-${{ matrix.shard }}
@@ -108,8 +120,6 @@ jobs:
     needs: changes
     if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
-    env:
-      RUBOCOP_CACHE_ROOT: ${{ runner.temp }}/rubocop-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -136,10 +146,13 @@ jobs:
         run: ruby bin/check-docs-navigation
 
       - name: Run RuboCop
+        env:
+          RUBOCOP_CACHE_ROOT: ${{ runner.temp }}/rubocop-cache
         run: bundle exec rubocop
 
       - name: Save RuboCop cache
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/rubocop-cache

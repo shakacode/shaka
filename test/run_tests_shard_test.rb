@@ -110,6 +110,19 @@ class RunTestsShardTest < Minitest::Test
     end
   end
 
+  def test_nested_runner_subprocesses_do_not_inherit_outer_shard_env
+    inner = [fixture('alpha', %w[one]), fixture('beta', %w[one])]
+    outer = nested_runner_fixture(inner)
+    out_path = File.join(@directory, 'outer-shard.json')
+
+    output, status = run_tests([outer], workers: 1, env: { 'SHAKA_TEST_SHARD' => '1/2',
+                                                           'SHAKA_TEST_DURATIONS_OUT' => out_path })
+
+    assert_predicate status, :success?, output
+    assert_equal %w[alpha#one beta#one], tests_ran
+    assert_equal %w[NestedCallerTest], JSON.parse(File.read(out_path)).keys
+  end
+
   private
 
   def run_all_shards(files, total:, workers:)
