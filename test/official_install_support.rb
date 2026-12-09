@@ -38,8 +38,8 @@ module OfficialInstallSupport
   end
 
   def remote_matches_official_template?
-    ref = File.join(@remote, 'refs/heads/main')
-    File.file?(ref) && File.read(ref).strip == File.read(File.join(@official_template, 'head')).strip
+    GitTemplateFixture.remote_refs_state(@remote) ==
+      GitTemplateFixture.remote_refs_state(File.join(@official_template, 'remote.git'))
   end
 
   def fetch_official_template(key)
@@ -55,7 +55,6 @@ module OfficialInstallSupport
     clone = File.join(dir, 'clone')
     GitTemplateFixture.run_git(nil, 'clone', '-q', remote, clone)
     [source, remote, clone].each { |repo| GitTemplateFixture.repack(repo) }
-    File.write(File.join(dir, 'head'), "#{GitTemplateFixture.head_sha(source)}\n")
   end
 
   def populate_official_template_source(dir, full_skill:)

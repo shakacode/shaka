@@ -111,10 +111,15 @@ module ReleasePreflightHelpers
     ReleasePreflightTemplate::ENTRIES.each do |entry|
       GitTemplateFixture.copy(File.join(template, entry), File.join(@directory, entry))
     end
-    GitTemplateFixture.rewrite_git_config(@root, { File.join(template, 'origin.git') => @remote })
+    rewrite_template_paths(template)
     @head = @template_head = File.read(File.join(template, 'head')).strip
     @template_validation = File.read(File.join(template, 'validation.json'))
     @evidence = JSON.parse(@template_validation)
+  end
+
+  def rewrite_template_paths(template)
+    GitTemplateFixture.rewrite_git_config(@root, { File.join(template, 'origin.git') => @remote })
+    File.write(File.join(@remote, 'objects', 'info', 'alternates'), "#{File.join(@root, '.git', 'objects')}\n")
   end
 
   def write_validation

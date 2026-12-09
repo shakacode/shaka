@@ -61,6 +61,9 @@ module GitTemplateFixture
   # Reads HEAD from loose Git refs without spawning a subprocess, falling back to `git rev-parse HEAD`.
   def head_sha(root) = Tree.head_sha(root)
 
+  # Captures a bare remote's HEAD, packed-refs, and loose refs so callers detect any branch, tag, or HEAD change.
+  def remote_refs_state(remote) = Tree.remote_refs(remote)
+
   def reset_for_fork
     return if @owner_pid == Process.pid
 
@@ -118,6 +121,8 @@ module GitTemplateFixture
 
   # Rewrites literal path variants inside a copied repository's .git/config file.
   module ConfigPaths
+    SPECIAL_UNQUOTED = /[\\"#;]|^\s|\s$/n
+
     module_function
 
     def rewrite(config, replacements)
@@ -128,28 +133,39 @@ module GitTemplateFixture
     def replace(text, from, to, config)
       return text if from == to
 
-      updated = variants(from).reduce(text) do |current, needle|
-        current.include?(needle) ? current.gsub(needle) { replacement_for(needle, to) } : current
-      end
+      updated = variants(from).reduce(text) { |current, needle| substitute(current, needle, to) }
       raise ArgumentError, "Template path #{from} not found in #{config}" if updated == text
 
       updated
     end
 
+    def substitute(text, needle, to)
+      return text unless text.include?(needle)
+
+      pattern = Regexp.new("(?<quote>\"?)#{Regexp.escape(needle)}\\k<quote>", Regexp::FIXEDENCODING)
+      text.gsub(pattern) { format_value(needle, to, quoted: Regexp.last_match[:quote] == '"') }
+    end
+
+    def format_value(needle, to, quoted:)
+      raw = (needle.include?('\\'.b) ? to.tr('/', '\\') : to).b
+      return raw unless quoted || raw.match?(SPECIAL_UNQUOTED)
+
+      "\"#{escape_quoted(raw)}\"".b
+    end
+
     def variants(path)
       roots = [path]
       roots << File.realpath(path) if File.exist?(path)
-      roots.uniq.flat_map { |value| [value, value.tr('/', '\\'), escaped(value)] }.uniq.sort_by { -it.length }
+      roots.uniq.flat_map { |value| path_forms(value) }.uniq.sort_by { -it.bytesize }
     end
 
-    def escaped(path) = path.tr('/', '\\').gsub('\\') { '\\\\' }
-
-    def replacement_for(needle, to)
-      return escaped(to) if needle.include?('\\\\')
-      return to.tr('/', '\\') if needle.include?('\\')
-
-      to
+    def path_forms(value)
+      slash = value.b
+      backslash = value.tr('/', '\\').b
+      [slash, escape_quoted(slash), backslash, escape_quoted(backslash)]
     end
+
+    def escape_quoted(path) = path.b.gsub('\\'.b) { '\\\\'.b }.gsub('"'.b) { '\\"'.b }
   end
 
   # Digests non-Git working trees and reads loose HEAD refs without spawning Git.
@@ -168,6 +184,13 @@ module GitTemplateFixture
 
     def head_sha(root)
       loose_head(File.join(root, '.git')) || git_head(root)
+    end
+
+    def remote_refs(remote)
+      (%w[HEAD packed-refs] + Dir.glob('refs/**/*', base: remote).sort).each_with_object({}) do |rel, state|
+        path = File.join(remote, rel)
+        state[rel] = File.binread(path) if File.file?(path)
+      end
     end
 
     def skip_entry?(rel)

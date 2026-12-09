@@ -1,18 +1,20 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require_relative 'install_scenario_support'
+require_relative 'release_preflight_helpers'
 require_relative 'support/changed_tests'
 require_relative 'support/git_template_fixture'
 
 module GitTemplateFixtureTestSupport
   private
 
-  def write_script_dir(base, name, mode)
+  def write_file_dir(base, name, body, mode: 0o644)
     path = File.join(base, name)
     FileUtils.mkdir_p(path)
-    script = File.join(path, 'script')
-    File.write(script, "#!/bin/sh\n")
-    File.chmod(mode, script)
+    file = File.join(path, 'script')
+    File.write(file, body)
+    File.chmod(mode, file)
     path
   end
 
@@ -42,10 +44,38 @@ module GitTemplateFixtureTestSupport
     [repo, remote]
   end
 
+  def assert_rewritten_git_config(dir, template_remote, target)
+    repo = File.join(dir, "repo-#{target.hash.abs}")
+    run_git(dir, 'init', '-q', repo)
+    run_git(repo, 'remote', 'add', 'origin', template_remote)
+    run_git(repo, 'config', "url.#{template_remote}.insteadOf", 'https://example.com/shaka.git')
+    GitTemplateFixture.rewrite_git_config(repo, { template_remote => target })
+    assert_equal target, run_git(repo, 'config', 'remote.origin.url').strip
+    assert_includes run_git(repo, 'config', '--get-regexp', '^url\.'), "url.#{target}.insteadof"
+  end
+
+  def assert_isolated_remotes(first_pair, second_pair, template_remote, base_sha)
+    first_repo, first_remote = first_pair
+    second_repo, second_remote = second_pair
+    assert_equal [base_sha, base_sha], [remote_main_sha(second_remote), remote_main_sha(template_remote)]
+    assert_equal GitTemplateFixture.head_sha(first_repo), remote_main_sha(first_remote)
+    assert_equal second_remote, run_git(second_repo, 'config', 'remote.origin.url').strip
+  end
+
+  def remote_main_sha(remote) = run_git(remote, 'rev-parse', 'refs/heads/main').strip
+
   def run_git(dir, *)
     output, status = Open3.capture2e('git', '-C', dir, *)
     assert_predicate status, :success?, output
     output
+  end
+
+  def worker_template_dir
+    script = "require_relative 'test/support/git_template_fixture'; " \
+             'puts GitTemplateFixture.fetch(:worker_isolation) { |d| File.write(File.join(d, "ok"), "1") }'
+    output, status = Open3.capture2e(RbConfig.ruby, '-e', script, chdir: File.expand_path('..', __dir__))
+    assert_predicate status, :success?, output
+    output.strip
   end
 end
 
@@ -55,12 +85,8 @@ class GitTemplateFixtureTest < Minitest::Test
   def test_fetch_builds_once_per_key
     builds = 0
     key = [:git_template_test_fetch, object_id]
-    first = GitTemplateFixture.fetch(key) do |dir|
-      builds += 1
-      File.write(File.join(dir, 'marker'), 'ok')
-    end
-    second = GitTemplateFixture.fetch(key) { builds += 1 }
-    assert_equal [first, 1], [second, builds]
+    first = GitTemplateFixture.fetch(key) { |dir| (builds += 1) && File.write(File.join(dir, 'm'), 'ok') }
+    assert_equal [first, 1], [GitTemplateFixture.fetch(key) { builds += 1 }, builds]
   end
 
   def test_fetch_discards_failed_builds
@@ -70,41 +96,56 @@ class GitTemplateFixtureTest < Minitest::Test
     assert_equal 'yes', File.read(File.join(recovered, 'ok'))
   end
 
-  def test_copies_stay_isolated_and_rewrite_git_config_safely
+  def test_copies_isolate_both_sibling_and_template_remotes
     template = build_remote_pair([:git_template_test_isolation, object_id])
+    template_remote = File.join(template, 'remote.git')
+    base_sha = remote_main_sha(template_remote)
     Dir.mktmpdir('git-template-isolation') do |work|
-      first_repo, = materialize_pair(template, File.join(work, 'first'))
-      second_repo, second_remote = materialize_pair(template, File.join(work, 'second'))
-      commit_and_push(first_repo, 'extra.txt', 'mutated')
-
-      assert_empty run_git(second_repo, 'status', '--porcelain')
-      refute_equal GitTemplateFixture.head_sha(first_repo), GitTemplateFixture.head_sha(second_repo)
-      assert_equal second_remote, run_git(second_repo, 'config', 'remote.origin.url').strip
+      first_pair = materialize_pair(template, File.join(work, 'first'))
+      second_pair = materialize_pair(template, File.join(work, 'second'))
+      commit_and_push(first_pair.first, 'extra.txt', 'mutated')
+      assert_isolated_remotes(first_pair, second_pair, template_remote, base_sha)
     end
   end
 
-  def test_rewrite_git_config_handles_regex_special_paths_and_refuses_missing_paths
+  def test_rewrite_git_config_handles_non_ascii_and_special_paths_for_git
     Dir.mktmpdir('git-template-rewrite') do |dir|
+      template_remote = File.join(dir, 'café-tpl', 'remote.git')
+      [File.join(dir, 'café', 'remote.git'), File.join(dir, 'path\\1$&+remote.git')].each do |target|
+        assert_rewritten_git_config(dir, template_remote, target)
+      end
+    end
+  end
+
+  def test_rewrite_git_config_refuses_missing_paths
+    Dir.mktmpdir('git-template-missing') do |dir|
       FileUtils.mkdir_p(File.join(dir, '.git'))
       File.write(File.join(dir, '.git/config'), "[remote \"origin\"]\n\turl = /tpl/remote.git\n")
-      target = File.join(dir, 'path\\1$&+remote.git')
-
-      GitTemplateFixture.rewrite_git_config(dir, { '/tpl/remote.git' => target })
-      assert_includes File.read(File.join(dir, '.git/config')), "url = #{target}\n"
-      assert_raises(ArgumentError) { GitTemplateFixture.rewrite_git_config(dir, { '/absent/path' => target }) }
+      assert_raises(ArgumentError) { GitTemplateFixture.rewrite_git_config(dir, { '/absent/path' => '/x' }) }
     end
   end
 
-  def test_initial_commit_keys_by_file_modes_and_reads_detached_head
+  def test_initial_commit_keys_by_contents_and_reads_detached_head
     Dir.mktmpdir('git-template-initial') do |dir|
-      first = write_script_dir(dir, 'first', 0o644)
-      second = write_script_dir(dir, 'second', 0o755)
+      first = write_file_dir(dir, 'first', "#!/bin/sh\necho one\n")
+      second = write_file_dir(dir, 'second', "#!/bin/sh\necho two\n")
 
       [first, second].each { |path| GitTemplateFixture.initial_commit(path) }
       refute_equal GitTemplateFixture.head_sha(first), GitTemplateFixture.head_sha(second)
       assert_empty run_git(first, 'status', '--porcelain')
       run_git(first, 'checkout', '-q', '--detach', 'HEAD')
       assert_equal run_git(first, 'rev-parse', 'HEAD').strip, GitTemplateFixture.head_sha(first)
+    end
+  end
+
+  def test_initial_commit_keys_by_executable_mode_on_posix
+    skip 'Windows Git does not track POSIX executable mode bits' if WINDOWS
+
+    Dir.mktmpdir('git-template-modes') do |dir|
+      plain = write_file_dir(dir, 'plain', "#!/bin/sh\n", mode: 0o644)
+      executable = write_file_dir(dir, 'exec', "#!/bin/sh\n", mode: 0o755)
+      [plain, executable].each { |path| GitTemplateFixture.initial_commit(path) }
+      refute_equal GitTemplateFixture.head_sha(plain), GitTemplateFixture.head_sha(executable)
     end
   end
 
@@ -118,11 +159,43 @@ class GitTemplateFixtureTest < Minitest::Test
     end
   end
 
+  def test_separate_worker_processes_use_distinct_cleaned_roots
+    first, second = Array.new(2) { worker_template_dir }
+    refute_equal first, second
+    [first, second].each { |path| refute_path_exists path }
+  end
+
   def test_changed_tests_reaches_shared_fixture_callers
     selected = ChangedTests.new(File.expand_path('..', __dir__)).tests_for([%w[M test/support/git_template_fixture.rb]])
     %w[test/git_template_fixture_test.rb test/install_scenarios_test.rb test/release_preflight_test.rb
        test/cli_description_timings_test.rb test/private_delivery_test.rb].each do |file|
       assert_includes selected, file
     end
+  end
+end
+
+class GitTemplateFixtureInstallCloneTest < Minitest::Test
+  include InstallScenarioSupport
+
+  def test_clone_to_falls_back_when_remote_adds_branch_tag_or_changes_head
+    git('-C', @root, 'checkout', '-qb', 'stable')
+    commit(@root, 'stable branch')
+    git('-C', @root, 'push', '-q', 'origin', 'stable')
+    git('-C', @root, 'tag', 'v9.9.9')
+    git('-C', @root, 'push', '-q', 'origin', 'refs/tags/v9.9.9')
+    git('-C', @remote, 'symbolic-ref', 'HEAD', 'refs/heads/stable')
+
+    cloned = clone_to(File.join(@directory, 'cloned'))
+    assert_equal 'stable', git('-C', cloned, 'branch', '--show-current').strip
+    assert_includes git('-C', cloned, 'tag', '-l').lines.map(&:strip), 'v9.9.9'
+  end
+end
+
+class GitTemplateFixtureReleaseAlternatesTest < Minitest::Test
+  include ReleasePreflightHelpers
+
+  def test_bare_remote_alternates_point_to_this_tests_checkout
+    alternates = File.read(File.join(@remote, 'objects', 'info', 'alternates')).strip
+    assert_equal File.join(@root, '.git', 'objects'), alternates
   end
 end
