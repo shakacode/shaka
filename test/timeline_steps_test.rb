@@ -88,6 +88,7 @@ class TimelineStepsTest < Minitest::Test
     invalid = "\xFF#{'a' * 15}".force_encoding(Encoding::UTF_8)
 
     assert_nil Shaka::TimelineSteps.checked(logged(review).first.merge('id' => invalid))
+    assert_nil Shaka::TimelineSteps.checked(logged(review).first.merge('machine' => invalid))
     assert_nil Shaka::AgentTime.checked('id' => invalid, 'host' => 'Codex')
   end
 

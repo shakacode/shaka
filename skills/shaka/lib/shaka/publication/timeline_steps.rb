@@ -120,12 +120,15 @@ module Shaka
     end
 
     # Carried steps come from editable text, so every field is checked again before it renders.
+    # A string some JSON versions decode with an invalid encoding makes a pattern raise; that row is dropped.
     def checked(step)
       return unless step.is_a?(Hash) && valid_identity?(step) && valid_timing?(step)
 
       at = Time.iso8601(step['at']).utc.iso8601
       step.slice('id', 'command', 'check', 'duration_ms', 'exit')
           .merge('at' => at, **tags(step), 'machine' => machine(step['machine']), **measured(step)).compact
+    rescue ArgumentError, EncodingError
+      nil
     end
 
     # The awake time and a validation command's own phases and failing test classes, when recorded; the
