@@ -26,6 +26,10 @@ module UiCheckComposeFixture
     ]
   end
 
+  def box(x_pos, y_pos, width, height)
+    { 'x' => x_pos, 'y' => y_pos, 'width' => width, 'height' => height }
+  end
+
   def base_spec(before: 'before.png', after: 'after.png')
     { 'viewport' => '/videos · 390px mobile', 'shot_width' => 390, 'shot_height' => 620,
       'before' => { 'image' => before, 'label' => 'abc1234 (main)', 'caption' => 'Before state' },
@@ -86,6 +90,41 @@ class UiCheckComposerTest < Minitest::Test
       assert_raises(Shaka::Error) { compose(dir, base_spec.merge('callouts' => [{ 'title' => 'Orphan' }])) }
       overflow = [{ 'title' => 'Wide', 'after' => { 'x' => 300, 'y' => 10, 'width' => 120, 'height' => 40 } }]
       assert_raises(Shaka::Error) { compose(dir, base_spec.merge('callouts' => overflow)) }
+    end
+  end
+
+  def test_spaces_same_row_callouts_vertically
+    with_workspace do |dir|
+      same_row = [
+        { 'title' => 'Left tweak', 'detail' => 'Header', 'before' => box(10, 180, 120, 40) },
+        { 'title' => 'Right tweak', 'detail' => 'Badge', 'after' => box(240, 180, 120, 40) }
+      ]
+      _result, html = compose(dir, base_spec.merge('callouts' => same_row))
+      assert_equal [200.0, 288.0], html.scan(/<text class="num" x="\d+" y="([0-9.]+)">/).flatten.map(&:to_f)
+    end
+  end
+
+  def test_keeps_edge_callout_labels_inside_stage_bounds
+    with_workspace do |dir|
+      edges = [
+        { 'title' => 'Top edge', 'detail' => 'Sub', 'label_position' => 'above', 'before' => box(10, 0, 80, 20) },
+        { 'title' => 'Bottom edge', 'detail' => 'Sub', 'label_position' => 'below', 'after' => box(10, 590, 80, 30) }
+      ]
+      _result, html = compose(dir, base_spec.merge('callouts' => edges))
+      assert_includes html, '<text x="510" y="16">Top edge</text>'
+      assert_includes html, '<text class="sub" x="510" y="614">Sub</text>'
+    end
+  end
+
+  def test_refuses_overlapping_explicit_callouts_and_overflowing_stack
+    with_workspace do |dir|
+      overlap = [{ 'title' => 'One', 'y' => 200, 'before' => box(10, 180, 80, 40) },
+                 { 'title' => 'Two', 'y' => 220, 'after' => box(10, 180, 80, 40) }]
+      error = assert_raises(Shaka::Error) { compose(dir, base_spec.merge('callouts' => overlap)) }
+      assert_includes error.message, 'overlap vertically'
+      tight = [{ 'title' => 'One', 'detail' => 'A', 'before' => box(10, 20, 80, 40) },
+               { 'title' => 'Two', 'detail' => 'B', 'after' => box(10, 20, 80, 40) }]
+      assert_raises(Shaka::Error) { compose(dir, base_spec.merge('shot_height' => 120, 'callouts' => tight)) }
     end
   end
 

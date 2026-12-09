@@ -74,7 +74,10 @@ class CallLogTest < Minitest::Test
   def test_assess_migrate_report_and_refresh_operations_are_recorded
     calls = ['review assess', 'seam migrate', 'trial report', 'repos refresh', 'ui-check compose']
     with_log do |log|
-      calls.each { |call| Open3.capture3({ 'SHAKA_CALL_LOG' => log }, *COMMAND, *call.split, '--help') }
+      calls.each do |call|
+        _out, err, status = Open3.capture3({ 'SHAKA_CALL_LOG' => log }, *COMMAND, *call.split, '--help')
+        assert_predicate status, :success?, err
+      end
       assert_equal(calls, records(log).map { |record| record.fetch('command') })
     end
   end

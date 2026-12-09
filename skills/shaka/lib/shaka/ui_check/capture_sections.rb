@@ -55,7 +55,8 @@ module Shaka
 
       def role_label(entry, visible)
         path, alt = Captures.split(entry)
-        body_alts = visible.scan(/!\[([^\]]*)\]\(#{Regexp.escape(path)}\)/).flatten
+        body_alts = visible.scan(/!\[((?:\\.|[^\]\\])*)\]\(#{Regexp.escape(path)}\)/).flatten
+                           .map { |text| text.gsub(/\\(.)/, '\1') }
         [File.basename(path, '.*'), alt, *body_alts].join(' ')
       end
 

@@ -172,9 +172,9 @@ class UiCheckComparisonTest < Minitest::Test
                       originals: ["#{before}#Before desktop", "#{after}#After desktop"],
                       originals_summary: 'Original captures <1440px>')
       posted = github.comments.last['body']
-      assert_includes posted, "<details>\n<summary>Original captures &lt;1440px&gt;</summary>"
-      assert_includes posted, "![Desktop before and after](#{asset('new-0')})"
-      assert_operator posted.index(asset('new-0')), :<, posted.index('<details>')
+      assert_operator posted.index("![Desktop before and after](#{asset('new-0')})"), :<, posted.index('<details>')
+      details = posted[posted.index("<details>\n<summary>Original captures &lt;1440px&gt;</summary>")..]
+      assert_includes details, "![Before desktop](#{asset('new-1')})\n\n![After desktop](#{asset('new-2')})"
     end
   end
 
@@ -185,7 +185,7 @@ class UiCheckComparisonTest < Minitest::Test
         publish(github, body: 'Checked.', captures: ["#{before}#Desktop before", "#{after}#Desktop after"])
       end
       assert_includes error.message, 'shaka ui-check compose'
-      body = "![Before](#{s1})\n\n![After](#{s2})"
+      body = "![Before \\[mobile\\]](#{s1})\n\n![After \\[mobile\\]](#{s2})"
       assert_raises(Shaka::Error) { publish(github, body:, captures: ["#{s1}#Overview", "#{s2}#Overview"]) }
       assert_empty github.posts
     end

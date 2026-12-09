@@ -6,24 +6,86 @@ require_relative 'composer_parts'
 
 module Shaka
   module UiCheck
+    # Packs auto-placed callouts inside 0..shot_height and rejects vertical overlap.
+    module ComposerCalloutLayout
+      MIN_GAP = 8
+
+      module_function
+
+      def resolve(callouts, shot_height:)
+        ordered = callouts.sort_by { |callout| [callout.y, callout.index] }
+        spaced = pack_up(pack_down(ordered), shot_height)
+        verify!(spaced, shot_height)
+        spaced.sort_by(&:index)
+      end
+
+      def pack_down(ordered)
+        ordered.each_with_object([]) do |callout, out|
+          if out.any? && callout.auto_y
+            min_y = out.last.bottom_y + MIN_GAP + callout.top_extent
+            callout = callout.with(y: min_y.to_f) if callout.y < min_y
+          end
+          out << callout
+        end
+      end
+
+      def pack_up(ordered, shot_height)
+        ordered.reverse.each_with_object([]) do |callout, out|
+          limit = out.empty? ? shot_height : out.last.top_y - MIN_GAP
+          out << pull_up(callout, limit - callout.bottom_extent)
+        end.reverse
+      end
+
+      def pull_up(callout, max_y)
+        callout.auto_y && callout.y > max_y ? callout.with(y: max_y.to_f) : callout
+      end
+
+      def verify!(ordered, shot_height)
+        ordered.each do |callout|
+          next unless callout.top_y.negative? || callout.bottom_y > shot_height
+
+          raise Error, "Comparison callouts do not fit vertically in shot_height #{shot_height}; " \
+                       'increase shot_height or set explicit y values.'
+        end
+        ordered.each_cons(2) do |prev, curr|
+          next unless prev.bottom_y > curr.top_y
+
+          raise Error, "Comparison callouts #{prev.index} and #{curr.index} overlap vertically; " \
+                       'set explicit y values or increase shot_height.'
+        end
+      end
+    end
+
     # One numbered callout in the center gap pointing to before and/or after highlights.
-    ComposerCallout = Data.define(:index, :title, :detail, :y, :label_position, :before, :after) do
+    ComposerCallout = Data.define(:index, :title, :detail, :y, :auto_y, :label_position, :before, :after) do
       def self.parse_all(raw, shot_width:, shot_height:)
         raise Error, 'Comparison callouts must be a non-empty list.' unless raw.is_a?(Array) && !raw.empty?
         if raw.length > ComposerFormat::MAX_CALLOUTS
           raise Error, "Comparison supports at most #{ComposerFormat::MAX_CALLOUTS} callouts."
         end
 
-        raw.each_with_index.map { |item, i| parse(item, index: i + 1, shot_width:, shot_height:) }
+        callouts = raw.each_with_index.map { |item, i| parse(item, index: i + 1, shot_width:, shot_height:) }
+        ComposerCalloutLayout.resolve(callouts, shot_height:)
       end
 
       def self.parse(raw, index:, shot_width:, shot_height:)
         raise Error, "Comparison callouts[#{index - 1}] must be a JSON object." unless raw.is_a?(Hash)
 
         before, after = parse_boxes(raw, index:, shot_width:, shot_height:)
-        new(index:, title: PublicationText.single_line(raw['title'], "callouts[#{index - 1}].title"),
-            detail: optional_detail(raw['detail'], index), y: badge_y(raw['y'], before, after, shot_height, index),
-            label_position: parse_position(raw['label_position'], index), before:, after:)
+        title, detail, label_position = parse_labels(raw, index)
+        y = badge_y(raw['y'], [before, after], shot_height:, index:, bounds: extents(label_position, detail))
+        new(index:, title:, detail:, y:, auto_y: raw['y'].nil?, label_position:, before:, after:)
+      end
+
+      def self.parse_labels(raw, index)
+        [PublicationText.single_line(raw['title'], "callouts[#{index - 1}].title"),
+         optional_detail(raw['detail'], index), parse_position(raw['label_position'], index)]
+      end
+
+      def self.extents(label_position, detail)
+        return [detail ? 58 : 40, 14] if label_position == 'above'
+
+        [14, detail ? 66 : 44]
       end
 
       def self.parse_boxes(raw, index:, shot_width:, shot_height:)
@@ -40,12 +102,13 @@ module Shaka
         PublicationText.single_line(value, "callouts[#{index - 1}].detail")
       end
 
-      def self.badge_y(value, before, after, shot_height, index)
-        return ComposerFormat.number(value, "callouts[#{index - 1}].y", min: 14, max: shot_height - 14) unless
+      def self.badge_y(value, boxes, shot_height:, index:, bounds:)
+        top, bottom = bounds
+        return ComposerFormat.number(value, "callouts[#{index - 1}].y", min: top, max: shot_height - bottom) unless
           value.nil?
 
-        mids = [before&.mid_y, after&.mid_y].compact
-        (mids.sum / mids.length).clamp(14.0, (shot_height - 14).to_f)
+        mids = boxes.compact.map(&:mid_y)
+        (mids.sum / mids.length).clamp(top.to_f, (shot_height - bottom).to_f)
       end
 
       def self.parse_position(value, index)
@@ -54,6 +117,11 @@ module Shaka
 
         raise Error, "Comparison callouts[#{index - 1}].label_position must be below or above."
       end
+
+      def top_extent = self.class.extents(label_position, detail).first
+      def bottom_extent = self.class.extents(label_position, detail).last
+      def top_y = y - top_extent
+      def bottom_y = y + bottom_extent
 
       def render_svg(shot_width, gap)
         center_x = shot_width + (gap / 2)
