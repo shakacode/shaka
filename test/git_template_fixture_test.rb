@@ -280,15 +280,16 @@ module TimeoutCleanupTestSupport
     FileUtils.rm_rf(File.dirname(template_root)) if template_root
   end
 
-  def write_hung_child(dir, name, marker)
+  def write_hung_child(dir, name, marker, release: nil)
     script = File.join(dir, name)
     helper = File.expand_path('support/git_template_fixture', __dir__)
+    wait = release ? "sleep 0.05 until File.exist?(#{release.inspect})\nProcess.exit!(1)" : 'sleep 60'
     File.write(script, <<~RUBY)
       require #{helper.inspect}
       template = GitTemplateFixture.fetch(:timeout_probe) { |d| File.write(File.join(d, 'data'), 'x') }
       File.write(#{"#{marker}.tmp".inspect}, "\#{Process.pid}\\n\#{File.dirname(template)}\\n")
       File.rename(#{"#{marker}.tmp".inspect}, #{marker.inspect})
-      sleep 60
+      #{wait}
     RUBY
     script
   end
@@ -299,12 +300,19 @@ module TimeoutCleanupTestSupport
     script
   end
 
-  def flakey_stop_session(dir, scripts, fail_count:)
+  def write_marker_child(dir, name, marker)
+    script = File.join(dir, name)
+    File.write(script, "File.write(#{marker.inspect}, 'started')\n")
+    script
+  end
+
+  def flakey_stop_session(dir, scripts, fail_count:, on_stop: nil)
     calls = []
     session = timeout_session(dir, scripts)
     real_stop = session.method(:stop)
     session.define_singleton_method(:stop) do |pid|
       calls << pid
+      on_stop&.call(calls.size)
       calls.size <= fail_count ? false : real_stop.call(pid)
     end
     [session, calls]
@@ -319,9 +327,9 @@ module TimeoutCleanupTestSupport
     session
   end
 
-  def timeout_pool(session, marker)
-    pool = WindowsSuitePool.new(session, workers: 1, seconds: 30)
-    pool.define_singleton_method(:stop_grace_seconds) { 0.25 }
+  def timeout_pool(session, marker, workers: 1, seconds: 30)
+    pool = WindowsSuitePool.new(session, workers:, seconds:)
+    pool.define_singleton_method(:stop_grace_seconds) { 0.1 }
     pool.define_singleton_method(:clock) do
       Process.clock_gettime(Process::CLOCK_MONOTONIC) + (File.exist?(marker) ? 100.0 : 0.0)
     end
@@ -333,6 +341,25 @@ module TimeoutCleanupTestSupport
     pool.define_singleton_method(:stop_grace_seconds) { 0.25 }
     pool.define_singleton_method(:classify) { |_run, _output| raise 'parent failure' }
     pool
+  end
+
+  def late_exit_pool(session, marker_a, release_a)
+    pool = timeout_pool(session, marker_a, workers: 2, seconds: 30)
+    pool.define_singleton_method(:start_next) do
+      super()
+      @active.last.instance_variable_set(:@deadline, clock + 1000) if @active.last&.file == 'busy_test.rb'
+    end
+    pool.define_singleton_method(:track_unstopped) do |run|
+      super(run)
+      File.write(release_a, 'go')
+    end
+    pool
+  end
+
+  def late_exit_scripts(dir, marker_a, release_a, started_c)
+    { 'hung_test.rb' => write_hung_child(dir, 'hung_test.rb', marker_a, release: release_a),
+      'busy_test.rb' => write_exiting_child(dir, 'busy_test.rb', started_c),
+      'queued_test.rb' => write_marker_child(dir, 'queued_test.rb', started_c) }
   end
 end
 
@@ -377,5 +404,47 @@ class GitTemplateFixtureTimeoutCleanupTest < Minitest::Test
     ensure
       reap_stray_worker(marker, session) if marker && session
     end
+  end
+
+  def test_windows_suite_pool_reaps_late_exit_and_reuses_slot_while_sibling_runs
+    Dir.mktmpdir('suite-pool-late') do |dir|
+      marker_a, release_a, started_c = %w[a.txt release_a started_c].map { |name| File.join(dir, name) }
+      session, = flakey_stop_session(dir, late_exit_scripts(dir, marker_a, release_a, started_c), fail_count: 10)
+      pool = late_exit_pool(session, marker_a, release_a)
+      out, = capture_io { refute pool.run(%w[hung_test.rb busy_test.rb queued_test.rb]) }
+      assert_late_exit_recovered(out, session, marker_a)
+    ensure
+      reap_stray_worker(marker_a, session) if marker_a && session
+    end
+  end
+
+  def test_windows_suite_pool_reports_failed_cache_removal
+    Dir.mktmpdir('suite-slot-locked') do |dir|
+      script = write_marker_child(dir, 'ok_test.rb', File.join(dir, 'ran.txt'))
+      pool = locked_cleanup_pool(timeout_session(dir, { 'ok_test.rb' => script }))
+      out, = capture_io { refute pool.run(['ok_test.rb']) }
+      assert_includes out, 'failed to remove template cache'
+    ensure
+      FileUtils.rm_rf(pool.instance_variable_get(:@locked_dir)) if pool
+    end
+  end
+
+  private
+
+  def assert_late_exit_recovered(out, session, marker_a)
+    assert_includes out, 'PASS queued_test.rb'
+    assert_includes out, 'PASS busy_test.rb'
+    assert_reaped_and_removed(session, marker_a)
+  end
+
+  def locked_cleanup_pool(session)
+    pool = WindowsSuitePool.new(session, workers: 1, seconds: 30)
+    pool.define_singleton_method(:start_next) do
+      super()
+      slot = @active.last
+      @locked_dir = slot.templates
+      slot.define_singleton_method(:remove_templates) { |_path| raise Errno::EACCES, 'locked' }
+    end
+    pool
   end
 end

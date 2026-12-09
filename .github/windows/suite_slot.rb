@@ -36,6 +36,8 @@ class WindowsSuiteSlot
 
     @status = finished.last
     true
+  rescue Errno::ECHILD
+    false
   end
 
   def stop(session, grace_seconds:, &clock)
@@ -64,14 +66,23 @@ class WindowsSuiteSlot
     return true unless @templates
     return false unless exited?(session)
 
-    FileUtils.rm_rf(@templates)
+    delete_templates
+  end
+
+  private
+
+  def delete_templates
+    remove_templates(@templates) if File.exist?(@templates)
+    @templates = nil
+    true
+  rescue Errno::ENOENT
     @templates = nil
     true
   rescue SystemCallError
     false
   end
 
-  private
+  def remove_templates(path) = FileUtils.remove_entry(path)
 
   def wait_briefly(grace)
     loop do
@@ -80,5 +91,7 @@ class WindowsSuiteSlot
 
       sleep 0.05
     end
+  rescue Errno::ECHILD
+    nil
   end
 end
