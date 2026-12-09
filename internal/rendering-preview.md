@@ -72,10 +72,11 @@ same-repository PR this guide covers, including one that also needs the preview.
    the PR's helper refuses the installed helper's evidence. Run `walkthrough` only when one is
    already due. Never run its `review publish` or `post-implementation publish`: `merge` reads
    what they publish.
-   Afterwards confirm the head again; if it moved, start over on the new head.
+   Afterwards confirm the head again; if it moved, start over on the new head. If the run fails
+   partway, go straight to step 4 to restore the installed output.
 3. Copy the changed part of each live output into one identity-led PR comment labeled with the
-   head. For a review-comment, checkpoint, or walkthrough renderer with no live run, quote the
-   rendered output from the PR's tests and say so. Leave out `REVIEWED` lines and Shaka's HTML
+   head. For any changed output with no live run, such as a review comment, checkpoint, reply,
+   or walkthrough that is not due, quote the rendered output from the PR's tests and say so. Leave out `REVIEWED` lines and Shaka's HTML
    markers: `merge` reads them.
 4. Republish what carries evidence with the installed helper, last:
    - The review comment and the checkpoint, as usual.
