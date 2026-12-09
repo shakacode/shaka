@@ -6,6 +6,7 @@ require 'fileutils'
 require 'stringio'
 require 'tmpdir'
 require 'shaka/finish/command'
+require_relative 'cli_merge_fixture'
 require_relative 'finish_test'
 
 # Swaps PATH, captures the command's output, and answers gh for the finish command tests.
@@ -233,6 +234,7 @@ end
 
 class FinishCommandQaTest < Minitest::Test
   include FinishCommandCapture
+  include CliMergeFixture
 
   STATUS = FinishTest::STATUS
   PULL = FinishTest::PULL
@@ -262,7 +264,7 @@ class FinishCommandQaTest < Minitest::Test
 
   def test_a_same_sha_repush_during_a_finish_reread_keeps_qa_pending
     ref = IO.popen(%w[git rev-parse HEAD], &:read).strip
-    runner = repushed_finish_runner(finish_qa_runner(finish_runner(PULL)))
+    runner = finish_approval_runner(finish_qa_runner(finish_runner(PULL)), repush: true)
     output, status = capture { Shaka::Finish::Command.run(%W[acme/app 7 --reread --ref #{ref}], runner:) }
 
     plan = JSON.parse(output)
@@ -272,7 +274,7 @@ class FinishCommandQaTest < Minitest::Test
 
   def test_a_writer_revoked_during_a_finish_reread_cannot_clear_qa
     ref = IO.popen(%w[git rev-parse HEAD], &:read).strip
-    runner = repushed_finish_runner(finish_qa_runner(finish_runner(PULL)), revoke: true)
+    runner = finish_approval_runner(finish_qa_runner(finish_runner(PULL)), revoke: true)
     output, status = capture { Shaka::Finish::Command.run(%W[acme/app 7 --reread --ref #{ref}], runner:) }
 
     plan = JSON.parse(output)
@@ -280,7 +282,25 @@ class FinishCommandQaTest < Minitest::Test
                  [status, *plan.values_at('qaRequired', 'requiredLabelsPending', 'merge')]
   end
 
+  def test_a_fresh_qa_label_that_is_a_team_hold_cannot_approve_finish
+    with_merge_repository(merge_policy.merge('hold_labels' => ['QA-Approved'])) do |root, ref|
+      base = finish_runner(PULL)
+      runner = finish_approval_runner(finish_qa_runner(base))
+      args = %W[acme/app 7 --root #{root} --ref #{ref}]
+      plan = finish_plan(args, runner)
+      assert_equal [true, 'never'], plan.values_at('qaRequired', 'merge')
+      assert_match(/hold label .* conflicts with the task/, plan.fetch('requiredLabelsUnavailable'))
+      assert_equal [false, nil], finish_plan(args, base).values_at('qaRequired', 'requiredLabelsUnavailable')
+    end
+  end
+
   private
+
+  def finish_plan(args, runner)
+    output, status = capture { Shaka::Finish::Command.run(args, runner:) }
+    assert_equal 0, status
+    JSON.parse(output)
+  end
 
   def finish_qa_runner(base, denied: false)
     lambda do |argv, stdin_data:|
@@ -296,9 +316,9 @@ class FinishCommandQaTest < Minitest::Test
     end
   end
 
-  def repushed_finish_runner(base, revoke: false)
+  def finish_approval_runner(base, repush: false, revoke: false)
     first = activity(1, '12:01:00')
-    activities = [first, revoke ? first : activity(2, '12:03:00')]
+    activities = [first, repush ? activity(2, '12:03:00') : first]
     lambda do |argv, stdin_data:|
       path = argv[2]
       response = path.include?('/activity?') ? [activities.shift] : approval_response(path, revoke && activities.empty?)

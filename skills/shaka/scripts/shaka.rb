@@ -173,16 +173,11 @@ def qa_hold(hold, root:, ref:)
   team.label([qa]) ? Shaka::MergeHold.new(hold.labels | [qa]) : hold
 end
 
-def required_task_labels(github, root, ref, hold: nil)
+def required_task_labels(github, root, ref, hold:)
   return unless Shaka::TaskQa.new(github).required?
   raise Shaka::Error, 'Pass --ref with the trusted default-branch commit for a task requiring QA.' if ref.to_s.empty?
 
-  labels = Shaka::TaskQa.approval_names(root:, ref:)
-  selected, _source, kind = Shaka::Configuration.resolve_source(root:, ref:, candidate_commands: false) unless hold
-  conflict = qa_hold(hold || merge_hold(selected, kind), root:, ref:).label([Shaka::Attention::QA_LABEL, *labels])
-  raise Shaka::Error, "Selected hold label #{conflict.inspect} conflicts with the task’s QA labels." if conflict
-
-  Shaka::MergeRequiredLabels.new(github, labels)
+  Shaka::MergeRequiredLabels.new(github, Shaka::TaskQa.approval_names(root:, ref:, hold:))
 end
 
 def description_qa_attention(github, root, ref, git:)

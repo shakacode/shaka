@@ -11,11 +11,12 @@ module CliMergeLabelApprovalFixture
   # Answers the label, checkpoint, and changed-file reads; every other call falls through to the merge fake.
   LABEL_GH = <<~RUBY_SCRIPT
     path = ARGV[1].to_s
+    finding_path = ENV['QA_RECORDED'] ? 'repos/fork/repo/activity?' : 'repos/owner/repo/git/matching-refs/'
     if ARGV[0, 2] == %w[pr checks] && ARGV.include?('--required') && ENV['QA_LATE_RECORD']
       count = ENV.fetch('QA_LATE_RECORD') + '-checks'
       File.write(ENV.fetch('QA_LATE_RECORD'), 'recorded') if File.exist?(count)
       File.write(count, 'checked')
-    elsif ARGV[0] == 'api' && path.start_with?('repos/fork/repo/activity?') && ENV['QA_LATE_FINDING']
+    elsif ARGV[0] == 'api' && path.start_with?(finding_path) && ENV['QA_LATE_FINDING']
       File.write(ENV.fetch('QA_LATE_FINDING'), 'published')
     elsif ARGV[0] == 'api' && path.start_with?('repos/fork/repo/activity?') && ENV['QA_LATE_ACTIVITY']
       File.write(ENV.fetch('QA_LATE_ACTIVITY') + '-started', 'started')
@@ -140,6 +141,14 @@ class CliMergeLabelApprovalTest < Minitest::Test
   def test_auto_refuses_findings_posted_during_qa_proof
     labels = 'merge-approved,qa-approved'
     labeled('maint', 'write', required: true, labels:, late: :finding) do |_, err, status, mutation|
+      refute_predicate status, :success?
+      assert_includes err, '1 finding needing attention'
+      refute_path_exists mutation
+    end
+  end
+
+  def test_unflagged_auto_refuses_findings_posted_during_the_qa_lookup
+    labeled('maint', 'write', late: :finding) do |_, err, status, mutation|
       refute_predicate status, :success?
       assert_includes err, '1 finding needing attention'
       refute_path_exists mutation

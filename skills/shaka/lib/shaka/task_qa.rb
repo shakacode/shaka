@@ -4,6 +4,7 @@ require_relative 'attention'
 require_relative 'configuration'
 require_relative 'defaults'
 require_relative 'error'
+require_relative 'merge_hold'
 
 module Shaka
   # Stores the task's decision in the base repository, where applying PR labels grants no write access.
@@ -12,9 +13,15 @@ module Shaka
     DEFAULT_APPROVALS = Defaults.fetch('runtime', 'qa_approval_labels')
     COMMIT = /\A[0-9a-f]{40}\z/
 
-    def self.approval_names(root:, ref:)
+    def self.approval_names(root:, ref:, hold: nil)
       labels = Configuration.team_required_labels(root:, ref:)
-      labels.empty? ? DEFAULT_APPROVALS : labels
+      labels = DEFAULT_APPROVALS if labels.empty?
+      reserved = [Attention::QA_LABEL, *labels]
+      team = MergeHold.new(Configuration.team_hold_labels(root:, ref:))
+      conflict = team.label(reserved) || hold&.label(reserved)
+      raise Error, "Selected hold label #{conflict.inspect} conflicts with the task’s QA labels." if conflict
+
+      labels
     end
 
     def initialize(github)

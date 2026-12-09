@@ -80,9 +80,7 @@ module Shaka
       verify_final_review(@head)
       recheck_auto_gates
       current = prepare_queue(current)
-      return current if current['isInMergeQueue'] || !@required_label_policy
-
-      verify_after_qa_lookup(current)
+      current['isInMergeQueue'] || !@required_label_policy ? current : verify_after_qa_lookup(current)
     end
 
     def verify_after_qa_lookup(current)
@@ -95,6 +93,7 @@ module Shaka
       labels = @required_label_policy.call
       return verify_qa_submission(labels, current) if labels
 
+      verify_final_review(@head) if @auto
       approved_snapshot(current).tap do |fresh|
         verify_snapshot(fresh)
         @target.verify_hold_and_limits!(fresh)
