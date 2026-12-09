@@ -240,6 +240,19 @@ class ReviewPromptFileTrustedSettingsTest < Minitest::Test
     end
   end
 
+  def test_a_partially_migrated_reviewer_stops_before_the_cli_launch
+    entry = { 'provider' => 'openai', 'model_family' => 'codex',
+              'replacement_prompt_file' => '.agents/codex-prompt.md' }
+    with_repository({ 'local_review_agents' => [entry] }) do |root, base, head, bin|
+      output, _error, status = run_review(root, base, head, bin)
+      result = JSON.parse(output)
+
+      refute_predicate status, :success?
+      assert_includes result.fetch('reason'), 'review.local_review_agents[0].provider is a version 1 key'
+      refute_path_exists File.join(root, 'trace.json')
+    end
+  end
+
   def test_an_old_reviewer_prompt_name_stops_the_review_with_the_request
     agents = [{ 'cli' => 'codex', 'prompt_file' => '.agents/codex-prompt.md' }]
     with_repository({ 'local_review_agents' => agents }) do |root, base, head, bin|

@@ -135,13 +135,6 @@ module Shaka
       path
     end
 
-    # The configured entry this run reviews with: the exact identity first, else the same CLI
-    # whose unset model the task or machine fill resolves.
-    def reviewer_settings(review)
-      agents = Array(review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS]).grep(Hash)
-      ReviewerSelection.configured_entry(agents, reviewer)
-    end
-
     # Names the instructions the reviewer received, for the published review summary.
     def prompt_source
       return 'Local settings preview (private source)' if @prompt_source && settings_ref != @options[:criteria_ref]

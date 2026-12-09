@@ -92,6 +92,14 @@ module Shaka
 
       private_class_method :pair, :rewritten, :v1_cli
 
+      def self.retired_entry_keys!(entry, label)
+        old = RETIRED_ENTRY_KEYS & entry.keys
+        return if old.empty?
+
+        raise Error, "#{label}.#{old.first} is a version 1 key; name the #{ReviewSchema::CLI} instead and see " \
+                     "#{ReviewSchema::MIGRATION_GUIDE}, or run `shaka seam migrate --apply` to rewrite the entry"
+      end
+
       def initialize(entry, index)
         @entry = entry
         @label = "review.#{ReviewSchema::LOCAL_REVIEW_AGENTS}[#{index}]"
@@ -99,7 +107,7 @@ module Shaka
 
       def validate
         mapping!(@entry, @label)
-        retired_entry_keys!
+        self.class.retired_entry_keys!(@entry, @label)
         keys!(@entry, [ReviewSchema::CLI],
               [ReviewSchema::MODEL, ReviewSchema::EFFORT, ReviewSchema::HINT, ReviewSchema::PROMPT_FILE], @label)
         cli!
@@ -107,14 +115,6 @@ module Shaka
       end
 
       private
-
-      def retired_entry_keys!
-        old = RETIRED_ENTRY_KEYS & @entry.keys
-        return if old.empty?
-
-        raise Error, "#{@label}.#{old.first} is a version 1 key; name the #{ReviewSchema::CLI} instead and see " \
-                     "#{ReviewSchema::MIGRATION_GUIDE}, or run `shaka seam migrate --apply` to rewrite the entry"
-      end
 
       def cli!
         value = @entry[ReviewSchema::CLI]

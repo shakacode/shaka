@@ -34,6 +34,19 @@ module Shaka
                           end
     end
 
+    # The configured entry this run reviews with: the exact identity first, else the same CLI
+    # whose unset model the task or machine fill resolves.
+    def reviewer_settings(review)
+      key = RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS
+      agents = Array(review[key])
+      agents.each_with_index do |entry, index|
+        next unless entry.is_a?(Hash)
+
+        RepositoryConfig::ReviewerEntrySchema.retired_entry_keys!(entry, "review.#{key}[#{index}]")
+      end
+      ReviewerSelection.configured_entry(agents.grep(Hash), reviewer)
+    end
+
     # Reached only without shared settings; a private tree beside shared settings is never complete.
     def individual_review
       ref = @options[:criteria_ref]
