@@ -2,12 +2,12 @@
 # frozen_string_literal: true
 
 # Runs Minitest files in several worker processes, optionally scoped to one runner shard with
-# `--shard INDEX/TOTAL` or `SHAKA_TEST_SHARD=INDEX/TOTAL`. Every worker loads every file, then
-# keeps its share of the shard's test classes, so each test runs exactly once across all shards
-# and workers. Shares are balanced by the class times a passing run recorded in the clone's Git
-# directory; set SHAKA_TEST_DURATIONS to read another file and SHAKA_TEST_DURATIONS_OUT to write
-# only this run's freshly measured times to a separate file. Without a record, share N keeps every
-# Nth class by name. Set SHAKA_TEST_WORKERS to choose the count; 1 runs the suite in one process.
+# `--shard INDEX/TOTAL`. Every worker loads every file, then keeps its share of the shard's test
+# classes, so each test runs exactly once across all shards and workers. Shares are balanced by the
+# class times a passing run recorded in the clone's Git directory; set SHAKA_TEST_DURATIONS to read
+# another file and SHAKA_TEST_DURATIONS_OUT to write only this run's freshly measured times to a
+# separate file. Without a record, share N keeps every Nth class by name. Set SHAKA_TEST_WORKERS
+# to choose the count; 1 runs the suite in one process.
 # When the shell sets no locale, workers run under C.UTF-8, the locale GitHub's runners set,
 # or under en_US.UTF-8 on macOS, whose older releases lack C.UTF-8.
 # The report ends with the slowest test classes, so a slow suite shows where to look first, and
@@ -60,7 +60,7 @@ def extract_shard!(argv)
   spec = extract_shard_flag!(argv)
   abort 'Invalid shard ""; expected INDEX/TOTAL with 1 <= INDEX <= TOTAL' if spec == ''
 
-  WorkerPlan.parse_shard(spec || ENV.fetch('SHAKA_TEST_SHARD', ''))
+  WorkerPlan.parse_shard(spec)
 rescue ArgumentError => e
   abort e.message
 end
@@ -126,8 +126,8 @@ snapshot.flush
 
 utf8_locale = RUBY_PLATFORM.include?('darwin') ? 'en_US.UTF-8' : 'C.UTF-8'
 locale = %w[LC_ALL LC_CTYPE LANG].any? { !ENV.fetch(it, '').empty? } ? {} : { 'LANG' => utf8_locale }
-# Keep outer shard controls scoped to this runner so tests that spawn nested bin/run-tests stay isolated.
-worker_env = locale.merge('SHAKA_TEST_SHARD' => nil, 'SHAKA_TEST_DURATIONS_OUT' => nil)
+# Clear SHAKA_TEST_DURATIONS_OUT in workers so tests that spawn nested bin/run-tests stay isolated.
+worker_env = locale.merge('SHAKA_TEST_DURATIONS_OUT' => nil)
 
 SLOWEST = 10
 

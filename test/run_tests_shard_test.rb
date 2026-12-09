@@ -9,8 +9,8 @@ class RunTestsShardTest < Minitest::Test
   include RunTestsFixture
 
   INVALID_SHARDS = [
-    [['--shard'], {}], [['--shard', ''], {}], [['--shard='], {}], [['--shard', '0/2'], {}],
-    [['--shard', '3/2'], {}], [['--shard', '1/2', '--shard', '2/2'], {}], [[], { 'SHAKA_TEST_SHARD' => 'bad' }]
+    ['--shard'], ['--shard', ''], ['--shard='], ['--shard', '0/2'],
+    ['--shard', '3/2'], ['--shard', '1/2', '--shard', '2/2']
   ].freeze
 
   def setup
@@ -19,9 +19,7 @@ class RunTestsShardTest < Minitest::Test
     @durations = File.join(@directory, 'durations.json')
   end
 
-  def teardown
-    FileUtils.remove_entry(@directory)
-  end
+  def teardown = FileUtils.remove_entry(@directory)
 
   def test_shards_cover_named_and_anonymous_classes_once_without_a_record
     files = %w[alpha beta gamma].map { |name| fixture(name, %w[one]) } +
@@ -52,14 +50,16 @@ class RunTestsShardTest < Minitest::Test
     assert_match(%r{\(shard 2/2\), balanced by recorded class times$}, outputs[1])
   end
 
-  def test_env_shard_runs_the_named_shard_and_cli_flag_overrides_it
+  def test_equals_shard_flag_runs_the_named_shard_and_env_var_is_ignored
     files = %w[alpha beta].map { |name| fixture(name, %w[one]) }
-    out_env, status_env = run_tests(files, workers: 1, env: { 'SHAKA_TEST_SHARD' => '2/2' })
-    out_cli, status_cli = run_tests(['--shard=1/2', *files], workers: 1, env: { 'SHAKA_TEST_SHARD' => '2/2' })
+    out_full, status_full = run_tests(files, workers: 1, env: { 'SHAKA_TEST_SHARD' => '1/2' })
+    FileUtils.rm_f(@durations)
+    out_eq, status_eq = run_tests(['--shard=2/2', *files], workers: 1)
 
-    assert_predicate status_env, :success?, out_env
-    assert_predicate status_cli, :success?, out_cli
-    assert_equal %w[alpha#one beta#one], tests_ran
+    assert status_full.success? && status_eq.success?, "#{out_full}\n#{out_eq}"
+    assert_equal %w[alpha#one beta#one beta#one], tests_ran
+    refute_includes out_full, '(shard '
+    assert_includes out_eq, '(shard 2/2)'
   end
 
   def test_empty_shard_succeeds_with_zero_runs
@@ -105,22 +105,17 @@ class RunTestsShardTest < Minitest::Test
     refute_path_exists out_path
   end
 
-  def test_invalid_shard_flags_and_env_fail_fast
+  def test_invalid_shard_flags_fail_fast
     file = fixture('alpha', %w[one])
-    INVALID_SHARDS.each do |args, env|
-      output, status = run_tests([*args, file], workers: 1, env:)
-
-      refute_predicate status, :success?, "expected failure for #{args.inspect} #{env.inspect}: #{output}"
-    end
+    INVALID_SHARDS.each { |args| refute_predicate run_tests([*args, file], workers: 1).last, :success?, args.inspect }
   end
 
-  def test_nested_runner_subprocesses_do_not_inherit_outer_shard_env
+  def test_nested_runner_subprocesses_do_not_inherit_outer_durations_out
     inner = [fixture('alpha', %w[one]), fixture('beta', %w[one])]
     outer = nested_runner_fixture(inner)
     out_path = File.join(@directory, 'outer-shard.json')
 
-    output, status = run_tests([outer], workers: 1, env: { 'SHAKA_TEST_SHARD' => '1/2',
-                                                           'SHAKA_TEST_DURATIONS_OUT' => out_path })
+    output, status = run_tests(['--shard', '1/2', outer], workers: 1, env: { 'SHAKA_TEST_DURATIONS_OUT' => out_path })
 
     assert_predicate status, :success?, output
     assert_equal %w[alpha#one beta#one], tests_ran
