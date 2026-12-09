@@ -71,8 +71,9 @@ over republishing this PR's artifacts with the PR's helper.
 3. From a fresh detached worktree at the reviewed head, with `git status --porcelain` empty, run
    each affected `description`, `walkthrough`, or `review publish` command with its
    `skills/shaka/scripts/shaka` against the sandbox PR, with no `--validation-result` or
-   `--review-result`. Use a copy of this PR's content with the sandbox SHA wherever a head is
-   named: `--head`, and no `checkpoint` or links pinned to this PR's commit. Never run
+   `--review-result`. Publish the review ledger unchanged. For a sandbox copy of the description
+   content, drop `checkpoint` and `post_implementation`; a walkthrough takes the sandbox SHA as
+   `--head` and in links pinned to a commit. Never run
    `post-implementation publish` there: a ready checkpoint marks the sandbox ready and starts
    hosted review. Quote a checkpoint renderer's output from the PR's tests instead.
 4. Link or capture what you need, then close the sandbox PR and delete its branch; its comments
