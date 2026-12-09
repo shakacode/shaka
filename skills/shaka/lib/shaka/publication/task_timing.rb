@@ -74,12 +74,7 @@ module Shaka
       FIELDS.to_h { |key| [key, saved.filter_map { |times| times[key] }.min] }.compact
     end
 
-    # In the description, only the marker in the generated Timings section counts.
-    def read(body, now)
-      region = Publishing.managed_region(body).to_s
-      metrics = UsageEstimate.metrics(region)
-      from_text(metrics ? timing_details(metrics) : region, now)
-    end
+    def read(body, now) = from_text(CarriedTimings.description(body), now)
 
     def from_text(text, now)
       records = text.scan(MARKER)
@@ -90,13 +85,6 @@ module Shaka
       FIELDS.to_h { |key| [key, timestamp(data[key], now)] }.compact
     rescue JSON::ParserError
       {}
-    end
-
-    def timing_details(metrics)
-      summary = %r{^<summary>Timings · [^\r\n]+</summary>\r?\n}
-      generated = metrics.scan(%r{#{summary}\r?\n(?=<!-- shaka:stats )(.*?)^</details>}m)
-      sections = generated.empty? ? metrics.scan(%r{#{summary}(.*?)^</details>}m) : generated
-      sections.one? ? sections.first.first : ''
     end
 
     def timestamp(value, now)

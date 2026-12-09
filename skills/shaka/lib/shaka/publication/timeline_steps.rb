@@ -4,6 +4,7 @@ require 'digest'
 require 'json'
 require 'time'
 require_relative '../call_log'
+require_relative 'usage_details'
 require_relative '../doctor/machine_alias'
 require_relative 'failed_tests'
 require_relative 'phases'
@@ -66,7 +67,7 @@ module Shaka
     # The dropped count travels with the steps, so a later reader knows the history is partial.
     def hidden(steps, dropped = 0) = "<!-- timeline-steps #{JSON.generate('steps' => steps, 'dropped' => dropped)} -->"
 
-    def read(body) = from_text(Publishing.managed_region(body).to_s)
+    def read(body) = from_text(CarriedTimings.description(body))
 
     def from_text(texts) = CarriedTimings.steps(CarriedTimings.first_lines(texts, HIDDEN).filter_map { parse(it) })
 
@@ -160,7 +161,7 @@ module Shaka
 
   # Every place an earlier update left the hidden timing lines, read together: this account's timings comment, and
   # the description, which keeps them while the comment cannot be updated and on pull requests published before they
-  # moved. The comment is the helper's own, so all of it is read; in the description only its own region is.
+  # moved. The comment is the helper's own, so all of it is read.
   module CarriedTimings
     module_function
 
@@ -170,7 +171,21 @@ module Shaka
       body if body.match?(TimelineSteps::HIDDEN)
     end
 
-    def texts(pull) = [comment(pull), Publishing.managed_region(pull['body'])].compact
+    def texts(pull) = [comment(pull), description(pull['body'])].compact
+
+    # In the description only the generated Timings section counts, so a record quoted elsewhere is not read.
+    def description(body)
+      region = Publishing.managed_region(body).to_s
+      metrics = UsageEstimate.metrics(region)
+      metrics ? timings_section(metrics) : region
+    end
+
+    def timings_section(metrics)
+      summary = %r{^<summary>Timings · [^\r\n]+</summary>\r?\n}
+      generated = metrics.scan(%r{#{summary}\r?\n(?=<!-- shaka:stats )(.*?)^</details>}m)
+      sections = generated.empty? ? metrics.scan(%r{#{summary}(.*?)^</details>}m) : generated
+      sections.one? ? sections.first.first : ''
+    end
 
     # Each text's first line is its record; an example quoted later in it is not.
     def first_lines(texts, pattern) = Array(texts).filter_map { |text| text[pattern, 1] }

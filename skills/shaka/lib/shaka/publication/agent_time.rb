@@ -34,7 +34,7 @@ module Shaka
       timeline.except('agent_time_current').merge('agent_time' => sessions.last(MAX_SESSIONS))
     end
 
-    def read(body) = from_text(Publishing.managed_region(body).to_s)
+    def read(body) = from_text(CarriedTimings.description(body))
 
     # A session's totals only grow, so where two lines name one session its larger totals are the later ones. The
     # later line lists the sessions in the order they last updated, so a session keeps its place there.
@@ -44,10 +44,10 @@ module Shaka
       found.reverse.uniq { |entry| entry['id'] }.reverse.map { |entry| latest[entry['id']] }.last(MAX_SESSIONS)
     end
 
-    # Every total only grows; on a tie the later line wins.
+    # Every total, tool times included, only grows; on a tie the later line wins.
     def largest(found)
       found.each_with_index.group_by { |entry, _| entry['id'] }.transform_values do |entries|
-        entries.max_by { |entry, index| [entry.values_at(*COUNTS).sum, index] }.first
+        entries.max_by { |entry, index| [entry.values_at(*COUNTS).sum + entry['tools'].values.sum, index] }.first
       end
     end
 

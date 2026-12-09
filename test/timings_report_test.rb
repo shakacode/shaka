@@ -13,7 +13,7 @@ module TimingsReportFixtures
     session = { 'id' => 'a' * 16, 'host' => 'Codex', 'active_ms' => 900_000, 'model_ms' => 600_000, 'waiting_ms' => 0,
                 'between_turns_ms' => 0, 'tools' => { 'validation' => 300_000 } }
     pull(1, '2026-11-03T12:00:00Z', [step(1000)]).tap do |made|
-      made['body'] = made['body'].sub('<!-- shaka:end -->', "#{Shaka::AgentTime.hidden([session])}\n<!-- shaka:end -->")
+      made['body'] = made['body'].sub("</details>\n", "#{Shaka::AgentTime.hidden([session])}\n</details>\n")
     end
   end
 

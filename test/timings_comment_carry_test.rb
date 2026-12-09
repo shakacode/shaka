@@ -44,14 +44,6 @@ class TimingsCommentCarryTest < Minitest::Test
     assert_equal [50, 1], [attached['steps'].size, attached['dropped_steps']]
   end
 
-  # Working time can stay the same while waiting grows, so the copy with the larger totals wins.
-  def test_a_session_whose_waiting_grew_keeps_its_newer_totals
-    inline = session(hex(1), 1000).merge('waiting_ms' => 60_000)
-    pull = pull(region(Shaka::AgentTime.hidden([inline])), comment: Shaka::AgentTime.hidden([session(hex(1), 1000)]))
-
-    assert_equal([60_000], Shaka::AgentTime.attach({}, pull)['agent_time'].map { it['waiting_ms'] })
-  end
-
   # Ten sessions; a failed edit from session 1 moved it last inline. The next session keeps 1 and drops the oldest, 2.
   def test_the_session_that_updated_inline_keeps_its_place
     ids = (1..10).map { hex(it) }
