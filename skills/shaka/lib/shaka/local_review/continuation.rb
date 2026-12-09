@@ -18,7 +18,7 @@ module Shaka
         'budget_block' => budget_block(reviewers, budget), 'prompt' => File.read(PROMPT, encoding: 'UTF-8') }
     end
 
-    def returned = @returned ||= findings(@batches.last).select { |finding| returned?(finding) }.map(&:id).uniq
+    def returned = @returned ||= findings(@batches.last || []).select { |finding| returned?(finding) }.map(&:id).uniq
 
     def reconsideration(head, input)
       raise Error, 'Reconsideration must be an object.' unless input.is_a?(Hash)
@@ -30,7 +30,7 @@ module Shaka
 
     private
 
-    def reviewed_head = @batches.last.first.fetch('head')
+    def reviewed_head = @batches.last&.first&.fetch('head')
 
     def returned?(finding)
       finding.kind == 'defect' && (finding.fixed? || finding.open?) && @previously_fixed.include?(finding.id)
@@ -63,9 +63,9 @@ module Shaka
   module LocalReviewContinuationLedger
     def continuation(head:, reviewers:, tactic: nil, budget: nil)
       locked do
-        check_continuation_batch!
+        check_nothing_running!
         continuation = LocalReviewContinuation.new(rounds)
-        return save_reconsideration(continuation.reconsideration(head, tactic)) if tactic
+        return save_reconsideration(continuation, head, tactic) if tactic
 
         continuation.packet(head:, reviewers:, budget: projected_review_budget(budget))
       end
@@ -74,7 +74,6 @@ module Shaka
     private
 
     def check_continuation_batch!
-      check_nothing_running!
       raise Error, 'The ledger has no review to evaluate.' if rounds.empty?
 
       return if batch.all? { |index| recorded?(rounds[index]) }
@@ -90,7 +89,9 @@ module Shaka
       { 'used' => used, 'limit' => budget.limit, 'remaining' => budget.limit - used }
     end
 
-    def save_reconsideration(entry)
+    def save_reconsideration(continuation, head, tactic)
+      check_continuation_batch!
+      entry = continuation.reconsideration(head, tactic)
       write(data.merge('reconsideration' => entry))
       entry
     end

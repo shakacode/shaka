@@ -138,7 +138,7 @@ class LocalReviewContinuationTest < Minitest::Test
 
   def test_late_approval_counts_preexisting_failed_starts
     seed(Array.new(8) { [] })
-    failed = { 'attempted' => true, 'status' => 'not_completed' }
+    failed = { 'attempted' => false, 'status' => 'not_completed', 'failure_stage' => 'credentials_missing' }
     File.write(@ledger.attempt_log, "#{JSON.generate(failed)}\n")
     @ledger.start!(base: BASE, head: sha(9), reviewer: REVIEWER,
                    budget: { limit: 19, reason: 'Maintainer approved nineteen starts total' })
@@ -165,6 +165,25 @@ class LocalReviewContinuationLaunchTest < Minitest::Test
   def teardown
     super
     Array(@results).each { |result| cleanup_artifacts(result) }
+  end
+
+  def test_budget_projection_after_the_first_launch_fails
+    in_loop do |head|
+      write_executable(@bin, 'codex', "#!/bin/sh\nexit 42\n")
+      options = { ledger: @ledger, max_review_executions: 2, budget_reason: 'One pair' }
+      _output, error, status = run_review(@root, @base, head, @bin, options)
+      refute_predicate status, :success?, error
+      assert_first_failure_balance(head)
+    end
+  end
+
+  def assert_first_failure_balance(head)
+    before = File.binread(@ledger)
+    packet = Shaka::LocalReviewLedger.new(@ledger).continuation(head:, reviewers: 2)
+    assert_nil packet.fetch('reviewed_head')
+    assert_equal 'execution_budget', packet.fetch('budget_block')
+    assert_equal 1, packet.dig('budget', 'remaining')
+    assert_equal before, File.binread(@ledger)
   end
 
   def test_two_starts_allow_both_reports_on_the_same_commit
