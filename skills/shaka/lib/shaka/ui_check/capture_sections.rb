@@ -26,13 +26,13 @@ module Shaka
       # Builds a preview copy using unique space-free image targets so GFM renders spaced local paths
       # and verifies the generated disclosure without relying on counts or summary-text matches.
       def preview(body, captures:, originals:, note:, token: SecureRandom.hex(8))
-        leads = unplaced_images(captures, note).each_with_index.map do |entry, idx|
+        leads = unplaced_entries(captures, note).each_with_index.map do |entry, idx|
           [entry, "shaka-preview-#{token}-lead-#{idx}.png"]
         end
         origs = originals.each_with_index.map do |entry, idx|
-          [Captures.markdown(entry), "shaka-preview-#{token}-orig-#{idx}.png"]
+          [entry, "shaka-preview-#{token}-orig-#{idx}.png"]
         end
-        rendered = (leads + origs).reduce(body) { |text, (md, url)| replace_target(text, md, url) }
+        rendered = (leads + origs).reduce(body) { |text, (entry, url)| swap_entry(text, entry, url) }
         { body: rendered, leads: leads.map(&:last), originals: origs.map(&:last) }
       end
 
@@ -47,9 +47,9 @@ module Shaka
                      'or HTML tags in body.'
       end
 
-      def replace_target(body, markdown, url)
-        path = markdown[/\]\((.*)\)\z/, 1]
-        body.sub(markdown) { markdown.sub("](#{path})", "](#{url})") }
+      def swap_entry(body, entry, url)
+        _path, alt = Captures.split(entry)
+        body.sub(Captures.markdown(entry)) { "![#{Captures.escaped(alt)}](#{url})" }
       end
 
       def rendered_img?(html, url) = html.match?(/<img\b[^>]*\bsrc="#{Regexp.escape(url)}"/i)
@@ -86,12 +86,11 @@ module Shaka
                      "can collapse them: #{placed.join(', ')}"
       end
 
-      def unplaced_images(captures, note)
-        captures.filter_map do |entry|
-          path, = Captures.split(entry)
-          Captures.markdown(entry) if Captures.image?(entry) && !note.include?("](#{path})")
-        end
+      def unplaced_entries(captures, note)
+        captures.select { |entry| Captures.image?(entry) && !note.include?("](#{Captures.split(entry).first})") }
       end
+
+      def unplaced_images(captures, note) = unplaced_entries(captures, note).map { |entry| Captures.markdown(entry) }
 
       def summary_label(summary)
         summary.nil? ? 'Original captures' : PublicationText.summary_text(summary, 'originals_summary')

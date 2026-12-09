@@ -57,14 +57,14 @@ Use a tool already available on the machine or in the project; installing softwa
 or adding a dependency just for evidence needs the user's approval. When no browser
 tool can open and screenshot the local HTML cleanly, annotate with an existing
 image tool (such as ImageMagick). If no annotation tool is available either, publish
-the clearest labeled before/after pair with specific captions and explain the
-limitation in the UI check body.
+the clearest labeled before/after pair in `captures` with specific captions and
+explain the limitation in the UI check body.
 
 ## Publish the comparison
 
-Put the annotated comparison image(s) in `ui-check`'s `captures` and move the raw
-before and after files to `originals` so `ui-check` folds them into collapsed
-details automatically. Label compared revisions, route/state, viewport, and
+When you have an annotated comparison image, put it in `ui-check`'s `captures` and
+move its raw before and after files to `originals` so `ui-check` folds them into
+collapsed details automatically. Label compared revisions, route/state, viewport, and
 alignment limits. A historical example names its original revisions and is a
 presentation trial, not fresh verification of that PR.
 

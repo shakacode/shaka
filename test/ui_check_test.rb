@@ -37,7 +37,7 @@ module UiCheckFixture
       text = body.gsub(/^```[^\n]*\n.*?(?:^```[ \t]*(?:\n|\z)|\z)/m) do |block|
         "<pre><code>#{CGI.escapeHTML(block)}</code></pre>"
       end
-      text.gsub(/!\[([^\]]*)\]\(([^\s)]+)\)/) do
+      text.gsub(/!\[((?:\\.|[^\]\\])*)\]\(([^\s)]+)\)/) do
         %(<img src="#{Regexp.last_match(2)}" alt="#{Regexp.last_match(1)}">)
       end
     end
@@ -217,7 +217,7 @@ class UiCheckComparisonTest < Minitest::Test
 
   def test_originals_refuse_unclosed_fence_even_with_earlier_matching_summary
     with_files('comparison.png', 'before.png', 'after.png') do |lead, before, after|
-      dupe = "<details>\n<summary>Original captures</summary>\n\n![Old](old.png)\n\n</details>\n\n```text\nunclosed"
+      dupe = "<details>\n<summary>Original captures</summary>\n\n![A](a.png)\n\n![B](b.png)\n\n</details>\n\n```\nopen"
       ["Checked.\n\n```text\nunclosed log", "<details><summary>Log</summary>\n\nUnclosed", dupe].each do |bad|
         gh = GitHub.new([earlier_check(1, 'home')])
         err = assert_raises(Shaka::Error) { publish(gh, body: bad, captures: ["#{lead}#L"], originals: ["#{before}#B", "#{after}#A"]) }
@@ -228,13 +228,13 @@ class UiCheckComparisonTest < Minitest::Test
     end
   end
 
-  def test_originals_and_leads_allow_paths_with_spaces
+  def test_originals_and_leads_allow_spaced_paths_and_bracket_paren_alt_text
     with_files('dir with spaces/lead shot.png', 'dir with spaces/before view.png') do |lead, before|
       gh = GitHub.new([])
-      publish(gh, body: 'Checked spaced paths.', captures: ["#{lead}#Lead"], originals: ["#{before}#Before"])
+      publish(gh, body: 'Checked.', captures: ["#{lead}#Lead [v2](live)"], originals: ["#{before}#Raw [Promo](draft)"])
       posted = gh.comments.last['body']
-      assert_operator posted.index("![Lead](#{asset('new-0')})"), :<, posted.index('<details>')
-      assert_includes posted[posted.index('<details>')..], "![Before](#{asset('new-1')})"
+      assert_operator posted.index("![Lead \\[v2\\](live)](#{asset('new-0')})"), :<, posted.index('<details>')
+      assert_includes posted[posted.index('<details>')..], "![Raw \\[Promo\\](draft)](#{asset('new-1')})"
     end
   end
 end
