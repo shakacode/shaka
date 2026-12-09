@@ -19,17 +19,16 @@ module Shaka
       QUIET_HOURS = Defaults.fetch('runtime', 'stalls', 'quiet_hours')
       CHECK_WAIT_HOURS = Defaults.fetch('runtime', 'stalls', 'check_wait_hours')
       REPOSITORY = %r{\A[\w-]+/[\w.-]+\z}
-      WRITE_PERMISSIONS = %w[write admin].freeze
 
       module_function
 
-      # `writers` looks up which logins have write access; it defaults to GitHub's repository permissions.
-      def run(arguments, runner: nil, now: Time.now, writers: nil)
+      # `permissions` maps commenters to their repository permission; it defaults to GitHub's answer.
+      def run(arguments, runner: nil, now: Time.now, permissions: nil)
         options = parse(arguments)
         return 0 if options[:help]
         raise Error, 'Expected OWNER/REPO.' unless arguments.length == 1 && arguments.first.match?(REPOSITORY)
 
-        report(scan(arguments.first, options, now:, runner:, writers:))
+        report(scan(arguments.first, options, now:, runner:, permissions:))
       rescue OptionParser::ParseError, Error, SystemCallError, JSON::ParserError => e
         warn "shaka stalls: #{e.message.gsub(/[\r\n]+/, ' ')}"
         1
@@ -41,9 +40,11 @@ module Shaka
         result.fetch('post_errors', []).empty? ? 0 : 1
       end
 
-      def scan(repository, options, now:, runner:, writers:)
+      def scan(repository, options, now:, runner:, permissions:)
         pulls = Reader.new(repository, runner || default_runner).pulls
-        activity = Activity.new(writers: (writers || method(:repository_writers)).call(repository, pulls))
+        judged = pulls.select { Stalls.skip_reason(it).nil? }
+        lookup = permissions || method(:repository_permissions)
+        activity = Activity.new(permissions: lookup.call(repository, judged))
         Stalls.new(now:, quiet_hours: options[:quiet_hours], check_wait_hours: options[:check_wait_hours],
                    activity:).call(pulls, poster: (poster(repository) if options[:post]))
       end
@@ -52,13 +53,16 @@ module Shaka
         ->(number, stalled, cleared) { GitHub.new(repository, number).stall_alert(stalled:, cleared:) }
       end
 
-      # Organization membership alone can mean read access, so each commenter's permission is looked up once.
-      def repository_writers(repository, pulls)
+      # Organization membership alone can mean read access, so each commenter's permission is looked up once,
+      # only for the PRs the scan judges. A failed lookup leaves every login unverified: those comments then
+      # withhold an alert instead of stopping the scan.
+      def repository_permissions(repository, pulls, writers: PublicComments::Writers)
         logins = Activity.commenters(pulls)
-        return [] if logins.empty?
+        return {} if logins.empty?
 
-        PublicComments::Writers.new(GitHub.new(repository, pulls.first['number'])).permissions(logins)
-                               .select { |_, permission| WRITE_PERMISSIONS.include?(permission) }.keys
+        writers.new(GitHub.new(repository, pulls.first['number'])).permissions(logins)
+      rescue Error
+        logins.to_h { [it, 'unavailable'] }
       end
 
       def default_runner = ->(argv, input) { Open3.capture3(*argv, stdin_data: input) }

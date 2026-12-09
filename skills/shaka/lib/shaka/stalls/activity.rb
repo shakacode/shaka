@@ -5,14 +5,18 @@ require_relative '../publication/agent_post'
 
 module Shaka
   class Stalls
-    # Reads when a PR's agent last acted, from GitHub's timestamps, never the agent's own Last observed
-    # activity cell, whose time zone is free text. Three things count: the last description edit, the
-    # head commit, and comments in Shaka's own format from accounts with write access. Bots, other tools'
-    # markers, and comments from anyone else do not.
+    # Reads when a PR last showed agent activity, from GitHub's timestamps, never the agent's own Last
+    # observed activity cell, whose time zone is free text. GitHub does not record which edits and comments
+    # are the agent's, so three proxies count: the last description edit, the head commit, and comments in
+    # Shaka's own format from accounts with write access. Bots, other tools' markers, and comments from
+    # anyone else do not.
     class Activity
       # Agents post under a maintainer's login. The association prefilters; the permission lookup decides.
       ASSOCIATIONS = %w[OWNER MEMBER COLLABORATOR].freeze
       SHAKA_OPENING = /\A(?:<!-- shaka:|#{AgentPost::IDENTITY})/
+      WRITE = %w[write admin].freeze
+      # Permission answers that settle a login as not a writer; anything else leaves it unverified.
+      NOT_WRITE = %w[none read prefiltered].freeze
       PENDING_RUNS = %w[QUEUED IN_PROGRESS WAITING PENDING REQUESTED].freeze
       PENDING_STATES = %w[PENDING EXPECTED].freeze
 
@@ -30,9 +34,9 @@ module Shaka
 
       def self.bot?(actor) = actor.is_a?(Hash) && (actor['__typename'] == 'Bot' || AgentPost.bot?(actor['login']))
 
-      # `writers` holds the logins with write access; nil trusts the association alone.
-      def initialize(writers: nil)
-        @writers = writers
+      # `permissions` maps a login to its repository permission; nil trusts the association alone.
+      def initialize(permissions: nil)
+        @permissions = permissions
       end
 
       # The latest activity the scan can prove. A bot that edited the description last hides when the agent
@@ -40,30 +44,50 @@ module Shaka
       def since(pull)
         times = [bot_edited?(pull) ? pull['createdAt'] : pull['lastEditedAt'] || pull['createdAt'],
                  head_commit(pull)&.dig('committedDate')]
-        times += comments(pull).select { counts?(it) }.map { it['lastEditedAt'] || it['createdAt'] }
-        times.compact.map { Time.iso8601(it) }.max
+        times(times + comment_times(pull) { writer?(it) }).max
       end
 
-      # The latest the hidden activity can be: the agent's last description edit came before the bot's.
+      # The latest the hidden activity can be: the agent's last description edit came before a bot's, and a
+      # comment whose author's permission could not be read may be the agent's.
       def latest_possible(pull)
-        [since(pull), bot_edited?(pull) ? Time.iso8601(pull['lastEditedAt']) : nil].compact.max
+        hidden = comment_times(pull) { unverified?(it) }
+        hidden << pull['lastEditedAt'] if bot_edited?(pull)
+        times([since(pull).iso8601, *hidden]).max
       end
 
-      def bot_edited?(pull) = self.class.bot?(pull['editor']) && !pull['lastEditedAt'].nil?
+      # What kept the scan from seeing all activity, when that could change the verdict.
+      def hidden_reason(pull)
+        return 'bot_edited_description' if bot_edited?(pull)
 
-      # The rollup reports FAILURE while another check still runs, so each check's own state decides.
+        'permission_unavailable' if comments(pull).any? { unverified?(it) }
+      end
+
+      # The rollup reports FAILURE while another check still runs, so each check's own state decides. A head
+      # with more checks than one page holds counts as pending, since an unread check may still run.
       def pending_checks?(pull)
         rollup = head_commit(pull)&.dig('statusCheckRollup') || {}
-        PENDING_STATES.include?(rollup['state']) || Array(rollup.dig('contexts', 'nodes')).any? do |check|
-          PENDING_RUNS.include?(check['status']) || PENDING_STATES.include?(check['state'])
-        end
+        contexts = rollup['contexts'] || {}
+        PENDING_STATES.include?(rollup['state']) || contexts.dig('pageInfo', 'hasNextPage') ||
+          Array(contexts['nodes']).any? { PENDING_RUNS.include?(it['status']) || PENDING_STATES.include?(it['state']) }
       end
 
       private
 
-      def counts?(comment)
-        self.class.candidate?(comment) && (@writers.nil? || @writers.include?(comment.dig('author', 'login')))
+      def bot_edited?(pull) = self.class.bot?(pull['editor']) && !pull['lastEditedAt'].nil?
+
+      def comment_times(pull, &)
+        comments(pull).select { self.class.candidate?(it) }.select(&).map { it['lastEditedAt'] || it['createdAt'] }
       end
+
+      def writer?(comment) = @permissions.nil? || WRITE.include?(permission(comment))
+
+      def unverified?(comment)
+        self.class.candidate?(comment) && !@permissions.nil? && !(WRITE + NOT_WRITE).include?(permission(comment))
+      end
+
+      def permission(comment) = @permissions[comment.dig('author', 'login')]
+
+      def times(values) = values.compact.map { Time.iso8601(it) }
 
       def head_commit(pull) = pull.dig('commits', 'nodes', 0, 'commit')
 

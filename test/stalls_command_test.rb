@@ -45,9 +45,21 @@ class StallsCommandTest < Minitest::Test
     older = { 'pageInfo' => { 'hasPreviousPage' => false }, 'nodes' => [agent] }
     runner = queued_runner([{ 'repository' => { 'pullRequests' => page([newest]) } },
                             { 'repository' => { 'pullRequest' => { 'comments' => older } } }])
-    out, = capture_io { Shaka::Stalls::Command.run(%w[shakacode/shaka], runner:, now: NOW, writers: ->(*) { ['justin808'] }) }
+    permissions = ->(*) { { 'justin808' => 'write' } }
+    out, = capture_io { Shaka::Stalls::Command.run(%w[shakacode/shaka], runner:, now: NOW, permissions:) }
 
     assert_empty JSON.parse(out).fetch('stalled')
+  end
+
+  # A lookup that fails, such as one past the writer check's confirmation cap, must not stop the scan.
+  def test_a_failed_permission_lookup_leaves_commenters_unverified
+    failing = Struct.new(:github) do
+      def permissions(*) = raise(Shaka::Error, 'Repository writer evidence exceeds 100 confirmations.')
+    end
+    agent = pull(comments: [comment("<!-- shaka:reply:x -->\nWorking.", '2026-12-09T01:30:00Z')])
+    result = Shaka::Stalls::Command.repository_permissions('shakacode/shaka', [agent], writers: failing)
+
+    assert_equal({ 'justin808' => 'unavailable' }, result)
   end
 
   def test_the_alert_text_is_the_same_on_a_later_run

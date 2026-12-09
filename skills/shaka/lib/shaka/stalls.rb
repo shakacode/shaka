@@ -44,6 +44,18 @@ module Shaka
       end
     end
 
+    # Why the scan does not judge a PR, or nil for one it does. A fork's author writes its description, so
+    # its free text never reaches an alert posted as the maintainer.
+    def self.skip_reason(pull)
+      return 'fork' if pull['isCrossRepository']
+      return 'no_wip_details' unless Handoff::WipNote.value(pull['body'], 'owner')
+
+      stopped = Handoff::WipNote.value(pull['body'], 'stopped_because').to_s
+      return if ACTIVE.include?(stopped)
+
+      WAITING.include?(stopped) ? 'waiting' : 'unrecognized_stop'
+    end
+
     def initialize(now:, quiet_hours:, check_wait_hours:, activity: Activity.new)
       @now = now
       @quiet_hours = quiet_hours
@@ -56,7 +68,7 @@ module Shaka
     # A Stopped because value outside the documented set is listed, never alerted on: agents write
     # free text there, and most of it names a wait for a person.
     def call(pulls, poster: nil)
-      reasons = pulls.to_h { [it, skip_reason(it)] }
+      reasons = pulls.to_h { [it, self.class.skip_reason(it)] }
       errors = []
       stalled = pulls.filter_map do |pull|
         alert = check(pull) unless reasons[pull]
@@ -89,17 +101,6 @@ module Shaka
       errors << { 'number' => pull['number'], 'error' => e.message.gsub(/[\r\n]+/, ' ') }
     end
 
-    # A fork's author writes its description, so its free text never reaches an alert posted as the maintainer.
-    def skip_reason(pull)
-      return 'fork' if pull['isCrossRepository']
-      return 'no_wip_details' unless Handoff::WipNote.value(pull['body'], 'owner')
-
-      stopped = wip(pull, 'stopped_because').to_s
-      return if ACTIVE.include?(stopped)
-
-      WAITING.include?(stopped) ? 'waiting' : 'unrecognized_stop'
-    end
-
     def unrecognized(reasons)
       reasons.filter_map do |pull, reason|
         next unless reason == 'unrecognized_stop'
@@ -113,10 +114,9 @@ module Shaka
       threshold = @activity.pending_checks?(pull) ? @check_wait_hours : @quiet_hours
       return if hours_since(since) < threshold
 
-      # A bot's description edit is the latest the hidden agent edit can be; past the threshold even then,
-      # the stall is certain.
+      # Past the threshold even counting activity the scan could not attribute, the stall is certain.
       certain = hours_since(@activity.latest_possible(pull)) >= threshold
-      report(pull, since:, threshold:).merge('evidence_incomplete' => (certain ? nil : 'bot_edited_description'))
+      report(pull, since:, threshold:).merge('evidence_incomplete' => (@activity.hidden_reason(pull) unless certain))
     end
 
     def hours_since(time) = (@now - time) / 3600.0

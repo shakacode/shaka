@@ -52,8 +52,25 @@ class StallsTest < Minitest::Test
   end
 
   def test_a_member_without_write_access_does_not_count
-    assert_equal [1528], numbers(scan([pull(comments: [takeover])], writers: ['someone-else']))
-    assert_empty numbers(scan([pull(comments: [takeover])], writers: ['justin808']))
+    read_only = scan([pull(comments: [takeover])], permissions: { 'justin808' => 'read' })
+
+    assert_equal([[1528, nil]], read_only.fetch('stalled').map { it.values_at('number', 'evidence_incomplete') })
+    assert_empty numbers(scan([pull(comments: [takeover])], permissions: { 'justin808' => 'write' }))
+  end
+
+  # An unreadable permission may hide the agent's own comment, so the stall is listed without certainty.
+  def test_an_unverified_commenter_leaves_the_stall_uncertain
+    result = scan([pull(comments: [takeover])], permissions: { 'justin808' => 'unavailable' })
+
+    assert_equal ['permission_unavailable'], numbers(result, 'evidence_incomplete')
+  end
+
+  def test_a_head_with_more_checks_than_one_page_counts_as_pending
+    crowded = pull(edited: '2026-12-08T23:15:00Z')
+    crowded['commits']['nodes'][0]['commit']['statusCheckRollup']['contexts'] =
+      { 'pageInfo' => { 'hasNextPage' => true }, 'nodes' => [{ 'status' => 'COMPLETED' }] }
+
+    assert_empty numbers(scan([crowded]))
   end
 
   # GitHub's rollup reports FAILURE while another check is still running.

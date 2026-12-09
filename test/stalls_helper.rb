@@ -16,8 +16,8 @@ module StallsHelper
 
   private
 
-  def scan(pulls, now: NOW, quiet_hours: 2, poster: nil, writers: nil)
-    activity = Shaka::Stalls::Activity.new(writers:)
+  def scan(pulls, now: NOW, quiet_hours: 2, poster: nil, permissions: nil)
+    activity = Shaka::Stalls::Activity.new(permissions:)
     Shaka::Stalls.new(now:, quiet_hours:, check_wait_hours: 6, activity:).call(pulls, poster:)
   end
 

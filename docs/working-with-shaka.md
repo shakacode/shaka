@@ -145,11 +145,18 @@ pushing.
 | `--post` | Post an alert comment on each flagged PR, updated only when its details change, and mark it cleared once the PR is no longer flagged |
 
 Each GitHub account keeps its own alert, so run `--post` from one account to keep one alert
-per PR. When a bot edited the description last, GitHub doesn't say when the agent last
-edited it. If the bot's edit is itself older than the threshold, the stall is certain and
-gets an alert. Otherwise the PR is still listed, marked `evidence_incomplete`, but gets no
-alert comment. If a post fails, the check still handles the other PRs, lists the failure under
+per PR. The JSON report always lists a suspected stall, and the comment is best effort.
+Some activity can't be attributed: when a bot edited the description last, GitHub doesn't say
+when the agent last edited it, and when a commenter's permission can't be read, their comment
+may be the agent's. If the stall holds even counting that activity, it gets an alert.
+Otherwise the PR is listed with `evidence_incomplete` naming the reason, and gets no alert
+comment. If a post fails, the check still handles the other PRs, lists the failure under
 `post_errors`, and exits with status 1.
+
+The comment has known gaps. A bot that edits the description more often than the threshold
+keeps a stalled PR off GitHub; it still appears in the JSON. A PR with more than 2,000
+comments can't get an alert written or cleared, and a commit with more than 100 checks
+counts as still running.
 
 PRs waiting on you, such as `awaiting merge approval`, `awaiting answer`, or `paused`,
 aren't flagged; their labels already show it. When **Stopped because** holds other text,
