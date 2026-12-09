@@ -118,11 +118,13 @@ names the pending review.
 ## Find agents that went quiet
 
 A stalled agent and a busy one look the same on GitHub. To list open PRs whose agent has
-gone quiet, run:
+gone quiet, run the helper from your installed skill folder, for example in Claude Code:
 
 ```bash
-~/.agents/skills/shaka/scripts/shaka stalls OWNER/REPO
+~/.claude/skills/shaka/scripts/shaka stalls OWNER/REPO
 ```
+
+In Codex and Antigravity the helper is `~/.agents/skills/shaka/scripts/shaka`.
 
 It flags a PR when WIP Details says the agent is `running` or `interrupted` and nothing has
 moved for 2 hours, or 6 hours while checks on the head are still pending. Three things reset
@@ -150,14 +152,16 @@ best effort.
 Some activity can't be attributed: when a bot edited the description last, GitHub doesn't say
 when the agent last edited it, and when a commenter's permission can't be read, their comment
 may be the agent's. If the stall holds even counting that activity, it gets an alert.
-Otherwise the PR is listed with `evidence_incomplete` naming the reason, gets no new alert,
-and has an earlier one cleared. If a post fails, the check still handles the other PRs, lists the failure under
+Otherwise, or when the check couldn't read all of a PR's comments, the PR is listed with
+`evidence_incomplete` naming the reason, gets no new alert, and has an earlier one cleared.
+If a post fails, the check still handles the other PRs, lists the failure under
 `post_errors`, and exits with status 1.
 
 The comment has known gaps. A bot that edits the description more often than the threshold
 keeps a stalled PR off GitHub; it still appears in the JSON. A PR with more than 2,000
 comments can't get an alert written or cleared, and a commit with more than 100 checks
-counts as still running.
+counts as still running. The check reads every PR before it posts, so an agent that acts in
+those few seconds can still get an alert; the next run clears it.
 
 PRs waiting on you, such as `awaiting merge approval`, `awaiting answer`, or `paused`,
 aren't flagged; their labels already show it. When **Stopped because** holds other text,

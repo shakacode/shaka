@@ -117,7 +117,8 @@ module Shaka
       return if hours_since(since) < threshold
 
       # Past the threshold even counting activity the scan could not attribute, the stall is certain.
-      certain = hours_since(@activity.latest_possible(pull)) >= threshold
+      possible = @activity.latest_possible(pull)
+      certain = possible && hours_since(possible) >= threshold
       report(pull, since:, threshold:).merge('evidence_incomplete' => (@activity.hidden_reason(pull) unless certain))
     end
 

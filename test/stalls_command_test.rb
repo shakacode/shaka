@@ -34,6 +34,16 @@ class StallsCommandTest < Minitest::Test
     assert_empty JSON.parse(out).fetch('stalled')
   end
 
+  # One PR's failed history read marks that PR incomplete instead of costing every other PR its report.
+  def test_a_failed_history_read_is_isolated_to_its_pull_request
+    busy = pull(number: 5)
+    busy['comments']['pageInfo'] = { 'hasPreviousPage' => true, 'startCursor' => 'p1' }
+    out, = capture_io { assert_equal 0, Shaka::Stalls::Command.run(%w[shakacode/shaka], runner: failing_after(busy), now: NOW) }
+
+    assert_equal([[5, 'comment_history_incomplete'], [1528, nil]],
+                 JSON.parse(out).fetch('stalled').map { it.values_at('number', 'evidence_incomplete') })
+  end
+
   # A lookup that fails, such as one past the writer check's confirmation cap, must not stop the scan.
   def test_a_failed_permission_lookup_leaves_commenters_unverified
     failing = Struct.new(:github) do
@@ -68,6 +78,13 @@ class StallsCommandTest < Minitest::Test
   end
 
   private
+
+  # Lists `busy` and #1528, then fails every older-comment read.
+  def failing_after(busy)
+    listed = queued_runner([{ 'repository' => { 'pullRequests' => page([busy, pull]) } }])
+    calls = 0
+    ->(*args) { (calls += 1) == 1 ? listed.call(*args) : ['', 'HTTP 502', Status.new(false)] }
+  end
 
   def queued_runner(responses)
     ->(*) { [JSON.generate('data' => responses.shift), '', Status.new(true)] }

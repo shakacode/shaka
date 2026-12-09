@@ -48,18 +48,19 @@ module Shaka
       end
 
       # The latest the hidden activity can be: the agent's last description edit came before a bot's, and a
-      # comment whose author's permission could not be read may be the agent's.
+      # comment whose author's permission could not be read may be the agent's. Nil when comments went unread,
+      # since nothing then bounds the hidden activity.
       def latest_possible(pull)
-        hidden = comment_times(pull) { unverified?(it) }
-        hidden << pull['lastEditedAt'] if bot_edited?(pull)
-        times([since(pull).iso8601, *hidden]).max
+        return if pull['commentsIncomplete']
+
+        times([since(pull).iso8601, *hidden(pull).values]).max
       end
 
-      # What kept the scan from seeing all activity, when that could change the verdict.
+      # What kept the scan from seeing all activity: the source of the latest hidden activity.
       def hidden_reason(pull)
-        return 'bot_edited_description' if bot_edited?(pull)
+        return 'comment_history_incomplete' if pull['commentsIncomplete']
 
-        'permission_unavailable' if comments(pull).any? { unverified?(it) }
+        hidden(pull).max_by { |_, time| Time.iso8601(time) }&.first
       end
 
       # The rollup reports FAILURE while another check still runs, so each check's own state decides. A head
@@ -74,6 +75,13 @@ module Shaka
       private
 
       def bot_edited?(pull) = self.class.bot?(pull['editor']) && !pull['lastEditedAt'].nil?
+
+      # Each kind of activity the scan cannot attribute, with its latest time.
+      def hidden(pull)
+        unverified = comment_times(pull) { unverified?(it) }.max_by { Time.iso8601(it) }
+        { 'bot_edited_description' => (pull['lastEditedAt'] if bot_edited?(pull)),
+          'permission_unavailable' => unverified }.compact
+      end
 
       def comment_times(pull, &)
         comments(pull).select { self.class.candidate?(it) }.select(&).map { it['lastEditedAt'] || it['createdAt'] }

@@ -59,19 +59,26 @@ module Shaka
 
       private
 
-      # A fork is never judged or posted on, so its older comments are never needed.
+      # A fork is never judged or posted on, so its older comments are never needed. A failed read keeps the
+      # comments already read and marks the history incomplete, so one PR cannot cost the others their report.
       def with_all_comments(pull)
         return pull if pull['isCrossRepository']
 
         connection = pull.fetch('comments')
         while connection.dig('pageInfo', 'hasPreviousPage')
-          older = query(COMMENTS, number: pull['number'], before: connection.dig('pageInfo', 'startCursor'))
-                  .dig('repository', 'pullRequest', 'comments')
-          raise Error, "GitHub returned no comments for PR #{pull['number']}." unless older
+          older = older_comments(pull, connection)
+          return pull.merge('comments' => connection, 'commentsIncomplete' => true) unless older
 
           connection = { 'pageInfo' => older['pageInfo'], 'nodes' => older['nodes'] + connection['nodes'] }
         end
         pull.merge('comments' => connection)
+      end
+
+      def older_comments(pull, connection)
+        query(COMMENTS, number: pull['number'], before: connection.dig('pageInfo', 'startCursor'))
+          .dig('repository', 'pullRequest', 'comments')
+      rescue Error, JSON::ParserError
+        nil
       end
 
       def query(text, **variables)
