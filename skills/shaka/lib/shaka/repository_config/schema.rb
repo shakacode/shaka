@@ -33,32 +33,31 @@ module Shaka
 
       attr_reader :commands
 
-      def initialize(root:, data:, available_commands: nil, candidate_commands: true, &prompt_validator)
+      def initialize(root:, data:, available_commands: nil, candidate_commands: true,
+                     legacy_preview: false, &prompt_validator)
         @root = root
         @data = data
         @available_commands = available_commands
         @candidate_commands = candidate_commands
+        @legacy_preview = legacy_preview
         @prompt_validator = prompt_validator
-        @config_path = Configuration::Paths::CONTRACT
       end
 
-      def validate(legacy_preview: false)
-        mapping!(@data, @config_path)
+      def validate
+        mapping!(@data, Configuration::Paths::CONTRACT)
         reject_retired_root_keys
-        keys!(@data, REQUIRED, OPTIONAL, @config_path)
+        keys!(@data, REQUIRED, OPTIONAL, Configuration::Paths::CONTRACT)
         validate_header
         validate_commands
         # Validate pr_description.opening_check before review prompt collection reads its prompt_file.
         validate_optional
         ProjectGuidanceSchema.new(project_guidance).validate if @data.key?(ProjectGuidanceSchema::KEY)
-        validate_review(legacy_preview:)
+        validate_review
         validate_merge
         ProseLimits.validate!(@data['prose_limits']) if @data.key?('prose_limits')
       end
 
-      def opening_check
-        @data.fetch('pr_description', {}).fetch('opening_check', {})
-      end
+      def opening_check = @data.fetch('pr_description', {}).fetch('opening_check', {})
 
       def project_guidance = ProjectGuidanceSchema.resolve(@data)
 
@@ -89,7 +88,7 @@ module Shaka
       def validate_description
         return unless @data.key?('pr_description')
 
-        PrDescriptionSchema.new(@data['pr_description']).validate
+        PrDescriptionSchema.new(@data['pr_description']).validate(legacy_preview: @legacy_preview)
       end
 
       def validate_commands
@@ -97,13 +96,13 @@ module Shaka
                                       candidate_commands: @candidate_commands).validate
       end
 
-      def validate_review(legacy_preview:)
+      def validate_review
         validate_checkpoint
         review = mapping!(@data['review'], 'review')
         ReviewSchema.retired!(review)
         ReviewSchema.renamed!(review)
         keys!(review, ['required'], OPTIONAL_REVIEW_KEYS, 'review')
-        ReviewSchema.new(review).validate(legacy_preview:)
+        ReviewSchema.new(review).validate(legacy_preview: @legacy_preview)
         validate_review_options(review)
         local_prompt_files!(PostImplementationSchema.fold(@data)) unless @available_commands
       end
@@ -119,8 +118,8 @@ module Shaka
 
       def validate_checkpoint
         PostImplementationSchema.fold(@data)
-        section = PostImplementationSchema::SECTION
-        PostImplementationSchema.new(@data[section], label: section).validate if @data.key?(section)
+        checkpoint = @data.fetch(PostImplementationSchema::SECTION) { return }
+        PostImplementationSchema.new(checkpoint).validate(legacy_preview: @legacy_preview)
       end
 
       # A trusted load checks the files in the commit's tree instead; see TrustedConfigSource.

@@ -17,7 +17,7 @@ module Shaka
         @description = description
       end
 
-      def validate
+      def validate(legacy_preview: false)
         mapping!(@description, 'pr_description')
         reject_review_floor
         keys!(@description, [], KEYS, 'pr_description')
@@ -26,7 +26,7 @@ module Shaka
         validate_time_zone
         return unless @description.key?('opening_check')
 
-        OpeningSchema.new(@description['opening_check']).validate
+        OpeningSchema.new(@description['opening_check']).validate(legacy_preview:)
       end
 
       private

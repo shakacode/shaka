@@ -165,18 +165,35 @@ class SettingsMigrationPreviewTest < Minitest::Test
     end
   end
 
+  def test_rejects_a_v2_reviewer_name_in_the_v1_default_before_activation
+    with_preview_repository do |root, trusted, _preview|
+      legacy = legacy_settings_commit(root, trusted, opening_reviewer: 'claude')
+      out, err, status = Open3.capture3(*COMMAND, 'seam', 'preview', 'base', '--root', root, '--ref', legacy)
+
+      refute_predicate status, :success?, out
+      assert_includes err, 'provider/model_family'
+      assert_equal 'inactive', Shaka::Configuration::SettingsPreview.new(root:).status['status']
+    end
+  end
+
   private
 
-  def legacy_settings_commit(root, trusted)
+  def legacy_settings_commit(root, trusted, opening_reviewer: 'anthropic/claude')
     git(root, 'checkout', '-qb', 'legacy', trusted)
     data = settings(root).merge('version' => 1, 'branches' => { 'name' => 'feature/{issue}/{description}' })
     data['review']['local_review_agents'] = [
       { 'provider' => 'xai', 'model_family' => 'grok' },
       { 'provider' => 'deepseek', 'model_family' => 'openrouter', 'effort' => 'medium' }
     ]
+    data.merge!(legacy_review_fields(opening_reviewer))
     legacy = write_settings(root, data)
     git(root, 'checkout', '-q', 'feature')
     legacy
+  end
+
+  def legacy_review_fields(opening_reviewer)
+    { 'checkpoint' => { 'enabled' => false, 'reviewer' => 'anthropic/claude', 'model' => 'route#tag' },
+      'pr_description' => { 'opening_check' => { 'reviewer' => opening_reviewer, 'model' => 'route#tag' } } }
   end
 
   def assert_legacy_base_metadata(root, legacy)

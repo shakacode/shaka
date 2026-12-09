@@ -26,13 +26,13 @@ module Shaka
         @label = label
       end
 
-      def validate
+      def validate(legacy_preview: false)
         mapping!(@opening, @label)
         renamed_prompt_file!(@opening, @label)
         keys!(@opening, [], KEYS, @label)
         validate_enabled
         validate_reviewer
-        validate_model
+        validate_model(legacy_preview:)
         ReviewSchema.effort_level!(@opening['effort'], "#{@label}.effort") if @opening.key?('effort')
         validate_provider_options
         return unless @opening.key?(ReviewSchema::PROMPT_FILE)
@@ -61,12 +61,12 @@ module Shaka
         @reviewer = parsed['cli'].downcase
       end
 
-      def validate_model
+      def validate_model(legacy_preview:)
         return unless @opening.key?('model')
 
         raise Error, "#{@label}.model requires #{@label}.reviewer" unless @opening.key?('reviewer')
 
-        ReviewSchema.model_name!(@opening['model'], "#{@label}.model")
+        ReviewSchema.model_name!(@opening['model'], "#{@label}.model", legacy: legacy_preview)
       end
 
       def validate_provider_options

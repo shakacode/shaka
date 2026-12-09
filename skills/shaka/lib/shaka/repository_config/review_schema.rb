@@ -74,9 +74,11 @@ module Shaka
       def self.upgrade_reviewer!(value, label) = ReviewerEntrySchema.upgrade_reviewer!(value, label)
 
       # The model is passed to the reviewer CLI as one argument.
-      def self.model_name!(value, label)
+      def self.model_name!(value, label, legacy: false)
         raise Error, "#{label} must be a non-empty string" unless value.is_a?(String) && !value.strip.empty?
         raise Error, "#{label} must not contain whitespace" if value.match?(/\s/)
+        return if legacy
+
         raise Error, "#{label} must not contain '#', the effort separator" if value.include?('#')
         return if value.match?(ReviewerIdentity::MODEL_PATTERN)
 

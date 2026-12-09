@@ -2,6 +2,7 @@
 
 require_relative 'error'
 require_relative 'local_review/evidence'
+require_relative 'local_review/public_triage'
 require_relative 'publication/agent_post'
 require_relative 'publication/publication'
 require_relative 'reviewer_selection'
@@ -155,10 +156,10 @@ module Shaka
         return response_line unless footer && footer[5]&.casecmp?('anthropic')
 
         reviewer = ReviewerIdentity.parse(footer[2])
-        return response_line unless reviewer['cli'] == 'claude'
+        return response_line unless reviewer.fetch('cli').casecmp?('claude')
 
-        model = token(reviewer['model'])
-        reported = " (reported model `#{model}`)" unless model == 'UNKNOWN'
+        model = reviewer['model']
+        reported = " (reported model #{LocalReviewPublicTriage.code(model)})" if model
         "Responded to the [#{heading}](#{@url}) by `claude[bot]` on `#{footer[1][0, 7]}`#{reported}."
       end
 

@@ -116,9 +116,9 @@ module Shaka
 
     def apply_schema(legacy_preview:)
       schema = Schema.new(root: @root, data: @data, available_commands: @available_commands,
-                          candidate_commands: @candidate_commands,
+                          candidate_commands: @candidate_commands, legacy_preview:,
                           &@prompt_validator)
-      schema.validate(legacy_preview:)
+      schema.validate
       @commands = schema.commands
       @opening_check = OpeningSchema.effective(schema.opening_check)
       assign_sections

@@ -67,7 +67,7 @@ module Shaka
         @label = label
       end
 
-      def validate
+      def validate(legacy_preview: false)
         label = @label
         mapping!(@settings, label)
         renamed_prompt_file!(@settings, label)
@@ -76,7 +76,7 @@ module Shaka
         cli = self.class.cli(@settings.fetch('reviewer', DEFAULTS.fetch('reviewer')))
         raise Error, "#{label}.reviewer must name a supported reviewer CLI" unless EFFORTS.key?(cli)
 
-        validate_choices(label, cli)
+        validate_choices(label, cli, legacy_preview:)
         prompt_paths!(@settings, [REPLACEMENT, CUSTOM], label)
       end
 
@@ -89,9 +89,9 @@ module Shaka
         raise Error, "#{label}.enabled must be true or false"
       end
 
-      def validate_choices(label, cli)
+      def validate_choices(label, cli, legacy_preview:)
         choices = self.class.identity_options(@settings['reviewer']).merge(@settings)
-        ReviewSchema.model_name!(choices['model'], "#{label}.model") if choices.key?('model')
+        ReviewSchema.model_name!(choices['model'], "#{label}.model", legacy: legacy_preview) if choices.key?('model')
         return unless choices.key?('effort')
         return if EFFORTS.fetch(cli).include?(choices['effort'])
 

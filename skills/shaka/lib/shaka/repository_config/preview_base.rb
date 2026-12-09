@@ -20,8 +20,13 @@ module Shaka
         return unless parent.is_a?(Hash)
 
         key = path.last
-        cli = ReviewSchema.upgrade_reviewer!(parent[key], path.join('.'))
-        parent[key] = cli if cli
+        return unless parent.key?(key)
+
+        label = path.join('.')
+        cli = ReviewSchema.upgrade_reviewer!(parent[key], label)
+        raise Error, "#{label} must name a v1 provider/model_family" unless cli
+
+        parent[key] = cli
       end
       private_class_method :upgrade_field
 
@@ -61,11 +66,7 @@ module Shaka
           prompt = ReviewSchema::PROMPT_FILE
           prompt_path!(entry[prompt], "#{label}.#{prompt}") if entry.key?(prompt)
           ReviewSchema.effort_level!(entry['effort'], "#{label}.effort") if entry.key?('effort')
-          return unless entry.key?('model')
-
-          model = entry['model']
-          raise Error, "#{label}.model must be a non-empty string" unless model.is_a?(String) && !model.strip.empty?
-          raise Error, "#{label}.model must not contain whitespace" if model.match?(/\s/)
+          ReviewSchema.model_name!(entry['model'], "#{label}.model", legacy: true) if entry.key?('model')
         end
       end
     end

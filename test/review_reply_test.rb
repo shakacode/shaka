@@ -314,6 +314,14 @@ class HostedReviewReplyTest < Minitest::Test
     assert_includes review_lines(body), 'reported model `claude-sonnet-5-5`'
   end
 
+  def test_packaged_hosted_footer_keeps_case_variants_and_model_context_suffixes
+    hosted = hosted_footer('Claude/claude-opus-5[1m]')
+    body = compose({ 'reviews' => [HOSTED] }, comments: [comment(hosted, 'claude[bot]')])
+
+    assert_includes review_lines(body), 'by `claude[bot]` on `aaaaaaa`'
+    assert_includes review_lines(body), 'reported model `claude-opus-5[1m]`'
+  end
+
   def test_packaged_hosted_footer_without_a_model_still_names_the_bot
     hosted = hosted_footer('claude')
     body = compose({ 'reviews' => [HOSTED] }, comments: [comment(hosted, 'claude[bot]')])
