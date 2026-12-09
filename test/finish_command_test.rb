@@ -56,6 +56,57 @@ module FinishCommandCapture
   end
 end
 
+class FinishCommandGitSafetyTest < Minitest::Test
+  def setup = WINDOWS ? skip('Windows does not select extensionless Git wrappers') : super
+
+  def test_recorded_qa_does_not_run_a_git_wrapper_with_a_checkout_interpreter
+    Dir.mktmpdir do |directory|
+      root = File.join(directory, 'checkout')
+      system(TEST_GIT, 'init', '-q', root, exception: true)
+      install_git_wrapper(directory, root)
+      output, error, status = run_finish(directory, root)
+      assert_predicate status, :success?, error
+      refute_path_exists File.join(directory, 'git-ran')
+      assert_match(/git interpreter resolves inside candidate checkout/,
+                   JSON.parse(output).fetch('requiredLabelsUnavailable'))
+    end
+  end
+
+  private
+
+  def install_git_wrapper(directory, root)
+    interpreter = File.join(root, 'interpreter')
+    File.write(interpreter, "#!/bin/sh\ntouch '#{directory}/git-ran'\nexit 1\n")
+    File.chmod(0o755, interpreter)
+    File.write(wrapper = File.join(directory, 'git'), "#!#{interpreter}\n")
+    File.chmod(0o755, wrapper)
+  end
+
+  def run_finish(directory, root)
+    File.write(gh = File.join(directory, 'gh'), gh_script)
+    File.chmod(0o755, gh)
+    path = [directory, ENV.fetch('PATH')].join(File::PATH_SEPARATOR)
+    Open3.capture3({ 'PATH' => path }, *SHAKA_COMMAND, 'finish', 'acme/app', '7',
+                   '--root', root, '--ref', FinishTest::BASE, chdir: root)
+  end
+
+  def gh_script
+    <<~SH
+      #!/bin/sh
+      case "$1$2" in
+        pr*) echo '#{JSON.generate(FinishTest::PULL.merge('isCrossRepository' => true))}' ;;
+        repo*) echo '{"defaultBranchRef":{"name":"main"}}' ;;
+        *matching-refs*) echo '[{"ref":"refs/shaka/qa-required/7/decision","object":{"type":"commit","sha":"#{FinishTest::BASE}"}}]' ;;
+        *files*) echo '[{"filename":"app.rb","status":"modified"}]' ;;
+        *check-runs*) echo '{"total_count":0,"check_runs":[]}' ;;
+        *status*) echo '{"sha":"#{FinishTest::HEAD}","total_count":0,"statuses":[]}' ;;
+        */pulls/7) echo '{"number":7,"state":"open","head":{"sha":"#{FinishTest::HEAD}"},"base":{"ref":"main"}}' ;;
+        *) exit 1 ;;
+      esac
+    SH
+  end
+end
+
 # The finish command reads the live PR and its head's hosted checks through gh and prints the plan.
 class FinishCommandTest < Minitest::Test
   include FinishCommandCapture

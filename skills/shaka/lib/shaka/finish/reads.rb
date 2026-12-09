@@ -7,6 +7,7 @@ require_relative '../error'
 require_relative '../finish'
 require_relative '../github'
 require_relative '../merge_required_labels'
+require_relative '../opening_publication'
 require_relative '../publication/feature_guard'
 require_relative '../task_qa'
 
@@ -53,7 +54,7 @@ module Shaka
         return { 'qaRequired' => false } unless required
 
         { 'qaRequired' => true }.merge(qa_approval(github, pull, root:, ref:))
-      rescue Error => e
+      rescue Error, SystemCallError => e
         { 'qaRequired' => required, 'requiredLabelsUnavailable' => e.message }.compact
       end
 
@@ -81,7 +82,7 @@ module Shaka
           raise Error, 'The pull request changed during the QA check. Reread the finish plan.'
         end
 
-        names = TaskQa.approval_names(root:, ref:)
+        names = OpeningPublication.with_safe_path(root:, select_gh: false) { TaskQa.approval_names(root:, ref:) }
         MergeRequiredLabels.new(github, names).handoff(snapshot, confirm_events: true)
       end
 

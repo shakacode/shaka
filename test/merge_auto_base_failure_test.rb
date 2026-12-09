@@ -115,6 +115,19 @@ class MergeAutoBaseFailureTest < Minitest::Test
     assert_blocked(/not passing: lint \(FAILURE\)/)
   end
 
+  def test_a_required_check_that_fails_during_unflagged_qa_lookup_blocks_auto
+    @merge = Shaka::Merge.new(@client, seam_required_checks: ['seam'])
+    @merge.auto = true
+    excuse(base_rows: [failing('windows')])
+    @client.head_checks << passing('seam')
+    @merge.required_label_policy = lambda do
+      @client.head_checks.replace([passing('Validate'), failing('windows'), failing('seam')])
+      nil
+    end
+
+    assert_blocked(/not passing: seam \(FAILURE\)/)
+  end
+
   # A check the settings require stays required although GitHub's own required checks replace that list.
   def test_refuses_a_check_merge_required_checks_names
     @merge = Shaka::Merge.new(@client, seam_required_checks: ['windows'])

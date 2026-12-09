@@ -317,8 +317,8 @@ merge:
 ```
 
 Add `qa-required` to the linked issue in GitHub, Linear, Jira, or Shortcut, or include “Require QA on
-this pull request” in the initial task prompt. For an existing PR, start with `$shaka PR_URL`
-and include any QA request. Shaka records that choice in the base repository
+this pull request” in the initial task prompt. For an existing PR, start with `$shaka PR_URL`.
+Include the external issue URL if the PR does not name it, and any QA request. Shaka records the choice in the base repository
 under `refs/shaka/qa-required/<PR number>/decision`. The record carries forward through pushes,
 description edits, and label changes. Creating it requires repository Contents write access.
 The `qa-required` label on a PR has no effect. If GitHub confirms there is no record, the PR

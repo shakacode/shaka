@@ -91,6 +91,7 @@ module Shaka
       return verify_qa_submission(labels, current) if labels
 
       # Ref lookup is a separate read. Check the target again before submitting an unflagged PR.
+      verify_gate if @auto || @seam_required_checks&.any?
       approved_snapshot(current).tap do |fresh|
         verify_snapshot(fresh)
         @target.verify_hold_and_limits!(fresh)

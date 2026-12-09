@@ -3,6 +3,7 @@
 require_relative '../error'
 require_relative '../attention'
 require_relative '../auto_merged_label'
+require_relative '../finish'
 require_relative '../merge_approval_label'
 require_relative '../merge_limits'
 require_relative '../task_qa'
@@ -82,7 +83,7 @@ module Shaka
           raise Error, "merge.#{HOLD_LABELS} conflicts with the required-label status #{Attention::QA_LABEL}"
         end
 
-        [TaskQa::ISSUE_LABEL, MergeApprovalLabel::NAME, AutoMergedLabel::NAME,
+        [TaskQa::ISSUE_LABEL, MergeApprovalLabel::NAME, AutoMergedLabel::NAME, Finish::LABEL,
          *Attention::QA_LABELS.values, *hold_names]
       end
 

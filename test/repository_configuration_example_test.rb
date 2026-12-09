@@ -156,7 +156,7 @@ end
 
 class RepositoryConfigRequiredLabelsTest < Minitest::Test
   def test_rejects_conflicting_and_padded_required_labels
-    ['Hold', 'Awaiting-QA', 'Merge-Approved', ' qa-approved'].each do |label|
+    ['Hold', 'Awaiting-QA', 'Merge-Approved', 'Ready-for-Shaka', ' qa-approved'].each do |label|
       policy = { 'preference' => 'ask', 'required_labels' => [label] }
       error = assert_raises(Shaka::Error) { Shaka::RepositoryConfig::MergeSchema.new(policy).validate }
       assert_includes error.message, label.inspect
