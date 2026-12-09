@@ -100,6 +100,12 @@ module Shaka
                      "#{ReviewSchema::MIGRATION_GUIDE}, or run `shaka seam migrate --apply` to rewrite the entry"
       end
 
+      def self.hint!(value, label)
+        return if value.is_a?(String) && !value.strip.empty? && value.length <= HINT_LIMIT && !value.match?(/[\r\n]/)
+
+        raise Error, "#{label} must be 1 to #{HINT_LIMIT} characters of plain single-line text"
+      end
+
       def initialize(entry, index)
         @entry = entry
         @label = "review.#{ReviewSchema::LOCAL_REVIEW_AGENTS}[#{index}]"
@@ -135,15 +141,7 @@ module Shaka
         end
         self.class.validate_model_settings!(@entry, @label)
         schema.effort_level!(@entry[schema::EFFORT], "#{@label}.#{schema::EFFORT}") if @entry.key?(schema::EFFORT)
-        hint! if @entry.key?(schema::HINT)
-      end
-
-      def hint!
-        value = @entry[ReviewSchema::HINT]
-        label = "#{@label}.#{ReviewSchema::HINT}"
-        return if value.is_a?(String) && !value.strip.empty? && value.length <= HINT_LIMIT && !value.match?(/[\r\n]/)
-
-        raise Error, "#{label} must be 1 to #{HINT_LIMIT} characters of plain single-line text"
+        self.class.hint!(@entry[schema::HINT], "#{@label}.#{schema::HINT}") if @entry.key?(schema::HINT)
       end
     end
   end

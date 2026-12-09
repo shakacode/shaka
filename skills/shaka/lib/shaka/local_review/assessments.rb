@@ -2,6 +2,7 @@
 
 require_relative 'assessment'
 require_relative 'bundle'
+require_relative 'report_identity'
 
 module Shaka
   # Interprets only explicit judgments. Superseded entries remain in the retained record.
@@ -58,12 +59,13 @@ module Shaka
 
     def recommendation_round_index(entry, rounds = @rounds)
       ref = entry.recommendation
-      rounds.find_index do |round|
-        round['head'] == ref['head'] && ReviewerIdentity.same_attestation?(round['reviewer'], ref['reviewer']) &&
-          round.fetch('findings', []).any? do |finding|
-            finding['id'] == entry.finding && finding['reported_as'] == ref['reported_as']
-          end
+      indexes = rounds.each_index.select do |index|
+        round = rounds.fetch(index)
+        round['head'] == ref['head'] && round.fetch('findings', []).any? do |finding|
+          finding['id'] == entry.finding && finding['reported_as'] == ref['reported_as']
+        end
       end
+      LocalReviewReportIdentity.round_index(rounds, indexes, ref.fetch('reviewer'))
     end
 
     def check_append!(entry)

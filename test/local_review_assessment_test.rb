@@ -468,6 +468,16 @@ class LocalReviewPrivateTriageTest < Minitest::Test
     assert_includes body, 'Use REDACTED'
   end
 
+  def test_an_assessment_cannot_substitute_a_case_distinct_model
+    append(EARLIER, 'openai/Route', findings: 1)
+    record([NIT.merge('reported_as' => '1')])
+    ref = { 'head' => EARLIER, 'reviewer' => 'openai/route', 'reported_as' => '1' }
+
+    assert_raises(Shaka::Error) { ledger.assess!(assessment(recommendation: ref)) }
+    assert_equal 'A1', ledger.assess!(assessment(recommendation: ref.merge('reviewer' => 'openai/Route')))
+    assert_includes plain(view(EARLIER)), 'reviewer openai/Route'
+  end
+
   def test_assessment_references_keep_the_public_label_of_the_original_round
     append_retained_review
     modern = round_entry(EARLIER, 'codex/codex', 0).merge('unverified_model' => 'codex')

@@ -44,7 +44,13 @@ module Shaka
 
         RepositoryConfig::ReviewerEntrySchema.retired_entry_keys!(entry, "review.#{key}[#{index}]")
       end
-      ReviewerSelection.configured_entry(agents.grep(Hash), reviewer)
+      selected = ReviewerSelection.configured_entry(agents.grep(Hash), reviewer)
+      validate_reviewer_hint!(selected, agents.index(selected), key) if selected&.key?('hint')
+      selected
+    end
+
+    def validate_reviewer_hint!(entry, index, key)
+      RepositoryConfig::ReviewerEntrySchema.hint!(entry.fetch('hint'), "review.#{key}[#{index}].hint")
     end
 
     # Reached only without shared settings; a private tree beside shared settings is never complete.

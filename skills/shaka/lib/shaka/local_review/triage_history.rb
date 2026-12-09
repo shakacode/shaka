@@ -2,9 +2,8 @@
 
 require 'time'
 require_relative 'assessments'
-require_relative 'bundle'
+require_relative 'report_identity'
 require_relative 'fallback'
-require_relative 'evidence'
 
 module Shaka
   # Shares the ledger's existing lock and atomic write. Retry identity excludes helper timestamps.
@@ -66,20 +65,8 @@ module Shaka
       [[batch.first, label]]
     end
 
-    # A retained round compares its label under the grammar of its own footer.
     def reviewer_round_index(reviewer)
-      source = rounds
-      label = reviewer.to_s
-      batch.find { |index| source.fetch(index).fetch('reviewer') == label } ||
-        batch.find { |index| same_report_reviewer?(source.fetch(index), label) }
-    end
-
-    def same_report_reviewer?(round, reviewer)
-      report = LocalReviewBundle.report_text(round)
-      LocalReviewEvidence.report_identity(report, round.fetch('reviewer')) ==
-        LocalReviewEvidence.report_identity(report, reviewer)
-    rescue Shaka::Error
-      false
+      LocalReviewReportIdentity.round_index(rounds, batch, reviewer.to_s)
     end
 
     def preserve_triage(round, mine, actor)
