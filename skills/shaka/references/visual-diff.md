@@ -51,13 +51,13 @@ coordinates, inlines the images, and keeps the stage under about 1100px (`shot_w
 Open the generated HTML in a browser tool, screenshot `.stage` at 2x device scale
 when supported, and inspect that final PNG before uploading to fix unreadable text,
 overlapping labels, or missed arrows. (Optional per-side `image_width`, `crop_x`,
-`crop_y`, and per-callout `y` or `label_position: "above"` adjust framing.)
+`crop_y`, explicit `y` on all callouts, or `label_position: "above"` adjust framing.)
 
 Use a tool already available on the machine or in the project; installing software
 or adding a dependency just for evidence needs the user's approval. When no browser
 tool can open and screenshot the local HTML cleanly, annotate with an existing
 image tool (such as ImageMagick) or publish the clearest labeled before/after pair
-with `unpaired_reason` in `ui-check`.
+and note why in the UI check body.
 
 ## Publish the comparison
 

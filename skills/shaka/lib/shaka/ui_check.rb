@@ -17,7 +17,7 @@ module Shaka
     USAGE = "Usage: shaka ui-check OWNER/REPO NUMBER --head SHA --content-file PATH\n       " \
             'shaka ui-check compose --spec PATH --output PATH'
     COMPOSE_USAGE = 'Usage: shaka ui-check compose --spec PATH --output PATH'
-    CONTENT_HELP = 'JSON: identity, body, captures, originals, originals_summary, unpaired_reason, retire, earlier'
+    CONTENT_HELP = 'JSON: identity, body, captures, originals, originals_summary, retire, earlier'
 
     module_function
 

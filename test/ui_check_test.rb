@@ -178,39 +178,16 @@ class UiCheckComparisonTest < Minitest::Test
     end
   end
 
-  def test_separate_before_and_after_images_in_captures_refuse_without_unpaired_reason
-    github = GitHub.new([])
-    with_files('before-desktop.png', 'after-desktop.png', 'shot-1.png', 'shot-2.png') do |before, after, s1, s2|
-      error = assert_raises(Shaka::Error) do
-        publish(github, body: 'Checked.', captures: ["#{before}#Desktop before", "#{after}#Desktop after"])
-      end
-      assert_includes error.message, 'shaka ui-check compose'
-      body = "![Before \\[mobile\\]](#{s1})\n\n![After \\[mobile\\]](#{s2})"
-      assert_raises(Shaka::Error) { publish(github, body:, captures: ["#{s1}#Overview", "#{s2}#Overview"]) }
-      assert_empty github.posts
+  def test_originals_use_default_summary_and_leave_separate_new_screen_captures_allowed
+    first_gh = GitHub.new([])
+    with_files('before-payment.png', 'after-payment.png') do |first, second|
+      publish(first_gh, body: 'Verified new checkout flow.', captures: ["#{first}#Review order", "#{second}#Confirmed"])
+      assert_equal 1, first_gh.posts.length
     end
-  end
-
-  def test_unpaired_reason_allows_separate_pairs_and_rejects_history_markers
-    github = GitHub.new([])
-    with_files('before-desktop.png', 'after-desktop.png') do |before, after|
-      assert_raises(Shaka::Error) do
-        publish(github, body: 'Checked.', captures: ["#{before}#Before", "#{after}#After"],
-                        unpaired_reason: 'See <!-- shaka:ui-history -->')
-      end
-      publish(github, body: 'Checked.', captures: ["#{before}#Desktop before", "#{after}#Desktop after"],
-                      unpaired_reason: 'No local browser available.')
-      assert_includes github.comments.last['body'], 'Comparison note: No local browser available.'
-    end
-  end
-
-  def test_manually_collapsed_originals_and_video_pairs_are_not_refused
-    github = GitHub.new([])
-    with_files('comparison.png', 'before.png', 'after.png', 'before.mp4', 'after.mp4') do |lead, b, a, vb, va|
-      body = "![Comparison](#{lead})\n\n<details><summary>Originals</summary>\n\n" \
-             "![Before](#{b})\n\n![After](#{a})\n\n</details>"
-      publish(github, body:, captures: ["#{lead}#Comparison", "#{b}#Before", "#{a}#After", vb, va])
-      assert_equal 1, github.posts.length
+    second_gh = GitHub.new([])
+    with_files('comparison.png', 'raw.png') do |lead, raw|
+      publish(second_gh, body: "![Comparison](#{lead})", captures: ["#{lead}#Comparison"], originals: ["#{raw}#Raw"])
+      assert_includes second_gh.comments.last['body'], "<details>\n<summary>Original captures</summary>"
     end
   end
 

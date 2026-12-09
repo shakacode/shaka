@@ -20,7 +20,7 @@ module UiCheckComposeFixture
     [
       { 'title' => 'Added tour', 'detail' => 'Below preview',
         'after' => { 'x' => 20, 'y' => 140, 'width' => 350, 'height' => 180 } },
-      { 'title' => 'Surf shifted', 'y' => 420, 'label_position' => 'above',
+      { 'title' => 'Surf shifted', 'label_position' => 'above',
         'before' => { 'x' => 20, 'y' => 200, 'width' => 350, 'height' => 120 },
         'after' => { 'x' => 20, 'y' => 420, 'width' => 350, 'height' => 120 } }
     ]
@@ -36,15 +36,15 @@ module UiCheckComposeFixture
       'after' => { 'image' => after, 'label' => 'def5678 (PR #1)', 'caption' => 'After state' },
       'callouts' => callouts }
   end
-end
-
-class UiCheckComposerTest < Minitest::Test
-  include UiCheckComposeFixture
 
   def compose(dir, spec, name = 'comparison.html')
     output = File.join(dir, 'out', name)
     [Shaka::UiCheck::Composer.call(spec:, output:, base_dir: dir), File.read(output, encoding: 'UTF-8')]
   end
+end
+
+class UiCheckComposerTest < Minitest::Test
+  include UiCheckComposeFixture
 
   def test_composes_standalone_html_with_inline_images_and_callouts
     with_workspace do |dir|
@@ -55,7 +55,7 @@ class UiCheckComposerTest < Minitest::Test
       assert_includes html, 'src="data:image/png;base64,'
       assert_includes html, '<text class="num" x="510" y="230">1</text>'
       assert_includes html, '<rect class="mark" x="650" y="140" width="350" height="180" rx="6"/>'
-      assert_includes html, '<line x1="494" y1="420" x2="374" y2="260" marker-end="url(#arrow)"/>'
+      assert_includes html, '<line x1="494" y1="370" x2="374" y2="260" marker-end="url(#arrow)"/>'
     end
   end
 
@@ -93,6 +93,18 @@ class UiCheckComposerTest < Minitest::Test
     end
   end
 
+  def test_refuses_unsupported_or_missing_images
+    with_workspace do |dir|
+      File.write(File.join(dir, 'shot.svg'), '<svg/>')
+      assert_raises(Shaka::Error) { compose(dir, base_spec(before: 'shot.svg')) }
+      assert_raises(Shaka::Error) { compose(dir, base_spec(after: 'missing.png')) }
+    end
+  end
+end
+
+class UiCheckComposerLayoutTest < Minitest::Test
+  include UiCheckComposeFixture
+
   def test_spaces_same_row_callouts_vertically
     with_workspace do |dir|
       same_row = [
@@ -116,23 +128,33 @@ class UiCheckComposerTest < Minitest::Test
     end
   end
 
-  def test_refuses_overlapping_explicit_callouts_and_overflowing_stack
+  def test_refuses_overlapping_and_overflowing_callouts
     with_workspace do |dir|
       overlap = [{ 'title' => 'One', 'y' => 200, 'before' => box(10, 180, 80, 40) },
                  { 'title' => 'Two', 'y' => 220, 'after' => box(10, 180, 80, 40) }]
-      error = assert_raises(Shaka::Error) { compose(dir, base_spec.merge('callouts' => overlap)) }
-      assert_includes error.message, 'overlap vertically'
+      assert_includes assert_raises(Shaka::Error) { compose(dir, base_spec.merge('callouts' => overlap)) }.message,
+                      'overlap vertically'
       tight = [{ 'title' => 'One', 'detail' => 'A', 'before' => box(10, 20, 80, 40) },
                { 'title' => 'Two', 'detail' => 'B', 'after' => box(10, 20, 80, 40) }]
       assert_raises(Shaka::Error) { compose(dir, base_spec.merge('shot_height' => 120, 'callouts' => tight)) }
     end
   end
 
-  def test_refuses_unsupported_or_missing_images
+  def test_refuses_mixed_explicit_and_automatic_callout_y
     with_workspace do |dir|
-      File.write(File.join(dir, 'shot.svg'), '<svg/>')
-      assert_raises(Shaka::Error) { compose(dir, base_spec(before: 'shot.svg')) }
-      assert_raises(Shaka::Error) { compose(dir, base_spec(after: 'missing.png')) }
+      mixed = [{ 'title' => 'One', 'y' => 120, 'before' => box(10, 100, 80, 40) },
+               { 'title' => 'Two', 'after' => box(10, 300, 80, 40) }]
+      error = assert_raises(Shaka::Error) { compose(dir, base_spec.merge('callouts' => mixed)) }
+      assert_includes error.message, 'omit y on all callouts'
+    end
+  end
+
+  def test_supports_explicit_y_on_all_callouts
+    with_workspace do |dir|
+      explicit = [{ 'title' => 'One', 'y' => 100, 'before' => box(10, 180, 80, 40) },
+                  { 'title' => 'Two', 'y' => 300, 'after' => box(10, 180, 80, 40) }]
+      _result, html = compose(dir, base_spec.merge('callouts' => explicit))
+      assert_equal [100.0, 300.0], html.scan(/<text class="num" x="\d+" y="([0-9.]+)">/).flatten.map(&:to_f)
     end
   end
 end

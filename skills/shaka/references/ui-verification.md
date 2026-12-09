@@ -35,8 +35,7 @@ Publish them with the saved helper's
 content JSON holds `identity`, the Explain writer fields; `body`, the verification note;
 `captures`, each `PATH#ALT TEXT` for lead comparison images and videos (a video takes its path alone);
 optional `originals` (`PATH#ALT TEXT` images folded automatically into collapsed details; leave
-them out of `body`) and `originals_summary`; optional `unpaired_reason` when separate top-level
-static images labeled `before`/`after` in filenames, capture alt text, or body image alt text cannot be combined; and optional `retire` and `earlier`. List in `earlier` the comment IDs of this PR's open UI
+them out of `body`) and `originals_summary`; and optional `retire` and `earlier`. List in `earlier` the comment IDs of this PR's open UI
 checks posted before this command, which it cannot recognize alone. To place a capture, reference its path in `body` as a Markdown image; an unreferenced one
 is appended. The command adds the writer line and the heading that links
 the head, confirms each capture is linked, and folds this account's earlier UI checks.

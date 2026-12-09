@@ -13,15 +13,23 @@ module Shaka
       module_function
 
       def resolve(callouts, shot_height:)
+        check_mode!(callouts)
         ordered = callouts.sort_by { |callout| [callout.y, callout.index] }
-        spaced = pack_up(pack_down(ordered), shot_height)
+        spaced = callouts.first.auto_y ? pack_up(pack_down(ordered), shot_height) : ordered
         verify!(spaced, shot_height)
         spaced.sort_by(&:index)
       end
 
+      def check_mode!(callouts)
+        return if callouts.all?(&:auto_y) || callouts.none?(&:auto_y)
+
+        raise Error, 'Comparison callouts must either set y on every callout or omit y on all callouts ' \
+                     'for automatic spacing.'
+      end
+
       def pack_down(ordered)
         ordered.each_with_object([]) do |callout, out|
-          if out.any? && callout.auto_y
+          if out.any?
             min_y = out.last.bottom_y + MIN_GAP + callout.top_extent
             callout = callout.with(y: min_y.to_f) if callout.y < min_y
           end
@@ -32,12 +40,9 @@ module Shaka
       def pack_up(ordered, shot_height)
         ordered.reverse.each_with_object([]) do |callout, out|
           limit = out.empty? ? shot_height : out.last.top_y - MIN_GAP
-          out << pull_up(callout, limit - callout.bottom_extent)
+          max_y = limit - callout.bottom_extent
+          out << (callout.y > max_y ? callout.with(y: max_y.to_f) : callout)
         end.reverse
-      end
-
-      def pull_up(callout, max_y)
-        callout.auto_y && callout.y > max_y ? callout.with(y: max_y.to_f) : callout
       end
 
       def verify!(ordered, shot_height)
