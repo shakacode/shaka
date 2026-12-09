@@ -92,6 +92,7 @@ class WindowsSuitePool
   end
 
   def track_unstopped(run)
+    reap_unstopped
     @unstopped << run
     gap(run.file, "failed to stop worker pid=#{run.pid}; kept cache #{run.templates}", nil)
     stop_queue if @unstopped.size >= @workers

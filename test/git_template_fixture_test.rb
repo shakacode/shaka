@@ -283,7 +283,7 @@ module TimeoutCleanupTestSupport
   def write_hung_child(dir, name, marker, release: nil)
     script = File.join(dir, name)
     helper = File.expand_path('support/git_template_fixture', __dir__)
-    wait = release ? "sleep 0.05 until File.exist?(#{release.inspect})\nProcess.exit!(1)" : 'sleep 60'
+    wait = release ? release_exit_snippet(release) : 'sleep 60'
     File.write(script, <<~RUBY)
       require #{helper.inspect}
       template = GitTemplateFixture.fetch(:timeout_probe) { |d| File.write(File.join(d, 'data'), 'x') }
@@ -292,6 +292,10 @@ module TimeoutCleanupTestSupport
       #{wait}
     RUBY
     script
+  end
+
+  def release_exit_snippet(release)
+    "sleep 0.05 until File.exist?(#{release.inspect})\nFile.write(#{"#{release}.done".inspect}, '1')\nProcess.exit!(1)"
   end
 
   def write_exiting_child(dir, name, marker)
@@ -444,6 +448,52 @@ class GitTemplateFixtureTimeoutCleanupTest < Minitest::Test
       slot = @active.last
       @locked_dir = slot.templates
       slot.define_singleton_method(:remove_templates) { |_path| raise Errno::EACCES, 'locked' }
+    end
+    pool
+  end
+end
+
+class GitTemplateFixtureStaleSlotTest < Minitest::Test
+  include TimeoutCleanupTestSupport
+
+  def test_windows_suite_pool_reaps_stale_unstopped_before_abandoning_queue
+    Dir.mktmpdir('suite-pool-stale') do |dir|
+      marker_a, marker_b, release_a = %w[a.txt b.txt release_a].map { |name| File.join(dir, name) }
+      session, = flakey_stop_session(dir, stale_unstopped_scripts(dir, marker_a, marker_b, release_a), fail_count: 10)
+      pool = stale_unstopped_pool(session, [marker_a, marker_b], release_a)
+      out, = capture_io { refute pool.run(%w[hung_a.rb hung_b.rb queued_test.rb]) }
+      assert_includes out, 'PASS queued_test.rb'
+      assert_reaped_and_removed(session, marker_a)
+    ensure
+      [marker_a, marker_b].each { |path| reap_stray_worker(path, session) if path && session }
+    end
+  end
+
+  private
+
+  def stale_unstopped_scripts(dir, marker_a, marker_b, release_a)
+    { 'hung_a.rb' => write_hung_child(dir, 'hung_a.rb', marker_a, release: release_a),
+      'hung_b.rb' => write_hung_child(dir, 'hung_b.rb', marker_b),
+      'queued_test.rb' => write_marker_child(dir, 'queued_test.rb', File.join(dir, 'queued.txt')) }
+  end
+
+  def stale_unstopped_pool(session, markers, release_a)
+    pool = WindowsSuitePool.new(session, workers: 2, seconds: 30)
+    pool.define_singleton_method(:stop_grace_seconds) { 0.1 }
+    pool.define_singleton_method(:clock) do
+      Process.clock_gettime(Process::CLOCK_MONOTONIC) + (markers.all? { |path| File.exist?(path) } ? 100.0 : 0.0)
+    end
+    install_stale_release(pool, release_a)
+  end
+
+  def install_stale_release(pool, release_a)
+    pool.define_singleton_method(:track_unstopped) do |run|
+      if run.file == 'hung_b.rb'
+        File.write(release_a, 'go')
+        sleep 0.05 until File.exist?("#{release_a}.done")
+        sleep 0.05
+      end
+      super(run)
     end
     pool
   end
