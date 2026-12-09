@@ -3,8 +3,8 @@
 ## Try Shaka privately in one clone
 
 When the user explicitly requests a private trial and the trusted default branch
-has no Shaka seam, run `seam private inspect --root DIR` at intake and after
-outside Git updates. Infer commands from project instructions, scripts, and CI.
+has no Shaka seam, run `seam private inspect --root DIR --ref DEFAULT_BRANCH_SHA`
+at intake and after outside Git updates. Infer commands from project instructions, scripts, and CI.
 Show each proposed command with its source; ask only for consequential unknowns.
 Use the saved absolute installed helper path throughout, with no PATH edit.
 When `~/.agents/shaka/config.yml` exists, run the setup command below with `--plan`
@@ -40,7 +40,7 @@ head still lets `merge` run. It takes no policy from the private settings and ap
 an independent review, the checkpoint, and GitHub's gates. The one exception adds a gate: the private
 `merge.hold_labels` hold the PR as well as the default `hold`.
 
-After setup, run `seam private inspect --root DIR` and
+After setup, run `seam private inspect --root DIR --ref DEFAULT_BRANCH_SHA` and
 `seam private check --root DIR --ref DEFAULT_BRANCH_SHA`. The latter reports
 complete local commands with `mode: private/local`, `grants_policy: false`, and
 `grants_merge_authority: false`; ordinary `seam check --ref` stays trusted-only.
@@ -54,8 +54,8 @@ explicit request, not a prerequisite for this task.
 
 Setup prepares a copy under the clone's common Git directory, adds the anchored
 `/.agents/shaka/` exclusion to its `info/exclude`, then writes the worktree's
-`.agents/shaka/` files. Run `shaka seam private inspect --root DIR` when resuming
-work or after outside Git updates; it captures edits to a complete private tree and reports tracked
+`.agents/shaka/` files. Run `shaka seam private inspect --root DIR --ref DEFAULT_BRANCH_SHA`
+when resuming work or after outside Git updates. It captures edits to a complete private tree and reports tracked
 team adoption before replacing any recovery copy. `shaka seam private list --root DIR`
 lists copies even after a linked worktree is deleted. To compare one, run
 `shaka seam private restore --root DIR --id ID --to /outside/inspection/path`.
@@ -72,7 +72,8 @@ For a version 1 source, first run
 `shaka seam migrate --apply --root DIR --ref DEFAULT_BRANCH_SHA`. Then run
 `shaka seam private inspect --root DIR --ref DEFAULT_BRANCH_SHA` and confirm status
 `private` before choosing the copy or continuing work. Use the same verified commit
-for both commands so they read external prompts from the default branch. Status
+for both commands so they read external prompts from the default branch. Without
+`--ref`, local recovery inspects `HEAD`. Status
 `partial` leaves the saved copy unchanged.
 Resolve it before relying on the recovered settings.
 

@@ -318,6 +318,19 @@ class PrivateLegacyRestoreTest < Minitest::Test
     end
   end
 
+  private
+
+  def configure_sparse_prompt_source(root, relative)
+    File.write(File.join(root, relative), "Trusted review instructions.\n")
+    commit_file(root, relative, 'publish team review instructions')
+    git(root, 'sparse-checkout', 'set', '--no-cone', '/*', "!/#{relative}")
+    refute_path_exists File.join(root, relative)
+  end
+end
+
+class PrivateRecoveryRefTest < Minitest::Test
+  include PrivateLegacySeedFixture
+
   def test_private_migration_uses_the_pinned_default_when_the_task_lacks_its_prompt
     with_seed_source do |root, _ref, id|
       default = divergent_prompt(root, 'team-review.md', default_only: true)
@@ -335,14 +348,37 @@ class PrivateLegacyRestoreTest < Minitest::Test
       default = divergent_prompt(root, 'team-review.md', default_only: false)
       backup, original = legacy_backup(root, prompt: 'team-review.md')
       File.binwrite(config_path(root), original)
-      migrate_private(root, expected: 1)
+      migrate_private(root, '--ref', default, expected: 1)
       assert_equal original, File.binread(config_path(root))
       assert_equal original, File.binread(backup)
       assert_equal 'partial', inspect_status(root, '--ref', default)
     end
   end
 
+  def test_inspect_without_a_ref_does_not_refresh_from_a_stale_tracking_commit
+    with_seed_source do |root, _ref, _id|
+      prepare_stale_prompt(root)
+      backup = File.join(recovery(root).storage, 'current/config.yml')
+      original = File.binread(backup)
+      assert_equal 'partial', inspect_status(root)
+      assert_equal 'partial', inspect_status(root, '--ref', head(root))
+      assert_equal original, File.binread(backup)
+    end
+  end
+
   private
+
+  def prepare_stale_prompt(root)
+    relative = 'team-review.md'
+    File.write(File.join(root, relative), "An earlier team prompt.\n")
+    commit_file(root, relative, 'add prompt')
+    git(root, 'update-ref', 'refs/remotes/origin/main', head(root))
+    git(root, 'rm', relative)
+    git(root, 'commit', '-qm', 'remove the stale prompt')
+    config = YAML.safe_load_file(config_path(root))
+    config['review']['replacement_prompt_file'] = relative
+    File.write(config_path(root), YAML.dump(config))
+  end
 
   def divergent_prompt(root, relative, default_only:)
     base = head(root)
@@ -365,12 +401,5 @@ class PrivateLegacyRestoreTest < Minitest::Test
     capture_io do
       assert_equal 0, Shaka::Seam.run(['private', 'check', '--root', root, '--ref', default])
     end
-  end
-
-  def configure_sparse_prompt_source(root, relative)
-    File.write(File.join(root, relative), "Trusted review instructions.\n")
-    commit_file(root, relative, 'publish team review instructions')
-    git(root, 'sparse-checkout', 'set', '--no-cone', '/*', "!/#{relative}")
-    refute_path_exists File.join(root, relative)
   end
 end

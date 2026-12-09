@@ -574,6 +574,28 @@ class MachineReviewerFallbackTest < Minitest::Test
   end
 end
 
+class MachineReviewerRetiredPresetTest < Minitest::Test
+  include MachineReviewRunFixture
+
+  def test_a_retired_preset_does_not_block_its_replacement_unless_the_launch_matches
+    with_repository({ 'local_review_agents' => [codex] }) do |root, base, _head, bin|
+      failed = 'codex/gpt-6-sol'
+      { 'gpt-6-astra' => 'codex', 'gpt-6-sol' => 'claude' }.each do |model, expected|
+        with_home([codex('model' => model)]) do |home|
+          selected = replacement(root, base, bin, home, failed)
+          assert_equal [expected], selected.fetch('reviewers')
+        end
+      end
+    end
+  end
+
+  private
+
+  def replacement(root, base, bin, home, failed)
+    selection_with_home(root, base, bin, home, '--unavailable-preset', failed, '--unavailable-invocation', failed)
+  end
+end
+
 require_relative 'evidence_fixture'
 
 class MachineReviewersEvidenceTest < Minitest::Test

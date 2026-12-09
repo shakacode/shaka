@@ -12,22 +12,19 @@ module Shaka
   module Configuration
     # Source selection and immutable Git-tree reads for repository configuration.
     module Sources
-      DEFAULT_REFS = %w[origin/HEAD origin/main origin/master].freeze
-
       def default_ref(root:)
-        DEFAULT_REFS.find { |ref| commit_exists?(root:, ref:) } ||
+        refs = %w[origin/HEAD origin/main origin/master]
+        refs.find { |ref| commit_exists?(root:, ref:) } ||
           raise(Error, 'Cannot resolve origin/HEAD or origin/main as a trusted commit')
       end
 
       def private_recovery_ref(root:, ref:)
         return ref if ref
 
-        (DEFAULT_REFS + ['HEAD']).each do |candidate|
-          sha, _, status = PrivateGitPaths.capture(root, 'rev-parse', '--verify', '--end-of-options',
-                                                   "#{candidate}^{commit}")
-          return sha.strip if status.success?
-        end
-        raise Error, 'Cannot resolve a commit for private recovery'
+        sha, _, status = PrivateGitPaths.capture(root, 'rev-parse', '--verify', 'HEAD^{commit}')
+        raise Error, 'Cannot resolve HEAD for private recovery' unless status.success?
+
+        sha.strip
       end
 
       def resolve_commit(root:, ref:, label:)

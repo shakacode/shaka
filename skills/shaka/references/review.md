@@ -145,7 +145,8 @@ then triage every report together so a problem two reviewers found is fixed once
 in one ledger, as [the loop guide](local-review.md#run-the-review-loop-with-a-ledger) describes, so
 one comment publishes every reviewer's rounds. For the new head, rerun `reviewer`. For each qualifying
 failure, pass the result's `configured_reviewer` via `--unavailable-preset` when present, and its `reviewer`
-via `--unavailable-invocation`. The preset flag affects configured launches. The invocation flag matches
+via `--unavailable-invocation`. The preset flag excludes that configured identity when it is still listed.
+The invocation flag matches
 the actual model and effort, including overrides, and preserves model case. Use `--unavailable` when
 evidence rules out an identity in both configured selection and fresh contributor fallback. One published
 attestation for the head satisfies `merge`; note a reviewer that did not complete on the PR.
