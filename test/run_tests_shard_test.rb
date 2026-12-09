@@ -111,16 +111,18 @@ class RunTestsShardTest < Minitest::Test
   end
 
   def test_nested_runner_subprocesses_do_not_mutate_outer_durations
-    inner = [fixture('alpha', %w[one]), fixture('beta', %w[one])]
-    outer = nested_runner_fixture(inner)
+    runner, default_record = copied_git_runner(seeded: '{"SeededTest":9.0}')
+    outer = nested_runner_fixture(%w[alpha beta].map { fixture(it, %w[one]) }, runner:)
     out_path = File.join(@directory, 'outer-shard.json')
 
-    output, status = run_tests(['--shard', '1/2', outer], workers: 1, env: { 'SHAKA_TEST_DURATIONS_OUT' => out_path })
+    output, status = run_tests(['--shard', '1/2', outer], workers: 1, runner:,
+                                                          env: { 'SHAKA_TEST_DURATIONS_OUT' => out_path })
 
     assert_predicate status, :success?, output
     assert_equal %w[alpha#one beta#one], tests_ran
     refute_path_exists @durations
-    assert_equal %w[NestedCallerTest], JSON.parse(File.read(out_path)).keys
+    assert_equal ['{"SeededTest":9.0}', %w[NestedCallerTest]],
+                 [File.read(default_record), JSON.parse(File.read(out_path)).keys]
   end
 
   private

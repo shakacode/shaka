@@ -116,7 +116,8 @@ end
 whole_suite = ARGV.empty?
 files = (whole_suite ? Dir.glob('test/**/*_test.rb') : ARGV).map { |path| File.expand_path(path) }
 plan = File.expand_path('../test/support/worker_plan.rb', __dir__)
-record = WorkerPlan.record_path(File.expand_path('..', __dir__))
+nested_without_record = ENV['SHAKA_TEST_IN_WORKER'] == '1' && ENV.fetch('SHAKA_TEST_DURATIONS', '').empty?
+record = nested_without_record ? nil : WorkerPlan.record_path(File.expand_path('..', __dir__))
 # Read once, so a record another run rewrites meanwhile cannot give workers different splits. Workers
 # read this private copy from a file, because the record outgrows a Windows command line.
 recorded = JSON.generate(WorkerPlan.read(record))
@@ -126,9 +127,10 @@ snapshot.flush
 
 utf8_locale = RUBY_PLATFORM.include?('darwin') ? 'en_US.UTF-8' : 'C.UTF-8'
 locale = %w[LC_ALL LC_CTYPE LANG].any? { !ENV.fetch(it, '').empty? } ? {} : { 'LANG' => utf8_locale }
-# Disable duration reads/writes in worker subprocesses so nested bin/run-tests calls cannot mutate
-# the outer runner's duration record or output file.
-worker_env = locale.merge('SHAKA_TEST_DURATIONS' => '', 'SHAKA_TEST_DURATIONS_OUT' => nil)
+# Clear outer duration overrides and mark worker subprocesses so nested bin/run-tests calls
+# cannot mutate the outer runner's duration record or output file unless they pass one explicitly.
+worker_env = locale.merge('SHAKA_TEST_DURATIONS' => nil, 'SHAKA_TEST_DURATIONS_OUT' => nil,
+                          'SHAKA_TEST_IN_WORKER' => '1')
 
 SLOWEST = 10
 

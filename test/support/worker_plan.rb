@@ -54,12 +54,9 @@ module WorkerPlan
   end
 
   # Kept in the repository's shared Git directory, so every worktree of a clone reuses it.
-  # An explicit empty SHAKA_TEST_DURATIONS disables reading and writing a record.
   def record_path(root)
-    if ENV.key?('SHAKA_TEST_DURATIONS')
-      chosen = ENV.fetch('SHAKA_TEST_DURATIONS')
-      return chosen.empty? ? nil : chosen
-    end
+    chosen = ENV.fetch('SHAKA_TEST_DURATIONS', '')
+    return chosen unless chosen.empty?
 
     # Git prints the directory relative to root unless it is elsewhere; --path-format needs Git 2.31.
     common, status = Open3.capture2('git', '-C', root, 'rev-parse', '--git-common-dir', err: File::NULL)
