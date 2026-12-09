@@ -78,6 +78,9 @@ module Shaka
       return unless ref
 
       source = Configuration.private_source(root:, ref:)
+      if source.blockers.include?(RepositoryConfig::VERSION_ONE_UPGRADE)
+        raise Shaka::Error, RepositoryConfig::VERSION_ONE_UPGRADE
+      end
       return unless source.status == 'complete'
 
       @individual_review = true

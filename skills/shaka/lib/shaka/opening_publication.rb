@@ -152,7 +152,7 @@ module Shaka
       @reviewer = requested
     end
 
-    # The opening reviewer names a CLI; the configured entry supplies its model and effort.
+    # A code-review entry makes its CLI eligible. The opening check uses its own model and effort.
     def configured_cli?(config, requested)
       cli = ReviewerSelection.cli_of(requested)
       agents = Array(config.review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS]).grep(Hash)

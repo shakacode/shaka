@@ -69,14 +69,15 @@ module Shaka
     end
 
     # A failed launch may have task overrides, so its exact invocation also excludes matching presets.
-    def self.unavailable_aliases(entries, unavailable, effective_keys, failed_invocations, failed_presets: [])
+    def self.unavailable_aliases(entries, unavailable, effective, failed_invocations, failed_presets: [])
       preset_keys = failed_presets.map { |preset| ReviewerIdentity.invocation_key(preset) }
       blocked = entries.select do |entry|
-        preset_keys.include?(ReviewerIdentity.invocation_key(entry)) ||
-          unavailable.any? { |named| ReviewerIdentity.excluded?(named, entry, entries) }
+        unavailable.any? { |named| ReviewerIdentity.excluded?(named, entry, entries) }
       end
-      blocked_keys = effective_keys.values_at(*blocked) + failed_invocations
-      unavailable + entries.select { |entry| blocked_keys.include?(effective_keys.fetch(entry)) }
+      blocked_keys = effective.values_at(*blocked) + failed_invocations
+      unavailable + entries.select do |entry|
+        preset_keys.include?(ReviewerIdentity.invocation_key(entry)) || blocked_keys.include?(effective.fetch(entry))
+      end
     end
 
     def self.effective_keys(entries, machine)

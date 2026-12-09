@@ -21,19 +21,18 @@ module Shaka
   class RepositoryConfig
     DEFAULT_WIP = Defaults.fetch('wip')
     DEFAULT_PR_DESCRIPTION = Defaults.fetch('pr_description').except('opening_check').freeze
+    VERSION_ONE_UPGRADE = 'shaka seam migrate --apply --root . upgrades version 1'
 
     # base_branch is nil when the seam omits it, meaning the repository's default branch.
     attr_reader :base_branch, :commands, :review, :merge, :wip, :walkthrough, :pr_description,
                 :opening_check, :prose_limits, :project_guidance, :sha, :config_path
 
-    def self.load(preview_base: false, **, &prompt_validator)
-      new(**, &prompt_validator).load(preview_base:)
-    end
+    def self.load(preview_base: false, **, &prompt_validator) = new(**, &prompt_validator).load(preview_base:)
 
     def self.prompt_files(review:, opening:, guidance: {}) = PromptFiles.list(review:, opening:, guidance:)
 
     def self.refuse_version_one!(data)
-      raise Error, 'shaka seam migrate --apply --root . upgrades version 1' if data.is_a?(Hash) && data['version'] == 1
+      raise Error, VERSION_ONE_UPGRADE if data.is_a?(Hash) && data['version'] == 1
     end
 
     def initialize(root: Dir.pwd, source: nil, available_commands: nil, sha: nil, candidate_commands: true,

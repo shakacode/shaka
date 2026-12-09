@@ -2,8 +2,28 @@
 
 require_relative 'private_delivery_helper'
 
-class PrivateReviewSettingsTest < Minitest::Test
+module PrivateReviewerSettingsFixture
   include PrivateDeliveryFixture
+
+  private
+
+  # The reviewer's instructions, without the diff that follows them.
+  def instructions
+    JSON.parse(File.read(File.join(@state, 'reviewer.json')))['prompt'].split('SUPPORTING SOURCE DATA').first
+  end
+
+  def prepare_private_review
+    File.write(File.join(@root, '.agents/shaka/review.md'), 'PRIVATE INSTRUCTIONS')
+    update_private do |data|
+      data['review']['replacement_prompt_file'] = '.agents/shaka/review.md'
+      data['review']['local_review_agents'] = [{ 'cli' => 'claude',
+                                                 'model' => 'claude-opus-4-6', 'effort' => 'high' }]
+    end
+  end
+end
+
+class PrivateReviewSettingsTest < Minitest::Test
+  include PrivateReviewerSettingsFixture
 
   def test_private_instructions_reach_the_reviewer_and_explicit_choices_still_win
     with_trial do
@@ -62,11 +82,6 @@ class PrivateReviewSettingsTest < Minitest::Test
 
   private
 
-  # The reviewer's instructions, without the diff that follows them.
-  def instructions
-    JSON.parse(File.read(File.join(@state, 'reviewer.json')))['prompt'].split('SUPPORTING SOURCE DATA').first
-  end
-
   def commit_prompt(text)
     File.write(File.join(@root, 'review.md'), text)
     commit(@root)
@@ -76,14 +91,56 @@ class PrivateReviewSettingsTest < Minitest::Test
     _, fingerprint, = Shaka::Evidence::Inputs.capture(root: @root, ref: @ref, repository: 'owner/repo')
     fingerprint.fetch('components').fetch('files')
   end
+end
 
-  def prepare_private_review
-    File.write(File.join(@root, '.agents/shaka/review.md'), 'PRIVATE INSTRUCTIONS')
-    update_private do |data|
-      data['review']['replacement_prompt_file'] = '.agents/shaka/review.md'
-      data['review']['local_review_agents'] = [{ 'cli' => 'claude',
-                                                 'model' => 'claude-opus-4-6', 'effort' => 'high' }]
+class LegacyPrivateReviewerSettingsTest < Minitest::Test
+  include PrivateReviewerSettingsFixture
+
+  def test_direct_review_refuses_the_legacy_private_contract_until_migrated
+    with_trial do
+      prepare_private_review
+      downgrade_private_review
+      write_executable(@state, 'claude', delivery_reviewer)
+      assert_legacy_review_refused
+      migrate_and_review_privately
     end
+  end
+
+  private
+
+  def assert_legacy_review_refused
+    output, _, status = direct_private_review
+    refute_predicate status, :success?
+    assert_includes JSON.parse(output).fetch('reason'), 'upgrades version 1'
+    refute_path_exists File.join(@state, 'reviewer.json')
+    refute_path_exists File.join(@state, 'ledger.json')
+  end
+
+  def downgrade_private_review
+    update_private do |data|
+      data['version'] = 1
+      entry = data['review']['local_review_agents'].first
+      entry.delete('cli')
+      entry.merge!('provider' => 'anthropic', 'model_family' => 'claude')
+    end
+  end
+
+  def direct_private_review
+    environment = { 'PATH' => "#{@state}:#{ENV.fetch('PATH')}", 'HOME' => @state,
+                    'REVIEW_TRACE' => File.join(@state, 'reviewer.json') }
+    Open3.capture3(environment, *PrivateDeliveryFixture::COMMAND, 'review', 'run', '--root', @root,
+                   '--base', @ref, '--head', @ref, '--criteria-ref', @ref, '--reviewer', 'claude',
+                   '--ledger', File.join(@state, 'ledger.json'))
+  end
+
+  def migrate_and_review_privately
+    out, err, migration = Open3.capture3(*PrivateDeliveryFixture::COMMAND, 'seam', 'migrate', '--apply',
+                                         '--root', @root, '--ref', @ref)
+    assert_predicate migration, :success?, "#{out}\n#{err}"
+    output, error, status = direct_private_review
+    assert_predicate status, :success?, "#{output}\n#{error}"
+    assert_reviewer_arguments(['--model', 'claude-opus-4-6'])
+    assert_includes instructions, 'PRIVATE INSTRUCTIONS'
   end
 end
 

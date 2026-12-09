@@ -233,6 +233,15 @@ module MachineReviewRunFixture
                    *SHAKA_COMMAND, 'review', 'run', '--root', root, '--base', base, '--head', head,
                    '--reviewer', 'codex', '--criteria-ref', base, *options)
   end
+
+  def fail_codex(checkout, home, *)
+    write_executable(checkout.last, 'codex', "#!/bin/sh\necho quota-exhausted >&2\nexit 42\n")
+    output, _error, status = run_with_home(checkout, home, *)
+    refute_predicate status, :success?
+    failed = JSON.parse(output)
+    assert_equal 'cli_failure', failed.fetch('failure_stage')
+    failed
+  end
 end
 
 class MachineReviewersRunTest < Minitest::Test
@@ -563,15 +572,6 @@ class MachineReviewerFallbackTest < Minitest::Test
     selection_with_home(root, base, bin, home, '--unavailable-preset', failed.fetch('configured_reviewer'),
                         '--unavailable-invocation', failed.fetch('reviewer'))
   end
-
-  def fail_codex(checkout, home, *)
-    write_executable(checkout.last, 'codex', "#!/bin/sh\necho quota-exhausted >&2\nexit 42\n")
-    output, _error, status = run_with_home(checkout, home, *)
-    refute_predicate status, :success?
-    failed = JSON.parse(output)
-    assert_equal 'cli_failure', failed.fetch('failure_stage')
-    failed
-  end
 end
 
 class MachineReviewerRetiredPresetTest < Minitest::Test
@@ -589,10 +589,27 @@ class MachineReviewerRetiredPresetTest < Minitest::Test
     end
   end
 
+  def test_a_failed_override_does_not_exclude_the_sibling_using_the_default_model
+    preset = codex('model' => 'gpt-6-sol')
+    with_repository({ 'local_review_agents' => [codex, preset] }) do |*checkout|
+      with_home([preset]) do |home|
+        assert_equal ['codex/gpt-6-sol'], retry_overridden_preset(checkout, home, 'gpt-6-astra')
+        assert_equal ['claude'], retry_overridden_preset(checkout, home, 'gpt-6-sol')
+      end
+    end
+  end
+
   private
 
   def replacement(root, base, bin, home, failed)
     selection_with_home(root, base, bin, home, '--unavailable-preset', failed, '--unavailable-invocation', failed)
+  end
+
+  def retry_overridden_preset(checkout, home, model)
+    root, base, _head, bin = checkout
+    failed = fail_codex(checkout, home, '--model', model)
+    selection_with_home(root, base, bin, home, '--unavailable-preset', failed.fetch('configured_reviewer'),
+                        '--unavailable-invocation', failed.fetch('reviewer')).fetch('reviewers')
   end
 end
 
