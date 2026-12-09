@@ -34,7 +34,7 @@ module Shaka
       head = round.fetch('head')
       commit = @links ? @links.commit(head) : head[0, 7]
       shown = short ? fields & SHORT : fields
-      reviewer = @public_model.identity(round.fetch('reviewer'))
+      reviewer = round.fetch('reviewer')
       "- #{literal(old.fetch('id'))} · #{literal(reviewer)} · #{commit}#{recorded(old)}: " \
         "#{body(old, new, fields, shown)}#{withheld(old)}"
     end

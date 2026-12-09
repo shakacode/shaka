@@ -91,9 +91,10 @@ merged settings check before resuming held work.
 
 The version 2 settings name each local reviewer by its CLI in place of the
 provider and model family. A helper that uses version 2 settings requires
-migration for a version 1 contract. To upgrade a repository,
-ask your agent to run `shaka seam migrate --root .` in the checkout: without `--apply`
-it prints the planned rewrite, and with `--apply` it writes `version: 2`,
+migration for a version 1 contract. Choose a verified Shaka 2.x helper and use
+its absolute path even if your current `shaka` still points to 1.x. In each
+checkout, run that helper with `seam migrate --root .` to preview the rewrite
+without changing the files. With `--apply` it writes `version: 2`,
 mapping each supported `provider`/`model_family` pair to `cli` (`google`/`gemini`
 becomes `agy`), dropping `provider`, and updating single-line block
 `checkpoint.reviewer` and `pr_description.opening_check.reviewer` values when present.
@@ -112,11 +113,17 @@ hold-and-update coordination above for installations that need the new settings.
 Finish other work on the checkout and keep its settings file closed for edits
 while the migration runs.
 
-Update `~/.agents/shaka/local-reviewers.yml` by hand; the migration leaves it
-alone. Replace `provider` and `model_family` with `cli`, keeping `model` and
+`~/.agents/shaka/local-reviewers.yml` is shared by repositories and helpers
+under the same home directory. Keep the old file while any Shaka 1.x tasks
+using it are active. Before editing it, upgrade or hold those tasks in every
+affected repository, including repositories that have yet to migrate. With
+the affected work held, update the file by hand. Replace `provider` and
+`model_family` with `cli`, keeping `model` and
 `effort` where the repository leaves them unset. A machine entry without a
 model can supply effort for any model under that CLI. A matching model-specific
 entry takes precedence.
+Resume held work only after its helper can read both its repository contract
+and its home directory's reviewer list.
 
 If you use individual setup preferences in `~/.agents/shaka/config.yml`, keep
 that preferences file at `version: 1`. Convert its local reviewers to `cli`

@@ -88,7 +88,8 @@ module Shaka
       by = finding['by']
       LocalReviewAssessment.actor!(by) if by
       actor = by ? "#{by.fetch('name')} (#{by.fetch('role')})" : 'UNKNOWN'
-      "- #{literal(finding.fetch('id'))} · #{literal(@public_model.identity(round.fetch('reviewer')))}: " \
+      reviewer = LocalReviewPublicTriage.literal(round.fetch('reviewer'))
+      "- #{literal(finding.fetch('id'))} · #{reviewer}: " \
         "triaged by #{literal(actor)} at #{literal(finding.fetch('recorded_at', 'UNKNOWN'))}"
     end
 

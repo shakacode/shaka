@@ -45,7 +45,7 @@ module Shaka
       @fallback = content['fallback']
       @task_budget = LocalReviewBudget.record_from(content, completed: @rounds.size)
       @max_rounds = RepositoryConfig::ReviewLimit.from(content)
-      @assessment_view = LocalReviewAssessmentView.new(content, links: @links)
+      @assessment_view = assessment_view(content)
     end
 
     def loop_summary = @assessment_view.summary(@rounds, @links, LocalReviewSummary.new(@rounds).lines.first)
@@ -72,6 +72,11 @@ module Shaka
     end
 
     private
+
+    def assessment_view(content)
+      displayed = content.fetch('rounds').zip(@rounds).map { |raw, round| raw.merge('reviewer' => round.reviewer) }
+      LocalReviewAssessmentView.new(content, links: @links, displayed_rounds: displayed)
+    end
 
     # A fix is evidence only once a later round has reviewed a new head. Without git, only these
     # structural checks apply; `review run --ledger` checks the history itself.
@@ -278,9 +283,8 @@ module Shaka
         raise Error, "Round #{@number} report does not close with REVIEWED #{@head} BY #{@raw_reviewer}." unless
           LocalReviewEvidence.valid?(text, head: @head, reviewer: @raw_reviewer, legacy: true)
 
-        provider = LocalReviewEvidence.provider(text.match(LocalReviewEvidence::ATTESTATION))
-        @reviewer = @public_model.identity(@raw_reviewer, provider:)
         @report = @public_model.report(text)
+        @reviewer = LocalReviewEvidence.report_identity(@report, @report.match(LocalReviewEvidence::ATTESTATION)[2])
         text
       end
     end

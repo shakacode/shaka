@@ -122,7 +122,7 @@ always confirm the active helper passes
 `NEW_DEFAULT_SHA`, completing any `after merge` recovery row before resuming
 held work.
 
-Keep `version: 1` for configurations supported by Shaka 1.x. Apply the
+For a change that stays within Shaka 1.x, keep `version: 1`. Apply the
 [published compatibility policy](https://github.com/shakacode/shaka/blob/main/docs/migration.md#what-stays-compatible-in-1x)
 when planning a change to the contract.
 
@@ -130,8 +130,9 @@ when planning a change to the contract.
 
 A version 1 contract names each local reviewer with `provider` and
 `model_family`. Version 2 names the `cli` and derives the model provider from it, and
-`seam check` refuses a version 1 contract with a pointer here. Run
-`shaka seam migrate --root ROOT` to preview the rewrite, then add `--apply` to
+`seam check` refuses a version 1 contract with a pointer here. Select the verified
+Shaka 2.x helper by absolute path. Run it with `seam migrate --root ROOT`
+to preview the rewrite, then add `--apply` to
 write `version: 2`. The rewrite maps each supported `provider`/`model_family` pair to
 `cli` (`google`/`gemini` becomes `agy`), drops `provider`, and updates single-line block
 `checkpoint.reviewer` or `pr_description.opening_check.reviewer` values, keeping
@@ -148,8 +149,10 @@ field instead of an `anthropic/` prefix. Then follow
 [Coordinate incompatible settings changes](#coordinate-incompatible-settings-changes):
 installations still on Shaka 1.x reject a version 2 contract.
 
-The machine reviewer list (`~/.agents/shaka/local-reviewers.yml`) is not
-rewritten by `seam migrate`. Update it by hand to the same shape: replace
+The machine reviewer list (`~/.agents/shaka/local-reviewers.yml`) is shared by
+every installation under that home directory and is left in place by `seam migrate`.
+Upgrade or hold all 1.x tasks that read it, including those in repositories
+with unchanged settings. With those tasks held, update it by hand: replace
 `provider` and `model_family` with `cli`, keeping `model` and `effort` as
 fills where the repository leaves them unset. A machine entry matches a
 repository entry on `cli`, and on `model` when the repository names one.

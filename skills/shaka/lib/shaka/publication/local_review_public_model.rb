@@ -59,8 +59,7 @@ module Shaka
       footer = raw.match(LocalReviewEvidence::ATTESTATION)
       start = footer.begin(2)
       prose_end = footer.begin(0)
-      reviewer = identity(footer[2], provider: LocalReviewEvidence.provider(footer))
-      rendered = text(raw[0...prose_end]) + raw[prose_end...start] + reviewer + raw[footer.end(2)..]
+      rendered = text(raw[0...prose_end]) + raw[prose_end...start] + footer_reviewer(footer) + raw[footer.end(2)..]
       raise Error, 'Model redaction produced an invalid public review attestation.' unless
         LocalReviewEvidence.attestation(rendered)
 
@@ -77,6 +76,12 @@ module Shaka
     end
 
     private
+
+    def footer_reviewer(footer)
+      return footer[2] unless footer[5]
+
+      identity(footer[2], provider: LocalReviewEvidence.provider(footer))
+    end
 
     # A fresh host's model namespace can supply the provider declared in the footer.
     def public_model_name(model, provider)

@@ -203,6 +203,18 @@ class RecoveredReviewPublicationTest < Minitest::Test
     assert_equal 'anthropic', Shaka::LocalReviewEvidence.attestation(body)&.[](5)
   end
 
+  def test_a_recovered_model_does_not_rewrite_a_historical_family_label
+    legacy = report(reviewer: 'openai/codex', findings: 0)
+    File.write(legacy, File.read(legacy).sub(' PROVIDER openai', ''))
+    recovered = check_recovered_report('codex/codex')
+    rounds = [round(reviewer: 'openai/codex', report: legacy, findings: []),
+              recovered.slice('head', 'reviewer', 'report', 'unverified_model')]
+    body = Shaka::LocalReviewLoopComment.new({ 'rounds' => rounds }).render
+
+    assert_includes body, 'BY openai/codex EFFORT UNKNOWN FINDINGS 0'
+    assert_includes body, 'BY codex/REDACTED EFFORT medium FINDINGS 0 PROVIDER openai'
+  end
+
   private
 
   def check_recovered_report(reviewer)

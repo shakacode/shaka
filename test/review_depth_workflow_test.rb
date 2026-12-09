@@ -94,6 +94,19 @@ class ReviewDepthWorkflowTest < Minitest::Test # rubocop:disable Metrics/ClassLe
     assert_equal FULL, depth([comment])
   end
 
+  def test_provider_words_inside_a_legacy_label_do_not_earn_coverage
+    label = 'openai/codex PROVIDERS anthropic'
+    path = report
+    File.write(path, "REVIEWED #{HEAD} BY #{label} EFFORT high FINDINGS 0\n")
+    legacy = round(reviewer: label, report: path, findings: [])
+
+    comment = published_comment([legacy, round])
+    assert_includes comment.fetch('body'), 'openai/codex providers anthropic'
+    assert_equal FULL, depth([comment])
+    claude = round(reviewer: 'claude', report: report(reviewer: 'claude'))
+    assert_equal SHAKA, depth([published_comment([legacy, round, claude])])
+  end
+
   def test_an_unknown_provider_can_close_a_batch_without_earning_anthropic_coverage
     path = report
     File.write(path, "REVIEWED #{HEAD} BY cursor/auto EFFORT UNKNOWN FINDINGS 0 PROVIDER UNKNOWN\n")
