@@ -37,7 +37,9 @@ module UiCheckFixture
       text = body.gsub(/^```[^\n]*\n.*?(?:^```[ \t]*(?:\n|\z)|\z)/m) do |block|
         "<pre><code>#{CGI.escapeHTML(block)}</code></pre>"
       end
-      text.gsub(/!\[([^\]]*)\]\(([^)]+)\)/) { "<img src=\"#{Regexp.last_match(2)}\" alt=\"#{Regexp.last_match(1)}\">" }
+      text.gsub(/!\[([^\]]*)\]\(([^\s)]+)\)/) do
+        %(<img src="#{Regexp.last_match(2)}" alt="#{Regexp.last_match(1)}">)
+      end
     end
 
     def post_comment(body, attachments: [])
@@ -166,7 +168,12 @@ class UiCheckComparisonTest < Minitest::Test
 
   def with_files(*names)
     Dir.mktmpdir do |dir|
-      paths = names.map { |name| File.join(dir, name).tap { |path| File.write(path, 'data') } }
+      paths = names.map do |name|
+        File.join(dir, name).tap do |path|
+          FileUtils.mkdir_p(File.dirname(path))
+          File.write(path, 'data')
+        end
+      end
       yield(*paths)
     end
   end
@@ -208,15 +215,26 @@ class UiCheckComparisonTest < Minitest::Test
     end
   end
 
-  def test_originals_refuse_unclosed_code_fence_or_details_before_posting_or_folding
+  def test_originals_refuse_unclosed_fence_even_with_earlier_matching_summary
     with_files('comparison.png', 'before.png', 'after.png') do |lead, before, after|
-      ["Checked.\n\n```text\nunclosed log", "<details><summary>Log</summary>\n\nUnclosed"].each do |bad|
+      dupe = "<details>\n<summary>Original captures</summary>\n\n![Old](old.png)\n\n</details>\n\n```text\nunclosed"
+      ["Checked.\n\n```text\nunclosed log", "<details><summary>Log</summary>\n\nUnclosed", dupe].each do |bad|
         gh = GitHub.new([earlier_check(1, 'home')])
         err = assert_raises(Shaka::Error) { publish(gh, body: bad, captures: ["#{lead}#L"], originals: ["#{before}#B", "#{after}#A"]) }
         assert_includes err.message, 'originals disclosure'
         assert_empty gh.posts
         refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
       end
+    end
+  end
+
+  def test_originals_and_leads_allow_paths_with_spaces
+    with_files('dir with spaces/lead shot.png', 'dir with spaces/before view.png') do |lead, before|
+      gh = GitHub.new([])
+      publish(gh, body: 'Checked spaced paths.', captures: ["#{lead}#Lead"], originals: ["#{before}#Before"])
+      posted = gh.comments.last['body']
+      assert_operator posted.index("![Lead](#{asset('new-0')})"), :<, posted.index('<details>')
+      assert_includes posted[posted.index('<details>')..], "![Before](#{asset('new-1')})"
     end
   end
 end

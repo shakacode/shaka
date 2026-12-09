@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'cgi'
+require 'securerandom'
 require_relative '../error'
 require_relative '../publication/rendered_prose'
 require_relative '../publication/text'
@@ -10,7 +10,7 @@ module Shaka
     # Formats lead images above automatically collapsed original captures in a UI check comment.
     module CaptureSections
       DETAILS_BLOCK = %r{<details\b[^>]*>(?:(?!</?details\b).)*</details>}im
-      DISCLOSURE = %r{<details\b[^>]*>\s*<summary>(.*?)</summary>(.*?)</details>}m
+      DISCLOSURE = %r{<details\b[^>]*>\s*<summary>.*?</summary>(.*?)</details>}im
 
       module_function
 
@@ -23,33 +23,44 @@ module Shaka
         parts.join("\n\n")
       end
 
-      # Confirms GitHub rendered the generated disclosure at top level outside code blocks.
-      def verify_rendering!(html, content:, captures:, originals:, note:)
-        return if originals.empty?
+      # Builds a preview copy using unique space-free image targets so GFM renders spaced local paths
+      # and verifies the generated disclosure without relying on counts or summary-text matches.
+      def preview(body, captures:, originals:, note:, token: SecureRandom.hex(8))
+        leads = unplaced_images(captures, note).each_with_index.map do |entry, idx|
+          [entry, "shaka-preview-#{token}-lead-#{idx}.png"]
+        end
+        origs = originals.each_with_index.map do |entry, idx|
+          [Captures.markdown(entry), "shaka-preview-#{token}-orig-#{idx}.png"]
+        end
+        rendered = (leads + origs).reduce(body) { |text, (md, url)| replace_target(text, md, url) }
+        { body: rendered, leads: leads.map(&:last), originals: origs.map(&:last) }
+      end
 
+      def verify_rendering!(html, preview)
         bare = RenderedProse.bare(html)
-        expected = CGI.unescapeHTML(summary_label(content['originals_summary'])).strip
-        return if disclosure_rendered?(bare, expected, captures:, originals:, note:)
+        outside = strip_details(bare)
+        leads_ok = preview[:leads].all? { |url| rendered_img?(outside, url) }
+        origs_ok = preview_disclosure?(bare, preview[:originals])
+        return if leads_ok && origs_ok
 
         raise Error, 'GitHub did not render the originals disclosure and images; check for unclosed code fences ' \
                      'or HTML tags in body.'
       end
 
-      def disclosure_rendered?(bare, expected, captures:, originals:, note:)
-        match = top_level_disclosure(bare, expected)
-        return false unless match && match[2].scan(/<img\b/).size >= originals.length
-
-        strip_details(bare).scan(/<img\b/).size >= unplaced_images(captures, note).length
+      def replace_target(body, markdown, url)
+        path = markdown[/\]\((.*)\)\z/, 1]
+        body.sub(markdown) { markdown.sub("](#{path})", "](#{url})") }
       end
 
-      def top_level_disclosure(bare, expected)
-        matches = []
-        bare.scan(DISCLOSURE) do
+      def rendered_img?(html, url) = html.match?(/<img\b[^>]*\bsrc="#{Regexp.escape(url)}"/i)
+
+      def preview_disclosure?(bare, orig_urls)
+        bare.scan(DISCLOSURE) do |inner,|
           match = Regexp.last_match
-          plain = CGI.unescapeHTML(match[1].gsub(/<[^>]+>/, '')).strip
-          matches << match if plain == expected && top_level?(bare, match.begin(0))
+          next unless top_level?(bare, match.begin(0)) && !inner.match?(/<details\b/i)
+          return true if orig_urls.all? { |url| rendered_img?(inner, url) }
         end
-        matches.last
+        false
       end
 
       def top_level?(bare, offset)

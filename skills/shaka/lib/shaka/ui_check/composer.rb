@@ -96,6 +96,7 @@ module Shaka
       end
 
       def check_output_target(path, protected_paths)
+        raise Error, "Comparison output must not be a symlink: #{path}" if File.symlink?(path)
         return unless protected_paths.any? { |input| same_file?(path, input) }
 
         raise Error, "Comparison output must not overwrite an input file: #{path}"

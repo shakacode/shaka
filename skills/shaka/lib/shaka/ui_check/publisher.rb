@@ -27,9 +27,8 @@ module Shaka
         captures, originals, attachments = Captures.prepare(content)
         earlier = open_checks(PublicationText.list(content['earlier'], 'earlier'))
         media = { captures:, originals:, note: validated_note(content) }
-        publish_comment(head, body(head, content, media, earlier), attachments, earlier) do |html|
-          CaptureSections.verify_rendering!(html, content:, **media)
-        end
+        body = body(head, content, media, earlier)
+        publish_comment(head, body, attachments, earlier, preview: preview_for(body, media))
       end
 
       # The newest check still open, or nil. It is the comment a reader opens for the PR's captures:
@@ -46,10 +45,12 @@ module Shaka
           pr['state'] == 'OPEN' && pr['headRefOid'] == head
       end
 
-      def publish_comment(head, body, attachments, earlier)
+      def preview_for(body, media) = media[:originals].any? ? CaptureSections.preview(body, **media) : nil
+
+      def publish_comment(head, body, attachments, earlier, preview: nil)
         check_length(body, attachments)
-        html = @github.verify_rendering(body)
-        yield html if block_given?
+        html = @github.verify_rendering(preview ? preview[:body] : body)
+        CaptureSections.verify_rendering!(html, preview) if preview
         @github.post_comment(body, attachments:)
         report(confirm_uploads(find_published(head), body, attachments), earlier)
       end
