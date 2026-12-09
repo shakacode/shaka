@@ -18,6 +18,8 @@ module Shaka
 
     module_function
 
+    def report_text(round) = File.read(round.fetch('report'), encoding: 'UTF-8')
+
     # A new ledger's random id. One begun before ids existed takes its first report's digest,
     # matching the key its loop comment already used.
     def ledger_id(rounds)

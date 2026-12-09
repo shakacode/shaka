@@ -179,7 +179,7 @@ module Shaka
     end
 
     def reported_count(round)
-      match = File.read(round.fetch('report'), encoding: 'UTF-8').match(LocalReviewEvidence::CLOSING)
+      match = LocalReviewBundle.report_text(round).match(LocalReviewEvidence::CLOSING)
       raise Error, "Round report #{round['report']} has no FINDINGS count." unless match
 
       match[2].to_i

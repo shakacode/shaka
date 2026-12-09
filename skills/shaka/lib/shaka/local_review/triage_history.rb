@@ -2,6 +2,7 @@
 
 require 'time'
 require_relative 'assessments'
+require_relative 'bundle'
 require_relative 'fallback'
 require_relative 'evidence'
 
@@ -74,7 +75,7 @@ module Shaka
     end
 
     def same_report_reviewer?(round, reviewer)
-      report = File.read(round.fetch('report'), encoding: 'UTF-8')
+      report = LocalReviewBundle.report_text(round)
       LocalReviewEvidence.report_identity(report, round.fetch('reviewer')) ==
         LocalReviewEvidence.report_identity(report, reviewer)
     rescue Shaka::Error
