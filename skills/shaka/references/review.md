@@ -148,7 +148,9 @@ attestation for the head satisfies `merge`; note a reviewer that did not complet
 Move on immediately when an entry is unavailable; do not wait for credits or retry a blocked
 provider. Missing local credentials for a provider are not a problem to solve here — if you have no
 second provider at all, `same_model` is the answer, and the GitHub reviews still run once you push.
-On a host that can open one, the fallback is a new host chat with the implementation model, with no
+Before opening a fallback, record any required [change of tactic](local-review.md#decide-what-the-next-review-would-prove) for its exact head.
+For a budgeted task, use reviewers that charge its ledger. Report coverage gaps and, if none can run, hand off with the
+remaining balance to a session that can run the ledger-backed review. In other cases the fallback is a new host chat with the implementation model, with no
 implementation conversation or Task/subagent context. Supply the diff and review prompt as data, save its report,
 then use `shaka review check --head SHA --reviewer ID --report PATH`. That result confirms the
 report's exact-head attestation, not a CLI launch; name this weaker evidence in the PR.
@@ -166,8 +168,7 @@ untracked files returns `dirty_worktree` before any reviewer starts: commit the 
 remove the files, and run again. None of `report_validation`, `setup_failure`, and `dirty_worktree`
 permits a skip. The `skip_evidence` field says `confirmed`,
 `requires_cause_review`, or `not_eligible` accordingly. Do not publish raw diagnostics, which may
-contain secrets. If every CLI path fails and the host can open a fresh context, run the implementation model there and
-use `shaka review check` on its report.
+contain secrets. If every CLI path fails, apply the fallback conditions above.
 That check labels the evidence `host_report`: it checks the attestation, not the host's launch
 transcript. If no review completed, run `shaka review check --head SHA --not-run-reason TEXT` so
 the failure stays visible; it exits nonzero and never presents a missing review as ready.

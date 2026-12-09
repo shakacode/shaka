@@ -404,7 +404,11 @@ different problem can hide an unfixed defect. `model`, `tokens`, `cost`, and
 and none of them is still `open` or a `documented` defect.
 Another reviewer may join the last reviewed head. It refuses any other head the ledger already
 reviewed, a head that lacks the last reviewed head or any recorded fix commit, a fix recorded as the
-head it was found in, and a different `--base`; after a rebase, start a new ledger. Publishing
+head it was found in, and a different `--base`. After a rebase, check the prior
+ledger before starting a new one. For any returned defect awaiting a repair,
+verify the changed tactic on the rebased head and record it in the prior ledger
+with [the continuation command](#decide-what-the-next-review-would-prove). Then
+start the new ledger with the carried allowance. Publishing
 refuses a fix recorded by any round on the last head, because no later round has reviewed it.
 
 When `evidence verify` reports review evidence superseded because settings components differ,
