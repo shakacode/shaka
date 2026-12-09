@@ -38,11 +38,11 @@ module GitTemplateFixture
   end
 
   # Populates an uninitialized working tree's .git directory from a cached initial commit matching its files.
-  def initial_commit(root, message: 'trusted', branch: nil)
+  def initial_commit(root, message: 'trusted')
     raise ArgumentError, "Repository already initialized: #{root}" if File.exist?(File.join(root, '.git'))
 
-    key = [:initial_commit, branch, message, Tree.digest(root)]
-    template = fetch(key) { |dir| build_initial_commit(dir, root, message:, branch:) }
+    key = [:initial_commit, message, Tree.digest(root)]
+    template = fetch(key) { |dir| build_initial_commit(dir, root, message:) }
     FileUtils.cp_r(File.join(template, 'repo', '.git'), File.join(root, '.git'))
   end
 
@@ -90,10 +90,10 @@ module GitTemplateFixture
     FileUtils.rm_rf(dir) if dir && !completed
   end
 
-  def build_initial_commit(dir, root, message:, branch:)
+  def build_initial_commit(dir, root, message:)
     repo = File.join(dir, 'repo')
     FileUtils.cp_r(root, repo)
-    run_git(repo, 'init', '-q', *(['-b', branch] if branch))
+    run_git(repo, 'init', '-q')
     run_git(repo, 'add', '-A')
     run_git(repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', message)
   end

@@ -249,32 +249,7 @@ class GitTemplateFixtureReleaseRemoteTest < Minitest::Test
   end
 end
 
-class GitTemplateFixtureTimeoutCleanupTest < Minitest::Test
-  def test_windows_suite_pool_removes_template_cache_after_forced_timeout
-    Dir.mktmpdir('suite-pool-timeout') do |dir|
-      marker = File.join(dir, 'template-root.txt')
-      script = write_hung_child(dir, 'hung_test.rb', marker)
-      session = timeout_session(dir, { 'hung_test.rb' => script })
-      pool = timeout_pool(session, marker)
-
-      capture_io { refute pool.run(['hung_test.rb']) }
-      assert_reaped_and_removed(session, marker)
-    end
-  end
-
-  def test_windows_suite_pool_reaps_live_worker_before_removing_cache_on_error
-    Dir.mktmpdir('suite-pool-error') do |dir|
-      marker = File.join(dir, 'live-worker.txt')
-      scripts = { 'fail_test.rb' => write_exiting_child(dir, 'fail_test.rb', marker),
-                  'hung_test.rb' => write_hung_child(dir, 'hung_test.rb', marker) }
-      session = timeout_session(dir, scripts)
-      pool = error_on_finish_pool(session)
-
-      capture_io { assert_raises(RuntimeError) { pool.run(%w[fail_test.rb hung_test.rb]) } }
-      assert_reaped_and_removed(session, marker)
-    end
-  end
-
+module TimeoutCleanupTestSupport
   private
 
   def assert_reaped_and_removed(session, marker)
@@ -282,6 +257,27 @@ class GitTemplateFixtureTimeoutCleanupTest < Minitest::Test
     refute session.alive?(pid.to_i)
     refute_path_exists template_root
     refute_path_exists File.dirname(template_root)
+  end
+
+  def assert_unstopped_state(out, calls, marker, session)
+    pid, template_root = File.read(marker).lines.map(&:strip)
+    assert_equal 2, calls.size
+    assert_includes out, 'failed to stop worker'
+    refute_includes out, 'next_test.rb'
+    assert session.alive?(pid.to_i)
+    assert_path_exists template_root
+  end
+
+  def reap_stray_worker(marker, session)
+    return unless File.exist?(marker)
+
+    pid, template_root = File.read(marker).lines.map(&:strip)
+    WindowsSession.new(session.root).stop(pid.to_i)
+    Process.wait2(pid.to_i)
+  rescue Errno::ECHILD
+    nil
+  ensure
+    FileUtils.rm_rf(File.dirname(template_root)) if template_root
   end
 
   def write_hung_child(dir, name, marker)
@@ -303,6 +299,17 @@ class GitTemplateFixtureTimeoutCleanupTest < Minitest::Test
     script
   end
 
+  def flakey_stop_session(dir, scripts, fail_count:)
+    calls = []
+    session = timeout_session(dir, scripts)
+    real_stop = session.method(:stop)
+    session.define_singleton_method(:stop) do |pid|
+      calls << pid
+      calls.size <= fail_count ? false : real_stop.call(pid)
+    end
+    [session, calls]
+  end
+
   def timeout_session(dir, scripts)
     session = WindowsSession.new(dir)
     session.define_singleton_method(:suite_child_env) { {} }
@@ -314,6 +321,7 @@ class GitTemplateFixtureTimeoutCleanupTest < Minitest::Test
 
   def timeout_pool(session, marker)
     pool = WindowsSuitePool.new(session, workers: 1, seconds: 30)
+    pool.define_singleton_method(:stop_grace_seconds) { 0.25 }
     pool.define_singleton_method(:clock) do
       Process.clock_gettime(Process::CLOCK_MONOTONIC) + (File.exist?(marker) ? 100.0 : 0.0)
     end
@@ -322,7 +330,52 @@ class GitTemplateFixtureTimeoutCleanupTest < Minitest::Test
 
   def error_on_finish_pool(session)
     pool = WindowsSuitePool.new(session, workers: 2, seconds: 30)
+    pool.define_singleton_method(:stop_grace_seconds) { 0.25 }
     pool.define_singleton_method(:classify) { |_run, _output| raise 'parent failure' }
     pool
+  end
+end
+
+class GitTemplateFixtureTimeoutCleanupTest < Minitest::Test
+  include TimeoutCleanupTestSupport
+
+  def test_windows_suite_pool_retries_failed_stop_and_removes_cache_after_timeout
+    Dir.mktmpdir('suite-pool-timeout') do |dir|
+      marker = File.join(dir, 'template-root.txt')
+      script = write_hung_child(dir, 'hung_test.rb', marker)
+      session, calls = flakey_stop_session(dir, { 'hung_test.rb' => script }, fail_count: 1)
+      pool = timeout_pool(session, marker)
+
+      capture_io { refute pool.run(['hung_test.rb']) }
+      assert_equal 2, calls.size
+      assert_reaped_and_removed(session, marker)
+    end
+  end
+
+  def test_windows_suite_pool_reaps_live_worker_before_removing_cache_on_error
+    Dir.mktmpdir('suite-pool-error') do |dir|
+      marker = File.join(dir, 'live-worker.txt')
+      scripts = { 'fail_test.rb' => write_exiting_child(dir, 'fail_test.rb', marker),
+                  'hung_test.rb' => write_hung_child(dir, 'hung_test.rb', marker) }
+      session, calls = flakey_stop_session(dir, scripts, fail_count: 1)
+      pool = error_on_finish_pool(session)
+
+      capture_io { assert_raises(RuntimeError) { pool.run(%w[fail_test.rb hung_test.rb]) } }
+      assert_equal 2, calls.size
+      assert_reaped_and_removed(session, marker)
+    end
+  end
+
+  def test_windows_suite_pool_keeps_cache_and_blocks_slot_when_stop_fails
+    Dir.mktmpdir('suite-pool-unstopped') do |dir|
+      marker = File.join(dir, 'unstopped.txt')
+      scripts = { 'hung_test.rb' => write_hung_child(dir, 'hung_test.rb', marker),
+                  'next_test.rb' => write_exiting_child(dir, 'next_test.rb', marker) }
+      session, calls = flakey_stop_session(dir, scripts, fail_count: 10)
+      out, = capture_io { refute timeout_pool(session, marker).run(%w[hung_test.rb next_test.rb]) }
+      assert_unstopped_state(out, calls, marker, session)
+    ensure
+      reap_stray_worker(marker, session) if marker && session
+    end
   end
 end

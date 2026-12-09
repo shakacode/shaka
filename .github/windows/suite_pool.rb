@@ -5,12 +5,16 @@ require_relative 'suite_slot'
 # Runs each suite file in its own process. One file that cannot load, or that
 # does not exit, is recorded and the rest still run.
 class WindowsSuitePool
+  MAX_STOP_ATTEMPTS = 2
+  STOP_GRACE_SECONDS = 5
+
   def initialize(session, workers:, seconds:)
     @session = session
     @workers = workers
     @seconds = seconds
     @ok = true
     @stop = false
+    @unstopped = 0
     @queue = []
     @active = []
   end
@@ -35,7 +39,7 @@ class WindowsSuitePool
     sleep 0.2 if @active.any?
   end
 
-  def room? = !@stop && @active.size < @workers && @queue.any?
+  def room? = !@stop && (@active.size + @unstopped) < @workers && @queue.any?
 
   def start_next
     item = @queue.shift
@@ -47,44 +51,38 @@ class WindowsSuitePool
   end
 
   def busy?(run)
-    finished = Process.wait2(run.pid, Process::WNOHANG)
-    if finished
-      run.status = finished.last
-      return false
-    end
-    return true if clock < run.deadline
+    return false if run.finished?
+    return true if !run.expired && clock < run.deadline
 
     expire(run)
-    false
+    !run.exited?(@session) && run.stop_attempts < MAX_STOP_ATTEMPTS
   end
 
-  def expire(run)
-    run.expired = true
-    @session.stop(run.pid)
-    run.status = wait_briefly(run.pid, clock + 5)&.last
-  end
-
-  def wait_briefly(pid, grace)
-    found = nil
-    while found.nil? && clock < grace
-      found = Process.wait2(pid, Process::WNOHANG)
-      sleep 0.1 if found.nil? && clock < grace
-    end
-    found
-  end
+  def expire(run) = run.stop(@session, grace_seconds: stop_grace_seconds) { clock }
 
   def finish(run)
     classify(run, run.read_log)
+    mark_unstopped(run) unless run.exited?(@session)
   ensure
     run.cleanup(@session)
   end
 
   def cleanup_active
     @active.each do |run|
-      expire(run) unless run.status
+      expire(run) while !run.exited?(@session) && run.stop_attempts < MAX_STOP_ATTEMPTS
+      mark_unstopped(run) unless run.exited?(@session)
       run.cleanup(@session)
     end
     @active.clear
+  end
+
+  def mark_unstopped(run)
+    @unstopped += 1
+    gap(run.file, "failed to stop worker pid=#{run.pid}; kept cache #{run.templates}", nil)
+    return unless @unstopped >= @workers
+
+    @stop = true
+    @queue.clear
   end
 
   def classify(run, output)
@@ -113,6 +111,8 @@ class WindowsSuitePool
     @ok = false
     puts "WINDOWS suite gap: #{file} - #{reason}"
   end
+
+  def stop_grace_seconds = STOP_GRACE_SECONDS
 
   def clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 end

@@ -4,7 +4,7 @@ require 'fileutils'
 require 'tempfile'
 require 'tmpdir'
 
-# Owns one suite child's temporary log and parent-owned template cache directory.
+# Owns one suite child's process status, temporary log, and parent-owned template cache directory.
 class WindowsSuiteSlot
   def self.open(session, file, deadline)
     log = Tempfile.new('shaka-suite')
@@ -19,8 +19,7 @@ class WindowsSuiteSlot
     raise
   end
 
-  attr_reader :file, :pid, :deadline
-  attr_accessor :status, :expired
+  attr_reader :file, :pid, :deadline, :templates, :status, :expired, :stop_attempts
 
   def initialize(file:, pid:, log:, templates:, deadline:)
     @file = file
@@ -28,6 +27,22 @@ class WindowsSuiteSlot
     @log = log
     @templates = templates
     @deadline = deadline
+    @stop_attempts = 0
+  end
+
+  def finished?
+    finished = Process.wait2(@pid, Process::WNOHANG)
+    return false unless finished
+
+    @status = finished.last
+    true
+  end
+
+  def stop(session, grace_seconds:, &clock)
+    @expired = true
+    @stop_attempts += 1
+    session.stop(@pid)
+    @status = wait_briefly(yield + grace_seconds, &clock)&.last
   end
 
   def read_log
@@ -36,13 +51,34 @@ class WindowsSuiteSlot
     output
   end
 
-  def close_log = (@log.close! unless @log.closed?)
+  def close_log
+    @log.close! unless @log.closed?
+  rescue SystemCallError
+    @log.close unless @log.closed?
+  end
+
+  def exited?(session) = !@status.nil? || !session.alive?(@pid)
 
   def cleanup(session)
     close_log
-    return unless @templates && (@status || !session.alive?(@pid))
+    return true unless @templates
+    return false unless exited?(session)
 
     FileUtils.rm_rf(@templates)
     @templates = nil
+    true
+  rescue SystemCallError
+    false
+  end
+
+  private
+
+  def wait_briefly(grace)
+    loop do
+      found = Process.wait2(@pid, Process::WNOHANG)
+      return found if found || yield >= grace
+
+      sleep 0.05
+    end
   end
 end
