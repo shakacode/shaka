@@ -29,16 +29,14 @@ module Shaka
       facts.join(' · ') unless facts.empty?
     end
 
-    # Agent work with findings open is not a merge wait. No review may be a stated skip, which GitHub
-    # cannot show, so that is reported rather than owed; `attention --state merge` asked for the reason.
+    # A missing review can be an authorized waiver, which GitHub does not record.
+    # The attention and merge commands check review or require the waiver when acting.
     def review_fact(snapshot)
       return unless @review && readiness_wait?
 
       @review.check!(snapshot)
       nil
-    rescue MergeReviewEvidence::Missing => e
-      return owe('local review owed', e.message) if qa_requested?
-
+    rescue MergeReviewEvidence::Missing
       note('no local review', "No published local review covers #{snapshot['headRefOid']}; unless review was " \
                               'skipped on purpose, remove the label and publish it.')
     rescue Error => e

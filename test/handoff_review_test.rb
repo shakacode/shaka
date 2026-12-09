@@ -45,11 +45,12 @@ class HandoffReviewTest < Minitest::Test
     assert_includes result.fetch('status'), 'local review owed'
   end
 
-  def test_a_qa_wait_without_current_review_owes_review
+  def test_a_qa_wait_without_current_review_reports_it_without_owing_it
     result = reviewed_handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'])
 
-    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
-    assert_includes result.fetch('status'), 'local review owed'
+    assert(result.fetch('notes').any? { |item| item.include?("No published local review covers #{HEAD}") })
+    assert_includes result.fetch('status'), 'no local review'
+    refute(result.fetch('owed').any? { |item| item.include?('local review') })
   end
 
   def test_a_qa_wait_respects_the_review_waiver_and_keeps_open_findings_owed
