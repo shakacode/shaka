@@ -24,11 +24,11 @@ module Shaka
             pullRequests(states: OPEN, first: #{PAGE}, after: $after) {
               pageInfo { hasNextPage endCursor }
               nodes {
-                number url isCrossRepository body createdAt lastEditedAt
+                number url isCrossRepository body createdAt lastEditedAt editor { __typename }
                 commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }
                 comments(last: 100) {
                   totalCount
-                  nodes { body createdAt lastEditedAt authorAssociation author { login } }
+                  nodes { body createdAt lastEditedAt authorAssociation author { __typename login } }
                 }
               }
             }
@@ -43,11 +43,16 @@ module Shaka
         return 0 if options[:help]
         raise Error, 'Expected OWNER/REPO.' unless arguments.length == 1 && arguments.first.match?(REPOSITORY)
 
-        puts JSON.generate(scan(arguments.first, options, runner || default_runner, now))
-        0
+        report(scan(arguments.first, options, runner || default_runner, now))
       rescue OptionParser::ParseError, Error, SystemCallError, JSON::ParserError => e
         warn "shaka stalls: #{e.message.gsub(/[\r\n]+/, ' ')}"
         1
+      end
+
+      # A failed alert write fails the run after every PR has had its turn, so a scheduled job shows it.
+      def report(result)
+        puts JSON.generate(result)
+        result.fetch('post_errors', []).empty? ? 0 : 1
       end
 
       def scan(repository, options, runner, now)

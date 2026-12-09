@@ -26,6 +26,16 @@ class StallsTest < Minitest::Test
     end
   end
 
+  def test_a_bot_comment_without_a_bot_login_does_not_count
+    bot = comment("<!-- shaka:reply:x -->\nBusy.", '2026-12-09T01:30:00Z', login: 'summary-app', type: 'Bot')
+
+    assert_equal [1528], numbers(scan([pull(comments: [bot])]))
+  end
+
+  def test_a_bot_editing_the_description_does_not_reset_the_clock
+    assert_equal [1528], numbers(scan([pull(edited: '2026-12-09T02:00:00Z', editor: 'Bot')]))
+  end
+
   def test_a_truncated_comment_history_is_reported
     truncated = pull
     truncated['comments']['totalCount'] = 250

@@ -127,10 +127,11 @@ gone quiet, run:
 It flags a PR when WIP Details says the agent is `running` or `interrupted` and nothing has
 moved for 2 hours, or 6 hours while checks on the head are still pending. Three things reset
 the clock: an edit to the PR description, a new commit on the head, and a comment marked as
-Shaka's from an account with write access to the repository. Agents publish WIP Details
-through the description and post as a maintainer, so these track the agent. Ordinary comments
-and bots' comments don't count, so a busy discussion can't hide a stalled agent. An edit
-you make to the description does reset the clock once.
+Shaka's from the repository's owner, a member of its organization, or a collaborator. Agents
+publish WIP Details through the description and post as a maintainer, so these track the
+agent. Ordinary comments don't count, and neither do bots' comments or a bot's edit to the
+description, so a busy discussion can't hide a stalled agent. An edit you make to the
+description does reset the clock once.
 
 Each flagged PR lists when it went quiet and what WIP Details recorded. A `running` note
 that still lists unfinished work usually means the agent stopped before
@@ -143,7 +144,10 @@ pushing.
 | `--post` | Post an alert comment on each flagged PR, edited in place on later runs, and mark it cleared once the PR is no longer flagged |
 
 Each GitHub account keeps its own alert, so run `--post` from one account to keep one alert
-per PR.
+per PR. A PR with more than 100 comments is reported with `comment_history_truncated` and
+gets no alert comment, because the check reads only the latest 100. If a post fails, the
+check still handles the other PRs, lists the failure under `post_errors`, and exits with
+status 1.
 
 PRs waiting on you, such as `awaiting merge approval`, `awaiting answer`, or `paused`,
 aren't flagged; their labels already show it. When **Stopped because** holds other text,

@@ -11,7 +11,7 @@ module StallsHelper
   RUNNING = HandoffFixtures::WIP.merge('stopped_because' => 'running',
                                        'unfinished_work' => 'Review repairs and base integration are local.',
                                        'state' => 'Verifying the review fixes in the same PR.')
-  PULL = { number: 1528, wip: RUNNING, body: nil, edited: LAST_EDIT, committed: '2026-12-07T23:09:18Z',
+  PULL = { number: 1528, wip: RUNNING, body: nil, edited: LAST_EDIT, editor: 'User', committed: '2026-12-07T23:09:18Z',
            checks: 'FAILURE', comments: [], cross_repository: false }.freeze
 
   private
@@ -27,14 +27,15 @@ module StallsHelper
     { 'number' => spec[:number], 'url' => "https://github.com/shakacode/shaka/pull/#{spec[:number]}",
       'isCrossRepository' => spec[:cross_repository], 'body' => spec[:body] || HandoffFixtures.description(spec[:wip]),
       'createdAt' => '2026-12-07T01:35:10Z', 'lastEditedAt' => spec[:edited],
+      'editor' => { '__typename' => spec[:editor] },
       'commits' => { 'nodes' => [{ 'commit' => { 'committedDate' => spec[:committed],
                                                  'statusCheckRollup' => { 'state' => spec[:checks] } } }] },
       'comments' => { 'nodes' => spec[:comments] } }
   end
 
-  def comment(body, created, login: 'justin808', association: 'OWNER')
+  def comment(body, created, login: 'justin808', association: 'OWNER', type: 'User')
     { 'body' => body, 'createdAt' => created, 'lastEditedAt' => nil, 'authorAssociation' => association,
-      'author' => { 'login' => login } }
+      'author' => { '__typename' => type, 'login' => login } }
   end
 
   def alert_comment(text, created) = comment("#{Shaka::Stalls::ALERT_MARK}\n#{text}", created)
