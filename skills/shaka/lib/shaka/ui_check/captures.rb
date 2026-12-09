@@ -59,6 +59,7 @@ module Shaka
       # Originals belong in the collapsed disclosure; recordings stay in captures and paths stay unique.
       def check_originals(originals, captures:)
         return if originals.empty?
+        raise Error, 'UI check originals require at least one lead capture in captures.' if captures.empty?
 
         original_paths = originals.map { |entry| check_original_image(entry) }
         raise Error, 'UI check originals must not list the same file twice.' if original_paths.uniq!

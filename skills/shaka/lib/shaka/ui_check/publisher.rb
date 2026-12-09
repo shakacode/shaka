@@ -27,8 +27,9 @@ module Shaka
         captures, originals, attachments = Captures.prepare(content)
         earlier = open_checks(PublicationText.list(content['earlier'], 'earlier'))
         media = { captures:, originals:, note: validated_note(content) }
-        body = body(head, content, media, earlier)
-        publish_comment(head, body, attachments, earlier, preview: preview_for(body, media))
+        targets = originals.any? ? CaptureSections.preview_targets(**media) : nil
+        preview = targets && { body: body(head, content, media, earlier, targets:), targets: }
+        publish_comment(head, body(head, content, media, earlier), attachments, earlier, preview:)
       end
 
       # The newest check still open, or nil. It is the comment a reader opens for the PR's captures:
@@ -45,12 +46,10 @@ module Shaka
           pr['state'] == 'OPEN' && pr['headRefOid'] == head
       end
 
-      def preview_for(body, media) = media[:originals].any? ? CaptureSections.preview(body, **media) : nil
-
       def publish_comment(head, body, attachments, earlier, preview: nil)
         check_length(body, attachments)
         html = @github.verify_rendering(preview ? preview[:body] : body)
-        CaptureSections.verify_rendering!(html, preview) if preview
+        CaptureSections.verify_rendering!(html, preview[:targets]) if preview
         @github.post_comment(body, attachments:)
         report(confirm_uploads(find_published(head), body, attachments), earlier)
       end
@@ -63,8 +62,8 @@ module Shaka
         note
       end
 
-      def body(head, content, media, earlier)
-        sections = Captures.render_sections(content:, **media)
+      def body(head, content, media, earlier, targets: nil)
+        sections = Captures.render_sections(content:, targets:, **media)
         retired = PublicationText.list(content['retire'], 'retire')
         "#{PublicationText.publisher_identity(content)}\n\n<!-- shaka:ui-check-#{head}-#{@nonce} -->\n" \
           "# Verification for [`#{head[0, 7]}`](#{commit_url(head)})\n\n#{sections}\n" \

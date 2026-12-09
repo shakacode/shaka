@@ -204,13 +204,14 @@ class UiCheckComparisonTest < Minitest::Test
     end
   end
 
-  def test_originals_refuse_recordings_duplicates_overlap_and_body_placement
+  def test_originals_refuse_missing_lead_recordings_duplicates_overlap_and_body_placement
     github = GitHub.new([])
-    with_files('before.png', 'flow.mp4') do |img, video|
-      assert_raises(Shaka::Error) { publish(github, body: 'Checked.', originals: [video]) }
-      assert_raises(Shaka::Error) { publish(github, body: 'Checked.', originals: ["#{img}#A", "#{img}#B"]) }
+    with_files('lead.png', 'before.png', 'flow.mp4') do |lead, img, video|
+      assert_raises(Shaka::Error) { publish(github, body: 'Checked.', originals: ["#{img}#Raw"]) }
+      assert_raises(Shaka::Error) { publish(github, body: 'Checked.', captures: ["#{lead}#L"], originals: [video]) }
+      assert_raises(Shaka::Error) { publish(github, body: 'Checked.', captures: ["#{lead}#L"], originals: ["#{img}#A", "#{img}#B"]) }
       assert_raises(Shaka::Error) { publish(github, body: 'Checked.', captures: ["#{img}#L"], originals: ["#{img}#R"]) }
-      assert_raises(Shaka::Error) { publish(github, body: "![Before](#{img})", originals: ["#{img}#Raw"]) }
+      assert_raises(Shaka::Error) { publish(github, body: "![B](#{img})", captures: ["#{lead}#L"], originals: ["#{img}#Raw"]) }
       assert_empty github.posts
     end
   end
@@ -236,6 +237,19 @@ class UiCheckComparisonTest < Minitest::Test
       assert_operator posted.index("![Lead \\[v2\\](live)](#{asset('new-0')})"), :<, posted.index('<details>')
       assert_includes posted[posted.index('<details>')..], "![Raw \\[Promo\\](draft)](#{asset('new-1')})"
     end
+  end
+
+  def test_app_fallback_keeps_nested_path_originals_inside_disclosure
+    files = ['lead.png', 'before.png', 'after](before.png).png']
+    body = Shaka::UiCheck::CaptureSections.render(
+      note: 'Checked.', content: {}, captures: ['lead.png#Lead'],
+      originals: ['before.png#First', 'after](before.png).png#Nested']
+    )
+    caps = files.each_with_index.map { |path, idx| { path:, alt: "A#{idx}", name: "ui-check/#{idx}.png" } }
+    linked = Shaka::GitHub.new('example/test', '1').send(:link_captures, body, caps, 'd' * 40)
+    details, tail = linked.split('</details>', 2)
+    assert_includes details, "![First](#{committed('1.png')})\n\n![Nested](#{committed('2.png')})"
+    assert_empty tail.strip
   end
 end
 

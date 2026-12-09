@@ -17,8 +17,8 @@ images, and embeds to render, inspect every capture you will publish (raw and an
 compare the whole affected view for unexpected changes.
 In Antigravity desktop chats, use the built-in `browser` subagent for interactive UI checks and screenshots when available.
 For any change to an existing view, compose an annotated Before/After side-by-side image per
-affected viewport with `ui-check compose --spec PATH --output PATH` and
-[visual-diff.md](visual-diff.md), putting raw shots in `originals`. Label intended and
+affected viewport with `ui-check compose --spec PATH --output PATH` (see
+[visual-diff.md](visual-diff.md) for layout and fallbacks) and put its raw shots in `originals`. Label intended and
 unexpected changes, and explain any alignment limits. Exact pixel differences are optional
 diagnostic evidence; put them in collapsed details when useful.
 After a later commit that changes runtime behavior, repeat the manual pass and refresh
@@ -36,8 +36,8 @@ content JSON holds `identity`, the Explain writer fields; `body`, the verificati
 `captures`, each `PATH#ALT TEXT` for lead comparison images and videos (a video takes its path alone);
 optional `originals` (`PATH#ALT TEXT` images folded automatically into collapsed details; leave
 them out of `body`) and `originals_summary`; and optional `retire` and `earlier`. List in `earlier` the comment IDs of this PR's open UI
-checks posted before this command, which it cannot recognize alone. To place a capture, reference its path in `body` as a Markdown image; an unreferenced one
-is appended. The command adds the writer line and the heading that links
+checks posted before this command, which it cannot recognize alone. To place a capture, reference its path in `body` as a Markdown image; unreferenced images go above
+collapsed `originals` (or at the end when `originals` is omitted), and unreferenced recordings are appended. The command adds the writer line and the heading that links
 the head, confirms each capture is linked, and folds this account's earlier UI checks.
 With a GitHub App installation token, `ui-check` stops with the app-token refusal before uploading.
 Keep the captures and publish them from a session signed in as a person.

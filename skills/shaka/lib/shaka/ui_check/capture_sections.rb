@@ -15,41 +15,42 @@ module Shaka
       module_function
 
       # Places unreferenced lead images above collapsed originals so gh does not append them below.
-      def render(note:, content:, captures:, originals:)
+      # Optional `targets` substitutes space-free sentinel destinations for GitHub Markdown preview.
+      def render(note:, content:, captures:, originals:, targets: nil)
         return note if originals.empty?
 
         check_unplaced_originals(originals, note)
-        parts = [note, *unplaced_images(captures, note), originals_section(originals, content['originals_summary'])]
-        parts.join("\n\n")
+        leads = format_entries(unplaced_entries(captures, note), targets&.fetch(:leads))
+        origs = format_entries(originals, targets&.fetch(:originals))
+        [note, *leads, originals_section(origs, content['originals_summary'])].join("\n\n")
       end
 
-      # Builds a preview copy using unique space-free image targets so GFM renders spaced local paths
-      # and verifies the generated disclosure without relying on counts or summary-text matches.
-      def preview(body, captures:, originals:, note:, token: SecureRandom.hex(8))
-        leads = unplaced_entries(captures, note).each_with_index.map do |entry, idx|
-          [entry, "shaka-preview-#{token}-lead-#{idx}.png"]
-        end
-        origs = originals.each_with_index.map do |entry, idx|
-          [entry, "shaka-preview-#{token}-orig-#{idx}.png"]
-        end
-        rendered = (leads + origs).reduce(body) { |text, (entry, url)| swap_entry(text, entry, url) }
-        { body: rendered, leads: leads.map(&:last), originals: origs.map(&:last) }
+      def preview_targets(captures:, originals:, note:, token: SecureRandom.hex(8))
+        {
+          leads: unplaced_entries(captures, note).each_index.map { |idx| "shaka-preview-#{token}-lead-#{idx}.png" },
+          originals: originals.each_index.map { |idx| "shaka-preview-#{token}-orig-#{idx}.png" }
+        }
       end
 
-      def verify_rendering!(html, preview)
+      def verify_rendering!(html, targets)
         bare = RenderedProse.bare(html)
         outside = strip_details(bare)
-        leads_ok = preview[:leads].all? { |url| rendered_img?(outside, url) }
-        origs_ok = preview_disclosure?(bare, preview[:originals])
+        leads_ok = targets[:leads].all? { |url| rendered_img?(outside, url) }
+        origs_ok = preview_disclosure?(bare, targets[:originals])
         return if leads_ok && origs_ok
 
         raise Error, 'GitHub did not render the originals disclosure and images; check for unclosed code fences ' \
                      'or HTML tags in body.'
       end
 
-      def swap_entry(body, entry, url)
-        _path, alt = Captures.split(entry)
-        body.sub(Captures.markdown(entry)) { "![#{Captures.escaped(alt)}](#{url})" }
+      def format_entries(entries, targets)
+        entries.each_with_index.map do |entry, idx|
+          target = targets&.fetch(idx)
+          next Captures.markdown(entry) unless target
+
+          _path, alt = Captures.split(entry)
+          "![#{Captures.escaped(alt)}](#{target})"
+        end
       end
 
       def rendered_img?(html, url) = html.match?(/<img\b[^>]*\bsrc="#{Regexp.escape(url)}"/i)
@@ -90,15 +91,12 @@ module Shaka
         captures.select { |entry| Captures.image?(entry) && !note.include?("](#{Captures.split(entry).first})") }
       end
 
-      def unplaced_images(captures, note) = unplaced_entries(captures, note).map { |entry| Captures.markdown(entry) }
-
       def summary_label(summary)
         summary.nil? ? 'Original captures' : PublicationText.summary_text(summary, 'originals_summary')
       end
 
-      def originals_section(originals, summary)
-        images = originals.map { |entry| Captures.markdown(entry) }.join("\n\n")
-        "<details>\n<summary>#{summary_label(summary)}</summary>\n\n#{images}\n\n</details>"
+      def originals_section(images, summary)
+        "<details>\n<summary>#{summary_label(summary)}</summary>\n\n#{images.join("\n\n")}\n\n</details>"
       end
     end
   end
