@@ -70,12 +70,13 @@ module Shaka
       end
 
       def self.read_image(value, role:, base_dir:)
-        path = File.expand_path(PublicationText.single_line(value, "#{role}.image"), base_dir)
+        raw = PublicationText.single_line(value, "#{role}.image")
+        path = File.absolute_path?(raw) ? raw : File.join(base_dir, raw)
         mime = ComposerFormat::MIMES[File.extname(path).downcase]
         raise Error, "Comparison #{role}.image must be a readable PNG, JPEG, or WebP file: #{path}" unless
           mime && File.file?(path) && File.readable?(path)
 
-        [path, "data:#{mime};base64,#{[File.binread(path)].pack('m0')}"]
+        [File.realpath(path), "data:#{mime};base64,#{[File.binread(path)].pack('m0')}"]
       end
 
       def render_div

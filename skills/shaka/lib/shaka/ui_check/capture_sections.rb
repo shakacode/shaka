@@ -2,6 +2,7 @@
 
 require 'securerandom'
 require_relative '../error'
+require_relative '../publication/publishing'
 require_relative '../publication/rendered_prose'
 require_relative '../publication/text'
 require_relative 'history'
@@ -56,8 +57,7 @@ module Shaka
 
       # Confirms uploaded lead and original URLs stayed in their intended sections before folding earlier checks.
       def confirm_layout!(published_body, submitted:, captures:, originals:)
-        return if originals.empty?
-        return if layout_confirmed?(published_body, submitted:, captures:, originals:)
+        return if originals.empty? || layout_confirmed?(published_body, submitted:, captures:, originals:)
 
         raise Error, 'Uploaded UI check misplaced lead or original captures outside the originals disclosure; ' \
                      'inspect and edit the comment.'
@@ -77,7 +77,7 @@ module Shaka
       def generated_prefix(submitted, captures:, originals:)
         current = current_section(submitted)
         index = current.rindex(generated_block(captures:, originals:))
-        index ? current[0, index] : nil
+        index ? Publishing.as_stored(current[0, index]) : nil
       end
 
       def uploaded_block_pattern(captures:, originals:)
@@ -87,24 +87,27 @@ module Shaka
       end
 
       def image_pattern(entry)
-        "!\\[#{Regexp.escape(Captures.escaped(Captures.split(entry).last))}\\]\\((#{Captures::URL})\\)"
+        alt = Publishing.as_stored(Captures.escaped(Captures.split(entry).last))
+        "!\\[#{Regexp.escape(alt)}\\]\\((#{Captures::URL})\\)"
       end
 
       def valid_uploads?(urls, published_body, submitted:, captures:)
-        existing = Captures.urls(submitted)
-        return false unless urls.uniq.length == urls.length && urls.none? { |url| existing.include?(url) }
-
-        extra = Captures.urls(published_body) - existing - urls
-        extra.length <= captures.count { |entry| !Captures.image?(entry) }
+        before = url_counts(submitted)
+        after = url_counts(published_body)
+        unique_new_urls?(urls, before, after) &&
+          added_url_count(before, after) - urls.length <= captures.count { |entry| !Captures.image?(entry) }
       end
 
-      def format_entries(entries, targets)
-        entries.each_with_index.map do |entry, idx|
-          target = targets&.fetch(idx)
-          next Captures.markdown(entry) unless target
+      def unique_new_urls?(urls, before, after)
+        urls.uniq.length == urls.length && urls.all? { |u| before[u].zero? && after[u] == 1 }
+      end
 
-          _path, alt = Captures.split(entry)
-          "![#{Captures.escaped(alt)}](#{target})"
+      def added_url_count(before, after) = after.sum { |url, count| [count - before[url], 0].max }
+      def url_counts(body) = body.to_s.scan(Captures::URL).tally.tap { |counts| counts.default = 0 }
+
+      def format_entries(entries, targets)
+        entries.each_with_index.map do |entry, i|
+          targets ? "![#{Captures.escaped(Captures.split(entry).last)}](#{targets.fetch(i)})" : Captures.markdown(entry)
         end
       end
 

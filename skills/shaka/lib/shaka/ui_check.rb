@@ -45,8 +45,10 @@ module Shaka
       return 0 unless options
 
       spec_path = options.fetch(:spec)
-      result = Composer.call(spec: content(spec_path), output: options.fetch(:output),
-                             base_dir: File.dirname(File.expand_path(spec_path)), spec_path:)
+      spec = content(spec_path)
+      real_spec = File.realpath(spec_path)
+      result = Composer.call(spec:, output: options.fetch(:output),
+                             base_dir: File.dirname(real_spec), spec_path: real_spec)
       puts JSON.pretty_generate(result)
       0
     end

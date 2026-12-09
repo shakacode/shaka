@@ -202,6 +202,38 @@ class UiCheckComposeCliTest < Minitest::Test
     end
   end
 
+  def test_cli_compose_resolves_spec_and_images_through_directory_symlinks
+    Dir.mktmpdir do |dir|
+      spec_arg, out = build_symlink_fixture(dir)
+      _o, err = capture_io { assert_equal 0, Shaka::UiCheck.run(['compose', '--spec', spec_arg, '--output', out]) }
+      assert_empty err
+      assert_embedded_real_bytes(File.read(out))
+    end
+  end
+
+  def build_symlink_fixture(dir)
+    FileUtils.mkdir_p(sub = File.join(dir, 'real', 'sub'))
+    File.symlink(sub, link = File.join(dir, 'link'))
+    write_symlink_images(dir, real = File.join(dir, 'real'))
+    spec = base_spec.merge('before' => base_spec['before'].merge('image' => "#{link}/../before.png"))
+    File.write(File.join(real, 'spec.json'), JSON.generate(spec))
+    ["#{link}/../spec.json", File.join(dir, 'stage.html')]
+  end
+
+  def write_symlink_images(dir, real)
+    File.binwrite(File.join(dir, 'before.png'), 'outer-before')
+    File.binwrite(File.join(dir, 'after.png'), 'outer-after')
+    File.binwrite(File.join(real, 'before.png'), 'real-before')
+    File.binwrite(File.join(real, 'after.png'), 'real-after')
+  end
+
+  def assert_embedded_real_bytes(html)
+    assert_includes html, ['real-before'].pack('m0')
+    assert_includes html, ['real-after'].pack('m0')
+    refute_includes html, ['outer-before'].pack('m0')
+    refute_includes html, ['outer-after'].pack('m0')
+  end
+
   def assert_symlink_refused(spec, dir, dest, index)
     File.symlink(dest, link = File.join(dir, "link-#{index}.html"))
     assert_output_refused(spec, link)

@@ -285,12 +285,42 @@ class UiCheckOriginalsGuardTest < Minitest::Test
     end
   end
 
+  def test_originals_refuse_embedded_reference_collision_paths
+    with_files('lead.png', 'before.png', 'after](before.png).png') do |lead, _before, _nested|
+      Dir.chdir(File.dirname(lead)) do
+        origs = ['before.png#B', 'after](before.png).png#A']
+        err = assert_refused_without_fold(captures: ['lead.png#L'], originals: origs)
+        assert_includes err.message, 'embed another attachment reference'
+      end
+    end
+  end
+end
+
+class UiCheckOriginalsReadbackTest < Minitest::Test
+  include UiCheckFixture
+
+  def with_files(*names)
+    Dir.mktmpdir do |dir|
+      yield(*names.map { |n| File.join(dir, n).tap { |p| File.write(p, 'data') } })
+    end
+  end
+
   def assert_misplaced_without_fold(handler, captures:, originals:, body: 'OK.')
     gh = GitHub.new([earlier_check(1, 'home')])
     gh.define_singleton_method(:attach, &handler)
     err = assert_raises(Shaka::Error) { publish(gh, body:, captures:, originals:) }
     assert_includes err.message, 'misplaced lead or original captures'
     refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
+  end
+
+  def github_with_post_rewrite(comments, transform)
+    gh = GitHub.new(comments)
+    orig_post = gh.method(:post_comment)
+    gh.define_singleton_method(:post_comment) do |body, attachments: []|
+      orig_post.call(body, attachments:)
+      self.comments.last['body'] = transform.call(self.comments.last['body'])
+    end
+    gh
   end
 
   def test_originals_refuse_misplaced_upload_before_folding
@@ -322,6 +352,17 @@ class UiCheckOriginalsGuardTest < Minitest::Test
     end
   end
 
+  def test_originals_refuse_repeated_original_outside_disclosure_before_folding
+    with_files('lead.png', 'before.png') do |lead, before|
+      handler = lambda do |body, path, index|
+        url = UiCheckFixture.asset("u-#{index}")
+        linked = body.sub("](#{path})", "](#{url})")
+        path == before ? "#{linked}\n![B](#{url})\n" : linked
+      end
+      assert_misplaced_without_fold(handler, captures: ["#{lead}#L"], originals: ["#{before}#B"])
+    end
+  end
+
   def test_originals_accept_note_with_matching_summary_and_existing_url
     with_files('lead.png', 'before.png') do |lead, before|
       note = "See ![N](#{asset('note-img')}).\n\n<details>\n<summary>Original captures</summary>\n\nNote\n\n</details>"
@@ -330,25 +371,18 @@ class UiCheckOriginalsGuardTest < Minitest::Test
     end
   end
 
-  def test_originals_accept_crlf_readback
+  def test_originals_accept_github_null_escape_rewrite_in_note
     with_files('lead.png', 'before.png') do |lead, before|
-      gh = GitHub.new([])
-      orig_post = gh.method(:post_comment)
-      gh.define_singleton_method(:post_comment) do |body, attachments: []|
-        orig_post.call(body, attachments:)
-        comments.last['body'] = comments.last['body'].gsub("\n", "\r\n")
-      end
-      assert_equal 1, publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"])['id']
+      gh = github_with_post_rewrite([earlier_check(1, 'home')], ->(b) { Shaka::Publishing.as_stored(b) })
+      res = publish(gh, body: 'Handles \\u0000 escapes.', captures: ["#{lead}#L"], originals: ["#{before}#B"])
+      assert_equal [1], res['collapsed']
     end
   end
 
-  def test_originals_refuse_embedded_reference_collision_paths
-    with_files('lead.png', 'before.png', 'after](before.png).png') do |lead, _before, _nested|
-      Dir.chdir(File.dirname(lead)) do
-        origs = ['before.png#B', 'after](before.png).png#A']
-        err = assert_refused_without_fold(captures: ['lead.png#L'], originals: origs)
-        assert_includes err.message, 'embed another attachment reference'
-      end
+  def test_originals_accept_crlf_readback
+    with_files('lead.png', 'before.png') do |lead, before|
+      gh = github_with_post_rewrite([], ->(b) { b.gsub("\n", "\r\n") })
+      assert_equal 1, publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"])['id']
     end
   end
 end
