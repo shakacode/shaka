@@ -4,6 +4,7 @@ require_relative 'test_helper'
 require 'shaka/publication/agent_time'
 require 'shaka/publication/task_timing'
 require 'shaka/publication/timeline_steps'
+require 'shaka/published_timing'
 
 # An update carries earlier timings from this account's timings comment and from the description, which keeps them
 # while the comment cannot be updated and on pull requests published before they moved.
@@ -43,6 +44,14 @@ class TimingsCommentCarryTest < Minitest::Test
     assert_equal [50, 1], [attached['steps'].size, attached['dropped_steps']]
   end
 
+  # Working time can stay the same while waiting grows, so the copy with the larger totals wins.
+  def test_a_session_whose_waiting_grew_keeps_its_newer_totals
+    inline = session(hex(1), 1000).merge('waiting_ms' => 60_000)
+    pull = pull(region(Shaka::AgentTime.hidden([inline])), comment: Shaka::AgentTime.hidden([session(hex(1), 1000)]))
+
+    assert_equal([60_000], Shaka::AgentTime.attach({}, pull)['agent_time'].map { it['waiting_ms'] })
+  end
+
   # Ten sessions; a failed edit from session 1 moved it last inline. The next session keeps 1 and drops the oldest, 2.
   def test_the_session_that_updated_inline_keeps_its_place
     ids = (1..10).map { hex(it) }
@@ -77,7 +86,25 @@ class TimingsCommentCarryTest < Minitest::Test
     assert_equal ['c' * 16], step_ids(pull.merge('shaka_timings_comment' => lines('c' * 16)))
   end
 
+  # Verification reads the task start from the comment a linked description points to.
+  def test_verification_reads_the_start_from_the_linked_comment
+    assert_equal Time.iso8601(LATER), verified_start(region(''), lines('d' * 16, LATER))
+    assert_equal Time.iso8601(START),
+                 verified_start(region(Shaka::TaskTiming.hidden('task_started_at' => Time.iso8601(START))), nil)
+  end
+
+  # A rendering preview of an older head loads a TaskTiming that reads only the description.
+  def test_verification_with_an_older_preview_renderer_reads_the_description
+    Shaka::TaskTiming.singleton_class.alias_method(:kept_carried_from, :carried_from)
+    Shaka::TaskTiming.singleton_class.send(:remove_method, :carried_from)
+    assert_nil verified_start(region(''), lines('d' * 16, LATER))
+  ensure
+    Shaka::TaskTiming.singleton_class.alias_method(:carried_from, :kept_carried_from)
+  end
+
   private
+
+  def verified_start(body, comment) = Shaka::PublishedTiming.saved(body, comment, NOW)['task_started_at']
 
   def lines(id, start = START, active: 1000)
     [Shaka::TimelineSteps.hidden([step(id)]), Shaka::TaskTiming.hidden('task_started_at' => Time.iso8601(start)),

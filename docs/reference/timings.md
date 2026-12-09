@@ -26,8 +26,8 @@ splits the time by what the PR waited on:
 
 When Shaka cannot read or update the comment, or the comment changes during the update, the
 description keeps every timing under **Timings** below **Usage and cost**, as it did before the comment
-existed. If Shaka could not read the comment, the timings the comment saved are missing from that update
-and return with the next one that reads it. When the description write is refused after Shaka has updated the comment, the
+existed. If Shaka could not read the comment, that update shows only the timings the description and
+the updating machine hold, and the next update that reads the comment brings the rest back. When the description write is refused after Shaka has updated the comment, the
 comment shows the newer timings until the next update. A comment whose marker was removed
 earlier is no longer a timings comment, so the update posts a new one for the next update to link.
 The steps and agent time that the old comment saved do not carry over to the new one.
@@ -229,8 +229,9 @@ belongs to the PR when it reviewed one of the PR's commits, or, for a validation
 run, when it tested exactly the files a commit holds. Each description update keeps
 the steps earlier updates saved, so steps from another session or machine stay listed.
 Shaka saves them in the timings comment, and in the description while it shows every
-timing, and reads both. Each account reads only its own comment, so when a second account
-starts updating a PR, its comment starts with the steps logged on its own machine.
+timing, and reads both. Each account reads only its own comment, so a second account that
+starts updating a PR keeps only the steps its own machine logged and any the description
+still carries.
 
 Limits:
 

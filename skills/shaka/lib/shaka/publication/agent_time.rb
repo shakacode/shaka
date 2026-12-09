@@ -44,7 +44,12 @@ module Shaka
       found.reverse.uniq { |entry| entry['id'] }.reverse.map { |entry| latest[entry['id']] }.last(MAX_SESSIONS)
     end
 
-    def largest(found) = found.group_by { it['id'] }.transform_values { |entries| entries.max_by { it['active_ms'] } }
+    # Every total only grows; on a tie the later line wins.
+    def largest(found)
+      found.each_with_index.group_by { |entry, _| entry['id'] }.transform_values do |entries|
+        entries.max_by { |entry, index| [entry.values_at(*COUNTS).sum, index] }.first
+      end
+    end
 
     def sessions(line)
       data = JSON.parse(line)
