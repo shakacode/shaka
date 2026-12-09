@@ -331,6 +331,33 @@ class LocalReviewOpenFindingTest < Minitest::Test
   def claude_finding(fields) = NIT.merge('id' => 'F2', 'reviewers' => { 'claude' => '1' }, **fields)
 end
 
+class LocalReviewRoundAliasTest < Minitest::Test
+  include LocalReviewLedgerSteps
+
+  def test_finding_cannot_reference_the_same_report_twice_by_alias
+    append(EARLIER, 'codex', findings: 1)
+    mappings = { 'codex' => '1', 'round:1' => '2' }
+    assert_both_orders_refused(mappings) { |aliases| record([NIT.merge('reviewers' => aliases)]) }
+  end
+
+  def test_usage_cannot_reference_the_same_report_twice_by_alias
+    append(EARLIER, 'codex', findings: 0)
+    mappings = { 'codex' => { 'tokens' => '1' }, 'round:1' => { 'tokens' => '2' } }
+    assert_both_orders_refused(mappings) { |aliases| ledger.record!({ 'usage' => aliases }) }
+  end
+
+  private
+
+  def assert_both_orders_refused(mappings)
+    original = File.binread(@path)
+    [mappings, mappings.to_a.reverse.to_h].each do |aliases|
+      error = assert_raises(Shaka::Error) { yield aliases }
+      assert_includes error.message, 'round 1 more than once'
+      assert_equal original, File.binread(@path)
+    end
+  end
+end
+
 class LocalReviewLegacyTriageTest < Minitest::Test
   include LocalReviewLedgerSteps
 

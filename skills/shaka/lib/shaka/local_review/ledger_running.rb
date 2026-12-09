@@ -3,6 +3,7 @@
 require 'fileutils'
 require 'securerandom'
 require_relative '../error'
+require_relative '../reviewer_identity'
 
 module Shaka
   # Marks the reviews still running on a commit, so its findings are recorded only after every
@@ -46,7 +47,7 @@ module Shaka
     def check_not_running!(head, reviewer)
       elsewhere = running.find { |entry| entry['head'] != head && live?(entry) }
       raise Error, "Wait for #{elsewhere['reviewer']} to finish reviewing #{elsewhere['head']}." if elsewhere
-      return unless live(head).any? { |entry| same_reviewer?(entry, reviewer) }
+      return unless live(head).any? { |entry| ReviewerIdentity.same_attestation?(entry.fetch('reviewer'), reviewer) }
 
       raise Error, "#{reviewer} is already reviewing #{head}; wait for that review."
     end

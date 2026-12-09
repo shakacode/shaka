@@ -56,7 +56,6 @@ module Shaka
         @ref = ref
         @repository = repository
         @action = action
-        @legacy_report = options[:legacy_report]
         @task_overrides = { 'reviewer' => options[:reviewer],
                             'model' => options[:model], 'effort' => options[:effort] }.compact
       end
@@ -64,10 +63,10 @@ module Shaka
       # The model and effort this machine fills in for the reviewer, by the rule the run applies.
       # Evidence checks replay these recorded values instead of reading another machine's list.
       def machine_values(review)
-        reviewer = @task_overrides['reviewer']
-        # Recovering a legacy report does not resolve a runnable preset or apply machine defaults.
-        return {} if legacy_check?(reviewer)
+        # Recovery verifies a saved attestation without choosing a preset or rerunning the reviewer.
+        return {} if @action == 'check'
 
+        reviewer = @task_overrides['reviewer']
         machine = reviewer && Configuration::MachineReviewers.load(home: Dir.home)
         return {} unless machine
 
@@ -105,8 +104,6 @@ module Shaka
       end
 
       private
-
-      def legacy_check?(reviewer) = @action == 'check' && (@legacy_report || ReviewerIdentity.legacy?(reviewer))
 
       # Rounds on one commit share a settings identity and a snapshot of configured coverage.
       def ledger_options(review, shared)

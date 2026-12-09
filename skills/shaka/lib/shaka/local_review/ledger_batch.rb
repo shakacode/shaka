@@ -118,11 +118,14 @@ module Shaka
     end
 
     def check_reviewers!(id, named)
-      stray = named.reject { |reviewer| reviewer_round_index(reviewer) }
-      return if stray.empty?
+      by_round = named.group_by { |reviewer| reviewer_round_index(reviewer) }
+      field = id == 'usage' ? 'Usage' : "Finding #{id}"
+      if by_round.key?(nil)
+        raise Error, "#{field} names #{by_round[nil].join(', ')}, which did not review #{@record_head || last_head}."
+      end
 
-      raise Error, "#{id == 'usage' ? 'Usage' : "Finding #{id}"} names #{stray.join(', ')}, which did not review " \
-                   "#{@record_head || last_head}."
+      repeated = by_round.find { |_, aliases| aliases.size > 1 }
+      raise Error, "#{field} names round #{repeated.first + 1} more than once." if repeated
     end
 
     # Usage for one reviewer's round: under `usage` by reviewer, or at the top level for one round.
@@ -147,10 +150,6 @@ module Shaka
       LocalReviewFinding.list(findings.map { |finding| finding.is_a?(Hash) ? finding.except('reviewers') : finding },
                               'recorded finding')
       check_collation!(findings)
-    end
-
-    def same_reviewer?(round, reviewer)
-      ReviewerIdentity.same_attestation?(round.fetch('reviewer'), reviewer)
     end
   end
 end

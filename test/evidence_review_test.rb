@@ -27,6 +27,13 @@ class EvidenceReviewTest < Minitest::Test
     end
   end
 
+  def test_settings_bound_check_recovers_an_effort_override_without_choosing_a_preset
+    presets = %w[low medium].map { |effort| { 'cli' => 'codex', 'model' => 'Route', 'effort' => effort } }
+    with_checkout('review' => review_policy('local_review_agents' => presets)) do |root, ref|
+      Dir.mktmpdir('shaka-recovered-review') { |directory| assert_recovered_effort(root, ref, directory) }
+    end
+  end
+
   def test_dirty_review_check_stays_provisional_even_if_worktree_tree_matches_head
     with_checkout do |root, ref|
       File.write(File.join(root, 'staged-only'), 'different')
@@ -54,10 +61,21 @@ class EvidenceReviewTest < Minitest::Test
 
   private
 
+  def assert_recovered_effort(root, ref, directory)
+    write_machine_list(directory)
+    report = File.join(directory, 'retained.md')
+    reviewer = 'codex/Route#high'
+    File.write(report, "REVIEWED #{ref} BY #{reviewer} EFFORT high FINDINGS 0 PROVIDER openai\n")
+    output, error, status = Open3.capture3({ 'HOME' => directory }, *SHAKA_COMMAND, 'review',
+                                           *review_arguments(root, ref, report, reviewer:))
+    assert_predicate status, :success?, "#{output}\n#{error}"
+    result = JSON.parse(output)
+    assert_equal 'host_report', result.fetch('evidence')
+    assert_equal 'bound', bind(root, ref, ref, result).fetch('status')
+  end
+
   def assert_legacy_report_binding(root, ref, home)
-    machine = File.join(home, '.agents/shaka')
-    FileUtils.mkdir_p(machine)
-    File.write(File.join(machine, 'local-reviewers.yml'), "version: 1\nreviewers:\n  - cli: codex\n")
+    write_machine_list(home)
     LEGACY_IDENTITIES.each do |flag, identity|
       result = check_legacy_report(root, ref, home, flag, identity)
       assert_equal 'reported', result.fetch('status')
@@ -65,6 +83,12 @@ class EvidenceReviewTest < Minitest::Test
       refute result.fetch('cli_invocation_verified')
       assert_equal 'bound', bind(root, ref, ref, result).fetch('status')
     end
+  end
+
+  def write_machine_list(home)
+    machine = File.join(home, '.agents/shaka')
+    FileUtils.mkdir_p(machine)
+    File.write(File.join(machine, 'local-reviewers.yml'), "version: 1\nreviewers:\n  - cli: codex\n")
   end
 
   def check_legacy_report(root, ref, home, flag, identity)
