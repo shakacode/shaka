@@ -61,6 +61,11 @@ set both model flags to the same model. Pass one `--effort` for both arms and
 pass `--candidate-criteria CANDIDATE_SETTINGS_SHA`. Keep the configured prompt
 under `.agents/shaka/`. Keep all `AGENTS.md` files the same in both commits.
 The runner accepts regular settings and criteria files.
+Use criteria commits with version 2 settings when running a version 2 helper.
+For a historical version 1 criteria commit, create a separate descendant on a
+local branch using the [reviewer settings migration](../../docs/migration.md#move-reviewer-settings-to-version-2).
+Keep the review prompts and `AGENTS.md` files intact, then pass the migrated
+commit as the criteria ref. Record both SHAs when reporting the replay.
 Inspect the settings diff and confirm that the changed file supplies the
 effective reviewer prompt. Packaged prompts and CLI-version comparisons need
 a separate replay procedure.

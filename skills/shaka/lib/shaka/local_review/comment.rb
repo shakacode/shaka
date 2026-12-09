@@ -7,6 +7,7 @@ require_relative '../publication/publication'
 require_relative '../reviewer_selection'
 require_relative '../reviewer_settings'
 require_relative 'evidence'
+require_relative 'public_model'
 require_relative 'fallback'
 require_relative 'finding'
 require_relative 'summary'
@@ -133,7 +134,7 @@ module Shaka
 
       attr_reader :head, :reviewer, :findings, :number
 
-      def reviewer_invocation = LocalReviewEvidence.invocation(@report, reviewer)
+      def reviewer_invocation = LocalReviewEvidence.invocation(@raw_report, @raw_reviewer)
 
       def reviewer_provider = LocalReviewEvidence.provider(@report.match(LocalReviewEvidence::ATTESTATION))
 
@@ -146,7 +147,8 @@ module Shaka
         raise Error, "Round #{number} head must be a full commit SHA." unless @head.match?(LocalReviewEvidence::SHA)
 
         # Parsed as `merge` parses it, so a comment merge would ignore is never published.
-        @report = read_report
+        @public_model = LocalReviewPublicModel.new(spec['machine_model'])
+        @raw_report = read_report
         @findings = LocalReviewFinding.list(spec['findings'], "round #{number} finding")
         check_count!
       end
@@ -171,7 +173,7 @@ module Shaka
       def review_policy = @spec['review_policy']
 
       # A supplied single-line value, or nil when the round leaves it out.
-      def value(name) = (field(name) unless @spec[name].nil? || @spec[name].to_s.strip.empty?)
+      def value(name) = (@public_model.text(field(name)) unless @spec[name].nil? || @spec[name].to_s.strip.empty?)
 
       def summary
         effort, findings = @report.match(CLOSING).captures
@@ -189,11 +191,11 @@ module Shaka
 
       def attestation = @report.strip.lines.last.strip
 
-      # The report as every Shaka comment publishes it, verbatim inside its disclosure.
+      # The exact report body shown inside its disclosure, including any model redaction.
       def published_report = @report.strip
 
       # Identifies the ledger this round opened: its report never changes once written.
-      def report_digest = Digest::SHA256.hexdigest(@report)
+      def report_digest = Digest::SHA256.hexdigest(@raw_report)
 
       def prompt(links)
         source = optional('prompt_source', 'Shaka default')
@@ -245,7 +247,7 @@ module Shaka
 
       def optional(name, default = 'UNKNOWN')
         value = @spec[name]
-        value.nil? || (value.is_a?(String) && value.strip.empty?) ? default : field(name)
+        value.nil? || (value.is_a?(String) && value.strip.empty?) ? default : @public_model.text(field(name))
       end
 
       def configured(name)
@@ -254,7 +256,7 @@ module Shaka
       end
 
       # `model` is the routed model from native usage, so only an explicit request is a setting.
-      def notice_model = configured('requested_model')
+      def notice_model = (configured('requested_model') unless @spec['machine_model'])
 
       def notice_effort = configured('effort') || attested_effort
 
@@ -268,11 +270,13 @@ module Shaka
         text = File.read(path, encoding: 'UTF-8')
         raise Error, "Round #{@number} report is not UTF-8." unless text.valid_encoding?
 
-        @reviewer = LocalReviewEvidence.report_identity(text, field('reviewer'))
-        unless LocalReviewEvidence.valid?(text, head: @head, reviewer: @reviewer, legacy: true)
-          raise Error, "Round #{@number} report does not close with REVIEWED #{@head} BY #{@reviewer}."
+        @raw_reviewer = LocalReviewEvidence.report_identity(text, field('reviewer'))
+        unless LocalReviewEvidence.valid?(text, head: @head, reviewer: @raw_reviewer, legacy: true)
+          raise Error, "Round #{@number} report does not close with REVIEWED #{@head} BY #{@raw_reviewer}."
         end
 
+        @reviewer = @public_model.identity(@raw_reviewer)
+        @report = @public_model.report(text)
         text
       end
     end

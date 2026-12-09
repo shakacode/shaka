@@ -119,6 +119,16 @@ module Shaka
       identity(entry.merge('cli' => fold(entry['cli']), 'effort' => effort))
     end
 
+    # A retry can supply the preset name and exact invocation from the same failure. The
+    # invocation alone rules out a host fallback, while the alias still excludes the preset.
+    def self.unavailable_hosts(presets, unavailable, invocations)
+      keys = presets.map { |entry| invocation_key(entry) }
+      failures = invocations.map { |invocation| parse(invocation) }
+      unavailable.reject do |entry|
+        keys.include?(invocation_key(entry)) && failures.any? { |failure| resolve?(entry, failure) }
+      end
+    end
+
     # Whether a task-named identity resolves to a configured entry: the same CLI, with an
     # unset model or effort on either side adopting the other's value. Naming a bare CLI
     # resolves to the entry that names its model and effort.

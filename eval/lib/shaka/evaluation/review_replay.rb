@@ -48,6 +48,7 @@ module Shaka
 
       def review_settings(ref)
         files = ReviewReplayFixture.entries(@source, ref)
+        ReviewReplayFixture.validate_contract(@source, ref, files)
         criteria, other = files.partition { |entry| ReviewReplayFixture.agents_path?(entry.split("\t", 2).last) }
         [criteria, other.grep(%r{\t\.agents/shaka/})]
       end

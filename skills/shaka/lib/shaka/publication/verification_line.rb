@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../local_review/public_model'
+
 module Shaka
   # Writes the repository validation and local review line from their bound results, so no
   # check has to restate them and no paraphrase can call a failed run a pass.
@@ -74,8 +76,9 @@ module Shaka
     # namespaces, answered from the diff in its prompt alone. Only a run of that reviewer whose
     # sandbox ran a command clears it; a run that issued none shows nothing about the sandbox.
     def blind_reviewers(reviews)
-      reviews.group_by { |result| result['reviewer'] }.filter_map do |reviewer, runs|
-        reviewer if blind?(runs.map { |result| result['commands'] })
+      reviews.group_by { |result| result['reviewer'] }.values.filter_map do |runs|
+        public_identity(runs.find { |run| machine_model(run) } || runs.first) if
+          blind?(runs.map { |result| result['commands'] })
       end
     end
 
@@ -102,13 +105,21 @@ module Shaka
     # A host review is only reported by its attestation; a CLI review was launched by the helper.
     def review(results, url)
       reviewers = results.map do |result|
-        result['status'] == 'reported' ? "#{result['reviewer']} (host-reported)" : result['reviewer']
+        reviewer = public_identity(result)
+        result['status'] == 'reported' ? "#{reviewer} (host-reported)" : reviewer
       end
       text = "local review by #{reviewers.join(', ')}"
       url ? "#{text} ([attestation](#{url}))" : text
     end
 
+    def public_identity(result)
+      LocalReviewPublicModel.new(machine_model(result)).identity(result['reviewer'])
+    end
+
+    def machine_model(result) = result['machine_model'] || result.dig('task_overrides', 'machine_model')
+
     private_class_method :kept, :short_head, :results, :validations, :outcome,
-                         :setup_gaps, :blind_reviewers, :blind?, :blind_gap, :reviewer_gap, :review
+                         :setup_gaps, :blind_reviewers, :blind?, :blind_gap, :reviewer_gap, :review, :public_identity,
+                         :machine_model
   end
 end

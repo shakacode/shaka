@@ -20,6 +20,7 @@ require_relative 'path_guard'
 require_relative 'process'
 require_relative 'prompt_file'
 require_relative 'custom_instructions'
+require_relative 'public_model'
 require_relative '../prompt_section'
 
 module Shaka
@@ -32,8 +33,9 @@ module Shaka
       host = HOSTS[ReviewerSelection.cli_of(round['reviewer'])]
       return unless host && round['usage']
 
-      Usage.new(host:, files: [round['usage']], turns: [], all_turns: true,
-                commit: round.fetch('head'), contribution: 'review').json_document.fetch('record')
+      usage = Usage.new(host:, files: [round['usage']], turns: [], all_turns: true,
+                        commit: round.fetch('head'), contribution: 'review').json_document.fetch('record')
+      LocalReviewPublicModel.new(round['machine_model']).usage(usage)
     end
   end
 
@@ -293,7 +295,7 @@ module Shaka
 
     def ledger_round(result)
       round = result.slice('head', 'reviewer', 'report', 'prompt_source', 'criteria_ref', 'model', 'usage', 'coverage',
-                           'started_at', 'duration_ms', 'timeout_seconds', 'usage_record', 'commands')
+                           'started_at', 'duration_ms', 'timeout_seconds', 'usage_record', 'commands', 'machine_model')
       # The observed model comes from Claude's result or native usage, never from the request.
       round.merge('effort' => effort, 'requested_model' => @options[:model], 'hint' => @options[:hint],
                   'review_policy' => @options[:review_policy]).compact
@@ -415,12 +417,6 @@ module Shaka
       with_commit_export { run_report(open_ledger { review_prompt }) }
     rescue Shaka::Error, SystemCallError, JSON::ParserError => e
       setup_failure(e)
-    end
-
-    # Records what was asked for on every outcome; the routed model comes only from native usage.
-    def with_requested_model(result)
-      result['configured_reviewer'] = ReviewerSelection.identity(@configured_reviewer) if @configured_reviewer
-      ReviewerSettings.attach(result, model: @options[:model], effort: @options[:effort], notices: @config_notices)
     end
 
     def run_report(prompt)

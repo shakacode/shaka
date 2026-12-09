@@ -217,10 +217,11 @@ module MachineReviewRunFixture
 
   private
 
-  def selection_with_home(root, ref, bin, home, *)
+  def selection_with_home(root, ref, bin, home, *options)
     environment = { 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'HOME' => home }
-    arguments = ['reviewer', '--root', root, '--ref', ref, '--implementer', 'claude']
-    output, error, status = Open3.capture3(environment, *SHAKA_COMMAND, *arguments, *)
+    arguments = ['reviewer', '--root', root, '--ref', ref]
+    arguments.push('--implementer', 'claude') unless options.include?('--implementer')
+    output, error, status = Open3.capture3(environment, *SHAKA_COMMAND, *arguments, *options)
     assert_predicate status, :success?, "#{output}\n#{error}"
     JSON.parse(output)
   end
@@ -311,8 +312,71 @@ class MachineReviewersRunTest < Minitest::Test
   end
 end
 
+class MachineReviewerPublicationTest < Minitest::Test
+  include MachineReviewRunFixture
+
+  def test_public_review_evidence_hides_the_machine_model_but_keeps_the_provider
+    with_repository({ 'local_review_agents' => [codex] }) do |*checkout|
+      with_home([codex('model' => 'synthetic-internal-route', 'effort' => 'medium')]) do |home|
+        result, bundle = review_with_ledger(checkout, home)
+        assert_private_model_stays_local(result, bundle)
+        assert_public_review(bundle, result)
+      end
+    end
+  end
+
+  def test_usage_redacts_the_machine_alias_and_keeps_cost_and_routing
+    redactor = Shaka::LocalReviewPublicModel.new('synthetic-internal-route')
+    cells = { 'model' => 'synthetic-internal-route', 'label' => 'synthetic-internal-route review',
+              'routed' => 'gpt-6-sol', 'usd' => '$0.12' }
+    record = redactor.usage('columns' => [cells], 'note' => 'Used synthetic-internal-route.')
+
+    assert_equal %w[REDACTED gpt-6-sol $0.12], record.fetch('columns').first.values_at('model', 'routed', 'usd')
+    assert_equal 'REDACTED review', record.fetch('columns').first.fetch('label')
+    assert_equal 'Used REDACTED.', record.fetch('note')
+  end
+
+  private
+
+  def review_with_ledger(checkout, home)
+    ledger = File.join(home, 'review-ledger.json')
+    output, error, status = run_with_home(checkout, home, '--ledger', ledger)
+    assert_predicate status, :success?, "#{output}\n#{error}"
+    [JSON.parse(output), JSON.parse(File.read(ledger))]
+  end
+
+  def assert_private_model_stays_local(result, bundle)
+    identity = 'codex/synthetic-internal-route#medium'
+    assert_equal identity, result.fetch('reviewer')
+    assert_equal identity, bundle.fetch('rounds').first.fetch('reviewer')
+    assert_includes File.read(result.fetch('report')), "BY #{identity}"
+  end
+
+  def assert_public_review(bundle, result)
+    rendered = Shaka::LocalReviewLoopComment.new(bundle).render
+    refute_includes rendered, 'synthetic-internal-route'
+    assert_match(/FINDINGS 0 PROVIDER openai\z/, rendered.strip)
+    assert Shaka::LocalReviewEvidence.attestation(rendered)
+    verdict = { 'head' => result.fetch('head'), 'checks' => { 'review' => [{ 'original' => result }] } }
+    refute_includes Shaka::VerificationLine.render(verdict), 'synthetic-internal-route'
+  end
+end
+
 class MachineReviewerFallbackTest < Minitest::Test
   include MachineReviewRunFixture
+
+  def test_retry_keeps_the_bare_implementer_after_a_machine_model_fails
+    with_repository({ 'local_review_agents' => [codex] }) do |*checkout|
+      with_home([codex('model' => 'gpt-6-sol', 'effort' => 'medium')]) do |home|
+        root, base, _head, bin = checkout
+        failed = fail_codex(checkout, home)
+        result = selection_with_home(root, base, bin, home, '--implementer', 'codex', '--implementer', 'cursor/auto',
+                                     '--unavailable', failed.fetch('configured_reviewer'),
+                                     '--unavailable-invocation', failed.fetch('reviewer'))
+        assert_equal ['codex'], result.fetch('reviewers')
+      end
+    end
+  end
 
   def test_fallback_skips_the_effective_invocation_after_an_effort_override
     presets = [codex('effort' => 'low'), codex('effort' => 'high')]
@@ -383,14 +447,19 @@ class MachineReviewerFallbackTest < Minitest::Test
 
   def fallback_after_effort_failure(checkout, home)
     root, base, _head, bin = checkout
-    write_executable(bin, 'codex', "#!/bin/sh\necho quota-exhausted >&2\nexit 42\n")
-    output, _error, status = run_with_home(checkout, home, '--reviewer', 'codex#low', '--effort', 'high')
-    refute_predicate status, :success?
-    failed = JSON.parse(output)
-    assert_equal 'cli_failure', failed.fetch('failure_stage')
+    failed = fail_codex(checkout, home, '--reviewer', 'codex#low', '--effort', 'high')
     assert_equal 'codex/gpt-6-sol#high', failed.fetch('reviewer')
     selection_with_home(root, base, bin, home, '--unavailable', failed.fetch('configured_reviewer'),
                         '--unavailable-invocation', failed.fetch('reviewer'))
+  end
+
+  def fail_codex(checkout, home, *)
+    write_executable(checkout.last, 'codex', "#!/bin/sh\necho quota-exhausted >&2\nexit 42\n")
+    output, _error, status = run_with_home(checkout, home, *)
+    refute_predicate status, :success?
+    failed = JSON.parse(output)
+    assert_equal 'cli_failure', failed.fetch('failure_stage')
+    failed
   end
 end
 

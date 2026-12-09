@@ -128,16 +128,15 @@ module Shaka
       "#{text} Also run #{rest.join(', ')} on the same commit: this round needs #{order.size} reviews."
     end
 
-    def unavailable?(entry) = listed?(@unavailable, entry)
-
     def listed?(list, entry) = list.any? { |blocked| ReviewerIdentity.excluded?(blocked, entry, @reviewers) }
 
     def companies = @companies ||= @implementers.filter_map { |entry| self.class.company(entry) }.uniq
 
     # Keep exact invocation failures separate from the configured entry's wildcard exclusion rules.
     def implementer(unavailable_invocations)
+      unavailable_hosts = ReviewerIdentity.unavailable_hosts(@reviewers, @unavailable, unavailable_invocations)
       available = @implementers.reject do |entry|
-        unavailable?(entry) || unavailable_invocations.include?(ReviewerIdentity.invocation_key(entry))
+        listed?(unavailable_hosts, entry) || unavailable_invocations.include?(ReviewerIdentity.invocation_key(entry))
       end
       ReviewerIdentity.invocation_key(preferred_implementer(available) || preferred_implementer(@implementers))
     end

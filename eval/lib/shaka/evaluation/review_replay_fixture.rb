@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'open3'
+require_relative '../../../../skills/shaka/lib/shaka/configuration'
 
 module Shaka
   module Evaluation
@@ -41,6 +42,25 @@ module Shaka
 
         output.split("\0").select { |entry| regular_settings?(entry) }
       end
+
+      def self.validate_contract(source, ref, entries)
+        contract = Configuration::Paths::CONTRACT
+        return unless entries.any? { |entry| entry.end_with?("\t#{contract}") }
+
+        probe = ->(*args) { Open3.capture3(GIT_ENVIRONMENT, 'git', *args, binmode: true) }
+        capture = ->(_git, *args) { contract_output(probe, args) }
+        Configuration.review_at_commit(root: source, ref:, git: 'git', capture:, probe:)
+      rescue Shaka::Error => e
+        raise IOError, "Review settings at #{ref}: #{e.message}"
+      end
+
+      def self.contract_output(probe, args)
+        output, error, status = probe.call(*args)
+        raise Shaka::Error, "Cannot read review settings: #{error.strip}" unless status.success?
+
+        output
+      end
+      private_class_method :contract_output
 
       def self.agents_path?(path)
         path == 'AGENTS.md' || path.end_with?('/AGENTS.md')

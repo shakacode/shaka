@@ -4,7 +4,7 @@ require_relative 'test_helper'
 require_relative '../eval/lib/shaka/evaluation/review_replay'
 require_relative '../eval/lib/shaka/evaluation/review_replay_fixture'
 
-class EvaluationReviewReplayFixtureTest < Minitest::Test
+module EvaluationReviewReplayFixtureSetup
   def setup
     @directory = Dir.mktmpdir
     @source, @fixture = %w[source fixture].map { |name| File.join(@directory, name) }
@@ -16,6 +16,33 @@ class EvaluationReviewReplayFixtureTest < Minitest::Test
   def teardown
     FileUtils.remove_entry(@directory)
   end
+
+  private
+
+  def seed_history
+    @row = { 'base' => commit(@source, 'subject.rb', 'before'),
+             'head' => commit(@source, 'subject.rb', 'under review') }
+    @fixed = commit(@source, 'subject.rb', 'fixed')
+    @criteria = commit(@source, 'AGENTS.md', 'trusted criteria')
+  end
+
+  def commit(root, path, content)
+    File.write(File.join(root, path), content)
+    git(root, 'add', path)
+    git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '--quiet', '-m', content)
+    git(root, 'rev-parse', 'HEAD')
+  end
+
+  def git(root, *args)
+    output, status = Open3.capture2('git', '-C', root, *args)
+    raise "git #{args.join(' ')} failed" unless status.success?
+
+    output.strip
+  end
+end
+
+class EvaluationReviewReplayFixtureTest < Minitest::Test
+  include EvaluationReviewReplayFixtureSetup
 
   def test_historical_fixture_excludes_future_objects_and_copies_review_settings
     replay = Shaka::Evaluation::ReviewReplayFixture.new(source: @source, root: @fixture, row: @row)
@@ -106,25 +133,20 @@ class EvaluationReviewReplayFixtureTest < Minitest::Test
   ensure
     ENV[key] = previous
   end
+end
 
-  def seed_history
-    @row = { 'base' => commit(@source, 'subject.rb', 'before'),
-             'head' => commit(@source, 'subject.rb', 'under review') }
-    @fixed = commit(@source, 'subject.rb', 'fixed')
-    @criteria = commit(@source, 'AGENTS.md', 'trusted criteria')
-  end
+class EvaluationReviewReplayCriteriaTest < Minitest::Test
+  include EvaluationReviewReplayFixtureSetup
 
-  def commit(root, path, content)
-    File.write(File.join(root, path), content)
-    git(root, 'add', path)
-    git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '--quiet', '-m', content)
-    git(root, 'rev-parse', 'HEAD')
-  end
+  def test_preview_refuses_v1_criteria_before_reporting_the_fixture_ready
+    FileUtils.mkdir_p(File.join(@source, '.agents/shaka'))
+    legacy = commit(@source, '.agents/shaka/config.yml', "version: 1\n")
+    options = { source: @source, directory: @directory, reviewer: 'codex', preview: true,
+                baseline: { criteria: legacy, model: 'one' }, candidate: { criteria: legacy, model: 'two' } }
+    replay = Shaka::Evaluation::ReviewReplay.new(options)
 
-  def git(root, *args)
-    output, status = Open3.capture2('git', '-C', root, *args)
-    raise "git #{args.join(' ')} failed" unless status.success?
-
-    output.strip
+    error = assert_raises(IOError) { replay.run([@row.merge('id' => 'r01')]) }
+    assert_includes error.message, legacy
+    assert_includes error.message, 'version 1'
   end
 end

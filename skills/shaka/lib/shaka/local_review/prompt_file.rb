@@ -44,7 +44,9 @@ module Shaka
 
     def apply_machine_fill!(agent)
       machine = Configuration::MachineReviewers.load(home: Dir.home)
-      machine&.fill(agent)&.each { |key, value| @options[key.to_sym] ||= value }
+      fill = machine&.fill(agent) || {}
+      @machine_model = fill['model'] unless @options[:model]
+      fill.each { |key, value| @options[key.to_sym] ||= value }
     end
 
     def apply_repository_settings!(agent)
@@ -65,6 +67,13 @@ module Shaka
       @config_notices = ReviewerSettings.notices(reviewer, model: @options[:model], effort: @options[:effort])
       ReviewerSettings.refuse!(@config_notices)
       @options[:reviewer] = effective_identity
+    end
+
+    # Records what was asked for on every outcome; the routed model comes only from native usage.
+    def with_requested_model(result)
+      result['configured_reviewer'] = ReviewerSelection.identity(@configured_reviewer) if @configured_reviewer
+      result['machine_model'] = @machine_model if @machine_model
+      ReviewerSettings.attach(result, model: @options[:model], effort: @options[:effort], notices: @config_notices)
     end
 
     # A task's effort override, or a model or effort change in configuration, runs a different
