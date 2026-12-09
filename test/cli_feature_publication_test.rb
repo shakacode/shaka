@@ -105,9 +105,10 @@ class CliFeaturePublicationTest < Minitest::Test
     assert_predicate status, :success?, error
     linked = %r{\[`\h{7}`\]\(https://github\.com/[^)]+/commit/\h{40}\)}
     body = File.read(File.join(dir, 'published.md'))
+    refute_includes body, 'private-recovered-route'
     assert_match(/\| Validation \| Repository settings from commit #{linked} \| validate: \d+s[^|]* \|/, body)
     assert_includes body, '**Validation and review:** `validate` passed; ' \
-                          "local review by codex (host-reported) at `#{@head[0, 7]}`."
+                          "local review by codex#medium (host-reported) at `#{@head[0, 7]}`."
   end
 
   def assert_missing_review(dir, root, arguments)
@@ -119,7 +120,7 @@ class CliFeaturePublicationTest < Minitest::Test
   def result_flags(dir, root, ref)
     paths = %w[validation review].map { |name| File.join(dir, "#{name}.json") }
     File.write(paths.first, JSON.generate(run_check(root, ref, command: 'validate')))
-    File.write(paths.last, JSON.generate(review_check(root, ref)))
+    File.write(paths.last, JSON.generate(review_check(root, ref, reviewer: 'codex/private-recovered-route')))
     ['--ref', ref, '--validation-result', paths.first, '--review-result', paths.last]
   end
 end
