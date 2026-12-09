@@ -169,9 +169,10 @@ shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer codex \
 With `--criteria-ref`, the helper takes the model and effort from that entry. A named `--model`
 or `--effort` replaces the configured one for that review, so add one only when the entry leaves
 it out or the task needs a different choice.
-An effort suffix selects an exact configured preset when one exists. When one preset matches
-the CLI and model, a different suffix uses its prompt with the requested effort. When several
-presets match that model, select the preset explicitly and pass the override with `--effort`.
+An effort suffix selects an exact configured preset when one exists. Otherwise a matching
+model takes priority over a preset that leaves its model open, and a matching configured effort
+narrows the choice. A single eligible preset supplies the prompt. If several remain, select
+the preset explicitly and override the effort with `--effort`.
 When neither names a model, Codex runs its built-in default; see
 [reviewer model and effort](https://github.com/shakacode/shaka/blob/main/docs/settings.md#reviewlocal_review_agents)
 for choosing a model and effort. Keep the configured choice unless the user selects a different model or effort.

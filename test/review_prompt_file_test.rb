@@ -117,9 +117,9 @@ class ReviewPromptEffortOverrideTest < Minitest::Test
                'replacement_prompt_file' => '.agents/codex-prompt.md' }
     with_repository({ 'local_review_agents' => [preset] }) do |root, base, head, bin|
       fake_codex(bin, head, reviewer: 'codex/Route#high', effort: 'high')
-      assert_configured_prompt(root, base, head, bin, '--reviewer', 'codex/Route#high')
+      assert_configured_prompt([root, base, head, bin], '--reviewer', 'codex/Route#high')
       File.unlink(File.join(root, 'trace.json'))
-      assert_configured_prompt(root, base, head, bin, '--reviewer', 'codex/Route#medium', '--effort', 'high')
+      assert_configured_prompt([root, base, head, bin], '--reviewer', 'codex/Route#medium', '--effort', 'high')
     end
   end
 
@@ -130,7 +130,26 @@ class ReviewPromptEffortOverrideTest < Minitest::Test
     with_repository({ 'local_review_agents' => [default, preset] }) do |root, base, head, bin|
       assert_ambiguous_effort_refused(root, base, head, bin)
       fake_codex(bin, head, reviewer: 'codex/Route#high', effort: 'high')
-      assert_configured_prompt(root, base, head, bin, '--reviewer', 'codex/Route#medium', '--effort', 'high')
+      assert_configured_prompt([root, base, head, bin], '--reviewer', 'codex/Route#medium', '--effort', 'high')
+    end
+  end
+
+  def test_a_qualified_override_uses_the_prompt_of_a_unique_model_free_preset
+    preset = { 'cli' => 'codex', 'effort' => 'low', 'replacement_prompt_file' => '.agents/codex-prompt.md' }
+    with_repository({ 'local_review_agents' => [preset] }) do |root, base, head, bin|
+      fake_codex(bin, head, reviewer: 'codex/Route#high', effort: 'high')
+      assert_configured_prompt([root, base, head, bin], '--reviewer', 'codex/Route#high', preset: 'codex#low')
+      File.unlink(File.join(root, 'trace.json'))
+      assert_configured_prompt([root, base, head, bin], '--reviewer', 'codex#low', '--model', 'Route',
+                               '--effort', 'high', preset: 'codex#low')
+    end
+  end
+
+  def test_a_qualified_override_cannot_choose_between_two_model_free_presets
+    preset = { 'cli' => 'codex', 'effort' => 'low', 'replacement_prompt_file' => '.agents/codex-prompt.md' }
+    second = preset.merge('effort' => 'medium', 'replacement_prompt_file' => '.agents/review-prompt.md')
+    with_repository({ 'local_review_agents' => [preset, second] }) do |root, base, head, bin|
+      assert_ambiguous_effort_refused(root, base, head, bin)
     end
   end
 
@@ -144,11 +163,12 @@ class ReviewPromptEffortOverrideTest < Minitest::Test
     assert_includes result.fetch('reason'), 'Select the exact preset'
   end
 
-  def assert_configured_prompt(root, base, head, bin, *options)
+  def assert_configured_prompt(repository, *options, preset: 'codex/Route#medium')
+    root, base, head, bin = repository
     output, error, status = run_review(root, base, head, bin, *options)
     assert_predicate status, :success?, "#{output}\n#{error}"
     result = JSON.parse(output)
-    assert_equal 'codex/Route#medium', result.fetch('configured_reviewer')
+    assert_equal preset, result.fetch('configured_reviewer')
     assert_equal 'codex/Route#high', result.fetch('reviewer')
     assert_includes JSON.parse(File.read(File.join(root, 'trace.json'))).fetch('prompt'), 'Codex-only instructions'
   end

@@ -12,19 +12,27 @@ module Shaka
       exact = entries.find { |entry| ReviewerIdentity.invocation_key(entry) == key }
       return exact if exact
 
-      override = effort_override_entry(entries, named) if named['effort']
-      override || entries.find { |entry| ReviewerIdentity.resolve?(named, entry) }
+      return effort_override_entry(entries, named) if named['effort']
+
+      entries.find { |entry| ReviewerIdentity.resolve?(named, entry) }
     end
 
     # Several presets for one model need an explicit preset name and a separate effort override.
     def self.effort_override_entry(entries, named)
-      model = named.except('effort')
-      matches = entries.select { |entry| model['model'] == entry['model'] && ReviewerIdentity.resolve?(model, entry) }
+      candidates = model_candidates(entries, named.except('effort'))
+      same_effort = candidates.select { |entry| entry['effort'] == named['effort'] }
+      matches = same_effort.empty? ? candidates : same_effort
       return matches.first if matches.size <= 1
 
       raise Error, 'Several presets match this model. Select the exact preset and pass the new level with --effort.'
     end
-    private_class_method :effort_override_entry
+
+    def self.model_candidates(entries, model)
+      candidates = entries.select { |entry| ReviewerIdentity.resolve?(model, entry) }
+      same_model = candidates.select { |entry| entry['model'] == model['model'] }
+      same_model.empty? ? candidates : same_model
+    end
+    private_class_method :effort_override_entry, :model_candidates
   end
 
   # Chooses which local reviewers to run on one head.
