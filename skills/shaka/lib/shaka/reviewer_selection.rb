@@ -29,6 +29,8 @@ module Shaka
 
     def self.model_candidates(entries, model)
       candidates = entries.select { |entry| ReviewerIdentity.resolve?(model, entry) }
+      return candidates unless model.key?('model')
+
       same_model = candidates.select { |entry| entry['model'] == model['model'] }
       same_model.empty? ? candidates : same_model
     end

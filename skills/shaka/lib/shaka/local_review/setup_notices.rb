@@ -16,9 +16,17 @@ module Shaka
       if policy && coverage['providers'].empty?
         shortfall = ReviewCoverage.shortfall(policy, rounds.map(&:reviewer_invocation), observed: reviewed)
       end
-      reviews = rounds.map { |round| { 'reviewer' => round.reviewer, 'commands' => round.commands } }
       [*ReviewCoverage.notice(coverage, reviewed, redact: LocalReviewFallback::LOCAL_PATH),
-       VerificationLine.review_setup_gaps(reviews, shortfall:)].compact
+       VerificationLine.review_setup_gaps(round_reviews(rounds), shortfall:)].compact
+    end
+
+    def round_reviews(rounds)
+      labels = rounds.map(&:reviewer).tally
+      rounds.map do |round|
+        label = round.reviewer
+        label += " (round #{round.number})" if labels.fetch(label) > 1
+        { 'reviewer' => label, 'reviewer_key' => round.number, 'commands' => round.commands }
+      end
     end
 
     # Selection supplies gap reasons. The completed run supplies the trusted list for its batch.
@@ -30,6 +38,6 @@ module Shaka
       { 'providers' => policy.fetch(ReviewCoverage::KEY), 'gaps' => selection&.fetch('gaps', []) || [] }
     end
 
-    private_class_method :provider_coverage
+    private_class_method :provider_coverage, :round_reviews
   end
 end

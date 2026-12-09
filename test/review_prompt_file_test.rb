@@ -85,7 +85,7 @@ module ReviewPromptFileFixture
     write_executable(bin, 'codex', <<~RUBY)
       #!/usr/bin/env ruby
       require 'json'
-      File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ prompt: STDIN.read }))
+      File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ prompt: STDIN.read, arguments: ARGV }))
       File.write(ARGV.fetch(ARGV.index('-o') + 1), "no findings\\nREVIEWED #{head} BY #{reviewer} EFFORT #{effort} FINDINGS 0 PROVIDER openai\\n")
     RUBY
   end
@@ -153,6 +153,18 @@ class ReviewPromptEffortOverrideTest < Minitest::Test
     end
   end
 
+  def test_effort_only_selection_prefers_the_explicit_effort_over_an_unset_model
+    low = { 'cli' => 'codex', 'effort' => 'low', 'replacement_prompt_file' => '.agents/review-prompt.md' }
+    high = { 'cli' => 'codex', 'model' => 'Route', 'effort' => 'high',
+             'replacement_prompt_file' => '.agents/codex-prompt.md' }
+    [[low, high], [high, low]].each do |presets|
+      with_repository({ 'local_review_agents' => presets }) do |root, base, head, bin|
+        fake_codex(bin, head, reviewer: 'codex/Route#high', effort: 'high')
+        assert_configured_prompt([root, base, head, bin], '--reviewer', 'codex#high', preset: 'codex/Route#high')
+      end
+    end
+  end
+
   private
 
   def assert_ambiguous_effort_refused(root, base, head, bin)
@@ -170,7 +182,9 @@ class ReviewPromptEffortOverrideTest < Minitest::Test
     result = JSON.parse(output)
     assert_equal preset, result.fetch('configured_reviewer')
     assert_equal 'codex/Route#high', result.fetch('reviewer')
-    assert_includes JSON.parse(File.read(File.join(root, 'trace.json'))).fetch('prompt'), 'Codex-only instructions'
+    trace = JSON.parse(File.read(File.join(root, 'trace.json')))
+    assert_includes trace.fetch('prompt'), 'Codex-only instructions'
+    assert_includes trace.fetch('arguments'), 'Route'
   end
 end
 

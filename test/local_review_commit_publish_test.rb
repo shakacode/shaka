@@ -152,6 +152,37 @@ class LocalReviewCommitPublishTest < Minitest::Test
   end
 end
 
+class LocalReviewPrivateSandboxPublicationTest < Minitest::Test
+  include LocalReviewCommentFixture
+  include LocalReviewCommitPublicationFixture
+
+  def test_colliding_public_labels_keep_the_blind_round_warning
+    blind = private_round('private-model-a', 2)
+    visible = private_round('private-model-b', 0)
+    assert_sandbox_warning([blind, visible], 1)
+    assert_sandbox_warning([visible, blind], 2)
+  end
+
+  private
+
+  def private_round(model, failed)
+    reviewer = "codex/#{model}#medium"
+    file = report(reviewer:, findings: 0)
+    File.write(file, File.read(file).sub('EFFORT UNKNOWN', 'EFFORT medium'))
+    round(reviewer:, report: file, model:, machine_model: model, findings: [],
+          commands: { 'ran' => 2, 'sandbox_failed' => failed })
+  end
+
+  def assert_sandbox_warning(rounds, number)
+    github = LocalReviewCommitPublishTest::Timeline.new
+    assert_equal 0, publish(github, 'rounds' => rounds).first
+    body = github.replies.first.last
+    assert_includes body, "`codex/REDACTED#medium (round #{number})` could not start its sandbox"
+    refute_includes body, 'private-model-a'
+    refute_includes body, 'private-model-b'
+  end
+end
+
 class LocalReviewLegacyPublishTest < Minitest::Test
   include LocalReviewCommentFixture
   include LocalReviewCommitPublicationFixture

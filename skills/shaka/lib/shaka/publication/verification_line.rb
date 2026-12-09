@@ -76,7 +76,8 @@ module Shaka
     # namespaces, answered from the diff in its prompt alone. Only a run of that reviewer whose
     # sandbox ran a command clears it; a run that issued none shows nothing about the sandbox.
     def blind_reviewers(reviews)
-      reviews.group_by { |result| result['reviewer'] }.values.filter_map do |runs|
+      groups = reviews.group_by { |result| result.fetch('reviewer_key', result['reviewer']) }
+      groups.values.filter_map do |runs|
         public_identity(runs.find { |run| machine_model(run) } || runs.first) if
           blind?(runs.map { |result| result['commands'] })
       end
