@@ -2,7 +2,6 @@
 
 require_relative '../error'
 require_relative '../publication/text'
-require_relative '../reviewer_identity'
 require_relative 'ledger_settings'
 
 module Shaka
@@ -66,15 +65,15 @@ module Shaka
     end
 
     def triaged(round, index, findings, content)
-      mine = findings&.select { |finding| reported?(finding, round) }&.map { |finding| individual(finding, round) }
-      usage = merged_usage(round, content)
+      mine = findings&.select { |finding| reported?(finding, index) }&.map { |finding| individual(finding, index) }
+      usage = merged_usage(round, index, content)
       round = preserve_triage(round, mine, content['by']).merge(usage)
       check_findings!(round, index + 1)
       round
     end
 
-    def merged_usage(round, content)
-      usage = usage_for(content, round['reviewer'])
+    def merged_usage(round, index, content)
+      usage = usage_for(content, index)
       # A later native record can replace the placeholder, but never known round attribution.
       return usage if round['model'] == 'UNKNOWN' && known_model?(usage['model'])
 
@@ -84,9 +83,9 @@ module Shaka
     def known_model?(model) = model.is_a?(String) && !model.strip.empty? && model != 'UNKNOWN'
 
     # With one round, a finding need not name its reviewer.
-    def reported?(finding, round)
+    def reported?(finding, index)
       named = finding['reviewers']
-      named.nil? ? batch.one? : named.keys.any? { |reviewer| same_reviewer?(round, reviewer) }
+      named.nil? ? batch.one? : named.keys.any? { |reviewer| reviewer_round_index(reviewer) == index }
     end
 
     # The copy of a collated finding kept in one reporter's round, with that reviewer's own number.
@@ -96,7 +95,10 @@ module Shaka
     def check_collation!(findings)
       claimed = findings.flat_map { |finding| claims(finding) }
       repeated = claimed.tally.find { |_, count| count > 1 }&.first
-      raise Error, "#{repeated.first} finding ##{repeated.last} is collated into two findings." if repeated
+      return unless repeated
+
+      reviewer = rounds.fetch(repeated.first).fetch('reviewer')
+      raise Error, "#{reviewer} finding ##{repeated.last} is collated into two findings."
     end
 
     def claims(finding)
@@ -104,7 +106,7 @@ module Shaka
       return solo_claim(finding) if named.nil? && batch.one?
 
       mapping!(finding['id'], named)
-      named.map { |reviewer, label| [ReviewerIdentity.attestation_identity(reviewer), label] }
+      named.map { |reviewer, label| [reviewer_round_index(reviewer), label] }
     end
 
     def mapping!(id, named)
@@ -115,7 +117,7 @@ module Shaka
     end
 
     def check_reviewers!(id, named)
-      stray = named.reject { |reviewer| batch.any? { |index| same_reviewer?(rounds[index], reviewer.to_s) } }
+      stray = named.reject { |reviewer| reviewer_round_index(reviewer) }
       return if stray.empty?
 
       raise Error, "#{id == 'usage' ? 'Usage' : "Finding #{id}"} names #{stray.join(', ')}, which did not review " \
@@ -123,8 +125,8 @@ module Shaka
     end
 
     # Usage for one reviewer's round: under `usage` by reviewer, or at the top level for one round.
-    def usage_for(content, reviewer)
-      named = content.fetch('usage', {}).find { |name, _| ReviewerIdentity.same_attestation?(name, reviewer) }&.last
+    def usage_for(content, index)
+      named = content.fetch('usage', {}).find { |name, _| reviewer_round_index(name) == index }&.last
       (named || (batch.one? ? content : {})).slice(*USAGE)
     end
 
@@ -144,10 +146,6 @@ module Shaka
       LocalReviewFinding.list(findings.map { |finding| finding.is_a?(Hash) ? finding.except('reviewers') : finding },
                               'recorded finding')
       check_collation!(findings)
-    end
-
-    def same_reviewer?(round, reviewer)
-      ReviewerIdentity.same_attestation?(round.fetch('reviewer'), reviewer)
     end
   end
 end

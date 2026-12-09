@@ -3,6 +3,7 @@
 require 'time'
 require_relative 'assessments'
 require_relative 'fallback'
+require_relative 'evidence'
 
 module Shaka
   # Shares the ledger's existing lock and atomic write. Retry identity excludes helper timestamps.
@@ -48,9 +49,9 @@ module Shaka
       existing.id
     end
 
-    def individual(finding, round)
+    def individual(finding, index)
       label = finding['reviewers']&.find do |reviewer, _|
-        same_reviewer?(round, reviewer)
+        reviewer_round_index(reviewer) == index
       end&.last || finding['reported_as']
       finding.except('reviewers').merge('reported_as' => label).compact
     end
@@ -61,7 +62,23 @@ module Shaka
       raise Error, 'A solo reported_as must be a short finding number or label.' unless
         label.is_a?(String) && label.match?(LocalReviewLedgerBatch::LABEL)
 
-      [[ReviewerIdentity.attestation_identity(rounds[batch.first].fetch('reviewer')), label]]
+      [[batch.first, label]]
+    end
+
+    # A retained round compares its label under the grammar of its own footer.
+    def reviewer_round_index(reviewer)
+      source = rounds
+      label = reviewer.to_s
+      batch.find { |index| source.fetch(index).fetch('reviewer') == label } ||
+        batch.find { |index| same_reviewer?(source.fetch(index), label) }
+    end
+
+    def same_reviewer?(round, reviewer)
+      footer = File.read(round.fetch('report'), encoding: 'UTF-8').match(LocalReviewEvidence::ATTESTATION)
+      LocalReviewEvidence.footer_identity(footer, round.fetch('reviewer')) ==
+        LocalReviewEvidence.footer_identity(footer, reviewer)
+    rescue Shaka::Error
+      false
     end
 
     def preserve_triage(round, mine, actor)

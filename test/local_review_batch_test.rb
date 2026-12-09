@@ -330,3 +330,23 @@ class LocalReviewOpenFindingTest < Minitest::Test
 
   def claude_finding(fields) = NIT.merge('id' => 'F2', 'reviewers' => { 'claude' => '1' }, **fields)
 end
+
+class LocalReviewLegacyTriageTest < Minitest::Test
+  include LocalReviewLedgerSteps
+
+  def test_numbered_triage_uses_the_legacy_footer_grammar
+    append_legacy_round
+
+    assert_equal [1], record([NIT.merge('reported_as' => '1')])
+    assert_equal [1], record([NIT.merge('reviewers' => { 'CLAUDE/route#' => '1' })])
+    assert_equal '1', ledger.rounds.first['findings'].first['reported_as']
+  end
+
+  private
+
+  def append_legacy_round
+    entry = round_entry(EARLIER, 'claude', 1).merge('reviewer' => 'claude/Route#')
+    File.write(entry.fetch('report'), "REVIEWED #{EARLIER} BY claude/Route# EFFORT UNKNOWN FINDINGS 1\n")
+    ledger.append!(base: BASE, round: entry)
+  end
+end

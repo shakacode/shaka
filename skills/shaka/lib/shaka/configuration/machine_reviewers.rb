@@ -110,9 +110,10 @@ module Shaka
       # Prefer a matching CLI and model, with a model-free entry as a CLI-wide fallback. The
       # machine values a repository entry leaves unset; the repository's own values win, and a
       # reviewer the repository does not list gets none.
-      def fill(repository_entry)
+      def fill(repository_entry, model: nil)
         return {} unless repository_entry
 
+        repository_entry = repository_entry.merge('model' => model) if model
         match(repository_entry)&.slice(*FILLS)&.reject { |key, _| repository_entry.key?(key) } || {}
       end
 

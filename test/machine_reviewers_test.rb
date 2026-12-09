@@ -312,6 +312,50 @@ class MachineReviewersRunTest < Minitest::Test
   end
 end
 
+class MachineReviewerResolvedModelTest < Minitest::Test
+  include MachineReviewRunFixture
+
+  def test_an_explicit_model_gets_its_own_machine_effort
+    entries = [codex('model' => 'gpt-6-sol', 'effort' => 'high'), codex('model' => 'gpt-6-astra', 'effort' => 'low')]
+    with_repository({ 'local_review_agents' => [codex] }) do |*checkout|
+      with_home(entries) { |home| assert_model_override(checkout, home) }
+    end
+  end
+
+  def test_settings_bound_legacy_recovery_does_not_resolve_a_machine_preset
+    with_repository({ 'local_review_agents' => [codex] }) do |root, base, head, _bin|
+      with_home([codex]) { |home| assert_bound_legacy_report(root, base, head, home) }
+    end
+  end
+
+  private
+
+  def assert_model_override(checkout, home)
+    path = File.join(home, 'ledger.json')
+    base = checkout[1]
+    output, error, status = run_with_home(checkout, home, '--model', 'gpt-6-astra', '--ledger', path,
+                                          '--settings-ref', base, '--repository', 'owner/repo')
+    assert_predicate status, :success?, error
+    result = JSON.parse(output)
+    assert_equal 'codex/gpt-6-astra#low', result['reviewer']
+    assert_equal 'low', result.dig('task_overrides', 'machine_effort')
+    assert_equal result['reviewer'], JSON.parse(File.read(path)).dig('rounds', 0, 'reviewer')
+  end
+
+  def assert_bound_legacy_report(root, base, head, home)
+    report = File.join(home, 'legacy.md')
+    File.write(report, "REVIEWED #{head} BY claude/route# EFFORT UNKNOWN FINDINGS 0\n")
+    output, error, status = Open3.capture3({ 'HOME' => home }, *SHAKA_COMMAND, 'review', 'check', '--root', root,
+                                           '--settings-ref', base, '--repository', 'owner/repo', '--head', head,
+                                           '--reviewer', 'claude/route#', '--report', report, '--legacy-report')
+    assert_predicate status, :success?, "#{error}\n#{output}"
+    result = JSON.parse(output)
+    assert_equal 'reported', result['status']
+    assert_equal 'claude', result['reviewer_provider']
+    assert result['legacy_report']
+  end
+end
+
 class MachineReviewerPublicationTest < Minitest::Test
   include MachineReviewRunFixture
 

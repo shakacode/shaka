@@ -44,7 +44,7 @@ module Shaka
 
     def apply_machine_fill!(agent)
       machine = Configuration::MachineReviewers.load(home: Dir.home)
-      fill = machine&.fill(agent) || {}
+      fill = machine&.fill(agent, model: @options[:model]) || {}
       @machine_model = fill['model'] unless @options[:model]
       fill.each { |key, value| @options[key.to_sym] ||= value }
     end

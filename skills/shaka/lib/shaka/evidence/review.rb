@@ -56,6 +56,7 @@ module Shaka
         @ref = ref
         @repository = repository
         @action = action
+        @legacy_report = options[:legacy_report]
         @task_overrides = { 'reviewer' => options[:reviewer],
                             'model' => options[:model], 'effort' => options[:effort] }.compact
       end
@@ -65,13 +66,14 @@ module Shaka
       def machine_values(review)
         reviewer = @task_overrides['reviewer']
         # Recovering a legacy report does not resolve a runnable preset or apply machine defaults.
-        return {} if @action == 'check' && ReviewerIdentity.legacy?(reviewer)
+        return {} if legacy_check?(reviewer)
 
         machine = reviewer && Configuration::MachineReviewers.load(home: Dir.home)
         return {} unless machine
 
         identity = ReviewerSelection.parse(reviewer)
-        applied = machine.fill(reviewer_entry(review, reviewer)).except(*@task_overrides.keys, *identity.keys)
+        model = @task_overrides['model'] || identity['model']
+        applied = machine.fill(reviewer_entry(review, reviewer), model:).except(*@task_overrides.keys, *identity.keys)
         applied.transform_keys { |key| "machine_#{key}" }
       end
 
@@ -103,6 +105,8 @@ module Shaka
       end
 
       private
+
+      def legacy_check?(reviewer) = @action == 'check' && (@legacy_report || ReviewerIdentity.legacy?(reviewer))
 
       # Rounds on one commit share a settings identity and a snapshot of configured coverage.
       def ledger_options(review, shared)
