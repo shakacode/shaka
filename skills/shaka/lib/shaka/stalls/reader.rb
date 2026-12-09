@@ -59,7 +59,10 @@ module Shaka
 
       private
 
+      # A fork is never judged or posted on, so its older comments are never needed.
       def with_all_comments(pull)
+        return pull if pull['isCrossRepository']
+
         connection = pull.fetch('comments')
         while connection.dig('pageInfo', 'hasPreviousPage')
           older = query(COMMENTS, number: pull['number'], before: connection.dig('pageInfo', 'startCursor'))

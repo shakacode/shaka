@@ -142,15 +142,16 @@ pushing.
 | --- | --- |
 | `--quiet-hours N` | Flag after `N` quiet hours instead of 2 |
 | `--check-wait-hours N` | Flag after `N` quiet hours instead of 6 while checks are pending |
-| `--post` | Post an alert comment on each flagged PR, updated only when its details change, and mark it cleared once the PR is no longer flagged |
+| `--post` | Post an alert comment on each confirmed stall, updated only when its details change, and mark it cleared once the stall is no longer confirmed |
 
-Each GitHub account keeps its own alert, so run `--post` from one account to keep one alert
-per PR. The JSON report always lists a suspected stall, and the comment is best effort.
+Each GitHub account keeps its own alert, so run `--post` from one account, one run at a time,
+to keep one alert per PR. The JSON report always lists a suspected stall, and the comment is
+best effort.
 Some activity can't be attributed: when a bot edited the description last, GitHub doesn't say
 when the agent last edited it, and when a commenter's permission can't be read, their comment
 may be the agent's. If the stall holds even counting that activity, it gets an alert.
-Otherwise the PR is listed with `evidence_incomplete` naming the reason, and gets no alert
-comment. If a post fails, the check still handles the other PRs, lists the failure under
+Otherwise the PR is listed with `evidence_incomplete` naming the reason, gets no new alert,
+and has an earlier one cleared. If a post fails, the check still handles the other PRs, lists the failure under
 `post_errors`, and exits with status 1.
 
 The comment has known gaps. A bot that edits the description more often than the threshold

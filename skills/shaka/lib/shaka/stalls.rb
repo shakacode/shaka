@@ -14,8 +14,6 @@ module Shaka
     ACTIVE = %w[running interrupted].freeze
     # Documented deliberate stops: a person acts next, and the PR's label already says so.
     WAITING = ['awaiting merge approval', 'awaiting answer', 'paused'].freeze
-    # Notes the scanner cannot judge, so it neither checks nor posts on them.
-    UNREAD = %w[fork no_wip_details].freeze
     SETTLED = %w[none UNKNOWN].freeze
 
     # The comment text for a flagged PR and for one the check no longer flags.
@@ -33,9 +31,10 @@ module Shaka
                                               cause: cause(alert), next_action: alert['next_action'])
       end
 
-      # The scan cannot tell which changed: the agent acted, handed the PR to a person, or checks went pending.
+      # The scan cannot tell which changed: the agent acted, handed the PR to a person, checks went pending,
+      # or activity it cannot attribute might be the agent's.
       def cleared(now)
-        "#{CLEARED}\n**Stall check:** this PR is no longer flagged as of #{now.utc.iso8601}."
+        "#{CLEARED}\n**Stall check:** this PR is not flagged as stalled as of #{now.utc.iso8601}."
       end
 
       def cause(alert)
@@ -85,18 +84,21 @@ module Shaka
         'skipped' => reasons.values.compact.tally, 'unrecognized_stops' => unrecognized(reasons) }
     end
 
-    # A stall the hidden activity could still explain gets no alert. A PR that is not flagged reaches the
-    # poster only when its comments show an alert marker the poster may own.
+    # A confirmed stall reaches the poster with its alert. Any other PR, including one whose stall the hidden
+    # activity could explain or whose WIP Details is gone, reaches it without one, so an alert it posted
+    # earlier is cleared; that happens only when its comments show an alert marker. A fork never does.
     def postable?(pull, reason, alert)
-      return false if UNREAD.include?(reason)
-      return alert['evidence_incomplete'].nil? if alert
+      return false if reason == 'fork'
+      return true if confirmed?(alert)
 
       Array(pull.dig('comments', 'nodes')).any? { it['body'].to_s.start_with?(ALERT_MARK) }
     end
 
+    def confirmed?(alert) = alert && alert['evidence_incomplete'].nil?
+
     # One PR's failed write must not keep the rest of the repository from its alerts.
     def post(poster, pull, alert, errors)
-      poster.call(pull['number'], alert && Alert.stalled(alert), Alert.cleared(@now))
+      poster.call(pull['number'], (Alert.stalled(alert) if confirmed?(alert)), Alert.cleared(@now))
     rescue Error => e
       errors << { 'number' => pull['number'], 'error' => e.message.gsub(/[\r\n]+/, ' ') }
     end

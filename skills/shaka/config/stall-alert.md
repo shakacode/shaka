@@ -1,4 +1,4 @@
-**Stall check:** nothing has moved on this PR since {{since}}, past the {{threshold}}-hour threshold.
+**Stall check:** the last activity this check could attribute to the agent was at {{since}}, more than the {{threshold}}-hour threshold ago.
 
 - Stopped because: {{stopped}}
 - State: {{state}}
