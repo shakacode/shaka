@@ -154,8 +154,9 @@ best effort.
 Some activity can't be attributed: when a bot edited the description last, GitHub doesn't say
 when the agent last edited it, and when a commenter's permission can't be read, their comment
 may be the agent's. If the stall holds even counting that activity, it gets an alert.
-Otherwise, or when the check couldn't read all of a PR's comments, the PR is listed with
-`evidence_incomplete` naming the reason, gets no new alert, and has an earlier one cleared.
+Otherwise, or when the check couldn't read all of a stalled PR's comments, the PR is listed
+with `evidence_incomplete` naming the reason, gets no new alert, and has an earlier one
+cleared.
 If a post fails, the check still handles the other PRs, lists the failure under
 `post_errors`, and exits with status 1.
 
@@ -163,7 +164,11 @@ The comment has known gaps. A bot that edits the description more often than the
 keeps a stalled PR off GitHub; it still appears in the JSON. A PR with more than 2,000
 comments can't get an alert written or cleared, and a commit with more than 100 checks
 counts as still running. The check reads every PR before it posts, so an agent that acts in
-those few seconds can still get an alert; the next run clears it.
+those few seconds can still get an alert; the next run clears it. A commit counts from when
+it was made, not when it was pushed, so a commit pushed more than 2 hours after it was made
+can draw an alert until the agent next updates WIP Details. Another account's comment that
+carries the alert marker makes `--post` look for its own alert on that PR; if that lookup
+fails, the run lists it under `post_errors` even though there was nothing to clear.
 
 PRs waiting on you, such as `awaiting merge approval`, `awaiting answer`, or `paused`,
 aren't flagged; their labels already show it. When **Stopped because** holds other text,
