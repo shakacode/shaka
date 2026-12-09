@@ -2,11 +2,16 @@
 
 require_relative '../reviewer_identity'
 require_relative 'evidence'
+require_relative 'finding'
 
 module Shaka
   # Projects a machine-only model out of public evidence while keeping the exact local invocation.
   class LocalReviewPublicModel
     PLACEHOLDER = 'REDACTED'
+
+    def self.from(result) = new(result['machine_model'] || result.dig('task_overrides', 'machine_model'))
+
+    def self.reviewer(result) = from(result).identity(result.fetch('reviewer'))
 
     def initialize(model)
       @model = model if model.is_a?(String) && !model.empty?
@@ -25,6 +30,19 @@ module Shaka
       return value unless @model && value.is_a?(String)
 
       value.gsub(/(?<![[:alnum:]_-])#{Regexp.escape(@model)}(?![[:alnum:]_-])/, PLACEHOLDER)
+    end
+
+    def finding(record)
+      return record unless @model && record.is_a?(Hash)
+
+      fields = record.slice('summary', 'note', 'decision').transform_values { |value| text(value) }
+      actor = record['by']
+      fields['by'] = actor.merge('name' => text(actor.fetch('name'))) if actor.is_a?(Hash) && actor.key?('name')
+      record.merge(fields)
+    end
+
+    def findings(value, label)
+      LocalReviewFinding.list(PublicationText.list(value, label).map { |item| finding(item) }, label)
     end
 
     def report(raw)

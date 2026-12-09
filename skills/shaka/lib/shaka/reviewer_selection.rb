@@ -134,9 +134,8 @@ module Shaka
 
     # Keep exact invocation failures separate from the configured entry's wildcard exclusion rules.
     def implementer(unavailable_invocations)
-      unavailable_hosts = ReviewerIdentity.unavailable_hosts(@reviewers, @unavailable, unavailable_invocations)
       available = @implementers.reject do |entry|
-        listed?(unavailable_hosts, entry) || unavailable_invocations.include?(ReviewerIdentity.invocation_key(entry))
+        listed?(@unavailable, entry) || unavailable_invocations.include?(ReviewerIdentity.invocation_key(entry))
       end
       ReviewerIdentity.invocation_key(preferred_implementer(available) || preferred_implementer(@implementers))
     end

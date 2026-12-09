@@ -118,6 +118,19 @@ class ReviewerPresetFallbackCommandTest < Minitest::Test
 
   PRESET = { 'cli' => 'codex', 'model' => 'gpt-6-sol', 'effort' => 'medium' }.freeze
 
+  def test_an_exact_failure_does_not_cancel_an_unrelated_contributor_exclusion
+    with_repository do |root|
+      rewrite_reviewers(root, [{ 'cli' => 'codex', 'model' => 'Route-A', 'effort' => 'low' },
+                               { 'cli' => 'codex', 'model' => 'Route-B', 'effort' => 'high' }])
+      result = reviewer(root, '--implementer', 'codex/Route-A#low', '--implementer', 'claude',
+                        '--unavailable', 'codex/Route-A#low', '--unavailable-invocation', 'codex/Route-B#high')
+
+      assert_equal %w[same_model claude], result.values_at('outcome', 'reviewer')
+      reasons = result.fetch('considered').map { |entry| entry.fetch('reason') }
+      assert_equal %w[unavailable unavailable], reasons
+    end
+  end
+
   def test_a_failed_machine_filled_invocation_does_not_exclude_a_bare_contributor
     with_repository do |root|
       rewrite_reviewers(root, [{ 'cli' => 'codex' }])

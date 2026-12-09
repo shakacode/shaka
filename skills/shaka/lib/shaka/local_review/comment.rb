@@ -147,9 +147,9 @@ module Shaka
         raise Error, "Round #{number} head must be a full commit SHA." unless @head.match?(LocalReviewEvidence::SHA)
 
         # Parsed as `merge` parses it, so a comment merge would ignore is never published.
-        @public_model = LocalReviewPublicModel.new(spec['machine_model'])
+        @public_model = LocalReviewPublicModel.from(spec)
         @raw_report = read_report
-        @findings = LocalReviewFinding.list(spec['findings'], "round #{number} finding")
+        @findings = @public_model.findings(spec['findings'], "round #{number} finding")
         check_count!
       end
 

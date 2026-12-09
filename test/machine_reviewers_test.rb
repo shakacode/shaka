@@ -383,7 +383,7 @@ class MachineReviewerFallbackTest < Minitest::Test
         root, base, _head, bin = checkout
         failed = fail_codex(checkout, home)
         result = selection_with_home(root, base, bin, home, '--implementer', 'codex', '--implementer', 'cursor/auto',
-                                     '--unavailable', failed.fetch('configured_reviewer'),
+                                     '--unavailable-preset', failed.fetch('configured_reviewer'),
                                      '--unavailable-invocation', failed.fetch('reviewer'))
         assert_equal ['codex'], result.fetch('reviewers')
       end
@@ -407,7 +407,7 @@ class MachineReviewerFallbackTest < Minitest::Test
         failed = fail_codex([root, base, head, bin], home, '--reviewer', 'codex#low', '--effort', 'high')
         result = selection_with_home(root, base, bin, home,
                                      '--implementer', 'codex#low', '--implementer', 'cursor/auto',
-                                     '--unavailable', failed.fetch('configured_reviewer'),
+                                     '--unavailable-preset', failed.fetch('configured_reviewer'),
                                      '--unavailable-invocation', failed.fetch('reviewer'))
         assert_equal ['codex#low'], result.fetch('reviewers')
       end
@@ -418,7 +418,7 @@ class MachineReviewerFallbackTest < Minitest::Test
     preset = codex('model' => 'gpt-6-sol', 'effort' => 'high')
     with_repository({ 'local_review_agents' => [codex, preset] }) do |root, base, _head, bin|
       with_home([preset.merge('model' => 'GPT-6-sol')]) do |home|
-        result = selection_with_home(root, base, bin, home, '--unavailable', 'codex',
+        result = selection_with_home(root, base, bin, home, '--unavailable-preset', 'codex',
                                      '--unavailable-invocation', 'codex/GPT-6-sol#high')
         assert_equal ['codex/gpt-6-sol#high'], result.fetch('reviewers')
       end
@@ -474,7 +474,7 @@ class MachineReviewerFallbackTest < Minitest::Test
     root, base, _head, bin = checkout
     failed = fail_codex(checkout, home, '--reviewer', 'codex#low', '--effort', 'high')
     assert_equal 'codex/gpt-6-sol#high', failed.fetch('reviewer')
-    selection_with_home(root, base, bin, home, '--unavailable', failed.fetch('configured_reviewer'),
+    selection_with_home(root, base, bin, home, '--unavailable-preset', failed.fetch('configured_reviewer'),
                         '--unavailable-invocation', failed.fetch('reviewer'))
   end
 

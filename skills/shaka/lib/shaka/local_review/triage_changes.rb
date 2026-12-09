@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'public_triage'
+require_relative 'public_model'
 
 module Shaka
   # Renders each superseded triage record as one line: when and by whom it was recorded, and each
@@ -16,9 +17,12 @@ module Shaka
 
     def section
       entries = @rounds.flat_map do |round|
-        LocalReviewPublicTriage.changes(LocalReviewBundle.earlier_findings(round), round.fetch('findings', []))
-                               .map do |*change, time|
-          LocalReviewHistoryEntry.new(line(round, *change), line(round, *change, short: true), time)
+        model = LocalReviewPublicModel.from(round)
+        earlier = LocalReviewBundle.earlier_findings(round)
+        changes = LocalReviewPublicTriage.changes(earlier, round.fetch('findings', []))
+        changes.map do |old, new, fields, time|
+          values = [round, model.finding(old), model.finding(new), fields]
+          LocalReviewHistoryEntry.new(line(*values), line(*values, short: true), time)
         end
       end
       LocalReviewHistorySection.new('### Triage changes', 'triage changes', entries) unless entries.empty?
@@ -30,7 +34,8 @@ module Shaka
       head = round.fetch('head')
       commit = @links ? @links.commit(head) : head[0, 7]
       shown = short ? fields & SHORT : fields
-      "- #{literal(old.fetch('id'))} · #{literal(round.fetch('reviewer'))} · #{commit}#{recorded(old)}: " \
+      reviewer = LocalReviewPublicModel.reviewer(round)
+      "- #{literal(old.fetch('id'))} · #{literal(reviewer)} · #{commit}#{recorded(old)}: " \
         "#{body(old, new, fields, shown)}#{withheld(old)}"
     end
 

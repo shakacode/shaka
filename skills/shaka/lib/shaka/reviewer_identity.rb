@@ -119,16 +119,6 @@ module Shaka
       identity(entry.merge('cli' => fold(entry['cli']), 'effort' => effort))
     end
 
-    # When a retry supplies both flags for a CLI, the configured alias excludes its preset.
-    # Only the exact invocation excludes a contributor. Task overrides can change both fields.
-    def self.unavailable_hosts(presets, unavailable, invocations)
-      keys = presets.map { |entry| invocation_key(entry) }
-      failed_clis = invocations.map { |invocation| cli_of(invocation) }
-      unavailable.reject do |entry|
-        keys.include?(invocation_key(entry)) && failed_clis.include?(fold(entry['cli']))
-      end
-    end
-
     # Whether a task-named identity resolves to a configured entry: the same CLI, with an
     # unset model or effort on either side adopting the other's value. Naming a bare CLI
     # resolves to the entry that names its model and effort.

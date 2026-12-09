@@ -440,6 +440,20 @@ class LocalReviewPrivateTriageTest < Minitest::Test
     refute_includes view(EARLIER), 'MUST_REMAIN_LOCAL'
     assert_includes JSON.generate(first_round['earlier_findings']), 'MUST_REMAIN_LOCAL'
   end
+
+  def test_machine_model_stays_out_of_triage_attribution_and_changes
+    identity = 'codex/private-history-route'
+    review_round = round_entry(EARLIER, identity, 1).merge('machine_model' => 'private-history-route')
+    ledger.append!(base: BASE, round: review_round)
+    record([NIT], by: { 'name' => 'owner', 'role' => 'task_owner' })
+    record([NIT.merge('note' => 'private-history-route example')], by: { 'name' => 'owner', 'role' => 'task_owner' })
+
+    body = plain(view(EARLIER))
+    refute_includes body, 'private-history-route'
+    assert_includes body, 'codex/REDACTED'
+    assert_includes body, 'Triage changes'
+    assert_equal identity, first_round.fetch('reviewer')
+  end
 end
 
 class LocalReviewTriageChangesTest < Minitest::Test

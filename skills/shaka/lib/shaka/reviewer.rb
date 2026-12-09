@@ -28,7 +28,7 @@ module Shaka
     def run
       parser = option_parser
       parser.parse!(@arguments)
-      return help(parser) if @options[:help]
+      return 0.tap { puts parser } if @options[:help]
       raise OptionParser::InvalidArgument, parser.to_s unless @arguments.empty?
 
       puts JSON.pretty_generate(selection)
@@ -52,13 +52,13 @@ module Shaka
       entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
       keys = ReviewCoverage.effective_keys(entries, machine)
       invocations = failed_invocations
-      excluded_presets = ReviewCoverage.unavailable_aliases(entries, unavailable, keys, invocations)
+      excluded_presets = ReviewCoverage.unavailable_aliases(entries, unavailable + identities(:unavailable_preset),
+                                                            keys, invocations)
       requested = count(review)
       selector = ReviewerSelection.new(reviewers: entries, implementers: identities(:implementer, required: true),
                                        unavailable:, not_set_up:, count: requested)
-      result = selector.call(eligible: candidates(review, entries, excluded_presets + not_set_up, keys),
-                             unavailable_invocations: invocations, excluded_presets:)
-      with_shortfall(result, requested)
+      with_shortfall(selector.call(eligible: candidates(review, entries, excluded_presets + not_set_up, keys),
+                                   unavailable_invocations: invocations, excluded_presets:), requested)
     end
 
     def with_shortfall(result, requested)
@@ -123,18 +123,14 @@ module Shaka
 
     def add_identity_options(flags)
       { implementer: 'CLI[/MODEL][#EFFORT] that produced part of the change',
-        unavailable: 'Configured CLI[/MODEL][#EFFORT] shown unavailable on evidence',
+        unavailable: 'Reviewer or contributor shown unavailable on evidence',
+        unavailable_preset: 'Configured preset from a failed launch',
         unavailable_invocation: 'Exact reviewer from the failed launch, including task overrides' }.each do |key, help|
         flags.on("--#{key.to_s.tr('_', '-')} ID", "#{help}; repeatable") { |value| (@options[key] ||= []) << value }
       end
     end
 
     def failed_invocations = identities(:unavailable_invocation).map { |entry| ReviewerIdentity.invocation_key(entry) }
-
-    def help(parser)
-      puts parser
-      0
-    end
 
     def root = File.realpath(@options.fetch(:root, Dir.pwd))
   end

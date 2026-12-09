@@ -4,6 +4,7 @@ require_relative 'assessments'
 require_relative 'attention'
 require_relative 'public_triage'
 require_relative 'triage_changes'
+require_relative 'public_model'
 
 module Shaka
   # Later judgments affect attention, never the historical review attestation or merge policy.
@@ -12,6 +13,8 @@ module Shaka
       @links = links
       @history = LocalReviewAssessments.new(content)
       @rounds = displayed_rounds || content.fetch('rounds')
+      names = @rounds.filter_map { |round| round['machine_model'] }.uniq
+      @private_models = names.map { |name| LocalReviewPublicModel.new(name) }
     end
 
     def attention?(id) = @history.attention?(id)
@@ -86,7 +89,7 @@ module Shaka
       by = finding['by']
       LocalReviewAssessment.actor!(by) if by
       actor = by ? "#{by.fetch('name')} (#{by.fetch('role')})" : 'UNKNOWN'
-      "- #{literal(finding.fetch('id'))} · #{literal(round.fetch('reviewer'))}: " \
+      "- #{literal(finding.fetch('id'))} · #{literal(LocalReviewPublicModel.reviewer(round))}: " \
         "triaged by #{literal(actor)} at #{literal(finding.fetch('recorded_at', 'UNKNOWN'))}"
     end
 
@@ -95,11 +98,15 @@ module Shaka
       state += '; reference unavailable' unless @history.historically_available?(entry)
       # Every recorded field stays, as literal text that Markdown cannot act on.
       data = short ? entry.data.slice(*LocalReviewAssessment::CHOICES.keys) : entry.data
-      values = data.map { |key, value| "#{key}: #{LocalReviewPublicTriage.code(value)}" }.join('; ')
+      values = data.map { |key, value| "#{key}: #{LocalReviewPublicTriage.code(public_text(value))}" }.join('; ')
       values += '; other fields stay in the private ledger' if short
       "- #{literal(entry.id)} · #{state}: #{values}"
     end
 
-    def literal(value) = LocalReviewPublicTriage.literal(value)
+    def public_text(value)
+      @private_models.reduce(LocalReviewPublicTriage.text(value)) { |text, model| model.text(text) }
+    end
+
+    def literal(value) = LocalReviewPublicTriage.literal(public_text(value))
   end
 end

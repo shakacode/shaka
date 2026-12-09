@@ -104,13 +104,13 @@ for the selected identity and record which CLI or fresh coding-agent session ran
 
 ```text
 shaka reviewer [--root DIR] [--ref REF] --implementer CLI[/MODEL][#EFFORT] [--implementer ...]
-                 [--unavailable CLI[/MODEL][#EFFORT] ...] [--unavailable-invocation CLI[/MODEL][#EFFORT] ...] [--count N]
+                 [--unavailable ID ...] [--unavailable-preset ID ...] [--unavailable-invocation ID ...] [--count N]
 ```
 
 Pass `--implementer` once per reviewer CLI, model, and effort that produced part of the change, counting
 a delegated worker. Pass `--ref` with the immutable commit that intake resolved and that `seam check` used.
 When rebasing refreshes trusted review settings, use the refreshed commit for reviewer selection on the rebased head.
-Pass either unavailability flag only with recorded evidence that the selected local path
+Pass an unavailability flag only with recorded evidence that the selected local path
 cannot run. For every listed CLI (`claude`, `codex`, `grok`, and `agy`), the only qualifying evidence is that the
 documented CLI is missing from `PATH`, or that the documented reviewer command ran with its shown
 flags and itself reported a failure such as missing credentials, exhausted quota, or a provider
@@ -142,9 +142,10 @@ Run them all on one committed head, wait for each to finish or record its `not_c
 then triage every report together so a problem two reviewers found is fixed once. Keep all of them
 in one ledger, as [the loop guide](local-review.md#run-the-review-loop-with-a-ledger) describes, so
 one comment publishes every reviewer's rounds. For the new head, rerun `reviewer`. For each qualifying
-failure, pass the result's `configured_reviewer` via `--unavailable` when present, and its `reviewer`
-via `--unavailable-invocation`. The second flag matches the model and effort actually used, including
-task overrides, and preserves model case. One published
+failure, pass the result's `configured_reviewer` via `--unavailable-preset` when present, and its `reviewer`
+via `--unavailable-invocation`. The preset flag affects configured launches. The invocation flag matches
+the actual model and effort, including overrides, and preserves model case. Use `--unavailable` when
+evidence rules out an identity in both configured selection and fresh contributor fallback. One published
 attestation for the head satisfies `merge`; note a reviewer that did not complete on the PR.
 
 Move on immediately when an entry is unavailable; do not wait for credits or retry a blocked
