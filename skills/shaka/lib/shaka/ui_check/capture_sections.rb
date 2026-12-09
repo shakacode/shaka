@@ -64,54 +64,6 @@ module Shaka
                      'or HTML tags in body (or Markdown renderer changes).'
       end
 
-      # Confirms uploaded lead and original URLs stayed in their intended sections before folding earlier checks.
-      def confirm_layout!(published_body, submitted:, captures:, originals:)
-        return if originals.empty? || layout_confirmed?(published_body, submitted:, captures:, originals:)
-
-        raise Error, 'Uploaded UI check misplaced lead or original captures outside the originals disclosure; ' \
-                     'inspect and edit the comment.'
-      end
-
-      def layout_confirmed?(published_body, submitted:, captures:, originals:)
-        prefix = generated_prefix(submitted, captures:, originals:)
-        published = current_section(published_body)
-        return false unless prefix && published.start_with?(prefix)
-
-        match = uploaded_block_pattern(captures:, originals:).match(published[prefix.length..])
-        match ? valid_uploads?(match.captures, published_body, submitted:, captures:) : false
-      end
-
-      def current_section(body) = Publishing.as_stored(body.to_s.gsub("\r\n", "\n").split(History::OPEN, 2).first.to_s)
-
-      def generated_prefix(submitted, captures:, originals:)
-        current = current_section(submitted)
-        index = current.rindex(Publishing.as_stored(generated_block(captures:, originals:)))
-        index ? current[0, index] : nil
-      end
-
-      def uploaded_block_pattern(captures:, originals:)
-        leads = lead_images(captures).map { |entry| image_pattern(entry) }.join("\n\n")
-        origs = originals.map { |entry| image_pattern(entry) }.join("\n\n")
-        %r{\A#{leads}\n\n<details>\n<summary>#{Regexp.escape(SUMMARY)}</summary>\n\n#{origs}\n\n</details>(?:\n|\z)}
-      end
-
-      def image_pattern(entry)
-        alt = Publishing.as_stored(Captures.escaped(Captures.split(entry).last))
-        "!\\[#{Regexp.escape(alt)}\\]\\((#{Captures::URL})\\)"
-      end
-
-      def valid_uploads?(urls, published_body, submitted:, captures:)
-        before = url_counts(submitted)
-        after = url_counts(published_body)
-        fresh_urls?(urls, before, after) &&
-          added_url_count(before, after) - urls.length <= captures.count { |entry| !Captures.image?(entry) }
-      end
-
-      def fresh_urls?(urls, before, after) = urls.uniq == urls && urls.all? { |u| before[u].zero? && after[u] == 1 }
-
-      def added_url_count(before, after) = after.sum { |url, count| [count - before[url], 0].max }
-      def url_counts(body) = body.to_s.scan(Captures::URL).tally.tap { |counts| counts.default = 0 }
-
       def format_entries(entries, targets)
         entries.each_with_index.map do |entry, i|
           targets ? "![#{Captures.escaped(Captures.split(entry).last)}](#{targets.fetch(i)})" : Captures.markdown(entry)
@@ -141,6 +93,70 @@ module Shaka
 
       def lead_images(captures) = captures.select { |entry| Captures.image?(entry) }
       def originals_section(images) = "<details>\n<summary>#{SUMMARY}</summary>\n\n#{images.join("\n\n")}\n\n</details>"
+    end
+
+    # Confirms uploaded lead and original URLs stayed in their intended sections and unmarks rejected comments.
+    module CaptureReadback
+      module_function
+
+      def confirm!(published, submitted:, github:, marker:, media:)
+        captures = media[:captures]
+        originals = media[:originals]
+        return if originals.empty? || confirmed?(published['body'], submitted:, captures:, originals:)
+
+        cause = Error.new('Uploaded UI check misplaced lead or original captures outside the originals disclosure; ' \
+                          'inspect and edit the comment.')
+        raise unmark_rejected(github, published, marker, cause)
+      end
+
+      def unmark_rejected(github, published, marker, cause)
+        cleaned = published['body'].gsub(marker, '<!-- shaka:ui-check-rejected -->')
+        github.api("repos/#{github.repository}/issues/comments/#{published['id']}",
+                   method: 'PATCH', fields: { body: cleaned })
+        cause
+      rescue Error => e
+        Error.new("#{cause.message} (could not unmark rejected comment #{published['html_url']}: #{e.message})")
+      end
+
+      def confirmed?(published_body, submitted:, captures:, originals:)
+        prefix = generated_prefix(submitted, captures:, originals:)
+        published = normalized(published_body)
+        return false unless prefix && published.start_with?(prefix)
+
+        match = uploaded_block_pattern(captures:, originals:).match(published[prefix.length..])
+        match ? valid_uploads?(match.captures, published_body, submitted:, captures:) : false
+      end
+
+      def normalized(body) = Publishing.as_stored(body.to_s.gsub("\r\n", "\n"))
+
+      def generated_prefix(submitted, captures:, originals:)
+        norm = normalized(submitted)
+        index = norm.rindex(normalized(CaptureSections.generated_block(captures:, originals:)))
+        index ? norm[0, index] : nil
+      end
+
+      def uploaded_block_pattern(captures:, originals:)
+        leads = CaptureSections.lead_images(captures).map { |entry| image_pattern(entry) }.join("\n\n")
+        origs = originals.map { |entry| image_pattern(entry) }.join("\n\n")
+        summary = Regexp.escape(CaptureSections::SUMMARY)
+        %r{\A#{leads}\n\n<details>\n<summary>#{summary}</summary>\n\n#{origs}\n\n</details>(?:\n|\z)}
+      end
+
+      def image_pattern(entry)
+        alt = Publishing.as_stored(Captures.escaped(Captures.split(entry).last))
+        "!\\[#{Regexp.escape(alt)}\\]\\((#{Captures::URL})\\)"
+      end
+
+      def valid_uploads?(urls, published_body, submitted:, captures:)
+        before = url_counts(submitted)
+        after = url_counts(published_body)
+        fresh_urls?(urls, before, after) &&
+          added_url_count(before, after) - urls.length <= captures.count { |entry| !Captures.image?(entry) }
+      end
+
+      def fresh_urls?(urls, before, after) = urls.uniq == urls && urls.all? { |u| before[u].zero? && after[u] == 1 }
+      def added_url_count(before, after) = after.sum { |url, count| [count - before[url], 0].max }
+      def url_counts(body) = body.to_s.scan(Captures::URL).tally.tap { |counts| counts.default = 0 }
     end
   end
 end

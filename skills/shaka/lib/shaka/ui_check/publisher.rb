@@ -58,7 +58,7 @@ module Shaka
 
       def confirm_published(head, body, attachments, media)
         published = confirm_uploads(find_published(head), body, attachments)
-        CaptureSections.confirm_layout!(published['body'], submitted: body, **media.slice(:captures, :originals))
+        CaptureReadback.confirm!(published, submitted: body, github: @github, marker: MARKER, media:)
         published
       end
 

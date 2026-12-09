@@ -99,6 +99,18 @@ module UiCheckFixture
       yield path
     end
   end
+
+  def with_files(*names)
+    Dir.mktmpdir do |dir|
+      paths = names.map do |name|
+        File.join(dir, name).tap do |path|
+          FileUtils.mkdir_p(File.dirname(path))
+          File.write(path, 'data')
+        end
+      end
+      yield(*paths)
+    end
+  end
 end
 
 class UiCheckPublisherTest < Minitest::Test
@@ -165,18 +177,6 @@ end
 
 class UiCheckComparisonTest < Minitest::Test
   include UiCheckFixture
-
-  def with_files(*names)
-    Dir.mktmpdir do |dir|
-      paths = names.map do |name|
-        File.join(dir, name).tap do |path|
-          FileUtils.mkdir_p(File.dirname(path))
-          File.write(path, 'data')
-        end
-      end
-      yield(*paths)
-    end
-  end
 
   def test_originals_render_in_collapsed_details_below_lead_comparison_and_keep_recordings
     github = GitHub.new([])
@@ -251,12 +251,6 @@ end
 class UiCheckOriginalsGuardTest < Minitest::Test
   include UiCheckFixture
 
-  def with_files(*names)
-    Dir.mktmpdir do |dir|
-      yield(*names.map { |n| File.join(dir, n).tap { |p| File.write(p, 'data') } })
-    end
-  end
-
   def assert_refused_without_fold(captures:, originals:, body: 'Checked.')
     gh = GitHub.new([earlier_check(1, 'home')])
     err = assert_raises(Shaka::Error) { publish(gh, body:, captures:, originals:) }
@@ -321,6 +315,41 @@ class UiCheckOriginalsGuardTest < Minitest::Test
     end
   end
 
+  def test_originals_with_installation_token_stop_at_app_refusal_with_no_uploads_or_git_writes
+    with_files('lead.png', 'before.png') do |lead, before|
+      calls = []
+      err = assert_raises(Shaka::Error) do
+        publish(app_token_github(calls), body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"])
+      end
+      assert_includes err.message, 'GitHub App installation token'
+      assert_includes err.message, 'shaka-app[bot]'
+      assert(calls.none? { |argv| argv[0, 3] == %w[gh pr comment] || argv.any? { |a| a.include?('/git/') } })
+    end
+  end
+
+  def app_token_github(calls)
+    runner = lambda do |argv, stdin_data: nil|
+      calls << argv
+      app_token_response(argv, stdin_data)
+    end
+    Shaka::GitHub.new('example/test', '1', runner:)
+  end
+
+  def app_token_response(argv, stdin_data)
+    ok = Struct.new(:exitstatus).new(0)
+    return [snapshot_json, '', ok] if argv[2] == 'graphql' && stdin_data.to_s.include?('pullRequest')
+    return ['', 'gh: Resource not accessible by integration (HTTP 403)', Struct.new(:exitstatus).new(1)] if
+      argv[2] == 'user'
+    return ['{}', '', ok] if argv[2].to_s.start_with?('installation/repositories')
+
+    [JSON.generate('data' => { 'viewer' => { 'login' => 'shaka-app[bot]' } }), '', ok]
+  end
+
+  def snapshot_json
+    JSON.generate('data' => { 'repository' => { 'pullRequest' => { 'state' => 'OPEN',
+                                                                   'headRefOid' => UiCheckFixture::HEAD } } })
+  end
+
   def real_adapter_github(calls)
     runner = lambda do |argv, **|
       calls << argv
@@ -337,18 +366,38 @@ end
 class UiCheckOriginalsReadbackTest < Minitest::Test
   include UiCheckFixture
 
-  def with_files(*names)
-    Dir.mktmpdir do |dir|
-      yield(*names.map { |n| File.join(dir, n).tap { |p| File.write(p, 'data') } })
-    end
-  end
-
   def assert_misplaced_without_fold(handler, captures:, originals:, body: 'OK.')
     gh = GitHub.new([earlier_check(1, 'home')])
     gh.define_singleton_method(:attach, &handler)
     err = assert_raises(Shaka::Error) { publish(gh, body:, captures:, originals:) }
     assert_includes err.message, 'misplaced lead or original captures'
-    refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
+    assert_unfolded_and_previous_linked(gh)
+  end
+
+  def assert_unfolded_and_previous_linked(github)
+    refute_includes github.comments.first['body'], Shaka::EvidenceHistory::MARKER
+    refute_match Shaka::UiCheck::Publisher::MARKER, github.comments.last['body']
+    assert_equal github.comments.first['html_url'], Shaka::UiCheck::Link.resolve({}, github)['ui_check']
+  end
+
+  def test_rejected_originals_without_earlier_check_leaves_screenshots_link_absent
+    with_files('lead.png', 'before.png') do |lead, before|
+      gh = GitHub.new([])
+      mangle = ->(b, p, i) { "#{b.sub("](#{p})", '](x)')}\n![](#{UiCheckFixture.asset("u-#{i}")})\n" }
+      gh.define_singleton_method(:attach, &mangle)
+      assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+      refute Shaka::UiCheck::Link.resolve({}, gh).key?('ui_check')
+    end
+  end
+
+  def test_originals_accept_history_marker_in_publisher_note
+    with_files('lead.png', 'before.png') do |lead, before|
+      gh = GitHub.new([earlier_check(1, 'home')])
+      res = publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"],
+                        publisher_note: 'Quotes <!-- shaka:ui-history --> safely.')
+      assert_equal [1], res['collapsed']
+      assert_equal gh.comments.last['html_url'], Shaka::UiCheck::Link.resolve({}, gh)['ui_check']
+    end
   end
 
   def github_with_post_rewrite(comments, transform)
