@@ -41,7 +41,7 @@ and owes nothing for them; show them as
 4. Inspect the actual PR description on GitHub at desktop and mobile widths: headings,
    diff totals and bucket paths, visible token cost, and expanded evidence and metadata.
    Show it as [Show the new output first](#show-the-new-output-first) describes, then rerun
-   this step's preview so the description carries the summary. A fixture
+   step 3's preview so the description carries the summary. A fixture
    comment is supporting evidence and does not replace self-preview. Run the installed
    `handoff`; it requires the current-head preview marker for Shaka publication changes. For a
    review comment, confirm its last line is still the `REVIEWED` attestation that `merge` reads.
@@ -73,10 +73,10 @@ first; step 4 here then replaces the description republish in the preview steps.
    the PR's helper refuses the installed helper's evidence. Run `walkthrough` only when one is
    already due. Never run its `review publish` or `post-implementation publish`: `merge` reads
    what they publish.
-   Afterwards confirm the head again; if it moved, start over on the new head. If the run fails
-   partway, republish what it touched with the installed helper, the description without the
-   preview so the timings comment is restored too, hide any comment only the PR's helper
-   creates, and say on the PR that the live run failed.
+   Afterwards confirm the head again; if it moved, start over on the new head. If the run or a
+   later step here fails, republish what the run touched with the installed helper, the
+   description without the preview so the timings comment is restored too, hide any comment
+   only the PR's helper creates, and say on the PR that the live run failed.
 3. Copy the changed part of each live output into one identity-led PR comment labeled with the
    head. For any changed output with no live run, such as a review comment, checkpoint, reply,
    or walkthrough that is not due, quote the rendered output from the PR's tests and say so.
@@ -89,9 +89,9 @@ first; step 4 here then replaces the description republish in the preview steps.
      reviewed head, carries the bound evidence and marker, and writes no timings comment, so a
      live timings comment stays.
    - For a PR that owes no preview, if the preview refuses it or this head's result files are
-     unavailable, as in Finish, publish the description without the preview. That rewrites the
-     timings comment, so link the excerpt instead. A preview `handoff` owes always runs; get
-     this head's result files first.
+     unavailable, as in [Finish](../skills/shaka/references/finish-pr.md), publish the
+     description without the preview. That rewrites the timings comment, so link the excerpt
+     instead. A preview `handoff` owes always runs, without result files when none exist.
 
    A live walkthrough can stay as its last publication.
 
