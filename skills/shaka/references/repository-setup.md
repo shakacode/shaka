@@ -81,8 +81,10 @@ shaka seam private setup --root /path/to/new-worktree --ref DEFAULT_BRANCH_SHA -
 
 `--from` copies every file in that copy, including custom prompts, and accepts no
 command or review options. The new worktree gets its own identity and copy, so later
-edits in either worktree stay separate. Seeding refuses a copy that holds a symbolic
-link and names it; run setup with its options in the new worktree instead. After an
+edits in either worktree stay separate. Shaka upgrades a version 1 contract in the
+new copy before activation and keeps the original recovery copy intact. Seeding
+refuses a copy with a symbolic link and names the link. Run setup with its options
+in the new worktree in that case. After an
 interruption, rerun the same command; if it refuses a partly written file, follow
 [private setup recovery](#recover-private-setup).
 

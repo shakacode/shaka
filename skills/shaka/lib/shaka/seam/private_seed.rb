@@ -2,11 +2,15 @@
 
 require 'fileutils'
 require_relative '../error'
+require_relative '../trusted_config_source'
+require_relative 'version_contract_plan'
 
 module Shaka
   class Seam
     # Starts a worktree's private settings from another worktree's recovery copy.
     module PrivateSeed
+      LAYOUT = Configuration::Layout::CURRENT
+
       private
 
       def seeding? = @options.key?(:from)
@@ -16,7 +20,54 @@ module Shaka
         raise Error, "--from copies existing settings; omit #{extra.join(', ')}" if extra.any?
 
         copy = PrivateRecovery.new(root: @root, assign_identity: false).seed_files(@options[:from])
+        copy = upgrade_seed(copy)
         copy.to_h { |relative, content| [File.join(private_root, relative), content] }
+      end
+
+      # Upgrade a snapshot in memory. A rejected migration leaves both worktrees and the backup alone.
+      def upgrade_seed(copy)
+        contract = File.basename(LAYOUT.contract)
+        contents = copy.fetch(contract) { raise Error, "Recovery copy is missing #{contract}" }
+        plan = VersionContractPlan.new(LAYOUT.contract, contents.dup.force_encoding('UTF-8'))
+        return copy unless plan.legacy?
+
+        patched = plan.build.fetch(:patched)
+        validate_upgraded_seed(copy, patched)
+        copy.merge(contract => patched.b)
+      end
+
+      def validate_upgraded_seed(copy, patched)
+        data = YAML.safe_load(patched)
+        schema = RepositoryConfig::Schema.new(root: @root, data:, available_commands: seed_wrappers(copy),
+                                              candidate_commands: false)
+        schema.validate
+        review = RepositoryConfig::PostImplementationSchema.fold(data)
+        RepositoryConfig.prompt_files(review:, opening: schema.opening_check, guidance: schema.project_guidance)
+                        .each { |label, path| validate_seed_prompt(copy, label, path) }
+      end
+
+      def seed_wrappers(copy)
+        commands = LAYOUT.commands.filter_map do |name, path|
+          name if copy.key?(path.delete_prefix("#{PrivateRecovery::PRIVATE_DIRECTORY}/"))
+        end
+        missing = LAYOUT.required.keys - commands
+        raise Error, "Recovery copy is missing required wrappers: #{missing.join(', ')}" unless missing.empty?
+        if (commands & LAYOUT.optional.keys).one?
+          raise Error, 'Private validate-local and trigger-hosted-ci must be present together'
+        end
+
+        commands
+      end
+
+      def validate_seed_prompt(copy, label, path)
+        unless Configuration::PrivateInventory.private_path?(root: @root, path:)
+          return TrustedConfigSource.new(root: @root).read_prompt(path, @ref, label)
+        end
+
+        relative = path.delete_prefix("#{PrivateRecovery::PRIVATE_DIRECTORY}/")
+        text = copy.fetch(relative) { raise Error, "Recovery copy is missing #{label} #{path}" }
+        error = ReviewPrompt.file_error(text.bytesize) { text }
+        raise Error, "#{label} #{path} #{error}" if error
       end
 
       # Seeded copies may hold files setup never generates, such as a custom review prompt.

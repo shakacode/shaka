@@ -158,3 +158,67 @@ class PrivateSeedTest < Minitest::Test
     end
   end
 end
+
+class PrivateLegacySeedTest < Minitest::Test
+  include PrivateSeedFixture
+
+  def test_cli_seeds_a_version_1_copy_without_changing_it
+    with_seed_source do |root, ref, id|
+      backup, original = legacy_backup(root)
+      with_linked_worktree(root) do |worktree|
+        assert_legacy_seed_cli(worktree, ref, id)
+        assert_upgraded_copy(root, worktree, ref)
+        assert_equal original, File.binread(backup)
+      end
+    end
+  end
+
+  def test_unrewritable_copy_leaves_the_destination_and_git_exclude_untouched
+    with_seed_source do |root, ref, id|
+      backup, original = legacy_backup(root, version_line: 'version: 0x1')
+      exclude = File.join(root, '.git/info/exclude')
+      File.write(exclude, "# existing\n")
+      with_linked_worktree(root) do |worktree|
+        assert_raises(Shaka::Error) { seed(worktree, ref, id) }
+        assert_seed_destination_untouched(worktree, exclude)
+        assert_equal original, File.binread(backup)
+      end
+    end
+  end
+
+  private
+
+  def assert_legacy_seed_cli(worktree, ref, id)
+    status = nil
+    output, error = capture_io do
+      status = Shaka::Seam.run(['private', 'setup', '--root', worktree, '--ref', ref, '--from', id])
+    end
+    assert_equal 0, status, error
+    assert_equal 'complete', JSON.parse(output).fetch('status')
+  end
+
+  def assert_seed_destination_untouched(worktree, exclude)
+    refute_path_exists config_path(worktree)
+    assert_equal "# existing\n", File.read(exclude)
+  end
+
+  def legacy_backup(root, version_line: 'version: 1')
+    path = File.join(recovery(root).storage, 'current/config.yml')
+    data = YAML.safe_load_file(path)
+    data['version'] = 1
+    data['review']['local_review_agents'] = [{ 'provider' => 'openai', 'model_family' => 'codex', 'effort' => 'high' }]
+    data['review']['replacement_prompt_file'] = '.agents/shaka/review-prompt.md'
+    text = "#{YAML.dump(data).sub('version: 1', version_line)}# kept for the next task\n# café\n".b
+    File.binwrite(path, text)
+    [path, text]
+  end
+
+  def assert_upgraded_copy(root, worktree, ref)
+    assert_seeded(worktree, ref)
+    data = YAML.safe_load_file(config_path(worktree))
+    assert_equal 2, data['version']
+    assert_equal [{ 'cli' => 'codex', 'effort' => 'high' }], data.dig('review', 'local_review_agents')
+    relative = '.agents/shaka/bin/test'
+    assert_equal File.binread(File.join(root, relative)), File.binread(File.join(worktree, relative))
+  end
+end
