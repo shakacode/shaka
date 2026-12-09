@@ -63,6 +63,9 @@ class CliDescriptionTimingsTest < Minitest::Test
     published = publish_timings
     assert_includes published, '<summary>Timings · 10m between checkpoints ·'
     assert_match(/\| Waiting on a person: answer \| 2026-10-18 08:10 \| [^|]+ \(resumed\) \|/, published)
+    assert_includes published, '**Totals:**'
+    refute_includes published, '[Timings]('
+    refute_includes published, '**Time:**'
   end
 
   def test_description_lists_logged_steps_and_keeps_the_carried_ones
@@ -263,6 +266,17 @@ class CliDescriptionTimingsCommentTest < Minitest::Test
     refute_includes published, '[Timings]('
     refute_includes published, '**Time:**'
     assert_nil files['timings-posted.md']
+  end
+
+  def test_an_unrenderable_edit_keeps_the_timings_inline
+    env = { 'PR_COMMENTS' => JSON.generate([own(40)]), 'BROKEN_COMMENT_TABLES' => '1' }
+    published, files, output = publish_with_comment(env)
+
+    assert_includes published, '**Totals:**'
+    refute_includes published, '[Timings]('
+    assert_nil files['timings.md']
+    assert_nil files['timings-posted.md']
+    refute output.dig('timings_comment', 'linked')
   end
 
   def test_refused_and_invalid_updates_post_no_comment

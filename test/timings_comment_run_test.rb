@@ -216,6 +216,7 @@ class TimingsCommentRunTest < Minitest::Test
     assert_includes body, '<!-- timeline-steps'
     assert_equal({ 'id' => 9, 'html_url' => URL, 'updated' => true, 'linked' => true }, published['timings_comment'])
     assert_equal %i[description list render read update labels], github.calls
+    assert_comment github.written_comment
   end
 
   def test_a_failed_post_after_publication_only_warns
