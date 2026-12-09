@@ -37,20 +37,12 @@ module Shaka
 
     def private_reviewer_settings? = @individual_review || @preview_review
 
-    # An explicit override can still name a private model even if the machine applied no fill.
-    def private_model(machine, model)
-      return unless model
+    # A requested model can appear in public evidence only if shared settings already name it.
+    def private_model(model)
+      return model if private_reviewer_settings?
 
-      if review_names_model?(effective_review, model)
-        model if private_reviewer_settings?
-      elsif machine&.names_model?(model)
-        model
-      end
-    end
-
-    def review_names_model?(review, model)
-      entries = review&.[](RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS)
-      Array(entries).grep(Hash).any? { |entry| entry['model'] == model }
+      entries = effective_review&.[](RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS)
+      model unless Array(entries).grep(Hash).any? { |entry| entry['model'] == model }
     end
 
     # The configured entry this run reviews with: the exact identity first, else the same CLI

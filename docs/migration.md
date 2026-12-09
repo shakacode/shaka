@@ -92,9 +92,14 @@ merged settings check before resuming held work.
 The version 2 settings name each local reviewer by its CLI in place of the
 provider and model family. A helper that uses version 2 settings requires
 migration for a version 1 contract. Choose a verified Shaka 2.x helper and use
-its absolute path even if your current `shaka` still points to 1.x. In each
-checkout, run that helper with `seam migrate --root .` to preview the rewrite
-without changing the files. With `--apply` it writes `version: 2`,
+its absolute path even if your current `shaka` still points to 1.x. Run
+`seam migrate --root .` with that helper to preview the shared settings rewrite.
+For individual settings, resolve the verified default-branch commit first and
+pass `--ref "$TRUSTED_SHA"` to both the preview and apply commands. After
+applying, run `seam private inspect --root . --ref "$TRUSTED_SHA"` with the same
+helper and commit to verify the settings and refresh the recovery copy.
+
+With `--apply` the helper writes `version: 2`,
 mapping each supported `provider`/`model_family` pair to `cli` (`google`/`gemini`
 becomes `agy`), dropping `provider`, and updating single-line block
 `checkpoint.reviewer` and `pr_description.opening_check.reviewer` values when present.

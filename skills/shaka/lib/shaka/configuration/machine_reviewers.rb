@@ -88,8 +88,6 @@ module Shaka
       # The machine entries as listed, for doctor reporting.
       def machine_entries = @entries.values
 
-      def names_model?(model) = model && @entries.each_value.any? { |entry| entry['model'] == model }
-
       # Whether any machine entry matches this repository entry: on CLI, and on model when the
       # repository names one.
       def covers?(repository_entry)

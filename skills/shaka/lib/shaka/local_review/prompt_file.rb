@@ -48,7 +48,7 @@ module Shaka
       machine = Configuration::MachineReviewers.load(home: Dir.home)
       fill = machine&.fill(agent, @options[:model]) || {}
       fill.each { |key, value| @options[key.to_sym] ||= value }
-      @machine_model = fill['model'] || private_model(machine, @options[:model])
+      @machine_model = fill['model'] || private_model(@options[:model])
     end
 
     def apply_repository_settings!(agent)

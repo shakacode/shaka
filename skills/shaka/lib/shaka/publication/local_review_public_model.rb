@@ -5,7 +5,7 @@ require_relative '../local_review/finding'
 require_relative '../local_review/public_triage'
 
 module Shaka
-  # Projects a machine-only model out of public evidence while keeping the exact local invocation.
+  # Projects private requested models out of public evidence while keeping the exact local invocation.
   class LocalReviewPublicModel
     PLACEHOLDER = 'REDACTED'
 

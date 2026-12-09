@@ -141,8 +141,13 @@ comments, key order, and every other key. It refuses an unsupported pair, flow-s
 `reviewer: codex` for `checkpoint.reviewer`, or `reviewer: agy` for
 `pr_description.opening_check.reviewer`).
 
+For an individual setup, pass the verified default commit with `--ref DEFAULT_SHA`
+to both migration commands. After applying, run
+`seam private inspect --root ROOT --ref DEFAULT_SHA` to validate the private
+contract and [refresh its recovery copy](repository-setup.md#refresh-a-private-recovery-copy).
+
 After `--apply`, `seam check --root ROOT --local` verifies the rewritten
-contract; fix anything it reports before committing. To exercise the committed
+shared contract; fix anything it reports before committing. To exercise the committed
 v2 settings before adoption, run `seam preview start --root ROOT --settings-ref
 SETTINGS_SHA --ref DEFAULT_SHA` with the verified 2.x helper. It checks the v1
 default in memory and selects the committed v2 settings for the task. The preview

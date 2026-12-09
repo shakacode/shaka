@@ -147,6 +147,9 @@ end
 class PrivateReviewerPublicationTest < Minitest::Test
   include PrivateDeliveryFixture
 
+  TASK_MODEL = 'synthetic-task-review-route'
+  ROUTED_MODEL = 'claude-sonnet-5-5'
+
   def test_an_embedded_effort_override_keeps_the_same_private_model_redacted
     assert_private_effort_override('--reviewer', 'claude/synthetic-private-review-route#high')
   end
@@ -168,7 +171,52 @@ class PrivateReviewerPublicationTest < Minitest::Test
     end
   end
 
+  def test_shared_settings_keep_a_separate_task_model_private
+    assert_task_model_is_private('--model', TASK_MODEL, '--effort', 'high')
+  end
+
+  def test_shared_settings_keep_an_inline_task_model_private
+    assert_task_model_is_private('--reviewer', "claude/#{TASK_MODEL}#high")
+  end
+
+  def test_shared_settings_keep_a_published_model_visible
+    with_trial do
+      configure_private_reviewer(TASK_MODEL, 'Public reviewer cue', effort: 'high')
+      publish_trial_settings
+      _, bundle = publish_private_review_description('--model', TASK_MODEL)
+
+      assert_includes File.read(File.join(@state, 'published.md')), "claude/#{TASK_MODEL}#high"
+      assert_includes Shaka::LocalReviewLoopComment.new(bundle).render, "claude/#{TASK_MODEL}#high"
+    end
+  end
+
   private
+
+  def assert_task_model_is_private(*options)
+    with_trial do
+      publish_trial_settings
+      result, bundle = publish_private_review_description(*options)
+
+      assert_reviewer_arguments(['--model', TASK_MODEL], ['--effort', 'high'])
+      assert_equal "claude/#{TASK_MODEL}#high", result.fetch('reviewer')
+      assert_equal TASK_MODEL, result.fetch('requested_model')
+      assert_equal ROUTED_MODEL, result.fetch('model')
+      assert_includes Shaka::LocalReviewLoopComment.new(bundle).render, ROUTED_MODEL
+      assert_public_private_review(bundle, TASK_MODEL, 'Synthetic internal review cue', effort: 'high')
+    end
+  end
+
+  def publish_trial_settings
+    git(@root, 'add', '-f', '.agents/shaka')
+    commit(@root)
+    @ref = git(@root, 'rev-parse', 'HEAD')
+    initialize_api
+  end
+
+  def delivery_reviewer
+    super.sub('JSON.generate(result: report)',
+              "JSON.generate(result: report, model: '#{ROUTED_MODEL}')")
+  end
 
   def assert_private_effort_override(*options)
     with_trial do
