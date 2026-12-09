@@ -89,6 +89,19 @@ class LocalReviewContinuationTest < Minitest::Test
     assert_raises(Shaka::Error) { start(4) }
   end
 
+  def test_pending_maintainer_decision_does_not_block_an_independent_repair
+    seed([%w[F1], %w[F1 F2]])
+    data = JSON.parse(File.read(@path))
+    data.fetch('rounds')[2]['findings'][0] = {
+      'id' => 'F1', 'class' => 'defect', 'summary' => 'Requires a product choice',
+      'disposition' => 'decision_needed', 'note' => 'The maintainer owns that choice.'
+    }
+    File.write(@path, JSON.generate(data))
+
+    assert_empty @ledger.continuation(head: sha(3), reviewers: 2).fetch('returned_defects')
+    start(3)
+  end
+
   def test_round_eight_can_review_a_repair_with_two_preapproved_starts_remaining
     seed([[], [], [], [], [], [], %w[F22 F26], %w[F22 F26 F30]], budget: { 'limit' => 19, 'used' => 17 })
 
@@ -138,7 +151,7 @@ class LocalReviewContinuationTest < Minitest::Test
 
   def test_late_approval_counts_preexisting_failed_starts
     seed(Array.new(8) { [] })
-    failed = { 'attempted' => false, 'status' => 'not_completed', 'failure_stage' => 'credentials_missing' }
+    failed = { 'attempted' => false, 'status' => 'not_completed', 'failure_stage' => 'credentials_invalid' }
     File.write(@ledger.attempt_log, "#{JSON.generate(failed)}\n")
     @ledger.start!(base: BASE, head: sha(9), reviewer: REVIEWER,
                    budget: { limit: 19, reason: 'Maintainer approved nineteen starts total' })

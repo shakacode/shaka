@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative '../error'
-require_relative 'launch_block'
 require 'cgi'
 
 module Shaka
@@ -84,6 +83,8 @@ module Shaka
 
   # Applies the recorded task limit without changing repository policy or losing spent slots.
   module LocalReviewLedgerBudget
+    LEGACY_LAUNCH_FAILURES = %w[executable_missing credentials_missing credentials_invalid].freeze
+
     def max_rounds(default)
       stored = LocalReviewBudget.record_from(data, completed: rounds.size)
       stored ? stored.fetch('limit') : default
@@ -121,8 +122,7 @@ module Shaka
     def earlier_failed_start?(attempt)
       return false if attempt['status'] == 'completed'
 
-      legacy_start = attempt['attempted'] == true ||
-                     LocalReviewLaunchBlock::LAUNCH_FAILURES.include?(attempt['failure_stage'])
+      legacy_start = attempt['attempted'] == true || LEGACY_LAUNCH_FAILURES.include?(attempt['failure_stage'])
       attempt.fetch('ledger_started', legacy_start)
     end
 

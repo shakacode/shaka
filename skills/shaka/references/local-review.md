@@ -459,7 +459,10 @@ on the first authorized launch and keep the ledger on resume. Before launching
 any batch, compare the starts left with the reviewers selected for the batch,
 including the final review of a repair. Ruby enforces the total at each launch.
 If a changed base needs a new ledger, retain the prior ledger and carry forward
-only the remaining allowance.
+only the remaining allowance. For a later task-wide extension, subtract starts
+already spent on earlier ledgers from the approved total before setting the
+current ledger's limit. For example, approval for 12 total after 8 starts on
+an earlier ledger gives the current ledger a limit of 4.
 When approving a total after an interrupted unbudgeted launch, reconcile any known
 starts missing from the earlier ledger before selecting the allowance.
 Each permitted review start consumes a slot even if its launch or report fails. The ledger

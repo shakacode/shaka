@@ -33,7 +33,8 @@ module Shaka
     def reviewed_head = @batches.last&.first&.fetch('head')
 
     def returned?(finding)
-      finding.kind == 'defect' && (finding.fixed? || finding.open?) && @previously_fixed.include?(finding.id)
+      finding.kind == 'defect' && (finding.fixed? || finding.disposition == 'open') &&
+        @previously_fixed.include?(finding.id)
     end
 
     def history
