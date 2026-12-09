@@ -158,7 +158,13 @@ runs = Array.new(workers) do |index|
     #{files.inspect}.each { |path| require path }
     require #{plan.inspect}
     classes = Minitest::Runnable.runnables
-    active = classes.select { |klass| !(klass <= Minitest::Test) || klass.methods_matching(/^test_/).any? }
+    saved_seed = Minitest.seed
+    Minitest.seed ||= 0
+    active = begin
+      classes.select { |klass| klass.runnable_methods.any? }
+    ensure
+      Minitest.seed = saved_seed
+    end
     named, anonymous = active.partition(&:name)
     durations = JSON.parse(File.read(#{snapshot.path.inspect}))
     shard_names = WorkerPlan.shard(named.map(&:name), #{shard_index}, #{shard_total}, durations)

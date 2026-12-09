@@ -67,12 +67,12 @@ class WorkerPlanShardTest < Minitest::Test
       first = File.join(directory, 'shard-1.json')
       second = File.join(directory, 'shard-2.json')
       output = File.join(directory, 'nested/merged.json')
-      File.write(first, '{"B":2.5,"":9.0}')
+      File.write(first, '{"B":2.51234,"":9.0}')
       File.write(second, '{"A":1.0}')
 
       WorkerPlan.merge([first, second], output, expected: 2)
 
-      assert_equal '{"A":1.0,"B":2.5}', File.read(output)
+      assert_equal '{"A":1.0,"B":2.512}', File.read(output)
     end
   end
 

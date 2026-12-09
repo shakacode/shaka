@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       docs_only: ${{ steps.changes.outputs.docs_only }}
-      durations_key: ${{ steps.durations-lookup.outputs.cache-matched-key }}
+      durations_gz: ${{ steps.durations-snapshot.outputs.durations_gz }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,16 +46,31 @@ jobs:
           fi
           echo "docs_only=false" >> "$GITHUB_OUTPUT"
 
-      - name: Resolve test durations cache key
-        id: durations-lookup
+      - name: Restore test class durations
         if: steps.changes.outputs.docs_only != 'true'
+        continue-on-error: true
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/shaka-test-durations.json
           key: test-durations-v1-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
             test-durations-v1-${{ runner.os }}-
-          lookup-only: true
+
+      - name: Package test durations snapshot
+        id: durations-snapshot
+        if: steps.changes.outputs.docs_only != 'true'
+        run: |
+          set -euo pipefail
+          file="$RUNNER_TEMP/shaka-test-durations.json"
+          if [ -s "$file" ]; then
+            encoded=$(gzip -9 -c "$file" | base64 | tr -d '\n')
+            if [ "${#encoded}" -le 65536 ]; then
+              echo "durations_gz=$encoded" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Duration snapshot exceeded 64 KiB encoded (${#encoded} bytes); falling back to class-name split." >&2
+          fi
+          echo "durations_gz=" >> "$GITHUB_OUTPUT"
 
       - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         if: steps.changes.outputs.docs_only == 'true'
@@ -91,13 +106,13 @@ jobs:
           ruby-version: .ruby-version
           bundler-cache: true
 
-      - name: Restore test class durations
-        if: needs.changes.outputs.durations_key != ''
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/shaka-test-durations.json
-          key: ${{ needs.changes.outputs.durations_key }}
-          fail-on-cache-miss: true
+      - name: Unpack test durations snapshot
+        if: needs.changes.outputs.durations_gz != ''
+        env:
+          DURATIONS_GZ: ${{ needs.changes.outputs.durations_gz }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$DURATIONS_GZ" | base64 --decode | gzip -dc > "$RUNNER_TEMP/shaka-test-durations.json"
 
       - name: Run test shard ${{ matrix.shard }}/4
         env:
@@ -132,6 +147,7 @@ jobs:
           bundler-cache: true
 
       - name: Restore RuboCop cache
+        continue-on-error: true
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/rubocop-cache

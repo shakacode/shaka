@@ -99,7 +99,7 @@ module WorkerPlan
       next if name == ''
       raise ArgumentError, "Invalid duration entry #{name.inspect} in #{path}" unless valid_duration?(name, value)
 
-      entries[name] = value
+      entries[name] = value.round(3)
     end
   end
 

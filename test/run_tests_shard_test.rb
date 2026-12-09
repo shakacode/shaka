@@ -9,13 +9,8 @@ class RunTestsShardTest < Minitest::Test
   include RunTestsFixture
 
   INVALID_SHARDS = [
-    [['--shard'], {}],
-    [['--shard', ''], {}],
-    [['--shard='], {}],
-    [['--shard', '0/2'], {}],
-    [['--shard', '3/2'], {}],
-    [['--shard', '1/2', '--shard', '2/2'], {}],
-    [[], { 'SHAKA_TEST_SHARD' => 'bad' }]
+    [['--shard'], {}], [['--shard', ''], {}], [['--shard='], {}], [['--shard', '0/2'], {}],
+    [['--shard', '3/2'], {}], [['--shard', '1/2', '--shard', '2/2'], {}], [[], { 'SHAKA_TEST_SHARD' => 'bad' }]
   ].freeze
 
   def setup
@@ -29,12 +24,21 @@ class RunTestsShardTest < Minitest::Test
   end
 
   def test_shards_cover_named_and_anonymous_classes_once_without_a_record
-    files = %w[alpha beta gamma delta].map { |name| fixture(name, %w[one]) } + [anonymous_fixture]
+    files = %w[alpha beta gamma].map { |name| fixture(name, %w[one]) } +
+            [anonymous_fixture, custom_runnable_fixture]
     outputs = run_all_shards(files, total: 2, workers: 2)
 
-    assert_equal %w[alpha#one anon#anonymous beta#one delta#one gamma#one], tests_ran
+    assert_equal %w[alpha#one anon#anonymous beta#one custom#check gamma#one], tests_ran
     assert_match(%r{across 2 workers \(shard 1/2\), split by class name$}, outputs[0])
     assert_match(%r{across 2 workers \(shard 2/2\), split by class name$}, outputs[1])
+  end
+
+  def test_failing_custom_runnable_method_without_test_prefix_fails_its_shard
+    files = [fixture('alpha', %w[one]), custom_runnable_fixture(failing: true)]
+    statuses = (1..2).map { |index| run_tests(['--shard', "#{index}/2", *files], workers: 1) }
+
+    assert_equal({ false => 1, true => 1 }, statuses.map { it.last.success? }.tally)
+    assert_includes statuses.map(&:first).join, 'custom check failed'
   end
 
   def test_shards_balance_by_recorded_durations_and_keep_anonymous_on_shard_one

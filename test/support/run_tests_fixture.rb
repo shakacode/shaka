@@ -16,6 +16,16 @@ module RunTestsFixture
       end
     end
   RUBY
+  CUSTOM_RUNNABLE_FIXTURE = <<~RUBY
+    require 'minitest/autorun'
+    class CustomRunnableFixtureTest < Minitest::Test
+      def self.runnable_methods = ['custom_check']
+      def custom_check
+        File.write(ENV.fetch('MARKER'), "\#{Process.pid} custom#check\\n", mode: 'a')
+        flunk 'custom check failed' if %<failing>s
+      end
+    end
+  RUBY
 
   private
 
@@ -75,6 +85,12 @@ module RunTestsFixture
   def nested_runner_fixture(inner_files)
     cmd = ['bundle', 'exec', RbConfig.ruby, RUNNER, *inner_files].inspect
     File.join(@directory, 'nested_caller_test.rb').tap { |path| File.write(path, format(NESTED_FIXTURE, cmd:)) }
+  end
+
+  def custom_runnable_fixture(failing: false)
+    File.join(@directory, 'test', 'custom_runnable_test.rb').tap do |path|
+      File.write(path, format(CUSTOM_RUNNABLE_FIXTURE, failing:))
+    end
   end
 
   def fixture_method(name, test, failing)
