@@ -115,6 +115,35 @@ or discard it, which sets `awaiting-answer`. If the walkthrough already covers t
 current commit, a PR awaiting merge keeps its label, and the agent's message to you
 names the pending review.
 
+## Find agents that went quiet
+
+A stalled agent and a busy one look the same on GitHub. To list open PRs whose agent has
+gone quiet, run:
+
+```bash
+~/.agents/skills/shaka/scripts/shaka stalls OWNER/REPO
+```
+
+It flags a PR when WIP Details says the agent is `running` or `interrupted` and the agent
+has done nothing for 2 hours, or 6 hours while checks on the head are still pending. Only
+the agent's own activity counts: a WIP Details edit, a commit on the head, or a comment the
+agent posted. Your comments and bots' comments don't reset the clock, so a busy discussion
+can't hide a stalled agent. Each flagged PR lists when the agent went quiet and a likely
+cause. For example, a `running` note that still lists unfinished work points to a commit
+the agent never pushed.
+
+| Option | Effect |
+| --- | --- |
+| `--quiet-hours N` | Flag after `N` quiet hours instead of 2 |
+| `--check-wait-hours N` | Flag after `N` quiet hours instead of 6 while checks are pending |
+| `--post` | Post one alert comment on each flagged PR, edited in place on later runs, and mark it cleared once the agent is active again |
+
+PRs waiting on you, such as `awaiting merge approval`, `awaiting answer`, or `paused`,
+aren't flagged; their labels already show it. When **Stopped because** holds other text,
+the PR appears under `unrecognized_stops` without an alert, because that text usually names
+a wait for a person. PRs from forks are skipped, so an alert never repeats text a fork's
+author wrote. To recover a flagged PR, [resume unfinished work](#resume-unfinished-work).
+
 ## Resume unfinished work
 
 To return to the original chat, open **🤙 Shaka details** in the PR description.
