@@ -4,22 +4,29 @@ require_relative 'test_helper'
 require 'time'
 require 'shaka/github/timings_comment'
 
-# A description update writes a timings comment only when the renderer that writes the body supports it.
-class TimingsCommentRunTest < Minitest::Test
+# Exercises a timings-comment update against the real timings renderer with GitHub calls recorded in memory.
+module TimingsCommentRunFixture
   URL = 'https://github.com/owner/repo/pull/1#issuecomment-9'
-  TIMELINE = { 'opened' => Time.utc(2026, 10, 18, 8), 'merged' => Time.utc(2026, 10, 18, 9), 'labels' => [] }.freeze
+  MARK = Shaka::TimingsComment::TIMINGS_MARK
+  TIMELINE = {
+    'opened' => Time.utc(2026, 10, 18, 8), 'merged' => Time.utc(2026, 10, 18, 9), 'labels' => [],
+    'steps' => [{ 'id' => 'c' * 16, 'at' => '2026-10-18T08:20:00Z', 'command' => 'evidence run',
+                  'check' => 'validate', 'exit' => 0, 'duration_ms' => 60_000 }]
+  }.freeze
 
   # Records every call; the block stands in for the description render that calls prepare.
   class FakeGitHub
-    attr_reader :calls
+    attr_reader :calls, :written_comment
+    attr_writer :existing, :refused, :stored
 
     def initialize(run) = (@run = run) && (@calls = [])
 
     def description(**)
       @calls << :description
       stamp_existing if @written_before_render
-      linked = @run.prepare(self, { 'identity' => {} }, TIMELINE, {}, nil)
-      { 'body' => linked&.key?('timings_comment') ? 'linked' : 'inline' }
+      timeline = @run.prepare(self, { 'identity' => {} }, TIMELINE, {}, 'UTC') || TIMELINE
+      details = Shaka::TimingsDetails.for(timeline, 'UTC', comment: timeline['timings_comment']).fetch(0)
+      { 'body' => details.fetch('body') }
     end
 
     # A comment another update wrote after this one began but before it rendered, as a stalled update meets it.
@@ -34,44 +41,95 @@ class TimingsCommentRunTest < Minitest::Test
       sleep 0.01
     end
 
-    def timings_comment = (@calls << :list) && (@broken ? raise(NoMethodError, 'unexpected listing') : @existing)
+    def timings_comment
+      record(:list)
+      raise NoMethodError, 'unexpected listing' if @broken
+
+      @existing
+    end
 
     def broken! = (@broken = true)
 
-    def verify_timings_rendering(_body) = (@calls << :render) && ''
+    def verify_timings_rendering(_body) = record(:render)
 
-    def post_timings_comment(_body)
-      @calls << :post
-      raise Errno::EMFILE if @post_fails
-
-      { 'id' => 9, 'html_url' => URL }
+    def post_timings_comment(body)
+      record(:post)
+      write_comment(9, body)
     end
 
-    def post_fails! = (@post_fails = true)
     def check_description_structure(_pull) = ''
-    def timings_comment_body(_id) = (@calls << :read) && @existing.to_h.fetch('body', '')
-    def update_timings_comment(id, _body) = (@calls << :update) && { 'id' => id, 'html_url' => URL }
+
+    def timings_comment_body(_id)
+      record(:read)
+      @stored || @existing.fetch('body')
+    end
+
+    def update_timings_comment(id, body)
+      record(:update)
+      write_comment(id, body)
+    end
+
+    private
+
+    def record(request)
+      @calls << request
+      raise Shaka::Error, "GitHub refused #{request}" if @refused == request
+    end
+
+    def write_comment(id, body)
+      @written_comment = body
+      { 'id' => id, 'html_url' => URL }
+    end
   end
 
-  def publish(preview: false)
-    run = Shaka::TimingsComment::Run.new(warn: ->(_) {}, preview:)
+  def publish(preview: false, warnings: [])
+    run = Shaka::TimingsComment::Run.new(warn: ->(message) { warnings << message }, preview:)
     github = FakeGitHub.new(run)
+    yield github if block_given?
     published = run.publish(github)
     run.after_labels(published) { github.calls << :labels }
-    [published, github.calls]
+    [published, github]
   end
 
+  def assert_inline(published)
+    body = published.fetch('body')
+    assert_includes body, '**Totals:**'
+    refute_includes body, '[the timings comment]'
+    refute published.dig('timings_comment', 'linked')
+  end
+
+  def assert_comment(body)
+    assert_operator body, :start_with?, "#{MARK}\n🤖 "
+    assert_match(/^<!-- shaka:timings-rendered \S+ -->$/, body)
+    assert_includes body, '## Timings · 1h'
+    assert_includes body, '**Totals:**'
+    assert_match(/^\| 🟦 Local checks \| .+ \|$/, body)
+    refute_includes body, '<!-- timeline-steps'
+  end
+
+  def existing_comment(url = URL)
+    { 'id' => 9, 'html_url' => url, 'body' => "#{MARK}\n🤖 earlier" }
+  end
+end
+
+# A description update writes a timings comment only when the renderer that writes the body supports it.
+class TimingsCommentRunTest < Minitest::Test
+  include TimingsCommentRunFixture
+
   def test_the_first_update_publishes_inline_then_posts_the_comment
-    published, calls = publish
-    assert_equal %i[description list labels post], calls
-    assert_equal 'inline', published['body']
+    published, github = publish
+    assert_equal %i[description list labels post], github.calls
+    assert_inline published
     assert published.dig('timings_comment', 'posted')
+
+    assert_includes published.fetch('body'), '<!-- timeline-steps'
+    assert_comment github.written_comment
   end
 
   def test_a_rendering_preview_writes_no_comment
-    published, calls = publish(preview: true)
-    assert_equal %i[description labels], calls
-    assert_equal 'inline', published['body']
+    published, github = publish(preview: true)
+    assert_equal %i[description labels], github.calls
+    assert_inline published
   end
 
   def test_timings_rendered_after_this_update_began_are_later_unless_dated_in_the_future
@@ -93,41 +151,89 @@ class TimingsCommentRunTest < Minitest::Test
     github.later!
     published = run.publish(github)
 
-    assert_equal 'linked', published['body']
+    assert_includes published.fetch('body'), "[the timings comment](#{URL})"
     refute_includes github.calls, :update
     assert_equal Shaka::TimingsComment::Run::NEWER, published.dig('timings_comment', 'skipped')
   end
 
   def test_an_unexpected_listing_keeps_every_timing_inline_and_posts_nothing
     warnings = []
-    run = Shaka::TimingsComment::Run.new(warn: ->(message) { warnings << message })
-    github = FakeGitHub.new(run)
-    github.broken!
-    published = run.publish(github)
-    run.after_labels(published) { github.calls << :labels }
+    published, github = publish(warnings:, &:broken!)
 
-    assert_equal 'inline', published['body']
+    assert_inline published
     assert_equal %i[description list labels], github.calls
     assert_match(/timings stay in the description/, warnings.join)
   end
 
+  def test_a_refused_lookup_keeps_the_timings_inline_and_posts_nothing
+    published, github = publish { |fake| fake.refused = :list }
+
+    assert_inline published
+    assert_nil github.written_comment
+  end
+
+  def test_a_failed_existing_comment_update_keeps_the_timings_inline
+    %i[render read update].each do |request|
+      warnings = []
+      published, github = publish(warnings:) do |fake|
+        fake.existing = existing_comment
+        fake.refused = request
+      end
+
+      assert_inline published
+      assert_nil github.written_comment
+      assert_includes warnings.join, "GitHub refused #{request}"
+    end
+  end
+
+  def test_a_comment_edited_since_it_was_listed_keeps_the_timings_inline
+    { 'A note by a person.' => Shaka::TimingsComment::Run::UNMARKED,
+      "#{MARK}\n🤖 changed meanwhile" => Shaka::TimingsComment::Run::CHANGED }.each do |stored, error|
+      published, github = publish do |fake|
+        fake.existing = existing_comment
+        fake.stored = stored
+      end
+
+      assert_inline published
+      assert_equal error, published.dig('timings_comment', 'error')
+      assert_equal %i[description list render read labels], github.calls
+    end
+  end
+
+  def test_an_owned_comment_with_an_unusable_link_is_neither_linked_nor_posted_again
+    published, github = publish { |fake| fake.existing = existing_comment(nil) }
+
+    assert_inline published
+    assert_equal %i[description list labels], github.calls
+  end
+
+  def test_an_issues_comment_url_is_rendered_as_a_pull_request_comment_url
+    published, github = publish { |fake| fake.existing = existing_comment(URL.sub('/pull/', '/issues/')) }
+
+    body = published.fetch('body')
+    assert_includes body, "Read every timing in [the timings comment](#{URL})."
+    refute_includes body, '**Totals:**'
+    assert_includes body, '<!-- timeline-steps'
+    assert_equal({ 'id' => 9, 'html_url' => URL, 'updated' => true, 'linked' => true }, published['timings_comment'])
+    assert_equal %i[description list render read update labels], github.calls
+    assert_comment github.written_comment
+  end
+
   def test_a_failed_post_after_publication_only_warns
     warnings = []
-    run = Shaka::TimingsComment::Run.new(warn: ->(message) { warnings << message })
-    github = FakeGitHub.new(run)
-    github.post_fails!
-    published = run.publish(github)
-    run.after_labels(published) { github.calls << :labels }
+    published, github = publish(warnings:) { |fake| fake.refused = :post }
 
+    assert_inline published
+    assert_nil github.written_comment
     refute published.key?('timings_comment')
     assert_match(/could not be posted/, warnings.join)
   end
 
   def test_an_older_renderer_writes_no_comment
     Shaka::TimingsDetails.send(:private, :summary)
-    published, calls = publish
-    assert_equal %i[description labels], calls
-    assert_equal 'inline', published['body']
+    published, github = publish
+    assert_equal %i[description labels], github.calls
+    assert_inline published
   ensure
     Shaka::TimingsDetails.send(:public, :summary)
   end
