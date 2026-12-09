@@ -81,8 +81,8 @@ module Shaka
       end
 
       def fills_nothing_line(identity)
-        "#{identity} in the machine reviewer list fills nothing: the repository already sets " \
-          'its model and effort. Remove the fills or the entry.'
+        "#{identity} in the machine reviewer list fills nothing here. " \
+          'It still marks the reviewer as expected for setup notices.'
       end
 
       def launch_summary

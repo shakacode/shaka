@@ -137,12 +137,12 @@ module Shaka
 
     def contract_matches?(root, source)
       target = path(root, :CONTRACT)
-      File.file?(target) && !File.symlink?(target) && File.read(target) == source
+      File.file?(target) && !File.symlink?(target) && File.binread(target) == source.b
     end
 
     def contract_changed?(root, source)
       target = path(root, :CONTRACT)
-      File.file?(target) && File.read(target) != source
+      File.file?(target) && File.binread(target) != source.b
     end
   end
 end

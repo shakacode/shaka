@@ -41,7 +41,7 @@ module Shaka
       end
 
       def read_contract(path)
-        File.read(path, encoding: 'UTF-8')
+        File.binread(path).force_encoding(Encoding::UTF_8)
       rescue SystemCallError => e
         raise Error, "#{path} is unreadable: #{e.message}"
       end

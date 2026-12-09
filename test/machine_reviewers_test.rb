@@ -135,6 +135,17 @@ class MachineReviewersDoctorTest < Minitest::Test
     end
   end
 
+  def test_a_model_only_machine_entry_still_marks_the_reviewer_expected
+    preset = codex('model' => 'gpt-6-astra')
+    with_repository('review' => review_policy('local_review_agents' => [claude, preset])) do |root|
+      with_home([claude, preset]) do |home|
+        report, = doctor(root:, environment: { 'HOME' => home }, executable: ->(name, *) { name != 'codex' })
+        assert_includes report, 'This repository configures codex/gpt-6-astra reviews, but local setup is incomplete.'
+        assert_includes report, 'fills nothing here. It still marks the reviewer as expected for setup notices.'
+      end
+    end
+  end
+
   # With coverage, listing an uncovered reviewer brings its warning back.
   def test_listing_an_uncovered_reviewer_restores_its_warning
     review = review_policy('provider_coverage' => %w[anthropic openai], 'local_review_agents' => [claude, codex, grok])

@@ -421,10 +421,11 @@ class PrivateMigrationRecoveryTest < Minitest::Test
   def test_migration_preserves_live_edits_in_the_v1_rollback_copy
     with_seed_source do |root, ref, _id|
       backup, original = legacy_backup(root)
-      live = "#{original}# edited after the last inspection\n"
+      live = "#{original}# edited after the last inspection\n".gsub("\n", "\r\n")
       File.binwrite(config_path(root), live)
 
-      apply_private_migration(root, ref)
+      migrate_in_c_locale(root, ref)
+      assert_includes File.binread(config_path(root)), "version: 2\r\n"
       assert_equal 'private', inspect_status(root, '--ref', ref)
       assert_equal live, File.binread(backup.sub('/current/', '/previous/'))
     end
@@ -467,6 +468,14 @@ class PrivateMigrationRecoveryTest < Minitest::Test
   end
 
   private
+
+  def migrate_in_c_locale(root, ref)
+    %w[--plan --apply].each do |flag|
+      _, error, status = Open3.capture3({ 'LC_ALL' => 'C' }, *SHAKA_COMMAND,
+                                        'seam', 'migrate', '--root', root, '--ref', ref, flag)
+      assert_predicate status, :success?, error
+    end
+  end
 
   def apply_private_migration(root, ref)
     capture_io { assert_equal 0, Shaka::Seam.run(['migrate', '--root', root, '--ref', ref, '--apply']) }

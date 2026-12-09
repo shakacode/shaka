@@ -42,7 +42,7 @@ module Shaka
       end
 
       def create_file(path, content, mode:)
-        File.open(path, File::WRONLY | File::CREAT | File::EXCL, 0o600) do |file|
+        File.open(path, File::WRONLY | File::CREAT | File::EXCL | File::BINARY, 0o600) do |file|
           yield if block_given?
           file.write(content)
           file.chmod(mode)
