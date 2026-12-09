@@ -13,8 +13,7 @@ module Shaka
       @links = links
       @history = LocalReviewAssessments.new(content)
       @rounds = displayed_rounds || content.fetch('rounds')
-      names = @rounds.filter_map { |round| round['machine_model'] }.uniq
-      @private_models = names.map { |name| LocalReviewPublicModel.new(name) }
+      @public_model = LocalReviewPublicModel.for_rounds(@rounds)
     end
 
     def attention?(id) = @history.attention?(id)
@@ -89,7 +88,7 @@ module Shaka
       by = finding['by']
       LocalReviewAssessment.actor!(by) if by
       actor = by ? "#{by.fetch('name')} (#{by.fetch('role')})" : 'UNKNOWN'
-      "- #{literal(finding.fetch('id'))} · #{literal(LocalReviewPublicModel.reviewer(round))}: " \
+      "- #{literal(finding.fetch('id'))} · #{literal(@public_model.identity(round.fetch('reviewer')))}: " \
         "triaged by #{literal(actor)} at #{literal(finding.fetch('recorded_at', 'UNKNOWN'))}"
     end
 
@@ -104,7 +103,7 @@ module Shaka
     end
 
     def public_text(value)
-      @private_models.reduce(LocalReviewPublicTriage.text(value)) { |text, model| model.text(text) }
+      @public_model.text(LocalReviewPublicTriage.text(value))
     end
 
     def literal(value) = LocalReviewPublicTriage.literal(public_text(value))

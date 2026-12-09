@@ -106,7 +106,7 @@ module Shaka
     def review(results, url)
       reviewers = results.map do |result|
         reviewer = public_identity(result)
-        result['status'] == 'reported' ? "#{reviewer} (host-reported)" : reviewer
+        result['status'] == 'reported' ? "#{result.fetch('public_reviewer', reviewer)} (host-reported)" : reviewer
       end
       text = "local review by #{reviewers.join(', ')}"
       url ? "#{text} ([attestation](#{url}))" : text

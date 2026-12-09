@@ -177,6 +177,21 @@ class LocalReviewCommentTest < Minitest::Test
   end
 end
 
+class RecoveredReviewPublicationTest < Minitest::Test
+  include LocalReviewCommentFixture
+
+  def test_recovered_host_report_keeps_exact_identity_only_in_local_evidence
+    reviewer = 'codex/private-recovered-route'
+    result = Shaka::LocalReviewReportCheck.new(head: HEAD, reviewer:, report: report(reviewer:, findings: 0)).run
+    verdict = { 'head' => HEAD, 'checks' => { 'review' => [{ 'original' => result }] } }
+
+    assert_equal reviewer, result.fetch('reviewer')
+    line = Shaka::VerificationLine.render(verdict)
+    refute_includes line, 'private-recovered-route'
+    assert_includes line, 'codex (host-reported)'
+  end
+end
+
 class LocalReviewLegacyCommentTest < Minitest::Test
   include LocalReviewCommentFixture
 

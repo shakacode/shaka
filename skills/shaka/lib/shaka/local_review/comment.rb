@@ -78,8 +78,10 @@ module Shaka
     def build_rounds(specs)
       raise Error, 'Local review content needs at least one round.' if specs.empty?
 
-      rounds = specs.each_with_index.map { |round, index| Round.new(round, index + 1) }
+      model = LocalReviewPublicModel.for_rounds(specs)
+      rounds = specs.each_with_index.map { |round, index| Round.new(round, index + 1, public_model: model) }
       check_order!(rounds)
+      rounds.each(&:redact_findings!)
       LocalReviewSettingsRereview.mark!(rounds)
     end
 
@@ -138,7 +140,7 @@ module Shaka
 
       def reviewer_provider = LocalReviewEvidence.provider(@report.match(LocalReviewEvidence::ATTESTATION))
 
-      def initialize(spec, number)
+      def initialize(spec, number, public_model: nil)
         raise Error, "Local review round #{number} must be an object." unless spec.is_a?(Hash)
 
         @spec = spec
@@ -147,11 +149,13 @@ module Shaka
         raise Error, "Round #{number} head must be a full commit SHA." unless @head.match?(LocalReviewEvidence::SHA)
 
         # Parsed as `merge` parses it, so a comment merge would ignore is never published.
-        @public_model = LocalReviewPublicModel.from(spec)
+        @public_model = public_model || LocalReviewPublicModel.from(spec)
         @raw_report = read_report
-        @findings = @public_model.findings(spec['findings'], "round #{number} finding")
+        @findings = LocalReviewFinding.list(spec['findings'], "round #{number} finding")
         check_count!
       end
+
+      def redact_findings! = (@findings = @public_model.findings(@spec['findings'], "round #{@number} finding"))
 
       # The reviewer cell leads with the identity the attestation names; `review reply` reads it back.
       # Line breaks keep each setting whole when GitHub narrows the column.

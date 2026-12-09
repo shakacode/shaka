@@ -454,6 +454,28 @@ class LocalReviewPrivateTriageTest < Minitest::Test
     assert_includes body, 'Triage changes'
     assert_equal identity, first_round.fetch('reviewer')
   end
+
+  def test_a_shared_machine_model_decision_is_redacted_in_both_copies
+    shared = collated_machine_finding
+    record([shared])
+    decision = shared.merge('disposition' => 'accepted', 'note' => 'Stays local',
+                            'decision' => 'Use private-history-route')
+    record([decision])
+
+    body = plain(view(EARLIER))
+    refute_includes body, 'private-history-route'
+    assert_includes body, 'Use REDACTED'
+  end
+
+  private
+
+  def collated_machine_finding
+    identity = 'codex/private-history-route'
+    ledger.append!(base: BASE,
+                   round: round_entry(EARLIER, identity, 1).merge('machine_model' => 'private-history-route'))
+    append(EARLIER, 'claude', findings: 1)
+    NIT.merge('class' => 'risk', 'reviewers' => { identity => '1', 'claude' => '1' })
+  end
 end
 
 class LocalReviewTriageChangesTest < Minitest::Test

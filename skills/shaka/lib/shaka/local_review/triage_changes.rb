@@ -13,15 +13,15 @@ module Shaka
     def initialize(rounds, links)
       @rounds = rounds
       @links = links
+      @public_model = LocalReviewPublicModel.for_rounds(rounds)
     end
 
     def section
       entries = @rounds.flat_map do |round|
-        model = LocalReviewPublicModel.from(round)
         earlier = LocalReviewBundle.earlier_findings(round)
         changes = LocalReviewPublicTriage.changes(earlier, round.fetch('findings', []))
         changes.map do |old, new, fields, time|
-          values = [round, model.finding(old), model.finding(new), fields]
+          values = [round, @public_model.finding(old), @public_model.finding(new), fields]
           LocalReviewHistoryEntry.new(line(*values), line(*values, short: true), time)
         end
       end
@@ -34,7 +34,7 @@ module Shaka
       head = round.fetch('head')
       commit = @links ? @links.commit(head) : head[0, 7]
       shown = short ? fields & SHORT : fields
-      reviewer = LocalReviewPublicModel.reviewer(round)
+      reviewer = @public_model.identity(round.fetch('reviewer'))
       "- #{literal(old.fetch('id'))} · #{literal(reviewer)} · #{commit}#{recorded(old)}: " \
         "#{body(old, new, fields, shown)}#{withheld(old)}"
     end

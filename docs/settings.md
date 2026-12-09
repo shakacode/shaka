@@ -633,7 +633,7 @@ A reviewer's identity is `cli[/model][#effort]`, for example
 `claude/claude-opus-5-5#medium` or plain `codex` when the entry names neither.
 A task that overrides the model or effort runs a different identity, which the
 ledger records. To exclude a failed configured entry, pass its
-`configured_reviewer` from the review result to `--unavailable`. Pass the
+`configured_reviewer` from the review result to `--unavailable-preset`. Pass the
 result’s effective `reviewer` to `--unavailable-invocation` to skip the same
 model and effort, including any task override. For a fresh
 host that uses models from multiple providers, include the provider in the

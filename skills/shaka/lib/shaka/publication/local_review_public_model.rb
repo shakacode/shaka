@@ -10,30 +10,33 @@ module Shaka
 
     def self.from(result) = new(result['machine_model'] || result.dig('task_overrides', 'machine_model'))
 
-    def self.reviewer(result) = from(result).identity(result.fetch('reviewer'))
+    def self.for_rounds(rounds)
+      new(rounds.grep(Hash).filter_map { |round| round['machine_model'] })
+    end
 
     def initialize(model)
-      @model = model if model.is_a?(String) && !model.empty?
+      @models = Array(model).grep(String).reject(&:empty?).uniq.sort_by { |name| -name.size }
+      @pattern = Regexp.union(@models) unless @models.empty?
     end
 
     def identity(reviewer)
-      return reviewer unless @model && reviewer.is_a?(String)
+      return reviewer unless @pattern && reviewer.is_a?(String)
 
       cli, slash, rest = reviewer.partition('/')
       model, hash, effort = rest.partition('#')
-      return reviewer if slash.empty? || model != @model
+      return reviewer if slash.empty? || !@models.include?(model)
 
       "#{cli}/#{PLACEHOLDER}#{hash}#{effort}"
     end
 
     def text(value)
-      return value unless @model && value.is_a?(String)
+      return value unless @pattern && value.is_a?(String)
 
-      value.gsub(/(?<![[:alnum:]_-])#{Regexp.escape(@model)}(?![[:alnum:]_-])/, PLACEHOLDER)
+      value.gsub(/(?<![[:alnum:]_-])(?:#{@pattern})(?![[:alnum:]_-])/, PLACEHOLDER)
     end
 
     def finding(record)
-      return record unless @model && record.is_a?(Hash)
+      return record unless @pattern && record.is_a?(Hash)
 
       fields = record.slice('summary', 'note', 'decision').transform_values { |value| text(value) }
       actor = record['by']
@@ -46,7 +49,7 @@ module Shaka
     end
 
     def report(raw)
-      return raw unless @model
+      return raw unless @pattern
 
       footer = raw.match(LocalReviewEvidence::ATTESTATION)
       start = footer.begin(2)
@@ -55,7 +58,7 @@ module Shaka
     end
 
     def usage(record)
-      return record unless @model
+      return record unless @pattern
 
       columns = record.fetch('columns').map do |column|
         column.merge(column.slice('label', 'model', 'routed').transform_values { |value| text(value) })

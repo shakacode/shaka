@@ -45,10 +45,23 @@ module Shaka
       raise Error, 'Report has no matching current-head review attestation' unless
         LocalReviewEvidence.valid?(text, head:, reviewer:, legacy: true)
 
+      reported_review(text, head:, reviewer:, path:)
+    end
+
+    def reported_review(text, head:, reviewer:, path:)
+      footer = text.match(LocalReviewEvidence::ATTESTATION)
       { 'status' => 'reported', 'head' => head, 'reviewer' => reviewer,
+        'public_reviewer' => public_reviewer(footer, reviewer),
         'reviewer_invocation' => LocalReviewEvidence.invocation(text, reviewer),
-        'reviewer_provider' => LocalReviewEvidence.provider(text.match(LocalReviewEvidence::ATTESTATION)),
+        'reviewer_provider' => LocalReviewEvidence.provider(footer),
         'evidence' => 'host_report', 'cli_invocation_verified' => false, 'report' => path }
+    end
+
+    # A standalone report proves the named CLI and effort, but carries no provenance for its model alias.
+    def public_reviewer(footer, reviewer)
+      return reviewer unless footer[5]
+
+      ReviewerIdentity.identity(ReviewerIdentity.parse(reviewer).except('model'))
     end
 
     def missing_reviewer(head)
