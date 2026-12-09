@@ -70,13 +70,13 @@ module Shaka
       source = rounds
       label = reviewer.to_s
       batch.find { |index| source.fetch(index).fetch('reviewer') == label } ||
-        batch.find { |index| same_reviewer?(source.fetch(index), label) }
+        batch.find { |index| same_report_reviewer?(source.fetch(index), label) }
     end
 
-    def same_reviewer?(round, reviewer)
-      footer = File.read(round.fetch('report'), encoding: 'UTF-8').match(LocalReviewEvidence::ATTESTATION)
-      LocalReviewEvidence.footer_identity(footer, round.fetch('reviewer')) ==
-        LocalReviewEvidence.footer_identity(footer, reviewer)
+    def same_report_reviewer?(round, reviewer)
+      report = File.read(round.fetch('report'), encoding: 'UTF-8')
+      LocalReviewEvidence.report_identity(report, round.fetch('reviewer')) ==
+        LocalReviewEvidence.report_identity(report, reviewer)
     rescue Shaka::Error
       false
     end

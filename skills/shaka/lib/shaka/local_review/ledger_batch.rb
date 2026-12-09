@@ -2,6 +2,7 @@
 
 require_relative '../error'
 require_relative '../publication/text'
+require_relative '../reviewer_identity'
 require_relative 'ledger_settings'
 
 module Shaka
@@ -146,6 +147,10 @@ module Shaka
       LocalReviewFinding.list(findings.map { |finding| finding.is_a?(Hash) ? finding.except('reviewers') : finding },
                               'recorded finding')
       check_collation!(findings)
+    end
+
+    def same_reviewer?(round, reviewer)
+      ReviewerIdentity.same_attestation?(round.fetch('reviewer'), reviewer)
     end
   end
 end
