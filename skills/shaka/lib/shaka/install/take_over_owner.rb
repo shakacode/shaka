@@ -54,12 +54,24 @@ module Shaka
 
       def verify_take_over_destination(owner)
         @approval&.verify_destination(@checkout)
-        return unless @options[:recover_pending]
+        verify_recovery_destination(owner) if Package.codex_tower_record?(owner)
+      end
 
+      def verify_recovery_destination(owner)
+        return unless @options[:recover_pending] || @owner.staged_update?
+
+        verify_staged_source(owner) unless @options[:recover_pending]
         selection = [@checkout.repository, @checkout.branch, @checkout.release]
         return if selection == owner.values_at('repository', 'branch', 'release')
 
-        raise ArgumentError, 'Pending tower recovery must keep the source repository and branch or release'
+        raise ArgumentError, 'Tower update recovery must keep the source repository and branch or release'
+      end
+
+      def verify_staged_source(owner)
+        revision = owner.fetch('revision')
+        return if @owner.revision == revision && @checkout.revision == revision
+
+        raise ArgumentError, "The source tower installation has update staging. #{Display::TOWER_RECOVERY}"
       end
 
       def preflight_take_over_links(links)

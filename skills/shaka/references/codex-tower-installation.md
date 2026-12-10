@@ -43,10 +43,9 @@ Otherwise select the incoming installer or another inspected checkout that does.
 If none is available,
 keep the current installation in place and tell the maintainer.
 
-Use trusted Ruby 3.4 or later if the recorded Ruby is missing. Pass
-`--skills-dir SKILLS_DIR` for a custom skills folder or to identify the
-source when several installations are registered. Use the verified source's
-recorded skills folder. Keep the invoking commit in the approved inventory.
+Use trusted Ruby 3.4 or later if the recorded Ruby is missing. The approval
+file identifies the source and affected host folders. Keep the invoking commit
+in the approved inventory.
 
 ### Check the approved take-over
 
@@ -57,8 +56,8 @@ and the hosts, links, and hooks in the
 Record approval in the current chat for interrupted recovery. Save the approved
 copy in a local JSON file outside the repository with `source` and `destination`
 for the canonical paths, `source_revision` and `revision` for their full SHAs, and
-a `links` object. Its keys are the full recorded host link paths that would
-move, including from a split destination. Each value is the current raw target
+a `links` object. Its keys are the full recorded host link paths involved in
+the move, including paths already served by a split destination. Each value is the current raw target
 from `readlink`, or `null` when the link is absent. Keep the approved file intact.
 After approval
 and immediately before invoking take-over, inspect the inventory again. Compare
@@ -81,9 +80,15 @@ pending recovery below.
 Before changing the revision tower links load, compare both revisions' MCT and RCT instructions.
 Apply these checks if the rules may differ or compatibility is uncertain.
 
-1. Ask the maintainer to pause new setups and let recorded reservations complete.
+1. Have the maintainer direct the existing master to pause registrations in its
+   own chat. Use **Pause registrations for an installation change** in `$mct`.
+   Give those instructions directly to a master using older rules. Wait for the
+   master to confirm the pause and report that every existing reservation has
+   completed. A registration request that has not reached the master yet must
+   wait when it arrives. If the master cannot confirm both conditions, keep
+   setup paused and leave the installation in place.
    If the revision already changed, use the verified owner set from before it.
-   Otherwise have the existing master reconcile owners under the source rules. Use
+   Otherwise have the master reconcile owners under the source rules. Use
    [legacy ownership verification](#verify-legacy-ownership) for older records
    and **Coordinate through existing owners** in `$mct` for current records.
    Record the verified repository IDs and owner chats across hosts.
@@ -93,7 +98,8 @@ Apply these checks if the rules may differ or compatibility is uncertain.
    `$mct` in the existing master. Verify receipts, completion, and sidebar state
    for the same owners recorded before the move. If an acknowledgment, owner,
    or the full owner set cannot be verified, report it and keep setup paused.
-   Resume only after the master confirms the same owners.
+   Resume only after the master confirms the same owners and the maintainer
+   directs it to resume.
 
 ### Verify legacy ownership
 

@@ -80,8 +80,10 @@ module Shaka
       end
 
       def behind(head)
-        finding('B11', "checkout #{head[0, 7]} is behind its recorded revision #{recorded[0, 7]}",
-                command: "#{git_command} merge --ff-only #{command(recorded)}")
+        detail = "checkout #{head[0, 7]} is behind its recorded revision #{recorded[0, 7]}"
+        return finding('B11', detail, decision: Display::TOWER_RECOVERY) if codex_towers?
+
+        finding('B11', detail, command: "#{git_command} merge --ff-only #{command(recorded)}")
       end
 
       def rewritten

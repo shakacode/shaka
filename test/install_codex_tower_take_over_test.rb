@@ -43,6 +43,20 @@ module InstallTakeOverApprovalFixture
     assert_equal "#{staging}\n", File.read(File.join(@installed, '.git/shaka-update-staging'))
     assert_path_exists staging
   end
+
+  def assert_unmoved
+    assert_equal File.join(File.realpath(@installed), 'skills/shaka'), File.realpath(host_link)
+    assert_equal File.join(File.realpath(@installed), 'skills/rct'), File.realpath(@tower_link)
+    refute_path_exists File.join(@destination, '.git/shaka-install.json')
+    refute_path_exists File.join(@destination, '.git/shaka-ruby')
+  end
+
+  def preserve_staging(pending)
+    stage = File.join(File.realpath(Dir.mktmpdir('shaka-update', @directory)), 'source')
+    git('-C', @installed, 'worktree', 'add', '-q', '--detach', stage, pending)
+    File.write(File.join(@installed, '.git/shaka-update-staging'), "#{stage}\n")
+    stage
+  end
 end
 
 class InstallCodexTowerTakeOverTest < Minitest::Test
@@ -100,14 +114,21 @@ class InstallCodexTowerTakeOverTest < Minitest::Test
     assert_unmoved
   end
 
-  private
+  def test_refuses_different_revision_when_staging_appears_while_waiting_for_source_lock
+    prior_record = File.binread(@record)
+    commit(@destination, 'new destination HEAD')
+    @approved = revision(@destination)
+    staging = nil
+    output, process = take_over_waiting_for_source { staging = preserve_staging(revision(@installed)) }
 
-  def assert_unmoved
-    assert_equal File.join(File.realpath(@installed), 'skills/shaka'), File.realpath(host_link)
-    assert_equal File.join(File.realpath(@installed), 'skills/rct'), File.realpath(@tower_link)
-    refute_path_exists File.join(@destination, '.git/shaka-install.json')
-    refute_path_exists File.join(@destination, '.git/shaka-ruby')
+    refute_predicate process, :success?, output
+    assert_includes output, 'source tower installation has update staging'
+    assert_equal prior_record, File.binread(@record)
+    assert_path_exists staging
+    assert_unmoved
   end
+
+  private
 
   def take_over_waiting_for_source(&)
     File.open(install_lock(@installed), File::RDWR | File::CREAT, 0o600) do |lock|
@@ -150,12 +171,5 @@ class InstallCodexTowerTakeOverTest < Minitest::Test
     pending = revision(@destination)
     write_pending(pending)
     [pending, preserve_staging(pending)]
-  end
-
-  def preserve_staging(pending)
-    stage = File.join(File.realpath(Dir.mktmpdir('shaka-update', @directory)), 'source')
-    git('-C', @installed, 'worktree', 'add', '-q', '--detach', stage, pending)
-    File.write(File.join(@installed, '.git/shaka-update-staging'), "#{stage}\n")
-    stage
   end
 end

@@ -91,6 +91,8 @@ A queued send or a copy in the master's history does not establish receipt.
 - **The master refuses setup and names an existing owner:** link that chat and
   leave this chat's title and pin alone. This also applies when the master found
   an established owner through a legacy acknowledgment.
+- **The master reports that registration is paused:** leave the title and pin
+  alone and wait for the maintainer to resume setup before retrying.
 - **The lookup or acknowledgment is incomplete:** name the missing read,
   refusal, or timeout. Leave this chat's title and pin alone. Rerun `$rct`
   after restoring access or resuming the master.
