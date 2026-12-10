@@ -3,16 +3,18 @@
 require 'yaml'
 require_relative '../error'
 require_relative '../repository_config/review_schema'
+require_relative '../repository_config/reviewer_entry'
 require_relative 'paths'
 
 module Shaka
   module Configuration
     # The reviewers one machine expects to run, from ~/.agents/shaka/local-reviewers.yml. It
     # narrows setup notices and fills a model or effort the repository leaves unset; it never adds
-    # a reviewer.
+    # a reviewer. Doctor and the review runner both match entries through #match.
     class MachineReviewers
-      KEYS = %w[provider model_family model effort].freeze
+      KEYS = %w[cli provider model_family model effort].freeze
       FILLS = %w[model effort].freeze
+      Entry = RepositoryConfig::ReviewerEntry
 
       # Nil when the file is absent or no home directory is known.
       def self.load(home:)
@@ -36,23 +38,16 @@ module Shaka
         raise Error, "#{path} is unreadable: #{e.message}"
       end
 
+      # An entry names its reviewer by `cli` or by `provider` and `model_family`, as the
+      # repository's entries do, and reads back as that pair.
       def self.entry!(entry, label)
         raise Error, "#{label} must be a mapping" unless entry.is_a?(Hash)
 
         unknown = entry.keys - KEYS
         raise Error, "#{label} has unknown key #{unknown.first}" unless unknown.empty?
 
-        identity!(entry, label)
         settings!(entry, label)
-        entry
-      end
-
-      def self.identity!(entry, label)
-        %w[provider model_family].each do |key|
-          next if entry[key].is_a?(String) && !entry[key].empty?
-
-          raise Error, "#{label} #{key} must be a non-empty string"
-        end
+        Entry.new(entry, label).to_h
       end
 
       # The same checks the repository's reviewer entries get.
@@ -64,27 +59,55 @@ module Shaka
 
       attr_reader :path
 
+      # Several entries may share a CLI with different models; the same CLI and model twice is
+      # a mistake, since only the first could ever match.
       def initialize(path, entries)
         @path = path
-        @entries = entries.to_h { |entry| [identity(entry), entry] }
-        raise Error, "#{path} lists a reviewer more than once" unless @entries.size == entries.size
+        @entries = entries
+        keys = entries.map { |entry| key(entry) }
+        raise Error, "#{path} lists a reviewer more than once" unless keys.uniq.size == keys.size
       end
 
-      def identities = @entries.keys
+      def labels = @entries.map { |entry| label(entry) }
 
-      def listed?(identity) = @entries.key?(identity.downcase)
+      # The first entry for the same CLI whose model does not conflict: either side leaves
+      # `model` unset, or both name the same model, compared without case.
+      def match(repository_entry)
+        return unless repository_entry.is_a?(Hash)
+
+        @entries.find { |entry| matches?(entry, repository_entry) }
+      end
 
       # The machine values a repository entry leaves unset; the repository's own values win, and a
       # reviewer the repository does not list gets none.
-      def fill(repository_entry, identity)
-        return {} unless repository_entry
+      def fill(repository_entry)
+        match(repository_entry)&.slice(*FILLS)&.reject { |key, _| repository_entry.key?(key) } || {}
+      end
 
-        @entries.fetch(identity.downcase, {}).slice(*FILLS).reject { |key, _| repository_entry.key?(key) }
+      # Labels of the entries no repository entry matches. An entry an earlier one outranks for
+      # this repository still matches, and another repository may use it.
+      def unused(repository_entries)
+        @entries.reject { |entry| Array(repository_entries).any? { |other| matches?(entry, other) } }
+                .map { |entry| label(entry) }
       end
 
       private
 
       def identity(entry) = entry.values_at('provider', 'model_family').join('/').downcase
+
+      def matches?(entry, repository_entry)
+        identity(entry) == identity(repository_entry) && compatible?(entry['model'], repository_entry['model'])
+      end
+
+      def compatible?(model, other) = model.nil? || other.nil? || model.downcase == other.to_s.downcase
+
+      def key(entry) = [identity(entry), entry['model']&.downcase]
+
+      def label(entry)
+        pair = entry.values_at('provider', 'model_family').map(&:downcase)
+        cli = Entry::CLIS.key(pair) || pair.join('/')
+        entry['model'] ? "#{cli} (model #{entry['model']})" : cli
+      end
     end
   end
 end
