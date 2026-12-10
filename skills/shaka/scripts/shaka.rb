@@ -197,6 +197,7 @@ end
 # Returns the description body with the content and usage records it carried from the pull request.
 def rendered_description(described, github, pull, workflow_version, options)
   root = options.fetch(:root)
+  pull = with_timings_comment(pull, options[:timings], github)
   carried, usage_records = Shaka::UsageRecords.carry_from(described, pull)
   settings = publication_settings(root, pull, options, github)
   warned(settings.privacy)
@@ -205,6 +206,17 @@ def rendered_description(described, github, pull, workflow_version, options)
   rendered = render_description(carried, workflow_version, pull, settings, timeline, options, github)
   guard_description(github, carried, pull)
   [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
+end
+
+# A description that links its timings comment carries the task start in that comment.
+def published_timing(published, head, timeline, lookup_note, timings)
+  Shaka::PublishedTiming.from_publication(published, head:, timeline:, lookup_note:, comment: timings.linked_text)
+end
+
+# Earlier updates' timings are carried in this account's timings comment, which is listed once for the whole update.
+def with_timings_comment(pull, timings, github)
+  body = timings&.lookup(github)&.fetch('body', nil)
+  body ? pull.merge('shaka_timings_comment' => body) : pull
 end
 
 # These refusals run before the timings comment is edited, so a refused update leaves it alone, and again right
@@ -583,7 +595,7 @@ begin
                  result['attention'] = attention if attention
                  result['stale_checkpoint'] = Shaka::PostImplementationStale.new(github).call
                  result['cursor_usage_refresh'] = refresh if refresh
-               end.merge('timing' => Shaka::PublishedTiming.from_publication(published, head:, timeline:, lookup_note:))
+               end.merge('timing' => published_timing(published, head, timeline, lookup_note, timings))
              end
            when 'reply'
              # A review lookup contacts GitHub, so a missing key fails before that lookup.

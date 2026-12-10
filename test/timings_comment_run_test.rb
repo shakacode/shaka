@@ -50,6 +50,11 @@ module TimingsCommentRunFixture
 
     def broken! = (@broken = true)
 
+    def fixed!(existing)
+      @broken = false
+      @existing = existing
+    end
+
     def verify_timings_rendering(_body) = record(:render)
 
     def post_timings_comment(body)
@@ -104,7 +109,7 @@ module TimingsCommentRunFixture
     assert_includes body, '## Timings · 1h'
     assert_includes body, '**Totals:**'
     assert_match(/^\| 🟦 Local checks \| .+ \|$/, body)
-    refute_includes body, '<!-- timeline-steps'
+    assert_match(/^<!-- timeline-steps \{.+\} -->$/, body, 'the next update carries its timings from the comment')
   end
 
   def existing_comment(url = URL)
@@ -143,17 +148,6 @@ class TimingsCommentRunTest < Minitest::Test
     run = Shaka::TimingsComment::Run.new(warn: ->(_) {})
     run.instance_variable_set(:@began, Time.now.utc - 60)
     run.send(:later?, "<!-- shaka:timings-rendered #{(Time.now.utc + offset).iso8601(3)} -->")
-  end
-
-  def test_a_comment_from_an_update_that_began_later_is_linked_and_left_alone
-    run = Shaka::TimingsComment::Run.new(warn: ->(_) {})
-    github = FakeGitHub.new(run)
-    github.later!
-    published = run.publish(github)
-
-    assert_includes published.fetch('body'), "[the timings comment](#{URL})"
-    refute_includes github.calls, :update
-    assert_equal Shaka::TimingsComment::Run::NEWER, published.dig('timings_comment', 'skipped')
   end
 
   def test_an_unexpected_listing_keeps_every_timing_inline_and_posts_nothing
@@ -213,7 +207,7 @@ class TimingsCommentRunTest < Minitest::Test
     body = published.fetch('body')
     assert_includes body, "Read every timing in [the timings comment](#{URL})."
     refute_includes body, '**Totals:**'
-    assert_includes body, '<!-- timeline-steps'
+    refute_includes body, '<!-- timeline-steps', 'the hidden timing lines live in the comment'
     assert_equal({ 'id' => 9, 'html_url' => URL, 'updated' => true, 'linked' => true }, published['timings_comment'])
     assert_equal %i[description list render read update labels], github.calls
     assert_comment github.written_comment
@@ -236,5 +230,46 @@ class TimingsCommentRunTest < Minitest::Test
     assert_inline published
   ensure
     Shaka::TimingsDetails.send(:public, :summary)
+  end
+end
+
+# Which comment an update reads its carried timings from, and when it leaves that comment alone.
+class TimingsCommentRunLookupTest < Minitest::Test
+  include TimingsCommentRunFixture
+
+  # A preview renders a migrated pull request's carried timings, so it reads the comment, though it writes none.
+  def test_a_rendering_preview_reads_the_comment
+    run = Shaka::TimingsComment::Run.new(warn: ->(_) {}, preview: true)
+    run.lookup(github = FakeGitHub.new(run))
+    assert_equal %i[list], github.calls
+  end
+
+  # The timeline carried nothing from a comment it could not list, so this update must not replace that comment's
+  # timings, even when a second listing would find it.
+  def test_a_failed_listing_before_the_render_edits_and_posts_nothing
+    run = Shaka::TimingsComment::Run.new(warn: ->(_) {})
+    github = FakeGitHub.new(run)
+    github.broken!
+    assert_nil run.lookup(github)
+    github.fixed!(existing_comment)
+    published = run.publish(github)
+    run.after_labels(published) { github.calls << :labels }
+
+    assert_equal %i[list description labels], github.calls
+    assert_inline published
+  end
+
+  # Linking it would leave this update's own timings saved nowhere, so they stay inline for the next update to merge.
+  def test_a_comment_from_an_update_that_began_later_is_left_alone_and_every_timing_stays_inline
+    run = Shaka::TimingsComment::Run.new(warn: ->(_) {})
+    github = FakeGitHub.new(run)
+    github.later!
+    published = run.publish(github)
+
+    assert_inline published
+    assert_includes published.fetch('body'), '<!-- timeline-steps'
+    refute_includes github.calls, :update
+    assert_equal Shaka::TimingsComment::Run::NEWER, published.dig('timings_comment', 'error')
+    assert_nil run.linked_text
   end
 end

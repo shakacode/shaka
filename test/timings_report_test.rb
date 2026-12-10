@@ -3,6 +3,7 @@
 require_relative 'test_helper'
 require 'json'
 require 'shaka/timings_report'
+require 'shaka/github/timings_comment'
 
 # Sample merged pull requests and report execution without GitHub.
 module TimingsReportFixtures
@@ -12,7 +13,7 @@ module TimingsReportFixtures
     session = { 'id' => 'a' * 16, 'host' => 'Codex', 'active_ms' => 900_000, 'model_ms' => 600_000, 'waiting_ms' => 0,
                 'between_turns_ms' => 0, 'tools' => { 'validation' => 300_000 } }
     pull(1, '2026-11-03T12:00:00Z', [step(1000)]).tap do |made|
-      made['body'] = made['body'].sub('<!-- shaka:end -->', "#{Shaka::AgentTime.hidden([session])}\n<!-- shaka:end -->")
+      made['body'] = made['body'].sub("</details>\n", "#{Shaka::AgentTime.hidden([session])}\n</details>\n")
     end
   end
 
@@ -38,6 +39,33 @@ module TimingsReportFixtures
            "#{timing if number == 1}\n</details>\n<!-- shaka:end -->"
     { 'number' => number, 'url' => "https://github.com/shakacode/shaka/pull/#{number}", 'mergedAt' => merged,
       'createdAt' => '2026-11-03T11:00:00Z', 'isCrossRepository' => cross, 'body' => body }
+  end
+
+  # Its Timings section links comment 8; comment 7, posted by anyone, is linked only from quotes before and after it.
+  def moved_pull
+    quoted, link = [7, 8].map { |id| linking(id) }
+    generated = "<summary>#{Shaka::TimingsDetails::SUMMARY} · in the timings comment</summary>\n\n#{link}"
+    made = pull(1, '2026-11-03T12:00:00Z', [])
+    made['body'] = made['body'].sub('<!-- shaka:begin -->', "\\0\n#{quoted}")
+                               .sub('<!-- shaka:end -->', "#{generated}\n#{quoted}\n\\0")
+    made.merge('comments' => [timings_comment(7, [step(9000)]), timings_comment(8, [step(600_000)])])
+  end
+
+  def linking(id)
+    format(Shaka::TimingsDetails::READ_ALL, "https://github.com/shakacode/shaka/pull/1#issuecomment-#{id}")
+  end
+
+  # Its timings comment was posted before the hidden lines moved there.
+  def older_pull
+    comment = { 'url' => 'https://github.com/shakacode/shaka/pull/2#issuecomment-9',
+                'body' => "#{Shaka::TimingsComment::TIMINGS_MARK}\n## Timings" }
+    pull(2, '2026-11-11T12:00:00Z', [step(60_000)]).merge('comments' => [comment])
+  end
+
+  def timings_comment(id, steps)
+    timing = '<!-- task-timing {"task_started_at":"2026-11-03T10:00:00Z"} -->'
+    { 'url' => "https://github.com/shakacode/shaka/pull/1#issuecomment-#{id}",
+      'body' => "#{Shaka::TimingsComment::TIMINGS_MARK}\r\n## Timings\r\n#{Shaka::TimelineSteps.hidden(steps)}\r\n#{timing}" }
   end
 
   def step(duration, phases: nil, exit: 0, failed: nil)
@@ -116,6 +144,35 @@ class TimingsReportTest < Minitest::Test
     assert_equal 1, report['with_timings']
     assert_equal 2 * 3_600_000, report.dig('slowest', 0, 'task_to_merge_ms')
     assert_equal(['Agent: model', 'Agent: validation', 'Validation'], report['buckets'].map { |b| b['name'] })
+  end
+
+  # Since the hidden lines moved to the timings comment, a description that links the comment carries none; only the
+  # linked comment counts, and a pull request whose comment has none keeps its description's.
+  def test_timings_come_from_the_linked_timings_comment
+    report = JSON.parse(run_report([moved_pull, older_pull], '--format', 'json'))
+
+    assert_equal 2, report['with_timings']
+    assert_equal([['Validation', 660_000]], report['buckets'].map { |bucket| bucket.values_at('name', 'total_ms') })
+    assert_equal 2 * 3_600_000, report['slowest'].find { it['number'] == 1 }['task_to_merge_ms']
+  end
+
+  # An update that could not list the comment rendered without its link; the author's own comment still counts.
+  def test_without_a_link_the_authors_oldest_timings_comment_is_read
+    author = { 'login' => 'maintainer' }
+    pulled = pull(1, '2026-11-03T12:00:00Z', []).merge('author' => author)
+    pulled['comments'] =
+      [timings_comment(7, [step(9000)]), timings_comment(8, [step(600_000)]).merge('author' => author)]
+
+    report = JSON.parse(run_report([pulled], '--format', 'json'))
+
+    assert_equal([['Validation', 600_000]], report['buckets'].map { |bucket| bucket.values_at('name', 'total_ms') })
+  end
+
+  def test_a_timings_comment_the_description_does_not_link_is_not_read
+    pulled = pull(1, '2026-11-03T12:00:00Z', [])
+    pulled['comments'] = [timings_comment(7, [step(600_000)])]
+
+    assert_equal 0, JSON.parse(run_report([pulled], '--format', 'json'))['with_timings']
   end
 
   def test_markdown_lists_the_ranked_table_first

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'support/fake_command'
+require_relative 'support/git_template_fixture'
 
 # Fake model and GitHub commands for the command-level opening check tests.
 module CliOpeningCheckFakes
@@ -33,18 +34,14 @@ module CliOpeningCheckFakes
   end
 
   def commit(root)
-    system('git', '-C', root, 'init', '-q', exception: true)
+    return GitTemplateFixture.initial_commit(root, message: 'trusted') unless File.exist?(File.join(root, '.git'))
+
     system('git', '-C', root, 'add', '.', exception: true)
     system('git', '-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
            'commit', '-qm', 'trusted', exception: true)
   end
 
-  def fixture_ref(root)
-    sha, status = Open3.capture2('git', '-C', root, 'rev-parse', 'HEAD')
-    raise 'fixture has no HEAD commit' unless status.success?
-
-    sha.strip
-  end
+  def fixture_ref(root) = GitTemplateFixture.head_sha(root)
 
   def ref_option(root, ref, reviewer)
     return [] unless ref.nil? ? reviewer : ref
