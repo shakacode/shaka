@@ -179,11 +179,14 @@ It replaces decision 2's first bullet:
   repository entries do since #1557. It matches a repository entry for the same CLI unless
   both name a model and the models differ, compared without case. Several entries may
   share a CLI with different models; the first match in the file applies, and the same CLI
-  and model twice makes the file malformed. Doctor's notices, its unused-entry note, the
+  and model twice makes the file malformed. A model the task names counts as the
+  repository's for matching, so a machine entry for one model never lends its effort to
+  a run of another. Doctor's notices, its unused-entry note, the
   startup probe, the review runner, and review evidence all use this one rule
   (`MachineReviewers#match`).
 - Nothing a machine entry fills is hidden. Reviewer models, effort, and providers are not
-  private, so the published review names the model and effort that ran.
+  private, so the published review shows the effort that ran and the model its usage
+  reports, as for any reviewer.
 
 An entry that matches no repository entry is still ignored here;
 [#1565](https://github.com/shakacode/shaka/issues/1565) makes it a fallback reviewer.

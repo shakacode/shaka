@@ -27,12 +27,19 @@ module Shaka
     end
 
     # Effective model and effort apply where the task named none; this machine's list fills what
-    # the repository entry leaves unset.
+    # the repository entry leaves unset, matched against the model this run uses.
     def apply_trusted_settings!
       agent = reviewer_settings(effective_review || {})
       apply_repository_settings!(agent) if agent
+      apply_machine_settings!(agent)
+    end
+
+    def apply_machine_settings!(agent)
+      return unless agent
+
+      running = @options[:model] ? agent.merge('model' => @options[:model]) : agent
       machine = Configuration::MachineReviewers.load(home: Dir.home)
-      machine&.fill(agent)&.each { |key, value| @options[key.to_sym] ||= value }
+      machine&.fill(running)&.each { |key, value| @options[key.to_sym] ||= value }
     end
 
     def apply_repository_settings!(agent)

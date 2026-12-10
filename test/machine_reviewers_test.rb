@@ -87,7 +87,8 @@ class MachineReviewersTest < Minitest::Test
 
       assert_equal({ 'model' => 'gpt-6-astra', 'effort' => 'high' }, machine.fill(codex))
       assert_equal({ 'effort' => 'low' }, machine.fill(codex('model' => 'gpt-6-sol')))
-      assert_equal ['codex'], machine.unused([codex('model' => 'gpt-6-astra')])
+      assert_empty machine.unused([codex('model' => 'gpt-6-astra')])
+      assert_equal ['codex (model gpt-6-astra)'], machine.unused([codex('model' => 'gpt-6-sol')])
     end
   end
 
@@ -243,6 +244,17 @@ class MachineReviewersRunTest < Minitest::Test
     end
   end
 
+  # Break caught: a task's model took the effort the machine set for another model.
+  def test_a_task_model_matches_like_a_repository_model
+    with_repository(codex_agent({})) do |*checkout|
+      with_home([codex('model' => 'gpt-6-astra', 'effort' => 'high')]) do |home|
+        args = machine_arguments(checkout, home, '--model', 'gpt-6-sol')
+
+        refute_includes args, 'model_reasoning_effort="high"'
+      end
+    end
+  end
+
   # Break caught: a reviewer the repository does not list took the machine's model.
   def test_an_unlisted_reviewer_gets_no_machine_values
     with_repository do |*checkout|
@@ -305,12 +317,23 @@ class MachineReviewersEvidenceTest < Minitest::Test
   # A task choice wins, so the machine value it replaces is not recorded.
   def test_review_evidence_skips_machine_values_the_task_replaces
     with_checkout do |root, ref|
-      result = with_home([codex('model' => 'gpt-6-astra', 'effort' => 'high')]) do |home|
+      result = with_home([codex('model' => 'gpt-6-sol', 'effort' => 'high')]) do |home|
         review_with_home(root, ref, home, model: 'gpt-6-sol')
       end
 
       assert_equal({ 'reviewer' => 'openai/codex', 'model' => 'gpt-6-sol', 'machine_effort' => 'high' },
                    result.fetch('task_overrides'))
+    end
+  end
+
+  # Evidence matches on the task's model, as the run does.
+  def test_review_evidence_matches_on_the_task_model
+    with_checkout do |root, ref|
+      result = with_home([codex('model' => 'gpt-6-astra', 'effort' => 'high')]) do |home|
+        review_with_home(root, ref, home, model: 'gpt-6-sol')
+      end
+
+      assert_equal({ 'reviewer' => 'openai/codex', 'model' => 'gpt-6-sol' }, result.fetch('task_overrides'))
     end
   end
 

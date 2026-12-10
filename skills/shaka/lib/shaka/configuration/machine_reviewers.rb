@@ -75,9 +75,7 @@ module Shaka
       def match(repository_entry)
         return unless repository_entry.is_a?(Hash)
 
-        @entries.find do |entry|
-          identity(entry) == identity(repository_entry) && compatible?(entry['model'], repository_entry['model'])
-        end
+        @entries.find { |entry| matches?(entry, repository_entry) }
       end
 
       # The machine values a repository entry leaves unset; the repository's own values win, and a
@@ -86,15 +84,20 @@ module Shaka
         match(repository_entry)&.slice(*FILLS)&.reject { |key, _| repository_entry.key?(key) } || {}
       end
 
-      # Labels of the entries no repository entry matches.
+      # Labels of the entries no repository entry matches. An entry an earlier one outranks for
+      # this repository still matches, and another repository may use it.
       def unused(repository_entries)
-        matched = Array(repository_entries).filter_map { |entry| match(entry) }
-        (@entries - matched).map { |entry| label(entry) }
+        @entries.reject { |entry| Array(repository_entries).any? { |other| matches?(entry, other) } }
+                .map { |entry| label(entry) }
       end
 
       private
 
       def identity(entry) = entry.values_at('provider', 'model_family').join('/').downcase
+
+      def matches?(entry, repository_entry)
+        identity(entry) == identity(repository_entry) && compatible?(entry['model'], repository_entry['model'])
+      end
 
       def compatible?(model, other) = model.nil? || other.nil? || model.downcase == other.to_s.downcase
 

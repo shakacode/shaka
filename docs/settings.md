@@ -757,17 +757,18 @@ reviewers:
 Name each reviewer by `cli`, as in [`local_review_agents`](#reviewlocal_review_agents), or
 by the older `provider` and `model_family` pair. A machine entry matches a repository
 entry for the same CLI unless both name a model and the models differ (case does not
-matter). In the example, a repository entry for `claude` with no model, or with
-`claude-opus-5-5`, matches the first entry; one with `claude-sonnet-5-5` does not, so
-the machine list neither fills it nor quiets its warning. To cover several models of one
-CLI, list one entry per model; when more than one entry matches, the first in the file
-applies.
+matter). A model you name for one task counts as the repository's here. In the example,
+a repository entry for `claude` with no model, or with `claude-opus-5-5`, matches the
+first entry; one with `claude-sonnet-5-5` does not, so the machine list fills nothing
+for it and Shaka treats it like any reviewer the file does not list. To cover several
+models of one CLI, list one entry per model; when more than one entry matches, the first
+in the file applies.
 
 A matching entry's `model` or `effort` applies only where the repository leaves that
-reviewer's value unset, and a model or effort you name for one task wins over both. The
-review then runs, and its published evidence names, the model and effort it used,
-including values from this file: anyone who can read the pull request sees them. The
-list cannot add a reviewer the repository does not list. `shaka doctor` shows the list
+reviewer's value unset, and a model or effort you name for one task wins over both.
+Values from this file are not hidden: the published review shows the effort the run
+used and the model its usage reports, as for any reviewer, and anyone who can read the
+pull request sees them. The list cannot add a reviewer the repository does not list. `shaka doctor` shows the list
 and names entries that match no reviewer in the current repository. If the file is
 malformed, `shaka doctor` names it and local reviews refuse to start until you fix it.
 
