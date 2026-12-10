@@ -275,6 +275,18 @@ class MachineReviewersRunTest < Minitest::Test
     end
   end
 
+  # Break caught: an early return skipped the file for a reviewer the repository does not list.
+  def test_a_malformed_machine_file_refuses_an_unlisted_reviewer
+    with_repository do |*checkout|
+      with_home([codex, codex]) do |home|
+        output, _error, status = run_with_home(checkout, home)
+
+        refute_predicate status, :success?
+        assert_includes JSON.parse(output).fetch('reason'), 'local-reviewers.yml'
+      end
+    end
+  end
+
   private
 
   def run_with_home(checkout, home, *options)

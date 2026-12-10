@@ -768,9 +768,10 @@ A matching entry's `model` or `effort` applies only where the repository leaves 
 reviewer's value unset, and a model or effort you name for one task wins over both.
 Values from this file are not hidden: the published review shows the effort the run
 used and the model its usage reports, as for any reviewer, and anyone who can read the
-pull request sees them. The list cannot add a reviewer the repository does not list. `shaka doctor` shows the list
-and names entries that match no reviewer in the current repository. If the file is
-malformed, `shaka doctor` names it and local reviews refuse to start until you fix it.
+pull request sees them. The list cannot add a reviewer the repository does not list.
+`shaka doctor` shows the list and names entries that match no reviewer in the current
+repository. If the file is malformed, `shaka doctor` names it and local reviews refuse
+to start until you fix it.
 
 ### Run Codex reviews in a container
 

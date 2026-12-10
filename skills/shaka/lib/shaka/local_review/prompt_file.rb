@@ -34,12 +34,14 @@ module Shaka
       apply_machine_settings!(agent)
     end
 
+    # The file loads even when the repository lists no such reviewer, so a malformed one
+    # always refuses the run.
     def apply_machine_settings!(agent)
-      return unless agent
+      machine = Configuration::MachineReviewers.load(home: Dir.home)
+      return unless machine && agent
 
       running = @options[:model] ? agent.merge('model' => @options[:model]) : agent
-      machine = Configuration::MachineReviewers.load(home: Dir.home)
-      machine&.fill(running)&.each { |key, value| @options[key.to_sym] ||= value }
+      machine.fill(running).each { |key, value| @options[key.to_sym] ||= value }
     end
 
     def apply_repository_settings!(agent)
