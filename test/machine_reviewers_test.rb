@@ -151,6 +151,19 @@ class MachineReviewersDoctorTest < Minitest::Test
     end
   end
 
+  # The machine list may name either of one CLI's two models; the missing CLI still warns.
+  def test_a_machine_entry_for_one_of_two_models_keeps_its_cli_warning
+    sonnet = claude('model' => 'claude-sonnet-5-5')
+    review = review_policy('local_review_agents' => [sonnet, claude('model' => 'claude-opus-5-5'), codex])
+    with_repository('review' => review) do |root|
+      with_home([sonnet]) do |home|
+        report, = doctor(root:, environment: { 'HOME' => home }, executable: ->(name, *) { name != 'claude' })
+
+        assert_includes report, 'This repository configures anthropic/claude reviews, but local setup is incomplete.'
+      end
+    end
+  end
+
   # The file cannot quiet a covered provider.
   def test_a_covered_reviewer_warns_even_when_unlisted
     review = review_policy('provider_coverage' => %w[anthropic openai], 'local_review_agents' => [claude, codex])

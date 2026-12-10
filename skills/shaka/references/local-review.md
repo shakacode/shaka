@@ -8,8 +8,9 @@ Use this reference for CLI execution and report validation.
 Repository `model` and `effort` settings come from the reviewer's entry in the
 trusted default-branch configuration supplied with `--criteria-ref`. Candidate
 PR settings cannot select their own reviewer. Without that ref, repository
-settings are not applied. Explicit `--model` or `--effort` arguments override the
-configured value for that review.
+settings are not applied. An explicit `--effort` overrides the configured value for that review;
+pass `--reviewer` unchanged from `shaka reviewer`, and see the settings table under the Codex
+example for how `--model` combines with it.
 
 When no model or effort is specified, the reviewer uses its CLI defaults. Codex
 runs with user configuration disabled, so personal Codex settings do not select
@@ -275,7 +276,8 @@ command plus `--file` of its stop-hook jsonl. Pass its report to
 `shaka review check --head "$HEAD" --reviewer grok --report PATH`; the result is `reported`,
 not a claim that the Grok CLI launched. Parent-agent Cursor records exclude subagents.
 
-Gemini (Antigravity CLI 1.5.20):
+Gemini (Antigravity CLI 1.5.20), when the trusted entry names no model; otherwise pass the `shaka reviewer`
+value, which names it:
 
 ```bash
 shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer agy \

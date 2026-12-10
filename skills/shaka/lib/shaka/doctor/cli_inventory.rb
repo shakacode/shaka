@@ -31,8 +31,9 @@ module Shaka
       def machine = Configuration::MachineReviewers.load(home: @home)
 
       def call(review, machine: self.machine)
-        configured = review && Array(review['local_review_agents']).grep(Hash).to_h do |entry|
-          [entry.values_at('provider', 'model_family').join('/').downcase, entry]
+        # One CLI may run several configured models, so each family keeps all its entries.
+        configured = review && Array(review['local_review_agents']).grep(Hash).group_by do |entry|
+          entry.values_at('provider', 'model_family').join('/').downcase
         end
         covered = review ? ReviewCoverage.names(ReviewCoverage.setting(review, ReviewCoverage::KEY)) : []
         (SETUP.keys | Array(configured&.keys)).map { |identity| entry(identity, configured, covered, machine) }
@@ -75,7 +76,7 @@ module Shaka
 
       # The machine list matches repository entries by the rule the review runner applies.
       def noticed?(machine, settings, covered, optional)
-        machine ? !machine.match(settings).nil? || covered : !optional
+        machine ? Array(settings).any? { !machine.match(it).nil? } || covered : !optional
       end
 
       def role(entry, configured)
