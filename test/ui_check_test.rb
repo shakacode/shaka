@@ -51,7 +51,9 @@ module UiCheckFixture
     def attach(body, path, index)
       url = { true => UiCheckFixture.asset("new-#{index}"),
               committed: UiCheckFixture.committed("#{index}-capture.png") }.fetch(upload, path)
-      body.include?("](#{path})") ? body.gsub("](#{path})", "](#{url})") : "#{body}\n![](#{url})\n"
+      targets = ["](<#{path}>)", *("](#{path})" unless path.match?(/[\s()]/))]
+      matched = targets.select { |ref| body.include?(ref) }
+      matched.any? ? matched.reduce(body) { |text, ref| text.gsub(ref, "](#{url})") } : "#{body}\n![](#{url})\n"
     end
 
     def api(path, method: 'GET', fields: {})
@@ -535,6 +537,50 @@ class UiCheckPromotionIntegrityTest < Minitest::Test
     [true, false].each { |has_prior| assert_altered_promotion_reverted(has_prior:) }
   end
 
+  def test_failed_promotion_patch_after_persist_reverts_via_readback
+    with_files('lead.png', 'before.png') do |lead, before|
+      gh = github_raising_after_persist([earlier_check(1, 'home')])
+      err = assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+      assert_includes err.message, 'reverted to pending'
+      assert_reverted_pending(gh, has_prior: true)
+    end
+  end
+
+  def test_failed_rollback_warns_that_comment_may_still_be_active
+    with_files('lead.png', 'before.png') do |lead, before|
+      gh = github_failing_rollback([earlier_check(1, 'home')])
+      err = assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+      assert_includes err.message, 'may still be active'
+      refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
+    end
+  end
+
+  def github_raising_after_persist(comments)
+    gh = GitHub.new(comments)
+    first_patch = true
+    gh.define_singleton_method(:api) do |path, method: 'GET', fields: {}|
+      row = self.comments.find { |c| c['id'] == path.split('/').last.to_i }
+      return row.dup if method == 'GET'
+
+      row['body'] = fields.fetch(:body)
+      first_patch ? (first_patch = false) || raise(Shaka::Error, 'timeout after write') : row.dup
+    end
+    gh
+  end
+
+  def github_failing_rollback(comments)
+    gh = GitHub.new(comments)
+    calls = 0
+    gh.define_singleton_method(:api) do |_path, fields: {}, **|
+      raise Shaka::Error, 'rollback 500' if (calls += 1) > 1
+
+      row = self.comments.last
+      row['body'] = fields[:body].sub('<details>', '')
+      row.dup
+    end
+    gh
+  end
+
   def test_readback_dropping_carried_history_refuses_promotion_and_fold
     with_files('lead.png', 'before.png', 'demo.mp4') do |lead, before, video|
       gh = github_dropping_history([earlier_check(1, 'home')])
@@ -588,6 +634,33 @@ class UiCheckPromotionIntegrityTest < Minitest::Test
   def assert_prior_intact(github, link)
     assert_equal github.comments.first['html_url'], link
     refute_includes github.comments.first['body'], Shaka::EvidenceHistory::MARKER
+  end
+end
+
+class UiCheckOriginalsPathTest < Minitest::Test
+  include UiCheckFixture
+
+  def test_originals_wrap_spaced_and_parenthesized_paths_and_reject_equivalent_body_paths
+    with_files('lead view.png', 'before original.png', 'after (1).png') do |lead, before, after|
+      gh = GitHub.new([])
+      publish(gh, body: 'Checked.', captures: ["#{lead}#Lead"], originals: ["#{before}#Before", "#{after}#After"])
+      assert_includes gh.posts.last, "![Before](<#{before}>)"
+      assert_includes gh.posts.last, "![After](<#{after}>)"
+      assert_equivalent_paths_refused(lead, before)
+    end
+  end
+
+  def assert_equivalent_paths_refused(lead, before)
+    dir = File.dirname(before)
+    File.symlink(before, link = File.join(dir, 'alias.png'))
+    rel = "#{dir}/./#{File.basename(before)}"
+    pct = before.gsub(' ', '%20')
+    ["![B](<#{rel}>)", "![B](#{pct})", "![B](#{link})"].each do |snippet|
+      gh = GitHub.new([])
+      err = assert_raises(Shaka::Error) { publish(gh, body: snippet, captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+      assert_includes err.message, 'leave captures and originals out'
+      assert_empty gh.posts
+    end
   end
 end
 

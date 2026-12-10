@@ -169,7 +169,8 @@ module Shaka
       def after_svg(center_x, after_left)
         return [] unless after
 
-        [arrow_svg(center_x + 16, after_left + after.x - 4, after.mid_y), rect_svg(after_left + after.x, after)]
+        left = after_left + ComposerFormat.px(after.x).to_f
+        [arrow_svg(center_x + 16, left - 4, after.mid_y), rect_svg(left, after)]
       end
 
       def arrow_svg(start_x, end_x, end_y)

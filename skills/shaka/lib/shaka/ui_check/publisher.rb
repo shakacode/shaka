@@ -140,7 +140,7 @@ module Shaka
       def confirm_uploads(published, submitted, captures)
         added = Captures.urls(published['body']) - Captures.urls(submitted)
         local = captures.map { |capture| capture.split('#', 2).first }
-                        .select { |path| published['body'].include?("](#{path})") }
+                        .select { |path| Captures.local_reference?(published['body'], path) }
         return published if added.length >= captures.length && local.empty?
 
         raise Error, "UI check #{published['html_url']} is missing captures; inspect and edit it."

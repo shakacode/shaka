@@ -56,10 +56,10 @@ per-side `image_width`, `crop_x`, `crop_y`, explicit `y` on all callouts, or
 `label_position: "above"` adjust framing.)
 
 Use a tool already available on the machine or in the project; installing software
-or adding a dependency just for evidence needs the user's approval. When inputs are not PNG
-or no browser tool can open and screenshot the local HTML cleanly, recapture as PNG or
-annotate with an existing image tool (such as ImageMagick). If no annotation tool is available either, publish
-the clearest labeled before/after pair in `captures` with specific captions and
+or adding a dependency just for evidence needs the user's approval. When inputs are not PNG or no browser tool can open and screenshot the local HTML
+cleanly, recapture as PNG or annotate with an existing image tool (such as ImageMagick).
+If no annotation tool is available either, publish the clearest labeled before/after pair
+(or labeled after capture for a brand-new view) in `captures` with specific captions and
 explain the limitation in the UI check body.
 
 ## Publish the comparison

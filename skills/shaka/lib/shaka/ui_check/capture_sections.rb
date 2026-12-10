@@ -95,6 +95,68 @@ module Shaka
       def originals_section(images) = "<details>\n<summary>#{SUMMARY}</summary>\n\n#{images.join("\n\n")}\n\n</details>"
     end
 
+    # Handles pending-to-active promotion PATCH, readback recovery, and rollback verification.
+    module CapturePromotion
+      module_function
+
+      def promote!(github, published, updated, markers)
+        promoted = patch_with_recovery!(github, published, updated, markers)
+        return promoted if CaptureReadback.promoted_body?(promoted, updated, markers.last)
+
+        fail_promotion!(github, published, promoted, markers)
+      end
+
+      def patch_with_recovery!(github, published, updated, markers)
+        patch_comment(github, published['id'], updated)
+      rescue Error => e
+        raise Error, recover_after_patch_error(github, published, updated, markers, e)
+      end
+
+      def recover_after_patch_error(github, published, updated, markers, error)
+        stored = fetch_comment(github, published['id'])
+        return "#{error.message}; comment state could not be read back and may still be active." unless stored
+        return error.message if CaptureReadback.first_marker(stored['body']) == markers.first
+        return "#{error.message} (reverted to pending)." if
+          CaptureReadback.normalized(stored['body']) == CaptureReadback.normalized(updated) &&
+          revert_promotion(github, published, stored, markers)
+
+        "#{error.message}; rollback to pending was not confirmed, so #{published['html_url']} may still be active."
+      end
+
+      def fail_promotion!(github, published, promoted, markers)
+        reverted = revert_promotion(github, published, promoted, markers)
+        detail = if !active_response?(promoted, markers.last) then ''
+                 elsif reverted then ' (reverted to pending)'
+                 else ' and rollback to pending was not confirmed; comment may still be active'
+                 end
+        raise Error, "UI check #{published['html_url']} did not confirm promotion to active#{detail}; inspect the PR."
+      end
+
+      def patch_comment(github, id, body)
+        github.api("repos/#{github.repository}/issues/comments/#{id}", method: 'PATCH', fields: { body: })
+      end
+
+      def fetch_comment(github, id)
+        row = github.api("repos/#{github.repository}/issues/comments/#{id}", method: 'GET')
+        row.is_a?(Hash) ? row : nil
+      rescue Error
+        nil
+      end
+
+      def active_response?(row, active_marker)
+        row.is_a?(Hash) && CaptureReadback.first_marker(row['body']) == active_marker
+      end
+
+      def revert_promotion(github, published, promoted, markers)
+        return false unless active_response?(promoted, markers.last)
+
+        restored = patch_comment(github, published['id'], published['body'])
+        restored.is_a?(Hash) && CaptureReadback.first_marker(restored['body']) == markers.first
+      rescue Error
+        false
+      end
+    end
+
     # Confirms uploaded lead and original URLs stayed in their intended sections before promotion.
     module CaptureReadback
       HEADER_PREFIX = /\A🤖 [^\n]+\n(?:[ \t]*\n)*(?:_[^\n]+_[ \t]*\n(?:[ \t]*\n)*)?/
@@ -127,23 +189,7 @@ module Shaka
       def confirm_and_promote!(published, submitted:, github:, media:, markers:)
         confirm!(published['body'], submitted:, **media.slice(:captures, :originals))
         updated = published['body'].sub(/\A(#{HEADER_PREFIX})#{Regexp.escape(markers.first)}/, "\\1#{markers.last}")
-        promoted = patch_comment(github, published['id'], updated)
-        return promoted if promoted_body?(promoted, updated, markers.last)
-
-        revert_promotion(github, published, promoted, markers.last)
-        raise Error, "UI check #{published['html_url']} did not confirm promotion to active; inspect the PR."
-      end
-
-      def patch_comment(github, id, body)
-        github.api("repos/#{github.repository}/issues/comments/#{id}", method: 'PATCH', fields: { body: })
-      end
-
-      def revert_promotion(github, published, promoted, active_marker)
-        return unless promoted.is_a?(Hash) && first_marker(promoted['body']) == active_marker
-
-        patch_comment(github, published['id'], published['body'])
-      rescue Error
-        nil
+        CapturePromotion.promote!(github, published, updated, markers)
       end
 
       def promoted_body?(response, expected, marker)

@@ -7,6 +7,44 @@ require_relative 'capture_sections'
 
 module Shaka
   module UiCheck
+    # Resolves attachment paths and Markdown destinations against OS file identity.
+    module CapturePaths
+      DESTINATION = /\]\((?:<([^<>\r\n]+)>|((?:[^\s()]|\([^\s()]*\))+))(?:\s+[^)\r\n]*)?\)/
+
+      module_function
+
+      def destination(path)
+        raise Error, "UI check attachment path must not contain <, >, or line breaks: #{path}" if
+          path.match?(/[<>]|\r|\n/)
+
+        path.match?(/[\s()]/) ? "<#{path}>" : path
+      end
+
+      def local_reference?(text, path) = text.include?("](#{path})") || text.include?("](<#{path}>)")
+
+      def file_identity(path)
+        stat = File.stat(path)
+        [stat.dev, stat.ino]
+      end
+
+      def matched_resolved(targets, text)
+        text.scan(DESTINATION).filter_map { |angled, bare| resolve_target(angled || bare, targets) }.uniq
+      end
+
+      def resolve_target(dest, targets)
+        return nil if dest.match?(%r{\A(?:https?://|#)}i)
+
+        decoded = dest.gsub(/%(\h{2})/) { Regexp.last_match(1).hex.chr }
+        [dest, decoded].uniq.each do |candidate|
+          next if candidate.include?("\0")
+          return targets[file_identity(candidate)] if File.file?(candidate) && targets.key?(file_identity(candidate))
+        end
+        nil
+      rescue SystemCallError
+        nil
+      end
+    end
+
     # The captures a UI check shows, read from its Markdown: uploads, or files a check committed to the
     # repository because its token could not upload (see CommentAttachments).
     module Captures
@@ -36,10 +74,11 @@ module Shaka
       end
 
       def image?(capture) = split(capture).first.match?(CommentAttachments::IMAGE)
+      def local_reference?(text, path) = CapturePaths.local_reference?(text, path)
 
       def markdown(capture)
         path, alt = split(capture)
-        "![#{escaped(alt)}](#{path})"
+        "![#{escaped(alt)}](#{CapturePaths.destination(path)})"
       end
 
       def escaped(label)
@@ -79,16 +118,11 @@ module Shaka
       def unique_identities(entries, field, images_only: false)
         entries.each_with_object({}) do |entry, seen|
           path = images_only ? check_original_image(entry) : split(entry).first
-          key = file_identity(path)
+          key = CapturePaths.file_identity(path)
           raise Error, "UI check #{field} must not list the same file twice." if seen.key?(key)
 
           seen[key] = path
         end
-      end
-
-      def file_identity(path)
-        stat = File.stat(path)
-        [stat.dev, stat.ino]
       end
 
       def check_disjoint_references(entries)
@@ -101,8 +135,9 @@ module Shaka
       end
 
       def embeds_reference?(inner, paths, alts)
-        ref = "](#{inner})"
-        paths.any? { |outer| outer != inner && outer.include?(ref) } || alts.any? { |alt| alt.include?(ref) }
+        refs = ["](#{inner})", "](<#{inner}>)"]
+        paths.any? { |outer| outer != inner && refs.any? { |ref| outer.include?(ref) } } ||
+          alts.any? { |alt| refs.any? { |ref| alt.include?(ref) } }
       end
 
       def check_original_image(entry)
@@ -113,7 +148,9 @@ module Shaka
       end
 
       def check_unplaced(attachments, text)
-        placed = attachments.map { |entry| split(entry).first }.select { |path| text.include?("](#{path})") }
+        targets = attachments.to_h { |entry| [CapturePaths.file_identity(path = split(entry).first), path] }
+        literal = attachments.map { |entry| split(entry).first }.select { |path| local_reference?(text, path) }
+        placed = literal | CapturePaths.matched_resolved(targets, text)
         return if placed.empty?
 
         raise Error, 'When originals are supplied, leave captures and originals out of body, publisher note, and ' \

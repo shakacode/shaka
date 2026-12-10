@@ -217,6 +217,14 @@ class UiCheckComposerCropTest < Minitest::Test
     end
   end
 
+  def test_after_pane_translation_keeps_rounded_right_edge_within_pane
+    with_workspace do |dir|
+      callout = { 'title' => 'Edge', 'after' => box(0.014999999999999998, 10, 389.985, 20) }
+      _result, html = compose(dir, base_spec.merge('callouts' => [callout]), 'after-edge.html')
+      assert_includes html, '<rect class="mark" x="630.01" y="10" width="389.99" height="20" rx="6"/>'
+    end
+  end
+
   def assert_tiny_box_rejected(dir, dim)
     spec = base_spec.merge('callouts' => [{ 'title' => 'Tiny', 'after' => box(10, 10, 20, 20).merge(dim => 0.004) }])
     File.write(path = File.join(dir, "tiny-#{dim}.json"), JSON.generate(spec))
