@@ -117,64 +117,21 @@ names the pending review.
 
 ## Find agents that went quiet
 
-A stalled agent and a busy one look the same on GitHub. To list open PRs whose agent has
-gone quiet, run the helper from your installed skill folder, for example in Claude Code:
+You start a few agents in the evening. By morning, one PR still says its agent is
+working, but nothing has happened on it for hours. Ask:
 
-```bash
-~/.claude/skills/shaka/scripts/shaka stalls OWNER/REPO
+```text
+/shaka find stalled agent PRs
 ```
 
-In other tools, replace `~/.claude/skills` with your tool's skills folder, such as
-`~/.agents/skills` for Codex or `~/.gemini/config/plugins/shaka/skills` for Antigravity's
-own plugin install.
+The agent lists each open PR whose WIP Details says the agent is still working,
+but where nothing has changed for 2 hours, or 6 while checks run. For each one,
+it says when the PR went quiet, what the agent was doing, and the likely cause.
+It skips PRs waiting on you, such as for an answer or a merge.
 
-It flags a PR when WIP Details says the agent is `running` or `interrupted` and nothing has
-moved for 2 hours, or 6 hours while checks on the head are still pending. Three things reset
-the clock: an edit to the PR description, a new commit on the head, and a comment in Shaka's
-own format from an account with write access to the repository. Agents publish WIP Details
-through the description and post as a maintainer, so these track the agent. Ordinary
-comments don't count, and neither do bots' comments or a bot's edit to the description, so a
-busy discussion can't hide a stalled agent. An edit you make to the description does reset
-the clock once. Running the check needs permission to read the repository's collaborators,
-because it confirms each commenter's write access.
-
-Each flagged PR lists when it went quiet and what WIP Details recorded. A `running` note
-that still lists unfinished work usually means the agent stopped before
-pushing.
-
-| Option | Effect |
-| --- | --- |
-| `--quiet-hours N` | Flag after `N` quiet hours instead of 2 |
-| `--check-wait-hours N` | Flag after `N` quiet hours instead of 6 while checks are pending |
-| `--post` | Post an alert comment on each confirmed stall, updated only when its details change, and mark it cleared once the stall is no longer confirmed |
-
-Each GitHub account keeps its own alert, so run `--post` from one account, one run at a time,
-to keep one alert per PR. The JSON report always lists a suspected stall, and the comment is
-best effort.
-Some activity can't be attributed: when a bot edited the description last, GitHub doesn't say
-when the agent last edited it, and when a commenter's permission can't be read, their comment
-may be the agent's. If the stall holds even counting that activity, it gets an alert.
-Otherwise, or when the check couldn't read all of a stalled PR's comments, the PR is listed
-with `evidence_incomplete` naming the reason, gets no new alert, and has an earlier one
-cleared.
-If a post fails, the check still handles the other PRs, lists the failure under
-`post_errors`, and exits with status 1.
-
-The comment has known gaps. A bot that edits the description more often than the threshold
-keeps a stalled PR off GitHub; it still appears in the JSON. A PR with more than 2,000
-comments can't get an alert written or cleared, and a commit with more than 100 checks
-counts as still running. The check reads every PR before it posts, so an agent that acts in
-those few seconds can still get an alert; the next run clears it. A commit counts from when
-it was made, not when it was pushed, so a commit pushed more than 2 hours after it was made
-can draw an alert until the agent next updates WIP Details. Another account's comment that
-carries the alert marker makes `--post` look for its own alert on that PR; if that lookup
-fails, the run lists it under `post_errors` even though there was nothing to clear.
-
-PRs waiting on you, such as `awaiting merge approval`, `awaiting answer`, or `paused`,
-aren't flagged; their labels already show it. When **Stopped because** holds other text,
-the PR appears under `unrecognized_stops` without an alert, because that text usually names
-a wait for a person. PRs from forks are skipped, so an alert never repeats text a fork's
-author wrote. To recover a flagged PR, [resume unfinished work](#resume-unfinished-work).
+To leave a note on each stalled PR, add "and post alerts". Each one gets a single
+comment under your account, and a later check marks it cleared once the PR moves
+again. To pick one back up, [resume unfinished work](#resume-unfinished-work).
 
 ## Resume unfinished work
 

@@ -1,0 +1,38 @@
+# Stall check
+
+Follow this procedure when the user asks which open PRs have an agent that went quiet.
+
+1. Run the saved helper's `stalls OWNER/REPO` for the verified repository. Pass
+   `--quiet-hours N` or `--check-wait-hours N` only when the user names a threshold.
+2. Report each entry under `stalled`: the PR link, `quiet_since`, `state`, and the
+   cause. Read `likely_cause` as follows:
+   - `unfinished_work_recorded`: WIP Details lists unfinished work, so the agent
+     probably stopped before pushing. Quote `unfinished_work`.
+   - `interrupted`: the agent's session ended.
+   - `unknown`: nothing in WIP Details explains the silence.
+3. Mark an entry with `evidence_incomplete` as a possible stall and name its reason.
+   List `unrecognized_stops` as PRs to check by hand. Say nothing about `skipped`
+   unless asked.
+4. For each stalled PR, offer the user its resume step: open the owning chat, or take
+   it over as [recover an unfinished PR](delivery.md#recover-an-unfinished-pr) describes.
+
+## Post alert comments
+
+Add `--post` only when the user asks for alerts on the PRs. It writes public
+comments under the user's account, so confirm the repository first. Run one
+`--post` at a time per account; overlapping runs can duplicate an alert.
+The command writes no alert for an `evidence_incomplete` entry and clears this
+account's earlier alert once a PR is no longer a confirmed stall.
+
+Exit status 1 with `post_errors` means some writes failed; the rest of the report
+still holds. Report each failed PR.
+
+## Limits to mention when they apply
+
+- GitHub does not record which edits and comments are the agent's. The check
+  counts description edits not made by a bot, the head commit's date, and
+  Shaka-format comments from accounts with write access.
+- A commit counts from when it was made, not when it was pushed.
+- The command reads only open PRs, so an alert on a PR closed while flagged stays.
+- Reading commenters' permission needs collaborator read access. Without it,
+  those comments make entries `permission_unavailable`.

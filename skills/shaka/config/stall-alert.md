@@ -1,8 +1,8 @@
-**Stall check:** the last activity this check could attribute to the agent was at {{since}}, more than the {{threshold}}-hour threshold ago.
+**Stall check:** no agent activity on this PR since {{since}}, more than {{threshold}} hours ago.
 
 - Stopped because: {{stopped}}
 - State: {{state}}
 - Likely cause: {{cause}}
 - Next action: {{next_action}}
 
-The check counts description edits, commits on the head, and Shaka's own comments from accounts with write access. Resume the owning chat, or take the PR over as WIP Details describes.
+To continue, open the agent's chat, or take the PR over as its WIP Details describes.
