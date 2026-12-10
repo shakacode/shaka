@@ -30,6 +30,37 @@ class ReviewEvidenceIdentityTest < Minitest::Test
     end
   end
 
+  # A line whose PROVIDER disagrees with the CLI's company names a different recipient than the run reached.
+  def test_a_report_check_refuses_another_provider
+    body = "REVIEWED #{HEAD} BY claude PROVIDER openai EFFORT high FINDINGS 0\n"
+
+    refute Shaka::LocalReviewEvidence.valid?(body, head: HEAD, reviewer: 'claude')
+  end
+
+  # An unsupported old pair keeps its whole spelling, so no command-line value or launch names it.
+  def test_an_unsupported_old_pair_names_no_supported_cli
+    entry = { 'provider' => 'acme', 'model_family' => 'claude' }
+
+    assert_equal 'acme/claude', Shaka::ReviewAttestation.reviewer(entry).cli
+    assert_nil Shaka::ReviewAttestation.entry([entry], Shaka::ReviewAttestation.parse('claude'))
+  end
+
+  # A read that skips the schema may hold another entry's malformed model; the lookup passes over it.
+  def test_an_entry_lookup_skips_a_malformed_model
+    entries = [{ 'provider' => 'anthropic', 'model_family' => 'claude', 'model' => 3 },
+               { 'provider' => 'openai', 'model_family' => 'codex' }]
+
+    assert_equal entries.last, Shaka::ReviewAttestation.entry(entries, Shaka::ReviewAttestation.parse('codex'))
+  end
+
+  # A model holding `-->` cannot close the marker's HTML comment.
+  def test_a_marker_never_closes_its_comment_early
+    marker = Shaka::ReviewAttestation.marker(HEAD, [reviewer('cli' => 'claude', 'model' => 'x-->', 'provider' => 'a')])
+
+    assert_equal 1, marker.scan('-->').size
+    assert_equal 'x-->', JSON.parse(marker[/\{.*\}/])['reviewers'].first['model']
+  end
+
   # String#casecmp? folds one ligature onto another; the report check never did.
   def test_a_report_check_keeps_ligatures_apart
     body = "REVIEWED #{HEAD} BY claude MODEL \u{FB03} PROVIDER anthropic EFFORT high FINDINGS 0\n"

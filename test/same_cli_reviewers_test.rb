@@ -19,11 +19,7 @@ class SameCliReviewersTest < Minitest::Test
       selected = select_reviewers(*checkout.values_at(0, 1, 3))
       assert_equal MODELS.map { "claude/#{it}" }, selected
 
-      Dir.mktmpdir('shaka-same-cli-ledger') do |directory|
-        ledger = File.join(directory, 'ledger.json')
-        assert_runs(selected.map { review(checkout, it, ledger) })
-        assert_published(JSON.parse(File.read(ledger)), checkout[2])
-      end
+      review_each(checkout, selected) { assert_published(it, checkout[2]) }
     end
   end
 
@@ -51,6 +47,16 @@ class SameCliReviewersTest < Minitest::Test
 
   private
 
+  # Runs each reviewer into one ledger, each launching the model its value names, and yields the ledger.
+  def review_each(checkout, selected)
+    Dir.mktmpdir('shaka-same-cli-ledger') do |directory|
+      ledger = File.join(directory, 'ledger.json')
+      assert_runs(selected.map { review(checkout, it, ledger) })
+      assert_equal MODELS, @launched, 'each run launched the model its value names'
+      yield JSON.parse(File.read(ledger))
+    end
+  end
+
   def select_reviewers(root, base, bin)
     output, error, status = Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'HOME' => root },
                                            *COMMAND, 'reviewer', '--root', root, '--ref', base,
@@ -63,6 +69,7 @@ class SameCliReviewersTest < Minitest::Test
   def review(checkout, reviewer, ledger)
     output, error, status = run_review(*checkout, '--reviewer', reviewer, '--ledger', ledger)
     assert_predicate status, :success?, "#{output}\n#{error}"
+    (@launched ||= []) << trace(checkout.first).fetch('model')
     File.unlink(File.join(checkout.first, 'trace.json'))
     JSON.parse(output)
   end

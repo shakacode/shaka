@@ -151,10 +151,11 @@ checkout is at `HEAD`, renders the review prompt with the diff, invokes the CLI 
 JSON with the report path or a concrete failure. Its process result, not a copied shell block,
 is the evidence that the CLI actually ran.
 
-Codex 0.157.1, when the reviewer's trusted `local_review_agents` entry names a model and effort:
+Codex 0.157.1, when the reviewer's trusted `local_review_agents` entry names a model and effort,
+pass the value `shaka reviewer` returned, which names that model:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer codex \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer codex/gpt-6.2-sol \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
@@ -165,9 +166,10 @@ shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer codex \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
-With `--criteria-ref`, the helper takes the model and effort from that entry. A named `--model`
-or `--effort` replaces the configured one for that review, so add one only when the entry leaves
-it out or the task needs a different choice.
+With `--criteria-ref`, the helper takes the model and effort from the entry the value names. A
+named `--effort` replaces the configured one for that review. A different model is a different
+reviewer: name it in the value, such as `codex/gpt-6.2-astra`, which takes no entry's settings.
+A value without a model, such as `codex`, also takes none; add `--model` to choose its model.
 When neither names a model, Codex runs its built-in default; see
 [reviewer model and effort](https://github.com/shakacode/shaka/blob/main/docs/settings.md#reviewlocal_review_agents)
 for choosing a model and effort. Keep the configured choice unless the user selects a different model or effort.
@@ -204,7 +206,7 @@ on it. A missing `usage` means the helper could not find or copy the session, an
 Isolated review sessions do not appear in the user's own Codex session history.
 `codex exec review --base REF` cannot accept the custom review prompt, so the helper uses `exec`.
 
-Claude Code, when the trusted entry names an effort:
+Claude Code, when the trusted entry names an effort and no model:
 
 ```bash
 shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer claude \
@@ -240,10 +242,11 @@ routed model. Without it, the CLI's default model runs. Check `--help` before re
 
 Grok 1.0.30:
 
-The Grok reviewer needs a model. When the trusted entry names a model and effort:
+The Grok reviewer needs a model. When the trusted entry names a model and effort, pass the
+`shaka reviewer` value, which names it:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer grok \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer grok/grok-4.7 \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 

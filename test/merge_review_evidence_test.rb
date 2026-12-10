@@ -71,11 +71,11 @@ class MergeReviewEvidenceTest < Minitest::Test
     assert_equal({ 'cli' => 'claude', 'provider' => 'anthropic' }, evidence.fetch('reviewer'))
   end
 
-  # An old PROVIDER/FAMILY line keeps its written provider and may contain spaces, as `review check` accepts;
-  # the family names the CLI.
+  # An old PROVIDER/FAMILY line keeps its written provider and may contain spaces, as `review check` accepts.
+  # A supported pair names its CLI; another keeps its whole spelling, which no CLI value can name.
   def test_accepts_any_identity_the_review_checker_accepts
     { 'OpenAI/Codex' => { 'cli' => 'codex', 'provider' => 'OpenAI' },
-      'acme/my model' => { 'cli' => 'my model', 'provider' => 'acme' } }.each do |reviewer, expected|
+      'acme/my model' => { 'cli' => 'acme/my model', 'provider' => 'acme' } }.each do |reviewer, expected|
       @client.comments = [attestation(HEAD, reviewer:)]
 
       assert_equal expected, evidence.fetch('reviewer')

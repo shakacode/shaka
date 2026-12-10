@@ -236,7 +236,7 @@ class MachineReviewersRunTest < Minitest::Test
   def test_a_machine_entry_for_another_model_fills_nothing
     with_repository(codex_agent('model' => 'gpt-6-sol')) do |*checkout|
       with_home([codex('model' => 'gpt-6-astra', 'effort' => 'high')]) do |home|
-        args = machine_arguments(checkout, home)
+        args = machine_arguments(checkout, home, '--reviewer', 'codex/gpt-6-sol')
 
         assert_equal 'gpt-6-sol', args.fetch(args.index('-m') + 1)
         refute_includes args, 'model_reasoning_effort="high"'

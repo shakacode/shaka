@@ -427,7 +427,9 @@ module Shaka
       report.close
       report_path = report.path
       result = launch_neutral(prompt, report_path)
-      result ? LocalReviewLaunchBlock.mark(result, review: effective_review, root:) : validate_report(report_path)
+      return validate_report(report_path) unless result
+
+      LocalReviewLaunchBlock.mark(named(result), review: effective_review, root:)
     rescue Shaka::Error, SystemCallError
       File.unlink(report_path) if report_path && File.exist?(report_path)
       raise
@@ -504,8 +506,11 @@ module Shaka
         'commands' => @options[:commands] }.compact
     end
 
+    # An adapter result names the reviewer that ran; a checkpoint keeps its PROVIDER/FAMILY.
+    def named(result) = reviewer_identity&.then { result.merge('reviewer' => it.to_h) } || result
+
     def incomplete(reason, report)
-      { 'status' => 'not_completed', 'head' => head, 'reviewer' => reviewer_identity.to_h,
+      { 'status' => 'not_completed', 'head' => head, 'reviewer' => reviewer_identity&.to_h || reviewer,
         'attempted' => true, 'failure_stage' => 'report_validation', 'skip_evidence' => 'not_eligible',
         'reason' => reason, 'report' => report, 'usage' => @options[:usage] }.compact
     end

@@ -32,7 +32,13 @@ attestations:
   - name: family with an inner space
     body: "REVIEWED HEAD BY anthropic/claude opus EFFORT high FINDINGS 1\n"
     reading: { head: HEAD, by: anthropic/claude opus, effort: high, findings: 1 }
-    identity: { cli: claude opus, provider: anthropic }
+    identity: { cli: anthropic/claude opus, provider: anthropic }
+    depth: false
+    hosted: false
+  - name: padded old reviewer
+    body: "REVIEWED HEAD BY OpenAI / Codex EFFORT high FINDINGS 0\n"
+    reading: { head: HEAD, by: OpenAI / Codex, effort: high, findings: 0 }
+    identity: { cli: codex, provider: OpenAI }
     depth: false
     hosted: false
   - name: reviewer without a family

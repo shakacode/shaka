@@ -2,14 +2,19 @@
 
 require 'json'
 require_relative 'error'
-require_relative 'repository_config/reviewer_entry'
+require_relative 'review_attestation/reviewer_names'
 
 module Shaka
   # Writes and reads the closing REVIEWED line of a local review report and the shaka:local-reviewers
-  # marker under a review comment's title, and owns how reviewers are named and compared. The packaged
+  # marker under a review comment's title, and owns how reviewers are compared. The packaged
   # Claude workflow reads both with jq; test/fixtures/review_evidence.yml records the readings every
   # reader must share.
   module ReviewAttestation
+    extend ReviewerNames
+
+    Reviewer = ReviewerNames::Reviewer
+    VALUE = ReviewerNames::VALUE
+
     # Only a report's last non-blank line can match, so a quoted or earlier line never counts.
     LINE = /(?:\A|\n)REVIEWED ([0-9a-f]{40}) BY ([^\n]+?) EFFORT (\S+) FINDINGS (\d+)\s*\z/
     # The effort and count a report closes with, read where the whole line was already checked.
@@ -20,19 +25,8 @@ module Shaka
     FORMAT = 'REVIEWED <head> BY <cli> [MODEL <model>] PROVIDER <company> EFFORT <effort> FINDINGS <n>'
     # The marker line in a header pattern; the hosted workflow reads which reviewers it names.
     MARKER = '<!-- shaka:local-reviewers [^\n]* -->'
-    # How a command-line value names a reviewer.
-    VALUE = 'CLI[/MODEL]'
-
-    # One reviewer: the CLI that runs it and the model its settings name, if any. The provider is the
-    # company the CLI's model comes from. Effort is never part of who reviewed.
-    Reviewer = Data.define(:cli, :model, :provider) do
-      def initialize(cli:, provider:, model: nil) = super
-
-      # The command-line spelling, such as `claude/claude-sonnet-5-5` or `codex`.
-      def to_s = model ? "#{cli}/#{model}" : cli
-
-      def to_h = { 'cli' => cli, 'model' => model, 'provider' => provider }.compact
-    end
+    # `>` as a JSON escape, which never ends an HTML comment.
+    ESCAPED_GT = '\u003e'
 
     # What a closing line claims. `by` is the text between BY and EFFORT; `reviewer` is who it names,
     # or nil when that text names no reviewer.
@@ -59,64 +53,6 @@ module Shaka
     # How a recorded value reads in a message or a table: CLI[/MODEL], or the value as written.
     def self.label(value) = stored(value)&.to_s || value.to_s
 
-    # The reviewer a review.local_review_agents entry, already normalized to its provider and model family, names.
-    def self.reviewer(entry)
-      provider, family = entry.values_at('provider', 'model_family')
-      Reviewer.new(cli: cli_for(provider, family), model: entry['model'], provider:)
-    end
-
-    # The review.local_review_agents entry that names reviewer. An entry without a model names only a reviewer
-    # without one, so `claude` never takes the settings of `claude/claude-sonnet-5-5`.
-    def self.entry(entries, reviewer)
-      Array(entries).grep(Hash).find do |entry|
-        entry.values_at('provider', 'model_family').all?(String) && same?(self.reviewer(entry), reviewer)
-      end
-    end
-
-    # The PROVIDER/FAMILY name tables keyed by a CLI's model family use, such as the reviewer settings catalog.
-    def self.family(reviewer)
-      pair = RepositoryConfig::ReviewerEntry::CLIS[reviewer.cli.downcase]
-      pair ? pair.join('/') : "#{reviewer.provider}/#{reviewer.cli}".downcase
-    end
-
-    # A command-line value: CLI[/MODEL], split at the first `/`, naming a supported CLI.
-    def self.parse(text)
-      cli, model = text.to_s.split('/', 2)
-      pair = RepositoryConfig::ReviewerEntry::CLIS.find { |name, _| name == cli.to_s.downcase }
-      raise Error, refusal(text) unless pair && (model.nil? || model.match?(/\A[^\s#]+\z/))
-
-      Reviewer.new(cli: pair.first, model:, provider: pair.last.first)
-    end
-
-    # A reviewer a ledger, evidence result, or rendered round recorded: its fields, the CLI[/MODEL] spelling, or the
-    # PROVIDER/FAMILY spelling earlier releases stored, told apart by whether the first part names a provider. Nil
-    # when the value names none.
-    def self.stored(value)
-      case value
-      when Reviewer then value
-      when Hash then from_fields(value)
-      when String then (named(value) if provider?(value.split('/').first)) || parse(value)
-      end
-    rescue Error
-      nil
-    end
-
-    def self.from_fields(value)
-      Reviewer.new(**value.slice('cli', 'model', 'provider').transform_keys(&:to_sym)) if
-        %w[cli provider].all? { value[it].is_a?(String) }
-    end
-
-    def self.provider?(name) = RepositoryConfig::ReviewerEntry::CLIS.values.any? { it.first == name.to_s.downcase }
-
-    # An old PROVIDER/FAMILY value gets a pointer to its CLI.
-    def self.refusal(text)
-      cli = named(text.to_s)&.cli if provider?(text.to_s.split('/').first)
-      return "Reviewer values name the CLI now: use #{cli} or #{cli}/MODEL instead of #{text}" if cli
-
-      "Reviewer value must be #{VALUE}, with CLI one of " \
-        "#{RepositoryConfig::ReviewerEntry::CLIS.keys.join(', ')} and no space or # in MODEL: #{text}"
-    end
-
     def self.read(text)
       found = text.to_s.match(LINE)
       found && Reading.new(line: found[0].strip, head: found[1], by: found[2], reviewer: named(found[2]),
@@ -136,7 +72,8 @@ module Shaka
       reading = read(text) if text.valid_encoding?
       return false unless reading && reading.head == head && (effort.nil? || reading.effort == effort)
 
-      matches?(reading.reviewer, reviewer)
+      expected = stored(reviewer)
+      matches?(reading.reviewer, expected) && reading.reviewer.provider.casecmp?(expected.provider)
     end
 
     # The effort and count text a report ends with, as written, or nil.
@@ -152,8 +89,10 @@ module Shaka
       "REVIEWED #{head} BY #{reviewer.cli}#{model} PROVIDER #{reviewer.provider}"
     end
 
+    # JSON readers decode the escaped `>`, so no value can close the HTML comment early.
     def self.marker(head, reviewers)
-      "<!-- shaka:local-reviewers #{JSON.generate('head' => head, 'reviewers' => reviewers.map(&:to_h))} -->"
+      json = JSON.generate('head' => head, 'reviewers' => reviewers.map(&:to_h)).gsub('>', ESCAPED_GT)
+      "<!-- shaka:local-reviewers #{json} -->"
     end
 
     # The reviewer the text between BY and EFFORT names. Earlier releases wrote PROVIDER/FAMILY, which
@@ -163,17 +102,14 @@ module Shaka
       return Reviewer.new(cli: labeled[1], model: labeled[2], provider: labeled[3]) if labeled
       return if by.match?(/ (?:MODEL|PROVIDER) /)
 
-      provider, family, extra = by.split('/', -1)
+      # Earlier releases stripped each part before checking it, so `OpenAI / Codex` counted.
+      provider, family, extra = by.split('/', -1).map(&:strip)
       parts = [provider, family]
       return unless extra.nil? && parts.all? { it.is_a?(String) && it.match?(/\A[^[:space:]]+(?: [^[:space:]]+)*\z/) }
 
       Reviewer.new(cli: cli_for(provider, family), provider:)
     end
 
-    def self.cli_for(provider, family)
-      pair = [provider.to_s.downcase, family.to_s.downcase]
-      RepositoryConfig::ReviewerEntry::CLIS.find { |_, known| known == pair }&.first || family
-    end
-    private_class_method :from_fields, :provider?, :refusal, :named, :cli_for
+    private_class_method :named
   end
 end

@@ -159,8 +159,8 @@ class DoctorStartupCommandTest < Minitest::Test
     end
   end
 
-  # No --reviewer value names an entry no CLI adapter runs, so the adapter takes the entry's own reviewer:
-  # it is never launched, and the degraded startup probe exits nonzero.
+  # No --reviewer value names an entry no CLI adapter runs, so the probe covers every configured entry:
+  # that one is never launched, and the degraded startup probe exits nonzero.
   def test_unverified_probe_has_a_nonzero_exit_status
     with_probe do |root, path, trace|
       options = unsupported_probe_options(root)
@@ -182,7 +182,7 @@ class DoctorStartupCommandTest < Minitest::Test
     config['review']['local_review_agents'] = [entry]
     File.write(path, YAML.dump(config))
     { ref: commit_probe_configuration(root), timeout: LAUNCH_TIMEOUT, startup: true,
-      reviewers: [Shaka::ReviewAttestation.reviewer(entry)] }
+      reviewers: nil }
   end
 
   def with_startup_command(enabled:, reviewer: 'codex/gpt-6-sol')
