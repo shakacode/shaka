@@ -120,9 +120,9 @@ class DoctorStartupCommandTest < Minitest::Test
     end
   end
 
-  def test_command_probes_a_padded_reviewer_identity
+  def test_command_probes_a_mixed_case_reviewer_value
     with_startup_command(enabled: true) do |arguments, trace|
-      arguments[arguments.index('openai/codex')] = ' openai / codex '
+      arguments[arguments.index('codex/gpt-6-sol')] = 'Codex/GPT-6-Sol'
       _out, error = capture_io { assert_equal 0, Shaka::Doctor.run(arguments) }
       assert_empty error
       assert_equal 1, JSON.parse(File.read(trace)).fetch('count')
@@ -149,20 +149,45 @@ class DoctorStartupCommandTest < Minitest::Test
     end
   end
 
-  def test_unverified_probe_has_a_nonzero_exit_status
+  # A value must name a supported CLI, so an unsupported reviewer is refused before any probe.
+  def test_unsupported_reviewer_has_a_nonzero_exit_status
     with_startup_command(enabled: true, reviewer: 'custom/reviewer') do |arguments, trace|
       out, error = capture_io { assert_equal 1, Shaka::Doctor.run(arguments) }
-      assert_empty error
-      assert_equal 'degraded', JSON.parse(out).fetch('status')
+      assert_empty out
+      assert_includes error, 'CLI[/MODEL]'
+      refute_path_exists trace
+    end
+  end
+
+  # No --reviewer value names an entry no CLI adapter runs, so the adapter takes the entry's own reviewer:
+  # it is never launched, and the degraded startup probe exits nonzero.
+  def test_unverified_probe_has_a_nonzero_exit_status
+    with_probe do |root, path, trace|
+      options = unsupported_probe_options(root)
+      write_codex(path, trace, success: true)
+      with_startup_system(path) do
+        out, = capture_io { assert_equal 1, Shaka::Doctor::ReviewerProbe.run(root:, **options) }
+        assert_equal 'degraded', JSON.parse(out).fetch('status')
+      end
       refute_path_exists trace
     end
   end
 
   private
 
-  def with_startup_command(enabled:, reviewer: 'openai/codex')
+  def unsupported_probe_options(root)
+    entry = { 'provider' => 'custom', 'model_family' => 'reviewer' }
+    path = File.join(root, '.agents/shaka/config.yml')
+    config = YAML.safe_load_file(path)
+    config['review']['local_review_agents'] = [entry]
+    File.write(path, YAML.dump(config))
+    { ref: commit_probe_configuration(root), timeout: LAUNCH_TIMEOUT, startup: true,
+      reviewers: [Shaka::ReviewAttestation.reviewer(entry)] }
+  end
+
+  def with_startup_command(enabled:, reviewer: 'codex/gpt-6-sol')
     with_probe do |root, path, trace|
-      configure_startup_command(root, enabled, reviewer)
+      configure_startup_command(root, enabled)
       ref = commit_probe_configuration(root)
       write_codex(path, trace, success: true)
       args = ['--root', root, '--host', 'codex', '--startup-review', '--ref', ref, '--reviewer', reviewer]
@@ -170,12 +195,11 @@ class DoctorStartupCommandTest < Minitest::Test
     end
   end
 
-  def configure_startup_command(root, enabled, reviewer)
+  def configure_startup_command(root, enabled)
     path = File.join(root, '.agents/shaka/config.yml')
     config = YAML.safe_load_file(path)
     config['review']['startup_check'] = enabled
     config['review']['local_review_agents'] << { 'provider' => 'xai', 'model_family' => 'grok' }
-    config['review']['local_review_agents'] << Shaka::ReviewerSelection.parse(reviewer) if reviewer != 'openai/codex'
     File.write(path, YAML.dump(config))
   end
 
@@ -346,23 +370,23 @@ class DoctorStartupProbeTest < Minitest::Test
       write_codex(path, trace, success: true)
       review = { 'local_review_agents' => [AGENT, { 'provider' => 'xai', 'model_family' => 'grok' }] }
       subject = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT,
-                                                 reviewers: ['openai/codex'])
+                                                 reviewers: [Shaka::ReviewAttestation.parse('codex/gpt-6-sol')])
       item = subject.call(review)
 
       assert_equal 'healthy', item.fetch(:status)
       assert_equal 1, JSON.parse(File.read(trace)).fetch('count')
-      refute_includes item.fetch(:summary), 'xai/grok'
+      refute_includes item.fetch(:summary), 'grok'
     end
   end
 
   def test_unconfigured_selection_fails_before_any_launch
     with_probe do |root, path, trace|
       write_codex(path, trace, success: true)
-      subject = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT,
-                                                 reviewers: %w[openai/codex anthropic/claude])
+      reviewers = %w[codex/gpt-6-sol claude].map { Shaka::ReviewAttestation.parse(it) }
+      subject = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT, reviewers:)
       error = assert_raises(Shaka::Error) { subject.call('local_review_agents' => [AGENT]) }
 
-      assert_includes error.message, 'anthropic/claude'
+      assert_includes error.message, 'claude'
       refute_path_exists trace
     end
   end
@@ -371,7 +395,7 @@ class DoctorStartupProbeTest < Minitest::Test
     with_probe do |root, path, trace|
       write_codex(path, trace, success: true)
       review = { 'startup_check' => false, 'local_review_agents' => [AGENT] }
-      options = { root:, path:, timeout: LAUNCH_TIMEOUT, reviewers: ['openai/codex'] }
+      options = { root:, path:, timeout: LAUNCH_TIMEOUT, reviewers: [Shaka::ReviewAttestation.parse('codex/gpt-6-sol')] }
       item = Shaka::Doctor::ReviewerProbe.new(**options, startup: true).call(review)
 
       assert_equal 'healthy', item.fetch(:status)
@@ -395,8 +419,8 @@ class DoctorStartupProbeTest < Minitest::Test
       ref = commit_probe_configuration(root)
       disable_candidate_probe(root)
       write_codex(path, trace, success: false)
-      subject = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT, ref:,
-                                                 reviewers: ['openai/codex'], startup: true)
+      reviewers = [Shaka::ReviewAttestation.parse('codex/gpt-6-sol')]
+      subject = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT, ref:, reviewers:, startup: true)
       item = subject.for_repository
 
       assert_equal 'failed', item.fetch(:status)

@@ -58,7 +58,7 @@ module LocalReviewSettingsRereviewFixture
   def review(expect: 0)
     output, = capture_io do
       assert_equal expect, Shaka::LocalReview.run(
-        ['run', '--root', @root, '--base', @base, '--head', @head, '--reviewer', 'openai/codex',
+        ['run', '--root', @root, '--base', @base, '--head', @head, '--reviewer', 'codex',
          '--effort', 'medium', '--settings-ref', @base, '--repository', REPOSITORY, '--ledger', @ledger]
       )
     end
@@ -168,8 +168,8 @@ class LocalReviewSettingsRereviewTest < Minitest::Test
       updated_installation { review }
       record_clean
       body = published
-      assert_includes body, "Round 1 · #{@head[0, 7]} · openai/codex · effort"
-      assert_includes body, "Round 2 · #{@head[0, 7]} · openai/codex · settings re-review · effort"
+      assert_includes body, "Round 1 · #{@head[0, 7]} · codex · effort"
+      assert_includes body, "Round 2 · #{@head[0, 7]} · codex · settings re-review · effort"
       refute_includes body, ledger_rounds.last.fetch('settings')
     end
   end

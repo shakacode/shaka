@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../review_attestation'
 require_relative 'assessments'
 require_relative 'attention'
 require_relative 'public_triage'
@@ -86,7 +87,7 @@ module Shaka
       by = finding['by']
       LocalReviewAssessment.actor!(by) if by
       actor = by ? "#{by.fetch('name')} (#{by.fetch('role')})" : 'UNKNOWN'
-      "- #{literal(finding.fetch('id'))} · #{literal(round.fetch('reviewer'))}: " \
+      "- #{literal(finding.fetch('id'))} · #{literal(ReviewAttestation.label(round.fetch('reviewer')))}: " \
         "triaged by #{literal(actor)} at #{literal(finding.fetch('recorded_at', 'UNKNOWN'))}"
     end
 

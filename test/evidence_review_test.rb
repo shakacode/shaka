@@ -31,10 +31,10 @@ class EvidenceReviewTest < Minitest::Test
   def test_review_run_records_execution_time_settings_and_committed_tree
     with_checkout('review' => review_policy('local_review_count' => 2)) do |root, ref|
       assert_nil Shaka::Evidence::Review.start({ root:, criteria_ref: ref }, action: 'run')
-      options = { root:, settings_ref: ref, repository: 'shakacode/shaka', reviewer: 'openai/codex' }
+      options = { root:, settings_ref: ref, repository: 'shakacode/shaka', reviewer: 'codex' }
       capture = Shaka::Evidence::Review.start(options, action: 'run')
       assert_equal({ 'local_review_count' => 2, 'provider_coverage' => [] }, options.fetch(:review_policy))
-      result = capture.finish('status' => 'completed', 'head' => ref, 'reviewer' => 'openai/codex')
+      result = capture.finish('status' => 'completed', 'head' => ref, 'reviewer' => 'codex')
       assert_equal 'observed_during_review', result.fetch('settings_basis')
       refute result.fetch('review_provisional')
       assert_equal 'bound', bind(root, ref, ref, result).fetch('status')

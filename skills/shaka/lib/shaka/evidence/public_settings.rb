@@ -2,6 +2,7 @@
 
 require_relative '../doctor/installation_identity'
 require_relative '../configuration/paths'
+require_relative '../review_attestation'
 
 module Shaka
   module Evidence
@@ -19,7 +20,8 @@ module Shaka
         'overrides.command' => %w[setup test validate validate_local trigger_hosted_ci],
         'overrides.effort' => %w[none minimal low medium high xhigh max ultra],
         'overrides.machine_effort' => %w[none minimal low medium high xhigh max ultra],
-        'overrides.reviewer' => %w[anthropic/claude openai/codex xai/grok deepseek/openrouter google/gemini],
+        # Only the CLI: a model a task names is an arbitrary string, which overrides.model already redacts.
+        'overrides.reviewer' => RepositoryConfig::ReviewerEntry::CLIS.keys,
         'opening_check.reviewer' => %w[anthropic/claude openai/codex xai/grok deepseek/openrouter google/gemini],
         'opening_check.effort' => %w[none minimal low medium high xhigh max ultra]
       }.freeze
@@ -100,6 +102,7 @@ module Shaka
 
       def canonical_value(field, value)
         return value unless value.is_a?(String) && field.end_with?('.reviewer')
+        return ReviewAttestation.stored(value)&.cli || value if field == 'overrides.reviewer'
 
         value.split('/', -1).map { |part| part.strip.downcase }.join('/')
       end

@@ -294,7 +294,7 @@ class MachineReviewersRunTest < Minitest::Test
     Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'REVIEW_TRACE' => File.join(root, 'trace.json'),
                      'HOME' => home },
                    *COMMAND, 'review', 'run', '--root', root, '--base', base, '--head', head,
-                   '--reviewer', 'openai/codex', '--criteria-ref', base, *options)
+                   '--reviewer', 'codex', '--criteria-ref', base, *options)
   end
 
   def machine_arguments(checkout, home, *options)
@@ -317,7 +317,7 @@ class MachineReviewersEvidenceTest < Minitest::Test
       list = [codex('model' => 'gpt-6-astra', 'effort' => 'high')]
       result = with_home(list) { |home| review_with_home(root, ref, home) }
 
-      assert_equal({ 'reviewer' => 'openai/codex', 'machine_model' => 'gpt-6-astra', 'machine_effort' => 'high' },
+      assert_equal({ 'reviewer' => 'codex', 'machine_model' => 'gpt-6-astra', 'machine_effort' => 'high' },
                    result.fetch('task_overrides'))
       assert_equal %w[REDACTED high],
                    result.fetch('public_settings').values_at('overrides.machine_model', 'overrides.machine_effort')
@@ -333,7 +333,7 @@ class MachineReviewersEvidenceTest < Minitest::Test
         review_with_home(root, ref, home, model: 'gpt-6-sol')
       end
 
-      assert_equal({ 'reviewer' => 'openai/codex', 'model' => 'gpt-6-sol', 'machine_effort' => 'high' },
+      assert_equal({ 'reviewer' => 'codex', 'model' => 'gpt-6-sol', 'machine_effort' => 'high' },
                    result.fetch('task_overrides'))
     end
   end
@@ -345,15 +345,15 @@ class MachineReviewersEvidenceTest < Minitest::Test
         review_with_home(root, ref, home, model: 'gpt-6-sol')
       end
 
-      assert_equal({ 'reviewer' => 'openai/codex', 'model' => 'gpt-6-sol' }, result.fetch('task_overrides'))
+      assert_equal({ 'reviewer' => 'codex', 'model' => 'gpt-6-sol' }, result.fetch('task_overrides'))
     end
   end
 
-  # Break caught: the runner strips a padded identity and applies the machine model; evidence did not.
-  def test_review_evidence_reads_a_padded_reviewer_like_the_run
+  # Break caught: the runner folds a reviewer value's case and applies the machine model; evidence did not.
+  def test_review_evidence_reads_a_mixed_case_reviewer_like_the_run
     with_checkout do |root, ref|
       result = with_home([codex('model' => 'gpt-6-astra')]) do |home|
-        review_with_home(root, ref, home, reviewer: ' OpenAI / Codex ')
+        review_with_home(root, ref, home, reviewer: 'Codex')
       end
 
       assert_equal 'gpt-6-astra', result.fetch('task_overrides').fetch('machine_model')
@@ -363,15 +363,15 @@ class MachineReviewersEvidenceTest < Minitest::Test
   # Evidence records only what the run applies: an unlisted reviewer gets no machine values.
   def test_review_evidence_records_nothing_for_an_unlisted_reviewer
     with_checkout do |root, ref|
-      result = with_home([grok]) { |home| review_with_home(root, ref, home, reviewer: 'xai/grok') }
+      result = with_home([grok]) { |home| review_with_home(root, ref, home, reviewer: 'grok') }
 
-      assert_equal({ 'reviewer' => 'xai/grok' }, result.fetch('task_overrides'))
+      assert_equal({ 'reviewer' => 'grok' }, result.fetch('task_overrides'))
     end
   end
 
   private
 
-  def review_with_home(root, ref, home, reviewer: 'openai/codex', model: nil)
+  def review_with_home(root, ref, home, reviewer: 'codex', model: nil)
     with_env_home(home) do
       options = { root:, settings_ref: ref, repository: 'shakacode/shaka', reviewer:, model: }
       Shaka::Evidence::Review.start(options, action: 'run')

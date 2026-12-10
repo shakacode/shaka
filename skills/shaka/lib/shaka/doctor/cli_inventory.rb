@@ -48,12 +48,11 @@ module Shaka
         end
       end
 
-      # Configured reviewers this machine definitely lacks. A lookup that could not be checked is
-      # left to the review run, which reports its own failure.
+      # The PROVIDER/FAMILY of each configured CLI this machine definitely lacks. A lookup that could not
+      # be checked is left to the review run, which reports its own failure.
       def self.not_set_up(entries)
-        entries.select { |entry| entry[:configured] && !entry[:installed] && !entry[:unchecked] }.map do |entry|
-          ReviewerSelection.parse(entry.fetch(:identity))
-        end
+        entries.select { |entry| entry[:configured] && !entry[:installed] && !entry[:unchecked] }
+               .map { |entry| entry.fetch(:identity) }
       end
 
       private

@@ -2,6 +2,7 @@
 
 require_relative '../error'
 require_relative '../reviewer_selection'
+require_relative '../review_attestation'
 require_relative 'validation'
 require_relative 'review_limit'
 require_relative 'reviewer_entry'
@@ -71,6 +72,8 @@ module Shaka
       def self.model_name!(value, label)
         raise Error, "#{label} must be a non-empty string" unless value.is_a?(String) && !value.strip.empty?
         raise Error, "#{label} must not contain whitespace" if value.match?(/\s/)
+        # A reviewer value once carried effort after `#`; a model holding one would read as two things.
+        raise Error, "#{label} must not contain #" if value.include?('#')
       end
 
       def initialize(review) = @review = review
@@ -122,18 +125,22 @@ module Shaka
         repeated!(reviewers.each_with_index.map { |entry, index| entry!(entry, index) })
       end
 
-      # Selection folds case when it compares identities, so two spellings of one identity, or
-      # one written with `cli` beside its provider and model family, must not both validate here.
-      def repeated!(identities)
-        repeated = identities.map(&:downcase).tally.find { |_, count| count > 1 }
-        raise Error, "review.#{LOCAL_REVIEW_AGENTS} repeats #{repeated.first}" if repeated
+      # A reviewer is its CLI and model, compared without case; effort is a setting, not part of who
+      # reviewed. Two entries that differ only in case or effort would be one reviewer twice.
+      def repeated!(reviewers)
+        repeated = reviewers.group_by { ReviewAttestation.key(it) }.values.find { it.size > 1 }
+        return unless repeated
+
+        raise Error, "review.#{LOCAL_REVIEW_AGENTS} repeats #{repeated.first}: entries that differ only in " \
+                     'letter case or effort are one reviewer. Keep one, and pass `review run --effort` for a ' \
+                     'different effort.'
       end
 
       def entry!(entry, index)
         label = "review.#{LOCAL_REVIEW_AGENTS}[#{index}]"
         mapping!(entry, label)
         keys!(entry, [], [ReviewerEntry::CLI, *IDENTITY, PROMPT_FILE, MODEL, EFFORT], label)
-        identity = ReviewerEntry.new(entry, label).identity
+        identity = ReviewAttestation.reviewer(ReviewerEntry.new(entry, label).to_h)
         prompt_path!(entry[PROMPT_FILE], "#{label}.#{PROMPT_FILE}") if entry.key?(PROMPT_FILE)
         self.class.model_name!(entry[MODEL], "#{label}.#{MODEL}") if entry.key?(MODEL)
         self.class.effort_level!(entry[EFFORT], "#{label}.#{EFFORT}") if entry.key?(EFFORT)

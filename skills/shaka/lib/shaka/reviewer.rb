@@ -4,6 +4,7 @@ require 'json'
 require 'optparse'
 require_relative 'error'
 require_relative 'repository_config'
+require_relative 'review_attestation'
 require_relative 'reviewer_selection'
 require_relative 'review_coverage'
 require_relative 'configuration'
@@ -42,7 +43,7 @@ module Shaka
       inventory = Doctor::CliInventory.new(root:, environment: ENV).call(review)
       unavailable = identities(:unavailable)
       not_set_up = Doctor::CliInventory.not_set_up(inventory)
-      result = ReviewerSelection.new(reviewers: candidates(review, unavailable + not_set_up),
+      result = ReviewerSelection.new(reviewers: candidates(review, unavailable, not_set_up),
                                      implementers: identities(:implementers, required: true),
                                      unavailable:, not_set_up:, count: count(review)).call
       result.merge('provider_coverage' => coverage(review, result), **setup(inventory))
@@ -62,13 +63,15 @@ module Shaka
       @options[:count]
     end
 
-    def candidates(review, skipped)
+    def candidates(review, unavailable, not_set_up)
       entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
-      usable = ->(entry) { skipped.none? { |other| key(other) == key(entry) } }
+      usable = lambda do |entry|
+        reviewer = ReviewAttestation.reviewer(entry)
+        unavailable.none? { ReviewAttestation.same?(it, reviewer) } &&
+          not_set_up.none? { it.casecmp?(ReviewAttestation.family(reviewer)) }
+      end
       ReviewCoverage.candidates(entries, covered(review), usable)
     end
-
-    def key(entry) = entry.values_at('provider', 'model_family').map(&:downcase)
 
     def coverage(review, selection) = ReviewCoverage.coverage(covered(review), selection)
 
@@ -78,7 +81,7 @@ module Shaka
       values = @options.fetch(key, [])
       raise OptionParser::MissingArgument, '--implementer is required' if required && values.empty?
 
-      values.map { |value| ReviewerSelection.parse(value) }
+      values.map { |value| ReviewAttestation.parse(value) }
     end
 
     def config
@@ -89,7 +92,7 @@ module Shaka
 
     def option_parser
       OptionParser.new do |flags|
-        flags.banner = 'Usage: shaka reviewer --implementer PROVIDER/FAMILY [options]'
+        flags.banner = 'Usage: shaka reviewer --implementer CLI[/MODEL] [options]'
         flags.on('--root DIR', 'Repository root (default: current directory)') { |v| @options[:root] = v }
         flags.on('--ref REF', 'Read policy from this trusted Git commit') { |v| @options[:ref] = v }
         add_identity_options(flags)
@@ -99,10 +102,10 @@ module Shaka
     end
 
     def add_identity_options(flags)
-      flags.on('--implementer ID', 'PROVIDER/FAMILY that produced part of the change; repeatable') do |v|
+      flags.on('--implementer ID', 'CLI[/MODEL] that produced part of the change; repeatable') do |v|
         (@options[:implementers] ||= []) << v
       end
-      flags.on('--unavailable ID', 'PROVIDER/FAMILY shown unavailable on evidence; repeatable') do |v|
+      flags.on('--unavailable ID', 'CLI[/MODEL] shown unavailable on evidence; repeatable') do |v|
         (@options[:unavailable] ||= []) << v
       end
     end

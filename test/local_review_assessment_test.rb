@@ -479,7 +479,7 @@ class LocalReviewTriageChangesTest < Minitest::Test
     record([NIT.merge('reported_as' => '1', 'note' => 'none'), NIT.merge('id' => 'F3', 'reported_as' => '2')])
     lines = plain(triage_changes(view(EARLIER)))
     assert_includes lines, 'note: (none) → `none`'
-    assert_includes lines, 'F2 · openai/codex'
+    assert_includes lines, 'F2 · codex'
     assert_includes lines, 'disposition: `documented` → absent from the next triage'
   end
 

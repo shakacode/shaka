@@ -282,7 +282,7 @@ class LocalReviewAttestationTest < Minitest::Test
     assert_equal [1], collapse(GitHub.new([prior, latest]), latest)['collapsed']
     found = Shaka::MergeReviewEvidence.new(nil).send(:attestation, prior)
     assert_equal PRIOR, found['reviewed']
-    assert_equal 'anthropic/claude:fixture', found['reviewer']
+    assert_equal({ 'cli' => 'claude:fixture', 'provider' => 'anthropic' }, found['reviewer'])
   end
 end
 

@@ -398,7 +398,7 @@ def confirmation_flags(flags, options)
 end
 
 def opening_flags(flags, options)
-  flags.on('--opening-reviewer ID', 'Configured provider/family for an opening check') do |value|
+  flags.on('--opening-reviewer ID', 'Configured provider/family, or CLI[/MODEL], for an opening check') do |value|
     options[:opening_reviewer] = value
   end
   flags.on('--opening-model MODEL', 'Model for the opening reviewer') { |value| options[:opening_model] = value }
@@ -524,7 +524,7 @@ begin
     raise Shaka::Error, '--opening-effort requires --opening-reviewer.'
   end
 
-  Shaka::ReviewerSelection.parse(options[:opening_reviewer]) if options[:opening_reviewer]
+  Shaka::OpeningPublication.reviewer_family(options[:opening_reviewer]) if options[:opening_reviewer]
 
   raise Shaka::Error, '--codex-wake is only for handoff.' if options[:codex_wake] && command != 'handoff'
 
