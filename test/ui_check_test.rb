@@ -380,16 +380,6 @@ class UiCheckOriginalsReadbackTest < Minitest::Test
     assert_equal github.comments.first['html_url'], Shaka::UiCheck::Link.resolve({}, github)['ui_check']
   end
 
-  def test_rejected_originals_without_earlier_check_leaves_screenshots_link_absent
-    with_files('lead.png', 'before.png') do |lead, before|
-      gh = GitHub.new([])
-      mangle = ->(b, p, i) { "#{b.sub("](#{p})", '](x)')}\n![](#{UiCheckFixture.asset("u-#{i}")})\n" }
-      gh.define_singleton_method(:attach, &mangle)
-      assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
-      refute Shaka::UiCheck::Link.resolve({}, gh).key?('ui_check')
-    end
-  end
-
   def test_originals_accept_history_marker_in_publisher_note
     with_files('lead.png', 'before.png') do |lead, before|
       gh = GitHub.new([earlier_check(1, 'home')])
@@ -472,6 +462,58 @@ class UiCheckOriginalsReadbackTest < Minitest::Test
     with_files('lead.png', 'before.png') do |lead, before|
       gh = github_with_post_rewrite([], ->(b) { b.gsub("\n", "\r\n") })
       assert_equal 1, publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"])['id']
+    end
+  end
+end
+
+class UiCheckOriginalsUnmarkTest < Minitest::Test
+  include UiCheckFixture
+
+  def drop_before_attach(before)
+    ->(body, path, idx) { path == before ? body : body.sub("](#{path})", "](#{UiCheckFixture.asset("u-#{idx}")})") }
+  end
+
+  def test_rejected_originals_without_earlier_check_leaves_screenshots_link_absent
+    with_files('lead.png', 'before.png') do |lead, before|
+      gh = GitHub.new([])
+      mangle = ->(b, p, i) { "#{b.sub("](#{p})", '](x)')}\n![](#{UiCheckFixture.asset("u-#{i}")})\n" }
+      gh.define_singleton_method(:attach, &mangle)
+      assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+      refute Shaka::UiCheck::Link.resolve({}, gh).key?('ui_check')
+    end
+  end
+
+  def run_dropped_original(comments, lead, before)
+    gh = GitHub.new(comments)
+    gh.define_singleton_method(:attach, &drop_before_attach(before))
+    err = assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+    assert_includes err.message, 'missing captures'
+    gh
+  end
+
+  def test_unresolved_original_upload_preserves_prior_screenshots_link
+    with_files('lead.png', 'before.png') do |lead, before|
+      gh = run_dropped_original([earlier_check(1, 'home')], lead, before)
+      refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
+      assert_equal gh.comments.first['html_url'], Shaka::UiCheck::Link.resolve({}, gh)['ui_check']
+    end
+  end
+
+  def test_unresolved_original_upload_without_prior_check_leaves_screenshots_link_absent
+    with_files('lead.png', 'before.png') do |lead, before|
+      gh = run_dropped_original([], lead, before)
+      refute Shaka::UiCheck::Link.resolve({}, gh).key?('ui_check')
+    end
+  end
+
+  def test_failed_unmark_patch_reports_both_rejection_and_cleanup_error
+    with_files('lead.png', 'before.png') do |lead, before|
+      gh = GitHub.new([earlier_check(1, 'home')])
+      gh.define_singleton_method(:attach, &drop_before_attach(before))
+      gh.define_singleton_method(:api) { |_path, **| raise Shaka::Error, 'PATCH 500' }
+      err = assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+      assert_match(/missing captures.*could not unmark rejected comment.*PATCH 500/, err.message)
+      refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
     end
   end
 end

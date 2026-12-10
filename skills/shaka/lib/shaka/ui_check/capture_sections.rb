@@ -100,13 +100,14 @@ module Shaka
       module_function
 
       def confirm!(published, submitted:, github:, marker:, media:)
-        captures = media[:captures]
-        originals = media[:originals]
-        return if originals.empty? || confirmed?(published['body'], submitted:, captures:, originals:)
+        yield
+        return if media[:originals].empty? ||
+                  confirmed?(published['body'], submitted:, **media.slice(:captures, :originals))
 
-        cause = Error.new('Uploaded UI check misplaced lead or original captures outside the originals disclosure; ' \
-                          'inspect and edit the comment.')
-        raise unmark_rejected(github, published, marker, cause)
+        raise Error, 'Uploaded UI check misplaced lead or original captures outside the originals disclosure; ' \
+                     'inspect and edit the comment.'
+      rescue Error => e
+        raise(media[:originals].any? ? unmark_rejected(github, published, marker, e) : e)
       end
 
       def unmark_rejected(github, published, marker, cause)

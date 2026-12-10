@@ -57,8 +57,10 @@ module Shaka
       end
 
       def confirm_published(head, body, attachments, media)
-        published = confirm_uploads(find_published(head), body, attachments)
-        CaptureReadback.confirm!(published, submitted: body, github: @github, marker: MARKER, media:)
+        published = find_published(head)
+        CaptureReadback.confirm!(published, submitted: body, github: @github, marker: MARKER, media:) do
+          confirm_uploads(published, body, attachments)
+        end
         published
       end
 
@@ -127,9 +129,7 @@ module Shaka
       def own_check?(comment) = own?(comment) && comment['body'].to_s.match?(MARKER)
 
       def find_published(head)
-        found = unix_comments.select do |comment|
-          own_check?(comment) && comment['body'].match(MARKER)&.captures == [head, @nonce]
-        end
+        found = unix_comments.select { |c| own_check?(c) && c['body'].match(MARKER)&.captures == [head, @nonce] }
         raise Error, 'The posted UI check is missing from the comment listing; inspect the PR.' unless found.one?
 
         found.first
