@@ -6,7 +6,7 @@
 # Attestation columns:
 #   reading   what ReviewAttestation.read finds, or null
 #   identity  the reviewer is PROVIDER/FAMILY, so merge evidence, history, and replies accept it
-#   closing   effort and count the ledger and comment read, when they differ from the reading
+#   closing   effort and count text the ledger and comment read, when they differ from the reading
 #   depth     the depth step's line test accepts it in an otherwise valid local review comment
 #   hosted    the result step accepts it as claude[bot]'s report for HEAD
 attestations:
@@ -46,6 +46,13 @@ attestations:
     identity: false
     depth: true
     hosted: false
+  - name: zero-padded count
+    body: "REVIEWED HEAD BY openai/codex EFFORT high FINDINGS 01\n"
+    reading: { head: HEAD, reviewer: openai/codex, effort: high, findings: 1 }
+    identity: true
+    closing: { effort: high, findings: "01" }
+    depth: true
+    hosted: false
   - name: only the last line counts
     body: "REVIEWED OTHER BY openai/codex EFFORT high FINDINGS 0\nMore.\nREVIEWED HEAD BY openai/codex EFFORT low FINDINGS 3\n"
     reading: { head: HEAD, reviewer: openai/codex, effort: low, findings: 3 }
@@ -74,14 +81,14 @@ attestations:
     body: "reviewed HEAD BY openai/codex EFFORT high FINDINGS 0\n"
     reading: null
     identity: false
-    closing: { effort: high, findings: 0 }
+    closing: { effort: high, findings: "0" }
     depth: false
     hosted: false
   - name: abbreviated commit
     body: "REVIEWED 1b571dc BY openai/codex EFFORT high FINDINGS 4\n"
     reading: null
     identity: false
-    closing: { effort: high, findings: 4 }
+    closing: { effort: high, findings: "4" }
     depth: false
     hosted: false
   - name: placeholder count

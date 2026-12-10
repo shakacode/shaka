@@ -156,7 +156,7 @@ module Shaka
       end
 
       # The attested count, then what became of those findings, such as `2 (1 fixed, 1 documented)`.
-      def finding_count = "#{ReviewAttestation.closing(@report)[1]}#{outcome}"
+      def finding_count = ReviewAttestation.closing(@report)[1] + outcome
 
       def usage_record = @spec['usage_record']
 
@@ -169,7 +169,7 @@ module Shaka
 
       def summary
         effort, findings = ReviewAttestation.closing(@report)
-        noun = findings == 1 ? 'finding' : 'findings'
+        noun = findings == '1' ? 'finding' : 'findings'
         PublicationText.summary_text("Round #{@number} · #{@head[0, 7]} · #{@reviewer}#{label} · " \
                                      "effort #{effort} · #{findings} #{noun}", 'round summary')
       end
@@ -181,7 +181,7 @@ module Shaka
         "<details>\n<summary>#{summary}</summary>\n\n#{@report.strip}\n\n#{after}</details>"
       end
 
-      def attestation = @report.strip.lines.last.strip
+      def attestation = ReviewAttestation.read(@report).line
 
       # The report as every Shaka comment publishes it, verbatim inside its disclosure.
       def published_report = @report.strip
@@ -214,7 +214,7 @@ module Shaka
 
       # Every finding the report counts needs its disposition before the comment can go out.
       def check_count!
-        counted = ReviewAttestation.closing(@report)[1]
+        counted = ReviewAttestation.closing(@report)[1].to_i
         return if @findings.size == counted
 
         raise Error, "Round #{@number}'s report counts #{counted} findings; #{@findings.size} were recorded."

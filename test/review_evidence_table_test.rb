@@ -69,11 +69,17 @@ class ReviewEvidenceTableTest < Minitest::Test
     end
   end
 
+  # String#casecmp? folds one ligature onto another; the report check never did.
+  def test_a_report_check_keeps_ligatures_apart
+    body = "REVIEWED #{HEAD} BY anthropic/\u{FB03} EFFORT high FINDINGS 0\n"
+
+    refute Shaka::LocalReviewEvidence.valid?(body, head: HEAD, reviewer: "anthropic/f\u{FB01}")
+  end
+
   def test_the_ledger_and_comment_read_the_closing_count
     ATTESTATIONS.each do |row|
       effort, findings = Shaka::ReviewAttestation.closing(row['body'])
-      assert_equal [row['closing'] || row['reading']&.slice('effort', 'findings')],
-                   [effort && { 'effort' => effort, 'findings' => findings }], row['name']
+      assert_equal [closing_text(row)], [effort && { 'effort' => effort, 'findings' => findings }], row['name']
     end
   end
 

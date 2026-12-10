@@ -182,7 +182,7 @@ module Shaka
       closing = ReviewAttestation.closing(File.read(round.fetch('report'), encoding: 'UTF-8'))
       raise Error, "Round report #{round['report']} has no FINDINGS count." unless closing
 
-      closing[1]
+      closing[1].to_i
     end
 
     def write(content)

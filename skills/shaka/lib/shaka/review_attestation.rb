@@ -40,20 +40,18 @@ module Shaka
     end
 
     # Whether text closes with the line for head and reviewer. Reviewer case folds because review-prompt
-    # keeps the given spelling; effort, when given, must match exactly.
+    # keeps the given spelling; effort, when given, must match exactly. Regexp folding, unlike casecmp?,
+    # never matches one ligature against a different one.
     def self.closes?(text, head:, reviewer:, effort: nil)
       return false unless text.valid_encoding?
 
       reading = read(text)
-      !reading.nil? && reading.head == head && reading.reviewer.casecmp?(reviewer) == true &&
+      !reading.nil? && reading.head == head && reading.reviewer.match?(/\A(?i:#{Regexp.escape(reviewer)})\z/) &&
         (effort.nil? || reading.effort == effort)
     end
 
-    # [effort, findings] from the end of a report, or nil.
-    def self.closing(text)
-      found = text.match(CLOSING)
-      found && [found[1], found[2].to_i]
-    end
+    # The effort and count text a report ends with, as written, or nil.
+    def self.closing(text) = text.match(CLOSING)&.captures
 
     def self.line(head:, reviewer:, effort:, findings:)
       "#{opening(head, reviewer)} EFFORT #{effort} FINDINGS #{findings}"

@@ -22,6 +22,12 @@ module ReviewEvidenceFixture
   ATTESTATIONS = rows('attestations').freeze
   MARKERS = rows('markers').freeze
 
+  # The effort and count text the ledger and comment read from a row's body, or nil.
+  def closing_text(row)
+    reading = row['reading']
+    row['closing'] || (reading && { 'effort' => reading['effort'], 'findings' => reading['findings'].to_s })
+  end
+
   # A published local review comment, as Shaka writes it, holding this marker and closing line.
   def review_comment(marker, attestation = "REVIEWED #{HEAD} BY openai/codex EFFORT medium FINDINGS 1\n")
     "<!-- shaka:reply:local-review-loop-b45c4a9e2c80-77e4a72e9aa7 -->\n# Local Adversarial Review\n\n" \
