@@ -72,6 +72,25 @@ class ReviewAgentSettingsTest < Minitest::Test
     end
   end
 
+  # A model no entry names is a different reviewer and takes none of another entry's settings.
+  def test_a_model_no_entry_names_takes_no_settings
+    with_repository(codex_agent('model' => 'gpt-6-sol', 'effort' => 'medium')) do |root, base, head, bin|
+      args, = codex_arguments(root, base, head, bin, '--reviewer', 'codex/gpt-6-astra')
+
+      assert_equal 'gpt-6-astra', args.fetch(args.index('-m') + 1)
+      refute_includes args, 'model_reasoning_effort="medium"'
+    end
+  end
+
+  # A value without a model takes the settings of the entry that names none.
+  def test_a_bare_value_takes_the_entry_without_a_model
+    with_repository(codex_agent('effort' => 'medium')) do |root, base, head, bin|
+      args, = codex_arguments(root, base, head, bin, '--reviewer', 'codex')
+
+      assert_includes args, 'model_reasoning_effort="medium"'
+    end
+  end
+
   def test_an_explicit_effort_overrides_the_named_entry
     with_repository(codex_agent('model' => 'gpt-6-sol', 'effort' => 'medium')) do |root, base, head, bin|
       args, = codex_arguments(root, base, head, bin, '--reviewer', 'codex/gpt-6-sol', '--effort', 'high')
