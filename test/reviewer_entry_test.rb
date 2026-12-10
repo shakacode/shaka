@@ -74,10 +74,11 @@ class ReviewerEntryTest < Minitest::Test
     assert_equal({ 'provider' => 'Acme', 'model_family' => 'custom', 'model' => 'm1' }, entry.to_h)
   end
 
-  # Break caught: an unrelated invalid entry, which `seam check` reports, stops a review that
-  # never uses it, although the review-only reader let any entry pass before `cli` existed.
+  # Break caught: an invalid entry, which `seam check` reports, stops a review that never uses it,
+  # or lends its model to the reviewer its written pair names instead of that reviewer's own entry.
   def test_an_invalid_unused_entry_does_not_stop_another_reviewers_launch
-    [{ 'provider' => 'anthropic' }, { 'cli' => 'agy', 'model_family' => 'agy' }].each do |invalid|
+    conflicting = { 'cli' => 'claude', 'provider' => 'openai', 'model_family' => 'codex', 'model' => 'gpt-6-astra' }
+    [{ 'provider' => 'anthropic' }, { 'cli' => 'agy', 'model_family' => 'agy' }, conflicting].each do |invalid|
       args = launch_arguments([invalid, { 'cli' => 'codex', **SETTINGS }])
 
       assert_equal 'gpt-6-sol', args.fetch(args.index('-m') + 1), invalid.inspect

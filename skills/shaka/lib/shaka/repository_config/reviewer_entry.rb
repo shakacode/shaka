@@ -22,7 +22,8 @@ module Shaka
 
       # The review-only reader skips the schema, and earlier releases passed every entry through it
       # unchecked, so an invalid entry cannot stop a review or checkpoint that never uses it. An
-      # entry this cannot resolve stays as written and matches no reviewer; `seam check` reports it.
+      # entry this cannot resolve loses its provider and model family, so it matches no reviewer and
+      # lends none its model, effort, or prompt; `seam check` reports it.
       def self.normalize(review)
         agents = review['local_review_agents'] if review.is_a?(Hash)
         return review unless agents.is_a?(Array)
@@ -35,7 +36,7 @@ module Shaka
 
         new(entry, 'review.local_review_agents entry').to_h
       rescue Error
-        entry
+        entry.except(PROVIDER, MODEL_FAMILY)
       end
       private_class_method :resolved
 
