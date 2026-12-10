@@ -464,16 +464,56 @@ class UiCheckOriginalsReadbackTest < Minitest::Test
       assert_equal 1, publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"])['id']
     end
   end
+end
+
+class UiCheckEditedHeaderTest < Minitest::Test
+  include UiCheckFixture
 
   def test_edited_base_check_with_extra_blank_lines_remains_linked_and_carried
+    edited = earlier_check(1, 'home')
+    edited['body'] = edited['body'].sub("\n\n<!-- shaka:ui-check-", "\n\n\n<!-- shaka:ui-check-")
+    assert_edited_active_linked_and_carried(GitHub.new([edited]), edited['html_url'])
+  end
+
+  def test_edited_check_without_blank_line_after_publisher_note_stays_linked_and_carried
+    gh = GitHub.new([])
+    publish(gh, body: "![Home](#{asset('home')})", publisher_note: 'Posted for review.', nonce: '11111111')
+    tighten_note_gap(gh.comments.first, 'Posted for review.')
+    assert_edited_active_linked_and_carried(gh, gh.comments.first['html_url'])
+  end
+
+  def test_edited_pending_comment_with_publisher_note_stays_refused_in_earlier
     with_files('lead.png', 'before.png') do |lead, before|
-      edited = earlier_check(1, 'home')
-      edited['body'] = edited['body'].sub("\n\n<!-- shaka:ui-check-", "\n\n\n<!-- shaka:ui-check-")
-      gh = GitHub.new([edited])
-      assert_equal edited['html_url'], Shaka::UiCheck::Link.resolve({}, gh)['ui_check']
-      assert_equal [1], publish(gh, body: 'Fresh.', captures: ["#{lead}#L"], originals: ["#{before}#B"])['collapsed']
-      assert_includes carried(gh), asset('home')
+      gh = pending_with_note(lead, before)
+      tighten_note_gap(gh.comments.last, 'For review.')
+      err = assert_raises(Shaka::Error) { publish(gh, body: 'Retry.', earlier: [gh.comments.last['id']]) }
+      assert_includes err.message, 'pending and unconfirmed'
+      assert_equal 1, gh.posts.length
     end
+  end
+
+  def tighten_note_gap(comment, note)
+    comment['body'] = comment['body'].sub("_#{note}_\n\n<!-- shaka:", "_#{note}_\n<!-- shaka:")
+  end
+
+  def assert_edited_active_linked_and_carried(github, expected_url)
+    with_files('lead.png', 'before.png') do |lead, before|
+      assert_equal expected_url, Shaka::UiCheck::Link.resolve({}, github)['ui_check']
+      res = publish(github, body: 'Fresh.', captures: ["#{lead}#L"], originals: ["#{before}#B"])
+      assert_equal [1], res['collapsed']
+      assert_includes carried(github), asset('home')
+    end
+  end
+
+  def pending_with_note(lead, before)
+    github = GitHub.new([earlier_check(1, 'home')])
+    github.define_singleton_method(:attach) do |body, path, idx|
+      path == before ? body : body.sub("](#{path})", "](#{UiCheckFixture.asset("u-#{idx}")})")
+    end
+    assert_raises(Shaka::Error) do
+      publish(github, body: 'OK.', publisher_note: 'For review.', captures: ["#{lead}#L"], originals: ["#{before}#B"])
+    end
+    github
   end
 end
 

@@ -6,7 +6,15 @@ require 'tmpdir'
 require 'shaka/ui_check'
 
 module UiCheckComposeFixture
-  PNG_BYTES = "\x89PNG\r\n\x1A\nfake".b.freeze
+  PNG_HEAD = "\x89PNG\r\n\x1A\n\x00\x00\x00\rIHDR".b.freeze
+
+  def self.fake_png(width = 390, height = 620, tag = '')
+    "#{PNG_HEAD}#{[width, height].pack('NN')}#{tag.b}"
+  end
+
+  def fake_png(width = 390, height = 620, tag = '') = UiCheckComposeFixture.fake_png(width, height, tag)
+
+  PNG_BYTES = fake_png(390, 620, 'fake').freeze
 
   def with_workspace
     Dir.mktmpdir do |dir|
@@ -157,16 +165,78 @@ class UiCheckComposerLayoutTest < Minitest::Test
       assert_equal [100.0, 300.0], html.scan(/<text class="num" x="\d+" y="([0-9.]+)">/).flatten.map(&:to_f)
     end
   end
+end
 
-  def test_cli_compose_rejects_crop_x_hiding_entire_image
+class UiCheckComposerCropTest < Minitest::Test
+  include UiCheckComposeFixture
+
+  BLANK_CASES = [
+    [{ 'crop_x' => 390 }, 'before.crop_x must be < before.image_width'],
+    [{ 'crop_x' => 389.999 }, 'before.crop_x must be < before.image_width'],
+    [{ 'crop_y' => 620 }, 'before.crop_y must be < displayed height'],
+    [{ 'crop_y' => 619.999 }, 'before.crop_y must be < displayed height'],
+    [{ 'image_width' => 0.001 }, 'before.image_width must round to > 0px']
+  ].freeze
+
+  def test_cli_compose_rejects_crops_hiding_entire_image_and_accepts_nearby
     with_workspace do |dir|
-      bad = base_spec.merge('before' => base_spec['before'].merge('crop_x' => 390))
-      File.write(spec = File.join(dir, 'bad.json'), JSON.generate(bad))
-      out = File.join(dir, 'out.html')
-      _o, err = capture_io { assert_equal 1, Shaka::UiCheck.run(['compose', '--spec', spec, '--output', out]) }
-      assert_includes err, 'before.crop_x must be < before.image_width'
-      refute_path_exists out
+      BLANK_CASES.each_with_index { |(patch, expected), idx| assert_blank_crop_rejected(dir, patch, expected, idx) }
+      ok = base_spec.merge('before' => base_spec['before'].merge('crop_x' => 389, 'crop_y' => 619))
+      assert_includes compose(dir, ok, 'nearby.html').last, 'margin: -619px 0 0 -389px'
     end
+  end
+
+  def test_composer_validates_retina_png_jpeg_and_vp8_webp_heights
+    with_workspace do |dir|
+      write_format_fixtures(dir)
+      assert_raises(Shaka::Error) { compose(dir, base_spec(before: 'bad.png')) }
+      assert_format_crops_rejected(dir)
+      assert_includes compose(dir, valid_format_spec, 'formats.html').last, 'data:image/jpeg;base64,'
+    end
+  end
+
+  def test_composer_image_supports_vp8l_and_vp8x_webp_headers
+    bits = 319 | (239 << 14)
+    vp8l = "RIFF\x18\x00\x00\x00WEBPVP8L\x0C\x00\x00\x00\x2F".b + [bits].pack('V')
+    vp8x = "RIFF\x1E\x00\x00\x00WEBPVP8X\x0A\x00\x00\x00\x00\x00\x00\x00".b +
+           [511].pack('V')[0, 3] + [479].pack('V')[0, 3]
+    assert_equal [320, 240], Shaka::UiCheck::ComposerImage.dimensions(vp8l, 'image/webp')
+    assert_equal [512, 480], Shaka::UiCheck::ComposerImage.dimensions(vp8x, 'image/webp')
+  end
+
+  def assert_blank_crop_rejected(dir, patch, expected, idx)
+    bad = base_spec.merge('before' => base_spec['before'].merge(patch))
+    File.write(spec = File.join(dir, "bad-#{idx}.json"), JSON.generate(bad))
+    out = File.join(dir, "out-#{idx}.html")
+    _o, err = capture_io { assert_equal 1, Shaka::UiCheck.run(['compose', '--spec', spec, '--output', out]) }
+    assert_includes err, expected
+    refute_path_exists out
+  end
+
+  def write_format_fixtures(dir)
+    fixtures = { 'retina.png' => fake_png(780, 1240), 'bad.png' => 'not-a-png',
+                 'photo.jpg' => "\xFF\xD8\xFF\xE0\x00\x04hi\xFF\xC0\x00\x0B\x08".b + [500, 400].pack('nn') +
+                                "xxxx\xFF\xD9".b,
+                 'shot.webp' => "RIFF\x1E\x00\x00\x00WEBPVP8 \x12\x00\x00\x00\x00\x00\x00\x9D\x01\x2A".b +
+                                [320, 240].pack('vv') }
+    fixtures.each { |name, bytes| File.binwrite(File.join(dir, name), bytes) }
+  end
+
+  def assert_format_crops_rejected(dir)
+    [['retina.png', { 'crop_y' => 620 }],
+     ['photo.jpg', { 'image_width' => 400, 'crop_y' => 500 }],
+     ['shot.webp', { 'image_width' => 320, 'crop_y' => 240 }]].each do |file, patch|
+      spec = base_spec(before: file)
+      spec['before'].merge!(patch)
+      assert_raises(Shaka::Error) { compose(dir, spec) }
+    end
+  end
+
+  def valid_format_spec
+    spec = base_spec(before: 'photo.jpg', after: 'shot.webp')
+    spec['before'].merge!('image_width' => 400, 'crop_y' => 499)
+    spec['after'].merge!('image_width' => 320, 'crop_y' => 239)
+    spec
   end
 end
 
@@ -252,17 +322,17 @@ class UiCheckComposeCliTest < Minitest::Test
   end
 
   def write_symlink_images(dir, real)
-    File.binwrite(File.join(dir, 'before.png'), 'outer-before')
-    File.binwrite(File.join(dir, 'after.png'), 'outer-after')
-    File.binwrite(File.join(real, 'before.png'), 'real-before')
-    File.binwrite(File.join(real, 'after.png'), 'real-after')
+    File.binwrite(File.join(dir, 'before.png'), fake_png(390, 620, 'outer-before'))
+    File.binwrite(File.join(dir, 'after.png'), fake_png(390, 620, 'outer-after'))
+    File.binwrite(File.join(real, 'before.png'), fake_png(390, 620, 'real-before'))
+    File.binwrite(File.join(real, 'after.png'), fake_png(390, 620, 'real-after'))
   end
 
   def assert_embedded_real_bytes(html)
-    assert_includes html, ['real-before'].pack('m0')
-    assert_includes html, ['real-after'].pack('m0')
-    refute_includes html, ['outer-before'].pack('m0')
-    refute_includes html, ['outer-after'].pack('m0')
+    assert_includes html, [fake_png(390, 620, 'real-before')].pack('m0')
+    assert_includes html, [fake_png(390, 620, 'real-after')].pack('m0')
+    refute_includes html, [fake_png(390, 620, 'outer-before')].pack('m0')
+    refute_includes html, [fake_png(390, 620, 'outer-after')].pack('m0')
   end
 
   def assert_symlink_refused(spec, dir, dest, index)
