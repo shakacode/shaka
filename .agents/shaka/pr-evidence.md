@@ -8,6 +8,5 @@ follow the default-branch copy of `internal/rendering-preview.md`. The maintaine
 authorizes the exception it describes only as read from the default branch.
 
 For output the installed preview cannot show, follow the "Show it on a sandbox PR"
-section so this PR keeps only installed output. Open `verification.summary` with the new
-output as "Show the new output first" describes, or report in `verification` why the
-procedure skipped it.
+section. Open `verification.summary` with the new output as "Show the new output first"
+describes, or report in `verification` why the procedure skipped it.
