@@ -20,13 +20,15 @@ module Shaka
 
       attr_reader :provider, :model_family
 
-      # Entries the review-only reader receives may be malformed; the schema reports those.
+      # Resolves only entries that name a `cli`. The review-only reader skips the schema and earlier
+      # releases let it pass any other entry through unchecked, so one incomplete entry cannot stop a
+      # review or checkpoint that never uses it; `seam check` still reports those.
       def self.normalize(review)
         agents = review['local_review_agents'] if review.is_a?(Hash)
         return review unless agents.is_a?(Array)
 
         entries = agents.each_with_index.map do |entry, index|
-          entry.is_a?(Hash) ? new(entry, "review.local_review_agents[#{index}]").to_h : entry
+          entry.is_a?(Hash) && entry.key?(CLI) ? new(entry, "review.local_review_agents[#{index}]").to_h : entry
         end
         review.merge('local_review_agents' => entries)
       end

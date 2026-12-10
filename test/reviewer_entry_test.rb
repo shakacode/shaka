@@ -4,6 +4,7 @@ require_relative 'review_agent_settings_test'
 require_relative 'reviewer_command_fixture'
 require 'shaka/repository_config/reviewer_entry'
 require 'shaka/reviewer_selection'
+require 'shaka/doctor/cli_inventory'
 
 # A reviewer entry written with `cli` reads exactly as the provider and model family pair it names,
 # through every command that reads the list.
@@ -73,8 +74,21 @@ class ReviewerEntryTest < Minitest::Test
     assert_equal({ 'provider' => 'Acme', 'model_family' => 'custom', 'model' => 'm1' }, entry.to_h)
   end
 
+  # Break caught: an unrelated incomplete entry, which `seam check` reports, stops a review that
+  # never uses it, although the review-only reader let it pass before `cli` existed.
+  def test_an_incomplete_entry_without_cli_does_not_stop_another_reviewers_launch
+    args = launch_arguments([{ 'provider' => 'anthropic' }, { 'cli' => 'codex', **SETTINGS }])
+
+    assert_equal 'gpt-6-sol', args.fetch(args.index('-m') + 1)
+  end
+
+  # Each CLI resolves to the identity whose reviewer launches that same executable.
   def test_the_cli_table_names_exactly_the_supported_reviewers
     assert_equal Shaka::ReviewerSelection::SUPPORTED_REVIEWERS.sort, Entry::CLIS.values.map { it.join('/') }.sort
+    Shaka::Doctor::CliInventory::SETUP.each do |identity, (executable, *)|
+      assert_equal identity, Entry::CLIS.fetch(executable).join('/')
+    end
+    assert_equal %w[deepseek openrouter], Entry::CLIS.fetch('openrouter')
   end
 
   private
