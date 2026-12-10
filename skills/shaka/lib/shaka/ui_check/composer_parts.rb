@@ -157,12 +157,25 @@ module Shaka
       end
 
       def self.check_bounds(box, field:, shot_width:, shot_height:)
-        raise Error, "Comparison #{field} extends past shot_width (#{shot_width})." if box.x + box.width > shot_width
-        if box.y + box.height > shot_height
-          raise Error, "Comparison #{field} extends past shot_height (#{shot_height})."
-        end
-
+        check_positive_size(box, field)
+        check_axis(box.x, box.width, shot_width, field, 'shot_width')
+        check_axis(box.y, box.height, shot_height, field, 'shot_height')
         box
+      end
+
+      def self.check_positive_size(box, field)
+        %i[width height].each do |dim|
+          next if ComposerFormat.px(box.public_send(dim)).to_f.positive?
+
+          raise Error, "Comparison #{field}.#{dim} must round to > 0px."
+        end
+      end
+
+      def self.check_axis(origin, span, limit, field, name)
+        rounded = ComposerFormat.px(origin).to_f + ComposerFormat.px(span).to_f
+        return if origin + span <= limit && rounded <= limit
+
+        raise Error, "Comparison #{field} extends past #{name} (#{limit})."
       end
 
       def mid_y = y + (height / 2.0)

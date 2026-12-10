@@ -211,6 +211,21 @@ class UiCheckComposerCropTest < Minitest::Test
     end
   end
 
+  def test_cli_compose_rejects_zero_rounding_box_dimensions
+    with_workspace do |dir|
+      %w[width height].each { |dim| assert_tiny_box_rejected(dir, dim) }
+    end
+  end
+
+  def assert_tiny_box_rejected(dir, dim)
+    spec = base_spec.merge('callouts' => [{ 'title' => 'Tiny', 'after' => box(10, 10, 20, 20).merge(dim => 0.004) }])
+    File.write(path = File.join(dir, "tiny-#{dim}.json"), JSON.generate(spec))
+    out = File.join(dir, "tiny-#{dim}.html")
+    _o, err = capture_io { assert_equal 1, Shaka::UiCheck.run(['compose', '--spec', path, '--output', out]) }
+    assert_includes err, "callouts[0].after.#{dim} must round to > 0px"
+    refute_path_exists out
+  end
+
   def retina_spec(patch) = base_spec(before: 'retina.png').tap { |spec| spec['before'].merge!(patch) }
 
   def assert_blank_crop_rejected(dir, patch, expected, idx)
