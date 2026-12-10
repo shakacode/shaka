@@ -32,9 +32,11 @@ still holds. Report each failed PR.
 
 - GitHub does not record which edits and comments are the agent's. The check
   counts description edits not made by a bot, the head commit's date, and
-  Shaka-format comments from accounts with write access.
+  Shaka-format comments, including review-thread replies, from accounts with
+  write access.
 - A commit counts from when it was made, not when it was pushed.
 - The command reads only open PRs, so an alert on a PR closed while flagged stays.
-- Reading commenters' permission needs collaborator read access. Without it, a
-  stall that a recent unverified comment could explain is `permission_unavailable`.
-  Report whatever reason the command returns.
+- Reading commenters' permission needs collaborator read access. Without it,
+  recent comments may go unverified and leave a stall uncertain. Report the
+  reason `evidence_incomplete` gives; it names the latest activity the check
+  could not attribute.

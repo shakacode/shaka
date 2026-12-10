@@ -57,7 +57,33 @@ module Shaka
         end
       end
 
+      # Adds the PR's review-thread comments, where agents answer inline review, to its comments. Only a PR the
+      # scan judges needs them. A failed read marks the history incomplete, as an unread comment page does.
+      def with_review_comments(pull)
+        pages = review_pages(pull['number'])
+        return pull.merge('commentsIncomplete' => true) unless pages.is_a?(Array)
+
+        nodes = pull.dig('comments', 'nodes').to_a + pages.flatten.map { review_comment(it) }
+        pull.merge('comments' => pull.fetch('comments', {}).merge('nodes' => nodes))
+      end
+
       private
+
+      def review_pages(number)
+        path = "repos/#{@owner}/#{@name}/pulls/#{number}/comments?per_page=100"
+        out, _err, status = @runner.call(['gh', 'api', path, '--paginate', '--slurp'], '')
+        JSON.parse(out) if status.success?
+      rescue JSON::ParserError
+        nil
+      end
+
+      # The REST shape of a review comment, in the GraphQL comment shape the scan reads.
+      def review_comment(comment)
+        { 'body' => comment['body'], 'createdAt' => comment['created_at'], 'lastEditedAt' => comment['updated_at'],
+          'authorAssociation' => comment['author_association'],
+          'author' => { '__typename' => comment.dig('user', 'type') == 'Bot' ? 'Bot' : 'User',
+                        'login' => comment.dig('user', 'login') } }
+      end
 
       # A fork is never judged or posted on, so its older comments are never needed. A failed read keeps the
       # comments already read and marks the history incomplete, so one PR cannot cost the others their report.

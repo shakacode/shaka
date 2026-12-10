@@ -44,6 +44,18 @@ class StallsCommandTest < Minitest::Test
                  JSON.parse(out).fetch('stalled').map { it.values_at('number', 'evidence_incomplete') })
   end
 
+  # Agents answer inline review with replies in review threads, which a separate API returns.
+  def test_a_review_thread_reply_counts_as_activity
+    reply = { 'body' => "<!-- shaka:reply:fix-1 -->\nFixed.", 'created_at' => '2026-12-09T01:30:00Z',
+              'updated_at' => '2026-12-09T01:30:00Z', 'author_association' => 'OWNER',
+              'user' => { 'login' => 'justin808', 'type' => 'User' } }
+    runner = queued_runner([{ 'repository' => { 'pullRequests' => page([pull]) } }], reviews: [reply])
+    permissions = ->(*) { { 'justin808' => 'write' } }
+    out, = capture_io { Shaka::Stalls::Command.run(%w[shakacode/shaka], runner:, now: NOW, permissions:) }
+
+    assert_empty JSON.parse(out).fetch('stalled')
+  end
+
   # A lookup that fails, such as one past the writer check's confirmation cap, must not stop the scan.
   def test_a_failed_permission_lookup_leaves_commenters_unverified
     failing = Struct.new(:github) do
@@ -95,17 +107,26 @@ class StallsCommandTest < Minitest::Test
   def failing_after(busy)
     listed = queued_runner([{ 'repository' => { 'pullRequests' => page([busy, pull]) } }])
     calls = 0
-    ->(*args) { (calls += 1) == 1 ? listed.call(*args) : ['', 'HTTP 502', Status.new(false)] }
+    with_reviews(->(*args) { (calls += 1) == 1 ? listed.call(*args) : ['', 'HTTP 502', Status.new(false)] })
   end
 
-  def queued_runner(responses)
-    ->(*) { [JSON.generate('data' => responses.shift), '', Status.new(true)] }
+  def queued_runner(responses, reviews: [])
+    with_reviews(->(*) { [JSON.generate('data' => responses.shift), '', Status.new(true)] }, reviews)
   end
 
   def paged_runner(pages, cursors)
-    lambda do |_argv, input|
+    with_reviews(lambda do |_argv, input|
       cursors << JSON.parse(input).dig('variables', 'after')
       [JSON.generate('data' => { 'repository' => { 'pullRequests' => pages.shift } }), '', Status.new(true)]
+    end)
+  end
+
+  # Answers each review-comment read with one page of `reviews`, and passes GraphQL calls to `runner`.
+  def with_reviews(runner, reviews = [])
+    lambda do |argv, input|
+      next runner.call(argv, input) unless argv[2].start_with?('repos/')
+
+      [JSON.generate([reviews]), '', Status.new(true)]
     end
   end
 

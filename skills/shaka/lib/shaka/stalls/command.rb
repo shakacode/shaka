@@ -46,12 +46,18 @@ module Shaka
       end
 
       def scan(repository, options, now:, runner:, permissions:)
-        pulls = Reader.new(repository, runner || default_runner).pulls
+        pulls = read(repository, runner || default_runner)
         judged = pulls.select { Stalls.skip_reason(it).nil? }
         lookup = permissions || method(:repository_permissions)
         activity = Activity.new(permissions: lookup.call(repository, judged))
         Stalls.new(now:, quiet_hours: options[:quiet_hours], check_wait_hours: options[:check_wait_hours],
                    activity:).call(pulls, poster: (poster(repository) if options[:post]))
+      end
+
+      # Review-thread replies count as agent activity, so each PR the scan judges also reads them.
+      def read(repository, runner)
+        reader = Reader.new(repository, runner)
+        reader.pulls.map { Stalls.skip_reason(it).nil? ? reader.with_review_comments(it) : it }
       end
 
       def poster(repository)
