@@ -124,5 +124,5 @@ class TimingsMeasuredStepsTest < Minitest::Test
 
   private
 
-  def carried(body) = Shaka::TimelineSteps.carried("<!-- shaka:begin -->\n#{body}\n<!-- shaka:end -->")
+  def carried(body) = Shaka::TimelineSteps.read("<!-- shaka:begin -->\n#{body}\n<!-- shaka:end -->").first
 end

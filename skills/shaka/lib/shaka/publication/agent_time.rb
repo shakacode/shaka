@@ -28,21 +28,37 @@ module Shaka
     def attach(timeline, pull)
       return timeline unless timeline && pull
 
-      carried = TimelineSteps.same_repository?(pull) ? read(pull['body']) : []
+      carried = TimelineSteps.same_repository?(pull) ? from_text(CarriedTimings.texts(pull)) : []
       fresh = timeline['agent_time_current']
       sessions = (carried.reject { |entry| entry['id'] == fresh&.fetch('id') } + [fresh].compact)
       timeline.except('agent_time_current').merge('agent_time' => sessions.last(MAX_SESSIONS))
     end
 
-    def read(body)
-      line = Publishing.managed_region(body).to_s[HIDDEN, 1]
-      data = line ? JSON.parse(line) : {}
-      data.is_a?(Hash) ? Array(data['sessions']).filter_map { |entry| checked(entry) }.last(MAX_SESSIONS) : []
+    def read(body) = from_text(CarriedTimings.description(body))
+
+    # A session's totals only grow, so where two lines name one session its larger totals are the later ones. The
+    # later line lists the sessions in the order they last updated, so a session keeps its place there.
+    def from_text(texts)
+      found = CarriedTimings.first_lines(texts, HIDDEN).flat_map { |line| sessions(line) }
+      latest = largest(found)
+      found.reverse.uniq { |entry| entry['id'] }.reverse.map { |entry| latest[entry['id']] }.last(MAX_SESSIONS)
+    end
+
+    # Every total, tool times included, only grows; on a tie the later line wins.
+    def largest(found)
+      found.each_with_index.group_by { |entry, _| entry['id'] }.transform_values do |entries|
+        entries.max_by { |entry, index| [entry.values_at(*COUNTS).sum + entry['tools'].values.sum, index] }.first
+      end
+    end
+
+    def sessions(line)
+      data = JSON.parse(line)
+      data.is_a?(Hash) ? Array(data['sessions']).filter_map { |entry| checked(entry) } : []
     rescue JSON::ParserError
       []
     end
 
-    # Carried sessions come from an editable body, so every field is checked before it renders.
+    # Carried sessions come from editable text, so every field is checked before it renders.
     def checked(entry)
       return unless identified?(entry)
 
@@ -53,7 +69,11 @@ module Shaka
       entry.slice('id', 'host').merge(counts, 'tools' => tools)
     end
 
-    def identified?(entry) = entry.is_a?(Hash) && ID.match?(entry['id'].to_s) && HOSTS.include?(entry['host'])
+    # An id with an invalid encoding, as some JSON versions decode an unpaired surrogate, is dropped, not matched.
+    def identified?(entry)
+      entry.is_a?(Hash) && CallLog.matchable?(entry['id']) && ID.match?(entry['id']) && HOSTS.include?(entry['host'])
+    end
+
     # A total over a year is not a measurement; dropping it keeps the renderer's arithmetic finite.
     def count?(value) = value.is_a?(Integer) && value.between?(0, 365 * 24 * 3_600_000)
 
