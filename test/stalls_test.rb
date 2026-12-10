@@ -43,6 +43,14 @@ class StallsTest < Minitest::Test
     assert_equal ['unknown'], numbers(result, 'likely_cause')
   end
 
+  # A hand edit can blank the cell; an empty cell records nothing.
+  def test_a_blank_unfinished_work_cell_has_an_unknown_cause
+    blank = pull
+    blank['body'] = blank['body'].sub("| Unfinished work | #{RUNNING['unfinished_work']} |", '| Unfinished work |  |')
+
+    assert_equal ['unknown'], numbers(scan([blank]), 'likely_cause')
+  end
+
   def test_pending_checks_use_the_longer_threshold
     quiet_three_hours = pull(edited: '2026-12-08T23:15:00Z', checks: 'PENDING')
 

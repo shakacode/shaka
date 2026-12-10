@@ -135,7 +135,7 @@ module Shaka
     # Only what the note records: unfinished work it lists may be unpushed commits, files, or a stash.
     def likely_cause(stopped, unfinished)
       return stopped if stopped == 'interrupted'
-      return 'unfinished_work_recorded' unless SETTLED.include?(unfinished.to_s)
+      return 'unfinished_work_recorded' unless unfinished.nil? || SETTLED.include?(unfinished)
 
       'unknown'
     end
