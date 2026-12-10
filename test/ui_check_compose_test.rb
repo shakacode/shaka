@@ -3,13 +3,19 @@
 require_relative 'test_helper'
 require 'json'
 require 'tmpdir'
+require 'zlib'
 require 'shaka/ui_check'
 
 module UiCheckComposeFixture
-  PNG_HEAD = "\x89PNG\r\n\x1A\n\x00\x00\x00\rIHDR".b.freeze
+  def self.png_chunk(type, data)
+    body = type.b + data.b
+    [data.bytesize].pack('N') + body + [Zlib.crc32(body)].pack('N')
+  end
 
   def self.fake_png(width = 390, height = 620, tag = '')
-    "#{PNG_HEAD}#{[width, height].pack('NN')}#{tag.b}"
+    ihdr = png_chunk('IHDR', [width, height, 8, 2, 0, 0, 0].pack('NNCCCCC'))
+    extra = tag.empty? ? ''.b : png_chunk('tEXt', tag)
+    "\x89PNG\r\n\x1A\n".b + ihdr + extra + png_chunk('IDAT', Zlib::Deflate.deflate("\x00".b)) + png_chunk('IEND', '')
   end
 
   def fake_png(width = 390, height = 620, tag = '') = UiCheckComposeFixture.fake_png(width, height, tag)
@@ -189,19 +195,24 @@ class UiCheckComposerCropTest < Minitest::Test
   def test_composer_validates_retina_png_jpeg_and_vp8_webp_heights
     with_workspace do |dir|
       write_format_fixtures(dir)
-      assert_raises(Shaka::Error) { compose(dir, base_spec(before: 'bad.png')) }
+      %w[bad.png truncated.png truncated.jpg truncated.webp].each do |file|
+        assert_raises(Shaka::Error) { compose(dir, base_spec(before: file)) }
+      end
       assert_format_crops_rejected(dir)
       assert_includes compose(dir, valid_format_spec, 'formats.html').last, 'data:image/jpeg;base64,'
     end
   end
 
   def test_composer_image_supports_vp8l_and_vp8x_webp_headers
-    bits = 319 | (239 << 14)
-    vp8l = "RIFF\x18\x00\x00\x00WEBPVP8L\x0C\x00\x00\x00\x2F".b + [bits].pack('V')
-    vp8x = "RIFF\x1E\x00\x00\x00WEBPVP8X\x0A\x00\x00\x00\x00\x00\x00\x00".b +
-           [511].pack('V')[0, 3] + [479].pack('V')[0, 3]
+    vp8l = riff_webp('VP8L', "\x2F".b + [319 | (239 << 14)].pack('V'))
+    vp8x = riff_webp('VP8X', "\x00\x00\x00\x00\xFF\x01\x00\xDF\x01\x00".b)
     assert_equal [320, 240], Shaka::UiCheck::ComposerImage.dimensions(vp8l, 'image/webp')
     assert_equal [512, 480], Shaka::UiCheck::ComposerImage.dimensions(vp8x, 'image/webp')
+  end
+
+  def riff_webp(fourcc, payload)
+    chunk = fourcc.b + [payload.bytesize].pack('V') + payload
+    'RIFF'.b + [4 + chunk.bytesize].pack('V') + 'WEBP'.b + chunk
   end
 
   def assert_blank_crop_rejected(dir, patch, expected, idx)
@@ -214,12 +225,15 @@ class UiCheckComposerCropTest < Minitest::Test
   end
 
   def write_format_fixtures(dir)
-    fixtures = { 'retina.png' => fake_png(780, 1240), 'bad.png' => 'not-a-png',
-                 'photo.jpg' => "\xFF\xD8\xFF\xE0\x00\x04hi\xFF\xC0\x00\x0B\x08".b + [500, 400].pack('nn') +
-                                "xxxx\xFF\xD9".b,
-                 'shot.webp' => "RIFF\x1E\x00\x00\x00WEBPVP8 \x12\x00\x00\x00\x00\x00\x00\x9D\x01\x2A".b +
-                                [320, 240].pack('vv') }
-    fixtures.each { |name, bytes| File.binwrite(File.join(dir, name), bytes) }
+    sof = "\xFF\xD8\xFF\xE0\x00\x04hi\xFF\xC0\x00\x0B\x08".b + [500, 400].pack('nn') + 'xxxx'.b
+    vp8 = riff_webp('VP8 ', "\x00\x00\x00\x9D\x01\x2A".b + [320, 240].pack('vv'))
+    format_files(sof, vp8).each { |name, bytes| File.binwrite(File.join(dir, name), bytes) }
+  end
+
+  def format_files(sof, vp8)
+    { 'retina.png' => fake_png(780, 1240), 'bad.png' => 'not-a-png',
+      'truncated.png' => fake_png(390, 620)[0, 24], 'truncated.jpg' => sof,
+      'truncated.webp' => vp8[0, 28], 'photo.jpg' => sof + "\xFF\xDA\x00\x02\xFF\xD9".b, 'shot.webp' => vp8 }
   end
 
   def assert_format_crops_rejected(dir)

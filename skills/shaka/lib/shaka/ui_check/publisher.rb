@@ -86,7 +86,7 @@ module Shaka
         History.render(blocks, head:, commit_url: method(:commit_url))
       end
 
-      def header_sha(comment) = CaptureReadback.header_line(comment['body'])[MARKER, 1]
+      def header_sha(comment) = CaptureReadback.first_marker(comment['body'])[MARKER, 1]
 
       # A marked check's text starts after its marker, past the writer line and any publisher note.
       def check_text(body)
@@ -127,7 +127,7 @@ module Shaka
 
       def own?(comment) = comment&.dig('user', 'login') == @account && comment['body'].to_s.start_with?('🤖 ')
       def folded?(body) = body.sub(EvidenceHistory::KEY, '').start_with?("#{EvidenceHistory::MARKER} ")
-      def marker_check?(row, pattern) = own?(row) && CaptureReadback.header_line(row['body']).match?(pattern)
+      def marker_check?(row, pattern) = own?(row) && CaptureReadback.first_marker(row['body']).match?(pattern)
 
       def find_published(head, pending: false)
         found = unix_comments.select { |c| own?(c) && CaptureReadback.header_line(c['body']) == mark(head, pending:) }

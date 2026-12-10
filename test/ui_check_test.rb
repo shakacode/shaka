@@ -475,25 +475,36 @@ class UiCheckEditedHeaderTest < Minitest::Test
     assert_edited_active_linked_and_carried(GitHub.new([edited]), edited['html_url'])
   end
 
-  def test_edited_check_without_blank_line_after_publisher_note_stays_linked_and_carried
-    gh = GitHub.new([])
-    publish(gh, body: "![Home](#{asset('home')})", publisher_note: 'Posted for review.', nonce: '11111111')
-    tighten_note_gap(gh.comments.first, 'Posted for review.')
-    assert_edited_active_linked_and_carried(gh, gh.comments.first['html_url'])
-  end
-
-  def test_edited_pending_comment_with_publisher_note_stays_refused_in_earlier
-    with_files('lead.png', 'before.png') do |lead, before|
-      gh = pending_with_note(lead, before)
-      tighten_note_gap(gh.comments.last, 'For review.')
-      err = assert_raises(Shaka::Error) { publish(gh, body: 'Retry.', earlier: [gh.comments.last['id']]) }
-      assert_includes err.message, 'pending and unconfirmed'
-      assert_equal 1, gh.posts.length
+  def test_edited_check_without_blank_line_or_reformatted_note_stays_linked_and_carried
+    [["_Posted for review._\n\n", "_Posted for review._\n"],
+     ['_Posted for review._', '*Posted for review.*']].each do |from, to|
+      gh = GitHub.new([])
+      publish(gh, body: "![Home](#{asset('home')})", publisher_note: 'Posted for review.', nonce: '11111111')
+      gh.comments.first['body'] = gh.comments.first['body'].sub(from, to)
+      assert_edited_active_linked_and_carried(gh, gh.comments.first['html_url'])
     end
   end
 
-  def tighten_note_gap(comment, note)
-    comment['body'] = comment['body'].sub("_#{note}_\n\n<!-- shaka:", "_#{note}_\n<!-- shaka:")
+  def test_edited_pending_comment_with_reformatted_note_stays_refused_in_earlier
+    [["_For review._\n\n", "_For review._\n"], ['_For review._', '*For review.*']].each do |from, to|
+      assert_edited_pending_refused(from, to)
+    end
+  end
+
+  def assert_edited_pending_refused(from, to)
+    with_files('lead.png', 'before.png') do |lead, before|
+      github = pending_with_note(lead, before)
+      pending = github.comments.last
+      pending['body'] = pending['body'].sub(from, to)
+      assert_pending_refused_in_earlier(github, pending['id'])
+    end
+  end
+
+  def assert_pending_refused_in_earlier(github, pending_id)
+    assert_equal github.comments.first['html_url'], Shaka::UiCheck::Link.resolve({}, github)['ui_check']
+    err = assert_raises(Shaka::Error) { publish(github, body: 'Retry.', earlier: [pending_id]) }
+    assert_includes err.message, 'pending and unconfirmed'
+    assert_equal 1, github.posts.length
   end
 
   def assert_edited_active_linked_and_carried(github, expected_url)

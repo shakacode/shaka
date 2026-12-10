@@ -98,10 +98,31 @@ module Shaka
     # Confirms uploaded lead and original URLs stayed in their intended sections before promotion.
     module CaptureReadback
       HEADER_PREFIX = /\A🤖 [^\n]+\n(?:[ \t]*\n)*(?:_[^\n]+_[ \t]*\n(?:[ \t]*\n)*)?/
+      ANY_MARKER = /\A<!-- shaka:ui-check-(?:pending-)?\h{40}-\h{8} -->\z/
+      OPEN_FENCE = /\A {0,3}(?:(`{3,})[^`]*|(~{3,}).*)\z/
 
       module_function
 
       def header_line(body) = body.to_s.gsub("\r\n", "\n").sub(HEADER_PREFIX, '').lines.first.to_s.chomp
+
+      # Historical lookup tolerates web edits to header formatting while stopping at the first
+      # unfenced active or pending marker so a pending comment's body can never spoof an active one.
+      def first_marker(body)
+        fence = nil
+        body.to_s.gsub("\r\n", "\n").each_line do |raw|
+          line = raw.chomp
+          fence = next_fence(line, fence)
+          return line if fence.nil? && line.match?(ANY_MARKER)
+        end
+        ''
+      end
+
+      def next_fence(line, fence)
+        return line.match?(/\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/) ? nil : fence if fence
+
+        match = OPEN_FENCE.match(line)
+        match && (match[1] || match[2])
+      end
 
       def confirm_and_promote!(published, submitted:, github:, media:, markers:)
         confirm!(published['body'], submitted:, **media.slice(:captures, :originals))

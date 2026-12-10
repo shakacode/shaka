@@ -50,12 +50,11 @@ module Shaka
       end
     end
 
-    # Extracts natural pixel dimensions from PNG, JPEG, and WebP bytes without external tools.
+    # Extracts natural pixel dimensions and validates basic container framing for PNG, JPEG, and WebP.
     module ComposerImage
       READERS = { 'image/png' => :png_size, 'image/jpeg' => :jpeg_size, 'image/webp' => :webp_size }.freeze
       JPEG_SOF = [0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF].freeze
       JPEG_STANDALONE = [0x01, *(0xD0..0xD8)].freeze
-      JPEG_STOP = [0xD9, 0xDA].freeze
 
       module_function
 
@@ -66,20 +65,41 @@ module Shaka
       end
 
       def png_size(bytes)
-        return nil unless bytes.bytesize >= 24 && bytes.start_with?("\x89PNG\r\n\x1A\n".b)
-        return nil unless bytes.byteslice(12, 4) == 'IHDR'.b
+        return nil unless bytes.bytesize >= 33 && bytes.start_with?("\x89PNG\r\n\x1A\n".b)
+        return nil unless bytes.byteslice(12, 4) == 'IHDR'.b && valid_png_chunks?(bytes)
 
         bytes.byteslice(16, 8).unpack('NN')
       end
 
+      def valid_png_chunks?(bytes)
+        pos = 8
+        saw_idat = false
+        while pos + 12 <= bytes.bytesize
+          len, type = bytes.byteslice(pos, 8).unpack('Na4')
+          return false if (pos += 12 + len) > bytes.bytesize
+          return saw_idat if type == 'IEND'.b
+
+          saw_idat ||= type == 'IDAT'.b
+        end
+        false
+      end
+
       def webp_size(bytes)
-        return nil unless bytes.bytesize >= 25 && bytes.start_with?('RIFF'.b) && bytes.byteslice(8, 4) == 'WEBP'.b
+        return nil unless valid_webp_container?(bytes)
 
         case bytes.byteslice(12, 4)
         when 'VP8 '.b then vp8_size(bytes)
         when 'VP8L'.b then vp8l_size(bytes)
         when 'VP8X'.b then vp8x_size(bytes)
         end
+      end
+
+      def valid_webp_container?(bytes)
+        return false unless bytes.bytesize >= 25 && bytes.start_with?('RIFF'.b) && bytes.byteslice(8, 4) == 'WEBP'.b
+
+        riff_size = bytes.byteslice(4, 4).unpack1('V')
+        chunk_size = bytes.byteslice(16, 4).unpack1('V')
+        riff_size >= 16 && riff_size + 8 <= bytes.bytesize && 20 + chunk_size <= bytes.bytesize
       end
 
       def vp8_size(bytes)
@@ -108,14 +128,21 @@ module Shaka
       end
 
       def scan_jpeg(bytes, pos)
+        size = nil
         while pos < bytes.bytesize
           marker, pos = next_jpeg_marker(bytes, pos)
-          return nil if marker.nil? || JPEG_STOP.include?(marker)
+          return jpeg_terminal(bytes, marker, pos, size) if marker.nil? || [0xD9, 0xDA].include?(marker)
           next if JPEG_STANDALONE.include?(marker)
 
-          size, pos = jpeg_segment(bytes, marker, pos)
-          return size if size || pos.nil?
+          found, pos = jpeg_segment(bytes, marker, pos)
+          return nil if pos.nil?
+
+          size ||= found
         end
+      end
+
+      def jpeg_terminal(bytes, marker, pos, size)
+        size if marker == 0xDA && size && bytes.byteslice(pos..)&.include?("\xFF\xD9".b)
       end
 
       def next_jpeg_marker(bytes, pos)
@@ -192,9 +219,9 @@ module Shaka
       def self.decode_image(path, mime, role)
         bytes = File.binread(path)
         size = ComposerImage.dimensions(bytes, mime)
-        raise Error, "Comparison #{role}.image is not a valid PNG, JPEG, or WebP image: #{path}" unless size
+        return [File.realpath(path), "data:#{mime};base64,#{[bytes].pack('m0')}", size] if size
 
-        [File.realpath(path), "data:#{mime};base64,#{[bytes].pack('m0')}", size]
+        raise Error, "Comparison #{role}.image has an unreadable or truncated PNG, JPEG, or WebP container: #{path}"
       end
 
       def render_div
