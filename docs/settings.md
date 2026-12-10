@@ -77,10 +77,8 @@ approve it, Shaka writes the result to that copy's `.agents/shaka/config.yml`.
 version: 1
 review:
   local_review_agents:
-    - provider: openai
-      model_family: codex
-    - provider: anthropic
-      model_family: claude
+    - cli: codex
+    - cli: claude
 prose_limits:
   max_description_words: 250
 pr_description:
@@ -599,16 +597,13 @@ Ask your agent:
 ```yaml
 review:
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
+    - cli: claude
       model: claude-opus-5-5
       effort: medium
-    - provider: openai
-      model_family: codex
+    - cli: codex
       model: gpt-6-sol
       effort: medium
-    - provider: xai
-      model_family: grok
+    - cli: grok
       model: grok-4.7
       effort: medium
 ```
@@ -622,17 +617,22 @@ whose CLI is not installed, or DeepSeek when `OPENROUTER_API_KEY` is not set, an
 names the skipped reviewer with setup steps. When none is set up, a fresh session
 of the model that wrote the change reviews it.
 
+Name each reviewer by its `cli`, and Shaka knows the provider and model family it
+runs. Entries written with `provider` and `model_family` instead, as earlier
+releases required, keep working. An entry may also give either of those beside
+`cli`; `shaka seam check` refuses one that names a different provider or family.
+
 ### Model and effort values
 
-Use these provider and family pairs for Shaka's supported local reviewers:
+Use these values for Shaka's supported local reviewers:
 
-| Reviewer | `provider` | `model_family` | Effort values Shaka recognizes |
+| Reviewer | `cli` | Same as `provider` and `model_family` | Effort values Shaka recognizes |
 | --- | --- | --- | --- |
-| Claude Code | `anthropic` | `claude` | `low`, `medium`, `high`, `xhigh`, `max` |
-| Codex | `openai` | `codex` | `low`, `medium`, `high`, `xhigh` |
-| Gemini via Antigravity CLI | `google` | `gemini` | `low`, `medium`, `high`, `xhigh`, `max` |
-| Grok | `xai` | `grok` | `low`, `medium`, `high` |
-| DeepSeek via OpenRouter API | `deepseek` | `openrouter` | `low`, `high`, `max` |
+| Claude Code | `claude` | `anthropic`, `claude` | `low`, `medium`, `high`, `xhigh`, `max` |
+| Codex | `codex` | `openai`, `codex` | `low`, `medium`, `high`, `xhigh` |
+| Gemini via Antigravity CLI | `agy` | `google`, `gemini` | `low`, `medium`, `high`, `xhigh`, `max` |
+| Grok | `grok` | `xai`, `grok` | `low`, `medium`, `high` |
+| DeepSeek via OpenRouter API | `openrouter` | `deepseek`, `openrouter` | `low`, `high`, `max` |
 
 DeepSeek is an optional reviewer alongside your existing reviewers. Add this entry to your trusted
 reviewer list when you want Shaka to send the prompt and diff to OpenRouter and
@@ -640,8 +640,7 @@ its selected upstream provider. Start with low effort; high-effort trials on a
 large diff sometimes consumed the completion budget without returning a report.
 
 ```yaml
-- provider: deepseek
-  model_family: openrouter
+- cli: openrouter
   model: deepseek/deepseek-v4.1-flash
   effort: low
 ```
@@ -793,10 +792,8 @@ review:
   ci_review_jobs: [claude-review]
   local_review_count: 2
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
-    - provider: openai
-      model_family: codex
+    - cli: claude
+    - cli: codex
 ```
 
 The first reviewer comes from a provider that did not write the change whenever one
@@ -829,10 +826,8 @@ Ask your agent:
 ```yaml
 review:
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
-    - provider: openai
-      model_family: codex
+    - cli: claude
+    - cli: codex
   provider_coverage: [anthropic, openai]
 ```
 
@@ -887,11 +882,9 @@ review:
   ci_review_jobs: [claude-review]
   replacement_prompt_file: .agents/review-prompt.md
   local_review_agents:
-    - provider: openai
-      model_family: codex
+    - cli: codex
       replacement_prompt_file: .agents/review-prompt-codex.md
-    - provider: anthropic
-      model_family: claude
+    - cli: claude
 ```
 
 To give one review agent different instructions, set `replacement_prompt_file` on that

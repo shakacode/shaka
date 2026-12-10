@@ -14,6 +14,7 @@ require_relative 'repository_config/duplicate_keys'
 require_relative 'repository_config/schema'
 require_relative 'repository_config/walkthrough_schema'
 require_relative 'repository_config/prompt_files'
+require_relative 'repository_config/reviewer_entry'
 
 module Shaka
   # Loads the small, typed repository contract used by the workflow.
@@ -120,7 +121,7 @@ module Shaka
 
     def assign_sections
       @base_branch = @data['base_branch']
-      @review = with_default_review_wait(PostImplementationSchema.fold(@data))
+      @review = with_default_review_wait(ReviewerEntry.normalize(PostImplementationSchema.fold(@data)))
       merge = @data.fetch('merge')
       @merge = { 'auto_merge_max_risk' => Defaults.fetch('merge', 'auto_merge_max_risk'),
                  'hold_labels' => MergeHold::DEFAULT }

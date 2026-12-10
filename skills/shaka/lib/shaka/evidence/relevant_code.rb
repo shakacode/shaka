@@ -37,6 +37,7 @@ module Shaka
         lib/shaka/publication/phases.rb
         lib/shaka/{review_prompt,reviewer_selection,reviewer_settings,subcommands,version,workflow_version}.rb
         lib/shaka/repository_config/{post_implementation_schema,prompt_files,review_limit,review_schema}.rb
+        lib/shaka/repository_config/reviewer_entry.rb
         lib/shaka/configuration.rb
         lib/shaka/configuration/machine_reviewers.rb
         lib/shaka/configuration/paths.rb
