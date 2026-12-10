@@ -64,6 +64,18 @@ class StallsCommandTest < Minitest::Test
     assert_equal([1, 2], JSON.parse(out).fetch('stalled').map { it['number'] })
   end
 
+  # A repository-wide scan is logged against the repository, not against whichever PR a client named.
+  def test_the_call_log_names_the_repository_and_no_pull_request
+    Shaka::CallLog.tags.clear
+    Shaka::CallLog.first_tag(number: 7)
+    runner = queued_runner([{ 'repository' => { 'pullRequests' => page([pull]) } }])
+    capture_io { Shaka::Stalls::Command.run(%w[shakacode/shaka], runner:, now: NOW) }
+
+    assert_equal({ 'repository' => 'shakacode/shaka' }, Shaka::CallLog.tags)
+  ensure
+    Shaka::CallLog.tags.clear
+  end
+
   def test_the_command_refuses_a_bad_threshold
     _, err = capture_io { assert_equal 1, Shaka::Stalls::Command.run(%w[owner/repo --quiet-hours 0]) }
 

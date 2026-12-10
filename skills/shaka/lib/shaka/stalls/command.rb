@@ -3,6 +3,7 @@
 require 'json'
 require 'open3'
 require 'optparse'
+require_relative '../call_log'
 require_relative '../defaults'
 require_relative '../error'
 require_relative '../github'
@@ -28,10 +29,14 @@ module Shaka
         return 0 if options[:help]
         raise Error, 'Expected OWNER/REPO.' unless arguments.length == 1 && arguments.first.match?(REPOSITORY)
 
+        CallLog.tag(repository: arguments.first)
         report(scan(arguments.first, options, now:, runner:, permissions:))
       rescue OptionParser::ParseError, Error, SystemCallError, JSON::ParserError => e
         warn "shaka stalls: #{e.message.gsub(/[\r\n]+/, ' ')}"
         1
+      ensure
+        # The scan covers the whole repository, though the GitHub clients it makes each name one PR.
+        CallLog.tags.delete('number')
       end
 
       # A failed alert write fails the run after every PR has had its turn, so a scheduled job shows it.
