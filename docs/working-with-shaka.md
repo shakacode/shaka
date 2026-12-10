@@ -127,8 +127,8 @@ working, but the agent hasn't touched it for hours. Ask:
 The agent lists each open PR whose WIP Details says the agent is working, or that
 its session ended, but shows no sign of the agent for 2 hours, or 6 while checks
 run. For each one, it says when the agent was last seen, what it was doing, and
-what WIP Details recorded. It skips PRs waiting on you, such as for an answer or a
-merge, and marks any PR where it can't be sure.
+what WIP Details recorded. It skips PRs from forks and PRs waiting on you, such as
+for an answer or a merge, and marks any PR where it can't be sure.
 
 To leave a note on each confirmed stall, add "and post alerts". Each one gets a
 single comment under your account. The next check that posts alerts marks the

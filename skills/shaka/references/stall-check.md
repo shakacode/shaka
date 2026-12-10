@@ -10,9 +10,9 @@ Follow this procedure when the user asks which open PRs have an agent that went 
      Do not infer why the agent stopped or whether it pushed.
    - `interrupted`: the agent's session ended.
    - `unknown`: nothing in WIP Details explains the silence.
-3. Mark an entry with `evidence_incomplete` as a possible stall and name its reason.
-   List `unrecognized_stops` as PRs to check by hand. Say nothing about `skipped`
-   unless asked.
+3. An entry whose `evidence_incomplete` holds a reason, not `null`, is a possible
+   stall: say so and name the reason. List `unrecognized_stops` as PRs to check by
+   hand. Report `skipped` counts only for forks, which the check never reads.
 4. For each stalled PR, offer the user its resume step: open the owning chat, or take
    it over as [recover an unfinished PR](delivery.md#recover-an-unfinished-pr) describes.
 
