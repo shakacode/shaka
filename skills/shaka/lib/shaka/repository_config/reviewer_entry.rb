@@ -20,18 +20,24 @@ module Shaka
 
       attr_reader :provider, :model_family
 
-      # Resolves only entries that name a `cli`. The review-only reader skips the schema and earlier
-      # releases let it pass any other entry through unchecked, so one incomplete entry cannot stop a
-      # review or checkpoint that never uses it; `seam check` still reports those.
+      # The review-only reader skips the schema, and earlier releases passed every entry through it
+      # unchecked, so an invalid entry cannot stop a review or checkpoint that never uses it. An
+      # entry this cannot resolve stays as written and matches no reviewer; `seam check` reports it.
       def self.normalize(review)
         agents = review['local_review_agents'] if review.is_a?(Hash)
         return review unless agents.is_a?(Array)
 
-        entries = agents.each_with_index.map do |entry, index|
-          entry.is_a?(Hash) && entry.key?(CLI) ? new(entry, "review.local_review_agents[#{index}]").to_h : entry
-        end
-        review.merge('local_review_agents' => entries)
+        review.merge('local_review_agents' => agents.map { |entry| resolved(entry) })
       end
+
+      def self.resolved(entry)
+        return entry unless entry.is_a?(Hash) && entry.key?(CLI)
+
+        new(entry, 'review.local_review_agents entry').to_h
+      rescue Error
+        entry
+      end
+      private_class_method :resolved
 
       def initialize(entry, label)
         @entry = entry

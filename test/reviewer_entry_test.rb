@@ -74,12 +74,14 @@ class ReviewerEntryTest < Minitest::Test
     assert_equal({ 'provider' => 'Acme', 'model_family' => 'custom', 'model' => 'm1' }, entry.to_h)
   end
 
-  # Break caught: an unrelated incomplete entry, which `seam check` reports, stops a review that
-  # never uses it, although the review-only reader let it pass before `cli` existed.
-  def test_an_incomplete_entry_without_cli_does_not_stop_another_reviewers_launch
-    args = launch_arguments([{ 'provider' => 'anthropic' }, { 'cli' => 'codex', **SETTINGS }])
+  # Break caught: an unrelated invalid entry, which `seam check` reports, stops a review that
+  # never uses it, although the review-only reader let any entry pass before `cli` existed.
+  def test_an_invalid_unused_entry_does_not_stop_another_reviewers_launch
+    [{ 'provider' => 'anthropic' }, { 'cli' => 'agy', 'model_family' => 'agy' }].each do |invalid|
+      args = launch_arguments([invalid, { 'cli' => 'codex', **SETTINGS }])
 
-    assert_equal 'gpt-6-sol', args.fetch(args.index('-m') + 1)
+      assert_equal 'gpt-6-sol', args.fetch(args.index('-m') + 1), invalid.inspect
+    end
   end
 
   # Each CLI resolves to the identity whose reviewer launches that same executable.
