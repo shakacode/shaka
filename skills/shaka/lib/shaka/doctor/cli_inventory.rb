@@ -31,15 +31,15 @@ module Shaka
       def machine = Configuration::MachineReviewers.load(home: @home)
 
       def call(review, machine: self.machine)
-        configured = review && Array(review['local_review_agents']).map do |entry|
-          entry.values_at('provider', 'model_family').join('/').downcase
+        configured = review && Array(review['local_review_agents']).grep(Hash).to_h do |entry|
+          [entry.values_at('provider', 'model_family').join('/').downcase, entry]
         end
         covered = review ? ReviewCoverage.names(ReviewCoverage.setting(review, ReviewCoverage::KEY)) : []
-        (SETUP.keys | Array(configured)).map { |identity| entry(identity, configured, covered, machine) }
+        (SETUP.keys | Array(configured&.keys)).map { |identity| entry(identity, configured, covered, machine) }
       end
 
       # Notices cover the reviewers this machine needs: without a machine list, those selection can
-      # pick on its own; with one, those it lists plus every covered provider.
+      # pick on its own; with one, those a machine entry matches plus every covered provider.
       def self.setup_notices(entries)
         entries.select { |entry| entry[:configured] && entry[:noticed] && !entry[:installed] }.map do |entry|
           { 'reviewer' => entry.fetch(:identity),
@@ -66,11 +66,17 @@ module Shaka
       # task names it.
       def entry(identity, configured, covered, machine)
         provider = identity.split('/').first
-        listed = Array(configured).include?(identity)
+        settings = configured && configured[identity]
+        listed = !settings.nil?
         optional = listed && !covered.empty? && !covered.include?(provider)
-        noticed = machine ? machine.listed?(identity) || covered.include?(provider) : !optional
-        result = { identity:, provider:, configured: listed, optional:, noticed: }
+        result = { identity:, provider:, configured: listed, optional:,
+                   noticed: noticed?(machine, settings, covered.include?(provider), optional) }
         result.merge(lookup(identity, role(result, configured)))
+      end
+
+      # The machine list matches repository entries by the rule the review runner applies.
+      def noticed?(machine, settings, covered, optional)
+        machine ? !machine.match(settings).nil? || covered : !optional
       end
 
       def role(entry, configured)

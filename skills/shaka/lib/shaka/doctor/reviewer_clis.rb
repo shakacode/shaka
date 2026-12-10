@@ -33,7 +33,7 @@ module Shaka
         machine, machine_error = machine_list
         entries = @inventory.call(review, machine:)
         warnings = readiness(entries, review) + machine_error
-        summary = summary_lines(entries, review, machine_lines(machine, entries) + warnings)
+        summary = summary_lines(entries, review, machine_lines(machine, review) + warnings)
         check('Reviewer CLIs', warnings.empty? ? 'healthy' : 'degraded', summary.join("\n    "),
               guidance: guidance(entries, warnings))
       end
@@ -52,15 +52,14 @@ module Shaka
         [nil, ["#{e.message}; local reviews refuse to start until it is fixed."]]
       end
 
-      # One list serves every repository, so an entry this one does not configure is informational.
-      def machine_lines(machine, entries)
+      # One list serves every repository, so an entry no reviewer here matches is informational.
+      def machine_lines(machine, review)
         return [] unless machine
 
-        configured = entries.select { |entry| entry[:configured] }.map { |entry| entry.fetch(:identity) }
-        listed = machine.identities.empty? ? 'none listed' : machine.identities.join(', ')
+        listed = machine.labels.empty? ? 'none listed' : machine.labels.join(', ')
         lines = ["Machine reviewers: #{listed} expected on this machine (#{machine.path})."]
-        lines + (machine.identities - configured).map do |identity|
-          "#{identity} in the machine reviewer list is not configured by this repository."
+        lines + machine.unused(Array(review&.fetch('local_review_agents', nil)).grep(Hash)).map do |label|
+          "#{label} in the machine reviewer list matches no reviewer this repository configures."
         end
       end
 
