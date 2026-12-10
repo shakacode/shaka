@@ -24,8 +24,8 @@ such as merge-readiness status or an instruction-growth report. Include these en
 in `checkpoint.evidence` (see the [default product prompt](../config/post-implementation-prompt.md)
 for how the reviewer weighs request provenance and prior decisions):
 
-- Benefit evidence answering the task. Quote or link the maintainer's request or agreement,
-  and label prior decisions, including alternatives they declined, as context.
+- Benefit evidence answering the task. Quote or link the maintainer's request or agreement
+  and any alternative they declined; label other prior decisions as context.
 - Strongest counter-evidence: evidence against the change, prior decisions or ADRs it touches,
   and unfixed review observations (or “none found” after stating what you checked).
 - Upkeep cost tally across code, configuration, instructions, docs, tests, and failure paths.

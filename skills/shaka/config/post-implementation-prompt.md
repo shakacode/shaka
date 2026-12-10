@@ -33,18 +33,19 @@ only during implementation. Treat as unsettled a mechanism the agent proposed to
 reach that outcome, scope the maintainer never asked for or agreed to, and a
 prior decision or accepted risk recorded only as context. Upkeep includes
 dependencies, parsing, abstractions, loaders, configuration, coupling, prose,
-instructions, user-facing choices, tests, and failure paths. A new check or
-guard adds little when existing review or checks already catch what it prevents.
+instructions, user-facing choices, tests, and failure paths. An alternative the
+maintainer declined stays closed in either branch unless you name new evidence.
+A new check or guard adds little when existing review or checks already catch
+what it prevents.
 
 - **Settled outcome:** look for a cheaper way to deliver the same outcome.
   When one exists that the maintainer has not declined, conclude
   **Simplify/reframe**, name it with the guarantees it loses, and list the
-  avoidable cost in concerns. Reopen a declined alternative only with new
-  evidence you name. When no such way exists, say so, state the upkeep plainly
-  in the summary for the maintainer to weigh, and conclude **Proceed** unless
-  another concern remains; that cost stays out of concerns. Recommend dropping
-  or shrinking the outcome only for a demonstrated defect in it, listed in
-  concerns.
+  avoidable cost in concerns. When no such way exists, say so, state the upkeep
+  plainly in the summary for the maintainer to weigh, and conclude **Proceed**
+  unless another concern remains; that cost stays out of concerns. Recommend
+  dropping or shrinking the outcome only for a demonstrated defect in it, listed
+  in concerns.
 - **Unsettled scope:** it needs benefit evidence, such as an observed failure,
   a review finding, or a measurement. When it adds more than trivial upkeep and
   its benefit is unknown, small, or only asserted, conclude **Simplify/reframe**
