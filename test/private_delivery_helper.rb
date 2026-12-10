@@ -122,11 +122,9 @@ module PrivateDeliveryFixture
   end
 
   def initialize_trial
-    git(@root, 'init', '--quiet')
     File.write(File.join(@root, 'feature'), 'feature')
-    git(@root, 'add', 'feature')
-    commit(@root)
-    @ref = git(@root, 'rev-parse', 'HEAD')
+    GitTemplateFixture.initial_commit(@root, message: 'trusted')
+    @ref = GitTemplateFixture.head_sha(@root)
     write_private
     File.write(File.join(@root, '.git/info/exclude'), "/.agents/shaka/\n")
   end
