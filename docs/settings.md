@@ -77,10 +77,8 @@ approve it, Shaka writes the result to that copy's `.agents/shaka/config.yml`.
 version: 1
 review:
   local_review_agents:
-    - provider: openai
-      model_family: codex
-    - provider: anthropic
-      model_family: claude
+    - cli: codex
+    - cli: claude
 prose_limits:
   max_description_words: 250
 pr_description:
@@ -599,16 +597,13 @@ Ask your agent:
 ```yaml
 review:
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
+    - cli: claude
       model: claude-opus-5-5
       effort: medium
-    - provider: openai
-      model_family: codex
+    - cli: codex
       model: gpt-6-sol
       effort: medium
-    - provider: xai
-      model_family: grok
+    - cli: grok
       model: grok-4.7
       effort: medium
 ```
@@ -622,17 +617,22 @@ whose CLI is not installed, or DeepSeek when `OPENROUTER_API_KEY` is not set, an
 names the skipped reviewer with setup steps. When none is set up, a fresh session
 of the model that wrote the change reviews it.
 
+Name each reviewer by its `cli`, and Shaka knows the provider and model family it
+runs. Entries written with `provider` and `model_family` instead, as earlier
+releases required, keep working. An entry may also give either of those beside
+`cli`; `shaka seam check` refuses one that names a different provider or family.
+
 ### Model and effort values
 
-Use these provider and family pairs for Shaka's supported local reviewers:
+Use these values for Shaka's supported local reviewers:
 
-| Reviewer | `provider` | `model_family` | Effort values Shaka recognizes |
+| Reviewer | `cli` | Same as `provider` and `model_family` | Effort values Shaka recognizes |
 | --- | --- | --- | --- |
-| Claude Code | `anthropic` | `claude` | `low`, `medium`, `high`, `xhigh`, `max` |
-| Codex | `openai` | `codex` | `low`, `medium`, `high`, `xhigh` |
-| Gemini via Antigravity CLI | `google` | `gemini` | `low`, `medium`, `high`, `xhigh`, `max` |
-| Grok | `xai` | `grok` | `low`, `medium`, `high` |
-| DeepSeek via OpenRouter API | `deepseek` | `openrouter` | `low`, `high`, `max` |
+| Claude Code | `claude` | `anthropic`, `claude` | `low`, `medium`, `high`, `xhigh`, `max` |
+| Codex | `codex` | `openai`, `codex` | `low`, `medium`, `high`, `xhigh` |
+| Gemini via Antigravity CLI | `agy` | `google`, `gemini` | `low`, `medium`, `high`, `xhigh`, `max` |
+| Grok | `grok` | `xai`, `grok` | `low`, `medium`, `high` |
+| DeepSeek via OpenRouter API | `openrouter` | `deepseek`, `openrouter` | `low`, `high`, `max` |
 
 DeepSeek is an optional reviewer alongside your existing reviewers. Add this entry to your trusted
 reviewer list when you want Shaka to send the prompt and diff to OpenRouter and
@@ -640,8 +640,7 @@ its selected upstream provider. Start with low effort; high-effort trials on a
 large diff sometimes consumed the completion budget without returning a report.
 
 ```yaml
-- provider: deepseek
-  model_family: openrouter
+- cli: openrouter
   model: deepseek/deepseek-v4.1-flash
   effort: low
 ```
@@ -749,19 +748,30 @@ those and the providers `provider_coverage` names, in every repository:
 ```yaml
 version: 1
 reviewers:
-  - provider: anthropic
-    model_family: claude
+  - cli: claude
     model: claude-opus-5-5
     effort: high
-  - provider: openai
-    model_family: codex
+  - cli: codex
 ```
 
-A `model` or `effort` here applies only where the repository leaves that reviewer's
-value unset, and a model or effort you name for one task wins over both. The list cannot
-add a reviewer the repository does not list. `shaka doctor` shows the list and names
-entries the current repository does not use. If the file is malformed, `shaka doctor`
-names it and local reviews refuse to start until you fix it.
+Name each reviewer by `cli`, as in [`local_review_agents`](#reviewlocal_review_agents), or
+by the older `provider` and `model_family` pair. A machine entry matches a repository
+entry for the same CLI unless both name a model and the models differ (case does not
+matter). A model you name for one task counts as the repository's here. In the example,
+a repository entry for `claude` with no model, or with `claude-opus-5-5`, matches the
+first entry; one with `claude-sonnet-5-5` does not, so the machine list fills nothing
+for it and Shaka treats it like any reviewer the file does not list. To cover several
+models of one CLI, list one entry per model; when more than one entry matches, the first
+in the file applies.
+
+A matching entry's `model` or `effort` applies only where the repository leaves that
+reviewer's value unset, and a model or effort you name for one task wins over both.
+Values from this file get no special hiding: the published review shows the effort the
+run used and the model its usage reports, as for any reviewer, and anyone who can read
+the pull request sees them. The list cannot add a reviewer the repository does not list.
+`shaka doctor` shows the list and names entries that match no reviewer in the current
+repository. If the file is malformed, `shaka doctor` names it and local reviews refuse
+to start until you fix it.
 
 ### Run Codex reviews in a container
 
@@ -793,10 +803,8 @@ review:
   ci_review_jobs: [claude-review]
   local_review_count: 2
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
-    - provider: openai
-      model_family: codex
+    - cli: claude
+    - cli: codex
 ```
 
 The first reviewer comes from a provider that did not write the change whenever one
@@ -829,10 +837,8 @@ Ask your agent:
 ```yaml
 review:
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
-    - provider: openai
-      model_family: codex
+    - cli: claude
+    - cli: codex
   provider_coverage: [anthropic, openai]
 ```
 
@@ -887,11 +893,9 @@ review:
   ci_review_jobs: [claude-review]
   replacement_prompt_file: .agents/review-prompt.md
   local_review_agents:
-    - provider: openai
-      model_family: codex
+    - cli: codex
       replacement_prompt_file: .agents/review-prompt-codex.md
-    - provider: anthropic
-      model_family: claude
+    - cli: claude
 ```
 
 To give one review agent different instructions, set `replacement_prompt_file` on that

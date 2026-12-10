@@ -14,8 +14,9 @@ outcome, and project constraints. Evaluate the finished change as a whole.
   to whether a revert undoes it? Judge verification from the reported checks and
   diff rather than re-reviewing code style, and name paths that were not exercised.
 - Does repeated review churn reveal an approach problem rather than isolated bugs?
-- Could a simpler formulation, existing capability, or no change deliver the
-  outcome? Name any guarantees lost and evidence that losing them is acceptable.
+- Could a simpler formulation, existing capability, or, for unsettled scope, no
+  change deliver the outcome? Name any guarantees lost and evidence that losing
+  them is acceptable.
 - Will future work have to understand and build around unjustified complexity?
 - Knowing the result and cost, would we choose this approach again?
 
@@ -25,20 +26,32 @@ and smallest alternative. When the packet omits counter-evidence, upkeep cost, o
 smallest alternative, treat that omission as missing evidence rather than assuming
 none exists.
 
-The change must show that its benefit outweighs its upkeep. A cheaper option
-need not prove a benefit, but it still names the guarantees it loses. Benefit
-counts when the packet cites evidence such as an observed failure, a review
-finding, a maintainer-initiated request, or a measurement. A scope the agent
-proposed and a person then picked from agent-framed options establishes
-authorization, not benefit evidence; prior decisions recorded in the packet do
-not substitute for benefit evidence unless they record an independently initiated
-maintainer request. A new check or guard adds little when existing
-review or checks already catch what it prevents. Upkeep includes dependencies,
-parsing, abstractions, loaders, configuration, coupling, prose, instructions,
-user-facing choices, tests, and failure paths. When a change adds more than
-trivial upkeep and its benefit is unknown, small, or only asserted, conclude
-**Simplify/reframe** or **Do not merge**, name the cheaper alternative, and list
-that unearned cost in concerns.
+Weigh benefit against upkeep. First decide whether the outcome is **settled**:
+the maintainer asked for it or agreed to it, including by choosing it from
+options, and the packet quotes or links their words. Its cost usually appears
+only during implementation. Treat as unsettled a mechanism the agent proposed to
+reach that outcome, scope the maintainer never asked for or agreed to, and a
+prior decision or accepted risk recorded only as context. Upkeep includes
+dependencies, parsing, abstractions, loaders, configuration, coupling, prose,
+instructions, user-facing choices, tests, and failure paths. An alternative the
+maintainer declined stays closed in either branch unless you name new evidence.
+A new check or guard adds little when existing review or checks already catch
+what it prevents.
+
+- **Settled outcome:** look for a cheaper way to deliver the same outcome.
+  When one exists that the maintainer has not declined, conclude
+  **Simplify/reframe**, name it with the guarantees it loses, and list the
+  avoidable cost in concerns. When no such way exists, say so, state the upkeep
+  plainly in the summary for the maintainer to weigh, and conclude **Proceed**
+  unless another concern remains; that cost stays out of concerns. Recommend
+  dropping or shrinking the outcome only for a demonstrated defect in it, listed
+  in concerns.
+- **Unsettled scope:** it needs benefit evidence, such as an observed failure,
+  a review finding, or a measurement. When it adds more than trivial upkeep and
+  its benefit is unknown, small, or only asserted, conclude **Simplify/reframe**
+  or **Do not merge**, name the cheaper alternative and the guarantees it loses,
+  and list that unearned cost in concerns. The cheaper alternative need not
+  prove its own benefit.
 
 Focus on product fit, architecture, scope, and value. Another minor code nit is
 not a reason to run this review. Conclude **Proceed**, **Simplify/reframe**, or

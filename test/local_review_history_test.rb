@@ -25,7 +25,7 @@ module LocalReviewHistoryFixture
     def issue_comments = listing || comments.values
 
     def verify_rendering(body, **)
-      paragraph = "<p>#{body[Shaka::LocalReviewHistory::ATTESTATION].strip.gsub('&', '&amp;')}</p>"
+      paragraph = "<p>#{body[Shaka::ReviewAttestation::LINE].strip.gsub('&', '&amp;')}</p>"
       body.strip.start_with?('REVIEWED ') ? paragraph : "<details><p>Rendered.</p></details>#{paragraph}"
     end
 
@@ -298,7 +298,7 @@ class LocalReviewQuotedReportHistoryTest < Minitest::Test
     def verify_rendering(body, **) = Shaka::Publishing.instance_method(:verify_rendering).bind_call(self, body, **)
 
     def markdown(text)
-      return '<p>Quoted text.</p>' unless text.match?(Shaka::LocalReviewHistory::ATTESTATION)
+      return '<p>Quoted text.</p>' unless text.match?(Shaka::ReviewAttestation::LINE)
 
       html = LocalReviewHistoryFixture::GitHub.instance_method(:verify_rendering).bind_call(self, text)
       text.include?(QUOTED) ? "<p><code>\"</code>\\n\"`.</p>#{html}" : html

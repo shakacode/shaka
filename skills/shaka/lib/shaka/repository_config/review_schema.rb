@@ -4,6 +4,7 @@ require_relative '../error'
 require_relative '../reviewer_selection'
 require_relative 'validation'
 require_relative 'review_limit'
+require_relative 'reviewer_entry'
 require_relative 'post_implementation_schema'
 
 module Shaka
@@ -118,35 +119,25 @@ module Shaka
         raise Error, "#{label} must not be empty" if reviewers.empty?
 
         self.class.renamed_agent_prompt_files!(@review)
-        reviewers.each_with_index { |entry, index| entry!(entry, index) }
-        repeated!(reviewers)
+        repeated!(reviewers.each_with_index.map { |entry, index| entry!(entry, index) })
       end
 
-      # Selection folds case when it compares identities, so two spellings of one identity must
-      # not both validate here.
-      def repeated!(reviewers)
-        identities = reviewers.map { |entry| entry.values_at(*IDENTITY).map(&:downcase) }
-        repeated = identities.tally.find { |_, count| count > 1 }
-        raise Error, "review.#{LOCAL_REVIEW_AGENTS} repeats #{repeated.first.join('/')}" if repeated
+      # Selection folds case when it compares identities, so two spellings of one identity, or
+      # one written with `cli` beside its provider and model family, must not both validate here.
+      def repeated!(identities)
+        repeated = identities.map(&:downcase).tally.find { |_, count| count > 1 }
+        raise Error, "review.#{LOCAL_REVIEW_AGENTS} repeats #{repeated.first}" if repeated
       end
 
       def entry!(entry, index)
         label = "review.#{LOCAL_REVIEW_AGENTS}[#{index}]"
         mapping!(entry, label)
-        keys!(entry, IDENTITY, [PROMPT_FILE, MODEL, EFFORT], label)
-        IDENTITY.each { |key| component!(entry[key], "#{label}.#{key}") }
+        keys!(entry, [], [ReviewerEntry::CLI, *IDENTITY, PROMPT_FILE, MODEL, EFFORT], label)
+        identity = ReviewerEntry.new(entry, label).identity
         prompt_path!(entry[PROMPT_FILE], "#{label}.#{PROMPT_FILE}") if entry.key?(PROMPT_FILE)
         self.class.model_name!(entry[MODEL], "#{label}.#{MODEL}") if entry.key?(MODEL)
         self.class.effort_level!(entry[EFFORT], "#{label}.#{EFFORT}") if entry.key?(EFFORT)
-      end
-
-      # `shaka reviewer` reads identities as PROVIDER/MODEL_FAMILY and strips each part, so a
-      # padded or slash-bearing value here would not match the identity the agent passes and a
-      # contributing family could pass as eligible.
-      def component!(value, label)
-        string!(value, label)
-        raise Error, "#{label} must not contain '/'" if value.include?('/')
-        raise Error, "#{label} must not start or end with whitespace" if value != value.strip
+        identity
       end
     end
   end
