@@ -68,7 +68,7 @@ module Shaka
         machine = reviewer && Configuration::MachineReviewers.load(home: Dir.home)
         return {} unless machine
 
-        applied = machine.fill(reviewer_entry(review, reviewer), reviewer).reject { |key, _| @task_overrides.key?(key) }
+        applied = machine.fill(reviewer_entry(review, reviewer)).reject { |key, _| @task_overrides.key?(key) }
         applied.transform_keys { |key| "machine_#{key}" }
       end
 

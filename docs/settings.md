@@ -748,19 +748,28 @@ those and the providers `provider_coverage` names, in every repository:
 ```yaml
 version: 1
 reviewers:
-  - provider: anthropic
-    model_family: claude
+  - cli: claude
     model: claude-opus-5-5
     effort: high
-  - provider: openai
-    model_family: codex
+  - cli: codex
 ```
 
-A `model` or `effort` here applies only where the repository leaves that reviewer's
-value unset, and a model or effort you name for one task wins over both. The list cannot
-add a reviewer the repository does not list. `shaka doctor` shows the list and names
-entries the current repository does not use. If the file is malformed, `shaka doctor`
-names it and local reviews refuse to start until you fix it.
+Name each reviewer by `cli`, as in [`local_review_agents`](#reviewlocal_review_agents), or
+by the older `provider` and `model_family` pair. A machine entry matches a repository
+entry for the same CLI unless both name a model and the models differ (case does not
+matter). In the example, a repository entry for `claude` with no model, or with
+`claude-opus-5-5`, matches the first entry; one with `claude-sonnet-5-5` does not, so
+the machine list neither fills it nor quiets its warning. To cover several models of one
+CLI, list one entry per model; when more than one entry matches, the first in the file
+applies.
+
+A matching entry's `model` or `effort` applies only where the repository leaves that
+reviewer's value unset, and a model or effort you name for one task wins over both. The
+review then runs, and its published evidence names, the model and effort it used,
+including values from this file: anyone who can read the pull request sees them. The
+list cannot add a reviewer the repository does not list. `shaka doctor` shows the list
+and names entries that match no reviewer in the current repository. If the file is
+malformed, `shaka doctor` names it and local reviews refuse to start until you fix it.
 
 ### Run Codex reviews in a container
 

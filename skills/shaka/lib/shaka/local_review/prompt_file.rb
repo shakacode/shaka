@@ -32,7 +32,7 @@ module Shaka
       agent = reviewer_settings(effective_review || {})
       apply_repository_settings!(agent) if agent
       machine = Configuration::MachineReviewers.load(home: Dir.home)
-      machine&.fill(agent, reviewer)&.each { |key, value| @options[key.to_sym] ||= value }
+      machine&.fill(agent)&.each { |key, value| @options[key.to_sym] ||= value }
     end
 
     def apply_repository_settings!(agent)

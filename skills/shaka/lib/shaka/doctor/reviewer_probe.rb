@@ -69,7 +69,7 @@ module Shaka
         machine = Configuration::MachineReviewers.load(home: Dir.home)
         return entries unless machine
 
-        entries.map { |entry| entry.merge(machine.fill(entry, entry.values_at('provider', 'model_family').join('/'))) }
+        entries.map { |entry| entry.merge(machine.fill(entry)) }
       end
 
       def probe_entries(entries)
