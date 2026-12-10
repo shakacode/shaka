@@ -4,10 +4,10 @@ Follow this procedure when the user asks which open PRs have an agent that went 
 
 1. Run the saved helper's `stalls OWNER/REPO` for the verified repository. Pass
    `--quiet-hours N` or `--check-wait-hours N` only when the user names a threshold.
-2. Report each entry under `stalled`: the PR link, `quiet_since`, `state`, and the
-   cause. Read `likely_cause` as follows:
-   - `unfinished_work_recorded`: WIP Details lists unfinished work, so the agent
-     probably stopped before pushing. Quote `unfinished_work`.
+2. Report each entry under `stalled`: the PR link, `quiet_since` as the last agent
+   activity the check found, and `state`. Read `likely_cause` as follows:
+   - `unfinished_work_recorded`: quote `unfinished_work` as WIP Details recorded it.
+     Do not infer why the agent stopped or whether it pushed.
    - `interrupted`: the agent's session ended.
    - `unknown`: nothing in WIP Details explains the silence.
 3. Mark an entry with `evidence_incomplete` as a possible stall and name its reason.

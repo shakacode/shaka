@@ -118,20 +118,22 @@ names the pending review.
 ## Find agents that went quiet
 
 You start a few agents in the evening. By morning, one PR still says its agent is
-working, but nothing has happened on it for hours. Ask:
+working, but the agent hasn't touched it for hours. Ask:
 
 ```text
 /shaka find stalled agent PRs
 ```
 
-The agent lists each open PR whose WIP Details says the agent is still working,
-but where nothing has changed for 2 hours, or 6 while checks run. For each one,
-it says when the PR went quiet, what the agent was doing, and the likely cause.
-It skips PRs waiting on you, such as for an answer or a merge.
+The agent lists each open PR whose WIP Details says the agent is working, or that
+its session ended, but shows no sign of the agent for 2 hours, or 6 while checks
+run. For each one, it says when the agent was last seen, what it was doing, and
+what WIP Details recorded. It skips PRs waiting on you, such as for an answer or a
+merge, and marks any PR where it can't be sure.
 
-To leave a note on each stalled PR, add "and post alerts". Each one gets a single
-comment under your account, and a later check marks it cleared once the PR moves
-again. To pick one back up, [resume unfinished work](#resume-unfinished-work).
+To leave a note on each confirmed stall, add "and post alerts". Each one gets a
+single comment under your account. The next check that posts alerts marks the
+comment cleared once the agent is back. To pick a PR back up,
+[resume unfinished work](#resume-unfinished-work).
 
 ## Resume unfinished work
 
