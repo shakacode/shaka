@@ -113,6 +113,7 @@ one, so `codex` does not get the model, effort, or prompt of `codex/gpt-6.2-sol`
 Pass `--implementer` once per CLI and model that produced part of the change, counting
 a delegated worker. Pass `--ref` with the immutable commit that intake resolved and that `seam check` used.
 When rebasing refreshes trusted review settings, use the refreshed commit for reviewer selection on the rebased head.
+`--unavailable` marks one reviewer, so a CLI-wide outage lists each of that CLI's values.
 Pass `--unavailable` only with recorded evidence that the selected local path
 cannot run. For every listed CLI (`claude`, `codex`, `grok`, and `agy`), the only qualifying evidence is that the
 documented CLI is missing from `PATH`, or that the documented reviewer command ran with its shown

@@ -134,7 +134,7 @@ module Shaka
       # A local reviewer's model is part of its published name, in values and the Markdown closing line.
       def reviewer_model!(value, label)
         self.class.model_name!(value, label)
-        raise Error, "#{label} must be letters and digits joined by . : / + - or a single _" unless
+        raise Error, "#{label} must be letters and digits joined by . : / + - or a single _, then any [suffix]" unless
           value.match?(ReviewAttestation::ReviewerNames::MODEL)
       end
 

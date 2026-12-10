@@ -10,9 +10,10 @@ module Shaka
     module ReviewerNames
       # How a command-line value names a reviewer.
       VALUE = 'CLI[/MODEL]'
-      # A model in a reviewer's name: letters and digits joined by separators, so it reads the same in a value
-      # and renders literally in the Markdown closing line.
-      MODEL = %r{\A[A-Za-z0-9]+(?:(?:_|[.:/+-]+)[A-Za-z0-9]+)*\z}
+      # A model in a reviewer's name: letters and digits joined by separators, with an optional bracketed suffix
+      # such as Claude Code's `[1m]`, so it reads the same in a value and renders literally in Markdown, where
+      # `www.` and `://` would become links.
+      MODEL = %r{\A(?!(?i:.*(?:www\.|://)))[A-Za-z0-9]+(?:(?:_|[.:/+-]+)[A-Za-z0-9]+)*(?:\[[A-Za-z0-9]+\])?\z}
 
       # One reviewer: the CLI that runs it and the model its settings name, if any. The provider is the
       # company the CLI's model comes from. Effort is never part of who reviewed.
@@ -69,10 +70,15 @@ module Shaka
         case value
         when Reviewer then value
         when Hash then from_fields(value)
-        when String then (named(value) if provider?(value.split('/').first)) || parse(value)
+        when String then (named(value) if provider?(value.split('/').first)) || parse_or_named(value)
         end
+      end
+
+      # A value no CLI parses may still be an old PROVIDER/FAMILY an earlier release recorded, such as `acme/model`.
+      def parse_or_named(value)
+        parse(value)
       rescue Error
-        nil
+        named(value)
       end
 
       def from_fields(value)
@@ -89,7 +95,7 @@ module Shaka
 
         "Reviewer value must be #{VALUE}, with CLI one of " \
           "#{RepositoryConfig::ReviewerEntry::CLIS.keys.join(', ')} and MODEL letters and digits joined by " \
-          ". : / + - or a single _: #{text}"
+          ". : / + - or a single _, with an optional [suffix]: #{text}"
       end
 
       # A pair no supported CLI runs keeps its whole spelling, so no CLI[/MODEL] value can name it.
@@ -98,7 +104,7 @@ module Shaka
         RepositoryConfig::ReviewerEntry::CLIS.find { |_, known| known == pair }&.first || "#{provider}/#{family}"
       end
 
-      private :from_fields, :provider?, :refusal, :cli_for, :named_entry?
+      private :from_fields, :provider?, :refusal, :cli_for, :named_entry?, :parse_or_named
     end
   end
 end

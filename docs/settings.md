@@ -636,7 +636,8 @@ An entry without a `model` is a separate reviewer too, not a stand-in for every 
 Entries that differ only in letter case or `effort` are one reviewer, and `shaka seam check`
 refuses them; to run one reviewer at another effort, ask your agent for that effort in the task.
 A reviewer's `model` becomes part of its name in review comments, so it must be letters and digits
-joined by `.`, `:`, `/`, `+`, `-`, or a single `_`, such as `claude-opus-5-5`.
+joined by `.`, `:`, `/`, `+`, `-`, or a single `_`, optionally ending in a bracketed suffix, such as
+`claude-opus-5-5` or `claude-opus-5-5[1m]`.
 
 ```yaml
 review:

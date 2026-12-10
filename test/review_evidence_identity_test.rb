@@ -45,6 +45,11 @@ class ReviewEvidenceIdentityTest < Minitest::Test
     assert_nil Shaka::ReviewAttestation.entry([entry], Shaka::ReviewAttestation.parse('claude'))
   end
 
+  # A saved round from an unsupported old pair still reads, so republishing keeps its history.
+  def test_a_stored_unsupported_old_pair_still_reads
+    assert_equal({ 'cli' => 'acme/my-model', 'provider' => 'acme' }, Shaka::ReviewAttestation.stored('acme/my-model').to_h)
+  end
+
   # A read that skips the schema may hold another entry's malformed model; the lookup passes over it.
   def test_an_entry_lookup_skips_a_malformed_model
     entries = [{ 'provider' => 'anthropic', 'model_family' => 'claude', 'model' => 3 },

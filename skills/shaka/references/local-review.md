@@ -168,7 +168,8 @@ shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer codex \
 
 With `--criteria-ref`, the helper takes the model and effort from the entry the value names. A
 named `--effort` replaces the configured one for that review. A different model is a different
-reviewer: name it in the value, such as `codex/gpt-6.2-astra`, which takes no entry's settings.
+reviewer: name it in the value, such as `codex/gpt-6.2-astra`, which takes the settings of the entry
+naming that model, if any.
 A value without a model, such as `codex`, takes only the settings of an entry that names no model.
 Adding `--model` chooses the model it launches, and it stays that one reviewer whatever `--model` says.
 When neither names a model, Codex runs its built-in default; see

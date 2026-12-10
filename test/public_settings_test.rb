@@ -57,6 +57,7 @@ class PublicSettingsTest < Minitest::Test
   # Two models on one CLI publish as two reviewers; a model that could carry markup is redacted.
   def test_a_review_reviewer_keeps_a_plain_model
     { 'Claude/claude-opus-5-5' => 'claude/claude-opus-5-5', 'codex' => 'codex',
+      'claude/route+blue' => 'claude/route+blue',
       'claude/x](https://e.test)' => 'REDACTED', 'anthropic/claude' => 'claude' }.each do |value, expected|
       assert_equal expected,
                    Shaka::Evidence::PublicSettings.sanitize('overrides.reviewer' => value)['overrides.reviewer']

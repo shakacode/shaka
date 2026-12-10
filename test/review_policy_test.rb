@@ -235,9 +235,17 @@ class ReviewPolicyReviewerIdentityTest < Minitest::Test
     end
   end
 
+  # Claude Code names its long-context variants with a bracketed suffix, which renders literally.
+  def test_accepts_a_model_with_a_bracketed_suffix
+    agents = [CODEX.merge('model' => 'claude-opus-5-5[1m]')]
+    with_repository('review' => review_policy('local_review_agents' => agents)) do |root|
+      Shaka::RepositoryConfig.load(root:)
+    end
+  end
+
   # A reviewer's model is part of its published name, so it must read the same in a value and render literally.
   def test_rejects_a_model_that_would_not_read_literally
-    %w[gpt#6 vendor/_preview_ gpt*6].each do |model|
+    %w[gpt#6 vendor/_preview_ gpt*6 www.example.com https://e.test].each do |model|
       agents = [CODEX.merge('model' => model)]
       with_repository('review' => review_policy('local_review_agents' => agents)) do |root|
         assert_includes assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message,

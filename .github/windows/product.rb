@@ -50,7 +50,7 @@ class WindowsProduct < WindowsSession
   def review_run
     head = git_output('rev-parse', 'HEAD')
     output, error, = capture([native_path, *helper, 'review', 'run', '--root', root, '--head', head, '--base', head,
-                              '--reviewer', 'anthropic/claude', '--timeout-seconds', '60'], 300)
+                              '--reviewer', 'claude', '--timeout-seconds', '60'], 300)
     result = JSON.parse(output[(output.index('{') || 0)..])
     puts "  #{result['failure_stage']}: #{result['reason']}"
     return if result['failure_stage'] == 'executable_missing'
