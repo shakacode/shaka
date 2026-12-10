@@ -63,6 +63,15 @@ class ReviewAgentSettingsTest < Minitest::Test
     end
   end
 
+  # A --model that differs only in case launches the configured spelling, the one the closing line names.
+  def test_a_case_only_model_launches_the_configured_spelling
+    with_repository(codex_agent('model' => 'gpt-6-sol')) do |root, base, head, bin|
+      args, = codex_arguments(root, base, head, bin, '--reviewer', 'codex/gpt-6-sol', '--model', 'GPT-6-SOL')
+
+      assert_equal 'gpt-6-sol', args.fetch(args.index('-m') + 1)
+    end
+  end
+
   def test_an_explicit_effort_overrides_the_named_entry
     with_repository(codex_agent('model' => 'gpt-6-sol', 'effort' => 'medium')) do |root, base, head, bin|
       args, = codex_arguments(root, base, head, bin, '--reviewer', 'codex/gpt-6-sol', '--effort', 'high')

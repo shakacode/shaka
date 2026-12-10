@@ -100,7 +100,6 @@ module Shaka
     def self.named(by)
       labeled = by.match(LABELED)
       return Reviewer.new(cli: labeled[1], model: labeled[2], provider: labeled[3]) if labeled
-      return if by.match?(/ (?:MODEL|PROVIDER) /)
 
       # Earlier releases stripped each part before checking it, so `OpenAI / Codex` counted.
       provider, family, extra = by.split('/', -1).map(&:strip)

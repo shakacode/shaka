@@ -108,10 +108,10 @@ attestations:
     identity: false
     depth: false
     hosted: false
-  - name: labeled line with a slash in the CLI
+  - name: old line whose family holds a label word, read as earlier releases read it
     body: "REVIEWED HEAD BY anthropic/claude PROVIDER anthropic EFFORT high FINDINGS 0\n"
     reading: { head: HEAD, by: anthropic/claude PROVIDER anthropic, effort: high, findings: 0 }
-    identity: false
+    identity: { cli: anthropic/claude PROVIDER anthropic, provider: anthropic }
     depth: false
     hosted: false
   - name: labeled line followed by text

@@ -72,13 +72,14 @@ module Shaka
 
     # A model the value names launches the reviewer; a different --model would make the footer name a model
     # that did not run.
+    # The configured spelling launches, folded for comparison as the identity folds it.
     def apply_requested_model!
-      model = @requested_reviewer&.model
+      model = reviewer_identity&.model
       return unless model
       raise Shaka::Error, "--model #{@options[:model]} differs from the model #{@requested_reviewer} names" if
-        @options[:model] && !@options[:model].casecmp?(model)
+        @options[:model] && @options[:model].downcase != model.downcase
 
-      @options[:model] ||= model
+      @options[:model] = model
     end
 
     def apply_reviewer_settings!

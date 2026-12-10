@@ -235,10 +235,14 @@ class ReviewPolicyReviewerIdentityTest < Minitest::Test
     end
   end
 
-  def test_rejects_a_model_containing_a_hash_mark
-    agents = [CODEX.merge('model' => 'gpt#6')]
-    with_repository('review' => review_policy('local_review_agents' => agents)) do |root|
-      assert_includes assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message, 'must not contain #'
+  # A reviewer's model is part of its published name, so it must read the same in a value and render literally.
+  def test_rejects_a_model_that_would_not_read_literally
+    %w[gpt#6 vendor/_preview_ gpt*6].each do |model|
+      agents = [CODEX.merge('model' => model)]
+      with_repository('review' => review_policy('local_review_agents' => agents)) do |root|
+        assert_includes assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message,
+                        'must be letters and digits', model
+      end
     end
   end
 end

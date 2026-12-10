@@ -432,7 +432,9 @@ When a PR's author already published a Shaka local review of the pushed commit
 with Claude among its reviewers, Claude makes a short pass for serious bugs the
 local reviewers missed. Every other PR gets a full review, including one only
 Codex reviewed locally. Both report only issues Claude can tie to a concrete failure,
-so routine pushes stay quiet.
+so routine pushes stay quiet. Local review comments from this release name their reviewers in a
+form the shipped workflow does not read yet, so it gives those PRs the full review until a later
+release updates the workflow.
 
 The agent can offer this during [team setup](configure-repository.md#set-up). For a repository that already uses
 Shaka, ask:
@@ -633,6 +635,8 @@ and the review comment names each as `cli/model`, such as `claude/claude-sonnet-
 An entry without a `model` is a separate reviewer too, not a stand-in for every model.
 Entries that differ only in letter case or `effort` are one reviewer, and `shaka seam check`
 refuses them; to run one reviewer at another effort, ask your agent for that effort in the task.
+A reviewer's `model` becomes part of its name in review comments, so it must be letters and digits
+joined by `.`, `:`, `/`, `+`, `-`, or a single `_`, such as `claude-opus-5-5`.
 
 ```yaml
 review:

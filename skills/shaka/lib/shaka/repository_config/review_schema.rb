@@ -72,8 +72,6 @@ module Shaka
       def self.model_name!(value, label)
         raise Error, "#{label} must be a non-empty string" unless value.is_a?(String) && !value.strip.empty?
         raise Error, "#{label} must not contain whitespace" if value.match?(/\s/)
-        # A reviewer value once carried effort after `#`; a model holding one would read as two things.
-        raise Error, "#{label} must not contain #" if value.include?('#')
       end
 
       def initialize(review) = @review = review
@@ -129,11 +127,15 @@ module Shaka
       # reviewed. Two entries that differ only in case or effort would be one reviewer twice.
       def repeated!(reviewers)
         repeated = reviewers.group_by { ReviewAttestation.key(it) }.values.find { it.size > 1 }
-        return unless repeated
+        why = 'entries that differ only in case or effort are one reviewer; `review run --effort` sets another'
+        raise Error, "review.#{LOCAL_REVIEW_AGENTS} repeats #{repeated.first}: #{why}" if repeated
+      end
 
-        raise Error, "review.#{LOCAL_REVIEW_AGENTS} repeats #{repeated.first}: entries that differ only in " \
-                     'letter case or effort are one reviewer. Keep one, and pass `review run --effort` for a ' \
-                     'different effort.'
+      # A local reviewer's model is part of its published name, in values and the Markdown closing line.
+      def reviewer_model!(value, label)
+        self.class.model_name!(value, label)
+        raise Error, "#{label} must be letters and digits joined by . : / + - or a single _" unless
+          value.match?(ReviewAttestation::ReviewerNames::MODEL)
       end
 
       def entry!(entry, index)
@@ -142,7 +144,7 @@ module Shaka
         keys!(entry, [], [ReviewerEntry::CLI, *IDENTITY, PROMPT_FILE, MODEL, EFFORT], label)
         identity = ReviewAttestation.reviewer(ReviewerEntry.new(entry, label).to_h)
         prompt_path!(entry[PROMPT_FILE], "#{label}.#{PROMPT_FILE}") if entry.key?(PROMPT_FILE)
-        self.class.model_name!(entry[MODEL], "#{label}.#{MODEL}") if entry.key?(MODEL)
+        reviewer_model!(entry[MODEL], "#{label}.#{MODEL}") if entry.key?(MODEL)
         self.class.effort_level!(entry[EFFORT], "#{label}.#{EFFORT}") if entry.key?(EFFORT)
         identity
       end

@@ -10,6 +10,9 @@ module Shaka
     module ReviewerNames
       # How a command-line value names a reviewer.
       VALUE = 'CLI[/MODEL]'
+      # A model in a reviewer's name: letters and digits joined by separators, so it reads the same in a value
+      # and renders literally in the Markdown closing line.
+      MODEL = %r{\A[A-Za-z0-9]+(?:(?:_|[.:/+-]+)[A-Za-z0-9]+)*\z}
 
       # One reviewer: the CLI that runs it and the model its settings name, if any. The provider is the
       # company the CLI's model comes from. Effort is never part of who reviewed.
@@ -54,7 +57,7 @@ module Shaka
       def parse(text)
         cli, model = text.to_s.split('/', 2)
         pair = RepositoryConfig::ReviewerEntry::CLIS.find { |name, _| name == cli.to_s.downcase }
-        raise Error, refusal(text) unless pair && (model.nil? || model.match?(/\A[^\s#]+\z/))
+        raise Error, refusal(text) unless pair && (model.nil? || model.match?(MODEL))
 
         Reviewer.new(cli: pair.first, model:, provider: pair.last.first)
       end
@@ -85,7 +88,8 @@ module Shaka
         return "Reviewer values name the CLI now: use #{cli} or #{cli}/MODEL instead of #{text}" if cli
 
         "Reviewer value must be #{VALUE}, with CLI one of " \
-          "#{RepositoryConfig::ReviewerEntry::CLIS.keys.join(', ')} and no space or # in MODEL: #{text}"
+          "#{RepositoryConfig::ReviewerEntry::CLIS.keys.join(', ')} and MODEL letters and digits joined by " \
+          ". : / + - or a single _: #{text}"
       end
 
       # A pair no supported CLI runs keeps its whole spelling, so no CLI[/MODEL] value can name it.
