@@ -464,6 +464,17 @@ class UiCheckOriginalsReadbackTest < Minitest::Test
       assert_equal 1, publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"])['id']
     end
   end
+
+  def test_edited_base_check_with_extra_blank_lines_remains_linked_and_carried
+    with_files('lead.png', 'before.png') do |lead, before|
+      edited = earlier_check(1, 'home')
+      edited['body'] = edited['body'].sub("\n\n<!-- shaka:ui-check-", "\n\n\n<!-- shaka:ui-check-")
+      gh = GitHub.new([edited])
+      assert_equal edited['html_url'], Shaka::UiCheck::Link.resolve({}, gh)['ui_check']
+      assert_equal [1], publish(gh, body: 'Fresh.', captures: ["#{lead}#L"], originals: ["#{before}#B"])['collapsed']
+      assert_includes carried(gh), asset('home')
+    end
+  end
 end
 
 class UiCheckOriginalsPromotionTest < Minitest::Test
@@ -548,6 +559,16 @@ class UiCheckOriginalsPromotionTest < Minitest::Test
       err = assert_raises(Shaka::Error) { publish(gh, body: 'Retry.', earlier: [gh.comments.last['id']]) }
       assert_includes err.message, 'pending and unconfirmed'
       assert_equal 1, gh.posts.length
+    end
+  end
+
+  def test_unconfirmed_promotion_response_raises_without_folding_or_relinking
+    with_files('lead.png', 'before.png') do |lead, before|
+      gh = GitHub.new([earlier_check(1, 'home')])
+      gh.define_singleton_method(:api) { |_path, **| comments.last.dup }
+      err = assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+      assert_includes err.message, 'did not confirm promotion'
+      assert_pending_not_linked(gh, has_prior: true)
     end
   end
 

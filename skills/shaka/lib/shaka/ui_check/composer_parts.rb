@@ -62,11 +62,10 @@ module Shaka
       def self.crop_args(raw, role, shot_width)
         width = raw['image_width']
         img_w = width.nil? ? shot_width : ComposerFormat.number(width, "#{role}.image_width", min: 0, strict_min: true)
-        {
-          image_width: img_w,
-          crop_x: ComposerFormat.number(raw.fetch('crop_x', 0), "#{role}.crop_x", min: 0),
-          crop_y: ComposerFormat.number(raw.fetch('crop_y', 0), "#{role}.crop_y", min: 0)
-        }
+        crop_x = ComposerFormat.number(raw.fetch('crop_x', 0), "#{role}.crop_x", min: 0)
+        raise Error, "Comparison #{role}.crop_x must be < #{role}.image_width (#{img_w})." unless crop_x < img_w
+
+        { image_width: img_w, crop_x:, crop_y: ComposerFormat.number(raw.fetch('crop_y', 0), "#{role}.crop_y", min: 0) }
       end
 
       def self.read_image(value, role:, base_dir:)

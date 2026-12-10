@@ -97,7 +97,7 @@ module Shaka
 
     # Confirms uploaded lead and original URLs stayed in their intended sections before promotion.
     module CaptureReadback
-      HEADER_PREFIX = /\A🤖 [^\n]+\n\n(?:_[^\n]+_\n\n)?/
+      HEADER_PREFIX = /\A🤖 [^\n]+\n(?:[ \t]*\n)+(?:_[^\n]+_\n(?:[ \t]*\n)+)?/
 
       module_function
 
@@ -106,8 +106,15 @@ module Shaka
       def confirm_and_promote!(published, submitted:, github:, media:, markers:)
         confirm!(published['body'], submitted:, **media.slice(:captures, :originals))
         updated = published['body'].sub(/\A(#{HEADER_PREFIX})#{Regexp.escape(markers.first)}/, "\\1#{markers.last}")
-        github.api("repos/#{github.repository}/issues/comments/#{published['id']}",
-                   method: 'PATCH', fields: { body: updated })
+        promoted = github.api("repos/#{github.repository}/issues/comments/#{published['id']}",
+                              method: 'PATCH', fields: { body: updated })
+        return promoted if promoted_active?(promoted, markers.last)
+
+        raise Error, "UI check #{published['html_url']} did not confirm promotion to active; inspect the PR."
+      end
+
+      def promoted_active?(response, marker)
+        response.is_a?(Hash) && header_line(response['body'].to_s.gsub("\r\n", "\n")) == marker
       end
 
       def confirm!(published_body, submitted:, captures:, originals:)

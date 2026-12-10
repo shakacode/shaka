@@ -157,6 +157,17 @@ class UiCheckComposerLayoutTest < Minitest::Test
       assert_equal [100.0, 300.0], html.scan(/<text class="num" x="\d+" y="([0-9.]+)">/).flatten.map(&:to_f)
     end
   end
+
+  def test_cli_compose_rejects_crop_x_hiding_entire_image
+    with_workspace do |dir|
+      bad = base_spec.merge('before' => base_spec['before'].merge('crop_x' => 390))
+      File.write(spec = File.join(dir, 'bad.json'), JSON.generate(bad))
+      out = File.join(dir, 'out.html')
+      _o, err = capture_io { assert_equal 1, Shaka::UiCheck.run(['compose', '--spec', spec, '--output', out]) }
+      assert_includes err, 'before.crop_x must be < before.image_width'
+      refute_path_exists out
+    end
+  end
 end
 
 class UiCheckComposeCliTest < Minitest::Test
