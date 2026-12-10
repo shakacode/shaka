@@ -41,6 +41,13 @@ class StallsPostTest < Minitest::Test
     assert_equal([[1528, nil]], posts([unread]).map { it.first(2) })
   end
 
+  # Alerts are conversation comments, so an unread review thread cannot hide one and needs no clearance lookup.
+  def test_an_unread_review_thread_alone_sends_no_post
+    active = pull(committed: '2026-12-09T01:00:00Z').merge('reviewsIncomplete' => true)
+
+    assert_empty posts([active])
+  end
+
   def test_the_alert_text_is_the_same_on_a_later_run
     first, = posts([pull])
     later, = posts([pull], now: NOW + 3600)

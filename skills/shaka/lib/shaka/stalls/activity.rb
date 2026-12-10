@@ -51,14 +51,14 @@ module Shaka
       # comment whose author's permission could not be read may be the agent's. Nil when comments went unread,
       # since nothing then bounds the hidden activity.
       def latest_possible(pull)
-        return if pull['commentsIncomplete']
+        return if unread?(pull)
 
         times([since(pull).iso8601, *hidden(pull).values]).max
       end
 
       # What kept the scan from seeing all activity: the source of the latest hidden activity.
       def hidden_reason(pull)
-        return 'comment_history_incomplete' if pull['commentsIncomplete']
+        return 'comment_history_incomplete' if unread?(pull)
 
         hidden(pull).max_by { |_, time| Time.iso8601(time) }&.first
       end
@@ -73,6 +73,9 @@ module Shaka
       end
 
       private
+
+      # Unread conversation pages or review threads may hold the agent's latest comment.
+      def unread?(pull) = pull['commentsIncomplete'] || pull['reviewsIncomplete']
 
       def bot_edited?(pull) = self.class.bot?(pull['editor']) && !pull['lastEditedAt'].nil?
 

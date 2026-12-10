@@ -9,6 +9,9 @@ module Shaka
     # agent comment edited recently is never out of sight.
     class Reader
       PAGE = 25
+      PER_PAGE = 100
+      # The same bound the reply reader uses: 2,000 review comments.
+      REVIEW_PAGES = 20
       COMMENT_FIELDS = 'body createdAt lastEditedAt authorAssociation author { __typename login }'
       CHECK_FIELDS = 'state contexts(first: 100) { pageInfo { hasNextPage } ' \
                      'nodes { ... on CheckRun { status } ... on StatusContext { state } } }'
@@ -59,19 +62,35 @@ module Shaka
 
       # Adds the PR's review-thread comments, where agents answer inline review, to its comments. Only a PR the
       # scan judges needs them. A failed read marks the history incomplete, as an unread comment page does.
+      # A failed or oversized read sets reviewsIncomplete, which withholds an alert but, unlike an unread
+      # conversation page, cannot hide an earlier alert, since alerts are conversation comments.
       def with_review_comments(pull)
-        pages = review_pages(pull['number'])
-        return pull.merge('commentsIncomplete' => true) unless pages.is_a?(Array)
+        rows = review_rows(pull['number'])
+        return pull.merge('reviewsIncomplete' => true) unless rows
 
-        nodes = pull.dig('comments', 'nodes').to_a + pages.flatten.map { review_comment(it) }
+        nodes = pull.dig('comments', 'nodes').to_a + rows.map { review_comment(it) }
         pull.merge('comments' => pull.fetch('comments', {}).merge('nodes' => nodes))
       end
 
       private
 
-      def review_pages(number)
-        path = "repos/#{@owner}/#{@name}/pulls/#{number}/comments?per_page=100"
-        out, _err, status = @runner.call(['gh', 'api', path, '--paginate', '--slurp'], '')
+      # Explicit pages, as the reply reader uses, since older gh releases lack --slurp.
+      # Nil when a page fails, or when the last allowed page is still full.
+      def review_rows(number)
+        rows = []
+        (1..REVIEW_PAGES).each do |page|
+          batch = review_page(number, page)
+          return nil unless batch.is_a?(Array)
+
+          rows.concat(batch)
+          return rows if batch.size < PER_PAGE
+        end
+        nil
+      end
+
+      def review_page(number, page)
+        path = "repos/#{@owner}/#{@name}/pulls/#{number}/comments?per_page=#{PER_PAGE}&page=#{page}"
+        out, _err, status = @runner.call(['gh', 'api', path], '')
         JSON.parse(out) if status.success?
       rescue JSON::ParserError
         nil

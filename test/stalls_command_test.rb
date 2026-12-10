@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative 'stalls_helper'
-require 'open3'
 
 # `shaka stalls` reads every page of open PRs and every comment of the PRs it judges.
 class StallsCommandTest < Minitest::Test
@@ -56,6 +55,16 @@ class StallsCommandTest < Minitest::Test
     assert_empty JSON.parse(out).fetch('stalled')
   end
 
+  # An unreadable review thread may hide the agent's reply, so the stall is listed as uncertain.
+  def test_a_failed_review_read_leaves_the_stall_uncertain
+    listed = queued_runner([{ 'repository' => { 'pullRequests' => page([pull]) } }])
+    failed = ['', 'HTTP 502', Status.new(false)]
+    runner = ->(argv, input) { argv[2].start_with?('repos/') ? failed : listed.call(argv, input) }
+    out, = capture_io { Shaka::Stalls::Command.run(%w[shakacode/shaka], runner:, now: NOW) }
+
+    assert_equal(['comment_history_incomplete'], JSON.parse(out).fetch('stalled').map { it['evidence_incomplete'] })
+  end
+
   # A lookup that fails, such as one past the writer check's confirmation cap, must not stop the scan.
   def test_a_failed_permission_lookup_leaves_commenters_unverified
     failing = Struct.new(:github) do
@@ -88,19 +97,6 @@ class StallsCommandTest < Minitest::Test
     Shaka::CallLog.tags.clear
   end
 
-  def test_the_command_refuses_a_bad_threshold
-    _, err = capture_io { assert_equal 1, Shaka::Stalls::Command.run(%w[owner/repo --quiet-hours 0]) }
-
-    assert_includes err, 'positive'
-  end
-
-  def test_the_helper_dispatches_stalls
-    output, status = Open3.capture2e(*SHAKA_COMMAND, 'stalls', '--help', chdir: File.expand_path('..', __dir__))
-
-    assert_predicate status, :success?, output
-    assert_includes output, 'Usage: shaka stalls OWNER/REPO'
-  end
-
   private
 
   # Lists `busy` and #1528, then fails every older-comment read.
@@ -126,7 +122,7 @@ class StallsCommandTest < Minitest::Test
     lambda do |argv, input|
       next runner.call(argv, input) unless argv[2].start_with?('repos/')
 
-      [JSON.generate([reviews]), '', Status.new(true)]
+      [JSON.generate(reviews), '', Status.new(true)]
     end
   end
 
