@@ -129,13 +129,16 @@ module Shaka
         updated = published['body'].sub(/\A(#{HEADER_PREFIX})#{Regexp.escape(markers.first)}/, "\\1#{markers.last}")
         promoted = github.api("repos/#{github.repository}/issues/comments/#{published['id']}",
                               method: 'PATCH', fields: { body: updated })
-        return promoted if promoted_active?(promoted, markers.last)
+        return promoted if promoted_body?(promoted, updated, markers.last)
 
         raise Error, "UI check #{published['html_url']} did not confirm promotion to active; inspect the PR."
       end
 
-      def promoted_active?(response, marker)
-        response.is_a?(Hash) && header_line(response['body']) == marker
+      def promoted_body?(response, expected, marker)
+        return false unless response.is_a?(Hash)
+
+        body = response['body'].to_s.gsub("\r\n", "\n")
+        header_line(body) == marker && normalized(body) == normalized(expected)
       end
 
       def confirm!(published_body, submitted:, captures:, originals:)

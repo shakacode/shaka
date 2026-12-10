@@ -526,6 +526,17 @@ class UiCheckEditedHeaderTest < Minitest::Test
     end
     github
   end
+
+  def test_altered_promotion_body_raises_without_folding_earlier_checks
+    with_files('lead.png', 'before.png') do |lead, before|
+      github = GitHub.new([earlier_check(1, 'home')])
+      github.define_singleton_method(:api) do |_path, fields: {}, **|
+        comments.last.merge('body' => fields[:body].sub('<details>', ''))
+      end
+      assert_raises(Shaka::Error) { publish(github, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+      refute_includes github.comments.first['body'], Shaka::EvidenceHistory::MARKER
+    end
+  end
 end
 
 class UiCheckOriginalsPromotionTest < Minitest::Test

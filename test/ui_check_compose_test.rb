@@ -179,41 +179,39 @@ class UiCheckComposerCropTest < Minitest::Test
   BLANK_CASES = [
     [{ 'crop_x' => 390 }, 'before.crop_x must be < before.image_width'],
     [{ 'crop_x' => 389.999 }, 'before.crop_x must be < before.image_width'],
+    [{ 'image_width' => 10_000.01, 'crop_x' => 10_000.014 }, 'before.crop_x must be < before.image_width'],
     [{ 'crop_y' => 620 }, 'before.crop_y must be < displayed height'],
     [{ 'crop_y' => 619.999 }, 'before.crop_y must be < displayed height'],
     [{ 'image_width' => 0.001 }, 'before.image_width must round to > 0px']
   ].freeze
 
-  def test_cli_compose_rejects_crops_hiding_entire_image_and_accepts_nearby
+  def test_cli_compose_rejects_crops_hiding_entire_image_and_preserves_large_decimal_px
     with_workspace do |dir|
       BLANK_CASES.each_with_index { |(patch, expected), idx| assert_blank_crop_rejected(dir, patch, expected, idx) }
-      ok = base_spec.merge('before' => base_spec['before'].merge('crop_x' => 389, 'crop_y' => 619))
-      assert_includes compose(dir, ok, 'nearby.html').last, 'margin: -619px 0 0 -389px'
+      ok = base_spec.merge('before' => base_spec['before'].merge('image_width' => 10_000.02, 'crop_x' => 10_000.01))
+      assert_includes compose(dir, ok, 'precise.html').last, 'width: 10000.02px; margin: 0 0 0 -10000.01px'
     end
   end
 
-  def test_composer_validates_retina_png_jpeg_and_vp8_webp_heights
+  def test_composer_rejects_non_png_and_malformed_png_containers
     with_workspace do |dir|
-      write_format_fixtures(dir)
-      %w[bad.png truncated.png truncated.jpg truncated.webp].each do |file|
+      write_png_fixtures(dir)
+      %w[bad.png truncated.png empty-idat.png photo.jpg].each do |file|
         assert_raises(Shaka::Error) { compose(dir, base_spec(before: file)) }
       end
-      assert_format_crops_rejected(dir)
-      assert_includes compose(dir, valid_format_spec, 'formats.html').last, 'data:image/jpeg;base64,'
     end
   end
 
-  def test_composer_image_supports_vp8l_and_vp8x_webp_headers
-    vp8l = riff_webp('VP8L', "\x2F".b + [319 | (239 << 14)].pack('V'))
-    vp8x = riff_webp('VP8X', "\x00\x00\x00\x00\xFF\x01\x00\xDF\x01\x00".b)
-    assert_equal [320, 240], Shaka::UiCheck::ComposerImage.dimensions(vp8l, 'image/webp')
-    assert_equal [512, 480], Shaka::UiCheck::ComposerImage.dimensions(vp8x, 'image/webp')
+  def test_composer_validates_retina_png_displayed_height
+    with_workspace do |dir|
+      File.binwrite(File.join(dir, 'retina.png'), fake_png(780, 1240))
+      assert_raises(Shaka::Error) { compose(dir, retina_spec('crop_y' => 620)) }
+      assert_includes compose(dir, retina_spec('crop_x' => 389, 'crop_y' => 619), 'ok.html').last,
+                      'margin: -619px 0 0 -389px'
+    end
   end
 
-  def riff_webp(fourcc, payload)
-    chunk = fourcc.b + [payload.bytesize].pack('V') + payload
-    'RIFF'.b + [4 + chunk.bytesize].pack('V') + 'WEBP'.b + chunk
-  end
+  def retina_spec(patch) = base_spec(before: 'retina.png').tap { |spec| spec['before'].merge!(patch) }
 
   def assert_blank_crop_rejected(dir, patch, expected, idx)
     bad = base_spec.merge('before' => base_spec['before'].merge(patch))
@@ -224,33 +222,14 @@ class UiCheckComposerCropTest < Minitest::Test
     refute_path_exists out
   end
 
-  def write_format_fixtures(dir)
-    sof = "\xFF\xD8\xFF\xE0\x00\x04hi\xFF\xC0\x00\x0B\x08".b + [500, 400].pack('nn') + 'xxxx'.b
-    vp8 = riff_webp('VP8 ', "\x00\x00\x00\x9D\x01\x2A".b + [320, 240].pack('vv'))
-    format_files(sof, vp8).each { |name, bytes| File.binwrite(File.join(dir, name), bytes) }
-  end
-
-  def format_files(sof, vp8)
-    { 'retina.png' => fake_png(780, 1240), 'bad.png' => 'not-a-png',
-      'truncated.png' => fake_png(390, 620)[0, 24], 'truncated.jpg' => sof,
-      'truncated.webp' => vp8[0, 28], 'photo.jpg' => sof + "\xFF\xDA\x00\x02\xFF\xD9".b, 'shot.webp' => vp8 }
-  end
-
-  def assert_format_crops_rejected(dir)
-    [['retina.png', { 'crop_y' => 620 }],
-     ['photo.jpg', { 'image_width' => 400, 'crop_y' => 500 }],
-     ['shot.webp', { 'image_width' => 320, 'crop_y' => 240 }]].each do |file, patch|
-      spec = base_spec(before: file)
-      spec['before'].merge!(patch)
-      assert_raises(Shaka::Error) { compose(dir, spec) }
+  def write_png_fixtures(dir)
+    ihdr = UiCheckComposeFixture.png_chunk('IHDR', [390, 620, 8, 2, 0, 0, 0].pack('NNCCCCC'))
+    empty_idat = "\x89PNG\r\n\x1A\n".b + ihdr + UiCheckComposeFixture.png_chunk('IDAT', '') +
+                 UiCheckComposeFixture.png_chunk('IEND', '')
+    { 'retina.png' => fake_png(780, 1240), 'bad.png' => 'not-a-png', 'photo.jpg' => "\xFF\xD8\xFF\xD9".b,
+      'truncated.png' => fake_png(390, 620)[0, 24], 'empty-idat.png' => empty_idat }.each do |name, bytes|
+      File.binwrite(File.join(dir, name), bytes)
     end
-  end
-
-  def valid_format_spec
-    spec = base_spec(before: 'photo.jpg', after: 'shot.webp')
-    spec['before'].merge!('image_width' => 400, 'crop_y' => 499)
-    spec['after'].merge!('image_width' => 320, 'crop_y' => 239)
-    spec
   end
 end
 
