@@ -14,6 +14,7 @@ module Shaka
     # collapsed history, then folds this account's earlier checks under it.
     class Publisher
       MARKER = /^<!-- shaka:ui-check-(\h{40})-(\h{8}) -->$/
+      PENDING_MARKER = /^<!-- shaka:ui-check-pending-(\h{40})-(\h{8}) -->$/
       LIMIT = CommentAttachments::LIMIT
       UPLOAD_ROOM = 100
 
@@ -57,20 +58,23 @@ module Shaka
       end
 
       def confirm_published(head, body, attachments, media)
-        published = find_published(head)
-        CaptureReadback.confirm!(published, submitted: body, github: @github, marker: MARKER, media:) do
-          confirm_uploads(published, body, attachments)
-        end
-        published
+        pending = media[:originals].any?
+        published = confirm_uploads(find_published(head, pending:), body, attachments)
+        return published unless pending
+
+        markers = [mark(head, pending: true), mark(head)]
+        CaptureReadback.confirm_and_promote!(published, submitted: body, github: @github, media:, markers:)
       end
 
       def body(head, content, media, earlier, targets: nil)
         sections = Captures.render_sections(targets:, **media)
         retired = PublicationText.list(content['retire'], 'retire')
-        "#{PublicationText.publisher_identity(content)}\n\n<!-- shaka:ui-check-#{head}-#{@nonce} -->\n" \
+        "#{PublicationText.publisher_identity(content)}\n\n#{mark(head, pending: media[:originals].any?)}\n" \
           "# Verification for [`#{head[0, 7]}`](#{commit_url(head)})\n\n#{sections}\n" \
           "#{history(earlier, media[:note], retired, head)}"
       end
+
+      def mark(head, pending: false) = "<!-- shaka:ui-check-#{'pending-' if pending}#{head}-#{@nonce} -->"
 
       def commit_url(sha) = "https://github.com/#{@github.repository}/pull/#{@github.number}/commits/#{sha}"
 
@@ -111,9 +115,7 @@ module Shaka
       end
 
       # A comment edited on the web can come back with CRLF line endings.
-      def unix_comments
-        @github.issue_comments.each { |comment| comment['body'] = comment['body'].to_s.gsub("\r\n", "\n") }
-      end
+      def unix_comments = @github.issue_comments.each { |c| c['body'] = c['body'].to_s.gsub("\r\n", "\n") }
 
       def named_check(comments, id)
         comment = comments.find { |row| row['id'] == id }
@@ -128,8 +130,8 @@ module Shaka
 
       def own_check?(comment) = own?(comment) && comment['body'].to_s.match?(MARKER)
 
-      def find_published(head)
-        found = unix_comments.select { |c| own_check?(c) && c['body'].match(MARKER)&.captures == [head, @nonce] }
+      def find_published(head, pending: false)
+        found = unix_comments.select { |c| own?(c) && c['body'].match?(/^#{Regexp.escape(mark(head, pending:))}$/) }
         raise Error, 'The posted UI check is missing from the comment listing; inspect the PR.' unless found.one?
 
         found.first

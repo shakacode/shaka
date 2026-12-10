@@ -95,28 +95,22 @@ module Shaka
       def originals_section(images) = "<details>\n<summary>#{SUMMARY}</summary>\n\n#{images.join("\n\n")}\n\n</details>"
     end
 
-    # Confirms uploaded lead and original URLs stayed in their intended sections and unmarks rejected comments.
+    # Confirms uploaded lead and original URLs stayed in their intended sections before promotion.
     module CaptureReadback
       module_function
 
-      def confirm!(published, submitted:, github:, marker:, media:)
-        yield
-        return if media[:originals].empty? ||
-                  confirmed?(published['body'], submitted:, **media.slice(:captures, :originals))
+      def confirm_and_promote!(published, submitted:, github:, media:, markers:)
+        confirm!(published['body'], submitted:, **media.slice(:captures, :originals))
+        updated = published['body'].sub(markers.first, markers.last)
+        github.api("repos/#{github.repository}/issues/comments/#{published['id']}",
+                   method: 'PATCH', fields: { body: updated })
+      end
+
+      def confirm!(published_body, submitted:, captures:, originals:)
+        return if originals.empty? || confirmed?(published_body, submitted:, captures:, originals:)
 
         raise Error, 'Uploaded UI check misplaced lead or original captures outside the originals disclosure; ' \
                      'inspect and edit the comment.'
-      rescue Error => e
-        raise(media[:originals].any? ? unmark_rejected(github, published, marker, e) : e)
-      end
-
-      def unmark_rejected(github, published, marker, cause)
-        cleaned = published['body'].gsub(marker, '<!-- shaka:ui-check-rejected -->')
-        github.api("repos/#{github.repository}/issues/comments/#{published['id']}",
-                   method: 'PATCH', fields: { body: cleaned })
-        cause
-      rescue Error => e
-        Error.new("#{cause.message} (could not unmark rejected comment #{published['html_url']}: #{e.message})")
       end
 
       def confirmed?(published_body, submitted:, captures:, originals:)

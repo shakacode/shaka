@@ -79,8 +79,10 @@ which evidence remains applicable.
 ## Optional pixel diagnostics
 
 An exact difference can help investigate subtle color or opacity changes and
-unexpected differences outside callouts. Put it in expandable diagnostic details
-beside its source captures, with an explanation of what it helps inspect.
+unexpected differences outside callouts. Include a local diagnostic image in
+`originals` (labeled as a pixel diff) so `ui-check` folds it beside the source
+captures, or link an already-hosted image in separate expandable details, with
+an explanation of what it helps inspect.
 
 Generate one when captures show the same rendered state at the same size.
 ImageMagick still produces a result for different sizes; check the printed sizes
