@@ -57,10 +57,10 @@ module Shaka
       end
     end
 
-    def fetch(options)
+    def fetch(options, fields: FIELDS)
       search = "merged:#{options[:since]}..#{options[:until] || '*'}"
       output, error, status = Open3.capture3('gh', 'pr', 'list', '--repo', options[:repository], '--state', 'merged',
-                                             '--search', search, '--limit', options[:limit].to_s, '--json', FIELDS)
+                                             '--search', search, '--limit', options[:limit].to_s, '--json', fields)
       raise Error, "gh pr list failed: #{error.strip}" unless status.success?
 
       JSON.parse(output)

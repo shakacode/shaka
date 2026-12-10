@@ -24,11 +24,13 @@ splits the time by what the PR waited on:
   total for those, so the line marks the share with `~`, except a share shown as `<1%`.
 - **Agent** is the rest: the agent working between runs, plus anything no record covers.
 
-When Shaka cannot read or update the comment, or the comment changes during the update, the
-description keeps every timing under **Timings** below **Usage and cost**, as it did before the comment
-existed. When the description write is refused after Shaka has updated the comment, the
+When Shaka cannot read or update the comment, the comment changes during the update, or another
+update already saved later timings there, the description keeps every timing under **Timings** below **Usage and cost**, as it did before the comment
+existed. If Shaka could not read the comment, that update shows only the timings the description and
+the updating machine hold, and the next update that reads the comment brings the rest back. When the description write is refused after Shaka has updated the comment, the
 comment shows the newer timings until the next update. A comment whose marker was removed
 earlier is no longer a timings comment, so the update posts a new one for the next update to link.
+The steps and agent time that the old comment saved do not carry over to the new one.
 
 The comment opens with **Where the time went**: a bar of 20 colored squares, one color per
 part of that split, and a table with each part's time, share, and what it is made of, such as
@@ -129,7 +131,7 @@ recorded before the merge. None of them means zero.
 Shaka can read the selected original turn’s timestamp from a local Codex
 session. It also accepts an explicit timestamp or uses a whole-task
 implementation usage report. When the PR branch is in the same repository,
-Shaka can also reuse the start saved in its description. This includes planning and
+Shaka can also reuse the start saved in its timings comment or description. This includes planning and
 implementation before the first commit. The
 **Before first recorded validation** interval shows the elapsed wall-clock time
 from that start to the earliest recorded validation run, including a focused test.
@@ -195,8 +197,16 @@ a second line names the models and machines that ran them. The machine reads
 
 When a validation script reports its phases, a line adds them up across runs, for
 example `Validation phases: tests 8m 20s · rubocop 1m 40s (2 of 3 validation runs
-reported phases)`. [Configure your repository](../configure-repository.md#show-where-validation-time-goes)
-explains how a script reports them. When the machine slept while steps ran, such as
+reported phases)`. In Shaka's own validation, a `select-*` phase shows how the
+runner selected tests. `select-scoped` means it found relevant tests and `select-empty`
+means none applied. For a full-suite fallback, the phase name gives the reason,
+such as `select-full-unmapped` when the runner cannot map a change to tests.
+`select-full-requested` means validation ran the full suite directly.
+The `tests` time includes selection. These phase records come from Shaka-managed
+validation.
+
+[Configure your repository](../configure-repository.md#show-where-validation-time-goes)
+explains how a script reports phases. When the machine slept while steps ran, such as
 a laptop closed during validation, `Machine asleep during steps` says how much of the
 step time that was.
 
@@ -217,8 +227,11 @@ the rest of the description still publishes.
 The steps come from Shaka's timing log on the machine that ran them. A step
 belongs to the PR when it reviewed one of the PR's commits, or, for a validation
 run, when it tested exactly the files a commit holds. Each description update keeps
-the steps earlier updates published, so steps from another session or machine
-stay listed.
+the steps earlier updates saved, so steps from another session or machine stay listed.
+Shaka saves them in the timings comment, and in the description while it shows every
+timing, and reads both. Each account reads only its own comment, so a second account that
+starts updating a PR keeps only the steps its own machine logged and any the description
+still carries.
 
 Limits:
 
@@ -231,7 +244,7 @@ Limits:
 - Only the PR's latest 100 commits are matched.
 - On a PR from a fork, whose author can edit its description, earlier updates'
   steps are not kept. Only steps logged on the machine making the update appear.
-- The description keeps the latest 50 steps, and the bars and totals cover only
+- Shaka keeps the latest 50 steps, and the bars and totals cover only
   those. The table shows the latest 30 of its rows. The section notes either cut.
 - A step logged on a machine that never updated the description afterward is
   missing, so treat the totals as what was recorded, not the whole task.
@@ -264,7 +277,7 @@ recorded task start, or the PR's first commit when no start was recorded. It wor
 for Claude Code, Codex, and Antigravity. If environment markers for more than one
 host are set, Shaka skips reading a fresh transcript and keeps eligible
 same-repository carried sessions. Only the totals reach the
-description; commands, prompts, and output stay on your machine. A command started in
+PR; commands, prompts, and output stay on your machine. A command started in
 the background counts only the moment it took to start, so its time appears under
 measured steps instead. A command still running when the description updates counts
 up to the agent's last action, and one that started before the task start counts from the start. Each session keeps its latest totals, so a session that never

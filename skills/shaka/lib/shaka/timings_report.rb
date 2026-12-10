@@ -9,8 +9,8 @@ require_relative 'timings_report/markdown'
 require_relative 'timings_report/pull_row'
 
 module Shaka
-  # Adds up the timings that merged pull requests carry in their descriptions, so a retrospective can
-  # rank where delivery time goes across many pull requests and see whether it shrinks week by week.
+  # Adds up the timings that merged pull requests carry in their timings comments or descriptions, so a
+  # retrospective can rank where delivery time goes across many pull requests and see whether it shrinks week by week.
   module TimingsReport
     OPERATIONS = %w[report].freeze
     USAGE = 'Usage: shaka timings report --repository OWNER/REPO --since YYYY-MM-DD [--until YYYY-MM-DD] ' \
@@ -18,7 +18,10 @@ module Shaka
 
     module_function
 
-    def run(arguments, fetch: MergedPulls.method(:fetch))
+    # The timings comment a description links carries the hidden timing lines since they moved there.
+    FIELDS = "#{MergedPulls::FIELDS},comments,author".freeze
+
+    def run(arguments, fetch: ->(options) { MergedPulls.fetch(options, fields: FIELDS) })
       options = MergedPulls.parse(arguments.dup, OPERATIONS, USAGE)
       puts options[:help] || render(options, fetch.call(options))
       0

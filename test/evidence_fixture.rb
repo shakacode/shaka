@@ -2,6 +2,7 @@
 
 require_relative 'test_helper'
 require_relative 'repository_fixture'
+require_relative 'support/git_template_fixture'
 require 'json'
 require 'tempfile'
 require 'shaka/evidence/command'
@@ -13,10 +14,8 @@ module EvidenceFixture
 
   def with_checkout(overrides = {})
     with_repository(overrides) do |root|
-      system('git', '-C', root, 'init', '--quiet', exception: true)
-      git(root, 'add', '-A')
-      commit(root)
-      yield root, git(root, 'rev-parse', 'HEAD')
+      GitTemplateFixture.initial_commit(root, message: 'candidate')
+      yield root, GitTemplateFixture.head_sha(root)
     end
   end
 
