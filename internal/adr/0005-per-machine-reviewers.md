@@ -184,9 +184,11 @@ It replaces decision 2's first bullet:
   a run of another. Doctor's notices, its unused-entry note, the
   startup probe, the review runner, and review evidence all use this one rule
   (`MachineReviewers#match`).
-- Nothing a machine entry fills is hidden. Reviewer models, effort, and providers are not
+- Machine values get no special hiding. Reviewer models, effort, and providers are not
   private, so the published review shows the effort that ran and the model its usage
-  reports, as for any reviewer.
+  reports, as for any reviewer. The evidence settings snapshot still records every model
+  string, from the machine, the task, or the opening check, as `REDACTED`; that is its
+  general rule for free-form strings, not a machine-list rule.
 
 An entry that matches no repository entry is still ignored here;
 [#1565](https://github.com/shakacode/shaka/issues/1565) makes it a fallback reviewer.
