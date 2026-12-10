@@ -97,11 +97,15 @@ module Shaka
 
     # Confirms uploaded lead and original URLs stayed in their intended sections before promotion.
     module CaptureReadback
+      HEADER_PREFIX = /\A🤖 [^\n]+\n\n(?:_[^\n]+_\n\n)?/
+
       module_function
+
+      def header_line(body) = body.to_s.sub(HEADER_PREFIX, '').lines.first.to_s.chomp
 
       def confirm_and_promote!(published, submitted:, github:, media:, markers:)
         confirm!(published['body'], submitted:, **media.slice(:captures, :originals))
-        updated = published['body'].sub(markers.first, markers.last)
+        updated = published['body'].sub(/\A(#{HEADER_PREFIX})#{Regexp.escape(markers.first)}/, "\\1#{markers.last}")
         github.api("repos/#{github.repository}/issues/comments/#{published['id']}",
                    method: 'PATCH', fields: { body: updated })
       end

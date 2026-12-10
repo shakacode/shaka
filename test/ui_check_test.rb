@@ -530,10 +530,31 @@ class UiCheckOriginalsPromotionTest < Minitest::Test
     end
   end
 
-  def assert_pending_not_linked(github, has_prior:)
+  def test_pending_comment_quoting_active_marker_stays_unlinked_and_refused_in_earlier
+    with_files('lead.png', 'before.png') do |lead, before|
+      quoted = "Quoted:\n\n```html\n<!-- shaka:ui-check-#{OLD}-00000001 -->\n```"
+      [true, false].each do |has_prior|
+        gh = GitHub.new(has_prior ? [earlier_check(1, 'home')] : [])
+        gh.define_singleton_method(:attach, &drop_before_attach(before))
+        assert_raises(Shaka::Error) { publish(gh, body: quoted, captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+        assert_pending_not_linked(gh, has_prior:, allow_quoted_marker: true)
+      end
+    end
+  end
+
+  def test_pending_comment_id_cannot_be_named_in_earlier
+    with_files('lead.png', 'before.png') do |lead, before|
+      gh = run_dropped_original([earlier_check(1, 'home')], lead, before)
+      err = assert_raises(Shaka::Error) { publish(gh, body: 'Retry.', earlier: [gh.comments.last['id']]) }
+      assert_includes err.message, 'pending and unconfirmed'
+      assert_equal 1, gh.posts.length
+    end
+  end
+
+  def assert_pending_not_linked(github, has_prior:, allow_quoted_marker: false)
     body = github.comments.last['body']
     assert_match Shaka::UiCheck::Publisher::PENDING_MARKER, body
-    refute_match Shaka::UiCheck::Publisher::MARKER, body
+    refute_match Shaka::UiCheck::Publisher::MARKER, body unless allow_quoted_marker
     prior = github.comments.first
     refute_includes prior['body'], Shaka::EvidenceHistory::MARKER if has_prior
     link = Shaka::UiCheck::Link.resolve({}, github)['ui_check']

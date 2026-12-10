@@ -81,12 +81,12 @@ module Shaka
       # The new check's own note decides what it shows; anything else an open earlier check
       # shows is carried with that check's revision, unless the agent retires it.
       def history(earlier, note, retired, head)
-        checks = earlier.map do |comment|
-          { revision: comment['body'][MARKER, 1], source: comment['html_url'], body: check_text(comment['body']) }
-        end
+        checks = earlier.map { |c| { revision: header_sha(c), source: c['html_url'], body: check_text(c['body']) } }
         blocks = History.carry(checks, shown: Captures.urls(note), retired:, head:)
         History.render(blocks, head:, commit_url: method(:commit_url))
       end
+
+      def header_sha(comment) = CaptureReadback.header_line(comment['body'])[MARKER, 1]
 
       # A marked check's text starts after its marker, past the writer line and any publisher note.
       def check_text(body)
@@ -111,7 +111,7 @@ module Shaka
 
         comments = unix_comments
         named = selected.map { |id| named_check(comments, id) }
-        (comments.select { |comment| own_check?(comment) } | named).reject { |comment| folded?(comment['body']) }
+        (comments.select { |comment| marker_check?(comment, MARKER) } | named).reject { |c| folded?(c['body']) }
       end
 
       # A comment edited on the web can come back with CRLF line endings.
@@ -119,19 +119,18 @@ module Shaka
 
       def named_check(comments, id)
         comment = comments.find { |row| row['id'] == id }
-        return comment if comment && own?(comment)
+        raise Error, "Earlier UI check #{id} is pending and unconfirmed." if marker_check?(comment, PENDING_MARKER)
+        return comment if own?(comment)
 
         raise Error, "Earlier UI check #{id} is not this account's AI-authored comment on this PR."
       end
 
-      def own?(comment) = comment.dig('user', 'login') == @account && comment['body'].to_s.start_with?('🤖 ')
-
+      def own?(comment) = comment&.dig('user', 'login') == @account && comment['body'].to_s.start_with?('🤖 ')
       def folded?(body) = body.sub(EvidenceHistory::KEY, '').start_with?("#{EvidenceHistory::MARKER} ")
-
-      def own_check?(comment) = own?(comment) && comment['body'].to_s.match?(MARKER)
+      def marker_check?(row, pattern) = own?(row) && CaptureReadback.header_line(row['body']).match?(pattern)
 
       def find_published(head, pending: false)
-        found = unix_comments.select { |c| own?(c) && c['body'].match?(/^#{Regexp.escape(mark(head, pending:))}$/) }
+        found = unix_comments.select { |c| own?(c) && CaptureReadback.header_line(c['body']) == mark(head, pending:) }
         raise Error, 'The posted UI check is missing from the comment listing; inspect the PR.' unless found.one?
 
         found.first
