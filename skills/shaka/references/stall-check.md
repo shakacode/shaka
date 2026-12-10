@@ -12,7 +12,7 @@ Follow this procedure when the user asks which open PRs have an agent that went 
    - `unknown`: nothing in WIP Details explains the silence.
 3. An entry whose `evidence_incomplete` holds a reason, not `null`, is a possible
    stall: say so and name the reason. List `unrecognized_stops` as PRs to check by
-   hand. Report the `skipped` count for forks, which the scan does not judge.
+   hand. Report the `skipped` counts, which include forks the scan does not judge.
 4. For each stalled PR, offer the user its resume step: open the owning chat, or take
    it over as [recover an unfinished PR](delivery.md#recover-an-unfinished-pr) describes.
 
@@ -35,5 +35,6 @@ still holds. Report each failed PR.
   Shaka-format comments from accounts with write access.
 - A commit counts from when it was made, not when it was pushed.
 - The command reads only open PRs, so an alert on a PR closed while flagged stays.
-- Reading commenters' permission needs collaborator read access. Without it,
-  those comments make entries `permission_unavailable`.
+- Reading commenters' permission needs collaborator read access. Without it, a
+  stall that a recent unverified comment could explain is `permission_unavailable`.
+  Report whatever reason the command returns.
