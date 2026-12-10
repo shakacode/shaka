@@ -26,12 +26,12 @@ module Shaka
 
     def report_id = data['id']
 
-    # Reservations before a launch do not count. A missing or incomplete attempt log can
-    # only lower this count, so the report combines it with the number of completed rounds.
-    def observed_starts(ledger_id)
+    # Count only failed launches. Completed rounds are already counted from the ledger,
+    # including rounds written before the attempt log carried a ledger ID.
+    def observed_failed_starts(ledger_id)
       return 0 unless ledger_id.is_a?(String) && !ledger_id.empty? && File.file?(attempt_log)
 
-      File.foreach(attempt_log, encoding: 'UTF-8').count { |line| launched?(line, ledger_id) }
+      File.foreach(attempt_log, encoding: 'UTF-8').count { |line| failed_after_launch?(line, ledger_id) }
     rescue SystemCallError
       0
     end
@@ -50,13 +50,13 @@ module Shaka
 
     private
 
-    def launched?(line, ledger_id)
+    def failed_after_launch?(line, ledger_id)
       entry = JSON.parse(line)
       return false unless entry.is_a?(Hash) && entry['attempted'] == true && entry['ledger_id'] == ledger_id
 
       # A setup failure can retain attempted=true even when the process was refused.
-      entry['status'] == 'completed' ||
-        (CLI_REVIEWERS.include?(entry['reviewer']) && AFTER_LAUNCH.include?(entry['failure_stage']))
+      entry['status'] == 'not_completed' && CLI_REVIEWERS.include?(entry['reviewer']) &&
+        AFTER_LAUNCH.include?(entry['failure_stage'])
     rescue JSON::ParserError
       false
     end

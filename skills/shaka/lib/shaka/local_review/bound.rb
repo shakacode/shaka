@@ -9,14 +9,15 @@ module Shaka
   class LocalReviewBound
     def self.for_report(rounds, content, budget:)
       cap = RepositoryConfig::ReviewLimit.from(content)
-      new(rounds, cap, budget:, starts: content['review_starts'], known_cap: budget || content.key?('local_max_rounds'))
+      new(rounds, cap, budget:, failed_starts: content['failed_review_starts'],
+                       known_cap: budget || content.key?('local_max_rounds'))
     end
 
-    def initialize(rounds, max_rounds, budget: nil, starts: nil, known_cap: true)
+    def initialize(rounds, max_rounds, budget: nil, failed_starts: nil, known_cap: true)
       @rounds = rounds
       @max_rounds = max_rounds
       @budget = budget
-      @starts = starts.is_a?(Integer) ? starts : 0
+      @failed_starts = failed_starts.is_a?(Integer) ? [failed_starts, 0].max : 0
       @known_cap = known_cap
     end
 
@@ -37,10 +38,7 @@ module Shaka
 
     def reviewed_commits = @rounds.map(&:head).uniq.size
 
-    def start_count
-      minimum = [@rounds.size, @starts].max
-      "at least #{minimum}"
-    end
+    def start_count = "at least #{@rounds.size + @failed_starts}"
 
     def outcome
       if exhausted?

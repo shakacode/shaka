@@ -41,7 +41,7 @@ class LocalReviewReportFallbackTest < Minitest::Test
     evidence = report(body: "#{'x' * length}\n", reviewer: 'xai/grok', findings: 0)
     entry = { 'head' => HEAD, 'reviewer' => 'xai/grok', 'report' => evidence,
               'findings' => [], 'coverage' => 'verified' }
-    content = { 'rounds' => [entry], 'review_starts' => 1, 'local_max_rounds' => 8 }
+    content = { 'rounds' => [entry], 'local_max_rounds' => 8 }
     Shaka::LocalReviewLoopComment.new(content, repository: 'o/r', published: ->(_) { false },
                                                usage_url: 'https://github.com/o/r/pull/7')
   end
@@ -75,7 +75,7 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
   def test_report_separates_reviewed_commits_and_reviewer_starts_at_the_cap
     other = round(reviewer: 'anthropic/claude',
                   report: report(reviewer: 'anthropic/claude', findings: 0), findings: [])
-    content = { 'rounds' => [round, other], 'local_max_rounds' => 1, 'review_starts' => 3 }
+    content = { 'rounds' => [round, other], 'local_max_rounds' => 1, 'failed_review_starts' => 1 }
     body = Shaka::LocalReviewLoopComment.new(content).render.split('<details>').first
 
     assert_includes body, '**Commits reviewed:** 1'
@@ -105,7 +105,7 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
 
   def test_remaining_slots_do_not_show_the_bound_warning
     content = { 'rounds' => [round(findings: [NIT.merge('class' => 'defect')])],
-                'local_max_rounds' => 3, 'review_starts' => 3, 'task_budget' => budget(2, 3) }
+                'local_max_rounds' => 3, 'failed_review_starts' => 1, 'task_budget' => budget(2, 3) }
     body = publish(content)
     assert_includes body, '2 of 3 execution slots used'
     assert_includes body, '**Cap outcome:** task execution budget has slots remaining.'
@@ -114,12 +114,12 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
 
   def test_publication_counts_attempts_and_skips_failures_before_launch
     content = { 'id' => '111111111111', 'rounds' => [round], 'task_budget' => budget(3, 3) }
-    attempts = [attempt, attempt(stage: 'setup_failure'), attempt(stage: 'cli_failure'), attempt(id: '222222222222')]
+    attempts = [attempt(id: nil), attempt(stage: 'setup_failure'), attempt(stage: 'cli_failure'),
+                attempt(id: '222222222222', stage: 'cli_failure')]
     body = publish(content, attempts:)
     assert_includes body, '**Reviewer starts:** at least 2 (1 completed)'
     assert_includes body, '3 of 3 execution slots used'
-    standalone = publish(content.except('id'), attempts:)
-    assert_includes standalone, '**Reviewer starts:** at least 1 (1 completed)'
+    assert_includes publish(content.except('id'), attempts:), '**Reviewer starts:** at least 1 (1 completed)'
   end
 
   def test_several_reviewers_of_one_commit_can_exhaust_the_execution_budget
