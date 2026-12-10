@@ -3,6 +3,7 @@
 require 'optparse'
 require_relative 'error'
 require_relative 'prompt_section'
+require_relative 'review_attestation'
 require_relative 'reviewer_selection'
 
 module Shaka
@@ -122,7 +123,7 @@ module Shaka
     end
 
     def closing
-      "End with exactly:\nREVIEWED #{head} BY #{reviewer} EFFORT #{effort} FINDINGS <n>"
+      "End with exactly:\n#{ReviewAttestation.line(head:, reviewer:, effort:, findings: '<n>')}"
     end
 
     def list(title, items) = ([title] + items.map { |item| "- #{item}" }).join("\n")

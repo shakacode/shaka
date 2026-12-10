@@ -80,7 +80,7 @@ module Shaka
 
     # Helper-written right under the title, where the hosted review reads which providers reviewed
     # this commit; a line a reviewer's report imitates further down does not count.
-    def reviewers_marker = "<!-- shaka:local-reviewers #{@rounds.last.head} #{final_reviewers.join(' ')} -->"
+    def reviewers_marker = ReviewAttestation.marker(@rounds.last.head, final_reviewers)
 
     def final_rounds = @rounds.select { |round| round.batch == @rounds.last.batch }
 
