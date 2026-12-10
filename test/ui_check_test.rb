@@ -526,16 +526,68 @@ class UiCheckEditedHeaderTest < Minitest::Test
     end
     github
   end
+end
 
-  def test_altered_promotion_body_raises_without_folding_earlier_checks
-    with_files('lead.png', 'before.png') do |lead, before|
-      github = GitHub.new([earlier_check(1, 'home')])
-      github.define_singleton_method(:api) do |_path, fields: {}, **|
-        comments.last.merge('body' => fields[:body].sub('<details>', ''))
-      end
-      assert_raises(Shaka::Error) { publish(github, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
-      refute_includes github.comments.first['body'], Shaka::EvidenceHistory::MARKER
+class UiCheckPromotionIntegrityTest < Minitest::Test
+  include UiCheckFixture
+
+  def test_altered_promotion_body_reverts_to_pending_without_folding_or_relinking
+    [true, false].each { |has_prior| assert_altered_promotion_reverted(has_prior:) }
+  end
+
+  def test_readback_dropping_carried_history_refuses_promotion_and_fold
+    with_files('lead.png', 'before.png', 'demo.mp4') do |lead, before, video|
+      gh = github_dropping_history([earlier_check(1, 'home')])
+      assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+      assert_reverted_pending(gh, has_prior: true)
+      assert_intact_history_with_recording_folds(lead, before, video)
     end
+  end
+
+  def assert_intact_history_with_recording_folds(lead, before, video)
+    ok = GitHub.new([earlier_check(1, 'home')])
+    res = publish(ok, body: 'OK.', captures: ["#{lead}#L", video], originals: ["#{before}#B"])
+    assert_equal [1], res['collapsed']
+    assert_includes carried(ok), asset('home')
+  end
+
+  def github_dropping_history(comments)
+    gh = GitHub.new(comments)
+    gh.define_singleton_method(:post_comment) do |body, attachments: []|
+      super(body, attachments:)
+      self.comments.last['body'] = self.comments.last['body'].sub(/<!-- shaka:ui-history -->.*\z/m, '')
+    end
+    gh
+  end
+
+  def assert_altered_promotion_reverted(has_prior:)
+    with_files('lead.png', 'before.png') do |lead, before|
+      github = github_altering_promotion(has_prior ? [earlier_check(1, 'home')] : [])
+      assert_raises(Shaka::Error) { publish(github, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+      assert_reverted_pending(github, has_prior:)
+    end
+  end
+
+  def github_altering_promotion(comments)
+    github = GitHub.new(comments)
+    github.define_singleton_method(:api) do |_path, fields: {}, **|
+      row = self.comments.last
+      row['body'] = fields[:body].sub('<details>', '')
+      row.dup
+    end
+    github
+  end
+
+  def assert_reverted_pending(github, has_prior:)
+    link = Shaka::UiCheck::Link.resolve({}, github)['ui_check']
+    has_prior ? assert_prior_intact(github, link) : assert_nil(link)
+    err = assert_raises(Shaka::Error) { publish(github, body: 'Retry.', earlier: [github.comments.last['id']]) }
+    assert_includes err.message, 'pending and unconfirmed'
+  end
+
+  def assert_prior_intact(github, link)
+    assert_equal github.comments.first['html_url'], link
+    refute_includes github.comments.first['body'], Shaka::EvidenceHistory::MARKER
   end
 end
 

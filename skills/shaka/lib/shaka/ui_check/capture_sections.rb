@@ -127,11 +127,23 @@ module Shaka
       def confirm_and_promote!(published, submitted:, github:, media:, markers:)
         confirm!(published['body'], submitted:, **media.slice(:captures, :originals))
         updated = published['body'].sub(/\A(#{HEADER_PREFIX})#{Regexp.escape(markers.first)}/, "\\1#{markers.last}")
-        promoted = github.api("repos/#{github.repository}/issues/comments/#{published['id']}",
-                              method: 'PATCH', fields: { body: updated })
+        promoted = patch_comment(github, published['id'], updated)
         return promoted if promoted_body?(promoted, updated, markers.last)
 
+        revert_promotion(github, published, promoted, markers.last)
         raise Error, "UI check #{published['html_url']} did not confirm promotion to active; inspect the PR."
+      end
+
+      def patch_comment(github, id, body)
+        github.api("repos/#{github.repository}/issues/comments/#{id}", method: 'PATCH', fields: { body: })
+      end
+
+      def revert_promotion(github, published, promoted, active_marker)
+        return unless promoted.is_a?(Hash) && first_marker(promoted['body']) == active_marker
+
+        patch_comment(github, published['id'], published['body'])
+      rescue Error
+        nil
       end
 
       def promoted_body?(response, expected, marker)
@@ -149,27 +161,35 @@ module Shaka
       end
 
       def confirmed?(published_body, submitted:, captures:, originals:)
-        prefix = generated_prefix(submitted, captures:, originals:)
+        prefix, suffix = generated_parts(submitted, captures:, originals:)
         published = normalized(published_body)
         return false unless prefix && published.start_with?(prefix)
 
         match = uploaded_block_pattern(captures:, originals:).match(published[prefix.length..])
-        match ? valid_uploads?(match.captures, published_body, submitted:, captures:) : false
+        return false unless match && suffix_intact?(published[(prefix.length + match.end(0))..], suffix)
+
+        valid_uploads?(match.captures, published_body, submitted:, captures:)
+      end
+
+      def suffix_intact?(rest, suffix)
+        tail = suffix.chomp
+        rest.start_with?(tail) && (rest.length == tail.length || rest[tail.length] == "\n")
       end
 
       def normalized(body) = Publishing.as_stored(body.to_s.gsub("\r\n", "\n"))
 
-      def generated_prefix(submitted, captures:, originals:)
+      def generated_parts(submitted, captures:, originals:)
         norm = normalized(submitted)
-        index = norm.rindex(normalized(CaptureSections.generated_block(captures:, originals:)))
-        index ? norm[0, index] : nil
+        block = normalized(CaptureSections.generated_block(captures:, originals:))
+        index = norm.rindex(block)
+        index ? [norm[0, index], norm[(index + block.length)..]] : nil
       end
 
       def uploaded_block_pattern(captures:, originals:)
         leads = CaptureSections.lead_images(captures).map { |entry| image_pattern(entry) }.join("\n\n")
         origs = originals.map { |entry| image_pattern(entry) }.join("\n\n")
         summary = Regexp.escape(CaptureSections::SUMMARY)
-        %r{\A#{leads}\n\n<details>\n<summary>#{summary}</summary>\n\n#{origs}\n\n</details>(?:\n|\z)}
+        %r{\A#{leads}\n\n<details>\n<summary>#{summary}</summary>\n\n#{origs}\n\n</details>}
       end
 
       def image_pattern(entry)

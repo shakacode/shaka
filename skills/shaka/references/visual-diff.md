@@ -31,7 +31,8 @@ before state.
   and markers clear of important UI content.
 - Preserve the captured pixels beneath overlays and flatten into a PNG for upload.
 
-Build each side-by-side comparison with `shaka ui-check compose --spec SPEC.json --output comparison.html`,
+Build each side-by-side comparison from PNG captures with
+`shaka ui-check compose --spec SPEC.json --output comparison.html`,
 which fills [before-after-template.html](before-after-template.html) from pane-local
 coordinates, inlines the images, and keeps the stage under about 1100px (`shot_width` 200–420):
 
@@ -55,9 +56,9 @@ per-side `image_width`, `crop_x`, `crop_y`, explicit `y` on all callouts, or
 `label_position: "above"` adjust framing.)
 
 Use a tool already available on the machine or in the project; installing software
-or adding a dependency just for evidence needs the user's approval. When no browser
-tool can open and screenshot the local HTML cleanly, annotate with an existing
-image tool (such as ImageMagick). If no annotation tool is available either, publish
+or adding a dependency just for evidence needs the user's approval. When inputs are not PNG
+or no browser tool can open and screenshot the local HTML cleanly, recapture as PNG or
+annotate with an existing image tool (such as ImageMagick). If no annotation tool is available either, publish
 the clearest labeled before/after pair in `captures` with specific captions and
 explain the limitation in the UI check body.
 
