@@ -13,7 +13,7 @@ module Shaka
       # A name is skipped only when every entry for the folder excludes it.
       # A file that cannot be read skips nothing, so a real duplicate is never hidden.
       def antigravity_excluded_skills(folder)
-        target = File.expand_path(folder)
+        target = resolved_existing(folder)
         lists = antigravity_skill_entries.filter_map { |entry| entry_exclusions(entry, target) }
         lists.empty? ? [] : lists.reduce(:&)
       rescue JSON::ParserError, SystemCallError, TypeError, ArgumentError => e
@@ -29,25 +29,31 @@ module Shaka
         entries
       end
 
-      def entry_exclusions(entry, folder)
+      def entry_exclusions(entry, target)
         path = entry['path']
         raise TypeError, 'entries path is not a string' unless path.is_a?(String)
+        raise ArgumentError, 'string contains null byte' if path.include?("\0")
 
         exclude = entry.fetch('exclude', [])
         raise TypeError, 'entries exclude is not a list of strings' unless exclude.is_a?(Array) && exclude.all?(String)
+        return unless target
 
-        candidate = settings_path(path)
-        exclude if candidate == folder || resolved(candidate) == resolved(folder)
+        exclude if resolved_existing(settings_path(path)) == target
       end
 
-      # `~` means this home and a relative path starts at ~/.gemini/config. The path is made
-      # absolute first because File.expand_path would read `~` as the process's HOME.
+      # `~` means this home and a relative path starts at ~/.gemini/config. Resolve symlinks
+      # physically so a symlink-plus-`..` path cannot lexically collapse onto ~/.agents/skills.
       def settings_path(path)
-        absolute = if path == '~' || path.start_with?('~/') then File.join(@home, path.delete_prefix('~'))
-                   elsif File.absolute_path?(path) then path
-                   else File.join(@home, File.dirname(ANTIGRAVITY_SKILL_SETTINGS), path)
-                   end
-        File.expand_path(absolute)
+        return File.join(@home, path.delete_prefix('~')) if path == '~' || path.start_with?('~/')
+        return path if File.absolute_path?(path)
+
+        File.join(@home, File.dirname(ANTIGRAVITY_SKILL_SETTINGS), path)
+      end
+
+      def resolved_existing(path)
+        File.realpath(path)
+      rescue SystemCallError
+        nil
       end
     end
   end

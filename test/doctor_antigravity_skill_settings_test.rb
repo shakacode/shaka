@@ -37,11 +37,23 @@ class DoctorAntigravitySkillSettingsTest < Minitest::Test
 
   def test_excluded_agents_skill_is_not_a_duplicate
     skill('.agents/skills/cloudflare')
+    link('.agents/skills', 'skills-link')
     antigravity_plugin('cloudflare', skills: %w[cloudflare])
-    ['~/.agents/skills', '~/.agents/skills/', File.join(@home, '.agents/skills'), '../../.agents/skills'].each do |path|
+    ['~/.agents/skills', '~/.agents/skills/', File.join(@home, '.agents/skills'), '../../.agents/skills',
+     '~/skills-link'].each do |path|
       settings({ 'path' => path, 'exclude' => %w[wrangler cloudflare] })
       assert_includes report, HEALTHY, path
     end
+  end
+
+  def test_symlink_parent_traversal_does_not_match_agents_skills
+    skill('.agents/skills/review')
+    antigravity_plugin('pack', skills: %w[review])
+    FileUtils.mkdir_p(File.join(@home, 'other/subdir'))
+    FileUtils.mkdir_p(File.join(@home, 'other/skills'))
+    link('other/subdir', '.agents/alias')
+    settings({ 'path' => '~/.agents/alias/../skills', 'exclude' => %w[review] })
+    assert_includes report, 'Antigravity loads 1 skill name(s) twice: review (~/.agents/skills, pack plugin)'
   end
 
   def test_a_name_kept_by_any_matching_entry_is_still_counted
@@ -149,7 +161,9 @@ class DoctorAntigravitySkillSettingsFaultsTest < Minitest::Test
     skip 'FIFO unsupported on this platform' unless File.respond_to?(:mkfifo)
 
     File.mkfifo(File.join(@home, '.gemini/config/skills.json'))
-    assert_includes report, "#{NOT_READ}~/.gemini/config/skills.json is not a regular file"
+    text = report
+    assert_includes text, "#{NOT_READ}~/.gemini/config/skills.json is not a regular file"
+    assert_includes text, DUPLICATE
   rescue NotImplementedError
     skip 'FIFO unsupported on this platform'
   end
