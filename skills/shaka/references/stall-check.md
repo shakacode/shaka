@@ -6,8 +6,8 @@ Follow this procedure when the user asks which open PRs have an agent that went 
    `--quiet-hours N` or `--check-wait-hours N` only when the user names a threshold.
 2. Report each entry under `stalled`: the PR link, `quiet_since` as the last agent
    activity the check found, and `state`. Read `likely_cause` as follows:
-   - `unfinished_work_recorded`: quote `unfinished_work` as WIP Details recorded it.
-     Do not infer why the agent stopped or whether it pushed.
+   - `unfinished_work_recorded`: quote `unfinished_work` exactly as WIP Details
+     recorded it, as the whole cause the check knows.
    - `interrupted`: the agent's session ended.
    - `unknown`: nothing in WIP Details explains the silence.
 3. An entry whose `evidence_incomplete` holds a reason, not `null`, is a possible
@@ -15,6 +15,9 @@ Follow this procedure when the user asks which open PRs have an agent that went 
    hand. Report the `skipped` counts, which include forks the scan does not judge.
 4. For each stalled PR, offer the user its resume step: open the owning chat, or take
    it over as [recover an unfinished PR](delivery.md#recover-an-unfinished-pr) describes.
+
+The report is done when it covers every `stalled` entry, every `unrecognized_stops`
+entry, and the `skipped` counts.
 
 ## Post alert comments
 
@@ -38,6 +41,4 @@ always fails here, so its alert can't be written or cleared.
 - A commit counts from when it was made, not when it was pushed.
 - The command reads only open PRs, so an alert on a PR closed while flagged stays.
 - Reading commenters' permission needs collaborator read access. Without it,
-  recent comments may go unverified and leave a stall uncertain. Report the
-  reason `evidence_incomplete` gives; it names the latest activity the check
-  could not attribute.
+  recent comments stay unverified, so more stalls come back uncertain.

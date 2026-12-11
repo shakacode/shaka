@@ -25,21 +25,18 @@ module Shaka
       module_function
 
       # Holds no elapsed time, so a later run with the same evidence renders the same text and writes nothing.
+      # Holds only values the check computes: whoever last edited the description cannot write words into a
+      # comment posted under the caller's account.
       def stalled(alert)
         PackagedText.render('stall-alert.md', threshold: alert['threshold_hours'], since: alert['quiet_since'],
-                                              stopped: alert['stopped_because'], state: alert['state'],
-                                              cause: cause(alert), next_action: alert['next_action'])
+                                              stopped: alert['stopped_because'],
+                                              cause: CAUSES.fetch(alert['likely_cause']))
       end
 
       # The scan cannot tell which changed: the agent acted, handed the PR to a person, checks went pending,
       # or activity it cannot attribute might be the agent's.
       def cleared(now)
         "#{CLEARED}\n**Stall check:** this PR is not flagged as stalled as of #{now.utc.iso8601}."
-      end
-
-      def cause(alert)
-        text = CAUSES.fetch(alert['likely_cause'])
-        alert['likely_cause'] == 'unfinished_work_recorded' ? "#{text}: #{alert['unfinished_work']}" : text
       end
     end
 

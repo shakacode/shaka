@@ -10,9 +10,16 @@ class StallsPostTest < Minitest::Test
     (number, alert, cleared), = posts([pull])
 
     assert_equal 1528, number
-    assert_includes alert, "WIP Details lists unfinished work: #{RUNNING['unfinished_work']}"
+    assert_includes alert, 'WIP Details lists unfinished work'
     assert_includes alert, LAST_EDIT
     assert_includes cleared, 'not flagged as stalled'
+  end
+
+  # Whoever last edited the description cannot put words into a comment posted under the caller's account.
+  def test_the_alert_quotes_no_free_text_from_wip_details
+    (_, alert), = posts([pull])
+
+    %w[unfinished_work state next_action].each { refute_includes alert, RUNNING[it] }
   end
 
   # The poster clears only an alert its own account posted, so a PR showing a marker reaches it with no alert.
