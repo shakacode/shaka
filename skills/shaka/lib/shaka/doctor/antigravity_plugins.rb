@@ -16,23 +16,16 @@ module Shaka
 
       def antigravity_duplicates(plugin_folders)
         sources = Hash.new { |hash, key| hash[key] = {} }
-        ANTIGRAVITY_FOLDERS.each do |relative|
-          folder = File.join(@home, relative)
-          skip = relative == ANTIGRAVITY_AGENTS_SKILLS ? antigravity_excluded_skills(folder) : []
-          add_antigravity_skills(sources, folder, skip:)
-        end
+        ANTIGRAVITY_FOLDERS.each { |relative| add_antigravity_skills(sources, File.join(@home, relative)) }
         plugin_folders.each { |name, folder| add_antigravity_skills(sources, folder, "#{name} plugin") }
         sources.select { |_name, where| where.length > 1 }.transform_values(&:values)
       end
 
       # Antigravity loads a skill once per resolved folder, so links to one folder are one copy.
-      def add_antigravity_skills(sources, folder, label = shown(folder), skip: [])
+      def add_antigravity_skills(sources, folder, label = shown(folder))
         return unless File.directory?(folder)
 
-        skills(folder).each do |path|
-          name = File.basename(path)
-          sources[name][resolved(path)] ||= label unless skip.include?(name)
-        end
+        skills(folder).each { |path| sources[File.basename(path)][resolved(path)] ||= label }
       end
 
       # A path that cannot be resolved stays distinct, so a real duplicate is never hidden.

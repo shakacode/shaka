@@ -5,7 +5,6 @@ require_relative 'check'
 require_relative 'companion_skills_text'
 require_relative '../install/locations'
 require_relative 'antigravity_plugins'
-require_relative 'antigravity_skill_settings'
 
 module Shaka
   class Doctor
@@ -17,7 +16,6 @@ module Shaka
       include Check
       include CompanionSkillsText
       include AntigravityPlugins
-      include AntigravitySkillSettings
 
       NAME = 'Companion skills'
       CLAUDE = Install::Locations::HOSTS.fetch('claude')
@@ -144,7 +142,7 @@ module Shaka
         File.open(path, READ_FLAGS) do |io|
           raise TypeError, "#{shown(path)} is not a regular file" unless io.stat.file?
 
-          JSON.parse(utf8_json(io.read))
+          JSON.parse(io.read)
         end
       rescue Errno::ENOENT
         raise if !optional || (reject_dangling && File.symlink?(path))
