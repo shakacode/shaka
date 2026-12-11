@@ -93,7 +93,9 @@ module Shaka
       return true if confirmed?(alert) || pull['commentsIncomplete']
 
       # The publisher looks only in the conversation, so a marker quoted in a review thread is not an alert.
-      Array(pull.dig('comments', 'nodes')).any? { !it['reviewThread'] && it['body'].to_s.start_with?(ALERT_MARK) }
+      Array(pull.dig('comments', 'nodes')).any? do |comment|
+        !comment['outsideConversation'] && comment['body'].to_s.start_with?(ALERT_MARK)
+      end
     end
 
     def confirmed?(alert) = alert && alert['evidence_incomplete'].nil?

@@ -50,7 +50,7 @@ class StallsPostTest < Minitest::Test
 
   # The publisher looks only in the conversation, so a marker quoted in a review thread sends no lookup.
   def test_a_marker_in_a_review_thread_sends_no_post
-    quoted = alert_comment('Quoted.', '2026-12-08T12:00:00Z').merge('reviewThread' => true)
+    quoted = alert_comment('Quoted.', '2026-12-08T12:00:00Z').merge('outsideConversation' => true)
 
     assert_empty posts([pull(committed: '2026-12-09T01:00:00Z', comments: [quoted])])
   end

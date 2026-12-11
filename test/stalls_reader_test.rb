@@ -34,7 +34,20 @@ class StallsReaderTest < Minitest::Test
     assert reader(pages).with_review_comments(pull)['reviewsIncomplete']
   end
 
+  # A walkthrough is a review with a body and maybe no inline comments; a recent one counts as activity.
+  def test_a_recent_walkthrough_review_counts_as_activity
+    walkthrough = { 'body' => "🤖 Claude Code · Anthropic · claude-opus-5-5 · medium\n\nWalkthrough.",
+                    'submittedAt' => '2026-12-09T01:30:00Z', 'lastEditedAt' => nil, 'authorAssociation' => 'OWNER',
+                    'author' => { '__typename' => 'User', 'login' => 'justin808' } }
+    bot = walkthrough.merge('body' => "<!-- shaka:x -->\nBot.", 'author' => { '__typename' => 'Bot', 'login' => 'ci' })
+
+    assert_empty numbers(scan([reviewed(walkthrough)]))
+    assert_equal [1528], numbers(scan([reviewed(bot)]))
+  end
+
   private
+
+  def reviewed(review) = reader(1 => []).with_review_comments(pull.merge('reviews' => { 'nodes' => [review] }))
 
   # Serves each requested review page from `pages`; :fail answers with an HTTP error.
   def reader(pages)

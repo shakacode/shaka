@@ -26,14 +26,15 @@ otherwise a PR can get two alerts. The command writes no alert for an entry whos
 a PR is no longer a confirmed stall.
 
 Exit status 1 with `post_errors` means some writes failed; the rest of the report
-still holds. Report each failed PR.
+still holds. Report each failed PR. A PR with more than 2,000 conversation comments
+always fails here, so its alert can't be written or cleared.
 
 ## Limits to mention when they apply
 
 - GitHub does not record which edits and comments are the agent's. The check
   counts description edits not made by a bot, the head commit's date, and
-  Shaka-format comments, including review-thread replies, from accounts with
-  write access.
+  Shaka-format comments, review-thread replies, and walkthroughs from accounts
+  with write access.
 - A commit counts from when it was made, not when it was pushed.
 - The command reads only open PRs, so an alert on a PR closed while flagged stays.
 - Reading commenters' permission needs collaborator read access. Without it,
