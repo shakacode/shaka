@@ -13,10 +13,13 @@ require_relative 'local_review/report_check'
 require_relative 'local_review/run_command'
 require_relative 'evidence/review'
 
+require_relative 'local_review/continuation_command'
+
 module Shaka
   # Entry point for process-verified reviews and explicitly weaker host reports.
   class LocalReview
     include LocalReviewRunCommand
+    include LocalReviewContinuationCommand
 
     def self.run(arguments, github: nil)
       return LocalReviewHistory.run(arguments.drop(1), github:) if arguments.first == 'collapse'
@@ -34,7 +37,7 @@ module Shaka
       @github = github
     end
 
-    ACTIONS = %w[run check record assess publish collapse].freeze
+    ACTIONS = %w[run check record assess continuation publish collapse].freeze
 
     def run
       action = @arguments.shift
@@ -44,7 +47,7 @@ module Shaka
       parser = send(:"#{action}_parser")
       parser.parse!(@arguments)
       return 0.tap { puts parser } if @options[:help]
-      return send(action, parser) if %w[record assess publish].include?(action)
+      return send(action, parser) if %w[record assess continuation publish].include?(action)
 
       raise OptionParser::InvalidArgument, parser.to_s unless @arguments.empty?
 

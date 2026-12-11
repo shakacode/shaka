@@ -252,8 +252,9 @@ phases:
         For selected configured reviewers, run `doctor --startup-review --root DIR --ref TRUSTED_SHA`, passing
         `--reviewer PROVIDER/FAMILY` for each one. This honors
         `review.startup_check`.
-        A fresh-host fallback has no CLI probe: establish its review path before implementation
-        and record the probe as not applicable.
+        If no CLI can run, apply [fallback when no CLI can run](<{{package_root}}/skills/shaka/references/review.md#fallback-when-no-cli-can-run>)
+        before implementation. When that procedure allows a fresh host chat, establish its
+        review path and record the CLI probe as not applicable.
         Stop before implementation if consent is missing or declined, or a requested probe fails or is unverified.
         A successful probe establishes current access, not approval of a future code transfer.
       - Default to one PR. For larger tasks, read the
@@ -379,9 +380,8 @@ phases:
         without those result flags, recording the failed check and comparison in the PR.
         That path permits publication, not readiness; all unaffected gates still apply.
       - Meaningful implementation gets an adversarial review before you push, and its findings
-        fixed first. What makes the
-        review adversarial is the context, not the model: a fresh session that did not produce the
-        change is a valid reviewer, including one running the implementation model. Trivial prose
+        fixed first. Review in a fresh context. Use a fresh host chat only under
+        [fallback when no CLI can run](<{{package_root}}/skills/shaka/references/review.md#fallback-when-no-cli-can-run>). Trivial prose
         or no-op work may omit review with a recorded reason, unless the trusted seam sets
         `review.required: always`. Fixing a finding changes the head, so
         apply this phase’s validation and review steps to the new one.
@@ -390,8 +390,10 @@ phases:
         PATH` and keep each fix inside its scope, as the
         [ledger section](<{{package_root}}/skills/shaka/references/local-review.md#run-the-review-loop-with-a-ledger>)
         describes. The prompt asks the reviewer to class each finding as a
-        `defect`, `risk`, or `nit`. After a round with findings, record each one's class and
-        disposition with `review record`. Fix every reviewer's defects, and risks whose
+        `defect`, `risk`, or `nit`. After a batch with findings, record each one's class and
+        disposition with `review record`, then follow the
+        [continuation decision](<{{package_root}}/skills/shaka/references/local-review.md#decide-what-the-next-review-would-prove>).
+        Fix every reviewer's defects, and risks whose
         fix is clearly correct, in one repair commit. Apply this phase’s validation steps once, then review the new head;
         `review run` refuses that head while a finding of the round is `open` or a `documented` defect.
         Document optional nits.
@@ -403,13 +405,13 @@ phases:
         Stop the repair loop when no agent-owned fixes or assessments remain.
         Wait for a needed decision before dependent work. A clean later review leaves earlier
         open findings visible.
-      - The trusted `review.local_max_rounds` bounds the ledger (default 8). If the last round at
-        the cap leaves an unresolved defect, stop before pushing and tell the user which defects
-        remain. Do not push unless the user chooses to. Reassess the task or split it with the
+      - Without an approved execution budget, the trusted `review.local_max_rounds` bounds the ledger
+        (default 8). If its last round leaves an unresolved defect, stop before pushing and tell the
+        user which defects remain. Do not push unless the user chooses to. Reassess the task or split it with the
         maintainer; an authorized push publishes the visible Loop bound reached section and
         its ready task-reassessment prompt. If the cap prevents review of a last-round fix,
         stop before pushing and tell the user.
-        For a maintainer-authorized task extension, use the absolute execution budget in the
+        Apply a maintainer-approved execution budget from the first launch it covers. See the
         [local review guide](<{{package_root}}/skills/shaka/references/local-review.md>), retaining the same ledger and history.
       - Choose the reviewer with the saved helper's `reviewer --root DIR --ref REF --implementer
         PROVIDER/FAMILY`, passing the trusted commit used for `seam check`. Pass `--implementer` once per provider and model family that
@@ -430,17 +432,15 @@ phases:
         for permitted native retry or an already-authorized independent alternative; otherwise
         retain `review check --not-run-reason` evidence and report review blocked. It returns `different_provider`,
         `same_provider`, or `same_model`, with a note to copy into the record, and a `reviewers`
-        list in run order. None is an error:
-        when all listed paths fail, start a new host chat with the implementation model and no
-        implementation conversation or Task/subagent context; its own failed CLI does not remove
-        that fallback. On a `review_blocked` result, follow its `guidance`.
+        list in run order. For `same_model` or `review_blocked` from selection or launch,
+        follow [fallback when no CLI can run](<{{package_root}}/skills/shaka/references/review.md#fallback-when-no-cli-can-run>).
         Run a selected CLI through `shaka review run` as described in
         [invoke a reviewer locally](<{{package_root}}/skills/shaka/references/local-review.md>);
         do not substitute a current-host Task or subagent, or a more expensive same-provider model,
         when a listed different provider is available. A current-host Task or subagent is neither
         availability evidence nor a substitute. When `shaka doctor` or `shaka review run` reports a
         reviewer model or effort notice, tell the user that notice before continuing the review.
-        For a fresh host review, check its report with
+        When the fallback procedure calls for a fresh host review, check its report with
         `shaka review check --head SHA --reviewer ID --report PATH`; this checks the attestation but
         does not verify a CLI launch. If no review completed, run `shaka review check --head SHA
         --not-run-reason TEXT`, retain its nonzero result, and explain the missing review on the PR

@@ -404,7 +404,11 @@ different problem can hide an unfixed defect. `model`, `tokens`, `cost`, and
 and none of them is still `open` or a `documented` defect.
 Another reviewer may join the last reviewed head. It refuses any other head the ledger already
 reviewed, a head that lacks the last reviewed head or any recorded fix commit, a fix recorded as the
-head it was found in, and a different `--base`; after a rebase, start a new ledger. Publishing
+head it was found in, and a different `--base`. After a rebase, check the prior
+ledger before starting a new one. For any returned defect awaiting a repair,
+verify the changed tactic on the rebased head and record it in the prior ledger
+with [the continuation command](#decide-what-the-next-review-would-prove). Then
+start the new ledger with the carried allowance. Publishing
 refuses a fix recorded by any round on the last head, because no later round has reviewed it.
 
 When `evidence verify` reports review evidence superseded because settings components differ,
@@ -451,17 +455,31 @@ another reviewer of its commit, is refused; run it again.
 The trusted `review.local_max_rounds` (default 8) caps the commits reviewed in this ledger; several reviewers of one commit count once.
 `review run` refuses the next round with `failure_stage: round_cap` before launching a reviewer.
 The ledger records the cap used, and publication uses that value; a ledger with no recorded cap uses the shipped default.
-For an explicit maintainer extension, pass `--max-review-executions TOTAL --budget-reason TEXT`
+For a preapproved task budget or an explicit extension, pass `--max-review-executions TOTAL --budget-reason TEXT`
 to `review run --ledger PATH`. Record a public-safe reason describing that authorization.
 TOTAL is an absolute task limit, including all existing ledger reviews; overlapping prompts
-do not add budgets. The selected limit replaces the repository round cap for this ledger.
+do not add budgets. The selected limit replaces the repository round cap for this ledger. Apply it
+on the first authorized launch and keep the ledger on resume. Before launching
+any batch, compare the starts left with the reviewers selected for the batch,
+including the final review of a repair. Ruby enforces the total at each launch.
+If a changed base needs a new ledger, retain the prior ledger and carry forward
+only the remaining allowance. For a later task-wide extension, subtract starts
+already spent on earlier ledgers from the approved total before setting the
+current ledger's limit. For example, approval for 12 total after 8 starts on
+an earlier ledger gives the current ledger a limit of 4.
+Shaka records starts before launch, including before a budget is approved. For
+older ledgers that lack a counter, reconcile any missing starts before applying a
+late approval. A legacy setup failure with no start marker counts conservatively.
+Keeping the same ledger preserves the findings and the required tactic record.
 Each permitted review start consumes a slot even if its launch or report fails. The ledger
 retains the limit, consumed starts, reason and prior reviews; subsequent runs reuse it without
 flags. Several reviewers of one commit each consume a slot. Verify human authorization
 before selecting the total.
 If the cap leaves an unfixed defect, stop before pushing and tell the user. Push only if they
 choose to. The comment shows a visible **Loop bound reached** section with unresolved defects,
-the rounds they appeared in, returned defects, and a ready task-reassessment prompt.
+the rounds they appeared in, returned defects, and a task-reassessment prompt.
+When stopping early to preserve an unaffordable batch, put the budget balance
+and next verification in the existing maintainer handoff.
 If the cap prevents review of a last-round fix, stop before pushing and tell the user.
 Publication still refuses that fix because no later round reviewed it; reassess the task.
 
@@ -472,6 +490,47 @@ the live PR points to the pushed head. Then publish:
 ```bash
 shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
 ```
+
+## Decide what the next review would prove
+
+After triaging a batch with findings, run the continuation check on the current commit.
+Pass the number of reviewers in the next required batch. Include the reviewers
+of a prospective repair, even if review of the current commit is complete.
+Pass zero when no further review is needed. Report any coverage gap through the
+existing review workflow.
+
+```bash
+shaka review continuation --ledger "$LEDGER" --head "$HEAD" --reviewers "$COUNT"
+```
+
+Use the returned prompt with the task scope, the repair diff, and any existing
+checkpoint. Ruby detects a previously fixed defect by its ledger ID and checks
+whether the budget covers those starts. Reuse the ID for the same defect and use
+the prompt to spot related failures across IDs. When a rebase started a fresh
+ledger, compare its findings with relevant fixes from all retained task ledgers.
+If one returns, follow the tactic and verification steps using the active ledger
+and cite the earlier finding in the tactic. The agent compares across ledgers.
+Mark unfinished agent-owned findings `open` and keep the dispositions of findings
+that await a maintainer or are settled. After committing a repair, update the
+batch with its fixes.
+
+For a returned defect you are repairing, reuse an applicable checkpoint or run one with the
+returning findings. Test the changed approach through the affected entry
+points. Record JSON with the changed tactic and its verification by adding
+`--content-file PATH` to the command for the revised head. Ruby requires that
+record before launching a review of the latest batch's fixes for returned defects.
+An older open finding stays visible while you review a separate repair. If you
+address an older returned finding, verify and record the change of tactic before
+review. Summarize the reason and outcome in the existing review notes.
+
+If the selected reviewers do not fit, use the existing maintainer handoff.
+After approval, pass `--max-review-executions TOTAL --budget-reason TEXT` to the
+continuation command to check the balance before launching. This check reserves
+no starts. Pass the same arguments when launching the next review. Without an
+approved execution budget, the launcher still applies the trusted round cap. For a first
+batch with no ledger, compare the approved total with the selected reviewers.
+The budget grants review starts during the task. Merge authority still comes
+from the existing merge workflow.
 
 ## Publish content
 

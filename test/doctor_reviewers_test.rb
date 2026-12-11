@@ -73,7 +73,7 @@ class DoctorReviewersTest < Minitest::Test
     with_repository('review' => review) do |root|
       report, blocked = doctor(root:)
       assert_includes report, '[HEALTHY] Reviewer CLIs'
-      assert_includes report, 'fresh host review remains available'
+      assert_includes report, 'Fallback when no CLI can run'
       refute blocked
     end
   end

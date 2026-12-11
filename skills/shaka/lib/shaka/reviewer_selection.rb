@@ -21,8 +21,8 @@ module Shaka
     NOTES = {
       'different_provider' => 'Run %s: a provider that did not implement this.',
       'same_provider' => 'Run %s: no other provider is available, and its context is still fresh.',
-      'same_model' => 'No listed reviewer is available. Run %s in a fresh context, which is a ' \
-                      'valid review, and the GitHub reviews still run on the pushed branch.'
+      'same_model' => 'No listed reviewer is available. A fresh context with %s is a valid review when ' \
+                      'the review guide allows fallback.'
     }.freeze
 
     def self.parse(text)

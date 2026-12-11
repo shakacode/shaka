@@ -72,8 +72,8 @@ bringing a decision to the user.
 
 Work solo unless delegation is authorized and useful. Obtain a fresh-context
 review before pushing meaningful implementation, using [reviewer selection](review.md#choose-a-local-reviewer).
-A different provider is preferred; the implementation model in a fresh session
-also qualifies. Missing local review capability is reported explicitly.
+Prefer a different provider. If no CLI can run, follow the
+[review fallback](review.md#fallback-when-no-cli-can-run). Report any coverage gap.
 
 Use a new task for a new objective. Keep the existing task while it owns unfinished
 work, or transfer ownership with its branch, revision, checks, remaining work, and

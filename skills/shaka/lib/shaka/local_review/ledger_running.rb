@@ -3,6 +3,7 @@
 require 'fileutils'
 require 'securerandom'
 require_relative '../error'
+require_relative 'continuation'
 
 module Shaka
   # Marks the reviews still running on a commit, so its findings are recorded only after every
@@ -10,6 +11,8 @@ module Shaka
   # own for as long as it runs; the system releases it when the process exits, even when killed,
   # so a mark whose lock is free belongs to a review that is no longer running.
   module LocalReviewLedgerRunning
+    include LocalReviewContinuationLedger
+
     # Checks a round may start and marks its reviewer running. Another commit waits until every
     # review of the current one has finished.
     def start!(base:, head:, reviewer:, max_rounds: RepositoryConfig::ReviewLimit::DEFAULT,
@@ -20,9 +23,8 @@ module Shaka
         check_next!(base:, head:, reviewer:, max_rounds: budget&.limit || max_rounds)
         check_not_running!(head, reviewer)
         yield if block_given?
-        budget&.consume!
-        save_task_budget(base, budget)
-        write_running(running + [hold(head, reviewer)])
+        accounting = review_start_accounting(base, budget)
+        write(accounting.merge('running' => running + [hold(head, reviewer)]))
       end
     end
 
@@ -44,6 +46,7 @@ module Shaka
 
     # One review of a commit per reviewer at a time, and no new commit while another is being read.
     def check_not_running!(head, reviewer)
+      check_continuation!(head)
       elsewhere = running.find { |entry| entry['head'] != head && live?(entry) }
       raise Error, "Wait for #{elsewhere['reviewer']} to finish reviewing #{elsewhere['head']}." if elsewhere
       return unless live(head).any? { |entry| entry['reviewer'].to_s.casecmp?(reviewer.to_s) }
@@ -74,12 +77,14 @@ module Shaka
 
     def prune_running
       ended, live = running.partition { |entry| !live?(entry) }
-      ended.select { |entry| own_lock?(entry) }.each { |entry| FileUtils.rm_f(entry['lock']) }
-      write_running(live)
+      owned = ended.select { |entry| own_lock?(entry) }
+      accounting = owned.empty? ? data : retained_start_accounting
+      write_running(live, accounting)
+      owned.each { |entry| FileUtils.rm_f(entry['lock']) }
     end
 
-    def write_running(entries)
-      write(entries.empty? ? data.except('running') : data.merge('running' => entries))
+    def write_running(entries, accounting)
+      write(entries.empty? ? accounting.except('running') : accounting.merge('running' => entries))
     end
 
     # Any live review blocks a record: one of this commit is still reading it, and one of a newer

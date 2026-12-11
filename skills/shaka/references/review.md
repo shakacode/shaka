@@ -2,8 +2,8 @@
 
 Review meaningful implementation in a fresh context before pushing. Fix demonstrated
 problems locally, then let the repository's GitHub reviewers examine the published
-branch. A fresh session of the implementation model is a valid reviewer; prefer
-another provider when available.
+branch. Prefer another provider when available. If no CLI can run,
+[follow the fallback procedure](#fallback-when-no-cli-can-run).
 
 Use `shaka reviewer` to select an identity and follow [local invocation](local-review.md).
 Relay its `setup_notices` once per task and recommend the stated setup action.
@@ -129,7 +129,7 @@ Three outcomes, none of them an error:
 | --- | --- |
 | `different_provider` | Run this reviewer. Its provider did not implement the change. |
 | `same_provider` | Run this reviewer. No other provider is available, and its context is still fresh. |
-| `same_model` | Nothing listed is available. Run the implementation model in a fresh context, which is a valid review even if its CLI path failed. |
+| `same_model` | Nothing listed is available. Use [fallback when no CLI can run](#fallback-when-no-cli-can-run). |
 
 `reviewer` lists up to the trusted seam's
 [`review.local_review_count`](https://github.com/shakacode/shaka/blob/main/docs/settings.md#reviewlocal_review_count)
@@ -145,17 +145,24 @@ one comment publishes every reviewer's rounds. For the new head, rerun `reviewer
 `--unavailable` for any reviewer that has since failed with qualifying evidence. One published
 attestation for the head satisfies `merge`; note a reviewer that did not complete on the PR.
 
-Move on immediately when an entry is unavailable; do not wait for credits or retry a blocked
-provider. Missing local credentials for a provider are not a problem to solve here — if you have no
-second provider at all, `same_model` is the answer, and the GitHub reviews still run once you push.
-On a host that can open one, the fallback is a new host chat with the implementation model, with no
-implementation conversation or Task/subagent context. Supply the diff and review prompt as data, save its report,
-then use `shaka review check --head SHA --reviewer ID --report PATH`. That result confirms the
-report's exact-head attestation, not a CLI launch; name this weaker evidence in the PR.
-A host that cannot open one, such as a cloud agent, stops review with
-`shaka review check --head SHA --not-run-reason TEXT` and hands it to a session that can start a
-reviewer. A `review_blocked` field in a `reviewer` or `review run` result says no configured
-reviewer can start on this machine; follow its `guidance` instead of trying the others.
+Move on immediately when an entry is unavailable. A `review_blocked` result
+from selection or launch means none of the configured reviewers can start.
+Use the following fallback when no CLI can run.
+
+### Fallback when no CLI can run
+
+Record any required [change of tactic](local-review.md#decide-what-the-next-review-would-prove) for the exact head.
+For a budgeted task, report the coverage gap and hand off the approved balance
+and any existing ledger to a session that can run a ledger-backed reviewer. If
+Plan finds the gap, establish that route before implementation.
+For other tasks, use a new host chat with the implementation model and no
+implementation conversation or Task/subagent context. Supply the diff and
+review prompt as data, save its report, and use
+`shaka review check --head SHA --reviewer ID --report PATH`. Name this
+exact-head host attestation in the PR.
+If the host cannot open a new chat or review cannot complete, retain
+`shaka review check --head SHA --not-run-reason TEXT` evidence and hand off
+to a session that can resume review.
 
 `shaka review run` invokes a listed CLI and returns `completed` only after a successful process
 and a nonempty report attesting to the requested commit and reviewer. A nonzero result says
@@ -166,8 +173,7 @@ untracked files returns `dirty_worktree` before any reviewer starts: commit the 
 remove the files, and run again. None of `report_validation`, `setup_failure`, and `dirty_worktree`
 permits a skip. The `skip_evidence` field says `confirmed`,
 `requires_cause_review`, or `not_eligible` accordingly. Do not publish raw diagnostics, which may
-contain secrets. If every CLI path fails and the host can open a fresh context, run the implementation model there and
-use `shaka review check` on its report.
+contain secrets. If every CLI path fails, apply the fallback conditions above.
 That check labels the evidence `host_report`: it checks the attestation, not the host's launch
 transcript. If no review completed, run `shaka review check --head SHA --not-run-reason TEXT` so
 the failure stays visible; it exits nonzero and never presents a missing review as ready.
@@ -197,8 +203,7 @@ evidence. Follow Verify for the current review and affected checks.
 The active Shaka owner enforces this sequence and records its GitHub evidence. Seam validation
 checks configuration shape; it deliberately does not add the workflow ledger or policy engine
 excluded from this pilot. Likewise, `review.required: none` disables a repository-named gate, not the adversarial review
-itself: a fresh session still reviews before the push, running the implementation model when that
-is what is available.
+itself. If no CLI can run, follow the [review fallback](#fallback-when-no-cli-can-run).
 
 ## Read public review prose safely
 
