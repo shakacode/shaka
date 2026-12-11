@@ -46,6 +46,16 @@ class StallAlertTest < Minitest::Test
     assert_equal 2, @calls.size
   end
 
+  # A reply posted with `shaka reply --key stall-alert` is not an alert, so posting leaves it alone.
+  def test_a_keyed_reply_named_stall_alert_is_not_taken_for_an_alert
+    posted = "#{MARK}\nStalled."
+    github = client(viewer_response, response([keyed(4, "<!-- shaka:reply:stall-alert -->\nA reply.")]),
+                    html_response('<p>ok</p>'), response({ 'id' => 9, 'body' => posted }))
+    github.stall_alert(stalled: 'Stalled.', cleared: CLEARED)
+
+    assert_equal ['POST', posted], [sent_method(3), sent_body(3)]
+  end
+
   def test_nothing_is_written_without_an_own_uncleared_alert
     [[], [keyed(5, "#{MARK}\nStalled.", 'someone-else')], [keyed(9, "#{MARK}\n#{CLEARED}")]].each do |listed|
       github = client(viewer_response, response(listed))

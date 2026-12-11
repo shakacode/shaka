@@ -8,8 +8,8 @@ module Shaka
   # Finds open agent PRs whose owning agent went quiet, as Activity reads it, while WIP Details still says
   # the agent is working.
   class Stalls
-    ALERT_KEY = 'stall-alert'
-    ALERT_MARK = "<!-- shaka:reply:#{ALERT_KEY} -->".freeze
+    # Outside the shaka:reply namespace, so no `shaka reply --key` comment can be taken for an alert or the reverse.
+    ALERT_MARK = '<!-- shaka:stall-alert -->'
     # Only these documented stops say the agent should still be working, or that its session ended.
     ACTIVE = %w[running interrupted].freeze
     # Documented deliberate stops: a person acts next, and the PR's label already says so.
