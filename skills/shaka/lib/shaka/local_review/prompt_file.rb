@@ -42,7 +42,7 @@ module Shaka
     # The file loads even when the repository lists no such reviewer, so a malformed one
     # always refuses the run.
     def apply_machine_settings!(review)
-      machine = Configuration::MachineReviewers.load(home: Dir.home)
+      machine = Configuration::MachineReviewers.load(home: Dir.home, root:)
       machine&.values_for(review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS], reviewer_identity,
                           model: @options[:model], covered: machine.class.covered(review))
              &.each { |key, value| @options[key.to_sym] ||= value }

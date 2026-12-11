@@ -21,14 +21,25 @@ module Shaka
       FILLS = %w[model effort].freeze
       Entry = RepositoryConfig::ReviewerEntry
 
-      # Nil when the file is absent or no home directory is known.
-      def self.load(home:)
+      # Nil when the file is absent or no home directory is known. An entry can choose a reviewer, so
+      # a file that resolves inside `root`, the checkout under review, is refused: a branch must not
+      # supply that choice.
+      def self.load(home:, root: nil)
         return if home.nil? || home.empty?
 
         path = File.join(home, Paths::MACHINE_REVIEWERS)
         return unless File.exist?(path)
 
+        inside!(path, root) if root
         new(path, read(path).each_with_index.map { |entry, index| entry!(entry, "#{path} reviewers[#{index}]") })
+      end
+
+      def self.inside!(path, root)
+        real = File.realpath(path)
+        checkout = File.realpath(root)
+        return unless real.start_with?("#{checkout}/")
+
+        raise Error, "#{path} resolves inside the checkout under review; move it out of the repository"
       end
 
       def self.read(path)

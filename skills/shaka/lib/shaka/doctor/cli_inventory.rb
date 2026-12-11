@@ -29,7 +29,7 @@ module Shaka
       end
 
       # The machine reviewer list; a malformed file raises, so callers refuse rather than guess.
-      def machine = Configuration::MachineReviewers.load(home: @home)
+      def machine = Configuration::MachineReviewers.load(home: @home, root: @root)
 
       # Looks up every supported CLI, each configured one, and each a fallback from the machine
       # reviewer list runs. One CLI may run several configured models, so each family keeps all its

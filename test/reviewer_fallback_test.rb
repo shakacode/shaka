@@ -2,6 +2,7 @@
 
 require_relative 'test_helper'
 require_relative 'reviewer_command_fixture'
+require 'shaka/configuration/machine_reviewers'
 
 # A throwaway repository with a machine reviewer list, and `shaka reviewer` with only named CLIs.
 module ReviewerFallbackFixture
@@ -12,15 +13,21 @@ module ReviewerFallbackFixture
 
   private
 
+  # The machine list must live outside the checkout under review, so HOME is its own directory.
   def with_fallback_repository(reviewers, coverage: nil, list: [{ 'cli' => 'grok', 'model' => 'grok-4.7' }])
     with_repository do |root|
-      rewrite_reviewers(root, reviewers, coverage:)
-      path = File.join(isolated_home(root), '.agents/shaka/local-reviewers.yml')
-      FileUtils.mkdir_p(File.dirname(path))
-      File.write(path, YAML.dump('version' => 1, 'reviewers' => list))
-      yield root
+      Dir.mktmpdir('shaka-fallback-home') do |home|
+        @home = home
+        rewrite_reviewers(root, reviewers, coverage:)
+        path = File.join(home, '.agents/shaka/local-reviewers.yml')
+        FileUtils.mkdir_p(File.dirname(path))
+        File.write(path, YAML.dump('version' => 1, 'reviewers' => list))
+        yield root
+      end
     end
   end
+
+  def isolated_home(root) = @home || super
 
   # Only the named CLIs are on PATH. The path guard skips tools inside the repository.
   def select(root, clis, *, implementer: 'claude', key: nil)
@@ -149,13 +156,27 @@ class ReviewerFallbackTest < Minitest::Test
   # Two runnable fallbacks compete for one empty slot: every runnable repository reviewer still runs.
   def test_extra_fallbacks_fill_only_the_empty_slot
     list = [{ 'cli' => 'grok', 'model' => 'grok-4.7' }, { 'cli' => 'codex', 'model' => 'gpt-6-astra' }]
-    with_fallback_repository([CLAUDE, { 'cli' => 'claude', 'model' => 'claude-opus-5-5' }, CODEX], list:) do |root|
-      result = select(root, %w[claude codex grok], '--count', '3', '--unavailable', 'codex')
+    repository = [CLAUDE, { 'cli' => 'claude', 'model' => 'claude-opus-5-5' },
+                  { 'cli' => 'codex', 'model' => 'gpt-6-sol' }]
+    with_fallback_repository(repository, list:) do |root|
+      result = select(root, %w[claude codex grok], '--count', '3', '--unavailable', 'codex/gpt-6-sol')
       reviewers = result.fetch('reviewers')
 
       assert_equal 3, reviewers.size
       assert_equal %w[claude claude/claude-opus-5-5], reviewers & %w[claude claude/claude-opus-5-5]
       assert_equal 1, result.fetch('fallbacks').size
+    end
+  end
+
+  # Break caught: a machine list inside the checkout under review could choose a reviewer.
+  def test_a_machine_list_inside_the_checkout_is_refused
+    with_fallback_repository([CLAUDE]) do |root|
+      home = File.join(root, 'home')
+      FileUtils.mkdir_p(home)
+      FileUtils.cp_r(File.join(isolated_home(root), '.agents'), home)
+      error = assert_raises(Shaka::Error) { Shaka::Configuration::MachineReviewers.load(home:, root:) }
+
+      assert_includes error.message, 'inside the checkout under review'
     end
   end
 

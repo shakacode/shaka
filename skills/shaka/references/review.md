@@ -118,8 +118,10 @@ Pass `--unavailable` only with recorded evidence that the selected local path
 cannot run. For every listed CLI (`claude`, `codex`, `grok`, and `agy`), the only qualifying evidence is that the
 documented CLI is missing from `PATH`, or that the documented reviewer command ran with its shown
 flags and itself reported a failure such as missing credentials, exhausted quota, or a provider
-outage. Added or removed flags do not establish unavailability. A helper-side setup or evidence-write
-failure does not qualify, even when `attempted` is true; neither does a current-host Task or subagent.
+outage. An `account_model_refused` result also qualifies while this machine's reviewer list has a
+fallback, because listing it is the user's choice; consent for its provider still applies. Added or
+removed flags do not establish unavailability. A helper-side setup or evidence-write failure does not
+qualify, even when `attempted` is true; neither does a current-host Task or subagent.
 
 Distinguish settings from availability. A malformed flag or model needs correction;
 an explicit account model refusal establishes lack of access to that model, not a provider

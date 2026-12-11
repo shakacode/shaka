@@ -64,7 +64,7 @@ module Shaka
       # Evidence checks replay these recorded values instead of reading another machine's list.
       def machine_values(review)
         reviewer = task_reviewer
-        machine = reviewer && Configuration::MachineReviewers.load(home: Dir.home)
+        machine = reviewer && Configuration::MachineReviewers.load(home: Dir.home, root: @root)
         return {} unless machine
 
         applied(machine, review, reviewer).transform_keys { |key| "machine_#{key}" }
