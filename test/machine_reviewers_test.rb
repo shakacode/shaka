@@ -285,6 +285,18 @@ class MachineReviewersDoctorFallbackTest < Minitest::Test
     end
   end
 
+  # Doctor counts each model as a reviewer, as selection does, so a second model fills a count of two.
+  def test_doctor_counts_a_fallback_model_toward_the_reviewer_count
+    review = review_policy('local_review_count' => 2, 'local_review_agents' => [codex('model' => 'gpt-6-sol')])
+    with_repository('review' => review) do |root|
+      with_home([codex('model' => 'gpt-6-astra')]) do |home|
+        report, = doctor(root:, environment: { 'HOME' => home }, executable: ->(name, *) { name == 'codex' })
+
+        refute_includes report, 'reviewers requested'
+      end
+    end
+  end
+
   # A reviewer is its CLI and model, so an entry for a listed CLI with another model is a fallback.
   def test_an_entry_for_another_model_of_a_listed_cli_is_a_fallback
     review = review_policy('local_review_agents' => [{ 'cli' => 'claude', 'model' => 'claude-sonnet-5-5' },

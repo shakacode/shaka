@@ -139,11 +139,16 @@ module Shaka
           return 'Shaka has no adapter for its CLI'
         end
 
+        return 'its model is not a valid reviewer name' if entry['model'] && !valid_name?(entry['model'])
+
         provider = entry['provider'].downcase
         return "provider_coverage does not name #{provider}" unless covered.empty? || covered.include?(provider)
 
         ReviewerLaunchSettings.refusal(identity(entry), model: entry['model'], effort: entry['effort'])
       end
+
+      # A fallback's model becomes part of a `--reviewer` value, which only these names can spell.
+      def valid_name?(model) = model.match?(ReviewAttestation::ReviewerNames::MODEL)
 
       def identity(entry) = entry.values_at('provider', 'model_family').join('/').downcase
 

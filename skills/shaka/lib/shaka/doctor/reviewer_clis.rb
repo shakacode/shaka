@@ -93,13 +93,14 @@ module Shaka
       end
 
       # Coverage names the providers that must review, so a count of other providers does not satisfy it.
-      def shortfall(providers, review)
+      # Otherwise each model is its own reviewer, as selection counts it.
+      def shortfall(providers, available, review)
         return covered_shortfall(providers, review) unless covered(review).empty?
 
         count = ReviewCoverage.count(review)
-        return [] unless providers.size < count
+        return [] unless available < count
 
-        ["#{providers.size} provider#{'s' unless providers.one?} available; #{count} reviewers requested."]
+        ["#{available} reviewer#{'s' unless available == 1} available; #{count} reviewers requested."]
       end
 
       def covered_shortfall(providers, review)
@@ -119,10 +120,11 @@ module Shaka
 
       # Without configured reviewers a fresh host review is healthy, unless coverage names providers.
       def warnings(entries, review)
-        providers = entries.select { |entry| entry[:installed] }.map { |entry| entry[:provider] }.uniq
+        installed = entries.select { |entry| entry[:installed] }
+        providers = installed.map { |entry| entry[:provider] }.uniq
         return covered_shortfall(providers, review) if entries.empty?
 
-        lines = shortfall(providers, review)
+        lines = shortfall(providers, installed.sum { |entry| entry.fetch(:reviewers, 1) }, review)
         if providers == [@provider]
           lines << "Only the current host's provider (#{@provider}) is available; no different-provider CLI was found."
         end

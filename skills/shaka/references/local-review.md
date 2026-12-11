@@ -175,7 +175,7 @@ With `--criteria-ref`, a value takes the model, effort, and replacement prompt o
 | Value | Matching entry | Runs with |
 | --- | --- | --- |
 | `codex/gpt-6.2-sol` | one naming that model | that entry's settings |
-| `codex/gpt-6.2-astra` | none | that model and the CLI's defaults; a different reviewer |
+| `codex/gpt-6.2-astra` | none | that model and the CLI's defaults, or a fallback's machine-listed settings; a different reviewer |
 | `codex` | one naming no model | that entry's settings |
 | `codex` | none | the CLI's defaults |
 

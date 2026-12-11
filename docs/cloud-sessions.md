@@ -170,7 +170,7 @@ or choose **Full** [network access](https://code.claude.com/docs/en/cloud-enviro
 A cloud machine starts fresh, so it has no
 [machine reviewer list](settings.md#choose-reviewers-for-your-machine) unless the setup
 script writes one. List the reviewers the environment can run, and each becomes a fallback
-in a repository that does not list its CLI, unless that repository's `provider_coverage`
+in a repository where no reviewer entry matches it, unless that repository's `provider_coverage`
 leaves out its provider ([fallback rules](settings.md#choose-reviewers-for-your-machine)).
 For example, to give repositories the DeepSeek reviewer above without adding it to their
 reviewer lists, set the key and add this to the setup script:

@@ -37,12 +37,11 @@ module Shaka
       def call(review, machine: self.machine)
         agents = review && Array(review['local_review_agents']).grep(Hash)
         configured = agents&.group_by { |entry| family(entry) }
-        covered = covered(review)
-        fallbacks = fallback_families(agents, machine, covered)
-        (SETUP.keys | Array(configured&.keys) | fallbacks).map do |identity|
-          entry(identity, configured, covered, fallbacks.include?(identity))
-        end
+        fallbacks = fallback_families(agents, machine, covered = covered(review))
+        identities(configured, fallbacks).map { |identity| entry(identity, configured, covered, fallbacks[identity]) }
       end
+
+      def identities(configured, fallbacks) = SETUP.keys | configured.to_h.keys | fallbacks.keys
 
       # One read of the machine reviewer list serves selection and the CLI lookups.
       def with_machine(review)
@@ -52,9 +51,11 @@ module Shaka
 
       def covered(review) = review ? Configuration::MachineReviewers.covered(review) : []
 
-      # Only fallbacks selection can pick are looked up, so notices and the launch block agree with it.
+      # How many fallbacks each CLI runs. Only fallbacks selection can pick are looked up, so notices
+      # and the launch block agree with it.
       def fallback_families(agents, machine, covered)
-        agents && machine ? machine.fallbacks(agents, covered:).map { |entry| family(entry) }.uniq : []
+        counts = agents && machine ? machine.fallbacks(agents, covered:).map { |entry| family(entry) }.tally : {}
+        counts.tap { it.default = 0 }
       end
 
       # Reviewers selection can pick on its own whose setup is incomplete: configured ones and
@@ -91,11 +92,13 @@ module Shaka
 
       # With provider_coverage, a configured entry from a provider it does not name runs only when a
       # task names it.
-      def entry(identity, configured, covered, fallback)
+      # `reviewers` counts the configured and fallback reviewers this CLI runs.
+      def entry(identity, configured, covered, fallbacks)
         provider = identity.split('/').first
-        listed = !(configured && configured[identity]).nil?
-        optional = listed && !covered.empty? && !covered.include?(provider)
-        result = { identity:, provider:, configured: listed, optional:, fallback: }
+        own = Array(configured && configured[identity])
+        optional = own.any? && !covered.empty? && !covered.include?(provider)
+        result = { identity:, provider:, configured: own.any?, optional:, fallback: fallbacks.positive?,
+                   reviewers: own.size + fallbacks }
         result.merge(lookup(identity, role(result, configured)))
       end
 

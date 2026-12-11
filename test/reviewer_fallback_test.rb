@@ -137,6 +137,25 @@ class ReviewerFallbackTest < Minitest::Test
     end
   end
 
+  # Break caught: a model no --reviewer value can spell filled a slot the probe and run then refused.
+  def test_a_fallback_whose_model_is_not_a_reviewer_name_is_skipped
+    with_fallback_repository([CLAUDE, CODEX], list: [{ 'cli' => 'grok', 'model' => 'grok@4.7' }]) do |root|
+      result = select(root, %w[claude grok], '--count', '2')
+
+      assert_equal [['claude'], nil], result.values_at('reviewers', 'fallbacks')
+    end
+  end
+
+  # More fallbacks than empty slots: every runnable repository reviewer still runs.
+  def test_extra_fallbacks_fill_only_the_empty_slot
+    list = [{ 'cli' => 'grok', 'model' => 'grok-4.7' }, { 'cli' => 'codex', 'model' => 'gpt-6-astra' }]
+    with_fallback_repository([CLAUDE, { 'cli' => 'claude', 'model' => 'claude-opus-5-5' }, CODEX], list:) do |root|
+      result = select(root, %w[claude grok], '--count', '3')
+
+      assert_equal %w[claude claude/claude-opus-5-5 grok/grok-4.7], result.fetch('reviewers').sort
+    end
+  end
+
   # Setup notices wait for a shortfall, so a task does not repeat them while the round is full.
   def test_a_full_round_has_no_setup_notices
     with_fallback_repository([CLAUDE, CODEX]) do |root|
