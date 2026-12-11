@@ -69,11 +69,12 @@ Each arm takes the `review.local_review_agents` entry the same way
 `review run --reviewer` does. When the arm's settings commit has an entry for
 the CLI that names the arm's model, the arm passes `CLI/MODEL` and takes that
 entry's prompt and effort. Otherwise it passes the bare CLI, which takes only
-an entry that names no model, plus `--model`. For a prompt-only change, give
-the entry in both commits the model both arms use, or no model. For a model
-pin change, only the arm whose model the entry names takes its prompt and
-effort; the other arm takes an entry without a model or the defaults. Pass
-`--effort` to give both arms the same effort.
+an entry that names no model, plus `--model`; with no such entry, the arm
+takes the review-wide settings. For a prompt-only change, give the entry in
+both commits the model both arms use, or no model. For a model pin change,
+each arm takes the entry that names its own model, so the arms can also
+differ in prompt and effort. Check the settings commit before you attribute a
+difference to the model, and pass `--effort` to give both arms one effort.
 
 The runner replays the newest bank, v2, by default. Pass `--bank v1` to repeat
 the [four-case run](https://github.com/shakacode/shaka/issues/1283) on its
