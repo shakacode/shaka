@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'shellwords'
 require 'time'
 
 module Shaka
@@ -12,8 +13,22 @@ module Shaka
       # The SessionStart hook's argument: report the saved answer without any network request.
       SESSION_START = '--session-start'
       GUIDANCE = "Shaka suggests updating once it is #{COMMITS} commits or a day behind.".freeze
+      TOWER_GUIDANCE = 'For this Codex tower installation, inspect and install an exact revision. Follow ' \
+                       'https://github.com/shakacode/shaka/blob/main/docs/keep-shaka-up-to-date.md'
       STDIN_LIMIT = 65_536
       STDIN_TIMEOUT = 0.25
+
+      def self.install_update_guidance(helper)
+        "Finish active Shaka chats, run #{Shellwords.escape(helper)} install --update, then start a new chat. " \
+          'Continue this task with its saved helper.'
+      end
+
+      def self.pinned_release_guidance(release, towers:)
+        return "Pinned release #{release}. #{TOWER_GUIDANCE}" if towers
+
+        "Pinned release #{release}; install another version in a new directory with --take-over. " \
+          'Keep this checkout for active chats and rollback.'
+      end
 
       # Antigravity pipes a camelCase SessionStart JSON payload on stdin; Claude Code uses snake_case.
       def self.detect_session_start_format(input = $stdin)

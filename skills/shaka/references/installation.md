@@ -65,7 +65,10 @@ For a fork, add the official repository as `upstream`.
 Inspect that revision before invoking take-over, which runs the incoming
 helper. Pass the prepared checkout as the destination.
 
-From the currently registered checkout's trusted installer, run
+For a Codex tower install, stop here and use
+[Switch Codex tower versions](codex-tower-installation.md#switch-codex-tower-versions)
+with the prepared fork checkout. For other installs, use the registered
+checkout's trusted installer to run
 `bin/install --take-over --directory DIR --repository URL --branch BRANCH`;
 use `--release VERSION` for a pinned release. Keep the old checkout and remotes
 intact. Run `bin/install --verify` from the newly active checkout. If take-over
@@ -73,13 +76,19 @@ reports an error, check which checkout owns the links before retrying.
 
 <a id="restore-the-saved-installation"></a>
 
+Follow [Before take-over](official-installation.md#before-take-over) before
+restoring a saved installation.
+
 To switch back, use the retained checkout if it is a supported destination.
 Otherwise prepare a supported checkout at the saved revision. In the actual
 destination, check the saved origin and branch or release and compare
 `git -C DIR rev-parse HEAD` with the saved commit. Stop before take-over
 if the destination is empty, the source differs, or HEAD does not match.
 
-Run `bin/install --take-over` from a trusted checkout, such as the retained
+For a Codex tower rollback, use
+[Switch Codex tower versions](codex-tower-installation.md#switch-codex-tower-versions)
+with the checked destination at the saved SHA. For other rollbacks, run
+`bin/install --take-over` from a trusted checkout, such as the retained
 official checkout. Pass the checked destination with `--directory`, the saved
 URL with `--repository`, and the saved `--branch` or `--release`.
 Pass `--skills-dir DIR` for an active custom skills directory so the
@@ -98,10 +107,13 @@ the tested commit to the fork's install branch with the user's authorization.
 If it is already published, skip the push. Fetch that branch and confirm its
 tip contains the tested commit. Stop if the commit is absent, the push fails,
 or publishing requires authorization the user has not given.
-Use `install --update` when the latest branch tip is acceptable. It fetches
-and verifies the tip it receives.
+Follow [branch maintenance](official-installation.md#maintain-a-branch-installation)
+when the latest branch tip is acceptable. The updater fetches and verifies the
+tip it receives.
 
-Use take-over when the request is to install the exact tested or inspected commit.
+### Install an inspected branch revision
+
+Use take-over to install the exact tested or inspected commit.
 Clone directly at the install branch in a separate directory, with the Windows line-ending options
 above. In that clean
 clone, run `git -C DIR reset --keep TESTED_SHA` to set the branch to the tested

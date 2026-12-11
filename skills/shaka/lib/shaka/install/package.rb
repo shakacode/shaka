@@ -29,6 +29,12 @@ module Shaka
         names.is_a?(Array) && names.include?('shaka') && names.uniq == names && (names - ALLOWED).empty?
       end
 
+      def self.codex_towers?(names) = Array(names).intersect?(%w[mct rct])
+
+      def self.codex_tower_record?(record)
+        record && codex_towers?(record.fetch('targets').flat_map { |target| target.fetch('names') })
+      end
+
       def initialize(root, source, names, tree)
         @root = root
         @source = source

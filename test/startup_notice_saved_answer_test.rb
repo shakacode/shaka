@@ -32,4 +32,15 @@ class StartupNoticeSavedAnswerTest < Minitest::Test
       assert_match(/not checked/, notice(now: NOW + DAY + 1))
     end
   end
+
+  def test_a_cached_moving_branch_update_stays_quiet_after_adding_tower_skills
+    save(@root, answer('available'))
+    record_path = File.join(@root, '.git', 'shaka-install.json')
+    record = JSON.parse(File.read(record_path))
+    record.fetch('identity')['skills'] = %w[shaka rct]
+    File.write(record_path, JSON.generate(record))
+
+    assert_nil notice(now: NOW + 60)
+    assert_empty session_start(now: NOW + 60)
+  end
 end

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'shellwords'
 require_relative 'checkout'
 require_relative 'locations'
 require_relative 'official_links'
@@ -30,7 +29,7 @@ module Shaka
         @options = options
         @names = options.fetch(:names).uniq
         refuse_settings_location(@selected, source, options)
-        @owner = owning_checkout(@selected, @skills_dir, registered_source(source)) if options[:take_over]
+        @owner = take_over_source(source) if options[:take_over]
         @source = source
         @checkout = Checkout.new(@selected, **source_options(options), fresh_install: fresh_command(source, options),
                                                                        skills_dir: @skills_dir)
@@ -40,6 +39,7 @@ module Shaka
         plugin_target = antigravity_plugin_target(action)
         return run_antigravity_plugin(action, plugin_target) if plugin_target
 
+        verify_prepared_destination
         prepare_checkout(action)
         return verify(targets_for(action)) if action == :verify
 
@@ -70,13 +70,10 @@ module Shaka
       end
 
       def update_reminder
-        if @checkout.release?
-          return puts "Pinned Shaka release #{@checkout.record['release']}; install another version in a new " \
-                      'directory with --take-over, keeping this checkout for active chats and rollback.'
-        end
-
-        puts "Keep Shaka updated: #{Shellwords.escape(File.join(@checkout.root, 'skills/shaka/scripts/shaka'))} " \
-             'install --update (finish active Shaka chats first; start a new chat afterward).'
+        helper = File.join(@checkout.root, 'skills/shaka/scripts/shaka')
+        release = @checkout.record['release'] if @checkout.release?
+        towers = Package.codex_towers?(@checkout.record.dig('identity', 'skills'))
+        puts Display.install_reminder(helper, release:, towers:)
       end
 
       def update(targets)

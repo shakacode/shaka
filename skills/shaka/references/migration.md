@@ -4,8 +4,8 @@
 
 To check a project against a target release without changing the active
 installation, prepare a separate detached tag checkout via
-[Install a published release](official-installation.md#install-a-published-release)
-(stop before `bin/install`), then run its helper with the criteria below.
+[Prepare a published release](official-installation.md#prepare-a-published-release),
+then run its helper with the criteria below.
 
 ### Project settings check criteria
 
@@ -28,8 +28,8 @@ installation, use its installed `shaka` helper directly):
 For an ordinary settings migration with an already suitable installed Shaka, use
 that trusted installed helper and skip the separate checkout and installation
 switch below. For a release cutover, prepare a separate detached tag checkout
-via [Install a published release](official-installation.md#install-a-published-release)
-(stop before `bin/install`) while the previous installation stays active. Use
+via [Prepare a published release](official-installation.md#prepare-a-published-release)
+while the previous installation stays active. Use
 the absolute path to that checkout's `skills/shaka/scripts/shaka` with
 `SHAKA_RUBY` set to the absolute path to Ruby 3.4 or later (on native Windows,
 invoke `RUBY --disable-gems --disable-rubyopt …\skills\shaka\scripts\shaka.rb`).
@@ -101,7 +101,9 @@ below once per settings PR (agent guidance; Ruby does not enforce the hold):
   - **Verify:** Maintainer confirms affected tasks finished and new tasks are held.
 - **Recovery row (`after merge`, whenever an update or hold applies):**
   - **Step:** Update Shaka where needed (installations known to accept the
-    merged contract need no reinstall; branch installs: `shaka install --update`;
+    merged contract need no reinstall; Codex towers:
+    [switch to an inspected revision](https://github.com/shakacode/shaka/blob/main/docs/control-towers.md#switch-codex-tower-versions);
+    other branch installs: `shaka install --update`;
     official release switches: [keep a tested release](https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md#keep-a-tested-release);
     forks: update from the fork without switching origins unless chosen).
   - **Who:** Everyone running Shaka on this repository.

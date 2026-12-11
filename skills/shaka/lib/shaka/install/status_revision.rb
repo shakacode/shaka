@@ -12,8 +12,11 @@ module Shaka
         current = value('branch', '--show-current').to_s
         return tracked_branch if current == @record['branch']
 
-        finding('B4', "checkout is on #{current.empty? ? 'a detached HEAD' : current}; " \
-                      "the record expects #{@record['branch']}",
+        branch_name = current.empty? ? 'a detached HEAD' : current
+        detail = "checkout is on #{branch_name}; the record expects #{@record['branch']}"
+        return finding('B4', detail, decision: Display::TOWER_RECOVERY) if codex_towers?
+
+        finding('B4', detail,
                 command: "#{keep_detached if current.empty?}#{git_command} switch #{command(@record['branch'])}")
       end
 
@@ -59,12 +62,15 @@ module Shaka
         local_commits(head)
       end
 
-      # The commits stay on a new branch; reset --keep refuses rather than overwrite an edited file.
-      # A kept branch left by an earlier attempt already holds these commits, so the step can run again; one
-      # moved to another commit makes git branch refuse the name, so a person decides.
       def local_commits(head)
-        detail = "checkout #{head[0, 7]} has commits that #{tracking_name} lacks (recorded #{recorded[0, 7]}); " \
-                 'the step keeps them on a branch and returns the checkout to its record'
+        detail = "checkout #{head[0, 7]} has commits that #{tracking_name} lacks (recorded #{recorded[0, 7]})"
+        return finding('B2', detail, decision: Display::TOWER_RECOVERY) if codex_towers?
+
+        keep_local_commits(head, "#{detail}; the step keeps them on a branch and returns the checkout to its record")
+      end
+
+      # An earlier attempt can leave the kept branch in place. If it moved, a person chooses which commits to keep.
+      def keep_local_commits(head, detail)
         name = "kept-#{value('rev-parse', '--short', 'HEAD')}"
         kept = value('rev-parse', '--verify', '--quiet', "refs/heads/#{name}")
         if kept && kept != head
@@ -77,8 +83,10 @@ module Shaka
       end
 
       def behind(head)
-        finding('B11', "checkout #{head[0, 7]} is behind its recorded revision #{recorded[0, 7]}",
-                command: "#{git_command} merge --ff-only #{command(recorded)}")
+        detail = "checkout #{head[0, 7]} is behind its recorded revision #{recorded[0, 7]}"
+        return finding('B11', detail, decision: Display::TOWER_RECOVERY) if codex_towers?
+
+        finding('B11', detail, command: "#{git_command} merge --ff-only #{command(recorded)}")
       end
 
       def rewritten
@@ -97,8 +105,8 @@ module Shaka
       end
 
       def pulled(head)
-        finding('B1', "checkout #{head[0, 7]} is a pull of #{tracking_name} past the recorded #{recorded[0, 7]}",
-                command: "#{installer} --update")
+        detail = "checkout #{head[0, 7]} is a pull of #{tracking_name} past the recorded #{recorded[0, 7]}"
+        recovery_update('B1', detail, command: "#{installer} --update")
       end
 
       def recorded = @record['revision']

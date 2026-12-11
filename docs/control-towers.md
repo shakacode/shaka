@@ -20,13 +20,20 @@ For Codex, ask your agent:
 Install Shaka's control towers for Codex
 ```
 
-1. If you already have a master chat, continue there. Otherwise, choose one
-   chat to coordinate your projects and run `$mct` there.
+1. Open your existing master chat or choose one to coordinate your projects.
+   After a Shaka update, first
+   [stop any scheduled installer](keep-shaka-up-to-date.md#stop-a-scheduled-check)
+   and ask your agent to check status and verify the installation. Run `$mct` before setting up a
+   repository tower.
 2. In each repository's checkout or worktree, run `$rct` to connect its chat
    to the master.
 
 You can keep your current chat if the repository is saved as a Codex project on
-that computer. Setup needs exactly one matching project.
+that computer. Setup needs exactly one matching project and a verified master.
+When the master identifies an existing repository tower, setup links to its chat.
+A new tower gets its title and pin after the master acknowledges its registration.
+If the owner chat becomes unavailable, ask the maintainer to restore access.
+Setup preserves the existing registration.
 
 In Claude Code, use `/mct-claude` and `/rct-claude` instead. In Antigravity, ask
 your agent to install Shaka's control towers for Antigravity, then use
@@ -40,13 +47,33 @@ In either app, send `/mct-claude` or `/mct-antigravity` in the master again afte
 setting up a repository tower so the master verifies it. The repository tower is
 usable before that.
 
-After the master acknowledges a Codex tower, or a Claude Code or Antigravity tower
-reports its setup, ask the tower what needs attention. You choose which task starts;
-setup starts no backlog work or recurring scans.
+Once setup reports completion, ask the tower what needs attention. In Codex,
+that requires the acknowledgment, title, and pin. You choose which task starts.
+Setup starts no backlog work or recurring scans.
 
 Keep each tower set in one environment: Codex, Claude Code, and Antigravity cannot
 read each other's sessions. Ask the owning tower to explain its setup, ownership, or
 handoff before moving work between environments.
+
+### Switch Codex tower versions
+
+Ask your agent to inspect and install an exact revision.
+
+```text
+Follow https://github.com/shakacode/shaka/blob/main/skills/shaka/references/codex-tower-installation.md#switch-codex-tower-versions
+Install an inspected revision and verify the same tower owners before and after switching
+```
+
+Before changing versions, the agent
+[stops any scheduled installer](keep-shaka-up-to-date.md#stop-a-scheduled-check),
+verifies the active installation, and checks the incoming registration rules.
+If they may differ, the agent asks you to pause new setups while existing
+reservations finish with their recorded owners. The agent verifies the owners
+with the master and keeps the current version in place if any owner cannot be
+verified. After the switch, the agent reloads `$mct` in the existing master
+and confirms the same owners before setup resumes. To keep daily notices, either
+[replace a stopped installer with a check](keep-shaka-up-to-date.md#schedule-a-daily-update-or-check)
+or [point an existing check at the active helper](keep-shaka-up-to-date.md#move-an-installation-with-a-scheduled-check).
 
 <a id="run-a-bounded-batch"></a>
 
