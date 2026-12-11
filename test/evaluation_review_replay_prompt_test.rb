@@ -82,11 +82,12 @@ class EvaluationReviewReplayPromptTest < Minitest::Test
     assert_equal ['codex/gpt-test'] * 2, reviewers
   end
 
-  def test_each_arm_sends_the_prompt_of_an_entry_that_names_no_model
-    replay_with(entry: {})
+  # One commit pins the model and the other names none, so the arms send different reviewer values.
+  def test_each_arm_takes_the_entry_its_own_settings_commit_holds
+    replay_with(entry: { 'model' => 'gpt-test' }, candidate_entry: {})
 
     assert_arm_prompts
-    assert_equal ['codex'] * 2, reviewers
+    assert_equal %w[codex/gpt-test codex], reviewers
   end
 
   def test_refuses_a_reviewer_value_the_review_command_would_refuse_before_signing_in
@@ -100,25 +101,30 @@ class EvaluationReviewReplayPromptTest < Minitest::Test
     assert_equal({ baseline: 'codex', candidate: 'codex' }, replay.send(:reviewer_values))
   end
 
-  # The entry's model folds case, so both arms would launch one model under two labels.
-  def test_refuses_arm_models_one_entry_would_launch_as_one_model
-    replay = replay_for({ 'model' => 'gpt-test' }, candidate_model: 'GPT-TEST')
+  # A model comparison keeps both arms on the same settings, so only the model differs.
+  def test_a_model_comparison_keeps_the_bare_cli_in_both_arms
+    replay = replay_for({ 'model' => 'gpt-test' }, candidate_model: 'gpt-other')
 
-    assert_raises(ArgumentError) { replay.send(:reviewer_values) }
+    assert_equal({ baseline: 'codex', candidate: 'codex' }, replay.send(:reviewer_values))
   end
 
   private
 
-  # Who each completed review closed as, and the model the CLI launched with.
+  # Who each arm's completed review closed as, baseline first, and the model the CLI launched with.
   def reviewers
-    records = Dir.glob(File.join(@directory, '*.json')).map { |path| JSON.parse(File.read(path)).fetch('result') }
-    assert_equal(%w[completed completed], records.map { |result| result.fetch('status') })
+    results = arm_results
+    assert_equal(%w[completed completed], results.map { |result| result.fetch('status') })
     assert_equal(%w[gpt-test gpt-test], @traces.map { |trace| trace.fetch('model') })
-    records.map { |result| Shaka::ReviewAttestation.label(result.fetch('reviewer')) }
+    results.map { |result| Shaka::ReviewAttestation.label(result.fetch('reviewer')) }
   end
 
-  def replay_with(entry:)
-    replay_for(entry).run([@row])
+  def arm_results
+    records = Dir.glob(File.join(@directory, '*.json')).map { |path| JSON.parse(File.read(path)) }
+    records.sort_by { |record| record.fetch('arm') }.map { |record| record.fetch('result') }
+  end
+
+  def replay_with(entry:, candidate_entry: entry)
+    replay_for(entry, candidate_entry:).run([@row])
     @traces = File.readlines(File.join(@directory, 'trace.jsonl')).map { |line| JSON.parse(line) }
   end
 
@@ -133,8 +139,9 @@ class EvaluationReviewReplayPromptTest < Minitest::Test
     refute_includes prompts.last, 'Baseline instructions'
   end
 
-  def replay_for(entry, reviewer: 'codex', model: 'gpt-test', candidate_model: model)
-    baseline, candidate = %w[baseline candidate].map { |arm| settings_commit(arm, entry) }
+  def replay_for(entry, candidate_entry: entry, reviewer: 'codex', model: 'gpt-test', candidate_model: model)
+    baseline = settings_commit('baseline', entry)
+    candidate = settings_commit('candidate', candidate_entry)
     options = { source: @source, directory: @directory, reviewer:, helper: helper,
                 baseline: { criteria: baseline, model: }, candidate: { criteria: candidate, model: candidate_model },
                 budget: File.join(@directory, 'budget'), scope: '1', cap: 5,
