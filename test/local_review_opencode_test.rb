@@ -93,7 +93,8 @@ class LocalReviewOpencodeTest < Minitest::Test
     assert_equal 'completed', result.fetch('status')
     assert_equal({ 'cli' => 'opencode', 'model' => MODEL, 'provider' => 'anthropic' }, result.fetch('reviewer'))
     assert_equal 600, result.fetch('timeout_seconds')
-    assert_match(/confined to an export of the reviewed commit/, result.fetch('coverage'))
+    assert_includes result.fetch('coverage'),
+                    'export of the reviewed commit (a system-wide OpenCode config can widen it)'
     report = File.read(result.fetch('report'))
     assert_match(/\ANo findings\.\nREVIEWED #{repo[:head]} BY opencode/, report)
     refute_includes report, 'Reading the diff first.'
@@ -154,9 +155,11 @@ class LocalReviewOpencodeFailureTest < Minitest::Test
     end
   end
 
+  # A final message that only called a tool must not let an earlier message's text stand as the review.
   def test_no_review_text_is_a_report_validation_failure
+    tool_only = { 'type' => 'tool_use', 'part' => { 'messageID' => 'msg-2', 'tool' => 'read' } }
     with_gemini_repo do |repo|
-      fake_opencode(repo[:bin], [{ 'type' => 'step_start' }, text('msg-1', '  ')])
+      fake_opencode(repo[:bin], [*review_events(repo[:head]).first(2), tool_only])
       result, = run_opencode_review(repo)
       assert_equal 'report_validation', result.fetch('failure_stage')
       assert_equal 'opencode run returned no review', result.fetch('reason')

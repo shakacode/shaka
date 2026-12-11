@@ -48,10 +48,10 @@ module Shaka
 
     # A provider refusal can arrive as an error event even when the process exits 0.
     def opencode_result(events, output)
-      errors = events.select { |event| event['type'] == 'error' }.map { |event| event.dig('error', 'message').to_s }
+      errors = events.select { |event| event['type'] == 'error' }.map { opencode_part(it, 'error', 'message') }
       return failure('opencode run reported an error', errors.join("\n")) unless errors.empty?
 
-      opencode_report(events.select { |event| opencode_text?(event) }, output)
+      opencode_report(events, output)
     end
 
     def opencode_process(executable, prompt)
@@ -66,10 +66,11 @@ module Shaka
       end
     end
 
-    # The review is the text of the last assistant message; earlier messages are steps between tool calls.
-    def opencode_report(texts, output)
-      last = texts.last&.dig('part', 'messageID')
-      review = texts.select { |event| event.dig('part', 'messageID') == last }.map { it.dig('part', 'text') }.join
+    # The review is the text of the last assistant message; earlier messages are steps between tool calls, so a
+    # last message without text returns no review.
+    def opencode_report(events, output)
+      texts = last_message_texts(events)
+      review = texts.map { opencode_part(it, 'part', 'text') }.join
       return invalid('opencode run returned no review', output) if review.strip.empty?
 
       capture_opencode_session(texts.last['sessionID'])
@@ -77,10 +78,18 @@ module Shaka
       nil
     end
 
-    def opencode_text?(event) = event['type'] == 'text' && event.dig('part', 'text').is_a?(String)
+    def last_message_texts(events)
+      last = events.filter_map { opencode_part(it, 'part', 'messageID') }.last
+      events.select { |event| opencode_text?(event) && opencode_part(event, 'part', 'messageID') == last }
+    end
+
+    def opencode_text?(event) = event['type'] == 'text' && opencode_part(event, 'part', 'text').is_a?(String)
+
+    # One field of an event's object, or nil when the event holds something else there.
+    def opencode_part(event, object, field) = (event[object][field] if event[object].is_a?(Hash))
 
     # Exporting the session can start OpenCode's background service with no deadline, so the review keeps only
-    # the session ID, for `shaka usage --host opencode --session ID`.
+    # the session ID and leaves usage UNKNOWN.
     def capture_opencode_session(session)
       @options[:usage] = "session:#{session}" if session.is_a?(String) && @options.fetch(:capture_usage, true)
     end
