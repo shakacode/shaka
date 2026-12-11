@@ -1,0 +1,55 @@
+# frozen_string_literal: true
+
+require 'json'
+
+module Shaka
+  class Doctor
+    # Skill names ~/.gemini/config/skills.json tells Antigravity to skip in one skills folder.
+    module AntigravitySkillSettings
+      ANTIGRAVITY_SKILL_SETTINGS = File.join('.gemini', 'config', 'skills.json')
+
+      private
+
+      # A name is skipped only when every entry for the folder excludes it.
+      # A file that cannot be read skips nothing, so a real duplicate is never hidden.
+      def antigravity_excluded_skills(folder)
+        return [] unless path_present?(folder)
+
+        lists = antigravity_skill_entries.filter_map { |entry| entry_exclusions(entry, File.expand_path(folder)) }
+        lists.empty? ? [] : lists.reduce(:&)
+      rescue JSON::ParserError, SystemCallError, TypeError, ArgumentError => e
+        @unread << "Antigravity skill settings not read: #{first_line(e.message)}"
+        []
+      end
+
+      def antigravity_skill_entries
+        raw = read_json(File.join(@home, ANTIGRAVITY_SKILL_SETTINGS), reject_dangling: true)
+        entries = object(raw, ANTIGRAVITY_SKILL_SETTINGS).fetch('entries', [])
+        raise TypeError, 'entries is not a list of objects' unless entries.is_a?(Array) && entries.all?(Hash)
+
+        entries
+      end
+
+      def entry_exclusions(entry, folder)
+        path = entry['path']
+        raise TypeError, 'entries path is not a string' unless path.is_a?(String)
+        return unless settings_path(path) == folder
+
+        exclude = entry.fetch('exclude', [])
+        raise TypeError, 'entries exclude is not a list of strings' unless exclude.is_a?(Array) && exclude.all?(String)
+
+        exclude
+      end
+
+      # `~` means this home and a relative path starts at ~/.gemini/config. The path is made
+      # absolute first because File.expand_path would read `~` as the process's HOME.
+      def settings_path(path)
+        absolute = if path == '~' || path.start_with?('~/') then File.join(@home, path.delete_prefix('~'))
+                   elsif File.absolute_path?(path) then path
+                   else File.join(@home, File.dirname(ANTIGRAVITY_SKILL_SETTINGS), path)
+                   end
+        File.expand_path(absolute)
+      end
+    end
+  end
+end

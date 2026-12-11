@@ -5,6 +5,7 @@ require_relative 'check'
 require_relative 'companion_skills_text'
 require_relative '../install/locations'
 require_relative 'antigravity_plugins'
+require_relative 'antigravity_skill_settings'
 
 module Shaka
   class Doctor
@@ -16,6 +17,7 @@ module Shaka
       include Check
       include CompanionSkillsText
       include AntigravityPlugins
+      include AntigravitySkillSettings
 
       NAME = 'Companion skills'
       CLAUDE = Install::Locations::HOSTS.fetch('claude')

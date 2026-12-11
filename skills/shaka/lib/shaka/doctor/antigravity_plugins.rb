@@ -9,15 +9,37 @@ module Shaka
       ANTIGRAVITY_CONFIG = File.join('.gemini', 'config', 'config.json')
       ANTIGRAVITY_PLUGINS = File.join('.gemini', 'config', 'plugins')
       ANTIGRAVITY_SKILLS = File.join('.gemini', 'config', 'skills')
-      ANTIGRAVITY_FOLDERS = [ANTIGRAVITY_SKILLS, Install::Locations::HOSTS.fetch('antigravity')].freeze
+      ANTIGRAVITY_AGENTS_SKILLS = Install::Locations::HOSTS.fetch('antigravity')
+      ANTIGRAVITY_FOLDERS = [ANTIGRAVITY_SKILLS, ANTIGRAVITY_AGENTS_SKILLS].freeze
 
       private
 
       def antigravity_duplicates(plugin_folders)
-        sources = Hash.new { |hash, key| hash[key] = [] }
-        ANTIGRAVITY_FOLDERS.each { |relative| add_skills(sources, File.join(@home, relative)) }
-        plugin_folders.each { |name, folder| add_skills(sources, folder, "#{name} plugin") }
-        sources.select { |_name, where| where.length > 1 }
+        sources = Hash.new { |hash, key| hash[key] = {} }
+        ANTIGRAVITY_FOLDERS.each do |relative|
+          folder = File.join(@home, relative)
+          skip = relative == ANTIGRAVITY_AGENTS_SKILLS ? antigravity_excluded_skills(folder) : []
+          add_antigravity_skills(sources, folder, skip:)
+        end
+        plugin_folders.each { |name, folder| add_antigravity_skills(sources, folder, "#{name} plugin") }
+        sources.select { |_name, where| where.length > 1 }.transform_values(&:values)
+      end
+
+      # Antigravity loads a skill once per resolved folder, so links to one folder are one copy.
+      def add_antigravity_skills(sources, folder, label = shown(folder), skip: [])
+        return unless File.directory?(folder)
+
+        skills(folder).each do |path|
+          name = File.basename(path)
+          sources[name][resolved(path)] ||= label unless skip.include?(name)
+        end
+      end
+
+      # A path that cannot be resolved stays distinct, so a real duplicate is never hidden.
+      def resolved(path)
+        File.realpath(path)
+      rescue SystemCallError
+        path
       end
 
       def antigravity_plugin_folders
