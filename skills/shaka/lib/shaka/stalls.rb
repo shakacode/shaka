@@ -92,7 +92,8 @@ module Shaka
       return false if reason == 'fork'
       return true if confirmed?(alert) || pull['commentsIncomplete']
 
-      Array(pull.dig('comments', 'nodes')).any? { it['body'].to_s.start_with?(ALERT_MARK) }
+      # The publisher looks only in the conversation, so a marker quoted in a review thread is not an alert.
+      Array(pull.dig('comments', 'nodes')).any? { !it['reviewThread'] && it['body'].to_s.start_with?(ALERT_MARK) }
     end
 
     def confirmed?(alert) = alert && alert['evidence_incomplete'].nil?

@@ -61,31 +61,30 @@ module Shaka
       end
 
       # Adds the PR's review-thread comments, where agents answer inline review, to its comments. Only a PR the
-      # scan judges needs them. A failed read marks the history incomplete, as an unread comment page does.
-      # A failed or oversized read sets reviewsIncomplete, which withholds an alert but, unlike an unread
-      # conversation page, cannot hide an earlier alert, since alerts are conversation comments.
+      # scan judges needs them. Every page read counts, even when a later page fails or the limit cuts the
+      # read short; then reviewsIncomplete withholds an alert. Alerts are conversation comments, so an
+      # unread review page never hides one.
       def with_review_comments(pull)
-        rows = review_rows(pull['number'])
-        return pull.merge('reviewsIncomplete' => true) unless rows
-
+        rows, complete = review_rows(pull['number'])
         nodes = pull.dig('comments', 'nodes').to_a + rows.map { review_comment(it) }
-        pull.merge('comments' => pull.fetch('comments', {}).merge('nodes' => nodes))
+        read = pull.merge('comments' => pull.fetch('comments', {}).merge('nodes' => nodes))
+        complete ? read : read.merge('reviewsIncomplete' => true)
       end
 
       private
 
-      # Explicit pages, as the reply reader uses, since older gh releases lack --slurp.
-      # Nil when a page fails, or when the last allowed page is still full.
+      # Explicit pages, as the reply reader uses, since older gh releases lack --slurp. One page past the
+      # limit tells exactly 2,000 comments from more.
       def review_rows(number)
         rows = []
-        (1..REVIEW_PAGES).each do |page|
+        (1..(REVIEW_PAGES + 1)).each do |page|
           batch = review_page(number, page)
-          return nil unless batch.is_a?(Array)
+          return [rows, false] unless batch.is_a?(Array) && (page <= REVIEW_PAGES || batch.empty?)
 
           rows.concat(batch)
-          return rows if batch.size < PER_PAGE
+          return [rows, true] if batch.size < PER_PAGE
         end
-        nil
+        [rows, false]
       end
 
       def review_page(number, page)
@@ -99,7 +98,7 @@ module Shaka
       # The REST shape of a review comment, in the GraphQL comment shape the scan reads.
       def review_comment(comment)
         { 'body' => comment['body'], 'createdAt' => comment['created_at'], 'lastEditedAt' => comment['updated_at'],
-          'authorAssociation' => comment['author_association'],
+          'authorAssociation' => comment['author_association'], 'reviewThread' => true,
           'author' => { '__typename' => comment.dig('user', 'type') == 'Bot' ? 'Bot' : 'User',
                         'login' => comment.dig('user', 'login') } }
       end
