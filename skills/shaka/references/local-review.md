@@ -289,7 +289,8 @@ The helper runs `agy --input-format text --output-format json --sandbox --disabl
 OpenCode (2.1.0) always takes the `shaka reviewer` value, such as `opencode/anthropic/claude-opus-5-5`.
 The helper runs `opencode run --standalone --format json --model MODEL[#EFFORT]` from its neutral directory
 (`local_review/opencode.rb` sets an empty `XDG_CONFIG_HOME`, clears inherited config overrides, disables
-project config, and denies every tool except read, grep, glob, and list inside the commit export). Its usage
+project config, and denies every tool except read, grep, glob, and list inside the commit export; a system-wide
+OpenCode config [can widen that](https://github.com/shakacode/shaka/blob/main/docs/settings.md#model-and-effort-values)). Its usage
 stays UNKNOWN; the result's `usage` names the OpenCode session as `session:ID`.
 
 Local reviews exercised the Codex flags. Codex session logs confirmed the model

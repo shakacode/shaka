@@ -112,8 +112,9 @@ module Shaka
 
     def opencode_lookup_instruction
       export = @options[:commit_export]&.to_json || 'a temporary export of the pinned commit'
-      'OpenCode here has only read, grep, glob, and list, confined to the export. For unchanged callers, ' \
-        "contracts, and tests, read the pinned commit's files at #{export}; it holds no untracked files, " \
+      'OpenCode here has only read, grep, glob, and list, limited to the export unless a system-wide OpenCode ' \
+        'config widens them. For unchanged callers, contracts, and tests, read ' \
+        "the pinned commit's files at #{export}; it holds no untracked files, " \
         'history, or symbolic links. Report missing context.'
     end
 

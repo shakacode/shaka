@@ -108,7 +108,7 @@ class LocalReviewOpencodeTest < Minitest::Test
     assert_environment(invocation)
     assert_permissions(invocation.fetch('config').fetch('permission'))
     assert_equal %w[.gitignore AGENTS.md example.txt], invocation.fetch('files')
-    assert_includes invocation.fetch('prompt'), 'confined to the export'
+    assert_includes invocation.fetch('prompt'), 'limited to the export unless a system-wide OpenCode config widens'
   end
 
   def assert_environment(invocation)
