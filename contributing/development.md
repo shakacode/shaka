@@ -46,7 +46,7 @@ for parser and policy boundaries.
 ## Editing skill instructions
 
 Apply the `writing-for-agents` skill (source: Matt Pocock's
-[Writing for agents](https://github.com/mattpocock/skills/blob/main/skills/productivity/writing-for-agents/SKILL.md),
+[Writing for agents](https://github.com/mattpocock/skills/blob/321658273cb1d20b76026717d027d505790106d4/skills/productivity/writing-for-agents/SKILL.md),
 which opens directly without installing skills) before editing agent-facing
 text, then follow these steps. They work from a fresh checkout with any editor.
 
