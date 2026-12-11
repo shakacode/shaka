@@ -68,13 +68,15 @@ class ReviewDepthWorkflowTest < Minitest::Test
     assert_equal FULL, depth([local_review(body: misplaced)])
   end
 
-  def test_a_published_two_reviewer_comment_selects_the_shaka_pass
+  # The comment now names its reviewers in a JSON marker, which this workflow does not read yet, so it runs
+  # the full review. shakacode/shaka#1560 teaches the workflow the JSON marker and restores the short pass.
+  def test_a_published_two_reviewer_comment_runs_the_full_review_until_the_workflow_reads_json
     claude = round(HEAD, reviewer: 'anthropic/claude', report: report(HEAD, reviewer: 'anthropic/claude'))
     part = Shaka::LocalReviewLoopComment.new({ 'rounds' => [round(HEAD), claude] }, subject: ->(_) { 'S' }).parts.first
     comment = { 'user' => { 'login' => 'author' }, 'html_url' => REPORT_URL,
                 'body' => "<!-- shaka:reply:#{part.key} -->\n#{part.body}" }
 
-    assert_equal SHAKA, depth([comment])
+    assert_equal FULL, depth([comment])
   end
 
   def test_unreadable_comments_select_the_full_review

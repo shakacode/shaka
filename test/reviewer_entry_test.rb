@@ -53,7 +53,7 @@ class ReviewerEntryTest < Minitest::Test
     [{ 'cli' => 'agy', 'model_family' => 'agy' }] => 'model_family agy disagrees with cli agy, which runs gemini',
     [{ 'cli' => 'openrouter', 'provider' => 'openrouter' }] =>
       'provider openrouter disagrees with cli openrouter, which runs deepseek',
-    [{ 'cli' => 'claude' }, { 'provider' => 'Anthropic', 'model_family' => 'Claude' }] => 'repeats anthropic/claude',
+    [{ 'cli' => 'claude' }, { 'provider' => 'Anthropic', 'model_family' => 'Claude' }] => 'repeats claude',
     [{ 'model_family' => 'claude' }] => 'missing review.local_review_agents[0] key: provider',
     [{ 'cli' => 'codex', 'model_family' => 'codex/x' }] => "model_family must not contain '/'"
   }.freeze
@@ -112,15 +112,17 @@ class ReviewerEntryTest < Minitest::Test
   def reviewer_output(agents)
     ReviewerCommandFixture.instance_method(:with_repository).bind_call(self) do |root|
       rewrite_reviewers(root, agents)
-      reviewer(root, '--implementer', 'xai/grok', '--count', agents.size.to_s)
+      reviewer(root, '--implementer', 'grok', '--count', agents.size.to_s)
     end
   end
 
-  # The run reads the list from the trusted commit without the schema, as every local review does.
+  # The run reads the list from the trusted commit without the schema, as every local review does. The
+  # value names the entry's model, since a bare `codex` is a different reviewer.
   def launch_arguments(agents)
     ReviewPromptFileFixture.instance_method(:with_repository)
                            .bind_call(self, { 'local_review_agents' => agents }) do |root, base, head, bin|
-      codex_arguments(root, base, head, bin).first.reject { it.start_with?('/') || it.include?(root) }
+      arguments = codex_arguments(root, base, head, bin, '--reviewer', 'codex/gpt-6-sol').first
+      arguments.reject { it.start_with?('/') || it.include?(root) }
     end
   end
 end

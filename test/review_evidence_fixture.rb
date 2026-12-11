@@ -21,6 +21,14 @@ module ReviewEvidenceFixture
 
   ATTESTATIONS = rows('attestations').freeze
   MARKERS = rows('markers').freeze
+  MIXED = YAML.load_file(File.join(__dir__, 'fixtures/review_evidence.yml')).fetch('mixed').freeze
+
+  # Whether a row names a reviewer Shaka could write today; an old family with a space still reads but never writes.
+  def written?(row) = row['identity'] && row['identity']['cli'].match?(/\A[A-Za-z0-9-]+\z/)
+
+  def reviewer(fields) = Shaka::ReviewAttestation::Reviewer.new(**fields.transform_keys(&:to_sym))
+
+  def closes?(row, **) = Shaka::LocalReviewEvidence.valid?(row['body'], **)
 
   # The effort and count text the ledger and comment read from a row's body, or nil.
   def closing_text(row)

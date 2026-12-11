@@ -14,12 +14,15 @@ module Shaka
       include ReviewReplayLogin
       include ReviewReplayRecords
 
-      HOSTS = { 'anthropic/claude' => 'claude-code', 'openai/codex' => 'codex' }.freeze
+      # A code review names its CLI, as `review run --reviewer` takes it; the checkpoint replay names
+      # PROVIDER/FAMILY, as `post-implementation run` does. The helper's model comes from --model.
+      HOSTS = { 'claude' => 'claude-code', 'codex' => 'codex',
+                'anthropic/claude' => 'claude-code', 'openai/codex' => 'codex' }.freeze
 
       def initialize(options)
         @options = options
         @source, @helper, @reviewer, @directory = options.values_at(:source, :helper, :reviewer, :directory)
-        @host = HOSTS.fetch(@reviewer) { raise ArgumentError, 'Choose anthropic/claude or openai/codex' }
+        @host = HOSTS.fetch(@reviewer) { raise ArgumentError, "Choose one of #{HOSTS.keys.join(', ')}" }
       end
 
       def run(rows)
@@ -83,7 +86,9 @@ module Shaka
       end
 
       def completed?(result, row)
-        result['status'] == 'completed' && result['head'] == row.fetch('head') && result['reviewer'] == @reviewer
+        named = result['reviewer']
+        result['status'] == 'completed' && result['head'] == row.fetch('head') &&
+          (named.is_a?(Hash) ? named['cli'] : named) == @reviewer
       end
 
       def finish(id, usage, digest, complete)

@@ -16,7 +16,7 @@ A synthetic example, with real IDs and full revisions substituted:
 {
   "id": "A1",
   "finding": "F1",
-  "recommendation": { "head": "FULL_REVIEWED_SHA", "reviewer": "openai/codex", "reported_as": "1" },
+  "recommendation": { "head": "FULL_REVIEWED_SHA", "reviewer": "codex", "reported_as": "1" },
   "problem": "refuted",
   "remedy": "harmful",
   "implementation": "correct",

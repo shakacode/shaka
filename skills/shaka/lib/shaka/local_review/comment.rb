@@ -4,7 +4,7 @@ require 'cgi'
 require 'digest'
 require_relative '../error'
 require_relative '../publication/publication'
-require_relative '../reviewer_selection'
+
 require_relative '../reviewer_settings'
 require_relative 'evidence'
 require_relative 'fallback'
@@ -140,8 +140,9 @@ module Shaka
         @head = spec['head'].to_s
         raise Error, "Round #{number} head must be a full commit SHA." unless @head.match?(LocalReviewEvidence::SHA)
 
-        # Parsed as `merge` parses it, so a comment merge would ignore is never published.
-        @reviewer = ReviewerSelection.parse(field('reviewer')).values.map(&:downcase).join('/')
+        # Read as `merge` reads a closing line, so a comment merge would ignore is never published.
+        @reviewer = ReviewAttestation.stored(@spec['reviewer']) or
+          raise Error, "Round #{number} reviewer must name a reviewer as #{ReviewAttestation::VALUE} or its fields."
         @report = read_report
         @findings = LocalReviewFinding.list(spec['findings'], "round #{number} finding")
         check_count!
@@ -206,7 +207,7 @@ module Shaka
       end
 
       def setting_summaries
-        ReviewerSettings.notices(@reviewer, model: notice_model, effort: notice_effort)
+        ReviewerSettings.notices(ReviewAttestation.family(@reviewer), model: notice_model, effort: notice_effort)
                         .map { |notice| notice.fetch('summary') }
       end
 

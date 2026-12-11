@@ -8,6 +8,7 @@ require 'tempfile'
 require 'shaka/evidence/command'
 require 'shaka/evidence/result'
 require 'shaka/local_review'
+require 'shaka/review_attestation'
 
 module EvidenceFixture
   include RepositoryConfigTestHelpers
@@ -43,9 +44,11 @@ module EvidenceFixture
     Shaka::Evidence::Result.bind(result, root:, ref:, head:, repository: 'shakacode/shaka')
   end
 
-  def review_check(root, ref, reviewer: 'openai/codex')
+  # The report closes with the PROVIDER/FAMILY line earlier releases wrote, which still reads as the CLI.
+  def review_check(root, ref, reviewer: 'codex')
     Tempfile.create(['shaka-review-evidence-', '.md']) do |report|
-      report.write("Findings: none\nREVIEWED #{ref} BY #{reviewer} EFFORT medium FINDINGS 0\n")
+      written = Shaka::ReviewAttestation.family(Shaka::ReviewAttestation.parse(reviewer))
+      report.write("Findings: none\nREVIEWED #{ref} BY #{written} EFFORT medium FINDINGS 0\n")
       report.flush
       output, _error = capture_io do
         assert_equal 0, Shaka::LocalReview.run(review_arguments(root, ref, report.path, reviewer:))
@@ -54,7 +57,7 @@ module EvidenceFixture
     end
   end
 
-  def review_arguments(root, ref, report, reviewer: 'openai/codex')
+  def review_arguments(root, ref, report, reviewer: 'codex')
     ['check', '--head', ref, '--reviewer', reviewer, '--report', report,
      '--root', root, '--settings-ref', ref, '--repository', 'shakacode/shaka']
   end

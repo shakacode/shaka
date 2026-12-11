@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../review_attestation'
 require_relative 'public_triage'
 
 module Shaka
@@ -30,7 +31,8 @@ module Shaka
       head = round.fetch('head')
       commit = @links ? @links.commit(head) : head[0, 7]
       shown = short ? fields & SHORT : fields
-      "- #{literal(old.fetch('id'))} · #{literal(round.fetch('reviewer'))} · #{commit}#{recorded(old)}: " \
+      reviewer = ReviewAttestation.label(round.fetch('reviewer'))
+      "- #{literal(old.fetch('id'))} · #{literal(reviewer)} · #{commit}#{recorded(old)}: " \
         "#{body(old, new, fields, shown)}#{withheld(old)}"
     end
 

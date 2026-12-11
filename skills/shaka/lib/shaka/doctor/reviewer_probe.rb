@@ -4,6 +4,7 @@ require 'tmpdir'
 require 'tempfile'
 require_relative 'check'
 require_relative '../reviewer_selection'
+require_relative '../review_attestation'
 require_relative '../reviewer_settings'
 require_relative '../local_review/cli'
 require_relative '../opening_publication'
@@ -81,17 +82,17 @@ module Shaka
       def selected_entries(entries)
         return entries unless @reviewers
 
-        selected = @reviewers.map(&:downcase).uniq
-        configured = entries.to_h { |entry| [entry.values_at('provider', 'model_family').join('/').downcase, entry] }
-        missing = selected - configured.keys
+        selected = @reviewers.uniq { ReviewAttestation.key(it) }
+        found = selected.map { |reviewer| [reviewer, ReviewAttestation.entry(entries, reviewer)] }
+        missing = found.reject(&:last).map(&:first)
         raise Shaka::Error, "Probe reviewers not configured: #{missing.join(', ')}" unless missing.empty?
 
-        selected.map { |id| configured.fetch(id) }
+        found.map(&:last)
       end
 
       def probe(entry)
         identity = entry.values_at('provider', 'model_family').join('/').downcase
-        label = entry_label(identity, entry)
+        label = entry_label(ReviewAttestation.reviewer(entry), entry)
         return ['degraded', "#{label}: unverified; unsupported CLI adapter."] unless
           ReviewerSelection::SUPPORTED_REVIEWERS.include?(identity)
 

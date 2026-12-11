@@ -3,6 +3,7 @@
 require 'fileutils'
 require 'securerandom'
 require_relative '../error'
+require_relative '../review_attestation'
 
 module Shaka
   # Marks the reviews still running on a commit, so its findings are recorded only after every
@@ -45,10 +46,13 @@ module Shaka
     # One review of a commit per reviewer at a time, and no new commit while another is being read.
     def check_not_running!(head, reviewer)
       elsewhere = running.find { |entry| entry['head'] != head && live?(entry) }
-      raise Error, "Wait for #{elsewhere['reviewer']} to finish reviewing #{elsewhere['head']}." if elsewhere
-      return unless live(head).any? { |entry| entry['reviewer'].to_s.casecmp?(reviewer.to_s) }
+      if elsewhere
+        raise Error,
+              "Wait for #{ReviewAttestation.label(elsewhere['reviewer'])} to finish reviewing #{elsewhere['head']}."
+      end
+      return unless live(head).any? { |entry| ReviewAttestation.matches?(entry['reviewer'], reviewer) }
 
-      raise Error, "#{reviewer} is already reviewing #{head}; wait for that review."
+      raise Error, "#{ReviewAttestation.label(reviewer)} is already reviewing #{head}; wait for that review."
     end
 
     def live(head) = running.select { |entry| entry['head'] == head && live?(entry) }
@@ -88,7 +92,8 @@ module Shaka
       waiting = running.select { |entry| live?(entry) }
       return if waiting.empty?
 
-      raise Error, "Wait for #{waiting.map { |entry| entry['reviewer'] }.join(' and ')} to finish reviewing " \
+      raise Error, "Wait for #{waiting.map { |entry| ReviewAttestation.label(entry['reviewer']) }.join(' and ')} " \
+                   'to finish reviewing ' \
                    "#{waiting.map { |entry| entry['head'] }.uniq.join(' and ')} before recording."
     end
   end

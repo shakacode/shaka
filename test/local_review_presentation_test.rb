@@ -94,7 +94,7 @@ class LocalReviewPresentationTest < Minitest::Test
   def commit_parts(body) = body.split('<summary>Commit ', 2).last.split('<details>', 2)
 
   def assert_no_coverage_excerpt(commit_header, summary)
-    assert_includes commit_header, "**Review coverage:**\n\n- openai/codex: #{summary}"
+    assert_includes commit_header, "**Review coverage:**\n\n- codex: #{summary}"
     refute_includes commit_header, '<pre>'
     refute_includes commit_header, 'Unverified report excerpt'
   end
@@ -138,8 +138,8 @@ class ReviewCollationPresentationTest < Minitest::Test
     body = comment([round(EARLIER, findings: [risk]), round(findings: [risk]), other]).render
     finding = body.split('<details>').first.lines.find { |line| line.start_with?('| `F1`') }
 
-    assert_includes finding, '| openai/codex, anthropic/claude |'
-    assert_equal 1, finding.scan('openai/codex').size
+    assert_includes finding, '| codex, claude |'
+    assert_equal 1, finding.scan('codex').size
   end
 
   def test_solo_reviews_do_not_show_collation_even_across_commits
