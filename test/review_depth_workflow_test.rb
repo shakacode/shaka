@@ -69,7 +69,7 @@ class ReviewDepthWorkflowTest < Minitest::Test
     assert_equal FULL, depth([local_review(body: misplaced)])
   end
 
-  # A comment Shaka renders today names its reviewers in the JSON marker and closes with the labeled line.
+  # A comment Shaka renders today names its reviewers in the JSON marker; the fixture table covers the labeled line.
   def test_a_published_two_reviewer_comment_selects_the_shaka_pass
     assert_equal SHAKA, depth([published(round(HEAD), round(HEAD, reviewer: 'anthropic/claude',
                                                                   report: report(HEAD, reviewer: 'anthropic/claude')))])

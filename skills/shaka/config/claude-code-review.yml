@@ -40,7 +40,8 @@ jobs:
           LOCAL_REVIEW_WAIT_SECONDS: 120
           LOCAL_REVIEW_POLL_SECONDS: 10
         # The short pass needs the author's local review of this exact head with a Claude model among its reviewers,
-        # named on the line Shaka writes under the title. All other PRs get the full review. Shaka names the
+        # named on the line Shaka writes under the title, and the comment must close with its REVIEWED line, as
+        # Shaka's own merge check requires. All other PRs get the full review. Shaka names the
         # reviewers in a JSON marker; reviews published by earlier releases, still open on some PRs, name
         # them as PROVIDER/FAMILY words and close with BY PROVIDER/FAMILY.
         run: |
@@ -58,11 +59,12 @@ jobs:
                     "<!-- shaka:local-reviewers (?<marker>[^\n]*) -->\n")][0].marker // "") as $marker |
                   ($marker | test("\\A" + $head + " ([^\n]* )?anthropic/[^ \n]+( [^\n]*)?\\z")) or
                   (($marker | try fromjson catch null) | type == "object" and .head == $head and
-                    (.reviewers | type == "array") and any(.reviewers[]; type == "object" and .provider == "anthropic"));
+                    (.reviewers | type == "array") and any(.reviewers[]; type == "object" and
+                      (.provider | type == "string") and (.provider | ascii_downcase) == "anthropic"));
                 [.[][] | select(.user.login == $author) | select((.body // "") |
                   startswith("<!-- shaka:reply:local-") and
                   test("(^|\n)REVIEWED " + $head + " BY ([^\n ]+|[A-Za-z0-9-]+( MODEL [^\\s#]+)? PROVIDER [^\\s/]+)" +
-                    " EFFORT [^\n ]+ FINDINGS [0-9]+"))] |
+                    " EFFORT [^\n ]+ FINDINGS [0-9]+[[:space:]]*\\z"))] |
                 last // empty |
                 if (.body | claude_reviewed) then "shaka \(.html_url)" else "full" end
               ' "$comments" 2> /dev/null) && [ -n "$found" ]; then
@@ -169,7 +171,7 @@ jobs:
             jq -r -s '
             flatten | map(select(type == "object" and .type == "result")) | last |
             (.modelUsage // {}) | if type == "object" then keys else [] end |
-            map(gsub("[^A-Za-z0-9_.:/-]"; "?")) | "Observed model: " + (if length > 0 then join(", ") else "UNKNOWN" end)
+            map(gsub("[^][A-Za-z0-9_.:/-]"; "?")) | "Observed model: " + (if length > 0 then join(", ") else "UNKNOWN" end)
             ' "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null ||
               printf 'Observed model: UNKNOWN\n' >> "$GITHUB_STEP_SUMMARY"
             jq -r -s '
@@ -208,7 +210,7 @@ jobs:
             [.[][] | select(.user.login == "claude[bot]" and .created_at >= $started) | (.body // "") |
              capture("(^|\\n)REVIEWED " + $head + " BY claude MODEL (?<model>[^\\s#]+) PROVIDER anthropic" +
                " FINDINGS [0-9]+[[:space:]]*\\z") | .model] |
-            select(length > 0) | last | gsub("[^A-Za-z0-9_.:/-]"; "?")
+            select(length > 0) | last | gsub("[^][A-Za-z0-9_.:/-]"; "?")
           ' "$comments"); then
             unavailable "No Claude report with the required closing attestation was posted for this head during this run." error
             exit 1

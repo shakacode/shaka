@@ -8,7 +8,7 @@
 #   identity  the reviewer it names, so merge evidence, history, and replies accept it, or false.
 #             An old PROVIDER/FAMILY line names its CLI with no model.
 #   closing   effort and count text the ledger and comment read, when they differ from the reading
-#   depth     the depth step's line test accepts it in an otherwise valid local review comment
+#   depth     the depth step accepts it closing an otherwise valid local review comment
 #   hosted    the result step accepts it as claude[bot]'s report for HEAD
 attestations:
   - name: closing line
@@ -118,13 +118,13 @@ attestations:
     body: "REVIEWED HEAD BY codex PROVIDER openai EFFORT high FINDINGS 0\nReview could not be completed\n"
     reading: null
     identity: false
-    depth: true
+    depth: false
     hosted: false
   - name: text after the line
     body: "REVIEWED HEAD BY openai/codex EFFORT high FINDINGS 0\nReview could not be completed\n"
     reading: null
     identity: false
-    depth: true
+    depth: false
     hosted: false
   - name: quoted inside a sentence
     body: "Quoted: `REVIEWED HEAD BY openai/codex EFFORT high FINDINGS 0`\n"
@@ -252,9 +252,12 @@ markers:
     header: true
     claude: false
   - name: labeled reviewers with a capitalized provider
+    head: HEAD
+    reviewers:
+      - { cli: claude, provider: Anthropic }
     line: "<!-- shaka:local-reviewers {\"head\":\"HEAD\",\"reviewers\":[{\"cli\":\"claude\",\"provider\":\"Anthropic\"}]} -->"
     header: true
-    claude: false
+    claude: true
   - name: unreadable JSON
     line: "<!-- shaka:local-reviewers {\"head\":\"HEAD\",\"reviewers\":[{\"provider\":\"anthropic\"} -->"
     header: true

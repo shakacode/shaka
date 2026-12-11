@@ -23,11 +23,12 @@ class ReviewWorkflowModelTest < Minitest::Test
 
   # modelUsage is the only evidence of the model that ran; the report line is Claude's own claim.
   def test_the_summary_names_the_observed_model_beside_the_reported_one
-    observed = result.merge(modelUsage: { 'claude-sonnet-5-5' => { inputTokens: 1 }, 'bad <b>' => {} })
+    observed = result.merge(modelUsage: { 'claude-sonnet-5-5' => { inputTokens: 1 }, 'bad <b>' => {},
+                                          'claude-opus-5[1m]' => {} })
     output, status, summary = run_result([observed], comments: [report])
 
     assert_predicate status, :success?, output
-    assert_includes summary, 'Observed model: bad??b?, claude-sonnet-5-5'
+    assert_includes summary, 'Observed model: bad??b?, claude-opus-5[1m], claude-sonnet-5-5'
     assert_includes summary, 'Reported model: claude-opus-5-5'
   end
 
