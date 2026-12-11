@@ -65,6 +65,16 @@ Inspect the settings diff and confirm that the changed file supplies the
 effective reviewer prompt. Packaged prompts and CLI-version comparisons need
 a separate replay procedure.
 
+Each arm takes the `review.local_review_agents` entry the same way
+`review run --reviewer` does. When the arm's settings commit has an entry for
+the CLI that names the arm's model, the arm passes `CLI/MODEL` and takes that
+entry's prompt and effort. Otherwise it passes the bare CLI, which takes only
+an entry that names no model, plus `--model`. For a prompt-only change, give
+the entry in both commits the model both arms use, or no model. For a model
+pin change, only the arm whose model the entry names takes its prompt and
+effort; the other arm takes an entry without a model or the defaults. Pass
+`--effort` to give both arms the same effort.
+
 The runner replays the newest bank, v2, by default. Pass `--bank v1` to repeat
 the [four-case run](https://github.com/shakacode/shaka/issues/1283) on its
 original cases.
