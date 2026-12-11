@@ -146,13 +146,16 @@ class ReviewerFallbackTest < Minitest::Test
     end
   end
 
-  # More fallbacks than empty slots: every runnable repository reviewer still runs.
+  # Two runnable fallbacks compete for one empty slot: every runnable repository reviewer still runs.
   def test_extra_fallbacks_fill_only_the_empty_slot
     list = [{ 'cli' => 'grok', 'model' => 'grok-4.7' }, { 'cli' => 'codex', 'model' => 'gpt-6-astra' }]
     with_fallback_repository([CLAUDE, { 'cli' => 'claude', 'model' => 'claude-opus-5-5' }, CODEX], list:) do |root|
-      result = select(root, %w[claude grok], '--count', '3')
+      result = select(root, %w[claude codex grok], '--count', '3', '--unavailable', 'codex')
+      reviewers = result.fetch('reviewers')
 
-      assert_equal %w[claude claude/claude-opus-5-5 grok/grok-4.7], result.fetch('reviewers').sort
+      assert_equal 3, reviewers.size
+      assert_equal %w[claude claude/claude-opus-5-5], reviewers & %w[claude claude/claude-opus-5-5]
+      assert_equal 1, result.fetch('fallbacks').size
     end
   end
 

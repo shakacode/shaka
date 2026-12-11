@@ -84,7 +84,9 @@ module Shaka
       result.merge('failure_cause' => 'account_model_refused', 'skip_evidence' => 'not_eligible',
                    'guidance' => 'This account refused the requested model. Keep the model and effort; ' \
                                  'ask the user to choose accessible settings before retrying. ' \
-                                 'This does not establish a provider outage.')
+                                 'This does not establish a provider outage. A fallback in this ' \
+                                 "machine's reviewer list is the user's choice: pass this reviewer " \
+                                 'as --unavailable and select again.')
     end
 
     # Codex --json separates native errors from candidate output; stderr is only diagnostic.

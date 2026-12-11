@@ -177,7 +177,7 @@ With `--criteria-ref`, a value takes the model, effort, and replacement prompt o
 | `codex/gpt-6.2-sol` | one naming that model | that entry's settings |
 | `codex/gpt-6.2-astra` | none | that model and the CLI's defaults, or a fallback's machine-listed settings; a different reviewer |
 | `codex` | one naming no model | that entry's settings |
-| `codex` | none | the CLI's defaults |
+| `codex` | none | the CLI's defaults, or a fallback's machine-listed effort |
 
 A named `--effort` replaces the configured effort. With a value that names no model, `--model`
 chooses the model it launches, and the review still counts as that one reviewer. A `--model` that
@@ -188,8 +188,9 @@ for choosing a model and effort. Keep the configured choice unless the user sele
 
 A current-host Task or subagent that selects a Codex model is not this `codex` local
 reviewer and cannot replace `codex exec`. It also is not evidence for `--unavailable`.
-Use that flag only when `shaka review run` reports `executable_missing`, or after a `cli_failure`
-whose local diagnostic establishes a real reviewer outage. A bad argument, setup failure,
+Use that flag only when `shaka review run` reports `executable_missing`, after a `cli_failure`
+whose local diagnostic establishes a real reviewer outage, or after `account_model_refused` when
+this machine's reviewer list has a fallback, which the workflow treats as the user's choice. A bad argument, setup failure,
 dirty worktree, or report-validation failure does not qualify.
 
 The helper runs `codex exec -s read-only --ignore-rules --ignore-user-config
