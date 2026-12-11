@@ -203,8 +203,7 @@ evidence. Follow Verify for the current review and affected checks.
 The active Shaka owner enforces this sequence and records its GitHub evidence. Seam validation
 checks configuration shape; it deliberately does not add the workflow ledger or policy engine
 excluded from this pilot. Likewise, `review.required: none` disables a repository-named gate, not the adversarial review
-itself: a fresh session still reviews before the push, running the implementation model when that
-is what is available.
+itself. If no CLI can run, follow the [review fallback](#fallback-when-no-cli-can-run).
 
 ## Read public review prose safely
 

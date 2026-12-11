@@ -330,8 +330,8 @@ Every value, `none` included, keeps a local review before push. Only trivial pro
 and no-op changes may skip it, and not under `always`:
 
 - Use a separate session without the implementation conversation.
-- Prefer a different provider and model. If other reviewers are unavailable, the
-  current workflow allows the implementation model in a fresh session.
+- Prefer a different provider and model. See [when no reviewer can run](#when-no-reviewer-can-run)
+  for the fallback.
 - Address findings before pushing.
 - To have several reviewers read each commit, set
   [`review.local_review_count`](#reviewlocal_review_count), or name the providers with
@@ -619,13 +619,21 @@ the available choices; [`local_review_count`](#reviewlocal_review_count) chooses
 many run, or [`provider_coverage`](#reviewprovider_coverage) names which providers do. Listing three does not require all three to review every change.
 Each developer reviews with the listed reviewers their machine has: Shaka skips one
 whose CLI is not installed, or DeepSeek when `OPENROUTER_API_KEY` is not set, and
-names the skipped reviewer with setup steps. When none is set up, a fresh session
-of the model that wrote the change reviews it.
+names the skipped reviewer with setup steps. If none can run, follow the fallback below.
 
 Name each reviewer by its `cli`, and Shaka knows the provider and model family it
 runs. Entries written with `provider` and `model_family` instead, as earlier
 releases required, keep working. An entry may also give either of those beside
 `cli`; `shaka seam check` refuses one that names a different provider or family.
+
+### When no reviewer can run
+
+A task with a [preapproved review budget](#reviewlocal_max_rounds) needs a reviewer
+that can charge a start to the ledger. If none can run, Shaka hands off the
+remaining budget and any review history to a session that can run one.
+
+For other tasks, Shaka can use a fresh session of the model that wrote the change
+if the host can open one. Shaka records any review coverage it could not obtain.
 
 ### Model and effort values
 
@@ -684,9 +692,8 @@ whether they are supported.
 
 Set `model` and `effort` to control review cost. Omit either to use the reviewer's
 default for that setting; Grok requires a model from the configuration or the
-task. A task can request a different model or effort for one review. Without a
-reviewer list, Shaka uses a fresh review context with the model that implemented
-the change.
+task. A task can request a different model or effort for one review. An empty
+reviewer list follows the same [fallback](#when-no-reviewer-can-run).
 
 ### Use these settings from Cursor
 

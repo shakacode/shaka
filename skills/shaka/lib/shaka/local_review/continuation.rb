@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 require_relative 'finding'
+require_relative '../packaged_text'
 
 module Shaka
   # Summarizes completed review batches without deciding whether their findings warrant another review.
   class LocalReviewContinuation
-    PROMPT = File.expand_path('../../../config/review-continuation-prompt.md', __dir__)
 
     def initialize(rounds)
       @batches = rounds.chunk { |round| round.values_at('head', 'settings') }.map(&:last)
@@ -14,7 +14,7 @@ module Shaka
     def packet(head:, reviewers:, budget:)
       { 'reviewed_head' => reviewed_head, 'next_head' => head, 'reviewers_needed' => reviewers,
         'rounds' => history, 'returned_defects' => returned, 'budget' => budget,
-        'budget_block' => budget_block(reviewers, budget), 'prompt' => File.read(PROMPT, encoding: 'UTF-8') }
+        'budget_block' => budget_block(reviewers, budget), 'prompt' => PackagedText.render('review-continuation-prompt.md') }
     end
 
     def returned

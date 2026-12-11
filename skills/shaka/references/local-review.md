@@ -506,7 +506,7 @@ Use the returned prompt with the task scope, the repair diff, and any existing
 checkpoint. Ruby detects a previously fixed defect by its ledger ID and checks
 whether the budget covers those starts. Reuse the ID for the same defect and use
 the prompt to spot related failures across IDs. When a rebase started a fresh
-ledger, compare its findings with fixed findings in the retained earlier ledger.
+ledger, compare its findings with relevant fixes from all retained task ledgers.
 If one returns, follow the tactic and verification steps using the active ledger
 and cite the earlier finding in the tactic. The agent compares across ledgers.
 Mark unfinished agent-owned findings `open` and keep the dispositions of findings
