@@ -2,6 +2,7 @@
 
 require 'time'
 require_relative '../publication/agent_post'
+require_relative '../walkthrough/history'
 
 module Shaka
   class Stalls
@@ -26,10 +27,11 @@ module Shaka
              .map { it.dig('author', 'login') }.uniq
       end
 
+      # A walkthrough may open with a shorter identity line, so the publisher's own walkthrough shape counts too.
       def self.candidate?(comment)
         body = comment['body'].to_s.lstrip
         ASSOCIATIONS.include?(comment['authorAssociation']) && !bot?(comment['author']) &&
-          body.match?(SHAKA_OPENING) && !body.start_with?(ALERT_MARK)
+          (body.match?(SHAKA_OPENING) || WalkthroughText.rendered?(body)) && !body.start_with?(ALERT_MARK)
       end
 
       def self.bot?(actor) = actor.is_a?(Hash) && (actor['__typename'] == 'Bot' || AgentPost.bot?(actor['login']))

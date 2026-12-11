@@ -45,6 +45,24 @@ class StallsReaderTest < Minitest::Test
     assert_equal [1528], numbers(scan([reviewed(bot)]))
   end
 
+  # The publisher accepts a walkthrough whose identity line is short, so the check must too.
+  def test_a_walkthrough_with_a_short_identity_line_counts
+    body = "🤖 Codex\n\n# Code Walkthrough\n\nWhat changed.\n\n" \
+           "_Walkthrough for commit `#{'a' * 40}`. This is a COMMENT, not an approval._"
+    walkthrough = { 'body' => body, 'submittedAt' => '2026-12-09T01:30:00Z', 'authorAssociation' => 'OWNER',
+                    'author' => { '__typename' => 'User', 'login' => 'justin808' } }
+
+    assert_empty numbers(scan([reviewed(walkthrough)]))
+  end
+
+  # Every inline reply adds a review, so a full window can hide a recent walkthrough.
+  def test_more_reviews_than_the_window_leaves_the_stall_uncertain
+    read = reader(1 => []).with_review_comments(pull.merge('reviews' => { 'pageInfo' => { 'hasPreviousPage' => true },
+                                                                          'nodes' => [] }))
+
+    assert_equal ['comment_history_incomplete'], numbers(scan([read]), 'evidence_incomplete')
+  end
+
   private
 
   def reviewed(review) = reader(1 => []).with_review_comments(pull.merge('reviews' => { 'nodes' => [review] }))

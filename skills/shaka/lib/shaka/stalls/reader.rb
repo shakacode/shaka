@@ -24,7 +24,10 @@ module Shaka
                 number url isCrossRepository body createdAt lastEditedAt editor { __typename }
                 commits(last: 1) { nodes { commit { committedDate statusCheckRollup { #{CHECK_FIELDS} } } } }
                 comments(last: 100) { pageInfo { hasPreviousPage startCursor } nodes { #{COMMENT_FIELDS} } }
-                reviews(last: 30) { nodes { body submittedAt lastEditedAt authorAssociation author { __typename login } } }
+                reviews(last: 100) {
+                  pageInfo { hasPreviousPage }
+                  nodes { body submittedAt lastEditedAt authorAssociation author { __typename login } }
+                }
               }
             }
           }

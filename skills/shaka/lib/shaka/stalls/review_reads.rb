@@ -19,7 +19,7 @@ module Shaka
         rows, complete = review_rows(pull['number'])
         nodes = pull.dig('comments', 'nodes').to_a + rows.map { review_comment(it) } + review_bodies(pull)
         read = pull.merge('comments' => pull.fetch('comments', {}).merge('nodes' => nodes))
-        complete ? read : read.merge('reviewsIncomplete' => true)
+        complete && !pull.dig('reviews', 'pageInfo', 'hasPreviousPage') ? read : read.merge('reviewsIncomplete' => true)
       end
 
       private
@@ -47,7 +47,8 @@ module Shaka
       end
 
       # A walkthrough is a review with a body and maybe no inline comments, so its body counts as a comment.
-      # The newest 30 reviews hold any recent one.
+      # The newest 100 reviews are read; more than that leaves the read incomplete, since every inline reply
+      # also adds a review.
       def review_bodies(pull)
         Array(pull.dig('reviews', 'nodes')).filter_map do |review|
           next if review['body'].to_s.empty? || review['submittedAt'].nil?
