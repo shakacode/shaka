@@ -91,11 +91,13 @@ class EvaluationReviewReplayPromptTest < Minitest::Test
 
   def test_refuses_a_reviewer_value_the_review_command_would_refuse_before_signing_in
     assert_raises(ArgumentError) { replay_for({}, reviewer: 'openai/codex') }
-    replay = replay_for({}, model: 'bad model')
-    replay.define_singleton_method(:verify_login) { raise 'signed in' }
+  end
 
-    assert_raises(ArgumentError) { replay.run([@row]) }
-    refute_path_exists File.join(@directory, 'budget')
+  # `review run --model` passes on a model no CLI/MODEL value can spell, so the arm keeps the bare CLI.
+  def test_a_model_no_reviewer_value_can_spell_launches_with_the_bare_cli
+    replay = replay_for({ 'model' => 'gpt-test' }, model: 'local@preview')
+
+    assert_equal({ baseline: 'codex', candidate: 'codex' }, replay.send(:reviewer_values))
   end
 
   private

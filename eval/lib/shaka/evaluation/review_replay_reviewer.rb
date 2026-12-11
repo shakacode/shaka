@@ -19,11 +19,14 @@ module Shaka
       # `review run` gives a reviewer the settings of the entry its value names, and an entry that names a model
       # matches only CLI/MODEL. Each arm names its model when its settings commit has that entry, and otherwise
       # stays the bare CLI, which takes an entry that names no model, and launches its model with --model.
+      # A model no CLI/MODEL value can spell names no entry, so it too launches with --model.
       def reviewer_value(arm)
-        pinned = ReviewAttestation.parse("#{@reviewer}/#{arm.fetch(:model)}")
-        ReviewAttestation.entry(local_review_agents(arm.fetch(:criteria)), pinned) ? pinned.to_s : @reviewer
-      rescue Shaka::Error => e
-        raise ArgumentError, e.message
+        pinned = begin
+          ReviewAttestation.parse("#{@reviewer}/#{arm.fetch(:model)}")
+        rescue Shaka::Error
+          nil
+        end
+        pinned && ReviewAttestation.entry(local_review_agents(arm.fetch(:criteria)), pinned) ? pinned.to_s : @reviewer
       end
 
       # The entries as `review run` reads them; a commit without settings has none.

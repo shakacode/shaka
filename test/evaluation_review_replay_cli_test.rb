@@ -19,6 +19,18 @@ class EvaluationReviewReplayCliTest < Minitest::Test
     end
   end
 
+  # A settings entry's model ignores case, so both arms would launch the same model.
+  def test_rejects_models_that_differ_only_in_case
+    Dir.mktmpdir do |directory|
+      _, error, status = Open3.capture3(RbConfig.ruby, CLI, '--helper', RbConfig.ruby, '--state', directory,
+                                        '--reviewer', 'codex', '--criteria', 'a' * 40, '--baseline-model', 'gpt-x',
+                                        '--candidate-model', 'GPT-X', '--preview')
+
+      refute_predicate status, :success?
+      assert_includes error, 'Change one axis'
+    end
+  end
+
   def test_rejects_an_unknown_case_bank_before_building_fixtures
     %w[../v1 v99].each do |bank|
       error, status = preview('--bank', bank)
