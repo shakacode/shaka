@@ -683,7 +683,9 @@ OpenCode refuses one it does not know, and the review reports that failure. The 
 Shaka runs OpenCode with its own private server, without your global or project
 configuration, and with every tool denied except reading files in an export of the reviewed
 commit. Sign in with `opencode auth login`: those credentials still load, but providers you
-defined only in your global `opencode.json` do not. Tested with OpenCode 2.1.0.
+defined only in your global `opencode.json` do not. A system-wide OpenCode configuration
+that an administrator installs, in `/etc/opencode` or `/Library/Application Support/opencode`,
+still loads and can loosen these limits. Tested with OpenCode 2.1.0.
 
 DeepSeek is an optional reviewer alongside your existing reviewers. Add this entry to your trusted
 reviewer list when you want Shaka to send the prompt and diff to OpenRouter and

@@ -37,8 +37,9 @@ module Shaka
         review.merge('local_review_agents' => agents.map { |entry| resolved(entry) })
       end
 
+      # An OpenCode entry in the earlier spelling is checked too, since its provider must match its model.
       def self.resolved(entry)
-        return entry unless entry.is_a?(Hash) && entry.key?(CLI)
+        return entry unless entry.is_a?(Hash) && (entry.key?(CLI) || entry[MODEL_FAMILY].to_s.casecmp?(OPENCODE))
 
         new(entry, 'review.local_review_agents entry').to_h
       rescue Error

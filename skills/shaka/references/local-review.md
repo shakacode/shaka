@@ -290,7 +290,10 @@ OpenCode (2.1.0) always takes the `shaka reviewer` value, such as `opencode/anth
 The helper runs `opencode run --standalone --format json --model MODEL[#EFFORT]` from its neutral directory
 (`local_review/opencode.rb` sets an empty `XDG_CONFIG_HOME`, clears inherited config overrides, disables
 project config, and denies every tool except read, grep, glob, and list inside the commit export). Its result's
-`usage` is `session:ID`; report it with `shaka usage --host opencode --session ID --contribution review`.
+`usage` is `session:ID`; report it with
+`shaka usage --host opencode --session ID --commit "$HEAD" --contribution review`.
+An administrator's OpenCode config in `/etc/opencode` or `/Library/Application Support/opencode` still loads
+and can widen these limits.
 
 Local reviews exercised the Codex flags. Codex session logs confirmed the model
 and effort flags. The Claude and Grok flags come from each CLI's `--help`.

@@ -30,6 +30,14 @@ class OpencodeReviewerTest < Minitest::Test
       .each { |entry, reason| assert_includes seam_error([entry]), reason, entry.inspect }
   end
 
+  # A review reads settings without the schema, so an earlier-spelling entry whose provider disagrees with its
+  # model must name no reviewer there either.
+  def test_the_review_reader_drops_a_provider_the_model_contradicts
+    conflict = { 'provider' => 'openai', 'model_family' => 'opencode', 'model' => 'anthropic/claude-opus-5-5' }
+    agents = Shaka::RepositoryConfig::ReviewerEntry.normalize('local_review_agents' => [conflict])
+    assert_equal [{ 'model' => 'anthropic/claude-opus-5-5' }], agents.fetch('local_review_agents')
+  end
+
   def test_entries_that_differ_only_in_effort_are_one_reviewer
     assert_includes seam_error([OPUS, OPUS.merge('effort' => 'low')]), 'differ only in case or effort'
   end
