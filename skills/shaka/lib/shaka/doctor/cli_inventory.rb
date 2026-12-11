@@ -25,7 +25,7 @@ module Shaka
         @path = environment.fetch('PATH', '')
         @executable = system ? system.executable : method(:executable)
         @api_key_error = OpenrouterReview.credentials_error(environment.fetch('OPENROUTER_API_KEY', ''))
-        @home = environment['HOME']
+        @home = Configuration::MachineReviewers.home(environment)
       end
 
       # The machine reviewer list; a malformed file raises, so callers refuse rather than guess.

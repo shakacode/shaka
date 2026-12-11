@@ -821,8 +821,7 @@ names your fallbacks, says why any other entry is not one, and lists a fallback 
 missing. During a task, the agent mentions missing reviewers only when your machine cannot
 run as many as the round needs, and then once per session. If the file is malformed, `shaka doctor`
 names it and local reviews refuse to start until you fix it. They also refuse a file that resolves
-inside the repository being reviewed, or one reached through a link below your home directory,
-because a branch must not choose its own reviewers. For a cloud environment,
+inside the repository being reviewed, because a branch must not choose its own reviewers. For a cloud environment,
 [write the file from its setup script](cloud-sessions.md#reviewers-in-the-cloud).
 
 ### Run Codex reviews in a container

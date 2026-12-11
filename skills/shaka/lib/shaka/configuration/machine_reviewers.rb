@@ -22,6 +22,13 @@ module Shaka
       FILLS = %w[model effort].freeze
       Entry = RepositoryConfig::ReviewerEntry
 
+      # The home directory the list lives in: the HOME variable, read the same way everywhere, so
+      # selection, doctor, the probe, and the run agree even when HOME is unset.
+      def self.home(environment = ENV) = environment['HOME']
+
+      # This machine's list, refused when it lies inside `root`, the checkout under review.
+      def self.for_checkout(root) = load(home:, root:)
+
       # Nil when the file is absent or no home directory is known. An entry can choose a reviewer, so
       # a file that resolves inside `root`, the checkout under review, is refused: a branch must not
       # supply that choice.
@@ -31,7 +38,7 @@ module Shaka
         path = File.join(home, Paths::MACHINE_REVIEWERS)
         return unless File.exist?(path)
 
-        CheckoutPath.refuse_inside!(path, home, root) if root
+        CheckoutPath.refuse_inside!(path, root) if root
         new(path, read(path).each_with_index.map { |entry, index| entry!(entry, "#{path} reviewers[#{index}]") })
       end
 

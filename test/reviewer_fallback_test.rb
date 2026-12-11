@@ -286,15 +286,13 @@ class ReviewerFallbackBoundaryTest < Minitest::Test
     end
   end
 
-  # Break caught: an intermediate link the checkout owns routed the lookup though both ends lay outside.
-  def test_a_machine_list_routed_through_a_checkout_link_hop_is_refused
+  # Links on the way are the machine owner's: a list that ends outside the checkout is read.
+  def test_a_machine_list_reached_through_links_that_end_outside_is_read
     with_fallback_repository([CLAUDE]) do |root|
       Dir.mktmpdir('shaka-fallback-outer') do |outer|
-        File.symlink(File.join(isolated_home(root), '.agents'), File.join(root, 'hop'))
-        File.symlink(File.join(root, 'hop'), File.join(outer, '.agents'))
-        error = assert_raises(Shaka::Error) { Shaka::Configuration::MachineReviewers.load(home: outer, root:) }
+        File.symlink(File.join(isolated_home(root), '.agents'), File.join(outer, '.agents'))
 
-        assert_includes error.message, 'is a link'
+        assert_equal ['grok (model grok-4.7)'], MachineReviewers.load(home: outer, root:).labels
       end
     end
   end

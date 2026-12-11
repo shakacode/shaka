@@ -22,7 +22,7 @@ module Shaka
 
     def refusal_fallback?
       review = effective_review || {}
-      machine = Configuration::MachineReviewers.load(home: Dir.home, root:)
+      machine = Configuration::MachineReviewers.for_checkout(root)
       fallbacks = machine&.fallbacks(review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS],
                                      covered: machine.class.covered(review))
       Array(fallbacks).any? { !ReviewAttestation.same?(ReviewAttestation.reviewer(it), reviewer_identity) }

@@ -70,7 +70,7 @@ module Shaka
       # its own values. A malformed machine list stops review runs, so it stops the probe too.
       # A fill can name a model, so it follows selection, which matches the reviewer's own name.
       def machine_entries(review)
-        machine = Configuration::MachineReviewers.load(home: Dir.home, root: @root)
+        machine = Configuration::MachineReviewers.for_checkout(@root)
         agents = Array(review['local_review_agents']).grep(Hash)
         selected_entries(agents + named_fallbacks(review, machine, agents)).map do |entry|
           agents.include?(entry) ? entry.merge(machine&.fill(entry) || {}) : entry
