@@ -15,19 +15,10 @@ module OpencodeReviewFixture
   private
 
   def fake_opencode(bin, events, exit_code: 0)
-    File.write(File.join(bin, 'export.json'), JSON.generate(usage_export))
     File.write(File.join(bin, 'events.jsonl'), events.map { "#{JSON.generate(it)}\n" }.join)
     File.write(File.join(bin, 'exit_code'), exit_code.to_s)
     script = File.expand_path('support/fake_opencode.rb', __dir__)
     write_executable(bin, 'opencode', "#!/bin/sh\nFAKE_OPENCODE_DIR=#{bin} exec #{RbConfig.ruby} #{script} \"$@\"\n")
-  end
-
-  def usage_export
-    tokens = { 'input' => 400, 'output' => 50, 'reasoning' => 0, 'cache' => { 'read' => 0, 'write' => 0 } }
-    assistant = { 'type' => 'assistant', 'id' => 'resp-1', 'tokens' => tokens, 'model' => { 'id' => 'claude-opus-5-5' },
-                  'time' => { 'created' => 1_789_660_287_053, 'completed' => 1_789_660_292_357 } }
-    user = { 'type' => 'user', 'id' => 'msg-user', 'time' => { 'created' => 1_789_660_287_052 } }
-    { 'data' => { 'info' => { 'id' => SESSION }, 'messages' => [user, assistant] } }
   end
 
   def text(message, body)
@@ -52,11 +43,14 @@ end
 class LocalReviewOpencodeTest < Minitest::Test
   include OpencodeReviewFixture
 
+  # A caller's OpenCode session and config overrides must not reach the reviewer.
+  INHERITED = { 'OPENCODE_SESSION_ID' => 'x', 'OPENCODE_CONFIG' => '/x.json', 'OPENCODE_CONFIG_DIR' => '/x' }.freeze
+
   def test_runs_isolated_with_reads_confined_to_the_commit_export
     with_gemini_repo do |repo|
       fake_opencode(repo[:bin], review_events(repo[:head]))
       trace = File.join(repo[:root], 'trace.json')
-      result, error, status = run_opencode_review(repo, env: { 'REVIEW_TRACE' => trace, 'OPENCODE_SESSION_ID' => 'x' })
+      result, error, status = run_opencode_review(repo, env: { 'REVIEW_TRACE' => trace, **INHERITED })
       assert_predicate status, :success?, error
       assert_completed(result, repo)
       assert_isolated(JSON.parse(File.read(trace)), repo)
@@ -103,22 +97,25 @@ class LocalReviewOpencodeTest < Minitest::Test
     report = File.read(result.fetch('report'))
     assert_match(/\ANo findings\.\nREVIEWED #{repo[:head]} BY opencode/, report)
     refute_includes report, 'Reading the diff first.'
-    assert_equal 'opencode', result.dig('usage_record', 'host')
+    assert_equal ["session:#{SESSION}", nil], result.values_at('usage', 'usage_record')
   end
 
   def assert_isolated(invocation, repo)
     args = invocation.fetch('args')
     assert_equal ['run', '--standalone', '--format', 'json', '--model', "#{MODEL}#high"], args
     refute invocation.fetch('cwd').start_with?(repo[:root])
-    assert_environment(invocation.fetch('env'))
+    assert_environment(invocation)
     assert_permissions(invocation.fetch('config').fetch('permission'))
     assert_equal %w[.gitignore AGENTS.md example.txt], invocation.fetch('files')
     assert_includes invocation.fetch('prompt'), 'confined to the export'
   end
 
-  def assert_environment(env)
+  def assert_environment(invocation)
+    env = invocation.fetch('env')
+    # The neutral directory is gone by now; macOS reports it with or without /private.
+    assert_equal(*[invocation.fetch('cwd'), env.fetch('PWD')].map { it.delete_prefix('/private') })
     assert_equal 'true', env.fetch('OPENCODE_DISABLE_PROJECT_CONFIG')
-    refute env.key?('OPENCODE_SESSION_ID')
+    INHERITED.each_key { refute env.key?(it), it }
     refute_equal File.join(Dir.home, '.config'), env.fetch('XDG_CONFIG_HOME')
   end
 

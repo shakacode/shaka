@@ -129,6 +129,7 @@ module Shaka
 
       # A written provider is kept so opencode! can refuse one the model disagrees with.
       def from_opencode
+        agree!(MODEL_FAMILY, OPENCODE, OPENCODE)
         written = component!(@entry[PROVIDER], PROVIDER) if @entry.key?(PROVIDER)
         [written || self.class.company(@entry['model']).to_s, OPENCODE]
       end

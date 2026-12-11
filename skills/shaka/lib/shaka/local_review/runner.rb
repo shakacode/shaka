@@ -30,8 +30,7 @@ module Shaka
 
     def self.capture(round)
       reviewer = ReviewAttestation.stored(round['reviewer'])
-      family = reviewer && ReviewAttestation.family(reviewer)
-      host = LocalReviewOpencode.reviewer?(family) ? 'opencode' : HOSTS[family]
+      host = reviewer && HOSTS[ReviewAttestation.family(reviewer)]
       return unless host && round['usage']
 
       Usage.new(host:, files: [round['usage']], turns: [], all_turns: true,

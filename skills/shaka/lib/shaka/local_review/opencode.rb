@@ -12,9 +12,12 @@ module Shaka
     # An empty config home keeps the user's global config, with its MCP servers, plugins, and instructions,
     # from loading: inline `"mcp":{}` merges into it rather than replacing it. Credentials from
     # `opencode auth login` live in the data directory and still load. `--standalone` starts a private
-    # server, since the background service would not see this environment.
-    ENVIRONMENT = { 'OPENCODE_DISABLE_PROJECT_CONFIG' => 'true', 'OPENCODE_DISABLE_CLAUDE_CODE' => 'true',
-                    'OPENCODE_DISABLE_AUTOUPDATE' => 'true', 'OPENCODE_SESSION_ID' => nil }.freeze
+    # server, since the background service would not see this environment. Inherited config overrides are
+    # cleared, since OpenCode reads them ahead of the config home.
+    ENVIRONMENT = { 'OPENCODE_DISABLE_PROJECT_CONFIG' => 'true', 'OPENCODE_CONFIG_PROJECT_DISABLE' => 'true',
+                    'OPENCODE_DISABLE_CLAUDE_CODE' => 'true', 'OPENCODE_DISABLE_AUTOUPDATE' => 'true',
+                    'OPENCODE_CONFIG' => nil, 'OPENCODE_CONFIG_DIR' => nil, 'OPENCODE_CLI_CONFIG_CONTENT' => nil,
+                    'OPENCODE_SESSION_ID' => nil }.freeze
 
     # Whether a PROVIDER/FAMILY reviewer key runs through OpenCode, whatever company its model is from.
     def self.reviewer?(identity) = identity.to_s.downcase.end_with?("/#{FAMILY}")
@@ -55,7 +58,9 @@ module Shaka
       Dir.mktmpdir('shaka-opencode-config-') do |config_home|
         config = { 'permission' => LocalReviewOpencode.permissions(@options[:commit_export]), 'autoupdate' => false,
                    'share' => 'disabled' }
-        env = ENVIRONMENT.merge('XDG_CONFIG_HOME' => config_home, 'OPENCODE_CONFIG_CONTENT' => JSON.generate(config))
+        # OpenCode takes its workspace from PWD before the process directory, so PWD names the neutral one.
+        env = ENVIRONMENT.merge('XDG_CONFIG_HOME' => config_home, 'OPENCODE_CONFIG_CONTENT' => JSON.generate(config),
+                                'PWD' => @root)
         args = LocalReviewOpencode.arguments(executable, model: @options.fetch(:model), effort:)
         reviewer_process(args, prompt, env:)
       end
@@ -74,7 +79,8 @@ module Shaka
 
     def opencode_text?(event) = event['type'] == 'text' && event.dig('part', 'text').is_a?(String)
 
-    # The usage reader exports this session later, so only its ID is kept.
+    # Exporting the session can start OpenCode's background service with no deadline, so the review keeps only
+    # the session ID, for `shaka usage --host opencode --session ID`.
     def capture_opencode_session(session)
       @options[:usage] = "session:#{session}" if session.is_a?(String) && @options.fetch(:capture_usage, true)
     end

@@ -24,6 +24,7 @@ class OpencodeReviewerTest < Minitest::Test
       OPUS.merge('model' => 'claude-opus-5-5') => 'must be ROUTE/MODEL',
       OPUS.merge('model' => 'opencode/big-pickle') => 'claude-*, gpt-*, gemini-*, grok-*, deepseek-*',
       OPUS.merge('provider' => 'openai') => "which is anthropic's",
+      OPUS.merge('model_family' => 'codex') => 'disagrees with cli opencode',
       { 'provider' => 'xai', 'model_family' => 'opencode',
         'model' => 'anthropic/claude-opus-5-5' } => "which is anthropic's" }
       .each { |entry, reason| assert_includes seam_error([entry]), reason, entry.inspect }

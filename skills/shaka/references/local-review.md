@@ -118,7 +118,7 @@ Report `duration_ms` as elapsed runner setup, reviewer invocation and report val
 terminal timing from the returned `attempt_log`; failed attempts remain separate from completed
 rounds. Report `timing_retention: not_retained` as a measurement gap. Keep missing durations UNKNOWN.
 
-Claude, Gemini, and DeepSeek/OpenRouter reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
+Claude, Gemini, DeepSeek/OpenRouter, and OpenCode reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
 `--timeout-seconds 1..3600`
 sets a task-specific bound. A timeout returns `cli_failure` with a reason and requires cause
 review; it never proves the provider unavailable by itself.
@@ -288,9 +288,9 @@ The helper runs `agy --input-format text --output-format json --sandbox --disabl
 
 OpenCode (2.1.0) always takes the `shaka reviewer` value, such as `opencode/anthropic/claude-opus-5-5`.
 The helper runs `opencode run --standalone --format json --model MODEL[#EFFORT]` from its neutral directory
-(`local_review/opencode.rb` sets an empty `XDG_CONFIG_HOME`, disables project config, and denies every
-tool except read, grep, glob, and list inside the commit export), then saves the session for
-[OpenCode usage](usage-reporting.md).
+(`local_review/opencode.rb` sets an empty `XDG_CONFIG_HOME`, clears inherited config overrides, disables
+project config, and denies every tool except read, grep, glob, and list inside the commit export). Its result's
+`usage` is `session:ID`; report it with `shaka usage --host opencode --session ID --contribution review`.
 
 Local reviews exercised the Codex flags. Codex session logs confirmed the model
 and effort flags. The Claude and Grok flags come from each CLI's `--help`.
