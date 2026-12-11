@@ -105,8 +105,17 @@ module Shaka
       return unless stored || selection
 
       check_budget_adoption!(base, stored, selection)
-      used = stored ? rounds.size : rounds.size + earlier_failed_starts
+      used = stored ? rounds.size : prior_review_starts
       LocalReviewBudget.new(stored, completed: used, **(selection || {}))
+    end
+
+    def prior_review_starts
+      data.fetch('review_starts') { rounds.size + earlier_failed_starts + interrupted_starts }
+    end
+
+    def interrupted_starts
+      completed = rounds.map { |round| round.values_at('head', 'reviewer') }
+      running.count { |entry| own_lock?(entry) && !completed.include?(entry.values_at('head', 'reviewer')) }
     end
 
     # Completed reports are already in the ledger. Recover failed starts when a maintainer
@@ -134,8 +143,11 @@ module Shaka
       check_nothing_running! if selection && !stored
     end
 
-    def save_task_budget(base, budget)
-      write(data.merge('base' => base, 'task_budget' => budget.record, 'local_max_rounds' => budget.limit)) if budget
+    def review_start_accounting(base, budget)
+      return data.merge('review_starts' => prior_review_starts + 1) unless budget
+
+      budget.consume!
+      data.merge('base' => base, 'task_budget' => budget.record, 'local_max_rounds' => budget.limit)
     end
   end
 end

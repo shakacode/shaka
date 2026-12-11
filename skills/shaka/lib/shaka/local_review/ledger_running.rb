@@ -23,9 +23,8 @@ module Shaka
         check_next!(base:, head:, reviewer:, max_rounds: budget&.limit || max_rounds)
         check_not_running!(head, reviewer)
         yield if block_given?
-        budget&.consume!
-        save_task_budget(base, budget)
-        write_running(running + [hold(head, reviewer)])
+        accounting = review_start_accounting(base, budget)
+        write(accounting.merge('running' => running + [hold(head, reviewer)]))
       end
     end
 

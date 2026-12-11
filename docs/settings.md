@@ -573,9 +573,9 @@ If the cap prevents review of a last-round fix, the agent also stops before push
 and tells you. Publication still refuses that unreviewed fix; reassess the task
 before continuing.
 
-Shaka checks whether another review would settle a material finding after each
-batch with findings. When a fixed defect returns, Shaka asks the agent to change
-its approach and verify the new approach before another review.
+After a batch with findings, the agent decides what another review would settle.
+When a fixed defect returns, the agent tests a different tactic. The local launcher
+requires a record of that work before reviewing the repair.
 
 Authorize the total at the start of an unattended task, or extend it later:
 

@@ -106,8 +106,6 @@ class LocalReviewContinuationTest < Minitest::Test
     update_second_batch('open')
 
     assert_equal ['F1'], @ledger.continuation(head: sha(4), reviewers: 2).fetch('returned_defects')
-    assert_raises(Shaka::Error) { start(4) }
-    record_reconsider(4)
     start(4)
   end
 
@@ -187,6 +185,24 @@ class LocalReviewContinuationTest < Minitest::Test
     @ledger.start!(base: BASE, head: sha(9), reviewer: REVIEWER,
                    budget: { limit: 18, reason: 'Maintainer authorized the repair pair' })
     assert_equal 17, JSON.parse(File.read(@path)).dig('task_budget', 'used')
+  end
+end
+
+class LocalReviewContinuationInterruptedTest < Minitest::Test
+  include LocalReviewContinuationFixture
+
+  def test_late_approval_counts_a_start_without_a_terminal_report
+    start(1)
+    @ledger.finish!
+    other = Shaka::LocalReviewLedger.new(@path)
+    budget = { limit: 2, reason: 'Two starts including the interrupted review' }
+
+    proposal = other.continuation(head: sha(1), reviewers: 2, budget:)
+    assert_equal({ 'limit' => 2, 'used' => 1, 'remaining' => 1 }, proposal.fetch('budget'))
+    assert_equal 'execution_budget', proposal.fetch('budget_block')
+    other.start!(base: BASE, head: sha(1), reviewer: REVIEWER, budget:)
+    other.finish!
+    assert_raises(Shaka::LocalReviewLedger::RoundCap) { start(1) }
   end
 end
 

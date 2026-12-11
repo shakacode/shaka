@@ -467,8 +467,9 @@ only the remaining allowance. For a later task-wide extension, subtract starts
 already spent on earlier ledgers from the approved total before setting the
 current ledger's limit. For example, approval for 12 total after 8 starts on
 an earlier ledger gives the current ledger a limit of 4.
-For a late approval, reconcile any known starts missing from earlier logs. A
-legacy setup failure with no start marker counts conservatively as one start.
+Shaka records starts before launch, including before a budget is approved. For
+older ledgers that lack a counter, reconcile any missing starts before applying a
+late approval. A legacy setup failure with no start marker counts conservatively.
 Keeping the same ledger preserves the findings and the required tactic record.
 Each permitted review start consumes a slot even if its launch or report fails. The ledger
 retains the limit, consumed starts, reason and prior reviews; subsequent runs reuse it without
@@ -517,8 +518,10 @@ For a returned defect you are repairing, reuse an applicable checkpoint or run o
 returning findings. Test the changed approach through the affected entry
 points. Record JSON with the changed tactic and its verification by adding
 `--content-file PATH` to the command for the revised head. Ruby requires that
-record before launching on a repair with a returned defect in the active ledger.
-Summarize the reason and outcome in the existing review notes.
+record before launching a review of the latest batch's fixes for returned defects.
+An older open finding stays visible while you review a separate repair. If you
+address an older returned finding, verify and record the change of tactic before
+review. Summarize the reason and outcome in the existing review notes.
 
 If the selected reviewers do not fit, use the existing maintainer handoff.
 After approval, pass `--max-review-executions TOTAL --budget-reason TEXT` to the
