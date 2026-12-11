@@ -40,7 +40,7 @@ module Shaka
 
       def summary_lines(entries, review, notes)
         lines = entries.map { |entry| entry.fetch(:summary) } + notes
-        lines << 'No local reviewers configured; fresh host review remains available.' if
+        lines << 'No local reviewers configured. See Fallback when no CLI can run in the review guide.' if
           review && entries.none? { |entry| entry[:configured] }
         lines << launch_summary
       end
@@ -105,7 +105,7 @@ module Shaka
         lines.empty? ? nil : lines.join("\n    ")
       end
 
-      # Without configured reviewers a fresh host review is healthy, unless coverage names providers.
+      # An empty reviewer list is valid unless coverage names providers.
       def warnings(entries, review)
         providers = entries.select { |entry| entry[:installed] }.map { |entry| entry[:provider] }.uniq
         return covered_shortfall(providers, review) if entries.empty?

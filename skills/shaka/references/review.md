@@ -2,8 +2,8 @@
 
 Review meaningful implementation in a fresh context before pushing. Fix demonstrated
 problems locally, then let the repository's GitHub reviewers examine the published
-branch. A fresh session of the implementation model is a valid reviewer; prefer
-another provider when available.
+branch. Prefer another provider when available. If no CLI can run,
+[follow the fallback procedure](#fallback-when-no-cli-can-run).
 
 Use `shaka reviewer` to select an identity and follow [local invocation](local-review.md).
 Relay its `setup_notices` once per task and recommend the stated setup action.

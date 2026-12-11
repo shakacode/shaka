@@ -83,6 +83,8 @@ module Shaka
 
   # Applies the recorded task limit without changing repository policy or losing spent slots.
   module LocalReviewLedgerBudget
+    class UnreconciledStarts < Error; end
+
     LEGACY_POSSIBLE_STARTS = %w[executable_missing credentials_missing credentials_invalid setup_failure].freeze
 
     def max_rounds(default)
@@ -110,7 +112,22 @@ module Shaka
     end
 
     def prior_review_starts
-      data.fetch('review_starts') { rounds.size + earlier_failed_starts + interrupted_starts }
+      raise UnreconciledStarts, 'Reconcile the unreadable legacy attempt log before approving a budget.' if
+        data['legacy_start_count_unknown']
+
+      data.fetch('review_starts') { legacy_review_starts }
+    end
+
+    def legacy_review_starts = rounds.size + interrupted_starts + earlier_failed_starts
+
+    # Preserve recoverable legacy starts before dropping their marks. An unreadable old
+    # timing log prevents late approval, while ordinary review keeps counting new starts.
+    def retained_start_accounting
+      return data if data.key?('review_starts') || data.key?('task_budget')
+
+      data.merge('review_starts' => legacy_review_starts)
+    rescue UnreconciledStarts
+      data.merge('review_starts' => rounds.size + interrupted_starts, 'legacy_start_count_unknown' => true)
     end
 
     def interrupted_starts
@@ -123,9 +140,14 @@ module Shaka
     def earlier_failed_starts
       return 0 unless File.file?(attempt_log)
 
-      File.foreach(attempt_log).count { |line| earlier_failed_start?(JSON.parse(line)) }
-    rescue JSON::ParserError
-      raise Error, 'Reconcile the prior starts before extending a budget with an unreadable attempt log.'
+      File.foreach(attempt_log).count do |line|
+        attempt = JSON.parse(line)
+        raise JSON::ParserError, 'Expected a recorded review attempt' unless attempt.is_a?(Hash)
+
+        earlier_failed_start?(attempt)
+      end
+    rescue JSON::ParserError, SystemCallError
+      raise UnreconciledStarts, 'Reconcile the unreadable legacy attempt log before approving a budget.'
     end
 
     def earlier_failed_start?(attempt)
@@ -144,7 +166,10 @@ module Shaka
     end
 
     def review_start_accounting(base, budget)
-      return data.merge('review_starts' => prior_review_starts + 1) unless budget
+      unless budget
+        accounting = retained_start_accounting
+        return accounting.merge('review_starts' => accounting.fetch('review_starts') + 1)
+      end
 
       budget.consume!
       data.merge('base' => base, 'task_budget' => budget.record, 'local_max_rounds' => budget.limit)

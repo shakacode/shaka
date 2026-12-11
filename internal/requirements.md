@@ -70,8 +70,8 @@ must cite that evidence before claiming the pilot's real-use acceptance.
   need fresh affected evidence.
 - **R18 — Support reviewer fallback.** Prefer a provider that did not implement the
   change, following `review.local_review_agents` and `shaka reviewer`. Skip entries
-  evidenced unavailable. A fresh session of the implementation model is valid;
-  a failed CLI still leaves a fresh host context as an option. `shaka review run`
+  evidenced unavailable. If no CLI can run, a budgeted task hands off its ledger and
+  balance. Other tasks can use a fresh session of the implementation model. `shaka review run`
   checks CLI execution and its report; `shaka review check` labels a fresh host report
   or records a missing review with a nonzero result. Report missing reviewer setup only
   for reviewers selection can pick without a task naming them; a machine reviewer list

@@ -191,6 +191,32 @@ end
 class LocalReviewContinuationInterruptedTest < Minitest::Test
   include LocalReviewContinuationFixture
 
+  def test_recording_a_legacy_batch_keeps_a_stale_start
+    seed([[]])
+    path = stale_legacy_start
+
+    @ledger.record!({ 'findings' => [] })
+    refute_path_exists path
+    budget = { limit: 3, reason: 'Include both reports and the stale start' }
+    packet = @ledger.continuation(head: sha(2), reviewers: 1, budget:)
+    assert_equal({ 'limit' => 3, 'used' => 3, 'remaining' => 0 }, packet.fetch('budget'))
+    assert_raises(Shaka::LocalReviewLedger::RoundCap) do
+      @ledger.start!(base: BASE, head: sha(2), reviewer: REVIEWER, budget:)
+    end
+  end
+
+  def test_an_unreadable_legacy_log_blocks_adoption_but_not_unbudgeted_review
+    seed([[]])
+    File.write(@ledger.attempt_log, '{')
+    start(2)
+    @ledger.finish!
+    assert_equal [3, true], JSON.parse(File.read(@path)).values_at('review_starts', 'legacy_start_count_unknown')
+    budget = { limit: 5, reason: 'Request a late approval' }
+    assert_raises(Shaka::LocalReviewLedgerBudget::UnreconciledStarts) do
+      @ledger.continuation(head: sha(2), reviewers: 1, budget:)
+    end
+  end
+
   def test_late_approval_counts_a_start_without_a_terminal_report
     start(1)
     @ledger.finish!
@@ -203,6 +229,17 @@ class LocalReviewContinuationInterruptedTest < Minitest::Test
     other.start!(base: BASE, head: sha(1), reviewer: REVIEWER, budget:)
     other.finish!
     assert_raises(Shaka::LocalReviewLedger::RoundCap) { start(1) }
+  end
+
+  private
+
+  def stale_legacy_start
+    path = "#{@ledger.path}.running-#{'e' * 16}"
+    File.write(path, '')
+    data = JSON.parse(File.read(@path))
+    data['running'] = [{ 'head' => sha(2), 'reviewer' => REVIEWER, 'lock' => path }]
+    File.write(@path, JSON.generate(data))
+    path
   end
 end
 

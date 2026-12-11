@@ -77,12 +77,14 @@ module Shaka
 
     def prune_running
       ended, live = running.partition { |entry| !live?(entry) }
-      ended.select { |entry| own_lock?(entry) }.each { |entry| FileUtils.rm_f(entry['lock']) }
-      write_running(live)
+      owned = ended.select { |entry| own_lock?(entry) }
+      accounting = owned.empty? ? data : retained_start_accounting
+      write_running(live, accounting)
+      owned.each { |entry| FileUtils.rm_f(entry['lock']) }
     end
 
-    def write_running(entries)
-      write(entries.empty? ? data.except('running') : data.merge('running' => entries))
+    def write_running(entries, accounting)
+      write(entries.empty? ? accounting.except('running') : accounting.merge('running' => entries))
     end
 
     # Any live review blocks a record: one of this commit is still reading it, and one of a newer
