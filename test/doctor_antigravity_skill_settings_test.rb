@@ -68,9 +68,13 @@ class DoctorAntigravitySkillSettingsTest < Minitest::Test
     assert_includes report, '1 skill link(s) point nowhere: ~/.agents/skills/cloudflare'
   end
 
-  def test_settings_without_an_agents_folder_are_not_read
+  def test_malformed_settings_without_an_agents_folder_are_reported
+    skill('.gemini/config/skills/review')
+    antigravity_plugin('pack', skills: %w[review])
     write('.gemini/config/skills.json', '{not json')
-    assert_includes report, "#{HEALTHY} in 0 skill folder(s)"
+    text = report
+    assert_includes text, 'Antigravity skill settings not read: ~/.gemini/config/skills.json is not valid JSON'
+    assert_includes text, 'Antigravity loads 1 skill name(s) twice: review (~/.gemini/config/skills, pack plugin)'
   end
 
   private
@@ -121,6 +125,17 @@ class DoctorAntigravitySkillSettingsFaultsTest < Minitest::Test
       assert_includes text, "#{NOT_READ}#{message}"
       assert_includes text, DUPLICATE
     end
+  end
+
+  def test_malformed_entry_for_another_folder_preserves_duplicate_and_reports_error
+    write('.gemini/config/skills.json',
+          JSON.generate('entries' => [
+                          { 'path' => '~/.agents/skills', 'exclude' => %w[cloudflare] },
+                          { 'path' => '~/elsewhere', 'exclude' => 'cloudflare' }
+                        ]))
+    text = report
+    assert_includes text, "#{NOT_READ}entries exclude is not a list of strings"
+    assert_includes text, DUPLICATE
   end
 
   def test_a_dangling_settings_link_is_reported

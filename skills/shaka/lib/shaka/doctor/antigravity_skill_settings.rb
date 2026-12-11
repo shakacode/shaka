@@ -13,9 +13,8 @@ module Shaka
       # A name is skipped only when every entry for the folder excludes it.
       # A file that cannot be read skips nothing, so a real duplicate is never hidden.
       def antigravity_excluded_skills(folder)
-        return [] unless path_present?(folder)
-
-        lists = antigravity_skill_entries.filter_map { |entry| entry_exclusions(entry, File.expand_path(folder)) }
+        target = File.expand_path(folder)
+        lists = antigravity_skill_entries.filter_map { |entry| entry_exclusions(entry, target) }
         lists.empty? ? [] : lists.reduce(:&)
       rescue JSON::ParserError, SystemCallError, TypeError, ArgumentError => e
         @unread << "Antigravity skill settings not read: #{first_line(e.message)}"
@@ -33,12 +32,12 @@ module Shaka
       def entry_exclusions(entry, folder)
         path = entry['path']
         raise TypeError, 'entries path is not a string' unless path.is_a?(String)
-        return unless settings_path(path) == folder
 
         exclude = entry.fetch('exclude', [])
         raise TypeError, 'entries exclude is not a list of strings' unless exclude.is_a?(Array) && exclude.all?(String)
 
-        exclude
+        candidate = settings_path(path)
+        exclude if candidate == folder || resolved(candidate) == resolved(folder)
       end
 
       # `~` means this home and a relative path starts at ~/.gemini/config. The path is made
