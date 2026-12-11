@@ -43,12 +43,9 @@ module Shaka
     # always refuses the run.
     def apply_machine_settings!(review)
       machine = Configuration::MachineReviewers.load(home: Dir.home)
-      return unless machine
-
-      agents = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS]
-      values = machine.values_for(agents, reviewer_identity, model: @options[:model],
-                                                             covered: machine.class.covered(review))
-      values.each { |key, value| @options[key.to_sym] ||= value }
+      machine&.values_for(review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS], reviewer_identity,
+                          model: @options[:model], covered: machine.class.covered(review))
+             &.each { |key, value| @options[key.to_sym] ||= value }
     end
 
     def apply_repository_settings!(agent)

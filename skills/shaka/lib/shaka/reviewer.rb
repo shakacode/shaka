@@ -40,7 +40,7 @@ module Shaka
 
     def selection
       review = config.review
-      machine, inventory = machine_and_inventory(review)
+      machine, inventory = Doctor::CliInventory.new(root:, environment: ENV).with_machine(review)
       result = select(review, inventory, [])
       fallbacks = machine&.fallbacks(repository_entries(review), covered: Configuration::MachineReviewers.covered(review))
       result = with_fallbacks(review, inventory, fallbacks) if fallbacks&.any? && short?(review, result)
@@ -52,7 +52,9 @@ module Shaka
     def with_fallbacks(review, inventory, fallbacks)
       result = select(review, inventory, fallbacks)
       named = fallbacks.map { ReviewAttestation.reviewer(it) }
-      used = result.fetch('reviewers').select { |id| named.any? { ReviewAttestation.same?(it, ReviewAttestation.stored(id)) } }
+      used = result.fetch('reviewers').select do |id|
+        named.any? { ReviewAttestation.same?(it, ReviewAttestation.stored(id)) }
+      end
       # A `same_model` result names a fresh host context, not a reviewer from the list.
       return result if used.empty? || ReviewerShortfall.selected(result).zero?
 
@@ -71,13 +73,6 @@ module Shaka
     end
 
     def repository_entries(review) = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
-
-    # One read of the machine reviewer list serves selection and the CLI lookups.
-    def machine_and_inventory(review)
-      cli_inventory = Doctor::CliInventory.new(root:, environment: ENV)
-      machine = cli_inventory.machine
-      [machine, cli_inventory.call(review, machine:)]
-    end
 
     def short?(review, result) = ReviewerShortfall.short?(result, count(review))
 

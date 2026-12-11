@@ -44,6 +44,12 @@ module Shaka
         end
       end
 
+      # One read of the machine reviewer list serves selection and the CLI lookups.
+      def with_machine(review)
+        machine = self.machine
+        [machine, call(review, machine:)]
+      end
+
       def covered(review) = review ? Configuration::MachineReviewers.covered(review) : []
 
       # Only fallbacks selection can pick are looked up, so notices and the launch block agree with it.
