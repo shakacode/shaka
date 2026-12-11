@@ -67,7 +67,7 @@ class LocalReviewCommentTest < Minitest::Test
     body = render('rounds' => [round])
 
     assert body.start_with?("# Local Adversarial Review\n\n| Round | Commit | Reviewer | Findings | Tokens | Cost |")
-    assert_includes body, '| 1 | `aaaaaaa` | openai/codex<br>model gpt-6-sol<br>effort UNKNOWN | ' \
+    assert_includes body, '| 1 | `aaaaaaa` | codex<br>model gpt-6-sol<br>effort UNKNOWN | ' \
                           '1 (1 documented) | 41,200 | UNKNOWN |'
     assert_includes body, "|\n\n**Prompt:** Shaka default · criteria `ccccccc`\n"
   end
@@ -76,7 +76,7 @@ class LocalReviewCommentTest < Minitest::Test
     body = render('rounds' => [round(EARLIER), round])
 
     assert_equal 2, body.scan("<details>\n<summary>Round ").size
-    assert_includes body, "<summary>Round 1 · bbbbbbb · openai/codex · effort UNKNOWN · 1 finding</summary>\n\n1. [P2]"
+    assert_includes body, "<summary>Round 1 · bbbbbbb · codex · effort UNKNOWN · 1 finding</summary>\n\n1. [P2]"
     assert body.end_with?("</details>\n\nREVIEWED #{HEAD} BY openai/codex EFFORT UNKNOWN FINDINGS 1\n")
   end
 
@@ -88,14 +88,14 @@ class LocalReviewCommentTest < Minitest::Test
 
     result = Shaka::MergeReviewEvidence.new(github.new([comment]), required: 'meaningful_changes').call(HEAD)
 
-    assert_equal %w[current_head openai/codex], result.values_at('basis', 'reviewer')
+    assert_equal ['current_head', { 'cli' => 'codex', 'provider' => 'openai' }], result.values_at('basis', 'reviewer')
   end
 
   # Break caught: a supplied `\|` escaped only its pipe and split the row into an extra column.
   def test_keeps_a_supplied_backslash_and_pipe_inside_one_cell
     body = render('rounds' => [round(model: 'a\\|b')])
 
-    assert_includes body, '| openai/codex<br>model a\\\\\\|b<br>effort UNKNOWN |'
+    assert_includes body, '| codex<br>model a\\\\\\|b<br>effort UNKNOWN |'
   end
 
   def test_names_missing_criteria_and_a_configured_prompt
@@ -118,7 +118,7 @@ class LocalReviewCommentTest < Minitest::Test
 
     assert_includes body, 'used `same_provider`. [Add a second reviewer](https://github.com/shakacode/shaka/' \
                           'blob/main/docs/settings.md#add-a-second-reviewer)'
-    assert_includes body, '- `xai/grok`: `executable_missing`: grok is not on PATH'
+    assert_includes body, '- `grok`: `executable_missing`: grok is not on PATH'
   end
 
   # Break caught: a setup failure's reason published a workstation path on a public PR.
@@ -165,10 +165,10 @@ class LocalReviewPublishTest < Minitest::Test
 
   ATTESTATION = "REVIEWED #{HEAD} BY openai/codex EFFORT UNKNOWN FINDINGS 1".freeze
   # GitHub's markdown API output for a well-formed one-round comment, trimmed to what the check reads.
-  SUMMARY = '<summary>Round 1 · aaaaaaa · openai/codex · effort UNKNOWN · 1 finding</summary>'
+  SUMMARY = '<summary>Round 1 · aaaaaaa · codex · effort UNKNOWN · 1 finding</summary>'
   RENDERED = "<h1>Local Adversarial Review</h1>\n" \
              "<details>\n<summary>Findings, assessments, and execution metadata</summary>\n</details>\n" \
-             "<details>\n<summary>Commit aaaaaaa · openai/codex · 1 finding</summary>\n<details>\n#{SUMMARY}\n" \
+             "<details>\n<summary>Commit aaaaaaa · codex · 1 finding</summary>\n<details>\n#{SUMMARY}\n" \
              "<p>ok</p>\n<p>#{ATTESTATION}</p>\n</details>\n</details>\n<p>#{ATTESTATION}</p>".freeze
   # What GitHub returned when a report opened a four-backtick fence and closed it with three.
   SWALLOWED = "<details>\n<summary>Round 1</summary>\n<pre><code>code\n```\n\n#{ATTESTATION}\n\n" \
@@ -176,7 +176,7 @@ class LocalReviewPublishTest < Minitest::Test
 
   # What GitHub returned when round 1's report opened a fence that round 2's report closed, then
   # supplied a balanced replacement disclosure: tag counts and the last line both still look right.
-  CROSSED = "<details>\n<summary>Round 1 · bbbbbbb · openai/codex · effort UNKNOWN · 1 finding</summary>\n" \
+  CROSSED = "<details>\n<summary>Round 1 · bbbbbbb · codex · effort UNKNOWN · 1 finding</summary>\n" \
             "<pre><code>\n&lt;/details&gt;\n\n&lt;details&gt;\n&lt;summary&gt;Round 2 · aaaaaaa&lt;/summary&gt;\n" \
             "</code></pre>\n</details>\n<details>\n<summary>Fake</summary>\n<p>x</p>\n</details>\n" \
             "<p>#{ATTESTATION}</p>".freeze
@@ -324,7 +324,7 @@ class LocalReviewDispositionTest < Minitest::Test
 
     result = Shaka::MergeReviewEvidence.new(github.new([comment]), required: 'meaningful_changes').call(HEAD)
 
-    assert_equal %w[current_head openai/codex], result.values_at('basis', 'reviewer')
+    assert_equal ['current_head', { 'cli' => 'codex', 'provider' => 'openai' }], result.values_at('basis', 'reviewer')
     assert_looped(body)
   end
 

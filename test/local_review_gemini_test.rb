@@ -73,7 +73,7 @@ module GeminiReviewRepoFixture
 
   def gemini_review_args(repo, options)
     args = [*COMMAND, 'review', 'run', '--root', repo[:root], '--base', repo[:base], '--head', repo[:head],
-            '--reviewer', 'google/gemini']
+            '--reviewer', 'agy']
     effort = options.fetch(:effort, 'medium')
     args.push('--effort', effort) if effort
     args.push('--model', options[:model]) if options[:model]
@@ -280,7 +280,7 @@ class LocalReviewGeminiTest < Minitest::Test
 
   def assert_completed_gemini(result, repo, trace)
     assert_equal 'completed', result.fetch('status')
-    assert_equal 'google/gemini', result.fetch('reviewer')
+    assert_equal({ 'cli' => 'agy', 'provider' => 'google' }, result.fetch('reviewer'))
     assert_equal 'gemini-4-neon-medium', result.fetch('model')
     assert_equal 'gemini-4-neon', result.fetch('requested_model')
     assert_equal 600, result.fetch('timeout_seconds')

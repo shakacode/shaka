@@ -348,8 +348,13 @@ commit being merged. The agent posts the review report as a PR comment, and the
 report's last line names the commit and the reviewer:
 
 ```text
-REVIEWED <commit> BY <provider>/<family> EFFORT <effort> FINDINGS <count>
+REVIEWED <commit> BY <cli> [MODEL <model>] PROVIDER <company> EFFORT <effort> FINDINGS <count>
 ```
+
+For example, `REVIEWED 9a67535… BY claude MODEL claude-opus-5-5 PROVIDER anthropic EFFORT medium FINDINGS 2`.
+`MODEL` appears when the reviewer's entry names a model. Reports from earlier releases, which
+name the reviewer as `provider/family`, still count. Earlier releases' `merge` refuses the new
+line, so update Shaka on every machine that merges, or pass `--review-waiver` there.
 
 `merge` counts only comments from the GitHub account running the merge, and only
 when that line ends the comment. Any reviewer counts, including the
@@ -427,7 +432,9 @@ When a PR's author already published a Shaka local review of the pushed commit
 with Claude among its reviewers, Claude makes a short pass for serious bugs the
 local reviewers missed. Every other PR gets a full review, including one only
 Codex reviewed locally. Both report only issues Claude can tie to a concrete failure,
-so routine pushes stay quiet.
+so routine pushes stay quiet. Local review comments from this release name their reviewers in a
+form the shipped workflow does not read yet, so it gives those PRs the full review until a later
+release updates the workflow.
 
 The agent can offer this during [team setup](configure-repository.md#set-up). For a repository that already uses
 Shaka, ask:
@@ -621,6 +628,25 @@ Name each reviewer by its `cli`, and Shaka knows the provider and model family i
 runs. Entries written with `provider` and `model_family` instead, as earlier
 releases required, keep working. An entry may also give either of those beside
 `cli`; `shaka seam check` refuses one that names a different provider or family.
+
+To compare models, list one CLI more than once with a different `model` in each entry.
+Each entry is its own reviewer: Shaka selects, runs, records, and counts them separately,
+and the review comment names each as `cli/model`, such as `claude/claude-sonnet-5-5`.
+An entry without a `model` is a separate reviewer too, not a stand-in for every model.
+Entries that differ only in letter case or `effort` are one reviewer, and `shaka seam check`
+refuses them; to run one reviewer at another effort, ask your agent for that effort in the task.
+A reviewer's `model` becomes part of its name in review comments, so it must be letters and digits
+joined by `.`, `:`, `/`, `+`, `-`, or a single `_`, optionally ending in a bracketed suffix, such as
+`claude-opus-5-5` or `claude-opus-5-5[1m]`.
+
+```yaml
+review:
+  local_review_agents:
+    - cli: claude
+      model: claude-sonnet-5-5
+    - cli: claude
+      model: claude-opus-5-5
+```
 
 ### Model and effort values
 

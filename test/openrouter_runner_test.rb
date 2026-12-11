@@ -32,7 +32,7 @@ class OpenrouterRunnerTest < Minitest::Test
   end
 
   def test_default_timeout_reaches_the_api_for_normalized_reviewer_identity
-    assert_request_timeout(600, reviewer: 'DeepSeek / OpenRouter')
+    assert_request_timeout(600, reviewer: 'OpenRouter')
   end
 
   def test_explicit_timeout_overrides_the_deepseek_default
@@ -86,7 +86,7 @@ class OpenrouterRunnerTest < Minitest::Test
   end
 
   def with_run(root, base, head, **choices)
-    args = { root:, base:, head:, reviewer: 'deepseek/openrouter', model: MODEL, effort: 'high' }.merge(choices)
+    args = { root:, base:, head:, reviewer: 'openrouter', model: MODEL, effort: 'high' }.merge(choices)
     command = ['run', *review_arguments(args)]
     with_key do
       output, error = capture_io { @status = Shaka::LocalReview.run(command) }
