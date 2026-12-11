@@ -210,6 +210,8 @@ shows. For team setup, add that `cli: opencode` entry to `review.local_review_ag
 in the user's order. For private setup, pass no `--local-review-agent` flag, since one replaces
 the prefilled list: put every accepted reviewer, in order, under `review.local_review_agents` in
 `~/.agents/shaka/config.yml` before setup, and tell the user that file prefills their later setups too.
+When the user skips that file, add the OpenCode entry at its place in the clone's generated
+`.agents/shaka/config.yml` after setup and confirm it with `seam private check`.
 
 ## Review and merge the first setup PR
 
