@@ -22,6 +22,8 @@ owners. Ask the maintainer to finish active Shaka chats.
 Inspect the incoming MCT and RCT instructions and prepare the separate
 [branch commit](installation.md#install-an-inspected-branch-revision) or
 [release checkout](official-installation.md#prepare-a-published-release).
+Keep any previous checkout with update staging for evidence. For rollback,
+prepare a different checkout at the saved SHA if that marker remains.
 
 Apply the [ownership checks](#preserve-owners-when-tower-rules-may-change) around the switch.
 [Choose a tower installer](#choose-a-tower-installer). For a release,
@@ -80,13 +82,25 @@ pending recovery below.
 Before changing the revision tower links load, compare both revisions' MCT and RCT instructions.
 Apply these checks if the rules may differ or compatibility is uncertain.
 
+For first-time setup, verify that the affected installation records and live
+links select neither Codex tower skill. Check the affected hosts' native chat
+listings and relevant histories for established or pending registrations.
+If those reads establish an empty owner set, switch to the inspected revision
+before enabling the tower flags. An empty owner set needs no master pause or
+post-switch owner acknowledgment. If registration history is incomplete or
+shows a tower, keep setup paused and reconcile it before switching.
+
 1. Have the maintainer direct the existing master to pause registrations in its
    own chat. Use **Pause registrations for an installation change** in `$mct`.
-   Give those instructions directly to a master using older rules. Wait for the
-   master to confirm the pause and report that every existing reservation has
-   completed. A registration request that has not reached the master yet must
-   wait when it arrives. If the master cannot confirm both conditions, keep
-   setup paused and leave the installation in place.
+   Give those instructions directly to a master using older rules. Wait for its
+   pause acknowledgment. Before asking for the owner snapshot, check the native
+   activity and transcripts of affected Codex chats for running or queued tower
+   setup turns. Let exact existing reservations finish. Have the maintainer stop
+   other outgoing setup turns and verify they cannot resume under the old rules
+   during the move. Older RCTs can change their own title and pin before contacting
+   the master, so a master pause alone cannot stop them. Confirm the title and pin
+   state for affected candidates. If an old turn could still write or an unexpected
+   sidebar change is unresolved, leave the installation in place.
    If the revision already changed, use the verified owner set from before it.
    Otherwise have the master reconcile owners under the source rules. Use
    [legacy ownership verification](#verify-legacy-ownership) for older records
@@ -191,6 +205,12 @@ installer with trusted Ruby 3.4 or later if the recorded Ruby is missing (B8).
 
 For an install inside a linked worktree (C3), leave migration to the maintainer.
 Apply the ownership checks around any revision change.
+
+For a wrong branch or detached HEAD (B4), preserve the current commit in a
+separate checkout if no ref holds it. Inspect the branch and commit in the
+installation record. Use the ownership checks before and after any approved
+revision change. If the source owner or recorded commit cannot be verified,
+leave HEAD in place and report what is missing.
 
 For a checkout behind its record (B11), verify that the proposed fast-forward
 targets the full recorded SHA. Apply the [ownership checks](#preserve-owners-when-tower-rules-may-change)

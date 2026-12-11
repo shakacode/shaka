@@ -55,6 +55,19 @@ class InstallDriftNextStepTest < Minitest::Test
     refute_includes refusal(root, '--verify'), 'merge --ff-only'
   end
 
+  def test_wrong_branch_for_a_tower_requires_ownership_recovery
+    root = default_install('--with-rct')
+    git('-C', root, 'switch', '-q', '-c', 'other')
+    commit(root, 'different tower instructions')
+
+    report = status(root)
+    assert_equal ['B4', nil], report.values_at('state', 'next_command')
+    assert_includes report.fetch('decision'), '#repair-a-broken-installation'
+    output = refusal(root, '--verify')
+    assert_includes output, '#repair-a-broken-installation'
+    refute_includes output, 'switch main'
+  end
+
   # When origin's history was rewritten, which history to keep is a person's choice, as status says.
   def test_a_rewritten_origin_needs_a_person
     root = default_install

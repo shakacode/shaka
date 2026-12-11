@@ -93,7 +93,9 @@ Before adding Codex tower skills to an existing installation,
 Read status and follow [tower recovery](codex-tower-installation.md#recover-a-codex-tower-installation) if needed.
 If the installer lacks a Codex tower flag, install an inspected revision
 through [switching tower versions](codex-tower-installation.md#switch-codex-tower-versions)
-before selecting the tower. If the maintainer wants a daily check after setup,
+before selecting the tower. If no Codex tower exists yet, use the first-time
+setup path in the [ownership checks](codex-tower-installation.md#preserve-owners-when-tower-rules-may-change).
+If the maintainer wants a daily check after setup,
 follow [daily check setup](codex-tower-installation.md#use-a-daily-check-for-codex-towers).
 For other tower flags, update Shaka first.
 Use installer-owned or root-owned protected files and directories, without group

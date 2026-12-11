@@ -4,6 +4,18 @@ require_relative 'install_repair_support'
 require 'timeout'
 
 module InstallTakeOverApprovalFixture
+  include InstallScenarioSupport
+  include InstallRepairSupport
+
+  def setup
+    super
+    @installed = local_install('--with-rct')
+    @destination = clone_to(File.join(@directory, 'destination'))
+    @record = File.join(@installed, '.git/shaka-install.json')
+    @tower_link = File.join(@home, '.agents/skills/rct')
+    @approved = revision(@destination)
+  end
+
   private
 
   def take_over_args(sha)
@@ -60,18 +72,7 @@ module InstallTakeOverApprovalFixture
 end
 
 class InstallCodexTowerTakeOverTest < Minitest::Test
-  include InstallScenarioSupport
-  include InstallRepairSupport
   include InstallTakeOverApprovalFixture
-
-  def setup
-    super
-    @installed = local_install('--with-rct')
-    @destination = clone_to(File.join(@directory, 'destination'))
-    @record = File.join(@installed, '.git/shaka-install.json')
-    @tower_link = File.join(@home, '.agents/skills/rct')
-    @approved = revision(@destination)
-  end
 
   def test_refuses_pending_source_that_changes_while_waiting_for_lock
     output, process = take_over_waiting_for_source { write_pending(@approved) }
@@ -171,5 +172,28 @@ class InstallCodexTowerTakeOverTest < Minitest::Test
     pending = revision(@destination)
     write_pending(pending)
     [pending, preserve_staging(pending)]
+  end
+end
+
+class InstallCodexTowerRollbackTest < Minitest::Test
+  include InstallTakeOverApprovalFixture
+
+  def test_rollback_preserves_destination_staging_and_keeps_active_links
+    stage = preserve_staging(@approved)
+    run_install(@destination, *take_over_args(@approved))
+    @installed, @destination = @destination, @installed
+    output, process = rollback
+
+    refute_predicate process, :success?, output
+    assert_includes output, 'take-over destination has update staging'
+    assert_path_exists stage
+    refute_path_exists File.join(@destination, '.git/shaka-install.json')
+    run_install(@installed, '--verify')
+  end
+
+  private
+
+  def rollback
+    Open3.capture2e(environment, RbConfig.ruby, File.join(@installed, 'bin/install'), *take_over_args(@approved))
   end
 end

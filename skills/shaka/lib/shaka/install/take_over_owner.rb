@@ -54,7 +54,16 @@ module Shaka
 
       def verify_take_over_destination(owner)
         @approval&.verify_destination(@checkout)
+        refuse_staged_destination(owner)
         verify_recovery_destination(owner) if Package.codex_tower_record?(owner)
+      end
+
+      def refuse_staged_destination(owner)
+        return unless @approval || Package.codex_tower_record?(owner) || Package.codex_tower_record?(@checkout.record)
+        return unless @checkout.staged_update?
+
+        raise ArgumentError, 'The take-over destination has update staging. ' \
+                             'Prepare a separate checkout at the approved revision.'
       end
 
       def verify_recovery_destination(owner)

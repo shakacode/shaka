@@ -12,8 +12,11 @@ module Shaka
         current = value('branch', '--show-current').to_s
         return tracked_branch if current == @record['branch']
 
-        finding('B4', "checkout is on #{current.empty? ? 'a detached HEAD' : current}; " \
-                      "the record expects #{@record['branch']}",
+        branch_name = current.empty? ? 'a detached HEAD' : current
+        detail = "checkout is on #{branch_name}; the record expects #{@record['branch']}"
+        return finding('B4', detail, decision: Display::TOWER_RECOVERY) if codex_towers?
+
+        finding('B4', detail,
                 command: "#{keep_detached if current.empty?}#{git_command} switch #{command(@record['branch'])}")
       end
 
