@@ -15,9 +15,10 @@ module Shaka
     # Whether a fallback could fill a slot this selection leaves open.
     def open_slots?(result, needed) = selected(result) < needed || result.dig('provider_coverage', 'gaps').any?
 
-    # With nothing listed and no coverage, a fresh host review is the intended reviewer, not a gap.
+    # With nothing listed, no coverage, and one review needed, a fresh host review is the intended
+    # reviewer, not a gap. A larger count it cannot fill is still reported.
     def short?(result, needed)
-      return false if result.fetch('considered').empty? && result.dig('provider_coverage', 'gaps').empty?
+      return false if needed == 1 && result.fetch('considered').empty? && result.dig('provider_coverage', 'gaps').empty?
 
       open_slots?(result, needed)
     end

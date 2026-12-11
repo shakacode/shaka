@@ -294,7 +294,7 @@ class ReviewerFallbackBoundaryTest < Minitest::Test
         File.symlink(File.join(root, 'hop'), File.join(outer, '.agents'))
         error = assert_raises(Shaka::Error) { Shaka::Configuration::MachineReviewers.load(home: outer, root:) }
 
-        assert_includes error.message, 'inside the checkout under review'
+        assert_includes error.message, 'is a link'
       end
     end
   end
@@ -309,6 +309,16 @@ class ReviewerFallbackBoundaryTest < Minitest::Test
 
         assert_includes error.message, 'inside the checkout under review'
       end
+    end
+  end
+
+  # Break caught: a task's count of two went unreported when only a fresh host could review.
+  def test_an_unfillable_larger_count_is_reported
+    with_fallback_repository([CLAUDE], list: []) do |root|
+      remove_reviewer_list(root)
+      result = select(root, %w[claude], '--count', '2')
+
+      assert_equal({ 'needed' => 2, 'selected' => 0 }, result.fetch('shortfall').slice('needed', 'selected'))
     end
   end
 

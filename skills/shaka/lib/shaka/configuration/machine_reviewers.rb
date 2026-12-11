@@ -31,7 +31,7 @@ module Shaka
         path = File.join(home, Paths::MACHINE_REVIEWERS)
         return unless File.exist?(path)
 
-        CheckoutPath.refuse_inside!(path, root) if root
+        CheckoutPath.refuse_inside!(path, home, root) if root
         new(path, read(path).each_with_index.map { |entry, index| entry!(entry, "#{path} reviewers[#{index}]") })
       end
 

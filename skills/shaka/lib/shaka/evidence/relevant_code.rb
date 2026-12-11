@@ -42,6 +42,7 @@ module Shaka
         lib/shaka/repository_config/reviewer_entry.rb
         lib/shaka/configuration.rb
         lib/shaka/configuration/machine_reviewers.rb
+        lib/shaka/configuration/checkout_path.rb
         lib/shaka/configuration/paths.rb
         lib/shaka/configuration/sources.rb
         lib/shaka/doctor/{bounded_command,cli_inventory,windows_job}.rb
