@@ -33,11 +33,13 @@ class DoctorAntigravityDedupTest < Minitest::Test
     assert_includes text, '1 skill link(s) point nowhere: ~/.agents/skills/gone'
   end
 
-  def test_unresolvable_path_falls_back_to_literal_path
-    skill('shared/shaka')
-    link('shared/shaka', '.gemini/config/skills/shaka')
-    link('shared/shaka', '.agents/skills/shaka')
-    with_realpath_error do
+  def test_unresolvable_path_stays_distinct_from_a_resolved_link
+    skill('.gemini/config/skills/shaka')
+    link('.gemini/config/skills/shaka', '.agents/skills/shaka')
+    assert_includes report, "#{HEALTHY} in 2 skill folder(s)"
+
+    failing = File.join(@home, '.gemini/config/skills/shaka')
+    with_realpath_error_for(failing) do
       assert_includes report,
                       'Antigravity loads 1 skill name(s) twice: shaka (~/.gemini/config/skills, ~/.agents/skills)'
     end
@@ -51,9 +53,13 @@ class DoctorAntigravityDedupTest < Minitest::Test
     File.symlink(File.join(@home, target), path)
   end
 
-  def with_realpath_error
+  def with_realpath_error_for(target)
     original = File.method(:realpath)
-    File.define_singleton_method(:realpath) { |_path| raise Errno::EACCES, 'denied' }
+    File.define_singleton_method(:realpath) do |path|
+      raise Errno::EACCES, 'denied' if path == target
+
+      original.call(path)
+    end
     yield
   ensure
     File.define_singleton_method(:realpath, original)

@@ -36,11 +36,11 @@ module Shaka
         skills(folder).each { |path| sources[File.basename(path)][resolved(path)] ||= label }
       end
 
-      # A path that cannot be resolved stays distinct, so a real duplicate is never hidden.
+      # A path that cannot be resolved stays distinct from resolved paths, so duplicates are never hidden.
       def resolved(path)
-        File.realpath(path)
+        [:resolved, File.realpath(path)]
       rescue SystemCallError
-        path
+        [:unresolved, path]
       end
 
       def antigravity_plugin_folders
