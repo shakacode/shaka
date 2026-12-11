@@ -177,7 +177,8 @@ quota, or provider failure rather than an invalid flag/model. A checkout with un
 untracked files returns `dirty_worktree` before any reviewer starts: commit the fix, or ignore or
 remove the files, and run again. None of `report_validation`, `setup_failure`, and `dirty_worktree`
 permits a skip. The `skip_evidence` field says `confirmed`,
-`requires_cause_review`, or `not_eligible` accordingly. Do not publish raw diagnostics, which may
+`requires_cause_review`, or `not_eligible` accordingly; an `account_model_refused` failure says
+`confirmed` only while this machine's reviewer list has another fallback. Do not publish raw diagnostics, which may
 contain secrets. If every CLI path fails and the host can open a fresh context, run the implementation model there and
 use `shaka review check` on its report.
 That check labels the evidence `host_report`: it checks the attestation, not the host's launch
