@@ -15,8 +15,9 @@ Known defects still need resolution, even when a smaller alternative is preferab
 ## Run the checkpoint
 
 Pass the PR's description content file, the one `description` publishes, as
-`--content-file`. The runner checks its `intent` and `verification` with the description's
-rules, requiring 1 to 3 checks, and sends them with `summary` to the reviewer. Add two
+`--content-file`. The runner checks `intent`, `verification` (requiring 1 to 3 checks),
+and `skills_used` with the description's rules, and sends them with `summary` to the
+reviewer, so complete `skills_used` before the run. Add two
 non-empty strings under its `checkpoint` object: `audience`, and `repair_history`, which
 explains previous concerns and their disposition, or “none” when there were no repairs.
 An optional `checkpoint.evidence` list carries what the description has no place for,

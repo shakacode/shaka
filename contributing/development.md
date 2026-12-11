@@ -45,9 +45,10 @@ for parser and policy boundaries.
 
 ## Editing skill instructions
 
-Follow these steps when editing agent-facing text in skills, references,
-workflows, or prompts, including prompts embedded in code. The steps work
-from a fresh checkout with any editor.
+Apply the `writing-for-agents` skill (source: Matt Pocock's
+[Writing for agents](https://github.com/mattpocock/skills/blob/main/skills/productivity/writing-for-agents/SKILL.md),
+which opens directly without installing skills) before editing agent-facing
+text, then follow these steps. They work from a fresh checkout with any editor.
 
 1. **Check when the agent reads the instruction.** Name the task or condition
    that triggers it. Keep steps every run needs in the main procedure. Link
@@ -65,11 +66,9 @@ from a fresh checkout with any editor.
    For a substantial rewrite, try a representative task from the normal
    entry point. Report which decisions the trial exercised.
 
-For more detail, read Matt Pocock's
-[Writing for agents](https://github.com/mattpocock/skills/blob/main/skills/productivity/writing-for-agents/SKILL.md)
-for structure and routing, and pstack's
+For a prose pass, read pstack's
 [Technical writing](https://github.com/cursor/plugins/blob/main/pstack/skills/technical-writing/SKILL.md)
-and [Unslop](https://github.com/cursor/plugins/blob/main/pstack/skills/unslop/SKILL.md)
-for a prose pass. The links open the source files without installing skills.
+and [Unslop](https://github.com/cursor/plugins/blob/main/pstack/skills/unslop/SKILL.md).
+The links open the source files without installing skills.
 For PR descriptions and checkpoint reports, use
 [Shaka's writing guide](../skills/shaka/references/writing.md).
