@@ -15,8 +15,8 @@ class LocalReviewCommitExportTest < Minitest::Test
       head = commit_caller_and_link!(root)
       trace = fake_export_reader(root, bin, head)
       output, error, status = run_review(root, base, head, bin, env: { 'REVIEW_TRACE' => trace },
-                                                                reviewer: 'anthropic/claude')
-      result = assert_successful_review(output, error, status, head, 'anthropic/claude')
+                                                                reviewer: 'claude')
+      result = assert_successful_review(output, error, status, head, 'claude')
       assert_export_seen(JSON.parse(File.read(trace)), result, root)
     ensure
       cleanup_artifacts(result)
@@ -31,7 +31,7 @@ class LocalReviewCommitExportTest < Minitest::Test
 
       output, error, status = run_review(root, base, head, bin, env: { 'REVIEW_TRACE' => trace })
 
-      result = assert_successful_review(output, error, status, head, 'openai/codex')
+      result = assert_successful_review(output, error, status, head, 'codex')
       refute_includes JSON.parse(File.read(trace)).fetch('args'), '--add-dir'
     ensure
       cleanup_artifacts(result)
@@ -55,7 +55,7 @@ class LocalReviewCommitExportTest < Minitest::Test
       skip 'this filesystem distinguishes case' unless case_insensitive?(bin)
       head = commit_colliding_paths!(root, paths)
       fake_claude(bin, head)
-      output, _error, status = run_review(root, base, head, bin, reviewer: 'anthropic/claude')
+      output, _error, status = run_review(root, base, head, bin, reviewer: 'claude')
       refute_predicate status, :success?
       assert_includes JSON.parse(output).fetch('reason'), 'collides with another committed path'
     end
@@ -143,7 +143,7 @@ class LocalReviewCodexCommitExportTest < Minitest::Test
       trace = fake_codex_reader(root, bin, head)
       env = { 'SHAKA_CODEX_COMMIT_EXPORT' => '1', 'REVIEW_TRACE' => trace }
       output, error, status = run_review(root, base, head, bin, env:)
-      result = assert_successful_review(output, error, status, head, 'openai/codex')
+      result = assert_successful_review(output, error, status, head, 'codex')
       assert_export_handoff(JSON.parse(File.read(trace)), result)
     ensure
       cleanup_artifacts(result)
@@ -155,7 +155,7 @@ class LocalReviewCodexCommitExportTest < Minitest::Test
       trace = fake_codex_reader(root, bin, head)
       env = { 'SHAKA_CODEX_COMMIT_EXPORT' => '0', 'SHAKA_REVIEW_COMMIT_DIR' => root, 'REVIEW_TRACE' => trace }
       output, error, status = run_review(root, base, head, bin, env:)
-      result = assert_successful_review(output, error, status, head, 'openai/codex')
+      result = assert_successful_review(output, error, status, head, 'codex')
       assert_codex_default(JSON.parse(File.read(trace)))
     ensure
       cleanup_artifacts(result)

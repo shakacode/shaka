@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../review_attestation'
+
 module Shaka
   # Writes the repository validation and local review line from their bound results, so no
   # check has to restate them and no paraphrase can call a failed run a pass.
@@ -74,7 +76,7 @@ module Shaka
     # namespaces, answered from the diff in its prompt alone. Only a run of that reviewer whose
     # sandbox ran a command clears it; a run that issued none shows nothing about the sandbox.
     def blind_reviewers(reviews)
-      reviews.group_by { |result| result['reviewer'] }.filter_map do |reviewer, runs|
+      reviews.group_by { |result| ReviewAttestation.label(result['reviewer']) }.filter_map do |reviewer, runs|
         reviewer if blind?(runs.map { |result| result['commands'] })
       end
     end
@@ -102,7 +104,8 @@ module Shaka
     # A host review is only reported by its attestation; a CLI review was launched by the helper.
     def review(results, url)
       reviewers = results.map do |result|
-        result['status'] == 'reported' ? "#{result['reviewer']} (host-reported)" : result['reviewer']
+        label = ReviewAttestation.label(result['reviewer'])
+        result['status'] == 'reported' ? "#{label} (host-reported)" : label
       end
       text = "local review by #{reviewers.join(', ')}"
       url ? "#{text} ([attestation](#{url}))" : text

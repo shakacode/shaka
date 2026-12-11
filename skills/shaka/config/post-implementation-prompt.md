@@ -13,6 +13,9 @@ outcome, and project constraints. Evaluate the finished change as a whole.
 - Is the reported verification proportionate to what a failure would reach and
   to whether a revert undoes it? Judge verification from the reported checks and
   diff rather than re-reviewing code style, and name paths that were not exercised.
+- When the trusted criteria require a skill for the kind of change the diff makes,
+  check that the packet's `skills_used` records it, and list any missing required
+  skill in `concerns`.
 - Does repeated review churn reveal an approach problem rather than isolated bugs?
 - Could a simpler formulation, existing capability, or, for unsettled scope, no
   change deliver the outcome? Name any guarantees lost and evidence that losing

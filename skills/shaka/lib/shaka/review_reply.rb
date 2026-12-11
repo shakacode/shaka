@@ -4,7 +4,6 @@ require_relative 'error'
 require_relative 'review_attestation'
 require_relative 'publication/agent_post'
 require_relative 'publication/publication'
-require_relative 'reviewer_selection'
 require_relative 'public_comments/cited_comment'
 require_relative 'public_comments/github_login'
 
@@ -122,8 +121,10 @@ module Shaka
       # A heading or ledger cell is copied into the reply, so it cannot carry Markdown or a mention.
       HEADING = /^\#{1,6} ([A-Za-z0-9][A-Za-z0-9 ._-]*)$/
       TOKEN = /\A[A-Za-z0-9][A-Za-z0-9._+-]*\z/
+      # A model may name its route, such as `anthropic/claude-fable-5`.
+      MODEL_TOKEN = %r{\A[A-Za-z0-9][A-Za-z0-9._+/-]*\z}
       COLUMNS = %w[Commit Reviewer].freeze
-      # The reviewer cell reads `PROVIDER/FAMILY<br>model MODEL<br>effort EFFORT`.
+      # The reviewer cell reads `CLI[/MODEL]<br>model MODEL<br>effort EFFORT`; earlier releases wrote PROVIDER/FAMILY.
       MODEL = /\A\s*model (.*)\z/
 
       def self.line(body:, url:, author: nil) = new(body, url, author).line
@@ -163,22 +164,24 @@ module Shaka
         reading = ReviewAttestation.read_identified(@body)
         return unless reading
 
-        provider = ReviewerSelection.parse(reading.reviewer).fetch('provider')
-        [token(provider), ledger_model(reading.head, reading.reviewer), token(reading.effort), reading.head]
+        reviewer = reading.reviewer
+        model = reviewer.model || ledger_model(reading.head, reviewer)
+        [token(reviewer.provider), token(model, MODEL_TOKEN), token(reading.effort), reading.head]
       end
 
       def ledger_model(sha, reviewer)
         row = ledger_rows.reverse.find { |cells| match_row?(cells, sha, reviewer) }
-        token(row && row[:model])
+        row && row[:model]
       end
 
-      def token(value)
+      def token(value, pattern = TOKEN)
         text = value.to_s.strip
-        text.match?(TOKEN) ? text : 'UNKNOWN'
+        text.match?(pattern) ? text : 'UNKNOWN'
       end
 
       def match_row?(cells, sha, reviewer)
-        cells[:commit].include?(sha[0, 7]) && cells[:reviewer].casecmp?(reviewer)
+        recorded = ReviewAttestation.stored(cells[:reviewer])
+        cells[:commit].include?(sha[0, 7]) && !recorded.nil? && ReviewAttestation.same?(recorded, reviewer)
       end
 
       def ledger_rows

@@ -84,7 +84,7 @@ module Shaka
 
     def final_rounds = @rounds.select { |round| round.batch == @rounds.last.batch }
 
-    def final_reviewers = final_rounds.map(&:reviewer).uniq
+    def final_reviewers = final_rounds.map(&:reviewer).uniq { ReviewAttestation.key(it) }
 
     # Which continuation holds each moved commit section's reports.
     def continuations(moved)

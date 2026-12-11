@@ -94,7 +94,7 @@ module Shaka
       reading = ReviewAttestation.read_identified(comment['body'])
       return unless reading
 
-      { 'reviewed' => reading.head, 'reviewer' => reading.reviewer, 'effort' => reading.effort,
+      { 'reviewed' => reading.head, 'reviewer' => reading.reviewer.to_h, 'effort' => reading.effort,
         'findings' => reading.findings, 'comment' => comment['html_url'] }.compact
     end
 

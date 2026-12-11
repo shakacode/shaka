@@ -217,7 +217,7 @@ review or merge. Reserve [settings previews](settings-preview.md) for separate t
 2. Choose the local reviewer by hand with the
    [usual selection rules](review.md#choose-a-local-reviewer), treating the
    reviewers `shaka review run` supports as the list, in this order:
-   `anthropic/claude`, `openai/codex`, `xai/grok`, `google/gemini`. The same-provider and
+   `claude`, `codex`, `grok`, `agy`. The same-provider and
    fresh-session fallbacks still apply. `shaka review run` needs no seam.
 3. Fix its findings, then push and open the setup PR against the default branch,
    since later `--ref` reads come from there. Record in the PR that you used

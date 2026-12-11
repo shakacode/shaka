@@ -274,7 +274,7 @@ class LocalReviewPublishPreservationTest < LocalReviewPublishCleanupSupport
 
     visible = current_visible(github)
     assert_includes visible, NIT.fetch('summary')
-    assert_includes visible, '| Unassessed | openai/codex |'
+    assert_includes visible, '| Unassessed | codex |'
     assert_empty github.edits
   end
 
