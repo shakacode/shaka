@@ -1,0 +1,184 @@
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+require_relative 'reviewer_command_fixture'
+
+# A throwaway repository with a machine reviewer list, and `shaka reviewer` with only named CLIs.
+module ReviewerFallbackFixture
+  include ReviewerCommandFixture
+
+  CLAUDE = { 'provider' => 'anthropic', 'model_family' => 'claude' }.freeze
+  CODEX = { 'provider' => 'openai', 'model_family' => 'codex' }.freeze
+
+  private
+
+  def with_fallback_repository(reviewers, coverage: nil, list: [{ 'cli' => 'grok', 'model' => 'grok-4.7' }])
+    with_repository do |root|
+      rewrite_reviewers(root, reviewers, coverage:)
+      path = File.join(isolated_home(root), '.agents/shaka/local-reviewers.yml')
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, YAML.dump('version' => 1, 'reviewers' => list))
+      yield root
+    end
+  end
+
+  # Only the named CLIs are on PATH. The path guard skips tools inside the repository.
+  def select(root, clis, *, implementer: 'anthropic/claude', key: nil)
+    Dir.mktmpdir('shaka-fallback-clis') { |tools| select_with(root, tools, clis, [implementer, key], *) }
+  end
+
+  def select_with(root, tools, clis, (implementer, key), *)
+    clis.each do |name|
+      File.write(File.join(tools, name), "#!/bin/sh\nexit 1\n")
+      File.chmod(0o700, File.join(tools, name))
+    end
+    env = { 'SHAKA_RUBY' => RbConfig.ruby, 'PATH' => "#{tools}:/usr/bin:/bin", 'OPENROUTER_API_KEY' => key,
+            'HOME' => isolated_home(root) }
+    output, error, status = Open3.capture3(env, *COMMAND, 'reviewer', '--root', root,
+                                           '--implementer', implementer, *)
+    assert_predicate status, :success?, error
+    JSON.parse(output)
+  end
+end
+
+# A machine reviewer list entry for a CLI the repository does not list is a fallback: it takes a
+# slot only when the repository's own reviewers leave one empty.
+class ReviewerFallbackTest < Minitest::Test
+  include ReviewerFallbackFixture
+
+  # Break caught: a different-provider fallback outranked a runnable same-provider repository reviewer.
+  def test_a_repository_reviewer_that_can_run_is_never_replaced
+    with_fallback_repository([CLAUDE]) do |root|
+      result = select(root, %w[claude grok])
+
+      assert_equal [['anthropic/claude'], nil, nil], result.values_at('reviewers', 'fallbacks', 'shortfall')
+    end
+  end
+
+  # The round needs one reviewer and Claude fills it, so Codex's missing CLI leaves no empty slot.
+  def test_a_runnable_repository_reviewer_keeps_the_only_slot
+    with_fallback_repository([CLAUDE, CODEX]) do |root|
+      result = select(root, %w[claude grok])
+
+      assert_equal [['anthropic/claude'], nil, nil], result.values_at('reviewers', 'fallbacks', 'shortfall')
+    end
+  end
+
+  def test_a_fallback_takes_the_slot_of_a_reviewer_whose_cli_is_missing
+    with_fallback_repository([CLAUDE, CODEX]) do |root|
+      result = select(root, %w[claude grok], '--count', '2')
+
+      assert_equal %w[xai/grok anthropic/claude], result.fetch('reviewers')
+      assert_equal ['xai/grok'], result.fetch('fallbacks')
+      assert_includes result.fetch('note'), "From this machine's reviewer list: xai/grok."
+      assert_nil result['shortfall']
+    end
+  end
+
+  # A repository reviewer whose review failed frees its slot, as a missing CLI does.
+  def test_a_fallback_takes_the_slot_of_a_reviewer_marked_unavailable
+    with_fallback_repository([CLAUDE, CODEX]) do |root|
+      result = select(root, %w[claude codex grok], '--count', '2', '--unavailable', 'openai/codex')
+
+      assert_equal [%w[xai/grok anthropic/claude], ['xai/grok']], result.values_at('reviewers', 'fallbacks')
+    end
+  end
+
+  def test_coverage_counts_a_fallback_for_its_provider
+    with_fallback_repository([CLAUDE], coverage: %w[anthropic xai]) do |root|
+      result = select(root, %w[claude grok])
+
+      assert_equal %w[anthropic/claude xai/grok], result.fetch('reviewers').sort
+      assert_empty result.dig('provider_coverage', 'gaps')
+    end
+  end
+
+  # Break caught: a fresh host context for the implementer was labelled a machine fallback.
+  def test_a_fresh_host_result_names_no_fallback
+    with_fallback_repository([CLAUDE], list: [{ 'cli' => 'codex' }]) do |root|
+      result = select(root, [], implementer: 'openai/codex')
+
+      assert_equal ['same_model', nil], result.values_at('outcome', 'fallbacks')
+      assert_equal 0, result.fetch('shortfall').fetch('selected')
+    end
+  end
+
+  # The summary names a covered provider no reviewer here can serve.
+  def test_a_coverage_gap_summary_names_the_provider
+    with_fallback_repository([CLAUDE, CODEX], coverage: %w[anthropic xai], list: []) do |root|
+      result = select(root, %w[claude codex])
+
+      assert_equal 'This machine can run 1 of the 2 local reviewers this round needs. None covers xai.',
+                   result.fetch('shortfall').fetch('summary')
+    end
+  end
+
+  # A fallback whose CLI is missing is skipped like a repository reviewer, and the round is short.
+  def test_a_fallback_this_machine_lacks_leaves_a_shortfall_with_setup_notices
+    with_fallback_repository([CLAUDE, CODEX]) do |root|
+      result = select(root, %w[claude], '--count', '2')
+
+      assert_equal ['anthropic/claude'], result.fetch('reviewers')
+      assert_equal({ 'needed' => 2, 'selected' => 1 }, result.fetch('shortfall').slice('needed', 'selected'))
+      notices = result.fetch('setup_notices')
+      assert_equal(%w[openai/codex xai/grok], notices.map { |notice| notice.fetch('reviewer') })
+      assert_equal "This machine's reviewer list names xai/grok reviews, but local setup is incomplete.",
+                   notices.last.fetch('summary')
+    end
+  end
+
+  # Break caught: a Grok entry without a model filled a slot that its run then refused.
+  def test_a_fallback_that_needs_a_model_and_names_none_is_skipped
+    with_fallback_repository([CLAUDE, CODEX], list: [{ 'cli' => 'grok' }]) do |root|
+      result = select(root, %w[claude grok], '--count', '2')
+
+      assert_equal [['anthropic/claude'], nil], result.values_at('reviewers', 'fallbacks')
+      assert_equal 1, result.fetch('shortfall').fetch('selected')
+    end
+  end
+
+  # Setup notices wait for a shortfall, so a task does not repeat them while the round is full.
+  def test_a_full_round_has_no_setup_notices
+    with_fallback_repository([CLAUDE, CODEX]) do |root|
+      result = select(root, %w[claude])
+
+      assert_equal [['anthropic/claude'], [], nil], result.values_at('reviewers', 'setup_notices', 'shortfall')
+    end
+  end
+end
+
+# A fallback is only an entry selection can pick and its run will start.
+class ReviewerFallbackEligibilityTest < Minitest::Test
+  include ReviewerFallbackFixture
+
+  # Break caught: an OpenRouter entry with a model its run refuses filled a slot.
+  def test_a_fallback_whose_run_would_refuse_its_settings_is_skipped
+    list = [{ 'cli' => 'openrouter', 'model' => 'deepseek/other' }]
+    with_fallback_repository([CLAUDE, CODEX], list:) do |root|
+      result = select(root, %w[claude], '--count', '2', key: 'test-key')
+
+      assert_equal [['anthropic/claude'], nil], result.values_at('reviewers', 'fallbacks')
+    end
+  end
+
+  # Break caught: a key the OpenRouter adapter refuses counted as set up for a fallback.
+  def test_a_fallback_whose_key_the_adapter_refuses_is_not_set_up
+    list = [{ 'cli' => 'openrouter', 'model' => 'deepseek/deepseek-v4.1-flash' }]
+    with_fallback_repository([CLAUDE, CODEX], list:) do |root|
+      result = select(root, %w[claude], '--count', '2', key: ' test-key ')
+
+      assert_equal [['anthropic/claude'], nil], result.values_at('reviewers', 'fallbacks')
+    end
+  end
+
+  # Break caught: a fallback coverage never selects hid the no-launch result and drew a setup notice.
+  def test_a_fallback_outside_coverage_neither_unblocks_nor_warns
+    with_fallback_repository([CODEX], coverage: %w[openai]) do |root|
+      installed = select(root, %w[grok], implementer: 'anthropic/claude')
+      missing = select(root, [], implementer: 'anthropic/claude')
+
+      assert_equal 'no_reviewer_can_launch', installed.fetch('review_blocked')
+      assert_equal(['openai/codex'], missing.fetch('setup_notices').map { |notice| notice.fetch('reviewer') })
+    end
+  end
+end

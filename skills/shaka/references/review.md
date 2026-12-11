@@ -5,8 +5,8 @@ problems locally, then let the repository's GitHub reviewers examine the publish
 branch. A fresh session of the implementation model is a valid reviewer; prefer
 another provider when available.
 
-Use `shaka reviewer` to select an identity and follow [local invocation](local-review.md).
-Relay its `setup_notices` once per task and recommend the stated setup action.
+Use `shaka reviewer` to select an identity, as [choose a local reviewer](#choose-a-local-reviewer)
+describes, and follow [local invocation](local-review.md).
 These read-only checks establish missing tools or keys, not sign-in or quota;
 `shaka reviewer` already skips a reviewer they find missing.
 Run the selected reviewer. Do not substitute a more expensive model on the current
@@ -126,6 +126,11 @@ an explicit account model refusal establishes lack of access to that model, not 
 outage. Keep the configured model and effort. Ask the user before trying another model,
 changing effort, or substituting a reviewer after an account refusal; show current provider
 pricing for paid alternatives. A timeout alone needs diagnosis, not automatic escalation.
+
+When `shaka reviewer` returns `shortfall`, this machine cannot run as many reviewers as the
+round needs: say so once per session, naming its `setup_notices` actions or a reviewer this
+machine has to add to `~/.agents/shaka/local-reviewers.yml`. A reviewer in `fallbacks` comes
+from that file. Resolve [review consent](review-consent.md) for its provider before running it.
 
 Three outcomes, none of them an error:
 

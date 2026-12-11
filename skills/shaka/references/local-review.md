@@ -10,7 +10,9 @@ trusted default-branch configuration supplied with `--criteria-ref`. Candidate
 PR settings cannot select their own reviewer. Without that ref, repository
 settings are not applied. An explicit `--effort` overrides the configured value for that review;
 pass `--reviewer` unchanged from `shaka reviewer`, and see the settings table under the Codex
-example for how `--model` combines with it.
+example for how `--model` combines with it. A reviewer `shaka reviewer` lists in `fallbacks`
+takes its effort from this machine's reviewer list, so run it without `--effort`, whatever the
+per-CLI examples below pass, unless the task asks for a different choice.
 
 When no model or effort is specified, the reviewer uses its CLI defaults. Codex
 runs with user configuration disabled, so personal Codex settings do not select
@@ -48,7 +50,8 @@ changing model or effort. Show current provider pricing when proposing a paid al
 After planning resolves consent, run `doctor --startup-review --ref TRUSTED_SHA`
 with repeatable `--reviewer CLI[/MODEL]` flags for the selected CLI reviewers.
 The command reads `review.startup_check` from the verified default-branch commit;
-false skips launches. It refuses unconfigured reviewers before launching any.
+false skips launches. It refuses a reviewer that is neither configured nor a fallback on this
+machine before launching any.
 Startup reports only the probe as JSON and exits nonzero for failed or unverified results.
 An explicit `doctor --probe-reviewers --ref TRUSTED_SHA` diagnostic probes all
 configured reviewers regardless of that switch; `--reviewer` limits it.
@@ -251,8 +254,8 @@ routed model. Without it, the CLI's default model runs. Check `--help` before re
 
 Grok 1.0.30:
 
-The Grok reviewer needs a model. When the trusted entry names a model and effort, pass the
-`shaka reviewer` value, which names it:
+The Grok reviewer needs a model. When the trusted entry names a model and effort, or Grok is a
+fallback, pass the `shaka reviewer` value, which names it:
 
 ```bash
 shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer grok/grok-4.7 \

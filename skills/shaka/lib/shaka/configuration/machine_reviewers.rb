@@ -4,13 +4,18 @@ require 'yaml'
 require_relative '../error'
 require_relative '../repository_config/review_schema'
 require_relative '../repository_config/reviewer_entry'
+require_relative '../reviewer_launch_settings'
+require_relative '../review_coverage'
+require_relative '../reviewer_selection'
+require_relative '../review_attestation'
 require_relative 'paths'
 
 module Shaka
   module Configuration
-    # The reviewers one machine expects to run, from ~/.agents/shaka/local-reviewers.yml. It
-    # narrows setup notices and fills a model or effort the repository leaves unset; it never adds
-    # a reviewer. Doctor and the review runner both match entries through #match.
+    # The reviewers one machine can run, from ~/.agents/shaka/local-reviewers.yml. An entry that
+    # matches a repository entry fills a model or effort the repository leaves unset. Any other entry
+    # is a fallback, which selection uses only when the repository's reviewers cannot fill the round.
+    # Doctor and the review runner both match entries through #match.
     class MachineReviewers
       KEYS = %w[cli provider model_family model effort].freeze
       FILLS = %w[model effort].freeze
@@ -59,6 +64,13 @@ module Shaka
 
       attr_reader :path
 
+      # The providers a repository's `provider_coverage` names, which fallbacks must belong to. A
+      # review-only reader skips the schema, so a malformed value cannot stop a run that needs none.
+      def self.covered(review)
+        setting = ReviewCoverage.setting(review.is_a?(Hash) ? review : {}, ReviewCoverage::KEY)
+        ReviewCoverage.names(Array(setting).grep(String))
+      end
+
       # Several entries may share a CLI with different models; the same CLI and model twice is
       # a mistake, since only the first could ever match.
       def initialize(path, entries)
@@ -84,6 +96,42 @@ module Shaka
         match(repository_entry)&.slice(*FILLS)&.reject { |key, _| repository_entry.key?(key) } || {}
       end
 
+      # The entries that are fallbacks in this repository: see #fallback_review.
+      def fallbacks(repository_entries, covered: [])
+        fallback_review(repository_entries, covered:).filter_map { |entry, reason| entry unless reason }
+      end
+
+      # Each entry no repository entry matches, with why it is not a fallback here, or nil when it is
+      # one. A reviewer is its CLI and model, so an entry for a listed CLI with a model no repository
+      # entry names is its own reviewer. A fallback must belong to a covered provider when coverage is
+      # set, and must pass the checks its run makes before launch.
+      def fallback_review(repository_entries, covered: [])
+        agents = Array(repository_entries).grep(Hash)
+        @entries.reject { |entry| agents.any? { |other| matches?(entry, other) } }
+                .map { |entry| [entry, ineligible(entry, covered)] }
+      end
+
+      # The model and effort this machine supplies when `reviewer` reviews: what a matching entry
+      # fills in for the repository entry that names it, or a fallback's own values. `model` is the
+      # model the run uses when the task names one. A fresh host report ran no CLI, so
+      # `fallback: false` leaves a fallback's values out.
+      def values_for(repository_entries, reviewer, model: nil, covered: [], fallback: true)
+        entry = ReviewAttestation.entry(repository_entries, reviewer)
+        return fill(model ? entry.merge('model' => model) : entry) if entry
+        return {} unless fallback
+
+        found = fallbacks(repository_entries, covered:).find do |other|
+          ReviewAttestation.same?(ReviewAttestation.reviewer(other), reviewer)
+        end
+        found ? found.slice(*FILLS) : {}
+      end
+
+      def label(entry)
+        pair = entry.values_at('provider', 'model_family').map(&:downcase)
+        cli = Entry::CLIS.key(pair) || pair.join('/')
+        entry['model'] ? "#{cli} (model #{entry['model']})" : cli
+      end
+
       # Labels of the entries no repository entry matches. An entry an earlier one outranks for
       # this repository still matches, and another repository may use it.
       def unused(repository_entries)
@@ -92,6 +140,17 @@ module Shaka
       end
 
       private
+
+      def ineligible(entry, covered)
+        unless ReviewerSelection::SUPPORTED_REVIEWERS.include?(identity(entry))
+          return 'Shaka has no adapter for its CLI'
+        end
+
+        provider = entry['provider'].downcase
+        return "provider_coverage does not name #{provider}" unless covered.empty? || covered.include?(provider)
+
+        ReviewerLaunchSettings.refusal(identity(entry), model: entry['model'], effort: entry['effort'])
+      end
 
       def identity(entry) = entry.values_at('provider', 'model_family').join('/').downcase
 
@@ -102,12 +161,6 @@ module Shaka
       def compatible?(model, other) = model.nil? || other.nil? || model.downcase == other.to_s.downcase
 
       def key(entry) = [identity(entry), entry['model']&.downcase]
-
-      def label(entry)
-        pair = entry.values_at('provider', 'model_family').map(&:downcase)
-        cli = Entry::CLIS.key(pair) || pair.join('/')
-        entry['model'] ? "#{cli} (model #{entry['model']})" : cli
-      end
     end
   end
 end

@@ -52,15 +52,32 @@ module Shaka
         [nil, ["#{e.message}; local reviews refuse to start until it is fixed."]]
       end
 
-      # One list serves every repository, so an entry no reviewer here matches is informational.
+      # One list serves every repository. Doctor names each entry's role here: a fallback, an entry
+      # that is not one and why, or one the repository lists with another model.
       def machine_lines(machine, review)
         return [] unless machine
 
         listed = machine.labels.empty? ? 'none listed' : machine.labels.join(', ')
-        lines = ["Machine reviewers: #{listed} expected on this machine (#{machine.path})."]
-        lines + machine.unused(Array(review&.fetch('local_review_agents', nil)).grep(Hash)).map do |label|
-          "#{label} in the machine reviewer list matches no reviewer this repository configures."
-        end
+        agents = Array(review&.fetch('local_review_agents', nil)).grep(Hash)
+        rows = fallback_rows(machine, agents, review)
+        ["Machine reviewers: #{listed} available on this machine (#{machine.path}).",
+         *rows.map { |label, reason| fallback_line(label, reason) },
+         *shared_lines(machine.unused(agents) - rows.map(&:first))]
+      end
+
+      def shared_lines(labels)
+        labels.map { |label| "#{label} is unused here: this repository lists its CLI with another model." }
+      end
+
+      def fallback_rows(machine, agents, review)
+        machine.fallback_review(agents, covered: review ? covered(review) : [])
+               .map { |entry, reason| [machine.label(entry), reason] }
+      end
+
+      def fallback_line(label, reason)
+        return "#{label} is a fallback: it reviews when a repository reviewer cannot." unless reason
+
+        "#{label} is not a fallback here: #{reason}."
       end
 
       def launch_summary
@@ -73,9 +90,9 @@ module Shaka
       def readiness(entries, review)
         return ['Repository configuration unavailable; reviewer readiness is not assessed.'] unless review
 
-        configured = entries.select { |entry| entry[:configured] }
-        lines = warnings(configured, review)
-        lines.concat(CliInventory.setup_notices(configured).map { |notice| notice.fetch('summary') })
+        # Fallbacks count toward the reviewers this machine can run, as selection counts them.
+        lines = warnings(entries.select { |entry| CliInventory.runs?(entry) }, review)
+        lines.concat(CliInventory.setup_notices(entries).map { |notice| notice.fetch('summary') })
         lines << 'Some CLI lookups could not be checked.' if entries.any? { |entry| entry[:unchecked] }
         lines
       end

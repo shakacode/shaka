@@ -249,7 +249,7 @@ phases:
         when this task asked for a different number of reviewers.
         Resolve [review consent](<{{package_root}}/skills/shaka/references/review-consent.md>)
         for those providers now, reusing covering standing consent without another question.
-        For selected configured reviewers, run `doctor --startup-review --root DIR --ref TRUSTED_SHA`, passing
+        For selected CLI reviewers, run `doctor --startup-review --root DIR --ref TRUSTED_SHA`, passing
         `--reviewer CLI[/MODEL]` for each one. This honors
         `review.startup_check`.
         A fresh-host fallback has no CLI probe: establish its review path before implementation

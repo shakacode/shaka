@@ -488,13 +488,6 @@ module Shaka
       apply_reviewer_settings!
     end
 
-    def validate_model!
-      OpenrouterReview.validate!(@options) if reviewer == 'deepseek/openrouter'
-      raise Shaka::Error, '--model is required for xai/grok' if reviewer == 'xai/grok' && @options[:model].to_s.empty?
-
-      RepositoryConfig::ReviewSchema.effort_level!(@options[:effort], '--effort') if @options[:effort]
-    end
-
     def validate_report(path)
       text = File.read(path, encoding: 'UTF-8')
       return incomplete('Reviewer returned no matching review attestation', path) unless
