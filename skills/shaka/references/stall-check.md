@@ -29,8 +29,8 @@ otherwise a PR can get two alerts. The command writes no alert for an entry whos
 a PR is no longer a confirmed stall.
 
 Exit status 1 with `post_errors` means some writes failed; the rest of the report
-still holds. Report each failed PR. A PR with more than 2,000 conversation comments
-always fails here, so its alert can't be written or cleared.
+still holds. Report each failed PR. Writing or clearing an alert fails on a PR with
+more than 2,000 conversation comments.
 
 ## Limits to mention when they apply
 

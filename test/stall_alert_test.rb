@@ -28,7 +28,7 @@ class StallAlertTest < Minitest::Test
     assert_equal ['PATCH', updated], [sent_method(3), sent_body(3)]
   end
 
-  # WIP text copied into an alert may quote the cleared marker; only its reserved position counts.
+  # Only the cleared marker's reserved position counts, so a marker elsewhere in the body cannot stop a clearance.
   def test_a_quoted_cleared_marker_does_not_stop_a_clearance
     quoted = "#{MARK}\nStalled.\n- State: `#{Shaka::Stalls::Alert::CLEARED}`"
     updated = "#{MARK}\n#{CLEARED}"
