@@ -2,6 +2,7 @@
 
 require 'json'
 require_relative '../error'
+require_relative '../review_attestation'
 require_relative 'bundle'
 require_relative 'evidence'
 require_relative 'finding'
@@ -55,10 +56,16 @@ module Shaka
       return false unless entry.is_a?(Hash) && entry['attempted'] == true && entry['ledger_id'] == ledger_id
 
       # A setup failure can retain attempted=true even when the process was refused.
-      entry['status'] == 'not_completed' && CLI_REVIEWERS.include?(entry['reviewer']) &&
-        AFTER_LAUNCH.include?(entry['failure_stage'])
+      return false unless entry['status'] == 'not_completed' && AFTER_LAUNCH.include?(entry['failure_stage'])
+
+      CLI_REVIEWERS.include?(attempt_family(entry['reviewer']))
     rescue JSON::ParserError
       false
+    end
+
+    def attempt_family(value)
+      reviewer = ReviewAttestation.stored(value)
+      ReviewAttestation.family(reviewer) if reviewer
     end
   end
 
