@@ -49,9 +49,8 @@ module Shaka
                          'to the export); actual inspection coverage is UNKNOWN. Git history and test execution ' \
                          'are unavailable.'
     }.freeze
-    OPENCODE_COVERAGE = 'Read-only file lookup in an export of the reviewed commit (a system-wide OpenCode config ' \
-                        'can widen it); actual inspection coverage is UNKNOWN. Git history and test execution are ' \
-                        'unavailable.'
+    OPENCODE_COVERAGE = 'Default permissions allow read-only file lookup in an export of the reviewed commit; a ' \
+                        'system-wide OpenCode config can widen them. Actual inspection coverage is UNKNOWN.'
     DEFAULT_COVERAGE = 'Read-only source lookup permitted; actual inspection coverage is UNKNOWN. ' \
                        'Test execution is prohibited.'
 

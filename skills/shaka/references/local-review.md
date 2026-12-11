@@ -290,7 +290,8 @@ OpenCode (2.1.0) always takes the `shaka reviewer` value, such as `opencode/anth
 The helper runs `opencode run --standalone --format json --model MODEL[#EFFORT]` from its neutral directory
 (`local_review/opencode.rb` sets an empty `XDG_CONFIG_HOME`, clears inherited config overrides, disables
 project config, and denies every tool except read, grep, glob, and list inside the commit export; a system-wide
-OpenCode config [can widen that](https://github.com/shakacode/shaka/blob/main/docs/settings.md#model-and-effort-values)). Its usage
+OpenCode config [can widen that](https://github.com/shakacode/shaka/blob/main/docs/settings.md#model-and-effort-values),
+and integrations saved in OpenCode may still start MCP servers). Its usage
 stays UNKNOWN; the result's `usage` names the OpenCode session as `session:ID`.
 
 Local reviews exercised the Codex flags. Codex session logs confirmed the model

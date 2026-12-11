@@ -94,7 +94,7 @@ class LocalReviewOpencodeTest < Minitest::Test
     assert_equal({ 'cli' => 'opencode', 'model' => MODEL, 'provider' => 'anthropic' }, result.fetch('reviewer'))
     assert_equal 600, result.fetch('timeout_seconds')
     assert_includes result.fetch('coverage'),
-                    'export of the reviewed commit (a system-wide OpenCode config can widen it)'
+                    'export of the reviewed commit; a system-wide OpenCode config can widen them'
     report = File.read(result.fetch('report'))
     assert_match(/\ANo findings\.\nREVIEWED #{repo[:head]} BY opencode/, report)
     refute_includes report, 'Reading the diff first.'

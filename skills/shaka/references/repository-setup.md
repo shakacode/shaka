@@ -207,8 +207,9 @@ in that order, as `--local-review-agent PROVIDER/FAMILY`. Omit the flag when non
 is installed or the user declines. OpenCode needs a model the flag cannot carry: ask which
 `ROUTE/MODEL` to review with, as [the settings guide](https://github.com/shakacode/shaka/blob/main/docs/settings.md#model-and-effort-values)
 shows. For team setup, add that `cli: opencode` entry to `review.local_review_agents` after `seam init`,
-in the user's order. For private setup, put every accepted reviewer, in order, under
-`review.local_review_agents` in `~/.agents/shaka/config.yml` before setup, which prefills them.
+in the user's order. For private setup, pass no `--local-review-agent` flag, since one replaces
+the prefilled list: put every accepted reviewer, in order, under `review.local_review_agents` in
+`~/.agents/shaka/config.yml` before setup, and tell the user that file prefills their later setups too.
 
 ## Review and merge the first setup PR
 

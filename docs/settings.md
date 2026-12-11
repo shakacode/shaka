@@ -733,7 +733,7 @@ whether they are supported.
 
 Set `model` and `effort` to control review cost. Omit either to use the reviewer's
 default for that setting; Grok requires a model from the configuration or the
-task. A task can request a different model or effort for one review. Without a
+task, and OpenCode requires one in its entry. A task can request a different model or effort for one review. Without a
 reviewer list, Shaka uses a fresh review context with the model that implemented
 the change.
 
@@ -747,7 +747,7 @@ The same repository settings apply when you work in
 
 Cursor is the coding host. Reviewer entries identify the model provider and
 reviewer CLI, so use `xai` / `grok` for Grok, including when your implementation
-was written in Cursor. Shaka's local review runner supports the four CLIs and the
+was written in Cursor. Shaka's local review runner supports the CLIs and the
 OpenRouter API adapter in the table. When you use Cursor, choose a reviewer
 from that list.
 
