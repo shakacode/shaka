@@ -22,7 +22,10 @@ module CliMergeLabelApprovalFixture
       File.write(ENV.fetch('QA_LATE_RECORD'), 'recorded') if File.exist?(count)
       File.write(count, 'checked')
     elsif ARGV[0] == 'api' && path.start_with?(finding_path) && ENV['QA_LATE_FINDING']
-      File.write(ENV.fetch('QA_LATE_FINDING'), 'published')
+      finding = ENV.fetch('QA_LATE_FINDING')
+      reads = finding + '-reads'
+      File.open(reads, 'a') { |file| file.write('1') }
+      File.write(finding, 'published') if File.size(reads) == ENV.fetch('QA_FINDING_READ', '1').to_i
     elsif ARGV[0] == 'api' && path.start_with?('repos/fork/repo/activity?') && ENV['QA_LATE_ACTIVITY']
       File.write(ENV.fetch('QA_LATE_ACTIVITY') + '-started', 'started')
     elsif ARGV[0] == 'api' && path == "repos/owner/repo/collaborators/\#{ENV.fetch('LABELER')}/permission"
@@ -68,11 +71,15 @@ module CliMergeLabelApprovalFixture
     when :record then env['QA_LATE_RECORD'] = File.join(root, 'qa-record')
     when :record_after_review
       env['QA_LATE_RECORD'] = env['QA_RECORD_AFTER_REVIEW'] = File.join(root, 'qa-record-after-review')
-    when :finding
-      env.merge!('QA_LATE_FINDING' => File.join(root, 'new-finding'), 'QA_FINDING_COMMENT' => JSON.generate(finding))
+    when :finding, :finding_on_second_lookup then env.update(late_finding(root, late))
     when :consent then env.merge!(late_consent(root))
     when :repush then env['QA_LATE_ACTIVITY'] = File.join(root, 'qa-repush')
     end
+  end
+
+  def late_finding(root, late)
+    { 'QA_LATE_FINDING' => File.join(root, 'new-finding'), 'QA_FINDING_COMMENT' => JSON.generate(finding),
+      'QA_FINDING_READ' => (late == :finding_on_second_lookup ? '2' : '1') }
   end
 
   def late_consent(root)
@@ -159,6 +166,14 @@ class CliMergeLabelApprovalTest < Minitest::Test
     labeled('maint', 'write', late: :finding) do |_, err, status, mutation|
       refute_predicate status, :success?
       assert_includes err, '1 finding needing attention'
+      refute_path_exists mutation
+    end
+  end
+
+  def test_unflagged_auto_refuses_a_finding_published_during_the_second_qa_lookup
+    labeled('maint', 'write', late: :finding_on_second_lookup) do |_, error, status, mutation|
+      refute_predicate status, :success?
+      assert_includes error, '1 finding needing attention'
       refute_path_exists mutation
     end
   end

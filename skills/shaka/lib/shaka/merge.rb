@@ -96,6 +96,8 @@ module Shaka
     end
 
     def final_unflagged_snapshot(current)
+      # The last QA lookup can outlast the review read before the required checks.
+      MergeWaitReview.new(@github).refuse_open_findings! if @auto
       @github.snapshot.tap do |fresh|
         @label_approval&.present!(fresh) unless current['isInMergeQueue']
         verify_snapshot(fresh, final: true)
