@@ -546,15 +546,6 @@ class UiCheckPromotionIntegrityTest < Minitest::Test
     end
   end
 
-  def test_failed_rollback_warns_that_comment_may_still_be_active
-    with_files('lead.png', 'before.png') do |lead, before|
-      gh = github_failing_rollback([earlier_check(1, 'home')])
-      err = assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
-      assert_includes err.message, 'may still be active'
-      refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
-    end
-  end
-
   def github_raising_after_persist(comments)
     gh = GitHub.new(comments)
     first_patch = true
@@ -564,19 +555,6 @@ class UiCheckPromotionIntegrityTest < Minitest::Test
 
       row['body'] = fields.fetch(:body)
       first_patch ? (first_patch = false) || raise(Shaka::Error, 'timeout after write') : row.dup
-    end
-    gh
-  end
-
-  def github_failing_rollback(comments)
-    gh = GitHub.new(comments)
-    calls = 0
-    gh.define_singleton_method(:api) do |_path, fields: {}, **|
-      raise Shaka::Error, 'rollback 500' if (calls += 1) > 1
-
-      row = self.comments.last
-      row['body'] = fields[:body].sub('<details>', '')
-      row.dup
     end
     gh
   end
@@ -616,9 +594,11 @@ class UiCheckPromotionIntegrityTest < Minitest::Test
 
   def github_altering_promotion(comments)
     github = GitHub.new(comments)
-    github.define_singleton_method(:api) do |_path, fields: {}, **|
+    github.define_singleton_method(:api) do |_path, method: 'GET', fields: {}|
       row = self.comments.last
-      row['body'] = fields[:body].sub('<details>', '')
+      return row.dup if method == 'GET'
+
+      row['body'] = fields.fetch(:body).sub('<details>', '')
       row.dup
     end
     github
@@ -634,6 +614,55 @@ class UiCheckPromotionIntegrityTest < Minitest::Test
   def assert_prior_intact(github, link)
     assert_equal github.comments.first['html_url'], link
     refute_includes github.comments.first['body'], Shaka::EvidenceHistory::MARKER
+  end
+end
+
+class UiCheckPromotionRecoveryTest < Minitest::Test
+  include UiCheckFixture
+
+  def test_failed_rollback_warns_that_comment_may_still_be_active
+    with_files('lead.png', 'before.png') do |lead, before|
+      gh = github_failing_rollback([earlier_check(1, 'home')])
+      err = assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+      assert_includes err.message, 'may still be active'
+      refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
+    end
+  end
+
+  def test_intervening_edit_survives_failed_promotion_rollback
+    with_files('lead.png', 'before.png') do |lead, before|
+      gh = github_interleaving_edit([earlier_check(1, 'home')])
+      err = assert_raises(Shaka::Error) { publish(gh, body: 'OK.', captures: ["#{lead}#L"], originals: ["#{before}#B"]) }
+      assert_includes err.message, 'rollback to pending was not confirmed'
+      assert_equal 'Human edit preserved.', gh.comments.last['body']
+      refute_includes gh.comments.first['body'], Shaka::EvidenceHistory::MARKER
+    end
+  end
+
+  def github_interleaving_edit(comments)
+    gh = GitHub.new(comments)
+    gh.define_singleton_method(:api) do |_path, method: 'GET', fields: {}|
+      row = self.comments.last
+      return (row['body'] = 'Human edit preserved.') && row.dup if method == 'GET'
+
+      row['body'] = fields.fetch(:body).sub('<details>', '')
+      row.dup
+    end
+    gh
+  end
+
+  def github_failing_rollback(comments)
+    gh = GitHub.new(comments)
+    patches = 0
+    gh.define_singleton_method(:api) do |_path, method: 'GET', fields: {}|
+      row = self.comments.last
+      return row.dup if method == 'GET'
+      raise Shaka::Error, 'rollback 500' if (patches += 1) > 1
+
+      row['body'] = fields.fetch(:body).sub('<details>', '')
+      row.dup
+    end
+    gh
   end
 end
 
@@ -661,6 +690,25 @@ class UiCheckOriginalsPathTest < Minitest::Test
       assert_includes err.message, 'leave captures and originals out'
       assert_empty gh.posts
     end
+  end
+
+  def test_mixed_utf8_percent_links_allow_unrelated_and_refuse_attached_originals
+    with_files('lead.png', "caf\u00E9-\u2013.png") do |lead, before|
+      gh = GitHub.new([])
+      publish(gh, body: "See [doc](caf\u00E9-%E2%80%93.png) and [x](broken%FF.png).",
+                  captures: ["#{lead}#Lead"], originals: ["#{before}#Before"])
+      assert_equal 1, gh.posts.length
+      assert_placement_refused(lead, before, File.join(File.dirname(before), "caf\u00E9-%E2%80%93.png"))
+    end
+  end
+
+  def assert_placement_refused(lead, before, encoded_path)
+    blocked = GitHub.new([])
+    err = assert_raises(Shaka::Error) do
+      publish(blocked, body: "![B](#{encoded_path})", captures: ["#{lead}#L"], originals: ["#{before}#B"])
+    end
+    assert_includes err.message, 'leave captures and originals out'
+    assert_empty blocked.posts
   end
 end
 

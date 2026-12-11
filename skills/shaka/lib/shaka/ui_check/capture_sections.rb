@@ -124,12 +124,23 @@ module Shaka
       end
 
       def fail_promotion!(github, published, promoted, markers)
-        reverted = revert_promotion(github, published, promoted, markers)
-        detail = if !active_response?(promoted, markers.last) then ''
-                 elsif reverted then ' (reverted to pending)'
-                 else ' and rollback to pending was not confirmed; comment may still be active'
-                 end
+        detail = rollback_detail(github, published, promoted, markers)
         raise Error, "UI check #{published['html_url']} did not confirm promotion to active#{detail}; inspect the PR."
+      end
+
+      def rollback_detail(github, published, promoted, markers)
+        return '' unless active_response?(promoted, markers.last)
+
+        stored = fetch_comment(github, published['id'])
+        return ' (reverted to pending)' if stored && CaptureReadback.first_marker(stored['body']) == markers.first
+        return ' (reverted to pending)' if
+          stored && unchanged_from?(stored, promoted) && revert_promotion(github, published, stored, markers)
+
+        ' and rollback to pending was not confirmed; comment may still be active'
+      end
+
+      def unchanged_from?(stored, expected)
+        CaptureReadback.normalized(stored['body']) == CaptureReadback.normalized(expected['body'])
       end
 
       def patch_comment(github, id, body)

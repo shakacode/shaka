@@ -31,16 +31,27 @@ module Shaka
         text.scan(DESTINATION).filter_map { |angled, bare| resolve_target(angled || bare, targets) }.uniq
       end
 
+      def decode_percent(dest)
+        utf8 = dest.b.gsub(/%(\h{2})/n) { Regexp.last_match(1).hex.chr(Encoding::ASCII_8BIT) }
+                   .force_encoding(Encoding::UTF_8)
+        utf8.valid_encoding? ? utf8 : nil
+      end
+
       def resolve_target(dest, targets)
         return nil if dest.match?(%r{\A(?:https?://|#)}i)
 
-        decoded = dest.gsub(/%(\h{2})/) { Regexp.last_match(1).hex.chr }
-        [dest, decoded].uniq.each do |candidate|
-          next if candidate.include?("\0")
-          return targets[file_identity(candidate)] if File.file?(candidate) && targets.key?(file_identity(candidate))
+        [dest, decode_percent(dest)].compact.uniq.each do |candidate|
+          found = target_for(candidate, targets)
+          return found if found
         end
         nil
-      rescue SystemCallError
+      end
+
+      def target_for(candidate, targets)
+        return nil if candidate.include?("\0") || !File.file?(candidate)
+
+        targets[file_identity(candidate)]
+      rescue SystemCallError, ArgumentError, EncodingError
         nil
       end
     end
