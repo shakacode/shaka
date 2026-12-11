@@ -92,8 +92,7 @@ end
 
 def validate_arms(arms)
   baseline, candidate = arms
-  # A model differs only when its spelling differs beyond case, which a settings entry's model ignores.
-  axes = %i[criteria model].count { |key| baseline[key].to_s.downcase != candidate[key].to_s.downcase }
+  axes = %i[criteria model].count { |key| baseline[key] != candidate[key] }
   return if axes == 1 && arms.all? { |arm| pinned?(arm) }
 
   raise ArgumentError, 'Supply full criteria SHAs and explicit models for both arms. Change one axis.'

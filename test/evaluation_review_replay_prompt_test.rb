@@ -100,6 +100,13 @@ class EvaluationReviewReplayPromptTest < Minitest::Test
     assert_equal({ baseline: 'codex', candidate: 'codex' }, replay.send(:reviewer_values))
   end
 
+  # The entry's model folds case, so both arms would launch one model under two labels.
+  def test_refuses_arm_models_one_entry_would_launch_as_one_model
+    replay = replay_for({ 'model' => 'gpt-test' }, candidate_model: 'GPT-TEST')
+
+    assert_raises(ArgumentError) { replay.send(:reviewer_values) }
+  end
+
   private
 
   # Who each completed review closed as, and the model the CLI launched with.
@@ -126,10 +133,10 @@ class EvaluationReviewReplayPromptTest < Minitest::Test
     refute_includes prompts.last, 'Baseline instructions'
   end
 
-  def replay_for(entry, reviewer: 'codex', model: 'gpt-test')
+  def replay_for(entry, reviewer: 'codex', model: 'gpt-test', candidate_model: model)
     baseline, candidate = %w[baseline candidate].map { |arm| settings_commit(arm, entry) }
     options = { source: @source, directory: @directory, reviewer:, helper: helper,
-                baseline: { criteria: baseline, model: }, candidate: { criteria: candidate, model: },
+                baseline: { criteria: baseline, model: }, candidate: { criteria: candidate, model: candidate_model },
                 budget: File.join(@directory, 'budget'), scope: '1', cap: 5,
                 limits: { 'monthly' => 200, 'pr' => 15, 'nightly' => 5 } }
     stubbed(Shaka::Evaluation::ReviewReplay.new(options))

@@ -14,7 +14,18 @@ module Shaka
 
       private
 
-      def reviewer_values = %i[baseline candidate].to_h { |arm| [arm, reviewer_value(@options.fetch(arm))] }
+      def reviewer_values
+        values = %i[baseline candidate].to_h { |arm| [arm, reviewer_value(@options.fetch(arm))] }
+        one_model!(*values.values)
+        values
+      end
+
+      # An entry folds its model's case, so two pinned arm values that differ only in case launch one model.
+      def one_model!(baseline, candidate)
+        return if baseline == @reviewer || baseline == candidate || !baseline.casecmp?(candidate)
+
+        raise ArgumentError, "Both arms would launch #{baseline}; name models that differ beyond case"
+      end
 
       # `review run` gives a reviewer the settings of the entry its value names, and an entry that names a model
       # matches only CLI/MODEL. Each arm names its model when its settings commit has that entry, and otherwise
