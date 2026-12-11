@@ -101,7 +101,14 @@ class EvaluationReviewReplayPromptTest < Minitest::Test
     assert_equal({ baseline: 'codex', candidate: 'codex' }, replay.send(:reviewer_values))
   end
 
-  # A model comparison keeps both arms on the same settings, so only the model differs.
+  # The helper would launch the pinned spelling, so the arm would not run the model it names.
+  def test_refuses_a_pin_spelled_differently_from_the_arm_model
+    replay = replay_for({ 'model' => 'GPT-TEST' })
+
+    assert_raises(ArgumentError) { replay.send(:reviewer_values) }
+  end
+
+  # A model comparison keeps both arms on the same repository entry.
   def test_a_model_comparison_keeps_the_bare_cli_in_both_arms
     replay = replay_for({ 'model' => 'gpt-test' }, candidate_model: 'gpt-other')
 

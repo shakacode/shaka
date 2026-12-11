@@ -68,11 +68,13 @@ a separate replay procedure.
 Each arm takes a `review.local_review_agents` entry the same way
 `review run --reviewer` does. In a prompt comparison, where both arms use one
 model, an arm passes `CLI/MODEL` when its settings commit has an entry for the
-CLI that names that model, and takes that entry's prompt and effort. Otherwise
+CLI that names that model, and takes that entry's prompt, and its effort
+unless you pass `--effort`. Spell the model as that entry does. Otherwise
 it passes the bare CLI plus `--model`, which takes only an entry that names no
 model, or the review-wide settings without one. In a model comparison, both
-arms pass the bare CLI plus `--model`, so both take the same settings and only
-the model differs.
+arms pass the bare CLI plus `--model`, so both take the same repository entry.
+Pass `--effort` there too, or machine reviewer settings can give each model a
+different effort.
 
 The runner replays the newest bank, v2, by default. Pass `--bank v1` to repeat
 the [four-case run](https://github.com/shakacode/shaka/issues/1283) on its
