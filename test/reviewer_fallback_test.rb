@@ -273,6 +273,8 @@ end
 class ReviewerFallbackBoundaryTest < Minitest::Test
   include ReviewerFallbackFixture
 
+  MachineReviewers = Shaka::Configuration::MachineReviewers
+
   # Break caught: a link the checkout owns routed the lookup to a list outside it.
   def test_a_machine_list_reached_through_a_checkout_link_is_refused
     with_fallback_repository([CLAUDE]) do |root|
@@ -291,6 +293,19 @@ class ReviewerFallbackBoundaryTest < Minitest::Test
         File.symlink(File.join(isolated_home(root), '.agents'), File.join(root, 'hop'))
         File.symlink(File.join(root, 'hop'), File.join(outer, '.agents'))
         error = assert_raises(Shaka::Error) { Shaka::Configuration::MachineReviewers.load(home: outer, root:) }
+
+        assert_includes error.message, 'inside the checkout under review'
+      end
+    end
+  end
+
+  # A link outside the checkout whose target is inside it resolves into the checkout.
+  def test_a_machine_list_resolving_into_the_checkout_is_refused
+    with_fallback_repository([CLAUDE]) do |root|
+      Dir.mktmpdir('shaka-fallback-outer') do |outer|
+        FileUtils.cp_r(isolated_home(root), File.join(root, 'inner'))
+        File.symlink(File.join(root, 'inner'), File.join(outer, 'home'))
+        error = assert_raises(Shaka::Error) { MachineReviewers.load(home: File.join(outer, 'home'), root:) }
 
         assert_includes error.message, 'inside the checkout under review'
       end
