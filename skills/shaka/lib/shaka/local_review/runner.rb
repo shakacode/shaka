@@ -29,7 +29,8 @@ module Shaka
               'deepseek/openrouter' => 'openrouter', 'google/gemini' => 'antigravity' }.freeze
 
     def self.capture(round)
-      host = HOSTS[round['reviewer']]
+      reviewer = ReviewAttestation.stored(round['reviewer'])
+      host = reviewer && HOSTS[ReviewAttestation.family(reviewer)]
       return unless host && round['usage']
 
       Usage.new(host:, files: [round['usage']], turns: [], all_turns: true,
@@ -237,7 +238,8 @@ module Shaka
       budget = { limit: @options[:max_review_executions].to_i, reason: @options[:budget_reason] } if
         @options[:max_review_executions]
       prompt = nil
-      @ledger.start!(base: @options[:base], head:, reviewer: @options[:reviewer], max_rounds: @max_rounds, budget:) do
+      @ledger.start!(base: @options[:base], head:, reviewer: reviewer_identity.to_h, max_rounds: @max_rounds,
+                     budget:) do
         check_history! if @ledger.last_head
         prompt = yield
       end
@@ -425,14 +427,16 @@ module Shaka
       report.close
       report_path = report.path
       result = launch_neutral(prompt, report_path)
-      result ? LocalReviewLaunchBlock.mark(result, review: effective_review, root:) : validate_report(report_path)
+      return validate_report(report_path) unless result
+
+      LocalReviewLaunchBlock.mark(named(result), review: effective_review, root:)
     rescue Shaka::Error, SystemCallError
       File.unlink(report_path) if report_path && File.exist?(report_path)
       raise
     end
 
     def setup_failure(error)
-      { 'status' => 'not_completed', 'head' => head, 'reviewer' => @options[:reviewer],
+      { 'status' => 'not_completed', 'head' => head, 'reviewer' => @requested_reviewer&.to_h || @options[:reviewer],
         'attempted' => @attempted || false, 'failure_stage' => failure_stage(error),
         'skip_evidence' => 'not_eligible', 'reason' => error.message }
     end
@@ -480,9 +484,7 @@ module Shaka
     def validate_reviewer!
       raise Shaka::Error, '--reviewer is required' if @options[:reviewer].to_s.empty?
 
-      @options[:reviewer] = ReviewerSelection.parse(@options.fetch(:reviewer)).values.map(&:downcase).join('/')
-      raise Shaka::Error, 'Unsupported local reviewer' unless ReviewerSelection::SUPPORTED_REVIEWERS.include?(reviewer)
-
+      select_reviewer!(@options.fetch(:reviewer))
       apply_reviewer_settings!
     end
 
@@ -496,22 +498,26 @@ module Shaka
     def validate_report(path)
       text = File.read(path, encoding: 'UTF-8')
       return incomplete('Reviewer returned no matching review attestation', path) unless
-        LocalReviewEvidence.valid?(text, head: head, reviewer: reviewer, effort: effort)
+        LocalReviewEvidence.valid?(text, head: head, reviewer: reviewer_identity, effort: effort)
 
-      { 'status' => 'completed', 'head' => head, 'reviewer' => reviewer, 'report' => path,
+      { 'status' => 'completed', 'head' => head, 'reviewer' => reviewer_identity.to_h, 'report' => path,
         'prompt_source' => prompt_source, 'criteria_ref' => (@options[:criteria_ref] if @criteria_supplied),
         'model' => @options[:observed_model], 'usage' => @options[:usage], 'coverage' => coverage,
         'commands' => @options[:commands] }.compact
     end
 
+    # An adapter result names the reviewer that ran; a checkpoint keeps its PROVIDER/FAMILY.
+    def named(result) = reviewer_identity&.then { result.merge('reviewer' => it.to_h) } || result
+
     def incomplete(reason, report)
-      { 'status' => 'not_completed', 'head' => head, 'reviewer' => reviewer,
+      { 'status' => 'not_completed', 'head' => head, 'reviewer' => reviewer_identity&.to_h || reviewer,
         'attempted' => true, 'failure_stage' => 'report_validation', 'skip_evidence' => 'not_eligible',
         'reason' => reason, 'report' => report, 'usage' => @options[:usage] }.compact
     end
 
     def head = @options[:head]
 
+    # The PROVIDER/FAMILY that picks the CLI, its timeout, and its setup; the attestation names reviewer_identity.
     def reviewer = @options[:reviewer]
 
     def effort = @options.fetch(:effort, 'UNKNOWN')

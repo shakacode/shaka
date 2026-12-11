@@ -31,15 +31,16 @@ module Shaka
       def machine = Configuration::MachineReviewers.load(home: @home)
 
       def call(review, machine: self.machine)
-        configured = review && Array(review['local_review_agents']).map do |entry|
+        # One CLI may run several configured models, so each family keeps all its entries.
+        configured = review && Array(review['local_review_agents']).grep(Hash).group_by do |entry|
           entry.values_at('provider', 'model_family').join('/').downcase
         end
         covered = review ? ReviewCoverage.names(ReviewCoverage.setting(review, ReviewCoverage::KEY)) : []
-        (SETUP.keys | Array(configured)).map { |identity| entry(identity, configured, covered, machine) }
+        (SETUP.keys | Array(configured&.keys)).map { |identity| entry(identity, configured, covered, machine) }
       end
 
       # Notices cover the reviewers this machine needs: without a machine list, those selection can
-      # pick on its own; with one, those it lists plus every covered provider.
+      # pick on its own; with one, those a machine entry matches plus every covered provider.
       def self.setup_notices(entries)
         entries.select { |entry| entry[:configured] && entry[:noticed] && !entry[:installed] }.map do |entry|
           { 'reviewer' => entry.fetch(:identity),
@@ -48,12 +49,11 @@ module Shaka
         end
       end
 
-      # Configured reviewers this machine definitely lacks. A lookup that could not be checked is
-      # left to the review run, which reports its own failure.
+      # The PROVIDER/FAMILY of each configured CLI this machine definitely lacks. A lookup that could not
+      # be checked is left to the review run, which reports its own failure.
       def self.not_set_up(entries)
-        entries.select { |entry| entry[:configured] && !entry[:installed] && !entry[:unchecked] }.map do |entry|
-          ReviewerSelection.parse(entry.fetch(:identity))
-        end
+        entries.select { |entry| entry[:configured] && !entry[:installed] && !entry[:unchecked] }
+               .map { |entry| entry.fetch(:identity) }
       end
 
       private
@@ -66,11 +66,17 @@ module Shaka
       # task names it.
       def entry(identity, configured, covered, machine)
         provider = identity.split('/').first
-        listed = Array(configured).include?(identity)
+        settings = configured && configured[identity]
+        listed = !settings.nil?
         optional = listed && !covered.empty? && !covered.include?(provider)
-        noticed = machine ? machine.listed?(identity) || covered.include?(provider) : !optional
-        result = { identity:, provider:, configured: listed, optional:, noticed: }
+        result = { identity:, provider:, configured: listed, optional:,
+                   noticed: noticed?(machine, settings, covered.include?(provider), optional) }
         result.merge(lookup(identity, role(result, configured)))
+      end
+
+      # The machine list matches repository entries by the rule the review runner applies.
+      def noticed?(machine, settings, covered, optional)
+        machine ? Array(settings).any? { !machine.match(it).nil? } || covered : !optional
       end
 
       def role(entry, configured)

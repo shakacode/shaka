@@ -3,6 +3,7 @@
 # Loads effective opening-check settings after publication and selects a reviewer.
 
 require_relative 'opening_check'
+require_relative 'review_attestation'
 require_relative 'reviewer_selection'
 require_relative 'configuration'
 require 'tmpdir'
@@ -46,6 +47,14 @@ module Shaka
   # Loads the private or trusted team parser choice after a PR description is published.
   class OpeningPublication
     include OpeningPromptSettings
+
+    # The settings spell the opening reviewer PROVIDER/FAMILY; the agent may pass a `shaka reviewer` value,
+    # CLI[/MODEL], whose model it ignores. No CLI shares a provider's name, so the two never read alike.
+    def self.reviewer_family(identity)
+      ReviewAttestation.family(ReviewAttestation.parse(identity))
+    rescue Error
+      ReviewerSelection.parse(identity).values.map(&:downcase).join('/')
+    end
 
     def self.with_safe_path(root:, select_gh: true, allow_directory: false)
       original = ENV.fetch('PATH', nil)
@@ -131,7 +140,7 @@ module Shaka
       @reviewer
     end
 
-    def normalized(identity) = ReviewerSelection.parse(identity).values.map(&:downcase).join('/')
+    def normalized(identity) = self.class.reviewer_family(identity)
 
     def same_reviewer?(configured)
       !@reviewer || !configured || normalized(@reviewer) == normalized(configured)

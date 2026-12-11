@@ -67,8 +67,11 @@ is the reusable default.
 
 ## Skill architecture and review
 
-- When editing agent-facing text in skills, references, workflows, or embedded
-  prompts, follow [Editing skill instructions](contributing/development.md#editing-skill-instructions).
+- Before the first edit to agent instructions (`AGENTS.md`, `skills/**/*.md`,
+  `skills/shaka/config/workflow.yml`, `.agents/shaka/instructions/*.md`, or
+  prompts embedded in code), apply the `writing-for-agents` skill, record it in
+  the description's `skills_used`, and follow
+  [Editing skill instructions](contributing/development.md#editing-skill-instructions).
 - Keep agent instructions to non-obvious decisions, constraints, and routing.
   Evidence interpretation, scope, and human acceptance require agent judgment.
 - Load conditional procedures only when their condition applies. Moving text

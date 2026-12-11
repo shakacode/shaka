@@ -51,12 +51,12 @@ across runs so the budget counts them together.
 
 ```sh
 eval/bin/review-replay --helper /absolute/path/to/installed/scripts/shaka \
-  --reviewer openai/codex --criteria BASE_SETTINGS_SHA \
+  --reviewer codex --criteria BASE_SETTINGS_SHA \
   --baseline-model BASE_MODEL --candidate-model CANDIDATE_MODEL \
   --state PRIVATE_STATE_DIR --budget SHARED_BUDGET_DIR --pr PR_NUMBER --cap 15 --preview
 ```
 
-For Claude Code, use `--reviewer anthropic/claude`. For a prompt-only change,
+For Claude Code, use `--reviewer claude`. For a prompt-only change,
 set both model flags to the same model. Pass one `--effort` for both arms and
 pass `--candidate-criteria CANDIDATE_SETTINGS_SHA`. Keep the configured prompt
 under `.agents/shaka/`. Keep all `AGENTS.md` files the same in both commits.

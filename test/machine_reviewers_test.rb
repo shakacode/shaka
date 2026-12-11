@@ -46,29 +46,59 @@ class MachineReviewersTest < Minitest::Test
     assert_nil Machine.load(home: nil)
   end
 
-  def test_lists_reviewers_by_provider_and_model_family
-    with_home([claude('model' => 'claude-opus-5-5'), codex]) do |home|
+  # Both spellings the repository accepts name the same reviewer.
+  def test_matches_by_cli_or_by_provider_and_model_family
+    with_home([{ 'cli' => 'claude', 'effort' => 'high' }, codex('effort' => 'low')]) do |home|
       machine = Machine.load(home:)
 
-      assert machine.listed?('Anthropic/Claude')
-      refute machine.listed?('xai/grok')
+      assert_equal({ 'effort' => 'high' }, machine.fill(claude))
+      assert_equal({ 'effort' => 'low' }, machine.fill(codex))
+      assert_empty machine.fill(grok)
+      assert_equal %w[claude codex], machine.labels
     end
   end
 
   # The repository's value wins; the machine fills only what it leaves unset.
   def test_fills_only_values_the_repository_entry_leaves_unset
-    with_home([claude('model' => 'claude-opus-5-5', 'effort' => 'high')]) do |home|
+    with_home([{ 'cli' => 'claude', 'model' => 'claude-opus-5-5', 'effort' => 'high' }]) do |home|
       machine = Machine.load(home:)
 
-      assert_equal({ 'model' => 'claude-opus-5-5', 'effort' => 'high' }, machine.fill(claude, 'anthropic/claude'))
-      assert_equal({ 'effort' => 'high' }, machine.fill(claude('model' => 'claude-fable-5-1'), 'anthropic/claude'))
-      assert_empty machine.fill(nil, 'openai/codex')
+      assert_equal({ 'model' => 'claude-opus-5-5', 'effort' => 'high' }, machine.fill(claude))
+      assert_equal({ 'effort' => 'high' }, machine.fill(claude('model' => 'Claude-Opus-5-5')))
+      assert_empty machine.fill(nil)
+    end
+  end
+
+  # Break caught: a machine entry for one model lent its effort to a repository entry for another.
+  def test_an_entry_for_another_model_does_not_match
+    with_home([{ 'cli' => 'claude', 'model' => 'claude-opus-5-5', 'effort' => 'high' }]) do |home|
+      machine = Machine.load(home:)
+
+      assert_nil machine.match(claude('model' => 'claude-sonnet-5-5'))
+      assert_empty machine.fill(claude('model' => 'claude-sonnet-5-5'))
+      assert_equal ['claude (model claude-opus-5-5)'], machine.unused([claude('model' => 'claude-sonnet-5-5')])
+    end
+  end
+
+  def test_the_first_matching_entry_fills
+    list = [{ 'cli' => 'codex', 'model' => 'gpt-6-astra', 'effort' => 'high' }, { 'cli' => 'codex', 'effort' => 'low' }]
+    with_home(list) do |home|
+      machine = Machine.load(home:)
+
+      assert_equal({ 'model' => 'gpt-6-astra', 'effort' => 'high' }, machine.fill(codex))
+      assert_equal({ 'effort' => 'low' }, machine.fill(codex('model' => 'gpt-6-sol')))
+      assert_empty machine.unused([codex('model' => 'gpt-6-astra')])
+      assert_equal ['codex (model gpt-6-astra)'], machine.unused([codex('model' => 'gpt-6-sol')])
     end
   end
 
   def test_refuses_a_malformed_file_and_names_it
     {
-      [claude, claude('model' => 'claude-opus-5-5')] => 'more than once',
+      [claude, { 'cli' => 'claude' }] => 'more than once',
+      [claude('model' => 'claude-opus-5-5'), { 'cli' => 'claude', 'model' => 'Claude-Opus-5-5' }] => 'more than once',
+      [{ 'cli' => 'gemini' }] => 'cli must be one of',
+      [{ 'cli' => 'claude', 'provider' => 'openai' }] => 'disagrees with cli claude',
+      [{ 'model' => 'claude-opus-5-5' }] => 'missing',
       [claude('effort' => 3)] => 'effort must be a level name',
       [claude('prompt' => 'x')] => 'unknown key prompt',
       "reviewers: [\n" => 'not valid YAML'
@@ -103,7 +133,7 @@ class MachineReviewersDoctorTest < Minitest::Test
         report, = doctor(root:, environment: { 'HOME' => home })
 
         assert_includes report, '[HEALTHY] Reviewer CLIs'
-        assert_includes report, 'Machine reviewers: anthropic/claude, openai/codex expected on this machine'
+        assert_includes report, 'Machine reviewers: claude, codex expected on this machine'
       end
     end
   end
@@ -117,6 +147,19 @@ class MachineReviewersDoctorTest < Minitest::Test
 
         assert_includes report, '[DEGRADED] Reviewer CLIs'
         assert_includes report, 'This repository configures xai/grok reviews, but local setup is incomplete.'
+      end
+    end
+  end
+
+  # The machine list may name either of one CLI's two models; the missing CLI still warns.
+  def test_a_machine_entry_for_one_of_two_models_keeps_its_cli_warning
+    sonnet = claude('model' => 'claude-sonnet-5-5')
+    review = review_policy('local_review_agents' => [sonnet, claude('model' => 'claude-opus-5-5'), codex])
+    with_repository('review' => review) do |root|
+      with_home([sonnet]) do |home|
+        report, = doctor(root:, environment: { 'HOME' => home }, executable: ->(name, *) { name != 'claude' })
+
+        assert_includes report, 'This repository configures anthropic/claude reviews, but local setup is incomplete.'
       end
     end
   end
@@ -141,7 +184,23 @@ class MachineReviewersDoctorTest < Minitest::Test
         report, = doctor(root:, environment: { 'HOME' => home })
 
         assert_includes report, '[HEALTHY] Reviewer CLIs'
-        assert_includes report, 'xai/grok in the machine reviewer list is not configured by this repository'
+        assert_includes report,
+                        'grok (model grok-4.7) in the machine reviewer list matches no reviewer'
+      end
+    end
+  end
+
+  # Break caught: an entry for another model quieted the warning for the model the repository runs.
+  def test_an_entry_for_another_model_does_not_narrow_notices
+    review = review_policy('local_review_agents' => [{ 'cli' => 'claude', 'model' => 'claude-sonnet-5-5' },
+                                                     codex, grok])
+    with_repository('review' => review) do |root|
+      with_home([{ 'cli' => 'claude', 'model' => 'claude-opus-5-5' }, { 'cli' => 'grok' }]) do |home|
+        report, = doctor(root:, environment: { 'HOME' => home }, executable: ->(name, *) { name == 'codex' })
+
+        assert_includes report, 'This repository configures xai/grok reviews, but local setup is incomplete.'
+        refute_includes report, 'This repository configures anthropic/claude reviews'
+        assert_includes report, 'claude (model claude-opus-5-5) in the machine reviewer list matches no reviewer'
       end
     end
   end
@@ -186,6 +245,29 @@ class MachineReviewersRunTest < Minitest::Test
     end
   end
 
+  # The runner applies the rule doctor applies: a machine entry for another model fills nothing.
+  def test_a_machine_entry_for_another_model_fills_nothing
+    with_repository(codex_agent('model' => 'gpt-6-sol')) do |*checkout|
+      with_home([codex('model' => 'gpt-6-astra', 'effort' => 'high')]) do |home|
+        args = machine_arguments(checkout, home, '--reviewer', 'codex/gpt-6-sol')
+
+        assert_equal 'gpt-6-sol', args.fetch(args.index('-m') + 1)
+        refute_includes args, 'model_reasoning_effort="high"'
+      end
+    end
+  end
+
+  # Break caught: a task's model took the effort the machine set for another model.
+  def test_a_task_model_matches_like_a_repository_model
+    with_repository(codex_agent({})) do |*checkout|
+      with_home([codex('model' => 'gpt-6-astra', 'effort' => 'high')]) do |home|
+        args = machine_arguments(checkout, home, '--model', 'gpt-6-sol')
+
+        refute_includes args, 'model_reasoning_effort="high"'
+      end
+    end
+  end
+
   # Break caught: a reviewer the repository does not list took the machine's model.
   def test_an_unlisted_reviewer_gets_no_machine_values
     with_repository do |*checkout|
@@ -206,6 +288,18 @@ class MachineReviewersRunTest < Minitest::Test
     end
   end
 
+  # Break caught: an early return skipped the file for a reviewer the repository does not list.
+  def test_a_malformed_machine_file_refuses_an_unlisted_reviewer
+    with_repository do |*checkout|
+      with_home([codex, codex]) do |home|
+        output, _error, status = run_with_home(checkout, home)
+
+        refute_predicate status, :success?
+        assert_includes JSON.parse(output).fetch('reason'), 'local-reviewers.yml'
+      end
+    end
+  end
+
   private
 
   def run_with_home(checkout, home, *options)
@@ -213,7 +307,7 @@ class MachineReviewersRunTest < Minitest::Test
     Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'REVIEW_TRACE' => File.join(root, 'trace.json'),
                      'HOME' => home },
                    *COMMAND, 'review', 'run', '--root', root, '--base', base, '--head', head,
-                   '--reviewer', 'openai/codex', '--criteria-ref', base, *options)
+                   '--reviewer', 'codex', '--criteria-ref', base, *options)
   end
 
   def machine_arguments(checkout, home, *options)
@@ -236,7 +330,7 @@ class MachineReviewersEvidenceTest < Minitest::Test
       list = [codex('model' => 'gpt-6-astra', 'effort' => 'high')]
       result = with_home(list) { |home| review_with_home(root, ref, home) }
 
-      assert_equal({ 'reviewer' => 'openai/codex', 'machine_model' => 'gpt-6-astra', 'machine_effort' => 'high' },
+      assert_equal({ 'reviewer' => 'codex', 'machine_model' => 'gpt-6-astra', 'machine_effort' => 'high' },
                    result.fetch('task_overrides'))
       assert_equal %w[REDACTED high],
                    result.fetch('public_settings').values_at('overrides.machine_model', 'overrides.machine_effort')
@@ -248,20 +342,31 @@ class MachineReviewersEvidenceTest < Minitest::Test
   # A task choice wins, so the machine value it replaces is not recorded.
   def test_review_evidence_skips_machine_values_the_task_replaces
     with_checkout do |root, ref|
-      result = with_home([codex('model' => 'gpt-6-astra', 'effort' => 'high')]) do |home|
+      result = with_home([codex('model' => 'gpt-6-sol', 'effort' => 'high')]) do |home|
         review_with_home(root, ref, home, model: 'gpt-6-sol')
       end
 
-      assert_equal({ 'reviewer' => 'openai/codex', 'model' => 'gpt-6-sol', 'machine_effort' => 'high' },
+      assert_equal({ 'reviewer' => 'codex', 'model' => 'gpt-6-sol', 'machine_effort' => 'high' },
                    result.fetch('task_overrides'))
     end
   end
 
-  # Break caught: the runner strips a padded identity and applies the machine model; evidence did not.
-  def test_review_evidence_reads_a_padded_reviewer_like_the_run
+  # Evidence matches on the task's model, as the run does.
+  def test_review_evidence_matches_on_the_task_model
+    with_checkout do |root, ref|
+      result = with_home([codex('model' => 'gpt-6-astra', 'effort' => 'high')]) do |home|
+        review_with_home(root, ref, home, model: 'gpt-6-sol')
+      end
+
+      assert_equal({ 'reviewer' => 'codex', 'model' => 'gpt-6-sol' }, result.fetch('task_overrides'))
+    end
+  end
+
+  # Break caught: the runner folds a reviewer value's case and applies the machine model; evidence did not.
+  def test_review_evidence_reads_a_mixed_case_reviewer_like_the_run
     with_checkout do |root, ref|
       result = with_home([codex('model' => 'gpt-6-astra')]) do |home|
-        review_with_home(root, ref, home, reviewer: ' OpenAI / Codex ')
+        review_with_home(root, ref, home, reviewer: 'Codex')
       end
 
       assert_equal 'gpt-6-astra', result.fetch('task_overrides').fetch('machine_model')
@@ -271,15 +376,15 @@ class MachineReviewersEvidenceTest < Minitest::Test
   # Evidence records only what the run applies: an unlisted reviewer gets no machine values.
   def test_review_evidence_records_nothing_for_an_unlisted_reviewer
     with_checkout do |root, ref|
-      result = with_home([grok]) { |home| review_with_home(root, ref, home, reviewer: 'xai/grok') }
+      result = with_home([grok]) { |home| review_with_home(root, ref, home, reviewer: 'grok') }
 
-      assert_equal({ 'reviewer' => 'xai/grok' }, result.fetch('task_overrides'))
+      assert_equal({ 'reviewer' => 'grok' }, result.fetch('task_overrides'))
     end
   end
 
   private
 
-  def review_with_home(root, ref, home, reviewer: 'openai/codex', model: nil)
+  def review_with_home(root, ref, home, reviewer: 'codex', model: nil)
     with_env_home(home) do
       options = { root:, settings_ref: ref, repository: 'shakacode/shaka', reviewer:, model: }
       Shaka::Evidence::Review.start(options, action: 'run')

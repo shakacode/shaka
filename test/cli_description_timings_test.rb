@@ -6,6 +6,7 @@ require 'shaka/publication/task_timing'
 require 'shaka/publication/timeline_steps'
 require 'shaka/publication/throughput_stats'
 require 'shaka/github/timings_comment'
+require 'shaka/timings_report'
 
 # Shared helpers for CLI description timings tests.
 module CliDescriptionTimingsRun
@@ -77,7 +78,7 @@ class CliDescriptionTimingsTest < Minitest::Test
         assert_predicate status, :success?, error
         published = File.read(File.join(dir, 'published.md'))
         assert_includes published, '**Measured steps:** Validation 13m (1 run) · Local review 58s (1 run on 1 commit)'
-        assert_equal 2, Shaka::TimelineSteps.carried(published).size
+        assert_equal 2, Shaka::TimelineSteps.read(published).first.size
       end
     end
   end
@@ -198,6 +199,52 @@ module CliTimingsCommentRun
     { 'id' => id, 'html_url' => "https://github.com/owner/repo/pull/1#issuecomment-#{id}",
       'user' => { 'login' => 'agent' }, 'body' => "#{MARK}\n🤖 earlier" }
   end
+end
+
+# An update carries the earlier timings from the comment it edits, or from the description before they moved.
+class CliDescriptionTimingsCarryTest < Minitest::Test
+  include CliTimingsCommentRun
+
+  EXISTING = 'https://github.com/owner/repo/pull/1#issuecomment-40'
+
+  # The update carries the steps of the comment it edits, and any a description left inline kept from a failed edit.
+  def test_a_later_update_carries_the_steps_its_comment_holds
+    comment = own(40).merge('body' => "#{MARK}\n🤖 earlier\n\n#{Shaka::TimelineSteps.hidden([carried_step('d')])}")
+    [["<!-- shaka:begin -->\n<!-- shaka:end -->\n", ['d' * 16]],
+     [described(carried_step('c')), ['c' * 16, 'd' * 16]]].each do |body, ids|
+      published, files, = publish_with_comment('PR_COMMENTS' => JSON.generate([comment]), 'EXISTING_BODY' => body)
+
+      assert_linked(published)
+      assert_equal ids, carried_ids(files['timings.md'])
+    end
+  end
+
+  # A comment posted before the hidden lines moved carries none, so the description's are kept.
+  def test_a_comment_without_the_hidden_lines_keeps_the_descriptions
+    published, files, = publish_with_comment('PR_COMMENTS' => JSON.generate([own(40)]),
+                                             'EXISTING_BODY' => described(carried_step('c')))
+
+    assert_linked(published)
+    assert_equal ['c' * 16], carried_ids(files['timings.md'])
+  end
+
+  private
+
+  # The hidden lines live in the comment, and the timings report finds the link the description renders.
+  def assert_linked(published)
+    assert_includes published, "Read every timing in [the timings comment](#{EXISTING})."
+    refute_includes published, '<!-- timeline-steps'
+    assert_equal [['40']], published.scan(Shaka::TimingsReport::PullRow::LINKED)
+  end
+
+  def carried_step(letter)
+    { 'id' => letter * 16, 'command' => 'evidence run', 'check' => 'validate', 'at' => '2026-10-18T08:05:00Z',
+      'duration_ms' => 60_000, 'exit' => 0 }
+  end
+
+  def described(step) = "<!-- shaka:begin -->\n#{Shaka::TimelineSteps.hidden([step])}\n<!-- shaka:end -->\n"
+
+  def carried_ids(text) = Shaka::TimelineSteps.from_text(text).first.map { it['id'] }
 end
 
 # The description links one timings comment that the helper posts once and edits on every later update.

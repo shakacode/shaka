@@ -62,7 +62,7 @@ class TimingsChartsTest < Minitest::Test
   def test_the_old_timeline_and_tables_stay_folded_below_the_charts
     text = comment(rounds)
     assert_operator text.index('### Rounds'), :<, text.index(Shaka::TimingsDetails::FOLD)
-    assert text.end_with?('</details>')
+    assert_match(%r{^</details>\n\n<!-- timeline-steps \{.+\} -->\z}, text, 'the hidden lines follow the fold')
     assert_includes text, '| Stretch | From | To | Time |'
   end
 

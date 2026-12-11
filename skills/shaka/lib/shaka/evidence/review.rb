@@ -4,7 +4,7 @@ require 'open3'
 require_relative '../workflow_version'
 require_relative '../local_review/path_guard'
 require_relative '../configuration/machine_reviewers'
-require_relative '../reviewer_selection'
+require_relative '../review_attestation'
 require_relative '../review_coverage'
 require_relative 'candidate_tree'
 require_relative 'inputs'
@@ -63,19 +63,26 @@ module Shaka
       # The model and effort this machine fills in for the reviewer, by the rule the run applies.
       # Evidence checks replay these recorded values instead of reading another machine's list.
       def machine_values(review)
-        # The runner reads the identity through the same parser, so padding cannot split the two.
-        reviewer = @task_overrides['reviewer'] && ReviewerSelection.parse(@task_overrides['reviewer']).values.join('/')
+        reviewer = task_reviewer
         machine = reviewer && Configuration::MachineReviewers.load(home: Dir.home)
         return {} unless machine
 
-        applied = machine.fill(reviewer_entry(review, reviewer), reviewer).reject { |key, _| @task_overrides.key?(key) }
+        entry = reviewer_entry(review, reviewer)
+        entry = entry.merge(@task_overrides.slice('model')) if entry
+        applied = machine.fill(entry).reject { |key, _| @task_overrides.key?(key) }
         applied.transform_keys { |key| "machine_#{key}" }
       end
 
+      # The runner parses --reviewer the same way, so the two pick the same entry; a value it refuses fills nothing.
+      def task_reviewer
+        value = @task_overrides['reviewer']
+        value && ReviewAttestation.parse(value)
+      rescue Error
+        nil
+      end
+
       def reviewer_entry(review, reviewer)
-        Array(review&.fetch('local_review_agents', nil)).grep(Hash).find do |entry|
-          entry.values_at(*ReviewerSelection::IDENTITY).join('/').downcase == reviewer
-        end
+        ReviewAttestation.entry(review&.fetch('local_review_agents', nil), reviewer)
       end
 
       def capture_before

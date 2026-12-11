@@ -757,7 +757,7 @@ class SeamInitializerReviewerTest < Minitest::Test
 
   def test_rejects_malformed_or_repeated_local_review_agents_before_writing
     [[%w[codex], 'PROVIDER/MODEL_FAMILY'],
-     [%w[openai/codex OpenAI/Codex], 'review.local_review_agents repeats openai/codex']].each do |values, message|
+     [%w[openai/codex OpenAI/Codex], 'review.local_review_agents repeats codex']].each do |values, message|
       with_repository do |root|
         flags = values.flat_map { |value| ['--local-review-agent', value] }
         _output, error, status = Open3.capture3(*init_arguments(root), *flags)

@@ -224,7 +224,7 @@ class MergeReviewEvidenceGateTest < Minitest::Test
 
     assert_equal 'MERGED', result.fetch('state')
     assert_equal 'current_head', result.dig('review_evidence', 'basis')
-    assert_equal 'openai/codex', result.dig('review_evidence', 'reviewer')
+    assert_equal({ 'cli' => 'codex', 'provider' => 'openai' }, result.dig('review_evidence', 'reviewer'))
   end
 
   def test_refuses_without_review_evidence_before_submitting

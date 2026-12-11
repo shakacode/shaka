@@ -15,8 +15,9 @@ Known defects still need resolution, even when a smaller alternative is preferab
 ## Run the checkpoint
 
 Pass the PR's description content file, the one `description` publishes, as
-`--content-file`. The runner checks its `intent` and `verification` with the description's
-rules, requiring 1 to 3 checks, and sends them with `summary` to the reviewer. Add two
+`--content-file`. The runner checks `intent`, `verification` (requiring 1 to 3 checks),
+and `skills_used` with the description's rules, and sends them with `summary` to the
+reviewer, so complete `skills_used` before the run. Add two
 non-empty strings under its `checkpoint` object: `audience`, and `repair_history`, which
 explains previous concerns and their disposition, or “none” when there were no repairs.
 An optional `checkpoint.evidence` list carries what the description has no place for,
@@ -24,7 +25,8 @@ such as merge-readiness status or an instruction-growth report. Include these en
 in `checkpoint.evidence` (see the [default product prompt](../config/post-implementation-prompt.md)
 for how the reviewer weighs request provenance and prior decisions):
 
-- Benefit evidence answering the task, plus any prior maintainer decisions labeled as context.
+- Benefit evidence answering the task. Quote or link the maintainer's request or agreement
+  and any alternative they declined; label other prior decisions as context.
 - Strongest counter-evidence: evidence against the change, prior decisions or ADRs it touches,
   and unfixed review observations (or “none found” after stating what you checked).
 - Upkeep cost tally across code, configuration, instructions, docs, tests, and failure paths.

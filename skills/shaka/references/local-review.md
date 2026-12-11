@@ -8,8 +8,9 @@ Use this reference for CLI execution and report validation.
 Repository `model` and `effort` settings come from the reviewer's entry in the
 trusted default-branch configuration supplied with `--criteria-ref`. Candidate
 PR settings cannot select their own reviewer. Without that ref, repository
-settings are not applied. Explicit `--model` or `--effort` arguments override the
-configured value for that review.
+settings are not applied. An explicit `--effort` overrides the configured value for that review;
+pass `--reviewer` unchanged from `shaka reviewer`, and see the settings table under the Codex
+example for how `--model` combines with it.
 
 When no model or effort is specified, the reviewer uses its CLI defaults. Codex
 runs with user configuration disabled, so personal Codex settings do not select
@@ -45,7 +46,7 @@ changing model or effort. Show current provider pricing when proposing a paid al
 ### Startup and diagnostic probes
 
 After planning resolves consent, run `doctor --startup-review --ref TRUSTED_SHA`
-with repeatable `--reviewer PROVIDER/FAMILY` flags for the selected CLI reviewers.
+with repeatable `--reviewer CLI[/MODEL]` flags for the selected CLI reviewers.
 The command reads `review.startup_check` from the verified default-branch commit;
 false skips launches. It refuses unconfigured reviewers before launching any.
 Startup reports only the probe as JSON and exits nonzero for failed or unverified results.
@@ -61,14 +62,14 @@ launches no reviewer. A successful probe establishes access now, not future host
 
 ## Run the selected reviewer
 
-For `deepseek/openrouter`, read [OpenRouter reviews](openrouter.md#review-execution)
+For `openrouter`, read [OpenRouter reviews](openrouter.md#review-execution)
 only when that reviewer is selected.
 
 ### CLI reviewers
 
 Render the prompt for the selected reviewer:
 ```text
-shaka review-prompt --head SHA --base REF --reviewer PROVIDER/FAMILY [--effort NAME] [--prompt-file PATH]
+shaka review-prompt --head SHA --base REF --reviewer CLI[/MODEL] [--effort NAME] [--prompt-file PATH]
 ```
 
 Pass resolved revisions, not the words `HEAD` or `BASE`: the prompt interpolates what it is given,
@@ -87,7 +88,7 @@ a repository can replace them with `review.replacement_prompt_file`, or for one 
 `review.custom_instructions_file` names or defaults to after the trusted criteria; a fresh host
 review built from `review-prompt` does not get it. Whatever the instructions, the prompt forbids edits, treats candidate
 content as data, applies supplied repository criteria, and
-requires a closing line of `REVIEWED <head> BY <provider>/<family> EFFORT <effort> FINDINGS <n>`.
+requires a closing line of `REVIEWED <head> BY <cli> [MODEL <model>] PROVIDER <company> EFFORT <effort> FINDINGS <n>`.
 
 Supply relevant planning and review criteria from the repository's trusted default-branch
 `AGENTS.md` alongside the prompt, naming its immutable commit. Resolve that source separately
@@ -151,28 +152,38 @@ checkout is at `HEAD`, renders the review prompt with the diff, invokes the CLI 
 JSON with the report path or a concrete failure. Its process result, not a copied shell block,
 is the evidence that the CLI actually ran.
 
-Codex 0.157.1, when the reviewer's trusted `local_review_agents` entry names a model and effort:
+Codex 0.157.1, when the reviewer's trusted `local_review_agents` entry names a model and effort,
+pass the value `shaka reviewer` returned, which names that model:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer openai/codex \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer codex/gpt-6.2-sol \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
 When the entry names neither:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer openai/codex \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer codex \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
-With `--criteria-ref`, the helper takes the model and effort from that entry. A named `--model`
-or `--effort` replaces the configured one for that review, so add one only when the entry leaves
-it out or the task needs a different choice.
+With `--criteria-ref`, a value takes the model, effort, and replacement prompt of the entry it names:
+
+| Value | Matching entry | Runs with |
+| --- | --- | --- |
+| `codex/gpt-6.2-sol` | one naming that model | that entry's settings |
+| `codex/gpt-6.2-astra` | none | that model and the CLI's defaults; a different reviewer |
+| `codex` | one naming no model | that entry's settings |
+| `codex` | none | the CLI's defaults |
+
+A named `--effort` replaces the configured effort. With a value that names no model, `--model`
+chooses the model it launches, and the review still counts as that one reviewer. A `--model` that
+differs from the model the value names is refused.
 When neither names a model, Codex runs its built-in default; see
 [reviewer model and effort](https://github.com/shakacode/shaka/blob/main/docs/settings.md#reviewlocal_review_agents)
 for choosing a model and effort. Keep the configured choice unless the user selects a different model or effort.
 
-A current-host Task or subagent that selects a Codex model is not this `openai/codex` local
+A current-host Task or subagent that selects a Codex model is not this `codex` local
 reviewer and cannot replace `codex exec`. It also is not evidence for `--unavailable`.
 Use that flag only when `shaka review run` reports `executable_missing`, or after a `cli_failure`
 whose local diagnostic establishes a real reviewer outage. A bad argument, setup failure,
@@ -204,21 +215,21 @@ on it. A missing `usage` means the helper could not find or copy the session, an
 Isolated review sessions do not appear in the user's own Codex session history.
 `codex exec review --base REF` cannot accept the custom review prompt, so the helper uses `exec`.
 
-Claude Code, when the trusted entry names an effort:
+Claude Code, when the trusted entry names an effort and no model:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer anthropic/claude \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer claude \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
 When it names none:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer anthropic/claude \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer claude \
   --effort medium --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
-A current-host Task or subagent that selects a Claude model is not this `anthropic/claude` local
+A current-host Task or subagent that selects a Claude model is not this `claude` local
 reviewer and cannot replace `claude -p`. It also is not evidence for `--unavailable`.
 Apply the same failure-cause check before marking `claude` unavailable.
 
@@ -240,17 +251,18 @@ routed model. Without it, the CLI's default model runs. Check `--help` before re
 
 Grok 1.0.30:
 
-The Grok reviewer needs a model. When the trusted entry names a model and effort:
+The Grok reviewer needs a model. When the trusted entry names a model and effort, pass the
+`shaka reviewer` value, which names it:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer xai/grok \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer grok/grok-4.7 \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
 When it names neither, set `MODEL` to a model the installed Grok CLI accepts:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer xai/grok \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer grok \
   --model "$MODEL" --effort high --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
@@ -261,13 +273,14 @@ remove web access and subagents.
 If this review is a fresh Cursor chat, report it with
 `shaka usage --host cursor --commit "$(git rev-parse HEAD)" --contribution review` from that chat, or that
 command plus `--file` of its stop-hook jsonl. Pass its report to
-`shaka review check --head "$HEAD" --reviewer xai/grok --report PATH`; the result is `reported`,
+`shaka review check --head "$HEAD" --reviewer grok --report PATH`; the result is `reported`,
 not a claim that the Grok CLI launched. Parent-agent Cursor records exclude subagents.
 
-Gemini (Antigravity CLI 1.5.20):
+Gemini (Antigravity CLI 1.5.20), when the trusted entry names no model; otherwise pass the `shaka reviewer`
+value, which names it:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer google/gemini \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer agy \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
@@ -432,9 +445,9 @@ problem once, and map every reviewer that reported it to that reviewer's own num
   "findings": [
     { "id": "F1", "summary": "Exit code is 0 on a failed push", "class": "defect",
       "disposition": "fixed", "commit": "FULL_FIX_SHA",
-      "reviewers": { "openai/codex": "1", "anthropic/claude": "2" } }
+      "reviewers": { "codex": "1", "claude/claude-sonnet-5-5": "2" } }
   ],
-  "usage": { "openai/codex": { "model": "gpt-6-sol", "tokens": "41,200" } }
+  "usage": { "codex": { "model": "gpt-6-sol", "tokens": "41,200" } }
 }
 ```
 
@@ -504,7 +517,7 @@ not publish a local file location.
 ```json
 {
   "rounds": [
-    { "head": "SHA", "reviewer": "openai/codex", "report": "/tmp/shaka-review-x.md",
+    { "head": "SHA", "reviewer": { "cli": "codex", "provider": "openai" }, "report": "/tmp/shaka-review-x.md",
       "prompt_source": "Shaka default", "criteria_ref": "TRUSTED_SHA",
       "model": "gpt-5.5", "tokens": "41,200", "estimate": "$0.17",
       "findings": [
@@ -512,7 +525,7 @@ not publish a local file location.
       ] }
   ],
   "fallback": { "outcome": "same_provider", "attempts": [
-    { "reviewer": "xai/grok", "failure_stage": "executable_missing", "reason": "grok is not on PATH" }
+    { "reviewer": { "cli": "grok", "provider": "xai" }, "failure_stage": "executable_missing", "reason": "grok is not on PATH" }
   ] }
 }
 ```
