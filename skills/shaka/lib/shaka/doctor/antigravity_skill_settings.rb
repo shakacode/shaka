@@ -23,10 +23,17 @@ module Shaka
 
       def antigravity_skill_entries
         raw = read_json(File.join(@home, ANTIGRAVITY_SKILL_SETTINGS), reject_dangling: true)
+        check_utf8(raw)
         entries = object(raw, ANTIGRAVITY_SKILL_SETTINGS).fetch('entries', [])
         raise TypeError, 'entries is not a list of objects' unless entries.is_a?(Array) && entries.all?(Hash)
 
         entries
+      end
+
+      def check_utf8(value)
+        return raise ArgumentError, 'invalid UTF-8 in skills.json' if value.is_a?(String) && !value.valid_encoding?
+
+        value.each { |item| check_utf8(item) } if value.is_a?(Enumerable)
       end
 
       def entry_exclusions(entry, target)

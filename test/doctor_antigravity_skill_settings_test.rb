@@ -130,6 +130,15 @@ class DoctorAntigravitySkillSettingsFaultsTest < Minitest::Test
     refute_includes text, 'skills_secret_marker'
   end
 
+  def test_malformed_utf8_in_settings_preserves_duplicate_and_reports_error
+    path = File.join(@home, '.gemini/config/skills.json')
+    FileUtils.mkdir_p(File.dirname(path))
+    File.binwrite(path, "{\"entries\":[{\"path\":\"~/.agents/skills\",\"exclude\":[\"cloudflare\",\"\xFF\"]}]}")
+    text = report
+    assert_includes text, "#{NOT_READ}invalid UTF-8 in skills.json"
+    assert_includes text, DUPLICATE
+  end
+
   def test_unexpected_shapes_are_reported
     SHAPES.each do |data, message|
       write('.gemini/config/skills.json', JSON.generate(data))
