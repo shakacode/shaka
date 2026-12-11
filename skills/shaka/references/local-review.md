@@ -291,8 +291,6 @@ The helper runs `opencode run --standalone --format json --model MODEL[#EFFORT]`
 (`local_review/opencode.rb` sets an empty `XDG_CONFIG_HOME`, clears inherited config overrides, disables
 project config, and denies every tool except read, grep, glob, and list inside the commit export). Its usage
 stays UNKNOWN; the result's `usage` names the OpenCode session as `session:ID`.
-An administrator's OpenCode config in `/etc/opencode` or `/Library/Application Support/opencode` still loads
-and can widen these limits.
 
 Local reviews exercised the Codex flags. Codex session logs confirmed the model
 and effort flags. The Claude and Grok flags come from each CLI's `--help`.

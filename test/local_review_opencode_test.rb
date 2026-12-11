@@ -156,6 +156,19 @@ class LocalReviewOpencodeFailureTest < Minitest::Test
   end
 
   # A final message that only called a tool must not let an earlier message's text stand as the review.
+  # OpenCode can replay an earlier message's part late; the highest message ID still names the last message.
+  def test_a_late_part_from_an_earlier_message_does_not_become_the_report
+    late = text('msg-1', 'Late replay.')
+    with_gemini_repo do |repo|
+      fake_opencode(repo[:bin], [*review_events(repo[:head]), late])
+      result, error, status = run_opencode_review(repo)
+      assert_predicate status, :success?, error
+      refute_includes File.read(result.fetch('report')), 'Late replay.'
+    ensure
+      cleanup_artifacts(result)
+    end
+  end
+
   def test_no_review_text_is_a_report_validation_failure
     tool_only = { 'type' => 'tool_use', 'part' => { 'messageID' => 'msg-2', 'tool' => 'read' } }
     with_gemini_repo do |repo|

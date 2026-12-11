@@ -204,7 +204,9 @@ Run `shaka doctor --host HOST` and read its Reviewer CLIs check. Offer each
 reviewer CLI it reports on PATH, putting one from a provider other than the
 current host first. Pass each reviewer the user accepts,
 in that order, as `--local-review-agent PROVIDER/FAMILY`. Omit the flag when none
-is installed or the user declines.
+is installed or the user declines. OpenCode needs a model the flag cannot carry: ask which
+`ROUTE/MODEL` to review with and add that `cli: opencode` entry to `review.local_review_agents`
+after `seam init`, as [the settings guide](https://github.com/shakacode/shaka/blob/main/docs/settings.md#model-and-effort-values) shows.
 
 ## Review and merge the first setup PR
 

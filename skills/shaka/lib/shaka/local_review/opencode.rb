@@ -67,7 +67,8 @@ module Shaka
     end
 
     # The review is the text of the last assistant message; earlier messages are steps between tool calls, so a
-    # last message without text returns no review.
+    # last message without text returns no review. Message IDs rise with time, so the highest is the last even
+    # when OpenCode replays an earlier message's part after it.
     def opencode_report(events, output)
       texts = last_message_texts(events)
       review = texts.map { opencode_part(it, 'part', 'text') }.join
@@ -79,7 +80,7 @@ module Shaka
     end
 
     def last_message_texts(events)
-      last = events.filter_map { opencode_part(it, 'part', 'messageID') }.last
+      last = events.filter_map { opencode_part(it, 'part', 'messageID') }.max
       events.select { |event| opencode_text?(event) && opencode_part(event, 'part', 'messageID') == last }
     end
 
