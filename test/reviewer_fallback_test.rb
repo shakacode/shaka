@@ -261,3 +261,32 @@ class ReviewerSameCliFallbackTest < Minitest::Test
     end
   end
 end
+
+# Where the machine list may come from, and when the round is not short at all.
+class ReviewerFallbackBoundaryTest < Minitest::Test
+  include ReviewerFallbackFixture
+
+  # Break caught: a link the checkout owns routed the lookup to a list outside it.
+  def test_a_machine_list_reached_through_a_checkout_link_is_refused
+    with_fallback_repository([CLAUDE]) do |root|
+      link = File.join(root, 'linked-home')
+      File.symlink(isolated_home(root), link)
+      error = assert_raises(Shaka::Error) { Shaka::Configuration::MachineReviewers.load(home: link, root:) }
+
+      assert_includes error.message, 'inside the checkout under review'
+    end
+  end
+
+  # With nothing listed and no coverage, the fresh host review is the intended reviewer.
+  def test_an_empty_list_reports_no_shortfall
+    with_fallback_repository([CLAUDE], list: []) do |root|
+      path = File.join(root, '.agents/shaka/config.yml')
+      config = YAML.safe_load_file(path)
+      config['review'].delete('local_review_agents')
+      File.write(path, YAML.dump(config))
+      result = select(root, %w[claude])
+
+      assert_equal ['same_model', nil, []], result.values_at('outcome', 'shortfall', 'setup_notices')
+    end
+  end
+end

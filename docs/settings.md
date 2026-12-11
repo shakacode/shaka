@@ -803,9 +803,13 @@ covers a provider. A runnable repository reviewer always keeps its slot.
 and the preference for a provider that did not write the change then apply to the combined
 list, so a `grok` fallback covers `xai`. Listing an entry is your choice of that reviewer, so a
 fallback for another model of a listed CLI may run after your account refuses the repository's
-model. An entry is a fallback only if its run accepts its model and effort, Shaka has an adapter
-for its CLI, and `provider_coverage` is unset or names its provider. Whether the CLI is
-installed is checked separately, each time a round is chosen.
+model. An entry is a fallback only when:
+
+- Shaka has an adapter for its CLI.
+- Its run accepts its model and effort.
+- `provider_coverage` is unset or names its provider.
+
+Whether the CLI is installed is checked separately, each time a round is chosen.
 
 Values from this file get no special hiding. The published review names a fallback like
 any reviewer, with the effort the run used and the model its usage reports, and anyone who

@@ -255,7 +255,8 @@ phases:
         A fresh-host fallback has no CLI probe: establish its review path before implementation
         and record the probe as not applicable.
         When a probe reports `account_model_refused` and this machine's reviewer list has a fallback,
-        select again with that reviewer as `--unavailable`; the new selection's consent and probe replace it.
+        select again with that reviewer as `--unavailable`. When `fallbacks` then lists the replacement,
+        its consent and probe replace the failed probe; otherwise the user chooses.
         Stop before implementation if consent is missing or declined, or a requested probe fails or is unverified.
         A successful probe establishes current access, not approval of a future code transfer.
       - Default to one PR. For larger tasks, read the
