@@ -72,8 +72,9 @@ entry's prompt and effort. Otherwise it passes the bare CLI, which takes only
 an entry that names no model, plus `--model`; with no such entry, the arm
 takes the review-wide settings. For a prompt-only change, give the entry in
 both commits the model both arms use, or no model. For a model pin change,
-each arm takes the entry that names its own model, so the arms can also
-differ in prompt and effort. Check the settings commit before you attribute a
+each arm takes the entry that names its own model when the settings commit
+has one, and otherwise the fallback above, so the arms can also differ in
+prompt and effort. Check the settings commit before you attribute a
 difference to the model, and pass `--effort` to give both arms one effort.
 
 The runner replays the newest bank, v2, by default. Pass `--bank v1` to repeat
