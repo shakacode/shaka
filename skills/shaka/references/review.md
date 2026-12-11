@@ -185,7 +185,8 @@ That check labels the evidence `host_report`: it checks the attestation, not the
 transcript. If no review completed, run `shaka review check --head SHA --not-run-reason TEXT` so
 the failure stays visible; it exits nonzero and never presents a missing review as ready.
 
-An omitted `--effort` records `EFFORT UNKNOWN` in the report while omitting the CLI effort flag.
+Without `--effort`, the run uses the effort its repository entry or fallback names; with none,
+it records `EFFORT UNKNOWN` in the report and omits the CLI effort flag.
 Report, usage, and diagnostic tempfiles are private local evidence; inspect them as needed and
 remove them when the PR record no longer needs them.
 
