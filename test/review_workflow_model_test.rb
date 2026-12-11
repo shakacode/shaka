@@ -5,7 +5,7 @@ require 'json'
 require 'yaml'
 require_relative 'review_workflow_helper'
 
-# The result step names the model that ran, from the execution file, beside the one Claude reports.
+# The result step names the model that ran, from the execution file.
 class ReviewWorkflowModelTest < Minitest::Test
   include ReviewWorkflowHelper
 
@@ -22,14 +22,13 @@ class ReviewWorkflowModelTest < Minitest::Test
   end
 
   # modelUsage is the only evidence of the model that ran; the report line is Claude's own claim.
-  def test_the_summary_names_the_observed_model_beside_the_reported_one
+  def test_the_summary_names_each_observed_model
     observed = result.merge(modelUsage: { 'claude-sonnet-5-5' => { inputTokens: 1 }, 'bad <b>' => {},
                                           'claude-opus-5[1m]' => {} })
     output, status, summary = run_result([observed], comments: [report])
 
     assert_predicate status, :success?, output
     assert_includes summary, 'Observed model: bad??b?, claude-opus-5[1m], claude-sonnet-5-5'
-    assert_includes summary, 'Reported model: claude-opus-5-5'
   end
 
   def test_a_failed_run_still_names_the_observed_model

@@ -206,14 +206,13 @@ jobs:
             exit 1
           fi
           # No EFFORT field, so Shaka never reads this report as a local review.
-          if ! reported=$(jq -r -e --arg head "$REVIEW_HEAD" --arg started "$REVIEW_STARTED_AT" '
-            [.[][] | select(.user.login == "claude[bot]" and .created_at >= $started) | (.body // "") |
-             capture("(^|\\n)REVIEWED " + $head + " BY claude MODEL (?<model>[^\\s#]+) PROVIDER anthropic" +
-               " FINDINGS [0-9]+[[:space:]]*\\z") | .model] |
-            select(length > 0) | last | gsub("[^][A-Za-z0-9_.:/-]"; "?")
-          ' "$comments"); then
+          if ! jq -e --arg head "$REVIEW_HEAD" --arg started "$REVIEW_STARTED_AT" '
+            [.[][] | select(.user.login == "claude[bot]" and .created_at >= $started) |
+             select((.body // "") | test("(^|\\n)REVIEWED " + $head + " BY claude MODEL [^\\s#]+ PROVIDER anthropic" +
+               " FINDINGS [0-9]+[[:space:]]*\\z"))] |
+            length > 0
+          ' "$comments" > /dev/null; then
             unavailable "No Claude report with the required closing attestation was posted for this head during this run." error
             exit 1
           fi
           printf '## Claude review\n\n**REPORT POSTED** for %s. The owner must read its findings before marking review complete.\n' "$REVIEW_HEAD" >> "$GITHUB_STEP_SUMMARY"
-          printf '\nReported model: %s\n' "$reported" >> "$GITHUB_STEP_SUMMARY"
