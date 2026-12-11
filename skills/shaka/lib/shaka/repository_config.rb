@@ -21,6 +21,9 @@ module Shaka
   class RepositoryConfig
     DEFAULT_WIP = Defaults.fetch('wip')
     DEFAULT_PR_DESCRIPTION = Defaults.fetch('pr_description').except('opening_check').freeze
+    DEFAULT_MERGE = { 'auto_merge_max_risk' => Defaults.fetch('merge', 'auto_merge_max_risk'),
+                      'hold_labels' => MergeHold::DEFAULT,
+                      'required_labels' => Defaults.fetch('merge', 'required_labels') }.freeze
 
     # base_branch is nil when the seam omits it, meaning the repository's default branch.
     attr_reader :base_branch, :commands, :review, :merge, :wip, :walkthrough, :pr_description,
@@ -123,9 +126,7 @@ module Shaka
       @base_branch = @data['base_branch']
       @review = with_default_review_wait(ReviewerEntry.normalize(PostImplementationSchema.fold(@data)))
       merge = @data.fetch('merge')
-      @merge = { 'auto_merge_max_risk' => Defaults.fetch('merge', 'auto_merge_max_risk'),
-                 'hold_labels' => MergeHold::DEFAULT, 'required_labels' => Defaults.fetch('merge', 'required_labels') }
-               .merge(merge, 'limits' => MergeLimits.new(merge.fetch('limits', {})).to_h)
+      @merge = DEFAULT_MERGE.merge(merge, 'limits' => MergeLimits.new(merge.fetch('limits', {})).to_h)
       @wip = WipSchema.resolve(@data.fetch('wip', {}))
       @walkthrough = WalkthroughSchema.resolve(@data.fetch('walkthrough', {}))
       assign_presentation
