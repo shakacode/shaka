@@ -77,7 +77,7 @@ module Shaka
 
     def prior_link_for(previous)
       prior = previous.reverse.find { |comment| ReviewAttestation.read_identified(comment.fetch('body')) }
-      "[Prior review ledger](#{pull_url}#issuecomment-#{prior.fetch('id')})" if prior
+      "[Earlier attested review ledger](#{pull_url}#issuecomment-#{prior.fetch('id')})" if prior
     end
 
     # Also retires comments this ledger replaced: per-commit comments of earlier commits holding only

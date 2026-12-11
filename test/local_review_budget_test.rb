@@ -157,6 +157,7 @@ class LocalReviewBudgetTest < Minitest::Test
   end
 
   def budget_retry(head, options)
+    assert last_attempt.fetch('reviewer_started')
     assert_equal stored.fetch('id'), last_attempt.fetch('ledger_id')
     JSON.parse(run_review(@root, @base, head, @bin, options).first)
   end

@@ -97,7 +97,7 @@ class LocalReviewHistoryFitTest < Minitest::Test
     body = publish(content, timeline_with_prior_ledger)
 
     assert_includes body, '**Reviewer starts:** at least 1 (1 completed)'
-    assert_includes body, '[Prior review ledger](https://github.com/o/r/pull/7#issuecomment-42)'
+    assert_includes body, '[Earlier attested review ledger](https://github.com/o/r/pull/7#issuecomment-42)'
     assert_includes body, "note: `#{notes[1]}` → `#{notes[2]}`"
     refute_includes body, "`#{notes[0]}`"
     assert_equal 1, body.scan(SHORTENED).size

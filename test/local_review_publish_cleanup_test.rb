@@ -169,7 +169,7 @@ class LocalReviewPriorLedgerTest < LocalReviewPublishCleanupSupport
     def github.viewer_login = 'another-publisher'
 
     assert_equal 0, publish(github, loop_content.merge('id' => '222222222222')).first
-    refute_includes comment(github, 2), '[Prior review ledger]'
+    refute_includes comment(github, 2), '[Earlier attested review ledger]'
   end
 
   def test_new_ledger_links_to_the_prior_main_report_and_retry_keeps_the_link
@@ -181,9 +181,9 @@ class LocalReviewPriorLedgerTest < LocalReviewPublishCleanupSupport
     github.add_continuation("local-review-loop-#{EARLIER[0, 12]}-111111111111-1", EARLIER, 60)
     2.times { assert_equal 0, publish(github, current).first }
 
-    assert_includes comment(github, 2), '[Prior review ledger](https://github.com/o/r/pull/7#issuecomment-1)'
+    assert_includes comment(github, 2), '[Earlier attested review ledger](https://github.com/o/r/pull/7#issuecomment-1)'
     publish(github, previous)
-    refute_includes comment(github, 1), '[Prior review ledger]'
+    refute_includes comment(github, 1), '[Earlier attested review ledger]'
   end
 
   def test_predecessor_lookup_failure_allows_publication_without_a_link
@@ -194,7 +194,7 @@ class LocalReviewPriorLedgerTest < LocalReviewPublishCleanupSupport
     status, _, error = publish(github, loop_content)
     assert_equal 0, status
     assert_includes error, 'Prior review ledger could not be checked'
-    refute_includes comment(github, 2), '[Prior review ledger]'
+    refute_includes comment(github, 2), '[Earlier attested review ledger]'
     assert Shaka::ReviewAttestation.read_identified(comment(github, 2))
   end
 
@@ -217,7 +217,7 @@ class LocalReviewPriorLedgerTest < LocalReviewPublishCleanupSupport
     github.invalidate_attestation(2)
 
     assert_equal 0, publish(github, ledgers[2], repository: 'O/R').first
-    assert_includes comment(github, 3), '[Prior review ledger](https://github.com/O/R/pull/7#issuecomment-1)'
+    assert_includes comment(github, 3), '[Earlier attested review ledger](https://github.com/O/R/pull/7#issuecomment-1)'
   end
 
   def test_republishing_replaces_a_link_to_a_deleted_predecessor
@@ -234,7 +234,7 @@ class LocalReviewPriorLedgerTest < LocalReviewPublishCleanupSupport
   private
 
   def assert_prior_ledger(github, id, prior)
-    assert_includes comment(github, id), "[Prior review ledger](https://github.com/o/r/pull/7#issuecomment-#{prior})"
+    assert_includes comment(github, id), "[Earlier attested review ledger](https://github.com/o/r/pull/7#issuecomment-#{prior})"
   end
 end
 

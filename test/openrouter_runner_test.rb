@@ -1,11 +1,35 @@
 # frozen_string_literal: true
 
-require_relative 'test_helper'
+require_relative 'local_review_commit_publish_test'
 require_relative 'openrouter_fixture'
 require 'shaka/local_review'
 
-class OpenrouterRunnerTest < Minitest::Test
+# Run the review CLI against the fixture transport.
+module OpenrouterCommandFixture
   include OpenrouterFixture
+
+  private
+
+  def with_run(root, base, head, **choices)
+    args = { root:, base:, head:, reviewer: 'openrouter', model: MODEL, effort: 'high' }.merge(choices)
+    command = ['run', *review_arguments(args)]
+    with_key do
+      output, error = capture_io { @status = Shaka::LocalReview.run(command) }
+      assert_empty error
+      result = JSON.parse(output)
+      yield result, @status
+    ensure
+      %w[report usage].each { |key| FileUtils.rm_f(result[key]) if result && result[key] }
+    end
+  end
+
+  def review_arguments(args)
+    args.compact.flat_map { |key, value| ["--#{key.to_s.tr('_', '-')}", value] }
+  end
+end
+
+class OpenrouterRunnerTest < Minitest::Test
+  include OpenrouterCommandFixture
 
   def test_runs_the_review_command_and_records_publishable_diff_only_evidence
     with_review_repository do |root, base, head|
@@ -85,28 +109,55 @@ class OpenrouterRunnerTest < Minitest::Test
     refute result.fetch('attempted')
   end
 
-  def with_run(root, base, head, **choices)
-    args = { root:, base:, head:, reviewer: 'openrouter', model: MODEL, effort: 'high' }.merge(choices)
-    command = ['run', *review_arguments(args)]
-    with_key do
-      output, error = capture_io { @status = Shaka::LocalReview.run(command) }
-      assert_empty error
-      result = JSON.parse(output)
-      yield result, @status
-    ensure
-      %w[report usage].each { |key| FileUtils.rm_f(result[key]) if result && result[key] }
-    end
-  end
-
-  def review_arguments(args)
-    args.compact.flat_map { |key, value| ["--#{key.to_s.tr('_', '-')}", value] }
-  end
-
   def assert_publishable(result)
     round = result.merge('effort' => 'high')
     body = Shaka::LocalReviewLoopComment.new({ 'rounds' => [round] }, subject: ->(*) { 'fixture' }).render
     assert_includes body, MODEL
     assert_includes body, 'Supplied diff only'
     assert_equal "REVIEWED #{result.fetch('head')} BY deepseek/openrouter EFFORT high FINDINGS 0", body.lines.last.strip
+  end
+end
+
+class OpenrouterStartTest < Minitest::Test
+  include OpenrouterCommandFixture
+
+  def test_publication_counts_confirmed_api_errors_but_not_timeouts
+    with_review_repository do |root, base, head|
+      Dir.mktmpdir do |directory|
+        ledger = File.join(directory, 'review.json')
+        run_attempt(root, base, head, ledger:) { raise Timeout::Error }
+        assert_nil JSON.parse(File.read("#{ledger}.attempts.jsonl"))['reviewer_started']
+        run_attempt(root, base, head, ledger:) { completion.merge('error' => { 'message' => 'private-detail' }) }
+        refute_includes File.read("#{ledger}.attempts.jsonl"), 'private-detail'
+        publish_completion(root, base, head, ledger:)
+      end
+    end
+  end
+
+  private
+
+  def publish_completion(root, base, head, ledger:)
+    with_request(->(*) { completion(head) }) do
+      with_run(root, base, head, ledger:) do |_, status|
+        assert_equal 0, status
+        assert_starts(ledger)
+      end
+    end
+  end
+
+  def run_attempt(root, base, head, ledger:, &response)
+    with_request(response) do
+      with_run(root, base, head, ledger:) do |result, status|
+        assert_equal 1, status
+        assert_equal 'cli_failure', result.fetch('failure_stage')
+      end
+    end
+  end
+
+  def assert_starts(ledger)
+    github = LocalReviewCommitPublishTest::Timeline.new
+    _, errors = capture_io { @status = Shaka::LocalReview.run(['publish', 'o/r', '7', '--content-file', ledger], github:) }
+    assert_equal 0, @status, errors
+    assert_includes github.replies.last.last, '**Reviewer starts:** at least 2 (1 completed)'
   end
 end

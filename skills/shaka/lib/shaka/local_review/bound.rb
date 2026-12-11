@@ -29,7 +29,7 @@ module Shaka
     end
 
     def progress
-      source = 'Using the shipped default since the ledger has no recorded cap. The ' unless @known_cap
+      source = 'Using the shipped default since the report has no recorded cap. The ' unless @known_cap
       ["**Commits reviewed:** #{reviewed_commits} · **Reviewer starts:** #{start_count} (#{@rounds.size} completed)",
        "**Cap outcome:** #{source}#{outcome}"]
     end

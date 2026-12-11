@@ -2,7 +2,6 @@
 
 require 'json'
 require_relative '../error'
-require_relative '../review_attestation'
 require_relative 'bundle'
 require_relative 'evidence'
 require_relative 'finding'
@@ -19,9 +18,7 @@ module Shaka
     # Keep attribution and terminal state, never prompt, report, diagnostic or error prose.
     ATTEMPT_FIELDS = %w[head reviewer status attempted failure_stage failure_cause started_at
                         duration_ms timeout_seconds requested_model requested_effort model prompt_source
-                        criteria_ref coverage ledger_id].freeze
-    CLI_REVIEWERS = %w[anthropic/claude openai/codex xai/grok google/gemini].freeze
-    AFTER_LAUNCH = %w[cli_failure report_validation].freeze
+                        criteria_ref coverage ledger_id reviewer_started].freeze
 
     def attempt_log = "#{path}.attempts.jsonl"
 
@@ -53,26 +50,10 @@ module Shaka
 
     def failed_after_launch?(line, ledger_id)
       entry = JSON.parse(line)
-      return false unless entry.is_a?(Hash) && entry['attempted'] == true && entry['ledger_id'] == ledger_id
-
-      # A setup failure can retain attempted=true even when the process was refused.
-      return false unless entry['status'] == 'not_completed'
-
-      confirmed_failure?(attempt_family(entry['reviewer']), entry['failure_stage'])
+      entry.is_a?(Hash) && entry['ledger_id'] == ledger_id && entry['status'] == 'not_completed' &&
+        entry['reviewer_started'] == true
     rescue JSON::ParserError
       false
-    end
-
-    def confirmed_failure?(family, stage)
-      # For API reviews, a transport failure alone does not confirm a reviewer started.
-      return %w[report_validation evidence_write].include?(stage) if family == 'deepseek/openrouter'
-
-      CLI_REVIEWERS.include?(family) && AFTER_LAUNCH.include?(stage)
-    end
-
-    def attempt_family(value)
-      reviewer = ReviewAttestation.stored(value)
-      ReviewAttestation.family(reviewer) if reviewer
     end
   end
 

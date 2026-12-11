@@ -5,7 +5,7 @@ require_relative 'local_review_comment_test'
 class LocalReviewReportFallbackTest < Minitest::Test
   include LocalReviewCommentFixture
 
-  PRIOR = '[Prior review ledger](https://github.com/o/r/pull/7#issuecomment-1234567890)'
+  PRIOR = '[Earlier attested review ledger](https://github.com/o/r/pull/7#issuecomment-1234567890)'
 
   def test_a_full_size_report_uses_the_existing_body_when_the_backlink_cannot_fit
     original = review(1).send(:main_part, 0)
@@ -114,10 +114,9 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
 
   def test_publication_counts_attempts_and_skips_failures_before_launch
     content = { 'id' => '111111111111', 'rounds' => [round], 'task_budget' => budget(3, 3) }
-    attempts = [attempt(id: nil), attempt(stage: 'setup_failure'), attempt(id: '222222222222', stage: 'cli_failure'),
-                attempt(stage: 'cli_failure'), attempt(stage: 'cli_failure', reviewer: 'deepseek/openrouter'),
-                attempt(stage: 'report_validation', reviewer: { 'cli' => 'openrouter', 'provider' => 'deepseek' })]
-    assert_includes publish(content, attempts:), '**Reviewer starts:** at least 3 (1 completed)'
+    attempts = [attempt(id: nil), attempt(id: '222222222222'), attempt(started: false), attempt,
+                attempt.except('reviewer_started'), attempt.merge('status' => 'completed')]
+    assert_includes publish(content, attempts:), '**Reviewer starts:** at least 2 (1 completed)'
     assert_includes publish(content.except('id'), attempts:), '**Reviewer starts:** at least 1 (1 completed)'
   end
 
@@ -143,9 +142,8 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
 
   private
 
-  def attempt(id: '111111111111', stage: nil, reviewer: 'openai/codex')
-    { 'attempted' => true, 'ledger_id' => id, 'reviewer' => reviewer,
-      'status' => stage ? 'not_completed' : 'completed', 'failure_stage' => stage }
+  def attempt(id: '111111111111', started: true)
+    { 'attempted' => true, 'ledger_id' => id, 'reviewer_started' => started, 'status' => 'not_completed' }
   end
 
   def failed_publication(record, github)
