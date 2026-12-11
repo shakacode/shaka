@@ -43,7 +43,9 @@ It preserves `requested_model` and `requested_effort` on review outcomes and nev
 with a substitute. A generic invalid model, timeout, or nonzero exit still needs diagnosis.
 An account refusal establishes that the requested model failed for that account; it does
 not establish a provider outage. Keep configured settings and ask the user to choose before
-changing model or effort. Show current provider pricing when proposing a paid alternative.
+changing model or effort, unless a fallback in this machine's reviewer list replaces the reviewer,
+as [choose a local reviewer](review.md#choose-a-local-reviewer) describes. Show current provider
+pricing when proposing a paid alternative.
 
 ### Startup and diagnostic probes
 

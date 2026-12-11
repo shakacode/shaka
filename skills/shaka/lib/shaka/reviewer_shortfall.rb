@@ -12,12 +12,14 @@ module Shaka
     # A fresh host context is not a reviewer this machine runs, so `same_model` selects none.
     def selected(result) = result.fetch('outcome') == 'same_model' ? 0 : result.fetch('reviewers').size
 
+    # Whether a fallback could fill a slot this selection leaves open.
+    def open_slots?(result, needed) = selected(result) < needed || result.dig('provider_coverage', 'gaps').any?
+
     # With nothing listed and no coverage, a fresh host review is the intended reviewer, not a gap.
     def short?(result, needed)
-      gaps = result.dig('provider_coverage', 'gaps').any?
-      return false if result.fetch('considered').empty? && !gaps
+      return false if result.fetch('considered').empty? && result.dig('provider_coverage', 'gaps').empty?
 
-      selected(result) < needed || gaps
+      open_slots?(result, needed)
     end
 
     # The `shaka reviewer` fields for setup: notices and a shortfall only when the round is short.

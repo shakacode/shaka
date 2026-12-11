@@ -29,6 +29,13 @@ module ReviewerFallbackFixture
 
   def isolated_home(root) = @home || super
 
+  def remove_reviewer_list(root)
+    path = File.join(root, '.agents/shaka/config.yml')
+    config = YAML.safe_load_file(path)
+    config['review'].delete('local_review_agents')
+    File.write(path, YAML.dump(config))
+  end
+
   # Only the named CLIs are on PATH. The path guard skips tools inside the repository.
   def select(root, clis, *, implementer: 'claude', key: nil)
     Dir.mktmpdir('shaka-fallback-clis') { |tools| select_with(root, tools, clis, [implementer, key], *) }
@@ -277,13 +284,33 @@ class ReviewerFallbackBoundaryTest < Minitest::Test
     end
   end
 
+  # Break caught: an intermediate link the checkout owns routed the lookup though both ends lay outside.
+  def test_a_machine_list_routed_through_a_checkout_link_hop_is_refused
+    with_fallback_repository([CLAUDE]) do |root|
+      Dir.mktmpdir('shaka-fallback-outer') do |outer|
+        File.symlink(File.join(isolated_home(root), '.agents'), File.join(root, 'hop'))
+        File.symlink(File.join(root, 'hop'), File.join(outer, '.agents'))
+        error = assert_raises(Shaka::Error) { Shaka::Configuration::MachineReviewers.load(home: outer, root:) }
+
+        assert_includes error.message, 'inside the checkout under review'
+      end
+    end
+  end
+
+  # With no repository list, a machine fallback still reviews.
+  def test_with_no_repository_list_a_machine_fallback_reviews
+    with_fallback_repository([CLAUDE]) do |root|
+      remove_reviewer_list(root)
+      result = select(root, %w[claude grok])
+
+      assert_equal [['grok/grok-4.7'], ['grok/grok-4.7'], nil], result.values_at('reviewers', 'fallbacks', 'shortfall')
+    end
+  end
+
   # With nothing listed and no coverage, the fresh host review is the intended reviewer.
   def test_an_empty_list_reports_no_shortfall
     with_fallback_repository([CLAUDE], list: []) do |root|
-      path = File.join(root, '.agents/shaka/config.yml')
-      config = YAML.safe_load_file(path)
-      config['review'].delete('local_review_agents')
-      File.write(path, YAML.dump(config))
+      remove_reviewer_list(root)
       result = select(root, %w[claude])
 
       assert_equal ['same_model', nil, []], result.values_at('outcome', 'shortfall', 'setup_notices')

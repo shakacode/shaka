@@ -74,7 +74,7 @@ module Shaka
 
     def repository_entries(review) = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
 
-    def short?(review, result) = ReviewerShortfall.short?(result, count(review))
+    def short?(review, result) = ReviewerShortfall.open_slots?(result, count(review))
 
     # A task's --count wins unless coverage sets one reviewer per listed provider.
     def count(review)

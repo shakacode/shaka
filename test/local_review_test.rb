@@ -1143,6 +1143,21 @@ class LocalReviewSettingsTest < Minitest::Test
     end
   end
 
+  # With a fallback in this machine's reviewer list, the refusal itself permits a skip.
+  def test_account_model_refusal_with_a_machine_fallback_permits_a_skip
+    with_repository do |root, base, head, bin|
+      fake_account_refusal(bin)
+      Dir.mktmpdir('shaka-refusal-home') do |home|
+        write_machine_list(home, [{ 'cli' => 'grok', 'model' => 'grok-4.7' }])
+        result = JSON.parse(run_review(root, base, head, bin, model: 'gpt-6-sol', env: { 'HOME' => home }).first)
+
+        assert_equal %w[account_model_refused confirmed], result.values_at('failure_cause', 'skip_evidence')
+      ensure
+        cleanup_artifacts(result)
+      end
+    end
+  end
+
   def test_a_claude_effort_outside_the_list_stops_before_the_cli
     with_repository do |root, base, head, bin|
       result = refused_claude(root, base, head, bin)
@@ -1163,6 +1178,12 @@ class LocalReviewSettingsTest < Minitest::Test
   end
 
   private
+
+  def write_machine_list(home, reviewers)
+    list = File.join(home, '.agents/shaka/local-reviewers.yml')
+    FileUtils.mkdir_p(File.dirname(list))
+    File.write(list, YAML.dump('version' => 1, 'reviewers' => reviewers))
+  end
 
   def fake_account_refusal(bin)
     write_executable(bin, 'codex', <<~RUBY)

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'pathname'
 require 'yaml'
 require_relative '../error'
 require_relative '../repository_config/review_schema'
@@ -10,6 +9,7 @@ require_relative '../review_coverage'
 require_relative '../reviewer_selection'
 require_relative '../review_attestation'
 require_relative 'paths'
+require_relative 'checkout_path'
 
 module Shaka
   module Configuration
@@ -31,22 +31,8 @@ module Shaka
         path = File.join(home, Paths::MACHINE_REVIEWERS)
         return unless File.exist?(path)
 
-        inside!(path, root) if root
+        CheckoutPath.refuse_inside!(path, root) if root
         new(path, read(path).each_with_index.map { |entry, index| entry!(entry, "#{path} reviewers[#{index}]") })
-      end
-
-      # Every step of the lookup is checked, as written and as resolved, so a link the checkout owns
-      # cannot route the lookup either.
-      def self.inside!(path, root)
-        checkouts = [File.expand_path(root), File.realpath(root)].uniq
-        return unless lookup_steps(path).any? { |step| checkouts.any? { |checkout| step.start_with?("#{checkout}/") } }
-
-        raise Error, "#{path} resolves inside the checkout under review; move it out of the repository"
-      end
-
-      def self.lookup_steps(path)
-        Pathname(File.expand_path(path)).ascend.map(&:to_s)
-                                        .flat_map { |step| [step, (File.realpath(step) if File.exist?(step))] }.compact
       end
 
       def self.read(path)
