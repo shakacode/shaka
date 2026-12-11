@@ -15,16 +15,24 @@ module Shaka
       private
 
       def antigravity_duplicates(plugin_folders)
-        sources = Hash.new { |hash, key| hash[key] = {} }
-        ANTIGRAVITY_FOLDERS.each { |relative| add_antigravity_skills(sources, File.join(@home, relative)) }
-        plugin_folders.each { |name, folder| add_antigravity_skills(sources, folder, "#{name} plugin") }
-        sources.select { |_name, where| where.length > 1 }.transform_values(&:values)
+        sources = personal_antigravity_skills
+        plugin_folders.each { |name, folder| add_skills(sources, folder, "#{name} plugin") }
+        sources.select { |_name, where| where.length > 1 }
       end
 
-      # Antigravity loads a skill once per resolved folder, so links to one folder are one copy.
-      def add_antigravity_skills(sources, folder, label = shown(folder))
+      # Links across the two personal Antigravity folders that target one folder are one skill.
+      def personal_antigravity_skills
+        by_target = Hash.new { |hash, key| hash[key] = {} }
+        ANTIGRAVITY_FOLDERS.each { |relative| add_personal_antigravity_skills(by_target, File.join(@home, relative)) }
+        sources = Hash.new { |hash, key| hash[key] = [] }
+        by_target.each { |name, where| sources[name] = where.values }
+        sources
+      end
+
+      def add_personal_antigravity_skills(sources, folder)
         return unless File.directory?(folder)
 
+        label = shown(folder)
         skills(folder).each { |path| sources[File.basename(path)][resolved(path)] ||= label }
       end
 

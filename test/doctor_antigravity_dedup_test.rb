@@ -2,8 +2,8 @@
 
 require_relative 'doctor_companion_skills_support'
 
-# Antigravity loads a skill once per resolved folder, so links across its skill folders and
-# enabled plugins that resolve to one folder do not count as duplicates.
+# Links across Antigravity's two personal skill folders that resolve to one directory count
+# once; plugin aliases and distinct skill directories still report as duplicates.
 class DoctorAntigravityDedupTest < Minitest::Test
   include CompanionSkillsSupport
 
@@ -16,12 +16,10 @@ class DoctorAntigravityDedupTest < Minitest::Test
     assert_includes report, "#{HEALTHY} in 2 skill folder(s)"
   end
 
-  def test_a_link_to_the_other_folders_copy_counts_once
-    skill('.agents/skills/shaka')
-    link('.agents/skills/shaka', '.gemini/config/skills/shaka')
-    antigravity_plugin('pack', skills: [])
-    link('.agents/skills/shaka', '.gemini/config/plugins/pack/skills/shaka')
-    assert_includes report, HEALTHY
+  def test_a_personal_link_to_an_enabled_plugin_skill_still_warns
+    antigravity_plugin('shaka', skills: %w[shaka])
+    link('.gemini/config/plugins/shaka/skills/shaka', '.agents/skills/shaka')
+    assert_includes report, 'Antigravity loads 1 skill name(s) twice: shaka (~/.agents/skills, shaka plugin)'
   end
 
   def test_a_distinct_copy_beside_linked_copies_is_reported
@@ -35,11 +33,29 @@ class DoctorAntigravityDedupTest < Minitest::Test
     assert_includes text, '1 skill link(s) point nowhere: ~/.agents/skills/gone'
   end
 
+  def test_unresolvable_path_falls_back_to_literal_path
+    skill('shared/shaka')
+    link('shared/shaka', '.gemini/config/skills/shaka')
+    link('shared/shaka', '.agents/skills/shaka')
+    with_realpath_error do
+      assert_includes report,
+                      'Antigravity loads 1 skill name(s) twice: shaka (~/.gemini/config/skills, ~/.agents/skills)'
+    end
+  end
+
   private
 
   def link(target, relative)
     path = File.join(@home, relative)
     FileUtils.mkdir_p(File.dirname(path))
     File.symlink(File.join(@home, target), path)
+  end
+
+  def with_realpath_error
+    original = File.method(:realpath)
+    File.define_singleton_method(:realpath) { |_path| raise Errno::EACCES, 'denied' }
+    yield
+  ensure
+    File.define_singleton_method(:realpath, original)
   end
 end
