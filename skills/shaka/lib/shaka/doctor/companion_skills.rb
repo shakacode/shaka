@@ -144,7 +144,7 @@ module Shaka
         File.open(path, READ_FLAGS) do |io|
           raise TypeError, "#{shown(path)} is not a regular file" unless io.stat.file?
 
-          JSON.parse(io.read)
+          JSON.parse(utf8_json(io.read))
         end
       rescue Errno::ENOENT
         raise if !optional || (reject_dangling && File.symlink?(path))

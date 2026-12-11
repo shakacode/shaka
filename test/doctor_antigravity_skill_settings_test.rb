@@ -131,12 +131,24 @@ class DoctorAntigravitySkillSettingsFaultsTest < Minitest::Test
   end
 
   def test_malformed_utf8_in_settings_preserves_duplicate_and_reports_error
-    path = File.join(@home, '.gemini/config/skills.json')
-    FileUtils.mkdir_p(File.dirname(path))
-    File.binwrite(path, "{\"entries\":[{\"path\":\"~/.agents/skills\",\"exclude\":[\"cloudflare\",\"\xFF\"]}]}")
-    text = report
-    assert_includes text, "#{NOT_READ}invalid UTF-8 in skills.json"
-    assert_includes text, DUPLICATE
+    bad_list = "{\"entries\":[{\"path\":\"~/.agents/skills\",\"exclude\":[\"cloudflare\",\"\xFF\"]}]}"
+    dup_keys = "{\"entries\":[{\"path\":\"~/.agents/skills\",\"exclude\":[\"\xFF\"],\"exclude\":[\"cloudflare\"]}]}"
+    [bad_list, dup_keys].each do |raw|
+      write_binary_settings(raw)
+      text = report
+      assert_includes text, "#{NOT_READ}~/.gemini/config/skills.json is not valid JSON"
+      assert_includes text, DUPLICATE
+    end
+  end
+
+  def test_installed_launcher_rejects_duplicate_key_malformed_utf8
+    write_binary_settings(
+      "{\"entries\":[{\"path\":\"~/.agents/skills\",\"exclude\":[\"\xFF\"],\"exclude\":[\"cloudflare\"]}]}"
+    )
+    env = SESSION_ENV_CLEARED.merge('HOME' => @home, 'SHAKA_CALL_LOG' => 'off', 'SHAKA_NOTICES' => 'off')
+    output, _err, _status = Open3.capture3(env, *SHAKA_COMMAND, 'doctor', '--root', @home)
+    assert_includes output, "#{NOT_READ}~/.gemini/config/skills.json is not valid JSON"
+    assert_includes output, DUPLICATE
   end
 
   def test_unexpected_shapes_are_reported
@@ -186,5 +198,13 @@ class DoctorAntigravitySkillSettingsFaultsTest < Minitest::Test
     text = report
     assert_includes text, "#{NOT_READ}Permission denied"
     assert_includes text, DUPLICATE
+  end
+
+  private
+
+  def write_binary_settings(bytes)
+    path = File.join(@home, '.gemini/config/skills.json')
+    FileUtils.mkdir_p(File.dirname(path))
+    File.binwrite(path, bytes)
   end
 end

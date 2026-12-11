@@ -62,6 +62,11 @@ module Shaka
       rescue SystemCallError
         nil
       end
+
+      def utf8_json(bytes)
+        text = bytes.force_encoding(Encoding::UTF_8)
+        text.valid_encoding? ? text : raise(JSON::ParserError)
+      end
     end
   end
 end
