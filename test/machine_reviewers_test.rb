@@ -76,7 +76,7 @@ class MachineReviewersTest < Minitest::Test
 
       assert_nil machine.match(claude('model' => 'claude-sonnet-5-5'))
       assert_empty machine.fill(claude('model' => 'claude-sonnet-5-5'))
-      assert_equal ['claude (model claude-opus-5-5)'], machine.unused([claude('model' => 'claude-sonnet-5-5')])
+      assert_equal(%w[claude-opus-5-5], machine.fallbacks([claude('model' => 'claude-sonnet-5-5')]).map { it['model'] })
     end
   end
 
@@ -87,8 +87,8 @@ class MachineReviewersTest < Minitest::Test
 
       assert_equal({ 'model' => 'gpt-6-astra', 'effort' => 'high' }, machine.fill(codex))
       assert_equal({ 'effort' => 'low' }, machine.fill(codex('model' => 'gpt-6-sol')))
-      assert_empty machine.unused([codex('model' => 'gpt-6-astra')])
-      assert_equal ['codex (model gpt-6-astra)'], machine.unused([codex('model' => 'gpt-6-sol')])
+      assert_empty machine.fallbacks([codex('model' => 'gpt-6-astra')])
+      assert_equal(%w[gpt-6-astra], machine.fallbacks([codex('model' => 'gpt-6-sol')]).map { |entry| entry['model'] })
     end
   end
 
@@ -129,27 +129,43 @@ class MachineReviewersFallbackTest < Minitest::Test
   FALLBACK_LIST = [{ 'cli' => 'claude', 'model' => 'claude-opus-5-5' }, { 'cli' => 'grok', 'effort' => 'low' },
                    { 'cli' => 'grok', 'model' => 'grok-4.7' }, { 'cli' => 'grok', 'model' => 'grok-4.6' }].freeze
 
-  # Only the first eligible entry for a CLI the repository does not list is a fallback; it supplies
-  # its own values.
-  def test_a_fallback_is_the_first_eligible_entry_for_an_unlisted_cli
-    with_home(FALLBACK_LIST) do |home|
-      machine = Machine.load(home:)
+  def named(value) = Shaka::ReviewAttestation.parse(value)
 
-      assert_equal [grok], machine.fallbacks([claude('model' => 'claude-sonnet-5-5'), codex])
-      assert_equal({ 'model' => 'grok-4.7' }, machine.values_for([claude, codex], 'XAI/Grok'))
-      assert_empty machine.values_for([claude('model' => 'claude-sonnet-5-5')], 'anthropic/claude')
+  # Every entry no repository entry matches is its own reviewer, including another model of a
+  # listed CLI.
+  def test_each_unmatched_entry_that_can_start_is_a_fallback
+    with_home(FALLBACK_LIST) do |home|
+      fallbacks = Machine.load(home:).fallbacks([claude('model' => 'claude-sonnet-5-5'), codex])
+
+      assert_equal(%w[claude-opus-5-5 grok-4.7 grok-4.6], fallbacks.map { it['model'] })
     end
   end
 
-  def test_a_fallback_must_be_covered_and_able_to_start
+  def test_a_fallback_supplies_its_own_values
     with_home(FALLBACK_LIST) do |home|
       machine = Machine.load(home:)
 
-      assert_empty machine.fallbacks([claude], covered: %w[anthropic openai])
-      assert_empty machine.values_for([claude], 'xai/grok', covered: %w[anthropic])
-      assert_empty machine.values_for([claude], 'xai/grok', fallback: false)
-      assert_equal ['--model is required for xai/grok', nil, 'an earlier entry for its CLI is the fallback'],
-                   machine.fallback_review([claude, codex]).map(&:last)
+      assert_equal({ 'model' => 'grok-4.6' }, machine.values_for([claude, codex], named('Grok/grok-4.6')))
+      assert_equal({ 'model' => 'claude-opus-5-5' },
+                   machine.values_for([claude('model' => 'claude-sonnet-5-5')], named('claude/claude-opus-5-5')))
+    end
+  end
+
+  def test_a_fallback_must_be_covered
+    with_home(FALLBACK_LIST) do |home|
+      machine = Machine.load(home:)
+
+      assert_equal(%w[claude-opus-5-5], machine.fallbacks([codex], covered: %w[anthropic openai]).map { it['model'] })
+      assert_empty machine.values_for([codex], named('grok/grok-4.7'), covered: %w[anthropic])
+    end
+  end
+
+  def test_a_fallback_must_be_able_to_start_and_a_check_takes_none_of_its_values
+    with_home(FALLBACK_LIST) do |home|
+      machine = Machine.load(home:)
+
+      assert_empty machine.values_for([codex], named('grok/grok-4.7'), fallback: false)
+      assert_equal ['--model is required for xai/grok', nil, nil], machine.fallback_review([claude, codex]).map(&:last)
     end
   end
 
@@ -173,8 +189,8 @@ class MachineReviewersFallbackTest < Minitest::Test
   def test_settings_come_from_the_entry_selection_uses
     list = [{ 'cli' => 'openrouter', 'effort' => 'medium' }, deepseek]
     with_home(list) do |home|
-      assert_equal({ 'model' => 'deepseek/deepseek-v4.1-flash' },
-                   Machine.load(home:).values_for([claude], 'deepseek/openrouter'))
+      reviewer = Shaka::ReviewAttestation.parse('openrouter/deepseek/deepseek-v4.1-flash')
+      assert_equal({ 'model' => 'deepseek/deepseek-v4.1-flash' }, Machine.load(home:).values_for([claude], reviewer))
     end
   end
 end
@@ -236,6 +252,25 @@ class MachineReviewersDoctorTest < Minitest::Test
     end
   end
 
+  def test_a_malformed_file_degrades_and_names_the_path
+    review = review_policy('local_review_agents' => [claude, codex])
+    with_repository('review' => review) do |root|
+      with_home([claude, claude]) do |home|
+        report, = doctor(root:, environment: { 'HOME' => home })
+
+        assert_includes report, '[DEGRADED] Reviewer CLIs'
+        assert_includes report, "#{home}/.agents/shaka/local-reviewers.yml"
+      end
+    end
+  end
+end
+
+# Doctor names each machine entry's role in this repository.
+class MachineReviewersDoctorFallbackTest < Minitest::Test
+  include MachineReviewersFixture
+  include DoctorHelper
+  include RepositoryConfigTestHelpers
+
   # An entry for a CLI the repository does not list is a fallback here.
   def test_an_entry_for_an_unlisted_cli_is_a_fallback
     review = review_policy('local_review_agents' => [claude, codex])
@@ -246,6 +281,21 @@ class MachineReviewersDoctorTest < Minitest::Test
         assert_includes report, '[HEALTHY] Reviewer CLIs'
         assert_includes report, "xai/grok: grok on PATH (fallback from this machine's reviewer list)."
         assert_includes report, 'grok (model grok-4.7) is a fallback: it reviews when a repository reviewer cannot.'
+      end
+    end
+  end
+
+  # A reviewer is its CLI and model, so an entry for a listed CLI with another model is a fallback.
+  def test_an_entry_for_another_model_of_a_listed_cli_is_a_fallback
+    review = review_policy('local_review_agents' => [{ 'cli' => 'claude', 'model' => 'claude-sonnet-5-5' },
+                                                     codex, grok])
+    with_repository('review' => review) do |root|
+      with_home([{ 'cli' => 'claude', 'model' => 'claude-opus-5-5' }, { 'cli' => 'grok' }]) do |home|
+        report, = doctor(root:, environment: { 'HOME' => home }, executable: ->(name, *) { name == 'codex' })
+
+        assert_includes report, 'This repository configures anthropic/claude reviews, but local setup is incomplete.'
+        assert_includes report,
+                        'claude (model claude-opus-5-5) is a fallback: it reviews when a repository reviewer cannot.'
       end
     end
   end
@@ -282,34 +332,6 @@ class MachineReviewersDoctorTest < Minitest::Test
         report, = doctor(root:, environment: { 'HOME' => home })
 
         refute_includes report, 'covered provider xai'
-      end
-    end
-  end
-
-  # Selection names reviewers by CLI, so an entry for a listed CLI with another model cannot be a
-  # fallback, and doctor says so.
-  def test_an_entry_for_another_model_of_a_listed_cli_is_unused
-    review = review_policy('local_review_agents' => [{ 'cli' => 'claude', 'model' => 'claude-sonnet-5-5' },
-                                                     codex, grok])
-    with_repository('review' => review) do |root|
-      with_home([{ 'cli' => 'claude', 'model' => 'claude-opus-5-5' }, { 'cli' => 'grok' }]) do |home|
-        report, = doctor(root:, environment: { 'HOME' => home }, executable: ->(name, *) { name == 'codex' })
-
-        assert_includes report, 'This repository configures anthropic/claude reviews, but local setup is incomplete.'
-        assert_includes report, 'claude (model claude-opus-5-5) is unused here: this repository lists its CLI ' \
-                                'with another model.'
-      end
-    end
-  end
-
-  def test_a_malformed_file_degrades_and_names_the_path
-    review = review_policy('local_review_agents' => [claude, codex])
-    with_repository('review' => review) do |root|
-      with_home([claude, claude]) do |home|
-        report, = doctor(root:, environment: { 'HOME' => home })
-
-        assert_includes report, '[DEGRADED] Reviewer CLIs'
-        assert_includes report, "#{home}/.agents/shaka/local-reviewers.yml"
       end
     end
   end
@@ -485,7 +507,9 @@ class MachineReviewersEvidenceTest < Minitest::Test
   # Break caught: a fresh host report checked for a fallback identity recorded settings it never used.
   def test_a_fresh_host_check_records_no_fallback_values
     with_checkout do |root, ref|
-      result = with_home([grok]) { |home| review_with_home(root, ref, home, reviewer: 'grok/grok-4.7', action: 'check') }
+      result = with_home([grok]) do |home|
+        review_with_home(root, ref, home, reviewer: 'grok/grok-4.7', action: 'check')
+      end
 
       assert_equal({ 'reviewer' => 'grok/grok-4.7' }, result.fetch('task_overrides'))
     end
@@ -526,7 +550,7 @@ class MachineReviewersProbeTest < Minitest::Test
       write_codex(path, trace, success: true)
       with_home([codex('model' => 'gpt-6-astra')]) do |home|
         with_env_home(home) do
-          Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT, reviewers: ['openai/codex'])
+          Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT, reviewers: [Shaka::ReviewAttestation.parse('codex/gpt-6-astra')])
                                       .call('local_review_agents' => [claude])
         end
       end

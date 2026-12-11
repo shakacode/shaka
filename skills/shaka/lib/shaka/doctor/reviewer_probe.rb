@@ -53,8 +53,7 @@ module Shaka
           return check('Reviewer availability', 'healthy', 'Startup probe disabled by review.startup_check.')
         end
 
-        machine = Configuration::MachineReviewers.load(home: Dir.home)
-        entries = selected_entries(candidates(review, machine))
+        entries = machine_entries(review)
         return check('Reviewer availability', 'degraded', 'No configured CLI reviewers to probe.') if entries.empty?
 
         probe_entries(entries)
@@ -66,14 +65,20 @@ module Shaka
         @startup && !review.fetch('startup_check') { Defaults.fetch('review', 'startup_check') }
       end
 
-      # Probe the model and effort a review would use, by the rule the run applies: a repository
-      # entry with what this machine fills in, and a fallback, probed only when a task selected it by
-      # name, with its own values. A malformed machine list stops review runs, so it stops the probe too.
-      def candidates(review, machine)
+      # Probe the settings a review would use, by the rule the run applies: a repository entry with
+      # what this machine fills in, or a fallback, probed only when a task selected it by name, with
+      # its own values. A malformed machine list stops review runs, so it stops the probe too.
+      # A fill can name a model, so it follows selection, which matches the reviewer's own name.
+      def machine_entries(review)
+        machine = Configuration::MachineReviewers.load(home: Dir.home)
         agents = Array(review['local_review_agents']).grep(Hash)
-        filled = agents.map { |entry| entry.merge(machine&.fill(entry) || {}) }
-        covered = Configuration::MachineReviewers.covered(review)
-        filled + (@reviewers && machine ? machine.fallbacks(agents, covered:) : [])
+        selected_entries(agents + named_fallbacks(review, machine, agents)).map do |entry|
+          agents.include?(entry) ? entry.merge(machine&.fill(entry) || {}) : entry
+        end
+      end
+
+      def named_fallbacks(review, machine, agents)
+        @reviewers && machine ? machine.fallbacks(agents, covered: Configuration::MachineReviewers.covered(review)) : []
       end
 
       def probe_entries(entries)

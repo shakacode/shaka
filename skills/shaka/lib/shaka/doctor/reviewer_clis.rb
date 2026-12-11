@@ -52,8 +52,8 @@ module Shaka
         [nil, ["#{e.message}; local reviews refuse to start until it is fixed."]]
       end
 
-      # One list serves every repository. Doctor names each entry's role here: a fallback, an entry
-      # that is not one and why, or one the repository lists with another model.
+      # One list serves every repository. Doctor names each entry no repository entry matches: a
+      # fallback here, or why it is not one.
       def machine_lines(machine, review)
         return [] unless machine
 
@@ -61,12 +61,7 @@ module Shaka
         agents = Array(review&.fetch('local_review_agents', nil)).grep(Hash)
         rows = fallback_rows(machine, agents, review)
         ["Machine reviewers: #{listed} available on this machine (#{machine.path}).",
-         *rows.map { |label, reason| fallback_line(label, reason) },
-         *shared_lines(machine.unused(agents) - rows.map(&:first))]
-      end
-
-      def shared_lines(labels)
-        labels.map { |label| "#{label} is unused here: this repository lists its CLI with another model." }
+         *rows.map { |label, reason| fallback_line(label, reason) }]
       end
 
       def fallback_rows(machine, agents, review)

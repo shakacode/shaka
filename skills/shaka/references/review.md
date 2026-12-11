@@ -124,8 +124,9 @@ failure does not qualify, even when `attempted` is true; neither does a current-
 Distinguish settings from availability. A malformed flag or model needs correction;
 an explicit account model refusal establishes lack of access to that model, not a provider
 outage. Keep the configured model and effort. Ask the user before trying another model,
-changing effort, or substituting a reviewer after an account refusal; show current provider
-pricing for paid alternatives. A timeout alone needs diagnosis, not automatic escalation.
+changing effort, or substituting a reviewer after an account refusal, unless a fallback in
+this machine's reviewer list is that substitute; show current provider pricing for paid
+alternatives. A timeout alone needs diagnosis, not automatic escalation.
 
 When `shaka reviewer` returns `shortfall`, this machine cannot run as many reviewers as the
 round needs: say so once per session, naming its `setup_notices` actions or a reviewer this

@@ -793,18 +793,19 @@ no model, or with `claude-opus-5-5`, matches the first entry. A matching entry's
 or effort you name for one task wins over both. When more than one entry matches, the
 first in the file applies.
 
-**Add a fallback.** An entry for a CLI the repository does not list is a fallback, such as
-`grok` for a repository that lists only Claude and Codex. The repository's reviewers run
-first. A fallback takes a slot only when they cannot fill the round: a CLI is missing, a
-review failed, or no runnable repository reviewer covers a provider. A runnable repository
-reviewer always keeps its slot. [`local_review_count`](#reviewlocal_review_count),
-[`provider_coverage`](#reviewprovider_coverage), and the preference for a provider that did
-not write the change then apply to the combined list, so a `grok` fallback covers `xai`.
-For each such CLI, the first entry whose model and effort its run accepts is the fallback, if
-`provider_coverage` is unset or names its provider; one Shaka has no adapter for is never one.
-Whether the CLI is installed is checked separately, each time a round is chosen. An entry for
-a CLI the repository lists, with a model no repository entry names, stays unused, because
-Shaka still tells reviewers apart by CLI.
+**Add a fallback.** An entry no repository entry matches is a fallback: a CLI the repository
+does not list, such as `grok` for a repository that lists only Claude and Codex, or another
+model of a listed CLI, such as `codex` with `gpt-6-astra` beside a repository entry for
+`gpt-6.2-sol`. The repository's reviewers run first. A fallback takes a slot only when they
+cannot fill the round: a CLI is missing, a review failed, or no runnable repository reviewer
+covers a provider. A runnable repository reviewer always keeps its slot.
+[`local_review_count`](#reviewlocal_review_count), [`provider_coverage`](#reviewprovider_coverage),
+and the preference for a provider that did not write the change then apply to the combined
+list, so a `grok` fallback covers `xai`. Listing an entry is your choice of that reviewer, so a
+fallback for another model of a listed CLI may run after your account refuses the repository's
+model. An entry is a fallback only if its run accepts its model and effort, Shaka has an adapter
+for its CLI, and `provider_coverage` is unset or names its provider. Whether the CLI is
+installed is checked separately, each time a round is chosen.
 
 Values from this file get no special hiding. The published review names a fallback like
 any reviewer, with the effort the run used and the model its usage reports, and anyone who

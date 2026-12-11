@@ -23,7 +23,7 @@ module ReviewerFallbackFixture
   end
 
   # Only the named CLIs are on PATH. The path guard skips tools inside the repository.
-  def select(root, clis, *, implementer: 'anthropic/claude', key: nil)
+  def select(root, clis, *, implementer: 'claude', key: nil)
     Dir.mktmpdir('shaka-fallback-clis') { |tools| select_with(root, tools, clis, [implementer, key], *) }
   end
 
@@ -51,7 +51,7 @@ class ReviewerFallbackTest < Minitest::Test
     with_fallback_repository([CLAUDE]) do |root|
       result = select(root, %w[claude grok])
 
-      assert_equal [['anthropic/claude'], nil, nil], result.values_at('reviewers', 'fallbacks', 'shortfall')
+      assert_equal [['claude'], nil, nil], result.values_at('reviewers', 'fallbacks', 'shortfall')
     end
   end
 
@@ -60,7 +60,7 @@ class ReviewerFallbackTest < Minitest::Test
     with_fallback_repository([CLAUDE, CODEX]) do |root|
       result = select(root, %w[claude grok])
 
-      assert_equal [['anthropic/claude'], nil, nil], result.values_at('reviewers', 'fallbacks', 'shortfall')
+      assert_equal [['claude'], nil, nil], result.values_at('reviewers', 'fallbacks', 'shortfall')
     end
   end
 
@@ -68,9 +68,9 @@ class ReviewerFallbackTest < Minitest::Test
     with_fallback_repository([CLAUDE, CODEX]) do |root|
       result = select(root, %w[claude grok], '--count', '2')
 
-      assert_equal %w[xai/grok anthropic/claude], result.fetch('reviewers')
-      assert_equal ['xai/grok'], result.fetch('fallbacks')
-      assert_includes result.fetch('note'), "From this machine's reviewer list: xai/grok."
+      assert_equal %w[grok/grok-4.7 claude], result.fetch('reviewers')
+      assert_equal ['grok/grok-4.7'], result.fetch('fallbacks')
+      assert_includes result.fetch('note'), "From this machine's reviewer list: grok/grok-4.7."
       assert_nil result['shortfall']
     end
   end
@@ -78,9 +78,9 @@ class ReviewerFallbackTest < Minitest::Test
   # A repository reviewer whose review failed frees its slot, as a missing CLI does.
   def test_a_fallback_takes_the_slot_of_a_reviewer_marked_unavailable
     with_fallback_repository([CLAUDE, CODEX]) do |root|
-      result = select(root, %w[claude codex grok], '--count', '2', '--unavailable', 'openai/codex')
+      result = select(root, %w[claude codex grok], '--count', '2', '--unavailable', 'codex')
 
-      assert_equal [%w[xai/grok anthropic/claude], ['xai/grok']], result.values_at('reviewers', 'fallbacks')
+      assert_equal [%w[grok/grok-4.7 claude], ['grok/grok-4.7']], result.values_at('reviewers', 'fallbacks')
     end
   end
 
@@ -88,7 +88,7 @@ class ReviewerFallbackTest < Minitest::Test
     with_fallback_repository([CLAUDE], coverage: %w[anthropic xai]) do |root|
       result = select(root, %w[claude grok])
 
-      assert_equal %w[anthropic/claude xai/grok], result.fetch('reviewers').sort
+      assert_equal %w[claude grok/grok-4.7], result.fetch('reviewers').sort
       assert_empty result.dig('provider_coverage', 'gaps')
     end
   end
@@ -96,7 +96,7 @@ class ReviewerFallbackTest < Minitest::Test
   # Break caught: a fresh host context for the implementer was labelled a machine fallback.
   def test_a_fresh_host_result_names_no_fallback
     with_fallback_repository([CLAUDE], list: [{ 'cli' => 'codex' }]) do |root|
-      result = select(root, [], implementer: 'openai/codex')
+      result = select(root, [], implementer: 'codex')
 
       assert_equal ['same_model', nil], result.values_at('outcome', 'fallbacks')
       assert_equal 0, result.fetch('shortfall').fetch('selected')
@@ -118,7 +118,7 @@ class ReviewerFallbackTest < Minitest::Test
     with_fallback_repository([CLAUDE, CODEX]) do |root|
       result = select(root, %w[claude], '--count', '2')
 
-      assert_equal ['anthropic/claude'], result.fetch('reviewers')
+      assert_equal ['claude'], result.fetch('reviewers')
       assert_equal({ 'needed' => 2, 'selected' => 1 }, result.fetch('shortfall').slice('needed', 'selected'))
       notices = result.fetch('setup_notices')
       assert_equal(%w[openai/codex xai/grok], notices.map { |notice| notice.fetch('reviewer') })
@@ -132,7 +132,7 @@ class ReviewerFallbackTest < Minitest::Test
     with_fallback_repository([CLAUDE, CODEX], list: [{ 'cli' => 'grok' }]) do |root|
       result = select(root, %w[claude grok], '--count', '2')
 
-      assert_equal [['anthropic/claude'], nil], result.values_at('reviewers', 'fallbacks')
+      assert_equal [['claude'], nil], result.values_at('reviewers', 'fallbacks')
       assert_equal 1, result.fetch('shortfall').fetch('selected')
     end
   end
@@ -142,7 +142,7 @@ class ReviewerFallbackTest < Minitest::Test
     with_fallback_repository([CLAUDE, CODEX]) do |root|
       result = select(root, %w[claude])
 
-      assert_equal [['anthropic/claude'], [], nil], result.values_at('reviewers', 'setup_notices', 'shortfall')
+      assert_equal [['claude'], [], nil], result.values_at('reviewers', 'setup_notices', 'shortfall')
     end
   end
 end
@@ -157,7 +157,7 @@ class ReviewerFallbackEligibilityTest < Minitest::Test
     with_fallback_repository([CLAUDE, CODEX], list:) do |root|
       result = select(root, %w[claude], '--count', '2', key: 'test-key')
 
-      assert_equal [['anthropic/claude'], nil], result.values_at('reviewers', 'fallbacks')
+      assert_equal [['claude'], nil], result.values_at('reviewers', 'fallbacks')
     end
   end
 
@@ -167,18 +167,54 @@ class ReviewerFallbackEligibilityTest < Minitest::Test
     with_fallback_repository([CLAUDE, CODEX], list:) do |root|
       result = select(root, %w[claude], '--count', '2', key: ' test-key ')
 
-      assert_equal [['anthropic/claude'], nil], result.values_at('reviewers', 'fallbacks')
+      assert_equal [['claude'], nil], result.values_at('reviewers', 'fallbacks')
     end
   end
 
   # Break caught: a fallback coverage never selects hid the no-launch result and drew a setup notice.
   def test_a_fallback_outside_coverage_neither_unblocks_nor_warns
     with_fallback_repository([CODEX], coverage: %w[openai]) do |root|
-      installed = select(root, %w[grok], implementer: 'anthropic/claude')
-      missing = select(root, [], implementer: 'anthropic/claude')
+      installed = select(root, %w[grok], implementer: 'claude')
+      missing = select(root, [], implementer: 'claude')
 
       assert_equal 'no_reviewer_can_launch', installed.fetch('review_blocked')
       assert_equal(['openai/codex'], missing.fetch('setup_notices').map { |notice| notice.fetch('reviewer') })
+    end
+  end
+end
+
+# A reviewer is its CLI and model, so a machine entry for a listed CLI with a model the repository
+# does not name is its own fallback reviewer.
+class ReviewerSameCliFallbackTest < Minitest::Test
+  include ReviewerFallbackFixture
+
+  SOL = { 'cli' => 'codex', 'model' => 'gpt-6-sol' }.freeze
+  ASTRA = [{ 'cli' => 'codex', 'model' => 'gpt-6-astra' }].freeze
+
+  # The repository's Codex model failed, so another Codex model from this machine takes its slot.
+  def test_another_model_of_a_listed_cli_fills_a_failed_models_slot
+    with_fallback_repository([CLAUDE, SOL], list: ASTRA) do |root|
+      result = select(root, %w[claude codex], '--count', '2', '--unavailable', 'codex/gpt-6-sol')
+
+      assert_equal [%w[codex/gpt-6-astra claude], ['codex/gpt-6-astra']], result.values_at('reviewers', 'fallbacks')
+    end
+  end
+
+  def test_another_model_of_a_listed_cli_covers_its_provider
+    with_fallback_repository([CLAUDE, SOL], coverage: %w[anthropic openai], list: ASTRA) do |root|
+      result = select(root, %w[claude codex], '--unavailable', 'codex/gpt-6-sol')
+
+      assert_equal %w[claude codex/gpt-6-astra], result.fetch('reviewers').sort
+      assert_empty result.dig('provider_coverage', 'gaps')
+    end
+  end
+
+  # A machine entry with no model matches the repository's entry for its CLI, so it only fills settings.
+  def test_an_entry_without_a_model_is_never_a_second_reviewer
+    with_fallback_repository([CLAUDE, SOL], list: [{ 'cli' => 'codex', 'effort' => 'low' }]) do |root|
+      result = select(root, %w[claude codex], '--count', '2', '--unavailable', 'codex/gpt-6-sol')
+
+      assert_equal [['claude'], nil], result.values_at('reviewers', 'fallbacks')
     end
   end
 end

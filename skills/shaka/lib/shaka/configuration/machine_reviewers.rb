@@ -132,13 +132,6 @@ module Shaka
         entry['model'] ? "#{cli} (model #{entry['model']})" : cli
       end
 
-      # Labels of the entries no repository entry matches. An entry an earlier one outranks for
-      # this repository still matches, and another repository may use it.
-      def unused(repository_entries)
-        @entries.reject { |entry| Array(repository_entries).any? { |other| matches?(entry, other) } }
-                .map { |entry| label(entry) }
-      end
-
       private
 
       def ineligible(entry, covered)
