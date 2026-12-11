@@ -30,7 +30,8 @@ module Shaka
 
     def self.capture(round)
       reviewer = ReviewAttestation.stored(round['reviewer'])
-      host = reviewer && HOSTS[ReviewAttestation.family(reviewer)]
+      family = reviewer && ReviewAttestation.family(reviewer)
+      host = LocalReviewOpencode.reviewer?(family) ? 'opencode' : HOSTS[family]
       return unless host && round['usage']
 
       Usage.new(host:, files: [round['usage']], turns: [], all_turns: true,
@@ -49,6 +50,8 @@ module Shaka
                          'to the export); actual inspection coverage is UNKNOWN. Git history and test execution ' \
                          'are unavailable.'
     }.freeze
+    OPENCODE_COVERAGE = 'Read-only file lookup confined to an export of the reviewed commit; actual inspection ' \
+                        'coverage is UNKNOWN. Git history and test execution are unavailable.'
     DEFAULT_COVERAGE = 'Read-only source lookup permitted; actual inspection coverage is UNKNOWN. ' \
                        'Test execution is prohibited.'
 
@@ -59,6 +62,8 @@ module Shaka
         return 'Source export provided for the reviewed commit. The launcher controls file access. ' \
                'Actual inspection coverage is UNKNOWN. Test execution is prohibited.'
       end
+
+      return OPENCODE_COVERAGE if LocalReviewOpencode.reviewer?(reviewer)
 
       COVERAGE.fetch(reviewer, DEFAULT_COVERAGE)
     end
@@ -83,6 +88,7 @@ module Shaka
 
       return claude_lookup_instruction if reviewer == 'anthropic/claude'
       return gemini_lookup_instruction if reviewer == 'google/gemini'
+      return opencode_lookup_instruction if LocalReviewOpencode.reviewer?(reviewer)
       return codex_export_lookup_instruction if codex_commit_export?
 
       'For unchanged callers, contracts, and tests, use read-only Git reads against that commit ' \
@@ -102,6 +108,13 @@ module Shaka
       'Restricted Gemini cannot run Git or shell commands. For unchanged callers, contracts, and tests, read ' \
         "the pinned commit's files at #{export} with read-only file tools; it holds no untracked " \
         'files, history, or symbolic links. Report missing context.'
+    end
+
+    def opencode_lookup_instruction
+      export = @options[:commit_export]&.to_json || 'a temporary export of the pinned commit'
+      'OpenCode here has only read, grep, glob, and list, confined to the export. For unchanged callers, ' \
+        "contracts, and tests, read the pinned commit's files at #{export}; it holds no untracked files, " \
+        'history, or symbolic links. Report missing context.'
     end
 
     def prepare_codex_source_environment
@@ -169,6 +182,7 @@ module Shaka
     def default_timeout_seconds
       identity = @options[:reviewer].to_s.split('/').map { |part| part.strip.downcase }.join('/')
       timeouts = Defaults.fetch('runtime', 'review_timeout_seconds')
+      identity = LocalReviewOpencode::FAMILY if LocalReviewOpencode.reviewer?(identity)
       timeouts.fetch(identity) { timeouts.fetch('default') }
     end
 

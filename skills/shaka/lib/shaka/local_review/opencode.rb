@@ -1,0 +1,91 @@
+# frozen_string_literal: true
+
+require 'json'
+require 'tmpdir'
+
+module Shaka
+  # Runs a review through `opencode run`, pinned to OpenCode 2.1.0. The reviewer may only read files in
+  # the export of the reviewed commit: every other tool, including shell, edits, web, and MCP, is denied.
+  module LocalReviewOpencode
+    FAMILY = 'opencode'
+    READ_TOOLS = %w[read grep glob list].freeze
+    # An empty config home keeps the user's global config, with its MCP servers, plugins, and instructions,
+    # from loading: inline `"mcp":{}` merges into it rather than replacing it. Credentials from
+    # `opencode auth login` live in the data directory and still load. `--standalone` starts a private
+    # server, since the background service would not see this environment.
+    ENVIRONMENT = { 'OPENCODE_DISABLE_PROJECT_CONFIG' => 'true', 'OPENCODE_DISABLE_CLAUDE_CODE' => 'true',
+                    'OPENCODE_DISABLE_AUTOUPDATE' => 'true', 'OPENCODE_SESSION_ID' => nil }.freeze
+
+    # Whether a PROVIDER/FAMILY reviewer key runs through OpenCode, whatever company its model is from.
+    def self.reviewer?(identity) = identity.to_s.downcase.end_with?("/#{FAMILY}")
+
+    # Reads reach only the commit export; without one the reviewer has no tools at all.
+    def self.permissions(export)
+      return { '*' => 'deny' } unless export
+
+      { '*' => 'deny', **READ_TOOLS.to_h { [it, 'allow'] },
+        'external_directory' => { '*' => 'deny', "#{export}/**" => 'allow' } }
+    end
+
+    def self.arguments(executable, model:, effort:)
+      [executable, 'run', '--standalone', '--format', 'json', '--model', effort ? "#{model}##{effort}" : model]
+    end
+
+    private
+
+    def opencode(prompt)
+      executable = reviewer_executable('opencode')
+      return missing('opencode') unless executable
+
+      output, stderr, status = opencode_process(executable, prompt)
+      return failure("opencode run #{process_exit_reason(status)}", [stderr, output].join("\n")) unless status&.success?
+
+      opencode_result(opencode_events(output), output)
+    end
+
+    # A provider refusal can arrive as an error event even when the process exits 0.
+    def opencode_result(events, output)
+      errors = events.select { |event| event['type'] == 'error' }.map { |event| event.dig('error', 'message').to_s }
+      return failure('opencode run reported an error', errors.join("\n")) unless errors.empty?
+
+      opencode_report(events.select { |event| opencode_text?(event) }, output)
+    end
+
+    def opencode_process(executable, prompt)
+      Dir.mktmpdir('shaka-opencode-config-') do |config_home|
+        config = { 'permission' => LocalReviewOpencode.permissions(@options[:commit_export]), 'autoupdate' => false,
+                   'share' => 'disabled' }
+        env = ENVIRONMENT.merge('XDG_CONFIG_HOME' => config_home, 'OPENCODE_CONFIG_CONTENT' => JSON.generate(config))
+        args = LocalReviewOpencode.arguments(executable, model: @options.fetch(:model), effort:)
+        reviewer_process(args, prompt, env:)
+      end
+    end
+
+    # The review is the text of the last assistant message; earlier messages are steps between tool calls.
+    def opencode_report(texts, output)
+      last = texts.last&.dig('part', 'messageID')
+      review = texts.select { |event| event.dig('part', 'messageID') == last }.map { it.dig('part', 'text') }.join
+      return invalid('opencode run returned no review', output) if review.strip.empty?
+
+      capture_opencode_session(texts.last['sessionID'])
+      File.write(@report, review)
+      nil
+    end
+
+    def opencode_text?(event) = event['type'] == 'text' && event.dig('part', 'text').is_a?(String)
+
+    # The usage reader exports this session later, so only its ID is kept.
+    def capture_opencode_session(session)
+      @options[:usage] = "session:#{session}" if session.is_a?(String) && @options.fetch(:capture_usage, true)
+    end
+
+    def opencode_events(output)
+      output.to_s.lines.filter_map do |line|
+        event = JSON.parse(line)
+        event if event.is_a?(Hash)
+      rescue JSON::ParserError
+        nil
+      end
+    end
+  end
+end
