@@ -115,10 +115,9 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
   def test_publication_counts_attempts_and_skips_failures_before_launch
     content = { 'id' => '111111111111', 'rounds' => [round], 'task_budget' => budget(3, 3) }
     attempts = [attempt(id: nil), attempt(stage: 'setup_failure'), attempt(id: '222222222222', stage: 'cli_failure'),
-                attempt(stage: 'cli_failure', reviewer: { 'cli' => 'codex', 'provider' => 'openai' })]
-    body = publish(content, attempts:)
-    assert_includes body, '**Reviewer starts:** at least 2 (1 completed)'
-    assert_includes body, '3 of 3 execution slots used'
+                attempt(stage: 'cli_failure'), attempt(stage: 'cli_failure', reviewer: 'deepseek/openrouter'),
+                attempt(stage: 'report_validation', reviewer: { 'cli' => 'openrouter', 'provider' => 'deepseek' })]
+    assert_includes publish(content, attempts:), '**Reviewer starts:** at least 3 (1 completed)'
     assert_includes publish(content.except('id'), attempts:), '**Reviewer starts:** at least 1 (1 completed)'
   end
 

@@ -56,11 +56,18 @@ module Shaka
       return false unless entry.is_a?(Hash) && entry['attempted'] == true && entry['ledger_id'] == ledger_id
 
       # A setup failure can retain attempted=true even when the process was refused.
-      return false unless entry['status'] == 'not_completed' && AFTER_LAUNCH.include?(entry['failure_stage'])
+      return false unless entry['status'] == 'not_completed'
 
-      CLI_REVIEWERS.include?(attempt_family(entry['reviewer']))
+      confirmed_failure?(attempt_family(entry['reviewer']), entry['failure_stage'])
     rescue JSON::ParserError
       false
+    end
+
+    def confirmed_failure?(family, stage)
+      # For API reviews, a transport failure alone does not confirm a reviewer started.
+      return %w[report_validation evidence_write].include?(stage) if family == 'deepseek/openrouter'
+
+      CLI_REVIEWERS.include?(family) && AFTER_LAUNCH.include?(stage)
     end
 
     def attempt_family(value)
