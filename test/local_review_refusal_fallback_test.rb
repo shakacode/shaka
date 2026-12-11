@@ -50,6 +50,10 @@ class LocalReviewRefusalFallbackTest < Minitest::Test
     assert_equal 'not_eligible', result.fetch('skip_evidence')
   end
 
+  def test_a_completed_launch_returns_nothing
+    assert_nil(with_list([{ 'cli' => 'codex', 'model' => 'gpt-6-astra' }]) { |root| Run.new(root, 'codex').call(nil) })
+  end
+
   def test_other_failures_are_unchanged
     other = REFUSED.except('failure_cause')
     result = with_list([{ 'cli' => 'codex', 'model' => 'gpt-6-astra' }]) do |root|

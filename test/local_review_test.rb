@@ -1128,10 +1128,12 @@ class LocalReviewSettingsTest < Minitest::Test
     end
   end
 
+  # Without a machine-listed fallback, the user chooses; HOME is empty so this machine's own list cannot add one.
   def test_account_model_refusal_keeps_the_requested_settings_and_requires_a_choice
     with_repository do |root, base, head, bin|
       fake_account_refusal(bin)
-      output, _error, status = run_review(root, base, head, bin, model: 'gpt-6-sol', effort: 'medium')
+      output, _error, status = run_review(root, base, head, bin, model: 'gpt-6-sol', effort: 'medium',
+                                                                 env: { 'HOME' => File.join(root, 'empty-home') })
       result = JSON.parse(output)
 
       refute_predicate status, :success?

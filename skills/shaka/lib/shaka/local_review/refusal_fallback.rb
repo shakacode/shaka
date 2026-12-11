@@ -14,7 +14,8 @@ module Shaka
     private
 
     def with_refusal_fallback(result)
-      return result unless result['failure_cause'] == 'account_model_refused' && refusal_fallback?
+      # A completed launch returns no result.
+      return result unless result&.fetch('failure_cause', nil) == 'account_model_refused' && refusal_fallback?
 
       result.merge('skip_evidence' => 'confirmed', 'guidance' => GUIDANCE)
     end
