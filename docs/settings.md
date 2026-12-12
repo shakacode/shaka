@@ -18,8 +18,8 @@ why its prompts and reviewer count differ from the defaults.
 
 ## Which settings apply?
 
-Shaka uses one configuration source for the task. It does not combine individual
-settings with shared team settings.
+Shaka selects a configuration source for the task. For [tasks that require QA](#mergerequired_labels),
+the team’s default-branch settings determine the approval labels, including during a settings preview.
 
 | Repository setup | Settings used |
 | --- | --- |
@@ -274,6 +274,7 @@ can review them later ([exceptions](reference/pr-record.md#merge-approval)).
 When a rule determines the rating, the checkpoint's **Risk** line names the rule and a matching
 file. If the checkpoint includes **What automatic merging would do**, expand it to see additional
 reasons automatic merging would hold the PR, such as a hold label or a size limit.
+The [QA handoff](#mergerequired_labels) reports pending approval labels.
 
 ## `merge.hold_labels`
 
@@ -299,6 +300,48 @@ The hold governs only Shaka. GitHub does not know about it, so it does not stop 
 clicking merge, and it does not take a PR out of a merge queue it has already joined. While
 `preference` is `ask`, **What automatic merging would do** tells you if a hold
 label would block a PR the checkpoint recommends merging. Check the PR's labels to see which one applies.
+
+## `merge.required_labels`
+
+**Optional team setting. Default: `[]`.** Choose the approval labels for tasks that require QA.
+An empty list uses `qa-approved`. Every required label needs to come from an account with write
+access after GitHub records the current PR head.
+Shaka reads the label names from the team's default branch, even during a settings preview.
+
+```yaml
+merge:
+  preference: ask
+  required_labels: [qa-approved]
+```
+
+Add `qa-required` to the linked issue in GitHub, Linear, Jira, or Shortcut, or include “Require QA on
+this pull request” in the initial task prompt. For an existing PR, start with `$shaka PR_URL`.
+Include the external issue URL if the PR does not name it, and any QA request. Shaka records the choice in the base repository
+under `refs/shaka/qa-required/<PR number>/decision`. The record carries forward through pushes,
+description edits, and label changes. Creating it requires repository Contents write access.
+The `qa-required` label on a PR has no effect. If GitHub confirms there is no record, the PR
+follows the usual merge path. On private repositories, the account needs Contents read access
+to check for a record, including on PRs that do not need QA. Shaka pauses merge and handoff
+when GitHub cannot confirm whether a record exists.
+
+During regular delivery, Shaka sets `awaiting-qa` and names the pending labels.
+A [Finish](working-with-shaka.md#finish-a-teammates-pr) reports pending labels at hand-back and
+waits for verified QA before recommending Merge.
+A collaborator removes and reapplies an older approval after a new push. Label names match without regard to
+case. Hold labels and Shaka's status and merge-consent labels cannot be required approvals.
+GitHub identifies the account that applied a label. Have the QA approver apply it from
+their own write-access account.
+
+A [hold label](#mergehold_labels) blocks while present. A required label blocks until Shaka
+can verify a current approval. Under Ask, the maintainer still merges on GitHub, approves in
+chat, or uses [`merge-approved`](#mergepreference) to choose Auto.
+
+Shaka checks GitHub's recorded branch activity and label events. It needs read access to
+the head repository. If GitHub reports the push and label in the same second, apply the label
+again. If GitHub cannot return activity for the current head, Shaka waits for that evidence.
+Shaka verifies QA before it submits a merge or queues the PR. GitHub binds that submission to
+the expected commit. Labels, permissions, and branch activity are separate GitHub reads.
+GitHub's own merge control and existing queue entries follow GitHub's rules.
 
 ## `review.startup_check`
 

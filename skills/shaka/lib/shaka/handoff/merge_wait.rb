@@ -4,19 +4,54 @@ require_relative '../merge_description_gate'
 require_relative '../merge_wait_review'
 
 module Shaka
-  # Reports what a PR labeled as waiting for merge approval still lacks.
+  # Reports what a PR labeled as waiting for QA or merge approval still lacks.
   module HandoffMergeWait
+    MERGE_METHODS = %w[queue squash].freeze
+
     private
+
+    def readiness_wait? = merge_requested? || qa_requested?
+
+    def confirmed_merge_method_for(snapshot)
+      return unless @merge_method_confirmation
+
+      head, base, method = @merge_method_confirmation.values_at(:head, :base, :confirmed_merge_method)
+      return method if MERGE_METHODS.include?(method) && head == snapshot['headRefOid'] &&
+                       base && base == snapshot['baseRefName']
+
+      raise Error, 'Merge method confirmation must match the live head and base.'
+    end
+
+    def unread_method_fact(snapshot, live)
+      method = confirmed_merge_method_for(snapshot)
+      return confirmed_queue_fact if method == 'queue'
+      return squash_message_fact(live) if method == 'squash'
+
+      if Handoff::SquashNote.new(@github).head == live
+        return note('merge method unread', 'Confirm the merge method in GitHub. The current squash message ' \
+                                           'is available if the base uses direct squash merging.')
+      end
+
+      owe('merge method unread', 'Confirm the merge method and commit message in GitHub. Rerun handoff with ' \
+                                 '--head SHA --base BRANCH --confirmed-merge-method queue or squash.')
+    end
+
+    def confirmed_queue_fact
+      note('merge queue confirmed', 'Only enqueue after verifying in GitHub that the queue does not copy the PR ' \
+                                    'description into the merge commit. ' \
+                                    'Leave the PR open if the defaults are unreadable.')
+    end
 
     # GitHub cannot merge a draft, so a person sent to merge one finds no button.
     def draft_fact(snapshot)
-      return if snapshot['isDraft'] == false || !merge_requested?
+      return if snapshot['isDraft'] == false || !readiness_wait?
 
-      owe('draft', 'awaiting-merge-approval is set on a draft; mark the PR ready for review, or remove the label.')
+      label = merge_requested? ? Attention::LABELS.fetch('merge') : Attention::QA_LABEL
+      owe('draft', "#{label} is set on a draft; mark the PR ready for review, or remove the label.")
     end
 
     def description_blockers_fact
-      return unless merge_requested?
+      return unless readiness_wait?
 
       body = pull['body']
       warning = MergeDescriptionGate.warning_blocker(body)
@@ -26,10 +61,10 @@ module Shaka
       facts.join(' · ') unless facts.empty?
     end
 
-    # Agent work with findings open is not a merge wait. No review may be a stated skip, which GitHub
-    # cannot show, so that is reported rather than owed; `attention --state merge` asked for the reason.
+    # A missing review can be an authorized waiver, which GitHub does not record.
+    # The attention and merge commands check review or require the waiver when acting.
     def review_fact(snapshot)
-      return unless @review && merge_requested?
+      return unless @review && readiness_wait?
 
       @review.check!(snapshot)
       nil
@@ -41,7 +76,7 @@ module Shaka
     end
 
     def checkpoint_fact(live)
-      return unless @checkpoint && merge_requested?
+      return unless @checkpoint && readiness_wait?
 
       @checkpoint.call(live)
       "checkpoint #{live[0, Handoff::SHORT]}"

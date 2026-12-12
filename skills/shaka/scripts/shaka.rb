@@ -62,6 +62,8 @@ require_relative '../lib/shaka/configuration'
 require_relative '../lib/shaka/configuration/feature_guard'
 require_relative '../lib/shaka/configuration/personal_privacy'
 require_relative '../lib/shaka/merge_handoff'
+require_relative '../lib/shaka/merge_required_labels'
+require_relative '../lib/shaka/task_qa'
 require_relative '../lib/shaka/post_implementation/evidence'
 require_relative '../lib/shaka/post_implementation/stale'
 require_relative '../lib/shaka/handoff'
@@ -105,7 +107,8 @@ require_relative '../lib/shaka/walkthrough/notes'
 require_relative '../lib/shaka/walkthrough/due'
 require_relative '../lib/shaka/workflow_version'
 
-COMMANDS = %w[pr comments description reply start resolve walkthrough merge attention squash-message handoff].freeze
+COMMANDS = %w[pr comments description reply start resolve walkthrough merge attention squash-message
+              handoff record-qa].freeze
 
 def content(path)
   parsed = JSON.parse(File.read(path, encoding: 'UTF-8'))
@@ -147,7 +150,7 @@ def merge_policy(options)
   root = options[:root] || Dir.pwd
   ref = options[:ref]
   seam, source, kind = Shaka::Configuration.resolve_source(root:, ref:)
-  hold = merge_hold(seam, kind)
+  hold = Shaka::MergeHold.for_source(seam, kind)
   return [nil, hold] if kind == 'private/local'
 
   if options[:auto] && source[:first_setup]
@@ -157,8 +160,35 @@ def merge_policy(options)
   [seam, hold]
 end
 
-def merge_hold(seam, kind)
-  kind == 'private/local' ? Shaka::MergeHold.individual(seam) : Shaka::MergeHold.from(seam)
+# A preview can change the selected merge policy. Shaka still leaves a team's QA-named hold alone.
+def qa_hold(hold, root:, ref:)
+  return unless hold
+
+  team = Shaka::MergeHold.new(Shaka::Configuration.team_hold_labels(root:, ref:))
+  qa = Shaka::Attention::QA_LABEL
+  team.label([qa]) ? Shaka::MergeHold.new(hold.labels | [qa]) : hold
+end
+
+def required_task_labels(github, root, ref, hold:)
+  return unless Shaka::TaskQa.new(github).required?
+  raise Shaka::Error, 'Pass --ref with the trusted default-branch commit for a task requiring QA.' if ref.to_s.empty?
+
+  Shaka::MergeRequiredLabels.new(github, Shaka::TaskQa.approval_names(root:, ref:, hold:))
+end
+
+def description_qa_attention(github, root, ref, git:)
+  return -> { false } unless git && ref
+
+  managed = nil
+  lambda do
+    return managed unless managed.nil?
+
+    seam, _source, kind = Shaka::Configuration.resolve_source(root:, ref:, candidate_commands: false)
+    hold = Shaka::MergeHold.for_source(seam, kind)
+    managed = Shaka::TaskQa.new(github).manages_attention?(hold: qa_hold(hold, root:, ref:))
+  rescue Shaka::Error, SystemCallError
+    managed = false
+  end
 end
 
 # Reads effective limits through the opening check's guarded Git; unavailable settings are reported.
@@ -192,6 +222,27 @@ def vetted_git(candidate_root)
   Shaka::LocalReviewPathGuard.safe_executable(ENV.fetch('PATH'), 'git', candidate_root)
 rescue Shaka::Error, SystemCallError
   nil
+end
+
+def publication_github(repository, number, github_cli, neutral)
+  Shaka::GitHub.new(repository, number, runner: lambda do |argv, stdin_data:|
+    Open3.capture3(github_cli, *argv.drop(1), stdin_data:, chdir: neutral)
+  end)
+end
+
+def record_task_qa(repository, number, options)
+  root = options[:root] || Dir.pwd
+  current = Shaka::OpeningCheckout.root(Dir.pwd)
+  if current && Shaka::OpeningCheckout.root(root) != current
+    raise Shaka::Error, 'Run record-qa from the target checkout or from outside any checkout.'
+  end
+
+  Shaka::OpeningPublication.with_safe_path(root:, allow_directory: true) do |_root, gh, neutral|
+    raise Shaka::Error, 'GitHub CLI is unavailable; install gh and authenticate.' unless gh
+
+    github = publication_github(repository, number, gh, neutral)
+    Shaka::TaskQa.new(github).record!(options[:head])
+  end
 end
 
 # Returns the description body with the content and usage records it carried from the pull request.
@@ -355,7 +406,7 @@ def usage_banner
 end
 
 def merge_flags(flags, options)
-  flags.on('--review-waiver REASON', 'Merge or label merge-ready without review evidence') do |value|
+  flags.on('--review-waiver REASON', 'Carry an authorized review waiver into merge or handoff') do |value|
     options[:review_waiver] = value
   end
   flags.on('--squash-message PATH', 'Squash commit title and body as JSON') { |path| options[:squash_message] = path }
@@ -366,6 +417,8 @@ end
 
 def handoff_flags(flags, options)
   flags.on('--woken-by WHAT', 'For handoff: what will wake this session') { |value| options[:woken_by] = value }
+  flags.on('--confirmed-merge-method METHOD', Shaka::HandoffMergeWait::MERGE_METHODS,
+           'For REST handoff: merge method confirmed in GitHub') { |value| options[:confirmed_merge_method] = value }
   flags.on('--usage-gap REASON', 'For handoff: why no measured usage can be published') do |value|
     options[:usage_gap] = value
   end
@@ -450,9 +503,10 @@ parser = OptionParser.new do |flags|
   settings_flags(flags, options)
   trust_flags(flags, options)
   opening_flags(flags, options)
+  flags.on('--qa-required', 'For handoff: confirm QA is recorded for this task') { options[:qa_required] = true }
   flags.on('--issue', 'Read issue comments instead of PR comments') { options[:issue_only] = true }
   flags.on('--merged', 'Read comments on a merged PR') { options[:merged] = true }
-  flags.on('--state STATE', Shaka::Attention::STATES, 'Decision the PR awaits: answer, merge, resume, none') do |value|
+  flags.on('--state STATE', Shaka::Attention::STATES, "PR attention: #{Shaka::Attention::STATES.join(', ')}") do |value|
     options[:state] = value
   end
   help_flag(flags, invoked.first)
@@ -474,8 +528,19 @@ begin
     options.fetch(:head)
     require_merge_ref!(options)
   end
-  if options[:review_waiver] && !(command == 'merge' || (command == 'attention' && options[:state] == 'merge'))
-    raise OptionParser::InvalidArgument, '--review-waiver is only for merge and attention --state merge'
+  if options[:qa_required] && (command != 'handoff' || options[:head].to_s.empty?)
+    raise OptionParser::InvalidArgument, '--qa-required is only for handoff with --head'
+  end
+  if options[:confirmed_merge_method] && (command != 'handoff' || options.values_at(:head, :base).any?(&:nil?))
+    raise OptionParser::InvalidArgument, '--confirmed-merge-method is only for handoff with --head and --base'
+  end
+
+  attention_handoff = command == 'attention' && %w[merge qa].include?(options[:state])
+  if options[:review_waiver] && !(%w[merge handoff].include?(command) || attention_handoff)
+    raise OptionParser::InvalidArgument, '--review-waiver is only for merge, handoff and attention --state merge or qa'
+  end
+  if options[:review_waiver] && command == 'handoff' && options[:head].to_s.empty?
+    raise OptionParser::InvalidArgument, 'handoff --review-waiver requires --head'
   end
   if options[:empty_checks_confirmed_head] && command != 'merge'
     raise OptionParser::InvalidArgument, '--empty-checks-confirmed-head is only for merge'
@@ -506,6 +571,9 @@ begin
   if command == 'handoff' && options[:ref].to_s.strip.empty?
     raise Shaka::Error, 'handoff requires --ref so seam-required checks come from a trusted commit.'
   end
+  if command == 'attention' && options[:state] == 'qa' && options[:ref].to_s.strip.empty?
+    raise Shaka::Error, 'attention --state qa requires --ref to read the required labels.'
+  end
   if command == 'start' && options[:ref].to_s.strip.empty?
     raise Shaka::Error, 'start requires --ref so the checkout-path setting comes from a trusted commit.'
   end
@@ -532,8 +600,10 @@ begin
 
   github = Shaka::GitHub.new(repository, number)
   if %w[pr walkthrough handoff squash-message attention].include?(command) && options[:ref]
-    seam, _source, kind = Shaka::Configuration.resolve_source(root: options[:root] || Dir.pwd, ref: options[:ref])
-    hold = merge_hold(seam, kind)
+    root = options[:root] || Dir.pwd
+    ref = options[:ref]
+    seam, _source, kind = Shaka::Configuration.resolve_source(root:, ref:)
+    hold = Shaka::MergeHold.for_source(seam, kind)
   elsif command == 'merge'
     seam, hold = merge_policy(options)
   end
@@ -550,6 +620,8 @@ begin
     head = options.fetch(:head)
     Shaka::PostImplementationEvidence.new(github, **checkpoint).call(head)
   end
+  task_labels = -> { required_task_labels(github, options[:root] || Dir.pwd, options[:ref], hold:) }
+
   result = case command
            when 'pr' then Shaka::Status.new(github, seam_required_checks:, rest_fallback: true, base_checks: true).call
            when 'comments'
@@ -571,11 +643,11 @@ begin
              Shaka::OpeningPublication.with_safe_path(root:) do |candidate_root, gh, neutral|
                raise Shaka::Error, 'GitHub CLI is unavailable; install gh and authenticate.' unless gh
 
-               workflow_version = Shaka::WorkflowVersion.current(git: vetted_git(candidate_root))
+               git = vetted_git(candidate_root)
+               workflow_version = Shaka::WorkflowVersion.current(git:)
 
-               github = Shaka::GitHub.new(repository, number, runner: lambda do |argv, stdin_data:|
-                 Open3.capture3(gh, *argv.drop(1), stdin_data:, chdir: neutral)
-               end)
+               github = publication_github(repository, number, gh, neutral)
+               manage_qa = description_qa_attention(github, candidate_root, options[:ref], git:)
                described = lookup_note = usage_records = carried = kept = timeline = head = recommendation = nil
                published = timings.publish(github, prose:, deferred: true, writer:,
                                                    supplied: -> { described }) do |pull|
@@ -587,7 +659,7 @@ begin
                  recommendation = Shaka::ProvenanceRecommendation.resolve(pull, described['provenance']).kept
                  rendered
                end
-               attention = timings.after_labels(published) { Shaka::DecisionLabels.sync(github, carried) }
+               attention = timings.after_labels(published) { Shaka::DecisionLabels.sync(github, carried, manage_qa:) }
                opening = described_opening(options.merge(root:), described)
                refresh = Shaka::CursorUsageRefresh.bind(repository, number, carried['usage']) if carried.is_a?(Hash)
                notes = kept_notes(notes.merge(Shaka::ClosingIssues.note(described, github)), kept, recommendation)
@@ -634,28 +706,39 @@ begin
              merge.walkthrough_due = Shaka::WalkthroughDue.new(github, publish: walkthrough_publish)
              merge.risk_gate = auto_merge_gate(seam, review.fetch(:checkpoint), options[:confirmed_head])
              merge.hold = hold
+             merge.required_label_policy = task_labels
              merge.label_approval = options[:label_approval] && Shaka::MergeApprovalLabel.new(github)
              merge.call(head:, base: options.fetch(:base), walkthrough: options[:walkthrough],
                         limits: merge_limits(options, seam), squash_message:)
            when 'attention'
              state = options.fetch(:state)
-             if state == 'merge'
+             if attention_handoff
                review = merge_wait.merge(waiver: options[:review_waiver])
-               Shaka::MergeHandoff.new(github, seam_required_checks:, review:).call
+               Shaka::MergeHandoff.new(github, seam_required_checks:, review:, required_label_policy: task_labels,
+                                               hold:)
+                                  .call(qa_only: state == 'qa', head: options[:head])
              else
                # Leaving the merge wait means the PR changes; a checkpoint for an older head must not look ready.
-               labels = Shaka::Attention.new(github).call(state:)
+               manage_qa = -> { Shaka::TaskQa.new(github).manages_attention?(hold: qa_hold(hold, root:, ref:)) }
+               attention = Shaka::Attention.new(github, manage_qa:)
+               labels = attention.call(state:)
                labels.merge('stale_checkpoint' => Shaka::PostImplementationStale.new(github).call)
              end
            when 'squash-message'
              message = Shaka::SquashMessage.for(github, content(options.fetch(:content_file)))
              github.squash_comment(head: options.fetch(:head), message:).merge(message.reference_check)
+           when 'record-qa' then record_task_qa(repository, number, options)
            when 'handoff'
-             Shaka::Handoff.new(github, seam_required_checks:, post_implementation: checkpoint, review: merge_wait,
-                                        walkthrough_publish:)
+             Shaka::Handoff.new(github, seam_required_checks:, post_implementation: checkpoint,
+                                        review: merge_wait.merge(waiver: options[:review_waiver]), walkthrough_publish:)
                            .tap do |handoff|
                              handoff.hold = hold
+                             handoff.required_label_policy = task_labels
+                             handoff.qa_expected = options[:qa_required]
                              handoff.usage_gap = options[:usage_gap]
+                             if options[:confirmed_merge_method]
+                               handoff.merge_method_confirmation = options.slice(:head, :base, :confirmed_merge_method)
+                             end
                            end
                            .call(head: options[:head], woken_by: options[:woken_by])
            end
