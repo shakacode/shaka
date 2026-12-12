@@ -153,12 +153,14 @@ class CliMergeLabelApprovalTest < Minitest::Test
     end
   end
 
-  def test_auto_refuses_findings_posted_during_qa_proof
+  def test_auto_refuses_findings_posted_during_either_qa_activity_read
     labels = 'merge-approved,qa-approved'
-    labeled('maint', 'write', required: true, labels:, late: :finding) do |_, err, status, mutation|
-      refute_predicate status, :success?
-      assert_includes err, '1 finding needing attention'
-      refute_path_exists mutation
+    %i[finding finding_on_second_lookup].each do |late|
+      labeled('maint', 'write', required: true, labels:, late:) do |_, err, status, mutation|
+        refute_predicate status, :success?
+        assert_includes err, '1 finding needing attention'
+        refute_path_exists mutation
+      end
     end
   end
 

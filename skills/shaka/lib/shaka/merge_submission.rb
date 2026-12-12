@@ -29,7 +29,7 @@ module Shaka
 
     # A SquashMessage, or nil for the repository's squash default. A merge queue takes no
     # message: it squashes with the repository default, and the result says so.
-    attr_writer :message
+    attr_writer :message, :unflagged_policy
 
     def initialize(github)
       @github = github
@@ -82,6 +82,10 @@ module Shaka
 
     def enqueue(pull, head)
       MergeQueueCommit.refuse_copying!(@github)
+      if @unflagged_policy&.call
+        raise Error, 'QA became required while reading queue settings. Verify approval before retrying.'
+      end
+
       result = @github.graphql(ENQUEUE_MUTATION, { 'id' => pull.fetch('id'), 'head' => head }, feature: 'merge_queue')
       entry = Hash.try_convert(result['enqueuePullRequest'])&.fetch('mergeQueueEntry', nil)
       raise Error, 'GitHub did not confirm enqueueing the expected head' unless valid_entry?(entry)

@@ -231,7 +231,12 @@ def publication_github(repository, number, github_cli, neutral)
 end
 
 def record_task_qa(repository, number, options)
-  root = Shaka::OpeningCheckout.root(Dir.pwd) || options[:root] || Dir.pwd
+  root = options[:root] || Dir.pwd
+  current = Shaka::OpeningCheckout.root(Dir.pwd)
+  if current && Shaka::OpeningCheckout.root(root) != current
+    raise Shaka::Error, 'Run record-qa from the target checkout or from outside any checkout.'
+  end
+
   Shaka::OpeningPublication.with_safe_path(root:, allow_directory: true) do |_root, gh, neutral|
     raise Shaka::Error, 'GitHub CLI is unavailable; install gh and authenticate.' unless gh
 

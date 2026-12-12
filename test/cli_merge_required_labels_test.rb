@@ -478,16 +478,15 @@ class CliQaActivationAtSubmitTest < Minitest::Test
   QUEUE_DEFAULTS = <<~GH
     query = request.fetch('query')
     record = ENV.fetch('QA_LATE_RECORD')
-    native_reads = record + '-snapshots'
     if query.include?('squashMergeCommitMessage')
-      File.write(record, 'recorded') if File.exist?(native_reads) && File.read(native_reads).size >= 2
+      reads = record + '-defaults'
+      File.open(reads, 'a') { |file| file.write('1') }
+      File.write(record, 'recorded') if File.size(reads) == ENV.fetch('QA_DEFAULTS_READ', '1').to_i
       queue = { 'mergeQueue' => { 'configuration' => { 'mergeMethod' => 'SQUASH' } } }
       defaults = { 'squashMergeCommitTitle' => 'PR_TITLE', 'squashMergeCommitMessage' => 'BLANK',
                    'pullRequest' => queue }
       puts JSON.generate('data' => { 'repository' => defaults })
       exit 0
-    elsif query.include?('isInMergeQueue')
-      File.open(native_reads, 'a') { |reads| reads << '1' }
     end
     if request.fetch('query').match?(/mergePullRequest|enqueuePullRequest/)
   GH
@@ -531,22 +530,30 @@ class CliQaActivationAtSubmitTest < Minitest::Test
   end
 
   def test_a_requirement_recorded_while_reading_queue_defaults_blocks_enqueue
+    assert_activation_during_defaults_read(1)
+  end
+
+  def test_a_requirement_recorded_during_the_last_queue_defaults_read_blocks_enqueue
+    assert_activation_during_defaults_read(2)
+  end
+
+  def assert_activation_during_defaults_read(read)
     with_gate do |root, ref, mutation|
       fake = File.join(root, 'fake-bin', 'gh')
       fixture = File.read(fake).sub("'isMergeQueueEnabled' => false", "'isMergeQueueEnabled' => true")
       fixture = fixture.sub("  if request.fetch('query').include?('mergePullRequest')") { QUEUE_DEFAULTS }
       File.write(fake, fixture)
 
-      assert_late_requirement_blocks(root, ref, mutation)
+      assert_late_requirement_blocks(root, ref, mutation, defaults_read: read.to_s)
     end
   end
 
-  def assert_late_requirement_blocks(root, ref, mutation)
-    env = late_requirement(root)
+  def assert_late_requirement_blocks(root, ref, mutation, defaults_read: '1')
+    env = late_requirement(root).merge('QA_DEFAULTS_READ' => defaults_read)
     _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
 
     refute_predicate status, :success?
-    assert_includes error, 'qa-approved'
+    assert_includes error, defaults_read == '2' ? 'QA became required' : 'qa-approved'
     assert_path_exists env.fetch('QA_LATE_RECORD')
     refute_path_exists mutation
   end

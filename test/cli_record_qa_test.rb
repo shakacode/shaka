@@ -73,20 +73,31 @@ class CliRecordQaTest < Minitest::Test
     end
   end
 
+  def test_recording_from_another_checkout_refuses_a_mismatched_root
+    with_gate(prefix: RECORD) do |root, _ref, _mutation|
+      marker = File.join(root, 'wrapper-ran')
+      _, error, status = record(root, HEAD, record_env(root), candidate_marker: marker, chdir: Dir.pwd)
+
+      refute_predicate status, :success?
+      assert_includes error, 'target checkout'
+      refute_path_exists marker
+    end
+  end
+
   private
 
   def record_env(root)
     qa_env(labels: '', required: false).merge('QA_LATE_RECORD' => File.join(root, 'recorded-qa'))
   end
 
-  def record(root, head, env, candidate_marker: nil)
+  def record(root, head, env, candidate_marker: nil, chdir: root)
     Dir.mktmpdir('record-qa-tools') do |bin|
       candidate = File.join(root, 'fake-bin', 'gh')
       FileUtils.cp(candidate, File.join(bin, 'gh'), preserve: true)
       install_sentinel(candidate, candidate_marker) if candidate_marker
       path = [File.dirname(candidate), bin, ENV.fetch('PATH')].join(File::PATH_SEPARATOR)
       Open3.capture3(env.merge('PATH' => path), *COMMAND, 'record-qa', 'owner/repo', '1', '--root', root,
-                     '--head', head, chdir: root)
+                     '--head', head, chdir:)
     end
   end
 

@@ -34,13 +34,13 @@ module Shaka
       @seam_required_checks = seam_required_checks
       @ci_review_wait = CiReviewWait.effective(seam: seam_wait, override: ci_review_wait)
       @review_evidence = MergeReviewEvidence.new(github, **review)
-      @submission = MergeSubmission.new(github)
     end
 
     # `squash_message` is a SquashMessage, or nil for the repository's squash default.
     def call(head:, base:, walkthrough: nil, limits: MergeLimits.new, squash_message: nil)
       @target = MergeTarget.required!(head, base, limits, @risk_gate, @hold)
       initial = approved_snapshot
+      @submission = MergeSubmission.new(@github)
       @submission.message = squash_message
       @head = head
       verify_snapshot(initial, @target)
@@ -96,6 +96,7 @@ module Shaka
     end
 
     def final_unflagged_snapshot(current)
+      @submission.unflagged_policy = @required_label_policy
       # The last QA lookup can outlast the review read before the required checks.
       MergeWaitReview.new(@github).refuse_open_findings! if @auto
       @github.snapshot.tap do |fresh|
@@ -131,6 +132,7 @@ module Shaka
         verify_gate
         prepared = prepare_queue(current)
       end
+      MergeWaitReview.new(@github).refuse_open_findings! if @auto
       verify_snapshot(fresh, final: true)
       return fresh if fresh['isInMergeQueue'] || !prepared['isInMergeQueue']
 
@@ -149,13 +151,6 @@ module Shaka
     def reconcile_queued_replay(initial, current, head)
       verify_submission_target(initial, current) unless current['state'] == 'MERGED'
       @submission.reconcile_queued(initial, current, head)
-    end
-
-    def verify_snapshot(pull, initial_target = nil, final: false)
-      @target.verify_identity!(pull)
-      initial_target&.validated!(pull, @github)
-      verify_native_state(pull)
-      @target.verify_hold_and_limits!(pull) if final
     end
   end
 end

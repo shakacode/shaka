@@ -83,6 +83,13 @@ module Shaka
     # What the last check read excused as base failures, so the result names the base commit it verified.
     def base_failure_evidence = @base_failures ? @base_failures.evidence : {}
 
+    def verify_snapshot(pull, initial_target = nil, final: false)
+      @target.verify_identity!(pull)
+      initial_target&.validated!(pull, @github)
+      verify_native_state(pull)
+      @target.verify_hold_and_limits!(pull) if final
+    end
+
     def verify_native_state(pull)
       verify_submission_mode(pull)
       unless pull['isInMergeQueue']
