@@ -16,8 +16,8 @@ For `wip.task`, use the public-safe `thread.title` read back before
 publication. If the ID or readback is unavailable, follow the
 [WIP title fallback](delivery.md#recover-an-unfinished-pr).
 
-For WIP Owner, use `T3 Code` or `T3 Code (Codex)` with the current provider in
-parentheses. Set Chat link (`wip.thread`) to `UNKNOWN`. The `t3-thread://` link
+Use `T3 Code` for the host in WIP Owner, regardless of provider.
+Set Chat link (`wip.thread`) to `UNKNOWN`. The `t3-thread://` link
 from `t3_thread_read` opens an in-app thread. A public OS locator has yet to be verified.
 
 ## Worktrees
