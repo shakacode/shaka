@@ -155,6 +155,20 @@ class LocalReviewOpencodeFailureTest < Minitest::Test
     end
   end
 
+  # OpenCode would read the enclosing work tree as its project, so the review refuses to start there.
+  def test_a_temporary_directory_inside_a_git_work_tree_stops_before_launch
+    with_gemini_repo do |repo|
+      fake_opencode(repo[:bin], review_events(repo[:head]))
+      Dir.mktmpdir('shaka-other-tree-') do |other|
+        git!(other, 'init', '-q')
+        FileUtils.mkdir_p(tmp = File.join(other, 'tmp'))
+        result, = run_opencode_review(repo, env: { 'TMPDIR' => tmp, 'REVIEW_TRACE' => File.join(other, 'trace') })
+        assert_includes result.fetch('reason'), 'inside the Git work tree'
+        refute_path_exists File.join(other, 'trace')
+      end
+    end
+  end
+
   # A final message that only called a tool must not let an earlier message's text stand as the review.
   # OpenCode can replay an earlier message's part late; the highest message ID still names the last message.
   def test_a_late_part_from_an_earlier_message_does_not_become_the_report

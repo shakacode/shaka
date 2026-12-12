@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'pathname'
 require 'tmpdir'
+require_relative '../error'
 
 module Shaka
   # Runs a review through `opencode run`, pinned to OpenCode 2.1.0. The reviewer may only read files in
@@ -30,6 +32,17 @@ module Shaka
         'external_directory' => { '*' => 'deny', "#{export}/**" => 'allow' } }
     end
 
+    # OpenCode treats the Git work tree around its directory as the project, whose files it reads without the
+    # external_directory check, so a review never starts inside one.
+    def self.work_tree!(*directories)
+      directories.compact.each do |directory|
+        tree = Pathname(directory).ascend.find { File.exist?(File.join(it, '.git')) }
+        next unless tree
+
+        raise Error, "OpenCode review directory #{directory} is inside the Git work tree #{tree}; set TMPDIR outside it"
+      end
+    end
+
     def self.arguments(executable, model:, effort:)
       [executable, 'run', '--standalone', '--format', 'json', '--model', effort ? "#{model}##{effort}" : model]
     end
@@ -40,6 +53,7 @@ module Shaka
       executable = reviewer_executable('opencode')
       return missing('opencode') unless executable
 
+      LocalReviewOpencode.work_tree!(@root, @options[:commit_export])
       output, stderr, status = opencode_process(executable, prompt)
       return failure("opencode run #{process_exit_reason(status)}", [stderr, output].join("\n")) unless status&.success?
 
