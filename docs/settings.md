@@ -797,8 +797,9 @@ first in the file applies.
 does not list, such as `grok` for a repository that lists only Claude and Codex, or another
 model of a listed CLI, such as `codex` with `gpt-6-astra` beside a repository entry for
 `gpt-6.2-sol`. The repository's reviewers run first. A fallback takes a slot only when they
-cannot fill the round: a CLI is missing, a review failed, or no runnable repository reviewer
-covers a provider. A runnable repository reviewer always keeps its slot.
+cannot fill the round: a CLI is missing, a review failed in a way that marks its reviewer
+unavailable, the round needs more reviewers than the repository lists, or no runnable repository
+reviewer covers a provider. A runnable repository reviewer always keeps its slot.
 [`local_review_count`](#reviewlocal_review_count), [`provider_coverage`](#reviewprovider_coverage),
 and the preference for a provider that did not write the change then apply to the combined
 list, so a `grok` fallback covers `xai`. Listing an entry is your choice of that reviewer, so a
