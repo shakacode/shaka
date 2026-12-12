@@ -125,10 +125,7 @@ class OpenrouterStartTest < Minitest::Test
     with_review_repository do |root, base, head|
       Dir.mktmpdir do |directory|
         ledger = File.join(directory, 'review.json')
-        run_attempt(root, base, head, ledger:) { raise Timeout::Error }
-        assert_nil JSON.parse(File.read("#{ledger}.attempts.jsonl"))['reviewer_started']
-        run_attempt(root, base, head, ledger:) { completion.merge('error' => { 'message' => 'private-detail' }) }
-        refute_includes File.read("#{ledger}.attempts.jsonl"), 'private-detail'
+        check_api_failures(root, base, head, ledger:)
         publish_completion(root, base, head, ledger:)
       end
     end
@@ -158,6 +155,19 @@ class OpenrouterStartTest < Minitest::Test
   end
 
   private
+
+  def check_api_failures(root, base, head, ledger:)
+    run_attempt(root, base, head, ledger:) { raise Timeout::Error }
+    run_attempt(root, base, head, ledger:) { api_error(0) }
+    attempts = File.readlines("#{ledger}.attempts.jsonl")
+    assert(attempts.none? { |line| JSON.parse(line)['reviewer_started'] })
+    run_attempt(root, base, head, ledger:) { api_error(20) }
+    refute_includes File.read("#{ledger}.attempts.jsonl"), 'private-detail'
+  end
+
+  def api_error(tokens)
+    { 'usage' => { 'completion_tokens' => tokens }, 'error' => { 'message' => 'private-detail' } }
+  end
 
   def fail_cleanup_once(ledger)
     rename = File.method(:rename)

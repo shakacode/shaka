@@ -22,11 +22,23 @@ module Shaka
 
     def attempt_log = "#{path}.attempts.jsonl"
 
-    def report_id = data['id']
+    # Borrow the ID append will use, without changing a legacy comment's key on a
+    # failed launch. Missing reports must not prevent a new reviewer from running.
+    def report_id(content = data)
+      return content['id'] if content['id']
+
+      rounds = content['rounds']
+      first = rounds.first if rounds.is_a?(Array)
+      report = first['report'] if first.is_a?(Hash)
+      LocalReviewBundle.ledger_id(rounds) if report.is_a?(String) && File.file?(report)
+    rescue SystemCallError, ArgumentError
+      nil
+    end
 
     # Count only failed launches. Completed rounds are already counted from the ledger,
     # including rounds written before the attempt log carried a ledger ID.
-    def observed_failed_starts(ledger_id)
+    def observed_failed_starts(content)
+      ledger_id = report_id(content)
       return 0 unless ledger_id.is_a?(String) && !ledger_id.empty? && File.file?(attempt_log)
 
       File.foreach(attempt_log, encoding: 'UTF-8').count { |line| failed_after_launch?(line, ledger_id) }
