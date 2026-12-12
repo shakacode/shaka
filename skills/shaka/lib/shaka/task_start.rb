@@ -16,15 +16,8 @@ module Shaka
       validate(content)
       settings = Struct.new(:path_redaction).new(path_redaction)
       rendered = Publication.new(content, settings:).render([:wip])
-      refuse_t3_thread!(content, environment)
+      T3Code.check_wip!(content['wip'], environment)
       rendered
-    end
-
-    def self.refuse_t3_thread!(content, environment)
-      return unless environment && T3Code.active?(environment)
-
-      thread = content.dig('wip', 'thread').to_s.strip
-      raise Error, 'WIP chat link is unavailable in T3 Code. Publish UNKNOWN.' unless thread == 'UNKNOWN'
     end
 
     # Keyed by owner tag: the same owner's retry replaces its comment, and a new owner posts its own.
