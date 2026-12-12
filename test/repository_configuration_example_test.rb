@@ -20,6 +20,8 @@ class RepositoryConfigurationExampleTest < Minitest::Test
   def setup
     config = Shaka::RepositoryConfig.load(root: ROOT)
     @example = YAML.safe_load_file(File.join(ROOT, config.config_path))
+    # The example stays commented so older Shaka installations can read this team's settings.
+    @example.fetch('merge')['required_labels'] ||= config.merge.fetch('required_labels')
     minimal = { 'version' => 1, 'review' => { 'required' => 'none' }, 'merge' => { 'preference' => 'ask' } }
     @defaults = Shaka::RepositoryConfig.load(root: ROOT, source: YAML.dump(minimal),
                                              available_commands: config.commands.values).to_h
@@ -157,5 +159,24 @@ class RepositoryConfigurationExampleMediumAreasTest < Minitest::Test
     reference = Shaka::PostImplementationRisk.assess('low', config.high_risk_areas, ['docs/reference/pr-record.md'],
                                                      config.medium_risk_areas)
     assert_equal 'low', reference['level']
+  end
+end
+
+class RepositoryConfigRequiredLabelsTest < Minitest::Test
+  def test_rejects_conflicting_and_padded_required_labels
+    ['Hold', 'Awaiting-QA', 'Merge-Approved', 'Ready-for-Shaka', ' qa-approved'].each do |label|
+      policy = { 'preference' => 'ask', 'required_labels' => [label] }
+      error = assert_raises(Shaka::Error) { Shaka::RepositoryConfig::MergeSchema.new(policy).validate }
+      assert_includes error.message, label.inspect
+    end
+  end
+
+  def test_an_existing_qa_named_hold_survives_when_required_labels_are_disabled
+    policy = { 'preference' => 'ask', 'hold_labels' => ['awaiting-qa'] }
+    Shaka::RepositoryConfig::MergeSchema.new(policy).validate
+    enabled = policy.merge('required_labels' => ['qa-approved'])
+
+    error = assert_raises(Shaka::Error) { Shaka::RepositoryConfig::MergeSchema.new(enabled).validate }
+    assert_includes error.message, 'conflicts with the required-label status awaiting-qa'
   end
 end

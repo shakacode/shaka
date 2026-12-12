@@ -144,6 +144,7 @@ Shaka reads PR opening, closing, commit and label times from GitHub every time i
 wait is the time one of the attention labels stayed on the PR:
 `awaiting-answer`, `awaiting-merge-approval`, or `awaiting-resume`. The agent
 adds a label when it stops for you and removes it when work resumes.
+Time under `awaiting-qa` remains in the time between checkpoints.
 
 ## Read the limits
 

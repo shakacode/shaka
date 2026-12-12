@@ -21,6 +21,10 @@ class FinishRereadTest < Minitest::Test
     assert_equal 'refresh', decide({ 'hosted_checks' => { 'states' => [%w[validate fail link]] } })
   end
 
+  def test_new_pending_qa_refreshes_the_merge_recommendation
+    assert_equal 'refresh', decide({ 'qaRequired' => true, 'requiredLabelsPending' => ['qa-approved'] })
+  end
+
   # Even the finish's own fix starts over, so review and checkpoint evidence always name the head they read.
   def test_any_new_head_starts_over
     assert_equal 'restart', decide({ 'head' => FIX })
