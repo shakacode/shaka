@@ -92,7 +92,7 @@ module Shaka
         after_tree = CandidateTree.capture(root:)
         _config, after_settings, after_kind = Inputs.capture(**context.slice(:root, :ref, :repository, :task_overrides))
         run_result(context, Execution.new(outcome:, before_tree:, after_tree:, after_settings:, after_kind:))
-          .merge(outcome.stop_fields, timing, TrustedCommand.source(context))
+          .merge(outcome.stop_fields, outcome.output_fields, timing, TrustedCommand.source(context))
       end
 
       def timed_check(context, tree) = TimedCheck.run(context, tree, path: @original_path, arguments: @arguments)

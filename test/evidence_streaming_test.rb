@@ -88,6 +88,20 @@ module StreamingCheckHelpers
   rescue Errno::ESRCH
     false
   end
+
+  def drain_and_close(sink, read_end, write_end)
+    drainer = Thread.new { read_end.read }
+    sink.close(timeout: 5)
+    write_end.close
+    drainer.value
+  end
+
+  def fill_sink(sink)
+    chunk = 'x' * 8192
+    60.times { sink.send(:enqueue, chunk, :out) }
+    sleep 0.1
+    60.times { sink.send(:enqueue, chunk, :out) }
+  end
 end
 
 # Verifies that `shaka evidence run` streams child output to stderr while the check is running
@@ -129,6 +143,7 @@ class EvidenceStreamingTest < Minitest::Test
       command = [RbConfig.ruby, '-e', '$stdout.write("x" * 131_072)']
       outcome = Shaka::Evidence::TreeWatch.new(command, root:, tree: nil).run(stderr: write_end)
       assert_predicate outcome.status, :success?
+      assert_equal({ 'output_truncated' => true }, outcome.output_fields)
     ensure
       write_end&.close unless write_end&.closed?
     end
@@ -190,7 +205,9 @@ class EvidenceStreamingTest < Minitest::Test
     refute stdout.wait_readable(0.1), 'stdout should stay empty until the JSON result'
     File.write(gate, '')
     assert_predicate waiter.value, :success?
-    assert_equal 'completed', JSON.parse(stdout.read).fetch('status')
+    result = JSON.parse(stdout.read)
+    assert_equal 'completed', result.fetch('status')
+    refute result.key?('output_truncated')
     assert_includes stderr.read, 'after-gate'
   end
 end
@@ -246,22 +263,19 @@ class EvidenceStalledStderrTest < Minitest::Test
       run_watch_streaming([RbConfig.ruby, '-e', FINITE_FLOOD_SCRIPT, done_file], root:) do |read_end, runner, watch|
         assert_includes read_until(read_end, ['ready']), 'ready'
         assert runner.join(10), 'TreeWatch hung on a finite check with stalled stderr'
-        assert_predicate runner.value.status, :success?
-        assert_path_exists done_file, 'check did not reach its end marker'
-        refute_predicate writer_for(watch), :alive?, 'stalled writer thread outlived normal completion'
+        assert_stalled_finite_outcome(runner.value, done_file, watch)
       end
     end
   end
 
-  def test_saturated_child_output_does_not_crowd_out_priority_warning
+  def test_stdout_flood_does_not_evict_stderr_or_priority_warnings
     IO.pipe do |read_end, write_end|
       sink = Shaka::Evidence::OutputSink.new(write_end)
       fill_sink(sink)
+      sink.send(:enqueue, "STDERR_FINAL_ERROR\n", :err)
+      fill_sink(sink)
       sink.warn("shaka: priority-limitation\n")
-      sink.send(:enqueue, "FINAL_ERROR_DIAGNOSTIC\n")
-      output = drain_and_close(sink, read_end, write_end)
-      assert_includes output, Shaka::Evidence::OutputSink::TRUNCATED_NOTICE
-      assert_operator output.index('shaka: priority-limitation'), :<, output.index('FINAL_ERROR_DIAGNOSTIC')
+      assert_priority_over_stderr(drain_and_close(sink, read_end, write_end), sink)
     end
   end
 
@@ -277,18 +291,17 @@ class EvidenceStalledStderrTest < Minitest::Test
 
   private
 
-  def drain_and_close(sink, read_end, write_end)
-    drainer = Thread.new { read_end.read }
-    sink.close(timeout: 5)
-    write_end.close
-    drainer.value
+  def assert_stalled_finite_outcome(outcome, done_file, watch)
+    assert_predicate outcome.status, :success?
+    assert outcome.output_truncated
+    assert_path_exists done_file, 'check did not reach its end marker'
+    refute_predicate writer_for(watch), :alive?, 'stalled writer thread outlived normal completion'
   end
 
-  def fill_sink(sink)
-    chunk = 'x' * 8192
-    100.times { sink.send(:enqueue, chunk) }
-    sleep 0.1
-    100.times { sink.send(:enqueue, chunk) }
+  def assert_priority_over_stderr(output, sink)
+    assert_includes output, Shaka::Evidence::OutputSink::TRUNCATED_NOTICE
+    assert_operator output.index('shaka: priority-limitation'), :<, output.index('STDERR_FINAL_ERROR')
+    assert_predicate sink, :truncated?
   end
 
   def writer_for(watch) = watch.instance_variable_get(:@sink).instance_variable_get(:@writer)

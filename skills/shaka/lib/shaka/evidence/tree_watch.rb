@@ -9,12 +9,12 @@ require_relative 'windows_check'
 
 module Shaka
   module Evidence
-    # Streams check output onto standard error through a bounded buffer and one writer thread.
-    # Once the buffer fills, older chunks drop with one truncation notice so a stalled stderr pipe
-    # cannot stall the check or hide trailing errors, while stop notices stay in a priority queue.
+    # Streams check output onto standard error through bounded per-stream buffers and one writer thread.
+    # Once a stream's buffer fills, its oldest chunks drop with one truncation notice so a stalled stderr
+    # pipe cannot stall the check or let stdout evict stderr diagnostics, while notices keep priority.
     class OutputSink
       CHUNK_SIZE = 8192
-      QUEUE_LIMIT = 64
+      LANE_LIMIT = 32
       KILL_WAIT_SECONDS = 1
       TRUNCATED_NOTICE = "shaka: check output truncated while standard error was full\n"
 
@@ -23,7 +23,8 @@ module Shaka
         @open = true
         @closing = false
         @truncated = false
-        @chunks = []
+        @lost = false
+        @lanes = { err: [], out: [] }
         @notices = []
         @lock = Mutex.new
         @ready = ConditionVariable.new
@@ -40,14 +41,16 @@ module Shaka
       end
 
       # Copies bytes as they arrive, and keeps draining the child pipe if standard error stalls or breaks.
-      def copy(stream)
-        loop { enqueue(stream.readpartial(CHUNK_SIZE)) }
+      def copy(stream, lane: :out)
+        loop { enqueue(stream.readpartial(CHUNK_SIZE), lane) }
       rescue IOError, SystemCallError
         nil
       end
 
+      def truncated? = @lock.synchronize { @lost }
+
       # Flushes queued output up to TIMEOUT seconds, then terminates a still-blocked writer.
-      # Killing mid-write may cut the in-flight chunk; that loss is accepted on a stalled pipe.
+      # Killing mid-write may cut the in-flight chunk; any loss is recorded in #truncated?.
       def close(timeout:)
         already_closing = begin_close
         @writer.join(timeout) unless already_closing
@@ -57,18 +60,20 @@ module Shaka
 
       private
 
-      def enqueue(chunk)
+      def enqueue(chunk, lane)
         @lock.synchronize do
           return unless @open
 
-          drop_oldest if @chunks.size >= QUEUE_LIMIT
-          @chunks << chunk
+          queue = @lanes.fetch(lane)
+          drop_oldest(queue) if queue.size >= LANE_LIMIT
+          queue << chunk
           @ready.signal
         end
       end
 
-      def drop_oldest
-        @chunks.shift
+      def drop_oldest(queue)
+        queue.shift
+        @lost = true
         return if @truncated
 
         @truncated = true
@@ -89,16 +94,17 @@ module Shaka
 
       def abort_writer
         Thread.handle_interrupt(Object => :never) do
-          disable_queues
+          disable_queues(lost: true)
           @writer.kill
         end
         @writer.join(KILL_WAIT_SECONDS)
       end
 
-      def disable_queues
+      def disable_queues(lost:)
         @lock.synchronize do
+          @lost = true if lost
           @open = false
-          @chunks.clear
+          @lanes.each_value(&:clear)
           @notices.clear
         end
       end
@@ -109,19 +115,26 @@ module Shaka
           @io.flush
         end
       rescue IOError, SystemCallError
-        disable_queues
+        disable_queues(lost: true)
       end
 
       def next_chunk
         @lock.synchronize do
           loop do
-            return @notices.shift unless @notices.empty?
-            return @chunks.shift unless @chunks.empty?
+            chunk = shift_available
+            return chunk if chunk
             return nil if @closing || !@open
 
             @ready.wait(@lock)
           end
         end
+      end
+
+      def shift_available
+        return @notices.shift unless @notices.empty?
+        return @lanes[:err].shift unless @lanes[:err].empty?
+
+        @lanes[:out].shift
       end
     end
 
@@ -137,8 +150,8 @@ module Shaka
       # load, so an edit stops the check well within a minute.
       DEFAULT_INTERVAL = 15
       DRAIN_SECONDS = 2
-      Outcome = Data.define(:status, :changed_tree, :limitation) do
-        def initialize(status:, changed_tree:, limitation: nil) = super
+      Outcome = Data.define(:status, :changed_tree, :limitation, :output_truncated) do
+        def initialize(status:, changed_tree:, limitation: nil, output_truncated: false) = super
 
         def stopped? = !changed_tree.nil?
 
@@ -148,6 +161,8 @@ module Shaka
 
           { 'stop_reason' => MESSAGE, 'stop_limitation' => limitation }.compact
         end
+
+        def output_fields = output_truncated ? { 'output_truncated' => true } : {}
       end
 
       class << self
@@ -164,8 +179,9 @@ module Shaka
       end
 
       # Streams the check's output and errors to standard error while it runs.
+      # An interrupt waits until the sink is assigned, so the ensure always closes its writer.
       def run(stderr: $stderr)
-        @sink = OutputSink.new(stderr)
+        Thread.handle_interrupt(Object => :never) { @sink = OutputSink.new(stderr) }
         @windows ? run_windows : run_posix
       ensure
         @sink&.close(timeout: DRAIN_SECONDS)
@@ -201,7 +217,8 @@ module Shaka
       def outcome(waiter, readers)
         changed = watch(waiter, readers)
         drain_output(readers, changed)
-        Outcome.new(status: status(waiter, changed), changed_tree: changed, limitation: @limitation)
+        Outcome.new(status: status(waiter, changed), changed_tree: changed, limitation: @limitation,
+                    output_truncated: @sink.truncated?)
       end
 
       def drain_output(readers, changed)
@@ -214,7 +231,9 @@ module Shaka
         @sink.close(timeout: [deadline - clock, 0.2].max)
       end
 
-      def start_readers(*streams) = streams.map { |stream| Thread.new { @sink.copy(stream) } }
+      def start_readers(output, error)
+        [Thread.new { @sink.copy(output, lane: :out) }, Thread.new { @sink.copy(error, lane: :err) }]
+      end
 
       # A Windows leader that outlived its stop has no status yet, and waiting for it would hold the
       # stopped run open; its limitation already reports that it may still be running.
