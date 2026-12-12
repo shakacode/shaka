@@ -139,14 +139,10 @@ sessions, `agy` runs with a separate `GEMINI_HOME` directory that does not load
 1.5.20 rejects `~` in `skills.json` (use an absolute path if you add a directory
 there).
 
-Shaka uses T3 Code to name the thread (`t3_thread_update`) and, when available,
-show the PR beside it (`link_pull_request`) and verify UI changes (`preview_*`).
-While checks run, Shaka keeps `awaiting-resume` (or `awaiting-answer` when a
-decision is open) with manual follow-up details in **WIP Details** instead of a
-shell loop. When checks settle and only human merge approval remains, Shaka
-leaves manual follow-up details in **WIP Details**. Find an unfinished task by
-its chat name in **WIP Details** or by its linked PR in T3 Code. The public
-**Chat link** is `UNKNOWN` until an OS link format is verified.
+Find a PR in T3 Code by its linked thread when linking is available. On GitHub,
+open **WIP Details** and read **Next action** to see who should act next.
+Use the chat name to find the thread. **Chat link** stays `UNKNOWN` because
+Shaka has no verified way to open a T3 thread from outside the app.
 
 If you also installed `tstack`, use Shaka to publish, reply, and watch during a
 Shaka task. You can still ask `council` for additional critique.

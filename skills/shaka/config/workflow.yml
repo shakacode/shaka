@@ -1155,9 +1155,9 @@ always: |-
   actionable feedback, remove the awaiting label and withdraw the old merge-ready handoff
   until the feedback is assessed; record each disposition
   once, prioritizing the primary owner. This also applies after checks pass in other phases.
-  Outside T3 Code, when a monitor will cause the coding tool to resume this session for pending work, add
-  `--woken-by` naming it in place of a label; in T3 Code, keep the attention label as
-  [T3 Code PR watching](<{{package_root}}/skills/shaka/references/t3-code.md#watch-the-pr>) describes. Settle each owed item and run it again before
+  When a monitor will cause the coding tool to resume this session for pending work, add
+  `--woken-by` naming it in place of a label, except in T3 Code where the attention label stays.
+  Settle each owed item and run it again before
   stopping. Relay its notes to the user. When REST cannot read the merge method, follow the helper's
   confirmation instructions. An Ask handoff's comment-only watch keeps the merge label and
   omits `--woken-by`. Keep that owning chat available while automatic follow-up depends on it. Review-only work reports
