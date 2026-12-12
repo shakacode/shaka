@@ -16,7 +16,7 @@ For `wip.task`, use the public-safe `thread.title` read back before
 publication. If the ID or readback is unavailable, follow the
 [WIP title fallback](delivery.md#recover-an-unfinished-pr).
 
-Use `T3 Code` for the host in WIP Owner, regardless of provider.
+For issue starts and PRs, use `T3 Code` for the host in WIP Owner.
 Set Chat link (`wip.thread`) to `UNKNOWN`. The `t3-thread://` link
 from `t3_thread_read` opens an in-app thread. A public OS locator has yet to be verified.
 
@@ -45,4 +45,3 @@ the configured CI review threshold. Omit `--woken-by` and use
 [manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
 in WIP Details and the reply. Skip `shaka pr watch` and optional
 `watch_pull_request` registration until cross-provider wake behavior is verified.
-Keep the standalone Codex wake requirements.

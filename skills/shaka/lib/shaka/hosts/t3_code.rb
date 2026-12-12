@@ -16,9 +16,14 @@ module Shaka
 
     def check_wip!(wip, env)
       return unless wip.is_a?(Hash) && env && active?(env)
-      return if wip['thread'].to_s.strip == 'UNKNOWN'
+      unless wip['thread'].to_s.strip == 'UNKNOWN'
+        raise Error, 'WIP chat link is unavailable in T3 Code. Publish UNKNOWN.'
+      end
 
-      raise Error, 'WIP chat link is unavailable in T3 Code. Publish UNKNOWN.'
+      host = wip['owner'].to_s.split('·', -1)[1]&.strip
+      return if [nil, 'UNKNOWN', 'T3 Code'].include?(host)
+
+      raise Error, 'Use T3 Code as the WIP host instead of the inner provider.'
     end
   end
 end

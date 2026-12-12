@@ -131,6 +131,12 @@ class T3CodeStartCliTest < Minitest::Test
     end
   end
 
+  def test_t3_issue_start_refuses_an_inner_host_even_without_a_link
+    content = start_content('UNKNOWN', owner: 'UNKNOWN · Claude Code · k7q2')
+    env = OUTER.merge(PROVIDERS.fetch('claude-code').last)
+    assert_raises(Shaka::Error) { Shaka::TaskStart.compose(content, environment: env) }
+  end
+
   def test_t3_issue_start_allows_omitted_alias_and_retries_in_place
     env = codex_env.merge('SHAKA_MACHINE_ALIAS' => 'm5')
     Dir.mktmpdir do |dir|
