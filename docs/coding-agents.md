@@ -144,8 +144,14 @@ open **WIP Details** and read **Next action** to see who should act next.
 Use the chat name to find the thread. **Chat link** stays `UNKNOWN` because
 Shaka has no verified way to open a T3 thread from outside the app.
 
-If you also installed `tstack`, use Shaka to publish, reply, and watch during a
-Shaka task. You can still ask `council` for additional critique.
+Check GitHub for new feedback and use the resume prompt in **Next action**
+when you need the agent again. Shaka uses manual follow-up in T3 Code.
+If you also installed `tstack`, let Shaka publish and reply. You can ask
+`council` for additional critique.
+
+If you're developing Shaka and an older PR preview requires a provider
+link, ask your agent to update the branch with T3 support from the default
+branch and retry the preview. Keep **Chat link** set to `UNKNOWN`.
 
 ## Keep Claude Code from stopping with PR work owed
 
