@@ -65,8 +65,19 @@ class StallsPostTest < Minitest::Test
   def test_a_higher_threshold_alone_does_not_clear_an_alert
     posted = []
     scan([pull(comments: marker)], quiet_hours: 48, poster: ->(*args) { posted << args })
+    pending = pull(edited: '2026-12-08T23:15:00Z', checks: 'PENDING',
+                   comments: [alert_comment('Stalled.', '2026-12-09T01:30:00Z')])
 
-    assert_empty posted
+    assert_empty posted + posts([pending])
+  end
+
+  # A marker from outside the repository is not an alert, so it cannot hold the caller's alert in place.
+  def test_an_outside_marker_does_not_block_clearing
+    outside = comment("#{Shaka::Stalls::ALERT_MARK}\nSpoof.", '2026-12-09T01:30:00Z', login: 'someone',
+                                                                                      association: 'NONE')
+    recovered = pull(committed: '2026-12-09T01:00:00Z', comments: marker + [outside])
+
+    assert_equal([[1528, nil]], posts([recovered]).map { it.first(2) })
   end
 
   # Alerts are conversation comments, so an unread review thread cannot hide one and needs no clearance lookup.

@@ -30,9 +30,12 @@ module Shaka
       # A walkthrough may open with a shorter identity line, so the publisher's own walkthrough shape counts too.
       def self.candidate?(comment)
         body = comment['body'].to_s.lstrip
-        ASSOCIATIONS.include?(comment['authorAssociation']) && !bot?(comment['author']) &&
-          (body.match?(SHAKA_OPENING) || WalkthroughText.rendered?(body)) && !body.start_with?(ALERT_MARK)
+        member?(comment) && !body.start_with?(ALERT_MARK) &&
+          (body.match?(SHAKA_OPENING) || WalkthroughText.rendered?(body))
       end
+
+      # GitHub sets the association, so a comment from outside the repository cannot claim one.
+      def self.member?(comment) = ASSOCIATIONS.include?(comment['authorAssociation']) && !bot?(comment['author'])
 
       def self.bot?(actor) = actor.is_a?(Hash) && (actor['__typename'] == 'Bot' || AgentPost.bot?(actor['login']))
 

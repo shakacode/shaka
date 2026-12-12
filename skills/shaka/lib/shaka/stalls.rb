@@ -81,7 +81,7 @@ module Shaka
     end
 
     # A confirmed stall reaches the poster with its alert, and an uncertain one not at all. Clearing needs
-    # positive evidence: a readable note showing the PR waiting on a person, or agent activity newer than the
+    # positive evidence: a readable note recording a deliberate wait, or agent activity newer than the
     # alert. A higher threshold alone never clears one. A fork, a missing or unreadable note, or a stop the
     # check cannot read never reaches the poster, so an alert posted earlier stays; a failed parse cannot tell
     # a removed note from a damaged one.
@@ -96,9 +96,11 @@ module Shaka
     end
 
     # The publisher looks only in the conversation, so a marker quoted in a review thread is not an alert.
+    # Only a repository member's marker counts, so an outside commenter cannot hold an alert in place.
     def alert_times(pull)
       Array(pull.dig('comments', 'nodes')).filter_map do |comment|
-        next if comment['outsideConversation'] || !comment['body'].to_s.start_with?(ALERT_MARK)
+        next if comment['outsideConversation'] || !Activity.member?(comment)
+        next unless comment['body'].to_s.start_with?(ALERT_MARK)
 
         Time.iso8601(comment.values_at('lastEditedAt', 'createdAt').compact.max)
       end
