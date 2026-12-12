@@ -23,14 +23,11 @@ class StallsPostTest < Minitest::Test
   end
 
   # The poster clears only an alert its own account posted, so a PR showing a marker reaches it with no alert.
-  # A removed note must not leave an earlier alert claiming a stall.
   def test_a_pull_request_showing_an_alert_marker_reaches_the_poster_to_clear_it
     recovered = pull(number: 9, committed: '2026-12-09T01:00:00Z', comments: marker)
     waiting = pull(number: 10, wip: RUNNING.merge('stopped_because' => 'awaiting merge approval'), comments: marker)
-    no_note = pull(number: 12, body: 'Plain body.', comments: marker)
-    fork = pull(number: 13, cross_repository: true, comments: marker)
 
-    assert_equal([[9, nil], [10, nil], [12, nil]], posts([recovered, waiting, no_note, fork]).map { it.first(2) })
+    assert_equal([[9, nil], [10, nil]], posts([recovered, waiting]).map { it.first(2) })
   end
 
   # An inconclusive scan, or a stop the check cannot read, neither posts a new alert nor clears an earlier one.
@@ -42,16 +39,12 @@ class StallsPostTest < Minitest::Test
     assert_empty posts([uncertain, unread, unknown_stop])
   end
 
-  # A note edited out of shape, in its table, wrapper, or summary, is not a removed note.
-  def test_an_unreadable_note_leaves_an_earlier_alert_untouched
-    bodies = [[/^\| Stopped because \|.*\n/, ''], ["<details>\n<summary>WIP", "<details open>\n<summary>WIP"],
-              ['<summary>WIP Details<', '<summary><b>WIP details</b><'],
-              ["<details>\n<summary>WIP Details</summary>", "### WIP Details\n<details>\n<summary>\nNote\n</summary>"]]
-    damaged = bodies.map do |from, to|
-      pull(body: HandoffFixtures.description(RUNNING).sub(from, to), comments: marker)
-    end
+  # A failed parse cannot tell a removed note from a damaged one, so neither clears an alert.
+  def test_a_missing_or_unreadable_note_leaves_an_earlier_alert_untouched
+    damaged = HandoffFixtures.description(RUNNING).sub('<summary>WIP Details', "<summary>WIP\nDetails")
+    pulls = ['Plain body.', damaged].map { pull(body: it, comments: marker) }
 
-    assert_empty posts(damaged)
+    assert_empty posts(pulls + [pull(cross_repository: true, comments: marker)])
   end
 
   def test_pull_requests_with_nothing_to_write_get_no_post

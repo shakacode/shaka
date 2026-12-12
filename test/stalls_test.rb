@@ -85,13 +85,4 @@ class StallsTest < Minitest::Test
     assert_empty numbers(result)
     assert_equal({ 'no_wip_details' => 1, 'fork' => 1 }, result.fetch('skipped'))
   end
-
-  # A note edited out of shape, or one only named in prose, is listed so a person can find the PR and read it.
-  def test_a_damaged_note_is_listed_by_number
-    damaged = HandoffFixtures.description(RUNNING).sub(/^\| Stopped because \|.*\n/, '')
-    result = scan([pull(number: 7, body: damaged), pull(number: 8, body: 'Explains wip details in prose.')])
-
-    assert_equal [[], [7, 8], { 'unreadable_wip_details' => 2 }],
-                 [numbers(result), result.fetch('unreadable_wip_details'), result.fetch('skipped')]
-  end
 end

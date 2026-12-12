@@ -15,11 +15,6 @@ module Shaka
     # Documented deliberate stops: a person acts next, and the PR's label already says so.
     WAITING = ['awaiting merge approval', 'awaiting answer', 'paused'].freeze
     SETTLED = %w[none UNKNOWN].freeze
-    # A WIP Details note edited out of shape: it may still be running, so the check reports it and posts nothing.
-    UNREADABLE = 'unreadable_wip_details'
-    # Any mention of the note, so no reshaped note is read as a removed one. A PR that only names it in
-    # prose is listed for a person to check, which costs less than clearing a correct alert.
-    NOTE_NAME = /#{WipDetails::SUMMARY}/i
 
     # The comment text for a flagged PR and for one the check no longer flags.
     module Alert
@@ -49,10 +44,7 @@ module Shaka
     # its free text never reaches an alert posted as the maintainer.
     def self.skip_reason(pull)
       return 'fork' if pull['isCrossRepository']
-
-      unless Handoff::WipNote.value(pull['body'], 'owner')
-        return pull['body'].to_s.match?(NOTE_NAME) ? UNREADABLE : 'no_wip_details'
-      end
+      return 'no_wip_details' unless Handoff::WipNote.value(pull['body'], 'owner')
 
       stopped = Handoff::WipNote.value(pull['body'], 'stopped_because').to_s
       return if ACTIVE.include?(stopped)
@@ -67,8 +59,8 @@ module Shaka
       @activity = activity
     end
 
-    # Returns the report. With a poster, also hands each confirmed or settled PR its alert text, or nil, so the poster
-    # can write the alert or clear one it posted earlier.
+    # Returns the report. With a poster, also hands each confirmed stall its alert text, and each PR a readable
+    # note shows active or waiting nil, so the poster can write the alert or clear one it posted earlier.
     # A Stopped because value outside the documented set is listed, never alerted on: agents write
     # free text there, and most of it names a wait for a person.
     def call(pulls, poster: nil)
@@ -86,19 +78,17 @@ module Shaka
 
     def summary(pulls, stalled, reasons)
       { 'checked_at' => @now.utc.iso8601, 'checked' => pulls.size, 'stalled' => stalled,
-        'skipped' => reasons.values.compact.tally, 'unrecognized_stops' => unrecognized(reasons),
-        UNREADABLE => reasons.filter_map { |pull, reason| pull['number'] if reason == UNREADABLE } }
+        'skipped' => reasons.values.compact.tally, 'unrecognized_stops' => unrecognized(reasons) }
     end
 
-    # A confirmed stall reaches the poster with its alert. An uncertain one reaches it not at all: an inconclusive
-    # scan neither posts a new alert nor clears an earlier one, and neither does a stop the check cannot read. Any
-    # other PR, such as one with recent activity or without WIP Details, reaches it without an alert, so an alert
-    # posted earlier is cleared; that happens when its comments show an alert marker, or when some went unread and
-    # the poster's own listing must look.
-    # A fork, an unreadable stop, or an unreadable note never does.
+    # A confirmed stall reaches the poster with its alert, and an uncertain one not at all. Clearing needs
+    # positive evidence: a readable note showing the PR active or waiting on a person. A fork, a missing or
+    # unreadable note, or a stop the check cannot read never reaches the poster, so an alert posted earlier
+    # stays; a failed parse cannot tell a removed note from a damaged one. A clearable PR reaches it when its
+    # comments show an alert marker, or when some went unread and the poster's own listing must look.
     def postable?(pull, reason, alert)
-      return false if ['fork', 'unrecognized_stop', UNREADABLE].include?(reason)
       return confirmed?(alert) if alert
+      return false unless reason.nil? || reason == 'waiting'
       return true if pull['commentsIncomplete']
 
       # The publisher looks only in the conversation, so a marker quoted in a review thread is not an alert.

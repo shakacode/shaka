@@ -13,9 +13,8 @@ Follow this procedure when the user asks which open PRs have an agent that went 
    - `interrupted`: the agent's session ended.
    - `unknown`: nothing in WIP Details explains the silence.
 3. An entry whose `evidence_incomplete` holds a reason, not `null`, is a possible
-   stall: say so and name the reason. List `unrecognized_stops` and
-   `unreadable_wip_details`, PRs that mention WIP Details without a readable note, as
-   PRs to check by hand. Report the `skipped` counts, which include forks the scan does not judge.
+   stall: say so and name the reason. List `unrecognized_stops` as PRs to check by
+   hand. Report the `skipped` counts, which include forks the scan does not judge.
 4. For each stalled PR, offer the user its resume step: open the owning chat, or take
    it over as [recover an unfinished PR](delivery.md#recover-an-unfinished-pr) describes.
 
@@ -24,10 +23,10 @@ Follow this procedure when the user asks which open PRs have an agent that went 
 Add `--post` only when the user asks for alerts on the PRs. It writes public
 comments under the user's account, so confirm the repository first. Each account
 keeps its own alert, so post from one account and run one `--post` at a time;
-otherwise a PR can get two alerts. For an entry whose `evidence_incomplete` holds
-a reason, or a PR in `unrecognized_stops` or `unreadable_wip_details`, the command
-leaves the PR's comments untouched. It clears this account's earlier alert once the
-check finds the PR active, waiting on a person, or without WIP Details.
+otherwise a PR can get two alerts. It clears this account's earlier alert only when
+WIP Details shows the PR active or waiting on a person. Otherwise, as for an entry
+whose `evidence_incomplete` holds a reason, a PR in `unrecognized_stops`, or a PR
+whose note is gone or unreadable, it leaves the PR's comments untouched.
 
 Exit status 1 with `post_errors` means some writes failed; the rest of the report
 still holds. Report each failed PR. On a PR with more than 2,000 conversation
