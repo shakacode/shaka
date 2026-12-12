@@ -24,9 +24,10 @@ Add `--post` only when the user asks for alerts on the PRs. It writes public
 comments under the user's account, so confirm the repository first. Each account
 keeps its own alert, so post from one account and run one `--post` at a time;
 otherwise a PR can get two alerts. It clears this account's earlier alert only when
-WIP Details shows the PR active or waiting on a person. Otherwise, as for an entry
-whose `evidence_incomplete` holds a reason, a PR in `unrecognized_stops`, or a PR
-whose note is gone or unreadable, it leaves the PR's comments untouched.
+the check finds activity newer than the alert, or WIP Details shows the PR waiting
+on a person. Otherwise, as for an entry whose `evidence_incomplete` holds a reason,
+a PR in `unrecognized_stops`, or a PR whose note is gone or unreadable, it leaves
+the PR's comments untouched.
 
 Exit status 1 with `post_errors` means some writes failed; the rest of the report
 still holds. Report each failed PR. On a PR with more than 2,000 conversation
@@ -40,5 +41,7 @@ comments, any alert lookup fails, even when there turns out to be nothing to cha
   with write access.
 - A commit counts from when it was made, not when it was pushed.
 - The command reads only open PRs, so an alert on a PR closed while flagged stays.
+- A WIP Details note edited out of shape counts as no note: the PR is skipped
+  under `no_wip_details`, and any alert on it stays.
 - Reading commenters' permission needs collaborator read access. Without it,
   recent comments stay unverified, so more stalls come back uncertain.

@@ -52,11 +52,21 @@ class StallsPostTest < Minitest::Test
                         pull(committed: '2026-12-09T01:00:00Z'), pull(edited: '2026-12-09T02:00:00Z', editor: 'Bot')])
   end
 
-  # On a PR the check finds active, an unread page may hold this account's alert, so the poster's own listing decides.
-  def test_an_incomplete_history_on_an_active_pull_request_reaches_the_poster_to_clear
-    unread = pull(committed: '2026-12-09T01:00:00Z').merge('commentsIncomplete' => true)
+  # An unread page may hold this account's alert. A wait lets the poster's own listing clear it; activity cannot,
+  # because the alert's time is unknown.
+  def test_an_incomplete_history_reaches_the_poster_only_on_a_wait
+    waiting = pull(wip: RUNNING.merge('stopped_because' => 'paused')).merge('commentsIncomplete' => true)
+    active = pull(number: 9, committed: '2026-12-09T01:00:00Z').merge('commentsIncomplete' => true)
 
-    assert_equal([[1528, nil]], posts([unread]).map { it.first(2) })
+    assert_equal([[1528, nil]], posts([waiting, active]).map { it.first(2) })
+  end
+
+  # Only activity after the alert clears it: a higher threshold, or checks going pending, is not recovery.
+  def test_a_higher_threshold_alone_does_not_clear_an_alert
+    posted = []
+    scan([pull(comments: marker)], quiet_hours: 48, poster: ->(*args) { posted << args })
+
+    assert_empty posted
   end
 
   # Alerts are conversation comments, so an unread review thread cannot hide one and needs no clearance lookup.

@@ -33,8 +33,7 @@ module Shaka
                                               cause: CAUSES.fetch(alert['likely_cause']))
       end
 
-      # The scan cannot tell which changed: the agent acted, handed the PR to a person, checks went pending,
-      # or activity it cannot attribute might be the agent's.
+      # Says only what the scan knows: activity after the alert, or a recorded wait, which may not be the agent's.
       def cleared(now)
         "#{CLEARED}\n**Stall check:** this PR is not flagged as stalled as of #{now.utc.iso8601}."
       end
@@ -59,8 +58,8 @@ module Shaka
       @activity = activity
     end
 
-    # Returns the report. With a poster, also hands each confirmed stall its alert text, and each PR a readable
-    # note shows active or waiting nil, so the poster can write the alert or clear one it posted earlier.
+    # Returns the report. With a poster, also hands each confirmed stall its alert text, and each PR it may clear
+    # nil, so the poster can write the alert or clear one it posted earlier.
     # A Stopped because value outside the documented set is listed, never alerted on: agents write
     # free text there, and most of it names a wait for a person.
     def call(pulls, poster: nil)
@@ -82,18 +81,26 @@ module Shaka
     end
 
     # A confirmed stall reaches the poster with its alert, and an uncertain one not at all. Clearing needs
-    # positive evidence: a readable note showing the PR active or waiting on a person. A fork, a missing or
-    # unreadable note, or a stop the check cannot read never reaches the poster, so an alert posted earlier
-    # stays; a failed parse cannot tell a removed note from a damaged one. A clearable PR reaches it when its
-    # comments show an alert marker, or when some went unread and the poster's own listing must look.
+    # positive evidence: a readable note showing the PR waiting on a person, or agent activity newer than the
+    # alert. A higher threshold alone never clears one. A fork, a missing or unreadable note, or a stop the
+    # check cannot read never reaches the poster, so an alert posted earlier stays; a failed parse cannot tell
+    # a removed note from a damaged one.
     def postable?(pull, reason, alert)
       return confirmed?(alert) if alert
       return false unless reason.nil? || reason == 'waiting'
-      return true if pull['commentsIncomplete']
+      # An alert on an unread page has no time to compare, so only a wait sends the poster's own listing to look.
+      return reason == 'waiting' if pull['commentsIncomplete']
 
-      # The publisher looks only in the conversation, so a marker quoted in a review thread is not an alert.
-      Array(pull.dig('comments', 'nodes')).any? do |comment|
-        !comment['outsideConversation'] && comment['body'].to_s.start_with?(ALERT_MARK)
+      marked = alert_times(pull)
+      marked.any? && (reason == 'waiting' || @activity.since(pull) > marked.max)
+    end
+
+    # The publisher looks only in the conversation, so a marker quoted in a review thread is not an alert.
+    def alert_times(pull)
+      Array(pull.dig('comments', 'nodes')).filter_map do |comment|
+        next if comment['outsideConversation'] || !comment['body'].to_s.start_with?(ALERT_MARK)
+
+        Time.iso8601(comment.values_at('lastEditedAt', 'createdAt').compact.max)
       end
     end
 
