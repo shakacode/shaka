@@ -80,18 +80,18 @@ class StallsTest < Minitest::Test
   end
 
   def test_pull_requests_without_a_note_or_from_forks_are_skipped
-    result = scan([pull(body: 'Explains WIP Details in prose.'), pull(cross_repository: true)])
+    result = scan([pull(body: 'Plain body.'), pull(cross_repository: true)])
 
     assert_empty numbers(result)
     assert_equal({ 'no_wip_details' => 1, 'fork' => 1 }, result.fetch('skipped'))
   end
 
-  # A note edited out of shape is named, so a person can find the PR and read it.
+  # A note edited out of shape, or one only named in prose, is listed so a person can find the PR and read it.
   def test_a_damaged_note_is_listed_by_number
     damaged = HandoffFixtures.description(RUNNING).sub(/^\| Stopped because \|.*\n/, '')
-    result = scan([pull(number: 7, body: damaged)])
+    result = scan([pull(number: 7, body: damaged), pull(number: 8, body: 'Explains wip details in prose.')])
 
-    assert_equal [[], [7], { 'unreadable_wip_details' => 1 }],
+    assert_equal [[], [7, 8], { 'unreadable_wip_details' => 2 }],
                  [numbers(result), result.fetch('unreadable_wip_details'), result.fetch('skipped')]
   end
 end

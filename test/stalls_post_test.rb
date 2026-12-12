@@ -42,10 +42,11 @@ class StallsPostTest < Minitest::Test
     assert_empty posts([uncertain, unread, unknown_stop])
   end
 
-  # A note edited out of shape, in its table or its wrapper, is not a removed note.
+  # A note edited out of shape, in its table, wrapper, or summary, is not a removed note.
   def test_an_unreadable_note_leaves_an_earlier_alert_untouched
     bodies = [[/^\| Stopped because \|.*\n/, ''], ["<details>\n<summary>WIP", "<details open>\n<summary>WIP"],
-              ['<summary>WIP Details<', '<summary><b>WIP details</b><']]
+              ['<summary>WIP Details<', '<summary><b>WIP details</b><'],
+              ["<details>\n<summary>WIP Details</summary>", "### WIP Details\n<details>\n<summary>\nNote\n</summary>"]]
     damaged = bodies.map do |from, to|
       pull(body: HandoffFixtures.description(RUNNING).sub(from, to), comments: marker)
     end

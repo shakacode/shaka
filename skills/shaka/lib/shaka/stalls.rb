@@ -17,8 +17,9 @@ module Shaka
     SETTLED = %w[none UNKNOWN].freeze
     # A WIP Details note edited out of shape: it may still be running, so the check reports it and posts nothing.
     UNREADABLE = 'unreadable_wip_details'
-    # A summary line naming the note, however formatted, so a reworded wrapper is never read as a removed note.
-    NOTE_NAME = /<summary\b[^>]*>[^\n]*#{WipDetails::SUMMARY}/i
+    # Any mention of the note, so no reshaped note is read as a removed one. A PR that only names it in
+    # prose is listed for a person to check, which costs less than clearing a correct alert.
+    NOTE_NAME = /#{WipDetails::SUMMARY}/i
 
     # The comment text for a flagged PR and for one the check no longer flags.
     module Alert

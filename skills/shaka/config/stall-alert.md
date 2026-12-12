@@ -1,4 +1,4 @@
-**Stall check:** the last agent activity this check found on this PR was at {{since}}, more than {{threshold}} hours ago.
+**Stall check:** the last agent activity this check found on this PR was at {{since}}, at least {{threshold}} hours ago.
 
 - Stopped because: {{stopped}}
 - Likely cause: {{cause}}
