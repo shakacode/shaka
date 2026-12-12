@@ -30,7 +30,7 @@ class HandoffTest < Minitest::Test
   end
 
   def test_a_session_something_will_wake_needs_no_label
-    result = handoff(labels: [], woken_by: 'background watcher')
+    result = handoff(labels: [], woken_by: 'background watcher', required_labels: ['qa-approved'])
 
     assert_empty result['owed']
     assert_includes result['status'], 'woken by background watcher'
@@ -232,6 +232,71 @@ class HandoffDraftTest < Minitest::Test
 
   def test_a_draft_waiting_on_something_else_owes_nothing_for_being_a_draft
     assert_empty handoff(draft: true).fetch('owed')
+  end
+end
+
+class QaHandoffPrecedenceTest < Minitest::Test
+  include HandoffHarness
+
+  def test_an_active_hold_takes_precedence_over_qa
+    result = handoff(labels: %w[awaiting-qa hold], required_labels: ['qa-approved'])
+
+    assert result['qaRequired']
+    assert_includes result.fetch('status'), 'held by hold'
+    refute result.key?('requiredLabelsPending')
+    assert_empty result.fetch('owed')
+  end
+
+  def test_a_pending_decision_takes_precedence_over_qa
+    result = handoff(labels: ['awaiting-answer'], required_labels: ['qa-approved'])
+
+    assert_includes result.fetch('status'), 'awaiting-answer'
+    refute result.key?('requiredLabelsPending')
+  end
+
+  def test_existing_qa_wait_owes_action_when_required_checks_fail
+    check = { 'name' => 'validate', 'state' => 'FAILURE', 'bucket' => 'fail' }
+    result = handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'], checks: [check])
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert_includes result.fetch('owed'), 'awaiting-qa is set while required checks are not all passing.'
+  end
+
+  def test_a_flagged_draft_owes_its_qa_record_until_shaka_records_it
+    result = handoff(draft: true, qa_expected: true)
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert(result.fetch('owed').any? { |item| item.include?('no QA decision record') })
+    refute result.key?('qaRequired')
+
+    recorded = handoff(draft: true, qa_expected: true, required_labels: ['qa-approved'])
+
+    assert recorded.fetch('qaRequired')
+    assert_empty recorded.fetch('owed')
+  end
+
+  def test_a_draft_with_a_qa_wait_owes_action
+    result = handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'], draft: true)
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert(result.fetch('owed').any? { |item| item.include?('awaiting-qa is set on a draft') })
+  end
+
+  def test_qa_wait_owes_required_checkpoint_and_walkthrough
+    result = handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'], post_implementation: {},
+                     reviews: [], walkthrough_publish: 'always')
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert(result.fetch('owed').any? { |item| item.include?('Publish a walkthrough') })
+    assert(result.fetch('owed').any? { |item| item.include?('Checkpoint is missing') })
+  end
+
+  def test_qa_wait_names_all_pending_approval_labels
+    result = handoff(labels: ['awaiting-qa'], required_labels: %w[qa-approved design-approved])
+
+    assert_equal %w[qa-approved design-approved], result.fetch('requiredLabelsPending')
+    assert_includes result.fetch('status'), 'waiting for required labels: qa-approved, design-approved'
+    assert_empty result.fetch('owed')
   end
 end
 

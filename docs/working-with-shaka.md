@@ -101,6 +101,7 @@ Open your repository's **Pull requests** tab on GitHub and search:
 | --- | --- |
 | `is:open label:awaiting-answer` | Answer **Decisions to make** in the PR description. |
 | `is:open label:awaiting-merge-approval` | Review the PR, then merge on GitHub or tell the agent, "You can merge." |
+| `is:open label:awaiting-qa` | Review the current head, apply the [required approval labels](settings.md#mergerequired_labels) named in the handoff, and resume the task. |
 | `is:open label:awaiting-resume` | Open the original chat as [Resume unfinished work](#resume-unfinished-work) describes, and paste **Next action** from **WIP Details** there. |
 | `is:open label:ready-for-shaka` | A teammate asked for a finish. [Finish the PR](#finish-a-teammates-pr). |
 
@@ -112,7 +113,7 @@ When the agent posts with your GitHub account, an unsubmitted review from that
 account blocks its walkthrough: GitHub shows a pending review only to its author and
 allows one per person. The agent then asks you under **Decisions to make** to submit
 or discard it, which sets `awaiting-answer`. If the walkthrough already covers the
-current commit, a PR awaiting merge keeps its label, and the agent's message to you
+current commit, a PR awaiting merge or QA keeps its label, and the agent's message to you
 names the pending review.
 
 ## Find agents that went quiet

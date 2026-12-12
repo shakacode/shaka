@@ -19,9 +19,9 @@ module Shaka
     # Only these names are recorded, so a mistyped call cannot put an argument in the log.
     COMMANDS = %w[attention branch checkpoint claim claude-stop-hook comments companions configure description doctor
                   enforcement evidence finish finish-check guidance handoff help install issue-create merge
-                  opening-verdict post-implementation pr pr-record prefix prompt recommendation reply repo repos resolve
-                  review review-prompt reviewer seam squash-message stalls start timings trial ui-check update-check
-                  usage walkthrough work workflow].freeze
+                  opening-verdict post-implementation pr pr-record prefix prompt recommendation record-qa reply repo
+                  repos resolve review review-prompt reviewer seam squash-message stalls start timings trial ui-check
+                  update-check usage walkthrough work workflow].freeze
     # Commands whose second word selects the operation; any other second word is an argument.
     # A test keeps them equal to each command's own list.
     OPERATIONS = { 'branch' => %w[check accept push], 'configure' => %w[settings],
@@ -31,7 +31,7 @@ module Shaka
                    'repos' => %w[add refresh],
                    'review' => %w[run check record assess publish collapse],
                    'seam' => %w[check init pointer migrate private preview], 'timings' => %w[report],
-                   'trial' => %w[prepare report], 'usage' => %w[publish collect] }.freeze
+                   'trial' => %w[prepare report], 'ui-check' => %w[compose], 'usage' => %w[publish collect] }.freeze
     # The fixed commands `evidence run` accepts; any other `--command` value is not recorded.
     CHECKS = %w[setup test validate validate_local trigger_hosted_ci].freeze
     # Task and reviewer values a command may add to its record; a validation run's `tree` is the

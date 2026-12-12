@@ -54,6 +54,12 @@ phases:
         On resume, read the current task plan, its recorded decisions, and linked PRs before
         choosing the next step. Reconcile them with live PR state and confirmed ownership;
         a saved plan grants no new authority.
+      - Determine QA for this task at intake. An explicit request for QA in the initial prompt or
+        a structured `qa-required` label on a linked issue enables it. Use the issue's labels even when
+        intake starts with a PR URL. Ignore labels on the PR itself. Read the issue through GitHub,
+        Linear, Jira, or Shortcut. If its labels are unavailable and the prompt supplies no answer,
+        record QA as unknown and resolve it before publishing the PR.
+        Record the result with the task plan for resumes.
       - Before implementation, give a readback in your own words, in two or three lines: the
         intended outcome, who it is for, scope, success criteria, and consequential assumptions.
         A small or fully specified task skips it. Retain it in the existing task record and
@@ -488,10 +494,12 @@ phases:
         Before submission, check that the first visible line of the AI-authored post or
         managed section carries the writer identifier, keeping surrounding human text intact.
       - Push the reviewed head, then open or adopt its PR. Open a new PR with an empty body
-        (`pr open OWNER/REPO --head BRANCH --base BASE --title TITLE`) and let `description`
-        fill it; any text outside the managed region stays in the body. When carrying validation forward, confirm the live PR points
-        to the pushed head before publishing the review or description. When a local review ran,
-        publish it with
+        (`pr open OWNER/REPO --head BRANCH --base BASE --title TITLE`) and let `description` fill it.
+        Any text outside the managed region stays in the body. When carrying validation forward, confirm the live PR points
+        to the pushed head before publishing the review or description.
+      - After opening or adopting a PR for a task known to require QA, including a draft,
+        run `record-qa OWNER/REPO NUMBER --head SHA` before publishing its description.
+      - When a local review ran, publish it with
         `review publish OWNER/REPO NUMBER --content-file PATH`, passing the ledger, or a content
         file for a fresh host review; nothing from the loop reaches GitHub before the push, and publishing again updates its one comment in place.
         Publication then collapses older owned review comments from its ledger, including earlier
@@ -680,8 +688,11 @@ phases:
         resolve OWNER/REPO NUMBER --thread THREAD_ID
         walkthrough OWNER/REPO NUMBER --head SHA --content-file PATH --root DIR --ref SHA
           [--opening-reviewer PROVIDER/FAMILY] [--opening-model MODEL] [--opening-effort LEVEL]
-        attention OWNER/REPO NUMBER --state answer|merge|resume|none [--root DIR --ref SHA] [--review-waiver REASON]
-        handoff OWNER/REPO NUMBER [--head SHA] [--woken-by WHAT] [--codex-wake PATH] [--usage-gap REASON] --root DIR --ref SHA
+        attention OWNER/REPO NUMBER --state answer|merge|qa|resume|none [--head SHA] [--root DIR --ref SHA] [--review-waiver REASON]
+        record-qa OWNER/REPO NUMBER --head SHA
+        handoff OWNER/REPO NUMBER [--head SHA] [--qa-required] [--woken-by WHAT] [--codex-wake PATH] [--usage-gap REASON]
+          [--base BRANCH --confirmed-merge-method METHOD]
+          [--review-waiver REASON] --root DIR --ref SHA
         squash-message OWNER/REPO NUMBER --head SHA --content-file PATH --root DIR --ref SHA
         merge OWNER/REPO NUMBER --head SHA --base BRANCH [--walkthrough REVIEW_ID] --root DIR
           --ref SHA --squash-message PATH [--ci-review-wait MODE] [--auto [--base-failure NAME] [--label-approval]] [--limits-confirmed-head SHA]
@@ -693,7 +704,7 @@ phases:
         Its `requiredChecksSource` is `github`, `seam` when GitHub enforces no required checks
         and the trusted `merge.required_checks` gates the PR instead, or `github+seam` when that
         list adds checks to GitHub's. Where GitHub refuses
-        GraphQL, `pr` and `attention --state merge` read over REST, set `readOver` to `rest`, and list
+        GraphQL, `pr` and the QA and merge attention commands read over REST, set `readOver` to `rest`, and list
         the fields they could not read in `unknownFields`; report each of those as unknown in the handoff.
         `post-implementation publish --squash-message`, `squash-message`, and
         `merge --squash-message` read the same JSON: `title`, the PR title,
@@ -942,12 +953,13 @@ phases:
         required rendering preview on the PR itself. Inspect the live result. A sample comment
         does not complete self-preview; a failed preview blocks handoff until resolved.
         Repeat after a new head or later publication.
+      - For a task requiring QA, follow the [QA handoff](<{{package_root}}/skills/shaka/references/qa-approval.md>)
+        once the PR is out of draft and the other gates are satisfied.
       - `merge` refuses a PR over the trusted `merge.limits` for changed files, changed lines, or
         commits, or whose size GitHub does not report. It also refuses any head whose checkpoint
         rating is above the trusted `merge.auto_merge_max_risk` or that changes a high-risk file. That refusal switches
-        Auto to Ask: report the counts, rating, or file it names and hand the PR back. Label that handoff `awaiting-merge-approval` with
-        `attention --state merge`, because the user's confirmation of the head approves its
-        merge. Pass `--limits-confirmed-head SHA` only for a head the
+        Auto to Ask: report the counts, rating, or file it names and follow the Ask handoff below.
+        The user's confirmation of the head approves its merge. Pass `--limits-confirmed-head SHA` only for a head the
         user confirmed in this task after seeing the counts and any file it names; asking you to merge a named head, or an
         Ask approval of it, is that confirmation. A confirmation carries to the head a clean rebase produces, or a
         conflict resolution that changes no behavior the walkthrough, or without one the description's
@@ -966,9 +978,10 @@ phases:
         take the Auto path below with `--label-approval`, and continue here after a label refusal.
         Adding and removing the label stay with the maintainer. Otherwise, if merge is the only
         remaining action, refresh the WIP Details note for this GitHub merge
-        click, run `attention OWNER/REPO NUMBER --state merge --root DIR --ref SHA` to label the PR
-        `awaiting-merge-approval`; every `--state merge` takes those flags when trusted settings exist,
-        because `review.required` comes from them. It refuses while the published local review reports
+        click, run `attention OWNER/REPO NUMBER --state merge --root DIR --ref SHA`.
+        For a `qa` result, finish this turn with the QA handoff above.
+        A `merge` result labels the PR `awaiting-merge-approval` and continues with the following steps.
+        Pass the trusted settings flags when they exist. The command refuses while the published local review reports
         open findings or nothing published covers the head; pass `--review-waiver REASON` when review
         was deliberately skipped, which excuses no published finding. Verify the checkpoint contains the current head
         and copyable commit title and body. For an opted-out checkpoint, run `squash-message`
@@ -982,8 +995,8 @@ phases:
         instruction as authorization to run `merge`. If they later ask you to merge this head, run
         `merge` only for that SHA or a rebased head the Ask approval item allows. When
         `requiredChecksSource` is `seam` or `github+seam`, GitHub will not stop that click, so name
-        each seam-declared check and its state at that SHA in the handoff. Run `attention` with `--state none` when work
-        on the PR resumes. Never set `awaiting-merge-approval` in Auto
+        each seam-declared check and its state at that SHA in the handoff. Run `attention --state none`
+        with the trusted settings flags when work on the PR resumes. Never set `awaiting-merge-approval` in Auto
         mode. In Auto mode, run `merge --auto` with the current head, any due walkthrough's ID, and
         `--squash-message` content. It labels the PR `auto-merged` once GitHub confirms the merge;
         report a failed or queue-deferred label in the handoff. Add `--base-failure NAME` for each
@@ -1016,8 +1029,8 @@ phases:
         head, as stale-approval dismissal and last-push approval do, request a fresh one and merge
         once it arrives; that request repeats the repository's gate, not the user's decision. If
         the rebased change behaves differently, explain the difference on the PR and hand the new
-        head back for approval. Run `attention` with `--state merge` so the PR stays in the
-        approval queue while it waits.
+        head back for approval. Run
+        the Ask handoff above with `attention --state merge` and follow its `qa` or `merge` result.
         Any other new commit ends the approval.
       - Leave repository queue settings and delayed auto-merge unchanged. When the helper submits
         merge, on a queue-disabled base merge immediately while the task is active. On a
@@ -1050,7 +1063,8 @@ phases:
         `This chat is ready for archiving.`
     done_when: >-
       Checkpoint justifies the final result with no substantive concern
-      unresolved, and the PR is merged or handed to GitHub's merge control with the report sent.
+      unresolved, and the report was sent after merge, handoff to GitHub's
+      merge control, or a verified QA wait with a resumption path.
 always: |-
   Before implementing a material correction to the task plan, update its durable record
   through [keep the task plan recoverable](<{{package_root}}/skills/shaka/references/delivery.md#keep-the-task-plan-recoverable>).
@@ -1077,8 +1091,10 @@ always: |-
   Decisions to make and applies `awaiting-answer`. Publish `decisions` as an empty
   list once the answer is in: the section is omitted and `awaiting-answer` is removed.
   Do not publish a non-empty `decisions` list while the PR waits for merge approval: that wait
-  keeps `awaiting-merge-approval` as Finish describes. Run `attention` with `--state none`
-  when work resumes and no decision is still open. When the turn ends with work left and nothing
+  keeps `awaiting-merge-approval` as Finish describes. When changing attention below, pass
+  `--root DIR --ref SHA` with the trusted settings if available. Run `attention --state none`
+  when work resumes and no decision is still open. Keep `awaiting-qa` when approval labels
+  are the next action. For other waits, when the turn ends with work left and nothing
   will wake this session, such as checks still running under a host monitor that reports only
   failures, a host without background commands, or a planned pause, run it with
   `--state resume` and make WIP Details `Next action` the resume prompt: the host's Shaka
@@ -1129,7 +1145,9 @@ always: |-
   adding `--rewrite` only for an intended rebase.
 
   Before ending any turn on a task that owns an open PR, run the saved helper's
-  `handoff OWNER/REPO NUMBER --head SHA --root DIR --ref SHA`. Exit status 2 lists owed work. For an Ask
+  `handoff OWNER/REPO NUMBER --head SHA --root DIR --ref SHA`. For a task known to
+  require QA, including on a draft, add `--qa-required` and confirm the report shows
+  `qaRequired`. Exit status 2 lists owed work. For an Ask
   handoff, follow [continued feedback intake](<{{package_root}}/skills/shaka/references/continued-feedback.md>):
   keep one time-limited monitor connected to a coding-tool feature that resumes this task,
   or name who checks new feedback and how they resume it manually. When work resumes for
@@ -1138,8 +1156,9 @@ always: |-
   once, prioritizing the primary owner. This also applies after checks pass in other phases.
   When a monitor will cause the coding tool to resume this session for pending work, add
   `--woken-by` naming it in place of a label. Settle each owed item and run it again before
-  stopping. Relay its notes to the user. An Ask handoff's comment-only watch keeps the merge label and omits `--woken-by`;
-  keep that owning chat available while automatic follow-up depends on it. Review-only work reports
+  stopping. Relay its notes to the user. When REST cannot read the merge method, follow the helper's
+  confirmation instructions. An Ask handoff's comment-only watch keeps the merge label and
+  omits `--woken-by`. Keep that owning chat available while automatic follow-up depends on it. Review-only work reports
   what `handoff` lists and leaves the PR unchanged. A session
   resuming a PR after a restart, crash, or new chat runs `handoff` without `--head` first, treats
   WIP Details as stale evidence, and continues from the live report.
