@@ -1,0 +1,57 @@
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+require_relative 'reviewer_command_fixture'
+
+# The agent weighs the text. The command still enforces availability, count and provider preference.
+class ReviewerHintTest < Minitest::Test
+  include ReviewerCommandFixture
+
+  ENTRIES = [{ 'cli' => 'claude' },
+             { 'cli' => 'claude', 'model' => 'claude-sonnet-5-5', 'hint' => 'Ruby changes' },
+             { 'cli' => 'codex', 'hint' => 'Documentation' }].freeze
+  SONNET = 'claude/claude-sonnet-5-5'
+
+  def test_seam_checks_characters_and_one_nonblank_line
+    with_repository do |root|
+      [nil, 3, false, [], {}, '', " \u3000", "a\nb", "a\rb", "a\u2028b", "a\0b", 'é' * 201].each do |bad|
+        _, error, status = seam(root, bad)
+        refute_predicate status, :success?
+        assert_includes error, 'local_review_agents[0].hint'
+      end
+      output, error, status = seam(root, 'é' * 200)
+      assert_predicate status, :success?, error
+      assert_equal 'é' * 200, JSON.parse(output).dig('review', 'local_review_agents', 0, 'hint')
+    end
+  end
+
+  def test_coverage_exposes_alternatives_but_runs_one_per_provider
+    with_repository do |root|
+      rewrite_reviewers(root, ENTRIES, coverage: %w[anthropic openai])
+      first = reviewer(root, '--implementer', 'codex')
+      assert_equal %w[claude codex], first.fetch('reviewers')
+      assert_equal([nil, 'Ruby changes', 'Documentation'], first.fetch('considered').map { it['hint'] })
+      chosen = reviewer(root, '--implementer', 'codex', '--prefer', SONNET)
+      assert_equal [SONNET, 'codex'], chosen.fetch('reviewers')
+      assert_empty chosen.dig('provider_coverage', 'gaps')
+    end
+  end
+
+  def test_preference_cannot_override_availability_or_first_provider
+    with_repository do |root|
+      rewrite_reviewers(root, ENTRIES)
+      args = ['--implementer', 'codex', '--prefer', 'codex', '--prefer', SONNET]
+      assert_equal [SONNET], reviewer(root, *args).fetch('reviewers')
+      result = reviewer(root, *args, '--unavailable', SONNET)
+      assert_equal ['claude'], result.fetch('reviewers')
+      assert_equal 'Ruby changes', result.fetch('considered').find { it['reviewer'] == SONNET }.fetch('hint')
+    end
+  end
+
+  private
+
+  def seam(root, hint)
+    rewrite_reviewers(root, [{ 'cli' => 'claude', 'hint' => hint }])
+    Open3.capture3(*COMMAND, 'seam', 'check', '--root', root, '--local')
+  end
+end

@@ -41,12 +41,15 @@ module Shaka
     def selection
       review = config.review
       inventory = Doctor::CliInventory.new(root:, environment: ENV).call(review)
-      unavailable = identities(:unavailable)
-      not_set_up = Doctor::CliInventory.not_set_up(inventory)
-      result = ReviewerSelection.new(reviewers: candidates(review, unavailable, not_set_up),
-                                     implementers: identities(:implementers, required: true),
-                                     unavailable:, not_set_up:, count: count(review)).call
+      result = select_reviewers(review, Doctor::CliInventory.not_set_up(inventory))
       result.merge('provider_coverage' => coverage(review, result), **setup(inventory))
+    end
+
+    def select_reviewers(review, not_set_up)
+      selector = ReviewerSelection.new(reviewers: candidates(review),
+                                       implementers: identities(:implementers, required: true),
+                                       unavailable: identities(:unavailable), not_set_up:, count: count(review))
+      selector.call(coverage: covered(review).any?)
     end
 
     def setup(inventory)
@@ -63,14 +66,17 @@ module Shaka
       @options[:count]
     end
 
-    def candidates(review, unavailable, not_set_up)
+    # A preference reorders configured entries before the ordinary eligibility checks.
+    def candidates(review)
       entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
-      usable = lambda do |entry|
-        reviewer = ReviewAttestation.reviewer(entry)
-        unavailable.none? { ReviewAttestation.same?(it, reviewer) } &&
-          not_set_up.none? { it.casecmp?(ReviewAttestation.family(reviewer)) }
+      available = ReviewCoverage.candidates(entries, covered(review))
+      preferred = identities(:prefer).map do |id|
+        entry = ReviewAttestation.entry(available, id)
+        raise Error, "--prefer needs a candidate with a hint: #{id}" unless entry&.key?('hint')
+
+        entry
       end
-      ReviewCoverage.candidates(entries, covered(review), usable)
+      preferred | available
     end
 
     def coverage(review, selection) = ReviewCoverage.coverage(covered(review), selection)
@@ -104,6 +110,9 @@ module Shaka
     def add_identity_options(flags)
       flags.on('--implementer ID', 'CLI[/MODEL] that produced part of the change; repeatable') do |v|
         (@options[:implementers] ||= []) << v
+      end
+      flags.on('--prefer ID', 'Prefer a matching hinted candidate, in order; repeatable') do |v|
+        (@options[:prefer] ||= []) << v
       end
       flags.on('--unavailable ID', 'CLI[/MODEL] shown unavailable on evidence; repeatable') do |v|
         (@options[:unavailable] ||= []) << v

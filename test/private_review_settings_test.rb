@@ -42,6 +42,16 @@ class PrivateReviewSettingsTest < Minitest::Test
     end
   end
 
+  def test_a_private_hint_stays_out_of_the_review_result
+    with_trial do
+      prepare_private_review
+      update_private { |data| data['review']['local_review_agents'][0]['hint'] = 'PRIVATE HINT' }
+      result = review_result('--used-hint')
+      assert_equal 'Withheld (private settings)', JSON.parse(result).fetch('selection_hint')
+      refute_includes result, 'PRIVATE HINT'
+    end
+  end
+
   def test_private_round_limit_stops_the_review_loop
     with_trial do
       update_private { |data| data['review']['local_max_rounds'] = 1 }

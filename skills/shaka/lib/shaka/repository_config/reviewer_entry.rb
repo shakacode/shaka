@@ -20,6 +20,7 @@ module Shaka
       OPENCODE = 'opencode'
       COMPANIES = { 'claude' => 'anthropic', 'gpt' => 'openai', 'gemini' => 'google', 'grok' => 'xai',
                     'deepseek' => 'deepseek' }.freeze
+      HINT = 'hint'
       CLI = 'cli'
       PROVIDER = 'provider'
       MODEL_FAMILY = 'model_family'
@@ -81,6 +82,18 @@ module Shaka
 
         names = COMPANIES.keys.map { "#{it}-*" }.join(', ')
         "model #{model} names no company Shaka recognizes; the name after the route must start with #{names}"
+      end
+
+      def self.validated(entry, label)
+        hint!(entry[HINT], "#{label}.#{HINT}") if entry.key?(HINT)
+        new(entry, label).to_h
+      end
+
+      def self.hint!(value, label)
+        return value if value.is_a?(String) && value.length <= 200 && value.match?(/[^[:space:]]/) &&
+                        !value.match?(/[[:cntrl:]\p{Zl}\p{Zp}]/)
+
+        raise Error, "#{label} must be one nonblank line of plain text up to 200 characters"
       end
 
       def initialize(entry, label)

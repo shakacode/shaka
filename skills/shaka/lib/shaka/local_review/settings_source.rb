@@ -7,6 +7,17 @@ module Shaka
   module LocalReviewSettingsSource
     private
 
+    # The agent reports whether the hint mattered. Take its text from the selected entry, never a CLI argument.
+    def selection_hint(agent)
+      hint = agent&.fetch('hint', nil)
+      raise Shaka::Error, '--used-hint requires a reviewer with a configured hint' unless hint
+
+      RepositoryConfig::ReviewerEntry.hint!(hint, 'reviewer hint')
+      return 'Withheld (private settings)' if @individual_review || settings_ref != @options[:criteria_ref]
+
+      hint
+    end
+
     def trusted_review
       return @trusted_review if defined?(@trusted_review)
 

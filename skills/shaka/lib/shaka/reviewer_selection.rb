@@ -11,7 +11,7 @@ module Shaka
   # no disqualifying identity here and no blocker. A different provider is preferred because
   # different providers notice different things, and the implementation model in a fresh context is
   # an ordinary answer when no other is available. When a round runs several reviewers, the first
-  # still prefers a different provider and the rest follow the maintainer's list order.
+  # still prefers a different provider and the rest follow the supplied preference order.
   class ReviewerSelection
     IDENTITY = %w[provider model_family].freeze
     SUPPORTED_REVIEWERS = %w[openai/codex anthropic/claude xai/grok deepseek/openrouter google/gemini].freeze
@@ -41,20 +41,21 @@ module Shaka
     # not_set_up lists the PROVIDER/FAMILY of each CLI this machine lacks, or lacks an API key for; its
     # reviewers are skipped like unavailable ones but reported under their own reason so the gap stays visible.
     def initialize(reviewers:, implementers:, unavailable: [], not_set_up: [], count: 1)
-      @reviewers = (reviewers || []).map { |entry| ReviewAttestation.reviewer(entry) }
+      @hints = Array(reviewers).to_h { |entry| [ReviewAttestation.reviewer(entry), entry['hint']] }
+      @reviewers = @hints.keys
       @implementers = implementers
       @unavailable = unavailable
       @not_set_up = not_set_up
       @count = count
     end
 
-    def call
+    def call(coverage: false)
       raise Error, 'At least one implementer identity is required.' if @implementers.empty?
       raise Error, 'The reviewer count must be at least 1.' unless @count.is_a?(Integer) && @count.positive?
 
       reasons = @reviewers.map { |entry| [entry, reason(entry)] }
       selected = pick(reasons)
-      verdict(selected, reasons)
+      verdict(selected, reasons, coverage)
     end
 
     private
@@ -76,17 +77,21 @@ module Shaka
       AVAILABLE
     end
 
-    def verdict(selected, reasons)
+    def verdict(selected, reasons, coverage)
       outcome = outcome_for(selected, reasons)
-      order = run_order(selected, reasons)
+      order = run_order(selected, reasons, coverage)
       {
         'outcome' => outcome,
         'reviewer' => reviewer_for(outcome, selected),
         'reviewers' => order,
         'implementation_providers' => providers,
-        'considered' => reasons.map { |entry, why| { 'reviewer' => identity(entry), 'reason' => why } },
+        'considered' => reasons.map { |entry, why| considered(entry, why) },
         'note' => note(outcome, order)
       }
+    end
+
+    def considered(entry, why)
+      { 'reviewer' => identity(entry), 'reason' => why, 'hint' => @hints[entry] }.compact
     end
 
     def outcome_for(selected, reasons)
@@ -97,12 +102,13 @@ module Shaka
     end
 
     # The preferred reviewer first, then other available entries in list order up to the count.
-    def run_order(selected, reasons)
+    def run_order(selected, reasons, coverage)
       return [implementer] unless selected
 
-      others = reasons.reject { |entry, why| entry.equal?(selected) || [UNAVAILABLE, NOT_SET_UP].include?(why) }
-      others = others.map(&:first)
-      [selected, *others].first(@count).map { |entry| identity(entry) }
+      available = reasons.filter_map { |entry, why| entry if [AVAILABLE, SAME_PROVIDER].include?(why) }
+      order = [selected, *(available - [selected])]
+      order = order.uniq { |entry| fold(entry.provider) } if coverage
+      order.first(@count).map(&:to_s)
     end
 
     def reviewer_for(outcome, selected)

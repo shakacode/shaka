@@ -18,16 +18,10 @@ module ProviderCoverageSelection
 
   def choose(implementers, coverage: BOTH, reviewers: PAIR, unavailable: [], not_set_up: [])
     blocked = identities(unavailable)
-    usable = ->(entry) { usable?(Shaka::ReviewAttestation.reviewer(entry), blocked, not_set_up) }
     Shaka::ReviewerSelection.new(
-      reviewers: Shaka::ReviewCoverage.candidates(reviewers, coverage, usable), implementers: identities(implementers),
+      reviewers: Shaka::ReviewCoverage.candidates(reviewers, coverage), implementers: identities(implementers),
       unavailable: blocked, not_set_up:, count: Shaka::ReviewCoverage.count('provider_coverage' => coverage)
-    ).call
-  end
-
-  def usable?(reviewer, blocked, not_set_up)
-    blocked.none? { Shaka::ReviewAttestation.same?(it, reviewer) } &&
-      not_set_up.none? { it.casecmp?(Shaka::ReviewAttestation.family(reviewer)) }
+    ).call(coverage: coverage.any?)
   end
 
   def identities(list) = list.map { |text| Shaka::ReviewAttestation.parse(text) }

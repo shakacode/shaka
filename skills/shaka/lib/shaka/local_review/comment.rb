@@ -3,6 +3,7 @@
 require 'cgi'
 require 'digest'
 require_relative '../error'
+require_relative '../repository_config/reviewer_entry'
 require_relative '../publication/publication'
 
 require_relative '../reviewer_settings'
@@ -179,7 +180,16 @@ module Shaka
       # generated findings view gives each finding's outcome once.
       def details(collated: false)
         after = collated ? LocalReviewTriage.collated_as(self) : ''
-        "<details>\n<summary>#{summary}</summary>\n\n#{@report.strip}\n\n#{after}</details>"
+        "<details>\n<summary>#{summary}</summary>\n\n#{selection_hint}#{@report.strip}\n\n#{after}</details>"
+      end
+
+      # Keep arbitrary hint text literal, even when it contains Markdown or disclosure tags.
+      def selection_hint
+        return unless @spec.key?('selection_hint')
+
+        hint = RepositoryConfig::ReviewerEntry.hint!(@spec['selection_hint'], 'selection_hint')
+        literal = hint.gsub(/[[:punct:]]/) { |char| "&##{char.ord};" }
+        "Selection hint: #{literal}\n\n"
       end
 
       def attestation = ReviewAttestation.read(@report).line

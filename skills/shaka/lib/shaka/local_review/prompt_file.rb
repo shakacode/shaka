@@ -31,6 +31,7 @@ module Shaka
     # the repository entry leaves unset, matched against the model this run uses.
     def apply_trusted_settings!
       agent = reviewer_settings(effective_review || {})
+      @selection_hint = selection_hint(agent) if @options[:used_hint]
       apply_repository_settings!(agent) if agent
       apply_requested_model!
       apply_machine_settings!(agent)

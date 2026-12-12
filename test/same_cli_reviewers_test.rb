@@ -70,8 +70,11 @@ class SameCliReviewersTest < Minitest::Test
   include SameCliLedgerSteps
 
   MODELS = %w[claude-sonnet-5-5 claude-opus-5-5].freeze
-  REVIEW = { 'local_review_agents' => MODELS.map { { 'cli' => 'claude', 'model' => it } },
-             'local_review_count' => 2 }.freeze
+  HINTS = ['General changes', 'Review `Ruby` and </details> changes'].freeze
+  AGENTS = MODELS.zip(HINTS).map do |model, hint|
+    { 'cli' => 'claude', 'model' => model, 'hint' => hint }
+  end.freeze
+  REVIEW = { 'local_review_agents' => AGENTS, 'local_review_count' => 2 }.freeze
 
   def test_two_models_on_one_cli_select_run_record_publish_and_count_apart
     with_repository(REVIEW) do |*checkout|
@@ -130,7 +133,8 @@ class SameCliReviewersTest < Minitest::Test
 
   # CHECKOUT is the root, base, head, and CLI directory with_repository yields.
   def review(checkout, reviewer, ledger)
-    output, error, status = run_review(*checkout, '--reviewer', reviewer, '--ledger', ledger)
+    flags = reviewer == "claude/#{MODELS.last}" ? ['--used-hint'] : []
+    output, error, status = run_review(*checkout, '--reviewer', reviewer, '--ledger', ledger, *flags)
     assert_predicate status, :success?, "#{output}\n#{error}"
     (@launched ||= []) << trace(checkout.first).fetch('model')
     File.unlink(File.join(checkout.first, 'trace.json'))
@@ -150,12 +154,18 @@ class SameCliReviewersTest < Minitest::Test
   # the count credits two reviewers.
   def assert_published(ledger, head)
     body = publish(ledger)
+    assert_hint(body)
     reviewers = MODELS.map { { 'cli' => 'claude', 'model' => it, 'provider' => 'anthropic' } }
     assert_equal({ 'head' => head, 'reviewers' => reviewers },
                  JSON.parse(body[/<!-- shaka:local-reviewers (\{.*\}) -->/, 1]))
     MODELS.each { assert_includes body, "Finding from #{it} — documented nit · Reported by: claude/#{it} ·" }
     rounds = JSON.parse(File.read(ledger)).fetch('rounds')
     assert_nil Shaka::ReviewCoverage.shortfall(REVIEW, rounds.map { it.fetch('reviewer') })
+  end
+
+  def assert_hint(body)
+    assert_includes CGI.unescapeHTML(body), "Selection hint: #{HINTS.last}"
+    refute_includes body, HINTS.first
   end
 
   def trace(root) = JSON.parse(File.read(File.join(root, 'trace.json')))
