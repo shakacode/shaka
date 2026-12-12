@@ -7,6 +7,7 @@ require 'shaka/repository_config'
 require 'shaka/local_review/runner'
 require 'shaka/post_implementation/risk'
 require 'shaka/seam/private_setup'
+require 'shaka/stalls/command'
 require_relative '../lib/instruction_tokens'
 
 # The repository contract doubles as the browsable example of shipped defaults.
@@ -77,6 +78,14 @@ class RepositoryConfigurationExampleTest < Minitest::Test
       assert_equal seconds, options.fetch(:timeout_seconds), reviewer
       assert_equal seconds, timeouts.fetch(reviewer) { timeouts.fetch('default') }, reviewer
     end
+  end
+
+  # docs/working-with-shaka.md promises these thresholds.
+  def test_stall_thresholds_applied_outside_repository_config
+    options = Shaka::Stalls::Command.parse([])
+
+    assert_equal [2, 6], options.values_at(:quiet_hours, :check_wait_hours)
+    assert_equal({ 'quiet_hours' => 2, 'check_wait_hours' => 6 }, Shaka::Defaults.fetch('runtime', 'stalls'))
   end
 
   def test_instruction_token_defaults_applied_outside_repository_config
