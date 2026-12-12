@@ -38,6 +38,8 @@ module Shaka
     # pre-start retry or a corrupt ledger still has a measurable terminal outcome.
     def record_attempt!(result)
       attempt = result.slice(*ATTEMPT_FIELDS)
+      # Cleanup can fail after a successful write. That start already counts in rounds.
+      attempt.delete('reviewer_started') if @round_saved
       attempt['attempted'] = result['status'] == 'completed' || result.fetch('attempted', false)
       locked do
         File.open(attempt_log, File::WRONLY | File::CREAT | File::APPEND, 0o600) do |file|
@@ -158,7 +160,7 @@ module Shaka
       kept = round.merge(LocalReviewBundle.store(@path, round.fetch('report')))
       write(data.merge('version' => LocalReviewBundle::VERSION, 'base' => base, 'local_max_rounds' => max_rounds,
                        'id' => identity, 'rounds' => rounds + [kept]))
-      clear_running
+      finish_saved_round
     end
 
     # Names this ledger's PR comment, so two ledgers never share one. A ledger begun before ids

@@ -134,7 +134,11 @@ module Shaka
     def generated_review?(result)
       usage = result['usage']
       tokens = OpenrouterUsage.counter(usage['completion_tokens']) if usage.is_a?(Hash)
-      tokens&.positive? || (!result['error'] && openrouter_choice(result['choices']))
+      return true if tokens&.positive?
+
+      message = openrouter_choice(result['choices'])&.fetch('message', nil)
+      text = message['content'] if message.is_a?(Hash)
+      text.is_a?(String) && !text.strip.empty?
     end
 
     def openrouter_choice(choices)

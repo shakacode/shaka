@@ -36,6 +36,7 @@ module Shaka
 
     # Takes a lock file only this run holds, and returns the mark that names it.
     def hold(head, reviewer)
+      @round_saved = false
       path = "#{@path}.running-#{SecureRandom.hex(8)}"
       file = File.new(path, File::RDWR | File::CREAT | File::EXCL, 0o600)
       file.flock(File::LOCK_EX)
@@ -68,6 +69,11 @@ module Shaka
     end
 
     def own_lock?(entry) = entry['lock'].to_s.match?(/\A#{Regexp.escape(@path)}\.running-\h{16}\z/)
+
+    def finish_saved_round
+      @round_saved = true
+      clear_running
+    end
 
     # Releases this ledger's own marks, then drops every mark whose review has ended.
     def clear_running

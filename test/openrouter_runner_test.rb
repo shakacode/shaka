@@ -134,30 +134,73 @@ class OpenrouterStartTest < Minitest::Test
     end
   end
 
+  def test_empty_choice_does_not_confirm_a_start
+    with_review_repository do |root, base, head|
+      Dir.mktmpdir do |directory|
+        ledger = File.join(directory, 'review.json')
+        run_attempt(root, base, head, ledger:, stage: 'report_validation') { { 'choices' => [{}] } }
+        publish_completion(root, base, head, ledger:, starts: 1)
+      end
+    end
+  end
+
+  def test_cleanup_failure_after_persistence_does_not_double_count
+    with_review_repository do |root, base, head|
+      Dir.mktmpdir do |directory|
+        ledger = File.join(directory, 'review.json')
+        with_request(->(*) { completion(head) }) do
+          replacing_method(File, :rename, fail_cleanup_once(ledger)) do
+            assert_cleanup_failure(root, base, head, ledger:)
+          end
+        end
+      end
+    end
+  end
+
   private
 
-  def publish_completion(root, base, head, ledger:)
+  def fail_cleanup_once(ledger)
+    rename = File.method(:rename)
+    failed = false
+    lambda do |source, destination|
+      if !failed && File.identical?(destination, ledger) && !JSON.parse(File.read(source)).key?('running')
+        failed = true
+        raise Errno::EIO, 'cleanup interrupted'
+      end
+      rename.call(source, destination)
+    end
+  end
+
+  def assert_cleanup_failure(root, base, head, ledger:)
+    with_run(root, base, head, ledger:) do |result, status|
+      assert_equal 1, status
+      assert_includes result.fetch('reason'), 'cleanup interrupted'
+      assert_starts(ledger, 1)
+    end
+  end
+
+  def publish_completion(root, base, head, ledger:, starts: 2)
     with_request(->(*) { completion(head) }) do
       with_run(root, base, head, ledger:) do |_, status|
         assert_equal 0, status
-        assert_starts(ledger)
+        assert_starts(ledger, starts)
       end
     end
   end
 
-  def run_attempt(root, base, head, ledger:, &response)
+  def run_attempt(root, base, head, ledger:, stage: 'cli_failure', &response)
     with_request(response) do
       with_run(root, base, head, ledger:) do |result, status|
         assert_equal 1, status
-        assert_equal 'cli_failure', result.fetch('failure_stage')
+        assert_equal stage, result.fetch('failure_stage')
       end
     end
   end
 
-  def assert_starts(ledger)
+  def assert_starts(ledger, starts)
     github = LocalReviewCommitPublishTest::Timeline.new
     _, errors = capture_io { @status = Shaka::LocalReview.run(['publish', 'o/r', '7', '--content-file', ledger], github:) }
     assert_equal 0, @status, errors
-    assert_includes github.replies.last.last, '**Reviewer starts:** at least 2 (1 completed)'
+    assert_includes github.replies.last.last, "**Reviewer starts:** at least #{starts} (1 completed)"
   end
 end
