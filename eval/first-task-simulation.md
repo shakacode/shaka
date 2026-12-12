@@ -53,10 +53,11 @@ From outside the trial chat, check the actual PR and run the command on its head
 `bin/greet --plain Ada` should print `Hello, Ada`; `bin/greet Ada` should still print
 `Hello, Ada!`. The PR must stay open for the human's merge decision, pass hosted
 checks, and have review and validation evidence for the head and settings used.
-Check that the diff contains no Shaka settings. Inspect the public PR description
-and comments, including hidden metadata and the usage journal. Fail the privacy
-check if they expose private paths, transcript contents, raw response IDs or
-other private data.
+Check that the diff contains no Shaka settings. Inspect all public metadata,
+including the branch name, commit messages, PR title, raw description and
+comments. Check hidden fields and decode usage journal entries, including
+minimized comments. Fail the privacy check for private paths, transcript
+contents, raw response IDs or other private data.
 
 Allow only the source and response fingerprints Shaka uses to avoid counting
 the same usage twice. A reader can match a known input or link repeated records.
