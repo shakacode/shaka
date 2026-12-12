@@ -54,15 +54,6 @@ for `BEHIND` and follow the workflow's update and verification rules. Run
 public feedback, and verify the checks and review jobs required by the trusted
 seam (`merge.required_checks`, `review.ci_review_jobs`, and its wait policy).
 
-## Verify UI changes
-
-For requested browser checks, confirm that `preview_status`, `preview_open`,
-`preview_resize`, `preview_snapshot` and `t3_preview_close` are available.
-Otherwise use the standard browser route. Start with `preview_status`, open a
-tab only if needed, and close tabs you opened unless the user needs them.
-Use `preview_snapshot` with `save: true` for captures. Follow the
-[shared UI procedure](ui-verification.md#ui-changes) for verification and publication.
-
 ## Review and companion skills
 
 Run local reviews through Shaka's normal `shaka reviewer` and `shaka review run`
