@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'error'
+require_relative 'hosts/t3_code'
 require_relative 'publication/publication'
 require_relative 'publication/wip_details'
 
@@ -11,10 +12,19 @@ module Shaka
     # The helper adds this from the host's publisher settings; it never comes from the content file.
     HELPER_FIELDS = %w[publisher_note].freeze
 
-    def self.compose(content, path_redaction: nil)
+    def self.compose(content, path_redaction: nil, environment: nil)
       validate(content)
       settings = Struct.new(:path_redaction).new(path_redaction)
-      Publication.new(content, settings:).render([:wip])
+      rendered = Publication.new(content, settings:).render([:wip])
+      refuse_t3_thread!(content, environment)
+      rendered
+    end
+
+    def self.refuse_t3_thread!(content, environment)
+      return unless environment && T3Code.active?(environment)
+
+      thread = content.dig('wip', 'thread').to_s.strip
+      raise Error, 'WIP chat link is unavailable in T3 Code. Publish UNKNOWN.' unless thread == 'UNKNOWN'
     end
 
     # Keyed by owner tag: the same owner's retry replaces its comment, and a new owner posts its own.

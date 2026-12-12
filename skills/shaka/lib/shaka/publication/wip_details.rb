@@ -15,7 +15,7 @@ module Shaka
     CLAUDE_LINK = %r{\A(?i:claude://claude\.ai)/epitaxy/local_\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z}
     CODEX_LINK = %r{\A(?i:codex://)threads/(?<id>.+)\z}
     # Host labels may include spaces (such as "Claude Code desktop") but never Markdown delimiters or backticks.
-    SAFE_HOST = /\A[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}\z/
+    SAFE_HOST = /\A(?:T3 Code \([A-Za-z0-9][A-Za-z0-9 ._-]{0,69}\)|[A-Za-z0-9][A-Za-z0-9 ._-]{0,79})\z/
     FIELDS = {
       'owner' => 'Owner',
       'task' => 'Chat name',
@@ -68,7 +68,7 @@ module Shaka
 
     # The published chat name for the copy block, or nil when UNKNOWN, contains an HTML comment, or cannot sit
     # in a safe code fence. Antigravity's FTS5 search rejects standalone punctuation tokens such as `·`, so
-    # Antigravity copy blocks keep only tokens containing a letter or digit while WIP Details keeps the raw title.
+    # its standalone copy blocks keep tokens containing a letter or digit while WIP Details keeps the raw title.
     def chat_name
       detail
       raw = @spec['task'].strip
