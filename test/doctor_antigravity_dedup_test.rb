@@ -34,11 +34,13 @@ class DoctorAntigravityDedupTest < Minitest::Test
   end
 
   def test_unresolvable_path_stays_distinct_from_a_resolved_link
+    @home = File.realpath(@home)
     skill('.gemini/config/skills/shaka')
     link('.gemini/config/skills/shaka', '.agents/skills/shaka')
     assert_includes report, "#{HEALTHY} in 2 skill folder(s)"
 
     failing = File.join(@home, '.gemini/config/skills/shaka')
+    assert_equal failing, File.realpath(File.join(@home, '.agents/skills/shaka'))
     with_realpath_error_for(failing) do
       assert_includes report,
                       'Antigravity loads 1 skill name(s) twice: shaka (~/.gemini/config/skills, ~/.agents/skills)'
