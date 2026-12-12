@@ -171,8 +171,8 @@ module Shaka
 
     # OpenCode's refusal to start inside a Git work tree comes before the ledger, so it spends no review slot.
     def validate_tempdir!
-      LocalReviewDirectory.tempdir!(root)
-      LocalReviewOpencode.work_tree!(Dir.tmpdir) if LocalReviewOpencode.reviewer?(reviewer)
+      directory = LocalReviewDirectory.tempdir!(root)
+      LocalReviewOpencode.work_tree!(directory) if LocalReviewOpencode.reviewer?(reviewer)
     end
 
     def validate_timeout!

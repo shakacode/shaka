@@ -161,7 +161,7 @@ class LocalReviewOpencodeFailureTest < Minitest::Test
       fake_opencode(repo[:bin], review_events(repo[:head]))
       Dir.mktmpdir('shaka-other-tree-') do |other|
         git!(other, 'init', '-q')
-        FileUtils.mkdir_p(tmp = File.join(other, 'tmp'))
+        tmp = linked_tmpdir(other, repo[:bin])
         result, = run_opencode_review(repo, env: { 'TMPDIR' => tmp, 'REVIEW_TRACE' => File.join(other, 'trace') })
         assert_refused_before_launch(result, File.join(other, 'trace'))
       end
@@ -194,6 +194,12 @@ class LocalReviewOpencodeFailureTest < Minitest::Test
   end
 
   private
+
+  # A symlink outside the work tree must not hide it from the check.
+  def linked_tmpdir(tree, outside)
+    FileUtils.mkdir_p(File.join(tree, 'tmp'))
+    File.join(outside, 'tmp-link').tap { File.symlink(File.join(tree, 'tmp'), it) }
+  end
 
   def assert_refused_before_launch(result, trace)
     assert_includes result.fetch('reason'), 'inside the Git work tree'
