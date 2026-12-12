@@ -18,17 +18,15 @@ Follow this procedure when the user asks which open PRs have an agent that went 
 4. For each stalled PR, offer the user its resume step: open the owning chat, or take
    it over as [recover an unfinished PR](delivery.md#recover-an-unfinished-pr) describes.
 
-The report is done when it covers every `stalled` entry, every `unrecognized_stops`
-entry, and the `skipped` counts.
-
 ## Post alert comments
 
 Add `--post` only when the user asks for alerts on the PRs. It writes public
 comments under the user's account, so confirm the repository first. Each account
 keeps its own alert, so post from one account and run one `--post` at a time;
 otherwise a PR can get two alerts. For an entry whose `evidence_incomplete` holds
-a reason, the command leaves the PR's comments untouched. It clears this account's
-earlier alert once the check finds the PR active or waiting on a person.
+a reason, or a PR in `unrecognized_stops`, the command leaves the PR's comments
+untouched. It clears this account's earlier alert once the check finds the PR active,
+waiting on a person, or without WIP Details.
 
 Exit status 1 with `post_errors` means some writes failed; the rest of the report
 still holds. Report each failed PR. On a PR with more than 2,000 conversation

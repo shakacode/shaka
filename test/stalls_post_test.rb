@@ -34,13 +34,14 @@ class StallsPostTest < Minitest::Test
     assert_equal([[9, nil], [10, nil], [12, nil]], posts([recovered, waiting, no_note, fork]).map { it.first(2) })
   end
 
-  # An inconclusive scan neither posts a new alert nor clears an earlier one, which may still be right.
+  # An inconclusive scan, or a stop the check cannot read, neither posts a new alert nor clears an earlier one.
   def test_an_uncertain_stall_leaves_an_earlier_alert_untouched
     marker = [alert_comment('Stalled.', '2026-12-08T12:00:00Z')]
     uncertain = pull(edited: '2026-12-09T02:00:00Z', editor: 'Bot', comments: marker)
     unread = pull(comments: marker).merge('commentsIncomplete' => true)
+    unknown_stop = pull(number: 11, wip: RUNNING.merge('stopped_because' => 'deferred'), comments: marker)
 
-    assert_empty posts([uncertain, unread])
+    assert_empty posts([uncertain, unread, unknown_stop])
   end
 
   def test_pull_requests_with_nothing_to_write_get_no_post

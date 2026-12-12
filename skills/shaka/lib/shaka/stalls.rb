@@ -82,12 +82,13 @@ module Shaka
     end
 
     # A confirmed stall reaches the poster with its alert. An uncertain one reaches it not at all: an inconclusive
-    # scan neither posts a new alert nor clears an earlier one. Any other PR, such as one with recent activity or
-    # without WIP Details, reaches it without an alert, so an alert posted earlier is cleared; that happens when
-    # its comments show an alert marker, or when some went unread and the poster's own listing must look.
+    # scan neither posts a new alert nor clears an earlier one, and neither does a stop the check cannot read. Any
+    # other PR, such as one with recent activity or without WIP Details, reaches it without an alert, so an alert
+    # posted earlier is cleared; that happens when its comments show an alert marker, or when some went unread and
+    # the poster's own listing must look.
     # A fork never does.
     def postable?(pull, reason, alert)
-      return false if reason == 'fork'
+      return false if %w[fork unrecognized_stop].include?(reason)
       return confirmed?(alert) if alert
       return true if pull['commentsIncomplete']
 
