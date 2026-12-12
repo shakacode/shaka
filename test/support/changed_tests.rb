@@ -30,7 +30,7 @@ class ChangedTests
   # Places whose Markdown, YAML, and JSON files tests read only by naming them. A key ending in /
   # covers a directory. Skill and settings files stay out: tests reach them through the helper,
   # installs, and globs, so nearly every test reads them anyway.
-  DATA_PLACES = %w[docs/ internal/ contributing/ README.md CHANGELOG.md CONTRIBUTING.md].freeze
+  DATA_PLACES = %w[AGENTS.md docs/ internal/ contributing/ README.md CHANGELOG.md CONTRIBUTING.md].freeze
   # Tests read figures only by naming them; bin/check-docs-navigation, which every validation runs, parses them all.
   FIGURES = 'docs/img/'
 

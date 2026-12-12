@@ -32,24 +32,21 @@ review:
   # Default: none, so the implementing model reviews in a fresh session.
   # Ours: reviewers from other providers first, in this order.
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
-      # cli: claude # Optional. Names the CLI, which fixes the two keys above, so it can replace them.
+    - cli: claude # Names the reviewer's CLI, which fixes the two keys below.
+      # provider: anthropic # Optional beside cli; seam check refuses one that disagrees.
+      # model_family: claude # Entries without cli name the reviewer by these two keys instead.
       # Ours: Sonnet 5.5, because `claude -p` otherwise runs Haiku 5.5 and weakens the required Anthropic review.
       model: claude-sonnet-5-5 # Default: the Claude CLI's default model. No effort: the CLI's default.
       # replacement_prompt_file: .agents/shaka/review-prompt-claude.md # Default: review.replacement_prompt_file.
-    - provider: openai
-      model_family: codex
+    - cli: codex
       model: gpt-6.2-sol
       effort: medium
     # Optional: provider_coverage never picks these, so they run only when a task names one.
     # doctor warns about their missing setup only when ~/.agents/shaka/local-reviewers.yml lists them.
-    - provider: deepseek # Needs OPENROUTER_API_KEY; deadline 600 seconds by default.
-      model_family: openrouter
+    - cli: openrouter # DeepSeek. Needs OPENROUTER_API_KEY; deadline 600 seconds by default.
       model: deepseek/deepseek-v4.1-flash
       effort: low
-    - provider: xai # Needs a model named in the task.
-      model_family: grok
+    - cli: grok # Needs a model named in the task.
 
 checkpoint: # Defaults: the final "did we build the right thing?" check before merge.
   enabled: true # false skips the checkpoint; the PR then needs a visible opt-out note.
