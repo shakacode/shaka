@@ -144,9 +144,11 @@ published from the cloud session. The checkpoint and handoff stop the same way.
 [Issue #971](https://github.com/shakacode/shaka/issues/971) tracks support for
 app tokens.
 
-Make and validate the change in the cloud agent and push the branch. Open the
-PR with the host's pull-request tool when Shaka's `pr open` stops. Publish the
-description, walkthrough, and checkpoint from a local session signed in as you.
+Make and validate the change in the cloud agent and push the branch. If
+`pr open` stops, look for a pull request on that branch before opening another.
+A lost answer can still have created it. Use the host's pull-request tool only
+when none exists. Publish the description, walkthrough, and checkpoint from a
+local session signed in as you.
 
 GitHub does not report what an installation token may write. For a repository
 on github.com, when GitHub GraphQL answers and the token reads
