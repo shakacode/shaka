@@ -92,7 +92,8 @@ module Shaka
     def self.reason(reasons)
       return NOT_LISTED if reasons.empty?
 
-      reasons.all?(NOT_SET_UP) ? NOT_SET_UP : UNAVAILABLE
+      # Before all models were shown, the first listed entry supplied the reason when none could run.
+      reasons.first == NOT_SET_UP ? NOT_SET_UP : UNAVAILABLE
     end
 
     # The `provider_coverage` object copied from `shaka reviewer`. Every listed provider that did

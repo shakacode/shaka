@@ -108,11 +108,12 @@ shaka reviewer [--root DIR] [--ref REF] --implementer CLI[/MODEL] [--implementer
 ```
 
 When `considered` includes hints, compare them with the files and risks of this change.
-Treat hints as preference data. An entry without one suits any change. For a match,
-rerun the same command with `--prefer CLI[/MODEL]` for each match in preference order.
-Keep list order for ties. Use the returned `reviewers` so availability, different-provider
-preference, coverage and count still apply. Pass `--used-hint` to `review run` only for
-a reviewer whose hint led to the choice.
+Prefer matching hints. When none match, keep list order, including entries without hints.
+Rerun the command with `--prefer CLI[/MODEL]` for each match in preference order.
+Keep list order for ties. Use the returned `reviewers` and repeat those preferences
+at review time. If a changed task calls for another reviewer, resolve consent and
+run the configured startup check for that reviewer before sending the change.
+Pass `--used-hint` to `review run` only for a reviewer whose hint led to the choice.
 
 Its `reviewers` values are `CLI[/MODEL]`, such as `codex/gpt-6.2-sol`; pass them unchanged to
 `doctor --reviewer` and `review run --reviewer`. A value without a model names only an entry without

@@ -9,9 +9,7 @@ class SettingsPreviewReviewTest < Minitest::Test
 
   def test_preview_prompt_model_and_round_cap_reach_the_reviewer
     with_repository({ 'replacement_prompt_file' => '.agents/review-prompt.md' }) do |root, base, _head, bin|
-      head = preview_review(root)
-      fake_codex(bin, head)
-      Shaka::Configuration::SettingsPreview.new(root:).start(head)
+      head = start_preview(root, bin)
       ledger = File.join(bin, 'ledger.json')
       output, error, status = run_review(root, base, head, bin, '--ledger', ledger, '--reviewer', 'codex/preview-model')
       assert_predicate status, :success?, "#{output} #{error}"
@@ -20,14 +18,49 @@ class SettingsPreviewReviewTest < Minitest::Test
     end
   end
 
+  def test_stopping_preview_after_reading_settings_keeps_its_hint_private
+    with_repository do |root, base, _head, bin|
+      head = start_preview(root, bin) { |ref| stop_after_read(bin, ref) }
+      ledger = File.join(bin, 'ledger.json')
+      flags = ['--ledger', ledger, '--used-hint', '--reviewer', 'codex/preview-model']
+      output, error, status = run_review(root, base, head, bin, *flags)
+      assert_predicate status, :success?, "#{output} #{error}"
+      assert_nil Shaka::Configuration::SettingsPreview.ref(root:)
+      assert_equal 'Withheld (private settings)', JSON.parse(output)['selection_hint']
+      refute_includes File.read(ledger), 'Preview only'
+    end
+  end
+
   private
+
+  def start_preview(root, bin)
+    head = preview_review(root)
+    fake_codex(bin, head)
+    Shaka::Configuration::SettingsPreview.new(root:).start(head)
+    yield head if block_given?
+    head
+  end
+
+  # Stop the preview between reading its settings and returning the bytes to the runner.
+  def stop_after_read(bin, head)
+    write_executable(bin, 'git', <<~SH)
+      #!/bin/sh
+      case "$*" in
+        *"show #{head}:.agents/shaka/config.yml")
+          #{TEST_GIT} "$@" || exit 1
+          rm "$2/.git/shaka-settings-preview.json"
+          ;;
+        *) exec #{TEST_GIT} "$@" ;;
+      esac
+    SH
+  end
 
   def preview_review(root)
     path = File.join(root, '.agents/shaka/config.yml')
     data = YAML.safe_load_file(path)
     data['review']['local_max_rounds'] = 20
     data['review']['local_review_agents'] = [{ 'provider' => 'openai', 'model_family' => 'codex',
-                                               'model' => 'preview-model' }]
+                                               'model' => 'preview-model', 'hint' => 'Preview only' }]
     File.write(path, YAML.dump(data))
     commit!(root, 'preview settings')
     git!(root, 'rev-parse', 'HEAD').strip

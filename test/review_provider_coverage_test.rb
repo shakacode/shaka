@@ -72,6 +72,13 @@ class ReviewProviderCoverageTest < Minitest::Test
     assert_equal [gap('openai', Shaka::ReviewCoverage::UNAVAILABLE)], gaps(unavailable)
   end
 
+  def test_a_blocked_sibling_does_not_hide_the_first_missing_cli
+    result = choose(['claude'], reviewers: [CLAUDE, CODEX, CODEX.merge('model' => 'other')],
+                                not_set_up: ['openai/codex'], unavailable: ['codex/other'])
+
+    assert_equal [gap('openai', Shaka::ReviewCoverage::NOT_SET_UP)], gaps(result)
+  end
+
   def test_an_unlisted_provider_is_a_gap
     result = choose(['claude'], reviewers: [CLAUDE])
 

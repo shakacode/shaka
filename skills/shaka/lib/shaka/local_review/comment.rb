@@ -189,7 +189,7 @@ module Shaka
 
         hint = RepositoryConfig::ReviewerEntry.hint!(@spec['selection_hint'], 'selection_hint')
         literal = hint.gsub(/[[:punct:]]/) { |char| "&##{char.ord};" }
-        "Selection hint: #{literal}\n\n"
+        "Selection hint: <code>#{literal}</code>\n\n"
       end
 
       def attestation = ReviewAttestation.read(@report).line

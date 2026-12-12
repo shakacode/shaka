@@ -29,7 +29,8 @@ module Shaka
     def settings_ref
       return unless @options[:criteria_ref]
 
-      Configuration::SettingsPreview.ref(root:) || @options[:criteria_ref]
+      # Keep the source and its disclosure rules pinned together even if the preview stops mid-run.
+      @settings_ref ||= Configuration::SettingsPreview.ref(root:) || @options[:criteria_ref]
     end
 
     # One source per task: a selected settings PR, else shared settings on the default branch,

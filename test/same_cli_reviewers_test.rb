@@ -70,7 +70,7 @@ class SameCliReviewersTest < Minitest::Test
   include SameCliLedgerSteps
 
   MODELS = %w[claude-sonnet-5-5 claude-opus-5-5].freeze
-  HINTS = ['General changes', 'Review `Ruby` and </details> changes'].freeze
+  HINTS = ['General changes', 'Review `Ruby` and <details> in app\tasks'].freeze
   AGENTS = MODELS.zip(HINTS).map do |model, hint|
     { 'cli' => 'claude', 'model' => model, 'hint' => hint }
   end.freeze
@@ -164,7 +164,8 @@ class SameCliReviewersTest < Minitest::Test
   end
 
   def assert_hint(body)
-    assert_includes CGI.unescapeHTML(body), "Selection hint: #{HINTS.last}"
+    Shaka::RenderedProse.source_escapes!(body)
+    assert_includes CGI.unescapeHTML(body), "Selection hint: <code>#{HINTS.last}</code>"
     refute_includes body, HINTS.first
   end
 
