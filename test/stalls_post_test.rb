@@ -23,17 +23,24 @@ class StallsPostTest < Minitest::Test
   end
 
   # The poster clears only an alert its own account posted, so a PR showing a marker reaches it with no alert.
-  # An uncertain verdict or a removed note must not leave an earlier alert claiming a stall.
+  # A removed note must not leave an earlier alert claiming a stall.
   def test_a_pull_request_showing_an_alert_marker_reaches_the_poster_to_clear_it
     marker = [alert_comment('Stalled.', '2026-12-08T12:00:00Z')]
     recovered = pull(number: 9, committed: '2026-12-09T01:00:00Z', comments: marker)
     waiting = pull(number: 10, wip: RUNNING.merge('stopped_because' => 'awaiting merge approval'), comments: marker)
-    uncertain = pull(number: 11, edited: '2026-12-09T02:00:00Z', editor: 'Bot', comments: marker)
     no_note = pull(number: 12, body: 'Plain body.', comments: marker)
     fork = pull(number: 13, cross_repository: true, comments: marker)
 
-    assert_equal([[9, nil], [10, nil], [11, nil], [12, nil]],
-                 posts([recovered, waiting, uncertain, no_note, fork]).map { it.first(2) })
+    assert_equal([[9, nil], [10, nil], [12, nil]], posts([recovered, waiting, no_note, fork]).map { it.first(2) })
+  end
+
+  # An inconclusive scan neither posts a new alert nor clears an earlier one, which may still be right.
+  def test_an_uncertain_stall_leaves_an_earlier_alert_untouched
+    marker = [alert_comment('Stalled.', '2026-12-08T12:00:00Z')]
+    uncertain = pull(edited: '2026-12-09T02:00:00Z', editor: 'Bot', comments: marker)
+    unread = pull(comments: marker).merge('commentsIncomplete' => true)
+
+    assert_empty posts([uncertain, unread])
   end
 
   def test_pull_requests_with_nothing_to_write_get_no_post
@@ -41,9 +48,9 @@ class StallsPostTest < Minitest::Test
                         pull(committed: '2026-12-09T01:00:00Z'), pull(edited: '2026-12-09T02:00:00Z', editor: 'Bot')])
   end
 
-  # An unread page may hold this account's alert, so the poster's own full listing decides.
-  def test_an_incomplete_history_reaches_the_poster_to_clear
-    unread = pull.merge('commentsIncomplete' => true)
+  # On a PR the check finds active, an unread page may hold this account's alert, so the poster's own listing decides.
+  def test_an_incomplete_history_on_an_active_pull_request_reaches_the_poster_to_clear
+    unread = pull(committed: '2026-12-09T01:00:00Z').merge('commentsIncomplete' => true)
 
     assert_equal([[1528, nil]], posts([unread]).map { it.first(2) })
   end

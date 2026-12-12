@@ -26,9 +26,9 @@ entry, and the `skipped` counts.
 Add `--post` only when the user asks for alerts on the PRs. It writes public
 comments under the user's account, so confirm the repository first. Each account
 keeps its own alert, so post from one account and run one `--post` at a time;
-otherwise a PR can get two alerts. The command writes no alert for an entry whose
-`evidence_incomplete` holds a reason. It clears this account's earlier alert once
-a PR is no longer a confirmed stall.
+otherwise a PR can get two alerts. For an entry whose `evidence_incomplete` holds
+a reason, the command leaves the PR's comments untouched. It clears this account's
+earlier alert once the check finds the PR active or waiting on a person.
 
 Exit status 1 with `post_errors` means some writes failed; the rest of the report
 still holds. Report each failed PR. On a PR with more than 2,000 conversation

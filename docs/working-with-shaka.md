@@ -135,8 +135,9 @@ for an answer or a merge, and marks any PR where it can't be sure.
 
 To leave a note on each confirmed stall, add "and post alerts". Each one gets a
 single comment under your account. While the PR is open, the next check that
-posts alerts marks the comment cleared once it can no longer confirm the stall,
-which doesn't always mean the agent is back. To pick a PR back up,
+posts alerts marks the comment cleared once the agent is active again or the PR is
+waiting on you. A check that can't be sure leaves the comment as it is. To pick a
+PR back up,
 [resume unfinished work](#resume-unfinished-work).
 
 ## Resume unfinished work
