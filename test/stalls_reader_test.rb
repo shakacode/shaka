@@ -55,6 +55,23 @@ class StallsReaderTest < Minitest::Test
     assert_empty numbers(scan([reviewed(walkthrough)]))
   end
 
+  # A review edited while pending can carry an edit time before its submission; the later time counts.
+  def test_a_review_submitted_after_an_earlier_edit_counts_from_its_submission
+    walkthrough = { 'body' => "🤖 Claude Code · Anthropic · claude-opus-5-5 · medium\n\nWalkthrough.",
+                    'submittedAt' => '2026-12-09T01:30:00Z', 'lastEditedAt' => '2026-12-08T09:00:00Z',
+                    'authorAssociation' => 'OWNER', 'author' => { '__typename' => 'User', 'login' => 'justin808' } }
+
+    assert_empty numbers(scan([reviewed(walkthrough)]))
+  end
+
+  # The walkthrough tests inject reviews, so this pins the production query that supplies them.
+  def test_the_pull_request_query_reads_reviews_with_their_overflow_signal
+    query = Shaka::Stalls::Reader::PULLS
+
+    assert_match(/reviews\(last: 100\) \{\s*pageInfo \{ hasPreviousPage \}/, query)
+    assert_match(/nodes \{ body submittedAt lastEditedAt authorAssociation author/, query)
+  end
+
   # Every inline reply adds a review, so a full window can hide a recent walkthrough.
   def test_more_reviews_than_the_window_leaves_the_stall_uncertain
     read = reader(1 => []).with_review_comments(pull.merge('reviews' => { 'pageInfo' => { 'hasPreviousPage' => true },

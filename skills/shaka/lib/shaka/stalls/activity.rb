@@ -88,8 +88,11 @@ module Shaka
           'permission_unavailable' => unverified }.compact
       end
 
+      # The later of the two: a review edited while pending can carry an edit time before its submission.
       def comment_times(pull, &)
-        comments(pull).select { self.class.candidate?(it) }.select(&).map { it['lastEditedAt'] || it['createdAt'] }
+        comments(pull).select { self.class.candidate?(it) }.select(&).map do |comment|
+          comment.values_at('lastEditedAt', 'createdAt').compact.max_by { Time.iso8601(it) }
+        end
       end
 
       def writer?(comment) = @permissions.nil? || WRITE.include?(permission(comment))
