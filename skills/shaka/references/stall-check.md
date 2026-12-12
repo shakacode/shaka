@@ -14,7 +14,9 @@ Follow this procedure when the user asks which open PRs have an agent that went 
    - `unknown`: nothing in WIP Details explains the silence.
 3. An entry whose `evidence_incomplete` holds a reason, not `null`, is a possible
    stall: say so and name the reason. List `unrecognized_stops` as PRs to check by
-   hand. Report the `skipped` counts, which include forks the scan does not judge.
+   hand. Report the `skipped` counts, which include forks the scan does not judge;
+   `unreadable_wip_details` counts PRs whose note was edited out of shape, to check
+   by hand.
 4. For each stalled PR, offer the user its resume step: open the owning chat, or take
    it over as [recover an unfinished PR](delivery.md#recover-an-unfinished-pr) describes.
 
@@ -24,9 +26,9 @@ Add `--post` only when the user asks for alerts on the PRs. It writes public
 comments under the user's account, so confirm the repository first. Each account
 keeps its own alert, so post from one account and run one `--post` at a time;
 otherwise a PR can get two alerts. For an entry whose `evidence_incomplete` holds
-a reason, or a PR in `unrecognized_stops`, the command leaves the PR's comments
-untouched. It clears this account's earlier alert once the check finds the PR active,
-waiting on a person, or without WIP Details.
+a reason, or a PR in `unrecognized_stops` or `unreadable_wip_details`, the command
+leaves the PR's comments untouched. It clears this account's earlier alert once the
+check finds the PR active, waiting on a person, or without WIP Details.
 
 Exit status 1 with `post_errors` means some writes failed; the rest of the report
 still holds. Report each failed PR. On a PR with more than 2,000 conversation

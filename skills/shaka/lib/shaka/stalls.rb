@@ -44,7 +44,10 @@ module Shaka
     # its free text never reaches an alert posted as the maintainer.
     def self.skip_reason(pull)
       return 'fork' if pull['isCrossRepository']
-      return 'no_wip_details' unless Handoff::WipNote.value(pull['body'], 'owner')
+      unless Handoff::WipNote.value(pull['body'], 'owner')
+        # A note whose table was edited out of shape says nothing about whether the agent stopped.
+        return Handoff::WipNote.extract(pull['body']) ? 'unreadable_wip_details' : 'no_wip_details'
+      end
 
       stopped = Handoff::WipNote.value(pull['body'], 'stopped_because').to_s
       return if ACTIVE.include?(stopped)
@@ -86,9 +89,9 @@ module Shaka
     # other PR, such as one with recent activity or without WIP Details, reaches it without an alert, so an alert
     # posted earlier is cleared; that happens when its comments show an alert marker, or when some went unread and
     # the poster's own listing must look.
-    # A fork never does.
+    # A fork, an unreadable stop, or an unreadable note never does.
     def postable?(pull, reason, alert)
-      return false if %w[fork unrecognized_stop].include?(reason)
+      return false if %w[fork unrecognized_stop unreadable_wip_details].include?(reason)
       return confirmed?(alert) if alert
       return true if pull['commentsIncomplete']
 
