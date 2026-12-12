@@ -249,7 +249,8 @@ class HelpCatalogTest < Minitest::Test
     assert_empty error
     ['Codex: $mct in a master chat, then $rct in each repository chat',
      'Claude Code: /mct-claude in a master chat, then /rct-claude in each repository chat',
-     'Antigravity: /mct-antigravity in a master chat, then /rct-antigravity in each repository chat'].each do |line|
+     'Antigravity: /mct-antigravity in a master chat, then /rct-antigravity in each repository chat',
+     'T3 Code: /mct-t3 in a master thread, then /rct-t3 in each repository thread'].each do |line|
       assert_includes output, line
     end
     refute_includes output.lines, "  /rct\n"
