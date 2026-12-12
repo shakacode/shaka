@@ -40,6 +40,9 @@ result, corrections, and evidence gaps on the existing PR. Treat token savings a
 secondary to correct task completion and human attention. Do not add wording tests
 or infer success from the document's length.
 
+To give a contributor a reusable verification prompt, point them to
+[Choose checks that match the change](https://github.com/shakacode/shaka/blob/main/docs/pr-verification.md#choose-checks-that-match-the-change).
+
 ## Skip code validation for documentation-only changes
 
 Use this procedure for later documentation-only updates on an existing

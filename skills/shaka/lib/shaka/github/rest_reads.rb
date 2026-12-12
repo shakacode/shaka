@@ -73,7 +73,8 @@ module Shaka
 
       def ref_fields(pull)
         { 'author' => pull['user'] && { 'login' => pull.dig('user', 'login') },
-          'headRefOid' => pull.dig('head', 'sha'), 'baseRefName' => pull.dig('base', 'ref'),
+          'headRefOid' => pull.dig('head', 'sha'), 'headRefName' => pull.dig('head', 'ref'),
+          'baseRefName' => pull.dig('base', 'ref'),
           'headRepository' => repository_name(pull['head']), 'baseRepository' => repository_name(pull['base']) }
       end
 

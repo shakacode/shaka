@@ -40,6 +40,9 @@ module Shaka
       end
 
       def checks_reason(before, now)
+        qa = %w[qaRequired requiredLabelsPending requiredLabelsUnavailable]
+        return action('refresh', 'QA approval state changed; save this plan.') if now.slice(*qa) != before.slice(*qa)
+
         if now.dig('hosted_checks', 'states') != before.dig('hosted_checks', 'states')
           return action('refresh', 'Only hosted check results changed.')
         end

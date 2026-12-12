@@ -33,7 +33,7 @@ For changes to Shaka itself, use the
 | Choose tests and evidence | [Workflow implementation and verification](../config/workflow.yml) |
 | Verify a UI or speed-affecting change | [UI evidence](ui-verification.md) or [performance comparison](performance-verification.md) |
 | Leave reviewer notes on a walkthrough diff | [Walkthrough notes](walkthrough-notes.md) |
-| Explain visible changes on the new capture | [Annotated screenshots and optional pixel diagnostics](visual-diff.md) |
+| Build annotated before-and-after UI comparisons | [Annotated screenshots and optional pixel diagnostics](visual-diff.md) |
 | Report model, token, and cost evidence | [Usage reporting](usage-reporting.md) |
 | Run a requested session retrospective | [Retrospective](retrospective.md) |
 | Save or combine retrospective evidence on an issue | [Retrospective evidence records](retrospective-records.md) |

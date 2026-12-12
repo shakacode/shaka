@@ -25,6 +25,7 @@ class DefaultsTest < Minitest::Test
     %w[runtime pr_watch interval_seconds] => Shaka::PrWatch::DEFAULT_INTERVAL,
     %w[runtime pr_watch timeout_seconds] => Shaka::PrWatch::DEFAULT_TIMEOUT,
     %w[runtime pr_watch settle_seconds] => Shaka::PrWatch::DEFAULT_SETTLE,
+    %w[runtime qa_approval_labels] => Shaka::TaskQa::DEFAULT_APPROVALS,
     %w[runtime instruction_tokens] => InstructionTokens::SETTINGS
   }.freeze
 

@@ -12,7 +12,8 @@ module CliAttentionFixture
     require 'json'
     path = ARGV[1].to_s
     pull = { 'number' => 1, 'headRefOid' => 'a' * 40, 'baseRefName' => 'main', 'state' => 'OPEN',
-             'isDraft' => ENV['PR_DRAFT'] == 'true', 'body' => ENV.fetch('PR_BODY', '') }
+             'isDraft' => ENV['PR_DRAFT'] == 'true', 'body' => ENV.fetch('PR_BODY', ''),
+             'labels' => { 'totalCount' => 0, 'nodes' => [] } }
     if ENV['GRAPHQL_REFUSED'] && (ARGV[0, 2] == %w[api graphql] || ARGV[0, 2] == %w[pr checks])
       warn 'gh: GitHub GraphQL is not available from Claude Code sessions; use the REST API. (HTTP 403)'
       exit 1
@@ -57,6 +58,8 @@ module CliAttentionFixture
       puts '[]'
     elsif path == 'user'
       puts JSON.generate('login' => 'shaka-agent')
+    elsif path == 'repos/owner/repo/git/matching-refs/shaka/qa-required/1/decision'
+      puts '[]'
     elsif path.include?('/issues/1/comments')
       File.write("#{ENV.fetch('LABEL_FILE')}.rerun", '') if ENV['PR_CHANGE'] == 'rerun'
       puts ENV.fetch('PR_COMMENTS', '[]')
@@ -173,7 +176,7 @@ class CliAttentionReviewTest < Minitest::Test
                                             '--review-waiver', 'Docs typo.')
 
     refute_predicate status, :success?
-    assert_includes error, '--review-waiver is only for merge and attention --state merge'
+    assert_includes error, '--review-waiver is only for merge, handoff and attention --state merge'
   end
 end
 

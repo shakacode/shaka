@@ -18,7 +18,8 @@ proof once at the end. Intake and Plan run as the workflow says.
    before every push. Push with `branch push --root DIR` and open the PR as a draft with
    `pr open OWNER/REPO --head BRANCH --base BASE --title TITLE --draft`.
 3. Publish `description` without validation or review results, with `wip`, and with one
-   `decisions` item asking whether the direction is right. Report which quick checks ran.
+   `decisions` item asking whether the direction is right. If the task requires QA, run
+   `record-qa OWNER/REPO NUMBER --head SHA` before writing the description. Report which quick checks ran.
 4. Stop for the person's answer. For each round of feedback, update the draft and run
    the quick checks. Push and publish
    `description` again with the next question. Read

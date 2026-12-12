@@ -11,7 +11,7 @@ require 'shaka/version'
 
 GENERATED_MERGE = { 'preference' => 'ask', 'limits' => Shaka::MergeLimits::DEFAULTS,
                     'auto_merge_max_risk' => Shaka::Defaults.fetch('merge', 'auto_merge_max_risk'),
-                    'hold_labels' => Shaka::MergeHold::DEFAULT }.freeze
+                    'hold_labels' => Shaka::MergeHold::DEFAULT, 'required_labels' => [] }.freeze
 
 module SeamInitializerTestHelpers
   COMMAND = SHAKA_COMMAND
@@ -132,8 +132,9 @@ module SeamInitializerTestHelpers
 end
 
 module SeamInitializerAssertions
-  def assert_checkpoint_comment(root)
+  def assert_generated_config(root)
     config = File.read(File.join(root, SeamInitializerTestHelpers::CONTRACT))
+    refute_includes YAML.safe_load(config).fetch('merge'), 'required_labels'
     assert_includes config, '# Or replace the built-in checkpoint prompt with your own file.'
     assert_includes config, "# Shaka's rules, report format, and rubrics for verification and risk still apply:"
     refute_includes config, 'whole checkpoint prompt'
@@ -160,7 +161,7 @@ class SeamInitializerTest < Minitest::Test
       assert_predicate status, :success?, error
       assert_complete_seam(root, output)
       assert_equal '{login}-{host}/{issue}-{description}', JSON.parse(output).dig('branches', 'name')
-      assert_checkpoint_comment(root)
+      assert_generated_config(root)
     end
   end
 

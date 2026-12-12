@@ -59,9 +59,11 @@ module Shaka
 
       def self.option_parser(options)
         OptionParser.new do |flags|
-          flags.banner = 'Usage: shaka finish OWNER/REPO NUMBER|PR_URL [--review] [--screenshots] [--root DIR] ' \
+          flags.banner = 'Usage: shaka finish OWNER/REPO NUMBER|PR_URL [--review] [--screenshots] ' \
+                         '[--root DIR] [--ref SHA] ' \
                          '[--reread [--since PLAN [--drafted]] | --push TIP --since PLAN]'
           flags.on('--root DIR', 'Checkout kept off PATH (default: .)') { |value| options[:root] = value }
+          flags.on('--ref SHA', 'Trusted commit for QA approval settings') { |value| options[:ref] = value }
           SWITCHES.each { |name, text| flags.on("--#{name}", text) { options[name.to_sym] = true } }
           reread_flags(flags, options)
           flags.on('-h', '--help', 'Show usage') { options[:help] = true }
@@ -118,9 +120,11 @@ module Shaka
         reads = Reads.new(options.fetch(:repository), runner)
         pull = reads.pull(options.fetch(:number))
         checks, settings = pull['state'] == 'OPEN' ? reads.head_facts(pull) : []
-        Finish.new(pull, checks:, settings_change: settings, default_branch: reads.default_branch,
-                         **options.slice(:review, :screenshots, :reread))
-              .plan.merge('merge_base' => Reads.merge_base(root(options), pull))
+        plan = Finish.new(pull, checks:, settings_change: settings, default_branch: reads.default_branch,
+                                **options.slice(:review, :screenshots, :reread)).plan
+        checkout = root(options)
+        plan.merge(reads.qa_state(pull, root: checkout, ref: options[:ref]),
+                   'merge_base' => Reads.merge_base(checkout, pull))
       end
 
       def self.root(options) = File.realpath(options.fetch(:root, Dir.pwd))

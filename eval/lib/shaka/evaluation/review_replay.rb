@@ -6,6 +6,7 @@ require_relative 'native_usage'
 require_relative 'review_replay_fixture'
 require_relative 'review_replay_login'
 require_relative 'review_replay_records'
+require_relative 'review_replay_reviewer'
 
 module Shaka
   module Evaluation
@@ -13,20 +14,21 @@ module Shaka
     class ReviewReplay
       include ReviewReplayLogin
       include ReviewReplayRecords
+      include ReviewReplayReviewer
 
-      # A code review names its CLI, as `review run --reviewer` takes it; the checkpoint replay names
-      # PROVIDER/FAMILY, as `post-implementation run` does. The helper's model comes from --model.
-      HOSTS = { 'claude' => 'claude-code', 'codex' => 'codex',
-                'anthropic/claude' => 'claude-code', 'openai/codex' => 'codex' }.freeze
+      # A code review names its CLI, as `review run --reviewer` takes it.
+      HOSTS = { 'claude' => 'claude-code', 'codex' => 'codex' }.freeze
 
       def initialize(options)
         @options = options
         @source, @helper, @reviewer, @directory = options.values_at(:source, :helper, :reviewer, :directory)
-        @host = HOSTS.fetch(@reviewer) { raise ArgumentError, "Choose one of #{HOSTS.keys.join(', ')}" }
+        hosts = self.class::HOSTS
+        @host = hosts.fetch(@reviewer) { raise ArgumentError, "Choose one of #{hosts.keys.join(', ')}" }
       end
 
       def run(rows)
         validate_settings_change
+        @reviewers = reviewer_values
         @environment = ReviewReplayFixture::GIT_ENVIRONMENT.merge(CREDENTIALS)
         Dir.mktmpdir('review-', @directory) do |scratch|
           @scratch = scratch
@@ -102,9 +104,10 @@ module Shaka
 
       def review_arguments(row, arm, root, snapshot)
         chosen = @options.fetch(arm)
+        reviewer = @reviewers.fetch(arm)
         arguments = ['review', 'run', '--root', root, '--base', row.fetch('base'), '--head', row.fetch('head'),
-                     '--reviewer', @reviewer, '--criteria-ref', snapshot, '--timeout-seconds', '300',
-                     '--model', chosen.fetch(:model)]
+                     '--reviewer', reviewer, '--criteria-ref', snapshot, '--timeout-seconds', '300']
+        arguments.push('--model', chosen.fetch(:model)) if reviewer == @reviewer
         arguments.push('--effort', @options.fetch(:effort)) if @options[:effort]
         arguments
       end
