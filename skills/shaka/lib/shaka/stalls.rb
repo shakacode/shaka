@@ -17,6 +17,8 @@ module Shaka
     SETTLED = %w[none UNKNOWN].freeze
     # A WIP Details note edited out of shape: it may still be running, so the check reports it and posts nothing.
     UNREADABLE = 'unreadable_wip_details'
+    # A summary line naming the note, however formatted, so a reworded wrapper is never read as a removed note.
+    NOTE_NAME = /<summary\b[^>]*>[^\n]*#{WipDetails::SUMMARY}/i
 
     # The comment text for a flagged PR and for one the check no longer flags.
     module Alert
@@ -48,9 +50,7 @@ module Shaka
       return 'fork' if pull['isCrossRepository']
 
       unless Handoff::WipNote.value(pull['body'], 'owner')
-        # A note edited out of shape, table or wrapper, says nothing about whether the agent stopped.
-        heading = "<summary>#{WipDetails::SUMMARY}</summary>"
-        return pull['body'].to_s.include?(heading) ? UNREADABLE : 'no_wip_details'
+        return pull['body'].to_s.match?(NOTE_NAME) ? UNREADABLE : 'no_wip_details'
       end
 
       stopped = Handoff::WipNote.value(pull['body'], 'stopped_because').to_s
@@ -66,7 +66,7 @@ module Shaka
       @activity = activity
     end
 
-    # Returns the report. With a poster, also hands each readable PR its alert text, or nil, so the poster
+    # Returns the report. With a poster, also hands each confirmed or settled PR its alert text, or nil, so the poster
     # can write the alert or clear one it posted earlier.
     # A Stopped because value outside the documented set is listed, never alerted on: agents write
     # free text there, and most of it names a wait for a person.

@@ -80,7 +80,7 @@ class StallsTest < Minitest::Test
   end
 
   def test_pull_requests_without_a_note_or_from_forks_are_skipped
-    result = scan([pull(body: 'Plain body.'), pull(cross_repository: true)])
+    result = scan([pull(body: 'Explains WIP Details in prose.'), pull(cross_repository: true)])
 
     assert_empty numbers(result)
     assert_equal({ 'no_wip_details' => 1, 'fork' => 1 }, result.fetch('skipped'))
