@@ -96,10 +96,10 @@ module Shaka
     end
 
     # The publisher looks only in the conversation, so a marker quoted in a review thread is not an alert.
-    # Only a repository member's marker counts, so an outside commenter cannot hold an alert in place.
+    # Only this account's own alert counts, as GitHub reports it, so no other comment can hold it in place.
     def alert_times(pull)
       Array(pull.dig('comments', 'nodes')).filter_map do |comment|
-        next if comment['outsideConversation'] || !Activity.member?(comment)
+        next if comment['outsideConversation'] || !comment['viewerDidAuthor']
         next unless comment['body'].to_s.start_with?(ALERT_MARK)
 
         Time.iso8601(comment.values_at('lastEditedAt', 'createdAt').compact.max)

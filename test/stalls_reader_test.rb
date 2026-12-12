@@ -72,6 +72,11 @@ class StallsReaderTest < Minitest::Test
     assert_match(/nodes \{ body submittedAt lastEditedAt authorAssociation author/, query)
   end
 
+  # Clearing compares against this account's own alert, so both comment queries must say which comments it wrote.
+  def test_the_comment_queries_read_who_wrote_each_comment
+    [Shaka::Stalls::Reader::PULLS, Shaka::Stalls::Reader::COMMENTS].each { assert_includes it, 'viewerDidAuthor' }
+  end
+
   # Every inline reply adds a review, so a full window can hide a recent walkthrough.
   def test_more_reviews_than_the_window_leaves_the_stall_uncertain
     read = reader(1 => []).with_review_comments(pull.merge('reviews' => { 'pageInfo' => { 'hasPreviousPage' => true },

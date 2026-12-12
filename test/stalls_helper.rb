@@ -39,5 +39,7 @@ module StallsHelper
       'author' => { '__typename' => type, 'login' => login } }
   end
 
-  def alert_comment(text, created) = comment("#{Shaka::Stalls::ALERT_MARK}\n#{text}", created)
+  def alert_comment(text, created, **author)
+    comment("#{Shaka::Stalls::ALERT_MARK}\n#{text}", created, **author).merge('viewerDidAuthor' => true)
+  end
 end

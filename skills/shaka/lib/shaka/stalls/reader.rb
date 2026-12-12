@@ -12,7 +12,7 @@ module Shaka
       include ReviewReads
 
       PAGE = 25
-      COMMENT_FIELDS = 'body createdAt lastEditedAt authorAssociation author { __typename login }'
+      COMMENT_FIELDS = 'body createdAt lastEditedAt authorAssociation viewerDidAuthor author { __typename login }'
       CHECK_FIELDS = 'state contexts(first: 100) { pageInfo { hasNextPage } ' \
                      'nodes { ... on CheckRun { status } ... on StatusContext { state } } }'
       PULLS = <<~GRAPHQL.freeze

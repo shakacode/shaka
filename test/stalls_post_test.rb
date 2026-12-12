@@ -71,11 +71,12 @@ class StallsPostTest < Minitest::Test
     assert_empty posted + posts([pending])
   end
 
-  # A marker from outside the repository is not an alert, so it cannot hold the caller's alert in place.
-  def test_an_outside_marker_does_not_block_clearing
-    outside = comment("#{Shaka::Stalls::ALERT_MARK}\nSpoof.", '2026-12-09T01:30:00Z', login: 'someone',
-                                                                                      association: 'NONE')
-    recovered = pull(committed: '2026-12-09T01:00:00Z', comments: marker + [outside])
+  # Only the caller's own alert sets its time, whatever the caller's role, so another marker cannot hold it.
+  def test_only_the_callers_own_alert_decides_clearing
+    own = [alert_comment('Stalled.', '2026-12-08T12:00:00Z', login: 'visitor', association: 'CONTRIBUTOR')]
+    other = comment("#{Shaka::Stalls::ALERT_MARK}\nSpoof.", '2026-12-09T01:30:00Z', login: 'someone',
+                                                                                    association: 'NONE')
+    recovered = pull(committed: '2026-12-09T01:00:00Z', comments: own + [other])
 
     assert_equal([[1528, nil]], posts([recovered]).map { it.first(2) })
   end
