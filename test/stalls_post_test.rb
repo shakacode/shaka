@@ -42,8 +42,10 @@ class StallsPostTest < Minitest::Test
     unknown_stop = pull(number: 11, wip: RUNNING.merge('stopped_because' => 'deferred'), comments: marker)
     damaged_body = HandoffFixtures.description(RUNNING).sub(/^\| Stopped because \|.*\n/, '')
     damaged = pull(number: 14, body: damaged_body, comments: marker)
+    opened_body = HandoffFixtures.description(RUNNING).sub("<details>\n<summary>WIP", "<details open>\n<summary>WIP")
+    opened = pull(number: 15, body: opened_body, comments: marker)
 
-    assert_empty posts([uncertain, unread, unknown_stop, damaged])
+    assert_empty posts([uncertain, unread, unknown_stop, damaged, opened])
   end
 
   def test_pull_requests_with_nothing_to_write_get_no_post

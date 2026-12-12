@@ -15,6 +15,8 @@ module Shaka
     # Documented deliberate stops: a person acts next, and the PR's label already says so.
     WAITING = ['awaiting merge approval', 'awaiting answer', 'paused'].freeze
     SETTLED = %w[none UNKNOWN].freeze
+    # A WIP Details note edited out of shape: it may still be running, so the check reports it and posts nothing.
+    UNREADABLE = 'unreadable_wip_details'
 
     # The comment text for a flagged PR and for one the check no longer flags.
     module Alert
@@ -44,9 +46,11 @@ module Shaka
     # its free text never reaches an alert posted as the maintainer.
     def self.skip_reason(pull)
       return 'fork' if pull['isCrossRepository']
+
       unless Handoff::WipNote.value(pull['body'], 'owner')
-        # A note whose table was edited out of shape says nothing about whether the agent stopped.
-        return Handoff::WipNote.extract(pull['body']) ? 'unreadable_wip_details' : 'no_wip_details'
+        # A note edited out of shape, table or wrapper, says nothing about whether the agent stopped.
+        heading = "<summary>#{WipDetails::SUMMARY}</summary>"
+        return pull['body'].to_s.include?(heading) ? UNREADABLE : 'no_wip_details'
       end
 
       stopped = Handoff::WipNote.value(pull['body'], 'stopped_because').to_s
@@ -81,7 +85,8 @@ module Shaka
 
     def summary(pulls, stalled, reasons)
       { 'checked_at' => @now.utc.iso8601, 'checked' => pulls.size, 'stalled' => stalled,
-        'skipped' => reasons.values.compact.tally, 'unrecognized_stops' => unrecognized(reasons) }
+        'skipped' => reasons.values.compact.tally, 'unrecognized_stops' => unrecognized(reasons),
+        UNREADABLE => reasons.filter_map { |pull, reason| pull['number'] if reason == UNREADABLE } }
     end
 
     # A confirmed stall reaches the poster with its alert. An uncertain one reaches it not at all: an inconclusive
@@ -91,7 +96,7 @@ module Shaka
     # the poster's own listing must look.
     # A fork, an unreadable stop, or an unreadable note never does.
     def postable?(pull, reason, alert)
-      return false if %w[fork unrecognized_stop unreadable_wip_details].include?(reason)
+      return false if ['fork', 'unrecognized_stop', UNREADABLE].include?(reason)
       return confirmed?(alert) if alert
       return true if pull['commentsIncomplete']
 
