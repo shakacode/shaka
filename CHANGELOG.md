@@ -10,6 +10,13 @@ from working is a major version.
 
 ## [Unreleased]
 
+### Fixed
+
+- Document how to install Shaka on a Cursor cloud VM, which has no Ruby or
+  rbenv. The cloud guide no longer says an app token can publish a description
+  or walkthrough first. See
+  [cloud sessions](https://shaka.shakacode.com/docs/cloud-sessions).
+
 ## [1.0.0] - 2026-11-27
 
 Shaka 1.0 is the first stable release of the Shaka skill for AI coding agents.
