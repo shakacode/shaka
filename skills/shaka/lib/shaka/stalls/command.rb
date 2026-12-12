@@ -39,7 +39,7 @@ module Shaka
         CallLog.tags.delete('number')
       end
 
-      # A failed alert write fails the run after every PR has had its turn, so a scheduled job shows it.
+      # A failed alert write fails the run after every PR has had its turn, so the caller sees it.
       def report(result)
         puts JSON.generate(result)
         result.fetch('post_errors', []).empty? ? 0 : 1

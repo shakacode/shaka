@@ -88,11 +88,12 @@ module Shaka
     def postable?(pull, reason, alert)
       return confirmed?(alert) if alert
       return false unless reason.nil? || reason == 'waiting'
-      # An alert on an unread page has no time to compare, so only a wait sends the poster's own listing to look.
-      return reason == 'waiting' if pull['commentsIncomplete']
 
       marked = alert_times(pull)
-      marked.any? && (reason == 'waiting' || @activity.since(pull) > marked.max)
+      return reason == 'waiting' || @activity.since(pull) > marked.max if marked.any?
+
+      # An alert on an unread page has no time to compare, so only a wait sends the poster's own listing to look.
+      reason == 'waiting' && pull['commentsIncomplete'] == true
     end
 
     # The publisher looks only in the conversation, so a marker quoted in a review thread is not an alert.

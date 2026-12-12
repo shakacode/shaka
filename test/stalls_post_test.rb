@@ -61,6 +61,13 @@ class StallsPostTest < Minitest::Test
     assert_equal([[1528, nil]], posts([waiting, active]).map { it.first(2) })
   end
 
+  # A visible alert's own time still decides, even when an older page went unread.
+  def test_a_visible_alert_clears_on_newer_activity_despite_an_unread_page
+    active = pull(committed: '2026-12-09T01:00:00Z', comments: marker).merge('commentsIncomplete' => true)
+
+    assert_equal([[1528, nil]], posts([active]).map { it.first(2) })
+  end
+
   # Only activity after the alert clears it: a higher threshold, or checks going pending, is not recovery.
   def test_a_higher_threshold_alone_does_not_clear_an_alert
     posted = []
