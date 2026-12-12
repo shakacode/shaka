@@ -124,6 +124,9 @@ working, but the agent hasn't touched it for hours. Ask:
 /shaka find stalled agent PRs
 ```
 
+Ask from a chat on your own machine. Claude Code cloud sessions can't run the GitHub
+query the check needs.
+
 The agent lists each open PR whose WIP Details says the agent is working, or that
 its session ended, but shows no sign of the agent for 2 hours, or 6 while checks
 run. For each one, it says when the agent was last seen, what it was doing, and

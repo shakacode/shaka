@@ -4,6 +4,8 @@ Follow this procedure when the user asks which open PRs have an agent that went 
 
 1. Run the saved helper's `stalls OWNER/REPO` for the verified repository. Pass
    `--quiet-hours N` or `--check-wait-hours N` only when the user names a threshold.
+   The command needs GitHub's GraphQL API, which Claude Code cloud sessions refuse;
+   when it fails that way, ask the user to rerun the check from a local session.
 2. Report each entry under `stalled`: the PR link, `quiet_since` as the last agent
    activity the check found, and `state`. Read `likely_cause` as follows:
    - `unfinished_work_recorded`: quote `unfinished_work` exactly as WIP Details
