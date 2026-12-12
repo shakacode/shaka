@@ -163,8 +163,7 @@ class LocalReviewOpencodeFailureTest < Minitest::Test
         git!(other, 'init', '-q')
         FileUtils.mkdir_p(tmp = File.join(other, 'tmp'))
         result, = run_opencode_review(repo, env: { 'TMPDIR' => tmp, 'REVIEW_TRACE' => File.join(other, 'trace') })
-        assert_includes result.fetch('reason'), 'inside the Git work tree'
-        refute_path_exists File.join(other, 'trace')
+        assert_refused_before_launch(result, File.join(other, 'trace'))
       end
     end
   end
@@ -195,6 +194,12 @@ class LocalReviewOpencodeFailureTest < Minitest::Test
   end
 
   private
+
+  def assert_refused_before_launch(result, trace)
+    assert_includes result.fetch('reason'), 'inside the Git work tree'
+    refute result.fetch('attempted')
+    refute_path_exists trace
+  end
 
   def assert_cli_failure(result, reason)
     assert_equal 'cli_failure', result.fetch('failure_stage')

@@ -206,9 +206,8 @@ current host first. Pass each reviewer the user accepts,
 in that order, as `--local-review-agent PROVIDER/FAMILY`. Omit the flag when none
 is installed or the user declines. OpenCode needs a model the flag cannot carry: ask which
 `ROUTE/MODEL` to review with, as [the settings guide](https://github.com/shakacode/shaka/blob/main/docs/settings.md#model-and-effort-values)
-shows, pass the other accepted reviewers as flags, then set `review.local_review_agents` in the generated
-`.agents/shaka/config.yml` to the full accepted list, in order, with that `cli: opencode` entry, so no
-prefilled reviewer the user dropped remains, and confirm it with `seam check --local`, or `seam private check`
+shows. When the user accepts OpenCode, pass no reviewer flags; show the full accepted list, in order, then
+set `review.local_review_agents` in the generated `.agents/shaka/config.yml` to it and confirm it with `seam check --local`, or `seam private check`
 for private setup.
 
 ## Review and merge the first setup PR
@@ -222,7 +221,7 @@ review or merge. Reserve [settings previews](settings-preview.md) for separate t
 2. Choose the local reviewer by hand with the
    [usual selection rules](review.md#choose-a-local-reviewer), treating the
    reviewers `shaka review run` supports as the list, in this order:
-   `claude`, `codex`, `grok`, `agy`. The same-provider and
+   `claude`, `codex`, `grok`, `agy`, then `opencode/ROUTE/MODEL` with a model the user names. The same-provider and
    fresh-session fallbacks still apply. `shaka review run` needs no seam.
 3. Fix its findings, then push and open the setup PR against the default branch,
    since later `--ref` reads come from there. Record in the PR that you used

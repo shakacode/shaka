@@ -169,7 +169,11 @@ module Shaka
                           (raise Shaka::Error, 'git is not on PATH')
     end
 
-    def validate_tempdir! = LocalReviewDirectory.tempdir!(root)
+    # OpenCode's refusal to start inside a Git work tree comes before the ledger, so it spends no review slot.
+    def validate_tempdir!
+      LocalReviewDirectory.tempdir!(root)
+      LocalReviewOpencode.work_tree!(Dir.tmpdir) if LocalReviewOpencode.reviewer?(reviewer)
+    end
 
     def validate_timeout!
       timeout = @options.fetch(:timeout_seconds) { default_timeout_seconds }.to_s
