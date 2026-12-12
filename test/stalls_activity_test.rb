@@ -17,6 +17,14 @@ class StallsActivityTest < Minitest::Test
     end
   end
 
+  # The association only stands in when no permission was read: a writer it misses still counts.
+  def test_the_permission_lookup_decides_over_the_association
+    outside = pull(comments: [takeover('CONTRIBUTOR')])
+
+    assert_empty numbers(scan([outside], permissions: { 'justin808' => 'write' }))
+    assert_equal [1528], numbers(scan([outside], permissions: { 'justin808' => 'none' }))
+  end
+
   def test_a_bot_comment_without_a_bot_login_does_not_count
     bot = comment("<!-- shaka:reply:x -->\nBusy.", '2026-12-09T01:30:00Z', login: 'summary-app', type: 'Bot')
 

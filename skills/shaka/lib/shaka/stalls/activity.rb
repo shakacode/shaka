@@ -12,7 +12,7 @@ module Shaka
     # Shaka's own format from accounts with write access. Bots, other tools' markers, and comments from
     # anyone else do not.
     class Activity
-      # Agents post under a maintainer's login. The association prefilters; the permission lookup decides.
+      # Agents post under a maintainer's login. The permission lookup decides; with none, the association does.
       ASSOCIATIONS = %w[OWNER MEMBER COLLABORATOR].freeze
       SHAKA_OPENING = /\A(?:<!-- shaka:|#{AgentPost::IDENTITY})/
       WRITE = %w[write admin].freeze
@@ -30,8 +30,8 @@ module Shaka
       # A walkthrough may open with a shorter identity line, so the publisher's own walkthrough shape counts too.
       def self.candidate?(comment)
         body = comment['body'].to_s.lstrip
-        ASSOCIATIONS.include?(comment['authorAssociation']) && !bot?(comment['author']) &&
-          (body.match?(SHAKA_OPENING) || WalkthroughText.rendered?(body)) && !body.start_with?(ALERT_MARK)
+        !bot?(comment['author']) && !body.start_with?(ALERT_MARK) &&
+          (body.match?(SHAKA_OPENING) || WalkthroughText.rendered?(body))
       end
 
       def self.bot?(actor) = actor.is_a?(Hash) && (actor['__typename'] == 'Bot' || AgentPost.bot?(actor['login']))
@@ -95,7 +95,11 @@ module Shaka
         end
       end
 
-      def writer?(comment) = @permissions.nil? || WRITE.include?(permission(comment))
+      def writer?(comment)
+        return ASSOCIATIONS.include?(comment['authorAssociation']) if @permissions.nil?
+
+        WRITE.include?(permission(comment))
+      end
 
       def unverified?(comment)
         self.class.candidate?(comment) && !@permissions.nil? && !(WRITE + NOT_WRITE).include?(permission(comment))
