@@ -679,7 +679,8 @@ begin
            when 'start'
              started = Shaka::PublisherAttribution.prepare(content(options.fetch(:content_file)))
              privacy = warned(Shaka::Configuration::PersonalPrivacy.load)
-             body = Shaka::TaskStart.compose(started, path_redaction: start_redaction(options, repository, privacy))
+             body = Shaka::TaskStart.compose(started, path_redaction: start_redaction(options, repository, privacy),
+                                                      environment: (ENV if Shaka::T3Code.active?(ENV)))
              github.start_comment(body:, key: Shaka::TaskStart.key(started))
            when 'resolve'
              github.resolve_thread(options.fetch(:thread))

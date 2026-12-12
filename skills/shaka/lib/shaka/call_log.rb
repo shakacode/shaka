@@ -3,6 +3,7 @@
 require 'fileutils'
 require 'json'
 require 'time'
+require_relative 'hosts/t3_code'
 require_relative 'publication/failed_tests'
 require_relative 'publication/phases'
 require_relative 'stopwatch'
@@ -53,7 +54,7 @@ module Shaka
       path = path(env)
       return unless path
 
-      identity = identity(arguments).merge(session(env))
+      identity = identity(arguments).merge(session(env), outer_host(env))
       started_at = Time.now.utc
       started = Stopwatch.start
       at_exit do
@@ -63,9 +64,14 @@ module Shaka
     end
 
     def session(env)
-      value = SESSION_VARIABLES.lazy.map { |name| env[name] }.find { |id| id.is_a?(String) && SESSION.match?(id) }
+      value = SESSION_VARIABLES.lazy.filter_map do |name|
+        id = env[name]
+        id if id.is_a?(String) && id.ascii_only? && SESSION.match?(id)
+      end.first
       value ? { 'session' => value } : {}
     end
+
+    def outer_host(env) = T3Code.call_log_fields(env)
 
     # Adds the phases a validation command reported to this call's record, returning them when any were kept.
     def phases(list)

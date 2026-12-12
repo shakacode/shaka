@@ -13,6 +13,7 @@ for each agent you use. Each project keeps its own settings.
 | GitHub Copilot | `/shaka` | Copilot CLI or VS Code Agent chat; see [Copilot setup](#github-copilot) |
 | OpenCode | `/shaka` | Use the installed skill in a session; an optional launcher is available |
 | Pi | Load the installed Shaka skill | Uses Pi's existing permissions |
+| T3 Code | Use the provider's invocation above | See [T3 Code setup](#t3-code) |
 
 Use the [installation prompt](getting-started.md#1-install-shaka), or follow
 [manual installation](manual-installation.md). On macOS, you can also
@@ -124,6 +125,31 @@ Shaka reads Antigravity token usage from session transcripts and `agy` review
 output; see [usage and cost](reference/usage-and-cost.md) for pricing and
 unreported fields, and [reviewer settings](settings.md#reviewlocal_review_agents)
 for how Shaka selects local reviewers and handles provider coverage or fallback.
+
+## T3 Code
+
+T3 Code runs Codex, Claude Code, Cursor/Grok Build, and Antigravity in its
+desktop app. [Install Shaka](manual-installation.md#coding-agent-options) for
+each provider you enable and start a fresh thread with that provider.
+
+For Antigravity in T3 Code, ask your agent to link Shaka using
+`--skills-dir "$HOME/.gemini/config/skills"`. In observed T3 Code Antigravity
+sessions, `agy` runs with a separate `GEMINI_HOME` directory that does not load
+`~/.gemini/config/plugins/shaka` or `~/.gemini/config/hooks.json`, and `agy`
+1.5.20 rejects `~` in `skills.json` (use an absolute path if you add a directory
+there).
+
+Shaka uses T3 Code to name the thread (`t3_thread_update`) and, when available,
+show the PR beside it (`link_pull_request`) and verify UI changes (`preview_*`).
+While checks run, Shaka keeps `awaiting-resume` (or `awaiting-answer` when a
+decision is open) with manual follow-up details in **WIP Details** instead of a
+shell loop. When checks settle and only human merge approval remains, Shaka
+leaves manual follow-up details in **WIP Details**. Find an unfinished task by
+its chat name in **WIP Details** or by its linked PR in T3 Code. The public
+**Chat link** is `UNKNOWN` until an OS link format is verified.
+
+If you also installed `tstack`, use Shaka to publish, reply, and watch during a
+Shaka task. You can still ask `council` for additional critique.
 
 ## Keep Claude Code from stopping with PR work owed
 
