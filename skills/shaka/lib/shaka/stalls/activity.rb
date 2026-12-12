@@ -13,7 +13,6 @@ module Shaka
     # anyone else do not.
     class Activity
       # Agents post under a maintainer's login. The permission lookup decides; with none, the association does.
-      # An outside account's unread permission counts as no write access.
       ASSOCIATIONS = %w[OWNER MEMBER COLLABORATOR].freeze
       SHAKA_OPENING = /\A(?:<!-- shaka:|#{AgentPost::IDENTITY})/
       WRITE = %w[write admin].freeze
@@ -106,11 +105,10 @@ module Shaka
         WRITE.include?(permission(comment))
       end
 
-      # Only a member's unread permission leaves activity uncertain. An outside account counts once a lookup
-      # shows it writes, and never hides activity, so outside comments cannot withhold an alert.
+      # Any unread permission leaves activity uncertain, an outside account's too: GitHub can label a writer
+      # CONTRIBUTOR, and a withheld alert costs less than a wrong one.
       def unverified?(comment)
-        self.class.candidate?(comment) && self.class.member?(comment) && !@permissions.nil? &&
-          !(WRITE + NOT_WRITE).include?(permission(comment))
+        self.class.candidate?(comment) && !@permissions.nil? && !(WRITE + NOT_WRITE).include?(permission(comment))
       end
 
       def permission(comment) = @permissions[comment.dig('author', 'login')]

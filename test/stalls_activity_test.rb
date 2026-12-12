@@ -37,12 +37,18 @@ class StallsActivityTest < Minitest::Test
     assert_equal({ 'justin808' => 'write', 'visitor' => 'unavailable' }, result)
   end
 
-  # Outside and deleted accounts cannot withhold an alert: an unread permission or a missing login is no writer.
-  def test_outside_or_authorless_comments_leave_the_stall_certain
-    deleted = takeover.merge('author' => nil)
-    result = scan([pull(comments: [takeover('NONE'), deleted])], permissions: { 'justin808' => 'unavailable' })
+  # A comment with no author cannot be looked up, so it is not activity and leaves the stall certain.
+  def test_an_authorless_comment_leaves_the_stall_certain
+    result = scan([pull(comments: [takeover.merge('author' => nil)])], permissions: {})
 
     assert_equal [[1528], [nil]], [numbers(result), numbers(result, 'evidence_incomplete')]
+  end
+
+  # GitHub can label a writer CONTRIBUTOR, so an outside login's unread permission withholds the alert too.
+  def test_an_unread_outside_permission_leaves_the_stall_uncertain
+    result = scan([pull(comments: [takeover('CONTRIBUTOR')])], permissions: { 'justin808' => 'unavailable' })
+
+    assert_equal ['permission_unavailable'], numbers(result, 'evidence_incomplete')
   end
 
   def test_a_bot_comment_without_a_bot_login_does_not_count

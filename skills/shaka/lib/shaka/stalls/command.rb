@@ -68,7 +68,7 @@ module Shaka
       # only for the PRs the scan judges. A failed lookup leaves every login unverified: those comments then
       # withhold an alert instead of stopping the scan.
       # Members and outside accounts are looked up apart, so outside logins cannot push the members past
-      # the writer check's limits.
+      # the writer check's limits; a failed outside lookup withholds alerts only where outsiders commented.
       def repository_permissions(repository, pulls, writers: PublicComments::Writers)
         Activity.commenters(pulls).reject(&:empty?).reduce({}) do |map, logins|
           map.merge(permissions_for(repository, pulls, logins, writers))
