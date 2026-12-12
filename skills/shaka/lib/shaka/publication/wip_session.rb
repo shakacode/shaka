@@ -20,13 +20,9 @@ module Shaka
 
       label = host_label
       return carried('host', published, 'host') unless label
-      return 'available' if published == label || host_variant?(published, label)
+      return 'available' if published == label || (!@t3_code && published.start_with?("#{label} "))
 
       refuse(host_refusal(published, label))
-    end
-
-    def host_variant?(published, label)
-      @t3_code ? published == t3_host_label : published.start_with?("#{label} ")
     end
 
     def check_tag(published)
@@ -223,10 +219,11 @@ module Shaka
     end
 
     def host_label
+      return 'T3 Code' if @t3_code
+
       names = HOSTS.filter_map { |variable, label| label unless @environment[variable].to_s.empty? }
       names << 'Pi' if @environment['PI_CODING_AGENT'] == 'true'
-      inner = names.first if names.one?
-      @t3_code ? t3_host_label(inner) : inner
+      names.first if names.one?
     end
 
     # RenderingPreview strips require_relative when previewing this file on an older install without Shaka::T3Code.
@@ -234,12 +231,6 @@ module Shaka
       return T3Code.active?(environment) if defined?(T3Code)
 
       T3_MARKERS.any? { |key| !environment[key].to_s.empty? }
-    end
-
-    def t3_host_label(inner = nil)
-      return T3Code.host_label(inner) if defined?(T3Code)
-
-      inner.to_s.empty? ? 'T3 Code' : "T3 Code (#{inner})"
     end
 
     def thread_observation

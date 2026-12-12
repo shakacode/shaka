@@ -20,9 +20,5 @@ module Shaka
 
       raise Error, 'WIP chat link is unavailable in T3 Code. Publish UNKNOWN.'
     end
-
-    def host_label(inner = nil)
-      inner.to_s.empty? ? 'T3 Code' : "T3 Code (#{inner})"
-    end
   end
 end

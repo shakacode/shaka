@@ -30,33 +30,20 @@ class T3CodeHostTest < Minitest::Test
     refute Shaka::T3Code.active?(markers.transform_values { '' })
     refute Shaka::T3Code.active?('__CFBundleIdentifier' => 'com.t3tools.t3code', 'CODEX_THREAD_ID' => UUID)
   end
-
-  def test_host_label_can_name_the_provider
-    assert_equal 'T3 Code', Shaka::T3Code.host_label
-    assert_equal 'T3 Code (Codex)', Shaka::T3Code.host_label('Codex')
-  end
 end
 
 class T3CodeWipTest < Minitest::Test
   include T3CodeFixture
 
-  def test_each_provider_accepts_the_outer_host_with_or_without_the_inner_label
+  def test_only_the_outer_label_is_available_for_each_provider
     PROVIDERS.each_value do |label, markers|
-      ['T3 Code', "T3 Code (#{label})"].each do |host|
-        fields = session(host, OUTER.merge(markers)).dispositions
-        assert_equal %w[available unavailable], fields.values_at('host', 'thread'), host
+      environment = OUTER.merge(markers)
+      fields = session('T3 Code', environment).dispositions
+      assert_equal %w[available unavailable], fields.values_at('host', 'thread'), label
+      [label, "T3 Code (#{label})", "T3 Code #{label}"].each do |host|
+        assert_raises(Shaka::Error) { session(host, environment).dispositions }
       end
     end
-  end
-
-  def test_only_the_detected_provider_can_qualify_the_t3_label
-    ['Codex', 'T3 Code (Antigravity)'].each do |label|
-      error = assert_raises(Shaka::Error) { session(label, codex_env).dispositions }
-      assert_includes error.message, 'T3 Code (Codex)'
-    end
-
-    assert_equal 'available', session('T3 Code', OUTER).dispositions.fetch('host')
-    assert_raises(Shaka::Error) { session('T3 Code (Codex)', OUTER).dispositions }
   end
 
   def test_t3_code_links_are_unavailable_even_when_the_same_owner_published_a_codex_link_before
@@ -73,20 +60,19 @@ class T3CodeWipTest < Minitest::Test
   def test_t3_antigravity_titles_preserve_punctuation_in_the_copy_block
     environment = OUTER.merge(PROVIDERS.fetch('antigravity').last)
     fields = Shaka::WipDetails::FIELDS.keys.to_h { |field| [field, 'UNKNOWN'] }
-    fields['owner'] = 'UNKNOWN · T3 Code (Antigravity) · k7q2'
+    fields['owner'] = 'UNKNOWN · T3 Code · k7q2'
     fields['task'] = 'SHAKA · Preserve this title'
     details = Shaka::WipDetails.new(fields, session: { environment: })
 
     assert_equal 'SHAKA · Preserve this title', details.chat_name
-    assert_equal 'T3 Code (Antigravity)', details.host
+    assert_equal 'T3 Code', details.host
     assert_nil details.chat_link
   end
 
   def test_wip_session_works_during_mixed_revision_preview_without_t3_code_constant
     t3_code = Shaka.send(:remove_const, :T3Code)
-    fields = session('T3 Code (Codex)', codex_env).dispositions
+    fields = session('T3 Code', codex_env).dispositions
     assert_equal %w[available unavailable], fields.values_at('host', 'thread')
-    assert_equal 'available', session('T3 Code', codex_env).dispositions.fetch('host')
     assert_equal 'available', session('Codex', { 'CODEX_THREAD_ID' => UUID }, thread: "codex://threads/#{UUID}")
       .dispositions.fetch('host')
   ensure
@@ -181,7 +167,7 @@ class T3CodeStartCliTest < Minitest::Test
 
   def write_methods(writes) = writes.map { |entry| entry.fetch('method') }
 
-  def start_content(thread, owner: 'UNKNOWN · T3 Code (Codex) · k7q2')
+  def start_content(thread, owner: 'UNKNOWN · T3 Code · k7q2')
     wip = Shaka::WipDetails::FIELDS.keys.to_h { |field| [field, 'UNKNOWN'] }
                                    .merge('owner' => owner, 'thread' => thread)
     { 'identity' => { 'agent' => 'Codex' }, 'summary' => 'Started work.', 'wip' => wip }
