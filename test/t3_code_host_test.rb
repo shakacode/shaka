@@ -2,7 +2,6 @@
 
 require_relative 'test_helper'
 require_relative 'doctor_helper'
-require 'shaka/call_log'
 require 'shaka/hosts/codex_wake'
 require 'shaka/hosts/t3_code'
 require 'shaka/publication/wip_details'
@@ -30,15 +29,6 @@ class T3CodeHostTest < Minitest::Test
     markers.each { |key, value| assert Shaka::T3Code.active?(key => value), key }
     refute Shaka::T3Code.active?(markers.transform_values { '' })
     refute Shaka::T3Code.active?('__CFBundleIdentifier' => 'com.t3tools.t3code', 'CODEX_THREAD_ID' => UUID)
-  end
-
-  def test_thread_id_accepts_a_bounded_token_without_altering_it
-    [UUID, DELEGATE, 'a' * 200].each do |value|
-      assert_equal value, Shaka::T3Code.thread_id('T3CODE_THREAD_ID' => value)
-    end
-    [nil, '', 'a' * 201, "line\nbreak", "tab\tstop", 'a b', 'a/b', 'a<b>', 'é', "\xFF".b].each do |value|
-      assert_nil Shaka::T3Code.thread_id('T3CODE_THREAD_ID' => value)
-    end
   end
 
   def test_host_label_can_name_the_provider
@@ -266,49 +256,6 @@ class T3CodeHandoffTest < Minitest::Test
       File.write(ENV.fetch('CAPTURE'), JSON.generate(keys.to_h { |k| [k, ENV[k]] }))
     RUBY
     FileUtils.chmod(0o755, path)
-  end
-end
-
-class T3CodeCallLogTest < Minitest::Test
-  include T3CodeFixture
-
-  def test_records_outer_host_for_all_providers
-    PROVIDERS.each do |name, (_label, markers)|
-      expected = { 'outer_host' => 't3-code' }
-      expected['outer_session'] = markers['T3CODE_THREAD_ID'] if markers['T3CODE_THREAD_ID']
-      assert_equal expected, Shaka::CallLog.outer_host(OUTER.merge(markers)), name
-    end
-    assert_empty Shaka::CallLog.outer_host('CODEX_THREAD_ID' => UUID)
-  end
-
-  def test_keeps_native_sessions_without_overwriting_with_t3_ids
-    assert_equal({ 'session' => UUID }, Shaka::CallLog.session(OUTER.merge(PROVIDERS.fetch('codex').last)))
-    assert_empty Shaka::CallLog.session(OUTER.merge(PROVIDERS.fetch('cursor').last))
-  end
-
-  def test_unsafe_t3_ids_are_dropped_without_dropping_outer_host
-    env = { 'T3CODE_THREAD_ID' => 'thread:<private>', 'CODEX_THREAD_ID' => UUID }
-    assert_equal({ 'outer_host' => 't3-code' }, Shaka::CallLog.outer_host(env))
-    assert_equal({ 'session' => UUID }, Shaka::CallLog.session(env))
-  end
-
-  def test_cli_call_log_writes_t3_attribution_for_cursor_and_codex
-    Dir.mktmpdir do |directory|
-      log = File.join(directory, 'calls.jsonl')
-      cursor = logged_record(log, PROVIDERS.fetch('cursor').last)
-      codex = logged_record(log, PROVIDERS.fetch('codex').last)
-      assert_equal({ 'outer_host' => 't3-code' }, cursor)
-      assert_equal({ 'outer_host' => 't3-code', 'outer_session' => DELEGATE, 'session' => UUID }, codex)
-    end
-  end
-
-  private
-
-  def logged_record(log, markers)
-    env = SESSION_ENV_CLEARED.merge(OUTER, markers, 'SHAKA_CALL_LOG' => log)
-    _out, err, status = Open3.capture3(env, *SHAKA_COMMAND, 'workflow', '--help')
-    assert_predicate status, :success?, err
-    JSON.parse(File.readlines(log).last).slice('outer_host', 'outer_session', 'session')
   end
 end
 

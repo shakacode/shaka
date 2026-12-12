@@ -31,11 +31,10 @@ thread into a T3 Code worktree.
 
 When `link_issue` is available on issue intake, call it with the full issue URL.
 When `link_pull_request` is available after creating, pushing to, or adopting a
-PR, call it with its full URL. If either linking tool is unavailable in the
-current provider, continue delivery without stalling.
+PR, call it with its full URL. If a linking tool is unavailable or fails, report the missing link and
+continue delivery.
 
-Use `shaka branch push`, `shaka description`, `shaka walkthrough`, and `shaka merge`
-for delivery. If a PR was created with `pull_request_create` or another writer,
+If a PR was created with `pull_request_create` or another writer,
 reconcile it with the local checkout and run `shaka branch accept --root DIR --head SHA`
 before continuing under Shaka.
 
@@ -47,22 +46,3 @@ the configured CI review threshold. Omit `--woken-by` and use
 in WIP Details and the reply. Skip `shaka pr watch` and optional
 `watch_pull_request` registration until cross-provider wake behavior is verified.
 Keep the standalone Codex wake requirements.
-
-On resume, run `shaka branch check --root DIR` first. Check GitHub's merge state
-for `BEHIND` and follow the workflow's update and verification rules. Run
-`shaka comments OWNER/REPO NUMBER --head SHA` for the live head before reading
-public feedback, and verify the checks and review jobs required by the trusted
-seam (`merge.required_checks`, `review.ci_review_jobs`, and its wait policy).
-
-## Review and companion skills
-
-Run local reviews through Shaka's normal `shaka reviewer` and `shaka review run`
-CLI path. Do not replace configured CLI reviewers with `delegate_task`; if every
-listed CLI fails with qualifying failure evidence, follow Shaka's normal review
-fallback and ask the user before using a separate review path.
-
-If `tstack` is installed, keep GitHub writes, replies, and watching under this
-Shaka procedure during the task. That applies when `full-send`, `full-stop`,
-`file-pr`, `babysit-pr`, `leaving-pr-comments`, `sol-loop`, `catch-up`, `modernize`,
-or `takeover` are available. If the user requests `council`, use it for additional
-critique and keep Shaka's review and description evidence authoritative.
