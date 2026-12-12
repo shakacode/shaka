@@ -67,10 +67,15 @@ module Shaka
       # Organization membership alone can mean read access, so each commenter's permission is looked up once,
       # only for the PRs the scan judges. A failed lookup leaves every login unverified: those comments then
       # withhold an alert instead of stopping the scan.
+      # Members and outside accounts are looked up apart, so outside logins cannot push the members past
+      # the writer check's limits.
       def repository_permissions(repository, pulls, writers: PublicComments::Writers)
-        logins = Activity.commenters(pulls)
-        return {} if logins.empty?
+        Activity.commenters(pulls).reject(&:empty?).reduce({}) do |map, logins|
+          map.merge(permissions_for(repository, pulls, logins, writers))
+        end
+      end
 
+      def permissions_for(repository, pulls, logins, writers)
         writers.new(GitHub.new(repository, pulls.first['number'])).permissions(logins)
       rescue Error
         logins.to_h { [it, 'unavailable'] }

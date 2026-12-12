@@ -13,6 +13,7 @@ module Shaka
     # anyone else do not.
     class Activity
       # Agents post under a maintainer's login. The permission lookup decides; with none, the association does.
+      # An outside account's unread permission counts as no write access.
       ASSOCIATIONS = %w[OWNER MEMBER COLLABORATOR].freeze
       SHAKA_OPENING = /\A(?:<!-- shaka:|#{AgentPost::IDENTITY})/
       WRITE = %w[write admin].freeze
@@ -21,16 +22,20 @@ module Shaka
       PENDING_RUNS = %w[QUEUED IN_PROGRESS WAITING PENDING REQUESTED].freeze
       PENDING_STATES = %w[PENDING EXPECTED].freeze
 
-      # Logins whose Shaka-format comments could count, so the caller can look up their permission once.
+      # Logins whose Shaka-format comments could count, as [members, others], so the caller can look each
+      # group up once and a failed lookup of outside logins cannot cost members theirs.
       def self.commenters(pulls)
-        pulls.flat_map { Array(it.dig('comments', 'nodes')) }.select { candidate?(it) }
-             .map { it.dig('author', 'login') }.uniq
+        candidates = pulls.flat_map { Array(it.dig('comments', 'nodes')) }.select { candidate?(it) }
+        members = candidates.select { member?(it) }.map { it.dig('author', 'login') }.uniq
+        [members, candidates.map { it.dig('author', 'login') }.uniq - members]
       end
+
+      def self.member?(comment) = ASSOCIATIONS.include?(comment['authorAssociation'])
 
       # A walkthrough may open with a shorter identity line, so the publisher's own walkthrough shape counts too.
       def self.candidate?(comment)
         body = comment['body'].to_s.lstrip
-        !bot?(comment['author']) && !body.start_with?(ALERT_MARK) &&
+        !comment.dig('author', 'login').to_s.empty? && !bot?(comment['author']) && !body.start_with?(ALERT_MARK) &&
           (body.match?(SHAKA_OPENING) || WalkthroughText.rendered?(body))
       end
 
@@ -101,8 +106,11 @@ module Shaka
         WRITE.include?(permission(comment))
       end
 
+      # Only a member's unread permission leaves activity uncertain. An outside account counts once a lookup
+      # shows it writes, and never hides activity, so outside comments cannot withhold an alert.
       def unverified?(comment)
-        self.class.candidate?(comment) && !@permissions.nil? && !(WRITE + NOT_WRITE).include?(permission(comment))
+        self.class.candidate?(comment) && self.class.member?(comment) && !@permissions.nil? &&
+          !(WRITE + NOT_WRITE).include?(permission(comment))
       end
 
       def permission(comment) = @permissions[comment.dig('author', 'login')]

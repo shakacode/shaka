@@ -25,6 +25,26 @@ class StallsActivityTest < Minitest::Test
     assert_equal [1528], numbers(scan([outside], permissions: { 'justin808' => 'none' }))
   end
 
+  # Outside logins go in their own lookup, so its failure leaves the members' answers intact.
+  def test_outside_logins_are_looked_up_apart_from_members
+    writers = Struct.new(:github) do
+      def permissions(logins) = logins == ['justin808'] ? { 'justin808' => 'write' } : raise(Shaka::Error, 'cap')
+    end
+    outside = comment("<!-- shaka:reply:y -->\nHi.", '2026-12-09T01:00:00Z', login: 'visitor', association: 'NONE')
+    agent = pull(comments: [comment("<!-- shaka:reply:x -->\nWorking.", '2026-12-09T01:30:00Z'), outside])
+    result = Shaka::Stalls::Command.repository_permissions('shakacode/shaka', [agent], writers:)
+
+    assert_equal({ 'justin808' => 'write', 'visitor' => 'unavailable' }, result)
+  end
+
+  # Outside and deleted accounts cannot withhold an alert: an unread permission or a missing login is no writer.
+  def test_outside_or_authorless_comments_leave_the_stall_certain
+    deleted = takeover.merge('author' => nil)
+    result = scan([pull(comments: [takeover('NONE'), deleted])], permissions: { 'justin808' => 'unavailable' })
+
+    assert_equal [[1528], [nil]], [numbers(result), numbers(result, 'evidence_incomplete')]
+  end
+
   def test_a_bot_comment_without_a_bot_login_does_not_count
     bot = comment("<!-- shaka:reply:x -->\nBusy.", '2026-12-09T01:30:00Z', login: 'summary-app', type: 'Bot')
 

@@ -2,7 +2,7 @@
 
 require_relative 'stalls_helper'
 
-# With --post, a confirmed stall gets alert text, and any other PR that shows an alert marker gets a clearance.
+# With --post, a confirmed stall gets alert text, and an alert clears only on newer activity or a recorded wait.
 class StallsPostTest < Minitest::Test
   include StallsHelper
 
@@ -22,7 +22,7 @@ class StallsPostTest < Minitest::Test
     %w[unfinished_work state next_action].each { refute_includes alert, RUNNING[it] }
   end
 
-  # The poster clears only an alert its own account posted, so a PR showing a marker reaches it with no alert.
+  # Newer activity or a recorded wait sends a PR with this account's alert to the poster with no alert, to clear it.
   def test_a_pull_request_showing_an_alert_marker_reaches_the_poster_to_clear_it
     recovered = pull(number: 9, committed: '2026-12-09T01:00:00Z', comments: marker)
     waiting = pull(number: 10, wip: RUNNING.merge('stopped_because' => 'awaiting merge approval'), comments: marker)
