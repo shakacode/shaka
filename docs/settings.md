@@ -434,9 +434,10 @@ When a PR's author already published a Shaka local review of the pushed commit
 with Claude among its reviewers, Claude makes a short pass for serious bugs the
 local reviewers missed. Every other PR gets a full review, including one only
 Codex reviewed locally. Both report only issues Claude can tie to a concrete failure,
-so routine pushes stay quiet. Local review comments from this release name their reviewers in a
-form the shipped workflow does not read yet, so it gives those PRs the full review until a later
-release updates the workflow.
+so routine pushes stay quiet. Claude's report ends with a line naming the model it says it ran as,
+and the job summary lists the models the run actually used. A copy of the workflow taken before
+this release cannot read local reviews from current Shaka, so it gives the full review to every PR
+reviewed that way; copy the workflow again to restore the short pass.
 
 The agent can offer this during [team setup](configure-repository.md#set-up). For a repository that already uses
 Shaka, ask:
