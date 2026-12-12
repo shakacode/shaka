@@ -15,7 +15,7 @@ require_relative 'reader'
 module Shaka
   class Stalls
     # `shaka stalls OWNER/REPO`: prints the stalled open PRs as JSON, and with --post keeps one alert
-    # comment on each. It runs on demand, so a scheduled workflow can call it later.
+    # comment on each. It runs on demand from a person's account: the publisher refuses installation tokens.
     module Command
       QUIET_HOURS = Defaults.fetch('runtime', 'stalls', 'quiet_hours')
       CHECK_WAIT_HOURS = Defaults.fetch('runtime', 'stalls', 'check_wait_hours')

@@ -71,6 +71,12 @@ class StallsPostTest < Minitest::Test
     assert_empty posted + posts([pending])
   end
 
+  def test_a_cleared_alert_sends_no_post
+    cleared = alert_comment("#{Shaka::Stalls::Alert::CLEARED}\nNot flagged.", '2026-12-08T12:00:00Z')
+
+    assert_empty posts([pull(committed: '2026-12-09T01:00:00Z', comments: [cleared])])
+  end
+
   # Only the caller's own alert sets its time, whatever the caller's role, so another marker cannot hold it.
   def test_only_the_callers_own_alert_decides_clearing
     own = [alert_comment('Stalled.', '2026-12-08T12:00:00Z', login: 'visitor', association: 'CONTRIBUTOR')]

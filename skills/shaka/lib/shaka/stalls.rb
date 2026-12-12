@@ -100,7 +100,10 @@ module Shaka
     def alert_times(pull)
       Array(pull.dig('comments', 'nodes')).filter_map do |comment|
         next if comment['outsideConversation'] || !comment['viewerDidAuthor']
-        next unless comment['body'].to_s.start_with?(ALERT_MARK)
+
+        # A cleared alert needs nothing more, so it never sends the poster to look again.
+        body = comment['body'].to_s
+        next unless body.start_with?(ALERT_MARK) && !body.start_with?("#{ALERT_MARK}\n#{Alert::CLEARED}")
 
         Time.iso8601(comment.values_at('lastEditedAt', 'createdAt').compact.max)
       end
