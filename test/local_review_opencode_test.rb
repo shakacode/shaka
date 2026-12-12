@@ -155,6 +155,15 @@ class LocalReviewOpencodeFailureTest < Minitest::Test
     end
   end
 
+  # Doctor probes call the guard directly with an unresolved TMPDIR.
+  def test_the_work_tree_guard_follows_symlinks
+    Dir.mktmpdir do |base|
+      FileUtils.mkdir_p([File.join(base, 'tree/.git'), File.join(base, 'tree/tmp')])
+      File.symlink(File.join(base, 'tree/tmp'), link = File.join(base, 'link'))
+      assert_raises(Shaka::Error) { Shaka::LocalReviewOpencode.work_tree!(link) }
+    end
+  end
+
   # OpenCode would read the enclosing work tree as its project, so the review refuses to start there.
   def test_a_temporary_directory_inside_a_git_work_tree_stops_before_launch
     with_gemini_repo do |repo|
@@ -177,6 +186,17 @@ class LocalReviewOpencodeFailureTest < Minitest::Test
       result, error, status = run_opencode_review(repo)
       assert_predicate status, :success?, error
       refute_includes File.read(result.fetch('report')), 'Late replay.'
+    ensure
+      cleanup_artifacts(result)
+    end
+  end
+
+  def test_a_non_string_message_id_is_ignored
+    odd = { 'type' => 'step_start', 'part' => { 'messageID' => 7 } }
+    with_gemini_repo do |repo|
+      fake_opencode(repo[:bin], [*review_events(repo[:head]), odd])
+      result, error, status = run_opencode_review(repo)
+      assert_predicate status, :success?, error
     ensure
       cleanup_artifacts(result)
     end

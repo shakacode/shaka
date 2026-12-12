@@ -36,7 +36,7 @@ module Shaka
     # external_directory check, so a review never starts inside one.
     def self.work_tree!(*directories)
       directories.compact.each do |directory|
-        tree = Pathname(directory).ascend.find { File.exist?(File.join(it, '.git')) }
+        tree = Pathname(File.realpath(directory)).ascend.find { File.exist?(File.join(it, '.git')) }
         next unless tree
 
         raise Error, "OpenCode review directory #{directory} is inside the Git work tree #{tree}; set TMPDIR outside it"
@@ -94,7 +94,7 @@ module Shaka
     end
 
     def last_message_texts(events)
-      last = events.filter_map { opencode_part(it, 'part', 'messageID') }.max
+      last = events.map { opencode_part(it, 'part', 'messageID') }.grep(String).max
       events.select { |event| opencode_text?(event) && opencode_part(event, 'part', 'messageID') == last }
     end
 
