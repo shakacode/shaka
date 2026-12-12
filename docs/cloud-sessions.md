@@ -145,10 +145,10 @@ published from the cloud session. The checkpoint and handoff stop the same way.
 app tokens.
 
 Make and validate the change in the cloud agent and push the branch. If
-`pr open` stops, look for a pull request on that branch before opening another.
-A lost answer can still have created it. Use the host's pull-request tool only
-when none exists. Publish the description, walkthrough, and checkpoint from a
-local session signed in as you.
+`pr open` stops, look for a pull request on that branch before opening another;
+a lost answer can still have created it. When none exists, open the PR from a
+local session signed in as you, then publish the description, walkthrough, and
+checkpoint there.
 
 GitHub does not report what an installation token may write. For a repository
 on github.com, when GitHub GraphQL answers and the token reads
@@ -175,8 +175,8 @@ matches any check with that name.
 Before publishing a walkthrough someone asked for, Shaka records the request as a PR comment,
 and that comment cannot be posted from the cloud yet, so ask for walkthroughs from a local
 session for now ([#1085](https://github.com/shakacode/shaka/issues/1085) tracks it). When the
-walkthrough command runs in the cloud, it creates the walkthrough as a pending review, which
-only you can see. Shaka checks how GitHub stores it, reads the PR's commit once more, then
+walkthrough command runs in a cloud session signed in as you, it creates the walkthrough as a
+pending review, which only you can see. Shaka checks how GitHub stores it, reads the PR's commit once more, then
 submits it. If a check fails or the PR has moved to a newer commit by that last read, Shaka
 deletes the pending review and nothing is published; if GitHub refuses the deletion, the error
 names the review for you to delete on the PR. A check that fails after submission leaves the
