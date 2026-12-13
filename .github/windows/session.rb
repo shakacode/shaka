@@ -75,11 +75,10 @@ class WindowsSession
 
   # Keeps both the start (such as a Ruby crash header) and tail when stderr is long.
   def error_excerpt(text)
-    lines = text.to_s.lines.map(&:strip).reject(&:empty?)
-    return '' if lines.empty?
-    return lines.join(' | ')[0, 700] if lines.size <= 10
+    joined = text.to_s.lines.map(&:strip).reject(&:empty?).join(' | ')
+    return joined if joined.length <= 700
 
-    "#{lines.first(5).join(' | ')[0, 340]} | ... | #{lines.last(5).join(' | ')[0, 340]}"
+    "#{joined[0, 340]} | ... | #{joined[-340..]}"
   end
 
   def parse_json(output)

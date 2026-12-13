@@ -6,6 +6,7 @@ require_relative 'session'
 
 # Product paths that start other programs, run the way a PowerShell or cmd user starts Shaka:
 # Ruby itself, with no Git Bash in between and none of Git's or MSYS2's Unix tools on PATH.
+# `evidence_run` and `review_run` scope PATH further to avoid Ruby 3.4.6's Windows crash.
 class WindowsProduct < WindowsSession
   include WindowsProductInstall
 
@@ -65,8 +66,10 @@ class WindowsProduct < WindowsSession
     return result if result.is_a?(Hash)
 
     stderr = error_excerpt(error)
+    stdout = excerpt(output)
     puts "  helper stderr: #{stderr}" unless stderr.empty?
-    raise "review run returned no JSON: #{stderr.empty? ? excerpt(output) : stderr}"
+    parts = [stderr.empty? ? nil : "stderr=#{stderr}", stdout.empty? ? nil : "stdout=#{stdout}"].compact
+    raise "review run returned no JSON: #{parts.join('; ')}"
   end
 
   # The result JSON follows the command output on standard output.
@@ -112,9 +115,11 @@ class WindowsProduct < WindowsSession
   end
 
   def git_directory(entries)
-    names = windows? ? %w[git.exe git] : %w[git]
-    entries.find { |dir| names.any? { |name| File.file?(File.join(dir, name)) } } ||
-      raise('filtered PATH has no git executable')
+    name = windows? ? 'git.exe' : 'git'
+    entries.find do |dir|
+      path = File.join(dir, name)
+      File.file?(path) && File.executable?(path)
+    end || raise("filtered PATH has no executable #{name}")
   end
 
   def windows_system_directories

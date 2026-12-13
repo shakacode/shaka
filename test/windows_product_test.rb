@@ -23,6 +23,11 @@ module WindowsProductTestHelpers
       capture.respond_to?(:call) ? capture.call(command, seconds) : capture
     end
   end
+
+  def write_executable(path)
+    File.write(path, '')
+    File.chmod(0o755, path)
+  end
 end
 
 class WindowsProductDiagnosticsTest < Minitest::Test
@@ -31,12 +36,10 @@ class WindowsProductDiagnosticsTest < Minitest::Test
   CRASH_DUMP = ([
     'D:/a/shaka/shaka/skills/shaka/lib/shaka/local_review/path_guard.rb:44: [BUG] Segmentation fault',
     'ruby 3.4.6 (2025-09-16 revision dbd83256b1) +PRISM [x64-mingw-ucrt]',
-    '-- Control frame information -----------------------------------------------',
-    'c:0048 p:---- s:0270 e:000269 CFUNC  :join',
-    'c:0047 p:0008 s:0264 e:000263 BLOCK  path_guard.rb:44 [FINISH]'
-  ] + (1..30).map { |index| "#{index} D:/a/shaka/shaka/lib/feature_#{index}.rb" }).join("\n")
+    '-- Control frame information -----------------------------------------------'
+  ] + (1..8).map { |index| "frame #{index} #{'x' * 90}" } + ['FINAL_CRASH_MARKER']).join("\n")
 
-  def test_review_run_reports_crash_stderr_header_when_stdout_is_empty
+  def test_review_run_reports_crash_stderr_header_and_tail_when_stdout_is_empty
     product = stubbed_product(capture: ['', CRASH_DUMP, false])
     error = nil
 
@@ -44,17 +47,19 @@ class WindowsProductDiagnosticsTest < Minitest::Test
 
     assert_includes error.message, 'review run returned no JSON'
     assert_includes error.message, '[BUG] Segmentation fault'
-    assert_includes error.message, 'feature_30.rb'
+    assert_includes error.message, 'FINAL_CRASH_MARKER'
     assert_includes output, '[BUG] Segmentation fault'
+    assert_includes output, 'FINAL_CRASH_MARKER'
   end
 
-  def test_review_run_falls_back_to_stdout_when_stderr_is_empty
-    product = stubbed_product(capture: ['unexpected plain stdout', '', false])
+  def test_review_run_keeps_malformed_stdout_alongside_stderr_warnings
+    product = stubbed_product(capture: ['{broken json', 'warning: fiddle loaded', false])
     error = nil
 
     capture_io { error = assert_raises(RuntimeError) { product.send(:review_run) } }
 
-    assert_includes error.message, 'review run returned no JSON: unexpected plain stdout'
+    assert_includes error.message, 'stderr=warning: fiddle loaded'
+    assert_includes error.message, 'stdout={broken json'
   end
 
   def test_review_run_passes_when_lookup_returns_executable_missing
@@ -66,7 +71,7 @@ class WindowsProductDiagnosticsTest < Minitest::Test
     assert_includes output, 'executable_missing: claude is not on PATH'
   end
 
-  def test_evidence_run_logs_crash_header_on_failure
+  def test_evidence_run_logs_crash_header_and_tail_on_failure
     product = stubbed_product(capture: ['', CRASH_DUMP, false])
     error = nil
 
@@ -74,8 +79,9 @@ class WindowsProductDiagnosticsTest < Minitest::Test
 
     assert_includes output, 'helper failed:'
     assert_includes output, '[BUG] Segmentation fault'
-    assert_includes output, 'feature_30.rb'
+    assert_includes output, 'FINAL_CRASH_MARKER'
     assert_includes error.message, '[BUG] Segmentation fault'
+    assert_includes error.message, 'FINAL_CRASH_MARKER'
   end
 
   def test_evidence_run_rejects_empty_stdout_even_when_helper_exits_zero
@@ -85,6 +91,17 @@ class WindowsProductDiagnosticsTest < Minitest::Test
     capture_io { error = assert_raises(RuntimeError) { product.send(:evidence_run) } }
 
     assert_includes error.message, 'evidence run did not complete the test command'
+  end
+
+  def test_error_excerpt_keeps_start_and_end_for_few_long_lines
+    product = stubbed_product
+    text = ["HEAD_MARKER #{'a' * 350}", 'b' * 400, "TAIL_MARKER #{'c' * 50}"].join("\n")
+
+    excerpt = product.error_excerpt(text)
+
+    assert_operator excerpt.length, :<=, 700
+    assert_includes excerpt, 'HEAD_MARKER'
+    assert_includes excerpt, 'TAIL_MARKER'
   end
 end
 
@@ -100,9 +117,23 @@ class WindowsProductPathTest < Minitest::Test
     end
   end
 
+  def test_scoped_native_path_skips_bare_git_file_on_windows
+    with_fake_path_layout do |env, dirs|
+      write_executable(File.join(dirs[:extra], 'git'))
+      product = stubbed_product(env:, windows: true)
+      passed = nil
+
+      capture_io { passed = product.send(:scoped_native_path) }
+
+      entries = passed.fetch('PATH').split(File::PATH_SEPARATOR)
+      assert_equal dirs[:git_cmd], entries.first
+      refute_includes entries, dirs[:extra]
+    end
+  end
+
   def test_native_path_keeps_wider_filtered_entries_for_install_and_start_tests
     with_fake_path_layout do |env, dirs|
-      product = stubbed_product(env: env, windows: true)
+      product = stubbed_product(env:, windows: true)
       passed = nil
 
       capture_io { passed = product.send(:native_path) }
@@ -119,7 +150,7 @@ class WindowsProductPathTest < Minitest::Test
       product = stubbed_product(env: { 'PATH' => dir, 'SystemRoot' => dir }, windows: true)
 
       error = assert_raises(RuntimeError) { product.send(:scoped_native_path) }
-      assert_includes error.message, 'no git'
+      assert_includes error.message, 'no executable git.exe'
     end
   end
 
@@ -127,7 +158,7 @@ class WindowsProductPathTest < Minitest::Test
     Dir.mktmpdir('windows-product-unix-') do |dir|
       git_dir = File.join(dir, 'custom-bin')
       Dir.mkdir(git_dir)
-      File.write(File.join(git_dir, 'git.exe'), '')
+      write_executable(File.join(git_dir, 'git.exe'))
       File.write(File.join(git_dir, 'sh.exe'), '')
       product = stubbed_product(env: { 'PATH' => git_dir, 'SystemRoot' => dir }, windows: true)
 
@@ -180,7 +211,7 @@ class WindowsProductPathTest < Minitest::Test
              system32: File.join(base, 'Windows', 'System32') }
     dirs.each_value { |dir| FileUtils.mkdir_p(dir) }
     File.write(File.join(dirs[:git_usr], 'sh.exe'), '')
-    File.write(File.join(dirs[:git_cmd], 'git.exe'), '')
+    write_executable(File.join(dirs[:git_cmd], 'git.exe'))
     dirs
   end
 end
