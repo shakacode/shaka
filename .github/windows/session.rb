@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'json'
 require 'open3'
 require 'rbconfig'
 
@@ -70,6 +71,22 @@ class WindowsSession
 
   def excerpt(text)
     text.to_s.lines.map(&:strip).reject(&:empty?).last(8).join(' | ')[0, 700]
+  end
+
+  # Keeps both the start (such as a Ruby crash header) and tail when stderr is long.
+  def error_excerpt(text)
+    lines = text.to_s.lines.map(&:strip).reject(&:empty?)
+    return '' if lines.empty?
+    return lines.join(' | ')[0, 700] if lines.size <= 10
+
+    "#{lines.first(5).join(' | ')[0, 340]} | ... | #{lines.last(5).join(' | ')[0, 340]}"
+  end
+
+  def parse_json(output)
+    start = output.to_s.index('{')
+    JSON.parse(output[start..]) if start
+  rescue JSON::ParserError
+    nil
   end
 
   def alive?(pid)
