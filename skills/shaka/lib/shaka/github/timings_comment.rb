@@ -63,7 +63,9 @@ module Shaka
     # when the edit fails, the description keeps every timing instead. On a pull request's first update the
     # description keeps every timing and the comment is posted once that description is published and its labels
     # follow it, so a refused update posts nothing and the next update links the comment. Nothing is ever deleted:
-    # sessions posting at once all link the oldest from then on.
+    # sessions posting at once all link the oldest from then on. Wait times are the one exception: only the
+    # comment keeps when each wait on a person started and ended, so a description that keeps every timing has
+    # their totals alone.
     class Run
       NEWER = 'The timings comment already holds later timings, so this update keeps every timing in the description.'
       CHANGED = 'The timings comment changed while this update was preparing, so it is left alone.'

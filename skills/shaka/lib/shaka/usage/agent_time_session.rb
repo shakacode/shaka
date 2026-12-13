@@ -28,6 +28,15 @@ module Shaka
       fresh ? timeline.merge('agent_time_current' => fresh) : timeline
     end
 
+    # A rendering preview uses the head's own files, which may write the running session's wait times into the
+    # description instead of only the timings comment, so a preview leaves them out.
+    def for_preview(timeline, preview)
+      current = timeline['agent_time_current']
+      return timeline unless preview && current.is_a?(Hash)
+
+      timeline.merge('agent_time_current' => current.except(*AgentTime::INTERVALS))
+    end
+
     # Read since the task started. Without a start, or when markers for more than one host are set,
     # nothing is read so an inherited session is never mistaken for the publisher.
     def current(since, env, pull)

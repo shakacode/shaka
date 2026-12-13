@@ -61,6 +61,16 @@ class AgentTimeIntervalsTest < Minitest::Test
     assert_equal [Shaka::AgentTime::MAX_INTERVALS, at('10:01:00')], [kept.size, kept.first.first]
   end
 
+  # A rendering preview may use an older head's renderer, which would put the wait times in the description.
+  def test_a_preview_leaves_the_running_sessions_wait_times_out
+    timeline = { 'agent_time_current' => summarize(two_questions_then_a_reply) }
+
+    previewed = Shaka::AgentTimeSession.for_preview(timeline, '/head')['agent_time_current']
+
+    assert_equal [nil, 90_000], previewed.values_at('waits', 'waiting_ms')
+    assert_same timeline, Shaka::AgentTimeSession.for_preview(timeline, nil)
+  end
+
   def test_a_codex_question_is_listed_when_answered
     records = [codex(at('10:00:00'), 'event_msg', 'type' => 'task_started'),
                codex(at('10:00:10'), 'response_item', 'type' => 'function_call', 'call_id' => 'q',
