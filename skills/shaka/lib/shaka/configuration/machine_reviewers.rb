@@ -8,6 +8,7 @@ require_relative '../reviewer_launch_settings'
 require_relative '../review_coverage'
 require_relative '../reviewer_selection'
 require_relative '../review_attestation'
+require_relative '../local_review/opencode'
 require_relative 'paths'
 require_relative 'checkout_path'
 
@@ -140,17 +141,14 @@ module Shaka
 
       def label(entry)
         pair = entry.values_at('provider', 'model_family').map(&:downcase)
-        cli = Entry::CLIS.key(pair) || pair.join('/')
+        cli = Entry.cli(*pair) || pair.join('/')
         entry['model'] ? "#{cli} (model #{entry['model']})" : cli
       end
 
       private
 
       def ineligible(entry, covered)
-        unless ReviewerSelection::SUPPORTED_REVIEWERS.include?(identity(entry))
-          return 'Shaka has no adapter for its CLI'
-        end
-
+        return 'Shaka has no adapter for its CLI' unless adapter?(identity(entry))
         return 'its model is not a valid reviewer name' if entry['model'] && !valid_name?(entry['model'])
 
         provider = entry['provider'].downcase
@@ -158,6 +156,8 @@ module Shaka
 
         ReviewerLaunchSettings.refusal(identity(entry), model: entry['model'], effort: entry['effort'])
       end
+
+      def adapter?(id) = ReviewerSelection::SUPPORTED_REVIEWERS.include?(id) || LocalReviewOpencode.reviewer?(id)
 
       # A fallback's model becomes part of a `--reviewer` value, which only these names can spell.
       def valid_name?(model) = model.match?(ReviewAttestation::ReviewerNames::MODEL)

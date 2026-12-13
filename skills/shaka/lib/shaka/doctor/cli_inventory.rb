@@ -2,6 +2,7 @@
 
 require_relative 'check'
 require_relative '../local_review/path_guard'
+require_relative '../local_review/opencode'
 require_relative '../reviewer_selection'
 require_relative '../review_coverage'
 require_relative '../configuration/machine_reviewers'
@@ -17,7 +18,9 @@ module Shaka
         'openai/codex' => ['codex', 'https://github.com/openai/codex', 'run `codex login`'],
         'anthropic/claude' => ['claude', 'https://code.claude.com/docs/en/setup', 'run `claude` and sign in'],
         'xai/grok' => ['grok', 'https://docs.x.ai/build/overview', 'run `grok` and sign in'],
-        'google/gemini' => ['agy', 'https://antigravity.google/docs/get-started', 'run `agy` and sign in']
+        'google/gemini' => ['agy', 'https://antigravity.google/docs/get-started', 'run `agy` and sign in'],
+        # OpenCode's company depends on the model, so its rows are keyed by COMPANY/opencode once configured.
+        'opencode' => ['opencode', 'https://opencode.ai/docs/', 'run `opencode auth login`']
       }.freeze
 
       def initialize(root:, environment:, system: nil)
@@ -41,7 +44,11 @@ module Shaka
         identities(configured, fallbacks).map { |identity| entry(identity, configured, covered, fallbacks[identity]) }
       end
 
-      def identities(configured, fallbacks) = SETUP.keys | configured.to_h.keys | fallbacks.keys
+      # A configured or fallback OpenCode row names its company, so it replaces the bare presence row.
+      def identities(configured, fallbacks)
+        identities = SETUP.keys | configured.to_h.keys | fallbacks.keys
+        identities.any? { LocalReviewOpencode.reviewer?(it) } ? identities - ['opencode'] : identities
+      end
 
       # One read of the machine reviewer list serves selection and the CLI lookups.
       def with_machine(review)
@@ -94,13 +101,16 @@ module Shaka
       # task names it.
       # `reviewers` counts the configured and fallback reviewers this CLI runs.
       def entry(identity, configured, covered, fallbacks)
-        provider = identity.split('/').first
+        provider = company(identity)
         own = Array(configured && configured[identity])
         optional = own.any? && !covered.empty? && !covered.include?(provider)
         result = { identity:, provider:, configured: own.any?, optional:, fallback: fallbacks.positive?,
                    reviewers: own.size + fallbacks }
         result.merge(lookup(identity, role(result, configured)))
       end
+
+      # An unconfigured OpenCode row has no company until a model names one.
+      def company(identity) = (identity.split('/').first if identity.include?('/'))
 
       def role(entry, configured)
         return 'fallback from this machine\'s reviewer list' if entry[:fallback] && !entry[:configured]
@@ -112,13 +122,14 @@ module Shaka
 
       def lookup(identity, role)
         return openrouter(role) if identity == 'deepseek/openrouter'
+        return cli_lookup(identity, role, 'opencode') if LocalReviewOpencode.reviewer?(identity)
         return { installed: false, summary: "#{identity}: no supported CLI adapter." } unless SETUP.key?(identity)
 
         cli_lookup(identity, role)
       end
 
-      def cli_lookup(identity, role)
-        command, url, sign_in = SETUP.fetch(identity)
+      def cli_lookup(identity, role, setup = identity)
+        command, url, sign_in = SETUP.fetch(setup)
         path = @executable.call(command, @path, @root)
         state = path ? "on PATH#{" at #{path}" if path.is_a?(String)}" : 'missing from PATH'
         { installed: !path.nil? && path != false, summary: "#{identity}: #{command} #{state} (#{role}).",

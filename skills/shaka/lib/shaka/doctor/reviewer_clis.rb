@@ -11,6 +11,7 @@ module Shaka
     class ReviewerClis
       include Check
 
+      # An OpenCode host may run any company's model, so it has no provider here.
       PROVIDERS = { 'codex' => 'openai', 'claude-code' => 'anthropic', 'antigravity' => 'google' }.freeze
       GUIDE = 'https://github.com/shakacode/shaka/blob/main/docs/settings.md#add-a-second-reviewer'
 
@@ -121,7 +122,7 @@ module Shaka
       # Without configured reviewers a fresh host review is healthy, unless coverage names providers.
       def warnings(entries, review)
         installed = entries.select { |entry| entry[:installed] }
-        providers = installed.map { |entry| entry[:provider] }.uniq
+        providers = installed.filter_map { |entry| entry[:provider] }.uniq
         return covered_shortfall(providers, review) if entries.empty?
 
         lines = shortfall(providers, installed.sum { |entry| entry.fetch(:reviewers, 1) }, review)
