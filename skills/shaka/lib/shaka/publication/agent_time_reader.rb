@@ -20,7 +20,8 @@ module Shaka
 
     Turn = Struct.new(:from, :to, :prompted)
 
-    # Calls that returned a successful result are `finished_calls`, each counted from the task start at the earliest.
+    # Calls closed by a result not marked as an error are `finished_calls`, each counted from the task start
+    # at the earliest.
     attr_reader :turns, :finished_calls
 
     def self.read(path, since: nil) = new(since).tap { |reader| reader.parse(path) }

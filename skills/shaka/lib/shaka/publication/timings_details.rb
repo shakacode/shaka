@@ -63,18 +63,20 @@ module Shaka
     end
 
     def detail(comment = nil)
-      parts = comment ? [format(READ_ALL, comment)] : [*visible_parts, *hidden_parts]
+      parts = comment ? [format(READ_ALL, comment)] : [*visible_parts, *hidden_parts(waits: false)]
       { 'summary' => comment ? "#{SUMMARY} · in the timings comment" : summary, 'body' => parts.compact.join("\n\n") }
     end
 
     def visible_parts = visible(Array(@timeline['steps']), @timeline.fetch('dropped_steps', 0))
 
     # The hidden lines let the next update, from any session, keep these timings. They travel with the full
-    # timings: in the timings comment, or in the description while it keeps every timing.
-    def hidden_parts
+    # timings: in the timings comment, or in the description while it keeps every timing. Only the comment, with
+    # its own size budget, keeps when each wait on a person started and ended.
+    def hidden_parts(waits: true)
       steps = Array(@timeline['steps'])
+      sessions = Array(@timeline['agent_time']).map { |entry| waits ? entry : entry.except(*AgentTime::INTERVALS) }
       [TimelineSteps.hidden(steps, @timeline.fetch('dropped_steps', 0)), TaskTiming.hidden(@timeline),
-       AgentTime.hidden(Array(@timeline['agent_time']))].compact
+       AgentTime.hidden(sessions)].compact
     end
 
     def summary = "#{SUMMARY} · #{timeline_gap ? 'timeline unavailable' : totals(timing_rows)}"

@@ -24,7 +24,8 @@ module Shaka
     ID = /\A[0-9a-f]{16}\z/
     COUNTS = %w[active_ms model_ms waiting_ms between_turns_ms].freeze
     # Start and end of each question to a person and each wait for their next message, in whole seconds. A session
-    # written before these were kept lacks the keys; an empty list means none was recorded.
+    # written before these were kept, by an older helper, or in a description without the timings comment lacks the
+    # keys, so its times are unknown; an empty list means none was recorded.
     INTERVALS = %w[waits between_turns].freeze
     # About 48 characters each; the newest are kept.
     MAX_INTERVALS = 20
@@ -51,12 +52,16 @@ module Shaka
       found.reverse.uniq { |entry| entry['id'] }.reverse.map { |entry| latest[entry['id']] }.last(MAX_SESSIONS)
     end
 
-    # Every total, tool times included, only grows; on a tie the later line wins.
+    # Every total, tool times included, only grows. On a tie a copy with wait times wins, such as the timings
+    # comment's over a description written without them, then the later line.
     def largest(found)
       found.each_with_index.group_by { |entry, _| entry['id'] }.transform_values do |entries|
-        entries.max_by { |entry, index| [entry.values_at(*COUNTS).sum + entry['tools'].values.sum, index] }.first
+        entries.max_by { |entry, index| [total(entry), waits(entry), index] }.first
       end
     end
+
+    def total(entry) = entry.values_at(*COUNTS).sum + entry['tools'].values.sum
+    def waits(entry) = INTERVALS.count { |key| entry.key?(key) }
 
     def sessions(line)
       data = JSON.parse(line)

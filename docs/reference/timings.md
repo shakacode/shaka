@@ -20,8 +20,8 @@ splits the time by what the PR waited on:
   runs that overlap once. A check that runs during a labelled wait counts here, so
   that wait adds only its minutes without a check to the next part.
 - **Waiting on a person** adds the waits an attention label marked to the time the
-  agent's sessions report waiting for your answers in chat. The sessions record only a
-  total for those, so the line marks the share with `~`, except a share shown as `<1%`.
+  agent's sessions report waiting for your answers in chat. The line adds those chat totals
+  without placing them in time, so it marks the share with `~`, except a share shown as `<1%`.
 - **Agent** is the rest: the agent working between runs, plus anything no record covers.
 
 When Shaka cannot read or update the comment, the comment changes during the update, or another
@@ -278,9 +278,9 @@ recorded task start, or the PR's first commit when no start was recorded. It wor
 for Claude Code, Codex, and Antigravity. If environment markers for more than one
 host are set, Shaka skips reading a fresh transcript and keeps eligible
 same-repository carried sessions. Only the totals reach the
-PR, plus, for each session, when its latest 20 waits on questions and 20 waits for your
+PR, plus, in the timings comment, for each session, when its latest 20 waits on questions and 20 waits for your
 reply started and ended, to the second. Questions open at the same time count as one wait. A question
-still open or that failed, or a wait that starts and ends in the same second, counts only in the
+still open or marked as failed, or a wait that starts and ends in the same second, counts only in the
 totals. Commands, prompts, and output stay on your machine. A command started in
 the background counts only the moment it took to start, so its time appears under
 measured steps instead. A command still running when the description updates counts

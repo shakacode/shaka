@@ -61,6 +61,47 @@ class AgentTimeIntervalsTest < Minitest::Test
     assert_equal [Shaka::AgentTime::MAX_INTERVALS, at('10:01:00')], [kept.size, kept.first.first]
   end
 
+  def test_a_codex_question_is_listed_when_answered
+    records = [codex(at('10:00:00'), 'event_msg', 'type' => 'task_started'),
+               codex(at('10:00:10'), 'response_item', 'type' => 'function_call', 'call_id' => 'q',
+                                                      'name' => 'request_user_input', 'arguments' => '{}'),
+               codex_output('10:01:10', 'q'), codex(at('10:02:00'), 'event_msg', 'type' => 'task_complete')]
+
+    assert_equal [[[at('10:00:10'), at('10:01:10')]], 60_000], summarize(records).values_at('waits', 'waiting_ms')
+  end
+
+  private
+
+  def two_questions_then_a_reply
+    [user('10:00:00', 'First'), tool_use('10:00:30', 'q1', 'AskUserQuestion'),
+     tool_use('10:01:00', 'q2', 'AskUserQuestion'), result('10:01:30', 'q1'), result('10:02:00', 'q2'),
+     assistant('10:03:00', 'end_turn'), user('10:30:00', 'Second'), assistant('10:31:00', 'end_turn')]
+  end
+
+  def replies_every_two_minutes(count)
+    (0...count).flat_map do |index|
+      [user(format('10:%02d:00', index * 2), 'Next'), assistant(format('10:%02d:30', index * 2), 'end_turn')]
+    end
+  end
+end
+
+# Antigravity closes a step with no recorded completion at the next checkpoint; that end is inferred.
+class AgentTimeAntigravityIntervalsTest < Minitest::Test
+  include AntigravityAgentTimeFixture
+
+  def test_only_a_question_with_a_recorded_completion_is_listed
+    open = [ag_user(0, '10:00:00'), ag_planner(1, '10:01:00', ag_tool('ask_question')), ag_generic(2, '10:01:00'),
+            ag_checkpoint(3, '10:03:00')]
+
+    assert_equal [[], 120_000], summarize_raw(open).values_at('waits', 'waiting_ms')
+    assert_equal [[at('10:04:00'), at('10:05:00')]], summarize_raw(antigravity_records)['waits']
+  end
+end
+
+# Wait times carried from an earlier update, read back and checked.
+class AgentTimeIntervalCarryTest < Minitest::Test
+  include AgentTimeFixture
+
   def test_a_fresh_session_reads_back_unchanged_from_the_hidden_line
     entry = summarize(claude_records).merge('id' => 'a' * 16, 'host' => 'Claude Code')
 
@@ -97,27 +138,26 @@ class AgentTimeIntervalsTest < Minitest::Test
   end
 
   # A real update writes the running session's intervals into the hidden line and changes no visible text.
-  def test_an_update_records_intervals_in_the_hidden_line_only
+  # The timings comment's hidden line carries the wait times; a description that keeps every timing, before the
+  # comment exists, keeps only totals, so the wait times never add to the description's size.
+  def test_an_update_records_intervals_in_the_comments_hidden_line_only
     updated = updated_timeline
-    with, without = [updated, without_intervals(updated)].map { |line| rendered(line) }
+    comment = Shaka::TimingsDetails.new(updated, now: START + 86_400).hidden_parts.join("\n")
 
-    assert_equal [[at('10:04:00'), at('10:05:00')]], Shaka::AgentTime.read(region(with)).last['waits']
-    assert_equal visible(without), visible(with)
+    assert_equal [[at('10:04:00'), at('10:05:00')]], Shaka::AgentTime.from_text([comment]).last['waits']
+    assert_equal rendered(without_intervals(updated)), rendered(updated)
+  end
+
+  # A description written without wait times does not replace the comment's copy of the same session.
+  def test_equal_totals_keep_the_copy_with_wait_times
+    entry = carried_session.merge('waits' => [[at('10:00:00'), at('10:05:00')]], 'between_turns' => [])
+    comment = "<!-- timeline-steps {\"steps\":[],\"dropped\":0} -->\n#{Shaka::AgentTime.hidden([entry])}"
+    pull = same_repository_pull(body([carried_session])).merge('shaka_timings_comment' => comment)
+
+    assert_equal [entry], Shaka::AgentTime.attach({}, pull)['agent_time']
   end
 
   private
-
-  def two_questions_then_a_reply
-    [user('10:00:00', 'First'), tool_use('10:00:30', 'q1', 'AskUserQuestion'),
-     tool_use('10:01:00', 'q2', 'AskUserQuestion'), result('10:01:30', 'q1'), result('10:02:00', 'q2'),
-     assistant('10:03:00', 'end_turn'), user('10:30:00', 'Second'), assistant('10:31:00', 'end_turn')]
-  end
-
-  def replies_every_two_minutes(count)
-    (0...count).flat_map do |index|
-      [user(format('10:%02d:00', index * 2), 'Next'), assistant(format('10:%02d:30', index * 2), 'end_turn')]
-    end
-  end
 
   # Reversed, empty, offset, fractional, impossible-date, one-ended, non-string, and non-list intervals.
   def malformed(from, to)
@@ -143,19 +183,4 @@ class AgentTimeIntervalsTest < Minitest::Test
 
   # A fixed clock keeps both renderings' open stretch the same.
   def rendered(timeline) = Shaka::TimingsDetails.new(timeline, now: START + 86_400).detail['body']
-
-  def visible(text) = text.lines.grep_v(Shaka::AgentTime::HIDDEN).join
-end
-
-# Antigravity closes a step with no recorded completion at the next checkpoint; that end is inferred.
-class AgentTimeAntigravityIntervalsTest < Minitest::Test
-  include AntigravityAgentTimeFixture
-
-  def test_only_a_question_with_a_recorded_completion_is_listed
-    open = [ag_user(0, '10:00:00'), ag_planner(1, '10:01:00', ag_tool('ask_question')), ag_generic(2, '10:01:00'),
-            ag_checkpoint(3, '10:03:00')]
-
-    assert_equal [[], 120_000], summarize_raw(open).values_at('waits', 'waiting_ms')
-    assert_equal [[at('10:04:00'), at('10:05:00')]], summarize_raw(antigravity_records)['waits']
-  end
 end
