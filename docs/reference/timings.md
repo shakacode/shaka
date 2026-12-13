@@ -26,7 +26,8 @@ splits the time by what the PR waited on:
 
 When Shaka cannot read or update the comment, the comment changes during the update, or another
 update already saved later timings there, the description keeps every timing under **Timings** below **Usage and cost**, as it did before the comment
-existed. If Shaka could not read the comment, that update shows only the timings the description and
+existed, except when each wait on you started and ended. A session's next update reads its chat again and
+puts those times back in the comment. If Shaka could not read the comment, that update shows only the timings the description and
 the updating machine hold, and the next update that reads the comment brings the rest back. When the description write is refused after Shaka has updated the comment, the
 comment shows the newer timings until the next update. A comment whose marker was removed
 earlier is no longer a timings comment, so the update posts a new one for the next update to link.
