@@ -273,3 +273,36 @@ class TimingsCommentRunLookupTest < Minitest::Test
     assert_nil run.linked_text
   end
 end
+
+# A timings comment that would pass GitHub's limit leaves the wait times out, so the comment is still written.
+class TimingsCommentSizeTest < Minitest::Test
+  WAITS = [%w[2026-10-18T08:00:00Z 2026-10-18T08:05:00Z]].freeze
+
+  def test_an_oversized_comment_is_rendered_again_without_wait_times
+    rendered = []
+    timeline = { 'agent_time_current' => { 'id' => 'a' * 16, 'waits' => WAITS, 'between_turns' => [] } }
+
+    text = with_renderer(renderer(rendered)) { Shaka::TimingsComment::Run.allocate.send(:text, timeline, {}, 'UTC') }
+
+    assert_equal ['fits', [%w[id waits between_turns], %w[id]]], [text, rendered]
+  end
+
+  private
+
+  def with_renderer(render)
+    original = Shaka::TimingsDetails.method(:comment)
+    Shaka::TimingsDetails.define_singleton_method(:comment, &render)
+    yield
+  ensure
+    Shaka::TimingsDetails.define_singleton_method(:comment, original)
+  end
+
+  # Stands in for the renderer: too long while the session keeps its wait times.
+  def renderer(rendered)
+    lambda do |given, _zone|
+      session = given['agent_time'].first
+      rendered << session.keys
+      session.key?('waits') ? 'x' * (Shaka::TimingsComment::LIMIT + 1) : 'fits'
+    end
+  end
+end

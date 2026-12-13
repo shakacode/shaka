@@ -16,6 +16,8 @@ module Shaka
     TIMINGS_MARK = '<!-- shaka:timings -->'
     TIMINGS_PAGES = 20
     RENDERED = /^<!-- shaka:timings-rendered (\S+) -->$/
+    # GitHub takes 65,536 characters in a comment; the rest is room for the marker, identity, and render time.
+    LIMIT = 65_000
 
     def self.body(identity, text, rendered_at)
       "#{TIMINGS_MARK}\n#{identity}\n\n#{text.strip}\n\n<!-- shaka:timings-rendered #{rendered_at.utc.iso8601(3)} -->\n"
@@ -128,7 +130,15 @@ module Shaka
       def text(timeline, pull, time_zone)
         return if @preview || !TimingsDetails.public_method_defined?(:summary)
 
-        TimingsDetails.comment(AgentTime.attach(timeline, pull), time_zone)
+        attached = AgentTime.attach(timeline, pull)
+        full = TimingsDetails.comment(attached, time_zone)
+        full && full.length > LIMIT ? TimingsDetails.comment(without_waits(attached), time_zone) : full
+      end
+
+      # Wait times are the optional part, so a comment that would pass GitHub's limit leaves them out.
+      def without_waits(timeline)
+        sessions = Array(timeline['agent_time']).map { |entry| entry.except(*AgentTime::INTERVALS) }
+        timeline.merge('agent_time' => sessions)
       end
 
       def post

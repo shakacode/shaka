@@ -148,13 +148,15 @@ class AgentTimeIntervalCarryTest < Minitest::Test
     assert_equal rendered(without_intervals(updated)), rendered(updated)
   end
 
-  # A description written without wait times does not replace the comment's copy of the same session.
-  def test_equal_totals_keep_the_copy_with_wait_times
+  # A description written without wait times, with newer totals, keeps those totals and the comment's wait times.
+  def test_a_copy_without_wait_times_takes_them_from_the_comment
     entry = carried_session.merge('waits' => [[at('10:00:00'), at('10:05:00')]], 'between_turns' => [])
+    newer = carried_session.merge('active_ms' => 5000)
     comment = "<!-- timeline-steps {\"steps\":[],\"dropped\":0} -->\n#{Shaka::AgentTime.hidden([entry])}"
-    pull = same_repository_pull(body([carried_session])).merge('shaka_timings_comment' => comment)
+    pull = same_repository_pull(body([newer])).merge('shaka_timings_comment' => comment)
 
-    assert_equal [entry], Shaka::AgentTime.attach({}, pull)['agent_time']
+    expected = newer.merge(entry.slice(*Shaka::AgentTime::INTERVALS))
+    assert_equal [expected], Shaka::AgentTime.attach({}, pull)['agent_time']
   end
 
   private

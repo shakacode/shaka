@@ -49,19 +49,27 @@ module Shaka
     def from_text(texts)
       found = CarriedTimings.first_lines(texts, HIDDEN).flat_map { |line| sessions(line) }
       latest = largest(found)
-      found.reverse.uniq { |entry| entry['id'] }.reverse.map { |entry| latest[entry['id']] }.last(MAX_SESSIONS)
+      found.reverse.uniq { |entry| entry['id'] }.reverse.map { |entry| with_waits(latest[entry['id']], found) }
+           .last(MAX_SESSIONS)
     end
 
-    # Every total, tool times included, only grows. On a tie a copy with wait times wins, such as the timings
-    # comment's over a description written without them, then the later line.
+    # A copy written without wait times, such as a description's while the timings comment could not be edited,
+    # takes them from the largest other copy of the session that has them, so they are never lost to it.
+    def with_waits(entry, found)
+      INTERVALS.reject { |key| entry.key?(key) }.reduce(entry) do |kept, key|
+        donor = found.select { |copy| copy['id'] == entry['id'] && copy.key?(key) }.max_by { |copy| total(copy) }
+        donor ? kept.merge(key => donor[key]) : kept
+      end
+    end
+
+    # Every total, tool times included, only grows; on a tie the later line wins.
     def largest(found)
       found.each_with_index.group_by { |entry, _| entry['id'] }.transform_values do |entries|
-        entries.max_by { |entry, index| [total(entry), waits(entry), index] }.first
+        entries.max_by { |entry, index| [total(entry), index] }.first
       end
     end
 
     def total(entry) = entry.values_at(*COUNTS).sum + entry['tools'].values.sum
-    def waits(entry) = INTERVALS.count { |key| entry.key?(key) }
 
     def sessions(line)
       data = JSON.parse(line)

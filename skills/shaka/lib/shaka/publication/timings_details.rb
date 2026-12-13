@@ -162,7 +162,8 @@ module Shaka
     def duration(seconds) = RunSummary.elapsed(seconds)
 
     # Splits a pull request's time by what it waited on: local checks, a person, or the agent itself. The
-    # sessions report waits on a person's answers only as totals, so that share is marked as an estimate.
+    # split adds the sessions' waits on a person's answers as totals, without placing them in time, so that share
+    # is marked as an estimate.
     module TimeSplit
       module_function
 
@@ -257,7 +258,7 @@ module Shaka
       # A label GitHub dated after this machine rendered gives a reversed wait, which covers no time.
       def waits(rows) = rows.select { it[:wait] && it[:to] > it[:from] }.map { [it[:from], it[:to]] }
 
-      # The agent sessions' waits for a person in chat, on questions and between turns, reported only as totals.
+      # The agent sessions' waits for a person in chat, on questions and between turns, added as totals.
       def asked(timeline)
         Array(timeline['agent_time']).sum { it['waiting_ms'].to_i + it['between_turns_ms'].to_i } / 1000.0
       end
