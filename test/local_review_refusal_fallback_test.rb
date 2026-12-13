@@ -19,7 +19,13 @@ class LocalReviewRefusalFallbackTest < Minitest::Test
       @effective_review = { 'local_review_agents' => [{ 'provider' => 'openai', 'model_family' => 'codex',
                                                         'model' => 'gpt-6-sol' }] }
       @reviewer_identity = Shaka::ReviewAttestation.parse(reviewer)
+      @requested_reviewer = @reviewer_identity
     end
+
+    attr_writer :missing, :requested_reviewer
+
+    # Stands in for the CLI lookup: every CLI is installed unless a test says otherwise.
+    def missing_families(*) = @missing || []
 
     def call(result) = with_refusal_fallback(result)
   end
@@ -52,6 +58,28 @@ class LocalReviewRefusalFallbackTest < Minitest::Test
 
   def test_a_completed_launch_returns_nothing
     assert_nil(with_list([{ 'cli' => 'codex', 'model' => 'gpt-6-astra' }]) { |root| Run.new(root, 'codex').call(nil) })
+  end
+
+  # A checkpoint run names no requested reviewer, so it has no selection to hand off to.
+  def test_a_checkpoint_refusal_is_unchanged
+    result = with_list([{ 'cli' => 'codex', 'model' => 'gpt-6-astra' }]) do |root|
+      run = Run.new(root, 'codex/gpt-6-sol')
+      run.requested_reviewer = nil
+      run.call(REFUSED)
+    end
+
+    assert_equal REFUSED, result
+  end
+
+  # The only other fallback's CLI is missing, so nothing can take the slot.
+  def test_an_uninstalled_fallback_does_not_permit_a_skip
+    result = with_list([{ 'cli' => 'grok', 'model' => 'grok-4.7' }]) do |root|
+      run = Run.new(root, 'codex/gpt-6-sol')
+      run.missing = ['xai/grok']
+      run.call(REFUSED)
+    end
+
+    assert_equal 'not_eligible', result.fetch('skip_evidence')
   end
 
   def test_other_failures_are_unchanged

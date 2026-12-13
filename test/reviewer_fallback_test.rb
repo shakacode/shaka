@@ -175,18 +175,6 @@ class ReviewerFallbackTest < Minitest::Test
     end
   end
 
-  # Break caught: a machine list inside the checkout under review could choose a reviewer.
-  def test_a_machine_list_inside_the_checkout_is_refused
-    with_fallback_repository([CLAUDE]) do |root|
-      home = File.join(root, 'home')
-      FileUtils.mkdir_p(home)
-      FileUtils.cp_r(File.join(isolated_home(root), '.agents'), home)
-      error = assert_raises(Shaka::Error) { Shaka::Configuration::MachineReviewers.load(home:, root:) }
-
-      assert_includes error.message, 'inside the checkout under review'
-    end
-  end
-
   # Setup notices wait for a shortfall, so a task does not repeat them while the round is full.
   def test_a_full_round_has_no_setup_notices
     with_fallback_repository([CLAUDE, CODEX]) do |root|
@@ -278,6 +266,7 @@ class ReviewerFallbackBoundaryTest < Minitest::Test
   # Break caught: a link the checkout owns routed the lookup to a list outside it.
   def test_a_machine_list_reached_through_a_checkout_link_is_refused
     with_fallback_repository([CLAUDE]) do |root|
+      FileUtils.mkdir_p(File.join(root, '.git'))
       link = File.join(root, 'linked-home')
       File.symlink(isolated_home(root), link)
       error = assert_raises(Shaka::Error) { Shaka::Configuration::MachineReviewers.load(home: link, root:) }
@@ -297,9 +286,23 @@ class ReviewerFallbackBoundaryTest < Minitest::Test
     end
   end
 
+  # Break caught: a machine list inside the checkout under review could choose a reviewer.
+  def test_a_machine_list_inside_the_checkout_is_refused
+    with_fallback_repository([CLAUDE]) do |root|
+      FileUtils.mkdir_p(File.join(root, '.git'))
+      home = File.join(root, 'home')
+      FileUtils.mkdir_p(home)
+      FileUtils.cp_r(File.join(isolated_home(root), '.agents'), home)
+      error = assert_raises(Shaka::Error) { MachineReviewers.load(home:, root:) }
+
+      assert_includes error.message, 'inside the checkout under review'
+    end
+  end
+
   # A link outside the checkout whose target is inside it resolves into the checkout.
   def test_a_machine_list_resolving_into_the_checkout_is_refused
     with_fallback_repository([CLAUDE]) do |root|
+      FileUtils.mkdir_p(File.join(root, '.git'))
       Dir.mktmpdir('shaka-fallback-outer') do |outer|
         FileUtils.cp_r(isolated_home(root), File.join(root, 'inner'))
         File.symlink(File.join(root, 'inner'), File.join(outer, 'home'))
@@ -317,6 +320,15 @@ class ReviewerFallbackBoundaryTest < Minitest::Test
       result = select(root, %w[claude], '--count', '2')
 
       assert_equal({ 'needed' => 2, 'selected' => 0 }, result.fetch('shortfall').slice('needed', 'selected'))
+    end
+  end
+
+  # Doctor may run from a home directory that is no checkout, so the list there is read.
+  def test_a_root_that_is_no_checkout_reads_the_list
+    with_fallback_repository([CLAUDE]) do |root|
+      home = isolated_home(root)
+
+      assert_equal ['grok (model grok-4.7)'], MachineReviewers.load(home:, root: home).labels
     end
   end
 

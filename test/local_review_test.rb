@@ -1148,7 +1148,7 @@ class LocalReviewSettingsTest < Minitest::Test
     with_repository do |root, base, head, bin|
       fake_account_refusal(bin)
       Dir.mktmpdir('shaka-refusal-home') do |home|
-        write_machine_list(home, [{ 'cli' => 'grok', 'model' => 'grok-4.7' }])
+        install_grok_fallback(bin, home)
         result = JSON.parse(run_review(root, base, head, bin, model: 'gpt-6-sol', env: { 'HOME' => home }).first)
 
         assert_equal %w[account_model_refused confirmed], result.values_at('failure_cause', 'skip_evidence')
@@ -1178,6 +1178,12 @@ class LocalReviewSettingsTest < Minitest::Test
   end
 
   private
+
+  # A Grok fallback in the machine list, with a grok CLI on PATH so it can take a slot.
+  def install_grok_fallback(bin, home)
+    write_executable(bin, 'grok', "#!/bin/sh\nexit 0\n")
+    write_machine_list(home, [{ 'cli' => 'grok', 'model' => 'grok-4.7' }])
+  end
 
   def write_machine_list(home, reviewers)
     list = File.join(home, '.agents/shaka/local-reviewers.yml')

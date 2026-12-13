@@ -38,7 +38,8 @@ module Shaka
         path = File.join(home, Paths::MACHINE_REVIEWERS)
         return unless File.exist?(path)
 
-        CheckoutPath.refuse_inside!(path, root) if root
+        # Only a real checkout can supply the file; doctor may run from a home directory.
+        CheckoutPath.refuse_inside!(path, root) if root && File.exist?(File.join(root, '.git'))
         new(path, read(path).each_with_index.map { |entry, index| entry!(entry, "#{path} reviewers[#{index}]") })
       end
 

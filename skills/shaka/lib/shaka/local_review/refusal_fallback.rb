@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../configuration/machine_reviewers'
+require_relative '../doctor/cli_inventory'
 require_relative '../review_attestation'
 
 module Shaka
@@ -13,19 +14,39 @@ module Shaka
 
     private
 
+    # A checkpoint run has no requested reviewer and no selection to hand off to, so only a code
+    # review's refusal is rewritten. A completed launch returns no result.
     def with_refusal_fallback(result)
-      # A completed launch returns no result.
-      return result unless result&.fetch('failure_cause', nil) == 'account_model_refused' && refusal_fallback?
+      return result unless @requested_reviewer && result&.fetch('failure_cause', nil) == 'account_model_refused'
+      return result unless refusal_fallback?
 
       result.merge('skip_evidence' => 'confirmed', 'guidance' => GUIDANCE)
     end
 
+    # Another fallback that can take this slot: installed here and, under coverage, from the refused
+    # reviewer's provider.
     def refusal_fallback?
       review = effective_review || {}
       machine = Configuration::MachineReviewers.for_checkout(root)
-      fallbacks = machine&.fallbacks(review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS],
-                                     covered: machine.class.covered(review))
-      Array(fallbacks).any? { !ReviewAttestation.same?(ReviewAttestation.reviewer(it), reviewer_identity) }
+      return false unless machine
+
+      covered = machine.class.covered(review)
+      missing = missing_families(review, machine)
+      machine.fallbacks(review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS], covered:).any? do |entry|
+        substitute?(ReviewAttestation.reviewer(entry), covered, missing)
+      end
+    end
+
+    # The CLIs this machine lacks, by the lookup selection uses.
+    def missing_families(review, machine)
+      Doctor::CliInventory.not_set_up(Doctor::CliInventory.new(root:, environment: ENV).call(review, machine:))
+    end
+
+    def substitute?(fallback, covered, missing)
+      refused = reviewer_identity
+      return false if ReviewAttestation.same?(fallback, refused) || missing.include?(ReviewAttestation.family(fallback))
+
+      covered.empty? || fallback.provider.casecmp?(refused.provider)
     end
   end
 end
