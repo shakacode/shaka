@@ -42,18 +42,19 @@ module Shaka
     # reviewers are skipped like unavailable ones but reported under their own reason so the gap stays visible.
     def initialize(reviewers:, implementers:, unavailable: [], not_set_up: [], count: 1)
       @hints = Array(reviewers).to_h { |entry| [ReviewAttestation.reviewer(entry), entry['hint']] }
-      @reviewers = @hints.keys
       @implementers = implementers
       @unavailable = unavailable
       @not_set_up = not_set_up
       @count = count
     end
 
-    def call(coverage: false)
+    def call(coverage: false, preferred: [])
       raise Error, 'At least one implementer identity is required.' if @implementers.empty?
       raise Error, 'The reviewer count must be at least 1.' unless @count.is_a?(Integer) && @count.positive?
 
-      reasons = @reviewers.map { |entry| [entry, reason(entry)] }
+      # Rank the run, but keep coverage diagnostics in configuration order.
+      ranked = (preferred & @hints.keys) | @hints.keys
+      reasons = ranked.map { |entry| [entry, reason(entry)] }
       selected = pick(reasons)
       verdict(selected, reasons, coverage)
     end
@@ -85,13 +86,15 @@ module Shaka
         'reviewer' => reviewer_for(outcome, selected),
         'reviewers' => order,
         'implementation_providers' => providers,
-        'considered' => reasons.map { |entry, why| considered(entry, why) },
+        'considered' => considered(reasons.to_h),
         'note' => note(outcome, order)
       }
     end
 
-    def considered(entry, why)
-      { 'reviewer' => identity(entry), 'reason' => why, 'hint' => @hints[entry] }.compact
+    def considered(reasons)
+      @hints.map do |entry, hint|
+        { 'reviewer' => identity(entry), 'reason' => reasons.fetch(entry), 'hint' => hint }.compact
+      end
     end
 
     def outcome_for(selected, reasons)

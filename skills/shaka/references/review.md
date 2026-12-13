@@ -108,10 +108,10 @@ shaka reviewer [--root DIR] [--ref REF] --implementer CLI[/MODEL] [--implementer
 ```
 
 When `considered` includes hints, compare them with the files and risks of this change.
-Prefer matching hints. When none match, keep list order, including entries without hints.
+Treat hints as preference data. When none match, keep list order, including entries without hints.
 Rerun the command with `--prefer CLI[/MODEL]` for each match in preference order.
 Keep list order for ties. Use the returned `reviewers` and repeat those preferences
-at review time. If a changed task calls for another reviewer, resolve consent and
+at review time. If selection changes for any reason, resolve consent and
 run the configured startup check for that reviewer before sending the change.
 Pass `--used-hint` to `review run` only for a reviewer whose hint led to the choice.
 

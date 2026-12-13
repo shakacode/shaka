@@ -46,10 +46,12 @@ module Shaka
     end
 
     def select_reviewers(review, not_set_up)
-      selector = ReviewerSelection.new(reviewers: candidates(review),
+      entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
+      candidates = ReviewCoverage.candidates(entries, covered(review))
+      selector = ReviewerSelection.new(reviewers: candidates,
                                        implementers: identities(:implementers, required: true),
                                        unavailable: identities(:unavailable), not_set_up:, count: count(review))
-      selector.call(coverage: covered(review).any?)
+      selector.call(coverage: covered(review).any?, preferred: preferences(candidates))
     end
 
     def setup(inventory)
@@ -66,17 +68,13 @@ module Shaka
       @options[:count]
     end
 
-    # A preference reorders configured entries before the ordinary eligibility checks.
-    def candidates(review)
-      entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
-      available = ReviewCoverage.candidates(entries, covered(review))
-      preferred = identities(:prefer).map do |id|
-        entry = ReviewAttestation.entry(available, id)
+    def preferences(candidates)
+      identities(:prefer).map do |id|
+        entry = ReviewAttestation.entry(candidates, id)
         raise Error, "--prefer needs a candidate with a hint: #{id}" unless entry&.key?('hint')
 
-        entry
+        ReviewAttestation.reviewer(entry)
       end
-      preferred | available
     end
 
     def coverage(review, selection) = ReviewCoverage.coverage(covered(review), selection)
