@@ -332,6 +332,16 @@ class ReviewerFallbackBoundaryTest < Minitest::Test
     end
   end
 
+  # Break caught: an uninstalled fallback blocked the fresh host review a repository with no list had.
+  def test_an_uninstalled_fallback_does_not_block_an_empty_list
+    with_fallback_repository([CLAUDE]) do |root|
+      remove_reviewer_list(root)
+      result = select(root, %w[claude])
+
+      assert_equal ['same_model', nil], result.values_at('outcome', 'review_blocked')
+    end
+  end
+
   # With no repository list, a machine fallback still reviews.
   def test_with_no_repository_list_a_machine_fallback_reviews
     with_fallback_repository([CLAUDE]) do |root|

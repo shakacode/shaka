@@ -17,8 +17,9 @@ module Shaka
 
     # Takes the entries `Doctor::CliInventory#call` returns.
     def none_launchable?(entries)
+      # Fallbacks can launch in place of configured reviewers, but never make an empty list blocked.
       runnable = entries.select { |entry| Doctor::CliInventory.runs?(entry) }
-      runnable.any? && runnable.none? { |entry| entry[:installed] || entry[:unchecked] }
+      runnable.any? { |entry| entry[:configured] } && runnable.none? { |entry| entry[:installed] || entry[:unchecked] }
     end
 
     def fields(head) = { 'review_blocked' => BLOCKED, 'guidance' => format(GUIDANCE, head:) }
