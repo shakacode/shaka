@@ -9,8 +9,8 @@ module Shaka
   # reviewer's model, so the refusal then permits a skip; without one, the user still chooses.
   module LocalReviewRefusalFallback
     GUIDANCE = "This account refused the requested model. A fallback in this machine's reviewer list is " \
-               "the user's choice: pass this reviewer as --unavailable, select again, and resolve " \
-               'review consent before running the fallback.'
+               "the user's choice: pass this reviewer as --unavailable and select again. Run the new " \
+               'reviewer without asking only if fallbacks lists it, after review consent.'
 
     private
 
@@ -23,8 +23,8 @@ module Shaka
       result.merge('skip_evidence' => 'confirmed', 'guidance' => GUIDANCE)
     end
 
-    # Another fallback that can take this slot: installed here and, under coverage, from the refused
-    # reviewer's provider.
+    # Another fallback that could take this slot: installed here and, under coverage, from the refused
+    # reviewer's provider. Reselection decides whether one does.
     def refusal_fallback?
       review = effective_review || {}
       machine = Configuration::MachineReviewers.for_checkout(root)

@@ -426,7 +426,8 @@ phases:
         CLI[/MODEL]` only with `shaka review run` evidence that the documented CLI is missing
         from `PATH` (`executable_missing`), or a `cli_failure` whose local diagnostic establishes
         missing credentials, exhausted quota, or a provider outage, or an `account_model_refused` result
-        while this machine's reviewer list has a fallback. A nonzero exit alone, an invalid
+        from `review run` or the startup probe while this machine's reviewer list has a fallback.
+        A nonzero exit alone, an invalid
         flag or model, and a report-validation failure are not availability evidence.
         Distinguish malformed settings from an explicit account model refusal: that refusal
         establishes lack of access to the requested model, not a provider outage.

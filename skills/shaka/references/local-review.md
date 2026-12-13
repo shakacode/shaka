@@ -191,8 +191,8 @@ for choosing a model and effort. Keep the configured choice unless the user sele
 A current-host Task or subagent that selects a Codex model is not this `codex` local
 reviewer and cannot replace `codex exec`. It also is not evidence for `--unavailable`.
 Use that flag only when `shaka review run` reports `executable_missing`, after a `cli_failure`
-whose local diagnostic establishes a real reviewer outage, or after `account_model_refused` when
-this machine's reviewer list has a fallback, which the workflow treats as the user's choice. A bad argument, setup failure,
+whose local diagnostic establishes a real reviewer outage, or after `account_model_refused` as
+[choose a local reviewer](review.md#choose-a-local-reviewer) describes. A bad argument, setup failure,
 dirty worktree, or report-validation failure does not qualify.
 
 The helper runs `codex exec -s read-only --ignore-rules --ignore-user-config
