@@ -274,23 +274,21 @@ class TimingsCommentRunLookupTest < Minitest::Test
   end
 end
 
-# A timings comment that would pass GitHub's limit keeps wait times only for the sessions with the latest waits.
+# A timings comment that would pass GitHub's limit is rendered again without wait times.
 class TimingsCommentSizeTest < Minitest::Test
   def session(id, hour)
     { 'id' => id * 16, 'waits' => [["2026-10-18T#{hour}:00:00Z", "2026-10-18T#{hour}:05:00Z"]], 'between_turns' => [] }
   end
 
-  # The newer session is listed first, as a stale description can order them; the older one still gives way.
-  def test_the_session_with_the_oldest_waits_gives_way_until_the_comment_fits
-    newer = session('b', '09')
-    timeline = { 'agent_time' => [newer, session('a', '08')] }
-    fits = Shaka::AgentTime.hidden([newer, session('a', '08').except('waits', 'between_turns')])
+  def test_a_comment_past_the_limit_is_rendered_again_with_totals_only
+    timeline = { 'agent_time' => [session('b', '09'), session('a', '08')] }
+    bare = Shaka::AgentTime.hidden(timeline['agent_time'].map { |entry| entry.except('waits', 'between_turns') })
 
-    kept = with_renderer(padded(Shaka::TimingsComment::LIMIT - fits.length - 1)) do
+    kept = with_renderer(padded(Shaka::TimingsComment::LIMIT - bare.length - 1)) do
       Shaka::TimingsComment.fitted(timeline, 'UTC', &:length)
     end
 
-    assert_equal fits, kept.lines.last
+    assert_equal bare, kept.lines.last
   end
 
   def test_the_whole_comment_body_is_measured
