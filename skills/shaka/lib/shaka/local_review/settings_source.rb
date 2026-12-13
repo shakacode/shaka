@@ -1,21 +1,18 @@
 # frozen_string_literal: true
 
 require_relative '../configuration'
+require_relative '../selection_hint'
 
 module Shaka
   # Selects the one settings source a local review or checkpoint reads.
   module LocalReviewSettingsSource
     private
 
-    # The agent reports whether the hint mattered. Take its text from the selected entry, never a CLI argument.
+    # The agent passes the hint_ref from `shaka reviewer`; verify it against the resolved settings source.
     def selection_hint(agent)
-      hint = agent&.fetch('hint', nil)
-      raise Shaka::Error, '--used-hint requires a reviewer with a configured hint' unless hint
-
-      RepositoryConfig::Validation.reviewer_hint!(hint, 'reviewer hint')
-      return 'Withheld (private settings)' if @individual_review || settings_ref != @options[:criteria_ref]
-
-      hint
+      SelectionHint.resolve!(@options[:used_hint],
+                             mode: settings_mode, ref: settings_ref,
+                             reviewer: reviewer_identity, hint: agent&.fetch('hint', nil))
     end
 
     def trusted_review
@@ -25,12 +22,21 @@ module Shaka
       @trusted_review = (trusted_review_settings(ref) if ref && trusted_seam?(ref))
     end
 
-    # Repository instructions stay trusted; explicit selection replaces configuration.
-    def settings_ref
-      return unless @options[:criteria_ref]
+    # Keep the preview ref pinned once read so stopping a preview mid-run cannot change disclosure rules.
+    def preview_ref
+      return @preview_ref if defined?(@preview_ref)
 
-      # Keep the source and its disclosure rules pinned together even if the preview stops mid-run.
-      @settings_ref ||= Configuration::SettingsPreview.ref(root:) || @options[:criteria_ref]
+      @preview_ref = @options[:criteria_ref] && Configuration::SettingsPreview.ref(root:)
+    end
+
+    # Repository instructions stay trusted; explicit selection replaces configuration.
+    def settings_ref = preview_ref || @options[:criteria_ref]
+
+    def settings_mode
+      return 'preview/local' if preview_ref
+      return 'trusted/team' if effective_review && !@individual_review
+
+      'private/local' if @individual_review
     end
 
     # One source per task: a selected settings PR, else shared settings on the default branch,
@@ -38,12 +44,7 @@ module Shaka
     def effective_review
       return @effective_review if defined?(@effective_review)
 
-      ref = settings_ref
-      @effective_review = if ref == @options[:criteria_ref]
-                            trusted_review || individual_review
-                          else
-                            trusted_review_settings(ref)
-                          end
+      @effective_review = preview_ref ? trusted_review_settings(preview_ref) : (trusted_review || individual_review)
     end
 
     # Reached only without shared settings; a private tree beside shared settings is never complete.

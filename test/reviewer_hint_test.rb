@@ -2,6 +2,7 @@
 
 require_relative 'test_helper'
 require_relative 'reviewer_command_fixture'
+require 'shaka/selection_hint'
 
 # The agent weighs the text. The command still enforces availability, count and provider preference.
 class ReviewerHintTest < Minitest::Test
@@ -46,6 +47,19 @@ class ReviewerHintTest < Minitest::Test
       assert_equal ['claude'], result.fetch('reviewers')
       assert_equal 'Ruby changes', result.fetch('considered').find { it['reviewer'] == SONNET }.fetch('hint')
     end
+  end
+
+  def test_selection_hint_attaches_only_to_chosen_hinted_reviewers
+    ref = 'a' * 40
+    considered = [{ 'reviewer' => 'claude', 'reason' => 'available' },
+                  { 'reviewer' => SONNET, 'reason' => 'available', 'hint' => 'Ruby changes' },
+                  { 'reviewer' => 'codex', 'reason' => 'available', 'hint' => 'Documentation' }]
+    attached = Shaka::SelectionHint.attach({ 'outcome' => 'different_provider', 'reviewers' => [SONNET],
+                                             'considered' => considered }, mode: 'trusted/team', ref:)
+    assert_equal([nil, true, nil], attached.map { it['hint_ref']&.start_with?("public:#{SONNET}:") })
+    fallback = Shaka::SelectionHint.attach({ 'outcome' => 'same_model', 'reviewers' => [SONNET],
+                                             'considered' => considered }, mode: 'trusted/team', ref:)
+    assert_equal([nil, nil, nil], fallback.map { it['hint_ref'] })
   end
 
   private

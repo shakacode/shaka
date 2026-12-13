@@ -114,7 +114,8 @@ Keep list order for ties. Use the returned `reviewers` and repeat those preferen
 at review time. Before sending the change to a new reviewer, resolve consent.
 Repeat the [startup check](local-review.md#startup-and-diagnostic-probes) for
 newly selected configured CLI reviewers. A fresh-host fallback has no CLI probe.
-Pass `--used-hint` to `review run` only for a reviewer whose hint led to the choice.
+For a reviewer whose hint led to the choice, pass `--used-hint REF` using its `hint_ref`
+from `considered`. If `review run` rejects a stale reference, rerun `shaka reviewer` and reselect.
 
 Its `reviewers` values are `CLI[/MODEL]`, such as `codex/gpt-6.2-sol`; pass them unchanged to
 `doctor --reviewer` and `review run --reviewer`. A value without a model names only an entry without

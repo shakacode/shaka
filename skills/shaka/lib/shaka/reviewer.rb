@@ -7,6 +7,7 @@ require_relative 'repository_config'
 require_relative 'review_attestation'
 require_relative 'reviewer_selection'
 require_relative 'review_coverage'
+require_relative 'selection_hint'
 require_relative 'configuration'
 require_relative 'doctor/cli_inventory'
 require_relative 'local_review/launch_block'
@@ -42,7 +43,8 @@ module Shaka
       review = config.review
       inventory = Doctor::CliInventory.new(root:, environment: ENV).call(review)
       result = select_reviewers(review, Doctor::CliInventory.not_set_up(inventory))
-      result.merge('provider_coverage' => coverage(review, result), **setup(inventory))
+      result.merge('considered' => SelectionHint.attach(result, **hint_source),
+                   'provider_coverage' => coverage(review, result), **setup(inventory))
     end
 
     def select_reviewers(review, not_set_up)
@@ -88,10 +90,19 @@ module Shaka
       values.map { |value| ReviewAttestation.parse(value) }
     end
 
-    def config
-      return Configuration.worktree(root:) unless @options[:ref]
+    def resolved_source
+      @resolved_source ||= if @options[:ref]
+                             Configuration.resolve_source(root:, ref: @options[:ref])
+                           else
+                             [Configuration.worktree(root:), {}, 'worktree/local']
+                           end
+    end
 
-      Configuration.resolve_source(root:, ref: @options[:ref]).first
+    def config = resolved_source.first
+
+    def hint_source
+      _config, details, mode = resolved_source
+      { mode:, ref: details[:preview_ref] || details[:trusted_ref] || details[:private_source]&.ref }
     end
 
     def option_parser
