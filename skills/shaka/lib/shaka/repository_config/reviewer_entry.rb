@@ -85,15 +85,8 @@ module Shaka
       end
 
       def self.validated(entry, label)
-        hint!(entry[HINT], "#{label}.#{HINT}") if entry.key?(HINT)
+        Validation.reviewer_hint!(entry[HINT], "#{label}.#{HINT}") if entry.key?(HINT)
         new(entry, label).to_h
-      end
-
-      def self.hint!(value, label)
-        return value if value.is_a?(String) && value.length <= 200 && value.match?(/[^[:space:]]/) &&
-                        !value.match?(/[[:cntrl:]\p{Zl}\p{Zp}]/)
-
-        raise Error, "#{label} must be one nonblank line of plain text up to 200 characters"
       end
 
       def initialize(entry, label)

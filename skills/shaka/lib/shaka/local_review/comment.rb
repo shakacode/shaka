@@ -3,7 +3,7 @@
 require 'cgi'
 require 'digest'
 require_relative '../error'
-require_relative '../repository_config/reviewer_entry'
+require_relative '../repository_config/validation'
 require_relative '../publication/publication'
 
 require_relative '../reviewer_settings'
@@ -187,7 +187,7 @@ module Shaka
       def selection_hint
         return unless @spec.key?('selection_hint')
 
-        hint = RepositoryConfig::ReviewerEntry.hint!(@spec['selection_hint'], 'selection_hint')
+        hint = RepositoryConfig::Validation.reviewer_hint!(@spec['selection_hint'], 'selection_hint')
         literal = hint.gsub(/[[:punct:]]/) { |char| "&##{char.ord};" }
         "Selection hint: <code>#{literal}</code>\n\n"
       end

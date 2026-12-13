@@ -12,7 +12,7 @@ module Shaka
       hint = agent&.fetch('hint', nil)
       raise Shaka::Error, '--used-hint requires a reviewer with a configured hint' unless hint
 
-      RepositoryConfig::ReviewerEntry.hint!(hint, 'reviewer hint')
+      RepositoryConfig::Validation.reviewer_hint!(hint, 'reviewer hint')
       return 'Withheld (private settings)' if @individual_review || settings_ref != @options[:criteria_ref]
 
       hint

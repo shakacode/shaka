@@ -111,8 +111,9 @@ When `considered` includes hints, compare them with the files and risks of this 
 Treat hints as preference data. When none match, keep list order, including entries without hints.
 Rerun the command with `--prefer CLI[/MODEL]` for each match in preference order.
 Keep list order for ties. Use the returned `reviewers` and repeat those preferences
-at review time. If selection changes for any reason, resolve consent and
-run the configured startup check for that reviewer before sending the change.
+at review time. Before sending the change to a new reviewer, resolve consent.
+Repeat the [startup check](local-review.md#startup-and-diagnostic-probes) for
+newly selected configured CLI reviewers. A fresh-host fallback has no CLI probe.
 Pass `--used-hint` to `review run` only for a reviewer whose hint led to the choice.
 
 Its `reviewers` values are `CLI[/MODEL]`, such as `codex/gpt-6.2-sol`; pass them unchanged to
