@@ -16,8 +16,22 @@ module Shaka
     TIMINGS_MARK = '<!-- shaka:timings -->'
     TIMINGS_PAGES = 20
     RENDERED = /^<!-- shaka:timings-rendered (\S+) -->$/
-    # GitHub takes 65,536 characters in a comment; the rest is room for the marker, identity, and render time.
-    LIMIT = 65_000
+    LIMIT = 65_536 # GitHub's limit on a comment body, in characters.
+
+    # Wait times are the optional part, so a comment that would pass GitHub's limit leaves them out of the oldest
+    # sessions first, keeping them where they fit.
+    def self.fitted(timeline, time_zone)
+      count = Array(timeline['agent_time']).size
+      texts = (0..count).lazy.map { |stripped| TimingsDetails.comment(without_waits(timeline, stripped), time_zone) }
+      texts.find { |text| text.nil? || yield(text) } || texts.to_a.last
+    end
+
+    def self.without_waits(timeline, count)
+      sessions = Array(timeline['agent_time']).each_with_index.map do |entry, index|
+        index < count ? entry.except(*AgentTime::INTERVALS) : entry
+      end
+      timeline.merge('agent_time' => sessions)
+    end
 
     def self.body(identity, text, rendered_at)
       "#{TIMINGS_MARK}\n#{identity}\n\n#{text.strip}\n\n<!-- shaka:timings-rendered #{rendered_at.utc.iso8601(3)} -->\n"
@@ -130,16 +144,10 @@ module Shaka
       def text(timeline, pull, time_zone)
         return if @preview || !TimingsDetails.public_method_defined?(:summary)
 
-        attached = AgentTime.attach(timeline, pull)
-        full = TimingsDetails.comment(attached, time_zone)
-        full && full.length > LIMIT ? TimingsDetails.comment(without_waits(attached), time_zone) : full
+        TimingsComment.fitted(AgentTime.attach(timeline, pull), time_zone) { |text| fits?(text) }
       end
 
-      # Wait times are the optional part, so a comment that would pass GitHub's limit leaves them out.
-      def without_waits(timeline)
-        sessions = Array(timeline['agent_time']).map { |entry| entry.except(*AgentTime::INTERVALS) }
-        timeline.merge('agent_time' => sessions)
-      end
+      def fits?(text) = TimingsComment.body(@identity, text, @began || Time.now.utc).length <= LIMIT
 
       def post
         usable(@github.post_timings_comment(body))

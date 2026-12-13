@@ -274,17 +274,28 @@ class TimingsCommentRunLookupTest < Minitest::Test
   end
 end
 
-# A timings comment that would pass GitHub's limit leaves the wait times out, so the comment is still written.
+# A timings comment that would pass GitHub's limit leaves wait times out of the oldest sessions first.
 class TimingsCommentSizeTest < Minitest::Test
   WAITS = [%w[2026-10-18T08:00:00Z 2026-10-18T08:05:00Z]].freeze
 
-  def test_an_oversized_comment_is_rendered_again_without_wait_times
-    rendered = []
-    timeline = { 'agent_time_current' => { 'id' => 'a' * 16, 'waits' => WAITS, 'between_turns' => [] } }
+  def session(id) = { 'id' => id * 16, 'waits' => WAITS, 'between_turns' => [] }
 
-    text = with_renderer(renderer(rendered)) { Shaka::TimingsComment::Run.allocate.send(:text, timeline, {}, 'UTC') }
+  def test_the_oldest_sessions_lose_their_wait_times_until_the_comment_fits
+    timeline = { 'agent_time' => [session('a'), session('b')] }
 
-    assert_equal ['fits', [%w[id waits between_turns], %w[id]]], [text, rendered]
+    kept = with_renderer(renderer) do
+      Shaka::TimingsComment.fitted(timeline, 'UTC') { |text| text.length <= Shaka::TimingsComment::LIMIT }
+    end
+
+    assert_equal [%w[id], %w[id waits between_turns]], JSON.parse(kept).map(&:keys)
+  end
+
+  def test_the_whole_comment_body_is_measured
+    run = Shaka::TimingsComment::Run.allocate
+    run.instance_variable_set(:@identity, 'identity')
+    text = 'x' * (Shaka::TimingsComment::LIMIT - 20)
+
+    refute run.send(:fits?, text)
   end
 
   private
@@ -297,12 +308,12 @@ class TimingsCommentSizeTest < Minitest::Test
     Shaka::TimingsDetails.define_singleton_method(:comment, original)
   end
 
-  # Stands in for the renderer: too long while the session keeps its wait times.
-  def renderer(rendered)
+  # Stands in for the renderer: the sessions as JSON, padded past the limit while the oldest keeps its wait times.
+  def renderer
     lambda do |given, _zone|
-      session = given['agent_time'].first
-      rendered << session.keys
-      session.key?('waits') ? 'x' * (Shaka::TimingsComment::LIMIT + 1) : 'fits'
+      sessions = given['agent_time']
+      text = JSON.generate(sessions)
+      sessions.first.key?('waits') ? "#{text}\n#{'x' * Shaka::TimingsComment::LIMIT}" : text
     end
   end
 end
