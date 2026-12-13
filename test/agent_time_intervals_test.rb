@@ -119,6 +119,14 @@ class AgentTimeIntervalCarryTest < Minitest::Test
     assert_equal [carried_session.merge('waits' => [good])], Shaka::AgentTime.read(body([entry]))
   end
 
+  # A list whose every pair is malformed is unknown, not empty, so it cannot hide another copy's valid list.
+  def test_a_list_with_only_malformed_pairs_is_left_out_and_an_empty_one_kept
+    bad = malformed(at('10:00:00'), at('10:05:00')).grep(Array)
+    entry = carried_session.merge('waits' => bad, 'between_turns' => [])
+
+    assert_equal [carried_session.merge('between_turns' => [])], Shaka::AgentTime.read(body([entry]))
+  end
+
   # The hidden lines live in the timings comment, so a later update carries the intervals from there.
   def test_intervals_carry_from_the_timings_comment
     entry = carried_session.merge('waits' => [[at('10:00:00'), at('10:05:00')]], 'between_turns' => [])

@@ -18,17 +18,38 @@ module Shaka
     RENDERED = /^<!-- shaka:timings-rendered (\S+) -->$/
     LIMIT = 65_536 # GitHub's limit on a comment body, in characters.
 
-    # Wait times are the optional part, so a comment that would pass GitHub's limit leaves them out of the oldest
-    # sessions first, keeping them where they fit.
+    # Wait times are the optional part. A comment that would pass GitHub's limit keeps them only for the sessions
+    # with the latest waits that fit, sized by the hidden line, so the comment renders at most three times. The block
+    # gives the length GitHub would receive for a text.
     def self.fitted(timeline, time_zone)
-      count = Array(timeline['agent_time']).size
-      texts = (0..count).lazy.map { |stripped| TimingsDetails.comment(without_waits(timeline, stripped), time_zone) }
-      texts.find { |text| text.nil? || yield(text) } || texts.to_a.last
+      full = TimingsDetails.comment(timeline, time_zone)
+      return full if full.nil? || yield(full) <= LIMIT
+
+      order = oldest_first(timeline)
+      bare = TimingsDetails.comment(without_waits(timeline, order), time_zone)
+      room = LIMIT - yield(bare)
+      room.negative? ? bare : TimingsDetails.comment(trimmed(timeline, order, room), time_zone)
     end
 
-    def self.without_waits(timeline, count)
+    # The timeline keeping wait times for the sessions with the latest waits whose hidden line fits the room.
+    def self.trimmed(timeline, order, room)
+      bare = hidden_size(without_waits(timeline, order))
+      (0..order.size).lazy.map { |count| without_waits(timeline, order.first(count)) }
+                     .find { |kept| hidden_size(kept) - bare <= room }
+    end
+
+    def self.hidden_size(timeline) = AgentTime.hidden(Array(timeline['agent_time'])).to_s.length
+
+    # Session positions, those whose newest wait ended earliest first.
+    def self.oldest_first(timeline)
+      Array(timeline['agent_time']).each_with_index.sort_by { |entry, index| [latest_wait(entry), index] }.map(&:last)
+    end
+
+    def self.latest_wait(entry) = AgentTime::INTERVALS.flat_map { |key| Array(entry[key]).map(&:last) }.max.to_s
+
+    def self.without_waits(timeline, positions)
       sessions = Array(timeline['agent_time']).each_with_index.map do |entry, index|
-        index < count ? entry.except(*AgentTime::INTERVALS) : entry
+        positions.include?(index) ? entry.except(*AgentTime::INTERVALS) : entry
       end
       timeline.merge('agent_time' => sessions)
     end
@@ -144,10 +165,10 @@ module Shaka
       def text(timeline, pull, time_zone)
         return if @preview || !TimingsDetails.public_method_defined?(:summary)
 
-        TimingsComment.fitted(AgentTime.attach(timeline, pull), time_zone) { |text| fits?(text) }
+        TimingsComment.fitted(AgentTime.attach(timeline, pull), time_zone) { |text| measured(text) }
       end
 
-      def fits?(text) = TimingsComment.body(@identity, text, @began || Time.now.utc).length <= LIMIT
+      def measured(text) = TimingsComment.body(@identity, text, @began || Time.now.utc).length
 
       def post
         usable(@github.post_timings_comment(body))

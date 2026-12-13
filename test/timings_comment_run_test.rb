@@ -274,28 +274,30 @@ class TimingsCommentRunLookupTest < Minitest::Test
   end
 end
 
-# A timings comment that would pass GitHub's limit leaves wait times out of the oldest sessions first.
+# A timings comment that would pass GitHub's limit keeps wait times only for the sessions with the latest waits.
 class TimingsCommentSizeTest < Minitest::Test
-  WAITS = [%w[2026-10-18T08:00:00Z 2026-10-18T08:05:00Z]].freeze
+  def session(id, hour)
+    { 'id' => id * 16, 'waits' => [["2026-10-18T#{hour}:00:00Z", "2026-10-18T#{hour}:05:00Z"]], 'between_turns' => [] }
+  end
 
-  def session(id) = { 'id' => id * 16, 'waits' => WAITS, 'between_turns' => [] }
+  # The newer session is listed first, as a stale description can order them; the older one still gives way.
+  def test_the_session_with_the_oldest_waits_gives_way_until_the_comment_fits
+    newer = session('b', '09')
+    timeline = { 'agent_time' => [newer, session('a', '08')] }
+    fits = Shaka::AgentTime.hidden([newer, session('a', '08').except('waits', 'between_turns')])
 
-  def test_the_oldest_sessions_lose_their_wait_times_until_the_comment_fits
-    timeline = { 'agent_time' => [session('a'), session('b')] }
-
-    kept = with_renderer(renderer) do
-      Shaka::TimingsComment.fitted(timeline, 'UTC') { |text| text.length <= Shaka::TimingsComment::LIMIT }
+    kept = with_renderer(padded(Shaka::TimingsComment::LIMIT - fits.length - 1)) do
+      Shaka::TimingsComment.fitted(timeline, 'UTC', &:length)
     end
 
-    assert_equal [%w[id], %w[id waits between_turns]], JSON.parse(kept).map(&:keys)
+    assert_equal fits, kept.lines.last
   end
 
   def test_the_whole_comment_body_is_measured
     run = Shaka::TimingsComment::Run.allocate
     run.instance_variable_set(:@identity, 'identity')
-    text = 'x' * (Shaka::TimingsComment::LIMIT - 20)
 
-    refute run.send(:fits?, text)
+    assert_operator run.send(:measured, 'text'), :>, 12 # the text and identity alone
   end
 
   private
@@ -308,12 +310,6 @@ class TimingsCommentSizeTest < Minitest::Test
     Shaka::TimingsDetails.define_singleton_method(:comment, original)
   end
 
-  # Stands in for the renderer: the sessions as JSON, padded past the limit while the oldest keeps its wait times.
-  def renderer
-    lambda do |given, _zone|
-      sessions = given['agent_time']
-      text = JSON.generate(sessions)
-      sessions.first.key?('waits') ? "#{text}\n#{'x' * Shaka::TimingsComment::LIMIT}" : text
-    end
-  end
+  # Stands in for the renderer: fixed text, then the hidden agent-time line last, as the comment ends.
+  def padded(size) = ->(given, _zone) { "#{'x' * size}\n#{Shaka::AgentTime.hidden(given['agent_time'])}" }
 end

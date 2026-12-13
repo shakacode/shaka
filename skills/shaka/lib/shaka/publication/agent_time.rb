@@ -93,7 +93,9 @@ module Shaka
     def carried_intervals(entry)
       INTERVALS.filter_map do |key|
         list = entry[key]
-        [key, list.select { |pair| interval?(pair) }.sort.last(MAX_INTERVALS)] if list.is_a?(Array)
+        valid = list.select { |pair| interval?(pair) } if list.is_a?(Array)
+        # An empty list means none was recorded, so a list whose every pair was malformed is left out instead.
+        [key, valid.sort.last(MAX_INTERVALS)] if valid && (valid.any? || list.empty?)
       end.to_h
     end
 
