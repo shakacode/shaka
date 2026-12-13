@@ -169,9 +169,18 @@ class MachineReviewersFallbackTest < Minitest::Test
     end
   end
 
+  # OpenCode names its company from the model, so its entry is a fallback for that company.
+  def test_an_opencode_entry_is_a_fallback_for_its_models_company
+    with_home([{ 'cli' => 'opencode', 'model' => 'openai/gpt-6-sol' }]) do |home|
+      fallbacks = Machine.load(home:).fallbacks([claude], covered: %w[anthropic openai])
+
+      assert_equal([%w[openai opencode]], fallbacks.map { it.values_at('provider', 'model_family') })
+    end
+  end
+
   # Break caught: an identity with no adapter became a fallback and blocked the launch.
   def test_an_entry_shaka_cannot_launch_is_not_a_fallback
-    with_home([{ 'provider' => 'opencode', 'model_family' => 'opencode' }]) do |home|
+    with_home([{ 'provider' => 'acme', 'model_family' => 'widget' }]) do |home|
       reasons = Machine.load(home:).fallback_review([]).map(&:last)
 
       assert_equal ['Shaka has no adapter for its CLI'], reasons
