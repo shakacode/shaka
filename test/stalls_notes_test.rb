@@ -8,8 +8,10 @@ class StallsNotesTest < Minitest::Test
 
   # Two notes can disagree, however the second is titled, even when the first lost its closing.
   def test_two_wip_notes_leave_an_earlier_alert_untouched
-    bodies = ['WIP Details', 'wip  Details ', '<b>WIP</b>&nbsp;Details'].map { second_note(it) }
-    unclosed = second_note('WIP Details', unclosed: true)
+    headings = ['<summary>WIP Details</summary>', '<summary>wip  Details </summary>',
+                '<summary><b>WIP</b>&nbsp;Details</summary>', "<summary>WIP\nDetails</summary >"]
+    bodies = headings.map { second_note(it) }
+    unclosed = second_note(headings.first, unclosed: true)
 
     assert_empty posts([*bodies, unclosed].map { pull(body: it, comments: marker) })
   end
@@ -28,6 +30,14 @@ class StallsNotesTest < Minitest::Test
     assert_empty posts(extra_rows.map { pull(body: it, comments: marker) })
   end
 
+  # A section that only mentions WIP is not a second note.
+  def test_a_summary_mentioning_wip_is_not_a_second_note
+    section = "<details>\n<summary>WIP label history</summary>\n\nAdded and removed.\n</details>\n<!-- shaka:end -->"
+    body = HandoffFixtures.description(RUNNING).sub('<!-- shaka:end -->', section)
+
+    assert_equal [1528], numbers(scan([pull(body:)]))
+  end
+
   # A stop row in another table, such as the evidence table, is not part of the note.
   def test_a_stop_row_outside_the_note_does_not_hide_it
     table = "| Stopped because | Expected result |\n| --- | --- |\n| paused | skipped |"
@@ -38,11 +48,11 @@ class StallsNotesTest < Minitest::Test
 
   private
 
-  # The running note, then a paused one titled `heading`. An unclosed first note reads as one note through both.
+  # The running note, then a paused one under the summary line `heading`. An unclosed first note reads as one
+  # note through both.
   def second_note(heading, unclosed: false)
     paused = HandoffFixtures.description(RUNNING.merge('stopped_because' => 'paused'))
-    second = paused[%r{<details>\n<summary>WIP Details.*?</details>}m].sub('WIP Details</summary>',
-                                                                           "#{heading}</summary>")
+    second = paused[%r{<details>\n<summary>WIP Details.*?</details>}m].sub('<summary>WIP Details</summary>') { heading }
     first = HandoffFixtures.description(RUNNING)
     first = first.gsub("\n\n</details>", "\n</details>") if unclosed
     first.sub('<!-- shaka:end -->', "#{second}\n<!-- shaka:end -->")
