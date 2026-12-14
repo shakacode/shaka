@@ -14,7 +14,10 @@ class StallsNotesTest < Minitest::Test
     unclosed = HandoffFixtures.description(RUNNING).gsub("\n\n</details>", "\n</details>")
                               .sub('<!-- shaka:end -->', second)
 
-    assert_empty posts([doubled, unclosed].map { pull(body: it, comments: marker) })
+    spaced = HandoffFixtures.description(RUNNING).sub('<!-- shaka:end -->',
+                                                      second.sub('WIP Details</summary>', 'wip  Details </summary>'))
+
+    assert_empty posts([doubled, unclosed, spaced].map { pull(body: it, comments: marker) })
   end
 
   # The reader takes the first stop row, so a row or table added after the fields, however written, makes the
