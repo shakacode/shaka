@@ -53,14 +53,14 @@ module Shaka
     end
 
     # Two notes can disagree, and the reader takes the first, so the check judges only a body with one.
-    # Headings are counted, not whole notes, so a damaged note cannot swallow the next one. The publisher
-    # ends the table with a blank line, and the reader reads only the field rows, so a row added after them,
-    # however written, makes the note unreadable rather than hidden.
+    # Headings are counted, not whole notes, so a damaged note cannot swallow the next one. The reader reads
+    # only the field rows; after them the publisher writes only a collection line and a metadata comment, which
+    # hold no pipe. So any pipe after the fields, a row or a whole second table, makes the note unreadable.
     def self.single_note?(body)
       region = Publishing.managed_region(body.to_s.gsub("\r\n", "\n")).to_s
       return false unless region.scan("<summary>#{WipDetails::SUMMARY}</summary>").size == 1
 
-      Handoff::WipNote.extract(body).to_s.lines[2 + WipDetails::FIELDS.size].to_s.strip.empty?
+      Handoff::WipNote.extract(body).to_s.lines.drop(2 + WipDetails::FIELDS.size).none? { it.include?('|') }
     end
 
     def initialize(now:, quiet_hours:, check_wait_hours:, activity: Activity.new)

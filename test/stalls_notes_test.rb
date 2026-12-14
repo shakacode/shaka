@@ -17,11 +17,14 @@ class StallsNotesTest < Minitest::Test
     assert_empty posts([doubled, unclosed].map { pull(body: it, comments: marker) })
   end
 
-  # The reader takes the first stop row, so a row added after the table, however written, makes it unreadable.
+  # The reader takes the first stop row, so a row or table added after the fields, however written, makes the
+  # note unreadable.
   def test_a_second_stop_row_leaves_an_earlier_alert_untouched
     note = HandoffFixtures.description(RUNNING)
-    extra_rows = ['| Stopped because | paused |', '|Stopped because|paused|', '  | Stopped because | paused |',
-                  'Stopped because | paused'].map do |row|
+    second_table = "\n| Field | Value |\n| --- | --- |\n| Stopped because | paused |"
+    rows = ['| Stopped because | paused |', '|Stopped because|paused|', '  | Stopped because | paused |',
+            'Stopped because | paused', second_table]
+    extra_rows = rows.map do |row|
       note.sub(/^\| Next action \|.*\n/) { "#{it}#{row}\n" }
     end
 
