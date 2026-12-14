@@ -120,10 +120,11 @@ module Shaka
       end
 
       # Without configured reviewers a fresh host review is healthy, unless coverage names providers.
+      # Missing fallbacks keep their setup notice without adding a count shortfall beside it.
       def warnings(entries, review)
         installed = entries.select { |entry| entry[:installed] }
         providers = installed.filter_map { |entry| entry[:provider] }.uniq
-        return covered_shortfall(providers, review) if entries.empty?
+        return covered_shortfall(providers, review) if installed.empty? && entries.none? { it[:configured] }
 
         lines = shortfall(providers, installed.sum { |entry| entry.fetch(:reviewers, 1) }, review)
         if providers == [@provider]
