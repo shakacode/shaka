@@ -14,8 +14,16 @@ class StallsNotesTest < Minitest::Test
     unclosed = HandoffFixtures.description(RUNNING).gsub("\n\n</details>", "\n</details>")
                               .sub('<!-- shaka:end -->', second)
 
-    extra_row = HandoffFixtures.description(RUNNING).sub(/^(\| Next action \|.*\n)/, "\1| Stopped because | paused |\n")
+    assert_empty posts([doubled, unclosed].map { pull(body: it, comments: marker) })
+  end
 
-    assert_empty posts([doubled, unclosed, extra_row].map { pull(body: it, comments: marker) })
+  # The reader takes the first stop row, so a second one, however spaced, makes the note unreadable.
+  def test_a_second_stop_row_leaves_an_earlier_alert_untouched
+    note = HandoffFixtures.description(RUNNING)
+    extra_rows = ['| Stopped because | paused |', '|Stopped because|paused|'].map do |row|
+      note.sub(/^\| Next action \|.*\n/) { "#{it}#{row}\n" }
+    end
+
+    assert_empty posts(extra_rows.map { pull(body: it, comments: marker) })
   end
 end

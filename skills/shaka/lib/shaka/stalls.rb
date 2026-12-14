@@ -58,7 +58,7 @@ module Shaka
     def self.single_note?(body)
       region = Publishing.managed_region(body.to_s.gsub("\r\n", "\n")).to_s
       region.scan("<summary>#{WipDetails::SUMMARY}</summary>").size == 1 &&
-        region.scan(/^\| #{WipDetails::FIELDS['stopped_because']} \|/).size == 1
+        region.scan(/^\|\s*#{WipDetails::FIELDS['stopped_because']}\s*\|/i).size == 1
     end
 
     def initialize(now:, quiet_hours:, check_wait_hours:, activity: Activity.new)
