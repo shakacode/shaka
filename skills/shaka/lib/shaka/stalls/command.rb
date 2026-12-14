@@ -61,7 +61,9 @@ module Shaka
       end
 
       def poster(repository)
-        ->(number, stalled, cleared) { GitHub.new(repository, number).stall_alert(stalled:, cleared:) }
+        lambda do |number, stalled, cleared, fresh|
+          GitHub.new(repository, number).stall_alert(stalled:, cleared:, fresh:)
+        end
       end
 
       # Organization membership alone can mean read access, so each commenter's permission is looked up once,

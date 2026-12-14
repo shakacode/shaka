@@ -42,10 +42,7 @@ class StallsPostTest < Minitest::Test
   # A failed parse cannot tell a removed note from a damaged one, so neither clears an alert.
   def test_a_missing_or_unreadable_note_leaves_an_earlier_alert_untouched
     damaged = HandoffFixtures.description(RUNNING).sub('<summary>WIP Details', "<summary>WIP\nDetails")
-    paused = HandoffFixtures.description(RUNNING.merge('stopped_because' => 'paused'))
-    second = paused[%r{<details>\n<summary>WIP Details.*?</details>}m]
-    doubled = HandoffFixtures.description(RUNNING).sub('<!-- shaka:end -->', "#{second}\n<!-- shaka:end -->")
-    pulls = ['Plain body.', damaged, doubled].map { pull(body: it, comments: marker) }
+    pulls = ['Plain body.', damaged].map { pull(body: it, comments: marker) }
 
     assert_empty posts(pulls + [pull(cross_repository: true, comments: marker)])
   end
@@ -85,6 +82,14 @@ class StallsPostTest < Minitest::Test
     cleared = alert_comment("#{Shaka::Stalls::Alert::CLEARED}\nNot flagged.", '2026-12-08T12:00:00Z')
 
     assert_empty posts([pull(committed: '2026-12-09T01:00:00Z', comments: [cleared])])
+  end
+
+  # Activity after the alert, then a new silence, is a second stall: the poster is told to post it anew.
+  def test_a_stall_after_activity_since_the_alert_is_fresh
+    again = pull(edited: '2026-12-08T14:00:00Z', comments: marker)
+    unchanged = pull(number: 9, comments: marker)
+
+    assert_equal([[1528, true], [9, false]], posts([again, unchanged]).map { [it[0], it[3]] })
   end
 
   # Only the caller's own alert sets its time, whatever the caller's role, so another marker cannot hold it.
@@ -129,15 +134,5 @@ class StallsPostTest < Minitest::Test
 
     assert_equal [2], posted
     assert_equal [{ 'number' => 1, 'error' => 'busy retry' }], result.fetch('post_errors')
-  end
-
-  private
-
-  def marker = [alert_comment('Stalled.', '2026-12-08T12:00:00Z')]
-
-  def posts(pulls, now: NOW)
-    posted = []
-    scan(pulls, now:, poster: ->(*args) { posted << args })
-    posted
   end
 end

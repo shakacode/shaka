@@ -52,7 +52,11 @@ module Shaka
     end
 
     # Two notes can disagree, and the reader takes the first, so the check judges only a body with one.
-    def self.single_note?(body) = body.to_s.gsub("\r\n", "\n").scan(Handoff::WipNote::NOTE).size == 1
+    # Headings are counted, not whole notes, so a damaged note cannot swallow the next one.
+    def self.single_note?(body)
+      region = Publishing.managed_region(body.to_s.gsub("\r\n", "\n")).to_s
+      region.scan("<summary>#{WipDetails::SUMMARY}</summary>").size == 1
+    end
 
     def initialize(now:, quiet_hours:, check_wait_hours:, activity: Activity.new)
       @now = now
@@ -115,9 +119,16 @@ module Shaka
 
     def confirmed?(alert) = alert && alert['evidence_incomplete'].nil?
 
+    # A stall that began after this account's last alert is a new one, so the poster posts it anew.
+    def fresh?(pull, alert)
+      latest = alert_times(pull).max
+      !latest.nil? && Time.iso8601(alert['quiet_since']) > latest
+    end
+
     # One PR's failed write must not keep the rest of the repository from its alerts.
     def post(poster, pull, alert, errors)
-      poster.call(pull['number'], (Alert.stalled(alert) if confirmed?(alert)), Alert.cleared(@now))
+      stalled = (Alert.stalled(alert) if confirmed?(alert))
+      poster.call(pull['number'], stalled, Alert.cleared(@now), !stalled.nil? && fresh?(pull, alert))
     rescue Error => e
       errors << { 'number' => pull['number'], 'error' => e.message.gsub(/[\r\n]+/, ' ') }
     end

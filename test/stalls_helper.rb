@@ -39,6 +39,14 @@ module StallsHelper
       'author' => { '__typename' => type, 'login' => login } }
   end
 
+  def marker = [alert_comment('Stalled.', '2026-12-08T12:00:00Z')]
+
+  def posts(pulls, now: NOW)
+    posted = []
+    scan(pulls, now:, poster: ->(*args) { posted << args })
+    posted
+  end
+
   def alert_comment(text, created, **author)
     comment("#{Shaka::Stalls::ALERT_MARK}\n#{text}", created, **author).merge('viewerDidAuthor' => true)
   end

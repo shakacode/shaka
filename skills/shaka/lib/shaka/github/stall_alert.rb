@@ -11,11 +11,10 @@ module Shaka
       # Writes `stalled` text, or, with nil, replaces this account's uncleared alert with `cleared` text.
       # Text identical to the stored alert is not written again. A stall after a cleared alert gets a new
       # comment, since GitHub notifies no one of an edit.
-      def stall_alert(stalled:, cleared:)
+      # `fresh` marks a stall that began after the stored alert, which also gets a new comment.
+      def stall_alert(stalled:, cleared:, fresh: false)
         mark = Stalls::ALERT_MARK
-        existing = own_stall_alert(mark)
-        # A cleared alert is finished: nothing clears it again, and a new stall gets its own comment.
-        existing = nil if existing.to_h['body'].to_s.start_with?("#{mark}\n#{Stalls::Alert::CLEARED}")
+        existing = stored_alert(mark) unless fresh
         return if stalled.nil? && existing.nil?
 
         content = "#{mark}\n#{publishable(stalled || cleared)}"
@@ -26,6 +25,12 @@ module Shaka
       end
 
       private
+
+      # A cleared alert is finished: nothing clears it again, and a new stall gets its own comment.
+      def stored_alert(mark)
+        existing = own_stall_alert(mark)
+        existing unless existing.to_h['body'].to_s.start_with?("#{mark}\n#{Stalls::Alert::CLEARED}")
+      end
 
       # The newest, so a stall that follows a cleared alert is the one later runs update.
       def own_stall_alert(mark)
