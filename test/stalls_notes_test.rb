@@ -14,6 +14,8 @@ class StallsNotesTest < Minitest::Test
     unclosed = HandoffFixtures.description(RUNNING).gsub("\n\n</details>", "\n</details>")
                               .sub('<!-- shaka:end -->', second)
 
-    assert_empty posts([doubled, unclosed].map { pull(body: it, comments: marker) })
+    extra_row = HandoffFixtures.description(RUNNING).sub(/^(\| Next action \|.*\n)/, "\1| Stopped because | paused |\n")
+
+    assert_empty posts([doubled, unclosed, extra_row].map { pull(body: it, comments: marker) })
   end
 end
