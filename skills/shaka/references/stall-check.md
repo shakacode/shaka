@@ -24,7 +24,8 @@ Add `--post` only when the user asks for alerts on the PRs. It writes public
 comments under the user's account, so confirm the repository first. Each account
 keeps its own alerts, so post from one account and run one `--post` at a time;
 otherwise a PR can get two alerts for one stall. A stall that starts after the
-last alert, with agent activity in between, gets a new comment. It clears this account's earlier alert only when
+last alert, with agent activity in between, marks that alert cleared and gets a
+new comment. It clears this account's earlier alert only when
 the check finds activity newer than the alert, or WIP Details records a deliberate
 wait: awaiting merge approval, awaiting answer, or paused. Otherwise, as for an entry whose `evidence_incomplete` holds a reason,
 a PR in `unrecognized_stops`, or a PR whose note is gone or unreadable, it leaves

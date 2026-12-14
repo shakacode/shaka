@@ -49,12 +49,17 @@ class StallAlertTest < Minitest::Test
     assert_equal ['POST', posted], [sent_method(3), sent_body(3)]
   end
 
-  def test_a_fresh_stall_is_posted_beside_an_uncleared_alert
+  # The earlier stall ended, so its alert is marked cleared before the new stall gets its own comment.
+  def test_a_fresh_stall_clears_the_earlier_alert_and_posts_anew
     posted = "#{MARK}\nStalled again."
-    github = client(html_response('<p>ok</p>'), response({ 'id' => 12, 'body' => posted }))
+    cleared = "#{MARK}\n#{CLEARED}"
+    github = client(viewer_response, response([keyed(9, "#{MARK}\nStalled.")]), html_response('<p>ok</p>'),
+                    response({ 'id' => 9, 'body' => cleared }), html_response('<p>ok</p>'),
+                    response({ 'id' => 12, 'body' => posted }))
     github.stall_alert(stalled: 'Stalled again.', cleared: CLEARED, fresh: true)
 
-    assert_equal ['POST', posted], [sent_method(1), sent_body(1)]
+    assert_equal [['PATCH', cleared], ['POST', posted]],
+                 [[sent_method(3), sent_body(3)], [sent_method(5), sent_body(5)]]
   end
 
   def test_the_newest_own_alert_is_the_one_cleared
