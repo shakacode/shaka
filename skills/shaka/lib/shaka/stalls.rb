@@ -53,12 +53,14 @@ module Shaka
     end
 
     # Two notes can disagree, and the reader takes the first, so the check judges only a body with one.
-    # Headings and stop rows are counted, not whole notes, so neither a damaged note nor an added row can
-    # hide a second stop from the reader.
+    # Headings are counted, not whole notes, so a damaged note cannot swallow the next one. The publisher
+    # ends the table with a blank line, and the reader reads only the field rows, so a row added after them,
+    # however written, makes the note unreadable rather than hidden.
     def self.single_note?(body)
       region = Publishing.managed_region(body.to_s.gsub("\r\n", "\n")).to_s
-      region.scan("<summary>#{WipDetails::SUMMARY}</summary>").size == 1 &&
-        region.scan(/^\|\s*#{WipDetails::FIELDS['stopped_because']}\s*\|/i).size == 1
+      return false unless region.scan("<summary>#{WipDetails::SUMMARY}</summary>").size == 1
+
+      Handoff::WipNote.extract(body).to_s.lines[2 + WipDetails::FIELDS.size].to_s.strip.empty?
     end
 
     def initialize(now:, quiet_hours:, check_wait_hours:, activity: Activity.new)

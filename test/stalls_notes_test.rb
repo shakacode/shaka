@@ -17,13 +17,22 @@ class StallsNotesTest < Minitest::Test
     assert_empty posts([doubled, unclosed].map { pull(body: it, comments: marker) })
   end
 
-  # The reader takes the first stop row, so a second one, however spaced, makes the note unreadable.
+  # The reader takes the first stop row, so a row added after the table, however written, makes it unreadable.
   def test_a_second_stop_row_leaves_an_earlier_alert_untouched
     note = HandoffFixtures.description(RUNNING)
-    extra_rows = ['| Stopped because | paused |', '|Stopped because|paused|'].map do |row|
+    extra_rows = ['| Stopped because | paused |', '|Stopped because|paused|', '  | Stopped because | paused |',
+                  'Stopped because | paused'].map do |row|
       note.sub(/^\| Next action \|.*\n/) { "#{it}#{row}\n" }
     end
 
     assert_empty posts(extra_rows.map { pull(body: it, comments: marker) })
+  end
+
+  # A stop row in another table, such as the evidence table, is not part of the note.
+  def test_a_stop_row_outside_the_note_does_not_hide_it
+    table = "| Stopped because | Expected result |\n| --- | --- |\n| paused | skipped |"
+    body = HandoffFixtures.description(RUNNING).sub('## Verification', "## Verification\n\n#{table}")
+
+    assert_equal [1528], numbers(scan([pull(body:)]))
   end
 end
