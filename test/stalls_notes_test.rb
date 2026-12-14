@@ -9,7 +9,8 @@ class StallsNotesTest < Minitest::Test
   # Two notes can disagree, however the second is titled, even when the first lost its closing.
   def test_two_wip_notes_leave_an_earlier_alert_untouched
     headings = ['<summary>WIP Details</summary>', '<summary>wip  Details </summary>',
-                '<summary><b>WIP</b>&nbsp;Details</summary>', "<summary>WIP\nDetails</summary >"]
+                '<summary><b>WIP</b>&nbsp;Details</summary>', "<summary>WIP\nDetails</summary >",
+                '<summary>WIP&#160;Details</summary>', "<summary>&#87;IP\u2002De\u200Btails</summary>"]
     bodies = headings.map { second_note(it) }
     unclosed = second_note(headings.first, unclosed: true)
 

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'cgi'
 require 'time'
 require_relative 'handoff/wip_note'
 require_relative 'packaged_text'
@@ -67,8 +68,10 @@ module Shaka
       Handoff::WipNote.extract(body).to_s.lines.drop(2 + WipDetails::FIELDS.size).none? { it.include?('|') }
     end
 
+    # The text as shown: entities decoded, invisible format characters dropped, any whitespace collapsed.
     def self.note_heading?(text)
-      text.gsub(/<[^>]+>|&nbsp;|\u00A0/i, ' ').split.join(' ').casecmp?(WipDetails::SUMMARY)
+      shown = CGI.unescapeHTML(text.gsub(/<[^>]+>|&nbsp;/i, ' ')).gsub(/\p{Cf}/, '')
+      shown.split(/[[:space:]]+/).reject(&:empty?).join(' ').casecmp?(WipDetails::SUMMARY)
     end
 
     def initialize(now:, quiet_hours:, check_wait_hours:, activity: Activity.new)
