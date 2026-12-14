@@ -10,7 +10,8 @@ class StallsNotesTest < Minitest::Test
   def test_two_wip_notes_leave_an_earlier_alert_untouched
     headings = ['<summary>WIP Details</summary>', '<summary>wip  Details </summary>',
                 '<summary><b>WIP</b>&nbsp;Details</summary>', "<summary>WIP\nDetails</summary >",
-                '<summary>WIP&#160;Details</summary>', "<summary>&#87;IP\u2002De\u200Btails</summary>"]
+                '<summary>WIP&#160;Details</summary>', "<summary>&#87;IP\u2002De\u200Btails</summary>",
+                '<summary>WIP De<b>tail</b>s</summary>', '<summary>WIP&ensp;Details</summary>']
     bodies = headings.map { second_note(it) }
     unclosed = second_note(headings.first, unclosed: true)
 

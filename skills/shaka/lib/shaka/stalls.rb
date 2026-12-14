@@ -60,18 +60,19 @@ module Shaka
     # hold no pipe. So any pipe after the fields, a row or a whole second table, makes the note unreadable.
     def self.single_note?(body)
       region = Publishing.managed_region(body.to_s.gsub("\r\n", "\n")).to_s
-      # A summary counts when its shown text is WIP Details, however it is marked up, so no second note hides
-      # and an unrelated section that mentions WIP does not count.
+      # A summary counts when it names WIP Details, however it is marked up, so no second note hides; an
+      # unrelated section that only mentions WIP does not count.
       headings = region.scan(SUMMARY).count { |(text)| note_heading?(text) }
       return false unless headings == 1
 
       Handoff::WipNote.extract(body).to_s.lines.drop(2 + WipDetails::FIELDS.size).none? { it.include?('|') }
     end
 
-    # The text as shown: entities decoded, invisible format characters dropped, any whitespace collapsed.
+    # Only the letters count, after tags go and entities are decoded, so no spelling or markup of the heading
+    # hides a note. A summary naming both words is taken for a note: that only ever withholds an alert.
     def self.note_heading?(text)
-      shown = CGI.unescapeHTML(text.gsub(/<[^>]+>|&nbsp;/i, ' ')).gsub(/\p{Cf}/, '')
-      shown.split(/[[:space:]]+/).reject(&:empty?).join(' ').casecmp?(WipDetails::SUMMARY)
+      letters = CGI.unescapeHTML(text.gsub(/<[^>]+>/, '')).downcase.gsub(/[^a-z]/, '')
+      %w[wip details].all? { letters.include?(it) }
     end
 
     def initialize(now:, quiet_hours:, check_wait_hours:, activity: Activity.new)
