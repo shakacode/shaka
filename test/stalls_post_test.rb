@@ -42,7 +42,10 @@ class StallsPostTest < Minitest::Test
   # A failed parse cannot tell a removed note from a damaged one, so neither clears an alert.
   def test_a_missing_or_unreadable_note_leaves_an_earlier_alert_untouched
     damaged = HandoffFixtures.description(RUNNING).sub('<summary>WIP Details', "<summary>WIP\nDetails")
-    pulls = ['Plain body.', damaged].map { pull(body: it, comments: marker) }
+    paused = HandoffFixtures.description(RUNNING.merge('stopped_because' => 'paused'))
+    second = paused[%r{<details>\n<summary>WIP Details.*?</details>}m]
+    doubled = HandoffFixtures.description(RUNNING).sub('<!-- shaka:end -->', "#{second}\n<!-- shaka:end -->")
+    pulls = ['Plain body.', damaged, doubled].map { pull(body: it, comments: marker) }
 
     assert_empty posts(pulls + [pull(cross_repository: true, comments: marker)])
   end

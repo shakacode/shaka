@@ -51,6 +51,12 @@ class StallsActivityTest < Minitest::Test
     assert_equal ['permission_unavailable'], numbers(result, 'evidence_incomplete')
   end
 
+  def test_an_incomplete_marker_from_a_maintainer_does_not_count
+    note = comment("<!-- shaka: is this marker broken?\nAsking.", '2026-12-09T01:30:00Z')
+
+    assert_equal [1528], numbers(scan([pull(comments: [note])]))
+  end
+
   def test_a_bot_comment_without_a_bot_login_does_not_count
     bot = comment("<!-- shaka:reply:x -->\nBusy.", '2026-12-09T01:30:00Z', login: 'summary-app', type: 'Bot')
 

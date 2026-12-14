@@ -39,6 +39,26 @@ class StallAlertTest < Minitest::Test
     assert_equal ['PATCH', updated], [sent_method(3), sent_body(3)]
   end
 
+  # An edit notifies no one, so a new stall after a cleared alert is a new comment, and later runs use it.
+  def test_a_stall_after_a_cleared_alert_is_posted_anew
+    posted = "#{MARK}\nStalled again."
+    github = client(viewer_response, response([keyed(9, "#{MARK}\n#{CLEARED}")]), html_response('<p>ok</p>'),
+                    response({ 'id' => 12, 'body' => posted }))
+    github.stall_alert(stalled: 'Stalled again.', cleared: CLEARED)
+
+    assert_equal ['POST', posted], [sent_method(3), sent_body(3)]
+  end
+
+  def test_the_newest_own_alert_is_the_one_cleared
+    listed = [keyed(9, "#{MARK}\n#{CLEARED}"), keyed(12, "#{MARK}\nStalled again.")]
+    github = client(viewer_response, response(listed), html_response('<p>ok</p>'),
+                    response({ 'id' => 12, 'body' => "#{MARK}\n#{CLEARED}" }))
+    github.stall_alert(stalled: nil, cleared: CLEARED)
+
+    assert_equal 'PATCH', sent_method(3)
+    assert_includes @calls[3].join(' '), '/comments/12'
+  end
+
   def test_an_unchanged_alert_is_not_rewritten
     github = client(viewer_response, response([keyed(9, "#{MARK}\nStalled.")]))
 

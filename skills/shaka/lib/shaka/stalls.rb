@@ -43,13 +43,16 @@ module Shaka
     # its free text never reaches an alert posted as the maintainer.
     def self.skip_reason(pull)
       return 'fork' if pull['isCrossRepository']
-      return 'no_wip_details' unless Handoff::WipNote.value(pull['body'], 'owner')
+      return 'no_wip_details' unless Handoff::WipNote.value(pull['body'], 'owner') && single_note?(pull['body'])
 
       stopped = Handoff::WipNote.value(pull['body'], 'stopped_because').to_s
       return if ACTIVE.include?(stopped)
 
       WAITING.include?(stopped) ? 'waiting' : 'unrecognized_stop'
     end
+
+    # Two notes can disagree, and the reader takes the first, so the check judges only a body with one.
+    def self.single_note?(body) = body.to_s.gsub("\r\n", "\n").scan(Handoff::WipNote::NOTE).size == 1
 
     def initialize(now:, quiet_hours:, check_wait_hours:, activity: Activity.new)
       @now = now

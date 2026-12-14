@@ -134,11 +134,12 @@ run. For each one, it says when the agent was last seen, what it was doing, and
 what WIP Details recorded. It skips PRs from forks and PRs waiting on you, such as
 for an answer or a merge, and marks any PR where it can't be sure.
 
-To leave a note on each confirmed stall, add "and post alerts". Each one gets a
-single comment under your account. While the PR is open, the next check that
-posts alerts marks the comment cleared once the agent is active again or WIP Details
-records a deliberate wait, such as for your answer or merge. A check that can't be sure, or a PR whose WIP Details is gone,
-leaves the comment as it is. To pick a PR back up, [resume unfinished work](#resume-unfinished-work).
+To leave a note on each confirmed stall, add "and post alerts". Each stall gets
+one comment under your account. While the PR is open, the next check that posts
+alerts marks it cleared once the agent is active again or WIP Details records a
+deliberate wait, such as for your answer or merge. A check that can't be sure, or
+a PR whose WIP Details is gone, leaves the comment as it is. To pick a PR back up,
+[resume unfinished work](#resume-unfinished-work).
 
 ## Resume unfinished work
 

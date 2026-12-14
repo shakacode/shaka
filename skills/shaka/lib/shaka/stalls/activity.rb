@@ -14,7 +14,8 @@ module Shaka
     class Activity
       # Agents post under a maintainer's login. The permission lookup decides; with none, the association does.
       ASSOCIATIONS = %w[OWNER MEMBER COLLABORATOR].freeze
-      SHAKA_OPENING = /\A(?:<!-- shaka:|#{AgentPost::IDENTITY})/
+      # A whole marker, so a person quoting a broken one is not taken for the agent.
+      SHAKA_OPENING = /\A(?:<!-- shaka:[^\n]*?-->|#{AgentPost::IDENTITY})/
       WRITE = %w[write admin].freeze
       # Permission answers that settle a login as not a writer; anything else leaves it unverified.
       NOT_WRITE = %w[none read prefiltered].freeze
