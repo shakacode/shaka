@@ -666,9 +666,10 @@ then follows your list order among available reviewers. These settings choose
 the available choices; [`local_review_count`](#reviewlocal_review_count) chooses how
 many run, or [`provider_coverage`](#reviewprovider_coverage) names which providers do. Listing three does not require all three to review every change.
 Each developer reviews with the listed reviewers their machine has: Shaka skips one
-whose CLI is not installed, or DeepSeek when `OPENROUTER_API_KEY` is not set, and
-names the skipped reviewer with setup steps. When none is set up, a fresh session
-of the model that wrote the change reviews it.
+whose CLI is not installed, or DeepSeek when `OPENROUTER_API_KEY` is not set. A
+[fallback](#choose-reviewers-for-your-machine) from the machine can take its slot. When the
+round still falls short, the agent names the missing reviewers with setup steps, once per
+session. When none can run, a fresh session of the model that wrote the change reviews it.
 
 Name each reviewer by its `cli`, and Shaka knows the provider and model family it
 runs. Entries written with `provider` and `model_family` instead, as earlier
@@ -705,6 +706,34 @@ Use these values for Shaka's supported local reviewers:
 | Gemini via Antigravity CLI | `agy` | `google`, `gemini` | `low`, `medium`, `high`, `xhigh`, `max` |
 | Grok | `grok` | `xai`, `grok` | `low`, `medium`, `high` |
 | DeepSeek via OpenRouter API | `openrouter` | `deepseek`, `openrouter` | `low`, `high`, `max` |
+| OpenCode, for a model from one of these companies | `opencode` | the model's company, `opencode` | the model's variant names |
+
+OpenCode reaches models from several companies, so an OpenCode entry always names its
+`model` the way OpenCode does, as `ROUTE/MODEL`, and Shaka reads the company from the name
+after the route. `anthropic/claude-opus-5-5` and `github-copilot/claude-opus-5-5` are both
+Anthropic's model: the first reaches it directly, the second through GitHub Copilot. Shaka
+recognizes model names starting `claude-`, `gpt-`, `gemini-`, `grok-`, and `deepseek-`, and
+`shaka seam check` refuses any other, because a wrong company would claim a different-provider
+review or [`provider_coverage`](#reviewprovider_coverage) that did not happen.
+
+```yaml
+- cli: opencode
+  model: anthropic/claude-opus-5-5
+  effort: high
+```
+
+Shaka launches it as `--model anthropic/claude-opus-5-5#high`: `effort` becomes the OpenCode
+variant, so write it there and never as `#` in `model`. Variant names differ by model;
+OpenCode refuses one it does not know, and the review reports that failure. The reviewer is named
+`opencode/anthropic/claude-opus-5-5`.
+
+Shaka runs OpenCode with its own private server, without your global or project
+configuration, and with every tool denied except reading files in an export of the reviewed
+commit. Sign in with `opencode auth login`: those credentials still load, but providers you
+defined only in your global `opencode.json` do not. A system-wide OpenCode configuration
+that an administrator installs, in `/etc/opencode` or `/Library/Application Support/opencode`,
+still loads and can loosen these limits, and MCP servers from integrations saved in OpenCode
+itself may still start, with their tools denied. Tested with OpenCode 2.1.0.
 
 DeepSeek is an optional reviewer alongside your existing reviewers. Add this entry to your trusted
 reviewer list when you want Shaka to send the prompt and diff to OpenRouter and
@@ -751,8 +780,9 @@ whether they are supported.
 
 Set `model` and `effort` to control review cost. Omit either to use the reviewer's
 default for that setting; Grok requires a model from the configuration or the
-task. A task can request a different model or effort for one review. Without a
-reviewer list, Shaka uses a fresh review context with the model that implemented
+task, and OpenCode requires one in its entry. A task can request a different model or effort for one review. Without a
+reviewer list, Shaka uses a [fallback](#choose-reviewers-for-your-machine) from the machine
+when one exists, and otherwise a fresh review context with the model that implemented
 the change.
 
 ### Use these settings from Cursor
@@ -765,7 +795,7 @@ The same repository settings apply when you work in
 
 Cursor is the coding host. Reviewer entries identify the model provider and
 reviewer CLI, so use `xai` / `grok` for Grok, including when your implementation
-was written in Cursor. Shaka's local review runner supports the four CLIs and the
+was written in Cursor. Shaka's local review runner supports the CLIs and the
 OpenRouter API adapter in the table. When you use Cursor, choose a reviewer
 from that list.
 
@@ -803,6 +833,8 @@ with the account that should pay for reviews:
 - Gemini (Antigravity): follow the [Antigravity setup](https://antigravity.google/docs/get-started),
   then run `agy` and sign in. Shaka runs `agy` with shell, write, MCP, and URL actions denied
   and a default 600-second review timeout (file reads are not confined to the commit export).
+- OpenCode: follow the [OpenCode docs](https://opencode.ai/docs/), then run
+  `opencode auth login` for the route your entry's model uses.
 
 Then list that provider in `local_review_agents`. The next review picks it, and the
 published review names it in its summary table instead of the fallback notice.
@@ -811,11 +843,9 @@ records your choice, so no edit is needed.
 
 ### Choose reviewers for your machine
 
-A repository may list reviewers you never use. Without a machine list, Shaka warns about
-every listed reviewer that your machine is missing, except reviewers that
-[`provider_coverage`](#reviewprovider_coverage) never selects on its own. List the
-reviewers you run in `~/.agents/shaka/local-reviewers.yml`, and Shaka warns only about
-those and the providers `provider_coverage` names, in every repository:
+Machines and cloud environments have different CLIs and models, so a repository cannot
+list every reviewer you might run. List the reviewers your machine has in
+`~/.agents/shaka/local-reviewers.yml`. One file serves every repository:
 
 ```yaml
 version: 1
@@ -823,27 +853,53 @@ reviewers:
   - cli: claude
     model: claude-opus-5-5
     effort: high
-  - cli: codex
+  - cli: grok
+    model: grok-4.7
 ```
 
 Name each reviewer by `cli`, as in [`local_review_agents`](#reviewlocal_review_agents), or
-by the older `provider` and `model_family` pair. A machine entry matches a repository
-entry for the same CLI unless both name a model and the models differ (case does not
-matter). A model you name for one task counts as the repository's here. In the example,
-a repository entry for `claude` with no model, or with `claude-opus-5-5`, matches the
-first entry; one with `claude-sonnet-5-5` does not, so the machine list fills nothing
-for it and Shaka treats it like any reviewer the file does not list. To cover several
-models of one CLI, list one entry per model; when more than one entry matches, the first
-in the file applies.
+by the older `provider` and `model_family` pair. In each repository, an entry either fills
+in a listed reviewer's settings or adds a fallback reviewer.
 
-A matching entry's `model` or `effort` applies only where the repository leaves that
-reviewer's value unset, and a model or effort you name for one task wins over both.
-Values from this file get no special hiding: the published review shows the effort the
-run used and the model its usage reports, as for any reviewer, and anyone who can read
-the pull request sees them. The list cannot add a reviewer the repository does not list.
-`shaka doctor` shows the list and names entries that match no reviewer in the current
-repository. If the file is malformed, `shaka doctor` names it and local reviews refuse
-to start until you fix it.
+**Fill in settings.** A machine entry matches a repository entry for the same CLI unless
+both name a model and the models differ (case does not matter). A model you name for one
+task counts as the repository's here. In the example, a repository entry for `claude` with
+no model, or with `claude-opus-5-5`, matches the first entry. A matching entry's `model` or
+`effort` applies only where the repository leaves that reviewer's value unset, and a model
+or effort you name for one task wins over both. When more than one entry matches, the
+first in the file applies.
+
+**Add a fallback.** An entry no repository entry matches is a fallback: a CLI the repository
+does not list, such as `grok` for a repository that lists only Claude and Codex, or another
+model of a listed CLI, such as `codex` with `gpt-6-astra` beside a repository entry for
+`gpt-6.2-sol`. The repository's reviewers run first. A fallback takes a slot only when they
+cannot fill the round: a CLI is missing, a review failed in a way that marks its reviewer
+unavailable, the round needs more reviewers than the repository lists, or no runnable repository
+reviewer covers a provider. A runnable repository reviewer always keeps its slot.
+[`local_review_count`](#reviewlocal_review_count), [`provider_coverage`](#reviewprovider_coverage),
+and the preference for a provider that did not write the change then apply to the combined
+list, so a `grok` fallback covers `xai`. Listing an entry is your choice of that reviewer, so a
+fallback for another model of a listed CLI may run after your account refuses the repository's
+model. An entry is a fallback only when:
+
+- Shaka has an adapter for its CLI.
+- Its run accepts its model and effort.
+- `provider_coverage` is unset or names its provider.
+
+Whether the CLI is installed is checked separately, each time a round is chosen.
+
+Values from this file get no special hiding. The published review names a fallback like
+any reviewer, with the effort the run used and the model its usage reports, and anyone who
+can read the pull request sees them.
+
+`shaka doctor` lists every reviewer the repository configures that your machine lacks,
+with setup steps, each time it runs, except reviewers `provider_coverage` leaves out. It also
+names your fallbacks, says why any other entry is not one, and lists a fallback whose CLI is
+missing. During a task, the agent mentions missing reviewers only when your machine cannot
+run as many as the round needs, and then once per session. If the file is malformed, `shaka doctor`
+names it and local reviews refuse to start until you fix it. They also refuse a file that resolves
+inside the repository being reviewed, because a branch must not choose its own reviewers. For a cloud environment,
+[write the file from its setup script](cloud-sessions.md#reviewers-in-the-cloud).
 
 ### Run Codex reviews in a container
 
@@ -860,7 +916,8 @@ container.
 
 ## `review.local_review_count`
 
-**Optional. Default: 1.** How many reviewers from `local_review_agents` read each
+**Optional. Default: 1.** How many reviewers from `local_review_agents`, or
+[fallbacks](#choose-reviewers-for-your-machine) when those cannot fill the round, read each
 commit before its findings are fixed. To name which providers review instead, use
 [`provider_coverage`](#reviewprovider_coverage); the two cannot both be set. With more than one reviewer, the agent starts
 those reviews concurrently.
@@ -883,7 +940,8 @@ The first reviewer comes from a provider that did not write the change whenever 
 can run, here Codex. The others follow the list order, so the second is Claude in a
 fresh session, without the implementation conversation. If Codex had written the
 change, the order would be Claude, then Codex. When the agent finds a reviewer's CLI
-missing or signed out, fewer reviewers read that commit, and from the next commit the next
+missing or signed out, fewer reviewers read that commit unless a
+[fallback](#choose-reviewers-for-your-machine) takes its place, and from the next commit the next
 listed reviewer takes its place. **Code Review** says how many of the configured
 reviewers completed when the review records include the policy. The PR
 description also shows this count when it includes current validation and
@@ -898,7 +956,8 @@ task.
 
 **Optional. Default: none.** Name the providers whose reviewers read every commit. Shaka runs
 one local reviewer for each listed provider: the first entry from that provider in
-`local_review_agents` that works on the machine. A provider that did not write the change
+`local_review_agents` that works on the machine, or else a
+[fallback](#choose-reviewers-for-your-machine) from that provider. A provider that did not write the change
 goes first. This replaces [`local_review_count`](#reviewlocal_review_count), so set one or
 the other.
 
@@ -917,7 +976,8 @@ review:
 When Claude writes the change, Codex reviews it, then a fresh Claude session. Reviewers listed
 in `local_review_agents` from other providers run only when a task asks for one by name.
 Shaka does not warn when one of them is not set up on your machine; `shaka doctor` lists it as
-optional.
+optional. A machine entry from another provider is not a
+[fallback](#choose-reviewers-for-your-machine) in that repository.
 
 **Code Review** names missing providers when the review records or reviewer
 selection include the configured providers. The selection can also supply a

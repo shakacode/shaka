@@ -10,7 +10,9 @@ trusted default-branch configuration supplied with `--criteria-ref`. Candidate
 PR settings cannot select their own reviewer. Without that ref, repository
 settings are not applied. An explicit `--effort` overrides the configured value for that review;
 pass `--reviewer` unchanged from `shaka reviewer`, and see the settings table under the Codex
-example for how `--model` combines with it.
+example for how `--model` combines with it. A reviewer `shaka reviewer` lists in `fallbacks`
+takes its effort from this machine's reviewer list, so run it without `--effort`, whatever the
+per-CLI examples below pass, unless the task asks for a different choice.
 
 When no model or effort is specified, the reviewer uses its CLI defaults. Codex
 runs with user configuration disabled, so personal Codex settings do not select
@@ -41,14 +43,17 @@ It preserves `requested_model` and `requested_effort` on review outcomes and nev
 with a substitute. A generic invalid model, timeout, or nonzero exit still needs diagnosis.
 An account refusal establishes that the requested model failed for that account; it does
 not establish a provider outage. Keep configured settings and ask the user to choose before
-changing model or effort. Show current provider pricing when proposing a paid alternative.
+changing model or effort, unless a fallback in this machine's reviewer list replaces the reviewer,
+as [choose a local reviewer](review.md#choose-a-local-reviewer) describes. Show current provider
+pricing when proposing a paid alternative.
 
 ### Startup and diagnostic probes
 
 After planning resolves consent, run `doctor --startup-review --ref TRUSTED_SHA`
 with repeatable `--reviewer CLI[/MODEL]` flags for the selected CLI reviewers.
 The command reads `review.startup_check` from the verified default-branch commit;
-false skips launches. It refuses unconfigured reviewers before launching any.
+false skips launches. It refuses a reviewer that is neither configured nor a fallback on this
+machine before launching any.
 Startup reports only the probe as JSON and exits nonzero for failed or unverified results.
 An explicit `doctor --probe-reviewers --ref TRUSTED_SHA` diagnostic probes all
 configured reviewers regardless of that switch; `--reviewer` limits it.
@@ -118,7 +123,7 @@ Report `duration_ms` as elapsed runner setup, reviewer invocation and report val
 terminal timing from the returned `attempt_log`; failed attempts remain separate from completed
 rounds. Report `timing_retention: not_retained` as a measurement gap. Keep missing durations UNKNOWN.
 
-Claude, Gemini, and DeepSeek/OpenRouter reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
+Claude, Gemini, DeepSeek/OpenRouter, and OpenCode reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
 `--timeout-seconds 1..3600`
 sets a task-specific bound. A timeout returns `cli_failure` with a reason and requires cause
 review; it never proves the provider unavailable by itself.
@@ -172,9 +177,9 @@ With `--criteria-ref`, a value takes the model, effort, and replacement prompt o
 | Value | Matching entry | Runs with |
 | --- | --- | --- |
 | `codex/gpt-6.2-sol` | one naming that model | that entry's settings |
-| `codex/gpt-6.2-astra` | none | that model and the CLI's defaults; a different reviewer |
+| `codex/gpt-6.2-astra` | none | that model and the CLI's defaults, or a fallback's machine-listed settings; a different reviewer |
 | `codex` | one naming no model | that entry's settings |
-| `codex` | none | the CLI's defaults |
+| `codex` | none | the CLI's defaults, or a fallback's machine-listed effort |
 
 A named `--effort` replaces the configured effort. With a value that names no model, `--model`
 chooses the model it launches, and the review still counts as that one reviewer. A `--model` that
@@ -185,8 +190,9 @@ for choosing a model and effort. Keep the configured choice unless the user sele
 
 A current-host Task or subagent that selects a Codex model is not this `codex` local
 reviewer and cannot replace `codex exec`. It also is not evidence for `--unavailable`.
-Use that flag only when `shaka review run` reports `executable_missing`, or after a `cli_failure`
-whose local diagnostic establishes a real reviewer outage. A bad argument, setup failure,
+Use that flag only when `shaka review run` reports `executable_missing`, after a `cli_failure`
+whose local diagnostic establishes a real reviewer outage, or after `account_model_refused` as
+[choose a local reviewer](review.md#choose-a-local-reviewer) describes. A bad argument, setup failure,
 dirty worktree, or report-validation failure does not qualify.
 
 The helper runs `codex exec -s read-only --ignore-rules --ignore-user-config
@@ -251,8 +257,8 @@ routed model. Without it, the CLI's default model runs. Check `--help` before re
 
 Grok 1.0.30:
 
-The Grok reviewer needs a model. When the trusted entry names a model and effort, pass the
-`shaka reviewer` value, which names it:
+The Grok reviewer needs a model. When the trusted entry names a model and effort, or Grok is a
+fallback, pass the `shaka reviewer` value, which names it:
 
 ```bash
 shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer grok/grok-4.7 \
@@ -285,6 +291,14 @@ shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer agy \
 ```
 
 The helper runs `agy --input-format text --output-format json --sandbox --disable-slash-commands --settings JSON` from its neutral directory (`local_review/gemini.rb` sets `toolPermission: request-review`, denies command, write, MCP, and URL actions, and points lookup at the commit export; `agy` 1.5.20 still permits `read_file` on other host-readable paths) and saves a scoped usage artifact for [Antigravity usage](usage-reporting.md#what-the-antigravity-reader-includes).
+
+OpenCode (2.1.0) always takes the `shaka reviewer` value, such as `opencode/anthropic/claude-opus-5-5`.
+The helper runs `opencode run --standalone --format json --model MODEL[#EFFORT]` from its neutral directory
+(`local_review/opencode.rb` sets an empty `XDG_CONFIG_HOME`, clears inherited config overrides, disables
+project config, and denies every tool except read, grep, glob, and list inside the commit export; a system-wide
+OpenCode config [can widen that](https://github.com/shakacode/shaka/blob/main/docs/settings.md#model-and-effort-values),
+and integrations saved in OpenCode may still start MCP servers). Its usage
+stays UNKNOWN; the result's `usage` names the OpenCode session as `session:ID`.
 
 Local reviews exercised the Codex flags. Codex session logs confirmed the model
 and effort flags. The Claude and Grok flags come from each CLI's `--help`.
@@ -552,8 +566,9 @@ The newest round's attestation closes the comment, where `merge` reads it.
 A commit GitHub does not have, such as one a rebase replaced before it was pushed, links to the pull
 request commit with the same subject, author date, and change; without one, it is named without a link or subject.
 
-Republishing the same ledger edits its comment in place; a fresh ledger gets its own comment
-and leaves reports it does not account for untouched. After a rebase or base change starts a
+Republishing the same ledger edits its comment in place. A fresh ledger gets its own comment
+and can link to the preceding attested report published by the same account on the PR.
+After a rebase or base change starts a
 fresh ledger, carry the earlier ledger's still-applicable findings into the new one, publish
 it, then fold the earlier ledger's comment with
 `shaka review collapse OWNER/REPO NUMBER --current NEW_ID --superseded OLD_ID`. When reports would pass GitHub's
