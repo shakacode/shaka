@@ -60,19 +60,20 @@ module Shaka
     # hold no pipe. So any pipe after the fields, a row or a whole second table, makes the note unreadable.
     def self.single_note?(body)
       region = Publishing.managed_region(body.to_s.gsub("\r\n", "\n")).to_s
-      # A summary counts when it names WIP Details, however it is marked up, so no second note hides; an
-      # unrelated section that only mentions WIP does not count.
+      # A summary counts when its letters spell WIP Details, so no second note hides behind markup, and an
+      # unrelated section such as "Swipe details" does not count.
       headings = region.scan(SUMMARY).count { |(text)| note_heading?(text) }
       return false unless headings == 1
 
       Handoff::WipNote.extract(body).to_s.lines.drop(2 + WipDetails::FIELDS.size).none? { it.include?('|') }
     end
 
-    # Only the letters count, after tags go and entities are decoded, so no spelling or markup of the heading
-    # hides a note. A summary naming both words is taken for a note: that only ever withholds an alert.
+    # Only the letters count, after tags and named entities go and numeric ones are decoded, so spacing,
+    # markup, or an invisible character between or inside the words does not hide a note. Lookalike letters
+    # from other alphabets are not caught; a person with write access would have to type them.
     def self.note_heading?(text)
-      letters = CGI.unescapeHTML(text.gsub(/<[^>]+>/, '')).downcase.gsub(/[^a-z]/, '')
-      %w[wip details].all? { letters.include?(it) }
+      shown = CGI.unescapeHTML(text.gsub(/<[^>]+>/, '')).gsub(/&[a-z][a-z0-9]*;/i, '')
+      shown.downcase.gsub(/[^a-z]/, '') == WipDetails::SUMMARY.downcase.delete(' ')
     end
 
     def initialize(now:, quiet_hours:, check_wait_hours:, activity: Activity.new)
