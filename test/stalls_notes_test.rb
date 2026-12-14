@@ -6,18 +6,12 @@ require_relative 'stalls_helper'
 class StallsNotesTest < Minitest::Test
   include StallsHelper
 
-  # Two notes can disagree, even when the first lost its closing and reads as one note through the second.
+  # Two notes can disagree, however the second is titled, even when the first lost its closing.
   def test_two_wip_notes_leave_an_earlier_alert_untouched
-    paused = HandoffFixtures.description(RUNNING.merge('stopped_because' => 'paused'))
-    second = "#{paused[%r{<details>\n<summary>WIP Details.*?</details>}m]}\n<!-- shaka:end -->"
-    doubled = HandoffFixtures.description(RUNNING).sub('<!-- shaka:end -->', second)
-    unclosed = HandoffFixtures.description(RUNNING).gsub("\n\n</details>", "\n</details>")
-                              .sub('<!-- shaka:end -->', second)
+    bodies = ['WIP Details', 'wip  Details ', '<b>WIP</b>&nbsp;Details'].map { second_note(it) }
+    unclosed = second_note('WIP Details', unclosed: true)
 
-    spaced = HandoffFixtures.description(RUNNING).sub('<!-- shaka:end -->',
-                                                      second.sub('WIP Details</summary>', 'wip  Details </summary>'))
-
-    assert_empty posts([doubled, unclosed, spaced].map { pull(body: it, comments: marker) })
+    assert_empty posts([*bodies, unclosed].map { pull(body: it, comments: marker) })
   end
 
   # The reader takes the first stop row, so a row or table added after the fields, however written, makes the
@@ -40,5 +34,17 @@ class StallsNotesTest < Minitest::Test
     body = HandoffFixtures.description(RUNNING).sub('## Verification', "## Verification\n\n#{table}")
 
     assert_equal [1528], numbers(scan([pull(body:)]))
+  end
+
+  private
+
+  # The running note, then a paused one titled `heading`. An unclosed first note reads as one note through both.
+  def second_note(heading, unclosed: false)
+    paused = HandoffFixtures.description(RUNNING.merge('stopped_because' => 'paused'))
+    second = paused[%r{<details>\n<summary>WIP Details.*?</details>}m].sub('WIP Details</summary>',
+                                                                           "#{heading}</summary>")
+    first = HandoffFixtures.description(RUNNING)
+    first = first.gsub("\n\n</details>", "\n</details>") if unclosed
+    first.sub('<!-- shaka:end -->', "#{second}\n<!-- shaka:end -->")
   end
 end

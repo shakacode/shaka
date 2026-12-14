@@ -15,8 +15,7 @@ module Shaka
     # Documented deliberate stops: a person acts next, and the PR's label already says so.
     WAITING = ['awaiting merge approval', 'awaiting answer', 'paused'].freeze
     SETTLED = %w[none UNKNOWN].freeze
-    # Any summary that shows as WIP Details, whatever its spacing, case, or inline markup.
-    NOTE_HEADING = %r{<summary\b[^>]*>(?:\s|<[^>]+>)*WIP\s+Details(?:\s|<[^>]+>)*</summary>}i
+    SUMMARY = %r{<summary\b[^>]*>(.*?)</summary>}im
 
     # The comment text for a flagged PR and for one the check no longer flags.
     module Alert
@@ -60,7 +59,9 @@ module Shaka
     # hold no pipe. So any pipe after the fields, a row or a whole second table, makes the note unreadable.
     def self.single_note?(body)
       region = Publishing.managed_region(body.to_s.gsub("\r\n", "\n")).to_s
-      return false unless region.scan(NOTE_HEADING).size == 1
+      # Any summary whose shown text mentions WIP counts, however it is marked up, so no second note hides.
+      headings = region.scan(SUMMARY).count { |(text)| text.gsub(/<[^>]+>|&nbsp;/i, ' ').match?(/\bWIP\b/i) }
+      return false unless headings == 1
 
       Handoff::WipNote.extract(body).to_s.lines.drop(2 + WipDetails::FIELDS.size).none? { it.include?('|') }
     end
