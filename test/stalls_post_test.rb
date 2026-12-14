@@ -12,7 +12,7 @@ class StallsPostTest < Minitest::Test
     assert_equal 1528, number
     assert_includes alert, 'WIP Details lists unfinished work'
     assert_includes alert, LAST_EDIT
-    assert_includes cleared, 'not flagged as stalled'
+    assert_includes cleared, 'the stall reported here ended'
   end
 
   # Whoever last edited the description cannot put words into a comment posted under the caller's account.

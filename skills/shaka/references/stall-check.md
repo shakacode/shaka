@@ -23,13 +23,14 @@ Follow this procedure when the user asks which open PRs have an agent that went 
 Add `--post` only when the user asks for alerts on the PRs. It writes public
 comments under the user's account, so confirm the repository first. Each account
 keeps its own alerts, so post from one account and run one `--post` at a time;
-otherwise a PR can get two alerts for one stall. A stall that starts after the
-last alert, with agent activity in between, marks that alert cleared and gets a
-new comment. It clears this account's earlier alert only when
-the check finds activity newer than the alert, or WIP Details records a deliberate
-wait: awaiting merge approval, awaiting answer, or paused. Otherwise, as for an entry whose `evidence_incomplete` holds a reason,
-a PR in `unrecognized_stops`, or a PR whose note is gone or unreadable, it leaves
-the PR's comments untouched.
+otherwise a PR can get two alerts for one stall.
+
+`--post` clears this account's earlier alert only when the check finds activity
+newer than the alert, or WIP Details records a deliberate wait: awaiting merge
+approval, awaiting answer, or paused. A stall that starts after the last alert,
+with activity in between, clears that alert and gets a new comment. For an entry
+whose `evidence_incomplete` holds a reason, a PR in `unrecognized_stops`, or a PR
+whose note is gone or unreadable, it leaves the PR's comments untouched.
 
 Exit status 1 with `post_errors` means some writes failed; the rest of the report
 still holds. Report each failed PR. On a PR with more than 2,000 conversation

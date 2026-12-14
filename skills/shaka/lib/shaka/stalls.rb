@@ -35,7 +35,8 @@ module Shaka
 
       # Says only what the scan knows: activity after the alert, or a recorded wait, which may not be the agent's.
       def cleared(now)
-        "#{CLEARED}\n**Stall check:** this PR is not flagged as stalled as of #{now.utc.iso8601}."
+        "#{CLEARED}\n**Stall check:** the stall reported here ended; activity or a recorded wait followed it " \
+          "(checked #{now.utc.iso8601})."
       end
     end
 
