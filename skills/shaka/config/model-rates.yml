@@ -6,7 +6,7 @@
 # read, and output per million tokens; a price under `from` applies from that UTC date of the
 # response. Retired models are omitted.
 openai:
-  verified: "2026-11-18"
+  verified: "2026-12-15"
   threshold: 272000
   models:
     # GPT-6.3 Astra Standard rates verified 2026-12-15 UTC:
@@ -34,9 +34,10 @@ openai:
     gpt-5.6-terra:
       credits: ["50", "5", "300"]
       api: ["2", "0.2", "12"]
+    # GPT-5.6 Sol promotion ended after 2026-11-21; Standard rates verified 2026-12-15 UTC.
     gpt-5.6-sol:
-      credits: ["100", "10", "500"]
-      api: ["4", "0.4", "20"]
+      credits: ["125", "12.5", "750"]
+      api: ["5", "0.5", "30"]
     gpt-6-astra:
       credits: ["250", "25", "1250"]
       api: ["10", "1", "50"]
