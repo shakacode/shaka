@@ -105,6 +105,8 @@ class UsageGPT6CostTest < Minitest::Test
   include UsageFixture
 
   RATES = {
+    'gpt-6.3-astra' => { credits: '52.400000', base: '$2.096000', cache_write: '$0.820000',
+                         long: '$64.536000' },
     'gpt-6.2-astra' => { credits: '52.400000', base: '$2.096000', cache_write: '$0.820000',
                          long: '$64.536000' },
     'gpt-6.2-sol' => { credits: '13.100000', base: '$0.524000', cache_write: '$0.205000',
@@ -116,6 +118,10 @@ class UsageGPT6CostTest < Minitest::Test
     'gpt-6-luna' => { credits: '0.660000', base: '$0.026400', cache_write: '$0.010250',
                       long: '$0.806900' }
   }.freeze
+
+  def test_gpt_6_3_astra_published_rates
+    assert_rates('gpt-6.3-astra')
+  end
 
   def test_gpt_6_2_astra_published_rates
     assert_rates('gpt-6.2-astra')
