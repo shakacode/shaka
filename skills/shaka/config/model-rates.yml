@@ -6,10 +6,10 @@
 # read, and output per million tokens; a price under `from` applies from that UTC date of the
 # response. Retired models are omitted.
 openai:
-  verified: "2026-12-15"
+  verified: "2026-11-18"
   threshold: 272000
   models:
-    # GPT-6.3 Astra Standard rates verified 2026-12-15:
+    # GPT-6.3 Astra Standard rates verified 2026-12-15 UTC:
     # https://developers.openai.com/api/docs/models/gpt-6.3-astra
     # https://developers.openai.com/api/docs/pricing
     # https://learn.chatgpt.com/docs/pricing#token-rates
