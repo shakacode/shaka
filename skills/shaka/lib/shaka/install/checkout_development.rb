@@ -2,6 +2,7 @@
 
 require_relative 'checkout_held_work'
 require_relative 'locations'
+require_relative 'package'
 require_relative 'refusal'
 require_relative 'settings_location'
 require_relative 'worktree_links'
@@ -27,6 +28,8 @@ module Shaka
       # The installer and status give the same step. The default location cannot hand its hosts to a fresh
       # checkout there, so it clears the development itself; anywhere else the hosts move to a fresh checkout.
       def development_step
+        return { decision: Display::TOWER_RECOVERY } if Package.codex_tower_record?(@record)
+
         home = Dir.home
         return clear_development if @root == SettingsLocation.real(SettingsLocation.default_directory(home))
         return { command: fresh_install } unless @record

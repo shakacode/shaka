@@ -32,9 +32,15 @@ module Shaka
       # A take-over moves the links of exactly one other checkout, and only in the host folders.
       def step(owners)
         checkouts = owners.values.uniq.map { |root| @inventory.checkouts[root] }
+        return [nil, Display::TOWER_RECOVERY] if includes_codex_tower?(checkouts)
+
         return [nil, DECIDE] unless checkouts.all? && checkouts.size == 2 && owners.keys.all? { |path| host?(path) }
 
         unify(*checkouts)
+      end
+
+      def includes_codex_tower?(checkouts)
+        checkouts.compact.any? { |checkout| Package.codex_tower_record?(checkout.record) }
       end
 
       def unify(first, second)

@@ -19,6 +19,8 @@ module Shaka
 
       def revision = git('rev-parse', 'HEAD')
 
+      def staged_update? = !staging_path.nil?
+
       # A killed update skips stage's cleanup. The caller holds the checkout lock, so no update is using it.
       def clear_staging
         path = staging_path

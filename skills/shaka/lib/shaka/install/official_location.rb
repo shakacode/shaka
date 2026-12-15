@@ -108,7 +108,10 @@ module Shaka
       end
 
       def old_install(state, root)
-        command = SettingsLocation.take_over(root, Dir.home, recorded(root))
+        record = recorded(root)
+        return "#{state}. #{Display::TOWER_RECOVERY}" if Package.codex_tower_record?(record)
+
+        command = SettingsLocation.take_over(root, Dir.home, record)
         Refusal.message("#{state}; this location is no longer supported", root,
                         command || SettingsLocation.decision(Dir.home),
                         note: 'The take-over leaves this checkout in place; delete it afterward')

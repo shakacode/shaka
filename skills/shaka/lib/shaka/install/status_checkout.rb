@@ -86,7 +86,7 @@ module Shaka
         target = @record['pending_revision']
         return staging unless target
 
-        finding('B7', "an update to #{target[0, 7]} did not finish", command: "#{installer} --update")
+        interrupted_update("an update to #{target[0, 7]} did not finish")
       end
 
       # The update removes it after waiting for any update still running, which holds the same lock.
@@ -94,8 +94,14 @@ module Shaka
         path = staging_path
         return unless path
 
-        finding('B7', "an update's temporary checkout #{path} was not removed; that update is still running " \
-                      'or was interrupted', command: "#{installer} --update")
+        interrupted_update("an update's temporary checkout #{path} was not removed; that update is still running " \
+                           'or was interrupted')
+      end
+
+      def interrupted_update(detail)
+        return finding('B7', detail, command: "#{installer} --update") unless codex_towers?
+
+        finding('B7', detail, decision: Display::TOWER_RECOVERY).merge('rank' => 'B7-tower-interrupted')
       end
 
       def ruby
@@ -103,12 +109,24 @@ module Shaka
         recorded = File.file?(path) ? File.read(path).strip : nil
         return if recorded && File.executable?(recorded)
 
-        finding('B8', "recorded Ruby #{recorded || 'is missing'}#{' is unavailable' if recorded}; " \
-                      'run the next command with Ruby 3.4 or later first on PATH',
-                command: ruby_step)
+        missing_ruby(recorded ? "recorded Ruby #{recorded} is unavailable" : 'recorded Ruby is missing')
       rescue SystemCallError => e
-        finding('B8', "recorded Ruby cannot be read: #{e.message}", command: ruby_step)
+        recovery_update('B8', "recorded Ruby cannot be read: #{e.message}", command: ruby_step)
       end
+
+      def missing_ruby(detail)
+        return finding('B8', detail, decision: Display::TOWER_RECOVERY) if codex_towers?
+
+        finding('B8', "#{detail}; run the next command with Ruby 3.4 or later first on PATH", command: ruby_step)
+      end
+
+      def recovery_update(id, detail, command:)
+        return finding(id, detail, decision: Display::TOWER_RECOVERY) if codex_towers?
+
+        finding(id, detail, command:)
+      end
+
+      def codex_towers? = Package.codex_tower_record?(@record)
 
       # A plain install refuses a checkout used for development; an update only warns, and also records Ruby.
       def ruby_step = development? ? "#{installer} --update" : installer

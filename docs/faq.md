@@ -135,7 +135,8 @@ For an installation problem, use [manual installation and repair](manual-install
 ## Can Shaka update itself every day?
 
 Not by itself: Shaka has no auto-update setting and never installs an update on
-its own. You can schedule `install --update` or a daily check.
+its own. Use a daily check for Codex tower installations. Other installations
+can schedule an update or a check.
 [Keep Shaka up to date](keep-shaka-up-to-date.md) shows how.
 
 ## Where do I put project rules?

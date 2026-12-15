@@ -23,16 +23,16 @@ module Shaka
       # Both checkout locks in path order, so two opposite take-overs cannot wait on each other.
       def take_over
         with_locks(checkout_lock_directories) do
+          owner = take_over_record
           @checkout.prepare(:install)
-          targets = take_over_targets
+          verify_take_over_destination(owner)
+          targets = take_over_targets(owner)
           links = targets.map { |target| links_for(target, previous_source: @owner.root) }
-          links.each { |entry| entry.check(@checkout.root) }
+          preflight_take_over_links(links)
           move(targets, links)
           verify(targets)
         end
       end
-
-      def checkout_lock_directories = [@checkout.root, @owner.root].map { |root| File.join(root, '.git') }.sort
 
       # Holding every host lock until the records change keeps a rollback from undoing another install.
       def with_host_locks(links, &) = with_locks(links.map(&:lock_directory).uniq.sort, &)
@@ -44,10 +44,13 @@ module Shaka
       end
 
       def move(targets, links)
-        preserve_release_pin
-        recorded = identity(targets)
-        record_ruby
-        with_host_locks(links) { move_links(links) { @checkout.save(targets, recorded) } }
+        with_host_locks(links) do
+          preserve_release_pin
+          recorded = identity(targets)
+          verify_take_over_approval(links)
+          record_ruby
+          move_links(links) { @checkout.save(targets, recorded) }
+        end
       end
 
       def preserve_release_pin
@@ -59,9 +62,7 @@ module Shaka
         raise ArgumentError, 'Release tag changed since the previous installation; keep its checkout and investigate'
       end
 
-      def take_over_targets
-        owner = @owner.read_record or
-          raise ArgumentError, "#{@owner.root} is no longer registered; run bin/install --take-over again"
+      def take_over_targets(owner)
         recorded = (@checkout.record&.fetch('targets') || []) + owner.fetch('targets')
         recorded.group_by { |target| target.fetch('directory') }.map do |directory, entries|
           { 'directory' => directory, 'names' => entries.flat_map { |target| target.fetch('names') }.uniq }

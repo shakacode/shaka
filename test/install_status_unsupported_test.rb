@@ -2,17 +2,50 @@
 
 require_relative 'install_scenario_support'
 
+module InstallStatusWorktreeSupport
+  private
+
+  # These host links model a worktree linked by hand or by an older installer.
+  def worktree_links(hosts, start = 'origin/main')
+    tree = File.join(@directory, 'feature-tree')
+    git('-C', @root, 'worktree', 'add', '-q', '-b', 'feature-tree', tree, *start)
+    hosts.each do |directory, names|
+      FileUtils.mkdir_p(File.join(@home, directory))
+      names.each { |name| File.symlink(File.join(tree, 'skills', name), File.join(@home, directory, name)) }
+    end
+  end
+
+  def add_claude_towers
+    %w[mct-claude rct-claude].each { |name| FileUtils.cp_r(@rct_source, File.join(@root, 'skills', name)) }
+    commit_source
+    git('-C', @root, 'push', '-q', 'origin', 'main')
+  end
+end
+
 # A source checkout that is a linked worktree is unsupported: status names one command that replaces it.
 class InstallStatusUnsupportedTest < Minitest::Test
   include InstallScenarioSupport
   include InstallScenarioShell
+  include InstallStatusWorktreeSupport
 
   # The reinstall step must work: afterward the hosts use a fresh checkout with the same towers.
   def test_the_reinstall_step_replaces_a_worktree_install
-    worktree_links('.claude/skills' => %w[shaka rct])
+    add_claude_towers
+    worktree_links('.claude/skills' => %w[shaka mct-claude rct-claude])
     run_step(status(@root), 'C3')
     assert_equal 'A5', status(default_path)['state']
-    assert_equal tower_in(default_path), File.realpath(File.join(@home, '.claude/skills/rct'))
+    assert_equal File.join(File.realpath(default_path), 'skills/rct-claude'),
+                 File.realpath(File.join(@home, '.claude/skills/rct-claude'))
+  end
+
+  def test_codex_tower_worktree_reports_a_decision_without_removing_links
+    worktree_links('.agents/skills' => %w[shaka rct])
+    links = %w[shaka rct].map { |name| File.join(@home, '.agents/skills', name) }
+    before = resolved(links)
+    report = status(@root)
+    assert_equal ['C3', nil], report.values_at('state', 'next_command')
+    assert_includes report.fetch('decision'), '#repair-a-broken-installation'
+    assert_equal before, resolved(links)
   end
 
   # After a failed install puts the old links back, the rerun the detail names finishes the reinstall.
@@ -51,7 +84,8 @@ class InstallStatusUnsupportedTest < Minitest::Test
 
   # One command would give every host the union of their towers, so differing hosts get a decision.
   def test_hosts_with_different_towers_get_a_decision
-    worktree_links('.claude/skills' => %w[shaka], '.agents/skills' => %w[shaka rct])
+    add_claude_towers
+    worktree_links('.claude/skills' => %w[shaka mct-claude rct-claude], '.agents/skills' => %w[shaka])
     report = status(@root)
     assert_equal 'C3', report['state']
     assert_includes report['decision'], 'one bin/install run per host'
@@ -112,17 +146,4 @@ class InstallStatusUnsupportedTest < Minitest::Test
   end
 
   def resolved(links) = links.map { |link| File.realpath(link) }
-
-  def tower_in(root) = File.join(File.realpath(root), 'skills/rct')
-
-  # Host links into a linked worktree of the fixture checkout, as a manual link or old installer left them.
-  # The worktree tracks start when given; with start nil its new branch tracks nothing.
-  def worktree_links(hosts, start = 'origin/main')
-    tree = File.join(@directory, 'feature-tree')
-    git('-C', @root, 'worktree', 'add', '-q', '-b', 'feature-tree', tree, *start)
-    hosts.each do |directory, names|
-      FileUtils.mkdir_p(File.join(@home, directory))
-      names.each { |name| File.symlink(File.join(tree, 'skills', name), File.join(@home, directory, name)) }
-    end
-  end
 end

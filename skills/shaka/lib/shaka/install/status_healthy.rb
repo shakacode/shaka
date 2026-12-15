@@ -2,6 +2,7 @@
 
 require 'shellwords'
 require_relative 'antigravity_plugin'
+require_relative 'package'
 require_relative 'status_states'
 
 module Shaka
@@ -15,7 +16,7 @@ module Shaka
       end
 
       def finding
-        return state(chosen, primary.root, command: "#{primary.helper} install --update") if primary
+        return state(chosen, primary.root, command: "#{primary.helper} #{update_step}") if primary
         if chosen == 'A10'
           return state('A10', @inventory.antigravity_plugin['path'], decision: AntigravityPlugin::UPDATE_GUIDANCE)
         end
@@ -77,6 +78,13 @@ module Shaka
 
       def chosen = StatusStates::HEALTHY.find { |candidate| variants.include?(candidate) }
       def targets = primary.record['targets']
+
+      def update_step
+        return 'update-check' if Package.codex_towers?(targets.flat_map { |target| target['names'] })
+
+        'install --update'
+      end
+
       def custom_source? = primary.record['repository'] != Checkout::REPOSITORY || primary.record['branch'] != 'main'
 
       # The installer's current default and the location #680 moves it to both count as default.

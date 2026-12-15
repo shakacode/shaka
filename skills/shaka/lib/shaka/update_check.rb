@@ -44,7 +44,8 @@ module Shaka
     end
 
     def self.installed
-      source = Doctor::InstallationIdentity.read.fetch('source')
+      identity = Doctor::InstallationIdentity.read
+      source = identity.fetch('source').merge('skills' => identity['skills'])
       record = installed_record(source)
       branch = record ? Install::ReleaseCheckout.reference(record) : 'main'
       new(source:, branch:, helper: File.join(ROOT, 'skills/shaka/scripts/shaka'), checkout: (ROOT if record))
@@ -68,7 +69,6 @@ module Shaka
       @helper = helper
       @checkout = checkout
       @runner = runner
-      @release = branch.delete_prefix('refs/tags/v') if branch.start_with?('refs/tags/v')
     end
 
     def result
@@ -96,10 +96,8 @@ module Shaka
 
       @target = "#{repository} #{@branch}"
       head = checkout_head
-      head == recorded || pulled?(head) ? github(repository, head) : not_a_pull(head)
+      head == recorded || pulled?(head) ? branch_answer(repository, head) : not_a_pull(head)
     end
-
-    def github(repository, head) = saved(head) || ask(repository, head)
 
     def ask(repository, head)
       @compared = @target

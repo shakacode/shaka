@@ -45,6 +45,8 @@ module Shaka
       # A branch only origin has is switched to by its full name, which another remote's branch of the same
       # name cannot make ambiguous; a branch neither has, such as a mistyped --branch, needs a person.
       def branch_step
+        return Display::TOWER_RECOVERY if Package.codex_tower_record?(@record)
+
         return Refusal.command('git', '-C', @root, 'switch', @branch) if ref?("refs/heads/#{@branch}")
         if ref?("refs/remotes/origin/#{@branch}")
           return Refusal.command('git', '-C', @root, 'switch', '--track', "origin/#{@branch}")

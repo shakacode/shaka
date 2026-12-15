@@ -42,8 +42,8 @@ On native Windows, a checkout install uses the PowerShell example in that sectio
 The extensionless launcher does not start there.
 Use a native Antigravity plugin from chat with `/shaka help`.
 
-Shaka never installs updates on its own. To keep a branch install current, ask your agent to
-set up a [daily update or update check](keep-shaka-up-to-date.md). For a pinned release,
+Shaka never installs updates on its own. To keep a branch install current, ask your agent about
+[daily maintenance](keep-shaka-up-to-date.md). Use read-only checks for Codex towers. For a pinned release,
 ask your agent about [choosing a newer release](manual-installation.md#keep-a-tested-release).
 
 <a id="2-choose-private-trial-or-team-setup"></a>

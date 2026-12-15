@@ -8,8 +8,7 @@ require_relative 'status_states'
 
 module Shaka
   module Install
-    # Reports source checkouts Shaka no longer supports, each with the one command that replaces it. A linked
-    # worktree is cloned again into the default location; a checkout under the settings path is taken over.
+    # Reports source checkouts Shaka no longer supports and the command or decision to replace them.
     class StatusUnsupported
       DECIDE = "Reinstall into ~/#{Locations::SOURCE} from the branch you use, with the hosts, skills " \
                'folders, and towers you use (one bin/install run per host whose towers differ); ' \
@@ -40,10 +39,16 @@ module Shaka
           detail = unsupported_location_detail(checkout.root, home)
           next unless detail
 
-          command = SettingsLocation.take_over(checkout.root, home, checkout.record)
           StatusStates.finding('E1', checkout.root, detail + @inventory.default_directory,
-                               command:, decision: (SettingsLocation.decision(home) unless command))
+                               **location_step(checkout, home))
         end
+      end
+
+      def location_step(checkout, home)
+        return { decision: Display::TOWER_RECOVERY } if Package.codex_tower_record?(checkout.record)
+
+        command = SettingsLocation.take_over(checkout.root, home, checkout.record)
+        command ? { command: } : { decision: SettingsLocation.decision(home) }
       end
 
       def unsupported_location_detail(root, home)
@@ -79,6 +84,9 @@ module Shaka
 
       def replace(id, root, reason, selection)
         detail = "#{reason}; reinstall into #{@inventory.default_directory}"
+        return StatusStates.finding(id, root, detail, decision: Display::TOWER_RECOVERY) if
+          Package.codex_towers?(selection['names'])
+
         hosts = hosts(selection['directories'].uniq)
         return StatusStates.finding(id, root, detail, decision: DECIDE) unless hosts && command?(selection)
 

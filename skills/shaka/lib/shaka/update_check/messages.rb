@@ -2,6 +2,7 @@
 
 require 'shellwords'
 require_relative '../install/antigravity_plugin'
+require_relative '../install/display'
 require_relative '../skills_cli'
 require_relative '../install/status_healthy'
 require_relative '../install/status_inventory'
@@ -21,7 +22,8 @@ module Shaka
         case @source['kind']
         when 'antigravity_plugin' then antigravity_plugin
         when 'uninstalled' then uninstalled
-        when 'revision' then @release ? pinned_release : compare(@source['repository'].to_s[GITHUB, 1])
+        when 'revision'
+          @branch.start_with?('refs/tags/v') ? pinned_release : compare(@source['repository'].to_s[GITHUB, 1])
         else development
         end
       end
@@ -55,26 +57,28 @@ module Shaka
       def pinned_release
         return not_a_pull(checkout_head) if checkout_head != recorded
 
-        answer('custom', "Pinned release #{@release}; install another version in a new directory with --take-over. " \
-                         'Keep this checkout for active chats and rollback.', 'pinned_release')
+        release = @branch.delete_prefix('refs/tags/v')
+        answer('custom', Notice.pinned_release_guidance(release, towers: codex_towers?), 'pinned_release')
       end
 
       def current = answer('current', "This installed revision matches #{@target}.")
 
-      def drift(head)
+      def drift(head, reason = nil)
+        return answer('drift', "#{moved(head)} #{Install::Display::TOWER_RECOVERY}", reason) if codex_towers?
+
         answer('drift', "#{moved(head)} It matches #{@target}; run #{Shellwords.escape(@helper)} install --update " \
                         'to record it.')
       end
 
       def not_a_pull(head)
+        return drift(head, 'not_a_pull') if codex_towers?
+
         answer('drift', "#{moved(head)} That is not a pull of the recorded revision from #{@target}, so " \
                         "`install --update` will stop. Return the checkout to #{recorded[0, 7]}, or keep changes " \
                         "in a separate development checkout; see #{GUIDE}.", 'not_a_pull')
       end
 
-      def moved(head)
-        "Your checkout #{@checkout} is at #{head[0, 7]}, but its installation record names #{recorded[0, 7]}."
-      end
+      def moved(head) = "#{@checkout} is at #{head[0, 7]}, but its installation record names #{recorded[0, 7]}."
 
       # The checkout's commit was on the registered branch when it was last fetched, so the branch moved.
       def branch_moved(head)
@@ -99,13 +103,11 @@ module Shaka
       end
 
       def update_guidance
-        unless @checkout
-          return "This copy is not a registered installation; install Shaka through #{GUIDE} to update it. " \
-                 'Keep PR trial copies for active chats.'
-        end
+        return Notice::TOWER_GUIDANCE if @checkout && codex_towers?
+        return Notice.install_update_guidance(@helper) if @checkout
 
-        "Finish active Shaka chats, run #{Shellwords.escape(@helper)} install --update, then start a new chat. " \
-          'Continue this task with its saved helper.'
+        "This copy is not a registered installation; install Shaka through #{GUIDE} to update it. " \
+          'Keep PR trial copies for active chats.'
       end
 
       def custom

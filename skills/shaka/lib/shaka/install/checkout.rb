@@ -29,7 +29,7 @@ module Shaka
 
       REPOSITORY = 'https://github.com/shakacode/shaka.git'
       RECORD = Locations::RECORD
-      attr_reader :root, :record, :repository, :release
+      attr_reader :root, :record, :repository, :branch, :release
 
       # The installer's run names fresh_install, its command for these selections in the default location, and
       # skills_dir, the --skills-dir the development step checks for links into worktrees it would remove.

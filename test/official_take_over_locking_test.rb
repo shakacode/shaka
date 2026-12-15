@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'English'
 require_relative 'official_take_over_support'
 
 # Concurrent take-overs and installs wait for each other instead of undoing or deadlocking.
@@ -29,14 +28,8 @@ class OfficialTakeOverLockingTest < Minitest::Test
 
   def test_take_over_switches_no_host_until_it_holds_every_host_lock
     install_two_hosts
-    File.open(File.join(File.dirname(@claude), '.shaka-install.lock'), File::RDWR) do |lock|
-      lock.flock(File::LOCK_EX)
-      pid = spawn_take_over
-      assert_links_point_at(@root)
-      lock.flock(File::LOCK_UN)
-      Process.wait(pid)
-    end
-    assert_predicate $CHILD_STATUS, :success?, installer_logs
+    pid = hold_last_host_lock
+    assert_equal [true], finished([pid]), installer_logs
     assert_links_point_at(@second)
   end
 
@@ -51,12 +44,34 @@ class OfficialTakeOverLockingTest < Minitest::Test
     end
   end
 
-  # Returns once the take-over has recorded its Ruby, just before it takes the host locks.
-  def spawn_take_over
-    pid = spawn_installer('--directory', @second, '--take-over')
-    wait_for { File.exist?(File.join(@second, '.git/shaka-ruby')) }
-    sleep 1
+  # The installer must reach the first host lock before we release the last one.
+  def hold_last_host_lock
+    pid = nil
+    with_last_host_lock do |first|
+      pid = spawn_installer('--directory', @second, '--take-over')
+      wait_for_host_lock(first)
+      assert_links_point_at(@root)
+    end
     pid
+  rescue Minitest::Assertion, StandardError
+    stop(pid) if pid
+    raise
+  end
+
+  def host_lock_paths
+    [@destination, @claude].map { |link| File.join(File.realpath(File.dirname(link)), '.shaka-install.lock') }.sort
+  end
+
+  def with_last_host_lock
+    first, last = host_lock_paths
+    File.open(last, File::RDWR) do |lock|
+      lock.flock(File::LOCK_EX)
+      yield first
+    end
+  end
+
+  def wait_for_host_lock(path)
+    wait_for { File.open(path, File::RDWR) { |lock| !lock.flock(File::LOCK_EX | File::LOCK_NB) } }
   end
 
   # Keeps each child's output so a failure on another machine shows why the installer stopped.

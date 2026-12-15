@@ -12,7 +12,10 @@ module HealthyInstallScenarios
 
   def build_a4 = healthy(default_install('--skills-dir', @skills_dir))
 
-  def build_a6 = healthy(default_install('--with-rct'))
+  def build_a6
+    root = default_install('--with-rct')
+    healthy(root).merge(next: "#{helper(root)} update-check")
+  end
 
   def build_a3
     git('-C', @root, 'remote', 'set-url', 'origin', InstallScenarioSupport::OFFICIAL)

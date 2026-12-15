@@ -5,6 +5,7 @@ require_relative 'official'
 require_relative 'session_hook'
 require_relative 'repair'
 require_relative 'status'
+require_relative 'take_over_flags'
 
 module Shaka
   module Install
@@ -12,6 +13,7 @@ module Shaka
     class Command
       include StatusFlags
       include RepairFlags
+      include TakeOverFlags
 
       VALUES = { '--directory DIR' => :directory, '--repository URL' => :repository,
                  '--branch NAME' => :branch, '--release VERSION' => :release, '--skills-dir DIR' => :skills_dir }.freeze
@@ -62,9 +64,7 @@ module Shaka
         %i[update verify].each { |action| options.on("--#{action}") { @actions << action } }
         status_options(options)
         repair_options(options)
-        options.on('--take-over', 'Move every host link from the checkout that owns them to this one') do
-          @options[:take_over] = true
-        end
+        take_over_options(options)
         options.on('-h', '--help') do
           puts options
           exit
@@ -107,13 +107,6 @@ module Shaka
         return if @actions.empty? || !(selected || @options[:names] != ['shaka'])
 
         raise ArgumentError, 'Use bin/install to change installation selections before maintenance'
-      end
-
-      def validate_take_over
-        return if !@options[:take_over] ||
-                  (@actions.empty? && @options[:agents].empty? && @options[:names] == ['shaka'])
-
-        raise ArgumentError, 'Use --take-over alone or with --directory, --repository, --branch, or --skills-dir'
       end
 
       def install

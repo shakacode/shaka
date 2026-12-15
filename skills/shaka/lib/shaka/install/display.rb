@@ -2,11 +2,30 @@
 
 require 'yaml'
 require 'fileutils'
+require 'shellwords'
 
 module Shaka
   module Install
-    # Labels managed copies in Codex without changing the portable skill name.
+    # Labels managed copies in Codex and describes how to update installed skills.
     module Display
+      TOWER_RECOVERY = 'For Codex tower recovery, follow ' \
+                       'https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md#repair-a-broken-installation'
+
+      def self.install_reminder(helper, release:, towers:)
+        if towers
+          return 'Use update-check for scheduled Codex tower checks. Inspect an exact revision before switching. See ' \
+                 'https://github.com/shakacode/shaka/blob/main/docs/control-towers.md#switch-codex-tower-versions'
+        end
+
+        if release
+          return "Pinned Shaka release #{release}; install another version in a new directory with --take-over, " \
+                 'keeping this checkout for active chats and rollback.'
+        end
+
+        "Keep Shaka updated: #{Shellwords.escape(helper)} install --update " \
+          '(finish active Shaka chats first; start a new chat afterward).'
+      end
+
       def self.write(root, version, source)
         path = File.join(root, 'skills/shaka/agents/openai.yaml')
         metadata = load(path)

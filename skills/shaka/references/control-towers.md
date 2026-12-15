@@ -32,11 +32,10 @@ Cursor, OpenCode, and terminal-only installs use the Shaka skill and the
 [role prompts](#role-prompts).
 
 The installed RCT skill verifies the task's project, current Git root, remotes,
-and live GitHub identity. It makes the current task the one RCT for that repository,
-pins it, and registers it with the existing MCT. Setup is incomplete until the MCT
-acknowledges the same repository and task. Missing or ambiguous repository identity,
-an existing different RCT, and missing or ambiguous MCT ownership are errors rather
-than guesses.
+and live GitHub identity. The master records the owner before the candidate
+changes its title or pin. If another chat already owns the repository, setup
+links that chat. If a required lookup or acknowledgment fails, the candidate
+keeps its current title and pin.
 
 One RCT owns one repository. Closely related repositories still use separate RCTs;
 the MCT coordinates their ordering and dependencies. If a saved project contains
@@ -446,6 +445,9 @@ before continuing an earlier assignment. Record observed actions, not just a
 reader's promise to follow the prompt. A document review or passing unit suite
 alone does not establish tower adoption.
 
-To roll back, stop new admissions under the changed role, preserve unfinished
-owners and PRs, and restore the previous reviewed instructions. Do not remove
-other workflows or discard their active work as part of adopting Shaka.
+To roll back, pause admissions and preserve unfinished owners and PRs before
+restoring the previous reviewed instructions. Preserve other workflows and their
+active work.
+
+For changes to the Codex installation, follow
+[switch Codex tower versions](codex-tower-installation.md#switch-codex-tower-versions).

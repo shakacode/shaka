@@ -13,10 +13,18 @@ module Shaka
 
       # Only an update may record a pull, because it validates the fetched origin tree before advancing.
       def refuse_drift
+        refuse_interrupted_tower_write
         return unless @record && drifted?
         return if !release? && @action == :update && pulled?
 
         raise ArgumentError, drift_message
+      end
+
+      def refuse_interrupted_tower_write
+        return unless %i[install update].include?(@action) && Package.codex_tower_record?(@record)
+        return unless @record['pending_revision'] || staging_path
+
+        raise ArgumentError, "A Codex tower update has staging or a pending revision. #{Display::TOWER_RECOVERY}"
       end
 
       # A pull of the registered branch leaves HEAD between the recorded revision and origin.
@@ -34,11 +42,17 @@ module Shaka
       def drift_message
         detail = "Installation revision changed outside the update procedure (recorded #{@record['revision'][0, 7]}, " \
                  "checkout #{revision[0, 7]})."
+        return "#{detail} #{Display::TOWER_RECOVERY}" if Package.codex_tower_record?(@record)
+
         return "#{detail} Release #{@release} must remain at its recorded commit." if release?
 
-        return "#{detail} Run #{Shellwords.escape(helper)} install --update to record it." if pulled?
+        return "#{detail} #{pulled_step}" if pulled?
 
         "#{detail} It must match #{Refusal.url(@repository)} #{@branch}. Next: #{drift_step}"
+      end
+
+      def pulled_step
+        "Run #{Shellwords.escape(helper)} install --update to record it."
       end
 
       # The same steps install --status gives: catch up a checkout that is behind, or keep local commits on
