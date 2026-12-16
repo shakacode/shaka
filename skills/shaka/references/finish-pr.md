@@ -115,32 +115,34 @@ Build the content with the keys the Explain phase of `shaka workflow` lists:
 - Supply `checkpoint.head` as the full head on every write, and omit `wip`, since the finish does
   not own the PR.
 - Summarize `hosted_checks` in one to three `verification.checks`, such as each failure by name and
-  link and the count of passes. With a `total` of zero, the one check says `shaka finish` reported
-  no hosted checks for the head, and `verification.not_verified` names the claims nothing tested.
+  link and the count of passes. With a `total` of zero, one of the checks says `shaka finish`
+  reported no hosted checks for the head, and `verification.not_verified` names the claims nothing
+  tested.
 - In a separate chat, use `task_source: pull_request` with the PR number, and `UNKNOWN` for
   `requested_model` and `requested_effort`.
 - When this chat authored the PR:
   - Take `task_source`, `requested_model`, and `requested_effort` from this chat's task. Pass
     `task_started_at` in UTC when the real task start is recoverable; otherwise omit
-    `task_started_at` and note the timing gap in `verification.not_verified` rather than passing
-    `UNKNOWN`.
+    `task_started_at` rather than passing `UNKNOWN`.
   - Count a check this chat observed as current only when its tested tree matches the PR head (a
     matching commit alone does not establish that for a dirty checkout). Include current checks in
-    the same one to three `verification.checks` (sanitized, saying `Tests kept: none` when the PR
-    adds no lasting test), and qualify earlier, dirty, or pushed-over results in
-    `verification.not_verified`.
+    the same one to three `verification.checks` (sanitized, noting when the PR adds no lasting
+    test), and qualify earlier, dirty, or pushed-over results in `verification.not_verified`.
 - Report only Finish usage by following [usage reporting](usage-reporting.md) with
-  `--commit FULL_HEAD_SHA --contribution integration --format json`. Never include earlier authoring
-  turns: select Finish turns with `--turn ID`, or use `--since-time START` only when the UTC start
-  of Finish does not share a second with an earlier authoring response. Do not copy earlier usage
-  records from the PR body into `usage.records` (`description` automatically carries valid earlier
-  records on same-repository PRs, never on fork PRs); mark implementation usage unavailable in
-  `verification.not_verified` for a fork PR or when no valid implementation record is carried. When
-  this chat cannot produce a reader-emitted usage record free of earlier authoring turns, never
-  include authoring turns or invent a record: first withdraw any stale same-head ready checkpoint
-  for pending QA, then hand off Finish to a fresh chat (which runs under the separate-chat rules)
-  when that host can emit a reader-produced record there, or stop and report that `description`
-  requires a reader-emitted usage record.
+  `--commit FULL_HEAD_SHA --contribution integration --format json`. In a shared authoring chat,
+  never include earlier authoring turns: select Finish turns with `--turn ID`, or use
+  `--since-time START` only when the UTC start of Finish does not share a second with an earlier
+  authoring response; in a chat dedicated to Finish, follow
+  [usage selection](usage-reporting.md#select-the-work-being-reported) directly. Do not copy
+  earlier usage records from the PR body into `usage.records` (`description` automatically carries
+  valid earlier records on same-repository PRs, never on fork PRs); mark implementation usage
+  unavailable in `verification.not_verified` for a fork PR or when no valid implementation record
+  is carried. When this chat cannot produce a reader-emitted usage record free of earlier authoring
+  turns, never include authoring turns or invent a record: first apply the
+  [QA pause](#publish-the-checkpoint) stale-checkpoint withdrawal when the plan reports
+  `requiredLabelsPending` or `requiredLabelsUnavailable`, then hand off Finish to a fresh chat
+  (which runs under the separate-chat rules) when that host can emit a reader-produced record
+  there, or stop and report that `description` requires a reader-emitted usage record.
 - Leave sections another workflow wrote, such as a `## Council review` table, outside Shaka's
   managed markers and link to them rather than copying them in.
 
