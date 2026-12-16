@@ -17,7 +17,7 @@ come from that skill and T3 Code.
 | **How it runs** | Starts parallel read-only delegates in T3 Code across three providers (for example, Claude, Codex, and Gemini) | Runs the repository's configured CLI reviewers against a clean committed head |
 | **What it gives you** | Broad design, scope, and code critique across three providers, with round-by-round scores out of 10 | Commit-bound defect, risk, and nit findings recorded in a ledger and `# Local Adversarial Review` comment |
 | **When it helps most** | Stress-testing a plan or tricky diff early, catching blind spots, or breaking a tie across providers | Checking the committed head for regressions, edge cases, contract mismatches, and merge readiness |
-| **What Shaka's gates check** | Advisory input only; Shaka does not count council output as review evidence | Checked by Shaka's merge helper when an agent merges and review is required |
+| **What Shaka's gates check** | Advisory input only; Shaka does not count council output as review evidence | Checked by Shaka's merge helper for required review evidence, and Auto separately blocks on any open published local-review finding |
 | **Where results appear on the PR** | `## Council review` section outside Shaka's managed markers | `# Local Adversarial Review` comment and Shaka's managed PR description |
 
 For exact gate conditions — including clicking **Merge** on GitHub vs agent merges,
@@ -53,6 +53,8 @@ rewriting your commits or merging:
 ```text
 /shaka Finish https://github.com/OWNER/REPO/pull/N with review
 ```
+
+In Codex, use `$shaka` instead of `/shaka` in the prompts on this page.
 
 Optional changes:
 
@@ -93,8 +95,8 @@ get a third provider's perspective without changing repository settings:
 - **Run `/council` before Shaka's adversarial review (except for tie-breakers).** In a
   Shaka-owned task, a meaningful fix committed after Shaka's adversarial review
   triggers fresh validation and pre-push local review on the new head (see
-  [review settings](settings.md#reviewrequired) for exceptions; Finish uses its own
-  post-push order described in [Finish a teammate's PR](working-with-shaka.md#finish-a-teammates-pr)).
+  [review settings](settings.md#reviewrequired) for exceptions). Finish instead pushes
+  any fix first, then starts again on the new head, reviewing it only if you asked.
 - **Skip `/council` on small, low-risk changes.** Shaka's configured local reviewers
   and post-implementation checkpoint already cover routine fixes. Save three flagship
   delegates for architectural changes, tricky refactors, or high-risk code.
