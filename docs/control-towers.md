@@ -116,9 +116,10 @@ explicitly transferred one) and stops for your merge decision, even under `auto`
 Because Antigravity towers do not post into existing sibling chats, open a delivery
 chat via its `conversation://` link when it stops or needs your answer.
 
-In T3 Code, `/rct-t3` reconciles open PRs and active threads across every
-provider, then gives you a ready-to-paste `/shaka` prompt to open in a fresh
-T3 Code worktree thread rather than launching threads automatically.
+In T3 Code, `/rct-t3` (or `$rct-t3` in Codex) reconciles open PRs and active threads
+across every provider, then gives you a ready-to-paste Shaka prompt (`$shaka` in
+Codex, `/shaka` in Claude Code and Antigravity) to open in a fresh T3 Code worktree
+thread rather than launching threads automatically.
 
 ```text
 Prepare a Shaka prompt for that task with Ask

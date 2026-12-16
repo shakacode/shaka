@@ -148,11 +148,11 @@ Code tower sets.
 
 ## Establish T3 Code towers
 
-Install with `--with-t3-towers` into a skills directory the provider reads. Follow
-`/mct-t3` to register the master and `/rct-t3` in each repository thread (requires
-committed team settings on the default branch, a nonempty `$T3CODE_THREAD_ID`, and
-native T3 thread tools; end-to-end multi-provider tower setup is unverified across
-all providers).
+Install with `--with-t3-towers` into a skills directory the provider reads. Run the
+`mct-t3` skill to register the master and `rct-t3` in each repository thread, using
+the provider's invocation (`$mct-t3`/`$rct-t3` in Codex; `/mct-t3`/`/rct-t3` in
+Claude Code and Antigravity). Setup requires committed team settings on the default
+branch, a nonempty `$T3CODE_THREAD_ID`, and native T3 thread tools.
 
 ### Discover T3 Code towers
 
@@ -349,9 +349,10 @@ conversation, ask the user to steer or resume an active delivery chat via its
 
 ## Start a delivery in T3 Code
 
-In T3 Code, `/rct-t3` stays read-only after setup: it reconciles ownership and
-prepares a stand-alone `/shaka` prompt for the user to start in a new thread
-rather than launching threads automatically.
+In T3 Code, `/rct-t3` (or `$rct-t3` in Codex) stays read-only after setup: it
+reconciles ownership and prepares a stand-alone Shaka prompt (using the destination
+provider's invocation) for the user to start in a new thread rather than launching
+threads automatically.
 
 Before recommending or preparing work, reconcile GitHub's open PRs and branches
 with live threads. Page through `t3_thread_list({ allProjects: true, limit: 100 })`
