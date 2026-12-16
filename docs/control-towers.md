@@ -40,7 +40,9 @@ In either app, send `/mct-claude` or `/mct-antigravity` in the master again afte
 setting up a repository tower so the master verifies it. The repository tower is
 usable before that.
 
-In T3 Code, ask your agent to install the tower skills for the providers you use.
+In T3 Code, ask your agent to install the tower skills into the skills directory
+for each provider you use (see [T3 Code setup](coding-agents.md#t3-code) for
+provider directories such as `$HOME/.gemini/config/skills` for T3 Antigravity).
 
 ```text
 Install Shaka's T3 Code control towers with --with-t3-towers

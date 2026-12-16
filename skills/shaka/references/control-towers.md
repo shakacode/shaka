@@ -378,10 +378,11 @@ verbatim `link` and failed check if this thread was retired or any other
 verified owner or unresolved claim exists.
 
 Next, verify a compatible T3 project checkout for this repository: its `origin`
-fetch URL, its effective `origin` push URL (`git remote get-url --push origin`), and
-its live `gh repo view --json nameWithOwner` default repository must all match
-`OWNER/REPOSITORY`, and `shaka seam check --root ROOT --ref SHA` must report
-`"trusted/ref"` for the default branch's current `SHA` so Shaka Intake succeeds.
+fetch URL, its single `origin` push URL (`git remote get-url --push --all origin`
+must return exactly one URL), and its live `gh repo view --json nameWithOwner`
+default repository must all match `OWNER/REPOSITORY`, and `shaka seam check --root
+ROOT --ref SHA` must report `"trusted/ref"` for the default branch's current `SHA`
+so Shaka Intake succeeds.
 Name that verified project and repository in the handoff; if no project checkout
 satisfies these checks, report the incompatibility instead of presenting a
 prompt as ready.
