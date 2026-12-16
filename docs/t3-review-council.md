@@ -116,20 +116,17 @@ get a third provider's perspective without changing repository settings:
 /council Break the tie between the Claude and Codex findings on this diff. Summarize where all three providers agree and recommend the smallest fix
 ```
 
-If you commit a code or agent-instruction fix in response to that tie-breaker,
-re-validate and run a fresh Shaka review on the new commit whenever your repository's
-[review requirement](settings.md#reviewrequired) requires review (without a
-maintainer-authorized waiver); ordinary non-instruction Markdown wording edits may
-reuse the earlier review.
+If that tie-breaker leads to a meaningful fix, rerun Shaka's validation and pre-push
+local review on the new commit (local review before push still runs even when
+`review.required` is `none`; see [review settings](settings.md#reviewrequired) for
+merge-time exceptions such as trivial prose or ordinary Markdown-only edits).
 
 ## Practical guidelines
 
-- **Run `/council` before Shaka's adversarial review (except for tie-breakers).** Any
-  code or agent-instruction fix committed in response to council feedback after Shaka's
-  adversarial review requires re-validation and, when
-  [review is required](settings.md#reviewrequired) without a waiver, a fresh Shaka
-  review on the new head (ordinary non-instruction Markdown edits may reuse the earlier
-  review).
+- **Run `/council` before Shaka's adversarial review (except for tie-breakers).** A
+  meaningful fix committed after Shaka's adversarial review triggers fresh validation
+  and pre-push local review on the new head (see
+  [review settings](settings.md#reviewrequired) for exceptions).
 - **Skip `/council` on small, low-risk changes.** Shaka's configured local reviewers
   and post-implementation checkpoint already cover routine fixes. Save three flagship
   delegates for architectural changes, tricky refactors, or high-risk code.
