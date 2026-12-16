@@ -259,8 +259,7 @@ and effort, recoverable task start time, and checks observed on the published re
 leaving other workflows' sections (such as `## Council review`) intact outside Shaka's managed
 markers. Shaka collects only Finish usage (carrying valid implementation usage already on a
 same-repository PR and marking implementation usage unavailable otherwise). If your tool cannot
-isolate Finish usage in that chat, Shaka asks you to run Finish in a fresh chat (falling back to
-ordinary PR-derived context) or stops if no usage reader is available. See
+report Finish usage on its own, Shaka still finishes the PR and the description names the gap. See
 [requiring a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge) for what
 the `shaka/evidence` check verifies.
 

@@ -129,20 +129,19 @@ Build the content with the keys the Explain phase of `shaka workflow` lists:
     the same one to three `verification.checks` (sanitized, noting when the PR adds no lasting
     test), and qualify earlier, dirty, or pushed-over results in `verification.not_verified`.
 - Report only Finish usage by following [usage reporting](usage-reporting.md) with
-  `--commit FULL_HEAD_SHA --contribution integration --format json`. In any shared chat, select
-  Finish turns explicitly with `--turn ID` (never `--since-time`, which can include late subagent
-  responses from earlier turns); in a chat dedicated solely to this Finish, pass `--all-turns` (or
-  follow [usage selection](usage-reporting.md#select-the-work-being-reported) when the host
-  requires another selector). Do not copy earlier usage records from the PR body into `usage.records`
-  (`description` automatically carries valid earlier records on same-repository PRs, never on fork
-  PRs); mark implementation usage unavailable in `verification.not_verified` for a fork PR or when
-  no valid implementation record is carried. When this chat cannot produce a reader-emitted usage
-  record free of earlier authoring turns, never include authoring turns or invent a record: first
-  reread the plan and apply the [QA pause](#publish-the-checkpoint) stale-checkpoint withdrawal when
-  the refreshed plan reports `requiredLabelsPending` or `requiredLabelsUnavailable`, then hand off
-  Finish to a fresh chat (which runs under the separate-chat rules) when that host can emit a
-  reader-produced record there, or stop and report that `description` requires a reader-emitted
-  usage record.
+  `--commit FULL_HEAD_SHA --contribution integration --format json`. In a shared chat, select each
+  Finish turn with `--turn ID`, not `--since-time`, which can count late responses from earlier
+  turns. In a chat used only for this Finish, pass `--all-turns`, or follow [usage
+  selection](usage-reporting.md#select-the-work-being-reported) when the host requires another
+  selector.
+- When you cannot select the Finish turns alone, because the ID is unknown, `usage` refuses it, or
+  one turn also wrote the PR, replace the turn selector with `--file EMPTY_FILE`, where
+  `EMPTY_FILE` is an empty file you create outside the checkout. Keep `--host` only when several host
+  markers are present. Publish the `UNKNOWN` record it prints, name the gap in
+  `verification.not_verified`, and continue the Finish.
+- Put only this Finish's records in `usage.records`; `description` carries valid earlier ones on a
+  same-repository PR. On a fork PR, or when no valid implementation record is carried, mark
+  implementation usage unavailable in `verification.not_verified`.
 - Leave sections another workflow wrote, such as a `## Council review` table, outside Shaka's
   managed markers and link to them rather than copying them in.
 
