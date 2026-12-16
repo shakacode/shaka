@@ -132,17 +132,18 @@ Build the content with the keys the Explain phase of `shaka workflow` lists:
   `--commit FULL_HEAD_SHA --contribution integration --format json`. In a shared authoring chat,
   never include earlier authoring turns: select Finish turns with `--turn ID`, or use
   `--since-time START` only when the UTC start of Finish does not share a second with an earlier
-  authoring response; in a chat dedicated to Finish, follow
-  [usage selection](usage-reporting.md#select-the-work-being-reported) directly. Do not copy
-  earlier usage records from the PR body into `usage.records` (`description` automatically carries
-  valid earlier records on same-repository PRs, never on fork PRs); mark implementation usage
-  unavailable in `verification.not_verified` for a fork PR or when no valid implementation record
-  is carried. When this chat cannot produce a reader-emitted usage record free of earlier authoring
-  turns, never include authoring turns or invent a record: first apply the
-  [QA pause](#publish-the-checkpoint) stale-checkpoint withdrawal when the plan reports
-  `requiredLabelsPending` or `requiredLabelsUnavailable`, then hand off Finish to a fresh chat
-  (which runs under the separate-chat rules) when that host can emit a reader-produced record
-  there, or stop and report that `description` requires a reader-emitted usage record.
+  authoring response; in a chat dedicated solely to this Finish, pass `--all-turns` (or follow
+  [usage selection](usage-reporting.md#select-the-work-being-reported) when the host requires
+  another selector). Do not copy earlier usage records from the PR body into `usage.records`
+  (`description` automatically carries valid earlier records on same-repository PRs, never on fork
+  PRs); mark implementation usage unavailable in `verification.not_verified` for a fork PR or when
+  no valid implementation record is carried. When this chat cannot produce a reader-emitted usage
+  record free of earlier authoring turns, never include authoring turns or invent a record: first
+  reread the plan and apply the [QA pause](#publish-the-checkpoint) stale-checkpoint withdrawal when
+  the refreshed plan reports `requiredLabelsPending` or `requiredLabelsUnavailable`, then hand off
+  Finish to a fresh chat (which runs under the separate-chat rules) when that host can emit a
+  reader-produced record there, or stop and report that `description` requires a reader-emitted
+  usage record.
 - Leave sections another workflow wrote, such as a `## Council review` table, outside Shaka's
   managed markers and link to them rather than copying them in.
 
