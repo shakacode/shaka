@@ -361,14 +361,14 @@ set, otherwise `workspaceRoot` via `t3_project_read` for its `projectId`) using
 the same canonical Git top-level and remote check as registration so worktree-only
 threads are not missed. Read matching threads with `t3_thread_read` to confirm
 their assignment, branch, and linked PR. During read-only triage and before preparing a
-delivery prompt, surface an unreadable thread as a warning without blocking handoff only
-when its verified effective workspace (`worktreePath` when set, otherwise `workspaceRoot`
-via `t3_project_read` for its `projectId`) resolves cleanly to a different canonical
+delivery prompt, surface a thread as a warning without blocking handoff only when its
+verified effective workspace (`worktreePath` when set, otherwise `workspaceRoot` via
+`t3_project_read` for its `projectId`) resolves cleanly to a different canonical
 `OWNER/REPOSITORY`; before preparing a delivery prompt, require every matching candidate
-for this repository—and any unreadable thread whose effective workspace belongs to this
-repository or cannot be verified outside it—to be resolved, or stop and list the blocking
-thread links and failed checks. Always route existing work back to its owning thread
-(linking its verbatim `link`).
+for this repository—and any thread (readable or unreadable) whose effective workspace
+belongs to this repository or cannot be verified outside it—to be resolved, or stop and
+list the blocking thread links and failed checks. Always route existing work back to its
+owning thread (linking its verbatim `link`).
 
 When the user asks to start a new delivery, first rerun
 [T3 Code discovery](#discover-t3-code-towers) against this repository. Require
@@ -377,15 +377,11 @@ from other active RCT candidates. Stop and report every blocking thread's
 verbatim `link` and failed check if this thread was retired or any other
 verified owner or unresolved claim exists.
 
-Next, verify a compatible T3 project checkout for this repository: its `origin`
-fetch URL, its single `origin` push URL (`git remote get-url --push --all origin`
-must return exactly one URL), and its live `gh repo view --json nameWithOwner`
-default repository must all match `OWNER/REPOSITORY`, and `shaka seam check --root
-ROOT --ref SHA` must report `"trusted/ref"` for the default branch's current `SHA`
-so Shaka Intake succeeds.
-Name that verified project and repository in the handoff; if no project checkout
-satisfies these checks, report the incompatibility instead of presenting a
-prompt as ready.
+Next, name the verified T3 project for this repository and confirm `shaka seam check
+--root ROOT --ref SHA` still reports `"trusted/ref"` for the default branch's current
+`SHA` (leaving worktree, remote, and branch-destination admission to Shaka Intake in the
+new delivery thread). If default-branch team settings cannot be verified as
+`"trusted/ref"`, stop and report the gap instead of presenting a prompt.
 
 Then give the user a ready-to-paste stand-alone Shaka prompt using the destination
 provider's invocation (`$shaka` in Codex, `/shaka` in Claude Code and Antigravity)
