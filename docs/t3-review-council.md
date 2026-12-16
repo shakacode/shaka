@@ -75,7 +75,10 @@ checks and publishes.
 
 Use this when Shaka owns the full task (branch, validation, PR, checkpoint, and your
 merge policy) and you want three-provider feedback before Shaka runs its commit-bound
-adversarial review. Start in [interactive mode](working-with-shaka.md#steer-a-draft-in-interactive-mode):
+adversarial review. This mid-task handoff relies on Shaka's
+[interactive mode](working-with-shaka.md#steer-a-draft-in-interactive-mode) and has
+not yet been verified end to end in a T3 Code thread; use Workflow 1 above when you
+want the simplest handoff between separate tools.
 
 ```text
 /shaka https://github.com/OWNER/REPO/issues/N
@@ -113,14 +116,18 @@ get a third provider's perspective without changing repository settings:
 /council Break the tie between the Claude and Codex findings on this diff. Summarize where all three providers agree and recommend the smallest fix
 ```
 
-If you apply a fix in response to that tie-breaker, Shaka must re-validate and
-re-review the new commit before merge.
+If you commit a code or agent-instruction fix in response to that tie-breaker, Shaka
+must re-validate and re-review the new commit before merge; ordinary non-instruction
+Markdown wording edits may reuse the earlier review when your repository policy allows
+it.
 
 ## Practical guidelines
 
 - **Run `/council` before Shaka's adversarial review (except for tie-breakers).** Any
-  fix committed in response to council feedback after Shaka's adversarial review
-  requires re-validation and a fresh Shaka review on the new head.
+  code or agent-instruction fix committed in response to council feedback after Shaka's
+  adversarial review requires re-validation and a fresh Shaka review on the new head
+  (ordinary non-instruction Markdown edits may reuse the earlier review where policy
+  allows).
 - **Skip `/council` on small, low-risk changes.** Shaka's configured local reviewers
   and post-implementation checkpoint already cover routine fixes. Save three flagship
   delegates for architectural changes, tricky refactors, or high-risk code.
