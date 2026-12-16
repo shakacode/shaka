@@ -60,8 +60,22 @@ the prompt and plan leave QA unresolved, ask the maintainer and withhold a Merge
 When QA applies and `qaRequired` is false, run `record-qa OWNER/REPO NUMBER --head SHA` with the saved
 helper from a trusted directory outside the candidate checkout. Reread the plan to verify the record.
 A recorded requirement carries forward. Keep the Finish steps and merge authority when QA applies.
-Publish what you recovered as `intent.task_understanding` with `confirmed: false`. Name each item in `unavailable`
-as unavailable, in `verification.not_verified` or a details item.
+Publish what you recovered as `intent.task_understanding` with `confirmed: false` and name each
+item in `unavailable` as unavailable, in `verification.not_verified` or a details item, omitting
+unavailable implementation usage (while keeping unknown author model and effort separate) when
+`description` automatically carries a valid implementation usage record on a same-repository PR.
+
+When this non-Cursor chat authored the PR (for example, in T3 Code or `tstack`), take
+`intent.task_understanding` from this chat's task as a public-safe paraphrase (excluding raw
+prompts, credentials, and private links, as the Explain phase requires) and set `confirmed: true`
+only when the user confirmed it here (otherwise `confirmed: false`). Omit items you directly
+recovered from this chat—and any automatically carried same-repository implementation usage—from
+the unavailable list.
+
+If this chat authored the PR in Cursor, still run QA discovery and `record-qa` (and withdraw any
+stale same-head ready checkpoint for pending QA), then stop before publishing the description and
+ask the user to run Finish in a fresh Cursor chat so Cursor's stop hook does not include earlier
+authoring turns on the same commit when it refreshes usage.
 
 ## Fix or report
 
@@ -109,11 +123,31 @@ Build the content with the keys the Explain phase of `shaka workflow` lists:
 - Summarize `hosted_checks` in one to three `verification.checks`, such as each failure by name and
   link and the count of passes. With a `total` of zero, the one check says `shaka finish` reported
   no hosted checks for the head, and `verification.not_verified` names the claims nothing tested.
-- Use `task_source: pull_request` with the PR number, and `UNKNOWN` for `requested_model` and
-  `requested_effort`.
-- Report your own work with `usage --commit HEAD --contribution integration --since-time START`,
-  where `START` is when this finish began in UTC. Say in `usage.note` that the author's share came
-  from another coding tool and is unavailable.
+- In a separate chat, use `task_source: pull_request` with the PR number, and `UNKNOWN` for
+  `requested_model` and `requested_effort`.
+- When this non-Cursor chat authored the PR:
+  - Take `task_source`, `requested_model`, and `requested_effort` from this chat's task. Pass
+    `task_started_at` in UTC when the real task start is recoverable; otherwise omit
+    `task_started_at` and note the timing gap in `verification.not_verified` rather than passing
+    `UNKNOWN`.
+  - Count a check this chat observed as current only when its tested tree matches the PR head (a
+    matching commit alone does not establish that for a dirty checkout). Include current checks in
+    the same one to three `verification.checks` (sanitized, saying `Tests kept: none` when the PR
+    adds no lasting test), and qualify earlier, dirty, or pushed-over results in
+    `verification.not_verified`.
+- For either chat, `description` automatically carries valid earlier usage records on
+  same-repository PRs (never on fork PRs); do not copy records from the PR body into
+  `usage.records`, and mark implementation usage unavailable in `verification.not_verified` for a
+  fork PR or when no valid implementation record is carried. Report only Finish usage with
+  `usage --commit FULL_HEAD_SHA --contribution integration --format json` using `--turn ID` or
+  `--since-time START` (where `START` is when this finish began in UTC), passing `--host HOST`
+  when host detection is absent or ambiguous (such as OpenCode without a session marker or
+  inherited markers). Do not include earlier authoring turns; if no isolated Finish usage record
+  can be emitted, stop without inventing one (after withdrawing any stale same-head ready
+  checkpoint for pending QA).
+- Shaka rewrites only the region between `<!-- shaka:begin -->` and `<!-- shaka:end -->` (inserted
+  at the top of a body without one). Leave sections another workflow wrote, such as a
+  `## Council review` table, outside those markers and link to them rather than copying them in.
 
 Publish `description` with `--root DIR --ref TRUSTED_SHA` and no result flags, so it adds no local
 validation evidence. When it returns `pr_evidence_guide`, gather what the guide asks for that a
