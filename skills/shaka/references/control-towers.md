@@ -359,12 +359,13 @@ and inspect each non-archived candidate's native workspace (`worktreePath` when
 set, otherwise `workspaceRoot` via `t3_project_read` for its `projectId`) using
 the same canonical Git top-level and remote check as registration so worktree-only
 threads are not missed. Read matching threads with `t3_thread_read` to confirm
-their assignment, branch, and linked PR. During read-only triage, report any
-unreadable unrelated thread links as unverified context without blocking other
-repositories; before preparing a delivery prompt, require every matching or
-unverified candidate to be resolved, or stop and list the blocking thread links
-and failed checks. Always route existing work back to its owning thread (linking
-its verbatim `link`).
+their assignment, branch, and linked PR. During read-only triage and before preparing a
+delivery prompt, surface unreadable threads whose verified project belongs to another
+repository as warnings without blocking handoff; before preparing a delivery prompt,
+require every matching candidate for this repository—and any unreadable thread whose
+project belongs to this repository or cannot be placed outside it—to be resolved, or
+stop and list the blocking thread links and failed checks. Always route existing work
+back to its owning thread (linking its verbatim `link`).
 
 When the user asks to start a new delivery, first rerun
 [T3 Code discovery](#discover-t3-code-towers) against this repository. Require
