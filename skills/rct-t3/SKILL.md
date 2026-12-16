@@ -36,15 +36,14 @@ remotes are plausible, or `RCT setup error: repository is unconfirmed` if GitHub
 confirms none.
 
 Fetch the verified remote's default branch and resolve its commit SHA. Read its
-`AGENTS.md` if present. When `.agents/shaka/config.yml` exists at `SHA`, check
-trusted team policy with `shaka seam check --root ROOT --ref SHA` and require
-`validation.mode` to be `"trusted/ref"` at that exact `SHA`; if an active
-settings preview reports `"preview/local"` or a different SHA, stop and report
-the active preview before mutating the thread. For individual-settings
-repositories (no committed `.agents/shaka/config.yml` at `SHA`), skip `seam check`
-and still verify the title prefix with `shaka prefix --root ROOT --ref SHA`
-using its JSON `prefix` field. If policy or prefix cannot be verified, stop
-before mutating the thread.
+`AGENTS.md` if present and check trusted team policy with
+`shaka seam check --root ROOT --ref SHA`. Require `validation.mode` to be
+`"trusted/ref"` at that exact `SHA`; if an active settings preview reports
+`"preview/local"` or a different SHA, or if the repository has no committed
+`.agents/shaka/config.yml`, stop and report the gap before mutating the thread.
+Then resolve the title prefix with `shaka prefix --root ROOT --ref SHA` and use
+its JSON `prefix` field. If policy or prefix cannot be verified, stop before
+mutating the thread.
 
 ## Register with the master
 
