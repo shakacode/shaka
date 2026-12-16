@@ -136,13 +136,11 @@ Build the content with the keys the Explain phase of `shaka workflow` lists:
   records from the PR body into `usage.records` (`description` automatically carries valid earlier
   records on same-repository PRs, never on fork PRs); mark implementation usage unavailable in
   `verification.not_verified` for a fork PR or when no valid implementation record is carried. When
-  the host cannot emit an isolated Finish usage record from this chat (for example, when earlier
-  authoring turns are present and the Finish turn is not yet recorded, or on a host without a usage
-  reader), never include earlier authoring turns or invent a record: if a fresh chat on that host
-  can emit a reader-produced unavailable record (by running `usage` without `--turn` or
-  `--since-time`), hand off Finish to a fresh chat; otherwise stop and report that `description`
-  requires a reader-emitted usage record (after withdrawing any stale same-head ready checkpoint for
-  pending QA).
+  this chat cannot produce a reader-emitted usage record free of earlier authoring turns, never
+  include authoring turns or invent a record: first withdraw any stale same-head ready checkpoint
+  for pending QA, then hand off Finish to a fresh chat (which runs under the separate-chat rules)
+  when that host can emit a reader-produced record there, or stop and report that `description`
+  requires a reader-emitted usage record.
 - Leave sections another workflow wrote, such as a `## Council review` table, outside Shaka's
   managed markers and link to them rather than copying them in.
 

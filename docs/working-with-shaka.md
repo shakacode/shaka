@@ -258,7 +258,9 @@ When another workflow, such as T3 Code or `tstack`, wrote the PR in the current 
 and effort, recoverable task start time, and checks observed on the published revision's tree, while
 leaving other workflows' sections (such as `## Council review`) intact outside Shaka's managed
 markers. Shaka collects only Finish usage (carrying valid implementation usage already on a
-same-repository PR and marking implementation usage unavailable otherwise). See
+same-repository PR and marking implementation usage unavailable otherwise). If your tool cannot
+isolate Finish usage in that chat, Shaka asks you to run Finish in a fresh chat (falling back to
+ordinary PR-derived context) or stops if no usage reader is available. See
 [requiring a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge) for what
 the `shaka/evidence` check verifies.
 
