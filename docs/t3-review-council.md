@@ -17,17 +17,13 @@ come from that skill and T3 Code.
 | **How it runs** | Starts parallel read-only delegates in T3 Code across three providers (for example, Claude, Codex, and Gemini) | Runs the repository's configured CLI reviewers against a clean committed head |
 | **What it gives you** | Broad design, scope, and code critique across three providers, with round-by-round scores out of 10 | Commit-bound defect, risk, and nit findings recorded in a ledger and `# Local Adversarial Review` comment |
 | **When it helps most** | Stress-testing a plan or tricky diff early, catching blind spots, or breaking a tie across providers | Checking the committed head for regressions, edge cases, contract mismatches, and merge readiness |
-| **What Shaka's gates check** | Advisory input only; Shaka does not count council output as review evidence | Checked by Shaka's merge helper when an agent merges and review is required, alongside required hosted checks, approvals, and Auto limits |
+| **What Shaka's gates check** | Advisory input only; Shaka does not count council output as review evidence | Checked by Shaka's merge helper when an agent merges and review is required |
 | **Where results appear on the PR** | `## Council review` section outside Shaka's managed markers | `# Local Adversarial Review` comment and Shaka's managed PR description |
 
-When an agent merges a PR, Shaka's merge helper checks posted Shaka review attestations
-when review is required, alongside required hosted checks, approvals, and Auto limits;
-clicking **Merge** on GitHub skips the merge helper, while GitHub's own branch rules
-and required checks still apply. The separate `shaka/evidence` status check does not
-inspect local validation or review attestations — see
-[requiring a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge)
-for its exact passing conditions, including exempt authors, skip lines, and opted-out
-checkpoints.
+For exact gate conditions — including clicking **Merge** on GitHub vs agent merges,
+`review.required`, and `shaka/evidence` exceptions — see
+[review settings](settings.md#reviewrequired) and
+[requiring a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge).
 
 When Shaka updates a PR description, it writes only its managed description region
 (`<!-- shaka:begin -->` to `<!-- shaka:end -->`, inserted at the top when a PR does
@@ -71,32 +67,7 @@ Shaka adds its managed block at the top of the PR description and leaves your
 [Finish a teammate's PR](working-with-shaka.md#finish-a-teammates-pr) for what Finish
 checks and publishes.
 
-### 2. Run `/council` during an interactive Shaka task
-
-Use this when Shaka owns the full task (branch, validation, PR, checkpoint, and your
-merge policy) and you want three-provider feedback before Shaka runs its commit-bound
-adversarial review. This mid-task handoff relies on Shaka's
-[interactive mode](working-with-shaka.md#steer-a-draft-in-interactive-mode) and has
-not yet been verified end to end in a T3 Code thread; use Workflow 1 above when you
-want the simplest handoff between separate tools.
-
-```text
-/shaka https://github.com/OWNER/REPO/issues/N
-Interactive
-```
-
-1. Shaka implements the change, runs quick checks, opens a draft PR, and pauses before
-   local adversarial review and the checkpoint.
-2. Run `/council` directly in your T3 Code thread once you have verified the providers
-   and data each delegate can read.
-3. Ask the agent to fix the real bugs `/council` found (skipping optional nits).
-4. Reply `ready` when you are satisfied. Shaka then runs full validation, local
-   adversarial review, the walkthrough, and the final checkpoint on the updated head.
-
-Shaka treats the council feedback as task input and stays in charge of validation,
-adversarial review, publication, and your merge policy.
-
-### 3. Use `/council` on a plan or as a tie-breaker
+### 2. Use `/council` on a plan or as a tie-breaker
 
 To stress-test a risky design before writing code, start with Shaka's planning-only
 mode and run `/council` on the resulting plan before approving implementation:
@@ -115,11 +86,6 @@ get a third provider's perspective without changing repository settings:
 ```text
 /council Break the tie between the Claude and Codex findings on this diff. Summarize where all three providers agree and recommend the smallest fix
 ```
-
-If that tie-breaker leads to a meaningful fix, rerun Shaka's validation and pre-push
-local review on the new commit (local review before push still runs even when
-`review.required` is `none`; see [review settings](settings.md#reviewrequired) for
-exceptions).
 
 ## Practical guidelines
 
