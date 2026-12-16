@@ -38,20 +38,21 @@ it. Sections outside Shaka's markers, such as `## Council review`, stay intact.
 
 Shaka's [saved review consent](coding-agents.md#give-consent-once) applies only to
 Shaka's own local reviewers and covers only the providers you listed there (often
-Anthropic and OpenAI). It does **not** govern `/council`, and Shaka does not enforce
-consent before T3 Code sends repository content to council delegates (which may include
-additional providers such as Google). Before running `/council` on a private
-repository, verify which providers T3 Code will send your diff to and keep secrets out
-of the checkout.
+Anthropic and OpenAI). It does **not** govern `/council`, and Shaka does not check
+consent before T3 Code sends content to council delegates (which may include additional
+providers such as Google). Before running `/council`, verify both which providers T3
+Code will call and what checkout files, uncommitted edits, or thread context those
+delegates can read, and use `/council` only on material you are authorized to share
+with every delegate. Keep secrets out of the checkout.
 
 ## Choose a workflow
 
 ### 1. Build and review with `/council`, then hand off to Shaka Finish
 
 Use this when you iterate in T3 Code outside Shaka, run `/council` until real bugs are
-fixed, and open a PR with your `## Council review` table. Then ask Shaka to add its
-managed description, optional adversarial review, and checkpoint without rewriting
-your commits or merging:
+fixed, and open a PR with your `## Council review` table (note the reviewed commit
+beside the table if you expect later pushes). Then ask Shaka to finish the PR without
+rewriting your commits or merging:
 
 ```text
 /shaka Finish https://github.com/OWNER/REPO/pull/N with review
@@ -59,8 +60,10 @@ your commits or merging:
 
 Optional additions:
 
-- Omit `with review` if you want only Shaka's description and post-implementation
-  checkpoint on top of hosted checks and your council review.
+- Omit `with review` to skip Shaka's local adversarial review and publish Shaka's
+  description and checkpoint on top of hosted checks and your council review. On a
+  writable same-repository PR, Finish can still push an ordinary fix commit if a hosted
+  check fails or Finish demonstrates a defect, and then re-run on the new head.
 - Add `with screenshots` when the PR changes UI that needs visual proof.
 
 Shaka adds its managed block at the top of the PR description and leaves your
@@ -68,21 +71,27 @@ Shaka adds its managed block at the top of the PR description and leaves your
 [Finish a teammate's PR](working-with-shaka.md#finish-a-teammates-pr) for what Finish
 checks and publishes.
 
-### 2. Run `/council` between Shaka steps
+### 2. Run `/council` during an interactive Shaka task
 
 Use this when Shaka owns the full task (branch, validation, PR, checkpoint, and your
 merge policy) and you want three-provider feedback before Shaka runs its commit-bound
-adversarial review:
+adversarial review. Start in [interactive mode](working-with-shaka.md#steer-a-draft-in-interactive-mode):
 
-1. Start the task in Shaka (for example, in planning or interactive mode) and pause
-   before local review.
-2. Run `/council` directly in your T3 Code thread after checking which providers will
-   receive the diff.
-3. Fix real bugs, skip optional nits, and tell Shaka to continue with validation,
-   local adversarial review, and the checkpoint.
+```text
+/shaka https://github.com/OWNER/REPO/issues/N
+Interactive
+```
 
-Shaka treats the resulting council feedback as task input and stays in charge of
-validation, adversarial review, publication, and your merge policy.
+1. Shaka implements the change, runs quick checks, opens a draft PR, and pauses before
+   local adversarial review and the checkpoint.
+2. Run `/council` directly in your T3 Code thread once you have verified the providers
+   and data each delegate can read.
+3. Ask the agent to fix the real bugs `/council` found (skipping optional nits).
+4. Reply `ready` when you are satisfied. Shaka then runs full validation, local
+   adversarial review, the walkthrough, and the final checkpoint on the updated head.
+
+Shaka treats the council feedback as task input and stays in charge of validation,
+adversarial review, publication, and your merge policy.
 
 ### 3. Use `/council` on a plan or as a tie-breaker
 
@@ -104,14 +113,14 @@ get a third provider's perspective without changing repository settings:
 /council Break the tie between the Claude and Codex findings on this diff. Summarize where all three providers agree and recommend the smallest fix
 ```
 
-If that tie-breaker leads to a code edit, Shaka must re-validate and re-review the new
-commit before merge.
+If you apply a fix in response to that tie-breaker, Shaka must re-validate and
+re-review the new commit before merge.
 
 ## Practical guidelines
 
 - **Run `/council` before Shaka's adversarial review (except for tie-breakers).** Any
-  code change made after Shaka's adversarial review invalidates that commit's review
-  record and requires re-validation and a fresh Shaka review on the new head.
+  fix committed in response to council feedback after Shaka's adversarial review
+  requires re-validation and a fresh Shaka review on the new head.
 - **Skip `/council` on small, low-risk changes.** Shaka's configured local reviewers
   and post-implementation checkpoint already cover routine fixes. Save three flagship
   delegates for architectural changes, tricky refactors, or high-risk code.
