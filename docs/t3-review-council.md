@@ -17,22 +17,22 @@ come from that skill and T3 Code.
 | **How it runs** | Starts parallel read-only delegates in T3 Code across three providers (for example, Claude, Codex, and Gemini) | Runs the repository's configured CLI reviewers against a clean committed head |
 | **What it gives you** | Broad design, scope, and code critique across three providers, with round-by-round scores out of 10 | Commit-bound defect, risk, and nit findings recorded in a ledger and `# Local Adversarial Review` comment |
 | **When it helps most** | Stress-testing a plan or tricky diff early, catching blind spots, or breaking a tie across providers | Checking the committed head for regressions, edge cases, contract mismatches, and merge readiness |
-| **What Shaka's gates check** | Advisory input only; Shaka does not count council output as review evidence | Checked by Shaka's merge helper when review is required, alongside required hosted checks, approvals, and Auto limits |
-| **Where results appear on the PR** | `## Council review` section outside Shaka's managed block | `# Local Adversarial Review` comment and Shaka's managed PR description |
+| **What Shaka's gates check** | Advisory input only; Shaka does not count council output as review evidence | Checked by Shaka's merge helper when an agent merges and review is required, alongside required hosted checks, approvals, and Auto limits |
+| **Where results appear on the PR** | `## Council review` section outside Shaka's managed markers | `# Local Adversarial Review` comment and Shaka's managed PR description |
 
-Two separate gates exist in Shaka:
+When an agent merges a PR, Shaka's merge helper checks posted Shaka review attestations
+alongside required hosted checks, approvals, and Auto limits; clicking **Merge** on
+GitHub skips the merge helper, while GitHub's own branch rules and required checks
+still apply. The separate `shaka/evidence` status check does not inspect local
+validation or review attestations — see
+[requiring a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge)
+for its exact passing conditions, including exempt authors, skip lines, and opted-out
+checkpoints.
 
-- **Merge checks** verify required hosted checks, approvals, Auto risk and size limits,
-  and posted Shaka review attestations when review is required.
-- **The `shaka/evidence` status check** verifies only that the PR has Shaka's managed
-  description and a passing checkpoint for the current head with no merge warning or
-  open decisions; it does not inspect local validation or review attestations on its
-  own. See [requiring a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge).
-
-When Shaka updates a PR description, it edits only the region between
-`<!-- shaka:begin -->` and `<!-- shaka:end -->` (inserting that block at the top when
-a PR does not have one yet). Any `## Council review` section outside those markers
-stays intact.
+When Shaka updates a PR description, it writes only its managed description region
+(`<!-- shaka:begin -->` to `<!-- shaka:end -->`, inserted at the top when a PR does
+not have one yet) and, if a checkpoint blocks, a separately marked merge warning above
+it. Sections outside Shaka's markers, such as `## Council review`, stay intact.
 
 ## Check provider privacy before running `/council`
 
@@ -68,40 +68,33 @@ Shaka adds its managed block at the top of the PR description and leaves your
 [Finish a teammate's PR](working-with-shaka.md#finish-a-teammates-pr) for what Finish
 checks and publishes.
 
-### 2. Use the `council` companion skill during a Shaka task
+### 2. Run `/council` between Shaka steps
 
 Use this when Shaka owns the full task (branch, validation, PR, checkpoint, and your
 merge policy) and you want three-provider feedback before Shaka runs its commit-bound
 adversarial review:
 
-1. Start a plan or task with Shaka, or pause before local review.
-2. Run `/council` in your T3 Code thread (confirming which providers may receive the
-   diff) to critique the plan or working diff.
-3. Address real bugs, skip optional nits, and tell Shaka to continue with validation,
+1. Start the task in Shaka (for example, in planning or interactive mode) and pause
+   before local review.
+2. Run `/council` directly in your T3 Code thread after checking which providers will
+   receive the diff.
+3. Fix real bugs, skip optional nits, and tell Shaka to continue with validation,
    local adversarial review, and the checkpoint.
 
-If you prefer to name the companion skill up front in a Shaka prompt, ask explicitly
-and confirm provider approval first:
-
-```text
-/shaka Deliver https://github.com/OWNER/REPO/issues/N
-After checking which providers will receive the diff, apply my installed council skill across Claude, Codex, and Gemini to review the approach before Shaka's local adversarial review. Fix real bugs, skip optional nits, and then continue Shaka's validation, adversarial review, and checkpoint
-```
-
-Shaka's companion-skill instructions treat council output as task input, require your
-authorization before fanning out delegates, and keep Shaka in charge of validation,
-adversarial review, publication, and merge policy.
+Shaka treats the resulting council feedback as task input and stays in charge of
+validation, adversarial review, publication, and your merge policy.
 
 ### 3. Use `/council` on a plan or as a tie-breaker
 
-To stress-test a risky design before writing code, start with Shaka's planning mode
-and run `/council` on the resulting plan before approving implementation:
+To stress-test a risky design before writing code, start with Shaka's planning-only
+mode and run `/council` on the resulting plan before approving implementation:
 
 ```text
 /shaka Plan https://github.com/OWNER/REPO/issues/N
+Planning only
 ```
 
-After reviewing the plan, run `/council` on it in T3 Code, resolve any structural
+After Shaka posts the plan, run `/council` on it in T3 Code, resolve any structural
 issues, and reply to Shaka with your approved plan.
 
 If Shaka's configured local reviewers later disagree on a finding, run `/council` to
