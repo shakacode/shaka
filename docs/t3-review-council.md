@@ -14,10 +14,10 @@ come from that skill and T3 Code.
 
 | | T3 Code review council (`/council`) | Shaka local adversarial review |
 | --- | --- | --- |
-| **How it runs** | Starts parallel read-only delegates in T3 Code across three providers (for example, Claude, Codex, and Gemini) | Runs the repository's configured CLI reviewers against a clean committed head |
+| **How it runs** | Starts parallel delegates in T3 Code across three providers (for example, Claude, Codex, and Gemini) | Runs the repository's configured CLI reviewers against a clean committed head |
 | **What it gives you** | Broad design, scope, and code critique across three providers, with round-by-round scores out of 10 | Commit-bound defect, risk, and nit findings recorded in a ledger and `# Local Adversarial Review` comment |
 | **When it helps most** | Stress-testing a plan or tricky diff early, catching blind spots, or breaking a tie across providers | Checking the committed head for regressions, edge cases, contract mismatches, and merge readiness |
-| **What Shaka's gates check** | Advisory input only; Shaka does not count council output as review evidence | Checked by Shaka's merge helper for required review evidence, and Auto separately blocks on any open finding in the merging account's latest published Shaka review |
+| **What Shaka's gates check** | Advisory input only; Shaka does not count council output as review evidence | Checked by Shaka's merge helper according to [review settings](settings.md#reviewrequired) |
 | **Where results appear on the PR** | `## Council review` section outside Shaka's managed markers | `# Local Adversarial Review` comment and Shaka's managed PR description |
 
 For exact gate conditions — including clicking **Merge** on GitHub vs agent merges,
@@ -36,9 +36,9 @@ Shaka's [saved review consent](coding-agents.md#give-consent-once) applies only 
 Shaka's own local reviewers and covers only the providers you listed there (often
 Anthropic and OpenAI). It does **not** govern `/council`, and Shaka does not check
 consent before T3 Code sends content to council delegates (which may include additional
-providers such as Google). Before running `/council`, verify both which providers T3
-Code will call and what checkout files, uncommitted edits, or thread context those
-delegates can read, and use `/council` only on material you are authorized to share
+providers such as Google). Before running `/council`, verify which providers T3
+Code will call and what checkout files, write access, uncommitted edits, or thread context
+those delegates have, and use `/council` only on material you are authorized to share
 with every delegate. Keep secrets out of the checkout.
 
 ## Choose a workflow
@@ -46,8 +46,8 @@ with every delegate. Keep secrets out of the checkout.
 ### 1. Build and review with `/council`, then hand off to Shaka Finish
 
 Use this when you iterate in T3 Code outside Shaka, run `/council` until real bugs are
-fixed, and open a PR with your `## Council review` table (note the reviewed commit
-beside the table if you expect later pushes). Then ask Shaka to finish the PR without
+fixed, and open a PR with your `## Council review` table labeled with the reviewed commit
+SHA. Then ask Shaka to finish the PR without
 rewriting your commits or merging:
 
 ```text
