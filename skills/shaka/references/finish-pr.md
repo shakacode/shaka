@@ -61,9 +61,9 @@ When QA applies and `qaRequired` is false, run `record-qa OWNER/REPO NUMBER --he
 helper from a trusted directory outside the candidate checkout. Reread the plan to verify the record.
 A recorded requirement carries forward. Keep the Finish steps and merge authority when QA applies.
 Publish what you recovered as `intent.task_understanding` with `confirmed: false` and name each
-item in `unavailable` as unavailable, in `verification.not_verified` or a details item (keeping
-unknown author model and effort separate from implementation usage when a same-repository PR carries
-valid implementation usage).
+item in `unavailable` as unavailable, in `verification.not_verified` or a details item. When a
+same-repository PR carries valid implementation usage, list only the author's model and effort as
+unavailable, not usage.
 
 When this chat authored the PR (for example, in T3 Code or `tstack`), take
 `intent.task_understanding` from this chat's task as a public-safe paraphrase (excluding raw
@@ -136,9 +136,13 @@ Build the content with the keys the Explain phase of `shaka workflow` lists:
   records from the PR body into `usage.records` (`description` automatically carries valid earlier
   records on same-repository PRs, never on fork PRs); mark implementation usage unavailable in
   `verification.not_verified` for a fork PR or when no valid implementation record is carried. When
-  isolated Finish usage is unavailable (such as a fresh Cursor turn before the stop hook writes or a
-  host without a reader), follow [usage reporting](usage-reporting.md) to report the gap without
-  blocking publication or inventing counts.
+  the host cannot emit an isolated Finish usage record from this chat (for example, when earlier
+  authoring turns are present and the Finish turn is not yet recorded, or on a host without a usage
+  reader), never include earlier authoring turns or invent a record: if a fresh chat on that host
+  can emit a reader-produced unavailable record (by running `usage` without `--turn` or
+  `--since-time`), hand off Finish to a fresh chat; otherwise stop and report that `description`
+  requires a reader-emitted usage record (after withdrawing any stale same-head ready checkpoint for
+  pending QA).
 - Leave sections another workflow wrote, such as a `## Council review` table, outside Shaka's
   managed markers and link to them rather than copying them in.
 
