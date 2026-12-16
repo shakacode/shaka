@@ -46,15 +46,16 @@ In T3 Code, ask your agent to install the tower skills for the providers you use
 Install Shaka's T3 Code control towers with --with-t3-towers
 ```
 
-Run `/mct-t3` in your master thread and `/rct-t3` in a thread opened in each
-repository that has [team settings](settings-guide.md#use-individual-or-team-settings)
+Run `/mct-t3` (or `$mct-t3` in Codex) in your master thread and `/rct-t3` (or
+`$rct-t3` in Codex) in a thread opened in each repository that has
+[team settings](settings-guide.md#use-individual-or-team-settings)
 committed on its default branch. One master can coordinate threads across providers
 in the same T3 Code environment that expose `T3CODE_THREAD_ID` and T3's native thread
-tools (multi-provider tower setup is not yet verified end to end across all providers,
+tools (live end-to-end T3 tower runs have not yet been exercised across providers,
 and Cursor's top-level `T3CODE_THREAD_ID` behavior is unverified). Each repository
 tower records its setup and sends the master a notice when the record is immediately
 readable. If the notice is deferred until after the turn or fails, run `/mct-t3`
-again in the master to verify the registration.
+(or `$mct-t3` in Codex) again in the master to verify the registration.
 
 In any environment, once setup is complete, ask your repository tower what needs
 attention. You choose which task starts. Setup starts no backlog work or

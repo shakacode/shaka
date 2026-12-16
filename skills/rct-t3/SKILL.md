@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Repository Control Tower
 
-Run `/rct-t3` without arguments in the intended repository's T3 Code thread.
+Run `/rct-t3` (or `$rct-t3` in Codex) without arguments in the intended repository's T3 Code thread.
 Reject arguments. Setup authorizes this thread's title, pin, and registration notice.
 
 Resolve this installed skill and its sibling `shaka` skill to real paths outside
@@ -84,15 +84,15 @@ If `t3_thread_read` already exposes that completed assistant record, send the
 master a brief verification notice with `t3_thread_send` in `queue` mode,
 naming the repository and thread link, and continue without waiting for a reply.
 When the provider writes the completed item only at turn end (or the notice
-fails), tell the user to run `/mct-t3` in the master after this turn so it
+fails), tell the user to run `/mct-t3` (or `$mct-t3` in Codex) in the master after this turn so it
 verifies the recorded setup.
 
 ## Choose the next delivery
 
 Read public comments through the trusted Shaka helper's `comments` command.
 Apply [interactive selection](../shaka/references/control-towers.md#select-work-interactively)
-before every recommendation, including the first. Follow
-[T3 Code ownership and handoff](../shaka/references/control-towers.md#start-a-delivery-in-t3-code)
-for live ownership reconciliation and prepared `/shaka` prompts.
+before every recommendation, including the first. Follow [T3 Code ownership and handoff](../shaka/references/control-towers.md#start-a-delivery-in-t3-code)
+for live ownership reconciliation and prepared Shaka prompts (using the destination
+provider's invocation: `$shaka` in Codex, `/shaka` in Claude Code and Antigravity).
 Do not start a delivery until the user in this task assigns or requests it, and
 do not launch threads automatically.

@@ -360,12 +360,14 @@ set, otherwise `workspaceRoot` via `t3_project_read` for its `projectId`) using
 the same canonical Git top-level and remote check as registration so worktree-only
 threads are not missed. Read matching threads with `t3_thread_read` to confirm
 their assignment, branch, and linked PR. During read-only triage and before preparing a
-delivery prompt, surface unreadable threads whose verified project belongs to another
-repository as warnings without blocking handoff; before preparing a delivery prompt,
-require every matching candidate for this repository—and any unreadable thread whose
-project belongs to this repository or cannot be placed outside it—to be resolved, or
-stop and list the blocking thread links and failed checks. Always route existing work
-back to its owning thread (linking its verbatim `link`).
+delivery prompt, surface an unreadable thread as a warning without blocking handoff only
+when its verified effective workspace (`worktreePath` when set, otherwise `workspaceRoot`
+via `t3_project_read` for its `projectId`) resolves cleanly to a different canonical
+`OWNER/REPOSITORY`; before preparing a delivery prompt, require every matching candidate
+for this repository—and any unreadable thread whose effective workspace belongs to this
+repository or cannot be verified outside it—to be resolved, or stop and list the blocking
+thread links and failed checks. Always route existing work back to its owning thread
+(linking its verbatim `link`).
 
 When the user asks to start a new delivery, first rerun
 [T3 Code discovery](#discover-t3-code-towers) against this repository. Require
@@ -375,7 +377,7 @@ verbatim `link` and failed check if this thread was retired or any other
 verified owner or unresolved claim exists.
 
 Next, verify a compatible T3 project checkout for this repository: its `origin`
-fetch URL, its effective `origin` push URL (`git remote get-url --push origin`),
+fetch URL, its effective `origin` push URL (`git remote get-url --push origin`), and
 its live `gh repo view --json nameWithOwner` default repository must all match
 `OWNER/REPOSITORY`, and `shaka seam check --root ROOT --ref SHA` must report
 `"trusted/ref"` for the default branch's current `SHA` so Shaka Intake succeeds.
@@ -383,16 +385,17 @@ Name that verified project and repository in the handoff; if no project checkout
 satisfies these checks, report the incompatibility instead of presenting a
 prompt as ready.
 
-Then give the user a ready-to-paste stand-alone `/shaka` prompt to run in a
-fresh T3 Code worktree thread in that project: include the issue URL (or
+Then give the user a ready-to-paste stand-alone Shaka prompt using the destination
+provider's invocation (`$shaka` in Codex, `/shaka` in Claude Code and Antigravity)
+to run in a fresh T3 Code worktree thread in that project: include the issue URL (or
 approved task description), scope limits, any overlapping work and owners, and
 the explicit merge preference (`ask` when unset). Do not generate a pre-checked
 transfer prompt for an existing open PR; instead, link the existing owner thread
 or, once the user confirms the prior owner has stopped and its worktree no
 longer holds the branch, direct them to Shaka's standard open-PR recovery
-(`/shaka take over PR_URL`). Do not call `t3_thread_launch` from the tower;
-automated thread launching is deferred until live cross-provider coordination is
-established.
+(`$shaka take over PR_URL` in Codex; `/shaka take over PR_URL` in Claude Code and
+Antigravity). Do not call `t3_thread_launch` from the tower; automated thread
+launching is deferred until live cross-provider coordination is established.
 
 ## Keep one owner per branch
 

@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Master Control Tower
 
-Run `/mct-t3` without arguments in the thread you want to pin as the master.
+Run `/mct-t3` (or `$mct-t3` in Codex) without arguments in the thread you want to pin as the master.
 Reject arguments. Setup authorizes title and pin changes to this thread.
 
 Resolve this installed skill and its sibling `shaka` skill to real paths outside
