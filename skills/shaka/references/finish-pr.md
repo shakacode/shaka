@@ -135,10 +135,10 @@ Build the content with the keys the Explain phase of `shaka workflow` lists:
   selection](usage-reporting.md#select-the-work-being-reported) when the host requires another
   selector.
 - When you cannot select the Finish turns alone, because the ID is unknown, `usage` refuses it, or
-  one turn also wrote the PR, replace the turn selector with `--file EMPTY_FILE`, where
-  `EMPTY_FILE` is an empty file you create outside the checkout. Keep `--host` only when several host
-  markers are present. Publish the `UNKNOWN` record it prints, name the gap in
-  `verification.not_verified`, and continue the Finish.
+  one turn also wrote the PR, create an empty file outside the checkout and run `usage --commit
+  FULL_HEAD_SHA --contribution integration --format json --file EMPTY_FILE` with no other source or
+  turn selector. Add `--host NAME` when `usage` supports your tool. Publish the `UNKNOWN` record it
+  prints, name the gap in `verification.not_verified`, and continue the Finish.
 - Put only this Finish's records in `usage.records`; `description` carries valid earlier ones on a
   same-repository PR. On a fork PR, or when no valid implementation record is carried, mark
   implementation usage unavailable in `verification.not_verified`.
