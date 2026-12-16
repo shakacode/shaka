@@ -448,13 +448,13 @@ keep reporting those runs in **Companion skill results**.
 
 ### Pair T3 Code's review council with Shaka
 
-In T3 Code, `/council` runs three flagship providers in parallel for fast design and
-diff feedback, while Shaka runs commit-bound local adversarial reviews and the
-post-implementation checkpoint for merge evidence. Run `/council` before Shaka's
-adversarial review so you do not invalidate a clean review head, or finish a
-council-reviewed PR with `/shaka Finish`. See
-[Use T3 Code's review council with Shaka](t3-review-council.md) for prompts and
-tradeoffs.
+In T3 Code, the separate `/council` companion skill runs parallel delegates across
+three providers for early design and diff feedback, while Shaka runs commit-bound
+local adversarial reviews and the post-implementation checkpoint. Run `/council`
+before Shaka's adversarial review (except when breaking a tie between Shaka reviewers)
+so you do not invalidate a reviewed commit, or finish a council-reviewed PR with
+`/shaka Finish`. See [Use T3 Code's review council with Shaka](t3-review-council.md)
+for prompts, privacy boundaries, and tradeoffs.
 
 ## Review a session for improvements
 
