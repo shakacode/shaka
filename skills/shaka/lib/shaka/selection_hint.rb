@@ -57,6 +57,8 @@ module Shaka
     end
 
     def resolve!(supplied, mode:, ref:, reviewer:, hint:)
+      raise Error, '--used-hint requires --criteria-ref' unless ref
+
       expected = reference(mode:, ref:, reviewer:, hint:)
       unless expected && supplied == expected
         raise Error, '--used-hint does not match the current reviewer or settings; rerun shaka reviewer and reselect'

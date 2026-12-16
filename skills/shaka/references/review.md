@@ -104,18 +104,14 @@ for the selected identity and record which CLI or fresh coding-agent session ran
 
 ```text
 shaka reviewer [--root DIR] [--ref REF] --implementer CLI[/MODEL] [--implementer ...]
-                                        [--unavailable CLI[/MODEL] ...] [--count N]
+               [--prefer CLI[/MODEL] ...] [--unavailable CLI[/MODEL] ...] [--count N]
 ```
 
 When `considered` includes hints, compare them with the files and risks of this change.
 Treat hints as preference data. When none match, keep list order, including entries without hints.
-Rerun the command with `--prefer CLI[/MODEL]` for each match in preference order.
-Keep list order for ties. Use the returned `reviewers` and repeat those preferences
-at review time. Before sending the change to a new reviewer, resolve consent.
-Repeat the [startup check](local-review.md#startup-and-diagnostic-probes) for
-newly selected configured CLI reviewers. A fresh-host fallback has no CLI probe.
-For a reviewer whose hint led to the choice, pass `--used-hint REF` using its `hint_ref`
-from `considered`. If `review run` rejects a stale reference, rerun `shaka reviewer` and reselect.
+Rerun with `--prefer CLI[/MODEL]` for each match in preference order, keeping list order for ties,
+and repeat those preferences at review time. For a reviewer whose hint led to the choice, pass
+`--used-hint REF` using its `hint_ref` from `considered`.
 
 Its `reviewers` values are `CLI[/MODEL]`, such as `codex/gpt-6.2-sol`; pass them unchanged to
 `doctor --reviewer` and `review run --reviewer`. A value without a model names only an entry without

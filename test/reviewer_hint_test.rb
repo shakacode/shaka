@@ -64,12 +64,20 @@ class ReviewerHintTest < Minitest::Test
 
   def test_machine_fallback_joins_preferred_hinted_reviewer
     with_repository do |root|
-      rewrite_reviewers(root, ENTRIES.drop(1), coverage: %w[anthropic openai])
+      entries = [ENTRIES[1], { 'cli' => 'codex', 'model' => 'gpt-6.2-sol' }, ENTRIES[2]]
+      rewrite_reviewers(root, entries, coverage: %w[anthropic openai])
       result = select_with_fallback(root, 'claude/claude-opus-5-5')
       assert_equal ['codex', 'claude/claude-opus-5-5'], result['reviewers']
       assert_equal ['claude/claude-opus-5-5'], result['fallbacks']
       assert_fallback_hints(result['considered'], 'claude/claude-opus-5-5')
     end
+  end
+
+  def test_resolve_requires_criteria_ref
+    error = assert_raises(Shaka::Error) do
+      Shaka::SelectionHint.resolve!('public:codex:0', mode: nil, ref: nil, reviewer: 'codex', hint: 'Docs')
+    end
+    assert_includes error.message, '--criteria-ref'
   end
 
   private

@@ -93,7 +93,7 @@ preferences: local reviewers and how often they run, checkpoint and opening-chec
 reviewers, how PR descriptions read, writing limits, branch names, and WIP reporting.
 Setup stops and names the file and key when the file holds anything that describes a
 repository instead, such as commands, CI review jobs, merge policy, project guidance,
-high-risk areas, or a prompt file, or when a value is invalid.
+high-risk areas, a prompt file, or reviewer hints, or when a value is invalid.
 
 - **Read once.** Shaka reads the file only while a new individual setup runs. Editing it
   later changes no repository you already set up; change that copy's
@@ -959,8 +959,9 @@ review:
 ```
 
 The first reviewer comes from a provider that did not write the change whenever one
-can run, here Codex. The others follow the list order, so the second is Claude in a
-fresh session, without the implementation conversation. If Codex had written the
+can run, here Codex. The others follow any matching [hint](#reviewlocal_review_agents) and
+then list order, so without hints the second is Claude in a fresh session, without the
+implementation conversation. If Codex had written the
 change, the order would be Claude, then Codex. When the agent finds a reviewer's CLI
 missing or signed out, fewer reviewers read that commit unless a
 [fallback](#choose-reviewers-for-your-machine) takes its place, and from the next commit the next
