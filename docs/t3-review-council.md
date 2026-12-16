@@ -17,7 +17,7 @@ come from that skill and T3 Code.
 | **How it runs** | Starts parallel read-only delegates in T3 Code across three providers (for example, Claude, Codex, and Gemini) | Runs the repository's configured CLI reviewers against a clean committed head |
 | **What it gives you** | Broad design, scope, and code critique across three providers, with round-by-round scores out of 10 | Commit-bound defect, risk, and nit findings recorded in a ledger and `# Local Adversarial Review` comment |
 | **When it helps most** | Stress-testing a plan or tricky diff early, catching blind spots, or breaking a tie across providers | Checking the committed head for regressions, edge cases, contract mismatches, and merge readiness |
-| **What Shaka's gates check** | Advisory input only; Shaka does not count council output as review evidence | Checked by Shaka's merge helper for required review evidence, and Auto separately blocks on any open published local-review finding |
+| **What Shaka's gates check** | Advisory input only; Shaka does not count council output as review evidence | Checked by Shaka's merge helper for required review evidence, and Auto separately blocks on any open finding in the merging account's latest published Shaka review |
 | **Where results appear on the PR** | `## Council review` section outside Shaka's managed markers | `# Local Adversarial Review` comment and Shaka's managed PR description |
 
 For exact gate conditions — including clicking **Merge** on GitHub vs agent merges,
@@ -59,7 +59,7 @@ In Codex, use `$shaka` instead of `/shaka` in the prompts on this page.
 Optional changes:
 
 - Omit `with review` to skip Shaka's local adversarial review and publish Shaka's
-  description and checkpoint on top of hosted checks and your council review (if a
+  description and checkpoint on top of hosted checks (if a
   later agent merge requires review, it will still need a posted Shaka review or a
   waiver). On a writable same-repository PR, Finish can still push an ordinary fix
   commit if a hosted check fails or Finish demonstrates a defect, and then re-run on
