@@ -360,15 +360,17 @@ and inspect each non-archived candidate's native workspace (`worktreePath` when
 set, otherwise `workspaceRoot` via `t3_project_read` for its `projectId`) using
 the same canonical Git top-level and remote check as registration so worktree-only
 threads are not missed. Read matching threads with `t3_thread_read` to confirm
-their assignment, branch, and linked PR. During read-only triage and before preparing a
-delivery prompt, surface a thread as a warning without blocking handoff only when its
-verified effective workspace (`worktreePath` when set, otherwise `workspaceRoot` via
+their assignment, branch, and linked PR. Exclude this tower thread and verified master
+or repository tower threads. During read-only triage and before preparing a delivery
+prompt, surface a thread as a warning without blocking handoff only when its verified
+effective workspace (`worktreePath` when set, otherwise `workspaceRoot` via
 `t3_project_read` for its `projectId`) resolves cleanly to a different canonical
-`OWNER/REPOSITORY`; before preparing a delivery prompt, require every matching candidate
-for this repository—and any thread (readable or unreadable) whose effective workspace
-belongs to this repository or cannot be verified outside it—to be resolved, or stop and
-list the blocking thread links and failed checks. Always route existing work back to its
-owning thread (linking its verbatim `link`).
+`OWNER/REPOSITORY`; before preparing a delivery prompt, require every matching
+repository thread (resolved once its transcript shows no active overlap with the
+requested issue, PR, or branch) and any thread (readable or unreadable) whose effective
+workspace belongs to this repository or cannot be verified outside it to be checked,
+or stop and list the blocking thread links and failed checks. Always route existing
+work back to its owning thread (linking its verbatim `link`).
 
 When the user asks to start a new delivery, first rerun
 [T3 Code discovery](#discover-t3-code-towers) against this repository. Require
@@ -379,15 +381,18 @@ verified owner or unresolved claim exists.
 
 Next, name the verified T3 project for this repository and confirm `shaka seam check
 --root ROOT --ref SHA` still reports `"trusted/ref"` for the default branch's current
-`SHA` (leaving worktree, remote, and branch-destination admission to Shaka Intake in the
-new delivery thread). If default-branch team settings cannot be verified as
+`SHA`; require the prepared prompt to verify that the new delivery worktree's single
+`origin` push URL (`git remote get-url --push --all origin`) identifies
+`OWNER/REPOSITORY`, while leaving other worktree, remote, and branch-destination
+admission to Shaka Intake. If default-branch team settings cannot be verified as
 `"trusted/ref"`, stop and report the gap instead of presenting a prompt.
 
 Then give the user a ready-to-paste stand-alone Shaka prompt using the destination
 provider's invocation (`$shaka` in Codex, `/shaka` in Claude Code and Antigravity)
-to run in a fresh T3 Code worktree thread in that project: include the issue URL (or
-approved task description), scope limits, any overlapping work and owners, and
-the explicit merge preference (`ask` when unset). Do not generate a pre-checked
+to run in a fresh T3 Code worktree thread in that project: always include the verified
+`OWNER/REPOSITORY` (even for a description-only task), the issue URL (or approved task
+description), the push-URL verification requirement above, scope limits, any
+overlapping work and owners, and the explicit merge preference (`ask` when unset). Do not generate a pre-checked
 transfer prompt for an existing open PR; instead, link the existing owner thread
 or, once the user confirms the prior owner has stopped and its worktree no
 longer holds the branch, direct them to Shaka's standard open-PR recovery
