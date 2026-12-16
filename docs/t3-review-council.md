@@ -21,10 +21,10 @@ come from that skill and T3 Code.
 | **Where results appear on the PR** | `## Council review` section outside Shaka's managed markers | `# Local Adversarial Review` comment and Shaka's managed PR description |
 
 When an agent merges a PR, Shaka's merge helper checks posted Shaka review attestations
-alongside required hosted checks, approvals, and Auto limits; clicking **Merge** on
-GitHub skips the merge helper, while GitHub's own branch rules and required checks
-still apply. The separate `shaka/evidence` status check does not inspect local
-validation or review attestations — see
+when review is required, alongside required hosted checks, approvals, and Auto limits;
+clicking **Merge** on GitHub skips the merge helper, while GitHub's own branch rules
+and required checks still apply. The separate `shaka/evidence` status check does not
+inspect local validation or review attestations — see
 [requiring a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge)
 for its exact passing conditions, including exempt authors, skip lines, and opted-out
 checkpoints.
@@ -119,7 +119,7 @@ get a third provider's perspective without changing repository settings:
 If that tie-breaker leads to a meaningful fix, rerun Shaka's validation and pre-push
 local review on the new commit (local review before push still runs even when
 `review.required` is `none`; see [review settings](settings.md#reviewrequired) for
-merge-time exceptions such as trivial prose or ordinary Markdown-only edits).
+exceptions).
 
 ## Practical guidelines
 
