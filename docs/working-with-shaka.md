@@ -254,13 +254,11 @@ and a finish works without the label. The agent removes the label when it hands 
 ### Finish your own PR from another workflow
 
 When another workflow, such as T3 Code or `tstack`, wrote the PR in the current chat, you can run
-`/shaka Finish PR_URL` in that same chat on hosts other than Cursor. Shaka reuses the confirmed
-request, requested model and effort, recoverable task start time, and checks observed on the
-published revision's tree, while leaving other workflows' sections (such as `## Council review`)
-intact outside Shaka's managed markers. On Cursor, start a fresh chat for Finish so Cursor's stop
-hook does not mix earlier authoring turns on the same commit into Finish usage. In either chat,
-Shaka collects only Finish usage (carrying valid implementation usage already on a same-repository
-PR and marking implementation usage unavailable otherwise). See
+`/shaka Finish PR_URL` in that same chat. Shaka reuses the request from that chat, requested model
+and effort, recoverable task start time, and checks observed on the published revision's tree, while
+leaving other workflows' sections (such as `## Council review`) intact outside Shaka's managed
+markers. Shaka collects only Finish usage (carrying valid implementation usage already on a
+same-repository PR and marking implementation usage unavailable otherwise). See
 [requiring a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge) for what
 the `shaka/evidence` check verifies.
 
