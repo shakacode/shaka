@@ -446,6 +446,16 @@ The harness has to run without a person wherever those scripts run, including CI
 runs them. One that waits for a sign-in code, for example, can't be part of validation;
 keep reporting those runs in **Companion skill results**.
 
+### Pair T3 Code's review council with Shaka
+
+In T3 Code, `/council` runs three flagship providers in parallel for fast design and
+diff feedback, while Shaka runs commit-bound local adversarial reviews and the
+post-implementation checkpoint for merge evidence. Run `/council` before Shaka's
+adversarial review so you do not invalidate a clean review head, or finish a
+council-reviewed PR with `/shaka Finish`. See
+[Use T3 Code's review council with Shaka](t3-review-council.md) for prompts and
+tradeoffs.
+
 ## Review a session for improvements
 
 ```text
