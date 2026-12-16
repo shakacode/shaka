@@ -146,19 +146,12 @@ duplicate and master checks, stamping, and transcript registration; tower work d
 not wait for a master refresh. Keep Antigravity towers separate from Codex and Claude
 Code tower sets.
 
-## Establish a master tower in T3 Code
+## Establish T3 Code towers
 
-Install the tower skills with `--with-t3-towers` in a skills directory the
-thread's provider reads. Run `/mct-t3` in the thread chosen to coordinate work
-across repositories. The installed skill verifies existing registrations before
-claiming the master role, then checks the repository towers.
-
-## Establish a repository tower in T3 Code
-
-Run `/rct-t3` in the intended repository's T3 Code thread. The installed skill
-verifies that checkout, records its registration, and sends the master a
-read-only verification notice. Use the same master across providers in this
-T3 Code environment.
+Install with `--with-t3-towers` into a skills directory the provider reads. Follow
+`/mct-t3` to register the master and `/rct-t3` in each repository thread; both
+require a nonempty `$T3CODE_THREAD_ID` and native T3 thread tools (verified on
+Codex, Claude Code, and Antigravity; Cursor top-level exposure is unverified).
 
 ### Discover T3 Code towers
 
@@ -360,20 +353,22 @@ prepares a stand-alone `/shaka` prompt for the user to start in a new thread
 rather than launching threads automatically.
 
 Before recommending or preparing work, reconcile GitHub's open PRs and branches
-with live threads. Load `t3_project_list` and `t3_project_read` via
-`tool_search` if deferred. Page through `t3_project_list` and inspect matching
-workspaces with `t3_project_read` to confirm this thread's project and find
-every project pointing to the verified repository, then page through
-`t3_thread_list` for all of them. Read potential owners with `t3_thread_read`
-to confirm their assignment, branch, and linked PR. Continue with the existing
-owner (linking its verbatim `link`) unless the user explicitly authorizes a
-transfer. If an ownership read is incomplete, stop and report the gap.
+with live threads. Page through `t3_thread_list({ allProjects: true, limit: 100 })`
+and inspect each non-archived candidate's native workspace (`worktreePath` when
+set, otherwise `workspaceRoot` via `t3_project_read` for its `projectId`) using
+the same canonical Git top-level and remote check as registration so worktree-only
+threads are not missed. Read matching threads with `t3_thread_read` to confirm
+their assignment, branch, and linked PR. Continue with the existing owner
+(linking its verbatim `link`) unless the user explicitly authorizes a transfer
+and confirms the prior owner has stopped or relinquished the work. If an
+ownership read is incomplete, stop and report the gap.
 
 When the user asks to start or transfer a delivery, first rerun
 [T3 Code discovery](#discover-t3-code-towers) against this repository. Require
 this thread to be the sole **verified owner**, with zero **unresolved claims**
-from other active RCT candidates. Stop and report if this thread was retired or
-any other verified owner or unresolved claim exists.
+from other active RCT candidates. Stop and report every blocking thread's
+verbatim `link` and failed check if this thread was retired or any other
+verified owner or unresolved claim exists.
 
 Next, verify a compatible T3 project checkout for this repository: its `origin`
 fetch URL, its effective `origin` push URL (`git remote get-url --push origin`),
@@ -389,11 +384,12 @@ prompt as ready.
 Then give the user a ready-to-paste stand-alone `/shaka` prompt to run in a
 fresh T3 Code worktree thread in that project: include the issue URL (or
 approved task description), scope limits, any overlapping work and owners, and
-the explicit merge preference (`ask` when unset). When the user explicitly
-authorizes taking over an existing open PR whose prior owner is gone, include
-that PR URL and the user's takeover decision so the new thread adopts the
-existing PR through Shaka's open-PR recovery procedure rather than treating it
-as a fresh collision. Do not call `t3_thread_launch` from the tower; automated
+the explicit merge preference (`ask` when unset). Whenever the user explicitly
+authorizes taking over an existing open PR (whether the prior owner is gone or
+the user confirmed the live owner stopped and relinquished the work), include
+that PR URL and the user's explicit takeover decision so the new thread adopts
+the existing PR through Shaka's open-PR recovery procedure rather than hitting
+an intake collision. Do not call `t3_thread_launch` from the tower; automated
 thread launching is deferred until live cross-provider coordination is
 established.
 

@@ -47,8 +47,10 @@ Install Shaka's T3 Code control towers with --with-t3-towers
 ```
 
 Run `/mct-t3` in your master thread and `/rct-t3` in a thread opened in each
-repository. One master can coordinate threads from any provider in the same
-T3 Code environment. Each repository tower records its setup and sends the
+repository. One master can coordinate threads across any provider in the same
+T3 Code environment that exposes `T3CODE_THREAD_ID` and T3's native thread tools
+(verified on Codex, Claude Code, and Antigravity; Cursor top-level thread ID
+support is unverified). Each repository tower records its setup and sends the
 master a notice when the record is immediately readable. If the notice is
 deferred until after the turn or fails, run `/mct-t3` again in the master to
 verify the registration.

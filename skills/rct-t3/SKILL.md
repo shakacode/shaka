@@ -16,8 +16,7 @@ every candidate checkout. If either resolves inside one, stop with
 
 Load `t3_thread_list`, `t3_thread_read`, `t3_thread_update`,
 `t3_thread_organize`, `t3_thread_send`, and `t3_project_read` through
-`tool_search` and `tool_call` if deferred (load `t3_project_list` when entering
-triage). If the required setup tools are unavailable, stop with
+`tool_search` and `tool_call` if deferred. If the required setup tools are unavailable, stop with
 `RCT setup error: host session tools are unavailable` and point to the
 [repository role prompt](../shaka/references/control-towers.md#role-prompts).
 
@@ -37,13 +36,15 @@ remotes are plausible, or `RCT setup error: repository is unconfirmed` if GitHub
 confirms none.
 
 Fetch the verified remote's default branch and resolve its commit SHA. Read its
-`AGENTS.md` if present and check trusted policy with
-`shaka seam check --root ROOT --ref SHA`. Require `validation.mode` to be
-`"trusted/ref"` at that exact `SHA`; if an active settings preview reports
-`"preview/local"` or a different SHA, stop and report the active preview before
-mutating the thread. Then resolve the title prefix with
-`shaka prefix --root ROOT --ref SHA` and use its JSON `prefix` field.
-If policy or prefix cannot be verified, stop before mutating the thread.
+`AGENTS.md` if present. When `.agents/shaka/config.yml` exists at `SHA`, check
+trusted team policy with `shaka seam check --root ROOT --ref SHA` and require
+`validation.mode` to be `"trusted/ref"` at that exact `SHA`; if an active
+settings preview reports `"preview/local"` or a different SHA, stop and report
+the active preview before mutating the thread. For individual-settings
+repositories (no committed `.agents/shaka/config.yml` at `SHA`), skip `seam check`
+and still verify the title prefix with `shaka prefix --root ROOT --ref SHA`
+using its JSON `prefix` field. If policy or prefix cannot be verified, stop
+before mutating the thread.
 
 ## Register with the master
 
@@ -51,7 +52,9 @@ Use [T3 Code discovery](../shaka/references/control-towers.md#discover-t3-code-t
 to classify `$T3CODE_THREAD_ID` and every active MCT and RCT candidate against
 this repository. Stop with `RCT setup error: tower ownership is unverified` if
 `$T3CODE_THREAD_ID` is unavailable, the listing fails, or any other RCT
-candidate is an **unresolved claim**. Ignore **verified elsewhere** siblings
+candidate is an **unresolved claim**; list every blocking thread's verbatim
+`link` and why its check failed so the user knows which thread to archive or
+repair. Ignore **verified elsewhere** siblings
 when checking this repository (note any incomplete sibling in another verified
 repository without blocking this one).
 
