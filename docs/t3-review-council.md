@@ -54,16 +54,17 @@ rewriting your commits or merging:
 /shaka Finish https://github.com/OWNER/REPO/pull/N with review
 ```
 
-Optional additions:
+Optional changes:
 
 - Omit `with review` to skip Shaka's local adversarial review and publish Shaka's
-  description and checkpoint on top of hosted checks and your council review. On a
-  writable same-repository PR, Finish can still push an ordinary fix commit if a hosted
-  check fails or Finish demonstrates a defect, and then re-run on the new head.
+  description and checkpoint on top of hosted checks and your council review (if a
+  later agent merge requires review, it will still need a posted Shaka review or a
+  waiver). On a writable same-repository PR, Finish can still push an ordinary fix
+  commit if a hosted check fails or Finish demonstrates a defect, and then re-run on
+  the new head.
 - Add `with screenshots` when the PR changes UI that needs visual proof.
 
-Shaka adds its managed block at the top of the PR description and leaves your
-`## Council review` section intact below it. See
+Shaka leaves your `## Council review` section intact outside its managed markers. See
 [Finish a teammate's PR](working-with-shaka.md#finish-a-teammates-pr) for what Finish
 checks and publishes.
 
@@ -77,7 +78,7 @@ mode and run `/council` on the resulting plan before approving implementation:
 Planning only
 ```
 
-After Shaka posts the plan, run `/council` on it in T3 Code, resolve any structural
+After Shaka returns the plan, run `/council` on it in T3 Code, resolve any structural
 issues, and reply to Shaka with your approved plan.
 
 If Shaka's configured local reviewers later disagree on a finding, run `/council` to
@@ -89,10 +90,11 @@ get a third provider's perspective without changing repository settings:
 
 ## Practical guidelines
 
-- **Run `/council` before Shaka's adversarial review (except for tie-breakers).** A
-  meaningful fix committed after Shaka's adversarial review triggers fresh validation
-  and pre-push local review on the new head (see
-  [review settings](settings.md#reviewrequired) for exceptions).
+- **Run `/council` before Shaka's adversarial review (except for tie-breakers).** In a
+  Shaka-owned task, a meaningful fix committed after Shaka's adversarial review
+  triggers fresh validation and pre-push local review on the new head (see
+  [review settings](settings.md#reviewrequired) for exceptions; Finish uses its own
+  post-push order described in [Finish a teammate's PR](working-with-shaka.md#finish-a-teammates-pr)).
 - **Skip `/council` on small, low-risk changes.** Shaka's configured local reviewers
   and post-implementation checkpoint already cover routine fixes. Save three flagship
   delegates for architectural changes, tricky refactors, or high-risk code.
