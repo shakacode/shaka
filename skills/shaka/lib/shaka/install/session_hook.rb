@@ -71,7 +71,7 @@ module Shaka
       def apply(enabled, strict: enabled)
         settings = read(strict:)
         return (skipped if enabled) unless settings
-        return if @format.owned_commands(settings, OWNED) == (enabled ? [@command] : [])
+        return if enabled ? installed?(settings) : @format.owned_commands(settings, OWNED).empty?
 
         change(settings, enabled, strict:)
       end
@@ -80,11 +80,13 @@ module Shaka
 
       def preflight!
         settings = read(strict: true)
-        return if @format.owned_commands(settings, OWNED) == [@command]
+        return if installed?(settings)
 
         target = File.exist?(@path) ? File.realpath(@path) : @path
         refuse('cannot be written') unless writable_parent?(target)
       end
+
+      def installed?(settings) = @format.installed?(settings, OWNED, @command)
 
       def writable_parent?(target)
         parent = File.dirname(target)

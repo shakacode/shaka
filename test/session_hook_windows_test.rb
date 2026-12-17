@@ -61,6 +61,14 @@ class SessionHookWindowsTest < Minitest::Test
     assert_equal claude_settings(resume(MINE), group(COMMAND)), read(claude_path)
   end
 
+  # Even the current command: left under resume alone, a new chat would get no reminder.
+  def test_reinstalling_moves_shakas_current_command_from_another_matcher_to_startup
+    write(claude_path, claude_settings(resume(entry(COMMAND), MINE)))
+    assert_match(/\ASet /, claude.apply(true))
+    assert_equal claude_settings(resume(MINE), group(COMMAND)), read(claude_path)
+    assert_nil claude.apply(true)
+  end
+
   def test_opting_out_removes_shakas_command_under_another_matcher
     write(claude_path, claude_settings(resume(entry(OLD), MINE)))
     assert_match(/\ARemoved /, claude.apply(false))
