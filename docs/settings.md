@@ -1084,6 +1084,55 @@ commit and prevent edits. See [what Shaka enforces](workflow.md#what-is-enforced
 The file configures local reviews. A CI review job gets its prompt from its own
 workflow; to give it the same instructions, have the workflow read this file.
 
+## `review.local_excluded_paths`
+
+**Optional. Default: none.** Name tracked files, such as committed credentials, that local
+code reviewers and the [checkpoint](#checkpoint) must never receive:
+
+```yaml
+review:
+  local_excluded_paths:
+    - config/credentials.yml
+    - deploy/keys
+```
+
+Each entry is an exact path from the repository root, spelled as Git prints it. A directory
+covers every file in it. Wildcards are refused.
+
+Shaka leaves these files out of the diff, the prompt, and the copy of the commit the reviewer
+reads. The reviewer gets no path to your checkout. When a change edits an excluded file, the
+review comment names the file under its coverage, so you know to check it yourself. The comment
+also names an entry that matches no tracked file, because a misspelled path protects nothing.
+
+Shaka reads the list from your trusted settings, so a branch cannot shorten it. A settings
+preview can add entries but not remove them.
+
+| Reviewer | What keeps the files out |
+| --- | --- |
+| `claude` | Its only tools read files, and Claude Code limits them to the copy. |
+| `codex` | A Codex permission profile lets commands read only the copy and basic system files. Before each review, Shaka checks that the installed Codex can open the copy but not your checkout, its Git data, or its other worktrees. |
+| `openrouter` | It has no file access and receives only the prompt. |
+| `grok`, `agy`, `opencode` | Nothing Shaka can confirm, so the review stops before it starts. |
+
+The review also stops before it starts when:
+
+- Codex fails its check. Update the Codex CLI, or use Claude.
+- The change moves a file into or out of an excluded path, or adds a file that closely
+  resembles an excluded one. Either would show the contents under another name.
+- An excluded file also supplies review instructions, such as `AGENTS.md`.
+
+The setting works on paths, not contents. These can still reveal an excluded value:
+
+- another file that holds it, including one this change pastes it into
+- a PR description, checkpoint evidence, or review finding that quotes it
+- a hosted review, your coding agent itself, or a review in a fresh session of that agent
+- the [opening check](#pr_descriptionopening_check), which sends no repository files but runs
+  Codex without this limit
+
+Excluding a file does not make a committed credential safe. Replace it and move it out of Git
+when you can. Every teammate needs a Shaka version with this setting, because
+older versions refuse settings they do not know.
+
 ## `checkpoint`
 
 **Optional.** Choose who evaluates the result at the **checkpoint**:

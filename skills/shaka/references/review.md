@@ -170,6 +170,8 @@ On a host that can open one, the fallback is a new host chat with the implementa
 implementation conversation or Task/subagent context. Supply the diff and review prompt as data, save its report,
 then use `shaka review check --head SHA --reviewer ID --report PATH`. That result confirms the
 report's exact-head attestation, not a CLI launch; name this weaker evidence in the PR.
+With `review.local_excluded_paths` set, ask the user before this fallback: a host session can read
+the excluded files.
 A host that cannot open one, such as a cloud agent, stops review with
 `shaka review check --head SHA --not-run-reason TEXT` and hands it to a session that can start a
 reviewer. A `review_blocked` field in a `reviewer` or `review run` result says no configured

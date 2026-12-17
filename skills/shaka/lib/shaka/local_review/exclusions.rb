@@ -1,0 +1,131 @@
+# frozen_string_literal: true
+
+require_relative '../configuration'
+require_relative '../prompt_section'
+require_relative '../repository_config/excluded_paths'
+
+module Shaka
+  # Keeps the paths trusted settings name out of everything a local reviewer receives.
+  module LocalReviewExclusions
+    LABEL = RepositoryConfig::ExcludedPaths::LABEL
+    # Claude's file tools stay in the export, a launch check proves Codex's sandbox does, and
+    # OpenRouter receives only the prompt. No other adapter is known to hold the boundary.
+    CONFINED = %w[anthropic/claude openai/codex deepseek/openrouter].freeze
+    # Claude's other built-in tools can message another session or change worktree.
+    CLAUDE_TOOLS = %w[--tools Read,Grep,Glob].freeze
+    CODEX_COVERAGE = 'Read-only file lookup in an export of the reviewed commit, the only repository files a ' \
+                     'launch check let Codex open; actual inspection coverage is UNKNOWN. Git history and test ' \
+                     'execution are unavailable.'
+
+    private
+
+    # The trusted commit always counts, so a settings preview can add paths but not drop them.
+    # Without a settings commit, the base still states them.
+    def excluded_paths
+      @excluded_paths ||= [effective_review, trusted_review, base_review]
+                          .compact.flat_map { |review| RepositoryConfig::ExcludedPaths.from(review) }.uniq
+    end
+
+    def base_review
+      base = @options[:base]
+      return if @options[:criteria_ref] || !base.to_s.match?(LocalReviewEvidence::SHA)
+
+      capture(git_executable, '-C', root, 'rev-list', '--no-walk', base) # Names a base that was never fetched.
+      trusted_review_settings(base) if trusted_seam?(base)
+    end
+
+    def exclusions? = excluded_paths.any?
+
+    # Compared as bytes, because Git path names need not be UTF-8. A directory covers its files.
+    def excluded_path?(path)
+      excluded_paths.any? { |excluded| path.b == excluded.b || path.b.start_with?("#{excluded}/".b) }
+    end
+
+    def enforce_exclusions!
+      return unless exclusions?
+
+      unless CONFINED.include?(reviewer)
+        raise Shaka::Error, "#{LABEL} is set, and Shaka cannot keep those files from #{reviewer}. " \
+                            "Choose one of: #{CONFINED.join(', ')}."
+      end
+      refuse_moved_content!
+      @options[:claude_tools] = CLAUDE_TOOLS
+    end
+
+    # A move or copy would carry an excluded file's contents into the diff under an allowed name.
+    def refuse_moved_content!
+      moved = changed_files.find do |status, source, target|
+        target && excluded_path?(source) != excluded_path?(target) &&
+          (status.start_with?('R') || excluded_path?(source))
+      end
+      return unless moved
+
+      raise Shaka::Error, "This change moves or copies a file across the #{LABEL} boundary " \
+                          "(#{moved.last(2).map(&:inspect).join(' to ')}), so its contents would reach the " \
+                          'reviewer. Exclude both paths on the default branch, or have a person review the change.'
+    end
+
+    # Status, path, and for a rename or copy its new path. -l0 lifts the limit that would hide some moves.
+    def changed_files
+      @changed_files ||= begin
+        fields = capture(git_executable, '-C', root, 'diff', '--no-ext-diff', '--name-status', '-z', '--find-renames',
+                         '--find-copies-harder', '-l0', "#{@options[:base]}...#{head}", '--').split("\0")
+        files = []
+        files << fields.shift(fields.first.match?(/\A[RC]/) ? 3 : 2) until fields.empty?
+        files
+      end
+    end
+
+    def changed_excluded_files = changed_files.flat_map { |_, *paths| paths }.uniq.select { excluded_path?(it) }
+
+    # Git applies an exclusion to the whole diff when no other path is given.
+    def exclusion_pathspecs = excluded_paths.map { |path| ":(top,exclude,literal)#{path}" }
+
+    # Trusted instructions enter the prompt whole, so a file cannot be both.
+    def refuse_excluded_instructions!(path)
+      raise Shaka::Error, "#{path} holds review instructions and is also in #{LABEL}; remove it from one." if
+        path && excluded_path?(path)
+    end
+
+    def source_context(marker)
+      return super unless exclusions?
+
+      changed = changed_excluded_files
+      edits = changed.empty? ? '' : " This change also edits #{changed.to_json}."
+      text = "EXCLUDED FILES: The repository keeps these paths out of this review: #{excluded_paths.to_json}. " \
+             "They are missing from the diff and the source.#{edits} Do not look for them, guess their contents, " \
+             "or report their absence as a defect.\n\n"
+      [*super, PromptSection.new("built-in: files #{LABEL} leaves out", text)]
+    end
+
+    def coverage
+      return super unless exclusions?
+
+      source = reviewer == 'openai/codex' ? CODEX_COVERAGE : super
+      [source, "Not reviewed, by #{LABEL}: #{public_names(excluded_paths)}.", changed_gap,
+       unmatched_gap].compact.join(' ')
+    end
+
+    def changed_gap
+      changed = changed_excluded_files
+      "Coverage gap: this change edits excluded files no reviewer saw: #{public_names(changed)}." if changed.any?
+    end
+
+    # A misspelled path protects nothing, so it must not read as protection.
+    def unmatched_gap
+      unmatched = excluded_paths.reject { |path| [@options[:base], head].any? { |commit| tracked?(commit, path) } }
+      return if unmatched.empty?
+
+      "Excluded paths that match no tracked file, so they protect nothing: #{public_names(unmatched)}."
+    end
+
+    def tracked?(commit, path)
+      !capture(git_executable, '-C', root, 'ls-tree', '--full-tree', '-z', commit, '--', path).empty?
+    end
+
+    # Coverage is published, and individual settings are private to their owner.
+    def public_names(paths)
+      @individual_review ? "#{paths.size} from individual settings" : paths.map { |path| path.scrub.inspect }.join(', ')
+    end
+  end
+end

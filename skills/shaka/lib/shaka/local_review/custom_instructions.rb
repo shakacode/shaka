@@ -28,6 +28,8 @@ module Shaka
       text = custom_instructions_text(path)
       return [] unless text
 
+      refuse_excluded_instructions!(path)
+
       @custom_instructions_source = path
       [PromptSection.new(custom_instructions_label(path), custom_instructions_block(marker, path, text))]
     end

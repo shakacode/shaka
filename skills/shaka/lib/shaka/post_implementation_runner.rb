@@ -92,6 +92,8 @@ module Shaka
     # An opted-out checkpoint launches no reviewer, so it needs no export that could fail.
     def commit_export? = !(@disabled || @options[:opt_out]) && super
 
+    def enforce_exclusions! = (super unless @disabled || @options[:opt_out])
+
     def review_prompt
       return '' if @disabled || @options[:opt_out]
 

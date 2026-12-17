@@ -60,7 +60,7 @@ module Shaka
       setting('review.custom_instructions_file') do |context|
         RepositoryConfig::PromptFiles.review_custom_instructions(context.config.review).first
       end,
-      review('replacement_prompt_file'),
+      review('replacement_prompt_file'), review('local_excluded_paths'),
       setting('checkpoint') do |context|
         RepositoryConfig::PostImplementationSchema.effective(context.config.review.fetch('post_implementation', {}))
       end,
