@@ -38,21 +38,43 @@ module Shaka
         File.join(found || path, *missing)
       end
 
-      # The registered checkout's own installer clones its recorded origin and branch into the default
+      # The running installer clones the old checkout's recorded origin and branch into the default
       # location and moves every host link there. An install already registered at the default location
       # takes the links over itself when it follows the same origin and branch; any other occupied default
-      # location needs a person.
-      def take_over(root, home, record)
+      # location needs a person. So does a registered installer outside the old checkout, whose take-over
+      # would move its own links. The old checkout's record is unverified, so it adds no arguments for an
+      # installer outside it.
+      def take_over(root, home, record, installer: root)
         target = default_directory(home)
-        if File.file?(File.join(target, '.git', Locations::RECORD))
+        return if real(target) == root
+
+        if registered?(target)
           return unless same_source?(target, record)
 
           return Refusal.command(File.join(target, 'bin/install'), '--take-over', *custom_folder(record, home))
         end
-        return if File.exist?(target) && !(File.directory?(target) && Dir.empty?(target))
-
-        Refusal.command(File.join(root, 'bin/install'), '--directory', target, '--take-over')
+        fresh_take_over(root, target, installer) if !File.exist?(target) || empty_directory?(target)
       end
+
+      def fresh_take_over(root, target, installer)
+        installer = root unless outside?(installer, root)
+        return if installer != root && registered?(installer)
+
+        Refusal.command(File.join(installer, 'bin/install'), '--directory', target, '--take-over')
+      end
+
+      # Registers the checkout at root again.
+      def reinstall(root, installer:)
+        return Refusal.command(File.join(root, 'bin/install')) unless outside?(installer, root)
+
+        Refusal.command(File.join(installer, 'bin/install'), '--directory', root)
+      end
+
+      # An installer running from another checkout never hands the next step to the one it is checking.
+      def outside?(installer, root) = real(installer) != root
+
+      def empty_directory?(path) = File.directory?(path) && Dir.empty?(path)
+      def registered?(root) = File.file?(File.join(root, '.git', Locations::RECORD))
 
       # Recovery keeps the old source selection; different releases need an explicit version change.
       def same_source?(target, record)
@@ -77,7 +99,13 @@ module Shaka
       # A host folder can be recorded through a symbolic link to HOME, so both forms name it.
       def spellings(path) = [File.expand_path(path), real(path)].compact
 
-      def decision(home)
+      def decision(home, root, installer: root)
+        if outside?(installer, root)
+          return "a person must decide whether to keep #{root}; to move its links, free #{default_directory(home)}, " \
+                 "then run bin/install from a new Shaka clone, not from #{root}, with --directory " \
+                 "#{default_directory(home)} and --take-over"
+        end
+
         "a person must decide what to do with #{default_directory(home)}, which already exists; move it aside, " \
           'then run this checkout\'s bin/install --directory with that path and --take-over'
       end

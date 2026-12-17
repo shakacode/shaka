@@ -31,8 +31,9 @@ module Shaka
         return clear_development if @root == SettingsLocation.real(SettingsLocation.default_directory(home))
         return { command: fresh_install } unless @record
 
-        command = SettingsLocation.take_over(@root, home, @record)
-        command ? { command: } : { decision: SettingsLocation.decision(home) }
+        installer = @installer || @root
+        command = SettingsLocation.take_over(@root, home, @record, installer:)
+        command ? { command: } : { decision: SettingsLocation.decision(home, @root, installer:) }
       end
 
       def linked_worktrees = worktree_entries.map { |entry| entry[:path] }

@@ -42,7 +42,7 @@ module Shaka
 
           command = SettingsLocation.take_over(checkout.root, home, checkout.record)
           StatusStates.finding('E1', checkout.root, detail + @inventory.default_directory,
-                               command:, decision: (SettingsLocation.decision(home) unless command))
+                               command:, decision: (SettingsLocation.decision(home, checkout.root) unless command))
         end
       end
 
