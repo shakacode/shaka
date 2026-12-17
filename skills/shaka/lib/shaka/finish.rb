@@ -14,6 +14,9 @@ module Shaka
     # The shaka/evidence status passes only after a finish publishes, and each publication reruns it, so the
     # hosted checks a finish reports and rereads leave it out: it is neither a failure to fix nor a change.
     EVIDENCE_CONTEXT = 'shaka/evidence'
+    # The job that writes the status, in config/shaka-evidence.yml. Each publication adds a run of it, so only a
+    # failed run, which can leave the status unwritten, is reported.
+    EVIDENCE_JOB = 'shaka-evidence'
 
     LABEL = 'ready-for-shaka'
     # A finish starts from another harness, so these stay unavailable instead of guessed.
@@ -69,7 +72,9 @@ module Shaka
         'failed' => checks_in('fail'), 'pending' => checks_in('pending'), 'states' => states.sort }
     end
 
-    def hosted = @checks.reject { it['name'] == EVIDENCE_CONTEXT }
+    def hosted = @checks.reject { it['name'] == EVIDENCE_CONTEXT || evidence_rerun?(it) }
+
+    def evidence_rerun?(row) = row['name'] == EVIDENCE_JOB && row['bucket'] != 'fail'
 
     def checks_in(bucket) = hosted.select { |row| row['bucket'] == bucket }.map { |row| row.slice('name', 'link') }
 
