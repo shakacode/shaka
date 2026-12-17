@@ -15,7 +15,8 @@ module Shaka
       SETTINGS = '.claude/settings.json'
       SUPPORTED = SessionHookFormat::FORMATS.keys.freeze
       # Any Shaka checkout's helper matches, so a reinstall from a moved checkout replaces the old entry.
-      HELPER = %r{\A/.*/skills/shaka/scripts/shaka\z}
+      # On Windows its path starts with a drive letter, such as C:/Users/me.
+      HELPER = %r{\A(?:[A-Za-z]:)?/.*/skills/shaka/scripts/shaka\z}
       ARGUMENTS = %w[update-check --session-start].freeze
 
       # Each supported host installation chooses again, so installing with --no-session-hook removes
