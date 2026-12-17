@@ -74,7 +74,11 @@ module Shaka
 
     def hosted = @checks.reject { it['name'] == EVIDENCE_CONTEXT || evidence_rerun?(it) }
 
-    def evidence_rerun?(row) = row['name'] == EVIDENCE_JOB && row['bucket'] != 'fail'
+    # The link tells this repository's own workflow runs from another system's check with the same name.
+    def evidence_rerun?(row)
+      row['name'] == EVIDENCE_JOB && row['bucket'] != 'fail' &&
+        row['link'].start_with?("#{@pull['url'].delete_suffix("/pull/#{@pull['number']}")}/actions/runs/")
+    end
 
     def checks_in(bucket) = hosted.select { |row| row['bucket'] == bucket }.map { |row| row.slice('name', 'link') }
 
