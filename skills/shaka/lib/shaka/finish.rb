@@ -14,8 +14,6 @@ module Shaka
     # The shaka/evidence status passes only after a finish publishes, and each publication reruns it, so the
     # hosted checks a finish reports and rereads leave it out: it is neither a failure to fix nor a change.
     EVIDENCE_CONTEXT = 'shaka/evidence'
-    # The job that writes the status, in config/shaka-evidence.yml. Each description edit adds a run of it.
-    EVIDENCE_JOB = 'shaka-evidence'
 
     LABEL = 'ready-for-shaka'
     # A finish starts from another harness, so these stay unavailable instead of guessed.
@@ -32,7 +30,7 @@ module Shaka
       !named.nil? && named.casecmp?(repository)
     end
 
-    # `checks` are the head's check runs and commit statuses as `GitHub#rest_checks` rows. A reread during
+    # `checks` are the head's check runs and commit statuses as `Reads#head_facts` rows. A reread during
     # publication accepts a draft, since a blocked checkpoint makes one; the first read and the read just before
     # a ready checkpoint do not.
     # `options` are the prompt's requests, `review` and `screenshots`, and `reread`.
@@ -65,21 +63,15 @@ module Shaka
 
     # Counted for the head the plan names; a finish publishes once nothing is pending. `states` lets a reread
     # notice a check that changed outcome, or which same-named run failed, without changing the counts. It leaves
-    # out reruns of the evidence job, which this finish's own publication causes.
+    # out runs of the evidence workflow, which this finish's own description edits start, unless one failed.
     def hosted_checks
-      states = hosted.reject { evidence_rerun?(it) }.map { |row| row.values_at('name', 'bucket', 'link') }
+      compared = hosted.reject { it['evidence_run'] && it['bucket'] != 'fail' }
+      states = compared.map { |row| row.values_at('name', 'bucket', 'link') }
       { 'head' => @pull['headRefOid'], 'total' => hosted.size, 'counts' => hosted.map { it['bucket'] }.tally,
         'failed' => checks_in('fail'), 'pending' => checks_in('pending'), 'states' => states.sort }
     end
 
     def hosted = @checks.reject { it['name'] == EVIDENCE_CONTEXT }
-
-    # Other systems can use the job's name, so a match also links to this repository's own runs, and the counts
-    # keep it either way.
-    def evidence_rerun?(row)
-      row['name'] == EVIDENCE_JOB && row['bucket'] != 'fail' &&
-        row['link'].start_with?("#{@pull['url'].delete_suffix("/pull/#{@pull['number']}")}/actions/runs/")
-    end
 
     def checks_in(bucket) = hosted.select { |row| row['bucket'] == bucket }.map { |row| row.slice('name', 'link') }
 

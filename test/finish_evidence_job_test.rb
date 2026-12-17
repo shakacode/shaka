@@ -1,58 +1,73 @@
 # frozen_string_literal: true
 
-require_relative 'finish_test'
+require_relative 'finish_command_test'
 require 'shaka/finish/reread'
 require 'yaml'
 
-# Each Finish publication reruns the job that writes shaka/evidence, adding a check run with its own link.
+# Each description edit a finish makes starts another run of the evidence workflow on the PR's head.
 class FinishEvidenceJobTest < Minitest::Test
-  VALIDATE = { 'name' => 'validate', 'bucket' => 'pass', 'link' => 'https://ci/1' }.freeze
+  include FinishCommandCapture
 
   RUNS = 'https://github.com/acme/app/actions/runs'
 
-  def job(bucket, number) = { 'name' => 'shaka-evidence', 'bucket' => bucket, 'link' => "#{RUNS}/#{number}/job/1" }
-
-  def plan(*checks)
-    Shaka::Finish.new(FinishTest::PULL, default_branch: 'main', checks: [VALIDATE, *checks], reread: true).plan
-                 .merge('merge_base' => 'c' * 40)
+  def job(conclusion, run, link: "#{RUNS}/#{run}/job/1")
+    { 'name' => 'shaka-evidence', 'head_sha' => FinishTest::HEAD, 'status' => conclusion ? 'completed' : 'queued',
+      'conclusion' => conclusion, 'details_url' => link }
   end
 
-  def test_reruns_of_the_evidence_job_do_not_ask_for_a_refresh
-    before = plan(job('pass', 1))
-    after = plan(job('pass', 1), job('cancel', 2), job('pending', 3))
-
-    assert_equal 'continue', Shaka::Finish::Reread.decide(before, after)['action']
-    assert_equal({ 'pass' => 2, 'cancel' => 1, 'pending' => 1 }, after.dig('hosted_checks', 'counts'))
-    assert_equal [{ 'name' => 'shaka-evidence', 'link' => "#{RUNS}/3/job/1" }], after.dig('hosted_checks', 'pending')
+  # `listed` are the run ids GitHub names for the evidence workflow; nil makes that read fail.
+  def plan(*jobs, listed: [1, 2, 3])
+    pages = FinishCommandCapture::NO_CHECKS.merge('check-runs' => { 'total_count' => jobs.size, 'check_runs' => jobs })
+    runner = listing(listed, finish_runner(FinishTest::PULL, checks: pages))
+    output, = capture { Shaka::Finish::Command.run(['acme/app', '7', '--reread'], runner:) }
+    JSON.parse(output).merge('merge_base' => 'c' * 40)
   end
 
-  # A failed run can leave the status unwritten, which a finish has to report.
-  def test_a_failed_evidence_job_is_reported_and_asks_for_a_refresh
-    after = plan(job('fail', 2))
+  def listing(ids, other)
+    body = JSON.generate('workflow_runs' => Array(ids).map { |id| { 'id' => id } })
+    lambda do |argv, **options|
+      next other.call(argv, **options) unless argv[2].to_s.include?('/actions/workflows/shaka-evidence.yml/runs?')
 
-    assert_equal 'refresh', Shaka::Finish::Reread.decide(plan(job('pass', 1)), after)['action']
-    assert_equal [{ 'name' => 'shaka-evidence', 'link' => "#{RUNS}/2/job/1" }], after.dig('hosted_checks', 'failed')
-  end
-
-  # Another CI system can use the same name; only this repository's own workflow run is Shaka's.
-  def test_a_check_from_elsewhere_with_the_same_name_is_kept
-    ['https://ci.example/builds/2', 'https://github.com/other/app/actions/runs/2/job/1', ''].each do |link|
-      after = plan(job('pending', 2).merge('link' => link))
-
-      assert_equal 'refresh', Shaka::Finish::Reread.decide(plan, after)['action']
-      assert_equal [{ 'name' => 'shaka-evidence', 'link' => link }], after.dig('hosted_checks', 'pending')
+      @asked = argv[2]
+      [body, '', FinishTest::STATUS.new(ids ? 0 : 1)]
     end
+  end
+
+  def action(before, after) = Shaka::Finish::Reread.decide(before, after)['action']
+
+  def test_new_runs_of_the_evidence_workflow_do_not_ask_for_a_refresh
+    after = plan(job('success', 1), job('cancelled', 2), job(nil, 3))
+
+    assert_equal 'continue', action(plan(job('success', 1)), after)
+    assert_equal({ 'pass' => 1, 'cancel' => 1, 'pending' => 1 }, after.dig('hosted_checks', 'counts'))
+    assert_equal [{ 'name' => 'shaka-evidence', 'link' => "#{RUNS}/3/job/1" }], after.dig('hosted_checks', 'pending')
+    assert_includes @asked, "head_sha=#{FinishTest::HEAD}"
+  end
+
+  # A failed run can leave the status unwritten.
+  def test_a_failed_evidence_run_still_asks_for_a_refresh
+    assert_equal 'refresh', action(plan(job('success', 1)), plan(job('success', 1), job('failure', 2)))
+  end
+
+  def test_a_same_named_check_from_elsewhere_still_asks_for_a_refresh
+    ["#{RUNS}/9/job/1", 'https://github.com/other/app/actions/runs/2/job/1', 'https://ci.example/2', nil].each do |link|
+      assert_equal 'refresh', action(plan, plan(job(nil, 2, link:))), link.inspect
+    end
+  end
+
+  def test_unreadable_runs_keep_the_refresh
+    assert_equal 'refresh', action(plan(listed: nil), plan(job(nil, 2), listed: nil))
+  end
+
+  def test_no_evidence_job_makes_no_extra_request
+    plan
+
+    assert_nil @asked
   end
 
   def test_the_job_name_matches_the_packaged_workflow
     workflow = File.expand_path('../skills/shaka/config/shaka-evidence.yml', __dir__)
 
-    assert_equal [Shaka::Finish::EVIDENCE_JOB], YAML.safe_load_file(workflow).fetch('jobs').keys
-  end
-
-  def test_another_check_that_changes_still_asks_for_a_refresh
-    other = { 'name' => 'lint', 'bucket' => 'pass', 'link' => 'https://ci/2' }
-
-    assert_equal 'refresh', Shaka::Finish::Reread.decide(plan, plan(other))['action']
+    assert_equal [Shaka::Finish::EvidenceRuns::JOB], YAML.safe_load_file(workflow).fetch('jobs').keys
   end
 end
