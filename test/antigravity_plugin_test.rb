@@ -552,7 +552,7 @@ class AntigravityPluginCraftedRecordTest < Minitest::Test
   def verify_bundle(target = @plugin)
     output, status = run_installer('--directory', target, '--verify')
     refute_predicate status, :success?
-    assert_includes output, "Next: a person must confirm that #{File.realpath(target)} is a Shaka installation"
+    assert_includes output, 'Next: a person must confirm that they made this Shaka installation'
     refute_match(%r{/bin/install}, output)
     refute_path_exists @marker
   end

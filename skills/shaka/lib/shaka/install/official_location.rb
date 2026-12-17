@@ -108,7 +108,7 @@ module Shaka
       end
 
       def old_install(state, root, installer)
-        step = SettingsLocation.outside_decision(root, Dir.home) if SettingsLocation.outside?(installer, root)
+        step = SettingsLocation.outside_decision(Dir.home) if SettingsLocation.outside?(installer, root)
         step ||= SettingsLocation.take_over(root, Dir.home, recorded(root)) || SettingsLocation.decision(Dir.home)
         Refusal.message("#{state}; this location is no longer supported", root, step,
                         note: 'The take-over leaves this checkout in place; delete it afterward')

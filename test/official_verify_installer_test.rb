@@ -30,10 +30,11 @@ class OfficialVerifyInstallerTest < Minitest::Test
     old_location_install('--skills-dir', @skills_dir)
     target = registered_target
     assert_confirmation(refusal(@root, '--directory', old_path, '--verify'), old_path)
-    installer(@root, '--directory', default_path, '--take-over', '--skills-dir', @skills_dir)
-    { default_path => @destination, target => File.join(@home, '.claude/skills/shaka') }.each do |root, link|
-      assert_equal File.realpath(File.join(root, 'skills/shaka')), File.realpath(link)
-    end
+    FileUtils.mkdir_p(File.join(default_path, 'in-use'))
+    moved = File.join(@directory, 'moved')
+    installer(@root, '--directory', moved, '--take-over', '--skills-dir', @skills_dir)
+    assert_linked(moved, @destination)
+    assert_linked(target, File.join(@home, '.claude/skills/shaka'))
   end
 
   private
@@ -44,9 +45,15 @@ class OfficialVerifyInstallerTest < Minitest::Test
     end
   end
 
+  def assert_linked(root, link)
+    assert_equal File.realpath(File.join(root, 'skills/shaka')), File.realpath(link)
+  end
+
   def assert_confirmation(output, target)
-    assert_includes output, "Next: a person must confirm that #{File.realpath(target)} is a Shaka installation"
-    assert_includes output, "with --directory #{default_path}, --take-over, and --skills-dir"
+    step = output[/Next: .*/]
+    assert_includes step, 'a person must confirm that they made this Shaka installation'
+    assert_includes step, "for a new folder (#{default_path} unless it is in use), --take-over, and --skills-dir"
+    refute_includes step, File.realpath(target)
     refute_includes output, File.join(File.realpath(target), 'bin/install')
   end
 

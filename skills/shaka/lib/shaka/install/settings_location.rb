@@ -86,11 +86,11 @@ module Shaka
       def outside?(installer, root) = real(installer) != root
 
       # Its record is unverified too, so a person confirms the installation. A named folder moves only the
-      # installation it links to, and a new clone has no links of its own to move.
-      def outside_decision(root, home)
-        "a person must confirm that #{root} is a Shaka installation they made; to move its links, run bin/install " \
-          "from a new Shaka clone, not from #{root}, with --directory #{default_directory(home)}, --take-over, and " \
-          '--skills-dir for a folder whose shaka link leads there'
+      # installation it links to, and a new clone has no links of its own to move. The caller names the checkout.
+      def outside_decision(home)
+        'a person must confirm that they made this Shaka installation; to move its links, run bin/install from a ' \
+          "new Shaka clone, not from this checkout, with --directory for a new folder (#{default_directory(home)} " \
+          'unless it is in use), --take-over, and --skills-dir for a folder whose shaka link leads to this checkout'
       end
 
       # Registers the checkout at root again.
