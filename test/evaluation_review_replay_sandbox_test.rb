@@ -124,12 +124,13 @@ class EvaluationReviewReplayLauncherTest < Minitest::Test
 
   def test_launcher_script_refuses_missing_or_invalid_denied_configuration
     Dir.mktmpdir do |state|
-      [nil, '[]', 'not-json', '{"path":"/tmp"}'].each do |raw_denied|
-        env = { 'SHAKA_REPLAY_CODEX' => echo_codex(state), 'SHAKA_REPLAY_FIXTURE' => state,
-                'SHAKA_REPLAY_DENIED' => raw_denied }
+      fixture, nested = mkdirs(state, 'fixture', 'fixture/private')
+      [nil, '[]', 'not-json', '{"path":"/tmp"}', JSON.generate([fixture]), JSON.generate([nested])].each do |raw|
+        env = { 'SHAKA_REPLAY_CODEX' => echo_codex(state), 'SHAKA_REPLAY_FIXTURE' => fixture,
+                'SHAKA_REPLAY_DENIED' => raw }
         out, _err, status = Open3.capture3(env, RbConfig.ruby, LAUNCHER, 'exec', '-s', 'read-only')
 
-        refute_predicate status, :success?, "Expected failure for SHAKA_REPLAY_DENIED=#{raw_denied.inspect}"
+        refute_predicate status, :success?, "Expected failure for SHAKA_REPLAY_DENIED=#{raw.inspect}"
         assert_empty out
       end
     end

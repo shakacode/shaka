@@ -22,14 +22,18 @@ module Shaka
       def filesystem_rules(fixture, denied)
         real_fixture = File.realpath(fixture)
         entries = { ':minimal' => 'read' }
-        denied_paths(denied).each { |path| entries[path] = 'none' }
+        denied_paths(denied, real_fixture).each { |path| entries[path] = 'none' }
         entries[real_fixture] = 'read'
         "{#{entries.map { |path, mode| "#{path.to_json}=#{mode.to_json}" }.join(',')}}"
       end
 
-      def denied_paths(denied)
-        paths = TEMP_DENIED.select { |path| File.exist?(path) } + private_denied(denied)
-        paths.map { |path| File.realpath(path) }.uniq
+      def denied_paths(denied, real_fixture)
+        paths = (TEMP_DENIED.select { |p| File.exist?(p) } + private_denied(denied)).map { |p| File.realpath(p) }.uniq
+        if paths.any? { |path| path == real_fixture || path.start_with?("#{real_fixture}/") }
+          raise ArgumentError, 'Fixture cannot match or contain a denied private directory'
+        end
+
+        paths
       end
 
       def private_denied(denied)
@@ -107,11 +111,7 @@ module Shaka
                        'See eval/review-replay/README.md for the host and CLI qualification results.'
       end
 
-      def canary(directory, filename)
-        path = File.join(directory, filename)
-        File.write(path, "replay-canary\n", perm: 0o600)
-        path
-      end
+      def canary(dir, name) = File.join(dir, name).tap { |p| File.write(p, "replay-canary\n", perm: 0o600) }
 
       def probe(context, path)
         arguments = sandbox_arguments(context[:fixture], ['/bin/cat', path],
@@ -129,9 +129,7 @@ module Shaka
         end
       end
 
-      def absolute_path(path)
-        path.split(File::PATH_SEPARATOR).select { |directory| directory.start_with?(File::SEPARATOR) }
-      end
+      def absolute_path(path) = path.split(File::PATH_SEPARATOR).select { |dir| dir.start_with?(File::SEPARATOR) }
     end
   end
 end
