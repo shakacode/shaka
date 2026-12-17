@@ -6,9 +6,10 @@ require_relative '../../lib/shaka/evaluation/review_replay_sandbox'
 executable = ENV.delete('SHAKA_REPLAY_CODEX')
 fixture = ENV.delete('SHAKA_REPLAY_FIXTURE')
 raw_denied = ENV.delete('SHAKA_REPLAY_DENIED')
-abort 'Missing replay launcher configuration' unless executable && fixture && raw_denied
-
-denied = Shaka::Evaluation::ReviewReplaySandbox.decode_denied(raw_denied)
 codex_home = ENV.fetch('CODEX_HOME', nil)
-denied << codex_home if codex_home && !codex_home.empty?
+unless executable && fixture && raw_denied && !codex_home.to_s.strip.empty?
+  abort 'Missing replay launcher configuration'
+end
+
+denied = Shaka::Evaluation::ReviewReplaySandbox.decode_denied(raw_denied) << codex_home
 exec(executable, *Shaka::Evaluation::ReviewReplaySandbox.exec_arguments(fixture, ARGV, denied:))

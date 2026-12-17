@@ -124,13 +124,27 @@ class EvaluationReviewReplayLauncherTest < Minitest::Test
 
   def test_launcher_script_refuses_missing_or_invalid_denied_configuration
     Dir.mktmpdir do |state|
-      fixture, nested = mkdirs(state, 'fixture', 'fixture/private')
+      fixture, nested, home = mkdirs(state, 'fixture', 'fixture/private', 'codex-home')
       [nil, '[]', 'not-json', '{"path":"/tmp"}', JSON.generate([fixture]), JSON.generate([nested])].each do |raw|
         env = { 'SHAKA_REPLAY_CODEX' => echo_codex(state), 'SHAKA_REPLAY_FIXTURE' => fixture,
-                'SHAKA_REPLAY_DENIED' => raw }
+                'SHAKA_REPLAY_DENIED' => raw, 'CODEX_HOME' => home }
         out, _err, status = Open3.capture3(env, RbConfig.ruby, LAUNCHER, 'exec', '-s', 'read-only')
 
         refute_predicate status, :success?, "Expected failure for SHAKA_REPLAY_DENIED=#{raw.inspect}"
+        assert_empty out
+      end
+    end
+  end
+
+  def test_launcher_script_refuses_missing_or_empty_codex_home
+    Dir.mktmpdir do |state|
+      fixture, = mkdirs(state, 'fixture')
+      base = Sandbox.environment(echo_codex(state), fixture, ENV.fetch('PATH'), denied: [state])
+      [nil, '', '   '].each do |codex_home|
+        out, _err, status = Open3.capture3(base.merge('CODEX_HOME' => codex_home), RbConfig.ruby, LAUNCHER,
+                                           'exec', '-s', 'read-only')
+
+        refute_predicate status, :success?, "Expected failure for CODEX_HOME=#{codex_home.inspect}"
         assert_empty out
       end
     end
