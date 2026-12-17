@@ -26,14 +26,18 @@ module Shaka
 
       # The installer and status give the same step. The default location cannot hand its hosts to a fresh
       # checkout there, so it clears the development itself; anywhere else the hosts move to a fresh checkout.
+      # An installer outside this checkout has not verified it, so a person confirms it first.
       def development_step
         home = Dir.home
         return clear_development if @root == SettingsLocation.real(SettingsLocation.default_directory(home))
         return { command: fresh_install } unless @record
 
-        installer = @installer || @root
-        command = SettingsLocation.take_over(@root, home, @record, installer:)
-        command ? { command: } : { decision: SettingsLocation.decision(home, @root, installer:) }
+        if @installer && SettingsLocation.outside?(@installer, @root)
+          return { decision: SettingsLocation.outside_decision(@root, home) }
+        end
+
+        command = SettingsLocation.take_over(@root, home, @record)
+        command ? { command: } : { decision: SettingsLocation.decision(home) }
       end
 
       def linked_worktrees = worktree_entries.map { |entry| entry[:path] }

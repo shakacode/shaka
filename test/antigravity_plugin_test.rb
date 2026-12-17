@@ -514,7 +514,7 @@ class AntigravityPluginCoexistenceTest < Minitest::Test
   end
 end
 
-# A bundle can carry a checkout record that names its own path, so nothing printed may run the bundle's installer.
+# A bundle can carry a checkout record that names its own path, so the refusal never prints the bundle's installer.
 class AntigravityPluginCraftedRecordTest < Minitest::Test
   include AntigravityPluginTestSupport
   include AntigravityPluginTestAssertions
@@ -525,62 +525,41 @@ class AntigravityPluginCraftedRecordTest < Minitest::Test
     @plugin = create_minimal_plugin(@home)
     @marker = File.join(@home, 'bundle-ran')
     @default = File.join(@home, '.local/share/shaka/source')
+    @link = File.join(@home, '.claude/skills/shaka')
     write_bundle_record
   end
 
-  def test_the_printed_step_runs_the_trusted_installer_and_refuses_the_bundle
-    step = verify_bundle[/Next: (.+)$/, 1]
-    assert_equal "#{Shellwords.escape(File.join(@root, 'bin/install'))} --directory " \
-                 "#{Shellwords.escape(@default)} --take-over", step
-    output, status = Open3.capture2e(plugin_env(@home), 'sh', '-c', step)
-    refute_predicate status, :success?
-    assert_includes output, 'No other registered checkout owns the Shaka links'
-    refute_path_exists @default
-    refute_path_exists @marker
-  end
-
-  def test_an_occupied_default_location_gets_a_decision_without_the_bundle_installer
-    FileUtils.mkdir_p(File.join(@default, 'kept'))
-    assert_bundle_gets_a_decision
-  end
-
-  def test_a_default_location_linked_to_the_bundle_gets_a_decision
+  def test_the_refusal_prints_no_installer_whatever_occupies_the_default_location
+    verify_bundle
     FileUtils.mkdir_p(File.dirname(@default))
     File.symlink(@plugin, @default)
-    assert_bundle_gets_a_decision
+    verify_bundle
+    File.unlink(@default)
+    assert_predicate install_default_checkout('claude').last, :success?
+    verify_bundle
   end
 
-  # A take-over run from a registered checkout would move that checkout's own links instead.
-  def test_a_registered_installer_gets_a_decision
-    official_install
-    assert_bundle_gets_a_decision
-  end
-
-  def test_a_linked_legacy_checkout_is_taken_over_by_the_trusted_installer
-    step = verify_bundle(link_legacy_checkout)[/Next: (.+)$/, 1]
-    assert step.start_with?(Shellwords.escape(File.join(@root, 'bin/install'))), step
-    output, status = Open3.capture2e(plugin_env(@home), 'sh', '-c', step)
+  def test_a_confirmed_legacy_checkout_is_still_taken_over
+    legacy = link_legacy_checkout
+    verify_bundle(legacy)
+    output, status = run_installer('--directory', @default, '--take-over', '--skills-dir', File.dirname(@link))
     assert_predicate status, :success?, output
-    assert_equal File.realpath(File.join(@default, 'skills/shaka')),
-                 File.realpath(File.join(@home, '.claude/skills/shaka'))
+    assert_equal File.realpath(File.join(@default, 'skills/shaka')), File.realpath(@link)
   end
 
   private
 
-  def assert_bundle_gets_a_decision
-    assert_match(/Next: a person must decide whether to keep .* from a new Shaka clone, not from /, verify_bundle)
-  end
-
   def verify_bundle(target = @plugin)
-    output, status = Open3.capture2e(plugin_env(@home), RbConfig.ruby, File.join(@root, 'bin/install'),
-                                     '--directory', target, '--verify')
+    output, status = run_installer('--directory', target, '--verify')
     refute_predicate status, :success?
-    [target, File.realpath(target), @default].each { |root| refute_includes output, File.join(root, 'bin/install') }
+    assert_includes output, "Next: a person must confirm that #{File.realpath(target)} is a Shaka installation"
+    refute_match(%r{/bin/install}, output)
     refute_path_exists @marker
-    output
   end
 
-  # The recorded skills folder sits in the bundle and links back to it, so naming it would make the bundle an owner.
+  def run_installer(*) = Open3.capture2e(plugin_env(@home), RbConfig.ruby, File.join(@root, 'bin/install'), *)
+
+  # The recorded skills folder sits in the bundle and links back to it, as a checkout's own links would.
   def write_bundle_record
     folder = File.join(@plugin, 'folder')
     FileUtils.mkdir_p([folder, File.join(@plugin, '.git'), File.join(@plugin, 'bin')])
@@ -594,15 +573,13 @@ class AntigravityPluginCraftedRecordTest < Minitest::Test
 
   def link_legacy_checkout
     legacy = move_registered_checkout_under_plugins
-    link = File.join(@home, '.claude/skills/shaka')
-    File.unlink(link)
-    File.symlink(File.join(File.realpath(legacy), 'skills/shaka'), link)
+    File.unlink(@link)
+    File.symlink(File.join(File.realpath(legacy), 'skills/shaka'), @link)
     legacy
   end
 
   def install_default_checkout(agent)
-    Open3.capture2e(plugin_env(@home), RbConfig.ruby, File.join(@root, 'bin/install'), '--directory', @default,
-                    '--repository', @remote, '--agent', agent)
+    run_installer('--directory', @default, '--repository', @remote, '--agent', agent)
   end
 end
 

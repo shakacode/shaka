@@ -19,22 +19,21 @@ class OfficialVerifyInstallerTest < Minitest::Test
     end
   end
 
-  def test_a_development_warning_names_the_verifying_installer
+  def test_a_development_warning_prints_no_installer
     target = registered_target
     git('-C', target, 'branch', 'extra')
-    output = installer(@root, '--directory', target, '--verify')
-    step = output[/Next: (.+)$/, 1]
-    assert_equal "#{trusted_installer} --directory #{Shellwords.escape(default_path)} --take-over", step
-    run_step(step)
-    assert_equal File.realpath(File.join(default_path, 'skills/shaka')), linked_skill
+    assert_confirmation(installer(@root, '--directory', target, '--verify'), target)
   end
 
-  def test_an_old_settings_location_is_taken_over_by_the_verifying_installer
-    old_location_install('--agent', 'claude')
-    step = refused(@root, '--directory', old_path, '--verify')
-    assert_equal "#{trusted_installer} --directory #{Shellwords.escape(default_path)} --take-over", step
-    run_step(step)
-    assert_equal File.realpath(File.join(default_path, 'skills/shaka')), linked_skill
+  # Following the printed words moves the confirmed installation, even when another one owns a standard host link.
+  def test_an_old_settings_location_is_taken_over_without_moving_another_installation
+    old_location_install('--skills-dir', @skills_dir)
+    target = registered_target
+    assert_confirmation(refusal(@root, '--directory', old_path, '--verify'), old_path)
+    installer(@root, '--directory', default_path, '--take-over', '--skills-dir', @skills_dir)
+    { default_path => @destination, target => File.join(@home, '.claude/skills/shaka') }.each do |root, link|
+      assert_equal File.realpath(File.join(root, 'skills/shaka')), File.realpath(link)
+    end
   end
 
   private
@@ -45,6 +44,11 @@ class OfficialVerifyInstallerTest < Minitest::Test
     end
   end
 
+  def assert_confirmation(output, target)
+    assert_includes output, "Next: a person must confirm that #{File.realpath(target)} is a Shaka installation"
+    assert_includes output, "with --directory #{default_path}, --take-over, and --skills-dir"
+    refute_includes output, File.join(File.realpath(target), 'bin/install')
+  end
+
   def trusted_installer = Shellwords.escape(File.join(@root, 'bin/install'))
-  def linked_skill = File.realpath(File.join(@home, '.claude/skills/shaka'))
 end
