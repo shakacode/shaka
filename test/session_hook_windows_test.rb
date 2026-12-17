@@ -53,6 +53,20 @@ class SessionHookWindowsTest < Minitest::Test
     assert_equal antigravity_hooks, read(antigravity_path)
   end
 
+  # Shaka writes only the startup matcher, but its exact command is its own wherever it sits, so opting out
+  # turns every copy off. The maintainer chose this on #1629.
+  def test_reinstalling_moves_shakas_command_from_another_matcher_to_startup
+    write(claude_path, claude_settings(resume(entry(OLD), MINE)))
+    assert_match(/\ASet /, claude.apply(true))
+    assert_equal claude_settings(resume(MINE), group(COMMAND)), read(claude_path)
+  end
+
+  def test_opting_out_removes_shakas_command_under_another_matcher
+    write(claude_path, claude_settings(resume(entry(OLD), MINE)))
+    assert_match(/\ARemoved /, claude.apply(false))
+    assert_equal claude_settings(resume(MINE)), read(claude_path)
+  end
+
   def test_a_home_folder_with_a_space_keeps_one_hook
     hook = Shaka::Install::SessionHook.new('C:/Users/Ann Lee/.claude/skills/shaka/scripts/shaka', home: @home)
     hook.apply(true)
@@ -76,6 +90,7 @@ class SessionHookWindowsTest < Minitest::Test
   def antigravity_path = File.join(@home, '.gemini/config/hooks.json')
   def entry(command) = { 'type' => 'command', 'command' => command }
   def group(command) = { 'matcher' => 'startup', 'hooks' => [entry(command)] }
+  def resume(*hooks) = { 'matcher' => 'resume', 'hooks' => hooks }
 
   # Repeated installs left one group each; the first also holds a hook the user added to it.
   def claude_duplicates
