@@ -324,8 +324,8 @@ description edits, and label changes. Creating it requires repository Contents w
 The `qa-required` label on a PR has no effect. If GitHub confirms there is no record, the PR
 follows the usual merge path. On private repositories, the account needs Contents read access
 to check for a record, including on PRs that do not need QA. Shaka pauses merge and handoff,
-and does not publish a checkpoint that recommends Merge, when GitHub cannot confirm whether a
-record exists.
+and does not publish a checkpoint that recommends Merge, when it cannot read a valid record or
+confirm that there is none.
 
 During regular delivery, Shaka sets `awaiting-qa` and names the pending labels.
 A [Finish](working-with-shaka.md#finish-a-teammates-pr) reports pending labels at hand-back and
