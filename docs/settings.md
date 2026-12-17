@@ -1101,8 +1101,9 @@ covers every file in it. Wildcards are refused.
 
 Shaka leaves these files out of the diff, the prompt, and the copy of the commit the reviewer
 reads. The reviewer gets no path to your checkout. When a change edits an excluded file, the
-review comment names the file under its coverage, so you know to check it yourself. The comment
-also names an entry that matches no tracked file, because a misspelled path protects nothing.
+review and checkpoint comments name the entry that covers it, so you know to check the file
+yourself. They also name an entry that matches no tracked file, because a misspelled path
+protects nothing.
 
 Shaka reads the list from your trusted settings, so a branch cannot shorten it. A settings
 preview can add entries but not remove them.
@@ -1112,14 +1113,15 @@ preview can add entries but not remove them.
 | `claude` | Its only tools read files, and Claude Code limits them to the copy. |
 | `codex` | A Codex permission profile lets commands read only the copy and basic system files. Before each review, Shaka checks that the installed Codex can open the copy but not your checkout, its Git data, or its other worktrees. |
 | `openrouter` | It has no file access and receives only the prompt. |
-| `grok`, `agy`, `opencode` | Nothing Shaka can confirm, so the review stops before it starts. |
+| `grok`, `agy`, `opencode`, or any other | Nothing Shaka can confirm, so the review stops before it starts. |
 
 The review also stops before it starts when:
 
 - Codex fails its check. Update the Codex CLI, or use Claude.
 - The change moves a file into or out of an excluded path, or adds a file that closely
   resembles an excluded one. Either would show the contents under another name.
-- An excluded file also supplies review instructions, such as `AGENTS.md`.
+- An excluded file also supplies review instructions, such as `AGENTS.md`, directly or
+  through a link.
 
 The setting works on paths, not contents. These can still reveal an excluded value:
 

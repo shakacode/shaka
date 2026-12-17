@@ -146,7 +146,8 @@ module Shaka
     def validate_report(path)
       report = PostImplementationReport.read(path, head:)
       report.merge('status' => 'completed', 'reviewer' => reviewer, 'report' => path,
-                   'ready' => PostImplementationReport.ready?(report), 'usage' => @options[:usage]).compact
+                   'ready' => PostImplementationReport.ready?(report), 'usage' => @options[:usage],
+                   'excluded_files' => exclusion_coverage).compact
     rescue Error => e
       incomplete(e.message, path)
     end

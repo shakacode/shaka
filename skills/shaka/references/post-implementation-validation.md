@@ -35,8 +35,8 @@ for how the reviewer weighs request provenance and prior decisions):
 Ruby checks only that `audience`, `repair_history`, and any `evidence` entries are
 non-empty strings; it does not enforce whether these topics are present or honest.
 The runner refuses a file that still states `problem`, `outcome`, or `validation`.
-It supplies the whole committed diff and applicable trusted `AGENTS.md` files. Remove
-private context and links before invoking or publishing.
+It supplies the committed diff, without `review.local_excluded_paths` files, and applicable
+trusted `AGENTS.md` files. Remove private context and links before invoking or publishing.
 
 ```sh
 shaka post-implementation run --root DIR --base BASE_SHA --head HEAD_SHA \

@@ -61,7 +61,7 @@ module Shaka
       end
 
       # Without a change there is no commit range to compare.
-      def changed_excluded_files = @change ? super : []
+      def changed_exclusions = @change ? super : []
 
       def diff_section(marker)
         placeholder("diff #{@options[:base]}...#{head}", 'DIFF DATA', marker, '')

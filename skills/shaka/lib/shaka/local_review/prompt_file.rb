@@ -107,8 +107,7 @@ module Shaka
       @private_prompt = individual_prompt?(path)
       return Configuration.private_prompt(root:, path:, label:) if @private_prompt
 
-      access = { executable: git_executable, capture: method(:capture), resolver: method(:bounded_git) }
-      Configuration.prompt_at_commit(root:, ref: settings_ref, path:, git_access: access)
+      Configuration.prompt_at_commit(root:, ref: settings_ref, path:, git_access: prompt_access)
     end
 
     def individual_prompt?(path)

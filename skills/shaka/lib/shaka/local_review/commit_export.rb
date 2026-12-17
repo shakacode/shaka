@@ -26,7 +26,7 @@ module Shaka
         confine_codex!
         yield
       ensure
-        @options.delete(:commit_export)
+        %i[commit_export codex_executable codex_profile].each { |key| @options.delete(key) }
       end
     end
 

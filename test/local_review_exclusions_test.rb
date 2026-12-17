@@ -1,14 +1,46 @@
 # frozen_string_literal: true
 
 require_relative 'local_review_test'
+require_relative 'openrouter_fixture'
+require 'shaka/local_review'
+require 'shaka/configuration/settings_preview'
+
+module LocalReviewExclusionAssertions
+  SECRET = 'config/secret.txt'
+  CANARY = 'FAKE-CANARY-7d1f'
+
+  private
+
+  def assert_hidden(result, trace, checkout, bin)
+    assert_equal 'completed', result['status'], result['reason']
+    assert_nothing_leaked(result, trace, bin)
+    refute_includes trace['prompt'], File.realpath(checkout)
+    assert_includes trace['prompt'], '+new_call'
+    assert_equal "new_call\n", trace['files']['caller.rb']
+    refute_includes trace['files'].keys, SECRET
+  end
+
+  def assert_nothing_leaked(result, trace, bin)
+    kept = [result['report'], *Dir.glob(File.join(bin, 'ledger*'))].select { |path| File.file?(path) }
+    assert_operator kept.size, :>, 1
+    refute_includes [result.to_json, trace.to_json, *kept.map { |path| File.read(path) }].join, CANARY
+  end
+
+  def assert_refused(result, trace, reason)
+    assert_equal 'setup_failure', result['failure_stage']
+    refute result['attempted']
+    assert_nil trace, 'the reviewer was launched'
+    assert_includes result['reason'], reason
+    refute_includes result.to_json, CANARY
+  end
+end
 
 # Builds a synthetic repository whose trusted settings exclude a tracked file holding a fake value.
 module LocalReviewExclusionFixture
   include LocalReviewFixture
+  include LocalReviewExclusionAssertions
 
   COMMAND = LocalReviewCodexTest::COMMAND
-  SECRET = 'config/secret.txt'
-  CANARY = 'FAKE-CANARY-7d1f'
   CHECKPOINT_CONTENT = {
     summary: 'Calls the new method.',
     intent: { why: 'The old call fails.', scope: 'One caller.', safe_because: 'A test covers it.',
@@ -19,10 +51,12 @@ module LocalReviewExclusionFixture
 
   private
 
-  def with_exclusions(paths: [SECRET], linked: false, change: {})
+  # `links` maps a trusted symlink to its target.
+  def with_exclusions(paths: [SECRET], linked: false, change: {}, review: {}, links: {})
     with_repository do |root, _base, _head, bin|
-      write(root, '.agents/shaka/config.yml', YAML.dump('review' => { 'local_excluded_paths' => paths }))
+      write(root, '.agents/shaka/config.yml', YAML.dump('review' => { 'local_excluded_paths' => paths, **review }))
       write(root, SECRET, "password: #{CANARY}\n" * 4)
+      links.each { |path, target| link(root, path, target) }
       base = commit_all!(root, 'caller.rb' => "old_call\n")
       head = commit_all!(root, 'caller.rb' => "new_call\n", **change)
       yield checkout(root, bin, linked), base, head, bin
@@ -47,6 +81,11 @@ module LocalReviewExclusionFixture
     target = File.join(root, path)
     FileUtils.mkdir_p(File.dirname(target))
     File.write(target, text)
+  end
+
+  def link(root, path, target)
+    FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+    File.symlink(target, File.join(root, path))
   end
 
   # `opened` is what the fake sandbox says it could open; 0 is the export.
@@ -86,15 +125,30 @@ module LocalReviewExclusionFixture
     [@artifacts, (JSON.parse(File.read(trace)) if File.exist?(trace))]
   end
 
-  def teardown = cleanup_artifacts(@artifacts)
-
-  def assert_refused(result, trace, reason)
-    assert_equal 'setup_failure', result['failure_stage']
-    refute result['attempted']
-    assert_nil trace, 'the reviewer was launched'
-    assert_includes result['reason'], reason
-    refute_includes result.to_json, CANARY
+  # Returns the checkpoint's result and what its reviewer received, nil when none was launched.
+  def checkpoint(checkout, base, head, bin)
+    content = File.join(bin, 'content.json')
+    File.write(content, JSON.generate(CHECKPOINT_CONTENT))
+    trace = File.join(bin, 'trace.json')
+    output, = Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'HOME' => bin, 'REVIEW_TRACE' => trace },
+                             *COMMAND, 'post-implementation', 'run', '--root', checkout, '--base', base,
+                             '--head', head, '--ref', base, '--content-file', content,
+                             '--reviewer', 'anthropic/claude')
+    @artifacts = JSON.parse(output)
+    [@artifacts, (JSON.parse(File.read(trace)) if File.exist?(trace))]
   end
+
+  # A valid report that never mentions the excluded change.
+  def checkpoint_reviewer(bin, head)
+    report = { head:, conclusion: 'Proceed', reasons: ['Useful.'], concerns: [], alternative: 'None.',
+               verification_adequacy: ADEQUACY, risk: RISK }
+    write_executable(bin, 'claude', fake_reviewer(<<~RUBY))
+      record(ARGV.fetch(ARGV.index('--add-dir') + 1))
+      puts JSON.generate({ is_error: false, result: #{JSON.generate(report).dump} })
+    RUBY
+  end
+
+  def teardown = cleanup_artifacts(@artifacts)
 end
 
 # Break caught: a reviewer receives an excluded file's contents through the diff, prompt, export, or a kept log.
@@ -143,10 +197,12 @@ class LocalReviewExclusionsTest < Minitest::Test
   end
 
   def test_a_directory_covers_its_files_and_a_misspelled_path_is_reported
-    with_exclusions(paths: %w[config confg/secret.txt]) do |checkout, base, head, bin|
+    change = { SECRET => "password: #{CANARY}-rotated\n" }
+    with_exclusions(paths: %w[config confg/secret.txt], change:) do |checkout, base, head, bin|
       fake_reviewers(bin, head)
       result, trace = review(checkout, base, head, bin, reviewer: 'claude')
       assert_hidden(result, trace, checkout, bin)
+      assert_includes result['coverage'], 'excluded files no reviewer saw, under "config".'
       assert_includes result['coverage'], 'match no tracked file, so they protect nothing: "confg/secret.txt"'
     end
   end
@@ -154,42 +210,98 @@ class LocalReviewExclusionsTest < Minitest::Test
   # Break caught: only code review honors the list, and the finished-result checkpoint sends the file.
   def test_the_checkpoint_leaves_out_the_same_files
     with_exclusions(change: { SECRET => "password: #{CANARY}-rotated\n" }) do |checkout, base, head, bin|
-      fake_reviewers(bin, head)
-      trace = checkpoint(checkout, base, head, bin)
-      refute_includes trace.to_json, CANARY
+      checkpoint_reviewer(bin, head)
+      result, trace = checkpoint(checkout, base, head, bin)
+      refute_includes [result, trace].to_json, CANARY
       assert_includes trace['prompt'], '+new_call'
-      assert_includes trace['prompt'], 'This change also edits ["config/secret.txt"]'
+      assert_includes trace['prompt'], 'This change also edits files under ["config/secret.txt"]'
       refute_includes trace['files'].keys, SECRET
+    end
+  end
+
+  # Break caught: a ready checkpoint says nothing about an excluded edit its reviewer did not mention.
+  def test_a_ready_checkpoint_records_the_coverage_gap
+    with_exclusions(change: { SECRET => "password: #{CANARY}-rotated\n" }) do |checkout, base, head, bin|
+      checkpoint_reviewer(bin, head)
+      result, = checkpoint(checkout, base, head, bin)
+      assert result['ready'], result.to_json
+      assert_includes result['excluded_files'], 'excluded files no reviewer saw, under "config/secret.txt".'
+    end
+  end
+end
+
+# Break caught: using the setting breaks, or leaks through, the other ways settings reach a review.
+class LocalReviewExclusionSettingsTest < Minitest::Test
+  include LocalReviewExclusionFixture
+
+  PREVIEW = { '.agents/shaka/config.yml' => YAML.dump(
+    'version' => 1, 'merge' => { 'preference' => 'ask' },
+    'review' => { 'required' => 'none', 'local_excluded_paths' => ['example.txt'] }
+  ) }.freeze
+
+  # Break caught: a private preview drops a team exclusion, or its own entries are published.
+  def test_a_settings_preview_adds_private_entries_and_drops_none
+    with_exclusions do |checkout, base, _head, bin|
+      head = start_preview(checkout)
+      fake_reviewers(bin, head)
+      result, trace = review(checkout, base, head, bin, reviewer: 'claude', criteria_ref: base)
+      assert_hidden(result, trace, checkout, bin)
+      refute_includes trace['files'].keys, 'example.txt'
+      assert_includes result['coverage'], '2 named in private settings'
+      refute_includes result['coverage'], 'example.txt'
+    end
+  end
+
+  # Break caught: following a link to allowed instructions stops working once the setting is used.
+  def test_linked_instructions_outside_the_exclusions_still_load
+    links = { '.agents/shaka/instructions/review.md' => '../../../example.txt' }
+    with_exclusions(links:) do |checkout, base, head, bin|
+      fake_reviewers(bin, head)
+      result, trace = review(checkout, base, head, bin, reviewer: 'claude', criteria_ref: base)
+      assert_hidden(result, trace, checkout, bin)
+      assert_includes trace['prompt'], "FROM #{base}:.agents/shaka/instructions/review.md"
     end
   end
 
   private
 
-  def checkpoint(checkout, base, head, bin)
-    content = File.join(bin, 'content.json')
-    File.write(content, JSON.generate(CHECKPOINT_CONTENT))
-    trace = File.join(bin, 'trace.json')
-    output, = Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'HOME' => bin, 'REVIEW_TRACE' => trace },
-                             *COMMAND, 'post-implementation', 'run', '--root', checkout, '--base', base,
-                             '--head', head, '--ref', base, '--content-file', content,
-                             '--reviewer', 'anthropic/claude')
-    assert_path_exists trace, output
-    JSON.parse(File.read(trace))
+  def start_preview(checkout)
+    commands = File.join(checkout, '.agents/shaka/bin')
+    FileUtils.mkdir_p(commands)
+    %w[setup validate test].each { |name| write_executable(commands, name, "#!/bin/sh\n") }
+    commit_all!(checkout, PREVIEW).tap do |head|
+      Shaka::Configuration::SettingsPreview.new(root: checkout).start(head)
+    end
+  end
+end
+
+# Break caught: the request that leaves this machine for OpenRouter carries the excluded file or the checkout path.
+class LocalReviewExclusionOpenrouterTest < Minitest::Test
+  include LocalReviewExclusionFixture
+  include OpenrouterFixture
+
+  def test_the_request_holds_the_allowed_diff_only
+    with_exclusions(change: { SECRET => "password: #{CANARY}-rotated\n" }) do |checkout, base, head, _bin|
+      prompt = requested_prompt(checkout, base, head)
+      assert_includes prompt, '+new_call'
+      refute_includes prompt, CANARY
+      refute_includes prompt, File.realpath(checkout)
+    end
   end
 
-  def assert_hidden(result, trace, checkout, bin)
-    assert_equal 'completed', result['status'], result['reason']
-    assert_nothing_leaked(result, trace, bin)
-    refute_includes trace['prompt'], File.realpath(checkout)
-    assert_includes trace['prompt'], '+new_call'
-    assert_equal "new_call\n", trace['files']['caller.rb']
-    refute_includes trace['files'].keys, SECRET
-  end
+  private
 
-  def assert_nothing_leaked(result, trace, bin)
-    kept = [result['report'], *Dir.glob(File.join(bin, 'ledger*'))].select { |path| File.file?(path) }
-    assert_operator kept.size, :>, 1
-    refute_includes [result.to_json, trace.to_json, *kept.map { |path| File.read(path) }].join, CANARY
+  def requested_prompt(root, base, head)
+    prompt = nil
+    arguments = { root:, base:, head:, reviewer: 'openrouter', model: MODEL, effort: 'high' }
+    request = ->(text, **) { completion(head).tap { prompt = text } }
+    output, = with_key do
+      with_request(request) do
+        capture_io { Shaka::LocalReview.run(['run', *arguments.flat_map { |key, value| ["--#{key}", value] }]) }
+      end
+    end
+    @artifacts = JSON.parse(output)
+    prompt
   end
 end
 
@@ -237,6 +349,28 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
       fake_reviewers(bin, head)
       result = review(checkout, base, head, bin, reviewer: 'claude', criteria_ref: base)
       assert_refused(*result, 'AGENTS.md holds review instructions')
+    end
+  end
+
+  # Break caught: instructions linked to an excluded file put its contents in the prompt.
+  { 'custom' => ['.agents/shaka/instructions/review.md', {}],
+    'replacement' => ['.agents/prompt.md', { 'replacement_prompt_file' => '.agents/prompt.md' }] }
+    .each do |name, (path, review)|
+      define_method("test_#{name}_instructions_linked_to_an_excluded_file_are_refused") do
+        links = { path => "#{'../' * path.count('/')}#{SECRET}" }
+        with_exclusions(review:, links:) do |checkout, base, head, bin|
+          fake_reviewers(bin, head)
+          result = review(checkout, base, head, bin, reviewer: 'claude', criteria_ref: base)
+          assert_refused(*result, "#{SECRET} holds review instructions")
+        end
+      end
+    end
+
+  def test_checkpoint_instructions_linked_to_an_excluded_file_are_refused
+    links = { '.agents/shaka/instructions/checkpoint.md' => "../../../#{SECRET}" }
+    with_exclusions(links:) do |checkout, base, head, bin|
+      checkpoint_reviewer(bin, head)
+      assert_refused(*checkpoint(checkout, base, head, bin), "#{SECRET} holds review instructions")
     end
   end
 

@@ -36,10 +36,10 @@ module Shaka
 
     def exclusions? = excluded_paths.any?
 
+    def excluded_path?(path) = excluded_paths.any? { |excluded| covers?(excluded, path) }
+
     # Compared as bytes, because Git path names need not be UTF-8. A directory covers its files.
-    def excluded_path?(path)
-      excluded_paths.any? { |excluded| path.b == excluded.b || path.b.start_with?("#{excluded}/".b) }
-    end
+    def covers?(excluded, path) = path.b == excluded.b || path.b.start_with?("#{excluded}/".b)
 
     def enforce_exclusions!
       return unless exclusions?
@@ -76,7 +76,12 @@ module Shaka
       end
     end
 
-    def changed_excluded_files = changed_files.flat_map { |_, *paths| paths }.uniq.select { excluded_path?(it) }
+    # The trusted entries this change edits. A branch chooses its own file names, so those stay out of the
+    # prompt's instructions and the published coverage.
+    def changed_exclusions
+      paths = changed_files.flat_map { |_, *names| names }
+      excluded_paths.select { |excluded| paths.any? { |path| covers?(excluded, path) } }
+    end
 
     # Git applies an exclusion to the whole diff when no other path is given.
     def exclusion_pathspecs = excluded_paths.map { |path| ":(top,exclude,literal)#{path}" }
@@ -87,11 +92,17 @@ module Shaka
         path && excluded_path?(path)
     end
 
+    # The check sees the file a link resolves to, because that file's contents enter the prompt.
+    def prompt_access
+      { executable: git_executable, capture: method(:capture), resolver: method(:bounded_git),
+        check: method(:refuse_excluded_instructions!) }
+    end
+
     def source_context(marker)
       return super unless exclusions?
 
-      changed = changed_excluded_files
-      edits = changed.empty? ? '' : " This change also edits #{changed.to_json}."
+      changed = changed_exclusions
+      edits = changed.empty? ? '' : " This change also edits files under #{changed.to_json}."
       text = "EXCLUDED FILES: The repository keeps these paths out of this review: #{excluded_paths.to_json}. " \
              "They are missing from the diff and the source.#{edits} Do not look for them, guess their contents, " \
              "or report their absence as a defect.\n\n"
@@ -101,14 +112,19 @@ module Shaka
     def coverage
       return super unless exclusions?
 
-      source = reviewer == 'openai/codex' ? CODEX_COVERAGE : super
-      [source, "Not reviewed, by #{LABEL}: #{public_names(excluded_paths)}.", changed_gap,
-       unmatched_gap].compact.join(' ')
+      "#{reviewer == 'openai/codex' ? CODEX_COVERAGE : super} #{exclusion_coverage}"
+    end
+
+    # Stated from the diff and settings, so it appears even when the reviewer's report omits it.
+    def exclusion_coverage
+      return unless exclusions?
+
+      ["Not reviewed, by #{LABEL}: #{public_names(excluded_paths)}.", changed_gap, unmatched_gap].compact.join(' ')
     end
 
     def changed_gap
-      changed = changed_excluded_files
-      "Coverage gap: this change edits excluded files no reviewer saw: #{public_names(changed)}." if changed.any?
+      changed = changed_exclusions
+      "Coverage gap: this change edits excluded files no reviewer saw, under #{public_names(changed)}." if changed.any?
     end
 
     # A misspelled path protects nothing, so it must not read as protection.
@@ -123,9 +139,11 @@ module Shaka
       !capture(git_executable, '-C', root, 'ls-tree', '--full-tree', '-z', commit, '--', path).empty?
     end
 
-    # Coverage is published, and individual settings are private to their owner.
+    # Coverage is published, and individual settings and settings previews are private to their owner.
     def public_names(paths)
-      @individual_review ? "#{paths.size} from individual settings" : paths.map { |path| path.scrub.inspect }.join(', ')
+      return "#{paths.size} named in private settings" if @individual_review || preview_ref
+
+      paths.map { |path| path.scrub.inspect }.join(', ')
     end
   end
 end
