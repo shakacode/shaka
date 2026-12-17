@@ -19,6 +19,8 @@ module InProcessInstaller
     output = StringIO.new
     status = with_process_state(environment.merge(env), output) do
       Shaka::Install::Command.new(File.expand_path(root)).run(arguments)
+    rescue SystemExit => e # --help exits, which would otherwise end the whole test run.
+      e.status
     end
     [output.string, Result.new(exitstatus: status)]
   end

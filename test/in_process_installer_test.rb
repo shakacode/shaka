@@ -15,6 +15,7 @@ class InProcessInstallerTest < Minitest::Test
     second = clone_to(File.join(@directory, 'second clone'))
     assert_same_run(0, root, '--status', '--json')
     assert_same_run(0, root, '--repair')
+    assert_same_run(0, root, '--help')
     assert_same_run(1, root, '--repair', '--update')
     assert_same_run(1, second, '--directory', second, '--repository', @remote)
   end
@@ -33,7 +34,7 @@ class InProcessInstallerTest < Minitest::Test
   def assert_same_run(exitstatus, root, *)
     output, process = spawn_bin_install(root, *)
     copy = Shellwords.escape(File.join(File.realpath(root), 'skills/shaka/lib'))
-    expected = [exitstatus, output.gsub(copy, Shellwords.escape(LIBRARY))]
+    expected = [exitstatus, output.gsub(copy) { Shellwords.escape(LIBRARY) }]
     assert_equal exitstatus, process.exitstatus, output
     in_process, result = bin_install(root, *)
     assert_equal expected, [result.exitstatus, in_process]
