@@ -22,8 +22,8 @@ class FinishEvidenceJobTest < Minitest::Test
     after = plan(job('pass', 1), job('cancel', 2), job('pending', 3))
 
     assert_equal 'continue', Shaka::Finish::Reread.decide(before, after)['action']
-    assert_empty after.dig('hosted_checks', 'pending')
-    assert_equal 1, after.dig('hosted_checks', 'total')
+    assert_equal({ 'pass' => 2, 'cancel' => 1, 'pending' => 1 }, after.dig('hosted_checks', 'counts'))
+    assert_equal [{ 'name' => 'shaka-evidence', 'link' => "#{RUNS}/3/job/1" }], after.dig('hosted_checks', 'pending')
   end
 
   # A failed run can leave the status unwritten, which a finish has to report.

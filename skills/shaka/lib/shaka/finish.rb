@@ -14,8 +14,7 @@ module Shaka
     # The shaka/evidence status passes only after a finish publishes, and each publication reruns it, so the
     # hosted checks a finish reports and rereads leave it out: it is neither a failure to fix nor a change.
     EVIDENCE_CONTEXT = 'shaka/evidence'
-    # The job that writes the status, in config/shaka-evidence.yml. Each publication adds a run of it, so only a
-    # failed run, which can leave the status unwritten, is reported.
+    # The job that writes the status, in config/shaka-evidence.yml. Each description edit adds a run of it.
     EVIDENCE_JOB = 'shaka-evidence'
 
     LABEL = 'ready-for-shaka'
@@ -65,16 +64,18 @@ module Shaka
     end
 
     # Counted for the head the plan names; a finish publishes once nothing is pending. `states` lets a reread
-    # notice a check that changed outcome, or which same-named run failed, without changing the counts.
+    # notice a check that changed outcome, or which same-named run failed, without changing the counts. It leaves
+    # out reruns of the evidence job, which this finish's own publication causes.
     def hosted_checks
-      states = hosted.map { |row| row.values_at('name', 'bucket', 'link') }
-      { 'head' => @pull['headRefOid'], 'total' => hosted.size, 'counts' => states.map { |state| state[1] }.tally,
+      states = hosted.reject { evidence_rerun?(it) }.map { |row| row.values_at('name', 'bucket', 'link') }
+      { 'head' => @pull['headRefOid'], 'total' => hosted.size, 'counts' => hosted.map { it['bucket'] }.tally,
         'failed' => checks_in('fail'), 'pending' => checks_in('pending'), 'states' => states.sort }
     end
 
-    def hosted = @checks.reject { it['name'] == EVIDENCE_CONTEXT || evidence_rerun?(it) }
+    def hosted = @checks.reject { it['name'] == EVIDENCE_CONTEXT }
 
-    # The link tells this repository's own workflow runs from another system's check with the same name.
+    # Other systems can use the job's name, so a match also links to this repository's own runs, and the counts
+    # keep it either way.
     def evidence_rerun?(row)
       row['name'] == EVIDENCE_JOB && row['bucket'] != 'fail' &&
         row['link'].start_with?("#{@pull['url'].delete_suffix("/pull/#{@pull['number']}")}/actions/runs/")
