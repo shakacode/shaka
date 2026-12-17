@@ -14,7 +14,7 @@ module SeamInitFileModeHelpers
   def with_repository
     Dir.mktmpdir('shaka-seam-mode') do |root|
       FileUtils.mkdir_p(File.join(root, 'bin'))
-      File.write(File.join(root, 'bin/check'), "#!/bin/sh\nexit 0\n")
+      File.write(File.join(root, 'bin/check'), "#!/bin/sh\necho checked\n")
       File.chmod(0o755, File.join(root, 'bin/check'))
       git(root, 'init', '-q', '--initial-branch', 'main')
       git(root, 'config', 'core.fileMode', 'false') unless Shaka::ExecutableFile.windows?
@@ -36,6 +36,17 @@ module SeamInitFileModeHelpers
   def shaka(*arguments)
     environment = arguments.first.is_a?(Hash) ? arguments.shift : {}
     Open3.capture3(environment, *SHAKA_COMMAND, *arguments)
+  end
+
+  def assert_unchanged_index(root)
+    before = git(root, 'ls-files', '--stage')
+    yield
+    assert_equal before, git(root, 'ls-files', '--stage')
+  end
+
+  def assert_unix_line_endings(root, path)
+    refute_includes File.binread(File.join(root, path)), "\r", path
+    refute_includes git(root, 'cat-file', '-p', "HEAD:#{path}"), "\r", path
   end
 
   def suggested_command(error) = error[/`git (add [^`]+)`/, 1].split
@@ -101,25 +112,35 @@ class SeamInitFileModeTest < Minitest::Test
     end
   end
 
-  def test_repeat_init_accepts_its_own_files_and_stages_nothing_more
+  def test_repeat_init_accepts_its_own_files_after_a_commit
     with_repository do |root|
       init!(root)
       commit_all(root)
 
-      assert_empty init!(root)
+      assert_unchanged_index(root) { assert_empty init!(root) }
       assert_empty git(root, 'status', '--porcelain', '--', '.agents')
     end
   end
 
-  def test_repeat_init_keeps_staged_scripts_and_names_the_command_that_marks_them_executable
+  def test_repeat_init_leaves_a_different_staged_script_alone
     with_repository do |root|
       init!(root)
       stage_custom_setup(root)
 
-      error = init!(root)
+      assert_unchanged_index(root) { init!(root) }
+      File.delete(File.join(root, WRAPPERS.first))
+      assert_unchanged_index(root) { init!(root) }
+    end
+  end
 
-      assert_equal "#!/bin/sh\necho mine\n", git(root, 'cat-file', '-p', ":#{WRAPPERS.first}")
-      assert_equal ['add', '--chmod=+x', WRAPPERS.first], suggested_command(error)
+  def test_repeat_init_leaves_a_staged_deletion_alone
+    with_repository do |root|
+      init!(root)
+      commit_all(root)
+      git(root, 'rm', '-q', '--cached', '--', WRAPPERS.first)
+
+      assert_unchanged_index(root) { init!(root) }
+      assert_path_exists File.join(root, WRAPPERS.first)
     end
   end
 
@@ -147,17 +168,33 @@ class SeamInitFileModeTest < Minitest::Test
       assert_predicate status, :success?, error
     end
   end
+end
 
-  # A carriage return in the first line would stop the script on macOS and Linux.
-  def test_generated_files_keep_unix_line_endings
+class SeamInitFileModeBoundaryTest < Minitest::Test
+  include SeamInitFileModeHelpers
+
+  # A carriage return in the first line would stop a script. Git for Windows turns core.autocrlf on.
+  def test_generated_files_keep_unix_line_endings_on_disk_and_in_the_commit
+    %w[false true].each do |autocrlf|
+      with_repository do |root|
+        git(root, 'config', 'core.autocrlf', autocrlf)
+        init!(root)
+        commit_all(root)
+
+        GENERATED.each { |path| assert_unix_line_endings(root, path) }
+        assert_predicate check_commit(root).last, :success?
+      end
+    end
+  end
+
+  def test_a_generated_script_runs
     with_repository do |root|
       init!(root)
-      commit_all(root)
 
-      GENERATED.each do |path|
-        refute_includes File.binread(File.join(root, path)), "\r", path
-        refute_includes git(root, 'cat-file', '-p', "HEAD:#{path}"), "\r", path
-      end
+      output, status = Open3.capture2e(*script_command(File.join(root, WRAPPERS.first)))
+
+      assert_predicate status, :success?, output
+      assert_includes output, 'checked'
     end
   end
 
@@ -191,11 +228,11 @@ class SeamInitFileModeTest < Minitest::Test
       commit_all(root)
       sha = git(root, 'rev-parse', 'HEAD').strip
 
-      _output, error, status = shaka('seam', 'private', 'setup', '--root', root, '--ref', sha, *commands,
-                                     '--no-personal-file')
-
-      assert_predicate status, :success?, error unless Shaka::ExecutableFile.windows?
-      assert_empty index_modes(root)
+      assert_unchanged_index(root) do
+        _output, error, status = shaka('seam', 'private', 'setup', '--root', root, '--ref', sha, *commands,
+                                       '--no-personal-file')
+        assert_predicate status, :success?, error unless Shaka::ExecutableFile.windows?
+      end
     end
   end
 end

@@ -32,17 +32,21 @@ module Shaka
 
       def call
         files = generated_files
-        RepositoryConfig::ReviewSchema.new(review_policy).validate
-        RepositoryConfig::MergeSchema.new(merge_policy).validate
+        validate_policies
         preflight_destination
         RepositoryConfig::CommandSchema.new(root: @root).validate_available_optional_commands
         preflight_files(files)
-        write_files(files)
+        created = missing_wrappers.tap { write_files(files) }
         report_auto_without_required_checks
-        Configuration.worktree(root: @root).tap { record_wrapper_modes }
+        Configuration.worktree(root: @root).tap { stage_created_wrappers(created) }
       end
 
       private
+
+      def validate_policies
+        RepositoryConfig::ReviewSchema.new(review_policy).validate
+        RepositoryConfig::MergeSchema.new(merge_policy).validate
+      end
 
       def preflight_destination
         verify_git_root!

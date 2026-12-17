@@ -5,31 +5,26 @@ require_relative '../trusted_path_resolver'
 module Shaka
   class Seam
     # Shaka refuses committed scripts without Git's execute bit. Where core.fileMode is false, as Git
-    # sets it on Windows, a plain `git add` never records that bit, so team setup stages the scripts with it.
+    # sets it on Windows, a plain `git add` never records that bit, so team setup stages the scripts it
+    # just created with it. It leaves every script that was already there, or that Git tracks, alone.
     module InitializerGitModes
       private
 
-      def record_wrapper_modes
-        return unless git('config', '--type=bool', 'core.fileMode').first.strip == 'false'
-
-        modes = wrapper_index_modes
-        stage_wrappers(Initializer::LAYOUT.required.values - modes.keys)
-        # Staging these again could replace content someone staged, so only name the command.
-        stored = modes.reject { |_path, mode| mode == TrustedPathResolver::EXECUTABLE.first }.keys
-        warn "shaka: #{TrustedPathResolver.record_execute_bit(stored)}" if stored.any?
+      def missing_wrappers
+        Initializer::LAYOUT.required.values.reject { File.exist?(Configuration::Paths.at(@root, it)) }
       end
 
-      def wrapper_index_modes
-        listing = git('ls-files', '--stage', '--', *Initializer::LAYOUT.required.values).first
-        listing.lines(chomp: true).to_h do |line|
-          entry, path = line.split("\t", 2)
-          [path, entry.split.first]
-        end
+      def stage_created_wrappers(created)
+        return if created.empty? || git('config', '--type=bool', 'core.fileMode').first.strip != 'false'
+
+        tracked, error, status = git('ls-files', '--', *created)
+        return report_unstaged(created, error) unless status.success?
+
+        paths = created - tracked.lines(chomp: true)
+        stage_executable(paths) if paths.any?
       end
 
-      def stage_wrappers(paths)
-        return if paths.empty?
-
+      def stage_executable(paths)
         _output, error, status = git('add', '--chmod=+x', '--', *paths)
         return report_unstaged(paths, error) unless status.success?
 

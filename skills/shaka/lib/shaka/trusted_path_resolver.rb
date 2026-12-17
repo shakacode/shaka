@@ -20,7 +20,7 @@ module Shaka
     # The sentence that tells someone how to commit scripts Git stored without the execute bit.
     def self.record_execute_bit(paths)
       'Git does not record the execute bit of files added on Windows. From the repository root, run ' \
-        "`git add --chmod=+x #{paths.shelljoin}`, then commit."
+        "`git add --chmod=+x #{paths.shelljoin}`, which also stages the current content of those files, then commit."
     end
 
     # `git` takes Git arguments and returns stdout, stderr, and status. The local review runner passes
