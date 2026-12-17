@@ -14,7 +14,7 @@ module Shaka
 
       module_function
 
-      def profile(fixture, denied: [])
+      def profile(fixture, denied:)
         ['-c', "permissions.#{PROFILE}.filesystem=#{filesystem_rules(fixture, denied)}",
          '-c', "permissions.#{PROFILE}.network.enabled=false"]
       end
@@ -28,11 +28,18 @@ module Shaka
       end
 
       def denied_paths(denied)
-        paths = TEMP_DENIED.select { |path| File.exist?(path) } + Array(denied).compact
+        paths = TEMP_DENIED.select { |path| File.exist?(path) } + private_denied(denied)
         paths.map { |path| File.realpath(path) }.uniq
       end
 
-      def exec_arguments(fixture, legacy, denied: [])
+      def private_denied(denied)
+        paths = Array(denied).compact
+        raise ArgumentError, 'Replay sandbox requires at least one denied private directory' if paths.empty?
+
+        paths
+      end
+
+      def exec_arguments(fixture, legacy, denied:)
         arguments = legacy.dup
         unless arguments.shift(3) == %w[exec -s read-only]
           raise ArgumentError, 'The installed helper did not request the expected Codex read-only launch'
@@ -42,8 +49,8 @@ module Shaka
          '-c', 'web_search="disabled"', *arguments]
       end
 
-      def sandbox_arguments(fixture, command, denied: [])
-        ['sandbox', *profile(fixture, denied:), '-P', PROFILE, '-C', fixture, '--', *command]
+      def sandbox_arguments(fixture, command, denied:, chdir: fixture)
+        ['sandbox', *profile(fixture, denied:), '-P', PROFILE, '-C', chdir, '--', *command]
       end
 
       def codex(path)
@@ -54,46 +61,40 @@ module Shaka
         File.realpath(executable)
       end
 
-      def environment(executable, fixture, path, denied: [])
-        denied_list = Array(denied).compact.map { |directory| File.realpath(directory) }.uniq
+      def environment(executable, fixture, path, denied:)
+        denied_list = private_denied(denied).map { |directory| File.realpath(directory) }.uniq
         { 'SHAKA_REPLAY_CODEX' => executable, 'SHAKA_REPLAY_FIXTURE' => File.realpath(fixture),
-          'SHAKA_REPLAY_DENIED' => JSON.generate(denied_list),
+          'SHAKA_REPLAY_DENIED' => JSON.generate(denied_list), 'SHAKA_CODEX_COMMIT_EXPORT' => nil,
           'PATH' => [TOOLS, *absolute_path(path)].join(File::PATH_SEPARATOR) }
       end
 
       def decode_denied(raw)
         paths = JSON.parse(raw)
-        return paths if paths.is_a?(Array) && paths.all? { |path| path.is_a?(String) && !path.empty? }
+        return paths if paths.is_a?(Array) && !paths.empty? && paths.all? { |p| p.is_a?(String) && !p.empty? }
 
         raise ArgumentError, 'Invalid replay denied-path configuration'
       rescue JSON::ParserError
         raise ArgumentError, 'Invalid replay denied-path configuration'
       end
 
-      def verify(executable, environment, scratch)
+      def verify(executable, environment, scratch, denied: [])
         Dir.mktmpdir('sandbox-check-', scratch) do |directory|
-          fixture = File.join(directory, 'fixture')
-          home = File.join(directory, 'codex-home')
-          Dir.mkdir(fixture, 0o700)
-          Dir.mkdir(home, 0o700)
-          verify_canaries(executable, environment.merge('CODEX_HOME' => home), fixture, home)
+          fixture, home, chdir = %w[fixture codex-home neutral].map { |n| File.join(directory, n) }
+          [fixture, home, chdir].each { |path| Dir.mkdir(path, 0o700) }
+          context = { executable:, environment: environment.merge('CODEX_HOME' => home),
+                      fixture:, chdir:, denied: [*Array(denied).compact, directory, home] }
+          verify_canaries(context, home)
         end
       end
 
-      def verify_canaries(executable, environment, fixture, home)
-        denied = [File.dirname(fixture), home]
-        control = canary(fixture, 'control')
-        fail_preflight('the fixture control file was not readable') unless
-          probe(executable, environment, fixture, control, denied:) == :readable
+      def verify_canaries(context, home)
+        control = canary(context[:fixture], 'control')
+        fail_preflight('the fixture control file was not readable') unless probe(context, control) == :readable
 
-        private_canaries(fixture, home).each do |label, path|
-          verify_denied(label, probe(executable, environment, fixture, path, denied:))
-        end
-      end
-
-      def private_canaries(fixture, home)
         { 'dummy login file' => canary(home, 'auth.json'),
-          'dummy prior transcript' => canary(File.dirname(fixture), 'prior-transcript.jsonl') }
+          'dummy prior transcript' => canary(File.dirname(context[:fixture]), 'prior-transcript.jsonl') }.each do |l, p|
+          verify_denied(l, probe(context, p))
+        end
       end
 
       def verify_denied(label, result)
@@ -112,9 +113,10 @@ module Shaka
         path
       end
 
-      def probe(executable, environment, fixture, path, denied: [])
-        arguments = sandbox_arguments(fixture, ['/bin/cat', path], denied:)
-        output, error, status = Open3.capture3(environment, executable, *arguments)
+      def probe(context, path)
+        arguments = sandbox_arguments(context[:fixture], ['/bin/cat', path],
+                                      denied: context[:denied], chdir: context[:chdir])
+        output, error, status = Open3.capture3(context[:environment], context[:executable], *arguments)
         return :readable if status.success? && output == "replay-canary\n"
         return :denied if status.exitstatus == 1 && output.empty? && permission_denial?(error, path)
 

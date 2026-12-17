@@ -33,19 +33,20 @@ class EvaluationReviewReplaySandboxTest < Minitest::Test
   end
 
   def test_launcher_refuses_unrecognized_helper_shape
-    assert_raises(ArgumentError) { Sandbox.exec_arguments(Dir.pwd, %w[exec -s workspace-write]) }
+    assert_raises(ArgumentError) { Sandbox.exec_arguments(Dir.pwd, %w[exec -s workspace-write], denied: [Dir.pwd]) }
+    assert_raises(ArgumentError) { Sandbox.profile(Dir.pwd, denied: []) }
+    assert_raises(ArgumentError) { Sandbox.environment(RbConfig.ruby, Dir.pwd, ENV.fetch('PATH'), denied: []) }
   end
 
   def test_preflight_requires_explicit_private_file_denials
-    Dir.mktmpdir do |scratch|
-      args_log = File.join(scratch, 'probe-args.log')
-      Sandbox.verify(fake_probe(scratch), { 'PROBE_RESULT' => 'deny', 'PROBE_ARGS_LOG' => args_log }, scratch)
+    Dir.mktmpdir do |root|
+      state, budget = mkdirs(root, 'state', 'budget')
+      logged = capture_preflight_args(root, state, denied: [state, budget])
+      denied = [*expected_temp_denied, File.realpath(state), File.realpath(budget)]
 
-      logged = File.read(args_log)
-      expected_temp_denied.each { |dir| assert_includes logged, "#{dir.to_json}=\"none\"" }
-      assert_match(/sandbox-check-[^"]+"="none"/, logged)
-      assert_match(%r{sandbox-check-[^"]+/codex-home"="none"}, logged)
-      assert_match(%r{sandbox-check-[^"]+/fixture"="read"}, logged)
+      assert(denied.all? { |dir| logged.include?("#{dir.to_json}=\"none\"") })
+      assert_match(%r{sandbox-check-[^"]+/codex-home"="none".*sandbox-check-[^"]+/fixture"="read"}, logged)
+      assert_match(%r{-C\n.*/sandbox-check-[^\n]+/neutral\n}, logged)
     end
   end
 
@@ -86,6 +87,12 @@ class EvaluationReviewReplaySandboxTest < Minitest::Test
     "{#{entries.map { |path, mode| "#{path.to_json}=#{mode.to_json}" }.join(',')}}"
   end
 
+  def capture_preflight_args(root, scratch, denied:)
+    args_log = File.join(root, 'probe-args.log')
+    Sandbox.verify(fake_probe(root), { 'PROBE_RESULT' => 'deny', 'PROBE_ARGS_LOG' => args_log }, scratch, denied:)
+    File.read(args_log)
+  end
+
   def failed_preflight(result)
     Dir.mktmpdir do |scratch|
       assert_raises(IOError) { Sandbox.verify(fake_probe(scratch), { 'PROBE_RESULT' => result }, scratch) }
@@ -105,24 +112,26 @@ class EvaluationReviewReplayLauncherTest < Minitest::Test
 
   def test_launcher_script_forwards_denied_directories_and_clears_replay_env
     Dir.mktmpdir do |state|
-      fixture, home = mkdirs(state, 'fixture', 'codex-home')
-      payload = run_launcher(state, fixture, [state, home])
-      expected = "permissions.shaka-review-replay.filesystem=#{Sandbox.filesystem_rules(fixture, [state, home])}"
+      fixture, home, helper_home = mkdirs(state, 'fixture', 'codex-home', 'helper-home')
+      payload = run_launcher(state, fixture, [state, home], extra_env: { 'CODEX_HOME' => helper_home })
+      expected = Sandbox.filesystem_rules(fixture, [state, home, helper_home])
 
-      assert_includes payload.fetch('argv'), expected
+      assert_includes payload.fetch('argv'), "permissions.shaka-review-replay.filesystem=#{expected}"
       assert_empty payload.fetch('replay_env')
+      assert_nil payload.fetch('commit_export')
     end
   end
 
   def test_launcher_script_refuses_missing_or_invalid_denied_configuration
     Dir.mktmpdir do |state|
-      base = { 'SHAKA_REPLAY_CODEX' => RbConfig.ruby, 'SHAKA_REPLAY_FIXTURE' => state, 'SHAKA_REPLAY_DENIED' => nil }
-      _, err, status = Open3.capture3(base, RbConfig.ruby, LAUNCHER, 'exec', '-s', 'read-only')
+      [nil, '[]', 'not-json', '{"path":"/tmp"}'].each do |raw_denied|
+        env = { 'SHAKA_REPLAY_CODEX' => echo_codex(state), 'SHAKA_REPLAY_FIXTURE' => state,
+                'SHAKA_REPLAY_DENIED' => raw_denied }
+        out, _err, status = Open3.capture3(env, RbConfig.ruby, LAUNCHER, 'exec', '-s', 'read-only')
 
-      refute_predicate status, :success?
-      assert_includes err, 'Missing replay launcher configuration'
-      assert_raises(ArgumentError) { Sandbox.decode_denied('not-json') }
-      assert_raises(ArgumentError) { Sandbox.decode_denied('{"path":"/tmp"}') }
+        refute_predicate status, :success?, "Expected failure for SHAKA_REPLAY_DENIED=#{raw_denied.inspect}"
+        assert_empty out
+      end
     end
   end
 
@@ -133,6 +142,7 @@ class EvaluationReviewReplayLauncherTest < Minitest::Test
 
       assert_equal [state, home, budget].map { |dir| File.realpath(dir) },
                    JSON.parse(env.fetch('SHAKA_REPLAY_DENIED'))
+      assert_nil env.fetch('SHAKA_CODEX_COMMIT_EXPORT')
     end
   end
 
@@ -142,8 +152,10 @@ class EvaluationReviewReplayLauncherTest < Minitest::Test
     names.map { |name| File.join(root, name).tap { |path| Dir.mkdir(path, 0o700) } }
   end
 
-  def run_launcher(state, fixture, denied)
-    env = Sandbox.environment(echo_codex(state), fixture, ENV.fetch('PATH'), denied:)
+  def run_launcher(state, fixture, denied, extra_env: {})
+    env = { 'SHAKA_CODEX_COMMIT_EXPORT' => '1' }.merge(
+      Sandbox.environment(echo_codex(state), fixture, ENV.fetch('PATH'), denied:), extra_env
+    )
     output, error, status = Open3.capture3(env, RbConfig.ruby, LAUNCHER,
                                            *%w[exec -s read-only --ignore-user-config --json -])
     assert_predicate status, :success?, error
@@ -155,7 +167,8 @@ class EvaluationReviewReplayLauncherTest < Minitest::Test
     File.write(path, <<~RUBY, perm: 0o700)
       #!#{RbConfig.ruby}
       require 'json'
-      puts JSON.generate('argv' => ARGV, 'replay_env' => ENV.keys.select { |k| k.start_with?('SHAKA_REPLAY_') })
+      replay = ENV.keys.select { |k| k.start_with?('SHAKA_REPLAY_') }
+      puts JSON.generate('argv' => ARGV, 'replay_env' => replay, 'commit_export' => ENV['SHAKA_CODEX_COMMIT_EXPORT'])
     RUBY
     path
   end

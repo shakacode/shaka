@@ -21,9 +21,9 @@ rare. Scoring is a blind human comparison of reports, which a check cannot do.
 
 ## Run the paired review
 
-Use this pilot on macOS. Codex CLI 0.178.0 passed the isolation check on macOS
-across state directories under `/tmp`, `/var/tmp`, `$TMPDIR`, and `$HOME` once
-the profile explicitly denied `/tmp`, `/var/tmp`, and the replay's private
+Use this pilot on macOS. Codex CLI 0.178.0 passed the isolation preflight on
+macOS across state directories under `/tmp`, `/var/tmp`, `$TMPDIR`, and `$HOME`
+once the profile explicitly denied `/tmp`, `/var/tmp`, and the replay's private
 directories before re-allowing only the fixture. Codex CLI 0.170.0 passed an
 earlier isolation check; 0.172.0 completed earlier subscription-backed control
 replays, then failed the isolation check in [#1376](https://github.com/shakacode/shaka/issues/1376)

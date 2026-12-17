@@ -28,8 +28,7 @@ module Shaka
         env = @environment.merge('TMPDIR' => temporary)
         return env unless @codex_executable
 
-        denied = [@directory, @environment['CODEX_HOME'], @options[:budget]].compact
-        env.merge(ReviewReplaySandbox.environment(@codex_executable, root, ENV.fetch('PATH'), denied:))
+        env.merge(ReviewReplaySandbox.environment(@codex_executable, root, ENV.fetch('PATH'), denied: sandbox_denied))
       end
 
       def parse_result(output)
