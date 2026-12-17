@@ -5,8 +5,8 @@ require_relative '../trusted_path_resolver'
 module Shaka
   class Seam
     # Shaka refuses committed scripts without Git's execute bit. Where core.fileMode is false, as Git
-    # sets it on Windows, a plain `git add` never records that bit, so team setup stages the scripts it
-    # just created with it. It leaves every script that was already there, or that Git tracks, alone.
+    # sets it on Windows, a plain `git add` never records that bit, so a first team setup stages the scripts
+    # it just created with it. Once HEAD or the index holds any setup script, it leaves the index alone.
     module InitializerGitModes
       private
 
@@ -17,11 +17,19 @@ module Shaka
       def stage_created_wrappers(created)
         return if created.empty? || git('config', '--type=bool', 'core.fileMode').first.strip != 'false'
 
-        tracked, error, status = git('ls-files', '--', *created)
-        return report_unstaged(created, error) unless status.success?
+        stage_executable(created) if scripts_in_git.empty?
+      rescue Error => e
+        report_unstaged(created, e.message)
+      end
 
-        paths = created - tracked.lines(chomp: true)
-        stage_executable(paths) if paths.any?
+      # The first query lists scripts in the index; the second adds ones HEAD has and the index dropped.
+      def scripts_in_git
+        [%w[ls-files], %w[diff --cached --name-only --no-renames]].flat_map do |query|
+          output, error, status = git(*query, '--', *Initializer::LAYOUT.required.values)
+          raise Error, error unless status.success?
+
+          output.lines(chomp: true)
+        end
       end
 
       def stage_executable(paths)

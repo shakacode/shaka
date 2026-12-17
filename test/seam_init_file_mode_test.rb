@@ -144,6 +144,29 @@ class SeamInitFileModeTest < Minitest::Test
     end
   end
 
+  def test_repeat_init_leaves_scripts_removed_with_git_rm_unstaged
+    [WRAPPERS.first(1), WRAPPERS].each do |removed|
+      with_repository do |root|
+        init!(root)
+        commit_all(root)
+        git(root, 'rm', '-q', '--', *removed)
+
+        assert_unchanged_index(root) { assert_empty init!(root) }
+        removed.each { |path| assert_path_exists File.join(root, path) }
+      end
+    end
+  end
+
+  def test_repeat_init_leaves_committed_scripts_missing_from_disk_unstaged
+    with_repository do |root|
+      init!(root)
+      commit_without_execute_bit(root)
+      WRAPPERS.each { |path| File.delete(File.join(root, path)) }
+
+      assert_unchanged_index(root) { assert_empty init!(root) }
+    end
+  end
+
   def test_init_ignores_an_index_inherited_from_another_repository
     with_repository do |root|
       other = File.join(root, 'other-index')
