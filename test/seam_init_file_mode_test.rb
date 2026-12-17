@@ -33,7 +33,21 @@ module SeamInitFileModeHelpers
     error
   end
 
-  def shaka(*) = Open3.capture3(*SHAKA_COMMAND, *)
+  def shaka(*arguments)
+    environment = arguments.first.is_a?(Hash) ? arguments.shift : {}
+    Open3.capture3(environment, *SHAKA_COMMAND, *arguments)
+  end
+
+  def suggested_command(error) = error[/`git (add [^`]+)`/, 1].split
+
+  # Stages a script the repository owner wrote, then puts the generated one back in the working tree.
+  def stage_custom_setup(root)
+    path = File.join(root, WRAPPERS.first)
+    generated = File.binread(path)
+    File.binwrite(path, "#!/bin/sh\necho mine\n")
+    git(root, 'add', '--chmod=-x', '--', WRAPPERS.first)
+    File.binwrite(path, generated)
+  end
 
   def commit_all(root)
     git(root, 'add', '-A')
@@ -97,13 +111,26 @@ class SeamInitFileModeTest < Minitest::Test
     end
   end
 
-  def test_repeat_init_repairs_scripts_committed_without_the_execute_bit
+  def test_repeat_init_keeps_staged_scripts_and_names_the_command_that_marks_them_executable
     with_repository do |root|
       init!(root)
-      commit_without_execute_bit(root)
+      stage_custom_setup(root)
 
-      refute_empty init!(root)
-      assert_equal(WRAPPERS, index_modes(root).select { |_path, mode| mode == '100755' }.keys)
+      error = init!(root)
+
+      assert_equal "#!/bin/sh\necho mine\n", git(root, 'cat-file', '-p', ":#{WRAPPERS.first}")
+      assert_equal ['add', '--chmod=+x', WRAPPERS.first], suggested_command(error)
+    end
+  end
+
+  def test_init_ignores_an_index_inherited_from_another_repository
+    with_repository do |root|
+      other = File.join(root, 'other-index')
+      _output, error, status = shaka({ 'GIT_INDEX_FILE' => other }, 'seam', 'init', '--root', root, *commands)
+
+      assert_predicate status, :success?, error
+      refute_path_exists other
+      assert_equal WRAPPERS, index_modes(root).keys
     end
   end
 
@@ -113,7 +140,7 @@ class SeamInitFileModeTest < Minitest::Test
       commit_without_execute_bit(root)
       _output, error, = check_commit(root)
 
-      git(root, *error[/`git (add [^`]+)`/, 1].split)
+      git(root, *suggested_command(error))
       commit_all(root)
 
       _output, error, status = check_commit(root)
@@ -134,15 +161,17 @@ class SeamInitFileModeTest < Minitest::Test
     end
   end
 
-  def test_init_reports_scripts_git_refuses_to_stage
+  def test_init_reports_what_to_fix_when_git_refuses_to_stage
     with_repository do |root|
       File.write(File.join(root, '.gitignore'), ".agents/\n")
 
       error = init!(root)
 
       assert_empty index_modes(root)
-      assert_includes error, 'could not stage'
-      assert_includes error, 'git add --chmod=+x'
+      assert_includes error, 'ignored by one of your .gitignore files'
+      File.delete(File.join(root, '.gitignore'))
+      git(root, *suggested_command(error))
+      assert_equal WRAPPERS.to_h { [it, '100755'] }, index_modes(root)
     end
   end
 
