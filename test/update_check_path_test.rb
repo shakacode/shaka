@@ -7,36 +7,19 @@ require 'shaka/update_check'
 
 # Which PATH entries the update check searches. The Windows check on pull requests runs this file too.
 class UpdateCheckPathTest < Minitest::Test
-  LAUNCH = Shaka::UpdateCheck::Launch
   RUBY = File.basename(RbConfig.ruby)
 
-  def test_windows_keeps_folders_named_from_a_drive_or_a_server
-    ['C:\\Program Files\\Git\\cmd', 'd:/tools', '\\\\server\\share\\bin', '//server/share/bin'].each do |entry|
-      assert LAUNCH.absolute?(entry, windows: true), entry
+  def test_entries_that_depend_on_the_starting_folder_are_never_searched
+    with_planted_ruby do |directory|
+      starting_folder_entries(directory).each { |entry| assert_equal 'ran', run_ruby_after(entry), entry.inspect }
     end
   end
 
-  # Each names a folder under wherever the check started, or on whichever drive that was.
-  def test_windows_drops_entries_that_depend_on_the_starting_folder
-    ['', '.', 'bin', '..\\bin', 'C:', 'C:bin', '\\bin', '/bin'].each do |entry|
-      refute LAUNCH.absolute?(entry, windows: true), entry.inspect
-    end
-  end
+  def test_an_absolute_entry_inside_the_checkout_is_never_searched
+    with_planted_ruby do |directory|
+      File.write(File.join(directory, '.git'), 'gitdir: /registered/worktree/metadata')
 
-  def test_other_systems_keep_only_entries_from_the_root
-    assert LAUNCH.absolute?('/usr/bin', windows: false)
-    ['', '.', 'bin', 'C:/tools', '\\bin'].each { |entry| refute LAUNCH.absolute?(entry, windows: false), entry.inspect }
-  end
-
-  def test_a_command_is_found_in_an_absolute_folder_and_never_in_a_relative_one
-    Dir.mktmpdir('shaka-update-path') do |directory|
-      planted = File.join(directory, 'bin', RUBY)
-      FileUtils.mkdir_p(File.dirname(planted))
-      File.write(planted, 'planted')
-      File.chmod(0o755, planted)
-      path = ['bin', '', File.dirname(RbConfig.ruby)].join(File::PATH_SEPARATOR)
-
-      assert_equal 'ran', Dir.chdir(directory) { capture(path, RUBY, '--disable-gems', '-e', 'print "ran"') }
+      assert_equal 'ran', run_ruby_after(File.join(directory, 'bin'))
     end
   end
 
@@ -52,12 +35,36 @@ class UpdateCheckPathTest < Minitest::Test
 
   private
 
+  # Starts in a folder whose bin holds a file named like Ruby that cannot run, so choosing it fails the test.
+  def with_planted_ruby
+    Dir.mktmpdir('shaka-update-path') do |created|
+      directory = File.realpath(created)
+      planted = File.join(directory, 'bin', RUBY)
+      FileUtils.mkdir_p(File.dirname(planted))
+      File.write(planted, 'planted')
+      File.chmod(0o755, planted)
+      Dir.chdir(directory) { yield directory }
+    end
+  end
+
+  # Every spelling here reaches that bin. Windows adds one without a slash after the drive, and one without a drive.
+  def starting_folder_entries(directory)
+    return ['bin', './bin'] unless Gem.win_platform?
+
+    ['bin', '.\\bin', "#{directory[0, 2]}bin", "#{directory[2..]}/bin"]
+  end
+
+  def run_ruby_after(entry)
+    path = [entry, '', File.dirname(RbConfig.ruby)].join(File::PATH_SEPARATOR)
+    capture(path, RUBY, '--disable-gems', '-e', 'print "ran"')
+  end
+
   # PATH holds only what a test needs: listing every folder of a Windows runner's PATH can crash Ruby 3.4.6
   # (see test/windows_local_review_test.rb).
   def capture(path, *command)
     original = ENV.fetch('PATH')
     ENV['PATH'] = path
-    output, error, success = LAUNCH.capture(command, Dir.tmpdir)
+    output, error, success = Shaka::UpdateCheck::Launch.capture(command, Dir.tmpdir)
     assert success, error
     output
   ensure

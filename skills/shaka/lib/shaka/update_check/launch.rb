@@ -2,7 +2,6 @@
 
 require 'pathname'
 require_relative '../doctor/bounded_command'
-require_relative '../executable_file'
 require_relative '../local_review/path_guard'
 
 module Shaka
@@ -43,16 +42,11 @@ module Shaka
         outer&.to_s || ROOT
       end
 
-      def self.absolute_path
-        ENV.fetch('PATH', '').split(File::PATH_SEPARATOR).select { |entry| absolute?(entry) }
-           .join(File::PATH_SEPARATOR)
-      end
-
       # A relative entry, including an empty one, names a folder under wherever the check started. On
-      # Windows so do C:bin and \bin, which take their folder or drive from there; a full path starts
-      # with a drive and a slash, or with two slashes and a server.
-      def self.absolute?(entry, windows: ExecutableFile.windows?)
-        entry.match?(windows ? %r{\A(?:[A-Za-z]:|[\\/])[\\/]} : %r{\A/})
+      # Windows so do C:bin and \bin, which File.absolute_path? refuses as well.
+      def self.absolute_path
+        ENV.fetch('PATH', '').split(File::PATH_SEPARATOR).select { |entry| File.absolute_path?(entry) }
+           .join(File::PATH_SEPARATOR)
       end
 
       def self.environment(path)
