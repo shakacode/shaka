@@ -6,7 +6,8 @@ require_relative 'session'
 # shaka doctor and the bounded command it uses to start checks.
 class WindowsDoctor < WindowsSession
   COMMAND_TESTS = %w[test/doctor_command_test.rb test/doctor_command_windows_test.rb].freeze
-  SETTINGS_TESTS = %w[test/doctor_companion_skills_test.rb test/doctor_antigravity_dedup_test.rb].freeze
+  SETTINGS_TESTS = %w[test/doctor_companion_skills_test.rb test/doctor_companion_skills_faults_test.rb
+                      test/doctor_antigravity_plugins_test.rb test/doctor_antigravity_dedup_test.rb].freeze
 
   def call
     record('doctor through the shaka helper') { helper }
