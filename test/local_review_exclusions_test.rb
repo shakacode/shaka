@@ -90,6 +90,7 @@ module LocalReviewExclusionFixture
 
   # `opened` is what the fake sandbox says it could open; 0 is the export.
   def fake_reviewers(bin, head, opened: "0\n")
+    write(bin, '.codex/auth.json', '{}')
     write_executable(bin, 'codex', fake_reviewer(<<~RUBY))
       (print #{opened.inspect}; exit) if ARGV.first == 'sandbox'
       record(ENV.fetch('SHAKA_REVIEW_COMMIT_DIR'))
@@ -117,10 +118,11 @@ module LocalReviewExclusionFixture
     RUBY
   end
 
-  def review(checkout, base, head, bin, **)
+  # Passes the base as the trusted commit unless told otherwise.
+  def review(checkout, base, head, bin, **options)
     trace = File.join(bin, 'trace.json')
-    output, = run_review(checkout, base, head, bin,
-                         { env: { 'REVIEW_TRACE' => trace }, ledger: File.join(bin, 'ledger.json'), ** })
+    defaults = { env: { 'REVIEW_TRACE' => trace }, ledger: File.join(bin, 'ledger.json'), criteria_ref: base }
+    output, = run_review(checkout, base, head, bin, defaults.merge(options).compact)
     @artifacts = JSON.parse(output)
     [@artifacts, (JSON.parse(File.read(trace)) if File.exist?(trace))]
   end
@@ -191,7 +193,7 @@ class LocalReviewExclusionsTest < Minitest::Test
     change = { '.agents/shaka/config.yml' => "review: {}\n", SECRET => "password: #{CANARY}-new\n" }
     with_exclusions(change:) do |checkout, base, head, bin|
       fake_reviewers(bin, head)
-      result, trace = review(checkout, base, head, bin, reviewer: 'claude', criteria_ref: base)
+      result, trace = review(checkout, base, head, bin, reviewer: 'claude')
       assert_hidden(result, trace, checkout, bin)
     end
   end
@@ -204,6 +206,18 @@ class LocalReviewExclusionsTest < Minitest::Test
       assert_hidden(result, trace, checkout, bin)
       assert_includes result['coverage'], 'excluded files no reviewer saw, under "config".'
       assert_includes result['coverage'], 'match no tracked file, so they protect nothing: "confg/secret.txt"'
+    end
+  end
+
+  # Break caught: a name Git reads as pathspec syntax hides a typo, or fails a review that already ran.
+  def test_names_that_look_like_git_pathspecs_are_literal
+    tracked = ':(odd)name.txt'
+    with_exclusions(paths: [SECRET, ':', tracked], change: { tracked => CANARY }) do |checkout, base, head, bin|
+      fake_reviewers(bin, head)
+      result, trace = review(checkout, base, head, bin, reviewer: 'claude')
+      assert_hidden(result, trace, checkout, bin)
+      assert_includes result['coverage'], "no reviewer saw, under #{tracked.inspect}."
+      assert_includes result['coverage'], 'protect nothing: ":".'
     end
   end
 
@@ -244,7 +258,7 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
     with_exclusions do |checkout, base, _head, bin|
       head = start_preview(checkout)
       fake_reviewers(bin, head)
-      result, trace = review(checkout, base, head, bin, reviewer: 'claude', criteria_ref: base)
+      result, trace = review(checkout, base, head, bin, reviewer: 'claude')
       assert_hidden(result, trace, checkout, bin)
       refute_includes trace['files'].keys, 'example.txt'
       assert_includes result['coverage'], '2 named in private settings'
@@ -257,7 +271,7 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
     links = { '.agents/shaka/instructions/review.md' => '../../../example.txt' }
     with_exclusions(links:) do |checkout, base, head, bin|
       fake_reviewers(bin, head)
-      result, trace = review(checkout, base, head, bin, reviewer: 'claude', criteria_ref: base)
+      result, trace = review(checkout, base, head, bin, reviewer: 'claude')
       assert_hidden(result, trace, checkout, bin)
       assert_includes trace['prompt'], "FROM #{base}:.agents/shaka/instructions/review.md"
     end
@@ -293,7 +307,7 @@ class LocalReviewExclusionOpenrouterTest < Minitest::Test
 
   def requested_prompt(root, base, head)
     prompt = nil
-    arguments = { root:, base:, head:, reviewer: 'openrouter', model: MODEL, effort: 'high' }
+    arguments = { root:, base:, head:, reviewer: 'openrouter', model: MODEL, effort: 'high', 'criteria-ref': base }
     request = ->(text, **) { completion(head).tap { prompt = text } }
     output, = with_key do
       with_request(request) do
@@ -326,8 +340,29 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
       end
     end
 
+  # Break caught: Codex starts from a home inside the checkout and loads its excluded AGENTS.md.
+  def test_codex_is_refused_when_it_would_start_from_the_users_home
+    with_exclusions(paths: ['home/AGENTS.md'], change: { 'home/AGENTS.md' => CANARY }) do |checkout, base, head, bin|
+      fake_reviewers(bin, head)
+      env = { 'REVIEW_TRACE' => File.join(bin, 'trace.json'), 'CODEX_HOME' => File.join(checkout, 'home') }
+      assert_refused(*review(checkout, base, head, bin, env:), 'no auth.json sign-in file')
+    end
+  end
+
+  # Break caught: an old or stacked base misses a newer exclusion, and the review runs without it.
+  def test_a_review_without_a_trusted_commit_is_refused
+    with_exclusions do |checkout, base, head, bin|
+      fake_reviewers(bin, head)
+      assert_refused(*review(checkout, base, head, bin, criteria_ref: nil), 'Pass --criteria-ref')
+      older = git!(checkout, 'rev-parse', "#{base}~1").strip
+      git!(checkout, 'update-ref', 'refs/remotes/origin/HEAD', base)
+      assert_refused(*review(checkout, older, head, bin, criteria_ref: nil), 'Pass --criteria-ref')
+    end
+  end
+
   def test_a_codex_without_permission_profiles_is_refused
     with_exclusions do |checkout, base, head, bin|
+      fake_reviewers(bin, head)
       write_executable(bin, 'codex', "#!/bin/sh\necho 'unexpected argument -P' >&2\nexit 2\n")
       assert_refused(*review(checkout, base, head, bin), 'sandbox check failed: unexpected argument -P')
     end
@@ -347,7 +382,7 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
   def test_an_excluded_instruction_file_is_refused
     with_exclusions(paths: ['AGENTS.md']) do |checkout, base, head, bin|
       fake_reviewers(bin, head)
-      result = review(checkout, base, head, bin, reviewer: 'claude', criteria_ref: base)
+      result = review(checkout, base, head, bin, reviewer: 'claude')
       assert_refused(*result, 'AGENTS.md holds review instructions')
     end
   end
@@ -360,7 +395,7 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
         links = { path => "#{'../' * path.count('/')}#{SECRET}" }
         with_exclusions(review:, links:) do |checkout, base, head, bin|
           fake_reviewers(bin, head)
-          result = review(checkout, base, head, bin, reviewer: 'claude', criteria_ref: base)
+          result = review(checkout, base, head, bin, reviewer: 'claude')
           assert_refused(*result, "#{SECRET} holds review instructions")
         end
       end

@@ -2,6 +2,7 @@
 
 require 'tmpdir'
 require_relative '../error'
+require_relative 'codex_home'
 require_relative 'exclusions'
 require_relative 'path_guard'
 require_relative 'process'
@@ -34,7 +35,19 @@ module Shaka
       return unless reviewer == 'openai/codex' && exclusions?
 
       executable = LocalReviewPathGuard.safe_executable(ENV.fetch('PATH', ''), 'codex', root)
-      confine_executable!(File.realpath(executable)) if executable
+      return unless executable
+
+      refuse_user_home!
+      confine_executable!(File.realpath(executable))
+    end
+
+    # Codex loads its home's instructions before any sandbox applies, and that home may hold or link to an
+    # excluded file.
+    def refuse_user_home!
+      return if LocalReviewCodexHome.isolated?(@options.fetch(:codex_sign_in_environment, ENV))
+
+      refuse_codex!('it has no auth.json sign-in file, so it would start from your own Codex home and load ' \
+                    'instructions Shaka does not check')
     end
 
     def confine_executable!(executable)
@@ -82,7 +95,7 @@ module Shaka
 
     def refuse_codex!(reason)
       raise Shaka::Error, "Shaka cannot keep #{LocalReviewExclusions::LABEL} from Codex because #{reason}. " \
-                          'Update the Codex CLI, or use the Claude reviewer.'
+                          'Update or sign in to the Codex CLI, or use the Claude reviewer.'
     end
   end
 end

@@ -2,7 +2,7 @@
 
 Before declaring an implementation ready to merge, step back from code correctness
 and ask whether the finished result remains worth carrying. A restricted reviewer performs
-this review using the original request, project context, whole diff, validation
+this review using the original request, project context, diff, validation
 evidence, and review/repair history. The task owner supplies existing evidence, checks the judgment, and publishes it
 on the existing PR. Technical review remains separate.
 

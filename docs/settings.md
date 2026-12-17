@@ -1118,6 +1118,9 @@ preview can add entries but not remove them.
 The review also stops before it starts when:
 
 - Codex fails its check. Update the Codex CLI, or use Claude.
+- Codex keeps its sign-in somewhere other than an `auth.json` file, such as the system keychain.
+  It would then start from your own Codex home and load instructions Shaka does not check.
+- Someone runs `shaka review run` without `--criteria-ref`, so Shaka has no trusted list to apply.
 - The change moves a file into or out of an excluded path, or adds a file that closely
   resembles an excluded one. Either would show the contents under another name.
 - An excluded file also supplies review instructions, such as `AGENTS.md`, directly or

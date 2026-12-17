@@ -20,18 +20,25 @@ module Shaka
     private
 
     # The trusted commit always counts, so a settings preview can add paths but not drop them.
-    # Without a settings commit, the base still states them.
-    def excluded_paths
-      @excluded_paths ||= [effective_review, trusted_review, base_review]
-                          .compact.flat_map { |review| RepositoryConfig::ExcludedPaths.from(review) }.uniq
+    def excluded_paths = @excluded_paths ||= listed_paths([effective_review, trusted_review])
+
+    def listed_paths(reviews) = reviews.compact.flat_map { |review| RepositoryConfig::ExcludedPaths.from(review) }.uniq
+
+    # Without a trusted commit no list applies. The base may be older than the list or come from another
+    # branch, so a list found here only stops the review and never stands in for the trusted one.
+    def require_exclusion_source!
+      return if @options[:criteria_ref] || listed_paths(untrusted_reviews(@options[:base])).empty?
+
+      raise Shaka::Error, "#{LABEL} is set, so the review needs its trusted list. Pass --criteria-ref with the " \
+                          'full commit SHA of the live default branch.'
     end
 
-    def base_review
-      base = @options[:base]
-      return if @options[:criteria_ref] || !base.to_s.match?(LocalReviewEvidence::SHA)
-
+    # The review settings at the base and each remote's last-fetched default branch, and any individual ones.
+    def untrusted_reviews(base)
       capture(git_executable, '-C', root, 'rev-list', '--no-walk', base) # Names a base that was never fetched.
-      trusted_review_settings(base) if trusted_seam?(base)
+      defaults = capture(git_executable, '-C', root, 'for-each-ref', '--format=%(objectname)', 'refs/remotes/*/HEAD')
+      shared = [base, *defaults.split].uniq.filter_map { |ref| trusted_review_settings(ref) if trusted_seam?(ref) }
+      [*shared, individual_settings(base)]
     end
 
     def exclusions? = excluded_paths.any?
@@ -42,6 +49,7 @@ module Shaka
     def covers?(excluded, path) = path.b == excluded.b || path.b.start_with?("#{excluded}/".b)
 
     def enforce_exclusions!
+      require_exclusion_source!
       return unless exclusions?
 
       unless CONFINED.include?(reviewer)
@@ -136,7 +144,8 @@ module Shaka
     end
 
     def tracked?(commit, path)
-      !capture(git_executable, '-C', root, 'ls-tree', '--full-tree', '-z', commit, '--', path).empty?
+      !capture(git_executable, '-C', root, '--literal-pathspecs', 'ls-tree', '--full-tree', '-z', commit, '--',
+               path).empty?
     end
 
     # Coverage is published, and individual settings and settings previews are private to their owner.

@@ -17,10 +17,13 @@ module Shaka
     SIGN_IN_LOCK = 'auth.lock'
 
     def self.with_reviewer_home(environment = ENV, &)
-      return yield unless File.file?(File.join(real_home(environment), SIGN_IN))
+      return yield unless isolated?(environment)
 
       with_isolated(environment, &)
     end
+
+    # Whether the reviewer starts from a temporary home that holds only the sign-in.
+    def self.isolated?(environment = ENV) = File.file?(File.join(real_home(environment), SIGN_IN))
 
     def self.session(events, home, environment: ENV)
       home ? keep_session(events, home) : CodexUsage.announced_session(events, environment:)
