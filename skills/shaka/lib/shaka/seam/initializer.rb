@@ -5,6 +5,7 @@ require 'yaml'
 require_relative '../configuration'
 require_relative '../configuration/wrapper_template'
 require_relative 'initializer_destination'
+require_relative 'initializer_git_modes'
 require_relative 'initializer_input'
 require_relative 'initializer_readme'
 
@@ -19,6 +20,7 @@ module Shaka
 
       include InitializerInput
       include InitializerDestination
+      include InitializerGitModes
       include InitializerReadme
 
       def initialize(root:, options:)
@@ -35,7 +37,7 @@ module Shaka
         preflight_files(files)
         write_files(files)
         report_auto_without_required_checks
-        Configuration.worktree(root: @root)
+        Configuration.worktree(root: @root).tap { record_wrapper_modes }
       end
 
       private
@@ -47,12 +49,15 @@ module Shaka
 
       # Generated wrappers resolve the root with Git, so Git must name exactly this directory.
       def verify_git_root!
-        environment = GIT_ENVIRONMENT.to_h { |name| [name, nil] }
-        output, error, status = Open3.capture3(environment, 'git', '-C', @root, 'rev-parse', '--show-toplevel')
+        output, error, status = git('rev-parse', '--show-toplevel')
         raise Error, "Cannot identify repository root: #{error.strip}" unless status.success?
 
         git_root = output.delete_suffix("\n")
         raise Error, "--root must be the Git worktree root: #{git_root}" unless File.realpath(git_root) == @root
+      end
+
+      def git(*)
+        Open3.capture3(GIT_ENVIRONMENT.to_h { |name| [name, nil] }, 'git', '-C', @root, *)
       end
 
       def generated_files
