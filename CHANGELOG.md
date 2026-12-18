@@ -95,10 +95,10 @@ did not run for 1.0.0; it applies again to later releases.
   interactive help instead of a new pull request.
 - Flag a task for QA in your first prompt or with the `qa-required` issue
   label. Shaka lists the PR under `awaiting-qa` until its current commit has
-  every required approval label; `merge.required_labels` names them. In a
-  private repository, every merge and handoff needs Contents read access to
-  look up the QA decision. See
-  [adopt required approval labels](https://shaka.shakacode.com/docs/migration#adopt-required-approval-labels).
+  every required approval label, `qa-approved` by default. Before you update,
+  read [adopt required approval labels](https://shaka.shakacode.com/docs/migration#adopt-required-approval-labels):
+  private repositories need Contents access for the agent, including for
+  tasks that are not flagged.
 - Name each local reviewer in `review.local_review_agents` by `cli`, list one
   CLI several times with different models, and give a reviewer an optional
   hint that guides selection. Local reviews can run through OpenCode. Your
@@ -175,15 +175,17 @@ did not run for 1.0.0; it applies again to later releases.
   it with older installs. Reviewer values are now `cli[/model]`, and full
   timings live in a linked timings comment with a one-line Time split in the
   description.
-- Local review no longer stops after eight commits by default. Set
-  `review.local_max_rounds: 8` to keep that limit. Review reports show how
+- Local review no longer stops after eight commits by default. See
+  [`review.local_max_rounds`](https://shaka.shakacode.com/docs/settings#reviewlocal_max_rounds)
+  to keep a limit, and for reviews already in progress when you update.
+  Review reports show how
   many commits were reviewed, how many reviews started and finished, and
   whether the limit was reached.
 - Open decisions and merge warnings in the PR description block
-  `attention --state merge`, `handoff`, `shaka/evidence`, and `merge`.
-  The hosted `shaka/evidence` status applies this only after you update the
-  `SHAKA_REVISION` pin in `.github/workflows/shaka-evidence.yml`; see
-  [mixed agent teams](https://shaka.shakacode.com/docs/mixed-agent-teams).
+  `attention --state merge`, `handoff`, and `merge`. The hosted
+  `shaka/evidence` status applies the same check to PRs that owe finish
+  evidence once you update its workflow pin; see
+  [require a Shaka finish before merge](https://shaka.shakacode.com/docs/settings#require-a-shaka-finish-before-merge).
   The checkpoint proposes cheaper ways to deliver an outcome you asked for
   instead of recommending you drop it.
 - Descriptions, walkthroughs, and replies refuse raw HTML tags and comments
