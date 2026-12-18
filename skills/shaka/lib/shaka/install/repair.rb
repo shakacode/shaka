@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require_relative 'checkout_git'
 require_relative 'repair_step'
 require_relative 'status'
 
@@ -36,10 +35,6 @@ module Shaka
       # commits on a branch, and unify a split install.
       REPAIRABLE = %w[B1 B7 B8 B9 C1 B2 C5].freeze
       LIMIT = 20
-      # Git variables such as GIT_DIR, or a config file that sets core.worktree, would point the step's
-      # git -C at another repository; status reads without them, so the step runs without them too. Only
-      # the SSH and password-prompt settings a fetch needs stay.
-      KEPT_GIT = CheckoutGit::AUTHENTICATION_ENV.grep_v(/\AGIT_CONFIG/).freeze
 
       def initialize(source:, directory: nil, home: Dir.home)
         @status = -> { Status.new(source:, directory:, home:) }
@@ -82,8 +77,7 @@ module Shaka
       end
 
       def run(step)
-        environment = (ENV.keys.grep(/\AGIT_/) - KEPT_GIT).to_h { |key| [key, nil] }
-        output, success = RepairStep.new(step[2], environment).call
+        output, success = RepairStep.new(step[2]).call
         print output
         raise ArgumentError, "Repair step failed for #{step[0]}; run install --status" unless success
       end
