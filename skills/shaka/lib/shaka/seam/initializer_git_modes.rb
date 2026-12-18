@@ -32,10 +32,15 @@ module Shaka
         end
       end
 
+      # Git stages the paths it accepts even when it refuses others, so a failure reports both groups.
       def stage_executable(paths)
         _output, error, status = git('add', '--chmod=+x', '--', *paths)
-        return report_unstaged(paths, error) unless status.success?
+        staged = status.success? ? paths : paths & git('ls-files', '--', *paths).first.lines(chomp: true)
+        report_staged(staged) if staged.any?
+        report_unstaged(paths - staged, error) unless status.success?
+      end
 
+      def report_staged(paths)
         warn "shaka: seam init staged #{paths.join(', ')}, because Git here does not record that a script is " \
              'executable unless told to. It committed nothing; commit them with the other generated files.'
       end

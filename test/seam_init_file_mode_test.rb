@@ -49,6 +49,8 @@ module SeamInitFileModeHelpers
     refute_includes git(root, 'cat-file', '-p', "HEAD:#{path}"), "\r", path
   end
 
+  def ignore(root, pattern) = File.write(File.join(root, '.gitignore'), "#{pattern}\n")
+
   def suggested_command(error) = error[/`git (add [^`]+)`/, 1].split
 
   # Stages a script the repository owner wrote, then puts the generated one back in the working tree.
@@ -223,7 +225,7 @@ class SeamInitFileModeBoundaryTest < Minitest::Test
 
   def test_init_reports_what_to_fix_when_git_refuses_to_stage
     with_repository do |root|
-      File.write(File.join(root, '.gitignore'), ".agents/\n")
+      ignore(root, '.agents/')
 
       error = init!(root)
 
@@ -232,6 +234,30 @@ class SeamInitFileModeBoundaryTest < Minitest::Test
       File.delete(File.join(root, '.gitignore'))
       git(root, *suggested_command(error))
       assert_equal WRAPPERS.to_h { [it, '100755'] }, index_modes(root)
+    end
+  end
+
+  def test_init_names_the_scripts_it_staged_when_git_refuses_only_some
+    with_repository do |root|
+      ignore(root, WRAPPERS[1])
+      accepted = WRAPPERS - [WRAPPERS[1]]
+
+      staged, refused = init!(root).split('could not stage', 2)
+
+      assert_equal accepted, index_modes(root).keys
+      assert_equal(accepted, WRAPPERS.select { staged.include?(it) })
+      assert_equal ['add', '--chmod=+x', WRAPPERS[1]], suggested_command(refused)
+    end
+  end
+
+  def test_init_reads_the_repository_setting_despite_an_inherited_config_file
+    with_repository do |root|
+      elsewhere = File.join(root, 'elsewhere.cfg')
+      File.write(elsewhere, '')
+      _output, error, status = shaka({ 'GIT_CONFIG' => elsewhere }, 'seam', 'init', '--root', root, *commands)
+
+      assert_predicate status, :success?, error
+      assert_equal WRAPPERS, index_modes(root).keys
     end
   end
 
