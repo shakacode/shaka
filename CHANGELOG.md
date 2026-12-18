@@ -96,10 +96,10 @@ did not run for 1.0.0; it applies again to later releases.
 - Flag a task for QA in your first prompt or with the `qa-required` issue
   label. Shaka lists the PR under `awaiting-qa` until someone with write
   access applies every required approval label, `qa-approved` by default,
-  after its latest push. Before you update,
-  read [adopt required approval labels](https://shaka.shakacode.com/docs/migration#adopt-required-approval-labels):
-  private repositories need Contents access for the agent, including for
-  tasks that are not flagged.
+  after its latest push. Before you update, read
+  [adopt required approval labels](https://shaka.shakacode.com/docs/migration#adopt-required-approval-labels)
+  for the repository access the agent needs, which can apply to tasks that
+  are not flagged.
 - Name each local reviewer in `review.local_review_agents` by `cli`, list one
   CLI several times with different models, and give a reviewer an optional
   hint that guides selection. Local reviews can run through OpenCode. Your
@@ -168,8 +168,9 @@ did not run for 1.0.0; it applies again to later releases.
   rating.
 - Settings checks refuse YAML merge keys (`<<`), keys tagged other than `!!str`,
   padded `merge.hold_labels` entries, settings nested over 100 levels, and a
-  local reviewer `model` with characters other than letters, digits, and
-  `. : / + - _`.
+  local reviewer `model` outside the form
+  [`review.local_review_agents`](https://shaka.shakacode.com/docs/settings#reviewlocal_review_agents)
+  describes.
   Individual `merge.hold_labels` now stop `shaka merge` too.
 - A documentation-only update can reuse earlier validation that still applies.
   Review comments are shorter: one line per triage change, and no duplicated coverage.
