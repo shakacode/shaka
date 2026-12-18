@@ -94,19 +94,19 @@ did not run for 1.0.0; it applies again to later releases.
 - Run `shaka help` for a topic index. A general question about Shaka gets
   interactive help instead of a new pull request.
 - Flag a task for QA in your first prompt or with the `qa-required` issue
-  label. Shaka lists the PR under `awaiting-qa` until someone with write
-  access applies every required approval label, `qa-approved` by default,
-  after its latest push. Before you update, read
-  [adopt required approval labels](https://shaka.shakacode.com/docs/migration#adopt-required-approval-labels)
-  for the repository access the agent needs, which can apply to tasks that
-  are not flagged.
+  label, and Shaka holds its merge for approval labels. Read
+  [`merge.required_labels`](https://shaka.shakacode.com/docs/settings#mergerequired_labels)
+  and [adopt required approval labels](https://shaka.shakacode.com/docs/migration#adopt-required-approval-labels)
+  before you update.
 - Name each local reviewer in `review.local_review_agents` by `cli`, list one
   CLI several times with different models, and give a reviewer an optional
   hint that guides selection. Local reviews can run through OpenCode. Your
   machine reviewer list (`~/.agents/shaka/local-reviewers.yml`) can add
   fallback reviewers for a round the repository reviewers cannot fill. Update
   every installation that reads your shared settings before you use `cli` or
-  a hint there; older installs refuse them. See
+  a hint there; older installs refuse them. Check existing reviewer `model`
+  values with the target release before switching, because 1.0 refuses some
+  names earlier revisions accepted. See
   [`review.local_review_agents`](https://shaka.shakacode.com/docs/settings#reviewlocal_review_agents).
 - Shaka recognizes T3 Code sessions under any coding provider. Opt-in T3 Code
   control towers install with `--with-t3-towers`; see
