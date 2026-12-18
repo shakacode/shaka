@@ -97,7 +97,8 @@ did not run for 1.0.0; it applies again to later releases.
   label, and Shaka holds its merge for approval labels. Read
   [`merge.required_labels`](https://shaka.shakacode.com/docs/settings#mergerequired_labels)
   and [adopt required approval labels](https://shaka.shakacode.com/docs/migration#adopt-required-approval-labels)
-  before you update.
+  before you update. Private repositories need Contents read access for
+  every merge and handoff, including for tasks that are not flagged.
 - Name each local reviewer in `review.local_review_agents` by `cli`, list one
   CLI several times with different models, and give a reviewer an optional
   hint that guides selection. Local reviews can run through OpenCode. Your
