@@ -276,7 +276,7 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
       fake_reviewers(bin, head)
       refute_includes review(root, base, head, bin, reviewer: 'claude').to_json, CANARY
       Shaka::Configuration::SettingsPreview.new(root:).stop
-      git!(root, 'add', '-f', '.agents/shaka')
+      git!(root, 'add', '-f', '.agents/shaka/bin')
       assert_includes review(root, base, commit_all!(root, {}), bin).first['reason'], 'individual settings directory'
     end
   end

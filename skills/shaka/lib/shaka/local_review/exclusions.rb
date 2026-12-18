@@ -25,16 +25,16 @@ module Shaka
                           .compact.flat_map { |review| RepositoryConfig::ExcludedPaths.from(review) }.uniq
     end
 
-    # Individual settings count during a preview too. A change that tracks files in their directory makes them
-    # unreadable, so the review stops. A first-setup preview does that by design, and its own list applies.
+    # Individual settings count during a preview too. A change that tracks other files in their directory makes
+    # the untracked settings file unreadable, so the review stops instead of running without its list.
     def private_review
       source = Configuration.private_source(root:, ref: @options[:criteria_ref])
-      return if source.trusted_source == 'present'
-      if source.status == 'conflicting' && !preview_ref
-        raise Shaka::Error, "#{LABEL} cannot be read: this change tracks files in your individual settings directory."
-      end
+      return source.candidate_config&.review unless source.status == 'conflicting' && !preview_ref
 
-      source.candidate_config&.review
+      contract = Configuration::Paths::CONTRACT
+      return if tracked?(head, contract) || !File.exist?(File.join(root, contract))
+
+      raise Shaka::Error, "#{LABEL} cannot be read: this change tracks files in your individual settings directory."
     end
 
     def exclusions? = excluded_paths.any?
