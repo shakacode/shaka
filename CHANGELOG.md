@@ -94,9 +94,11 @@ did not run for 1.0.0; it applies again to later releases.
 - Run `shaka help` for a topic index. A general question about Shaka gets
   interactive help instead of a new pull request.
 - Flag a task for QA in your first prompt or with the `qa-required` issue
-  label. Shaka lists the PR under `awaiting-qa` until its current commit has an
-  approval label. `merge.required_labels` changes which labels approve; see
-  [settings](https://shaka.shakacode.com/docs/settings).
+  label. Shaka lists the PR under `awaiting-qa` until its current commit has
+  every required approval label; `merge.required_labels` names them. In a
+  private repository, every merge and handoff needs Contents read access to
+  look up the QA decision. See
+  [adopt required approval labels](https://shaka.shakacode.com/docs/migration#adopt-required-approval-labels).
 - Name each local reviewer in `review.local_review_agents` by `cli`, list one
   CLI several times with different models, and give a reviewer an optional
   hint that guides selection. Local reviews can run through OpenCode. Your
@@ -112,7 +114,9 @@ did not run for 1.0.0; it applies again to later releases.
   writes an alert comment on each one.
 - Use `shaka ui-check compose` for annotated before-and-after PNG comparisons.
   UI checks fold the original captures behind a collapsed disclosure.
-- Claude Code cloud sessions can publish a walkthrough without inline notes.
+- Claude Code cloud sessions can publish a walkthrough without inline notes
+  where `walkthrough.publish` is `always`; ask for other walkthroughs from a
+  local session.
   Cursor cloud agents can follow a setup script for Ruby 3.4 and Shaka; see
   [cloud sessions](https://shaka.shakacode.com/docs/cloud-sessions).
 - A maintainer can accept a Simplify/reframe checkpoint on the same commit
@@ -177,6 +181,9 @@ did not run for 1.0.0; it applies again to later releases.
   whether the limit was reached.
 - Open decisions and merge warnings in the PR description block
   `attention --state merge`, `handoff`, `shaka/evidence`, and `merge`.
+  The hosted `shaka/evidence` status applies this only after you update the
+  `SHAKA_REVISION` pin in `.github/workflows/shaka-evidence.yml`; see
+  [mixed agent teams](https://shaka.shakacode.com/docs/mixed-agent-teams).
   The checkpoint proposes cheaper ways to deliver an outcome you asked for
   instead of recommending you drop it.
 - Descriptions, walkthroughs, and replies refuse raw HTML tags and comments
