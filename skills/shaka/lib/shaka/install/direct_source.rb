@@ -5,16 +5,19 @@ require_relative 'source'
 require_relative 'directory_safety'
 require_relative '../executable_file'
 require_relative 'refusal'
+require_relative 'source_diagnosis'
 
 module Shaka
   module Install
     # Direct links require an exact revision and protected files, not normalized copies.
     class DirectSource < Source
       include DirectorySafety
+      include SourceDiagnosis
 
       def identity(hash)
         verify_modes
         verify_helper
+        diagnose
         data = super
         raise ArgumentError, 'Installation files differ from the checkout revision' unless data['kind'] == 'revision'
 

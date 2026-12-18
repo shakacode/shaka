@@ -2,7 +2,7 @@
 
 # The test files the product exercise runs, each as its own record.
 module WindowsProductTests
-  START = %w[test/windows_helper_start_test.rb test/windows_command_start_test.rb
+  START = %w[test/windows_update_diagnostic_test.rb test/windows_helper_start_test.rb test/windows_command_start_test.rb
              test/evidence_windows_check_test.rb test/update_check_path_test.rb].freeze
   REVIEW = %w[test/windows_local_review_test.rb test/windows_review_lookup_test.rb
               test/doctor_windows_stop_test.rb test/windows_check_pipes_test.rb].freeze
