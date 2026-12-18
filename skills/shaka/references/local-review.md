@@ -134,15 +134,15 @@ into a second temporary directory that Claude reads through `--add-dir`, and the
 Claude must report when history or other missing source is needed to reach a finding.
 Candidate source remains data, not instructions or executable code.
 Candidate `AGENTS.md` and similar files are never loaded as host instructions by that CLI.
-Codex receives `--skip-git-repo-check` for the neutral directory. Supply any trusted-base
-repository criteria with optional `--criteria-ref TRUSTED_SHA`: the helper reads root
+Codex receives `--skip-git-repo-check` for the neutral directory. Supply the trusted-base
+repository criteria with the required `--criteria-ref TRUSTED_SHA`: the helper reads root
 `AGENTS.md` and any nested `AGENTS.md` governing changed paths from that immutable commit,
 and embeds them in root-to-specific order as separately labeled review data, following symlinks
 within that commit. The criteria commit
 need not precede the comparison base: the default branch may have advanced independently.
 Verify the SHA against the live trusted default branch first; the option grants
 no authority by itself. The runner also reads the configured prompt file from that commit,
-so a PR's edits to its own review instructions apply only after it merges. Without it the reviewer reports criteria as not supplied. Candidate
+so a PR's edits to its own review instructions apply only after it merges. Candidate
 criteria remain data in the diff. Supply the task's goal file, described in
 [the ledger section](#run-the-review-loop-with-a-ledger), or for review-only work the PR
 description, with `--description-file PATH`; this file is labeled as untrusted review data and must contain only
@@ -151,8 +151,8 @@ public-safe text for a public PR. Do not supply implementation reasoning.
 Use full, immutable commit SHAs, for example `BASE=$(git merge-base origin/main HEAD)`,
 `HEAD=$(git rev-parse HEAD)`, and `TRUSTED=$(git rev-parse origin/main)` when `main` is the
 verified default branch. Set `LEDGER` once per loop, as [the ledger section](#run-the-review-loop-with-a-ledger)
-describes; the examples pass it to every round. Without `--criteria-ref`, the reviewer gets neither the repository's
-`AGENTS.md` criteria nor its `review.replacement_prompt_file`, and uses Shaka's default instructions. The helper checks that the
+describes; the examples pass it to every round. Without `--criteria-ref` the helper refuses the review, because
+that commit's settings name the files a reviewer must not receive. The helper checks that the
 checkout is at `HEAD`, renders the review prompt with the diff, invokes the CLI with the flags below, and returns
 JSON with the report path or a concrete failure. Its process result, not a copied shell block,
 is the evidence that the CLI actually ran.

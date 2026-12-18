@@ -16,10 +16,14 @@ module Shaka
     SIGN_IN = 'auth.json'
     SIGN_IN_LOCK = 'auth.lock'
 
-    def self.with_reviewer_home(environment = ENV, &)
-      return yield unless isolated?(environment)
+    # A review with excluded files has a Codex profile and needs the temporary home: the sign-in file may
+    # leave after the launch check, and the user's own home holds instructions Shaka does not check.
+    def self.with_reviewer_home(options, &)
+      environment = options.fetch(:codex_sign_in_environment, ENV)
+      return with_isolated(environment, &) if isolated?(environment)
+      raise Error, 'The Codex auth.json sign-in file left before the reviewer started' if options.key?(:codex_profile)
 
-      with_isolated(environment, &)
+      yield
     end
 
     # Whether the reviewer starts from a temporary home that holds only the sign-in.

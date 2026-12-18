@@ -66,14 +66,14 @@ module Shaka
 
     # Reached only without shared settings; a private tree beside shared settings is never complete.
     def individual_review
-      individual_settings(@options[:criteria_ref])&.tap { @individual_review = true }
-    end
-
-    def individual_settings(ref)
+      ref = @options[:criteria_ref]
       return unless ref
 
       source = Configuration.private_source(root:, ref:)
-      source.candidate_config.review if source.status == 'complete'
+      return unless source.status == 'complete'
+
+      @individual_review = true
+      source.candidate_config.review
     end
 
     # Reads only the review section, so the rest of the seam need not be valid for a review to run;

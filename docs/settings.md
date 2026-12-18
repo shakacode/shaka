@@ -27,7 +27,9 @@ the team’s default-branch settings determine the approval labels, including du
 | Shared Shaka settings exist on the default branch | The default-branch configuration, including when reviewing a PR that changes it. |
 | No shared settings; individual setup is configured | Your local `.agents/shaka/config.yml`, kept out of Git. |
 
-Sources never fill each other's gaps. When the chosen source leaves out a value,
+Sources never fill each other's gaps, with one exception: a settings preview adds to the team's
+[`review.local_excluded_paths`](#reviewlocal_excluded_paths) and cannot remove entries from it.
+When the chosen source leaves out a value,
 Shaka uses its own default for it, never your individual setting. For example, if
 team settings leave out `prose_limits`, PR descriptions use the default limit of
 300 words, whatever your individual setup says. Two parts of your personal file are
@@ -1121,7 +1123,6 @@ The review also stops before it starts when:
 - Codex fails its check. Update the Codex CLI, or use Claude.
 - Codex keeps its sign-in somewhere other than an `auth.json` file, such as the system keychain.
   It would then start from your own Codex home and load instructions Shaka does not check.
-- Someone runs `shaka review run` without `--criteria-ref`, so Shaka has no trusted list to apply.
 - The change moves a file into or out of an excluded path, or adds a file that closely
   resembles an excluded one. Either would show the contents under another name.
 - An excluded file also supplies review instructions, such as `AGENTS.md`, directly or

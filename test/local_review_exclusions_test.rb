@@ -122,7 +122,7 @@ module LocalReviewExclusionFixture
   def review(checkout, base, head, bin, **options)
     trace = File.join(bin, 'trace.json')
     defaults = { env: { 'REVIEW_TRACE' => trace }, ledger: File.join(bin, 'ledger.json'), criteria_ref: base }
-    output, = run_review(checkout, base, head, bin, defaults.merge(options).compact)
+    output, = run_review(checkout, base, head, bin, defaults.merge(options))
     @artifacts = JSON.parse(output)
     [@artifacts, (JSON.parse(File.read(trace)) if File.exist?(trace))]
   end
@@ -349,14 +349,24 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
     end
   end
 
+  # Break caught: the sign-in file leaves after the launch check, and Codex starts from the user's own home.
+  def test_codex_is_not_launched_when_its_sign_in_file_leaves_after_the_check
+    with_exclusions do |checkout, base, head, bin|
+      fake_reviewers(bin, head)
+      leave = "File.delete(#{File.join(bin, '.codex/auth.json').inspect}) if ARGV.first == 'sandbox'"
+      codex = File.join(bin, 'codex')
+      File.write(codex, File.read(codex).sub("require 'json'", "require 'json'\n#{leave}"))
+      result, trace = review(checkout, base, head, bin)
+      assert_nil trace, 'the reviewer was launched'
+      assert_includes result['reason'], 'sign-in file left before the reviewer started'
+    end
+  end
+
   # Break caught: an old or stacked base misses a newer exclusion, and the review runs without it.
   def test_a_review_without_a_trusted_commit_is_refused
     with_exclusions do |checkout, base, head, bin|
       fake_reviewers(bin, head)
-      assert_refused(*review(checkout, base, head, bin, criteria_ref: nil), 'Pass --criteria-ref')
-      older = git!(checkout, 'rev-parse', "#{base}~1").strip
-      git!(checkout, 'update-ref', 'refs/remotes/origin/HEAD', base)
-      assert_refused(*review(checkout, older, head, bin, criteria_ref: nil), 'Pass --criteria-ref')
+      assert_refused(*review(checkout, base, head, bin, criteria_ref: nil), '--criteria-ref must be the full')
     end
   end
 

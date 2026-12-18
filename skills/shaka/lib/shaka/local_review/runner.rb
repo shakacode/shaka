@@ -193,11 +193,10 @@ module Shaka
       timeouts.fetch(identity) { timeouts.fetch('default') }
     end
 
+    # Required, because only this commit's settings say which files the reviewer must not receive.
     def validate_criteria_ref!
-      return unless @options[:criteria_ref]
-
-      raise Shaka::Error, '--criteria-ref must be a full commit SHA' unless
-        @options[:criteria_ref].match?(LocalReviewEvidence::SHA)
+      raise Shaka::Error, '--criteria-ref must be the full commit SHA of the trusted default branch' unless
+        @options[:criteria_ref].to_s.match?(LocalReviewEvidence::SHA)
     end
 
     def capture(*arguments, stdin: nil)
@@ -488,10 +487,10 @@ module Shaka
           raise Shaka::Error, "--#{key} must be a full commit SHA"
         end
       end
-      validate_criteria_ref!
       validate_reviewer_and_timeout!
       validate_model_name!
       validate_checkout!
+      validate_criteria_ref!
       enforce_exclusions!
     end
 
