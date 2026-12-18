@@ -2,7 +2,6 @@
 
 require_relative 'install_support'
 require_relative 'support/git_template_fixture'
-require 'shaka/install/release_checkout'
 
 module OfficialInstallSupport
   include InstallTestSupport
@@ -66,21 +65,11 @@ module OfficialInstallSupport
 
   def init_official_template_git(source, remote)
     GitTemplateFixture.run_git(nil, 'init', '-q', '-b', 'main', source)
-    record_clone_settings(source)
     GitTemplateFixture.run_git(source, 'remote', 'add', 'origin', remote)
     GitTemplateFixture.run_git(source, 'add', '.')
     GitTemplateFixture.run_git(source, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
                                'commit', '-qm', 'fixture')
     GitTemplateFixture.run_git(source, 'push', '-qu', 'origin', 'main')
-  end
-
-  # A registered checkout carries the settings the installer's clone records, which on Windows keep stored
-  # line endings. Tests give the installer its own HOME, so without them Git for Windows' default converts
-  # the checkout an update stages, and the installer refuses it as differing from the revision.
-  def record_clone_settings(source)
-    Shaka::Install::ReleaseCheckout.clone_config.each_slice(2) do |_flag, setting|
-      GitTemplateFixture.run_git(source, 'config', *setting.split('=', 2))
-    end
   end
 
   def official_install

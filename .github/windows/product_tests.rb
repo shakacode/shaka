@@ -10,7 +10,7 @@ module WindowsProductTests
   # repair test needs sh, which this PATH lacks.
   SESSION_HOOK = %w[test/session_hook_windows_test.rb test/session_hook_ownership_test.rb
                     test/install_session_hook_test.rb].freeze
-  # An update of a registered checkout, whose staged revision must keep the stored line endings.
+  # An update of a checkout cloned with the installer's options, whose staged revision must keep stored line endings.
   UPDATE = %w[test/antigravity_install_update_test.rb].freeze
   ALL = (START + REVIEW + SESSION_HOOK + UPDATE).freeze
 end
