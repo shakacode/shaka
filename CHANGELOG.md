@@ -117,9 +117,9 @@ did not run for 1.0.0; it applies again to later releases.
   writes an alert comment on each one.
 - Use `shaka ui-check compose` for annotated before-and-after PNG comparisons.
   UI checks fold the original captures behind a collapsed disclosure.
-- Claude Code cloud sessions can publish a walkthrough without inline notes
-  where `walkthrough.publish` is `always`; ask for other walkthroughs from a
-  local session.
+- Where `walkthrough.publish` is `always`, a Claude Code cloud session can
+  publish the walkthrough that comes due, without inline notes. Ask for a
+  walkthrough from a local session.
   Cursor cloud agents can follow a setup script for Ruby 3.4 and Shaka; see
   [cloud sessions](https://shaka.shakacode.com/docs/cloud-sessions).
 - After accepting each concern it lists, a maintainer can override a
@@ -167,10 +167,7 @@ did not run for 1.0.0; it applies again to later releases.
   checkpoint also asks for the case against the change and explains each risk
   rating.
 - Settings checks refuse YAML merge keys (`<<`), keys tagged other than `!!str`,
-  padded `merge.hold_labels` entries, settings nested over 100 levels, and a
-  local reviewer `model` outside the form
-  [`review.local_review_agents`](https://shaka.shakacode.com/docs/settings#reviewlocal_review_agents)
-  describes.
+  padded `merge.hold_labels` entries, and settings nested over 100 levels.
   Individual `merge.hold_labels` now stop `shaka merge` too.
 - A documentation-only update can reuse earlier validation that still applies.
   Review comments are shorter: one line per triage change, and no duplicated coverage.
