@@ -411,8 +411,8 @@ module Shaka
     end
 
     def change_diff
-      capture(git_executable, '-C', root, 'diff', '--no-ext-diff', '--no-textconv', "#{@options[:base]}...#{head}",
-              '--', *exclusion_pathspecs)
+      capture(git_executable, '-C', root, '--no-literal-pathspecs', 'diff', '--no-ext-diff', '--no-textconv',
+              "#{@options[:base]}...#{head}", '--', *exclusion_pathspecs)
     end
   end
 

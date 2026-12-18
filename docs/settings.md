@@ -27,9 +27,8 @@ the team’s default-branch settings determine the approval labels, including du
 | Shared Shaka settings exist on the default branch | The default-branch configuration, including when reviewing a PR that changes it. |
 | No shared settings; individual setup is configured | Your local `.agents/shaka/config.yml`, kept out of Git. |
 
-Sources never fill each other's gaps, with one exception: a settings preview adds to the team's
-[`review.local_excluded_paths`](#reviewlocal_excluded_paths) and cannot remove entries from it.
-When the chosen source leaves out a value,
+Sources never fill each other's gaps, except that a settings preview cannot remove entries from
+[`review.local_excluded_paths`](#reviewlocal_excluded_paths). When the chosen source leaves out a value,
 Shaka uses its own default for it, never your individual setting. For example, if
 team settings leave out `prose_limits`, PR descriptions use the default limit of
 300 words, whatever your individual setup says. Two parts of your personal file are
@@ -1109,7 +1108,7 @@ yourself. They also name an entry that matches no tracked file, because a misspe
 protects nothing.
 
 Shaka reads the list from your trusted settings, so a branch cannot shorten it. A settings
-preview can add entries but not remove them.
+preview can add entries but not remove them, except a preview of your first team setup PR: its list replaces yours.
 
 | Reviewer | What keeps the files out |
 | --- | --- |
@@ -1131,6 +1130,7 @@ The review also stops before it starts when:
 The setting works on paths, not contents. These can still reveal an excluded value:
 
 - another file that holds it, including one this change pastes it into
+- the file a tracked link points to, when you exclude only the link
 - a PR description, checkpoint evidence, or review finding that quotes it
 - a hosted review, your coding agent itself, or a review in a fresh session of that agent
 - the [opening check](#pr_descriptionopening_check), which sends no repository files but runs

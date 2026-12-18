@@ -209,12 +209,14 @@ class LocalReviewExclusionsTest < Minitest::Test
     end
   end
 
-  # Break caught: a name Git reads as pathspec syntax hides a typo, or fails a review that already ran.
+  # Break caught: a name Git reads as pathspec syntax hides a typo, or fails a review that already ran. An
+  # inherited GIT_LITERAL_PATHSPECS turns the exclusions into names that match nothing and empties the diff.
   def test_names_that_look_like_git_pathspecs_are_literal
     tracked = ':(odd)name.txt'
     with_exclusions(paths: [SECRET, ':', tracked], change: { tracked => CANARY }) do |checkout, base, head, bin|
       fake_reviewers(bin, head)
-      result, trace = review(checkout, base, head, bin, reviewer: 'claude')
+      env = { 'REVIEW_TRACE' => File.join(bin, 'trace.json'), 'GIT_LITERAL_PATHSPECS' => '1' }
+      result, trace = review(checkout, base, head, bin, reviewer: 'claude', env:)
       assert_hidden(result, trace, checkout, bin)
       assert_includes result['coverage'], "no reviewer saw, under #{tracked.inspect}."
       assert_includes result['coverage'], 'protect nothing: ":".'
@@ -266,6 +268,19 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
     end
   end
 
+  # Break caught: individual settings name the file, and a preview or a tracked file beside them drops the list.
+  def test_individual_exclusions_survive_a_preview_and_refuse_a_change_that_hides_them
+    with_repository do |root, base, _head, bin|
+      head = commit_all!(root, SECRET => "password: #{CANARY}\n", 'caller.rb' => "new_call\n")
+      keep_individual_settings(root, head)
+      fake_reviewers(bin, head)
+      refute_includes review(root, base, head, bin, reviewer: 'claude').to_json, CANARY
+      Shaka::Configuration::SettingsPreview.new(root:).stop
+      git!(root, 'add', '-f', '.agents/shaka')
+      assert_includes review(root, base, commit_all!(root, {}), bin).first['reason'], 'individual settings directory'
+    end
+  end
+
   # Break caught: following a link to allowed instructions stops working once the setting is used.
   def test_linked_instructions_outside_the_exclusions_still_load
     links = { '.agents/shaka/instructions/review.md' => '../../../example.txt' }
@@ -278,6 +293,13 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
   end
 
   private
+
+  def keep_individual_settings(root, head)
+    start_preview(root)
+    git!(root, 'reset', head)
+    File.write(File.join(root, '.git/info/exclude'), "\n/.agents/shaka/\n", mode: 'a')
+    write(root, '.agents/shaka/config.yml', PREVIEW.values.first.sub('example.txt', SECRET))
+  end
 
   def start_preview(checkout)
     commands = File.join(checkout, '.agents/shaka/bin')
@@ -363,16 +385,10 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
   end
 
   # Break caught: an old or stacked base misses a newer exclusion, and the review runs without it.
-  def test_a_review_without_a_trusted_commit_is_refused
+  def test_a_review_without_a_trusted_commit_or_codex_permission_profiles_is_refused
     with_exclusions do |checkout, base, head, bin|
       fake_reviewers(bin, head)
       assert_refused(*review(checkout, base, head, bin, criteria_ref: nil), '--criteria-ref must be the full')
-    end
-  end
-
-  def test_a_codex_without_permission_profiles_is_refused
-    with_exclusions do |checkout, base, head, bin|
-      fake_reviewers(bin, head)
       write_executable(bin, 'codex', "#!/bin/sh\necho 'unexpected argument -P' >&2\nexit 2\n")
       assert_refused(*review(checkout, base, head, bin), 'sandbox check failed: unexpected argument -P')
     end

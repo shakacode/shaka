@@ -21,8 +21,20 @@ module Shaka
 
     # The trusted commit always counts, so a settings preview can add paths but not drop them.
     def excluded_paths
-      @excluded_paths ||= [effective_review, trusted_review]
+      @excluded_paths ||= [effective_review, trusted_review, private_review]
                           .compact.flat_map { |review| RepositoryConfig::ExcludedPaths.from(review) }.uniq
+    end
+
+    # Individual settings count during a preview too. A change that tracks files in their directory makes them
+    # unreadable, so the review stops. A first-setup preview does that by design, and its own list applies.
+    def private_review
+      source = Configuration.private_source(root:, ref: @options[:criteria_ref])
+      return if source.trusted_source == 'present'
+      if source.status == 'conflicting' && !preview_ref
+        raise Shaka::Error, "#{LABEL} cannot be read: this change tracks files in your individual settings directory."
+      end
+
+      source.candidate_config&.review
     end
 
     def exclusions? = excluded_paths.any?
