@@ -29,12 +29,14 @@ module Shaka
     # the untracked settings file unreadable, so the review stops instead of running without its list.
     def private_review
       source = Configuration.private_source(root:, ref: @options[:criteria_ref])
-      return source.candidate_config&.review unless source.status == 'conflicting' && !preview_ref
-
-      contract = Configuration::Paths::CONTRACT
-      return if tracked?(head, contract) || !File.exist?(File.join(root, contract))
+      return source.candidate_config&.review if preview_ref || source.status != 'conflicting' || settings_committed?
 
       raise Shaka::Error, "#{LABEL} cannot be read: this change tracks files in your individual settings directory."
+    end
+
+    def settings_committed?
+      contract = File.join(root, Configuration::Paths::CONTRACT)
+      !File.exist?(contract) || !capture(git_executable, '-C', root, 'ls-files', contract).empty?
     end
 
     def exclusions? = excluded_paths.any?
