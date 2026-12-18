@@ -3,6 +3,7 @@
 require 'open3'
 require 'rbconfig'
 require 'shellwords'
+require_relative '../executable_file'
 require_relative 'checkout_git'
 require_relative 'locations'
 
@@ -26,9 +27,10 @@ module Shaka
         names.grep(/\AGIT_/i).reject { |name| KEPT_GIT.include?(name.upcase) }.to_h { |name| [name, nil] }
       end
 
-      def initialize(command, environment = self.class.environment)
+      def initialize(command, environment = self.class.environment, windows: ExecutableFile.windows?)
         @command = command
         @environment = environment
+        @windows = windows
       end
 
       # The output, and whether every command succeeded. A failure stops the commands after it, as && does.
@@ -62,24 +64,38 @@ module Shaka
       end
 
       # The new link exists before the old one goes, so a link this process may not create leaves the old
-      # one in place. Only a link is replaced: a folder or file at the path stops the step.
+      # one in place. Only a link is replaced: a folder or file at the path stops the step. A link already
+      # at the staging path is someone else's, so it stops the step too and stays.
       def relink(target, link)
         raise Errno::EEXIST, link if File.exist?(link) && !File.symlink?(link)
 
         staged = "#{link}.shaka-repair-#{Process.pid}"
         File.symlink(target, staged)
-        replace(staged, link)
+        begin
+          replace(staged, link)
+        ensure
+          File.unlink(staged) if File.symlink?(staged)
+        end
         ['', true]
-      ensure
-        File.unlink(staged) if staged && File.symlink?(staged)
       end
 
-      # Windows refuses a rename over a link to a folder, so there the old link goes first.
       def replace(staged, link)
         File.rename(staged, link)
       rescue SystemCallError
+        raise unless @windows && File.symlink?(link)
+
+        swap(staged, link)
+      end
+
+      # Windows refuses a rename over a link to a folder, so there the old link goes first, and comes back
+      # when the rename still fails.
+      def swap(staged, link)
+        old = File.readlink(link)
         File.unlink(link)
         File.rename(staged, link)
+      rescue SystemCallError
+        File.symlink(old, link) if old && !File.symlink?(link) && !File.exist?(link)
+        raise
       end
 
       # Never over an existing file, as mv -n: creating the name claims it, and fails when it is taken.
