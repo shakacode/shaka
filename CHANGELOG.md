@@ -167,7 +167,9 @@ did not run for 1.0.0; it applies again to later releases.
   checkpoint also asks for the case against the change and explains each risk
   rating.
 - Settings checks refuse YAML merge keys (`<<`), keys tagged other than `!!str`,
-  padded `merge.hold_labels` entries, and settings nested over 100 levels.
+  padded `merge.hold_labels` entries, settings nested over 100 levels, and a
+  local reviewer `model` with characters other than letters, digits, and
+  `. : / + - _`.
   Individual `merge.hold_labels` now stop `shaka merge` too.
 - A documentation-only update can reuse earlier validation that still applies.
   Review comments are shorter: one line per triage change, and no duplicated coverage.
@@ -178,7 +180,9 @@ did not run for 1.0.0; it applies again to later releases.
 - Update Shaka on every machine that publishes or merges PRs before mixing
   it with older installs. Reviewer values are now `cli[/model]`, and full
   timings live in a linked timings comment with a one-line Time split in the
-  description.
+  description. That comment also records, to the second, when each recent
+  wait on you started and ended; see
+  [agent time](https://shaka.shakacode.com/docs/reference/timings#agent-time).
 - Local review no longer stops after eight commits by default. See
   [`review.local_max_rounds`](https://shaka.shakacode.com/docs/settings#reviewlocal_max_rounds)
   to keep a limit, and for reviews already in progress when you update.
