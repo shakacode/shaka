@@ -19,6 +19,28 @@ class OfficialVerifyInstallerTest < Minitest::Test
     end
   end
 
+  def test_a_pull_is_recorded_by_the_verifying_installer
+    target = registered_target
+    pull(target)
+    step = refusal(@root, '--directory', target, '--verify')[/Run (.+) to record it\./, 1]
+    assert_equal "#{trusted_installer} --directory #{Shellwords.escape(File.realpath(target))} --update", step
+    run_step(step)
+    installer(@root, '--directory', target, '--verify')
+  end
+
+  # A managed skill copy holds only skills, so its helper is the installer it can name.
+  def test_a_skill_copy_without_an_installer_names_its_helper
+    target = registered_target
+    helper = skill_copy_helper
+    File.unlink(File.join(@home, '.claude/skills/shaka'))
+    output, process = Open3.capture2e(environment, helper, 'install', '--directory', target, '--verify')
+    refute_predicate process, :success?, output
+    step = output[/Next: (.+?)\.?\s*\z/m, 1]
+    assert_equal "#{Shellwords.escape(helper)} install --directory #{Shellwords.escape(File.realpath(target))}", step
+    run_step(step)
+    installer(@root, '--directory', target, '--verify')
+  end
+
   def test_a_development_warning_prints_no_installer
     target = registered_target
     git('-C', target, 'branch', 'extra')
@@ -42,6 +64,16 @@ class OfficialVerifyInstallerTest < Minitest::Test
   def registered_target
     clone_to(File.join(@directory, 'target')).tap do |target|
       run_install(target, '--directory', target, '--repository', @remote, '--agent', 'claude')
+    end
+  end
+
+  # Runs this repository's installer the way the helper does, from a folder that has no bin/install.
+  def skill_copy_helper
+    copy = File.realpath(FileUtils.mkdir_p(File.join(@directory, 'copy/skills/shaka/scripts')).first)
+    command = File.expand_path('../skills/shaka/lib/shaka/install/command', __dir__)
+    run = "exit Shaka::Install::Command.new(#{File.dirname(copy, 3).dump}, program: 'shaka install').run(ARGV.drop(1))"
+    File.join(copy, 'shaka').tap do |helper|
+      File.write(helper, "#!#{RbConfig.ruby}\nrequire #{command.dump}\n#{run}\n", perm: 0o755)
     end
   end
 

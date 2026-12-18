@@ -6,7 +6,8 @@ require_relative 'refusal'
 module Shaka
   module Install
     # The settings folder in HOME holds Shaka settings, so a source checkout there is refused with the one
-    # command that moves its links to a checkout in the default location. Nothing is migrated: the old
+    # command that moves its links to a checkout in the default location, or with a step for a person when
+    # another checkout's installer finds it. Nothing is migrated: the old
     # checkout stays for the user. The refusal is fixed, with no override: ADR 0002 keeps an install out of
     # a location that has no supported path once compatibility code is removed.
     module SettingsLocation
@@ -93,11 +94,17 @@ module Shaka
           'unless it is in use), --take-over, and --skills-dir for a folder whose shaka link leads to this checkout'
       end
 
-      # Registers the checkout at root again.
-      def reinstall(root, installer:)
-        return Refusal.command(File.join(root, 'bin/install')) unless outside?(installer, root)
+      # Registers the checkout at root again, or with --update records a pull there.
+      def reinstall(root, installer:, flags: [])
+        return Refusal.command(File.join(root, 'bin/install'), *flags) unless outside?(installer, root)
 
-        Refusal.command(File.join(installer, 'bin/install'), '--directory', root)
+        Refusal.command(*entry(installer), '--directory', root, *flags)
+      end
+
+      # A managed skill copy has no bin/install; its helper runs the same installer.
+      def entry(installer)
+        script = File.join(installer, 'bin/install')
+        File.file?(script) ? [script] : [File.join(installer, 'skills/shaka/scripts/shaka'), 'install']
       end
 
       def real(path)
