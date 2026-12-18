@@ -94,8 +94,9 @@ did not run for 1.0.0; it applies again to later releases.
 - Run `shaka help` for a topic index. A general question about Shaka gets
   interactive help instead of a new pull request.
 - Flag a task for QA in your first prompt or with the `qa-required` issue
-  label. Shaka lists the PR under `awaiting-qa` until its current commit has
-  every required approval label, `qa-approved` by default. Before you update,
+  label. Shaka lists the PR under `awaiting-qa` until someone with write
+  access applies every required approval label, `qa-approved` by default,
+  after its latest push. Before you update,
   read [adopt required approval labels](https://shaka.shakacode.com/docs/migration#adopt-required-approval-labels):
   private repositories need Contents access for the agent, including for
   tasks that are not flagged.
