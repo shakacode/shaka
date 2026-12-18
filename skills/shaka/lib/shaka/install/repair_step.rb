@@ -3,6 +3,7 @@
 require 'open3'
 require 'rbconfig'
 require 'shellwords'
+require_relative 'checkout_git'
 require_relative 'locations'
 
 module Shaka
@@ -13,8 +14,19 @@ module Shaka
     # and the link and the rename happen here. Any other command is refused, not run.
     class RepairStep
       STAMP = Locations::RETIRED_STAMP
+      # Git variables such as GIT_DIR, or a config file that sets core.worktree, would point the step's
+      # git -C at another repository; status reads without them, so the step runs without them too. Only
+      # the SSH and password-prompt settings a fetch needs stay.
+      KEPT_GIT = CheckoutGit::AUTHENTICATION_ENV.grep_v(/\AGIT_CONFIG/).freeze
+      # The installer starts as the helper does, so a project's RUBYOPT and gems stay out of it.
+      RUBY = [RbConfig.ruby, '--disable-gems', '--disable-rubyopt'].freeze
 
-      def initialize(command, environment)
+      # Windows reads a variable's name in any case, so git_dir is cleared as GIT_DIR is.
+      def self.environment(names = ENV.keys)
+        names.grep(/\AGIT_/i).reject { |name| KEPT_GIT.include?(name.upcase) }.to_h { |name| [name, nil] }
+      end
+
+      def initialize(command, environment = self.class.environment)
         @command = command
         @environment = environment
       end
@@ -37,7 +49,7 @@ module Shaka
         in ['git', _, *] then capture(words)
         in ['ln', '-sfn', target, link] then relink(target, link)
         in ['mv', '-n', from, to] then rename(from, to)
-        in [installer, *] if installer.end_with?('/bin/install') then capture([RbConfig.ruby, *words])
+        in [installer, *] if installer.end_with?('/bin/install') then capture([*RUBY, *words])
         else ["Repair cannot run this command; run it yourself: #{Shellwords.join(words)}\n", false]
         end
       rescue SystemCallError => e
@@ -49,16 +61,36 @@ module Shaka
         [output, process.success?]
       end
 
-      # Only a link is replaced, so a folder or file at the path stops the step.
+      # The new link exists before the old one goes, so a link this process may not create leaves the old
+      # one in place. Only a link is replaced: a folder or file at the path stops the step.
       def relink(target, link)
-        File.unlink(link) if File.symlink?(link)
-        File.symlink(target, link)
+        raise Errno::EEXIST, link if File.exist?(link) && !File.symlink?(link)
+
+        staged = "#{link}.shaka-repair-#{Process.pid}"
+        File.symlink(target, staged)
+        replace(staged, link)
         ['', true]
+      ensure
+        File.unlink(staged) if staged && File.symlink?(staged)
       end
 
-      # Never over an existing file, as mv -n.
+      # Windows refuses a rename over a link to a folder, so there the old link goes first.
+      def replace(staged, link)
+        File.rename(staged, link)
+      rescue SystemCallError
+        File.unlink(link)
+        File.rename(staged, link)
+      end
+
+      # Never over an existing file, as mv -n: creating the name claims it, and fails when it is taken.
       def rename(from, to)
-        File.rename(from, to) unless File.exist?(to) || File.symlink?(to)
+        File.write(to, '', mode: 'wx')
+        begin
+          File.rename(from, to)
+        rescue SystemCallError
+          File.unlink(to)
+          raise
+        end
         ['', true]
       end
     end
