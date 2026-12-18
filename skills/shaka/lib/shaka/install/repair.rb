@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require 'open3'
 require_relative 'checkout_git'
+require_relative 'repair_step'
 require_relative 'status'
 
 module Shaka
@@ -83,9 +83,9 @@ module Shaka
 
       def run(step)
         environment = (ENV.keys.grep(/\AGIT_/) - KEPT_GIT).to_h { |key| [key, nil] }
-        output, process = Open3.capture2e(environment, 'sh', '-c', step[2])
+        output, success = RepairStep.new(step[2], environment).call
         print output
-        raise ArgumentError, "Repair step failed for #{step[0]}; run install --status" unless process.success?
+        raise ArgumentError, "Repair step failed for #{step[0]}; run install --status" unless success
       end
 
       def healthy?(report)
