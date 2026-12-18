@@ -103,7 +103,9 @@ did not run for 1.0.0; it applies again to later releases.
   CLI several times with different models, and give a reviewer an optional
   hint that guides selection. Local reviews can run through OpenCode. Your
   machine reviewer list (`~/.agents/shaka/local-reviewers.yml`) can add
-  fallback reviewers for a round the repository reviewers cannot fill. See
+  fallback reviewers for a round the repository reviewers cannot fill. Update
+  every installation that reads your shared settings before you use `cli` or
+  a hint there; older installs refuse them. See
   [`review.local_review_agents`](https://shaka.shakacode.com/docs/settings#reviewlocal_review_agents).
 - Shaka recognizes T3 Code sessions under any coding provider. Opt-in T3 Code
   control towers install with `--with-t3-towers`; see
@@ -119,8 +121,9 @@ did not run for 1.0.0; it applies again to later releases.
   local session.
   Cursor cloud agents can follow a setup script for Ruby 3.4 and Shaka; see
   [cloud sessions](https://shaka.shakacode.com/docs/cloud-sessions).
-- A maintainer can accept a Simplify/reframe checkpoint on the same commit
-  with `disposition.verdict_override`. The checkpoint also flags a skill that
+- After accepting each concern it lists, a maintainer can override a
+  Simplify/reframe checkpoint on the same commit with
+  `disposition.verdict_override`. The checkpoint also flags a skill that
   trusted repository criteria require when the PR does not list it.
 
 ### Changed
@@ -181,8 +184,8 @@ did not run for 1.0.0; it applies again to later releases.
   Review reports show how
   many commits were reviewed, how many reviews started and finished, and
   whether the limit was reached.
-- Open decisions and merge warnings in the PR description block
-  `attention --state merge`, `handoff`, and `merge`. The hosted
+- Open decisions and merge warnings that Shaka recorded in the PR
+  description block `attention --state merge`, `handoff`, and `merge`. The hosted
   `shaka/evidence` status applies the same check to PRs that owe finish
   evidence once you update its workflow pin; see
   [require a Shaka finish before merge](https://shaka.shakacode.com/docs/settings#require-a-shaka-finish-before-merge).
