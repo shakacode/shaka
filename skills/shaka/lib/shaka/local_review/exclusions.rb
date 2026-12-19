@@ -29,8 +29,8 @@ module Shaka
     # Read as text, because a change under review can make untracked individual settings unloadable.
     def refuse_individual_exclusions!
       contract = File.join(root, Configuration::Paths::CONTRACT)
-      return unless RepositoryConfig::ExcludedPaths.named_in?(contract)
       return unless capture(git_executable, '-C', root, 'ls-files', contract).empty?
+      return unless RepositoryConfig::ExcludedPaths.named_in?(contract)
 
       raise Shaka::Error, "#{LABEL} works only in team settings. Remove it from your individual settings."
     end
@@ -48,7 +48,7 @@ module Shaka
 
       unless CONFINED.include?(reviewer)
         raise Shaka::Error, "#{LABEL} is set, and Shaka cannot keep those files from #{reviewer}. " \
-                            "Choose one of: #{CONFINED.join(', ')}."
+                            'Choose claude, codex, or openrouter.'
       end
       refuse_moved_content!
       @options[:claude_tools] = CLAUDE_TOOLS

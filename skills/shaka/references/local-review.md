@@ -151,8 +151,7 @@ public-safe text for a public PR. Do not supply implementation reasoning.
 Use full, immutable commit SHAs, for example `BASE=$(git merge-base origin/main HEAD)`,
 `HEAD=$(git rev-parse HEAD)`, and `TRUSTED=$(git rev-parse origin/main)` when `main` is the
 verified default branch. Set `LEDGER` once per loop, as [the ledger section](#run-the-review-loop-with-a-ledger)
-describes; the examples pass it to every round. Without `--criteria-ref` the helper refuses the review, because
-that commit's settings name the files a reviewer must not receive. The helper checks that the
+describes; the examples pass it to every round. The helper checks that the
 checkout is at `HEAD`, renders the review prompt with the diff, invokes the CLI with the flags below, and returns
 JSON with the report path or a concrete failure. Its process result, not a copied shell block,
 is the evidence that the CLI actually ran.
@@ -530,8 +529,8 @@ shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
 
 The ledger is the content file. Without one, the content JSON lists `rounds`.
 Copy each round's `head`, `reviewer`, and `report` from its `review run` or
-`review check` result and add its `findings`. Copy `selection_hint`, `prompt_source` and
-`criteria_ref` when supplied. Include
+`review check` result and add its `findings`. Copy `selection_hint`, `prompt_source`,
+`criteria_ref` and `coverage` when supplied. Include
 `review_policy` and `commands` when the result supplies them so the comment
 can report configured shortfalls and sandbox failures. Publishing checks that
 the findings match the report's `FINDINGS n`.

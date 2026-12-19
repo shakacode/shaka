@@ -10,6 +10,7 @@ module Shaka
     module ExcludedPaths
       KEY = 'local_excluded_paths'
       LABEL = "review.#{KEY}".freeze
+      READ_LIMIT = 262_144
 
       def self.from(review)
         return [] unless review.key?(KEY)
@@ -26,11 +27,11 @@ module Shaka
 
       def self.validated(review) = review.tap { from(it) }
 
-      # Parsed, so any spelling of the key counts; a file that cannot load is searched as text.
+      # Parsed, so any spelling of the key counts; only a file that cannot load is searched as text.
       def self.named_in?(file)
-        text = File.file?(file) ? File.read(file, encoding: 'UTF-8') : ''
+        text = File.file?(file) ? File.read(file, READ_LIMIT, encoding: 'UTF-8') : ''
         review = YAML.safe_load(text, aliases: true).then { |settings| settings['review'] if settings.is_a?(Hash) }
-        review.is_a?(Hash) ? review.key?(KEY) : text.include?(KEY)
+        review.is_a?(Hash) && review.key?(KEY)
       rescue Psych::Exception
         text.include?(KEY)
       end

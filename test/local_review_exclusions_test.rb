@@ -281,6 +281,16 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
     end
   end
 
+  # Break caught: individual settings that only mention the name in a value stop every review.
+  def test_individual_settings_that_only_mention_the_name_do_not_stop_a_review
+    with_repository do |root, base, head, bin|
+      File.write(File.join(root, '.git/info/exclude'), "\n/.agents/shaka/\n", mode: 'a')
+      write(root, '.agents/shaka/config.yml', "note: local_excluded_paths\n")
+      fake_reviewers(bin, head)
+      assert_equal 'completed', review(root, base, head, bin, reviewer: 'claude').first['status']
+    end
+  end
+
   # Break caught: following a link to allowed instructions stops working once the setting is used.
   def test_linked_instructions_outside_the_exclusions_still_load
     links = { '.agents/shaka/instructions/review.md' => '../../../example.txt' }
@@ -341,7 +351,8 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
   def test_a_reviewer_without_a_known_boundary_is_refused
     with_exclusions do |checkout, base, head, bin|
       fake_grok(bin, head)
-      assert_refused(*review(checkout, base, head, bin, reviewer: 'grok', model: 'grok-4'), 'from xai/grok')
+      assert_refused(*review(checkout, base, head, bin, reviewer: 'grok', model: 'grok-4'),
+                     'from xai/grok. Choose claude, codex, or openrouter.')
     end
   end
 

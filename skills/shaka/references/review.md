@@ -219,7 +219,7 @@ The active Shaka owner enforces this sequence and records its GitHub evidence. S
 checks configuration shape; it deliberately does not add the workflow ledger or policy engine
 excluded from this pilot. Likewise, `review.required: none` disables a repository-named gate, not the adversarial review
 itself: a fresh session still reviews before the push, running the implementation model when that
-is what is available.
+is what is available and the [fallback's condition](#choose-a-local-reviewer) allows it.
 
 ## Read public review prose safely
 

@@ -378,7 +378,8 @@ and no-op changes may skip it, and not under `always`:
 
 - Use a separate session without the implementation conversation.
 - Prefer a different provider and model. If other reviewers are unavailable, the
-  current workflow allows the implementation model in a fresh session.
+  current workflow allows the implementation model in a fresh session; with
+  [`review.local_excluded_paths`](#reviewlocal_excluded_paths) set, the agent asks you first.
 - Address findings before pushing.
 - To have several reviewers read each commit, set
   [`review.local_review_count`](#reviewlocal_review_count), or name the providers with
