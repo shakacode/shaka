@@ -113,9 +113,9 @@ did not run for 1.0.0; it applies again to later releases.
   control towers install with `--with-t3-towers`; see
   [control towers](https://shaka.shakacode.com/docs/control-towers). Run
   `/shaka Finish PR_URL` in the chat that wrote a PR with another workflow to
-  keep that chat's request and checks.
+  keep that chat's request and any checks that ran on the published tree.
 - Run `shaka stalls OWNER/REPO` to list agent PRs that went quiet; `--post`
-  writes an alert comment on each one.
+  writes an alert comment for each confirmed stall.
 - Use `shaka ui-check compose` for annotated before-and-after PNG comparisons.
   UI checks fold the original captures behind a collapsed disclosure.
 - Where `walkthrough.publish` is `always`, a Claude Code cloud session can
@@ -228,9 +228,10 @@ did not run for 1.0.0; it applies again to later releases.
   On an older Ruby, the installer suggests mise or rbenv. Interrupted branch
   updates can clean up their temporary worktree. `bin/install --directory`
   aimed at a worktree of the default install gives a next step that works for
-  that worktree's state. On Linux and macOS, the installer refuses to run when
-  Git would convert line endings (`core.autocrlf=true`) and names the file to
-  change. Its old-Ruby refusal prints a rerun command that works.
+  that worktree's state. On Linux and macOS, the installer refuses to clone
+  Shaka or update a branch checkout when Git would convert line endings
+  (`core.autocrlf=true`) and names the file to change. Its old-Ruby refusal
+  prints a rerun command that works.
 - In a public repository, `shaka reply` links a cited comment whose author
   `shaka comments` would withhold instead of quoting it. Your own comments
   are still quoted.
