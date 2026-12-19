@@ -1,22 +1,15 @@
 # frozen_string_literal: true
 
-require 'shellwords'
-require 'shaka/executable_file'
 require_relative 'official_install_support'
 
-# On Windows `install --repair` runs its steps with no shell, which a PowerShell user's PATH lacks. A
-# stand-in `sh` first on PATH records a call and fails it, and the product check's PATH has no sh at all.
-# Elsewhere repair runs its steps through sh, so these run only on Windows.
+# On Windows `install --repair` runs its steps with no shell; the hosted product check strips Unix tools
+# from PATH and fails if sh.exe remains. Elsewhere repair runs through sh, so these run only on Windows.
 class InstallRepairWithoutShellTest < Minitest::Test
   include OfficialInstallSupport
 
   def setup
     super
     skip 'Off Windows, repair runs its steps through sh' unless Shaka::ExecutableFile.windows?
-    @shim = File.join(@directory, 'shim')
-    FileUtils.mkdir_p(@shim)
-    File.write(File.join(@shim, 'sh'), "#!/bin/sh\necho called > #{Shellwords.escape(called)}\nexit 97\n")
-    File.chmod(0o755, File.join(@shim, 'sh'))
   end
 
   def test_a_missing_link_comes_back_through_the_installer
@@ -43,23 +36,28 @@ class InstallRepairWithoutShellTest < Minitest::Test
     assert_equal File.realpath(@source), File.realpath(skill_link)
   end
 
+  def test_a_removed_ruby_is_recorded_with_the_ruby_running_repair
+    install_for_codex
+    record = File.join(@root, '.git/shaka-ruby')
+    File.unlink(record)
+    assert_includes installed('--status'), 'with the Ruby 3.4 or later you want recorded'
+    assert_includes repaired, 'Repairing B8'
+    assert_equal File.realpath(RbConfig.ruby), File.read(record).strip
+  end
+
   private
 
   def install_for_codex = installed('--directory', @root, '--repository', @remote, '--agent', 'codex')
 
-  def repaired(environment = {})
-    installed('--repair', environment:).tap { refute_path_exists called, 'repair ran sh' }
-  end
+  def repaired(environment = {}) = installed('--repair', environment:)
 
   def installed(*, environment: {})
     invoke(*, environment:).tap { |output, status| assert_predicate status, :success?, output }.first
   end
 
   def invoke(*, environment: {})
-    path = [@shim, ENV.fetch('PATH')].join(File::PATH_SEPARATOR)
-    Open3.capture2e({ 'HOME' => @home, 'PATH' => path, **environment }, RbConfig.ruby, @installer, *)
+    Open3.capture2e({ 'HOME' => @home, **environment }, RbConfig.ruby, @installer, *)
   end
 
-  def called = File.join(@directory, 'sh-called')
   def skill_link = File.join(@home, '.agents/skills/shaka')
 end

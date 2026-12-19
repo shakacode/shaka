@@ -4,6 +4,7 @@ require 'shellwords'
 require 'tmpdir'
 require_relative 'test_helper'
 require 'shaka/install/repair_step'
+require 'shaka/install/status_checkout'
 
 # A folder holding an old and a new link target, and one printed repair command run as on Windows.
 module RepairStepFixture
@@ -100,6 +101,14 @@ class InstallRepairStepTest < Minitest::Test
     output, success = step('rm -rf /nonexistent')
     refute success
     assert_includes output, 'rm -rf /nonexistent'
+  end
+
+  # On Windows, repair runs the installer under the running Ruby rather than PATH's.
+  def test_missing_ruby_guidance_matches_how_repair_picks_ruby
+    windows = Shaka::Install::StatusCheckout.new(@directory, {}, windows: true).send(:ruby)
+    posix = Shaka::Install::StatusCheckout.new(@directory, {}, windows: false).send(:ruby)
+    assert_includes windows['detail'], 'with the Ruby 3.4 or later you want recorded'
+    assert_includes posix['detail'], 'with Ruby 3.4 or later first on PATH'
   end
 
   private
