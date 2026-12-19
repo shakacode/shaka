@@ -27,7 +27,8 @@ module Shaka
 
     # Runs the next command install --status names, one problem at a time, for the states repair may
     # change. It stops at a healthy install, a decision, or a state outside that list. A second run
-    # finds nothing to do. No step deletes a checkout, package, or file: a retired record is renamed. The
+    # finds nothing to do. No step deletes a checkout, package, or file: a retired record is renamed, by the
+    # person on Windows. The
     # one exception is B7's update, which removes the temporary checkout an interrupted update recorded.
     # That update then fetches and moves to origin's latest revision, as the interrupted one would have.
     class Repair

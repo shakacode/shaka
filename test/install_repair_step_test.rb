@@ -29,6 +29,7 @@ class InstallRepairStepTest < Minitest::Test
   include RepairStepFixture
 
   def test_off_windows_the_command_runs_through_sh
+    skip 'The Windows product check has no sh' if Shaka::ExecutableFile.windows?
     assert_equal ["one\ntwo\n", true], Shaka::Install::RepairStep.new('echo one && echo two', windows: false).call
   end
 
@@ -36,10 +37,11 @@ class InstallRepairStepTest < Minitest::Test
   # take-over claims, so on Windows the person runs it.
   def test_on_windows_a_record_rename_is_left_to_the_person
     record = write('record.json', '{}')
-    output, success = step("mv -n #{Shellwords.escape(record)} #{Shellwords.escape("#{record}.retired")}")
+    command = "mv -n #{Shellwords.escape(record)} #{Shellwords.escape(@directory)}/r$(date -u +%Y%m%dT%H%M%SZ).json"
+    output, success = step(command)
     refute success
-    assert_includes output, 'run it yourself'
-    assert_equal ['record.json'], Dir.children(@directory).grep(/record/)
+    assert_includes output, "run it yourself: #{command}\n"
+    assert_equal ['record.json'], Dir.children(@directory).grep(/record|retired/)
   end
 
   def test_a_folder_at_the_link_path_is_left_alone
@@ -64,12 +66,12 @@ class InstallRepairStepTest < Minitest::Test
   end
 
   def test_a_failed_command_stops_the_commands_after_it
-    record = write('record.json', '{}')
+    link = File.join(@directory, 'link')
     output, success = step("git -C #{Shellwords.escape(File.join(@directory, 'absent'))} rev-parse HEAD && " \
-                           "mv -n #{Shellwords.escape(record)} #{Shellwords.escape("#{record}.moved")}")
+                           "ln -sfn #{Shellwords.escape(@new)} #{Shellwords.escape(link)}")
     refute success
     assert_includes output, 'absent'
-    assert_path_exists record
+    refute File.symlink?(link)
   end
 
   def test_an_installer_that_is_not_executable_is_refused_instead_of_run

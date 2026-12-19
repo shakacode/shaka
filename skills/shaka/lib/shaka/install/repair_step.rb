@@ -36,7 +36,7 @@ module Shaka
 
         output = +''
         success = @command.split(' && ').all? do |part|
-          text, passed = run(Shellwords.split(part))
+          text, passed = run(part)
           output << text
           passed
         end
@@ -45,12 +45,13 @@ module Shaka
 
       private
 
-      def run(words)
-        case words
+      # A refused command is shown exactly as status printed it, so a person can paste it.
+      def run(part)
+        case (words = Shellwords.split(part))
         in ['git', _, *] then capture(words)
         in ['ln', '-sfn', target, link] then relink(target, link)
         in [installer, *] if installer.end_with?('/bin/install') then install(words)
-        else ["Repair cannot run this command; run it yourself: #{Shellwords.join(words)}\n", false]
+        else ["Repair cannot run this command; run it yourself: #{part}\n", false]
         end
       rescue SystemCallError => e
         ["#{e.message}\n", false]
