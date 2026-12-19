@@ -70,8 +70,18 @@ class InstallRepairStepTest < Minitest::Test
   def test_an_installer_that_is_not_executable_is_refused_instead_of_run
     output, success = step(Shellwords.escape(installer('', 0o644)))
     refute success
-    assert_includes output, 'not an executable file'
+    assert_includes output, 'may not execute'
     refute_path_exists ran
+  end
+
+  def test_an_installer_another_user_alone_may_execute_is_refused
+    path = installer('', 0o744)
+    allowed = File.method(:executable?)
+    File.define_singleton_method(:executable?) { |_| false }
+    refute step(Shellwords.escape(path)).last
+    refute_path_exists ran
+  ensure
+    File.define_singleton_method(:executable?, allowed)
   end
 
   def test_an_executable_installer_runs_under_this_ruby

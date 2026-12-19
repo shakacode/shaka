@@ -58,11 +58,11 @@ module Shaka
         ["#{e.message}\n", false]
       end
 
-      # A shell refuses an installer whose execute permission was cleared, so this does too.
+      # A shell refuses an installer the person running repair may not execute, so this does too.
       def install(words)
-        return capture([*RUBY, *words]) if ExecutableFile.mode_bit_or_shebang?(words.first)
+        return capture([*RUBY, *words]) if ExecutableFile.executable?(words.first)
 
-        ["Repair cannot run #{words.first}: it is not an executable file\n", false]
+        ["Repair cannot run #{words.first}: you may not execute it\n", false]
       end
 
       def capture(words)
