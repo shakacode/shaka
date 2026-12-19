@@ -5,14 +5,28 @@ require 'tmpdir'
 require_relative 'test_helper'
 require 'shaka/install/repair_step'
 
-# One printed repair command, run without a shell: what the link and the rename leave behind when they fail.
-class InstallRepairStepTest < Minitest::Test
+# A folder holding an old and a new link target, and one printed repair command run without a shell.
+module RepairStepFixture
   def setup
     @directory = File.realpath(Dir.mktmpdir('shaka-repair-step'))
     @old, @new = %w[old new].map { |name| File.join(@directory, name).tap { FileUtils.mkdir_p(it) } }
   end
 
   def teardown = FileUtils.remove_entry(@directory)
+
+  private
+
+  def relink(link, **)
+    command = "ln -sfn #{Shellwords.escape(@new)} #{Shellwords.escape(link)}"
+    Shaka::Install::RepairStep.new(command, **).call
+  end
+
+  def step(command) = Shaka::Install::RepairStep.new(command).call
+end
+
+# What the rename, the installer, and an unknown command do, and what they leave behind when refused.
+class InstallRepairStepTest < Minitest::Test
+  include RepairStepFixture
 
   def test_a_record_is_renamed_to_a_utc_stamped_name
     record = write('a record.json', '{}')
@@ -29,6 +43,67 @@ class InstallRepairStepTest < Minitest::Test
     refute step("mv -n #{Shellwords.escape(from)} #{Shellwords.escape(kept)}").last
     assert_equal(%w[new kept], [from, kept].map { File.read(it) })
   end
+
+  def test_a_folder_at_the_link_path_is_left_alone
+    folder = File.join(@directory, 'folder')
+    FileUtils.mkdir_p(folder)
+    refute step("ln -sfn #{Shellwords.escape(@new)} #{Shellwords.escape(folder)}").last
+    assert_empty Dir.children(folder)
+  end
+
+  # Git on Windows reads git_dir as GIT_DIR, and the settings a fetch needs stay in any case.
+  def test_git_variables_are_cleared_whatever_their_case
+    names = %w[GIT_DIR git_dir Git_Work_Tree GIT_SSH git_ssh_command GIT_CONFIG_GLOBAL PATH]
+    assert_equal %w[GIT_DIR git_dir Git_Work_Tree GIT_CONFIG_GLOBAL].to_h { [it, nil] },
+                 Shaka::Install::RepairStep.environment(names)
+  end
+
+  def test_a_failed_command_stops_the_commands_after_it
+    record = write('record.json', '{}')
+    output, success = step("git -C #{Shellwords.escape(File.join(@directory, 'absent'))} rev-parse HEAD && " \
+                           "mv -n #{Shellwords.escape(record)} #{Shellwords.escape("#{record}.moved")}")
+    refute success
+    assert_includes output, 'absent'
+    assert_path_exists record
+  end
+
+  def test_an_installer_that_is_not_executable_is_refused_instead_of_run
+    output, success = step(Shellwords.escape(installer('', 0o644)))
+    refute success
+    assert_includes output, 'not an executable file'
+    refute_path_exists ran
+  end
+
+  def test_an_executable_installer_runs_under_this_ruby
+    assert_equal ['', true], step("#{Shellwords.escape(installer("#!/usr/bin/env ruby\n", 0o755))} --update")
+    assert_equal '--update', File.read(ran)
+  end
+
+  def test_a_command_repair_does_not_know_is_refused_instead_of_run
+    output, success = step('rm -rf /nonexistent')
+    refute success
+    assert_includes output, 'rm -rf /nonexistent'
+  end
+
+  private
+
+  # A stand-in bin/install that records its arguments.
+  def installer(first_line, mode)
+    path = File.join(@directory, 'bin/install')
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, "#{first_line}File.write(#{ran.inspect}, ARGV.join(' '))\n")
+    File.chmod(mode, path)
+    path
+  end
+
+  def ran = File.join(@directory, 'installer-ran')
+
+  def write(name, text) = File.join(@directory, name).tap { File.write(it, text) }
+end
+
+# What replacing a link leaves behind when a step of it fails.
+class InstallRepairStepLinkTest < Minitest::Test
+  include RepairStepFixture
 
   def test_a_link_this_process_cannot_create_leaves_the_old_link
     link = old_link
@@ -64,35 +139,6 @@ class InstallRepairStepTest < Minitest::Test
     refute File.symlink?(staged(link))
   end
 
-  def test_a_folder_at_the_link_path_is_left_alone
-    folder = File.join(@directory, 'folder')
-    FileUtils.mkdir_p(folder)
-    refute step("ln -sfn #{Shellwords.escape(@new)} #{Shellwords.escape(folder)}").last
-    assert_empty Dir.children(folder)
-  end
-
-  # Git on Windows reads git_dir as GIT_DIR, and the settings a fetch needs stay in any case.
-  def test_git_variables_are_cleared_whatever_their_case
-    names = %w[GIT_DIR git_dir Git_Work_Tree GIT_SSH git_ssh_command GIT_CONFIG_GLOBAL PATH]
-    assert_equal %w[GIT_DIR git_dir Git_Work_Tree GIT_CONFIG_GLOBAL].to_h { [it, nil] },
-                 Shaka::Install::RepairStep.environment(names)
-  end
-
-  def test_a_failed_command_stops_the_commands_after_it
-    record = write('record.json', '{}')
-    output, success = step("git -C #{Shellwords.escape(File.join(@directory, 'absent'))} rev-parse HEAD && " \
-                           "mv -n #{Shellwords.escape(record)} #{Shellwords.escape("#{record}.moved")}")
-    refute success
-    assert_includes output, 'absent'
-    assert_path_exists record
-  end
-
-  def test_a_command_repair_does_not_know_is_refused_instead_of_run
-    output, success = step('rm -rf /nonexistent')
-    refute success
-    assert_includes output, 'rm -rf /nonexistent'
-  end
-
   private
 
   # Makes File.symlink or File.rename fail TIMES times, as for a Windows account that may not create links.
@@ -106,13 +152,4 @@ class InstallRepairStepTest < Minitest::Test
 
   def old_link = File.join(@directory, 'link').tap { File.symlink(@old, it) }
   def staged(link) = "#{link}.shaka-repair-#{Process.pid}"
-
-  def relink(link, **)
-    command = "ln -sfn #{Shellwords.escape(@new)} #{Shellwords.escape(link)}"
-    Shaka::Install::RepairStep.new(command, **).call
-  end
-
-  def write(name, text) = File.join(@directory, name).tap { File.write(it, text) }
-
-  def step(command) = Shaka::Install::RepairStep.new(command).call
 end
