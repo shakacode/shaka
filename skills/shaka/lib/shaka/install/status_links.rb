@@ -70,7 +70,7 @@ module Shaka
       def orphan(checkout, path)
         git = File.join(checkout.root, '.git')
         record = Shellwords.escape(File.join(git, Checkout::RECORD))
-        retired = "#{Shellwords.escape(File.join(git, Locations::RETIRED))}$(date -u +%Y%m%dT%H%M%SZ).json"
+        retired = "#{Shellwords.escape(File.join(git, Locations::RETIRED))}#{Locations::RETIRED_STAMP}.json"
         finding('C1', checkout.root, "no link this record names reaches it (#{path} is #{describe(path)}); " \
                                      'another registered checkout serves the hosts',
                 command: "mv -n #{record} #{retired}")
