@@ -327,6 +327,17 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
     end
   end
 
+  # Break caught: seam check accepts a list that every later review refuses.
+  def test_settings_validation_refuses_a_malformed_list
+    settings = { 'version' => 1, 'review' => { 'required' => 'none', 'local_excluded_paths' => ['/etc/x'] },
+                 'merge' => { 'preference' => 'ask' } }
+    error = assert_raises(Shaka::Error) do
+      Shaka::RepositoryConfig.load(root: File.expand_path('..', __dir__), source: YAML.dump(settings),
+                                   available_commands: [])
+    end
+    assert_includes error.message, 'review.local_excluded_paths entries'
+  end
+
   def test_malformed_entries_are_refused
     ['config/secret.txt', [nil], ['/etc/x'], ['../x'], ['config/'], ['config/*.yml'], ['']].each do |value|
       assert_raises(Shaka::Error, value.inspect) { Shaka::RepositoryConfig::ExcludedPaths.from('local_excluded_paths' => value) }
@@ -441,15 +452,12 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
     end
   end
 
-  # Break caught: moving an excluded file over an existing tracked file hides the move as a modification.
+  # Break caught: moving an excluded file over a tracked file (large, short, or similar) hides it as a modification.
   def test_moving_an_excluded_file_over_a_tracked_file_is_refused
-    secret = "password: #{CANARY} #{'x' * 30}\n" * 10
-    with_exclusions do |checkout, _base, _head, bin|
-      base = commit_all!(checkout, SECRET => secret, 'notes.txt' => "ordinary line of text\n" * 25)
-      head = commit_all!(checkout, 'notes.txt' => secret, SECRET => nil)
-      fake_reviewers(bin, head)
-      assert_refused(*review(checkout, base, head, bin, reviewer: 'claude'), 'moves or copies a file')
-    end
+    template = (1..20).map { |i| "key_#{i}: placeholder_value_#{i}\n" }.join
+    assert_overwrite_refused("password: #{CANARY} #{'x' * 30}\n" * 10, "ordinary line of text\n" * 25)
+    assert_overwrite_refused("token=#{CANARY}\n", "hi\n", also_checkpoint: true)
+    assert_overwrite_refused(template.sub('placeholder_value_1', CANARY), template)
   end
 
   def test_an_excluded_instruction_file_is_refused
@@ -482,15 +490,16 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
     end
   end
 
-  # Break caught: seam check accepts a list that every later review refuses.
-  def test_settings_validation_refuses_a_malformed_list
-    settings = { 'version' => 1, 'review' => { 'required' => 'none', 'local_excluded_paths' => ['/etc/x'] },
-                 'merge' => { 'preference' => 'ask' } }
-    error = assert_raises(Shaka::Error) do
-      Shaka::RepositoryConfig.load(root: File.expand_path('..', __dir__), source: YAML.dump(settings),
-                                   available_commands: [])
+  private
+
+  def assert_overwrite_refused(secret, existing, also_checkpoint: false)
+    with_exclusions do |checkout, _base, _head, bin|
+      base = commit_all!(checkout, SECRET => secret, 'notes.txt' => existing)
+      head = commit_all!(checkout, 'notes.txt' => secret, SECRET => nil)
+      fake_reviewers(bin, head)
+      assert_refused(*review(checkout, base, head, bin, reviewer: 'claude'), 'moves or copies a file')
+      assert_refused(*checkpoint(checkout, base, head, bin), 'moves or copies a file') if also_checkpoint
     end
-    assert_includes error.message, 'review.local_excluded_paths entries'
   end
 end
 

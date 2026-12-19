@@ -5,8 +5,63 @@ require_relative '../prompt_section'
 require_relative '../repository_config/excluded_paths'
 
 module Shaka
+  # Diff and blob scan that catches moves, copies, and exact overwrites across excluded paths.
+  module LocalReviewExclusionScan
+    private
+
+    def moved_across_boundary?(entry)
+      entry[:target] && excluded_path?(entry[:source]) != excluded_path?(entry[:target]) &&
+        (entry[:status].start_with?('R') || excluded_path?(entry[:source]))
+    end
+
+    # Catches exact overwrites of any size or similarity, which Git's -B break threshold skips.
+    def copied_excluded_blob?(entry)
+      dest = entry[:target] || entry[:source]
+      !excluded_path?(dest) && entry[:new_oid] != entry[:old_oid] &&
+        !entry[:new_oid].match?(/\A0+\z/) && excluded_blobs.include?(entry[:new_oid])
+    end
+
+    # Raw entries hold old/new blob IDs and status; -B breaks rewrites over tracked files, -l0 lifts the limit.
+    def changed_files
+      @changed_files ||= parse_raw_diff(capture(git_executable, '-C', root, 'diff', '--no-ext-diff', '--raw',
+                                                '--no-abbrev', '-z', '-B', '--find-renames', '--find-copies-harder',
+                                                '-l0', "#{@options[:base]}...#{head}", '--'))
+    end
+
+    def parse_raw_diff(raw)
+      fields = raw.b.split("\0".b)
+      files = []
+      until fields.empty?
+        _, _, old_oid, new_oid, status = fields.shift.split
+        source, target = fields.shift(status.match?(/\A[RC]/) ? 2 : 1)
+        files << { old_oid:, new_oid:, status:, source:, target: }
+      end
+      files
+    end
+
+    # Non-empty regular-file blobs under excluded paths at merge-base or head.
+    def excluded_blobs
+      @excluded_blobs ||= [merge_base, head].uniq.flat_map { |commit| commit_excluded_blobs(commit) }.to_set
+    end
+
+    def commit_excluded_blobs(commit)
+      raw = capture(git_executable, '-C', root, '--literal-pathspecs', 'ls-tree', '--full-tree', '-r', '-l', '-z',
+                    commit, '--', *excluded_paths)
+      raw.b.split("\0".b).filter_map do |entry|
+        mode, type, oid, size = entry.split("\t".b, 2).first.split
+        oid if mode.start_with?('100') && type == 'blob' && size.to_i.positive?
+      end
+    end
+
+    def merge_base
+      @merge_base ||= capture(git_executable, '-C', root, 'merge-base', @options[:base], head).strip
+    end
+  end
+
   # Keeps the paths trusted settings name out of everything a local reviewer receives.
   module LocalReviewExclusions
+    include LocalReviewExclusionScan
+
     LABEL = RepositoryConfig::ExcludedPaths::LABEL
     # Claude's file tools stay in the export, a launch check proves Codex's sandbox does, and
     # OpenRouter receives only the prompt. No other adapter is known to hold the boundary.
@@ -57,33 +112,21 @@ module Shaka
 
     # A move or copy would carry an excluded file's contents into the diff under an allowed name.
     def refuse_moved_content!
-      moved = changed_files.find do |status, source, target|
-        target && excluded_path?(source) != excluded_path?(target) &&
-          (status.start_with?('R') || excluded_path?(source))
-      end
+      moved = changed_files.find { |entry| moved_across_boundary?(entry) || copied_excluded_blob?(entry) }
       return unless moved
 
+      path = moved[:target] ? moved.values_at(:source, :target).map(&:inspect).join(' to ') : moved[:source].inspect
       raise Shaka::Error, "This change moves or copies a file across the #{LABEL} boundary " \
-                          "(#{moved.last(2).map(&:inspect).join(' to ')}), so its contents would reach the " \
+                          "(#{path}), so its contents would reach the " \
                           'reviewer. Exclude both paths on the default branch, or have a person review the change.'
-    end
-
-    # Status, path, and for a rename or copy its new path. -B breaks rewrites over tracked files; -l0 lifts the limit.
-    def changed_files
-      @changed_files ||= begin
-        fields = capture(git_executable, '-C', root, 'diff', '--no-ext-diff', '--name-status', '-z', '-B',
-                         '--find-renames', '--find-copies-harder', '-l0', "#{@options[:base]}...#{head}",
-                         '--').split("\0")
-        files = []
-        files << fields.shift(fields.first.match?(/\A[RC]/) ? 3 : 2) until fields.empty?
-        files
-      end
     end
 
     # The trusted entries this change edits. A branch chooses its own file names, so those stay out of the
     # prompt's instructions and the published coverage.
     def changed_exclusions
-      paths = changed_files.flat_map { |status, *names| status.start_with?('C') ? [names.last] : names }
+      paths = changed_files.flat_map do |entry|
+        entry[:status].start_with?('C') ? [entry[:target]] : [entry[:source], entry[:target]].compact
+      end
       excluded_paths.select { |excluded| paths.any? { |path| covers?(excluded, path) } }
     end
 

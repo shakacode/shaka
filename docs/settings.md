@@ -66,8 +66,8 @@ shared settings.
 
 Individual setup honors the same settings as shared setup: reviewers, custom
 code-review instructions, checkpoint choices, writing limits, opening checks, and
-WIP reporting. [Prompt files](#where-shaka-reads-a-prompt-file) are the one
-setting whose location matters.
+WIP reporting. [Prompt files](#where-shaka-reads-a-prompt-file) depend on location,
+and [`review.local_excluded_paths`](#reviewlocal_excluded_paths) works only in team settings.
 
 ## Start individual setups from your preferences
 
@@ -1126,8 +1126,9 @@ The review also stops before it starts when:
 - Codex fails its check. Update the Codex CLI, or use Claude.
 - Codex keeps its sign-in somewhere other than an `auth.json` file, such as the system keychain.
   It would then start from your own Codex home and load instructions Shaka does not check.
-- The change moves a file into or out of an excluded path, or adds a file that closely
-  resembles an excluded one. Either would show the contents under another name.
+- The change moves a file into or out of an excluded path, puts an excluded file's exact
+  contents at another path, or adds a file that closely resembles an excluded one from before
+  the change. Either would show the contents under another name.
 - An excluded file also supplies review instructions, such as `AGENTS.md`, directly or
   through a link.
 
