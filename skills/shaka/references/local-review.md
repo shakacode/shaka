@@ -127,7 +127,7 @@ Claude, Gemini, DeepSeek/OpenRouter, and OpenCode reviews have a 600-second dead
 `--timeout-seconds 1..3600`
 sets a task-specific bound. A timeout returns `cli_failure` with a reason and requires cause
 review; it never proves the provider unavailable by itself.
-The prompt identifies the checkout path and exact commit for read-only Git inspection of
+Unless `review.local_excluded_paths` is set, the prompt identifies the checkout path and exact commit for read-only Git inspection of
 unchanged callers and tests where the CLI permits it. Restricted Claude cannot run commands; the
 runner exports the reviewed commit's files, without untracked files, history, or symbolic links,
 into a second temporary directory that Claude reads through `--add-dir`, and the prompt names it.
@@ -195,6 +195,8 @@ whose local diagnostic establishes a real reviewer outage, or after `account_mod
 [choose a local reviewer](review.md#choose-a-local-reviewer) describes. A bad argument, setup failure,
 dirty worktree, or report-validation failure does not qualify.
 
+With `review.local_excluded_paths` set, a checked permission profile replaces `-s read-only` below, Codex needs
+an `auth.json` sign-in, and a reviewer the helper refuses for that setting is replaced by one its message names.
 The helper runs `codex exec -s read-only --ignore-rules --ignore-user-config
 -c skills.include_instructions=false --disable apps --disable view_image
 -c 'web_search="disabled"' --skip-git-repo-check --json -o REPORT -` from its neutral directory,

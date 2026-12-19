@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'yaml'
 require_relative '../error'
 
 module Shaka
@@ -24,7 +25,15 @@ module Shaka
       end
 
       def self.validated(review) = review.tap { from(it) }
-      def self.named_in?(file) = File.file?(file) && File.read(file).match?(/^[^#]*#{KEY}/o)
+
+      # Parsed, so any spelling of the key counts; a file that cannot load is searched as text.
+      def self.named_in?(file)
+        text = File.file?(file) ? File.read(file, encoding: 'UTF-8') : ''
+        review = YAML.safe_load(text, aliases: true).then { |settings| settings['review'] if settings.is_a?(Hash) }
+        review.is_a?(Hash) ? review.key?(KEY) : text.include?(KEY)
+      rescue Psych::Exception
+        text.include?(KEY)
+      end
 
       def self.literal?(path)
         path.is_a?(String) && !path.empty? && !path.match?(/[\\*?\x00-\x1f]/) &&

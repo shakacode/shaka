@@ -272,9 +272,12 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
   def test_a_list_in_individual_settings_is_refused_even_when_those_settings_cannot_load
     with_repository do |root, base, head, bin|
       File.write(File.join(root, '.git/info/exclude'), "\n/.agents/shaka/\n", mode: 'a')
-      write(root, '.agents/shaka/config.yml', "review:\n  local_excluded_paths: [config/*.yml]\n")
       fake_reviewers(bin, head)
-      assert_refused(*review(root, base, head, bin), 'works only in team settings')
+      ["review:\n  local_excluded_paths: [\n",
+       %(# \u2013\n"review": {"local_excluded\\x5Fpaths": ["a/*"]}\n)].each do |settings|
+        write(root, '.agents/shaka/config.yml', settings)
+        assert_refused(*review(root, base, head, bin, env: { 'LC_ALL' => 'C' }), 'works only in team settings')
+      end
     end
   end
 

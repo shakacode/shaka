@@ -681,7 +681,8 @@ Each developer reviews with the listed reviewers their machine has: Shaka skips 
 whose CLI is not installed, or DeepSeek when `OPENROUTER_API_KEY` is not set. A
 [fallback](#choose-reviewers-for-your-machine) from the machine can take its slot. When the
 round still falls short, the agent names the missing reviewers with setup steps, once per
-session. When none can run, a fresh session of the model that wrote the change reviews it.
+session. When none can run, a fresh session of the model that wrote the change reviews it; with
+[`review.local_excluded_paths`](#reviewlocal_excluded_paths) set, the agent asks you first.
 
 Name each reviewer by its `cli`, and Shaka knows the provider and model family it
 runs. Entries written with `provider` and `model_family` instead, as earlier
