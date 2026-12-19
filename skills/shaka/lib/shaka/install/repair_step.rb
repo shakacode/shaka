@@ -51,11 +51,18 @@ module Shaka
         in ['git', _, *] then capture(words)
         in ['ln', '-sfn', target, link] then relink(target, link)
         in ['mv', '-n', from, to] then rename(from, to)
-        in [installer, *] if installer.end_with?('/bin/install') then capture([*RUBY, *words])
+        in [installer, *] if installer.end_with?('/bin/install') then install(words)
         else ["Repair cannot run this command; run it yourself: #{Shellwords.join(words)}\n", false]
         end
       rescue SystemCallError => e
         ["#{e.message}\n", false]
+      end
+
+      # A shell refuses an installer whose execute permission was cleared, so this does too.
+      def install(words)
+        return capture([*RUBY, *words]) if ExecutableFile.mode_bit_or_shebang?(words.first)
+
+        ["Repair cannot run #{words.first}: it is not an executable file\n", false]
       end
 
       def capture(words)
