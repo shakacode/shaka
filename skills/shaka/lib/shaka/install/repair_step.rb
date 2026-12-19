@@ -5,16 +5,15 @@ require 'rbconfig'
 require 'shellwords'
 require_relative '../executable_file'
 require_relative 'checkout_git'
-require_relative 'locations'
 
 module Shaka
   module Install
-    # Runs one next command from install --status without a shell. A PowerShell user's PATH has no sh, ln,
-    # mv, or date, and Windows cannot start bin/install from its first line. Status quotes every word with
-    # Shellwords, so splitting recovers the words. Git runs as printed, the installer runs under this Ruby,
-    # and the link and the rename happen here. Any other command is refused, not run.
+    # Runs one next command from install --status. Off Windows it runs through sh, as it always did. A
+    # PowerShell user has no sh, ln, or mv, and Windows cannot start bin/install from its first line, so
+    # there it runs without a shell: status quotes every word with Shellwords, so splitting recovers them.
+    # Git runs as printed, the installer runs under this Ruby, and the link is replaced here. Any other
+    # command, such as the rename that retires an orphan record, is refused and left to the person.
     class RepairStep
-      STAMP = Locations::RETIRED_STAMP
       # Git variables such as GIT_DIR, or a config file that sets core.worktree, would point the step's
       # git -C at another repository; status reads without them, so the step runs without them too. Only
       # the SSH and password-prompt settings a fetch needs stay.
@@ -30,11 +29,14 @@ module Shaka
         @windows = windows
       end
 
-      # The output, and whether every command succeeded. A failure stops the commands after it, as && does.
+      # The output, and whether the command succeeded. On Windows a failed part stops the parts after it, as
+      # && does.
       def call
+        return capture(['sh', '-c', @command]) unless @windows
+
         output = +''
         success = @command.split(' && ').all? do |part|
-          text, passed = run(Shellwords.split(part.sub(STAMP) { Time.now.utc.strftime('%Y%m%dT%H%M%SZ') }))
+          text, passed = run(Shellwords.split(part))
           output << text
           passed
         end
@@ -47,7 +49,6 @@ module Shaka
         case words
         in ['git', _, *] then capture(words)
         in ['ln', '-sfn', target, link] then relink(target, link)
-        in ['mv', '-n', from, to] then rename(from, to)
         in [installer, *] if installer.end_with?('/bin/install') then install(words)
         else ["Repair cannot run this command; run it yourself: #{Shellwords.join(words)}\n", false]
         end
@@ -86,7 +87,7 @@ module Shaka
       def replace(staged, link)
         File.rename(staged, link)
       rescue SystemCallError
-        raise unless @windows && File.symlink?(link)
+        raise unless File.symlink?(link)
 
         swap(staged, link)
       end
@@ -100,15 +101,6 @@ module Shaka
       rescue SystemCallError
         File.symlink(old, link) if old && !File.symlink?(link) && !File.exist?(link)
         raise
-      end
-
-      # Never over an existing file, as mv -n, and checked as take-over checks its own retired name. One
-      # rename moves the record, so no step removes a record or a name another process just wrote.
-      def rename(from, to)
-        raise Errno::EEXIST, to if File.exist?(to) || File.symlink?(to)
-
-        File.rename(from, to)
-        ['', true]
       end
     end
   end

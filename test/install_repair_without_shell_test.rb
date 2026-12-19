@@ -1,15 +1,18 @@
 # frozen_string_literal: true
 
 require 'shellwords'
+require 'shaka/executable_file'
 require_relative 'official_install_support'
 
-# `install --repair` runs its steps with no shell, which a PowerShell user's PATH lacks. A stand-in `sh`
-# first on PATH records a call and fails it. On Windows the product check's PATH has no sh at all.
+# On Windows `install --repair` runs its steps with no shell, which a PowerShell user's PATH lacks. A
+# stand-in `sh` first on PATH records a call and fails it, and the product check's PATH has no sh at all.
+# Elsewhere repair runs its steps through sh, so these run only on Windows.
 class InstallRepairWithoutShellTest < Minitest::Test
   include OfficialInstallSupport
 
   def setup
     super
+    skip 'Off Windows, repair runs its steps through sh' unless Shaka::ExecutableFile.windows?
     @shim = File.join(@directory, 'shim')
     FileUtils.mkdir_p(@shim)
     File.write(File.join(@shim, 'sh'), "#!/bin/sh\necho called > #{Shellwords.escape(called)}\nexit 97\n")

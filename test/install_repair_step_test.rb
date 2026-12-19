@@ -5,7 +5,7 @@ require 'tmpdir'
 require_relative 'test_helper'
 require 'shaka/install/repair_step'
 
-# A folder holding an old and a new link target, and one printed repair command run without a shell.
+# A folder holding an old and a new link target, and one printed repair command run as on Windows.
 module RepairStepFixture
   def setup
     @directory = File.realpath(Dir.mktmpdir('shaka-repair-step'))
@@ -16,49 +16,30 @@ module RepairStepFixture
 
   private
 
-  def relink(link, **)
+  def relink(link)
     command = "ln -sfn #{Shellwords.escape(@new)} #{Shellwords.escape(link)}"
-    Shaka::Install::RepairStep.new(command, **).call
+    Shaka::Install::RepairStep.new(command, windows: true).call
   end
 
-  def step(command) = Shaka::Install::RepairStep.new(command).call
+  def step(command) = Shaka::Install::RepairStep.new(command, windows: true).call
 end
 
-# What the rename, the installer, and an unknown command do, and what they leave behind when refused.
+# What the installer, a link to a folder, and other commands do, and what they leave behind when refused.
 class InstallRepairStepTest < Minitest::Test
   include RepairStepFixture
 
-  def test_a_record_is_renamed_to_a_utc_stamped_name
-    record = write('a record.json', '{}')
-    retired = File.join(@directory, 'a record.retired-')
-    stamped = "#{Shellwords.escape(retired)}#{Shaka::Install::RepairStep::STAMP}.json"
-    assert_equal ['', true], step("mv -n #{Shellwords.escape(record)} #{stamped}")
-    refute_path_exists record
-    assert_equal(['{}'], Dir.glob("#{retired}????????T??????Z.json").map { File.read(it) })
+  def test_off_windows_the_command_runs_through_sh
+    assert_equal ["one\ntwo\n", true], Shaka::Install::RepairStep.new('echo one && echo two', windows: false).call
   end
 
-  def test_a_rename_never_replaces_a_file
-    from = write('new.json', 'new')
-    kept = write('kept.json', 'kept')
-    refute step("mv -n #{Shellwords.escape(from)} #{Shellwords.escape(kept)}").last
-    assert_equal(%w[new kept], [from, kept].map { File.read(it) })
-  end
-
-  def test_a_rename_of_a_missing_record_creates_nothing
-    retired = File.join(@directory, 'retired.json')
-    refute step("mv -n #{Shellwords.escape(File.join(@directory, 'absent.json'))} #{Shellwords.escape(retired)}").last
-    refute_path_exists retired
-  end
-
-  def test_a_refused_rename_leaves_the_record_where_it_was
+  # Retiring an orphan record is rare, and a rename without a shell cannot refuse a name a concurrent
+  # take-over claims, so on Windows the person runs it.
+  def test_on_windows_a_record_rename_is_left_to_the_person
     record = write('record.json', '{}')
-    retired = File.join(@directory, 'record.retired.json')
-    original = File.method(:rename)
-    File.define_singleton_method(:rename) { |*| raise Errno::EACCES }
-    refute step("mv -n #{Shellwords.escape(record)} #{Shellwords.escape(retired)}").last
-    assert_equal ['{}', false], [File.read(record), File.exist?(retired)]
-  ensure
-    File.define_singleton_method(:rename, original)
+    output, success = step("mv -n #{Shellwords.escape(record)} #{Shellwords.escape("#{record}.retired")}")
+    refute success
+    assert_includes output, 'run it yourself'
+    assert_equal ['record.json'], Dir.children(@directory).grep(/record/)
   end
 
   def test_a_folder_at_the_link_path_is_left_alone
@@ -152,23 +133,16 @@ class InstallRepairStepLinkTest < Minitest::Test
     assert_equal([@old, @new], [link, staged(link)].map { File.readlink(it) })
   end
 
-  def test_a_refused_rename_leaves_the_old_link_and_no_staged_one
-    link = old_link
-    failing(:rename) { refute relink(link).last }
-    assert_equal @old, File.readlink(link)
-    refute File.symlink?(staged(link))
-  end
-
   # Windows refuses a rename over a link to a folder, so there the old link goes first.
   def test_on_windows_a_refused_rename_works_once_the_old_link_is_gone
     link = old_link
-    failing(:rename, 1) { assert relink(link, windows: true).last }
+    failing(:rename, 1) { assert relink(link).last }
     assert_equal @new, File.readlink(link)
   end
 
   def test_on_windows_the_old_link_comes_back_when_the_rename_still_fails
     link = old_link
-    failing(:rename) { refute relink(link, windows: true).last }
+    failing(:rename) { refute relink(link).last }
     assert_equal @old, File.readlink(link)
     refute File.symlink?(staged(link))
   end
