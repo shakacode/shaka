@@ -102,12 +102,12 @@ module Shaka
         raise
       end
 
-      # Never over an existing file, as mv -n: a second name for the record fails when the name is taken,
-      # and only then does the first name go. No failure removes either name, so a record a take-over
-      # retired meanwhile stays.
+      # Never over an existing file, as mv -n, and checked as take-over checks its own retired name. One
+      # rename moves the record, so no step removes a record or a name another process just wrote.
       def rename(from, to)
-        File.link(from, to)
-        File.unlink(from)
+        raise Errno::EEXIST, to if File.exist?(to) || File.symlink?(to)
+
+        File.rename(from, to)
         ['', true]
       end
     end
