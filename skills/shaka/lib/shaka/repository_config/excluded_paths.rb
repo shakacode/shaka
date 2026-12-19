@@ -10,7 +10,6 @@ module Shaka
     module ExcludedPaths
       KEY = 'local_excluded_paths'
       LABEL = "review.#{KEY}".freeze
-      READ_LIMIT = 262_144
 
       def self.from(review)
         return [] unless review.key?(KEY)
@@ -30,13 +29,11 @@ module Shaka
       # Parsed, so any spelling of the key counts; only a file that cannot load is searched as text. The caller
       # confirms the file exists.
       def self.named_in?(file)
-        raise Error, "Your individual settings are too large to check for #{LABEL}." if File.size(file) > READ_LIMIT
-
         text = File.read(file, encoding: 'UTF-8')
         review = YAML.safe_load(text, aliases: true).then { |settings| settings['review'] if settings.is_a?(Hash) }
         review.is_a?(Hash) && review.key?(KEY)
       rescue Psych::Exception
-        text.include?(KEY)
+        text.b.include?(KEY.b)
       end
 
       def self.literal?(path)

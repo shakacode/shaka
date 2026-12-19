@@ -68,11 +68,12 @@ module Shaka
                           'reviewer. Exclude both paths on the default branch, or have a person review the change.'
     end
 
-    # Status, path, and for a rename or copy its new path. -l0 lifts the limit that would hide some moves.
+    # Status, path, and for a rename or copy its new path. -B breaks rewrites over tracked files; -l0 lifts the limit.
     def changed_files
       @changed_files ||= begin
-        fields = capture(git_executable, '-C', root, 'diff', '--no-ext-diff', '--name-status', '-z', '--find-renames',
-                         '--find-copies-harder', '-l0', "#{@options[:base]}...#{head}", '--').split("\0")
+        fields = capture(git_executable, '-C', root, 'diff', '--no-ext-diff', '--name-status', '-z', '-B',
+                         '--find-renames', '--find-copies-harder', '-l0', "#{@options[:base]}...#{head}",
+                         '--').split("\0")
         files = []
         files << fields.shift(fields.first.match?(/\A[RC]/) ? 3 : 2) until fields.empty?
         files
@@ -82,7 +83,7 @@ module Shaka
     # The trusted entries this change edits. A branch chooses its own file names, so those stay out of the
     # prompt's instructions and the published coverage.
     def changed_exclusions
-      paths = changed_files.flat_map { |_, *names| names }
+      paths = changed_files.flat_map { |status, *names| status.start_with?('C') ? [names.last] : names }
       excluded_paths.select { |excluded| paths.any? { |path| covers?(excluded, path) } }
     end
 

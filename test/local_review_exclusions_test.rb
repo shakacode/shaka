@@ -209,6 +209,18 @@ class LocalReviewExclusionsTest < Minitest::Test
     end
   end
 
+  # Break caught: copying one excluded file to another excluded path reports the unchanged source as edited.
+  def test_copying_between_excluded_paths_reports_only_the_destination
+    change = { 'config/copy.txt' => "password: #{CANARY}\n" * 4 }
+    with_exclusions(paths: [SECRET, 'config/copy.txt'], change:) do |checkout, base, head, bin|
+      fake_reviewers(bin, head)
+      result, trace = review(checkout, base, head, bin, reviewer: 'claude')
+      assert_hidden(result, trace, checkout, bin)
+      assert_includes result['coverage'], 'no reviewer saw, under "config/copy.txt".'
+      refute_includes trace['prompt'], "edits files under [#{SECRET.inspect}"
+    end
+  end
+
   # Break caught: a name Git reads as pathspec syntax hides a typo, or fails a review that already ran. An
   # inherited GIT_LITERAL_PATHSPECS turns the exclusions into names that match nothing and empties the diff.
   def test_names_that_look_like_git_pathspecs_are_literal
@@ -281,14 +293,15 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
     end
   end
 
-  # Break caught: individual settings that only mention the name stop every review, or an oversized file passes unread.
-  def test_individual_settings_that_only_mention_the_name_do_not_stop_a_review
+  # Break caught: individual settings without the key stop a review (even past 256 KiB), or a key past 256 KiB passes.
+  def test_individual_settings_without_the_key_allow_a_review_even_when_large
     with_repository do |root, base, head, bin|
       File.write(File.join(root, '.git/info/exclude'), "\n/.agents/shaka/\n", mode: 'a')
       fake_reviewers(bin, head)
-      write(root, '.agents/shaka/config.yml', "#{'#' * 262_144}\nreview: {local_excluded_paths: []}\n")
-      assert_refused(*review(root, base, head, bin), 'too large to check')
-      write(root, '.agents/shaka/config.yml', "note: local_excluded_paths\n")
+      padding = "#{'#' * 262_144}\n"
+      write(root, '.agents/shaka/config.yml', "#{padding}review: {local_excluded_paths: []}\n")
+      assert_refused(*review(root, base, head, bin), 'works only in team settings')
+      write(root, '.agents/shaka/config.yml', "#{padding}note: local_excluded_paths\n")
       assert_equal 'completed', review(root, base, head, bin, reviewer: 'claude').first['status']
     end
   end
@@ -312,6 +325,13 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
       assert_hidden(result, trace, checkout, bin)
       assert_includes trace['prompt'], "FROM #{base}:.agents/shaka/instructions/review.md"
     end
+  end
+
+  def test_malformed_entries_are_refused
+    ['config/secret.txt', [nil], ['/etc/x'], ['../x'], ['config/'], ['config/*.yml'], ['']].each do |value|
+      assert_raises(Shaka::Error, value.inspect) { Shaka::RepositoryConfig::ExcludedPaths.from('local_excluded_paths' => value) }
+    end
+    assert_equal ['app/[id].ts'], Shaka::RepositoryConfig::ExcludedPaths.from('local_excluded_paths' => ['app/[id].ts'])
   end
 
   private
@@ -421,6 +441,17 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
     end
   end
 
+  # Break caught: moving an excluded file over an existing tracked file hides the move as a modification.
+  def test_moving_an_excluded_file_over_a_tracked_file_is_refused
+    secret = "password: #{CANARY} #{'x' * 30}\n" * 10
+    with_exclusions do |checkout, _base, _head, bin|
+      base = commit_all!(checkout, SECRET => secret, 'notes.txt' => "ordinary line of text\n" * 25)
+      head = commit_all!(checkout, 'notes.txt' => secret, SECRET => nil)
+      fake_reviewers(bin, head)
+      assert_refused(*review(checkout, base, head, bin, reviewer: 'claude'), 'moves or copies a file')
+    end
+  end
+
   def test_an_excluded_instruction_file_is_refused
     with_exclusions(paths: ['AGENTS.md']) do |checkout, base, head, bin|
       fake_reviewers(bin, head)
@@ -460,13 +491,6 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
                                    available_commands: [])
     end
     assert_includes error.message, 'review.local_excluded_paths entries'
-  end
-
-  def test_malformed_entries_are_refused
-    ['config/secret.txt', [nil], ['/etc/x'], ['../x'], ['config/'], ['config/*.yml'], ['']].each do |value|
-      assert_raises(Shaka::Error, value.inspect) { Shaka::RepositoryConfig::ExcludedPaths.from('local_excluded_paths' => value) }
-    end
-    assert_equal ['app/[id].ts'], Shaka::RepositoryConfig::ExcludedPaths.from('local_excluded_paths' => ['app/[id].ts'])
   end
 end
 
