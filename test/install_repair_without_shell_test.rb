@@ -31,19 +31,30 @@ class InstallRepairWithoutShellTest < Minitest::Test
     assert_equal File.realpath(@source), File.realpath(skill_link)
   end
 
+  # Windows reads git_dir as GIT_DIR. Status and repair ignore it, so it neither hides the missing link
+  # behind a refused checkout nor sends repair to another repository.
+  def test_a_lowercase_git_variable_changes_nothing_status_and_repair_read
+    install_for_codex
+    File.unlink(skill_link)
+    assert_includes repaired('git_dir' => File.join(@directory, 'absent')), 'Repairing B9'
+    assert_equal File.realpath(@source), File.realpath(skill_link)
+  end
+
   private
 
   def install_for_codex = installed('--directory', @root, '--repository', @remote, '--agent', 'codex')
 
-  def repaired
-    installed('--repair').tap { refute_path_exists called, 'repair ran sh' }
+  def repaired(environment = {})
+    installed('--repair', environment:).tap { refute_path_exists called, 'repair ran sh' }
   end
 
-  def installed(*) = invoke(*).tap { |output, status| assert_predicate status, :success?, output }.first
+  def installed(*, environment: {})
+    invoke(*, environment:).tap { |output, status| assert_predicate status, :success?, output }.first
+  end
 
-  def invoke(*)
+  def invoke(*, environment: {})
     path = [@shim, ENV.fetch('PATH')].join(File::PATH_SEPARATOR)
-    Open3.capture2e({ 'HOME' => @home, 'PATH' => path }, RbConfig.ruby, @installer, *)
+    Open3.capture2e({ 'HOME' => @home, 'PATH' => path, **environment }, RbConfig.ruby, @installer, *)
   end
 
   def called = File.join(@directory, 'sh-called')

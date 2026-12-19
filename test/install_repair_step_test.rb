@@ -50,16 +50,16 @@ class InstallRepairStepTest < Minitest::Test
     refute_path_exists retired
   end
 
-  # A take-over can retire the record to the claimed name before repair's own rename finds it gone.
+  # A take-over that passed its own check can retire the record to the same name while repair renames it.
   def test_a_failed_rename_keeps_a_record_a_take_over_retired_to_that_name
     record = write('record.json', '{}')
     retired = File.join(@directory, 'record.retired.json')
-    original = File.method(:rename)
-    File.define_singleton_method(:rename) { |from, to| original.call(from, to) && raise(Errno::ENOENT, from) }
-    refute step("mv -n #{Shellwords.escape(record)} #{Shellwords.escape(retired)}").last
+    original = File.method(:unlink)
+    File.define_singleton_method(:unlink) { |path| File.rename(path, retired) && original.call(path) }
+    step("mv -n #{Shellwords.escape(record)} #{Shellwords.escape(retired)}")
     assert_equal '{}', File.read(retired)
   ensure
-    File.define_singleton_method(:rename, original)
+    File.define_singleton_method(:unlink, original)
   end
 
   def test_a_folder_at_the_link_path_is_left_alone

@@ -102,17 +102,12 @@ module Shaka
         raise
       end
 
-      # Never over an existing file, as mv -n: creating the name claims it, and fails when it is taken. A
-      # failed rename gives the name back only while it is still empty: a take-over may have retired the
-      # record to that name meanwhile.
+      # Never over an existing file, as mv -n: a second name for the record fails when the name is taken,
+      # and only then does the first name go. No failure removes either name, so a record a take-over
+      # retired meanwhile stays.
       def rename(from, to)
-        File.write(to, '', mode: 'wx')
-        begin
-          File.rename(from, to)
-        rescue SystemCallError
-          File.unlink(to) if File.empty?(to)
-          raise
-        end
+        File.link(from, to)
+        File.unlink(from)
         ['', true]
       end
     end
