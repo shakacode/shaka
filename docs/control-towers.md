@@ -113,8 +113,8 @@ In Antigravity, when the checkout's `origin` remote and GitHub CLI default match
 the verified repository, the tower launches each approved delivery as its own
 tracked conversation and returns a clickable `conversation://` link alongside the
 PR link (otherwise it gives you the prepared `/shaka` prompt to start in a new
-chat). Each launched delivery works on its PR (opening a new PR or adopting an
-explicitly transferred one) and stops for your merge decision, even under `auto`.
+chat). Each launched delivery opens its own PR and stops for your merge decision,
+even under `auto`.
 Because Antigravity towers do not post into existing sibling chats, open a delivery
 chat via its `conversation://` link when it stops or needs your answer.
 
@@ -129,6 +129,33 @@ Prepare a Shaka prompt for that task with Ask
 
 See [merge policies](working-with-shaka.md#choose-a-merge-policy) for Ask and `auto`.
 Setting up towers or starting a batch does not authorize a deployment.
+
+## Take over a stopped PR
+
+When the chat that owned a PR has stopped and you want a new chat to finish it,
+ask your repository tower:
+
+```text
+Take over PR #123 in a fresh Shaka chat. Keep Ask
+```
+
+Each PR has one chat writing to it, so the tower first shows you the current owner
+from the PR's **WIP Details** and asks you to confirm it has stopped. Keep that chat
+stopped: the new chat's check notices a different owner, not the old one resuming.
+
+The tower then gives you a Shaka prompt to start in a new chat. Just before
+claiming the PR, the new chat checks the owner in WIP Details again and stops if
+it changed, such as when another chat has claimed the PR. The new chat stops for
+your merge decision, even under `auto`, and a `hold`
+[label](settings.md#mergehold_labels) already on the PR stays there. The tower
+follows the PR and tells you the owner WIP Details now records, or that the
+record cannot show the change.
+
+In T3 Code, the tower links the current owner's thread instead. Once you confirm
+that chat stopped and its worktree no longer holds the branch, start
+`/shaka take over PR_URL` (`$shaka` in Codex) in a new thread yourself, adding
+`Keep Ask` when you want it. That prompt skips the owner recheck and merge stop
+above.
 
 ## Follow the work
 

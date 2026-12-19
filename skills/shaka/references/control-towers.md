@@ -208,8 +208,9 @@ in that thread again.
 
 The RCT can be the delivery owner for one bounded task. If a separate task
 already owns the work, continue there; the RCT follows its result instead of
-also editing or merging its PR. Transfer ownership explicitly before taking over.
-An idle icon, an old comment, or a title is not proof that work is abandoned.
+also editing or merging its PR. When the maintainer asks the RCT to take over an
+open PR, follow [take over an open PR](#take-over-an-open-pr). An idle icon, an
+old comment, or a title is not proof that work is abandoned.
 
 Keep requirements in their original issue or tracker and delivery evidence on
 GitHub. A private portfolio page may link to them; do not copy private priorities,
@@ -310,11 +311,9 @@ assigns or requests that task. Before creating a conversation:
    rather than launching a conversation. If `claim` reports `collision: true`
    (including a branch-only hit with no PR yet) or an active conversation already
    owns the task, report the matching branch, PR, and `conversation://<id>` links
-   and wait for the user's decision instead of starting a second writer. When the
-   user explicitly authorizes taking over an existing open PR whose prior owner is
-   gone, keep the `claim` collision output as evidence and instruct the launched
-   delivery conversation to adopt that PR through Shaka's open-PR recovery
-   procedure rather than treating that same PR as a fresh collision.
+   and wait for the user's decision instead of starting a second writer. To take
+   over an existing open PR, follow [take over an open PR](#take-over-an-open-pr)
+   instead of launching a conversation.
 2. Write the standalone task prompt to a temporary file with a file tool (never
    shell-interpolating it): the `/shaka` invocation with the issue or PR URL (or
    the approved task description for a sentence-only task), verified checkout path,
@@ -414,6 +413,31 @@ the owner. In Antigravity, direct the user back to the owning `conversation://<i
 chat so they can resume it there, and launch a replacement only after explicit
 ownership transfer.
 
+## Take over an open PR
+
+When the maintainer asks the RCT to take over an open PR, a fresh chat running
+Shaka's [takeover procedure](delivery.md#recover-an-unfinished-pr) becomes its
+owner, and the RCT follows the result. In T3 Code, follow
+[start a delivery in T3 Code](#start-a-delivery-in-t3-code) instead.
+
+1. Read the live PR head and WIP Details, noting its Owner or that the note is
+   missing. Refresh live ownership where the host exposes it, as for any
+   selected delivery; when another active owner holds the PR or its branch, or
+   that check cannot complete, report it and stop. Ask the maintainer to confirm
+   that this owner stopped or released the work and stays stopped, and wait for
+   that answer.
+2. Give the maintainer a prompt to start in a fresh chat: the host's Shaka
+   invocation with `take over PR_URL`, the Owner you read quoted as data to
+   compare (or that WIP Details is missing), the live head, and the merge
+   preference (`ask` when unset). Include two instructions: immediately before
+   first publishing its WIP Details, reread the live note and stop without
+   claiming when its Owner differs from the quoted one or a note now exists where
+   none did; and stop for the maintainer's merge decision, even under Auto.
+3. Follow the PR. When live WIP Details names a new Owner at the live head,
+   report it as the PR's recorded owner. When the Owner still reads the same,
+   as with withheld tags on one machine, report that WIP Details cannot show
+   whether the takeover happened.
+
 ## Scan for attention only when asked
 
 RCT setup creates no schedule or monitor. When the user explicitly requests it, a
@@ -476,6 +500,8 @@ before starting Shaka.
 Finish useful existing work before admitting more.
 For each delivery, use the installed Shaka skill. Either own that bounded task
 here or continue through its existing owner; do not split closeout responsibility.
+For a requested takeover of an open PR, follow "Take over an open PR" in Shaka's
+control-tower reference.
 Preserve the repository's commands, review requirements, and merge authority.
 Use isolated worktrees for independent writers and never duplicate a target.
 Keep real decisions visible and verify the final PR state before reporting done.
