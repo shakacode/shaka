@@ -22,10 +22,7 @@ module Shaka
       # The installer starts as the helper does, so a project's RUBYOPT and gems stay out of it.
       RUBY = [RbConfig.ruby, '--disable-gems', '--disable-rubyopt'].freeze
 
-      # Windows reads a variable's name in any case, so git_dir is cleared as GIT_DIR is.
-      def self.environment(names = ENV.keys)
-        names.grep(/\AGIT_/i).reject { |name| KEPT_GIT.include?(name.upcase) }.to_h { |name| [name, nil] }
-      end
+      def self.environment(names = ENV.keys) = CheckoutGit.environment(KEPT_GIT, names)
 
       def initialize(command, environment = self.class.environment, windows: ExecutableFile.windows?)
         @command = command
@@ -105,13 +102,15 @@ module Shaka
         raise
       end
 
-      # Never over an existing file, as mv -n: creating the name claims it, and fails when it is taken.
+      # Never over an existing file, as mv -n: creating the name claims it, and fails when it is taken. A
+      # failed rename gives the name back only while it is still empty: a take-over may have retired the
+      # record to that name meanwhile.
       def rename(from, to)
         File.write(to, '', mode: 'wx')
         begin
           File.rename(from, to)
         rescue SystemCallError
-          File.unlink(to)
+          File.unlink(to) if File.empty?(to)
           raise
         end
         ['', true]

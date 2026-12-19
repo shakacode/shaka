@@ -44,6 +44,24 @@ class InstallRepairStepTest < Minitest::Test
     assert_equal(%w[new kept], [from, kept].map { File.read(it) })
   end
 
+  def test_a_failed_rename_gives_back_the_name_it_claimed
+    retired = File.join(@directory, 'retired.json')
+    refute step("mv -n #{Shellwords.escape(File.join(@directory, 'absent.json'))} #{Shellwords.escape(retired)}").last
+    refute_path_exists retired
+  end
+
+  # A take-over can retire the record to the claimed name before repair's own rename finds it gone.
+  def test_a_failed_rename_keeps_a_record_a_take_over_retired_to_that_name
+    record = write('record.json', '{}')
+    retired = File.join(@directory, 'record.retired.json')
+    original = File.method(:rename)
+    File.define_singleton_method(:rename) { |from, to| original.call(from, to) && raise(Errno::ENOENT, from) }
+    refute step("mv -n #{Shellwords.escape(record)} #{Shellwords.escape(retired)}").last
+    assert_equal '{}', File.read(retired)
+  ensure
+    File.define_singleton_method(:rename, original)
+  end
+
   def test_a_folder_at_the_link_path_is_left_alone
     folder = File.join(@directory, 'folder')
     FileUtils.mkdir_p(folder)
@@ -56,6 +74,13 @@ class InstallRepairStepTest < Minitest::Test
     names = %w[GIT_DIR git_dir Git_Work_Tree GIT_SSH git_ssh_command GIT_CONFIG_GLOBAL PATH]
     assert_equal %w[GIT_DIR git_dir Git_Work_Tree GIT_CONFIG_GLOBAL].to_h { [it, nil] },
                  Shaka::Install::RepairStep.environment(names)
+  end
+
+  # Status reads the checkout without the same variables, so it diagnoses the checkout repair changes.
+  def test_status_clears_git_variables_whatever_their_case
+    names = %w[GIT_DIR git_dir Git_Work_Tree GIT_SSH PATH]
+    assert_equal %w[GIT_DIR git_dir Git_Work_Tree GIT_SSH].to_h { [it, nil] },
+                 Shaka::Install::CheckoutGit.environment([], names)
   end
 
   def test_a_failed_command_stops_the_commands_after_it
