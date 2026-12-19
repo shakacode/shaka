@@ -24,6 +24,7 @@ module Shaka
       end
 
       def self.validated(review) = review.tap { from(it) }
+      def self.named_in?(file) = File.file?(file) && File.read(file).match?(/^[^#]*#{KEY}/o)
 
       def self.literal?(path)
         path.is_a?(String) && !path.empty? && !path.match?(/[\\*?\x00-\x1f]/) &&

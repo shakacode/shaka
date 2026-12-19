@@ -22,15 +22,15 @@ module Shaka
     # Only team settings count: the trusted commit always, and a settings preview, which can add paths but not
     # drop them.
     def excluded_paths
-      @excluded_paths ||= [trusted_review, (trusted_review_settings(preview_ref) if preview_ref)]
+      @excluded_paths ||= [trusted_review, (effective_review if preview_ref)]
                           .compact.flat_map { |review| RepositoryConfig::ExcludedPaths.from(review) }.uniq
     end
 
     # Read as text, because a change under review can make untracked individual settings unloadable.
     def refuse_individual_exclusions!
       contract = File.join(root, Configuration::Paths::CONTRACT)
-      return if !File.file?(contract) || !capture(git_executable, '-C', root, 'ls-files', contract).empty?
-      return unless File.read(contract).match?(/^[^#]*#{RepositoryConfig::ExcludedPaths::KEY}/o)
+      return unless RepositoryConfig::ExcludedPaths.named_in?(contract)
+      return unless capture(git_executable, '-C', root, 'ls-files', contract).empty?
 
       raise Shaka::Error, "#{LABEL} works only in team settings. Remove it from your individual settings."
     end
