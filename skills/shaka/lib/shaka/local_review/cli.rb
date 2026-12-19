@@ -168,7 +168,7 @@ module Shaka
     private
 
     def codex(prompt)
-      executable = @options[:codex_executable] || reviewer_executable('codex')
+      executable = @options.fetch(:codex_executable) { reviewer_executable('codex') }
       return missing('codex') unless executable
 
       stdout, stderr, status = codex_process(executable, prompt)

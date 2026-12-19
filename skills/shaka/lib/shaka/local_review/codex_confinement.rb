@@ -35,7 +35,8 @@ module Shaka
       return unless reviewer == 'openai/codex' && exclusions?
 
       executable = LocalReviewPathGuard.safe_executable(ENV.fetch('PATH', ''), 'codex', root)
-      return unless executable
+      # Recorded as absent, so a Codex that appears before the launch cannot start without the checked profile.
+      return @options[:codex_executable] = false unless executable
 
       refuse_user_home!
       confine_executable!(File.realpath(executable))

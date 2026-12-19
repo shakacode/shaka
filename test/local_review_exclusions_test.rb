@@ -268,16 +268,13 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
     end
   end
 
-  # Break caught: individual settings name the file, and a preview or a tracked file beside them drops the list.
-  def test_individual_exclusions_survive_a_preview_and_refuse_a_change_that_hides_them
-    with_repository do |root, base, _head, bin|
-      head = commit_all!(root, SECRET => "password: #{CANARY}\n", 'caller.rb' => "new_call\n")
-      keep_individual_settings(root, head)
+  # Break caught: a list in individual settings is ignored, or lost when a change makes those settings unloadable.
+  def test_a_list_in_individual_settings_is_refused_even_when_those_settings_cannot_load
+    with_repository do |root, base, head, bin|
+      File.write(File.join(root, '.git/info/exclude'), "\n/.agents/shaka/\n", mode: 'a')
+      write(root, '.agents/shaka/config.yml', "review:\n  local_excluded_paths: [config/*.yml]\n")
       fake_reviewers(bin, head)
-      refute_includes review(root, base, head, bin, reviewer: 'claude').to_json, CANARY
-      Shaka::Configuration::SettingsPreview.new(root:).stop
-      git!(root, 'add', '-f', '.agents/shaka/bin')
-      assert_includes review(root, base, commit_all!(root, {}), bin).first['reason'], 'individual settings directory'
+      assert_refused(*review(root, base, head, bin), 'works only in team settings')
     end
   end
 
@@ -293,13 +290,6 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
   end
 
   private
-
-  def keep_individual_settings(root, head)
-    start_preview(root)
-    git!(root, 'reset', head)
-    File.write(File.join(root, '.git/info/exclude'), "\n/.agents/shaka/\n", mode: 'a')
-    write(root, '.agents/shaka/config.yml', PREVIEW.values.first.sub('example.txt', SECRET))
-  end
 
   def start_preview(checkout)
     commands = File.join(checkout, '.agents/shaka/bin')
@@ -457,6 +447,17 @@ end
 # Runs the installed Codex sandbox, without a model, against fake files in the places a checkout can live.
 class LocalReviewCodexSandboxTest < Minitest::Test
   include LocalReviewExclusionFixture
+
+  # Break caught: Codex is absent at the launch check, appears before the launch, and starts without the profile.
+  def test_a_codex_absent_at_the_launch_check_is_never_launched
+    Dir.mktmpdir do |bin|
+      write_executable(bin, 'codex', "#!/bin/sh\ntouch #{bin}/launched\n")
+      options = { reviewer: 'openai/codex', codex_executable: false, capture_usage: false }
+      cli = Shaka::LocalReviewCli.new(options, root: bin, report: "#{bin}/report", candidate_root: Dir.pwd, path: bin)
+      assert_equal 'executable_missing', cli.run('prompt')['failure_stage']
+      refute_path_exists File.join(bin, 'launched')
+    end
+  end
 
   def test_installed_codex_opens_the_export_and_not_the_checkout
     codex = ENV.fetch('PATH').split(File::PATH_SEPARATOR).map { |entry| File.join(entry, 'codex') }

@@ -19,24 +19,20 @@ module Shaka
 
     private
 
-    # The trusted commit always counts, so a settings preview can add paths but not drop them.
+    # Only team settings count: the trusted commit always, and a settings preview, which can add paths but not
+    # drop them.
     def excluded_paths
-      @excluded_paths ||= [effective_review, trusted_review, private_review]
+      @excluded_paths ||= [trusted_review, (trusted_review_settings(preview_ref) if preview_ref)]
                           .compact.flat_map { |review| RepositoryConfig::ExcludedPaths.from(review) }.uniq
     end
 
-    # Individual settings count during a preview too. A change that tracks other files in their directory makes
-    # the untracked settings file unreadable, so the review stops instead of running without its list.
-    def private_review
-      source = Configuration.private_source(root:, ref: @options[:criteria_ref])
-      return source.candidate_config&.review if preview_ref || source.status != 'conflicting' || settings_committed?
-
-      raise Shaka::Error, "#{LABEL} cannot be read: this change tracks files in your individual settings directory."
-    end
-
-    def settings_committed?
+    # Read as text, because a change under review can make untracked individual settings unloadable.
+    def refuse_individual_exclusions!
       contract = File.join(root, Configuration::Paths::CONTRACT)
-      !File.exist?(contract) || !capture(git_executable, '-C', root, 'ls-files', contract).empty?
+      return if !File.file?(contract) || !capture(git_executable, '-C', root, 'ls-files', contract).empty?
+      return unless File.read(contract).match?(/^[^#]*#{RepositoryConfig::ExcludedPaths::KEY}/o)
+
+      raise Shaka::Error, "#{LABEL} works only in team settings. Remove it from your individual settings."
     end
 
     def exclusions? = excluded_paths.any?
@@ -47,6 +43,7 @@ module Shaka
     def covers?(excluded, path) = path.b == excluded.b || path.b.start_with?("#{excluded}/".b)
 
     def enforce_exclusions!
+      refuse_individual_exclusions!
       return unless exclusions?
 
       unless CONFINED.include?(reviewer)
@@ -145,9 +142,9 @@ module Shaka
                path).empty?
     end
 
-    # Coverage is published, and individual settings and settings previews are private to their owner.
+    # Coverage is published, and a settings preview is private to its owner.
     def public_names(paths)
-      return "#{paths.size} named in private settings" if @individual_review || preview_ref
+      return "#{paths.size} named in private settings" if preview_ref
 
       paths.map { |path| path.scrub.inspect }.join(', ')
     end
