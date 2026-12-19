@@ -2,42 +2,28 @@
 
 require_relative 'install_scenario_support'
 
-# Verifying another checkout prints steps that run the installer doing the verifying, never the target's own.
+# Verifying another checkout never prints a command built from it: a person confirms the installation first.
 class OfficialVerifyInstallerTest < Minitest::Test
   include InstallScenarioSupport
   include InstallRefusalSteps
 
-  def test_a_missing_link_or_ruby_is_restored_by_the_verifying_installer
+  # The repair would link skills wherever the target's record says, so a person confirms the record first.
+  def test_a_missing_link_or_ruby_asks_for_confirmation_before_the_repair
     target = registered_target
     [-> { File.unlink(File.join(@home, '.claude/skills/shaka')) },
      -> { File.write(File.join(target, '.git/shaka-ruby'), "/missing/ruby\n") }].each do |damage|
       damage.call
-      step = refused(@root, '--directory', target, '--verify')
-      assert_equal "#{trusted_installer} --directory #{Shellwords.escape(File.realpath(target))}", step
-      run_step(step)
+      assert_repair_confirmation(refusal(@root, '--directory', target, '--verify'), target)
+      installer(@root, '--directory', target)
       installer(@root, '--directory', target, '--verify')
     end
   end
 
-  def test_a_pull_is_recorded_by_the_verifying_installer
+  def test_a_pull_asks_for_confirmation_before_it_is_recorded
     target = registered_target
     pull(target)
-    step = refusal(@root, '--directory', target, '--verify')[/Run (.+) to record it\./, 1]
-    assert_equal "#{trusted_installer} --directory #{Shellwords.escape(File.realpath(target))} --update", step
-    run_step(step)
-    installer(@root, '--directory', target, '--verify')
-  end
-
-  # A managed skill copy holds only skills, so its helper is the installer it can name.
-  def test_a_skill_copy_without_an_installer_names_its_helper
-    target = registered_target
-    helper = skill_copy_helper
-    File.unlink(File.join(@home, '.claude/skills/shaka'))
-    output, process = Open3.capture2e(environment, helper, 'install', '--directory', target, '--verify')
-    refute_predicate process, :success?, output
-    step = output[/Next: (.+?)\.?\s*\z/m, 1]
-    assert_equal "#{Shellwords.escape(helper)} install --directory #{Shellwords.escape(File.realpath(target))}", step
-    run_step(step)
+    assert_repair_confirmation(refusal(@root, '--directory', target, '--verify'), target, ' and --update')
+    installer(@root, '--directory', target, '--update')
     installer(@root, '--directory', target, '--verify')
   end
 
@@ -67,14 +53,13 @@ class OfficialVerifyInstallerTest < Minitest::Test
     end
   end
 
-  # Runs this repository's installer the way the helper does, from a folder that has no bin/install.
-  def skill_copy_helper
-    copy = File.realpath(FileUtils.mkdir_p(File.join(@directory, 'copy/skills/shaka/scripts')).first)
-    command = File.expand_path('../skills/shaka/lib/shaka/install/command', __dir__)
-    run = "exit Shaka::Install::Command.new(#{File.dirname(copy, 3).dump}, program: 'shaka install').run(ARGV.drop(1))"
-    File.join(copy, 'shaka').tap do |helper|
-      File.write(helper, "#!#{RbConfig.ruby}\nrequire #{command.dump}\n#{run}\n", perm: 0o755)
-    end
+  def assert_repair_confirmation(output, target, flags = '')
+    step = output[/Next: .*/]
+    assert_includes step, 'a person must confirm that they made this Shaka installation and that its record ' \
+                          'names the skills folders they expect; then run this installer with --directory for ' \
+                          "this checkout#{flags}"
+    refute_includes step, File.realpath(target)
+    refute_match(%r{/bin/install|scripts/shaka}, output)
   end
 
   def assert_linked(root, link)
@@ -88,6 +73,4 @@ class OfficialVerifyInstallerTest < Minitest::Test
     refute_includes step, File.realpath(target)
     refute_includes output, File.join(File.realpath(target), 'bin/install')
   end
-
-  def trusted_installer = Shellwords.escape(File.join(@root, 'bin/install'))
 end

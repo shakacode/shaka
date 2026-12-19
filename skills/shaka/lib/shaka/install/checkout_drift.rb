@@ -37,7 +37,7 @@ module Shaka
                  "checkout #{revision[0, 7]})."
         return "#{detail} Release #{@release} must remain at its recorded commit." if release?
 
-        return "#{detail} Run #{update_command} to record it." if pulled?
+        return "#{detail} #{record_step}" if pulled?
 
         "#{detail} It must match #{Refusal.url(@repository)} #{@branch}. Next: #{drift_step}"
       end
@@ -80,12 +80,12 @@ module Shaka
 
       def helper = File.join(@root, 'skills/shaka/scripts/shaka')
 
-      # An installer outside this checkout has not verified its helper, so it names itself.
-      def update_command
+      # An installer outside this checkout has not verified its helper or its record.
+      def record_step
         outside = @installer && SettingsLocation.outside?(@installer, @root)
-        return SettingsLocation.reinstall(@root, installer: @installer, flags: ['--update']) if outside
+        return "Next: #{SettingsLocation.outside_repair(update: true)}" if outside
 
-        "#{Shellwords.escape(helper)} install --update"
+        "Run #{Shellwords.escape(helper)} install --update to record it."
       end
     end
   end

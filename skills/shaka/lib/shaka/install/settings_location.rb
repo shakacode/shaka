@@ -94,17 +94,15 @@ module Shaka
           'unless it is in use), --take-over, and --skills-dir for a folder whose shaka link leads to this checkout'
       end
 
-      # Registers the checkout at root again, or with --update records a pull there.
-      def reinstall(root, installer:, flags: [])
-        return Refusal.command(File.join(root, 'bin/install'), *flags) unless outside?(installer, root)
-
-        Refusal.command(*entry(installer), '--directory', root, *flags)
+      # Registers the checkout at root again. From outside it, a repair would link skills wherever the
+      # unverified record says, so a person confirms the record first.
+      def reinstall(root, installer:)
+        outside?(installer, root) ? outside_repair : Refusal.command(File.join(root, 'bin/install'))
       end
 
-      # A managed skill copy has no bin/install; its helper runs the same installer.
-      def entry(installer)
-        script = File.join(installer, 'bin/install')
-        File.file?(script) ? [script] : [File.join(installer, 'skills/shaka/scripts/shaka'), 'install']
+      def outside_repair(update: false)
+        'a person must confirm that they made this Shaka installation and that its record names the skills ' \
+          "folders they expect; then run this installer with --directory for this checkout#{' and --update' if update}"
       end
 
       def real(path)
