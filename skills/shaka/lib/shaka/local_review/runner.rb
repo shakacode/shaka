@@ -97,7 +97,7 @@ module Shaka
         '(for example, git -C the-checkout show COMMIT:path).'
     end
 
-    # The checkout path above stays for orientation; restricted file tools reach only the export.
+    # A checkout path above is for orientation; restricted file tools reach only the export.
     def claude_lookup_instruction
       export = @options[:commit_export]&.to_json || 'a temporary export of the pinned commit'
       'Restricted Claude cannot run Git or other commands. For unchanged callers, contracts, and tests, read ' \

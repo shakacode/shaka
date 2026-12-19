@@ -281,11 +281,23 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
     end
   end
 
-  # Break caught: individual settings that only mention the name in a value stop every review.
+  # Break caught: individual settings that only mention the name stop every review, or an oversized file passes unread.
   def test_individual_settings_that_only_mention_the_name_do_not_stop_a_review
     with_repository do |root, base, head, bin|
       File.write(File.join(root, '.git/info/exclude'), "\n/.agents/shaka/\n", mode: 'a')
+      fake_reviewers(bin, head)
+      write(root, '.agents/shaka/config.yml', "#{'#' * 262_144}\nreview: {local_excluded_paths: []}\n")
+      assert_refused(*review(root, base, head, bin), 'too large to check')
       write(root, '.agents/shaka/config.yml', "note: local_excluded_paths\n")
+      assert_equal 'completed', review(root, base, head, bin, reviewer: 'claude').first['status']
+    end
+  end
+
+  # Break caught: settings the change itself tracks, reached through a tracked link, stop its own review.
+  def test_tracked_settings_behind_a_tracked_link_do_not_stop_the_review
+    with_repository do |root, base, _head, bin|
+      link(root, '.agents/shaka', '../kept')
+      head = commit_all!(root, 'kept/config.yml' => "review: {local_excluded_paths: []}\n")
       fake_reviewers(bin, head)
       assert_equal 'completed', review(root, base, head, bin, reviewer: 'claude').first['status']
     end

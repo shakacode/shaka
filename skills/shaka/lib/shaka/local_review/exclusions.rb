@@ -26,9 +26,10 @@ module Shaka
                           .compact.flat_map { |review| RepositoryConfig::ExcludedPaths.from(review) }.uniq
     end
 
-    # Read as text, because a change under review can make untracked individual settings unloadable.
+    # Only a real, untracked file is individual settings; a path through a tracked link is the change's own.
     def refuse_individual_exclusions!
-      contract = File.join(root, Configuration::Paths::CONTRACT)
+      contract = File.join(root, relative = Configuration::Paths::CONTRACT)
+      return unless File.file?(contract) && File.realpath(contract) == File.join(File.realpath(root), relative)
       return unless capture(git_executable, '-C', root, 'ls-files', contract).empty?
       return unless RepositoryConfig::ExcludedPaths.named_in?(contract)
 
@@ -131,7 +132,8 @@ module Shaka
 
     # A misspelled path protects nothing, so it must not read as protection.
     def unmatched_gap
-      unmatched = excluded_paths.reject { |path| [@options[:base], head].any? { |commit| tracked?(commit, path) } }
+      unmatched = (excluded_paths - changed_exclusions)
+                  .reject { |path| [@options[:base], head].any? { |commit| tracked?(commit, path) } }
       return if unmatched.empty?
 
       "Excluded paths that match no tracked file, so they protect nothing: #{public_names(unmatched)}."

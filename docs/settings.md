@@ -1109,7 +1109,8 @@ review and checkpoint comments name the entry that covers it, so you know to che
 yourself. They also name an entry that matches no tracked file, because a misspelled path
 protects nothing.
 
-Shaka reads the list only from team settings on the default branch, so a branch cannot shorten it.
+Shaka reads the list only from team settings at the default-branch commit your agent supplies, so a
+branch cannot shorten it. Shaka does not check that the commit is on the default branch.
 A settings preview can add entries but not remove them. Individual settings cannot hold the list:
 a review stops when yours names it.
 

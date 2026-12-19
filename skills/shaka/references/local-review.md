@@ -195,7 +195,7 @@ whose local diagnostic establishes a real reviewer outage, or after `account_mod
 dirty worktree, or report-validation failure does not qualify.
 
 With `review.local_excluded_paths` set, a checked permission profile replaces `-s read-only` below, Codex needs
-an `auth.json` sign-in, and a reviewer the helper refuses for that setting is replaced by one its message names.
+an `auth.json` sign-in, and when the helper refuses a reviewer for that setting, ask the user which reviewer its message names to use.
 The helper runs `codex exec -s read-only --ignore-rules --ignore-user-config
 -c skills.include_instructions=false --disable apps --disable view_image
 -c 'web_search="disabled"' --skip-git-repo-check --json -o REPORT -` from its neutral directory,

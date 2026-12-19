@@ -147,7 +147,7 @@ Three outcomes, none of them an error:
 | --- | --- |
 | `different_provider` | Run this reviewer. Its provider did not implement the change. |
 | `same_provider` | Run this reviewer. No other provider is available, and its context is still fresh. |
-| `same_model` | Nothing listed is available. Run the implementation model in a fresh context, which is a valid review even if its CLI path failed. |
+| `same_model` | Nothing listed is available. Use the conditional fallback below: the implementation model in a fresh context, a valid review even if its CLI path failed. |
 
 `reviewer` lists up to the trusted seam's
 [`review.local_review_count`](https://github.com/shakacode/shaka/blob/main/docs/settings.md#reviewlocal_review_count)
