@@ -60,6 +60,9 @@ module Shaka
         @notes += nested.map { |file| "#{file} is added when a change touches #{File.dirname(file)}/" }
       end
 
+      # Without a change there is no commit range to compare.
+      def changed_exclusions = @change ? super : []
+
       def diff_section(marker)
         placeholder("diff #{@options[:base]}...#{head}", 'DIFF DATA', marker, '')
       end

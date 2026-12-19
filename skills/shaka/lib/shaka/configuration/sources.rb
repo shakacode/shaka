@@ -91,9 +91,11 @@ module Shaka
 
       def resolved_prompt_path(root:, ref:, path:, git_access:)
         resolved, entry = TrustedPathResolver.new(root:, sha: ref, git: git_access.fetch(:resolver)).resolve(path)
-        return resolved if entry && entry.last == 'blob' && entry.first != TrustedPathResolver::SYMLINK.first
+        raise Error, "Review prompt file #{path} is not a file at #{ref}" unless
+          entry && entry.last == 'blob' && entry.first != TrustedPathResolver::SYMLINK.first
 
-        raise Error, "Review prompt file #{path} is not a file at #{ref}"
+        git_access[:check]&.call(resolved)
+        resolved
       end
 
       def prompt_source(root:, ref:, path:, git_access:, optional: false)
