@@ -33,9 +33,6 @@ module Shaka
       File.realpath(path) if File.file?(path)
     end
 
-    # Whether the reviewer starts from a temporary home that holds only the sign-in.
-    def self.isolated?(environment = ENV) = !sign_in_file(environment).nil?
-
     def self.session(events, home, environment: ENV)
       home ? keep_session(events, home) : CodexUsage.announced_session(events, environment:)
     end

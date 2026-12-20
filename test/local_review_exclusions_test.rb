@@ -33,6 +33,14 @@ module LocalReviewExclusionAssertions
     assert_includes result['reason'], reason
     refute_includes result.to_json, CANARY
   end
+
+  def bind_result(checkout, ref, head, bin, result)
+    file = File.join(bin, 'result.json')
+    File.write(file, JSON.generate(result))
+    out, = Open3.capture3(*LocalReviewCodexTest::COMMAND, 'evidence', 'bind', '--root', checkout,
+                          '--ref', ref, '--repository', 'shakacode/shaka', '--result', file, '--head', head)
+    JSON.parse(out).fetch('status')
+  end
 end
 
 # Builds a synthetic repository whose trusted settings exclude a tracked file holding a fake value.
@@ -334,13 +342,15 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
     end
   end
 
-  # Break caught: a team exclusion change is invisible to a preview's same-head ledger check.
+  # Break caught: a team exclusion change is invisible to a preview's ledger check or evidence bind.
   def test_preview_ledger_rereviews_when_team_exclusions_change
     with_exclusions do |checkout, _base, _head, bin|
       base, head = start_preview(checkout)
       team2 = team_exclusions_commit(checkout, base, [SECRET, 'extra.txt'])
       fake_reviewers(bin, head)
-      assert_equal 'completed', preview_review(checkout, base, head, bin, base)['status']
+      first = preview_review(checkout, base, head, bin, base)
+      assert_equal 'bound', bind_result(checkout, base, head, bin, first)
+      assert_equal 'superseded', bind_result(checkout, team2, head, bin, first)
       assert_includes preview_review(checkout, base, head, bin, base)['reason'], 'already reviewed'
       assert_includes preview_review(checkout, base, head, bin, team2)['coverage'], '3 named in private settings'
     end

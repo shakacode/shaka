@@ -39,7 +39,7 @@ module Shaka
       sha = resolve_commit(root:, ref:, label: 'settings ref') if ref
       trusted(root:, ref: sha, candidate_commands: false) if sha && Layout.commit(root:, sha:, allow_missing: true)
     end
-    private_class_method :team_merge
+    private_class_method :team_merge, :team_config
 
     # Explicit task selections replace the complete configuration; private fallback
     # settings apply only when the repository has no shared setup.
