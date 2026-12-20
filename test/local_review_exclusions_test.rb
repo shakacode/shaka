@@ -130,14 +130,15 @@ module LocalReviewExclusionFixture
   end
 
   # Returns the checkpoint's result and what its reviewer received, nil when none was launched.
-  def checkpoint(checkout, base, head, bin)
+  def checkpoint(checkout, base, head, bin, **options)
     content = File.join(bin, 'content.json')
     File.write(content, JSON.generate(CHECKPOINT_CONTENT))
     trace = File.join(bin, 'trace.json')
-    output, = Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'HOME' => bin, 'REVIEW_TRACE' => trace },
-                             *COMMAND, 'post-implementation', 'run', '--root', checkout, '--base', base,
+    env = { 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'HOME' => bin, 'REVIEW_TRACE' => trace }
+          .merge(options.fetch(:env, {}))
+    output, = Open3.capture3(env, *COMMAND, 'post-implementation', 'run', '--root', checkout, '--base', base,
                              '--head', head, '--ref', base, '--content-file', content,
-                             '--reviewer', 'anthropic/claude')
+                             '--reviewer', options.fetch(:reviewer, 'anthropic/claude'))
     @artifacts = JSON.parse(output)
     [@artifacts, (JSON.parse(File.read(trace)) if File.exist?(trace))]
   end
@@ -333,25 +334,34 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
     end
   end
 
-  # Break caught: seam check accepts a list that every later review refuses.
-  def test_settings_validation_refuses_a_malformed_list
-    settings = { 'version' => 1, 'review' => { 'required' => 'none', 'local_excluded_paths' => ['/etc/x'] },
-                 'merge' => { 'preference' => 'ask' } }
-    error = assert_raises(Shaka::Error) do
-      Shaka::RepositoryConfig.load(root: File.expand_path('..', __dir__), source: YAML.dump(settings),
-                                   available_commands: [])
+  # Break caught: a team exclusion change is invisible to a preview's same-head ledger check.
+  def test_preview_ledger_rereviews_when_team_exclusions_change
+    with_exclusions do |checkout, _base, _head, bin|
+      base, head = start_preview(checkout)
+      team2 = team_exclusions_commit(checkout, base, [SECRET, 'extra.txt'])
+      fake_reviewers(bin, head)
+      assert_equal 'completed', preview_review(checkout, base, head, bin, base)['status']
+      assert_includes preview_review(checkout, base, head, bin, base)['reason'], 'already reviewed'
+      assert_includes preview_review(checkout, base, head, bin, team2)['coverage'], '3 named in private settings'
     end
-    assert_includes error.message, 'review.local_excluded_paths entries'
-  end
-
-  def test_malformed_entries_are_refused
-    ['config/secret.txt', [nil], ['/etc/x'], ['../x'], ['config/'], ['config/*.yml'], ['']].each do |value|
-      assert_raises(Shaka::Error, value.inspect) { Shaka::RepositoryConfig::ExcludedPaths.from('local_excluded_paths' => value) }
-    end
-    assert_equal ['app/[id].ts'], Shaka::RepositoryConfig::ExcludedPaths.from('local_excluded_paths' => ['app/[id].ts'])
   end
 
   private
+
+  def preview_review(checkout, base, head, bin, ref)
+    review(checkout, base, head, bin, reviewer: 'claude', criteria_ref: ref, settings_ref: ref,
+                                      repository: 'shakacode/shaka').first
+  end
+
+  def team_exclusions_commit(checkout, base, paths)
+    branch = git!(checkout, 'symbolic-ref', '--short', 'HEAD').strip
+    git!(checkout, 'checkout', '-q', '--detach', base)
+    cfg = { 'version' => 1, 'merge' => { 'preference' => 'ask' },
+            'review' => { 'required' => 'none', 'local_excluded_paths' => paths } }
+    commit_all!(checkout, '.agents/shaka/config.yml' => YAML.dump(cfg)).tap do
+      git!(checkout, 'checkout', '-q', branch)
+    end
+  end
 
   def effective_excluded_paths(checkout, base)
     report, err, status = Open3.capture3(*COMMAND, 'configure', 'settings', '--root', checkout, '--ref', base)
@@ -426,28 +436,6 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
       end
     end
 
-  # Break caught: Codex starts from a home inside the checkout and loads its excluded AGENTS.md.
-  def test_codex_is_refused_when_it_would_start_from_the_users_home
-    with_exclusions(paths: ['home/AGENTS.md'], change: { 'home/AGENTS.md' => CANARY }) do |checkout, base, head, bin|
-      fake_reviewers(bin, head)
-      env = { 'REVIEW_TRACE' => File.join(bin, 'trace.json'), 'CODEX_HOME' => File.join(checkout, 'home') }
-      assert_refused(*review(checkout, base, head, bin, env:), 'no auth.json sign-in file')
-    end
-  end
-
-  # Break caught: the sign-in file leaves after the launch check, and Codex starts from the user's own home.
-  def test_codex_is_not_launched_when_its_sign_in_file_leaves_after_the_check
-    with_exclusions do |checkout, base, head, bin|
-      fake_reviewers(bin, head)
-      leave = "File.delete(#{File.join(bin, '.codex/auth.json').inspect}) if ARGV.first == 'sandbox'"
-      codex = File.join(bin, 'codex')
-      File.write(codex, File.read(codex).sub("require 'json'", "require 'json'\n#{leave}"))
-      result, trace = review(checkout, base, head, bin)
-      assert_nil trace, 'the reviewer was launched'
-      assert_includes result['reason'], 'sign-in file left before the reviewer started'
-    end
-  end
-
   # Break caught: an old or stacked base misses a newer exclusion, and the review runs without it.
   def test_a_review_without_a_trusted_commit_or_codex_permission_profiles_is_refused
     with_exclusions do |checkout, base, head, bin|
@@ -507,6 +495,24 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
     end
   end
 
+  # Break caught: seam check accepts a list that every later review refuses.
+  def test_settings_validation_refuses_a_malformed_list
+    settings = { 'version' => 1, 'review' => { 'required' => 'none', 'local_excluded_paths' => ['/etc/x'] },
+                 'merge' => { 'preference' => 'ask' } }
+    error = assert_raises(Shaka::Error) do
+      Shaka::RepositoryConfig.load(root: File.expand_path('..', __dir__), source: YAML.dump(settings),
+                                   available_commands: [])
+    end
+    assert_includes error.message, 'review.local_excluded_paths entries'
+  end
+
+  def test_malformed_entries_are_refused
+    ['config/secret.txt', [nil], ['/etc/x'], ['../x'], ['config/'], ['config/*.yml'], ['']].each do |value|
+      assert_raises(Shaka::Error, value.inspect) { Shaka::RepositoryConfig::ExcludedPaths.from('local_excluded_paths' => value) }
+    end
+    assert_equal ['app/[id].ts'], Shaka::RepositoryConfig::ExcludedPaths.from('local_excluded_paths' => ['app/[id].ts'])
+  end
+
   private
 
   def assert_overwrite_refused(secret, existing, also_checkpoint: false)
@@ -523,6 +529,34 @@ end
 # Runs the installed Codex sandbox, without a model, against fake files in the places a checkout can live.
 class LocalReviewCodexSandboxTest < Minitest::Test
   include LocalReviewExclusionFixture
+
+  # Break caught: Codex starts from a home inside the checkout or links an auth.json that resolves into it.
+  def test_codex_is_refused_when_it_would_start_from_the_users_home
+    with_exclusions(paths: ['home/AGENTS.md', SECRET], change: { 'home/AGENTS.md' => CANARY }) do |dir, base, head, bin|
+      fake_reviewers(bin, head)
+      assert_refused(*review(dir, base, head, bin, env: codex_env(bin, "#{dir}/home")), 'no auth.json sign-in file')
+      link(bin, 'linked-codex/auth.json', File.join(dir, SECRET))
+      overlap = codex_env(bin, "#{bin}/linked-codex")
+      assert_refused(*review(dir, base, head, bin, env: overlap), 'resolves inside the checkout')
+      assert_refused(*checkpoint(dir, base, head, bin, reviewer: 'openai/codex', env: overlap),
+                     'resolves inside the checkout')
+    end
+  end
+
+  def codex_env(bin, home) = { 'REVIEW_TRACE' => "#{bin}/trace.json", 'CODEX_HOME' => home }
+
+  # Break caught: the sign-in file leaves after the launch check, and Codex starts from the user's own home.
+  def test_codex_is_not_launched_when_its_sign_in_file_leaves_after_the_check
+    with_exclusions do |checkout, base, head, bin|
+      fake_reviewers(bin, head)
+      leave = "File.delete(#{File.join(bin, '.codex/auth.json').inspect}) if ARGV.first == 'sandbox'"
+      codex = File.join(bin, 'codex')
+      File.write(codex, File.read(codex).sub("require 'json'", "require 'json'\n#{leave}"))
+      result, trace = review(checkout, base, head, bin)
+      assert_nil trace, 'the reviewer was launched'
+      assert_includes result['reason'], 'sign-in file left before the reviewer started'
+    end
+  end
 
   # Break caught: Codex is absent at the launch check, appears before the launch, and starts without the profile.
   def test_a_codex_absent_at_the_launch_check_is_never_launched

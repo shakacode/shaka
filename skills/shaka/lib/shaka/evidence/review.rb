@@ -12,6 +12,17 @@ require_relative 'result'
 
 module Shaka
   module Evidence
+    # Includes trusted team exclusions in a preview's ledger digest so a team change allows same-head re-review.
+    module ReviewPreviewExclusions
+      def self.components(shared, root:, ref:, preview:)
+        base = shared['components'].except('source')
+        return base unless preview
+
+        team = Configuration.team_excluded_paths(root:, ref:)
+        team.empty? ? base : base.merge('team_excluded_paths' => team)
+      end
+    end
+
     # Adds content and settings identities to the review runner's result.
     class Review
       def self.start(options, action:)
@@ -113,7 +124,7 @@ module Shaka
         config, details, mode = source
         @review_policy = { ReviewCoverage::KEY => ReviewCoverage.setting(config.review, ReviewCoverage::KEY),
                            ReviewCoverage::COUNT => ReviewCoverage.count(config.review) }
-        components = shared['components'].except('source')
+        components = ReviewPreviewExclusions.components(shared, root: @root, ref: @ref, preview: details[:preview_ref])
         { ledger_settings: Configuration::FingerprintCanonical.digest('ledger-settings', components),
           review_policy: @review_policy, validated_config: config,
           validated_source: { mode:, preview_ref: details[:preview_ref] } }

@@ -124,20 +124,14 @@ module Shaka
 
     # Team settings always apply; a preview adds entries and cannot drop them, and individual settings apply none.
     def self.excluded_paths(context)
-      return context.config.review['local_excluded_paths'] unless context.trusted_ref
-      return [] unless context.config.sha
+      config = context.config
+      return config.review['local_excluded_paths'] unless context.trusted_ref
+      return [] unless config.sha
 
-      selected = context.config.review.fetch('local_excluded_paths', [])
-      return selected if context.config.sha == context.trusted_ref
+      selected = config.review.fetch('local_excluded_paths', [])
+      return selected if config.sha == context.trusted_ref
 
-      (team_excluded_paths(context) + selected).uniq
-    end
-
-    def self.team_excluded_paths(context)
-      return [] unless Configuration::Layout.commit(root: context.root, sha: context.trusted_ref, allow_missing: true)
-
-      Configuration.trusted(root: context.root, ref: context.trusted_ref, candidate_commands: false)
-                   .review.fetch('local_excluded_paths', [])
+      (Configuration.team_excluded_paths(root: context.root, ref: context.trusted_ref) + selected).uniq
     end
 
     # Parses the request, reads one settings source, and prints the report.

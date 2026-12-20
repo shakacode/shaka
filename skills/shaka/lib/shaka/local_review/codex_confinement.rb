@@ -42,13 +42,22 @@ module Shaka
       confine_executable!(File.realpath(executable))
     end
 
-    # Codex loads its home's instructions before any sandbox applies, and that home may hold or link to an
-    # excluded file.
+    # Codex loads its home's instructions before any sandbox applies, and links auth.json outside the sandbox.
     def refuse_user_home!
-      return if LocalReviewCodexHome.isolated?(@options.fetch(:codex_sign_in_environment, ENV))
+      sign_in = LocalReviewCodexHome.sign_in_file(@options.fetch(:codex_sign_in_environment, ENV))
+      unless sign_in
+        refuse_codex!('it has no auth.json sign-in file, so it would start from your own Codex home and load ' \
+                      'instructions Shaka does not check')
+      end
+      if checkout_sign_in?(sign_in)
+        refuse_codex!('its auth.json sign-in file resolves inside the checkout or its Git data')
+      end
+      @options[:codex_sign_in] = sign_in
+    end
 
-      refuse_codex!('it has no auth.json sign-in file, so it would start from your own Codex home and load ' \
-                    'instructions Shaka does not check')
+    def checkout_sign_in?(sign_in)
+      [root, *worktrees, git_common_directory].uniq.map { |path| File.realpath(path) }
+                                              .any? { |dir| sign_in == dir || sign_in.start_with?("#{dir}/") }
     end
 
     def confine_executable!(executable)
