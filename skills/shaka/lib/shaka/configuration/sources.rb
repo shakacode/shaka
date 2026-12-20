@@ -43,7 +43,10 @@ module Shaka
         end
       end
 
-      def contract_at_commit?(root:, ref:, git: ->(*arguments) { Open3.capture3('git', *arguments) })
+      PATHSPEC_ENV = %w[GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS]
+                     .to_h { |name| [name, nil] }.freeze
+
+      def contract_at_commit?(root:, ref:, git: ->(*arguments) { Open3.capture3(PATHSPEC_ENV, 'git', *arguments) })
         sha, error, status = git.call('-C', root, 'rev-parse', '--verify', '--end-of-options', "#{ref}^{commit}")
         raise Error, "Invalid trusted ref #{ref}: #{error.strip}" unless status.success?
 

@@ -142,7 +142,7 @@ module Shaka
     end
 
     def custom_instructions_scope = 'checkpoint'
-    def confined_choices = 'claude or codex'
+    def confined_choices = 'anthropic/claude or openai/codex'
 
     def validate_report(path)
       report = PostImplementationReport.read(path, head:)

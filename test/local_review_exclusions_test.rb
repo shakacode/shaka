@@ -177,12 +177,14 @@ module LocalReviewExclusionFixture
 
   # A valid report that never mentions the excluded change.
   def checkpoint_reviewer(bin, head)
-    report = { head:, conclusion: 'Proceed', reasons: ['Useful.'], concerns: [], alternative: 'None.',
-               verification_adequacy: ADEQUACY, risk: RISK }
-    write_executable(bin, 'claude', fake_reviewer(<<~RUBY))
-      record(ARGV.fetch(ARGV.index('--add-dir') + 1))
-      puts JSON.generate({ is_error: false, result: #{JSON.generate(report).dump} })
-    RUBY
+    json = JSON.generate({ head:, conclusion: 'Proceed', reasons: ['Useful.'], concerns: [], alternative: 'None.',
+                           verification_adequacy: ADEQUACY, risk: RISK })
+    write(bin, '.codex/auth.json', '{}')
+    write_executable(bin, 'claude', fake_reviewer("record(ARGV[ARGV.index('--add-dir') + 1])\n" \
+                                                  "puts JSON.generate({ is_error: false, result: #{json.dump} })"))
+    write_executable(bin, 'codex', fake_reviewer("(print \"0\\n\"; exit) if ARGV.first == 'sandbox'\n" \
+                                                 "record(ENV.fetch('SHAKA_REVIEW_COMMIT_DIR'))\n" \
+                                                 "File.write(ARGV[ARGV.index('-o') + 1], #{json.dump})"))
   end
 
   def teardown = cleanup_artifacts(@artifacts)
@@ -274,14 +276,17 @@ class LocalReviewExclusionsTest < Minitest::Test
   end
 
   # Break caught: only code review honors the list, and the finished-result checkpoint sends the file.
-  def test_the_checkpoint_leaves_out_the_same_files
-    with_exclusions(change: { SECRET => "password: #{CANARY}-rotated\n" }) do |checkout, base, head, bin|
-      checkpoint_reviewer(bin, head)
-      result, trace = checkpoint(checkout, base, head, bin)
-      refute_includes [result, trace].to_json, CANARY
-      assert_includes trace['prompt'], '+new_call'
-      assert_includes trace['prompt'], 'This change also edits files under ["config/secret.txt"]'
-      refute_includes trace['files'].keys, SECRET
+  %w[anthropic/claude openai/codex].each do |reviewer|
+    define_method("test_the_checkpoint_leaves_out_the_same_files_for_#{reviewer.tr('/', '_')}") do
+      with_exclusions(change: { SECRET => "password: #{CANARY}-rotated\n" }) do |checkout, base, head, bin|
+        checkpoint_reviewer(bin, head)
+        result, trace = checkpoint(checkout, base, head, bin, reviewer:)
+        assert result['ready'], result.to_json
+        refute_includes [result, trace].to_json, CANARY
+        assert_includes trace['prompt'], '+new_call'
+        assert_includes trace['prompt'], 'This change also edits files under ["config/secret.txt"]'
+        refute_includes trace['files'].keys, SECRET
+      end
     end
   end
 
@@ -383,7 +388,8 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
   end
 
   def effective_excluded_paths(checkout, base)
-    report, err, status = Open3.capture3(*COMMAND, 'configure', 'settings', '--root', checkout, '--ref', base)
+    env = { 'GIT_ICASE_PATHSPECS' => '1', 'GIT_GLOB_PATHSPECS' => '1' }
+    report, err, status = Open3.capture3(env, *COMMAND, 'configure', 'settings', '--root', checkout, '--ref', base)
     assert_predicate status, :success?, err
     JSON.parse(report).fetch('settings').find { |item| item['key'] == 'review.local_excluded_paths' }.fetch('effective')
   end
@@ -429,7 +435,7 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
       assert_refused(*review(checkout, base, head, bin, reviewer: 'grok', model: 'grok-4'),
                      'from xai/grok. Choose claude, codex, or openrouter.')
       assert_refused(*checkpoint(checkout, base, head, bin, reviewer: 'xai/grok', model: 'grok-4'),
-                     'from xai/grok. Choose claude or codex.')
+                     'from xai/grok. Choose anthropic/claude or openai/codex.')
       shown, = Open3.capture3(*COMMAND, 'prompt', 'show', 'review', '--root', checkout,
                               '--ref', base, '--reviewer', 'grok')
       assert_includes shown, 'Shaka will refuse to launch xai/grok'
@@ -565,13 +571,15 @@ class LocalReviewCodexSandboxTest < Minitest::Test
     end
   end
 
-  # Break caught: an unreadable team settings blob during a preview silently drops team exclusions.
+  # Break caught: an unreadable team settings blob during a preview drops team exclusions or breaks JSON.
   def test_unreadable_team_contract_blob_refuses_preview_review_and_checkpoint
     with_exclusions do |checkout, _base, _head, bin|
       base, head = start_empty_preview(checkout)
       drop_object(checkout, "#{base}:.agents/shaka/config.yml")
       fake_reviewers(bin, head)
       assert_refused(*review(checkout, base, head, bin, reviewer: 'claude'), 'git failed')
+      assert_refused(*review(checkout, base, head, bin, reviewer: 'claude', settings_ref: base,
+                                                        repository: 'shakacode/shaka'), 'Cannot read')
       assert_refused(*checkpoint(checkout, base, head, bin), 'git failed')
     end
   end
