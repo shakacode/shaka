@@ -933,7 +933,9 @@ On Linux, Codex's read-only sandbox needs unprivileged user namespaces. A contai
 without them, such as a default Docker container, fails every command the Codex
 reviewer tries with `bwrap: No permissions to create a new namespace`. The reviewer
 still answers from the diff in its prompt, so it reads no callers, tests, or
-configuration. **Code Review** names the reviewer on the Setup gaps line when
+configuration. With [`review.local_excluded_paths`](#reviewlocal_excluded_paths) set,
+a failed sandbox check stops the review before launch instead. **Code Review** names
+the reviewer on the Setup gaps line when
 the review records the sandbox failure. A description backed by current
 results also shows that warning under [Verification](reference/pr-record.md#verification-results).
 
@@ -1143,8 +1145,9 @@ The setting works on paths, not contents. These can still reveal an excluded val
   Codex without this limit
 
 Excluding a file does not make a committed credential safe. Replace it and move it out of Git
-when you can. Every teammate needs a Shaka version with this setting, because
-older versions refuse settings they do not know.
+when you can. Update Shaka for every teammate before relying on this setting: older versions
+refuse unknown settings during seam checks, but an older direct `review run` or checkpoint
+ignores the key.
 
 ## `checkpoint`
 

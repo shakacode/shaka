@@ -7,9 +7,17 @@ require_relative '../repository_config/excluded_paths'
 module Shaka
   # Diff and blob scan that catches moves, copies, and exact overwrites across excluded paths.
   module LocalReviewExclusionScan
+    # Empty SHA-1 and SHA-256 Git blobs, so an empty .gitkeep never pairs with a new empty file.
+    EMPTY_BLOBS = %w[
+      e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+      473a0f4c3be8a93681a267e3b1e9a7dcda1185436fe141f7749120a303721813
+    ].freeze
+
     private
 
     def moved_across_boundary?(entry)
+      return false if EMPTY_BLOBS.include?(entry[:old_oid])
+
       entry[:target] && excluded_path?(entry[:source]) != excluded_path?(entry[:target]) &&
         (entry[:status].start_with?('R') || excluded_path?(entry[:source]))
     end

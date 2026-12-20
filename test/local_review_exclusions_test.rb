@@ -211,10 +211,13 @@ class LocalReviewExclusionsTest < Minitest::Test
     end
   end
 
-  # Break caught: copying one excluded file to another excluded path reports the unchanged source as edited.
+  # Break caught: copying one excluded file to another excluded path reports the unchanged source as edited,
+  # or an empty excluded file pairs with a new empty file outside exclusions and stops the review.
   def test_copying_between_excluded_paths_reports_only_the_destination
-    change = { 'config/copy.txt' => "password: #{CANARY}\n" * 4 }
-    with_exclusions(paths: [SECRET, 'config/copy.txt'], change:) do |checkout, base, head, bin|
+    with_exclusions(paths: [SECRET, 'config/copy.txt', 'config/.gitkeep']) do |checkout, _base, _head, bin|
+      base = commit_all!(checkout, 'config/.gitkeep' => '', 'caller.rb' => "old_call\n")
+      head = commit_all!(checkout, 'caller.rb' => "new_call\n", 'config/copy.txt' => "password: #{CANARY}\n" * 4,
+                                   'pkg/__init__.py' => '')
       fake_reviewers(bin, head)
       result, trace = review(checkout, base, head, bin, reviewer: 'claude')
       assert_hidden(result, trace, checkout, bin)
@@ -406,6 +409,10 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
       fake_grok(bin, head)
       assert_refused(*review(checkout, base, head, bin, reviewer: 'grok', model: 'grok-4'),
                      'from xai/grok. Choose claude, codex, or openrouter.')
+      shown, err, status = Open3.capture3(*COMMAND, 'prompt', 'show', 'review', '--root', checkout,
+                                          '--ref', base, '--reviewer', 'grok')
+      assert_predicate status, :success?, err
+      assert_includes shown, 'Shaka will refuse to launch xai/grok'
     end
   end
 

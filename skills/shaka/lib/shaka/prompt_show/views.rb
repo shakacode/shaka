@@ -19,10 +19,18 @@ module Shaka
         resolve_change!
         prepare!
         @notes = []
-        @disabled ? nil : prompt_sections(SecureRandom.hex(16))
+        return nil if @disabled
+
+        @notes << unconfined_reviewer_note if exclusions? && !LocalReviewExclusions::CONFINED.include?(reviewer)
+        prompt_sections(SecureRandom.hex(16))
       end
 
       private
+
+      def unconfined_reviewer_note
+        "#{LocalReviewExclusions::LABEL} is set, so Shaka will refuse to launch #{reviewer}; " \
+          'choose claude, codex, or openrouter.'
+      end
 
       # A draft is read from the working tree, so a settings preview must not redirect it.
       def settings_ref = @options[:draft] ? @options[:criteria_ref] : super
