@@ -3,6 +3,7 @@
 require_relative 'test_helper'
 require 'fileutils'
 require 'json'
+require 'shellwords'
 require 'shaka/executable_file'
 
 # Team setup where Git ignores file modes. Git on Windows creates every repository that way, so these
@@ -51,7 +52,7 @@ module SeamInitFileModeHelpers
 
   def ignore(root, pattern) = File.write(File.join(root, '.gitignore'), "#{pattern}\n")
 
-  def suggested_command(error) = error[/`git (add [^`]+)`/, 1].split
+  def suggested_command(error) = Shellwords.split(error[/`git ([^`]+)`/, 1])
 
   # Stages a script the repository owner wrote, then puts the generated one back in the working tree.
   def stage_custom_setup(root)
@@ -254,7 +255,7 @@ class SeamInitFileModeBoundaryTest < Minitest::Test
 
       assert_equal accepted, index_modes(root).keys
       assert_equal(accepted, WRAPPERS.select { staged.include?(it) })
-      assert_equal ['add', '--chmod=+x', WRAPPERS[1]], suggested_command(refused)
+      assert_equal ['--literal-pathspecs', 'add', '--chmod=+x', '--', WRAPPERS[1]], suggested_command(refused)
     end
   end
 

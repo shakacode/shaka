@@ -3,6 +3,7 @@
 require_relative 'test_helper'
 require_relative 'repository_fixture'
 require 'rbconfig'
+require 'shellwords'
 require 'shaka/trusted_config_source'
 
 class TrustedConfigSourceTest < Minitest::Test
@@ -242,31 +243,64 @@ class TrustedConfigSourceCommandEntryTest < Minitest::Test
       message = assert_raises(Shaka::Error) { Shaka::TrustedConfigSource.new(root:).load('HEAD') }.message
       assert_includes message, '.agents/shaka/bin/validate-local at'
       assert_includes message, 'must target a tracked executable file: .agents/shaka/bin/future'
-      refute_includes message, 'git add --chmod=+x'
+      refute_includes message, '--chmod=+x'
     end
   end
+end
 
-  def test_refusal_of_a_non_executable_symlink_target_names_a_command_that_fixes_it
+class TrustedConfigSourceExecuteBitHintTest < Minitest::Test
+  include RepositoryConfigTestHelpers
+  include TrustedConfigSourceRepositoryHelpers
+
+  def test_refusal_of_a_non_executable_symlink_target_names_a_literal_command_that_fixes_it
     with_repository do |root|
       commit_non_executable_symlink_target(root)
       message = assert_raises(Shaka::Error) { Shaka::TrustedConfigSource.new(root:).load('HEAD') }.message
 
-      assert_includes message, 'must target a tracked executable file: tools/validate'
-      assert_includes message, '`git add --chmod=+x tools/validate`'
-      git(root, *message[/`git (add [^`]+)`/, 1].split)
-      commit(root, 'fix mode')
-      config = Shaka::TrustedConfigSource.new(root:).load('HEAD')
-      assert_equal '.agents/shaka/bin/validate-local', config.command('validate_local')
+      assert_includes message, 'must target a tracked executable file: tools/check[1]'
+      assert_includes message, '`git --literal-pathspecs add --chmod=+x -- tools/check\\[1\\]`'
+      run_suggested_fix(root, message)
+      assert_equal '.agents/shaka/bin/validate-local',
+                   Shaka::TrustedConfigSource.new(root:).load('HEAD').command('validate_local')
+    end
+  end
+
+  def test_hint_preserves_mode_refusal_when_another_symlink_has_a_nul_byte
+    with_repository do |root|
+      commit_repository(root)
+      commit_nul_symlink_alongside_non_executable_setup(root)
+      message = assert_raises(Shaka::Error) { Shaka::TrustedConfigSource.new(root:).load('HEAD') }.message
+
+      assert_includes message, '.agents/shaka/bin/setup at'
+      assert_includes message, '`git --literal-pathspecs add --chmod=+x -- .agents/shaka/bin/setup`'
     end
   end
 
   private
 
+  def run_suggested_fix(root, message)
+    git(root, *Shellwords.split(message[/`git ([^`]+)`/, 1]))
+    staged = Open3.capture2(GIT_ENV_CLEARED, 'git', '-C', root, 'diff', '--cached', '--name-only').first
+    assert_equal "tools/check[1]\n", staged
+    commit(root, 'fix mode')
+  end
+
   def commit_non_executable_symlink_target(root)
-    write_executable(root, 'tools/validate')
-    File.symlink('../../../tools/validate', File.join(root, '.agents/shaka/bin/validate-local'))
+    write_executable(root, 'tools/check[1]')
+    File.write(File.join(root, 'tools/check1'), "original\n")
+    File.symlink('../../../tools/check[1]', File.join(root, '.agents/shaka/bin/validate-local'))
     commit_repository(root)
-    git(root, 'add', '--chmod=-x', '--', 'tools/validate')
+    git(root, 'add', '--chmod=-x', '--', 'tools/check[1]')
     commit(root, 'drop bit')
+    File.write(File.join(root, 'tools/check1'), "modified\n")
+  end
+
+  def commit_nul_symlink_alongside_non_executable_setup(root)
+    git(root, 'add', '--chmod=-x', '--', '.agents/shaka/bin/setup')
+    blob, status = Open3.capture2(GIT_ENV_CLEARED, 'git', '-C', root, 'hash-object', '-w', '--stdin',
+                                  stdin_data: "bad\0target")
+    assert_predicate status, :success?
+    git(root, 'update-index', '--add', '--cacheinfo', '120000', blob.strip, '.agents/shaka/bin/validate-local')
+    commit(root, 'broken mode and nul symlink')
   end
 end

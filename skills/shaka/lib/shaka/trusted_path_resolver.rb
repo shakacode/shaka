@@ -20,7 +20,8 @@ module Shaka
     # The sentence that tells someone how to commit scripts Git stored without the execute bit.
     def self.record_execute_bit(paths)
       'Git does not record the execute bit of files added on Windows. From the repository root, run ' \
-        "`git add --chmod=+x #{paths.shelljoin}`, which also stages the current content of those files, then commit."
+        "`git --literal-pathspecs add --chmod=+x -- #{paths.shelljoin}`, which also stages the current content " \
+        'of those files, then commit.'
     end
 
     # `git` takes Git arguments and returns stdout, stderr, and status. The local review runner passes
@@ -114,7 +115,9 @@ module Shaka
       end
 
       target = symlink_target(path)
-      raise Error, "#{path} at #{@sha} must target a file inside the repository" if Pathname.new(target).absolute?
+      if target.include?("\0") || Pathname.new(target).absolute?
+        raise Error, "#{path} at #{@sha} must target a file inside the repository"
+      end
 
       @components.unshift(*target.split('/', -1))
     end
