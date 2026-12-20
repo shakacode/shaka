@@ -56,7 +56,8 @@ module Shaka
     end
 
     def checkout_sign_in?(sign_in)
-      [root, *worktrees, git_common_directory].uniq.map { |path| File.realpath(path) }
+      [root, *worktrees, git_common_directory].uniq
+                                              .filter_map { |path| File.realpath(path) if File.exist?(path) }
                                               .any? { |dir| sign_in == dir || sign_in.start_with?("#{dir}/") }
     end
 

@@ -23,7 +23,7 @@ module Shaka
       if options.key?(:codex_profile) && (!sign_in || (options[:codex_sign_in] && sign_in != options[:codex_sign_in]))
         raise Error, 'The Codex auth.json sign-in file left before the reviewer started'
       end
-      return with_isolated(environment, &) if sign_in
+      return with_isolated(environment, sign_in_target: options[:codex_sign_in], &) if sign_in
 
       yield
     end
@@ -42,9 +42,9 @@ module Shaka
 
     # Yields the temporary home; the block returns the process result. A reviewer that survived
     # termination keeps its home, so a late sign-in save still reaches the user's file.
-    def self.with_isolated(environment = ENV)
+    def self.with_isolated(environment = ENV, sign_in_target: nil)
       home = Dir.mktmpdir('shaka-codex-home-')
-      link_sign_in(home, real_home(environment))
+      link_sign_in(home, real_home(environment), sign_in_target)
       result = yield home
     ensure
       # Best effort: a cleanup error must not replace the finished review.
@@ -84,8 +84,8 @@ module Shaka
       nil
     end
 
-    def self.link_sign_in(home, user_home)
-      sign_in = File.join(user_home, SIGN_IN)
+    def self.link_sign_in(home, user_home, sign_in_target = nil)
+      sign_in = sign_in_target || File.join(user_home, SIGN_IN)
       return unless File.file?(sign_in)
 
       # Codex opens the lock with create, so the link can point to a file that does not exist yet.

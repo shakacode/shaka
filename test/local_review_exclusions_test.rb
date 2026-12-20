@@ -543,6 +543,18 @@ class LocalReviewCodexSandboxTest < Minitest::Test
     end
   end
 
+  # Break caught: a stale registered worktree folder causes ENOENT in the Codex sign-in overlap check.
+  def test_codex_allows_review_when_a_registered_sibling_worktree_is_missing
+    with_exclusions do |checkout, base, head, bin|
+      stale = File.join(bin, 'gone-worktree')
+      git!(checkout, 'worktree', 'add', '--detach', stale)
+      FileUtils.rm_rf(stale)
+      fake_reviewers(bin, head)
+      result, trace = review(checkout, base, head, bin)
+      assert_hidden(result, trace, checkout, bin)
+    end
+  end
+
   def codex_env(bin, home) = { 'REVIEW_TRACE' => "#{bin}/trace.json", 'CODEX_HOME' => home }
 
   # Break caught: the sign-in file leaves after the launch check, and Codex starts from the user's own home.
