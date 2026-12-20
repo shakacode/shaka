@@ -1126,15 +1126,16 @@ The review also stops before it starts when:
 - Codex fails its check. Update the Codex CLI, or use Claude.
 - Codex keeps its sign-in somewhere other than an `auth.json` file, such as the system keychain.
   It would then start from your own Codex home and load instructions Shaka does not check.
-- The change moves a file into or out of an excluded path, puts an excluded file's exact
-  contents at another path, or adds a file that closely resembles an excluded one from before
-  the change. Either would show the contents under another name.
+- The change renames or copies a file across an excluded path in a way Git detects, puts an
+  excluded file's exact contents at another path, or adds a file that closely resembles an
+  excluded one from before the change. Either would show the contents under another name.
 - An excluded file also supplies review instructions, such as `AGENTS.md`, directly or
   through a link.
 
 The setting works on paths, not contents. These can still reveal an excluded value:
 
-- another file that holds it, including one this change pastes it into
+- another file that holds it, including one this change pastes it into, or an excluded file
+  that is edited and moved onto an existing tracked file
 - the file a tracked link points to, when you exclude only the link
 - a PR description, checkpoint evidence, or review finding that quotes it
 - a hosted review, your coding agent itself, or a review in a fresh session of that agent

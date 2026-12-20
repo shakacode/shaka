@@ -160,6 +160,10 @@ module Shaka
       end
     end
 
+    # Pathspec env vars override or conflict with Git's literal/exclude pathspec flags.
+    PATHSPEC_ENV = %w[GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS]
+                   .to_h { |name| [name, nil] }.freeze
+
     private
 
     def validate_path!
@@ -212,13 +216,14 @@ module Shaka
 
     # Git selects the checkout with -C. A direct Windows runner also needs a neutral launch directory.
     def capture_review_git(arguments, stdin_data:, timeout:)
-      return LocalReviewProcess.capture(arguments, stdin_data:, chdir: root, timeout:) unless LocalReviewProcess.windows
+      return LocalReviewProcess.capture(arguments, stdin_data:, chdir: root, timeout:, env: PATHSPEC_ENV) unless
+        LocalReviewProcess.windows
       if (directory = @options[:git_working_directory])
-        return LocalReviewProcess.capture(arguments, stdin_data:, chdir: directory, timeout:)
+        return LocalReviewProcess.capture(arguments, stdin_data:, chdir: directory, timeout:, env: PATHSPEC_ENV)
       end
 
       LocalReviewDirectory.with_temporary(root) do |directory|
-        LocalReviewProcess.capture(arguments, stdin_data:, chdir: directory, timeout:)
+        LocalReviewProcess.capture(arguments, stdin_data:, chdir: directory, timeout:, env: PATHSPEC_ENV)
       end
     end
 

@@ -60,7 +60,8 @@ module Shaka
       setting('review.custom_instructions_file') do |context|
         RepositoryConfig::PromptFiles.review_custom_instructions(context.config.review).first
       end,
-      review('replacement_prompt_file'), review('local_excluded_paths'),
+      review('replacement_prompt_file'),
+      setting('review.local_excluded_paths') { |context| excluded_paths(context) },
       setting('checkpoint') do |context|
         RepositoryConfig::PostImplementationSchema.effective(context.config.review.fetch('post_implementation', {}))
       end,
@@ -119,6 +120,24 @@ module Shaka
     def self.explicit?(raw, path)
       parent = path.size == 1 ? raw : raw.dig(*path[0..-2])
       parent.is_a?(Hash) && parent.key?(path.last)
+    end
+
+    # Team settings always apply; a preview adds entries and cannot drop them, and individual settings apply none.
+    def self.excluded_paths(context)
+      return context.config.review['local_excluded_paths'] unless context.trusted_ref
+      return [] unless context.config.sha
+
+      selected = context.config.review.fetch('local_excluded_paths', [])
+      return selected if context.config.sha == context.trusted_ref
+
+      (team_excluded_paths(context) + selected).uniq
+    end
+
+    def self.team_excluded_paths(context)
+      return [] unless Configuration::Layout.commit(root: context.root, sha: context.trusted_ref, allow_missing: true)
+
+      Configuration.trusted(root: context.root, ref: context.trusted_ref, candidate_commands: false)
+                   .review.fetch('local_excluded_paths', [])
     end
 
     # Parses the request, reads one settings source, and prints the report.

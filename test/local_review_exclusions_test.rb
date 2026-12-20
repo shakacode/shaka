@@ -54,7 +54,9 @@ module LocalReviewExclusionFixture
   # `links` maps a trusted symlink to its target.
   def with_exclusions(paths: [SECRET], linked: false, change: {}, review: {}, links: {})
     with_repository do |root, _base, _head, bin|
-      write(root, '.agents/shaka/config.yml', YAML.dump('review' => { 'local_excluded_paths' => paths, **review }))
+      settings = { 'version' => 1, 'merge' => { 'preference' => 'ask' },
+                   'review' => { 'required' => 'none', 'local_excluded_paths' => paths, **review } }
+      write(root, '.agents/shaka/config.yml', YAML.dump(settings))
       write(root, SECRET, "password: #{CANARY}\n" * 4)
       links.each { |path, target| link(root, path, target) }
       base = commit_all!(root, 'caller.rb' => "old_call\n")
@@ -221,17 +223,17 @@ class LocalReviewExclusionsTest < Minitest::Test
     end
   end
 
-  # Break caught: a name Git reads as pathspec syntax hides a typo, or fails a review that already ran. An
-  # inherited GIT_LITERAL_PATHSPECS turns the exclusions into names that match nothing and empties the diff.
+  # Break caught: a name Git reads as pathspec syntax hides a typo, or fails under GIT_*_PATHSPECS env vars.
   def test_names_that_look_like_git_pathspecs_are_literal
     tracked = ':(odd)name.txt'
     with_exclusions(paths: [SECRET, ':', tracked], change: { tracked => CANARY }) do |checkout, base, head, bin|
       fake_reviewers(bin, head)
-      env = { 'REVIEW_TRACE' => File.join(bin, 'trace.json'), 'GIT_LITERAL_PATHSPECS' => '1' }
-      result, trace = review(checkout, base, head, bin, reviewer: 'claude', env:)
-      assert_hidden(result, trace, checkout, bin)
-      assert_includes result['coverage'], "no reviewer saw, under #{tracked.inspect}."
-      assert_includes result['coverage'], 'protect nothing: ":".'
+      %w[GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_ICASE_PATHSPECS].each do |var|
+        env = { 'REVIEW_TRACE' => File.join(bin, 'trace.json'), var => '1' }
+        result, trace = review(checkout, base, head, bin, reviewer: 'claude', env:, ledger: "#{bin}/ledger-#{var}.json")
+        assert_hidden(result, trace, checkout, bin)
+        assert_includes result['coverage'], "under #{tracked.inspect}. Excluded paths that match no tracked file"
+      end
     end
   end
 
@@ -267,16 +269,17 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
     'review' => { 'required' => 'none', 'local_excluded_paths' => ['example.txt'] }
   ) }.freeze
 
-  # Break caught: a private preview drops a team exclusion, or its own entries are published.
+  # Break caught: a private preview drops a team exclusion in reviews or configure settings, or publishes private paths.
   def test_a_settings_preview_adds_private_entries_and_drops_none
-    with_exclusions do |checkout, base, _head, bin|
-      head = start_preview(checkout)
+    with_exclusions do |checkout, _base, _head, bin|
+      base, head = start_preview(checkout)
       fake_reviewers(bin, head)
       result, trace = review(checkout, base, head, bin, reviewer: 'claude')
       assert_hidden(result, trace, checkout, bin)
       refute_includes trace['files'].keys, 'example.txt'
       assert_includes result['coverage'], '2 named in private settings'
       refute_includes result['coverage'], 'example.txt'
+      assert_equal [SECRET, 'example.txt'], effective_excluded_paths(checkout, base)
     end
   end
 
@@ -347,13 +350,20 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
 
   private
 
+  def effective_excluded_paths(checkout, base)
+    report, err, status = Open3.capture3(*COMMAND, 'configure', 'settings', '--root', checkout, '--ref', base)
+    assert_predicate status, :success?, err
+    JSON.parse(report).fetch('settings').find { |item| item['key'] == 'review.local_excluded_paths' }.fetch('effective')
+  end
+
   def start_preview(checkout)
     commands = File.join(checkout, '.agents/shaka/bin')
     FileUtils.mkdir_p(commands)
     %w[setup validate test].each { |name| write_executable(commands, name, "#!/bin/sh\n") }
-    commit_all!(checkout, PREVIEW).tap do |head|
-      Shaka::Configuration::SettingsPreview.new(root: checkout).start(head)
-    end
+    base = commit_all!(checkout, 'caller.rb' => "old_call\n")
+    head = commit_all!(checkout, PREVIEW.merge('caller.rb' => "new_call\n"))
+    Shaka::Configuration::SettingsPreview.new(root: checkout).start(head)
+    [base, head]
   end
 end
 
