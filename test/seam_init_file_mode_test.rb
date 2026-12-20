@@ -35,7 +35,7 @@ module SeamInitFileModeHelpers
 
   def shaka(*arguments)
     environment = arguments.first.is_a?(Hash) ? arguments.shift : {}
-    Open3.capture3(environment, *SHAKA_COMMAND, *arguments)
+    Open3.capture3(GIT_ENV_CLEARED.merge(environment), *SHAKA_COMMAND, *arguments)
   end
 
   def assert_unchanged_index(root)
@@ -75,7 +75,7 @@ module SeamInitFileModeHelpers
   end
 
   def git(root, *)
-    output, error, status = Open3.capture3('git', '-C', root, *, binmode: true)
+    output, error, status = Open3.capture3(GIT_ENV_CLEARED, 'git', '-C', root, *, binmode: true)
     raise error unless status.success?
 
     output
@@ -87,6 +87,14 @@ module SeamInitFileModeHelpers
   end
 
   def check_commit(root) = shaka('seam', 'check', '--root', root, '--ref', 'HEAD')
+
+  def with_env(overrides)
+    saved = overrides.keys.to_h { |key| [key, ENV.fetch(key, nil)] }
+    overrides.each { |key, value| ENV[key] = value }
+    yield
+  ensure
+    saved&.each { |key, value| ENV[key] = value }
+  end
 end
 
 class SeamInitFileModeTest < Minitest::Test
@@ -216,7 +224,7 @@ class SeamInitFileModeBoundaryTest < Minitest::Test
     with_repository do |root|
       init!(root)
 
-      output, status = Open3.capture2e(*script_command(File.join(root, WRAPPERS.first)))
+      output, status = Open3.capture2e(GIT_ENV_CLEARED, *script_command(File.join(root, WRAPPERS.first)))
 
       assert_predicate status, :success?, output
       assert_includes output, 'checked'
@@ -258,6 +266,39 @@ class SeamInitFileModeBoundaryTest < Minitest::Test
 
       assert_predicate status, :success?, error
       assert_equal WRAPPERS, index_modes(root).keys
+    end
+  end
+
+  def test_init_ignores_inherited_git_config_parameters
+    with_repository do |root|
+      env = { 'GIT_CONFIG_PARAMETERS' => "'core.fileMode'='true'" }
+      _output, error, status = shaka(env, 'seam', 'init', '--root', root, *commands)
+
+      assert_predicate status, :success?, error
+      assert_equal WRAPPERS.to_h { [it, '100755'] }, index_modes(root)
+    end
+  end
+
+  def test_init_ignores_inherited_git_config_count
+    with_repository do |root|
+      env = { 'GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => 'core.fileMode', 'GIT_CONFIG_VALUE_0' => 'true' }
+      _output, error, status = shaka(env, 'seam', 'init', '--root', root, *commands)
+
+      assert_predicate status, :success?, error
+      assert_equal WRAPPERS.to_h { [it, '100755'] }, index_modes(root)
+    end
+  end
+
+  def test_fixture_git_helper_ignores_an_inherited_index_file
+    Dir.mktmpdir('shaka-caller-index') do |outside|
+      caller_index = File.join(outside, 'index')
+      with_env('GIT_INDEX_FILE' => caller_index) do
+        with_repository do |root|
+          init!(root) && commit_all(root)
+          assert_predicate check_commit(root).last, :success?
+        end
+      end
+      refute_path_exists caller_index
     end
   end
 

@@ -34,10 +34,17 @@ module TrustedConfigSourceRepositoryHelpers
   end
 
   def commit_repository(root)
-    system('git', '-C', root, 'init', '--quiet', exception: true)
-    system('git', '-C', root, 'add', '.', exception: true)
-    system('git', '-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
-           'commit', '--quiet', '-m', 'trusted', exception: true)
+    git(root, 'init', '--quiet')
+    git(root, 'add', '.')
+    commit(root, 'trusted')
+  end
+
+  def commit(root, message)
+    git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '--quiet', '-m', message)
+  end
+
+  def git(root, *)
+    system(GIT_ENV_CLEARED, 'git', '-C', root, *, exception: true)
   end
 end
 
@@ -235,6 +242,31 @@ class TrustedConfigSourceCommandEntryTest < Minitest::Test
       message = assert_raises(Shaka::Error) { Shaka::TrustedConfigSource.new(root:).load('HEAD') }.message
       assert_includes message, '.agents/shaka/bin/validate-local at'
       assert_includes message, 'must target a tracked executable file: .agents/shaka/bin/future'
+      refute_includes message, 'git add --chmod=+x'
     end
+  end
+
+  def test_refusal_of_a_non_executable_symlink_target_names_a_command_that_fixes_it
+    with_repository do |root|
+      commit_non_executable_symlink_target(root)
+      message = assert_raises(Shaka::Error) { Shaka::TrustedConfigSource.new(root:).load('HEAD') }.message
+
+      assert_includes message, 'must target a tracked executable file: tools/validate'
+      assert_includes message, '`git add --chmod=+x tools/validate`'
+      git(root, *message[/`git (add [^`]+)`/, 1].split)
+      commit(root, 'fix mode')
+      config = Shaka::TrustedConfigSource.new(root:).load('HEAD')
+      assert_equal '.agents/shaka/bin/validate-local', config.command('validate_local')
+    end
+  end
+
+  private
+
+  def commit_non_executable_symlink_target(root)
+    write_executable(root, 'tools/validate')
+    File.symlink('../../../tools/validate', File.join(root, '.agents/shaka/bin/validate-local'))
+    commit_repository(root)
+    git(root, 'add', '--chmod=-x', '--', 'tools/validate')
+    commit(root, 'drop bit')
   end
 end

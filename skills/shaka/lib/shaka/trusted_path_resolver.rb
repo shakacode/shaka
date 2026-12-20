@@ -53,7 +53,22 @@ module Shaka
       [final, entry(final)]
     end
 
+    def non_executable_paths(paths)
+      paths.filter_map { non_executable_path(it) }.uniq
+    end
+
     private
+
+    def non_executable_path(path)
+      command_entry = entry(path)
+      return path if command_entry == NOT_EXECUTABLE
+      return unless command_entry == SYMLINK
+
+      resolved, target = resolve(path)
+      resolved if target == NOT_EXECUTABLE
+    rescue Error
+      nil
+    end
 
     def parse_entry(output, name)
       row = output.split("\0").find { |candidate| candidate.split("\t", 2).last == name }
