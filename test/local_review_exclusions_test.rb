@@ -8,6 +8,10 @@ require 'shaka/configuration/settings_preview'
 module LocalReviewExclusionAssertions
   SECRET = 'config/secret.txt'
   CANARY = 'FAKE-CANARY-7d1f'
+  PREVIEW = { '.agents/shaka/config.yml' => YAML.dump(
+    'version' => 1, 'merge' => { 'preference' => 'ask' },
+    'review' => { 'required' => 'none', 'local_excluded_paths' => ['example.txt'] }
+  ) }.freeze
 
   private
 
@@ -32,6 +36,26 @@ module LocalReviewExclusionAssertions
     assert_nil trace, 'the reviewer was launched'
     assert_includes result['reason'], reason
     refute_includes result.to_json, CANARY
+  end
+
+  def team_exclusions_commit(checkout, base, paths)
+    branch = git!(checkout, 'symbolic-ref', '--short', 'HEAD').strip
+    git!(checkout, 'checkout', '-q', '--detach', base)
+    cfg = { 'version' => 1, 'merge' => { 'preference' => 'ask' },
+            'review' => { 'required' => 'none', 'local_excluded_paths' => paths } }
+    commit_all!(checkout, '.agents/shaka/config.yml' => YAML.dump(cfg)).tap do
+      git!(checkout, 'checkout', '-q', branch)
+    end
+  end
+
+  def start_preview(checkout)
+    commands = File.join(checkout, '.agents/shaka/bin')
+    FileUtils.mkdir_p(commands)
+    %w[setup validate test].each { |name| write_executable(commands, name, "#!/bin/sh\n") }
+    base = commit_all!(checkout, 'caller.rb' => "old_call\n")
+    head = commit_all!(checkout, PREVIEW.merge('caller.rb' => "new_call\n"))
+    Shaka::Configuration::SettingsPreview.new(root: checkout).start(head)
+    [base, head]
   end
 
   def bind_result(checkout, ref, head, bin, result)
@@ -139,14 +163,14 @@ module LocalReviewExclusionFixture
 
   # Returns the checkpoint's result and what its reviewer received, nil when none was launched.
   def checkpoint(checkout, base, head, bin, **options)
-    content = File.join(bin, 'content.json')
-    File.write(content, JSON.generate(CHECKPOINT_CONTENT))
-    trace = File.join(bin, 'trace.json')
+    File.write(content = "#{bin}/content.json", JSON.generate(CHECKPOINT_CONTENT))
+    trace = "#{bin}/trace.json"
     env = { 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'HOME' => bin, 'REVIEW_TRACE' => trace }
           .merge(options.fetch(:env, {}))
     output, = Open3.capture3(env, *COMMAND, 'post-implementation', 'run', '--root', checkout, '--base', base,
                              '--head', head, '--ref', base, '--content-file', content,
-                             '--reviewer', options.fetch(:reviewer, 'anthropic/claude'))
+                             '--reviewer', options.fetch(:reviewer, 'anthropic/claude'),
+                             *(options[:model] ? ['--model', options[:model]] : []))
     @artifacts = JSON.parse(output)
     [@artifacts, (JSON.parse(File.read(trace)) if File.exist?(trace))]
   end
@@ -276,11 +300,6 @@ end
 class LocalReviewExclusionSettingsTest < Minitest::Test
   include LocalReviewExclusionFixture
 
-  PREVIEW = { '.agents/shaka/config.yml' => YAML.dump(
-    'version' => 1, 'merge' => { 'preference' => 'ask' },
-    'review' => { 'required' => 'none', 'local_excluded_paths' => ['example.txt'] }
-  ) }.freeze
-
   # Break caught: a private preview drops a team exclusion in reviews or configure settings, or publishes private paths.
   def test_a_settings_preview_adds_private_entries_and_drops_none
     with_exclusions do |checkout, _base, _head, bin|
@@ -363,30 +382,10 @@ class LocalReviewExclusionSettingsTest < Minitest::Test
                                       repository: 'shakacode/shaka').first
   end
 
-  def team_exclusions_commit(checkout, base, paths)
-    branch = git!(checkout, 'symbolic-ref', '--short', 'HEAD').strip
-    git!(checkout, 'checkout', '-q', '--detach', base)
-    cfg = { 'version' => 1, 'merge' => { 'preference' => 'ask' },
-            'review' => { 'required' => 'none', 'local_excluded_paths' => paths } }
-    commit_all!(checkout, '.agents/shaka/config.yml' => YAML.dump(cfg)).tap do
-      git!(checkout, 'checkout', '-q', branch)
-    end
-  end
-
   def effective_excluded_paths(checkout, base)
     report, err, status = Open3.capture3(*COMMAND, 'configure', 'settings', '--root', checkout, '--ref', base)
     assert_predicate status, :success?, err
     JSON.parse(report).fetch('settings').find { |item| item['key'] == 'review.local_excluded_paths' }.fetch('effective')
-  end
-
-  def start_preview(checkout)
-    commands = File.join(checkout, '.agents/shaka/bin')
-    FileUtils.mkdir_p(commands)
-    %w[setup validate test].each { |name| write_executable(commands, name, "#!/bin/sh\n") }
-    base = commit_all!(checkout, 'caller.rb' => "old_call\n")
-    head = commit_all!(checkout, PREVIEW.merge('caller.rb' => "new_call\n"))
-    Shaka::Configuration::SettingsPreview.new(root: checkout).start(head)
-    [base, head]
   end
 end
 
@@ -429,9 +428,10 @@ class LocalReviewExclusionRefusalTest < Minitest::Test
       fake_grok(bin, head)
       assert_refused(*review(checkout, base, head, bin, reviewer: 'grok', model: 'grok-4'),
                      'from xai/grok. Choose claude, codex, or openrouter.')
-      shown, err, status = Open3.capture3(*COMMAND, 'prompt', 'show', 'review', '--root', checkout,
-                                          '--ref', base, '--reviewer', 'grok')
-      assert_predicate status, :success?, err
+      assert_refused(*checkpoint(checkout, base, head, bin, reviewer: 'xai/grok', model: 'grok-4'),
+                     'from xai/grok. Choose claude or codex.')
+      shown, = Open3.capture3(*COMMAND, 'prompt', 'show', 'review', '--root', checkout,
+                              '--ref', base, '--reviewer', 'grok')
       assert_includes shown, 'Shaka will refuse to launch xai/grok'
     end
   end
@@ -563,6 +563,32 @@ class LocalReviewCodexSandboxTest < Minitest::Test
       result, trace = review(checkout, base, head, bin)
       assert_hidden(result, trace, checkout, bin)
     end
+  end
+
+  # Break caught: an unreadable team settings blob during a preview silently drops team exclusions.
+  def test_unreadable_team_contract_blob_refuses_preview_review_and_checkpoint
+    with_exclusions do |checkout, _base, _head, bin|
+      base, head = start_empty_preview(checkout)
+      drop_object(checkout, "#{base}:.agents/shaka/config.yml")
+      fake_reviewers(bin, head)
+      assert_refused(*review(checkout, base, head, bin, reviewer: 'claude'), 'git failed')
+      assert_refused(*checkpoint(checkout, base, head, bin), 'git failed')
+    end
+  end
+
+  def start_empty_preview(checkout)
+    commands = File.join(checkout, '.agents/shaka/bin')
+    FileUtils.mkdir_p(commands)
+    %w[setup validate test].each { |name| write_executable(commands, name, "#!/bin/sh\n") }
+    base = commit_all!(checkout, 'caller.rb' => "old_call\n")
+    head = commit_all!(checkout, 'caller.rb' => "new_call\n")
+    Shaka::Configuration::SettingsPreview.new(root: checkout).start(team_exclusions_commit(checkout, base, []))
+    [base, head]
+  end
+
+  def drop_object(checkout, spec)
+    oid = git!(checkout, 'rev-parse', spec).strip
+    FileUtils.rm_f(File.join(checkout, '.git', 'objects', oid[0, 2], oid[2..]))
   end
 
   def codex_env(bin, home) = { 'REVIEW_TRACE' => "#{bin}/trace.json", 'CODEX_HOME' => home }

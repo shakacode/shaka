@@ -29,7 +29,7 @@ module Shaka
 
       def unconfined_reviewer_note
         "#{LocalReviewExclusions::LABEL} is set, so Shaka will refuse to launch #{reviewer}; " \
-          'choose claude, codex, or openrouter.'
+          "choose #{confined_choices}."
       end
 
       # A draft is read from the working tree, so a settings preview must not redirect it.

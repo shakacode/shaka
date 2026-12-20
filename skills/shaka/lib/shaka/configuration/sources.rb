@@ -43,11 +43,16 @@ module Shaka
         end
       end
 
-      def contract_at_commit?(root:, ref:, git:)
+      def contract_at_commit?(root:, ref:, git: ->(*arguments) { Open3.capture3('git', *arguments) })
         sha, error, status = git.call('-C', root, 'rev-parse', '--verify', '--end-of-options', "#{ref}^{commit}")
         raise Error, "Invalid trusted ref #{ref}: #{error.strip}" unless status.success?
 
-        !Layout.commit(root:, sha: sha.strip, allow_missing: true, git:).nil?
+        sha = sha.strip
+        out, ls_error, ls_status = git.call('-C', root, 'ls-tree', '-z', '--full-tree', '-r', sha, '--',
+                                            Paths::CONTRACT)
+        raise Error, "Cannot inspect #{Paths::CONTRACT} at #{sha}: #{ls_error.strip}" unless ls_status.success?
+
+        !out.empty?
       end
 
       def entry_at_commit?(sha:, path:, root:)

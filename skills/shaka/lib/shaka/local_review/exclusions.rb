@@ -112,11 +112,13 @@ module Shaka
 
       unless CONFINED.include?(reviewer)
         raise Shaka::Error, "#{LABEL} is set, and Shaka cannot keep those files from #{reviewer}. " \
-                            'Choose claude, codex, or openrouter.'
+                            "Choose #{confined_choices}."
       end
       refuse_moved_content!
       @options[:claude_tools] = CLAUDE_TOOLS
     end
+
+    def confined_choices = 'claude, codex, or openrouter'
 
     # A move or copy would carry an excluded file's contents into the diff under an allowed name.
     def refuse_moved_content!

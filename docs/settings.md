@@ -1120,7 +1120,7 @@ a review stops when yours names it.
 | --- | --- |
 | `claude` | Its only tools read files, and Claude Code limits them to the copy. |
 | `codex` | A Codex permission profile lets commands read only the copy and basic system files. Before each review, Shaka checks that the installed Codex can open the copy but not your checkout, its Git data, or its other worktrees. |
-| `openrouter` | It has no file access and receives only the prompt. |
+| `openrouter` | It has no file access and receives only the prompt (code reviews only; checkpoints support `claude` or `codex`). |
 | `grok`, `agy`, `opencode`, or any other | Nothing Shaka can confirm, so the review stops before it starts. |
 
 The review also stops before it starts when:

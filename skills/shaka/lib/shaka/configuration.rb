@@ -36,8 +36,7 @@ module Shaka
     def team_merge(root:, ref:) = team_config(root:, ref:)&.merge || {}
 
     def team_config(root:, ref:)
-      sha = resolve_commit(root:, ref:, label: 'settings ref') if ref
-      trusted(root:, ref: sha, candidate_commands: false) if sha && Layout.commit(root:, sha:, allow_missing: true)
+      trusted(root:, ref:, candidate_commands: false) if ref && contract_at_commit?(root:, ref:)
     end
     private_class_method :team_merge, :team_config
 
