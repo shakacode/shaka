@@ -3,7 +3,6 @@
 require_relative 'test_helper'
 require_relative 'repository_fixture'
 require 'rbconfig'
-require 'shellwords'
 require 'shaka/trusted_config_source'
 
 class TrustedConfigSourceTest < Minitest::Test
@@ -258,28 +257,38 @@ class TrustedConfigSourceExecuteBitHintTest < Minitest::Test
       message = assert_raises(Shaka::Error) { Shaka::TrustedConfigSource.new(root:).load('HEAD') }.message
 
       assert_includes message, 'must target a tracked executable file: tools/check[1]'
-      assert_includes message, '`git --literal-pathspecs add --chmod=+x -- tools/check\\[1\\]`'
+      assert_includes message, "`git --literal-pathspecs add --chmod=+x -- 'tools/check[1]'`"
       run_suggested_fix(root, message)
       assert_equal '.agents/shaka/bin/validate-local',
                    Shaka::TrustedConfigSource.new(root:).load('HEAD').command('validate_local')
     end
   end
 
-  def test_hint_preserves_mode_refusal_when_another_symlink_has_a_nul_byte
+  def test_hint_preserves_mode_refusal_when_another_symlink_has_invalid_bytes
     with_repository do |root|
       commit_repository(root)
-      commit_nul_symlink_alongside_non_executable_setup(root)
+      commit_malformed_symlink_alongside_non_executable_setup(root)
       message = assert_raises(Shaka::Error) { Shaka::TrustedConfigSource.new(root:).load('HEAD') }.message
 
       assert_includes message, '.agents/shaka/bin/setup at'
       assert_includes message, '`git --literal-pathspecs add --chmod=+x -- .agents/shaka/bin/setup`'
+      assert_invalid_symlink_rejected_after_setup_fix(root)
     end
+  end
+
+  def test_record_execute_bit_quotes_special_paths_for_windows_and_posix_shells
+    assert_includes Shaka::TrustedPathResolver.record_execute_bit(['-a']),
+                    'From the repository root, run `git --literal-pathspecs add --chmod=+x -- ./-a`'
+    quoted = Shaka::TrustedPathResolver.record_execute_bit(["tools/o'brien.sh"])
+    assert_includes quoted, 'From the repository root in a POSIX shell (such as Git Bash on Windows), run ' \
+                            "`git --literal-pathspecs add --chmod=+x -- tools/o\\'brien.sh`"
   end
 
   private
 
   def run_suggested_fix(root, message)
-    git(root, *Shellwords.split(message[/`git ([^`]+)`/, 1]))
+    command = message[/`(git [^`]+)`/, 1]
+    assert system(GIT_ENV_CLEARED, 'sh', '-c', command, chdir: root)
     staged = Open3.capture2(GIT_ENV_CLEARED, 'git', '-C', root, 'diff', '--cached', '--name-only').first
     assert_equal "tools/check[1]\n", staged
     commit(root, 'fix mode')
@@ -295,12 +304,19 @@ class TrustedConfigSourceExecuteBitHintTest < Minitest::Test
     File.write(File.join(root, 'tools/check1'), "modified\n")
   end
 
-  def commit_nul_symlink_alongside_non_executable_setup(root)
+  def commit_malformed_symlink_alongside_non_executable_setup(root)
     git(root, 'add', '--chmod=-x', '--', '.agents/shaka/bin/setup')
     blob, status = Open3.capture2(GIT_ENV_CLEARED, 'git', '-C', root, 'hash-object', '-w', '--stdin',
-                                  stdin_data: "bad\0target")
+                                  stdin_data: "bad\xFF\0target".b)
     assert_predicate status, :success?
     git(root, 'update-index', '--add', '--cacheinfo', '120000', blob.strip, '.agents/shaka/bin/validate-local')
-    commit(root, 'broken mode and nul symlink')
+    commit(root, 'broken mode and invalid symlink')
+  end
+
+  def assert_invalid_symlink_rejected_after_setup_fix(root)
+    git(root, 'add', '--chmod=+x', '--', '.agents/shaka/bin/setup')
+    commit(root, 'fix setup')
+    error = assert_raises(Shaka::Error) { Shaka::TrustedConfigSource.new(root:).load('HEAD') }.message
+    assert_includes error, 'must target a file inside the repository'
   end
 end
