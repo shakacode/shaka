@@ -49,10 +49,12 @@ inline replies, cite evidence in the `reply` summary and distinguish judgment
 from fact. Check the whole comment, including quotes and attachments, for
 private details before previewing the Markdown.
 
-Check that `reply` succeeded and its `html_url` identifies the posted reply.
-If uncertain, leave the thread open and check `comments --head SHA` for this
-account’s marked reply in the intended thread. Retry only if absent, with
-the same key and target. Once confirmed, follow the workflow’s `resolve` rules.
+Check that `reply` succeeded and returned the posted reply’s `html_url`.
+If uncertain, use `comments --head SHA` to verify the URL, posting account,
+target, reply key and current answer. Retry with the same key and target
+only when that read confirms a missing or stale answer. An inconclusive
+read leaves the post unconfirmed and the thread open. After confirmation,
+apply the workflow’s `resolve` rules.
 
 ## Watch the PR
 
