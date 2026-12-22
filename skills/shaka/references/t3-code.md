@@ -41,19 +41,27 @@ before continuing under Shaka.
 ## Watch the PR
 
 Use the workflow's full handoff command and attention rules, including QA and
-the configured CI review threshold. Omit `--woken-by`. Route
-[manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
-by scope before taking any action.
+the configured CI review threshold. Omit `--woken-by`. A watch request alone
+grants no write authority. Apply the task scope before acting on `branch check`
+or `handoff`, including on every wake.
 
-- For a report-only watch, apply the workflow's **review-only** exception
-  on every turn, even in the delivery thread. Run `handoff` read-only.
-  Report owed items (including stale WIP Details or missing labels), the
-  manual owner and resume prompt in chat alone. Leave the PR and branch unchanged.
-- For authorized delivery, settle owed items and include manual follow-up
-  in WIP Details and the reply.
+- For a report-only watch, apply the workflow’s **review-only** exception
+  even in the delivery thread. Report a moved head in chat. Inspect the live
+  revision read-only, leaving the branch and accepted head unchanged.
+  Report owed items, including missing labels or stale WIP Details, in chat
+  alone. Leave the PR unchanged.
+- For authorized delivery, follow the workflow’s branch reconciliation,
+  acceptance and Verify steps before writes. Settle owed items.
 
-Skip `shaka pr watch`. Use `watch_pull_request` only when the host requires
-it. Keep the manual fallback even then because cross-provider wakes remain
-unverified. When Tstack's `babysit-pr` is active,
-[triage CI and review feedback](t3-babysit-pr.md) before waiting and
-whenever T3 resumes the thread.
+When Tstack’s `babysit-pr` is active, [triage CI and review feedback](t3-babysit-pr.md)
+before waiting and whenever T3 resumes the thread.
+
+Keep [manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
+in the reply and, for delivery, WIP Details. Cross-provider wakes remain
+unverified. Skip polling and `shaka pr watch`.
+
+Register `watch_pull_request` only when the host requires it. Finish triage
+and handoff checks first. Register once and end the turn. Reuse the watch
+across pushes and wakes. If registration fails, report the gap and use manual follow-up.
+Call `unwatch_pull_request` on this thread’s watch before a question,
+blocker or final handoff.
