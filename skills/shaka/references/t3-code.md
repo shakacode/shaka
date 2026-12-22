@@ -27,6 +27,18 @@ Shaka's normal checkout and branch checks; do not start an unverified
 `t3_worktree_handoff` transition unless the user explicitly asks to move the
 thread into a T3 Code worktree.
 
+## Draft a PR with Tstack
+
+When Tstack's `file-pr` is active, use it only for
+[drafting](companion-skills.md#use-pr-body-advice-inside-the-managed-description).
+Check the diff against the task base. Draft a title that names the benefit
+in the repository's style. Start `summary` with the user's problem and the fix.
+Put proof and gaps in `verification`. Leave attribution to Shaka.
+
+Leave creation and retries to Shaka's Explain phase. Skip `file-pr`'s create
+command and REST fallback. If creation is uncertain, check for the branch's
+PR and retry only after confirming none exists. Link the resulting PR below.
+
 ## Link the issue and PR
 
 When `link_issue` is available on issue intake, call it with the full issue URL.
