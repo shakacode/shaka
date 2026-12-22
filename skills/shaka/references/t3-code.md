@@ -43,8 +43,12 @@ before continuing under Shaka.
 Use the workflow's full handoff command and attention rules, including QA and
 the configured CI review threshold. Omit `--woken-by` and use
 [manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
-in WIP Details and the reply. Skip `shaka pr watch` and optional
-`watch_pull_request` registration until cross-provider wake behavior is verified.
+in WIP Details and the reply. For report-only requests, run the read-only
+`handoff` check and give the results, manual owner and resume prompt in
+chat alone. Leave the branch, PR body, comments and labels unchanged.
 
-When Tstack's `babysit-pr` is active, [triage CI and review feedback](t3-babysit-pr.md)
-before waiting and on each wake.
+Skip `shaka pr watch`. Use `watch_pull_request` only when the host requires
+it. Keep the manual fallback even then because cross-provider wakes remain
+unverified. When Tstack's `babysit-pr` is active,
+[triage CI and review feedback](t3-babysit-pr.md) before waiting and
+whenever T3 resumes the thread.

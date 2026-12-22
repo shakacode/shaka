@@ -13,9 +13,9 @@ alone grants no permission to fix, reply, rebase, resolve, close or merge.
 3. Report each issue with the head SHA, check or thread link, diagnosis
    and outstanding action. Leave fixes and replies to Shaka's Review phase
    within the authorized scope. Keep its review thresholds even for bots Tstack calls advisory.
-4. Follow [T3 waiting and handoff](t3-code.md#watch-the-pr). If the host
-   requires a watch, finish current work and handoff checks first, then use
-   `watch_pull_request` once and end the turn. Reuse that watch across pushes
-   and wakes. Skip polling and companion wait scripts. Call `unwatch_pull_request`
-   on this thread's watch before a question, blocker or final handoff.
-   If registration fails, report the gap and keep manual follow-up.
+4. Complete the [T3 handoff checks](t3-code.md#watch-the-pr). If waiting
+   requires a host watch, register it once and end the turn. Reuse it across
+   pushes. When T3 resumes this thread, restart at step 1. If registration
+   fails, report the gap and use manual follow-up. Skip polling and companion
+   wait scripts. Call `unwatch_pull_request` on this thread's watch before
+   a question, blocker or final handoff.
