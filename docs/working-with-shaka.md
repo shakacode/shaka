@@ -467,9 +467,9 @@ try this in T3 Code.
 Use Shaka to fix the missing header in CSV exports. Use file-pr to draft the PR
 ```
 
-Your agent can title the PR “Keep column names in CSV exports” and open the
-summary with what went wrong. Shaka publishes the PR, keeps the verification
-results, and preserves notes you wrote outside its section.
+Your agent can title the PR “Keep column names in CSV exports” and open
+the summary with “CSV exports no longer omit column names.” Shaka publishes
+the PR with verification results and preserves notes outside its section.
 
 ### Pair T3 Code's review council with Shaka
 

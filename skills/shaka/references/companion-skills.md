@@ -123,11 +123,15 @@ Open `summary` with how the fix solves the user's problem. Leave publication
 to Shaka's Explain phase, including retries. Skip both `file-pr`'s create
 command and its REST fallback.
 
-If Shaka's create result is uncertain, look up the branch's PR. Retry only
-after confirming none exists. If ownership, base and reviewed head match,
-update the existing PR. In T3, [link and reconcile it](t3-code.md#link-the-issue-and-pr)
-first. If the lookup fails, is inconclusive or shows a mismatch, stop
-and report the uncertainty.
+If Shaka's create result is uncertain, an empty filtered search proves
+nothing. Check the task branch directly. In T3, use `pull_request_read`
+without a PR number from that branch's thread.
+
+- Retry through Shaka only if the branch lookup confirms no PR exists.
+- If ownership, base and reviewed head match, update that PR. In T3,
+  [link and reconcile it](t3-code.md#link-the-issue-and-pr) first.
+- If the lookup fails, remains inconclusive or shows a mismatch, stop
+  and report the uncertainty.
 
 ## Keep a companion orchestrator separate
 
