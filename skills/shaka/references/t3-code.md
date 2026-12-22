@@ -41,11 +41,16 @@ before continuing under Shaka.
 ## Watch the PR
 
 Use the workflow's full handoff command and attention rules, including QA and
-the configured CI review threshold. Omit `--woken-by` and use
+the configured CI review threshold. Omit `--woken-by`. Route
 [manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
-in WIP Details and the reply. For report-only requests, run the read-only
-`handoff` check and give the results, manual owner and resume prompt in
-chat alone. Leave the branch, PR body, comments and labels unchanged.
+by scope before taking any action.
+
+- For a report-only watch, apply the workflow's **review-only** exception
+  on every turn, even in the delivery thread. Run `handoff` read-only.
+  Report owed items (including stale WIP Details or missing labels), the
+  manual owner and resume prompt in chat alone. Leave the PR and branch unchanged.
+- For authorized delivery, settle owed items and include manual follow-up
+  in WIP Details and the reply.
 
 Skip `shaka pr watch`. Use `watch_pull_request` only when the host requires
 it. Keep the manual fallback even then because cross-provider wakes remain
