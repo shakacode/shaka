@@ -29,7 +29,7 @@ thread into a T3 Code worktree.
 
 ## Link the issue and PR
 
-When Tstack's `file-pr` is active, [use it only for drafting](t3-file-pr.md).
+When Tstack's `file-pr` is active, [use it only for drafting](companion-skills.md#draft-with-tstacks-file-pr).
 
 When `link_issue` is available on issue intake, call it with the full issue URL.
 When `link_pull_request` is available after creating, pushing to, or adopting a
