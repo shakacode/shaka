@@ -40,21 +40,16 @@ before continuing under Shaka.
 
 ## Write PR comments with Tstack
 
-When Tstack’s `leaving-pr-comments` is active, apply its advice only to PR
-comment prose. Shaka still handles commits and PR descriptions. Keep Shaka’s
-writer line as the sole attribution, removing any Tstack note from the draft.
+When Tstack’s `leaving-pr-comments` is active, use it only for comment prose.
+Shaka owns commits, PR descriptions and [feedback](continued-feedback.md#4-answer-each-new-request-once).
+Give `reply` the conclusion and evidence without Tstack’s note. Shaka signs
+the reply. Distinguish facts from judgment. Remove private details, including
+in quotes and attachments, before Markdown preview.
 
-Follow [public-comment safety](public-comments-safety.md). For top-level and
-inline replies, cite evidence in the `reply` summary and distinguish judgment
-from fact. Check the whole comment, including quotes and attachments, for
-private details before previewing the Markdown.
-
-Check that `reply` succeeded and returned the posted reply’s `html_url`.
-If uncertain, use `comments --head SHA` to verify the URL, posting account,
-target, reply key and current answer. Retry with the same key and target
-only when that read confirms a missing or stale answer. An inconclusive
-read leaves the post unconfirmed and the thread open. After confirmation,
-apply the workflow’s `resolve` rules.
+Confirm `reply` succeeded with the posted reply’s `html_url`. If missing or
+uncertain, verify the URL, account, target, key and current answer through
+`comments --head SHA`. Retry with the same key and target only for a confirmed
+missing or stale answer. If inconclusive, report the uncertainty and leave the thread open.
 
 ## Watch the PR
 
