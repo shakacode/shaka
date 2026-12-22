@@ -45,6 +45,10 @@ the configured CI review threshold. Omit `--woken-by`. A watch request alone
 grants no write authority. Apply the task scope before acting on `branch check`
 or `handoff`, including on every wake.
 
+Before triage or waiting, [check PR state and ownership](continued-feedback.md#3-handle-the-monitors-result).
+On closure, merge or confirmed transfer, unregister this thread’s watch
+if active and stop. Preserve local work unpushed.
+
 - For a report-only watch, apply the workflow’s **review-only** exception
   even in the delivery thread. Report a moved head in chat. Inspect the live
   revision read-only, leaving the branch and accepted head unchanged.

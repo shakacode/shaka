@@ -146,11 +146,11 @@ try this in the thread that owns your PR.
 Use Shaka with babysit-pr to watch this PR. Report failures and open review findings without changing the PR
 ```
 
-Your agent checks failures and review findings against the latest commit.
-For example, if a test failed before your last push, the agent checks the
-new run before deciding whether the failure still needs attention.
-If T3 requires a watch, the same thread uses it without starting a second
-monitor. You still decide whether to authorize fixes or replies.
+Shaka tells your agent to check failures and review findings against the
+latest commit. For example, if a test failed before your last push, the
+agent should check the new run before recommending a retry. If T3 requires
+a watch, Shaka directs the agent to reuse it across pushes. You still
+decide whether to authorize fixes or replies.
 
 Find a PR in T3 Code by its linked thread when linking is available. On GitHub,
 open **WIP Details** and read **Next action** to see who should act next.
