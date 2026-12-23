@@ -43,6 +43,9 @@ Search active sessions for the `MCT — Shaka` suffix with `list_sessions`, read
 completely as the [host guide](../shaka/references/launchers-and-sessions.md#read-the-session-listing-completely)
 describes. A master sitting past an unread page is invisible here, and this session
 would wrongly appoint itself a second master. Read the candidates with `list_events`.
+If the listing suggests a legacy tower title without its suffix, confirm its
+role with `list_events`. For a recorded tower, stop before stamping and ask the
+user to restore its role suffix and rerun setup in the original session.
 A title says a session was set up or attempted setup; its own recorded result says the
 role took hold.
 

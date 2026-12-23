@@ -69,6 +69,9 @@ describes, and keep both the `RCT — Shaka` and `MCT — Shaka` suffixes from t
 pass: the master search below reuses it rather than paging the account twice. A tower
 past an unread page reads as no tower. Read the candidates with `list_events`.
 If any required read fails or is incomplete, stop before changing this session.
+If the listing suggests a legacy tower title without its suffix, confirm its
+role with `list_events`. For a recorded tower, stop before stamping and ask the
+user to restore its role suffix and rerun setup in the original session.
 Ownership is a tower setup recorded in a session's own transcript. That is a
 `tower setup recorded` statement, or an earlier version's plain-text statement, in
 any wording, that setup completed for the repository, session, default branch, and

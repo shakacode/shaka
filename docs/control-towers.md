@@ -20,6 +20,13 @@ Ask your agent to install the tower skills for your app. For example, in Codex:
 Install Shaka with --with-rct for Codex
 ```
 
+**Upgrading Claude Code desktop with custom tower titles?** Before setting up
+another tower, check your existing tower chats. Restore the `RCT — Shaka` or
+`MCT — Shaka` suffix on each one that lacks it. Run the matching command
+below in that same chat and check the reported title, pin and role. If you use
+a master, rerun `/mct-claude` there and confirm it lists the right repository
+and session before continuing. A missing suffix hides a tower from discovery.
+
 Open a chat in the repository checkout or worktree and run the repository
 command. You can choose work and follow PRs right away. Installing a pair of
 skills doesn't create a master chat.
