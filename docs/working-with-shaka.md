@@ -184,8 +184,8 @@ In T3 Code, if you know only the branch, ask Shaka to find the PR.
 /shaka The previous owner has stopped. Find the PR for branch fix/export and take it over in place
 ```
 
-If this chat wrote the PR and you just want Shaka to check it and hand it
-back, [use Finish](#finish-your-own-pr-from-another-workflow).
+If this chat opened the PR through another workflow and you want Shaka to
+check it and hand it back, [use Finish](#finish-your-own-pr-from-another-workflow).
 
 You can push to the agent's branch yourself. At its next turn or push, the agent notices,
 stops editing and publishing, and tells you. It combines your commits with its own before it

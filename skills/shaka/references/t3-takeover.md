@@ -56,5 +56,7 @@ squash outside a queue, prepare one corrected title and body with all verified
 contributors in a single final trailer block. Parse it again and give the
 verified text in the decision request. Keep the hold while the checkpoint
 would offer a conflicting message. Recheck the resolution before continuing.
+Recheck the effective message source and credit immediately before submitting
+a merge or enqueue request, even at the same head.
 At a ready manual handoff, tell the maintainer to use the verified message
 and check the trailers before confirming on GitHub.
