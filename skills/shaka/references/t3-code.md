@@ -41,31 +41,10 @@ before continuing under Shaka.
 ## Watch the PR
 
 Use the workflow's full handoff command and attention rules, including QA and
-the configured CI review threshold. Omit `--woken-by`. A watch request alone
-grants no write authority. Apply the task scope before acting on `branch check`
-or `handoff`, including on every wake.
+the configured CI review threshold. Omit `--woken-by` and use
+[manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
+in WIP Details and the reply. Skip `shaka pr watch` and optional
+`watch_pull_request` registration until cross-provider wake behavior is verified.
 
-Before triage or waiting, [check PR state and ownership](continued-feedback.md#3-handle-the-monitors-result).
-On closure, merge or confirmed transfer, unregister this thread’s watch
-if active and stop. Preserve local work unpushed.
-
-- For a report-only watch, apply the workflow’s **review-only** exception
-  even in the delivery thread. Report a moved head in chat. Inspect the live
-  revision read-only, leaving the branch and accepted head unchanged.
-  Report owed items, including missing labels or stale WIP Details, in chat
-  alone. Leave the PR unchanged.
-- For authorized delivery, follow the workflow’s branch reconciliation,
-  acceptance and Verify steps before writes. Settle owed items.
-
-When Tstack’s `babysit-pr` is active, [triage CI and review feedback](t3-babysit-pr.md)
-before waiting and whenever T3 resumes the thread.
-
-Keep [manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
-in the reply and, for delivery, WIP Details. Cross-provider wakes remain
-unverified. Skip polling and `shaka pr watch`.
-
-Register `watch_pull_request` only when the host requires it. Finish triage
-and handoff checks first. Register once and end the turn. Reuse the watch
-across pushes and wakes. If registration fails, report the gap and use manual follow-up.
-Call `unwatch_pull_request` on this thread’s watch before a question,
-blocker or final handoff.
+When Tstack’s `babysit-pr` is active, apply [its scope, triage and host-required watch steps](t3-babysit-pr.md)
+before acting on branch or handoff results, including on every wake.
