@@ -27,6 +27,7 @@ If the listing or history is incomplete and ownership cannot be established,
 stop with `MCT setup error: ownership could not be verified` and name the missing
 read. Never appoint a second master because the first is out of view.
 
+If this chat already owns an RCT, stop and request a separate master chat.
 Reconcile all candidates, including this chat, before changing state:
 
 - More than one master or unresolved setup hint: stop with `MCT setup error:
@@ -46,7 +47,8 @@ never rename, unpin, archive, or end another owner's chat.
 
 State this chat's ID, title, pin state, and verified tower set. Setup performs no
 repository registration or delivery dispatch. Then wait for registration or an
-explicit assignment.
+explicit assignment. For each standalone RCT discovered, ask the user to run
+`$rct` in that same task to register it before routing work to it.
 
 This is an agent procedure, not an atomic uniqueness lock. Concurrent setups can
 both pass their earlier reads. Refresh ownership before each registration or

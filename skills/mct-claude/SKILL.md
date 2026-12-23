@@ -13,9 +13,7 @@ separate authority.
 **Host.** This skill uses Claude Code's desktop session tools
 (`mcp__ccd_session_mgmt__*` and `mcp__ccd_sidebar__*`). If they are unavailable,
 stop with `MCT setup error: host session tools are unavailable` and name the
-[master role prompt](../shaka/references/control-towers.md#role-prompts) instead. That
-prompt, not `$rct`, establishes a master on any host: `$rct` sets up a repository
-tower and stops when no master exists. Do not mix host installations.
+[master role prompt](../shaka/references/control-towers.md#role-prompts) instead. Do not mix host installations.
 
 **Trusted source.** Before using session tools, resolve this installed skill to its
 trusted source outside every candidate checkout. If this skill's own directory
@@ -35,6 +33,9 @@ suffix is how towers find this session, not a lock.
 Read this session with `get_session` for `self` and record its session ID and title.
 The listing below leaves this session out, so every branch needs its title from here.
 Reject invocation arguments; the current session is the only accepted subject.
+
+If this session records an RCT setup or its role is uncertain, stop before
+renaming and request a separate master session.
 
 Search active sessions for the `MCT — Shaka` suffix with `list_sessions`, read
 completely as the [host guide](../shaka/references/launchers-and-sessions.md#read-the-session-listing-completely)

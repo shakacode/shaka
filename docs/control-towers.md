@@ -6,39 +6,34 @@ Use control-tower chats to choose work and follow progress across your coding ta
 Try [a few Shaka tasks](getting-started.md) first.
 
 A **Repository Control Tower (RCT)** gives you one chat for choosing work and
-following PRs in a repository.
-A **Master Control Tower (MCT)** coordinates work across RCTs. It also tracks
+following PRs in a repository. **An RCT works on its own on every supported host.**
+An optional **Master Control Tower (MCT)** coordinates work across RCTs. It also tracks
 dependencies, such as a library fix an application upgrade needs.
 
 ![A Master Control Tower coordinates Repository Control Towers. Each repository tower follows its delivery tasks, and each task has one owner.](img/control-towers.svg)
 
 ## Set up your towers
 
-For Codex, ask your agent:
+Ask your agent to install the tower skills for your app. For example, in Codex:
 
 ```text
-Install Shaka's control towers for Codex
+Install Shaka with --with-rct for this repository
 ```
 
-1. If you already have a master chat, continue there. Otherwise, choose one
-   chat to coordinate your projects and run `$mct` there.
-2. In each repository's checkout or worktree, run `$rct` to connect its chat
-   to the master.
+Open a chat in the repository checkout or worktree and run the repository
+command. You can choose work and follow PRs right away. Installing a pair of
+skills doesn't create a master chat.
 
-You can keep your current chat if the repository is saved as a Codex project on
-that computer. Setup needs exactly one matching project.
+| App | Repository chat | Optional separate master chat |
+| --- | --- | --- |
+| Codex desktop | `$rct` | `$mct` |
+| Claude Code desktop | `/rct-claude` | `/mct-claude` |
+| Antigravity desktop | `/rct-antigravity` | `/mct-antigravity` |
+| T3 Code with Codex | `$rct-t3` | `$mct-t3` |
+| T3 Code with Claude Code or Antigravity | `/rct-t3` | `/mct-t3` |
 
-In Claude Code, use `/mct-claude` and `/rct-claude` instead. In Antigravity, ask
-your agent to install Shaka's control towers for Antigravity, then use
-`/mct-antigravity` in your master chat and `/rct-antigravity` in each repository
-chat. Use the desktop apps for tower setup; see [coding agents](coding-agents.md)
-for other environments.
-
-In Claude Code, a message from a new tower may not start the master's chat; in
-Antigravity, towers record their setup locally without posting into sibling chats.
-In either app, send `/mct-claude` or `/mct-antigravity` in the master again after
-setting up a repository tower so the master verifies it. The repository tower is
-usable before that.
+Codex desktop needs exactly one matching saved project on this computer.
+See [coding agents](coding-agents.md) for other environments.
 
 In T3 Code, ask your agent to install the tower skills into the skills directory
 for each provider you use (see [T3 Code setup](coding-agents.md#t3-code) for
@@ -48,16 +43,26 @@ provider directories such as `$HOME/.gemini/config/skills` for T3 Antigravity).
 Install Shaka's T3 Code control towers with --with-t3-towers
 ```
 
-Run `/mct-t3` (or `$mct-t3` in Codex) in your master thread and `/rct-t3` (or
-`$rct-t3` in Codex) in a thread opened in each repository that has
-[team settings](settings-guide.md#use-individual-or-team-settings)
+Each T3 repository needs [team settings](settings-guide.md#use-individual-or-team-settings)
 committed on its default branch. One master can coordinate threads across providers
 in the same T3 Code environment that expose `T3CODE_THREAD_ID` and T3's native thread
 tools (live end-to-end T3 tower runs have not yet been exercised across providers,
-and Cursor's top-level `T3CODE_THREAD_ID` behavior is unverified). Each repository
-tower records its setup and sends the master a notice when the record is immediately
-readable. If the notice is deferred until after the turn or fails, run `/mct-t3`
-(or `$mct-t3` in Codex) again in the master to verify the registration.
+and Cursor's top-level `T3CODE_THREAD_ID` behavior is unverified).
+
+## Add a master when repositories depend on each other
+
+Keep your repository chats. Run the master command in a separate chat in the
+same app, or reuse your existing master.
+
+- **Codex desktop** — Install `--with-mct` if needed. Run `$rct` again in each
+  existing repository chat and wait for the master to acknowledge registration.
+- **Claude Code, Antigravity and T3 Code** — The master verifies existing
+  towers from their setup records. For later additions, rerun the master
+  command after the repository chat finishes setup if verification is pending.
+  Antigravity always needs this refresh because it cannot notify another chat.
+
+If you retire the master, the repository chats keep working. If setup reports
+conflicting towers or an unreadable record, resolve that before retrying.
 
 In any environment, once setup is complete, ask your repository tower what needs
 attention. You choose which task starts. Setup starts no backlog work or

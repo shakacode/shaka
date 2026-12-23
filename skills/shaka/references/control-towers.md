@@ -4,6 +4,10 @@ This reference is part of the installed tower skills. Read it for setup,
 registration, triage, assignments, handoffs, and adoption trials. Control towers
 are advanced pilot features; establish basic Shaka delivery first.
 
+An RCT works independently on every host. Without a master, bring
+cross-repository decisions to the user and keep delivery in each repository.
+Never infer absence from failed discovery or create a master during RCT setup.
+
 ## Establish a master tower in Codex
 
 Use [official installation](official-installation.md#install) to obtain the Codex
@@ -33,18 +37,17 @@ Cursor, OpenCode, and terminal-only installs use the Shaka skill and the
 
 The installed RCT skill verifies the task's project, current Git root, remotes,
 and live GitHub identity. It makes the current task the one RCT for that repository,
-pins it, and registers it with the existing MCT. Setup is incomplete until the MCT
-acknowledges the same repository and task. Missing or ambiguous repository identity,
-an existing different RCT, and missing or ambiguous MCT ownership are errors rather
-than guesses.
+pins it, and records setup. Stop on ambiguous identity or ownership or a
+different RCT for this repository. If a master exists, require its acknowledgment
+for registration. To connect a standalone tower later, rerun `$rct` in it.
 
 One RCT owns one repository. Closely related repositories still use separate RCTs;
-the MCT coordinates their ordering and dependencies. If a saved project contains
+an optional MCT coordinates their ordering and dependencies. If a saved project contains
 several repositories, start the task with its current checkout rooted in the one
 repository the tower will own. `$rct` takes no path or repository argument.
 
 The setup request authorizes its native title, pin, and registration operations.
-It does not assign backlog work or create delivery tasks. After registration, the
+It does not assign backlog work or create delivery tasks. After setup, the
 RCT follows [interactive selection](#select-work-interactively) to give a read-only
 recommendation from live state before starting a selected delivery through `$shaka`.
 
@@ -89,7 +92,7 @@ after setting up a tower.
 
 ## Establish a repository tower in Claude Code
 
-With a master established, open a Claude Code desktop session in the repository you
+Open a Claude Code desktop session in the repository you
 want the tower to own, and send:
 
 ```text
@@ -100,9 +103,8 @@ It takes no arguments: the session's own checkout selects the repository. The sk
 confirms the Git root containing the session's working directory, the remotes, and live
 GitHub identity. That working directory alone selects the repository, and a linked
 worktree is valid wherever it lives. A session opened somewhere Git knows nothing about
-is refused rather than guessed at. Missing or ambiguous repository identity, an
-existing tower for the same repository, and a missing or ambiguous master are errors
-rather than guesses.
+is refused rather than guessed at. Stop on missing or ambiguous repository identity,
+a duplicate tower, or ambiguous master ownership.
 
 The skill resolves the display prefix with `shaka prefix`, renames the session to
 `<PREFIX> RCT — Shaka`, pins it, and then states the
@@ -111,7 +113,7 @@ one-repository scope. That written record is the registration and
 makes the role durable: the master establishes ownership by reading the tower's
 session, and towers outlive the master that verified them.
 
-The tower also sends the master a notice and waits for no reply. When the notice is
+If a master exists, the tower sends it a notice and waits for no reply. When the notice is
 not delivered, the tower names one step: open the master and send `/mct-claude`.
 
 The two hosts cannot see each other's sessions, so a Claude master coordinates Claude
@@ -133,7 +135,7 @@ transcript verification, conflict refusal, and self-only stamping. `agy` CLI lac
 
 ## Establish a repository tower in Antigravity
 
-With an Antigravity master established, open a conversation in the repository checkout
+Open a conversation in the repository checkout
 you want the tower to own, and send:
 
 ```text
@@ -148,8 +150,8 @@ Code tower sets.
 
 ## Establish T3 Code towers
 
-Install with `--with-t3-towers` into a skills directory the provider reads. Run the
-`mct-t3` skill to register the master and `rct-t3` in each repository thread, using
+Install with `--with-t3-towers` into a skills directory the provider reads. Run
+`rct-t3` in each repository thread and optionally `mct-t3` in a separate thread, using
 the provider's invocation (`$mct-t3`/`$rct-t3` in Codex; `/mct-t3`/`/rct-t3` in
 Claude Code and Antigravity). Setup requires committed team settings on the default
 branch, a nonempty `$T3CODE_THREAD_ID`, and native T3 thread tools.
@@ -438,8 +440,8 @@ On Linear, use native blocked/blocking issue relations
 cannot represent, and keep it human-readable. GitHub PRs hold implementation,
 validation, review, walkthrough, usage, and final-state evidence. Link them to
 their source issue when sharing is authorized. RCT and delivery transcripts are
-working views, not canonical portfolio state. Cross-repository priority belongs
-to the MCT; each repository's issue and PR facts remain in that repository or its
+working views, not canonical portfolio state. When present, the MCT coordinates
+cross-repository priorities. Each repository's issue and PR facts remain in that repository or its
 selected project tracker.
 
 ## Choose models for tower work
