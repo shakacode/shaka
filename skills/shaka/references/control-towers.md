@@ -53,18 +53,11 @@ recommendation from live state before starting a selected delivery through `$sha
 
 ## Check Claude tower titles
 
-On setup and reuse, resolve ownership before any change or standalone report.
-Compare previously verified session IDs in this conversation with the active
-listing. A still-active owner missing its suffix needs repair even after migration.
-
-For an upgrade from custom titles, confirm migration once. Skip this question
-on a verified fresh installation or after confirmation. If upgrade status is
-unknown, ask whether any active master or relevant RCT lacks its suffix and
-wait. A master checks all RCTs. An RCT checks only its repository.
-
-If a fresh chat finds no master and has no prior ownership evidence, confirm
-current absence with the user before claiming a role. A verified first use or
-a current answer above suffices. A past migration alone does not.
+On setup and reuse, check known active session IDs even if their titles changed.
+Before any mutation or standalone report, if discovery cannot exclude hidden
+owners, ask once whether any active master or relevant repository tower lacks
+its suffix. Wait for a current answer covering both roles. A master checks all
+repositories, an RCT only its own. Past migration alone proves no vacancy.
 
 Verify possible matches from this conversation for the caller and `list_events`
 for other sessions. Stop on uncertain ownership. For another confirmed owner

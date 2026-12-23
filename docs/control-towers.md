@@ -6,7 +6,8 @@ Use control-tower chats to choose work and follow progress across your coding ta
 Try [a few Shaka tasks](getting-started.md) first.
 
 A **Repository Control Tower (RCT)** gives you one chat for choosing work and
-following PRs in a repository. **An RCT works on its own on every supported host.**
+following PRs in a repository. **You can set up an RCT without a master.**
+The four setup skills describe this path. Live trials across all hosts are pending.
 An optional **Master Control Tower (MCT)** coordinates work across RCTs. It also tracks
 dependencies, such as a library fix an application upgrade needs.
 
@@ -20,14 +21,11 @@ Ask your agent to install the tower skills for your app. For example, in Codex:
 Install Shaka with --with-rct for Codex
 ```
 
-If you used older Claude Code desktop towers, check their titles once when
-upgrading. A master needs the `MCT — Shaka` suffix. For repository setup,
-check the `RCT — Shaka` suffix on that repository’s tower. For master setup,
-check all repository towers. Restore any missing suffix in the original chat,
-run its command below and verify the title, pin and role. Keep the suffix
-when renaming a tower so other chats can find it. If your agent cannot tell
-whether you upgraded, it will ask about older titles. In a new chat, it may
-also ask you to confirm that no master exists if it cannot find one.
+Claude Code desktop finds towers by title. Keep `MCT — Shaka` on your master
+and `RCT — Shaka` on repository chats. If an older or renamed tower could be
+hidden, your agent asks about both roles. Check this repository when setting
+up its tower, or all repositories when adding a master. Restore missing
+suffixes in the original chats and rerun their commands before retrying.
 
 Open a chat in the repository checkout or worktree and run the repository
 command. After setup, ask the RCT to recommend work. On Codex desktop with
