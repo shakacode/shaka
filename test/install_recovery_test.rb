@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
 require_relative 'install_support'
+require_relative 'support/installed_helper_support'
 require 'shaka/install/tree'
 
 class InstallRecoveryTest < Minitest::Test
   include InstallTestSupport
+  include InstalledHelperSupport
 
   def test_upgrade_refuses_to_leave_an_omitted_managed_skill_on_an_old_package
     install!

@@ -41,4 +41,16 @@ class ChangedTestsRepositoryTest < Minitest::Test
     # Library files name the page only in links, so the selection stays a small share of the suite.
     assert_operator selected.size, :<, Dir.glob('test/**/*_test.rb', base: ROOT).size / 4
   end
+
+  def test_this_repository_maps_docs_navigation_code_and_narrows_subcommand_edits
+    selector = ChangedTests.new(ROOT)
+
+    docs_selected = selector.tests_for([%w[M bin/check-docs-navigation]])
+    assert_includes docs_selected, 'test/docs_links_test.rb'
+    refute_includes docs_selected, 'test/install_workflow_test.rb'
+
+    prefix_selected = selector.tests_for([%w[M skills/shaka/lib/shaka/prefix.rb]])
+    assert_includes prefix_selected, 'test/seam_prefix_test.rb'
+    refute_includes prefix_selected, 'test/doctor_test.rb'
+  end
 end

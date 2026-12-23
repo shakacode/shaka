@@ -2,6 +2,7 @@
 
 require 'open3'
 require 'stringio'
+require_relative 'shaka_entry_points'
 
 # Chooses the test files a change can reach, for `bin/run-tests --changed`. A test reaches a
 # Ruby file it loads through require or require_relative, directly or through other files. A
@@ -14,6 +15,7 @@ class ChangedTests
   LIBRARY = 'skills/shaka/lib/'
   # Changes here can affect every test, so they always run the whole suite.
   FOUNDATIONS = %w[test/test_helper.rb test/support/changed_tests.rb bin/run-tests test/support/worker_plan.rb
+                   test/support/shaka_entry_points.rb test/support/test_tiers.rb
                    Gemfile Gemfile.lock .ruby-version].freeze
   # These tests read library sources as text, or load renderers the preview requires at runtime.
   SOURCE_READERS = %w[test/configuration_boundary_test.rb test/install_refusal_wording_test.rb
@@ -24,6 +26,7 @@ class ChangedTests
     'skills/shaka/scripts/shaka.rb' => %r{shaka_command|SHAKA_COMMAND|scripts/shaka|scripts', 'shaka'},
     'bin/install' => %r{bin/install|'bin', 'install'},
     'bin/canary' => %r{bin/canary},
+    'bin/check-docs-navigation' => /check-docs-navigation/,
     'bin/report-instruction-growth' => /report-instruction-growth/
   }.freeze
   DATA = /\.(?:md|ya?ml|json)\z/
@@ -65,7 +68,7 @@ class ChangedTests
     loaders = map.select { |_, files| files.include?(path) }.keys
     return nil if loaders.empty?
 
-    path.start_with?(LIBRARY) ? loaders + (SOURCE_READERS & map.keys) : loaders
+    path.start_with?(LIBRARY) ? (loaders | (SOURCE_READERS & map.keys)) : loaders
   end
 
   private
@@ -76,7 +79,7 @@ class ChangedTests
   end
 
   def tests_for_path(status, path, base)
-    return data_readers(path) if !path.end_with?('.rb') || path.start_with?(FIGURES)
+    return data_readers(path) if (!path.end_with?('.rb') && !ENTRY_POINTS.key?(path)) || path.start_with?(FIGURES)
     return code_readers(path) unless status == 'D'
 
     base && deleted_readers(path, base)
@@ -106,25 +109,12 @@ class ChangedTests
 
   def names?(file, name) = @files.file?(file) && @files.read(file).include?(name)
 
-  def map
-    @map ||= @files.tests.to_h { |test| [test, reach(test)] }
-  end
-
-  def reach(test)
-    files = loads(test)
-    ENTRY_POINTS.each do |entry, marker|
-      files |= loads(entry) if files.any? { |file| file.start_with?('test/') && starts?(file, marker) }
-    end
-    files
-  end
-
-  def starts?(file, marker) = file != 'test/test_helper.rb' && @files.read(file).match?(marker)
+  def map = (@map ||= @files.tests.to_h { |test| [test, reacher.reach(test)] })
+  def reacher = @reacher ||= Reacher.new(@files, method(:loads))
 
   def loads(path)
-    @loads[path] ||= begin
-      seen = [path]
+    @loads[path] ||= [path].tap do |seen|
       seen.each { |file| requires(file).each { seen << it unless seen.include?(it) } }
-      seen
     end
   end
 
@@ -134,9 +124,7 @@ class ChangedTests
     return [] unless @files.file?(path)
 
     source = @files.read(path)
-    relative = source.scan(/^\s*require_relative\s+['"]([^'"]+)['"]/).flatten.map do |name|
-      File.join(File.dirname(path), name)
-    end
+    relative = source.scan(/^\s*require_relative\s+['"]([^'"]+)['"]/).flatten.map { File.join(File.dirname(path), it) }
     (relative + library_names(source)).map { normalize(it) }.select { @files.file?(it) }
   end
 
@@ -149,6 +137,38 @@ class ChangedTests
   def normalize(name)
     path = File.expand_path(name, @root).delete_prefix("#{@root}/")
     path.end_with?('.rb') || @files.file?(path) ? path : "#{path}.rb"
+  end
+end
+
+class ChangedTests
+  # Computes statically reachable files for one test, using subcommand routing for shaka.rb.
+  class Reacher
+    def initialize(files, loader)
+      @files = files
+      @loader = loader
+      @shaka_entries = ShakaEntryPoints.new(files, loader)
+    end
+
+    def reach(test)
+      files = @loader.call(test)
+      with_entries(files, entry_points_for(files))
+    end
+
+    private
+
+    def entry_points_for(files)
+      ENTRY_POINTS.each_with_object([]) do |(entry, marker), matched|
+        matched << entry if files.any? { |file| file.start_with?('test/') && starts?(file, marker) }
+      end
+    end
+
+    def with_entries(files, entries)
+      entries.reduce(files) do |acc, entry|
+        acc | (entry == ShakaEntryPoints::SCRIPT ? @shaka_entries.reach(files) : @loader.call(entry))
+      end
+    end
+
+    def starts?(file, marker) = file != 'test/test_helper.rb' && @files.read(file).match?(marker)
   end
 end
 

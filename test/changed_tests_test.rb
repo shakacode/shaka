@@ -59,6 +59,33 @@ class ChangedTestsTest < Minitest::Test
                  @selector.tests_for([%w[M skills/shaka/lib/shaka/beta.rb]])
   end
 
+  def test_subcommand_routing_narrows_literal_calls_and_falls_back_for_dynamic_calls
+    write_subcommand_fixture
+    selector = ChangedTests.new(@root)
+
+    orphan_selected = selector.tests_for([%w[M skills/shaka/lib/shaka/orphan.rb]])
+    assert_includes orphan_selected, 'test/mixed_cli_test.rb'
+    refute_includes orphan_selected, 'test/literal_cli_test.rb'
+  end
+
+  def write_subcommand_fixture
+    write_subcommand_dispatcher
+    File.write(File.join(@root, 'test/literal_cli_test.rb'),
+               "require_relative 'test_helper'\nOpen3.capture3(*SHAKA_COMMAND, 'alpha')\n")
+    File.write(File.join(@root, 'test/mixed_cli_test.rb'),
+               "require_relative 'test_helper'\nOpen3.capture3(*SHAKA_COMMAND, 'alpha')\n" \
+               "Open3.capture3(*SHAKA_COMMAND, dynamic_command)\n")
+  end
+
+  def write_subcommand_dispatcher
+    File.write(File.join(@root, 'skills/shaka/scripts/shaka.rb'),
+               "require_relative '../lib/shaka/subcommands'\nif ARGV.empty?\n  exit\nend\n" \
+               "require 'optparse'\nCOMMANDS = %w[inline]\nrequire_relative '../lib/shaka/gamma'\n")
+    File.write(File.join(@root, 'skills/shaka/lib/shaka/subcommands.rb'),
+               "'alpha' => Subcommands.lazy(\n  require_relative 'alpha'\n)\n" \
+               "'orphan' => Subcommands.lazy(\n  require_relative 'orphan'\n)\n")
+  end
+
   def test_a_file_the_helper_loads_selects_tests_that_start_the_helper
     assert_equal %w[test/cli_test.rb test/configuration_boundary_test.rb],
                  @selector.tests_for([%w[M skills/shaka/lib/shaka/gamma.rb]])

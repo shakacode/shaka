@@ -82,7 +82,7 @@ module RunTestsFixture
   end
 
   def copied_git_runner(seeded: nil)
-    %w[bin/run-tests test/support/worker_plan.rb].each do |path|
+    %w[bin/run-tests test/support/worker_plan.rb test/support/test_tiers.rb].each do |path|
       target = File.join(@directory, path)
       FileUtils.mkdir_p(File.dirname(target))
       FileUtils.cp(File.expand_path("../../#{path}", __dir__), target)
