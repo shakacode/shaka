@@ -69,6 +69,29 @@ To choose Auto for this task, replace the second sentence with
 `Merge when ready`. The same checks,
 reviews, and approvals still apply.
 
+### Keep the merge for yourself in T3 Code
+
+“Leave the ready PR for me to merge” chooses Ask for this task even if
+your team uses Auto. On resume, you can say the same thing in the PR’s chat.
+
+```text
+/shaka Continue the CSV fix and address the review comments. Leave the ready PR for me to merge
+```
+
+If you have Tstack’s optional [`full-stop` skill](https://github.com/t3dotgg/tstack/tree/main/skills/full-stop),
+avoid saying “full stop” even for emphasis. Those words can start a separate
+workflow that can remove the PR from a merge queue.
+
+If GitHub might already merge the PR, Shaka pauses pushes and the ready
+handoff. Have a maintainer turn off auto-merge or remove the PR from
+the queue if needed, then tell Shaka to continue. If Shaka can’t read
+either status, it tells you which one and waits until it can verify both.
+
+Shaka tells you what’s left and who needs to act. Once the PR is ready,
+you get the link, the commit to check, and the test and review results.
+You merge on GitHub. Neither a `merge-approved` label nor approval from
+someone you previously chose to authorize merges overrides your request.
+
 ## Give feedback
 
 <a id="on-github-or-in-chat"></a>
