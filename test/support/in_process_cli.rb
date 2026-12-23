@@ -2,6 +2,7 @@
 
 require 'open3'
 require 'stringio'
+require_relative '../../skills/shaka/lib/shaka/call_log'
 require_relative '../../skills/shaka/lib/shaka/configuration/git_memo'
 
 # Runs skills/shaka/scripts/shaka.rb inside the test worker process and evaluates Ruby fake `gh`
@@ -111,15 +112,29 @@ module InProcessCli
   end
 
   def invoke_script
-    previous_memo = Shaka::Configuration::GitMemo.instance_variable_get(:@entries)
-    # Each CLI invocation starts with a fresh per-process GitMemo, matching a real process.
-    Shaka::Configuration::GitMemo.enable
+    saved = save_process_caches
     load(SHAKA_SCRIPT, true)
     0
   rescue SystemExit => e
     e.status
   ensure
-    Shaka::Configuration::GitMemo.instance_variable_set(:@entries, previous_memo)
+    restore_process_caches(saved)
+  end
+
+  def save_process_caches
+    memo = Shaka::Configuration::GitMemo.instance_variable_get(:@entries)
+    tags = Shaka::CallLog.instance_variable_get(:@tags)&.dup
+    extras = Shaka::CallLog.instance_variable_get(:@extras)&.dup
+    Shaka::Configuration::GitMemo.enable
+    Shaka::CallLog.instance_variable_set(:@tags, {})
+    Shaka::CallLog.instance_variable_set(:@extras, {})
+    [memo, tags, extras]
+  end
+
+  def restore_process_caches(saved)
+    Shaka::Configuration::GitMemo.instance_variable_set(:@entries, saved[0])
+    Shaka::CallLog.instance_variable_set(:@tags, saved[1])
+    Shaka::CallLog.instance_variable_set(:@extras, saved[2])
   end
 
   def with_io_state(arguments, env, out:, err:, stdin: $stdin)
