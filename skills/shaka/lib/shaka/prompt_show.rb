@@ -8,6 +8,7 @@ require 'tmpdir'
 require_relative 'configuration'
 require_relative 'error'
 require_relative 'local_review/path_guard'
+require_relative 'prompt_show/filled_review'
 require_relative 'prompt_show/views'
 
 module Shaka
@@ -17,7 +18,10 @@ module Shaka
     VIEWS = { 'review' => 'ReviewView', 'checkpoint' => 'CheckpointView', 'opening' => 'OpeningView' }.freeze
     SHA = /\A\h{40}\z/
     USAGE = 'Usage: shaka prompt show (review|checkpoint|opening) --root DIR (--ref SHA | --local) ' \
-            '[--head REV --base REV] [--reviewer CLI[/MODEL], or PROVIDER/FAMILY for checkpoint] [--format text|json]'
+            '[--head REV --base REV] [--reviewer CLI[/MODEL], or PROVIDER/FAMILY for checkpoint] ' \
+            "[--format text|json]\n       shaka prompt show review --filled --root DIR --ref SHA --head SHA " \
+            '--base SHA --reviewer CLI[/MODEL] [--effort NAME] [--description-file PATH] [--ledger PATH] ' \
+            '[--format text|json]'
 
     def self.run(arguments)
       Command.new(arguments).run
@@ -39,18 +43,32 @@ module Shaka
 
         name = name!
         settings_commit!
-        result = with_original_path { view(name).then { |view| [view.sections, view.notes] } }
-        puts render(name, *result)
+        @options[:filled] ? print_filled : print_view(name)
         0
       end
 
       private
+
+      def print_view(name)
+        result = with_original_path { view(name).then { |view| [view.sections, view.notes] } }
+        puts render(name, *result)
+      end
+
+      # Text is the prompt alone, byte for byte, so it can go straight to a file.
+      def print_filled
+        output = with_original_path do
+          view = FilledReview.new(@options)
+          @options[:format] == 'json' ? "#{JSON.pretty_generate(view.document)}\n" : view.text
+        end
+        $stdout.binmode.write(output)
+      end
 
       def name!
         operation, name = @arguments
         raise OptionParser::InvalidArgument, USAGE unless OPERATIONS.include?(operation) && VIEWS.key?(name) &&
                                                           @arguments.length == 2
 
+        FilledReview.validate!(name, @options)
         name
       end
 
@@ -134,6 +152,7 @@ module Shaka
           { root: '--root DIR', criteria_ref: '--ref SHA', head: '--head REV', base: '--base REV',
             reviewer: '--reviewer ID' }.each { |key, flag| flags.on(flag) { |value| @options[key] = value } }
           flags.on('--local', 'Read the working tree as an untrusted draft') { @options[:draft] = true }
+          FilledReview.add_flags(flags, @options)
           flags.on('--format FORMAT', %w[text json]) { |value| @options[:format] = value }
           flags.on('-h', '--help') { @options[:help] = true }
         end

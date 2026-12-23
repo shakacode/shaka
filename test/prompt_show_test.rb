@@ -236,3 +236,221 @@ class PromptShowSettingsTest < Minitest::Test
     end
   end
 end
+
+# Requests for the complete prompt, for a reviewer Shaka will not launch.
+module FilledPromptFixture
+  include PromptShowFixture
+
+  FINDING = { 'id' => 'F1', 'summary' => 'Exit code is wrong', 'class' => 'defect', 'disposition' => 'dismissed',
+              'note' => 'Private reasoning' }.freeze
+
+  private
+
+  def filled_arguments(root, base, head, *extra)
+    ['prompt', 'show', 'review', '--filled', '--root', root, '--ref', base, '--head', head, '--base', base,
+     '--reviewer', 'codex', *extra]
+  end
+
+  def filled(...)
+    output, error, status = Open3.capture3(*COMMAND, *filled_arguments(...), binmode: true)
+    assert_predicate status, :success?, "#{output}\n#{error}"
+    output.force_encoding(Encoding::UTF_8)
+  end
+
+  def refused(*arguments)
+    output, error, status = Open3.capture3(*COMMAND, *arguments)
+    refute_predicate status, :success?, arguments.join(' ')
+    assert_empty output
+    error
+  end
+
+  # Swaps the one paragraph that differs: a launched reviewer is told where its checkout or export is.
+  def without_source_paragraph(prompt)
+    text = unmarked(prompt)
+    assert_equal 1, text.scan(/^SUPPORTING SOURCE DATA: .*$/).size
+    text.sub(/^SUPPORTING SOURCE DATA: .*$/, 'SOURCE')
+  end
+
+  def assert_same_but_source(sent, shown)
+    assert_equal without_source_paragraph(sent), without_source_paragraph(shown)
+  end
+
+  def write_private(directory, name, text) = File.join(directory, name).tap { |path| File.write(path, text) }
+
+  def round(directory, head, findings: nil, count: 1)
+    report = write_private(directory, "report-#{head}.md",
+                           "One finding\nREVIEWED #{head} BY codex PROVIDER openai EFFORT UNKNOWN FINDINGS #{count}\n")
+    { 'head' => head, 'reviewer' => { 'cli' => 'codex', 'provider' => 'openai' }, 'report' => report,
+      'findings' => findings }.compact
+  end
+
+  # The rounds file a person or agent writes from `review check` results, without `review run`.
+  def rounds_file(directory, *rounds) = write_private(directory, 'rounds.json', JSON.generate('rounds' => rounds))
+
+  def contents(directory)
+    Dir.children(directory).sort.to_h { |name| [name, File.binread(File.join(directory, name))] }
+  end
+
+  # The prompt `review run` gives the reviewer for the same request.
+  def sent_with(root, base, head, bin, *)
+    fake_codex(bin, head)
+    output, error, status = run_review(root, base, head, bin, *)
+    assert_predicate status, :success?, "#{output}\n#{error}"
+    sent_prompt(root)
+  end
+
+  # A change whose first commit was reviewed and triaged, and whose second is due a review.
+  def with_reviewed_change
+    with_change do |root, base, head, bin|
+      ledger = { 'base' => base, 'rounds' => [round(bin, head, findings: [FINDING])] }
+      yield root, base, next_commit(root), bin, write_private(bin, 'ledger.json', JSON.generate(ledger))
+    end
+  end
+
+  def next_commit(root)
+    File.write(File.join(root, 'lib.rb'), "puts 3\n")
+    commit!(root, 'fix the finding')
+    git!(root, 'rev-parse', 'HEAD').strip
+  end
+end
+
+# `prompt show review --filled` against the prompt `review run` sends for the same change.
+class FilledPromptTest < Minitest::Test
+  include FilledPromptFixture
+
+  def test_the_filled_prompt_is_what_review_run_sends_except_the_source_paragraph
+    with_change do |root, base, head, bin|
+      goal = write_private(bin, 'goal.md', "Make lib print 2\n")
+      shown = filled(root, base, head, '--description-file', goal)
+
+      assert_same_but_source(sent_with(root, base, head, bin, '--description-file', goal), shown)
+      ['Make lib print 2', 'Added review rule', 'Lib criteria', '+puts 2'].each { |text| assert_includes shown, text }
+      refute_match(/<diff |<HEAD>|placeholder/, shown)
+    end
+  end
+
+  def test_the_source_paragraph_names_no_checkout_or_export_for_any_reviewer
+    with_change do |root, base, head, _bin|
+      %w[claude agy codex opencode/anthropic/claude-opus-5-5].each do |reviewer|
+        paragraph = filled(root, base, head, '--reviewer', reviewer)[/^SUPPORTING SOURCE DATA: .*$/]
+
+        assert_includes paragraph, "pinned commit #{head}", reviewer
+        assert_includes paragraph, 'use read-only Git reads against that commit', reviewer
+        assert_includes paragraph, 'do not execute candidate code', reviewer
+        refute_match(/export|Checkout path|#{Regexp.escape(File.realpath(root))}/, paragraph, reviewer)
+      end
+    end
+  end
+
+  def test_earlier_findings_match_what_a_ledger_run_sends
+    with_reviewed_change do |root, base, fixed, bin, ledger|
+      shown = filled(root, base, fixed, '--ledger', ledger)
+      assert_same_but_source(sent_with(root, base, fixed, bin, '--ledger', ledger), shown)
+      ['- [F1] defect: Exit code is wrong (Dismissed)', 'fix the finding'].each { |text| assert_includes shown, text }
+      refute_includes shown, 'Private reasoning'
+    end
+  end
+
+  # No lock, attempt log, or running mark appears, and no recorded byte changes.
+  def test_reading_earlier_findings_leaves_the_ledger_directory_untouched
+    with_reviewed_change do |root, base, fixed, bin, ledger|
+      before = contents(bin)
+      filled(root, base, fixed, '--ledger', ledger)
+
+      assert_equal before, contents(bin)
+    end
+  end
+
+  def test_the_json_report_names_what_a_published_round_records
+    with_change do |root, base, head, _bin|
+      document = JSON.parse(filled(root, base, head, '--effort', 'high', '--format', 'json'))
+
+      assert_equal [head, base, 'high'], document.values_at('head', 'criteria_ref', 'effort')
+      assert_equal 'review.replacement_prompt_file .agents/review-prompt.md + .agents/shaka/instructions/review.md',
+                   document.fetch('prompt_source')
+      assert_includes document.fetch('sources'), "AGENTS.md lib/AGENTS.md@#{base}"
+    end
+  end
+
+  # The closing line the prompt asks for is the one `review check` accepts.
+  def test_a_report_that_follows_the_prompt_passes_review_check
+    with_change do |root, base, head, bin|
+      closing = filled(root, base, head, '--effort', 'high')[/^REVIEWED .*FINDINGS <n>$/]
+      report = write_private(bin, 'report.md', "No findings\n#{closing.sub('<n>', '0')}\n")
+      output, = Open3.capture3(*COMMAND, 'review', 'check', '--head', head, '--reviewer', 'codex', '--report', report)
+
+      assert_equal %w[reported host_report], JSON.parse(output).values_at('status', 'evidence')
+      assert_includes closing, 'EFFORT high'
+    end
+  end
+
+  def test_a_diff_that_is_not_utf8_is_printed_unchanged_and_still_reported
+    with_change do |root, base, _head, _bin|
+      File.binwrite(File.join(root, 'latin.txt'), "caf\xE9\n".b)
+      commit!(root, 'add latin text')
+      head = git!(root, 'rev-parse', 'HEAD').strip
+
+      assert_includes filled(root, base, head).b, "+caf\xE9\n".b
+      assert_equal head, JSON.parse(filled(root, base, head, '--format', 'json')).fetch('head')
+    end
+  end
+end
+
+# What the filled prompt refuses, before it prints anything.
+class FilledPromptRefusalTest < Minitest::Test
+  include FilledPromptFixture
+
+  def around(arguments, flag)
+    [arguments.take_while { |argument| argument != flag }, arguments.drop(arguments.index(flag) + 2)]
+  end
+
+  def test_excluded_paths_are_refused_even_for_a_reviewer_shaka_can_confine
+    with_change('local_excluded_paths' => ['config/credentials.yml']) do |root, base, head, _bin|
+      error = refused(*filled_arguments(root, base, head))
+
+      assert_includes error, 'review.local_excluded_paths is set'
+      assert_includes error, 'shaka review run'
+    end
+  end
+
+  def test_every_commit_and_the_reviewer_must_be_named_exactly
+    with_change do |root, base, head, _bin|
+      { '--ref' => 'main', '--head' => 'HEAD', '--base' => base[0, 12], '--reviewer' => '' }.each do |flag, loose|
+        before, after = around(filled_arguments(root, base, head), flag)
+        assert_includes refused(*before, flag, loose, *after), flag
+        assert_includes refused(*before, *after), "#{flag} is required"
+      end
+    end
+  end
+
+  def test_filled_only_options_and_drafts_are_refused_elsewhere
+    with_change do |root, base, head, bin|
+      goal = write_private(bin, 'goal.md', "Goal\n")
+      assert_includes refused('prompt', 'show', 'review', '--root', root, '--ref', base, '--description-file', goal),
+                      '--description-file requires --filled'
+      assert_includes refused('prompt', 'show', 'checkpoint', '--root', root, '--ref', base, '--filled'),
+                      'only with prompt show review'
+      assert_includes refused(*filled_arguments(root, base, head, '--local')), '--ref SHA and --local'
+    end
+  end
+
+  def test_a_round_without_recorded_findings_is_refused_for_a_later_commit
+    with_change do |root, base, head, bin|
+      unrecorded = rounds_file(bin, round(bin, head))
+
+      assert_includes refused(*filled_arguments(root, base, next_commit(root), '--ledger', unrecorded)),
+                      "Record round 1's findings"
+      # A reviewer joining the same commit does not wait for its siblings' findings.
+      refute_includes filled(root, base, head, '--ledger', unrecorded), 'PRIOR ROUNDS'
+    end
+  end
+
+  def test_a_missing_or_malformed_ledger_is_refused
+    with_change do |root, base, head, bin|
+      { File.join(bin, 'absent.json') => 'does not exist',
+        write_private(bin, 'bad.json', '{') => 'not valid JSON' }.each do |path, reason|
+        assert_includes refused(*filled_arguments(root, base, head, '--ledger', path)), reason
+      end
+    end
+  end
+end

@@ -15,6 +15,13 @@ module Shaka
       locked { append_assessment(entry, content) }
     end
 
+    # A prompt built outside `review run` skips `check_next!`, and an unrecorded round would drop out of
+    # `prior_findings` unnoticed. Rounds on `head` itself may still be waiting for their siblings.
+    def check_recorded_before!(head)
+      unrecorded = rounds.index { |round| round['head'] != head && !recorded?(round) }
+      raise Error, "Record round #{unrecorded + 1}'s findings with `shaka review record` first." if unrecorded
+    end
+
     private
 
     def append_assessment(entry, content)
