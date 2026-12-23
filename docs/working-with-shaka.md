@@ -82,6 +82,10 @@ If you have Tstack’s optional [`full-stop` skill](https://github.com/t3dotgg/t
 avoid saying “full stop” even for emphasis. Those words can start a separate
 workflow that can remove the PR from a merge queue.
 
+If GitHub might already merge the PR, Shaka pauses and asks a maintainer
+to check. To keep the merge manual, have the maintainer turn off auto-merge
+and remove the PR from the queue if needed, then tell Shaka to continue.
+
 Shaka tells you what’s left and who needs to act. Once the PR is ready,
 you get the link, the commit to check, and the test and review results.
 You merge on GitHub. A `merge-approved` label won’t override your explicit Ask.
