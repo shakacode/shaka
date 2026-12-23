@@ -30,8 +30,10 @@ conflicting results and ask for the PR link.
 
 Without an open PR, report what you found and return the maintainer to
 the original chat and checkout. Stop before branch acceptance or publication.
-With a confirmed PR, follow Intake’s `claim` and PR recovery through the new
-WIP owner tag and takeover reply.
+Check the live PR before accepting it. If already queued or set to auto-merge,
+warn that it can still land and pause for the maintainer without changing
+those settings. Otherwise follow Intake’s `claim` and PR recovery through
+the new WIP owner tag and takeover reply.
 
 ## Preserve credit
 
@@ -51,8 +53,12 @@ against what will survive the merge.
   the surviving branch commits.
 - For a squash queue, check what its defaults include. An empty body drops
   trailers and branch messages omit credits added only to the proposed body.
-- For a squash outside a queue, check each expected trailer appears once
-  in the rendered body with `git interpret-trailers --parse`.
+- For a squash outside a queue, preview the checkpoint body read-only.
+  From the trusted installation’s `lib`, require `shaka/post_implementation`
+  and use `Shaka::SquashMessage.for(Shaka::GitHub.new(repo, number), content).body`
+  with the verified PR and parsed squash JSON. Check each expected trailer
+  appears once with `git interpret-trailers --parse`. The standalone
+  `squash-message` command publishes.
 
 If credit is missing or uncertain, stop before readiness, enqueueing or
 merging, even under Auto. Ask the maintainer how to resolve it. For a manual
