@@ -180,7 +180,7 @@ comment may identify the machine holding the work. See
 Return to a T3 Code chat you left a while ago and ask where things stand:
 
 ```text
-/shaka Catch me up on https://github.com/OWNER/REPO/pull/N
+/shaka Report only. Where do things stand on https://github.com/OWNER/REPO/pull/N
 ```
 
 Suppose the chat's last message asks you to merge, but a teammate merged the PR
@@ -188,10 +188,10 @@ yesterday. The agent tells you it merged, points out a commit you never pushed,
 and suggests one next step. You get the report in chat, and nothing changes.
 Tell the agent to continue, or name what to close or clean up.
 
-Include `/shaka` in the request. If you have Tstack's optional
+If you have Tstack's optional
 [`catch-up` skill](https://github.com/t3dotgg/tstack/tree/main/skills/catch-up),
-"catch me up" alone can start it instead. That skill may close your PRs and
-rewrite their branches without asking again.
+the words "catch me up" can start it, even after `/shaka`. That skill may close
+your PRs, rewrite their branches and settle the chat without asking again.
 
 ## Choose the outcome you need
 

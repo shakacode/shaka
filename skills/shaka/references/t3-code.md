@@ -20,11 +20,16 @@ For issue starts and PRs, use `T3 Code` for the host in WIP Owner.
 Set Chat link (`wip.thread`) to `UNKNOWN`. The `t3-thread://` link
 from `t3_thread_read` opens an in-app thread. A public OS locator has yet to be verified.
 
-## Catch up on a stale thread
+## Report where work stands
 
-When the user asks to be caught up, including through Tstack's `catch-up`,
-[report live state without changing anything](t3-catch-up.md) before claiming
-work, renaming the thread or writing to the PR.
+When the user asks where a PR or thread stands, or Tstack's `catch-up` loads,
+report live state in chat under the workflow's **review-only** exception, then stop.
+Skip the claim, rename and PR writes. Include work the PR lacks: `branch check`
+reports `unchanged` even with unpushed commits.
+
+`catch-up` assumes permission to close PRs, comment, force-push, clean up and
+settle the thread. Under Shaka, propose each by name and act only on what the
+user then approves. A reply to continue resumes delivery alone.
 
 ## Worktrees
 
