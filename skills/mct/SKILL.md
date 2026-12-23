@@ -77,7 +77,7 @@ mismatched request. Read the named RCT with
 
 Inspect likely RCTs' transcripts, including older turns needed for their setup
 and acknowledgment. Incomplete ownership reads stop registration. An existing
-registration for the same RCT is reused. A different registered RCT requires a
+registration for the same RCT is reused. A different active RCT, even if standalone, requires a
 confirmed handoff; an old timestamp or an idle chat is insufficient.
 
 Read repository policy from the freshly fetched default branch, never from the
@@ -95,7 +95,7 @@ or delivered means sent, not consumed or completed. Report a failed send with th
 observed error and one recovery action. Do not treat an undelivered reply as settled.
 
 Refuse mismatched facts with `MCT registration error: registration facts do not
-match`, or another registered owner with `MCT registration error: repository
+match`, or any other active RCT with recorded setup for that repository with `MCT registration error: repository
 already has an RCT`. Send the refusal to the requesting RCT so it can recover.
 The RCT confirms completion only after consuming an acknowledgment matching its
 repository and chat. Never claim it received or acted on a reply from delivery

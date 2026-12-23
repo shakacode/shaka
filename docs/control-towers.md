@@ -26,7 +26,8 @@ check the `RCT — Shaka` suffix on that repository’s tower. For master setup,
 check all repository towers. Restore any missing suffix in the original chat,
 run its command below and verify the title, pin and role. Keep the suffix
 when renaming a tower so other chats can find it. If your agent cannot tell
-whether you upgraded, it will ask about older titles.
+whether you upgraded, it will ask about older titles. In a new chat, it may
+also ask you to confirm that no master exists if it cannot find one.
 
 Open a chat in the repository checkout or worktree and run the repository
 command. After setup, ask the RCT to recommend work. On Codex desktop with

@@ -35,9 +35,8 @@ The listing below leaves this session out, so every branch needs its title from 
 Reject invocation arguments; the current session is the only accepted subject.
 
 If this session records an RCT setup or carries the RCT suffix, stop and
-request a separate master session. If earlier turns are missing, never stamp a role.
-For the sole titled master, refresh repository records read-only after the
-duplicate check below. Otherwise report unverified ownership and stop.
+request a separate master session. If earlier turns are missing and the caller’s role cannot be
+verified, report unverified ownership and stop before changing the session.
 
 Search active sessions for the `MCT — Shaka` suffix with `list_sessions`, read
 completely as the [host guide](../shaka/references/launchers-and-sessions.md#read-the-session-listing-completely)

@@ -62,6 +62,10 @@ on a verified fresh installation or after confirmation. If upgrade status is
 unknown, ask whether any active master or relevant RCT lacks its suffix and
 wait. A master checks all RCTs. An RCT checks only its repository.
 
+If a fresh chat finds no master and has no prior ownership evidence, confirm
+current absence with the user before claiming a role. A verified first use or
+a current answer above suffices. A past migration alone does not.
+
 Verify possible matches from this conversation for the caller and `list_events`
 for other sessions. Stop on uncertain ownership. For another confirmed owner
 missing its suffix, ask the user to restore it there and rerun setup before
