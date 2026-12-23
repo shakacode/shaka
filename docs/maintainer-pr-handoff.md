@@ -21,7 +21,7 @@ is optional.
 | What you want | What to ask for |
 | --- | --- |
 | The contributor is still working, or you’re deciding whether the change belongs | Stay with review only. You get findings and gaps without changing the PR. |
-| The author wants help preparing a PR from another workflow | [Polish the PR](working-with-shaka.md#polish-a-teammates-pr). Shaka can push fixes, uses hosted checks and always leaves merging to a person. Add “with review” for an independent review. |
+| The author wants help preparing a PR from another workflow | [Polish the PR](working-with-shaka.md#polish-a-teammates-pr). Shaka uses hosted checks and leaves merging to a person. It can commit fixes on a writable same-repository branch. On a fork it describes the fix. Add “with review” for an independent review. |
 | The author has handed off and you want to own the remaining work | Take over the open PR in place. Shaka runs the full delivery workflow, including local verification and the repository’s review requirements. |
 
 If the problem is already fixed or someone else has a better solution, compare
@@ -30,6 +30,12 @@ explaining that decision to the contributor. A review request alone leaves both
 PRs open.
 
 ## Take over the existing PR
+
+Before local verification, [review what the branch will run](workflow.md#trust-model).
+Shaka runs the PR’s own check scripts. Inspect changes to `.agents/shaka/bin/`
+and the code those scripts call, especially on forks. Permission to push says
+nothing about whether you trust that code. If you aren’t ready to run it, stay
+with review only or use polish for hosted checks on the fork.
 
 Confirm the contributor has stopped editing and ask about work they haven’t
 pushed. An idle thread is weak evidence of a handoff. Once you know who owns
@@ -65,10 +71,10 @@ illustrates a useful distinction. You can keep the contributor’s goal and
 credit even if you need to change their implementation.
 
 - **Takeover and modernize.** Shaka can use the original goal and author history
-  to guide the handoff. For an old branch, [ask for a read-only assessment](working-with-shaka.md#reassess-a-stale-pr-in-t3-code)
-  of whether the approach still fits before editing.
+  to guide the handoff. If you own a stale Shaka PR, [ask for a read-only assessment](working-with-shaka.md#reassess-a-stale-pr-in-t3-code)
+  in the T3 thread that owns it before editing.
 - **Sol-loop and council.** If you already have feedback, give Shaka the findings
-  and the commit reviewed. Ask it to check which findings still apply. These
+  from each round and the commit each covered. Ask it to check which findings still apply. These
   [additional reviews](t3-review-council.md) don’t replace Shaka’s independent review.
 - **Full Stop and Full Send.** These Tstack phrases can start their own workflows.
   Use the merge instruction in the handoff prompt instead. To authorize Shaka

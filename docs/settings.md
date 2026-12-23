@@ -524,6 +524,12 @@ missing:
   has a visible line `Shaka: skip — REASON`. The status repeats the reason.
 - The author is exempt. The template exempts `dependabot[bot]`.
 
+When quoting a warning in a PR description, copy just the visible text. Shaka
+recognizes its hidden merge-warning markers even inside a code block. If the
+check reports a warning you can’t see, look for copied markers in the raw
+description. Remove them from the example and leave the real warning in place
+until you resolve it.
+
 Checkpoints count from users listed under `trusted_users` in
 `.agents/shaka/trusted-github-actors.yml` on the default branch, and from the PR's
 author while the branch is in this repository and they can write here. Bots and
