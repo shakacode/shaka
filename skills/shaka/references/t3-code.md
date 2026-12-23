@@ -2,6 +2,9 @@
 
 When a tool below is deferred, use the host's tool discovery (`tool_search` and `tool_call` where available).
 
+For Tstack `modernize`, [apply the read-only rules](t3-modernize.md) before
+any Intake question or PR write. Skip direct invocation.
+
 ## Name the thread
 
 Read the current thread first with `t3_thread_read` (using the current ID from
@@ -19,11 +22,6 @@ publication. If the ID or readback is unavailable, follow the
 For issue starts and PRs, use `T3 Code` for the host in WIP Owner.
 Set Chat link (`wip.thread`) to `UNKNOWN`. The `t3-thread://` link
 from `t3_thread_read` opens an in-app thread. A public OS locator has yet to be verified.
-
-## Reassess a stale PR
-
-For Tstack `modernize`, skip direct invocation. Read the installed skill as
-advice only when [reassessing the PR](t3-modernize.md) after trusted setup.
 
 ## Worktrees
 
