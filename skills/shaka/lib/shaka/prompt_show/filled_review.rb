@@ -9,11 +9,15 @@ module Shaka
     # Everything but the source paragraph is what `review run` sends. Nothing is launched and no ledger changes.
     class FilledReview < LocalReviewRunner
       ONLY = { description_file: '--description-file', ledger: '--ledger', effort: '--effort' }.freeze
+      OVERRIDE = '--allow-excluded-paths'
       REQUIRED = { criteria_ref: '--ref', head: '--head', base: '--base', reviewer: '--reviewer' }.freeze
 
       def self.add_flags(flags, options)
         flags.on('--filled', 'Print the whole prompt for a reviewer Shaka will not launch') { options[:filled] = true }
         ONLY.each { |key, flag| flags.on("#{flag} VALUE", 'Only with --filled') { |value| options[key] = value } }
+        flags.on(OVERRIDE, 'Only with --filled, once the user accepts that the reviewer can read them') do
+          options[:allow_excluded_paths] = true
+        end
       end
 
       def self.validate!(name, options)
@@ -25,7 +29,7 @@ module Shaka
       end
 
       def self.refuse_filled_only!(options)
-        extra = ONLY.find { |key, _flag| options.key?(key) }
+        extra = ONLY.merge(allow_excluded_paths: OVERRIDE).find { |key, _flag| options.key?(key) }
         raise OptionParser::InvalidArgument, "#{extra.last} requires --filled" if extra
       end
       private_class_method :refuse_filled_only!
@@ -76,13 +80,16 @@ module Shaka
         false
       end
 
-      # Shaka cannot keep files from a reviewer that has its own checkout.
+      # Shaka cannot keep files from a reviewer that has its own checkout, so the user decides. Their contents stay
+      # out of the prompt either way.
       def refuse_exclusions!
         refuse_individual_exclusions!
         return unless exclusions?
+        return refuse_moved_content! if @options[:allow_excluded_paths]
 
         raise Error, "#{LocalReviewExclusions::LABEL} is set, and a reviewer Shaka does not launch could read " \
-                     'those files from its own checkout. Use `shaka review run`.'
+                     "those files from its own checkout. Use `shaka review run`, or pass #{OVERRIDE} if the user " \
+                     'accepts that.'
       end
 
       # Reads earlier findings without starting a round, so the ledger's lock, budget, and rounds stay untouched.

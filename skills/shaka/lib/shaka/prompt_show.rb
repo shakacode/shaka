@@ -21,7 +21,7 @@ module Shaka
             '[--head REV --base REV] [--reviewer CLI[/MODEL], or PROVIDER/FAMILY for checkpoint] ' \
             "[--format text|json]\n       shaka prompt show review --filled --root DIR --ref SHA --head SHA " \
             '--base SHA --reviewer CLI[/MODEL] [--effort NAME] [--description-file PATH] [--ledger PATH] ' \
-            '[--format text|json]'
+            '[--allow-excluded-paths] [--format text|json]'
 
     def self.run(arguments)
       Command.new(arguments).run

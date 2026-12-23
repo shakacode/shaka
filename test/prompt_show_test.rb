@@ -412,15 +412,6 @@ class FilledPromptRefusalTest < Minitest::Test
     [arguments.take_while { |argument| argument != flag }, arguments.drop(arguments.index(flag) + 2)]
   end
 
-  def test_excluded_paths_are_refused_even_for_a_reviewer_shaka_can_confine
-    with_change('local_excluded_paths' => ['config/credentials.yml']) do |root, base, head, _bin|
-      error = refused(*filled_arguments(root, base, head))
-
-      assert_includes error, 'review.local_excluded_paths is set'
-      assert_includes error, 'shaka review run'
-    end
-  end
-
   def test_every_commit_and_the_reviewer_must_be_named_exactly
     with_change do |root, base, head, _bin|
       { '--ref' => 'main', '--head' => 'HEAD', '--base' => base[0, 12], '--reviewer' => '' }.each do |flag, loose|
@@ -515,6 +506,43 @@ class FilledPromptRefusalTest < Minitest::Test
         write_private(bin, 'bad.json', '{') => 'not valid JSON' }.each do |path, reason|
         assert_includes refused(*filled_arguments(root, base, head, '--ledger', path)), reason
       end
+    end
+  end
+end
+
+# Trusted settings that keep files from local reviewers, whom a filled prompt cannot confine.
+class FilledPromptExclusionTest < Minitest::Test
+  include FilledPromptFixture
+
+  def test_excluded_paths_are_refused_even_for_a_reviewer_shaka_can_confine
+    with_change('local_excluded_paths' => ['config/credentials.yml']) do |root, base, head, _bin|
+      error = refused(*filled_arguments(root, base, head))
+
+      assert_includes error, 'review.local_excluded_paths is set'
+      assert_includes error, 'shaka review run'
+      assert_includes error, '--allow-excluded-paths'
+    end
+  end
+
+  # The user accepts what the reviewer's own checkout holds; the prompt still carries none of it.
+  def test_the_override_keeps_excluded_contents_out_of_the_prompt
+    with_change('local_excluded_paths' => ['lib/a.rb']) do |root, base, head, _bin|
+      shown = filled(root, base, head, '--allow-excluded-paths')
+
+      assert_includes shown, 'EXCLUDED FILES: The repository keeps these paths out of this review: ["lib/a.rb"]'
+      assert_includes shown, '+puts 1'
+      refute_includes shown, '+puts 2'
+    end
+  end
+
+  def test_the_override_still_refuses_excluded_contents_moved_to_another_path
+    with_change('local_excluded_paths' => ['lib/a.rb']) do |root, base, head, _bin|
+      git!(root, 'mv', 'lib/a.rb', 'lib/b.rb')
+      commit!(root, 'move the excluded file')
+      moved = git!(root, 'rev-parse', 'HEAD').strip
+
+      assert_includes refused(*filled_arguments(root, head, moved, '--ref', base, '--allow-excluded-paths')),
+                      'moves or copies a file'
     end
   end
 end
