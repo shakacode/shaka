@@ -544,7 +544,8 @@ assigns work there. Their PRs and checks are not adoption dependencies.
 3. Apply the role to one existing RCT and complete one real Shaka task. Require
    the correct repository, no duplicate owner, actual checks, current review when
    required, a commit-bound walkthrough when one is due, and the authorized merge or PR handoff.
-4. Read back GitHub's final state and report it to the user and any active master. Record
+4. Read back GitHub's final state and report it to the user. In a paired trial,
+   verify that the master consumed the result. Record
    the tested source revision and outcome once in the existing rollout record.
    Delivery, acknowledgment, and verified completion are different facts.
 5. Expand to the remaining repositories only after that pilot succeeds and their

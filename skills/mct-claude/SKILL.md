@@ -35,7 +35,9 @@ The listing below leaves this session out, so every branch needs its title from 
 Reject invocation arguments; the current session is the only accepted subject.
 
 If this session records an RCT setup or carries the RCT suffix, stop and
-request a separate master session. Preserve the sole titled master on refresh.
+request a separate master session. If earlier turns are missing, never stamp a role.
+For the sole titled master, refresh repository records read-only after the
+duplicate check below. Otherwise report unverified ownership and stop.
 
 Search active sessions for the `MCT — Shaka` suffix with `list_sessions`, read
 completely as the [host guide](../shaka/references/launchers-and-sessions.md#read-the-session-listing-completely)
@@ -62,8 +64,8 @@ would let a duplicate re-invoke itself and report success.
 
 Rename this session with `set_session_title` to a concise title ending in
 `MCT — Shaka`, and pin it with `set_pinned`. Preserve a more specific user-chosen
-title when it already identifies the role. Read both back with `get_session`. If
-either call fails, report the tool error with the state you observed; a partial
+title when it ends in `MCT — Shaka`. Read both back with `get_session`. If
+either call fails or readback differs, report the tool error with the state you observed; a partial
 title left behind is a stale hint the next setup will report, not damage to repair
 here.
 

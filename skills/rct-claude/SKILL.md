@@ -68,6 +68,7 @@ List active sessions once with `list_sessions`, read completely as the
 describes, and keep both the `RCT — Shaka` and `MCT — Shaka` suffixes from that single
 pass: the master search below reuses it rather than paging the account twice. A tower
 past an unread page reads as no tower. Read the candidates with `list_events`.
+If any required read fails or is incomplete, stop before changing this session.
 Ownership is a tower setup recorded in a session's own transcript. That is a
 `tower setup recorded` statement, or an earlier version's plain-text statement, in
 any wording, that setup completed for the repository, session, default branch, and
@@ -92,7 +93,7 @@ Take the first of these that matches, in this order:
   and let the user resolve it. Do not pick one.
 - If exactly one other session records one, stop with `RCT setup error: repository
   already has an RCT`, identify that session, and direct the user there.
-- If only this session records one, reuse it. Repair a missing title or pin state,
+- If only this session records one, reuse it. Repair a missing `RCT — Shaka` suffix or pin and verify both with `get_session`,
   record the setup again when a verified fact changed,
   [find the master](#find-the-master) again, and continue at
   [Tell the master](#tell-the-master).
@@ -110,11 +111,9 @@ or an unconfirmed role. For multiple candidates report
 
 Rename this session with
 `set_session_title` to `<PREFIX> RCT — Shaka`, using that helper as `prefix --root ROOT
---ref REF` and its JSON `prefix` field, and pin it with `set_pinned`. Preserve a more
-specific user-chosen title
-when it already identifies the repository and role. Read both back with `get_session`.
-If either call fails, report the tool error and do not tell the master that setup
-succeeded.
+--ref REF` and its JSON `prefix` field, and pin it with `set_pinned`. Keep a specific
+repository title by appending `RCT — Shaka` if missing. Read both back with `get_session`.
+On any failure or readback mismatch, report the observed state and stop.
 
 Then state in this session, in plain text, `tower setup recorded`: the canonical
 `OWNER/REPOSITORY`, this session ID, the verified default branch, and the
