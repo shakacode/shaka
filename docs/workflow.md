@@ -70,15 +70,13 @@ They do not restrict maintainers.
 | Adequate tests, useful screenshots, and how thorough the review was | Agent judgment and review |
 | Keeping private information out of publications | Agent inspection; no automated privacy scan |
 
-The merge helper confirms that review posted on the PR covers the commit it
-merges; it cannot tell whether the review was careful or its findings were fixed.
-A merge you make yourself on GitHub skips this check, and so does
-`review.required: none`; a required `shaka/evidence` status still blocks that
-merge until a passing checkpoint from a counted author covers the commit and the
-description holds Shaka's section, a writer's same-repository PR states a skip,
-or its author is exempt. [Require a Shaka checkpoint before merge](settings.md#require-a-shaka-checkpoint-before-merge)
-says whose checkpoints count. See [`review.required`](settings.md#reviewrequired)
-for what counts as review evidence.
+When [review is required](settings.md#reviewrequired), the merge helper checks
+that the posted review covers the commit it merges. It cannot judge the review’s
+quality or tell whether someone fixed the findings. Merging on GitHub yourself
+or setting `review.required: none` skips that review check.
+
+If your ruleset requires [`shaka/evidence`](settings.md#require-a-shaka-checkpoint-before-merge),
+GitHub still requires a passing status for the current commit in either case.
 
 `shaka enforcement` lists rules enforced by code and those that rely on the agent.
 Its [source map](../skills/shaka/config/enforcement.yml) describes enforcement;
