@@ -8,21 +8,10 @@ the authorized scope. Keep Shaka as the sole delivery owner. Skip Tstack’s
 preference and Finish’s gates unchanged. If another owner is active,
 [verify the handoff](t3-takeover.md) before writing.
 
-When the user reserves the merge (“full stop” or “leave the ready PR for me”),
-save their instruction as explicit Ask in the existing task record. Skip
-Tstack’s `full-stop` commands and permissions. Set `wip.merge_authority` to
-`ask` and include “user will merge” alongside progress in `wip.state`.
-On resume or takeover, check the task record before applying defaults.
-If only the WIP reminder survives, retain the restriction. Neither Auto
-defaults nor `merge-approved` override it. WIP grants no authority.
-
-For a user-reserved merge, once a PR exists, check `shaka pr` before
-writes and before handoff. If `autoMergeRequest` or
-`isInMergeQueue` is active or unknown, warn that the PR could still merge.
-Pause writes and handoff without changing either. Ask the maintainer to
-check GitHub, then refresh `shaka pr`. Require both inactive for the current
-head, using the maintainer’s confirmation for any still unreadable field.
-Report outstanding work and its owner until Finish’s Ask handoff applies.
+On resume or takeover, check the task record and WIP Details before
+applying defaults or writing to GitHub. For a new or recovered request
+to leave merging to the user, a WIP reminder of it, or “full stop”,
+[preserve the manual merge choice](t3-manual-merge.md).
 
 For Tstack `modernize`, [apply the read-only rules](t3-modernize.md) before
 any Intake question or PR write. Skip direct invocation.
