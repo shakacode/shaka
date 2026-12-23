@@ -35,11 +35,9 @@ The listing below leaves this session out, so every branch needs its title from 
 Reject invocation arguments; the current session is the only accepted subject.
 
 If this session records an RCT setup or carries the RCT suffix, stop and
-request a separate master session. If missing history prevents
-verifying this session’s role, allow only read-only repository verification
-after the conflict checks below, and only for the sole titled master.
-Otherwise stop. Do not stamp a role, dispatch or claim verified master ownership
-on this read-only path.
+request a separate master session. If missing history prevents verifying this
+session’s role, stop unless it carries the master suffix. In that case,
+check all other sessions below for competing claims.
 
 Search active sessions for the `MCT — Shaka` suffix with `list_sessions`, read
 completely as the [host guide](../shaka/references/launchers-and-sessions.md#read-the-session-listing-completely)
@@ -58,6 +56,10 @@ would let a duplicate re-invoke itself and report success.
   exempt this session from the count. A suffix left behind by an abandoned or failed
   setup is a stale hint rather than a corrupt registry; say so, and let the user
   clear it.
+- If only this session carries the suffix and its history is missing, skip
+  setup and go straight to [Verify repository towers](#verify-repository-towers).
+  Report the results and stop. Leave master ownership unverified. Do not rename,
+  pin, record setup or dispatch work.
 - If this session is the only one carrying it, reuse it and repair only a missing
   title or pin state.
 - If exactly one other session carries it, stop with `MCT setup error: master

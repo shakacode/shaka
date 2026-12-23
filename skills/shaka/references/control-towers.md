@@ -60,7 +60,9 @@ any active master or relevant repository tower lacks its suffix. Wait for the
 answer even when no title suggests a tower. A master checks all repositories.
 An RCT checks only its repository.
 
-Verify possible matches from this conversation for the caller and `list_events`
+For a read-only master refresh with missing caller history, check only other
+sessions for competing claims. Leave the caller unverified.
+Otherwise verify possible matches from this conversation for the caller and `list_events`
 for other sessions. Stop on uncertain ownership. For another confirmed owner
 missing its suffix, ask the user to restore it there and rerun setup before
 retrying. For the caller, finish the conflict checks before repairing its title.
@@ -248,7 +250,7 @@ Keep each delivery with its repository owner.
 
 On Codex desktop, refresh master discovery before every triage or direct
 start, even for local work. Stop on unresolved ownership. If a master exists,
-require its acknowledgment. Rerun `$rct` if registration is missing.
+require its acknowledgment. If missing, stop and ask the user to invoke `$rct`.
 After successful setup give a read-only
 recommendation from a fresh read of live issues, PRs, tracker relationships, and
 any native task ownership the host exposes, not from the setup-time inventory.
