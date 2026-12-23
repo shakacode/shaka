@@ -436,10 +436,17 @@ end
 class UsageAnthropicCostTest < Minitest::Test
   include AnthropicCostFixture
 
+  def assert_sources(standard, fast)
+    assert_includes standard, ANTHROPIC_LINK
+    refute_includes standard, ANTHROPIC_FAST_LINK
+    assert_includes fast, ANTHROPIC_LINK
+    assert_includes fast, ANTHROPIC_FAST_LINK
+  end
+
   def test_standard_opus_prices_each_cache_write_at_its_own_ttl_rate
     report = estimate(anthropic_record)
     assert_metric report, 'USD estimate', '$0.001110'
-    assert_includes report, 'Anthropic API list prices, verified 2026-11-12'
+    assert_includes report, 'Anthropic API list prices, verified 2026-12-23'
     assert_includes report, ANTHROPIC_LINK
     refute_includes report, ANTHROPIC_FAST_LINK
     refute_includes report, 'Credits estimate'
@@ -462,8 +469,8 @@ class UsageAnthropicCostTest < Minitest::Test
   end
 
   def test_every_served_model_family_has_a_rate_including_the_cheaper_fable_cache_read
-    { 'claude-opus-5-5' => '$0.000880', 'claude-opus-4-5' => '$0.001110',
-      'claude-sonnet-4-5' => '$0.000666', 'claude-sonnet-5-5' => '$0.000440',
+    { 'claude-opus-5-6' => '$0.000880', 'claude-opus-5-5' => '$0.000880', 'claude-opus-4-5' => '$0.001110',
+      'claude-sonnet-4-5' => '$0.000666', 'claude-sonnet-5-5' => '$0.000440', 'claude-sonnet-5-6' => '$0.000440',
       'claude-haiku-4-5' => '$0.000222', 'claude-fable-5-1' => '$0.002190',
       'claude-fable-5' => '$0.002220', 'claude-fable-5-2' => '$0.001752' }.each do |model, expected|
       report = estimate(anthropic_record(configuration: ['anthropic', 'UNKNOWN', model, 'xhigh']))
@@ -471,17 +478,16 @@ class UsageAnthropicCostTest < Minitest::Test
     end
   end
 
-  def test_opus_55_fast_mode_doubles_its_rate_and_includes_both_sources
-    configuration = %w[anthropic UNKNOWN claude-opus-5-5 xhigh]
-    standard = estimate(anthropic_record(configuration: configuration))
-    fast = estimate(anthropic_record(configuration: configuration, billing: 'fast'))
+  def test_opus_55_and_56_fast_mode_doubles_the_rate_and_includes_both_sources
+    %w[claude-opus-5-5 claude-opus-5-6].each do |model|
+      configuration = ['anthropic', 'UNKNOWN', model, 'xhigh']
+      standard = estimate(anthropic_record(configuration: configuration))
+      fast = estimate(anthropic_record(configuration: configuration, billing: 'fast'))
 
-    assert_metric standard, 'USD estimate', '$0.000880'
-    assert_includes standard, ANTHROPIC_LINK
-    refute_includes standard, ANTHROPIC_FAST_LINK
-    assert_metric fast, 'USD estimate', '$0.001760'
-    assert_includes fast, ANTHROPIC_LINK
-    assert_includes fast, ANTHROPIC_FAST_LINK
+      assert_metric standard, 'USD estimate', '$0.000880'
+      assert_metric fast, 'USD estimate', '$0.001760'
+      assert_sources standard, fast
+    end
   end
 
   def test_web_search_requests_are_charged_on_top_of_the_token_estimate

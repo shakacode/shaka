@@ -18,10 +18,10 @@ class DoctorReviewerSettingsTest < Minitest::Test
   end
 
   def test_an_unknown_checkpoint_model_warns
-    report, blocked = doctor_with(checkpoint('model' => 'claude-opus-5-6'))
+    report, blocked = doctor_with(checkpoint('model' => 'claude-opus-unlisted'))
 
     assert_includes report, '[DEGRADED] Reviewer settings'
-    assert_includes report, 'Checkpoint: anthropic/claude model `claude-opus-5-6`'
+    assert_includes report, 'Checkpoint: anthropic/claude model `claude-opus-unlisted`'
     refute blocked
   end
 
@@ -33,7 +33,7 @@ class DoctorReviewerSettingsTest < Minitest::Test
 
   def test_disabled_checks_are_not_reported
     report, = doctor_with('pr_description' => opening('effort' => 'turbo', 'enabled' => false),
-                          **checkpoint('model' => 'claude-opus-5-6', 'enabled' => false))
+                          **checkpoint('model' => 'claude-opus-unlisted', 'enabled' => false))
 
     assert_includes report, '[HEALTHY] Reviewer settings'
   end

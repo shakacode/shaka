@@ -87,7 +87,7 @@ cursor:
       standard: ["3", "0.15", "15"]
       fast: ["3", "0.15", "15"]
 anthropic:
-  verified: "2026-11-12"
+  verified: "2026-12-23"
   models:
     claude-fable-5-2:
       prices: ["8", "0.2", "10", "16", "40"]
@@ -96,12 +96,18 @@ anthropic:
       prices: ["10", "0.25", "12.5", "20", "50"]
     claude-fable-5:
       prices: ["10", "1", "12.5", "20", "50"]
+    # Opus 5.6 and Sonnet 5.6 rates and Opus 5.6 fast mode verified 2026-12-23 UTC:
+    # https://platform.claude.com/docs/en/about-claude/pricing
+    claude-opus-5-6:
+      prices: ["4", "0.2", "5", "8", "20"]
+      fast: true
     claude-opus-5-5:
       prices: ["4", "0.2", "5", "8", "20"]
       fast: true
     claude-opus-5:
       prices: ["5", "0.5", "6.25", "10", "25"]
       fast: true
+    # The page no longer lists Opus 4.8 fast mode; its last rate stays for earlier responses.
     claude-opus-4-8:
       prices: ["5", "0.5", "6.25", "10", "25"]
       fast: true
@@ -111,6 +117,8 @@ anthropic:
       prices: ["5", "0.5", "6.25", "10", "25"]
     claude-opus-4-5:
       prices: ["5", "0.5", "6.25", "10", "25"]
+    claude-sonnet-5-6:
+      prices: ["2", "0.1", "2.5", "4", "10"]
     claude-sonnet-5-5:
       prices: ["2", "0.1", "2.5", "4", "10"]
     claude-sonnet-5:
