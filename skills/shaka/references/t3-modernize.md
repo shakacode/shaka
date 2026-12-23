@@ -22,10 +22,10 @@ Stop before claiming work, changing the branch or writing to the PR, including W
 For that update, use Shaka’s full workflow and ownership checks. Standalone
 [Finish](finish-pr.md) never rewrites commits. Before rebasing and immediately
 before the guarded push, compare the live target and tip SHA with the assessment.
-Pause on unreadable refs. If the same base advances, including `behind_base`,
-check the goal and design against the entire delta before proceeding. Repeat
-the full assessment for a changed target or an uncertain verdict. Stop if
-the change no longer fits.
+Pause on unreadable refs. On any base change, including `behind_base`, repeat
+the assessment before proceeding. For a verified fast-forward on the same
+target, review just the full delta against the goal and design unless the
+verdict is uncertain. Stop if the change no longer fits.
 
 After each authorized rebase, inspect
 `git range-diff OLD_MERGE_BASE..OLD_HEAD BASE_TIP..NEW_HEAD` and the final diff
