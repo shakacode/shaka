@@ -95,7 +95,7 @@ verifies the recorded setup.
 
 Read public comments through the trusted Shaka helper's `comments` command.
 Apply [interactive selection](../shaka/references/control-towers.md#select-work-interactively)
-before every recommendation, including the first. Follow [T3 Code ownership and handoff](../shaka/references/control-towers.md#start-a-delivery-in-t3-code)
+before every recommendation or delivery handoff, including direct assignments. Follow [T3 Code ownership and handoff](../shaka/references/control-towers.md#start-a-delivery-in-t3-code)
 for live ownership reconciliation and prepared Shaka prompts (using the destination
 provider's invocation: `$shaka` in Codex, `/shaka` in Claude Code and Antigravity).
 Do not start a delivery until the user in this task assigns or requests it, and
