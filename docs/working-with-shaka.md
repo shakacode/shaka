@@ -175,6 +175,25 @@ Before a PR exists, return to the original chat and checkout. An issue's start
 comment may identify the machine holding the work. See
 [interrupted work](expected-experience.md#resume-or-change-your-checkout) for recovery limits.
 
+### Catch up on an old T3 Code chat
+
+Return to a T3 Code chat you left a while ago and ask where things stand:
+
+```text
+/shaka Report only. Where do things stand on https://github.com/OWNER/REPO/pull/N
+```
+
+Suppose the chat's last message asks you to merge, but a teammate merged the PR
+yesterday. The agent tells you it merged, points out a commit you never pushed,
+and suggests one next step. You get the report in chat, and nothing changes.
+Tell the agent to continue, or name what to close or clean up.
+
+If you have Tstack's optional
+[`catch-up` skill](https://github.com/t3dotgg/tstack/tree/main/skills/catch-up),
+the words "catch up" or "catch me up" can start it, even after `/shaka`. That
+skill may close your PRs, rewrite their branches and settle the chat without
+asking again.
+
 ## Choose the outcome you need
 
 ### Get a plan before implementing
@@ -262,6 +281,21 @@ same-repository PR and marking implementation usage unavailable otherwise). If y
 report Finish usage on its own, Shaka still finishes the PR and the description names the gap. See
 [requiring a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge) for what
 the `shaka/evidence` check verifies.
+
+### Reassess a stale PR in T3 Code
+
+In the T3 chat that owns your Shaka PR, you can ask for Tstack’s optional
+[`modernize`](https://github.com/t3dotgg/tstack/tree/main/skills/modernize) assessment.
+
+```text
+/shaka Use Tstack modernize for advice only. Does this PR still fit? PR_URL
+```
+
+A clean rebase can bring back code your team deliberately removed. If the base
+already solves the problem, the agent shows you where and leaves the PR open.
+If the goal still matters but the design needs to change, you get a proposed
+rewrite. The assessment leaves the branch untouched. If you later ask Shaka to
+rebase it, the agent compares the old and new patches before rechecking the PR.
 
 ### Review documentation together
 
