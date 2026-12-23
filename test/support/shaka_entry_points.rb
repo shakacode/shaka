@@ -1,21 +1,23 @@
 # frozen_string_literal: true
 
+require 'pathname'
+
 # Resolves which files a test starting `skills/shaka/scripts/shaka.rb` can actually reach, based on
-# the subcommands named in that test and its test/ support files. Falls back to the entire helper
-# whenever a test exercises help/dispatch broadly or names no recognized command.
+# the lazy/early subcommands named in that test and its test/ support files. Falls back to the
+# entire helper whenever a test exercises help, inline commands (whose argument errors can print
+# usage_banner), dynamic dispatch, or names no recognized subcommand.
 class ShakaEntryPoints
   SCRIPT = 'skills/shaka/scripts/shaka.rb'
   SUBCOMMANDS = 'skills/shaka/lib/shaka/subcommands.rb'
   BROAD_DISPATCH = /\bSubcommands\b|\busage_banner\b|\busage_lines\b|\bCOMMANDS\b|not-a-command|['"](?:--help|-h)['"]/
   # Any invocation passing a non-literal first argument (including double-quoted interpolation) or
   # zero arguments can reach an arbitrary subcommand, so fall back conservatively to the whole helper.
-  COMMAND_PREFIX = /\*(?:SHAKA_COMMAND|COMMAND|shaka_command(?:\([^)]*\))?)/
+  COMMAND_PREFIX = /\*(?:SHAKA_COMMAND|COMMAND|installed_helper|shaka_command(?:\([^)]*\))?)/
   DYNAMIC_DISPATCH = /#{COMMAND_PREFIX}(?:\s*,\s*(?:"[^"]*#\{|(?!['"\s]))|\s*\))/
   EARLY_DISPATCH = /if ARGV\.first == '([^']+)' && ARGV\[1\] == '([^']+)'\s*\n\s*require_relative\s+'([^']+)'/
   SUBCOMMAND_ENTRY = /^\s*'([a-z][a-z0-9-]*)'\s*=>\s*Subcommands\.(?:lazy|entry)[^\n]*\n\s*require_relative\s+'([^']+)'/
   INLINE_LIST = /^COMMANDS\s*=\s*%w\[([^\]]+)\]/m
   PREAMBLE_END = /^if ARGV\.empty\?/
-  INLINE_START = /^require 'optparse'/
 
   def initialize(files, loader)
     @files = files
@@ -27,7 +29,7 @@ class ShakaEntryPoints
     return @loader.call(SCRIPT) unless @parsed
 
     source = combined_source(test_files)
-    return @loader.call(SCRIPT) if source.match?(BROAD_DISPATCH) || source.match?(DYNAMIC_DISPATCH)
+    return @loader.call(SCRIPT) if broad_source?(source)
 
     matched = matched_targets(source)
     return @loader.call(SCRIPT) if matched.empty?
@@ -42,16 +44,15 @@ class ShakaEntryPoints
 
     script = @files.read(SCRIPT)
     inline_names = script[INLINE_LIST, 1].to_s.split
-    inline_requires = section_requires(script.split(INLINE_START, 2).last.to_s)
-    return nil if inline_names.empty? || inline_requires.empty?
+    return nil if inline_names.empty?
 
-    build_parsed(script, inline_names, inline_requires)
+    build_parsed(script, inline_names)
   end
 
-  def build_parsed(script, inline_names, inline_requires)
+  def build_parsed(script, inline_names)
     preamble = section_requires(script.split(PREAMBLE_END, 2).first.to_s)
     subcommands = parse_subcommands(script, @files.read(SUBCOMMANDS))
-    { preamble:, subcommands:, inline_names:, inline_requires: }
+    { preamble:, subcommands:, inline_names: }
   end
 
   def parse_subcommands(script, subcommands)
@@ -68,8 +69,13 @@ class ShakaEntryPoints
   end
 
   def resolve(origin, rel)
-    path = File.expand_path(rel, File.dirname("/#{origin}")).delete_prefix('/')
+    path = Pathname.new(File.dirname(origin)).join(rel).cleanpath.to_s
     path.end_with?('.rb') ? path : "#{path}.rb"
+  end
+
+  def broad_source?(source)
+    source.match?(BROAD_DISPATCH) || source.match?(DYNAMIC_DISPATCH) ||
+      @parsed[:inline_names].any? { |name| command_named?(source, name) }
   end
 
   def combined_source(test_files)
@@ -84,7 +90,6 @@ class ShakaEntryPoints
       tokens = name.split
       targets << target if tokens.all? { |token| command_named?(source, token) }
     end
-    targets.concat(@parsed[:inline_requires]) if @parsed[:inline_names].any? { |name| command_named?(source, name) }
     targets.uniq
   end
 

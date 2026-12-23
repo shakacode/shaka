@@ -65,6 +65,7 @@ class ChangedTestsTest < Minitest::Test
 
     orphan_selected = selector.tests_for([%w[M skills/shaka/lib/shaka/orphan.rb]])
     assert_includes orphan_selected, 'test/mixed_cli_test.rb'
+    assert_includes orphan_selected, 'test/inline_cli_test.rb'
     refute_includes orphan_selected, 'test/literal_cli_test.rb'
   end
 
@@ -75,6 +76,8 @@ class ChangedTestsTest < Minitest::Test
     File.write(File.join(@root, 'test/mixed_cli_test.rb'),
                "require_relative 'test_helper'\nOpen3.capture3(*SHAKA_COMMAND, 'alpha')\n" \
                "Open3.capture3(*SHAKA_COMMAND, dynamic_command)\n")
+    File.write(File.join(@root, 'test/inline_cli_test.rb'),
+               "require_relative 'test_helper'\nOpen3.capture3(*SHAKA_COMMAND, 'inline')\n")
   end
 
   def write_subcommand_dispatcher
