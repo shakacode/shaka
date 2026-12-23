@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'open3'
+require 'shellwords'
 
 # On macOS, /usr/bin/git is Apple's launcher: every call looks up the active developer tools, then
 # starts the real Git from them. The suite runs Git tens of thousands of times, so test_helper puts
@@ -11,15 +12,24 @@ module AppleGitPath
 
   module_function
 
-  # Returns PATH unchanged when Git is not Apple's launcher or its real location is unknown.
-  def resolve(path, git:, locate: method(:locate))
+  # Returns PATH unchanged when Git is not Apple's launcher or its tools cannot be used.
+  def resolve(path, git:, tools: method(:tools))
     return path unless git == File.join(LAUNCHERS, 'git')
 
-    tools = File.dirname(locate.call.to_s)
-    return path unless File.absolute_path?(tools) && File.executable?(File.join(tools, 'git'))
+    found = tools.call
+    return path unless found
 
-    path.split(File::PATH_SEPARATOR, -1).flat_map { |dir| dir == LAUNCHERS ? [tools, dir] : [dir] }
+    path.split(File::PATH_SEPARATOR, -1).flat_map { |dir| dir == LAUNCHERS ? [found, dir] : [dir] }
         .join(File::PATH_SEPARATOR)
+  end
+
+  # The folder of the real Git, or nil. Some fixtures put Git's path in a shell script unquoted, so a
+  # folder that needs quoting, such as "Xcode Beta.app", keeps the launcher.
+  def tools(platform: RUBY_PLATFORM, locate: method(:locate))
+    return unless platform.include?('darwin')
+
+    git = locate.call.to_s
+    File.dirname(git) if git.start_with?('/') && File.file?(git) && Shellwords.escape(git) == git
   end
 
   def locate

@@ -4,39 +4,54 @@ require_relative 'test_helper'
 
 class AppleGitPathTest < Minitest::Test
   def test_real_tools_go_directly_before_the_launchers
-    with_tools do |tools, git|
-      assert_equal "/fakes:#{tools}:/usr/bin:/bin", resolve('/fakes:/usr/bin:/bin', locate: -> { git })
-    end
+    assert_equal path('/fakes', '/tools', '/usr/bin', '/bin'), resolve(path('/fakes', '/usr/bin', '/bin'), '/tools')
   end
 
   def test_another_git_earlier_on_path_is_kept
-    path = '/opt/homebrew/bin:/usr/bin'
-    assert_equal path, AppleGitPath.resolve(path, git: '/opt/homebrew/bin/git', locate: -> { flunk 'looked up' })
+    original = path('/opt/homebrew/bin', '/usr/bin')
+    assert_equal original, AppleGitPath.resolve(original, git: '/opt/homebrew/bin/git', tools: -> { flunk 'looked up' })
   end
 
-  def test_an_unknown_or_missing_location_changes_nothing
-    [nil, '', 'git', '/nonexistent/bin/git'].each do |found|
-      assert_equal '/usr/bin:/bin', resolve('/usr/bin:/bin', locate: -> { found })
-    end
+  def test_unusable_tools_change_nothing
+    assert_equal path('/usr/bin', '/bin'), resolve(path('/usr/bin', '/bin'), nil)
+  end
+
+  def test_tools_are_the_folder_of_the_located_git
+    skip 'Windows paths have a drive letter' if WINDOWS
+
+    with_git('tools') { |git| assert_equal File.dirname(git), tools(git) }
+  end
+
+  def test_a_missing_or_unquotable_location_is_unusable
+    [nil, '', 'git', '/nonexistent/bin/git'].each { |found| assert_nil tools(found) }
+    with_git('Xcode Beta.app') { |git| assert_nil tools(git) }
+  end
+
+  def test_other_platforms_never_look_for_apples_tools
+    assert_nil AppleGitPath.tools(platform: 'x86_64-linux', locate: -> { flunk 'looked up' })
   end
 
   # Otherwise a changed lookup would silently bring the launcher's cost back.
   def test_the_suite_does_not_run_apples_launcher
-    skip 'Only macOS has the launcher' unless RUBY_PLATFORM.include?('darwin')
+    skip 'No usable Apple tools here' unless AppleGitPath.tools
 
     refute_equal '/usr/bin/git', TEST_GIT
   end
 
   private
 
-  def resolve(path, locate:) = AppleGitPath.resolve(path, git: '/usr/bin/git', locate:)
+  def path(*dirs) = dirs.join(File::PATH_SEPARATOR)
 
-  def with_tools
-    Dir.mktmpdir do |tools|
-      git = File.join(tools, 'git')
+  def resolve(original, found) = AppleGitPath.resolve(original, git: '/usr/bin/git', tools: -> { found })
+
+  def tools(found) = AppleGitPath.tools(platform: 'arm64-darwin25', locate: -> { found })
+
+  def with_git(folder)
+    Dir.mktmpdir do |root|
+      git = File.join(root, folder, 'git')
+      FileUtils.mkdir_p(File.dirname(git))
       File.write(git, '')
-      File.chmod(0o755, git)
-      yield tools, git
+      yield git
     end
   end
 end
