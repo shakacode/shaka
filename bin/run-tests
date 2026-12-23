@@ -219,6 +219,18 @@ RECORDER = <<~RUBY
   end)
 RUBY
 
+tier_filter = if tier && tier != 'all'
+                <<~RUBY
+                  allowed_files = #{files.inspect}.to_set
+                  named.select! do |klass|
+                    source = Object.const_source_location(klass.name)&.first
+                    source && allowed_files.include?(File.expand_path(source))
+                  end
+                RUBY
+              else
+                ''
+              end
+
 runs = Array.new(workers) do |index|
   times = Tempfile.new("run-tests-times-#{index}")
   code = <<~RUBY
@@ -226,7 +238,7 @@ runs = Array.new(workers) do |index|
     require #{plan.inspect}
     classes = Minitest::Runnable.runnables
     named, anonymous = classes.partition(&:name)
-    durations = JSON.parse(File.read(#{snapshot.path.inspect}))
+    #{tier_filter}durations = JSON.parse(File.read(#{snapshot.path.inspect}))
     shard_names = WorkerPlan.shard(named.map(&:name), #{shard_index}, #{shard_total}, durations)
     share = WorkerPlan.assign(shard_names, #{workers}, durations)[#{index}]
     kept = named.select { share.include?(it.name) }

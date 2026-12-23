@@ -90,6 +90,20 @@ class RunTestsTiersIntegrationTest < Minitest::Test
     assert_includes list_conflict, 'Cannot combine --list-tiers'
   end
 
+  def test_fast_tier_excludes_infrequent_classes_loaded_transitively
+    File.write(File.join(@root, 'test/alpha_test.rb'),
+               "require_relative 'release_smoke_test'\nclass AlphaTest < Minitest::Test\n  " \
+               "def test_ok = assert(true)\nend\n")
+
+    fast_out, status = run_tier(%w[--fast])
+    assert_predicate status, :success?, fast_out
+    assert_includes fast_out, 'Total: 2 runs'
+
+    rel_out, status = run_tier(%w[--tier release])
+    assert_predicate status, :success?, rel_out
+    assert_includes rel_out, 'Total: 1 runs'
+  end
+
   private
 
   def write_test(name, file: nil)

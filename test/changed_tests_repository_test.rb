@@ -53,7 +53,9 @@ class ChangedTestsRepositoryTest < Minitest::Test
     assert_includes prefix_selected, 'test/seam_prefix_test.rb'
     refute_includes prefix_selected, 'test/doctor_test.rb'
 
-    # Top-level --help loads subcommands to render usage_lines, so test/cli_test.rb stays selected.
-    assert_includes selector.tests_for([%w[M skills/shaka/lib/shaka/timings_report.rb]]), 'test/cli_test.rb'
+    # Top-level and inline --help load subcommands to render usage_lines, keeping both tests selected.
+    timings_selected = selector.tests_for([%w[M skills/shaka/lib/shaka/timings_report.rb]])
+    assert_includes timings_selected, 'test/cli_test.rb'
+    assert_includes timings_selected, 'test/cli_walkthrough_body_test.rb'
   end
 end
