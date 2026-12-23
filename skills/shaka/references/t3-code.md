@@ -29,6 +29,8 @@ thread into a T3 Code worktree.
 
 ## Link the issue and PR
 
+When Tstack's `file-pr` is active, [use it only for drafting](companion-skills.md#draft-with-tstacks-file-pr).
+
 When `link_issue` is available on issue intake, call it with the full issue URL.
 When `link_pull_request` is available after creating, pushing to, or adopting a
 PR, call it with its full URL. If a linking tool is unavailable or fails, report the missing link and
@@ -38,6 +40,19 @@ If a PR was created with `pull_request_create` or another writer,
 reconcile it with the local checkout and run `shaka branch accept --root DIR --head SHA`
 before continuing under Shaka.
 
+## Write PR comments with Tstack
+
+When Tstack’s `leaving-pr-comments` is active, use it only for comment prose.
+Shaka owns commits, PR descriptions and [feedback](continued-feedback.md#4-answer-each-new-request-once).
+Give `reply` the conclusion and evidence without Tstack’s note. Shaka signs
+the reply. Distinguish facts from judgment. Remove private details, including
+in quotes and attachments, before Markdown preview.
+
+Confirm `reply` succeeded with the posted reply’s `html_url`. If missing or
+uncertain, verify the URL, account, target, key and current answer through
+`comments --head SHA`. Retry with the same key and target only for a confirmed
+missing or stale answer. If inconclusive, report the uncertainty and leave the thread open.
+
 ## Watch the PR
 
 Use the workflow's full handoff command and attention rules, including QA and
@@ -45,3 +60,6 @@ the configured CI review threshold. Omit `--woken-by` and use
 [manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
 in WIP Details and the reply. Skip `shaka pr watch` and optional
 `watch_pull_request` registration until cross-provider wake behavior is verified.
+
+When Tstack’s `babysit-pr` is active, apply [its scope, triage and host-required watch steps](t3-babysit-pr.md)
+before acting on branch or handoff results, including on every wake.
