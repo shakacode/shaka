@@ -93,10 +93,8 @@ Take the first of these that matches, in this order:
   and let the user resolve it. Do not pick one.
 - If exactly one other session records one, stop with `RCT setup error: repository
   already has an RCT`, identify that session, and direct the user there.
-- If only this session records one, reuse it. Repair a missing `RCT — Shaka` suffix or pin and verify both with `get_session`,
-  record the setup again when a verified fact changed,
-  [find the master](#find-the-master) again, and continue at
-  [Tell the master](#tell-the-master).
+- If only this session records one, reuse it. Complete master discovery below
+  before any repairs.
 - Otherwise this session is the candidate tower. A session carrying the suffix without
   a recorded setup is a stale hint, not an owner; say so and continue.
 
@@ -108,6 +106,9 @@ or an unconfirmed role. For multiple candidates report
 `RCT setup error: Master Control Tower is ambiguous`, list them and stop.
 
 ## Stamp the role and record it
+
+On reuse, repair only missing title suffix or pin, and record setup again only
+when verified facts changed. Read back both fields even when unchanged.
 
 Rename this session with
 `set_session_title` to `<PREFIX> RCT — Shaka`, using that helper as `prefix --root ROOT

@@ -20,7 +20,7 @@ Ask your agent to install the tower skills for your app. For example, in Codex:
 Install Shaka with --with-rct for Codex
 ```
 
-Claude Code desktop asks about older towers with custom titles because a
+Your Claude Code agent may ask about older towers with custom titles because a
 missing suffix hides them from discovery. If you have none, say so. Otherwise,
 restore `MCT — Shaka` on the active master or `RCT — Shaka` on the tower for
 this repository if missing. Run the matching command below in the original
