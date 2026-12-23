@@ -22,6 +22,8 @@ from `t3_thread_read` opens an in-app thread. A public OS locator has yet to be 
 
 ## Worktrees
 
+When asked to use Tstack’s `modernize`, [reassess the PR](t3-modernize.md) before updating its branch.
+
 If the thread already has the task worktree, continue there. Otherwise follow
 Shaka's normal checkout and branch checks; do not start an unverified
 `t3_worktree_handoff` transition unless the user explicitly asks to move the
