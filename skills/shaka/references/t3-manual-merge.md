@@ -5,13 +5,18 @@ clear task decision over defaults and stale WIP. If the user clearly chose
 Auto for this task, return to Shaka’s normal workflow without asking again.
 That includes “Keep Auto. Fix the header, full stop.” used for emphasis.
 
-When the user reserves the merge, save explicit Ask in the existing task record.
-Keep `wip.merge_authority` at `ask` and add “user will merge” to progress
-in `wip.state`. Follow Finish’s Ask path even with `merge-approved`.
+When the user reserves the merge, record PR-only scope and explicit Ask
+in the existing task record. This supersedes earlier merge permissions
+and delegations. Keep `wip.merge_authority` at `ask` and add “user will
+merge” to progress in `wip.state`. Complete required reviews and Finish’s
+Ask handoff. Leave merging or queueing to the user until they explicitly
+change scope. Neither a reviewer’s approval nor `merge-approved` changes it.
 
 Only when merge intent is unresolved, including when just the WIP reminder
-survives, keep Ask provisionally. Confirm before using Auto, even with
-`merge-approved`. WIP grants no authority.
+survives, keep Ask provisionally. Confirm with the user before using
+Auto or acting on any merge approval. WIP grants no authority. If history
+is missing and nothing suggests a manual merge, continue the usual
+workflow with this restriction and skip the extra checks below.
 
 For an existing PR, inspect `autoMergeRequest` and `isInMergeQueue` in
 the normal `shaka pr` refresh, including on resume and CI wakes. Refresh

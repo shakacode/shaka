@@ -89,7 +89,8 @@ either status, it tells you which one and waits until it can verify both.
 
 Shaka tells you what’s left and who needs to act. Once the PR is ready,
 you get the link, the commit to check, and the test and review results.
-You merge on GitHub. A `merge-approved` label won’t override your explicit Ask.
+You merge on GitHub. Neither a `merge-approved` label nor approval from
+someone you previously chose to authorize merges overrides your request.
 
 ## Give feedback
 
