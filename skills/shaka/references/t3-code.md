@@ -7,6 +7,8 @@ any Intake question or PR write. Skip direct invocation.
 
 When a task includes Tstack `council` feedback on a diff, [check the findings](t3-council.md).
 
+For Tstack `sol-loop` requests or results, [reconcile review rounds](t3-sol-loop.md).
+
 ## Name the thread
 
 Read the current thread first with `t3_thread_read` (using the current ID from

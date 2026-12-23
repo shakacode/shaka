@@ -73,6 +73,7 @@ recovered from this chat from the unavailable list.
 
 If the PR or chat includes a Tstack council review, [check the findings](t3-council.md)
 before deciding what to fix or report.
+For Tstack `sol-loop` results, [reconcile review rounds](t3-sol-loop.md).
 
 ## Fix or report
 
