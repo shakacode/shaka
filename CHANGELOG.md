@@ -22,8 +22,9 @@ from working is a major version.
   rebase, or take over an open PR while preserving contributor credit.
 - Give Shaka council or sol-loop findings to check against the current commit.
   Shaka reports unresolved disagreements even if a later review omits them.
-- Use `shaka prompt show review --filled` to print the review prompt with
-  the diff and earlier findings for a reviewer you launch yourself.
+- The new `--filled` option for `shaka prompt show review` includes the diff.
+  Supply `--ref`, `--base`, `--head` and `--reviewer`. Add `--ledger` to include
+  earlier findings for a reviewer you launch yourself.
 - Usage reports include prices for Claude Opus 5.6, including fast mode,
   and Claude Sonnet 5.6.
 
