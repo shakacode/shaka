@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require_relative 'cli_merge_fixture'
 require_relative 'support/in_process_cli'
 require 'fileutils'
 require 'json'
@@ -95,5 +96,36 @@ class InProcessCliTest < Minitest::Test
     File.write(path, source)
     File.chmod(0o755, path)
     path
+  end
+end
+
+# Verifies that InProcessCli matches real subprocess execution on representative merge outcomes.
+class InProcessCliMergeParityTest < Minitest::Test
+  include CliMergeFixture
+
+  def test_refused_and_successful_merges_match_real_subprocess_execution
+    assert_merge_parity(merge_policy.merge('preference' => 'ask'), mutated: false)
+    assert_merge_parity(merge_policy.merge('preference' => 'auto'), extra: CONFIRMED, mutated: true)
+  end
+
+  private
+
+  def assert_merge_parity(policy, extra: [], mutated: false)
+    sub = run_merge_in_mode(policy, extra, subprocess: true)
+    fast = run_merge_in_mode(policy, extra, subprocess: false)
+
+    assert_equal [sub[:exitstatus], sub[:out], sub[:err], mutated],
+                 [fast[:exitstatus], fast[:out], fast[:err], fast[:mutated]]
+    assert_equal mutated, sub[:mutated]
+  end
+
+  def run_merge_in_mode(policy, extra, subprocess:)
+    with_merge_repository(policy) do |root, ref, mutation|
+      args = ['merge', 'owner/repo', '1', '--root', root, '--ref', ref, '--head', HEAD, '--base', 'main',
+              '--squash-message', File.join(root, 'message.json'), '--walkthrough', '17', *extra]
+      env = { 'PATH' => "#{root}/fake-bin:#{ENV.fetch('PATH')}", 'MUTATION_FILE' => mutation }
+      out, err, status = subprocess ? Open3.capture3(env, *COMMAND, *args) : InProcessCli.run(*args, env:)
+      { exitstatus: status.exitstatus, out:, err:, mutated: File.exist?(mutation) }
+    end
   end
 end
