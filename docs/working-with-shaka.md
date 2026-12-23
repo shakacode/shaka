@@ -190,8 +190,9 @@ Tell the agent to continue, or name what to close or clean up.
 
 If you have Tstack's optional
 [`catch-up` skill](https://github.com/t3dotgg/tstack/tree/main/skills/catch-up),
-the words "catch me up" can start it, even after `/shaka`. That skill may close
-your PRs, rewrite their branches and settle the chat without asking again.
+the words "catch up" or "catch me up" can start it, even after `/shaka`. That
+skill may close your PRs, rewrite their branches and settle the chat without
+asking again.
 
 ## Choose the outcome you need
 
