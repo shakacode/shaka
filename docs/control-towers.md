@@ -18,7 +18,7 @@ dependencies, such as a library fix an application upgrade needs.
 Ask your agent to install the tower skills for your app. For example, in Codex:
 
 ```text
-Install Shaka with --with-rct for Codex
+Install Shaka with --agent codex --with-rct
 ```
 
 Claude Code desktop finds towers by title. Keep `MCT — Shaka` on your master
@@ -64,7 +64,8 @@ and Cursor's top-level `T3CODE_THREAD_ID` behavior is unverified).
 Keep your repository chats. Run the master command in a separate chat in the
 same app, or reuse your existing master.
 
-- **Codex desktop** — Install `--with-mct` if needed. Run `$rct` again in each
+- **Codex desktop** — Ask your agent to add `--agent codex --with-mct` if needed
+  (for a custom install, select its existing Codex `--skills-dir` instead of `--agent codex`). Run `$rct` again in each
   existing repository chat and wait for the master to acknowledge registration.
 - **Claude Code, Antigravity and T3 Code** — The master verifies existing
   towers from their setup records. For later additions, rerun the master

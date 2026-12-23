@@ -86,7 +86,9 @@ Take the first of these that matches, in this order:
   cannot be established either way, stop with `RCT setup error: this session's
   registration is unverified`, say what is missing, and let the user resolve it. Do not
   assume either answer.
-- If this session already holds the master role, stop and request a separate session.
+- If this session holds the master role or its `get_session` title ends in
+  `MCT — Shaka`, stop before any change. Use a separate session or ask the
+  user to clear an unverified suffix before retrying.
 - If this session already owns another repository, stop and request a new session.
 - If more than one session records a setup for this `OWNER/REPOSITORY`, this one
   included, stop with `RCT setup error: repository has conflicting towers`, list them,
