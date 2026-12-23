@@ -77,11 +77,9 @@ session you want to hold the master role, and send:
 /mct-claude
 ```
 
-The skill searches your active sessions for one already holding the role and stops
-with `MCT setup error: master control tower already exists` when it finds one, or
-`master control tower is ambiguous` when several carry the title. Otherwise it
-renames the session to end in `MCT — Shaka`, pins it, reads both changes back, and
-reports the result.
+Follow the installed `/mct-claude` skill for ownership checks and setup.
+Its read-only recovery path verifies repository towers without changing the
+master session or claiming ownership.
 
 Check for an existing master before creating one. The session API does not enforce
 a unique master per installation.
@@ -91,7 +89,7 @@ and asks you to resolve it; it never picks a winner, and it never renames, unpin
 or ends another session. A title left behind by an abandoned setup is a stale hint
 you can clear, not a corrupt registry.
 
-Repository towers find the master by that suffix, so keep it while the session holds
+Repository towers find the master by its `MCT — Shaka` suffix, so keep it while the session holds
 the role. Each registration lives in its own tower's transcript, and the master
 derives the current tower set by reading live sessions, so the role adds no file,
 database, or scheduler, and towers survive replacing the master itself. This skill
