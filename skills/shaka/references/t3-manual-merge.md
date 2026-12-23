@@ -14,9 +14,9 @@ change scope. Neither a reviewer’s approval nor `merge-approved` changes it.
 
 Only when merge intent is unresolved, including when just the WIP reminder
 survives, keep Ask provisionally. Confirm with the user before using
-Auto or acting on any merge approval. WIP grants no authority. If history
-is missing and nothing suggests a manual merge, continue the usual
-workflow with this restriction and skip the extra checks below.
+Auto or acting on any merge approval. WIP grants no authority. If missing
+history alone brought you here, keep this restriction and return to
+[takeover checks](t3-takeover.md#identify-the-work).
 
 For an existing PR, inspect `autoMergeRequest` and `isInMergeQueue` in
 the normal `shaka pr` refresh, including on resume and CI wakes. Refresh

@@ -8,11 +8,11 @@ the authorized scope. Keep Shaka as the sole delivery owner. Skip Tstack’s
 preference and Finish’s gates unchanged. If another owner is active,
 [verify the handoff](t3-takeover.md) before writing.
 
-On resume or takeover, check the prior task record and WIP Details before
-applying defaults or writing to GitHub. If the record is unavailable and
-the user hasn’t settled merge intent, [keep Ask provisionally](t3-manual-merge.md).
-Use the same procedure for “full stop”, a request to leave merging to
-the user, or a reminder of that request.
+On resume or takeover, check the task record and WIP Details before
+defaults or GitHub writes. [Follow the manual merge procedure](t3-manual-merge.md)
+for “full stop” or when chat, the task record or WIP says the user will
+merge. Also use it on takeover if the record is unavailable and the
+user hasn’t settled merge intent.
 
 For Tstack `modernize`, [apply the read-only rules](t3-modernize.md) before
 any Intake question or PR write. Skip direct invocation.
