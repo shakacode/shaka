@@ -103,9 +103,12 @@ Do not poll repeatedly or create a monitor. Report registration as complete only
 when the MCT acknowledges the same repository and RCT task. A delivered or queued
 message is not acknowledgment. If the response is absent, incorrect, or rejects
 registration, report `RCT setup error: MCT registration was not acknowledged`
-with the observed state and one concrete recovery action.
+with the observed state and one concrete recovery action. Stop until resolved.
 
 ## Begin tower work
+
+Require verified standalone setup or matching master acknowledgment before
+any recommendation or delivery, including direct assignments.
 
 Report the repository, project and resolution method, RCT task, title, pin
 state, and either standalone status or the acknowledging MCT task. Keep the saved helper

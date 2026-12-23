@@ -241,12 +241,14 @@ proof of ownership, authorization, or completion.
 ## Select work interactively
 
 Before recommending or starting work (including direct assignments) that
-depends on another repository, bring ordering
-and dependency decisions to the verified master or, without one, to the user.
+depends on another repository, refresh master discovery on the current host.
+Stop on unresolved ownership. Bring ordering and dependency decisions to
+the verified master or, without one, to the user.
 Keep each delivery with its repository owner.
 
-After the RCT records setup (and, for Codex desktop with a master, receives
-acknowledgment), give a read-only
+On Codex desktop, require the current master’s acknowledgment before triage
+or direct starts when a master exists. Rerun `$rct` if registration is missing.
+After successful setup give a read-only
 recommendation from a fresh read of live issues, PRs, tracker relationships, and
 any native task ownership the host exposes, not from the setup-time inventory.
 Reread this section
