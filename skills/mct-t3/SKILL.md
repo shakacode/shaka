@@ -66,6 +66,8 @@ List the affected thread links, recorded facts, and the reason for any failed
 read. Let the user resolve conflicts. Change no other thread.
 
 Coordinate priorities and dependencies through verified repository towers.
+Before any PR lookup, [use T3’s native PR tools](../shaka/references/t3-code.md#read-prs).
+
 Follow [who owns what](../shaka/references/control-towers.md#who-owns-what)
 and report live PR links alongside thread links. Registration releases no paused
 work and grants no authority to implement, start deliveries, schedule work, or merge.
