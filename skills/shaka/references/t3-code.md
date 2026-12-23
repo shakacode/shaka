@@ -6,7 +6,9 @@ For Tstack `modernize`, [apply the read-only rules](t3-modernize.md) before
 any Intake question or PR write. Skip direct invocation.
 
 For Tstack `council` feedback on a diff or a `sol-loop` request or result,
-[check the findings](t3-review-findings.md).
+apply the [handoff limits](t3-review-findings.md) now. Once Intake verifies
+the target checkout, return there to check the findings before deciding
+whether the task needs changes.
 
 ## Name the thread
 
