@@ -7,6 +7,10 @@ class AppleGitPathTest < Minitest::Test
     assert_equal path('/fakes', '/tools', '/usr/bin', '/bin'), resolve(path('/fakes', '/usr/bin', '/bin'), '/tools')
   end
 
+  def test_a_trailing_slash_still_names_the_launchers
+    assert_equal path('/tools', '/usr/bin/', '/bin'), resolve(path('/usr/bin/', '/bin'), '/tools')
+  end
+
   def test_another_git_earlier_on_path_is_kept
     original = path('/opt/homebrew/bin', '/usr/bin')
     assert_equal original, AppleGitPath.resolve(original, git: '/opt/homebrew/bin/git', tools: -> { flunk 'looked up' })
@@ -22,9 +26,11 @@ class AppleGitPathTest < Minitest::Test
     with_git('tools') { |git| assert_equal File.dirname(git), tools(git) }
   end
 
-  def test_a_missing_or_unquotable_location_is_unusable
+  def test_a_missing_or_unsafe_location_is_unusable
     [nil, '', 'git', '/nonexistent/bin/git'].each { |found| assert_nil tools(found) }
-    with_git('Xcode Beta.app') { |git| assert_nil tools(git) }
+    ['Xcode Beta.app', "Xcode#{File::PATH_SEPARATOR}Beta.app"].each do |folder|
+      with_git(folder) { |git| assert_nil tools(git) }
+    end
   end
 
   def test_other_platforms_never_look_for_apples_tools

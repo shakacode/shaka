@@ -19,17 +19,19 @@ module AppleGitPath
     found = tools.call
     return path unless found
 
-    path.split(File::PATH_SEPARATOR, -1).flat_map { |dir| dir == LAUNCHERS ? [found, dir] : [dir] }
+    path.split(File::PATH_SEPARATOR, -1).flat_map { |dir| dir.chomp('/') == LAUNCHERS ? [found, dir] : [dir] }
         .join(File::PATH_SEPARATOR)
   end
 
-  # The folder of the real Git, or nil. Some fixtures put Git's path in a shell script unquoted, so a
-  # folder that needs quoting, such as "Xcode Beta.app", keeps the launcher.
+  # The folder of the real Git, or nil. PATH cannot hold a folder with a colon, and some fixtures put
+  # Git's path in a shell script unquoted, so a folder such as "Xcode Beta.app" keeps the launcher.
   def tools(platform: RUBY_PLATFORM, locate: method(:locate))
     return unless platform.include?('darwin')
 
     git = locate.call.to_s
-    File.dirname(git) if git.start_with?('/') && File.file?(git) && Shellwords.escape(git) == git
+    return if git.include?(File::PATH_SEPARATOR) || Shellwords.escape(git) != git
+
+    File.dirname(git) if git.start_with?('/') && File.file?(git)
   end
 
   def locate
