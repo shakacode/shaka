@@ -9,9 +9,10 @@ Defer assessment until you verify that the checkout matches the task's
 repository and target head. Leave claims unverified on a mismatch.
 Match each finding ID across rounds to the diff reviewed. Mark missing
 revisions or findings unknown. A follow-up may cover only changed lines.
-Check each claim against the current head even when a later `APPROVE`
-omits it. In Finish, use source and hosted evidence. Never run fork code
-locally. After a fix, recheck affected findings within the workflow's limits.
+Check each claim, even those a later `APPROVE` omits, against the verified
+commit's source (`git show SHA:path`) and evidence for that revision.
+In Finish, use hosted checks. Never run fork code locally. After a fix,
+recheck affected findings on the new head within the workflow's limits.
 
 In the PR description's `details`, summarize evidence for fixes, rebuttals
 and unverified claims. Keep private thread content out of the PR.
