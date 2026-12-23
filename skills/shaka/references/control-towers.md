@@ -246,8 +246,9 @@ Stop on unresolved ownership. Bring ordering and dependency decisions to
 the verified master or, without one, to the user.
 Keep each delivery with its repository owner.
 
-On Codex desktop, require the current master’s acknowledgment before triage
-or direct starts when a master exists. Rerun `$rct` if registration is missing.
+On Codex desktop, refresh master discovery before every triage or direct
+start, even for local work. Stop on unresolved ownership. If a master exists,
+require its acknowledgment. Rerun `$rct` if registration is missing.
 After successful setup give a read-only
 recommendation from a fresh read of live issues, PRs, tracker relationships, and
 any native task ownership the host exposes, not from the setup-time inventory.
