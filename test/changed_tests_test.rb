@@ -66,18 +66,26 @@ class ChangedTestsTest < Minitest::Test
     orphan_selected = selector.tests_for([%w[M skills/shaka/lib/shaka/orphan.rb]])
     assert_includes orphan_selected, 'test/mixed_cli_test.rb'
     assert_includes orphan_selected, 'test/inline_cli_test.rb'
+    assert_includes orphan_selected, 'test/unknown_cli_test.rb'
+    assert_includes orphan_selected, 'test/installed_dynamic_cli_test.rb'
     refute_includes orphan_selected, 'test/literal_cli_test.rb'
   end
 
   def write_subcommand_fixture
     write_subcommand_dispatcher
-    File.write(File.join(@root, 'test/literal_cli_test.rb'),
-               "require_relative 'test_helper'\nOpen3.capture3(*SHAKA_COMMAND, 'alpha')\n")
-    File.write(File.join(@root, 'test/mixed_cli_test.rb'),
-               "require_relative 'test_helper'\nOpen3.capture3(*SHAKA_COMMAND, 'alpha')\n" \
-               "Open3.capture3(*SHAKA_COMMAND, dynamic_command)\n")
-    File.write(File.join(@root, 'test/inline_cli_test.rb'),
-               "require_relative 'test_helper'\nOpen3.capture3(*SHAKA_COMMAND, 'inline')\n")
+    write_cli_case('literal_cli_test.rb', "Open3.capture3(*SHAKA_COMMAND, 'alpha')")
+    write_cli_case('mixed_cli_test.rb',
+                   "Open3.capture3(*SHAKA_COMMAND, 'alpha')\nOpen3.capture3(*SHAKA_COMMAND, dynamic_command)")
+    write_cli_case('inline_cli_test.rb', "Open3.capture3(*SHAKA_COMMAND, 'inline')")
+    write_cli_case('unknown_cli_test.rb',
+                   "Open3.capture3(*SHAKA_COMMAND, 'alpha')\nOpen3.capture3(*SHAKA_COMMAND, 'unknown-command')")
+    write_cli_case('installed_dynamic_cli_test.rb',
+                   "def installed_helper = shaka_command\n" \
+                   "Open3.capture3(*installed_helper, 'alpha')\nOpen3.capture3(*installed_helper, dynamic_command)")
+  end
+
+  def write_cli_case(name, body)
+    File.write(File.join(@root, "test/#{name}"), "require_relative 'test_helper'\n#{body}\n")
   end
 
   def write_subcommand_dispatcher

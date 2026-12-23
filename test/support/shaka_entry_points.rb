@@ -14,6 +14,7 @@ class ShakaEntryPoints
   # zero arguments can reach an arbitrary subcommand, so fall back conservatively to the whole helper.
   COMMAND_PREFIX = /\*(?:SHAKA_COMMAND|COMMAND|installed_helper|shaka_command(?:\([^)]*\))?)/
   DYNAMIC_DISPATCH = /#{COMMAND_PREFIX}(?:\s*,\s*(?:"[^"]*#\{|(?!['"\s]))|\s*\))/
+  LITERAL_INVOCATION = /#{COMMAND_PREFIX}\s*,\s*['"]([^'"]+)['"](?:\s*,\s*['"]([^'"]+)['"])?/
   EARLY_DISPATCH = /if ARGV\.first == '([^']+)' && ARGV\[1\] == '([^']+)'\s*\n\s*require_relative\s+'([^']+)'/
   SUBCOMMAND_ENTRY = /^\s*'([a-z][a-z0-9-]*)'\s*=>\s*Subcommands\.(?:lazy|entry)[^\n]*\n\s*require_relative\s+'([^']+)'/
   INLINE_LIST = /^COMMANDS\s*=\s*%w\[([^\]]+)\]/m
@@ -75,7 +76,13 @@ class ShakaEntryPoints
 
   def broad_source?(source)
     source.match?(BROAD_DISPATCH) || source.match?(DYNAMIC_DISPATCH) ||
-      @parsed[:inline_names].any? { |name| command_named?(source, name) }
+      unknown_invocation?(source) || @parsed[:inline_names].any? { |name| command_named?(source, name) }
+  end
+
+  def unknown_invocation?(source)
+    source.scan(LITERAL_INVOCATION).any? do |first, second|
+      !@parsed[:subcommands].key?(first) && !(second && @parsed[:subcommands].key?("#{first} #{second}"))
+    end
   end
 
   def combined_source(test_files)
