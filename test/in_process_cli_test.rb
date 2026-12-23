@@ -30,6 +30,8 @@ class InProcessCliTest < Minitest::Test
   end
 
   def test_fake_gh_runs_in_process_with_chdir_and_stdin
+    skip 'POSIX fake gh interception only' if Gem.win_platform?
+
     write_fake_gh("#!/usr/bin/env ruby\nputs \"\#{Process.pid}|\#{Dir.pwd}|\#{STDIN.read}\"\n")
     sub = File.join(@directory, 'sub').tap { FileUtils.mkdir_p(it) }
     out, err, ok = InProcessCli::FakeGh.intercept do
@@ -39,6 +41,8 @@ class InProcessCliTest < Minitest::Test
   end
 
   def test_fake_gh_maps_abort_to_exit_status_one
+    skip 'POSIX fake gh interception only' if Gem.win_platform?
+
     write_fake_gh("#!/usr/bin/env ruby\nabort \"bad:\#{Process.pid}:\#{STDIN.read}\"\n")
     _, err, failed = InProcessCli::FakeGh.intercept do
       Open3.capture3({ 'PATH' => @directory }, 'gh', '--fail', stdin_data: 'in')
@@ -48,6 +52,8 @@ class InProcessCliTest < Minitest::Test
   end
 
   def test_shell_and_unsafe_ruby_gh_fall_through_to_subprocess
+    skip 'POSIX shell and permissions required' if Gem.win_platform?
+
     path_env = { 'PATH' => "#{@directory}:#{ENV.fetch('PATH')}" }
     InProcessCli::FakeGh.intercept do
       write_fake_gh("#!/bin/sh\necho \"shell:$$\"\n")
@@ -60,6 +66,8 @@ class InProcessCliTest < Minitest::Test
   end
 
   def test_non_executable_path_qualified_gh_falls_through
+    skip 'POSIX executable bit required' if Gem.win_platform?
+
     non_exec = File.join(@directory, 'gh')
     File.write(non_exec, "#!/usr/bin/env ruby\nputs 'nope'\n")
     File.chmod(0o644, non_exec)
@@ -104,6 +112,8 @@ class InProcessCliMergeParityTest < Minitest::Test
   include CliMergeFixture
 
   def test_refused_and_successful_merges_match_real_subprocess_execution
+    skip 'CliMergeFixture uses POSIX extensionless fake gh' if Gem.win_platform?
+
     assert_merge_parity(merge_policy.merge('preference' => 'ask'), mutated: false)
     assert_merge_parity(merge_policy.merge('preference' => 'auto'), extra: CONFIRMED, mutated: true)
   end

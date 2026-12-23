@@ -35,6 +35,8 @@ module InProcessCli
     end
 
     def build_call(args, kwargs)
+      return nil if Gem.win_platform?
+
       extra_env, cmd_args = args.first.is_a?(Hash) ? [args.first, args.drop(1)] : [{}, args]
       path = resolve_path(cmd_args.first, extra_env['PATH'])
       source = ruby_source(path)
