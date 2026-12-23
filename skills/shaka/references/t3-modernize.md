@@ -10,8 +10,8 @@ Record the PR head, target branch, base tip and merge base from fresh refs.
 Compare the goal, trusted feedback from `comments` and full diff with changes
 since divergence and related open or merged PRs.
 
-Report the evidence in chat and stop before claiming work, changing the
-branch or writing to the PR, including WIP Details.
+Use the review-only handoff. Report the evidence and any owed items in chat.
+Stop before claiming work, changing the branch or writing to the PR, including WIP Details.
 
 - **CLOSE** if the problem is obsolete or already solved. Show where.
 - **REWORK** if the goal survives but the design conflicts with current APIs or
@@ -19,13 +19,13 @@ branch or writing to the PR, including WIP Details.
 - **MODERNIZE** if both still fit. Give Shaka the recorded revisions for a
   separately authorized update.
 
-For that update, follow Shaka’s full workflow. Standalone [Finish](finish-pr.md)
-never rewrites commits. Before rebasing and again immediately before Shaka’s
-guarded push, recheck ownership and compare the live PR head, target branch
-and base tip SHA with the assessment. Pause if any live value is unavailable.
-Stop for reconciliation on an ownership or head change. On a target or base
-change, including `behind_base`, stop and repeat the assessment before any
-further update or publication.
+For that update, use Shaka’s full workflow and ownership checks. Standalone
+[Finish](finish-pr.md) never rewrites commits. Before rebasing and immediately
+before the guarded push, compare the live target and tip SHA with the assessment.
+Pause on unreadable refs. If the same base advances, including `behind_base`,
+check the goal and design against the entire delta before proceeding. Repeat
+the full assessment for a changed target or an uncertain verdict. Stop if
+the change no longer fits.
 
 After each authorized rebase, inspect
 `git range-diff OLD_MERGE_BASE..OLD_HEAD BASE_TIP..NEW_HEAD` and the final diff
