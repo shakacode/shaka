@@ -5,9 +5,8 @@ When a tool below is deferred, use the host's tool discovery (`tool_search` and 
 For Tstack `modernize`, [apply the read-only rules](t3-modernize.md) before
 any Intake question or PR write. Skip direct invocation.
 
-When a task includes Tstack `council` feedback on a diff, [check the findings](t3-council.md).
-
-For Tstack `sol-loop` requests or results, [reconcile review rounds](t3-sol-loop.md).
+For Tstack `council` feedback on a diff or a `sol-loop` request or result,
+[check the findings](t3-review-findings.md).
 
 ## Name the thread
 
