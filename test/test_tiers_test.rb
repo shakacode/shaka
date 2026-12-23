@@ -84,6 +84,10 @@ class RunTestsTiersIntegrationTest < Minitest::Test
     conflict_out, status = run_tier(%w[--fast --changed main])
     refute_predicate status, :success?, conflict_out
     assert_includes conflict_out, 'Cannot combine --changed with --fast or --tier'
+
+    list_conflict, status = run_tier(%w[--list-tiers --changed main])
+    refute_predicate status, :success?, list_conflict
+    assert_includes list_conflict, 'Cannot combine --list-tiers'
   end
 
   private

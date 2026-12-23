@@ -118,10 +118,11 @@ end
 # By default, one worker per processor up to 8 (matching the 18-core measurement where 8 workers
 # took two-thirds of 4 workers' time, and cutting 10-core local runs while keeping CI at 4).
 cores = Etc.nprocessors
-explicit_workers = !ENV.fetch('SHAKA_TEST_WORKERS', '').empty?
 workers = Integer(ENV.fetch('SHAKA_TEST_WORKERS', [cores, 8].min))
 abort 'SHAKA_TEST_WORKERS must be at least 1' if workers < 1
 if extract_flag!(ARGV, '--list-tiers')
+  abort 'Cannot combine --list-tiers with other options or files' unless ARGV.empty?
+
   TestTiers.summary(root: File.expand_path('..', __dir__)).each do |name, count|
     puts format('%<name>-18s %<count>4d files', name:, count:)
   end
@@ -167,7 +168,7 @@ if ARGV.first == '--changed'
   puts 'Running the whole suite' if !selected && !started
   ARGV.replace(selected || [])
   Dir.chdir(File.expand_path('..', __dir__))
-elsif ARGV.empty? && !managed_log.empty?
+elsif ARGV.empty? && (tier.nil? || tier == 'all') && !managed_log.empty?
   puts 'Running the whole suite (full run requested)'
   append_phase_log(managed_log, 'phase' => 'select-full-requested', 'duration_ms' => 0)
 end
@@ -178,7 +179,6 @@ if files.empty?
   puts 'Total: 0 runs, 0 assertions, 0 failures, 0 errors, 0 skips across 0 workers, no matching test files'
   exit 0
 end
-workers = [workers, files.size].min if !explicit_workers && shard_total == 1
 plan = File.expand_path('../test/support/worker_plan.rb', __dir__)
 nested_without_record = ENV['SHAKA_TEST_IN_WORKER'] == '1' && ENV.fetch('SHAKA_TEST_DURATIONS', '').empty?
 record = nested_without_record ? nil : WorkerPlan.record_path(File.expand_path('..', __dir__))

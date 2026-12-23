@@ -7,11 +7,12 @@ class ShakaEntryPoints
   SCRIPT = 'skills/shaka/scripts/shaka.rb'
   SUBCOMMANDS = 'skills/shaka/lib/shaka/subcommands.rb'
   BROAD_DISPATCH = /\bSubcommands\b|\busage_banner\b|\busage_lines\b|\bCOMMANDS\b|not-a-command/
-  # Any invocation passing a non-literal first argument (variable, splat, or expression) can reach
-  # an arbitrary subcommand, so fall back conservatively to the whole helper.
-  DYNAMIC_DISPATCH = /\*(?:SHAKA_COMMAND|COMMAND|shaka_command(?:\([^)]*\))?)\s*,\s*(?!['"\s])/
+  # Any invocation passing a non-literal first argument, top-level --help/-h (which loads all
+  # subcommands to render usage_lines), or zero arguments falls back to the whole helper.
+  COMMAND_PREFIX = /\*(?:SHAKA_COMMAND|COMMAND|shaka_command(?:\([^)]*\))?)/
+  DYNAMIC_DISPATCH = /#{COMMAND_PREFIX}(?:\s*,\s*(?:['"](?:--help|-h)['"]|(?!['"\s]))|\s*\))/
   EARLY_DISPATCH = /if ARGV\.first == '([^']+)' && ARGV\[1\] == '([^']+)'\s*\n\s*require_relative\s+'([^']+)'/
-  SUBCOMMAND_ENTRY = /^\s*'([a-z][a-z0-9-]*)'\s*=>\s*Subcommands\.(?:lazy|entry)\b.*?\n\s*require_relative\s+'([^']+)'/m
+  SUBCOMMAND_ENTRY = /^\s*'([a-z][a-z0-9-]*)'\s*=>\s*Subcommands\.(?:lazy|entry)[^\n]*\n\s*require_relative\s+'([^']+)'/
   INLINE_LIST = /^COMMANDS\s*=\s*%w\[([^\]]+)\]/m
   PREAMBLE_END = /^if ARGV\.empty\?/
   INLINE_START = /^require 'optparse'/
