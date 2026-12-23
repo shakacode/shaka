@@ -1,15 +1,16 @@
 # frozen_string_literal: true
 
 require 'json'
-require 'net/http'
 require 'timeout'
 require 'securerandom'
+require 'uri'
 require_relative '../defaults'
 require_relative '../usage/openrouter_usage'
 require_relative '../usage/value_token'
 
 module Shaka
-  # One fixed model, one bounded request, no tools or automatic model fallback.
+  # One fixed model, one bounded request, no tools or automatic model fallback. Most commands load this
+  # file only to check settings, so net/http, a sizable part of their startup, loads with the first request.
   class OpenrouterReview
     MODEL = 'deepseek/deepseek-v4.1-flash'
     DEFAULT_TIMEOUT_SECONDS = Defaults.fetch('runtime', 'review_timeout_seconds', 'deepseek/openrouter')
@@ -51,6 +52,7 @@ module Shaka
       error = credentials_error
       raise Error, error.first if error
 
+      require 'net/http'
       request = Net::HTTP::Post.new(ENDPOINT, 'Content-Type' => 'application/json',
                                               'Authorization' => "Bearer #{ENV.fetch('OPENROUTER_API_KEY')}")
       request.body = JSON.generate(body)
@@ -80,10 +82,14 @@ module Shaka
 
   # Reuses review attestation and ledger handling; API diagnostics never retain response prose.
   module LocalReviewOpenrouter
-    NETWORK_ERRORS = [SystemCallError, IOError, SocketError, OpenSSL::SSL::SSLError, Net::ProtocolError,
-                      Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, Zlib::Error].freeze
-
     private
+
+    # Ruby evaluates a rescue list only once something is raised, so this stays unloaded until then.
+    def network_errors
+      require 'net/http'
+      [SystemCallError, IOError, SocketError, OpenSSL::SSL::SSLError, Net::ProtocolError,
+       Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, Zlib::Error]
+    end
 
     def openrouter(prompt)
       OpenrouterReview.validate!(@options)
@@ -103,7 +109,7 @@ module Shaka
       failure("OpenRouter timed out after #{@options.fetch(:timeout_seconds)}s; no retry")
     rescue Error => e
       failure(e.message)
-    rescue *NETWORK_ERRORS
+    rescue *network_errors
       openrouter_io_failure(result)
     end
 

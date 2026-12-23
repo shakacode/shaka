@@ -161,6 +161,17 @@ class CliLazyLoadingTest < Minitest::Test
     end
   end
 
+  # These standard libraries took a tenth to a quarter of the helper's startup, on every command.
+  def test_commands_start_without_the_network_client_or_the_ruby_parser
+    probe = 'at_exit { $stderr.puts $LOADED_FEATURES.grep(%r{/(net/http|openssl|ripper)\.rb\z}) }; load ARGV.shift'
+    [%w[handoff --help], %w[seam --help], %w[doctor --help], %w[usage --help]].each do |arguments|
+      _output, loaded, status = Open3.capture3(ENV_BASE, RbConfig.ruby, '--disable-gems', '-e', probe,
+                                               SHAKA_SCRIPT, *arguments)
+      assert_predicate status, :success?, loaded
+      assert_empty loaded, "shaka #{arguments.join(' ')} loaded libraries it does not use"
+    end
+  end
+
   def test_unknown_command_prints_the_full_usage_banner
     _output, error, status = Open3.capture3(ENV_BASE, *SHAKA_COMMAND, 'not-a-command')
 
