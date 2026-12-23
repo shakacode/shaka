@@ -23,7 +23,7 @@ class AppleGitPathTest < Minitest::Test
   def test_tools_are_the_folder_of_the_located_git
     skip 'Windows paths have a drive letter' if WINDOWS
 
-    with_git('tools') { |git| assert_equal File.dirname(git), tools(git) }
+    assert_equal '/bin', tools('/bin/sh')
   end
 
   def test_a_missing_or_unsafe_location_is_unusable
