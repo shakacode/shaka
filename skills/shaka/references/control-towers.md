@@ -67,7 +67,8 @@ retrying. For the caller, finish the conflict checks before repairing its title.
 
 ## Establish a master tower in Claude Code
 
-Install the tower skills with `--with-claude-towers`, open the Claude Code desktop
+Use `--agent claude --with-claude-towers` for the standard checkout install.
+Open the Claude Code desktop
 session you want to hold the master role, and send:
 
 ```text
@@ -136,7 +137,8 @@ one tower set.
 
 ## Establish a master tower in Antigravity
 
-Install the tower skills with `--agent antigravity --with-antigravity-towers`, open
+The native plugin already bundles both skills. For checkout installs only,
+use `--agent antigravity --with-antigravity-towers`. Open
 the Antigravity 2.0 conversation you want to hold the master role, and send:
 
 ```text
@@ -238,7 +240,8 @@ proof of ownership, authorization, or completion.
 
 ## Select work interactively
 
-Before recommending work that depends on another repository, bring ordering
+Before recommending or starting work (including direct assignments) that
+depends on another repository, bring ordering
 and dependency decisions to the verified master or, without one, to the user.
 Keep each delivery with its repository owner.
 

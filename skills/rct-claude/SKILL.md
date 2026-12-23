@@ -109,16 +109,15 @@ or an unconfirmed role. For multiple candidates report
 
 ## Stamp the role and record it
 
-On reuse, repair only missing title suffix or pin, and record setup again only
-when verified facts changed. Read back both fields even when unchanged.
-
-Rename this session with
+For a new tower or a missing suffix, rename this session with
 `set_session_title` to `<PREFIX> RCT — Shaka`, using that helper as `prefix --root ROOT
---ref REF` and its JSON `prefix` field, and pin it with `set_pinned`. Keep a specific
-repository title by appending `RCT — Shaka` if missing. Read both back with `get_session`.
+--ref REF` and its JSON `prefix` field. Keep a specific
+repository title by appending `RCT — Shaka` if missing.
+Pin with `set_pinned` only if unpinned. Always read both back with `get_session`.
 On any failure or readback mismatch, report the observed state and stop.
 
-Then state in this session, in plain text, `tower setup recorded`: the canonical
+On reuse with unchanged verified facts, skip recording and [continue](#tell-the-master).
+Otherwise state in this session, in plain text, `tower setup recorded`: the canonical
 `OWNER/REPOSITORY`, this session ID, the verified default branch, and the
 one-repository scope. This record is the registration. The master
 establishes ownership by reading this session with `list_events`, so the record, not
