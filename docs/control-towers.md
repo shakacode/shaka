@@ -41,8 +41,10 @@ skills doesn't create a master chat.
 | T3 Code with Claude Code or Antigravity | `/rct-t3` | `/mct-t3` |
 
 Codex desktop needs exactly one matching saved project on this computer.
-For Claude Code desktop, ask for `--with-claude-towers`. For Antigravity
-desktop, ask for `--with-antigravity-towers`.
+For Claude Code desktop, ask for `--agent claude --with-claude-towers`.
+For Antigravity
+desktop, ask for `--agent antigravity --with-antigravity-towers`.
+For a custom install, use the existing `--skills-dir` instead of `--agent`.
 See [coding agents](coding-agents.md) for other environments.
 
 In T3 Code, ask your agent to install the tower skills into the skills directory
@@ -50,7 +52,7 @@ for each provider you use (see [T3 Code setup](coding-agents.md#t3-code) for
 provider directories such as `$HOME/.gemini/config/skills` for T3 Antigravity).
 
 ```text
-Install Shaka's T3 Code control towers with --with-t3-towers
+Install Shaka's T3 Code control towers with --with-t3-towers in each provider's skills directory
 ```
 
 Each T3 repository needs [team settings](settings-guide.md#use-individual-or-team-settings)
