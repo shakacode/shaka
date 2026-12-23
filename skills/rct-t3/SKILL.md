@@ -51,7 +51,7 @@ Use [T3 Code discovery](../shaka/references/control-towers.md#discover-t3-code-t
 to classify `$T3CODE_THREAD_ID` and every active MCT and RCT candidate against
 this repository. Stop with `RCT setup error: tower ownership is unverified` if
 `$T3CODE_THREAD_ID` is unavailable, the listing or any required transcript read (including older
-pages of this thread) fails, or any other RCT
+pages of this thread) fails or remains incomplete, or any other RCT
 candidate is an **unresolved claim**; list every blocking thread's verbatim
 `link` and why its check failed so the user knows which thread to archive or
 repair. Ignore **verified elsewhere** siblings

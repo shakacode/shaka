@@ -23,7 +23,7 @@ and point to the [master role prompt](../shaka/references/control-towers.md#role
 
 Use [T3 Code discovery](../shaka/references/control-towers.md#discover-t3-code-towers)
 to read `$T3CODE_THREAD_ID` and every active thread ending in `MCT — Shaka`.
-If the listing or a required transcript read fails, stop with
+If the listing or a required transcript read fails or remains incomplete, stop with
 `MCT setup error: ownership could not be verified` and give the reason.
 
 - If this thread recorded `tower setup recorded`, stop with

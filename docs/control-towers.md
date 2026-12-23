@@ -23,11 +23,9 @@ For checkout installs, ask your agent to add the skills for your app. For exampl
 Install Shaka with --agent codex --with-rct
 ```
 
-Claude Code desktop finds towers by title. Keep `MCT — Shaka` on your master
-and `RCT — Shaka` on repository chats. Unless it can verify every active session’s role from
-its history, your agent asks about both roles even when no tower title appears. Check this repository when setting
-up its tower, or all repositories when adding a master. Restore missing
-suffixes in the original chats and rerun their commands before retrying.
+In Claude Code desktop, keep the `MCT — Shaka` and `RCT — Shaka` title suffixes
+while towers are active. Restore them on older renamed towers before setup.
+Removing a suffix takes that chat out of discovery.
 
 Open a chat in the repository checkout or worktree and run the repository
 command. After setup, ask the RCT to recommend work. On Codex desktop with
@@ -70,6 +68,7 @@ same app, or reuse your existing master.
 - **Codex desktop** — Ask your agent to add `--agent codex --with-mct` if needed
   (for a custom install, select its existing Codex `--skills-dir` instead of `--agent codex`). Run `$rct` again in each
   existing repository chat and wait for the master to acknowledge registration.
+  Until you start pairing, standalone chats can continue local work.
 - **Claude Code, Antigravity and T3 Code** — The master verifies existing
   towers from their setup records. For later additions, rerun the master
   command after the repository chat finishes setup if verification is pending.

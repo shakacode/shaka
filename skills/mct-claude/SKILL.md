@@ -56,19 +56,16 @@ would let a duplicate re-invoke itself and report success.
   exempt this session from the count. A suffix left behind by an abandoned or failed
   setup is a stale hint rather than a corrupt registry; say so, and let the user
   clear it.
-- If only this session carries the suffix and its history is missing, skip
-  setup and go straight to [Verify repository towers](#verify-repository-towers).
-  Report the results and stop. Leave master ownership unverified. Do not rename,
-  pin, record setup or dispatch work.
-- If this session is the only one carrying it, reuse it and repair only a missing
-  title or pin state.
+- If only this session carries it, reuse it even if earlier turns are missing.
+  A fresh `/mct-claude` invocation reestablishes the role after conflict checks.
+  Repair only missing title or pin state.
 - If exactly one other session carries it, stop with `MCT setup error: master
   control tower already exists`, identify that session, and direct the user there.
 - Otherwise no session carries it, and this session takes the role.
 
-Rename this session with `set_session_title` to a concise title ending in
-`MCT — Shaka`, and pin it with `set_pinned`. Preserve a more specific user-chosen
-title when it ends in `MCT — Shaka`. Read both back with `get_session`. If
+For a new master or title repair, rename this session with `set_session_title` to a concise title ending in
+`MCT — Shaka`. Preserve a more specific user-chosen
+title when it ends in `MCT — Shaka`. On every path, pin with `set_pinned` if needed. Read both back with `get_session`. If
 either call fails or readback differs, report the tool error with the state you observed; a partial
 title left behind is a stale hint the next setup will report, not damage to repair
 here.

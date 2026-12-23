@@ -103,9 +103,10 @@ Take the first branch that matches, in this order:
 - If exactly one other active conversation records one, stop with `RCT setup error:
   repository already has an RCT`, link `conversation://<id>`, and direct the user
   there.
-- If only this conversation records one, reuse it. Repair any missing title, pin
-  state, or `shaka-rct` tag, re-record setup if a verified fact changed, verify the
-  master below, and continue at [Notify the user to refresh the master](#notify-the-user-to-refresh-the-master).
+- If only this conversation records one, reuse it. First verify the
+  master or its absence below. Only then repair missing title, pin state or
+  `shaka-rct` tag, re-record setup if a verified fact changed, and continue
+  at [Notify the user to refresh the master](#notify-the-user-to-refresh-the-master).
 - Otherwise this conversation is the candidate tower. Note any suffix-only or
   tag-only conversation with no recorded setup as a stale hint, not an owner, and
   continue.

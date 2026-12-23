@@ -47,7 +47,9 @@ the project and current checkout are the only accepted repository selection.
 
 ## Reconcile the RCT
 
-Search active native tasks for an RCT explicitly established for the exact
+For both tower searches, follow all available pages of active tasks across
+projects. Stop if you cannot establish listing completeness.
+Search for an RCT explicitly established for the exact
 `OWNER/REPOSITORY`. Read likely owners’ transcripts, including this task. Stop before any mutation
 if the listing or any required ownership read is incomplete. Titles alone do not establish ownership.
 

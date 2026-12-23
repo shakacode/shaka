@@ -52,20 +52,10 @@ recommendation from live state before starting a selected delivery through `$sha
 
 ## Check Claude tower titles
 
-On setup and reuse, check known active session IDs even if their titles changed.
-An empty suffix search cannot establish vacancy. Before stamping, repairing or
-reporting standalone, require one current answer from the user about both roles
-unless every active session’s role is verified from its own history. Ask whether
-any active master or relevant repository tower lacks its suffix. Wait for the
-answer even when no title suggests a tower. A master checks all repositories.
-An RCT checks only its repository.
-
-For a read-only master refresh with missing caller history, check only other
-sessions for competing claims. Leave the caller unverified.
-Otherwise verify possible matches from this conversation for the caller and `list_events`
-for other sessions. Stop on uncertain ownership. For another confirmed owner
-missing its suffix, ask the user to restore it there and rerun setup before
-retrying. For the caller, finish the conflict checks before repairing its title.
+Discover active Claude towers by suffix. Removing it retires the session
+from discovery. Check known session IDs for renamed towers and report
+missing suffixes so the user can restore any still in use. Always check
+the caller's own available history for conflicting roles.
 
 ## Establish a master tower in Claude Code
 
@@ -78,8 +68,6 @@ session you want to hold the master role, and send:
 ```
 
 Follow the installed `/mct-claude` skill for ownership checks and setup.
-Its read-only recovery path verifies repository towers without changing the
-master session or claiming ownership.
 
 Check for an existing master before creating one. The session API does not enforce
 a unique master per installation.
@@ -183,9 +171,11 @@ if it has no role suffix. List across projects with
 `t3_thread_read` and exclude threads whose readback says `archived`.
 Use their returned `link` values verbatim.
 
-Search each candidate's transcript for its latest setup statement.
-Read older pages with `beforePosition: earlierPosition` and read truncated text
-with `itemId` and `textOffset: nextTextOffset`. Accept only a completed local
+Search each candidate and the caller for the latest setup record.
+Read older pages with `beforePosition: earlierPosition` until you find it
+or exhaust the history. For truncated items, use `itemId` and advance
+`textOffset: nextTextOffset` until the text is complete. Stop if a
+required read cannot be completed. Accept only a completed local
 `assistant_message` whose `sourceThreadId` matches that thread and that states
 its own setup as an outcome. Require `master setup recorded` with its own link,
 or `tower setup recorded` with its own link, canonical `OWNER/REPOSITORY`,
@@ -240,15 +230,12 @@ proof of ownership, authorization, or completion.
 
 ## Select work interactively
 
-Before recommending or starting work (including direct assignments) that
-depends on another repository, refresh master discovery on the current host.
-Stop on unresolved ownership. Bring ordering and dependency decisions to
-the verified master or, without one, to the user.
-Keep each delivery with its repository owner.
-
-On Codex desktop, refresh master discovery before every triage or direct
-start, even for local work. Stop on unresolved ownership. If a master exists,
-require its acknowledgment. If missing, stop and ask the user to invoke `$rct`.
+Local work in a standalone RCT needs no new master search. Before recommending
+or starting work that depends on another repository (including direct assignments),
+refresh master discovery. Stop on unresolved ownership. On Codex desktop, if
+the discovered master has not acknowledged this RCT, stop and ask the user
+to run `$rct` here. Bring ordering and dependency decisions to the verified
+master or, without one, to the user. Keep each delivery with its repository owner.
 After successful setup give a read-only
 recommendation from a fresh read of live issues, PRs, tracker relationships, and
 any native task ownership the host exposes, not from the setup-time inventory.
