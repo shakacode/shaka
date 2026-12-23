@@ -85,9 +85,7 @@ module ShakaDocs
     def self.run(root, out: $stdout, err: $stderr) = new(root, out:, err:).run
 
     def initialize(root, out: $stdout, err: $stderr)
-      @root = File.expand_path(root)
-      @repository = File.dirname(@root)
-      @prefix = "#{File.basename(@root)}/"
+      @raw_root = root
       @out = out
       @err = err
     end
@@ -113,6 +111,9 @@ module ShakaDocs
     end
 
     def setup_inventory!
+      @root = File.expand_path(@raw_root)
+      @repository = File.dirname(@root)
+      @prefix = "#{File.basename(@root)}/"
       @inventory = Inventory.paths(@repository)
       @indexed = Inventory.symlinks(@repository).map { |path| File.join(@repository, path) }
       reject_symlinks!([@root, File.join(@root, 'sidebars.json')])
