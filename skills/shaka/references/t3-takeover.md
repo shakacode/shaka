@@ -44,11 +44,15 @@ in their commits. Add missing `Co-authored-by` trailers to an already
 needed follow-up commit before validation. With no edits due, leave the
 branch intact and include missing trailers in the proposed squash body.
 
-Before a ready checkpoint or handoff, verify each expected credit appears
-once in the actual message source. For a squash queue, check what its
-defaults include. An empty body drops trailers and branch messages omit
-credits added only to the proposed body. Otherwise check the rendered
-squash body with `git interpret-trailers --parse`.
+Before a ready checkpoint or handoff, verify every contributor’s credit
+against what will survive the merge.
+
+- For rebase and merge-commit queues, check the authors and trailers of
+  the surviving branch commits.
+- For a squash queue, check what its defaults include. An empty body drops
+  trailers and branch messages omit credits added only to the proposed body.
+- For a squash outside a queue, check each expected trailer appears once
+  in the rendered body with `git interpret-trailers --parse`.
 
 If credit is missing or uncertain, stop before readiness, enqueueing or
 merging, even under Auto. Ask the maintainer how to resolve it. For a manual
@@ -58,5 +62,5 @@ verified text in the decision request. Keep the hold while the checkpoint
 would offer a conflicting message. Recheck the resolution before continuing.
 Recheck the effective message source and credit immediately before submitting
 a merge or enqueue request, even at the same head.
-At a ready manual handoff, tell the maintainer to use the verified message
+At a ready manual squash outside a queue, tell the maintainer to use the verified message
 and check the trailers before confirming on GitHub.
