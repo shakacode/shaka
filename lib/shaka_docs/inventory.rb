@@ -7,7 +7,8 @@ module ShakaDocs
   module Inventory
     module_function
 
-    # Caches read-only git ls-files output for one check run so repeated inventory queries avoid redundant spawns.
+    # Caches read-only git ls-files output for one check run (assumes no git index mutation while
+    # active) so repeated inventory queries avoid redundant spawns, restoring prior state in ensure.
     def with_cache
       previous = Thread.current[:shaka_docs_inventory_cache]
       Thread.current[:shaka_docs_inventory_cache] = {}

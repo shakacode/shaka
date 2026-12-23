@@ -11,10 +11,9 @@ require_relative '../lib/shaka/configuration/git_memo'
 
 Shaka::Configuration::GitMemo.enable
 
-unless ENV['SHAKA_NOTICES'] == 'off' || ARGV.empty? || %w[install update-check help].include?(ARGV.first)
-  require_relative '../lib/shaka/startup_notice'
-  Shaka::StartupNotice.call(ARGV)
-end
+require_relative '../lib/shaka/startup_notice'
+
+Shaka::StartupNotice.call(ARGV)
 
 require_relative '../lib/shaka/subcommands'
 
