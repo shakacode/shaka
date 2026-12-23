@@ -1066,12 +1066,13 @@ phases:
         A walkthrough published after the ready checkpoint needs that checkpoint published again.
       - Omit the closing line for machine-only output, task transfers, blockers, pending
         chat decisions, or unfinished work besides merging.
-        When a verified PR awaits only merge at GitHub's merge control, end with exactly
-        `This chat is ready for archiving after merge.`
-        When all work is complete, including any required merge, end with exactly
-        `This chat is ready for archiving.`
-        In T3 Code, use the [thread wording](<{{package_root}}/skills/shaka/references/t3-code.md#finish-the-thread>)
-        instead of the exact wording above.
+        Otherwise, end with the exact line for the host. Leave settling to the user.
+        - When a verified PR awaits only merge at GitHub's merge control:
+          - T3 Code: `This thread is ready for settling after merge.`
+          - Other hosts: `This chat is ready for archiving after merge.`
+        - When all work is complete, including any required merge:
+          - T3 Code: `This thread is ready for settling.`
+          - Other hosts: `This chat is ready for archiving.`
     done_when: >-
       Checkpoint justifies the final result with no substantive concern
       unresolved, and the report was sent after merge, handoff to GitHub's

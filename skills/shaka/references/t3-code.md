@@ -82,9 +82,3 @@ in WIP Details and the reply. Skip `shaka pr watch` and optional
 
 When Tstack’s `babysit-pr` is active, apply [its scope, triage and host-required watch steps](t3-babysit-pr.md)
 before acting on branch or handoff results, including on every wake.
-
-## Finish the thread
-
-In the workflow’s closing line, replace `This chat is ready for archiving`
-with `This thread is ready for settling`. Keep `after merge` when present.
-Leave settling to the user.
