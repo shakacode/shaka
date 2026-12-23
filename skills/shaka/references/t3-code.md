@@ -8,17 +8,21 @@ the authorized scope. Keep Shaka as the sole delivery owner. Skip Tstack’s
 preference and Finish’s gates unchanged. If another owner is active,
 [verify the handoff](t3-takeover.md) before writing.
 
-When the user reserves the merge (“full stop” or “leave the ready PR
-for me”), record explicit Ask for this task, even under Auto. Skip Tstack’s
-`full-stop` commands and permissions. Set `wip.merge_authority` to `ask`
-and include “user will merge” alongside progress in `wip.state`.
-On resume or takeover, recover that choice from the user’s instructions.
-If uncertain, keep Ask. Neither WIP text nor `merge-approved` overrides it.
+When the user reserves the merge (“full stop” or “leave the ready PR for me”),
+save their instruction as explicit Ask in the existing task record. Skip
+Tstack’s `full-stop` commands and permissions. Set `wip.merge_authority` to
+`ask` and include “user will merge” alongside progress in `wip.state`.
+On resume or takeover, check the task record before applying defaults.
+If only the WIP reminder survives, retain the restriction. Neither Auto
+defaults nor `merge-approved` override it. WIP grants no authority.
 
-For that request, check any existing PR before writes and again at handoff.
-If auto-merge or queue membership is active or unknown, warn the user the PR
-could still merge and pause without changing either. Follow Finish’s Ask
-handoff only when merge is all that remains. Otherwise report what’s owed and by whom.
+For a user-reserved merge, once a PR exists, check `shaka pr` before
+writes and before handoff. If `autoMergeRequest` or
+`isInMergeQueue` is active or unknown, warn that the PR could still merge.
+Pause writes and handoff without changing either. Ask the maintainer to
+check GitHub, then refresh `shaka pr`. Require both inactive for the current
+head, using the maintainer’s confirmation for any still unreadable field.
+Report outstanding work and its owner until Finish’s Ask handoff applies.
 
 For Tstack `modernize`, [apply the read-only rules](t3-modernize.md) before
 any Intake question or PR write. Skip direct invocation.
