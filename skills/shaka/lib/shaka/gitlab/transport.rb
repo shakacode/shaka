@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'uri'
+
 module Shaka
   class GitLab
     # Keeps API failures and incomplete lists distinct from readable native evidence.

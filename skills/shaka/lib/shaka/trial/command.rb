@@ -2,6 +2,7 @@
 
 require 'json'
 require 'optparse'
+require 'uri'
 require_relative 'prepare'
 require_relative 'report'
 

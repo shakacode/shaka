@@ -161,6 +161,17 @@ class CliLazyLoadingTest < Minitest::Test
     end
   end
 
+  # These standard libraries took a tenth to a quarter of the helper's startup, on every command.
+  def test_commands_start_without_the_network_client_or_the_ruby_parser
+    probe = 'at_exit { $stderr.puts $LOADED_FEATURES.grep(%r{/(net/http|openssl|ripper)\.rb\z}) }; load ARGV.shift'
+    [%w[handoff --help], %w[seam --help], %w[doctor --help], %w[usage --help]].each do |arguments|
+      _output, loaded, status = Open3.capture3(ENV_BASE, RbConfig.ruby, '--disable-gems', '-e', probe,
+                                               SHAKA_SCRIPT, *arguments)
+      assert_predicate status, :success?, loaded
+      assert_empty loaded, "shaka #{arguments.join(' ')} loaded libraries it does not use"
+    end
+  end
+
   def test_unknown_command_prints_the_full_usage_banner
     _output, error, status = Open3.capture3(ENV_BASE, *SHAKA_COMMAND, 'not-a-command')
 
@@ -176,5 +187,48 @@ class CliLazyLoadingTest < Minitest::Test
 
     assert_includes selector.tests_for([%w[M skills/shaka/lib/shaka/doctor.rb]]), 'test/subcommands_test.rb'
     assert_includes selector.tests_for([%w[M skills/shaka/lib/shaka/merge_risk_gate.rb]]), 'test/cli_merge_risk_test.rb'
+  end
+end
+
+# Fresh processes, because any test that loads net/http first would hide a client that fails to load it.
+class ColdNetworkFailureTest < Minitest::Test
+  include LazyLoadProbe
+
+  # Nothing listens on port 1, so the first request fails while net/http is loading for the first time.
+  ANTIGRAVITY = <<~RUBY
+    client = %s.new(URI('http://127.0.0.1:1'), 'token', 'conversation')
+    begin
+      client.%s
+    rescue client.class::Failure => e
+      print e.message
+    end
+  RUBY
+  OPENROUTER = <<~RUBY
+    review = Object.new.extend(Shaka::LocalReviewOpenrouter)
+    review.define_singleton_method(:fetch_openrouter) { |_| raise Errno::ECONNREFUSED }
+    review.define_singleton_method(:failure) { |message| message }
+    print review.send(:request_openrouter, 'diff')
+  RUBY
+
+  def test_antigravity_clients_classify_a_failed_first_request
+    chat = format(ANTIGRAVITY, 'Shaka::AntigravityChatName::Client', 'fetch_conversation')
+    towers = format(ANTIGRAVITY, 'Shaka::AntigravityTowers::Client', 'list_conversations')
+
+    assert_equal 'request_failed', cold('shaka/hosts/antigravity_chat_name', chat)
+    assert_equal 'request_failed', cold('shaka/hosts/antigravity_towers/client', towers)
+  end
+
+  def test_openrouter_classifies_a_failure_before_its_network_library_loads
+    assert_equal 'OpenRouter network/TLS request failed; no retry', cold('shaka/local_review/openrouter', OPENROUTER)
+  end
+
+  private
+
+  def cold(library, code)
+    guard = "abort 'net/http was already loaded' if $LOADED_FEATURES.any? { it.end_with?('/net/http.rb') }"
+    output, error, status = Open3.capture3(ENV_BASE, RbConfig.ruby, '--disable-gems', '-I', LIB_DIR, '-e',
+                                           "require '#{library}'\n#{guard}\n#{code}")
+    assert_predicate status, :success?, error
+    output
   end
 end

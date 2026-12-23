@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'digest'
+require 'uri'
 require 'yaml'
 require_relative '../gitlab'
 require_relative '../configuration/paths'
