@@ -22,9 +22,10 @@ branch or writing to the PR, including WIP Details.
 For that update, follow Shaka’s full workflow. Standalone [Finish](finish-pr.md)
 never rewrites commits. Before rebasing and again immediately before Shaka’s
 guarded push, recheck ownership and compare the live PR head, target branch
-and base tip SHA with the assessment. Stop for reconciliation on an ownership
-or head change. On a target or base change, including `behind_base`, stop
-and repeat the assessment before any further update or publication.
+and base tip SHA with the assessment. Pause if any live value is unavailable.
+Stop for reconciliation on an ownership or head change. On a target or base
+change, including `behind_base`, stop and repeat the assessment before any
+further update or publication.
 
 After each authorized rebase, inspect
 `git range-diff OLD_MERGE_BASE..OLD_HEAD BASE_TIP..NEW_HEAD` and the final diff
