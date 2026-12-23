@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'rbconfig' # net/http needs it, and Ruby loads it by default only with gems enabled.
 require 'timeout'
 require 'securerandom'
 require 'uri'
@@ -87,6 +88,7 @@ module Shaka
     # Ruby evaluates a rescue list only once something is raised, so this stays unloaded until then.
     def network_errors
       require 'net/http'
+      require 'zlib'
       [SystemCallError, IOError, SocketError, OpenSSL::SSL::SSLError, Net::ProtocolError,
        Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, Zlib::Error]
     end
