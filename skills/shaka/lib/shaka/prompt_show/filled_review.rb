@@ -97,12 +97,13 @@ module Shaka
         raise Error, "--ledger #{path} is not valid JSON"
       end
 
-      # The checks `review run` makes, so another branch's findings cannot pass as this change's history.
+      # `review run` checks each round as it is added; a rounds file may never have been checked. So every commit
+      # the prompt's history names must be in this change, or another branch's findings could pass as its own.
       def check_earlier_rounds!
         @ledger.check_earlier_rounds!(base: @options[:base], head:)
         check_history! if @ledger.last_head
-        previous = @ledger.previous_head(head)
-        contains!(previous, head) if previous
+        fixes = @ledger.prior_findings.select(&:fixed?).map(&:commit)
+        [*@ledger.rounds.map { |round| round['head'] }, *fixes].uniq.each { |commit| contains!(commit, head) }
       end
 
       # The caller's checkout and a launched CLI's export are both places this reviewer may not have.

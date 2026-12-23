@@ -287,6 +287,14 @@ module FilledPromptFixture
   # The rounds file a person or agent writes from `review check` results, without `review run`.
   def rounds_file(directory, *rounds) = write_private(directory, 'rounds.json', JSON.generate('rounds' => rounds))
 
+  # A commit adding one file on top of another commit, off the current branch.
+  def commit_on(root, parent, name)
+    git!(root, 'switch', '--quiet', '--detach', parent)
+    File.write(File.join(root, name), "puts 4\n")
+    commit!(root, "add #{name}")
+    git!(root, 'rev-parse', 'HEAD').strip
+  end
+
   def contents(directory)
     Dir.children(directory).sort.to_h { |name| [name, File.binread(File.join(directory, name))] }
   end
@@ -468,15 +476,25 @@ class FilledPromptRefusalTest < Minitest::Test
     end
   end
 
+  # The newest round belongs to this change, so only a check of every round finds the older stray.
+  def test_an_older_round_or_fix_from_another_branch_is_refused
+    with_reviewed_change do |root, base, fixed, bin, _ledger|
+      head = git!(root, 'rev-parse', "#{fixed}~1").strip
+      stray = commit_on(root, base, 'stray.rb')
+      [round(bin, stray, findings: [FINDING]),
+       round(bin, base, findings: [FINDING.merge('disposition' => 'fixed', 'commit' => stray)])].each do |older|
+        rounds = rounds_file(bin, older, round(bin, head, count: 0))
+        assert_includes refused(*filled_arguments(root, base, fixed, '--ledger', rounds)),
+                        "#{fixed} does not build on #{stray}"
+      end
+    end
+  end
+
   def test_a_fix_the_commit_does_not_hold_is_refused
     with_change do |root, base, head, bin|
-      fixed = next_commit(root)
-      git!(root, 'switch', '--quiet', '--detach', head)
-      File.write(File.join(root, 'other.rb'), "puts 4\n")
-      commit!(root, 'another change')
-      finding = FINDING.merge('disposition' => 'fixed', 'commit' => fixed)
+      finding = FINDING.merge('disposition' => 'fixed', 'commit' => next_commit(root))
       rounds = rounds_file(bin, round(bin, head, findings: [finding]))
-      other = git!(root, 'rev-parse', 'HEAD').strip
+      other = commit_on(root, head, 'other.rb')
 
       assert_includes refused(*filled_arguments(root, base, other, '--ledger', rounds)), 'does not build on'
     end
