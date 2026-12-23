@@ -20,6 +20,12 @@ For issue starts and PRs, use `T3 Code` for the host in WIP Owner.
 Set Chat link (`wip.thread`) to `UNKNOWN`. The `t3-thread://` link
 from `t3_thread_read` opens an in-app thread. A public OS locator has yet to be verified.
 
+## Catch up on a stale thread
+
+When the user asks to be caught up, including through Tstack's `catch-up`,
+[report live state without changing anything](t3-catch-up.md) before claiming
+work, renaming the thread or writing to the PR.
+
 ## Worktrees
 
 If the thread already has the task worktree, continue there. Otherwise follow

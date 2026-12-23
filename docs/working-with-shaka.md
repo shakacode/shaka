@@ -175,6 +175,24 @@ Before a PR exists, return to the original chat and checkout. An issue's start
 comment may identify the machine holding the work. See
 [interrupted work](expected-experience.md#resume-or-change-your-checkout) for recovery limits.
 
+### Catch up on an old T3 Code chat
+
+Return to a T3 Code chat you left a while ago and ask where things stand:
+
+```text
+/shaka Catch me up on https://github.com/OWNER/REPO/pull/N
+```
+
+Suppose the chat's last message asks you to merge, but a teammate merged the PR
+yesterday. The agent tells you it merged, points out a commit you never pushed,
+and suggests one next step. You get the report in chat, and nothing changes.
+Tell the agent to continue, or name what to close or clean up.
+
+Include `/shaka` in the request. If you have Tstack's optional
+[`catch-up` skill](https://github.com/t3dotgg/tstack/tree/main/skills/catch-up),
+"catch me up" alone can start it instead. That skill may close your PRs and
+rewrite their branches without asking again.
+
 ## Choose the outcome you need
 
 ### Get a plan before implementing
