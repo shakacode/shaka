@@ -44,19 +44,17 @@ in their commits. Add missing `Co-authored-by` trailers to an already
 needed follow-up commit before validation. With no edits due, leave the
 branch intact and include missing trailers in the proposed squash body.
 
-Before a ready checkpoint or handoff, check the rendered squash body with
-`git interpret-trailers --parse`. Verify each expected credit appears once.
-For a queue, check its commit defaults instead. An empty squash body drops
-trailers.
+Before a ready checkpoint or handoff, verify each expected credit appears
+once in the actual message source. For a squash queue, check what its
+defaults include. An empty body drops trailers and branch messages omit
+credits added only to the proposed body. Otherwise check the rendered
+squash body with `git interpret-trailers --parse`.
 
-For a manual squash outside a queue, if wrapping or separate trailer blocks
-lose credit, prepare the exact title and body with all verified contributors
-in one final trailer block. Parse that body again. Give the maintainer the
-verified text in the handoff and flag the replacement in the PR description
-before readiness. Tell them to use it instead of the generated message and
-check the trailers before confirming on GitHub.
-
-If identities, parsing or delivery remain uncertain, including an automated
-squash that cannot use the corrected body, pause even under Auto. Record a
-maintainer decision request and verify the resolution before recommending
-merge, enqueueing or merging.
+If credit is missing or uncertain, stop before readiness, enqueueing or
+merging, even under Auto. Ask the maintainer how to resolve it. For a manual
+squash outside a queue, prepare one corrected title and body with all verified
+contributors in a single final trailer block. Parse it again and give the
+verified text in the decision request. Keep the hold while the checkpoint
+would offer a conflicting message. Recheck the resolution before continuing.
+At a ready manual handoff, tell the maintainer to use the verified message
+and check the trailers before confirming on GitHub.
