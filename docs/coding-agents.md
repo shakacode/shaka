@@ -132,6 +132,9 @@ T3 Code runs Codex, Claude Code, Cursor/Grok Build, and Antigravity in its
 desktop app. [Install Shaka](manual-installation.md#coding-agent-options) for
 each provider you enable and start a fresh thread with that provider.
 
+To finish a contributor’s PR, follow [the maintainer guide](maintainer-pr-handoff.md).
+It covers how to use optional Tstack skills while Shaka handles the PR.
+
 For Antigravity in T3 Code, ask your agent to link Shaka using
 `--skills-dir "$HOME/.gemini/config/skills"`. In observed T3 Code Antigravity
 sessions, `agy` runs with a separate `GEMINI_HOME` directory that does not load

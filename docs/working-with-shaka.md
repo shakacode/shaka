@@ -211,6 +211,9 @@ then give Shaka the PR:
 The agent checks the current state and explains what remains. It records the
 handover on the PR and rechecks merge authority before continuing.
 
+For a contributor’s PR, see [Review and land a contribution in T3 Code](maintainer-pr-handoff.md)
+for example prompts, fork permissions and squash credit.
+
 In T3 Code, Shaka can read Tstack’s optional
 [`takeover` skill](https://github.com/t3dotgg/tstack/tree/main/skills/takeover)
 as guidance for recovering the goal and crediting contributors. Shaka handles
