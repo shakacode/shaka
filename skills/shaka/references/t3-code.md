@@ -20,10 +20,12 @@ For issue starts and PRs, use `T3 Code` for the host in WIP Owner.
 Set Chat link (`wip.thread`) to `UNKNOWN`. The `t3-thread://` link
 from `t3_thread_read` opens an in-app thread. A public OS locator has yet to be verified.
 
-## Worktrees
+## Reassess a stale PR
 
-For Tstack `modernize` requests, [reassess the PR](t3-modernize.md) at Intake’s
-problem check, after verifying the checkout, trusted settings and resume state.
+For Tstack `modernize`, skip direct invocation. Read the installed skill as
+advice only when [reassessing the PR](t3-modernize.md) after trusted setup.
+
+## Worktrees
 
 If the thread already has the task worktree, continue there. Otherwise follow
 Shaka's normal checkout and branch checks; do not start an unverified
