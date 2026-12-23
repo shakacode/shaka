@@ -42,20 +42,14 @@ class ChangedTestsRepositoryTest < Minitest::Test
     assert_operator selected.size, :<, Dir.glob('test/**/*_test.rb', base: ROOT).size / 4
   end
 
-  def test_this_repository_maps_docs_navigation_code_and_narrows_subcommand_edits
+  def test_this_repository_traces_the_docs_checker_but_not_the_installer
     selector = ChangedTests.new(ROOT)
+    selected = selector.tests_for([%w[M bin/check-docs-navigation]])
 
-    docs_selected = selector.tests_for([%w[M bin/check-docs-navigation]])
-    assert_includes docs_selected, 'test/docs_links_test.rb'
-    refute_includes docs_selected, 'test/install_workflow_test.rb'
-
-    prefix_selected = selector.tests_for([%w[M skills/shaka/lib/shaka/prefix.rb]])
-    assert_includes prefix_selected, 'test/seam_prefix_test.rb'
-    refute_includes prefix_selected, 'test/doctor_test.rb'
-
-    # Top-level and inline --help load subcommands to render usage_lines, keeping both tests selected.
-    timings_selected = selector.tests_for([%w[M skills/shaka/lib/shaka/timings_report.rb]])
-    assert_includes timings_selected, 'test/cli_test.rb'
-    assert_includes timings_selected, 'test/cli_walkthrough_body_test.rb'
+    assert_includes selected, 'test/docs_links_test.rb'
+    assert_includes selected, 'test/validate_workflow_test.rb'
+    refute_includes selected, 'test/install_workflow_test.rb'
+    # The packaged helper starts the installer, so tests can run it without naming it.
+    assert_nil selector.tests_for([%w[M bin/install]])
   end
 end

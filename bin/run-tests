@@ -2,14 +2,12 @@
 # frozen_string_literal: true
 
 # Runs Minitest files in several worker processes, optionally scoped to one runner shard with
-# `--shard INDEX/TOTAL`, changed files with `--changed [BASE]`, or a test tier with `--fast`,
-# `--tier NAME`, or `--list-tiers` (`--changed` always selects across all tiers). Every worker
-# loads every file, then keeps its share of the shard's test classes, so each test runs exactly
-# once across all shards and workers. Shares are balanced by the class times a passing run
-# recorded in the clone's Git directory; set SHAKA_TEST_DURATIONS to read another file and
-# SHAKA_TEST_DURATIONS_OUT to write only this run's freshly measured times to a separate file.
-# Without a record, share N keeps every Nth class by name. Set SHAKA_TEST_WORKERS to choose the
-# count; 1 runs the suite in one process.
+# `--shard INDEX/TOTAL`. Every worker loads every file, then keeps its share of the shard's test
+# classes, so each test runs exactly once across all shards and workers. Shares are balanced by the
+# class times a passing run recorded in the clone's Git directory; set SHAKA_TEST_DURATIONS to read
+# another file and SHAKA_TEST_DURATIONS_OUT to write only this run's freshly measured times to a
+# separate file. Without a record, share N keeps every Nth class by name. Set SHAKA_TEST_WORKERS
+# to choose the count; 1 runs the suite in one process.
 # When the shell sets no locale, workers run under C.UTF-8, the locale GitHub's runners set,
 # or under en_US.UTF-8 on macOS, whose older releases lack C.UTF-8.
 # The report ends with the slowest test classes, so a slow suite shows where to look first, and
@@ -18,7 +16,6 @@
 require 'etc'
 require 'json'
 require 'tempfile'
-require_relative '../test/support/test_tiers'
 require_relative '../test/support/worker_plan'
 
 def append_phase_log(log, entry)
@@ -68,74 +65,18 @@ rescue ArgumentError => e
   abort e.message
 end
 
-def extract_flag!(argv, name)
-  found = false
-  index = 0
-  while index < argv.size && argv[index] != '--'
-    next index += 1 unless argv[index] == name
-
-    argv.slice!(index)
-    found = true
-  end
-  found
-end
-
-def consume_option!(argv, index, name)
-  arg = argv[index]
-  if arg == name
-    abort "Missing value for #{name}" if index + 1 >= argv.size
-
-    argv.slice!(index, 2).last
-  elsif arg.start_with?("#{name}=")
-    argv.slice!(index).delete_prefix("#{name}=")
-  end
-end
-
-def extract_option!(argv, name)
-  value = nil
-  index = 0
-  while index < argv.size && argv[index] != '--'
-    found = consume_option!(argv, index, name)
-    next index += 1 if found.nil?
-
-    abort "Duplicate #{name} option" if value
-    value = found
-  end
-  value
-end
-
-def extract_tier!(argv)
-  fast = extract_flag!(argv, '--fast')
-  tier = extract_option!(argv, '--tier')
-  abort 'Cannot combine --fast and --tier' if fast && tier
-  chosen = fast ? 'fast' : tier
-  return nil unless chosen
-  return chosen if TestTiers.valid?(chosen)
-
-  abort "Unknown tier #{chosen.inspect}; expected one of: #{TestTiers::NAMES.join(', ')}"
-end
-
-# By default, one worker per processor up to 8 (matching the 18-core measurement where 8 workers
-# took two-thirds of 4 workers' time, and cutting 10-core local runs while keeping CI at 4).
+# By default, one worker per processor up to 4, then half the processors up to 8. Tests spawn many
+# subprocesses, and the spare processors keep them fast. On 18 processors, 8 workers took two-thirds
+# of 4 workers' time.
 cores = Etc.nprocessors
-workers = Integer(ENV.fetch('SHAKA_TEST_WORKERS', [cores, 8].min))
+workers = Integer(ENV.fetch('SHAKA_TEST_WORKERS', [[cores / 2, 4].max, cores, 8].min))
 abort 'SHAKA_TEST_WORKERS must be at least 1' if workers < 1
-if extract_flag!(ARGV, '--list-tiers')
-  abort 'Cannot combine --list-tiers with other options or files' unless ARGV.empty?
-
-  TestTiers.summary(root: File.expand_path('..', __dir__)).each do |name, count|
-    puts format('%<name>-18s %<count>4d files', name:, count:)
-  end
-  exit 0
-end
 shard_index, shard_total = extract_shard!(ARGV)
-tier = extract_tier!(ARGV)
 managed_log = ENV.fetch('SHAKA_MANAGED_PHASE_LOG', '')
 # --changed [BASE] runs only the tests a change since BASE's merge base can reach, for quick reruns
 # and validate-local; hosted validate runs the whole suite for code changes and this selection for documentation
 # changes. It runs none when no test reads the change.
 if ARGV.first == '--changed'
-  abort 'Cannot combine --changed with --fast or --tier' if tier
   abort 'Usage: bin/run-tests --changed [BASE]' if ARGV.size > 2
   require_relative '../test/support/changed_tests'
   selector = ChangedTests.new(File.expand_path('..', __dir__))
@@ -168,17 +109,12 @@ if ARGV.first == '--changed'
   puts 'Running the whole suite' if !selected && !started
   ARGV.replace(selected || [])
   Dir.chdir(File.expand_path('..', __dir__))
-elsif ARGV.empty? && (tier.nil? || tier == 'all') && !managed_log.empty?
+elsif ARGV.empty? && !managed_log.empty?
   puts 'Running the whole suite (full run requested)'
   append_phase_log(managed_log, 'phase' => 'select-full-requested', 'duration_ms' => 0)
 end
-whole_suite = ARGV.empty? && (tier.nil? || tier == 'all')
-files = (ARGV.empty? ? Dir.glob('test/**/*_test.rb') : ARGV).map { |path| File.expand_path(path) }
-files = TestTiers.select(files, tier, root: File.expand_path('..', __dir__)) if tier
-if files.empty?
-  puts 'Total: 0 runs, 0 assertions, 0 failures, 0 errors, 0 skips across 0 workers, no matching test files'
-  exit 0
-end
+whole_suite = ARGV.empty?
+files = (whole_suite ? Dir.glob('test/**/*_test.rb') : ARGV).map { |path| File.expand_path(path) }
 plan = File.expand_path('../test/support/worker_plan.rb', __dir__)
 nested_without_record = ENV['SHAKA_TEST_IN_WORKER'] == '1' && ENV.fetch('SHAKA_TEST_DURATIONS', '').empty?
 record = nested_without_record ? nil : WorkerPlan.record_path(File.expand_path('..', __dir__))
@@ -219,18 +155,6 @@ RECORDER = <<~RUBY
   end)
 RUBY
 
-tier_filter = if tier && tier != 'all'
-                <<~RUBY
-                  allowed_files = #{files.inspect}.to_set
-                  named.select! do |klass|
-                    source = Object.const_source_location(klass.name)&.first
-                    source && allowed_files.include?(File.expand_path(source))
-                  end
-                RUBY
-              else
-                ''
-              end
-
 runs = Array.new(workers) do |index|
   times = Tempfile.new("run-tests-times-#{index}")
   code = <<~RUBY
@@ -238,15 +162,13 @@ runs = Array.new(workers) do |index|
     require #{plan.inspect}
     classes = Minitest::Runnable.runnables
     named, anonymous = classes.partition(&:name)
-    #{tier_filter}durations = JSON.parse(File.read(#{snapshot.path.inspect}))
+    durations = JSON.parse(File.read(#{snapshot.path.inspect}))
     shard_names = WorkerPlan.shard(named.map(&:name), #{shard_index}, #{shard_total}, durations)
     share = WorkerPlan.assign(shard_names, #{workers}, durations)[#{index}]
     kept = named.select { share.include?(it.name) }
     classes.replace(#{shard_index == 1 && index.zero?} ? kept + anonymous : kept)
     #{RECORDER}
-    Minitest.after_run do
-      File.write(#{times.path.inspect}, JSON.generate('seconds' => seconds, 'failed' => failed))
-    end
+    Minitest.after_run { File.write(#{times.path.inspect}, JSON.generate('seconds' => seconds, 'failed' => failed)) }
   RUBY
   log = Tempfile.new("run-tests-#{index}")
   pid = Process.spawn(worker_env, RbConfig.ruby, '-Itest', '-rjson', '-e', code, out: log.path, err: %i[child out])

@@ -59,44 +59,6 @@ class ChangedTestsTest < Minitest::Test
                  @selector.tests_for([%w[M skills/shaka/lib/shaka/beta.rb]])
   end
 
-  def test_subcommand_routing_narrows_literal_calls_and_falls_back_for_dynamic_calls
-    write_subcommand_fixture
-    selector = ChangedTests.new(@root)
-
-    orphan_selected = selector.tests_for([%w[M skills/shaka/lib/shaka/orphan.rb]])
-    assert_includes orphan_selected, 'test/mixed_cli_test.rb'
-    assert_includes orphan_selected, 'test/inline_cli_test.rb'
-    assert_includes orphan_selected, 'test/unknown_cli_test.rb'
-    assert_includes orphan_selected, 'test/installed_dynamic_cli_test.rb'
-    refute_includes orphan_selected, 'test/literal_cli_test.rb'
-  end
-
-  def write_subcommand_fixture
-    write_subcommand_dispatcher
-    write_cli_case('literal_cli_test.rb', "Open3.capture3(*SHAKA_COMMAND, 'alpha')")
-    write_cli_case('mixed_cli_test.rb',
-                   "Open3.capture3(*SHAKA_COMMAND, 'alpha')\nOpen3.capture3(*SHAKA_COMMAND, dynamic_command)")
-    write_cli_case('inline_cli_test.rb', "Open3.capture3(*SHAKA_COMMAND, 'inline')")
-    write_cli_case('unknown_cli_test.rb',
-                   "Open3.capture3(*SHAKA_COMMAND, 'alpha')\nOpen3.capture3(*SHAKA_COMMAND, 'unknown-command')")
-    write_cli_case('installed_dynamic_cli_test.rb',
-                   "def installed_helper = shaka_command\n" \
-                   "Open3.capture3(*installed_helper, 'alpha')\nOpen3.capture3(*installed_helper, dynamic_command)")
-  end
-
-  def write_cli_case(name, body)
-    File.write(File.join(@root, "test/#{name}"), "require_relative 'test_helper'\n#{body}\n")
-  end
-
-  def write_subcommand_dispatcher
-    File.write(File.join(@root, 'skills/shaka/scripts/shaka.rb'),
-               "require_relative '../lib/shaka/subcommands'\nif ARGV.empty?\n  exit\nend\n" \
-               "require 'optparse'\nCOMMANDS = %w[inline]\nrequire_relative '../lib/shaka/gamma'\n")
-    File.write(File.join(@root, 'skills/shaka/lib/shaka/subcommands.rb'),
-               "'alpha' => Subcommands.lazy(\n  require_relative 'alpha'\n)\n" \
-               "'orphan' => Subcommands.lazy(\n  require_relative 'orphan'\n)\n")
-  end
-
   def test_a_file_the_helper_loads_selects_tests_that_start_the_helper
     assert_equal %w[test/cli_test.rb test/configuration_boundary_test.rb],
                  @selector.tests_for([%w[M skills/shaka/lib/shaka/gamma.rb]])

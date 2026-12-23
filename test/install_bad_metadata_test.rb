@@ -1,12 +1,10 @@
 # frozen_string_literal: true
 
 require_relative 'install_support'
-require_relative 'support/installed_helper_support'
 require 'timeout'
 
 class InstallBadMetadataTest < Minitest::Test
   include InstallTestSupport
-  include InstalledHelperSupport
 
   def test_top_level_non_object_metadata_fails_without_backtrace
     install!

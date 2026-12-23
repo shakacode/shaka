@@ -90,9 +90,13 @@ class RunTestsChangedTest < Minitest::Test
     File.write(File.join(@root, 'internal/notes.md'), "# Notes\n")
   end
 
-  def write_test(name, assertion: 'assert true', file: nil)
-    body = "require 'minitest/autorun'\nclass #{name}Test < Minitest::Test\n  def test_example = #{assertion}\nend\n"
-    File.write(File.join(@root, file || "test/#{name.downcase}_test.rb"), body)
+  def write_test(name, assertion: 'assert true')
+    File.write(File.join(@root, "test/#{name.downcase}_test.rb"), <<~RUBY)
+      require 'minitest/autorun'
+      class #{name}Test < Minitest::Test
+        def test_example = #{assertion}
+      end
+    RUBY
   end
 
   def run_managed(expected_phase, selection: %w[--changed main])
@@ -120,8 +124,7 @@ class RunTestsChangedTest < Minitest::Test
   end
 
   def commit_base(root)
-    %w[bin/run-tests test/support/changed_tests.rb test/support/worker_plan.rb
-       test/support/shaka_entry_points.rb test/support/test_tiers.rb].each do |path|
+    %w[bin/run-tests test/support/changed_tests.rb test/support/worker_plan.rb].each do |path|
       FileUtils.mkdir_p(File.join(root, File.dirname(path)))
       FileUtils.cp(File.expand_path("../#{path}", __dir__), File.join(root, path))
     end

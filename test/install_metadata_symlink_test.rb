@@ -1,11 +1,9 @@
 # frozen_string_literal: true
 
 require_relative 'install_support'
-require_relative 'support/installed_helper_support'
 
 class InstallMetadataSymlinkTest < Minitest::Test
   include InstallTestSupport
-  include InstalledHelperSupport
 
   def test_reinstall_and_doctor_reject_symlinked_package_metadata
     replace_fixture_with_full_skill

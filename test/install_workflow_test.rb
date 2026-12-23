@@ -1,11 +1,9 @@
 # frozen_string_literal: true
 
 require_relative 'install_support'
-require_relative 'support/installed_helper_support'
 
 class InstallWorkflowTest < Minitest::Test
   include InstallTestSupport
-  include InstalledHelperSupport
 
   def test_installed_workflow_links_resolve_after_source_is_deleted
     replace_fixture_with_full_skill

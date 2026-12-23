@@ -1,12 +1,10 @@
 # frozen_string_literal: true
 
 require_relative 'install_support'
-require_relative 'support/installed_helper_support'
 require 'json'
 
 class InstallManagedTest < Minitest::Test
   include InstallTestSupport
-  include InstalledHelperSupport
 
   def test_upgrade_keeps_previous_package
     install!

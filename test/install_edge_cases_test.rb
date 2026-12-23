@@ -1,11 +1,9 @@
 # frozen_string_literal: true
 
 require_relative 'install_support'
-require_relative 'support/installed_helper_support'
 
 class InstallEdgeCasesTest < Minitest::Test
   include InstallTestSupport
-  include InstalledHelperSupport
 
   def test_origin_credentials_are_removed_from_source_identity
     commit_source
