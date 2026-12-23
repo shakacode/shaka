@@ -30,10 +30,12 @@ conflicting results and ask for the PR link.
 
 Without an open PR, report what you found and return the maintainer to
 the original chat and checkout. Stop before branch acceptance or publication.
-Check the live PR before accepting it. If already queued or set to auto-merge,
-warn that it can still land and pause for the maintainer without changing
-those settings. Otherwise follow Intake’s `claim` and PR recovery through
-the new WIP owner tag and takeover reply.
+
+Before accepting any PR or writing, confirm it remains open, outside the
+merge queue and free of pending auto-merge. If a merge is pending or its
+state is unknown, warn that it could still land and pause for the maintainer.
+Leave settings unchanged. Once confirmed, follow Intake’s `claim` and PR
+recovery through the new WIP owner tag and takeover reply.
 
 ## Preserve credit
 
