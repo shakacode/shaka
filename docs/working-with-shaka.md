@@ -269,7 +269,8 @@ In the T3 chat that owns your Shaka PR, you can ask for Tstack’s optional
 [`modernize`](https://github.com/t3dotgg/tstack/tree/main/skills/modernize) assessment.
 
 ```text
-/shaka Use Tstack modernize to reassess PR_URL. If the design still fits, rebase and update the branch. Stop before merge
+/shaka Use Tstack modernize to reassess PR_URL
+Only if the design still fits, rebase and update the branch. Stop before merge
 ```
 
 A clean rebase can bring back code your team deliberately removed. If the base
