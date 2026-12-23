@@ -100,17 +100,6 @@ If the result is too large, read the file path returned by the coding agent. Ret
 a smaller limit loses sessions. A September 18 trial needed 413 sessions and
 produced roughly 210 KB, so this is a normal case to handle.
 
-Before changing tower state or declaring standalone, check for legacy custom
-titles on setup and reuse. Skip the question if the user has already confirmed
-migration or no older towers, unless a new claim needs resolving. Otherwise ask
-whether an active master or (for RCT setup) another tower for this repository
-lacks its suffix. Wait for the answer. If none, continue.
-Verify the caller from this conversation as below and other matches with
-`list_events`. Ignore verified RCTs for other repositories. Stop on uncertain
-ownership. For a confirmed legacy owner in another session, ask the user to
-restore its suffix and rerun setup there before retrying. For the caller,
-continue the normal conflict checks before restoring its own suffix.
-
 Add the caller separately. `get_session` supplies its title, but `list_events`
 refuses its own transcript. The caller's registration must therefore come from
 its current conversation, as the tower skill specifies. Missing history leaves
