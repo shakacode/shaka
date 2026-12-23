@@ -5,6 +5,8 @@ If the user requests a new round, explain that it runs separately and needs
 its own delegation, model and data-sharing consent. Report missing results
 or an unavailable skill or model. Continue independent Shaka work.
 
+Defer assessment until you verify that the checkout matches the task's
+repository and target head. Leave claims unverified on a mismatch.
 Match each finding ID across rounds to the diff reviewed. Mark missing
 revisions or findings unknown. A follow-up may cover only changed lines.
 Check each claim against the current head even when a later `APPROVE`
