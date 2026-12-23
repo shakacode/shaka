@@ -1,21 +1,20 @@
 # Reconcile Tstack sol-loop rounds
 
-Use supplied findings without starting another round. For a requested loop
-in T3, confirm permission to delegate to the chosen model and share its
-inputs with the provider. Shaka review consent covers only Shaka reviewers.
-If permission, the skill or the model is missing, report the gap and skip
-the loop without substituting a reviewer. Otherwise use one read-only
-reviewer at a time. Leave fixes and publication to Shaka.
+Use supplied results only. Never launch a loop or substitute a model here.
+If the user requests a new round, explain that it runs separately and needs
+its own delegation, model and data-sharing consent. Report missing results
+or an unavailable skill or model. Continue independent Shaka work.
 
 Match each finding ID across rounds to the diff reviewed. Mark missing
 revisions or findings unknown. A follow-up may cover only changed lines.
 Check each claim against the current head even when a later `APPROVE`
-omits it. In Finish, use source and hosted evidence. After a fix, recheck
-affected findings within the active workflow's limits.
+omits it. In Finish, use source and hosted evidence. Never run fork code
+locally. After a fix, recheck affected findings within the workflow's limits.
 
-In the PR description's `details`, summarize public-safe evidence for fixes,
-rebuttals and unverified claims. For each unresolved disagreement, give the
-user both sides and the decision needed, even after the last round. Carry open
-material concerns into `checkpoint.evidence` regardless of severity labels.
+In the PR description's `details`, summarize evidence for fixes, rebuttals
+and unverified claims. Keep private thread content out of the PR.
+For each unresolved disagreement, give the user both sides and the decision
+needed, even after the last round. Carry open material concerns into
+`checkpoint.evidence` regardless of severity labels.
 Neither a verdict nor a round limit replaces Shaka's independent review
 or authorizes a push, PR edit or merge.
