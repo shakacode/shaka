@@ -8,11 +8,14 @@ only scores, report that the findings are unavailable and continue Shaka's
 checks. A score says nothing about which bugs remain.
 
 Check each finding against the current head, even if the council marked it
-fixed. After a push, recheck affected findings. In the PR description's
-`details`, distinguish the council revision from the head you checked.
+fixed. In Finish, use source inspection and hosted evidence. Never run fork
+code locally. Mark claims you cannot check as unverified. After a push,
+recheck affected findings.
+
+In the PR description's `details`, distinguish the council revision from the head you checked.
 Summarize what you verified as fixed or disproved and why. For each open
 or disputed finding, give the evidence and next step. Keep private thread
 content out of the PR.
 
 Handle demonstrated defects within the active workflow's repair limits.
-Carry unresolved material concerns into the checkpoint regardless of scores.
+Include unresolved material concerns in `checkpoint.evidence` regardless of scores.
