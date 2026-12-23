@@ -17,7 +17,7 @@ dependencies, such as a library fix an application upgrade needs.
 Ask your agent to install the tower skills for your app. For example, in Codex:
 
 ```text
-Install Shaka with --with-rct for this repository
+Install Shaka with --with-rct for Codex
 ```
 
 Open a chat in the repository checkout or worktree and run the repository
@@ -33,6 +33,8 @@ skills doesn't create a master chat.
 | T3 Code with Claude Code or Antigravity | `/rct-t3` | `/mct-t3` |
 
 Codex desktop needs exactly one matching saved project on this computer.
+For Claude Code desktop, ask for `--with-claude-towers`. For Antigravity
+desktop, ask for `--with-antigravity-towers`.
 See [coding agents](coding-agents.md) for other environments.
 
 In T3 Code, ask your agent to install the tower skills into the skills directory

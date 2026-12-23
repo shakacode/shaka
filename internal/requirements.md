@@ -313,13 +313,11 @@ The helper's call log is a local file of command timings that a retrospective re
 nothing uploads or aggregates it.
 
 Master and repository control towers may organize work through the existing
-Shaka procedure as [optional operating roles](../docs/control-towers.md). The focused
-`$rct` setup skill establishes one repository tower and registers it with an
-existing master; it adds no coordination service or multi-repository owner. The
-`/mct-claude` and `/rct-claude` skills establish the same two roles on Claude Code
-desktop under the same limits. They use the host's live sessions and verify
-recorded setup before recognizing a tower. They add no registry file, database,
-or scheduler.
+Shaka procedure as [optional operating roles](../docs/control-towers.md). On Codex desktop,
+Claude Code desktop, Antigravity and T3 Code, a repository tower can operate
+alone. When a master exists, use the host’s registration procedure. Verify
+ownership from live sessions and recorded setup. No registry, coordination
+service or scheduler is required.
 Each delivery retains one owner and the same repository gates. This does not restore predecessor fleet
 machinery; claim adoption only after a real tower-to-delivery trial.
 

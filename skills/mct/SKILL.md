@@ -47,8 +47,7 @@ never rename, unpin, archive, or end another owner's chat.
 
 State this chat's ID, title, pin state, and verified tower set. Setup performs no
 repository registration or delivery dispatch. Then wait for registration or an
-explicit assignment. For each standalone RCT discovered, ask the user to run
-`$rct` in that same task to register it before routing work to it.
+explicit assignment. Do not route work to a standalone tower until it registers.
 
 This is an agent procedure, not an atomic uniqueness lock. Concurrent setups can
 both pass their earlier reads. Refresh ownership before each registration or
@@ -74,7 +73,7 @@ mismatched request. Read the named RCT with
 - remotes and live metadata select the same unambiguous `OWNER/REPOSITORY`,
   default branch, owner, and visibility;
 - its transcript records repository tower setup for that exact repository; and
-- no other active RCT records completed registration for that repository.
+- no other active RCT records completed setup for that repository.
 
 Inspect likely RCTs' transcripts, including older turns needed for their setup
 and acknowledgment. Incomplete ownership reads stop registration. An existing

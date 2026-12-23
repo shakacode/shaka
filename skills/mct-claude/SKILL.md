@@ -34,8 +34,8 @@ Read this session with `get_session` for `self` and record its session ID and ti
 The listing below leaves this session out, so every branch needs its title from here.
 Reject invocation arguments; the current session is the only accepted subject.
 
-If this session records an RCT setup or its role is uncertain, stop before
-renaming and request a separate master session.
+If this session records an RCT setup or carries the RCT suffix, stop and
+request a separate master session. Preserve the sole titled master on refresh.
 
 Search active sessions for the `MCT — Shaka` suffix with `list_sessions`, read
 completely as the [host guide](../shaka/references/launchers-and-sessions.md#read-the-session-listing-completely)

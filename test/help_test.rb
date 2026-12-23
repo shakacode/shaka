@@ -249,7 +249,7 @@ class HelpCatalogTest < Minitest::Test
     assert_empty error
     [%w[$rct $mct], %w[/rct-claude /mct-claude], %w[/rct-antigravity /mct-antigravity],
      %w[/rct-t3 /mct-t3], %w[$rct-t3 $mct-t3]].each do |repository, master|
-      assert_match(/#{Regexp.escape(repository)}\b.*optional.*#{Regexp.escape(master)}\b/i, output)
+      assert_match(/#{Regexp.escape(repository)}(?![\w-]).*optional.*#{Regexp.escape(master)}(?![\w-])/i, output)
     end
     refute_includes output.lines, "  /rct\n"
   end

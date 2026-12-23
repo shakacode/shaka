@@ -48,7 +48,8 @@ the project and current checkout are the only accepted repository selection.
 ## Reconcile the RCT
 
 Search active native tasks for an RCT explicitly established for the exact
-`OWNER/REPOSITORY`. Inspect likely tasks instead of trusting titles alone.
+`OWNER/REPOSITORY`. Read likely owners’ transcripts, including this task. Stop before any mutation
+if the listing or any required ownership read is incomplete. Titles alone do not establish ownership.
 
 - If this task already owns another repository, stop and request a new task.
 - If another task already owns the role, stop with `RCT setup error: repository

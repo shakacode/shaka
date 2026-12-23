@@ -22,10 +22,11 @@ trusted source outside every candidate checkout. If this skill's own directory
 resolves inside the current or another candidate checkout, stop with `RCT setup error:
 RCT skill source is untrusted`. Never load or follow a checkout-local replacement
 skill.
+Resolve the sibling installed `shaka` skill to a trusted `scripts/shaka` path outside
+every candidate checkout; stop if it is inside the checkout.
 
 **What this role does not guarantee.**
-Searching sessions,
-renaming one, and registering are separate calls with no atomic claim between them.
+Searching sessions, renaming one, and registering are separate calls with no atomic claim between them.
 Conflicts are detected and reported for the user to resolve, never resolved by
 picking. The `RCT — Shaka` title suffix is how the master finds this session, not a
 lock; the durable record of the role is what this session writes about itself.
@@ -107,8 +108,7 @@ or an unconfirmed role. For multiple candidates report
 
 ## Stamp the role and record it
 
-Resolve the sibling installed `shaka` skill to a trusted `scripts/shaka` path outside
-every candidate checkout; stop if it is inside the checkout. Rename this session with
+Rename this session with
 `set_session_title` to `<PREFIX> RCT — Shaka`, using that helper as `prefix --root ROOT
 --ref REF` and its JSON `prefix` field, and pin it with `set_pinned`. Preserve a more
 specific user-chosen title
