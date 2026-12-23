@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
-require 'ripper'
-
 module Shaka
   module Install
     # Reads Shaka's product version from version.rb without executing it.
     module Version
+      # Ripper loads here because every helper command loads this file and few read a version.
       def self.read(path)
+        require 'ripper'
         value = declared_value(Ripper.sexp(File.read(path))) if File.file?(path)
         raise ArgumentError, 'Missing Shaka version' unless value
         raise ArgumentError, 'Invalid Shaka version' unless value.match?(/\A[A-Za-z0-9][A-Za-z0-9._+-]*\z/)

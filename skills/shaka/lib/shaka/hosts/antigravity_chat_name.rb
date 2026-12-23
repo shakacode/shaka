@@ -4,7 +4,6 @@ require 'rbconfig'
 require 'digest'
 require 'fileutils'
 require 'json'
-require 'net/http'
 require 'optparse'
 require 'securerandom'
 require 'uri'
@@ -79,6 +78,7 @@ module Shaka
       end
 
       def build_http(ip_address)
+        require 'net/http'
         http = Net::HTTP.new(ip_address, @uri.port, nil)
         http.open_timeout = TIMEOUT_SECONDS
         http.read_timeout = TIMEOUT_SECONDS
@@ -98,7 +98,9 @@ module Shaka
         raise Failure, 'request_failed'
       end
 
+      # Loads net/http before anything here or in post's rescue list can need it; most commands never do.
       def build_request(method_name, payload)
+        require 'net/http'
         request = Net::HTTP::Post.new("#{SERVICE}/#{method_name}")
         request['Content-Type'] = 'application/json'
         request['x-codeium-csrf-token'] = @csrf

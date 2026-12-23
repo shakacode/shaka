@@ -2,7 +2,6 @@
 
 require 'rbconfig'
 require 'json'
-require 'net/http'
 require 'uri'
 
 module Shaka
@@ -86,6 +85,7 @@ module Shaka
       def create_conversation(payload) = post('CreateConversation', payload)
 
       def build_http(ip_address)
+        require 'net/http'
         Net::HTTP.new(ip_address, @uri.port, nil).tap do |http|
           http.open_timeout = TIMEOUT_SECONDS
           http.read_timeout = TIMEOUT_SECONDS
@@ -105,7 +105,9 @@ module Shaka
         raise Failure, 'request_failed'
       end
 
+      # Loads net/http before anything here or in post's rescue list can need it; most commands never do.
       def build_request(method_name, payload)
+        require 'net/http'
         request = Net::HTTP::Post.new("#{SERVICE}/#{method_name}")
         request['Content-Type'] = 'application/json'
         request['x-codeium-csrf-token'] = @csrf
