@@ -72,9 +72,9 @@ checks and publishes.
 
 #### Pass along findings that the scores leave out
 
-If you switch chats, give Shaka the findings and the commit the council reviewed.
-The score table alone can't tell Shaka which bugs the reviewers found. For example,
-add this to your Finish request or send it to the Shaka agent already working on the PR.
+The score table alone can't tell Shaka which bugs the reviewers found.
+Include the findings and reviewed commit in your Finish request or your
+initial task for Shaka in T3. For example, you could add the following.
 
 ```text
 The council reviewed abc1234. We fixed duplicate emails on double-click.
