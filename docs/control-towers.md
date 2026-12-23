@@ -20,7 +20,8 @@ Ask your agent to install the tower skills for your app. For example, in Codex:
 Install Shaka with --with-rct for Codex
 ```
 
-**Upgrading Claude Code desktop with custom tower titles?** Before setting up
+Claude Code desktop may ask whether you have older towers with custom titles.
+If this is your first tower, say so. If you have older towers, before setting up
 another tower, check your existing tower chats. Restore the `RCT — Shaka` or
 `MCT — Shaka` suffix on each one that lacks it. Run the matching command
 below in that same chat and check the reported title, pin and role. If you use
