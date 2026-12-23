@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative 'claude_usage_test'
-require_relative 'support/in_process_cli'
 require 'open3'
 require 'shaka/usage/journal'
 require 'tmpdir'
@@ -74,7 +73,7 @@ class UsageJournalCliTest < Minitest::Test
   end
 
   def assert_command(env, *)
-    output, error, status = InProcessCli.run('usage', *, env:)
+    output, error, status = Open3.capture3(env, *Array(SHAKA_COMMAND), 'usage', *)
     assert_predicate status, :success?, error
     output
   end

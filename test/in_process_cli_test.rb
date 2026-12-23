@@ -176,10 +176,10 @@ class InProcessCliDescriptionParityTest < Minitest::Test
   end
 
   def describe(dir, path, subprocess:)
+    body = File.join(dir, 'published.md')
     args = ['description', 'owner/repo', '1', '--root', File.expand_path('..', __dir__), '--content-file', path]
     env = SESSION_ENV_CLEARED.merge('PATH' => FakeCommand.path(dir), 'HOME' => dir)
     out, err, status = subprocess ? Open3.capture3(env, *SHAKA_COMMAND, *args) : InProcessCli.run(*args, env:)
-    body = File.join(dir, 'published.md')
     { exitstatus: status.exitstatus, out:, err:, body: (File.read(body) if File.exist?(body)) }
   ensure
     FileUtils.rm_f(body)
