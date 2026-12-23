@@ -56,17 +56,17 @@ If your repository [waits for every CI review](settings.md#reviewci_review_wait)
 
 ### Ask for a full send in T3 Code
 
-Tstack’s optional [`full-send` skill](https://github.com/t3dotgg/tstack/tree/main/skills/full-send)
-can start its own workflow and merge the PR. To keep Shaka in charge,
-start with Shaka alone and say where to stop.
+If you have Tstack’s optional [`full-send` skill](https://github.com/t3dotgg/tstack/tree/main/skills/full-send),
+saying “full send” can start a separate workflow that merges the PR.
+To keep Shaka in charge, avoid that phrase even in follow-ups.
+Tell Shaka what to handle and where to stop.
 
 ```text
 /shaka Fix missing dates in CSV exports and handle routine decisions. Leave the ready PR for me to merge
 ```
 
-When Shaka already owns the task, “full send” leaves your merge
-preference unchanged. To choose Auto for this task,
-replace the second sentence with `Merge when ready`. The same checks,
+To choose Auto for this task, replace the second sentence with
+`Merge when ready`. The same checks,
 reviews, and approvals still apply.
 
 ## Give feedback
