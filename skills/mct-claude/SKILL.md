@@ -41,7 +41,7 @@ duplicate check below. Otherwise report unverified ownership and stop.
 
 Search active sessions for the `MCT — Shaka` suffix with `list_sessions`, read
 completely as the [host guide](../shaka/references/launchers-and-sessions.md#read-the-session-listing-completely)
-describes. A master sitting past an unread page is invisible here, and this session
+describes, including its legacy-owner check on setup and reuse. A master sitting past an unread page is invisible here, and this session
 would wrongly appoint itself a second master. Read the candidates with `list_events`.
 A title says a session was set up or attempted setup; its own recorded result says the
 role took hold.

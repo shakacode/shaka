@@ -65,7 +65,7 @@ carry private context into a public repository.
 
 List active sessions once with `list_sessions`, read completely as the
 [host guide](../shaka/references/launchers-and-sessions.md#read-the-session-listing-completely)
-describes, and keep both the `RCT — Shaka` and `MCT — Shaka` suffixes from that single
+describes, including its legacy-owner check on setup and reuse. Keep both the `RCT — Shaka` and `MCT — Shaka` suffixes from that single
 pass: the master search below reuses it rather than paging the account twice. A tower
 past an unread page reads as no tower. Read the candidates with `list_events`.
 If any required read fails or is incomplete, stop before changing this session.

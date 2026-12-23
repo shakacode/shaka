@@ -100,14 +100,13 @@ If the result is too large, read the file path returned by the coding agent. Ret
 a smaller limit loses sessions. A September 18 trial needed 413 sessions and
 produced roughly 210 KB, so this is a normal case to handle.
 
-Before claiming a new Claude tower role, account for older setups that allowed
-custom titles without suffixes. A listing cannot rule these out. Unless already
-answered for this setup, ask whether any active master or, for RCT setup, any
-tower for this repository lacks its role suffix. A first-time user's confirmation
-that they have no towers suffices. Wait for the answer before stamping.
-For a possible match, verify its own setup with `list_events`. If confirmed or
-uncertain, stop and direct the user to restore the suffix in the original session
-and rerun setup there. Ignore verified RCTs for other repositories.
+For new and reused Claude towers, check for older custom titles before
+changing roles or concluding that no master exists. Unless already answered,
+ask whether an active master or (for RCT setup) another tower for this
+repository lacks its role suffix. Wait for the answer. If none, continue.
+For a possible match, verify its own setup with `list_events`. Ignore verified
+RCTs for other repositories. Stop on an uncertain claim. For a confirmed
+match, ask the user to restore its suffix and rerun setup in that session.
 
 Add the caller separately. `get_session` supplies its title, but `list_events`
 refuses its own transcript. The caller's registration must therefore come from
