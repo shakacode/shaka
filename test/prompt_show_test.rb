@@ -464,6 +464,15 @@ class FilledPromptRefusalTest < Minitest::Test
     end
   end
 
+  # `review run` refuses this too: a late reviewer would read what the others found.
+  def test_a_commit_whose_findings_are_recorded_takes_no_new_reviewer
+    with_change do |root, base, head, bin|
+      recorded = rounds_file(bin, round(bin, head, findings: [FINDING]))
+
+      assert_includes refused(*filled_arguments(root, base, head, '--ledger', recorded)), 'already recorded'
+    end
+  end
+
   # Another branch's findings would otherwise read as this change's own history.
   def test_a_ledger_from_another_base_or_branch_is_refused
     with_reviewed_change do |root, base, fixed, bin, ledger|

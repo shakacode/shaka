@@ -16,16 +16,22 @@ module Shaka
     end
 
     # A prompt built outside `review run` skips `check_next!`, and an unrecorded round would drop out of
-    # `prior_findings` unnoticed. Rounds on `head` itself may still be waiting for their siblings. A rounds file
-    # written by hand names no base.
+    # `prior_findings` unnoticed. A reviewer may join `head` until its findings are recorded; after that it would
+    # read its siblings' findings. A rounds file written by hand names no base.
     def check_earlier_rounds!(base:, head:)
       raise Error, "This ledger uses base #{data['base']}, not #{base}." unless [nil, base].include?(data['base'])
+      raise Error, "#{head}'s findings are already recorded; build every reviewer's prompt before recording." if
+        rounds.any? { |round| round['head'] == head && round.key?('findings') }
 
-      unrecorded = rounds.index { |round| round['head'] != head && !recorded?(round) }
-      raise Error, "Record round #{unrecorded + 1}'s findings with `shaka review record` first." if unrecorded
+      check_recorded_before!(head)
     end
 
     private
+
+    def check_recorded_before!(head)
+      unrecorded = rounds.index { |round| round['head'] != head && !recorded?(round) }
+      raise Error, "Record round #{unrecorded + 1}'s findings with `shaka review record` first." if unrecorded
+    end
 
     def append_assessment(entry, content)
       history = LocalReviewAssessments.new(data)
