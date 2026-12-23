@@ -15,7 +15,9 @@ dependencies, such as a library fix an application upgrade needs.
 
 ## Set up your towers
 
-Ask your agent to install the tower skills for your app. For example, in Codex:
+If you use the [native Antigravity plugin](coding-agents.md#antigravity), you
+already have the tower skills. Skip installation and use the commands below.
+For checkout installs, ask your agent to add the skills for your app. For example:
 
 ```text
 Install Shaka with --agent codex --with-rct
@@ -42,8 +44,7 @@ skills doesn't create a master chat.
 
 Codex desktop needs exactly one matching saved project on this computer.
 For Claude Code desktop, ask for `--agent claude --with-claude-towers`.
-For Antigravity
-desktop, ask for `--agent antigravity --with-antigravity-towers`.
+For Antigravity checkout installs, ask for `--agent antigravity --with-antigravity-towers`.
 For a custom install, use the existing `--skills-dir` instead of `--agent`.
 See [coding agents](coding-agents.md) for other environments.
 

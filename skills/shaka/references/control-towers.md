@@ -4,8 +4,7 @@ This reference is part of the installed tower skills. Read it for setup,
 registration, triage, assignments, handoffs, and adoption trials. Control towers
 are advanced pilot features; establish basic Shaka delivery first.
 
-An RCT works independently on every host. Without a master, bring
-cross-repository decisions to the user and keep delivery in each repository.
+An RCT works independently on every host.
 Never infer absence from failed discovery or create a master during RCT setup.
 
 ## Establish a master tower in Codex
@@ -238,6 +237,10 @@ task links, or customer context into a public PR. A dashboard is a view, not
 proof of ownership, authorization, or completion.
 
 ## Select work interactively
+
+Before recommending work that depends on another repository, bring ordering
+and dependency decisions to the verified master or, without one, to the user.
+Keep each delivery with its repository owner.
 
 After the RCT records setup (and, for Codex desktop with a master, receives
 acknowledgment), give a read-only
