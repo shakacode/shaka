@@ -2,6 +2,9 @@
 
 When a tool below is deferred, use the host's tool discovery (`tool_search` and `tool_call` where available).
 
+When the user says “full send” or invokes Tstack’s `full-send`,
+[keep delivery in Shaka](t3-full-send.md) before acting.
+
 For Tstack `modernize`, [apply the read-only rules](t3-modernize.md) before
 any Intake question or PR write. Skip direct invocation.
 
