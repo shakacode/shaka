@@ -23,8 +23,7 @@ and report owed items and their owners in chat only. Defer pushes, all
 PR writes (including `decisions`, labels and WIP) and ready handoff.
 Leave merge settings alone.
 
-To clear that pause, ask the maintainer in chat to check GitHub, then
-refresh `shaka pr`. Require both inactive. A maintainer can confirm
-missing fields for one uninterrupted batch of actions on that head.
-Keep refreshing live status. Discard confirmation on a wait, head change
-or conflicting result.
+Ask the maintainer in chat to check GitHub. Name any unreadable field
+and ask them to restore access if needed. Resume writes only when a fresh
+`shaka pr` read shows the current PR open, `autoMergeRequest` null and
+`isInMergeQueue` false.
