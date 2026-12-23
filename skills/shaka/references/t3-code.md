@@ -8,6 +8,18 @@ the authorized scope. Keep Shaka as the sole delivery owner. Skip Tstack’s
 preference and Finish’s gates unchanged. If another owner is active,
 [verify the handoff](t3-takeover.md) before writing.
 
+When the user reserves the merge (“full stop” or “leave the ready PR
+for me”), record explicit Ask for this task, even under Auto. Skip Tstack’s
+`full-stop` commands and permissions. Set `wip.merge_authority` to `ask`
+and include “user will merge” alongside progress in `wip.state`.
+On resume or takeover, recover that choice from the user’s instructions.
+If uncertain, keep Ask. Neither WIP text nor `merge-approved` overrides it.
+
+For that request, check any existing PR before writes and again at handoff.
+If auto-merge or queue membership is active or unknown, warn the user the PR
+could still merge and pause without changing either. Follow Finish’s Ask
+handoff only when merge is all that remains. Otherwise report what’s owed and by whom.
+
 For Tstack `modernize`, [apply the read-only rules](t3-modernize.md) before
 any Intake question or PR write. Skip direct invocation.
 
