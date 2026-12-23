@@ -17,7 +17,8 @@ material.
 On native Windows, use the [PowerShell invocation](references/official-installation.md#run-the-helper-in-powershell).
 
 In T3 Code, use [`pull_request_read` and related tools](references/t3-code.md#read-prs)
-for PR lookups, including report-only requests.
+for PR lookups. For a report-only request, leave state unchanged and stop
+after the report, before delivery Intake.
 
 Once per chat, run the saved helper's `update-check`; relay its guidance for `available`, `drift`, and `uninstalled`. Continue with the saved helper; updating is a separate user action.
 
