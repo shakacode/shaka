@@ -3,6 +3,7 @@
 require_relative 'test_helper'
 require_relative 'repository_fixture'
 require_relative 'cli_opening_check_fakes'
+require_relative 'support/in_process_cli'
 require 'json'
 require 'shaka/publication/merge_warning_region'
 

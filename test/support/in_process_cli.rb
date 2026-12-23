@@ -6,6 +6,7 @@ require_relative '../../skills/shaka/lib/shaka/configuration/git_memo'
 
 # Runs skills/shaka/scripts/shaka.rb inside the test worker process and evaluates Ruby fake `gh`
 # scripts in-process, avoiding a Ruby boot for `shaka` plus 10-20 Ruby boots for fake `gh` per test.
+# Matches test/support/in_process_installer.rb: safe within single-threaded Minitest worker processes.
 module InProcessCli
   SHAKA_SCRIPT = File.expand_path('../../skills/shaka/scripts/shaka.rb', __dir__)
 
@@ -17,6 +18,7 @@ module InProcessCli
   # Intercepts Open3.capture3 calls to Ruby fake `gh` executables and evaluates them in-process.
   module FakeGh
     Call = Data.define(:path, :source, :args, :env, :stdin_data, :chdir)
+    UNSAFE_FOR_IN_PROCESS = /\b(?:STDOUT|STDERR|exec|system)\b/
 
     module_function
 
@@ -43,7 +45,7 @@ module InProcessCli
 
     def resolve_path(program, override_path)
       return nil unless program.is_a?(String) && File.basename(program) == 'gh'
-      return program if program.include?(File::SEPARATOR)
+      return (File.file?(program) && File.executable?(program) ? program : nil) if program.include?(File::SEPARATOR)
 
       find_executable(program, override_path)
     end
@@ -57,7 +59,10 @@ module InProcessCli
       return nil unless path && File.file?(path)
 
       source = File.read(path, encoding: 'UTF-8')
-      source if source.start_with?('#!') && source.lines.first.to_s.include?('ruby')
+      return nil unless source.start_with?('#!') && source.lines.first.to_s.include?('ruby')
+      return nil if source.match?(UNSAFE_FOR_IN_PROCESS)
+
+      source
     end
 
     def run_call(call)
@@ -88,19 +93,33 @@ module InProcessCli
   module_function
 
   def run(*arguments, env: {})
+    return spawn_cli(arguments, env) if call_log_enabled?(env)
+
     out = StringIO.new
     err = StringIO.new
-    status = with_io_state(arguments, env, out:, err:) { FakeGh.intercept { invoke_script } }
+    status = with_io_state(arguments, env, stdin: StringIO.new, out:, err:) { FakeGh.intercept { invoke_script } }
     [out.string, err.string, Result.new(exitstatus: status)]
   end
 
+  def call_log_enabled?(env)
+    effective = env.key?('SHAKA_CALL_LOG') ? env['SHAKA_CALL_LOG'] : ENV.fetch('SHAKA_CALL_LOG', nil)
+    effective != 'off'
+  end
+
+  def spawn_cli(arguments, env)
+    Open3.capture3(env, *SHAKA_COMMAND, *arguments.map(&:to_s))
+  end
+
   def invoke_script
+    previous_memo = Shaka::Configuration::GitMemo.instance_variable_get(:@entries)
     # Each CLI invocation starts with a fresh per-process GitMemo, matching a real process.
     Shaka::Configuration::GitMemo.enable
     load(SHAKA_SCRIPT, true)
     0
   rescue SystemExit => e
     e.status
+  ensure
+    Shaka::Configuration::GitMemo.instance_variable_set(:@entries, previous_memo)
   end
 
   def with_io_state(arguments, env, out:, err:, stdin: $stdin)
