@@ -7,6 +7,7 @@ require 'fileutils'
 require 'rbconfig'
 require 'yaml'
 require_relative '../skills/shaka/lib/shaka/executable_file'
+require_relative 'support/apple_git_path'
 
 # The helpers and fakes the tests spawn need only Ruby's standard library. Under bundle exec
 # RUBYOPT and BUNDLER_SETUP make each one load Bundler, several times its own startup.
@@ -73,10 +74,13 @@ SESSION_ENV_CLEARED = %w[CODEX_THREAD_ID CLAUDE_CODE_SESSION_ID CLAUDE_CODE_HOST
                          CURSOR_CONVERSATION_ID OPENCODE_SESSION_ID PI_CODING_AGENT
                          SHAKA_MACHINE_ALIAS].to_h { |key| [key, nil] }.freeze
 
-git_names = WINDOWS ? %w[git.exe git] : %w[git]
-candidates = ENV.fetch('PATH').split(File::PATH_SEPARATOR).product(git_names)
-candidates.map! { |dir, name| File.join(dir, name) }
-TEST_GIT = candidates.find { |path| File.file?(path) && File.executable?(path) }
+def git_on_path
+  names = WINDOWS ? %w[git.exe git] : %w[git]
+  candidates = ENV.fetch('PATH').split(File::PATH_SEPARATOR).product(names).map { |dir, name| File.join(dir, name) }
+  candidates.find { |path| File.file?(path) && File.executable?(path) }
+end
+ENV['PATH'] = AppleGitPath.resolve(ENV.fetch('PATH'), git: git_on_path)
+TEST_GIT = git_on_path
 raise 'git executable not found' unless TEST_GIT
 
 $LOAD_PATH.unshift File.expand_path('../skills/shaka/lib', __dir__)

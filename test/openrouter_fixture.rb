@@ -2,6 +2,7 @@
 
 require 'fileutils'
 require 'json'
+require 'net/http'
 require 'tempfile'
 require 'shaka/local_review/cli'
 

@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require 'digest'
+require 'uri'
+
 module Shaka
   # Reads and verifies accounting comments through the same repository API.
   module UsageArchiveStorage
