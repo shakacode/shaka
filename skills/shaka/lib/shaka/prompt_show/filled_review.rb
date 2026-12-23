@@ -62,11 +62,18 @@ module Shaka
         RepositoryConfig::ReviewSchema.effort_level!(@options[:effort], '--effort') if @options[:effort]
       end
 
-      # The reviewer attests to this commit later, so a branch name that can move is refused.
+      # The reviewer attests to this commit later, so neither a name that can move nor a tag object's SHA will do.
       def validate_commits!
-        %i[head base].each do |key|
-          raise Error, "--#{key} must be a full commit SHA with --filled" unless @options[key].match?(SHA)
+        { head: '--head', base: '--base', criteria_ref: '--ref' }.each do |key, flag|
+          value = @options[key]
+          raise Error, "#{flag} must be a full commit SHA with --filled" unless value.match?(SHA) && commit?(value)
         end
+      end
+
+      def commit?(sha)
+        capture(git_executable, '-C', root, 'rev-parse', '--verify', '--quiet', "#{sha}^{commit}").strip == sha
+      rescue LocalReviewPathGuard::CommandFailed
+        false
       end
 
       # Shaka cannot keep files from a reviewer that has its own checkout.
@@ -85,9 +92,17 @@ module Shaka
         raise Error, "--ledger #{path} does not exist" unless File.file?(path)
 
         @ledger = LocalReviewLedger.new(path, root:)
-        @ledger.check_recorded_before!(head)
+        check_earlier_rounds!
       rescue JSON::ParserError
         raise Error, "--ledger #{path} is not valid JSON"
+      end
+
+      # The checks `review run` makes, so another branch's findings cannot pass as this change's history.
+      def check_earlier_rounds!
+        @ledger.check_earlier_rounds!(base: @options[:base], head:)
+        check_history! if @ledger.last_head
+        previous = @ledger.previous_head(head)
+        contains!(previous, head) if previous
       end
 
       # The caller's checkout and a launched CLI's export are both places this reviewer may not have.

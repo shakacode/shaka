@@ -423,6 +423,17 @@ class FilledPromptRefusalTest < Minitest::Test
     end
   end
 
+  # Git resolves a tag object in a diff, but the report would then attest to the tag, not the commit.
+  def test_a_tag_object_is_not_a_commit
+    with_change do |root, base, head, _bin|
+      git!(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'tag', '-a', 'v1', '-m', 'v1', head)
+      tag = git!(root, 'rev-parse', 'v1').strip
+
+      refute_equal head, tag
+      assert_includes refused(*filled_arguments(root, base, tag)), '--head must be a full commit SHA'
+    end
+  end
+
   def test_filled_only_options_and_drafts_are_refused_elsewhere
     with_change do |root, base, head, bin|
       goal = write_private(bin, 'goal.md', "Goal\n")
@@ -442,6 +453,32 @@ class FilledPromptRefusalTest < Minitest::Test
                       "Record round 1's findings"
       # A reviewer joining the same commit does not wait for its siblings' findings.
       refute_includes filled(root, base, head, '--ledger', unrecorded), 'PRIOR ROUNDS'
+    end
+  end
+
+  # Another branch's findings would otherwise read as this change's own history.
+  def test_a_ledger_from_another_base_or_branch_is_refused
+    with_reviewed_change do |root, base, fixed, bin, ledger|
+      git!(root, 'switch', '--quiet', '--detach', base)
+      unrelated = next_commit(root)
+      assert_includes refused(*filled_arguments(root, base, unrelated, '--ledger', ledger)), 'does not build on'
+
+      other_base = write_private(bin, 'other.json', File.read(ledger).sub(base, fixed))
+      assert_includes refused(*filled_arguments(root, base, fixed, '--ledger', other_base)), "uses base #{fixed}"
+    end
+  end
+
+  def test_a_fix_the_commit_does_not_hold_is_refused
+    with_change do |root, base, head, bin|
+      fixed = next_commit(root)
+      git!(root, 'switch', '--quiet', '--detach', head)
+      File.write(File.join(root, 'other.rb'), "puts 4\n")
+      commit!(root, 'another change')
+      finding = FINDING.merge('disposition' => 'fixed', 'commit' => fixed)
+      rounds = rounds_file(bin, round(bin, head, findings: [finding]))
+      other = git!(root, 'rev-parse', 'HEAD').strip
+
+      assert_includes refused(*filled_arguments(root, base, other, '--ledger', rounds)), 'does not build on'
     end
   end
 
