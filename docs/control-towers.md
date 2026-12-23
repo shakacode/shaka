@@ -22,8 +22,8 @@ Install Shaka with --with-rct for Codex
 ```
 
 Claude Code desktop finds towers by title. Keep `MCT — Shaka` on your master
-and `RCT — Shaka` on repository chats. If an older or renamed tower could be
-hidden, your agent asks about both roles. Check this repository when setting
+and `RCT — Shaka` on repository chats. Unless it can verify every active session’s role from
+its history, your agent asks about both roles even when no tower title appears. Check this repository when setting
 up its tower, or all repositories when adding a master. Restore missing
 suffixes in the original chats and rerun their commands before retrying.
 

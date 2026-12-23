@@ -54,10 +54,12 @@ recommendation from live state before starting a selected delivery through `$sha
 ## Check Claude tower titles
 
 On setup and reuse, check known active session IDs even if their titles changed.
-Before any mutation or standalone report, if discovery cannot exclude hidden
-owners, ask once whether any active master or relevant repository tower lacks
-its suffix. Wait for a current answer covering both roles. A master checks all
-repositories, an RCT only its own. Past migration alone proves no vacancy.
+An empty suffix search cannot establish vacancy. Before stamping, repairing or
+reporting standalone, require one current answer from the user about both roles
+unless every active session’s role is verified from its own history. Ask whether
+any active master or relevant repository tower lacks its suffix. Wait for the
+answer even when no title suggests a tower. A master checks all repositories.
+An RCT checks only its repository.
 
 Verify possible matches from this conversation for the caller and `list_events`
 for other sessions. Stop on uncertain ownership. For another confirmed owner
@@ -561,8 +563,9 @@ assigns work there. Their PRs and checks are not adoption dependencies.
    verify that the master consumed the result. Record
    the tested source revision and outcome once in the existing rollout record.
    Delivery, acknowledgment, and verified completion are different facts.
-5. Expand to the remaining repositories only after that pilot succeeds and their
-   adoption is authorized. Reuse their commands, owners, and approval requirements.
+5. A standalone trial proves only standalone use. Before expanding paired use,
+   verify master consumption in a paired trial. Expand only to authorized repositories
+   after the pilot succeeds. Reuse their commands, owners, and approval requirements.
 
 Check negative cases too: an owned target must reuse or wait for its owner;
 an Ask-ready task hands merge to GitHub rather than another agent turn; a changed head needs fresh evidence;
