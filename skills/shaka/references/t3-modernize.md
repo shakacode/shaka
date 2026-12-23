@@ -3,6 +3,9 @@
 At Intake’s problem check, after verifying the checkout, trusted settings and
 resume state, use [companion guidance](companion-skills.md) for a read-only
 assessment. Tstack’s assumed rewrite permission does not carry over.
+During assessment, ask questions only in chat, including when the companion
+is missing. This read-only request is exempt from publishing `decisions`
+and applying `awaiting-answer`.
 
 Check [ownership](delivery.md#recover-an-unfinished-pr) and `branch check`.
 If the owner or remote head changed, preserve local work and stop for reconciliation.
@@ -20,9 +23,11 @@ Stop before claiming work, changing the branch or writing to the PR, including W
   separately authorized update.
 
 For that update, use Shaka’s full workflow and ownership checks. Standalone
-[Finish](finish-pr.md) never rewrites commits. Before rebasing and immediately
-before the guarded push, compare the live target and tip SHA with the assessment.
-Pause on unreadable refs. On any base change, including `behind_base`, repeat
+[Finish](finish-pr.md) never rewrites commits. Before updating and immediately
+before the guarded push, compare the live PR head, target and base tip
+with the recorded revisions. Pause on unreadable refs. If the PR head
+differs, repeat the full assessment even if `branch check` says `unchanged`.
+On any base change, including `behind_base`, repeat
 the assessment before proceeding. For a verified fast-forward on the same
 target, review just the full delta against the goal and design unless the
 verdict is uncertain. Stop if the change no longer fits.
