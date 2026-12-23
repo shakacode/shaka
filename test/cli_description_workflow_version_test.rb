@@ -12,7 +12,6 @@ class CliDescriptionWorkflowVersionTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Descriptions name the commit that rendered them.'
 

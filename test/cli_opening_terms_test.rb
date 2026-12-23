@@ -11,7 +11,6 @@ class CliOpeningTermsTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Maintainers see their reviewed commit named on the PR.'
   TERM = { term: 'attestation', where: 'Leaves out', plain_wording: 'signed record' }.freeze

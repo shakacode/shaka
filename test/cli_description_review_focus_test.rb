@@ -9,7 +9,6 @@ require 'json'
 class CliDescriptionReviewFocusTest < Minitest::Test
   include CliOpeningCheckFakes
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Guards queue submission.'
   HEAD = 'c' * 40

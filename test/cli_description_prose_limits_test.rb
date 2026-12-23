@@ -12,7 +12,6 @@ class CliDescriptionProseLimitsTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Replaced by each test.'
 

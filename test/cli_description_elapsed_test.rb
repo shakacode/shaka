@@ -10,7 +10,6 @@ class CliDescriptionElapsedTest < Minitest::Test
   include CliOpeningCheckFakes
   include CliDescriptionDecisionsRun
 
-  COMMAND = CliDescriptionDecisionsTest::COMMAND
   ROOT = CliDescriptionDecisionsTest::ROOT
   SUMMARY = 'The time to ready shows without a watch.'
   THREAD = '11111111-1111-4111-8111-111111111111'

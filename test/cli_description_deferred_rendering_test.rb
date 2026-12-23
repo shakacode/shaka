@@ -10,7 +10,6 @@ require 'shaka/github'
 class CliDescriptionDeferredRenderingTest < Minitest::Test
   include CliOpeningCheckFakes
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Publish the description where the renderer is refused.'
 

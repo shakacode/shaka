@@ -9,7 +9,6 @@ class CliDescriptionKeptResultsTest < Minitest::Test
   include CliOpeningCheckFakes
   include CliDescriptionDecisionsRun
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Rewording keeps verified results.'
   LINE = '**Validation and review:** `validate` passed (exit 0); local review by openai/codex at `ccccccc`.'

@@ -9,7 +9,6 @@ class CliDescriptionTimeZoneTest < Minitest::Test
   include CliOpeningCheckFakes
   include CliDescriptionDecisionsRun
 
-  COMMAND = CliDescriptionDecisionsTest::COMMAND
   ROOT = CliDescriptionDecisionsTest::ROOT
   SUMMARY = 'Timings read in the chosen zone.'
 

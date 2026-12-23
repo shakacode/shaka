@@ -11,7 +11,6 @@ class CliDescriptionGuidanceTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'The guide comes back with the description.'
   GUIDE = '.agents/pr-evidence.md'

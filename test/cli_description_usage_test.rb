@@ -11,7 +11,6 @@ class CliDescriptionUsageTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = '`shaka description` now refuses hand-written usage.'
   REPO = { 'repo' => { 'full_name' => 'owner/repo' } }.freeze

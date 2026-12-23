@@ -5,6 +5,7 @@
 require_relative 'test_helper'
 require_relative 'repository_fixture'
 require_relative 'cli_opening_check_fakes'
+require_relative 'support/in_process_cli'
 require 'json'
 
 class CliDescriptionHumanCommentsTest < Minitest::Test
@@ -94,9 +95,9 @@ class CliDescriptionHumanCommentsTest < Minitest::Test
     write_fake_commands(dir)
     File.write(File.join(dir, 'content.json'), JSON.generate(description_content.merge(content)))
     File.write(File.join(dir, 'comments.json'), JSON.generate(comments))
-    Open3.capture3({ 'PATH' => FakeCommand.path(dir), 'HOME' => dir }, *COMMAND, 'description',
-                   'owner/repo', '1', '--root', ROOT, '--content-file', File.join(dir, 'content.json'),
-                   '--comments', File.join(dir, 'comments.json'))
+    InProcessCli.run('description', 'owner/repo', '1', '--root', ROOT, '--content-file', File.join(dir, 'content.json'),
+                     '--comments', File.join(dir, 'comments.json'),
+                     env: { 'PATH' => FakeCommand.path(dir), 'HOME' => dir })
   end
 
   def fake_gh

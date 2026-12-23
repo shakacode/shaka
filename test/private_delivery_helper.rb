@@ -5,6 +5,7 @@ require_relative 'configuration_layout_fixture'
 require_relative 'cli_opening_check_fakes'
 require_relative 'handoff_helper'
 require_relative 'reviewer_command_fixture'
+require_relative 'support/in_process_cli'
 
 module PrivateDeliveryEvidence
   private
@@ -164,8 +165,8 @@ module PrivateDeliveryFixture
   def invoke(command, *, exit_code: 0, error: nil, env: {})
     positional = command == 'reviewer' ? [] : ['owner/repo', '1']
     environment = { 'PATH' => "#{@state}:#{ReviewerCliStubs.path}", 'HOME' => @state }.merge(env)
-    output, stderr, status = Open3.capture3(environment, *COMMAND, command, *positional,
-                                            '--root', @root, '--ref', @ref, *)
+    output, stderr, status = InProcessCli.run(command, *positional, '--root', @root, '--ref', @ref, *,
+                                              env: environment)
     assert_equal exit_code, status.exitstatus, stderr
     assert_includes stderr, error if error
     JSON.parse(output) unless output.empty?
