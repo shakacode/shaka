@@ -75,7 +75,8 @@ same app, or reuse your existing master.
   command after the repository chat finishes setup. T3 Code needs this only if
   verification is still pending.
 
-If you retire the master, the repository chats keep working. If setup reports
+If you retire the master, the repository chats keep working. In Codex, run `$rct`
+again in any chat still waiting for its acknowledgment. If setup reports
 conflicting towers or an unreadable record, resolve that before retrying.
 
 In any environment, once setup is complete, ask your repository tower what needs
