@@ -21,10 +21,12 @@ question, with the evidence you found.
 4. **Push access.** Read `head.repo.full_name` and `maintainer_can_modify` from
    `gh api repos/OWNER/REPO/pulls/N`. For a fork, continue only when
    `maintainer_can_modify` is true or `permissions.push` is true in
-   `gh api repos/HEAD_REPOSITORY`. Otherwise pause: ask the maintainer to have the
-   author allow maintainer edits or apply the changes.
-5. **Merge choice.** Resolve it as Intake does. When WIP Details says the user will
-   merge, keep Ask until the user changes that.
+   `gh api repos/HEAD_REPOSITORY`. If `gh api repos/HEAD_REPOSITORY/branches/HEAD_BRANCH`
+   reports `protected`, confirm its rules let this account push. Otherwise pause: ask the
+   maintainer to have the author allow maintainer edits or apply the changes.
+5. **Merge choice.** Resolve it as Intake does. When WIP Details records
+   `ask` or `UNKNOWN` merge authority, or says the user will merge, keep Ask until the
+   user changes that.
 
 A request to replace or close the contributor's PR needs its own maintainer decision.
 Until then, offer to continue in place.
@@ -45,9 +47,13 @@ the fork; `branch check` and `branch push` follow the push URL:
 
 ```bash
 git remote set-url --push origin https://github.com/HEAD_REPOSITORY.git
-git fetch origin pull/N/head:HEAD_BRANCH
+git switch --detach
+git fetch origin +pull/N/head:HEAD_BRANCH
 git switch HEAD_BRANCH
 ```
+
+Pass `origin/BASE` to `evidence guard --base`. The contributor's branch may share the
+base branch's name, and the guard would then compare the PR with itself.
 
 `gh pr checkout` sends pushes to the fork by its own setting, which `branch check` refuses.
 
@@ -60,7 +66,8 @@ and the scripts they call. Then accept the head and publish the new owner as
 Reproduce the reported problem on the current base, then check it on the PR head. If
 the base already solves it, report that and stop. Add fixes as separate commits after
 the author's. When the branch needs the base, merge it in instead of rebasing, so the
-author's commits stay as they pushed them. Continue with Verify, treating earlier
+author's commits stay as they pushed them. This also replaces Finish's rebase after an
+Ask approval; ask for approval of the merged head. Continue with Verify, treating earlier
 results and reviews as history until they cover the current head.
 
 ## Preserve credit

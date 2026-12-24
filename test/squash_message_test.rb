@@ -52,6 +52,13 @@ class SquashMessageTest < Minitest::Test
                  Shaka::SquashMessage.new({ 'title' => 'T', 'body' => body }, number: 1, commit_messages: commits).body
   end
 
+  def test_co_authors_closing_a_body_with_mixed_line_endings_all_survive
+    body = "Why.\n\nCo-authored-by: Lee <lee@example.com>\r\nCo-authored-by: Sam <sam@example.com>"
+
+    assert_equal "Why.\n\nCo-authored-by: Lee <lee@example.com>\nCo-authored-by: Sam <sam@example.com>",
+                 squash(body:).body
+  end
+
   def test_a_trailer_example_inside_the_body_is_not_a_co_author
     messages = ["Document attribution\n\nCo-authored-by: Example <example@example.test>\n\nThis is sample syntax."]
 

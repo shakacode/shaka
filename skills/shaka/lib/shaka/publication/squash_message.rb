@@ -70,8 +70,8 @@ module Shaka
 
     # Git reads trailers only from the last paragraph, so co-authors that close the body join the carried ones.
     def split_credits(text)
-      *prose, last = text.strip.split(/\n[ \t]*\n/)
-      return [text, nil] unless last.lines.all? { |line| line.strip.match?(TRAILER) }
+      *prose, last = text.gsub("\r\n", "\n").strip.split(/\n[ \t]*\n/)
+      return [text, nil] unless last.lines.all? { |line| line.match?(TRAILER) }
 
       [prose.join("\n\n"), last]
     end
