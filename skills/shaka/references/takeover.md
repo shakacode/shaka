@@ -18,15 +18,15 @@ chat until you own the PR; the workflow's `decisions` and labels would change it
 2. **Owner.** Require the confirmation that
    [recovery](delivery.md#recover-an-unfinished-pr) describes. Report signs of current
    work, such as recent commits or a `running` WIP note, even when the user says the
-   owner stopped. Ask whether the owner has unpushed work, and settle
-   with the maintainer how to recover or leave it before you publish the new owner.
+   owner stopped. Ask whether the owner has unpushed work, and settle with the maintainer
+   how to recover or leave it before you publish the new owner.
 3. **Head.** Compare the live head with any commit a handoff or earlier review names. If
    it moved, inspect the difference and resolve conflicts with the handoff first.
 4. **Merge choice.** Resolve it as Intake does. When WIP Details records `ask` or
    `UNKNOWN` merge authority, or a resumed takeover's record is missing, keep Ask until
-   the user changes that. When the user or WIP
-   Details reserves the merge for the user, the task is PR-only with explicit Ask: neither
-   `merge-approved` nor a reviewer's approval changes that.
+   the user changes that. When the user or WIP Details reserves the merge for the user, the
+   task is PR-only with explicit Ask: neither `merge-approved` nor a reviewer's approval
+   changes that.
 
 A request to replace or close the contributor's PR needs its own maintainer decision.
 Until then, offer to continue in place.
@@ -85,10 +85,11 @@ maintainer to have the author allow maintainer edits or apply the changes. When 
 branch API does not report `protected: false` for the branch, pause until the maintainer
 confirms that this Git account can push to it.
 
-Reproduce the reported problem on the current base; if the base already solves it, report
-that and stop. Run Intake's `claim` and settle any other hit. Then read the PR again, repeating the
-checks above if its head or merge state changed. Only then accept the head and publish the
-new owner as [recovery](delivery.md#recover-an-unfinished-pr) describes. In that first note
+Resolve the base as Plan does, including its confirmation of an unfamiliar one. Reproduce
+the reported problem there; if the base already solves it, report that and stop. Run
+Intake's `claim` and settle any other hit. Then fetch the base and read the PR again,
+repeating these checks if the head, the base or its tip, or the merge state changed. Only
+then accept the head and publish the new owner as [recovery](delivery.md#recover-an-unfinished-pr) describes. In that first note
 and every later one, including the ready handoff, start `wip.state` with “Takeover”, or
 “Takeover, user will merge” when the merge is reserved. A resumed task relies on it.
 
