@@ -50,8 +50,8 @@ DEFAULT_BRANCH="$(gh api repos/OWNER/REPO/pulls/N --jq .head.repo.default_branch
 
 Stop before the checkout when any of them is empty, or when `$HEAD_BRANCH` is `main`,
 `$DEFAULT_BRANCH` or the base branch's name, or starts with `origin/`, which would shadow
-the base in later checks. Leave the pushes on such a branch to the author;
-offer review findings or a polish.
+the base in later checks. Leave the pushes on such a branch to the author
+and offer review findings.
 
 For a branch in the base repository, use the normal checkout.
 
@@ -91,9 +91,10 @@ stop. Run Intake's `claim` and settle any other hit.
 
 Then fetch and read the PR once more. If anything these checks relied on changed, such as
 the head, base, merge state or WIP owner, repeat them. Only then accept the head and
-publish the new owner as [recovery](delivery.md#recover-an-unfinished-pr) describes. In that first note
-and every later one, including the ready handoff, start `wip.state` with “Takeover”, or
-“Takeover, user will merge” when the merge is reserved. A resumed task relies on it.
+publish the new owner as [recovery](delivery.md#recover-an-unfinished-pr) describes. In
+that first note and every later one, including the ready handoff, start `wip.state` with
+“Takeover”, or “Takeover, user will merge” when the merge is reserved. A resumed task
+relies on it.
 
 Before running the PR's code, read what it changes in the repository's check commands and
 the scripts they call.
