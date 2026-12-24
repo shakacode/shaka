@@ -37,7 +37,8 @@ module Shaka
       @headline = headline_for(title, number)
       text = plain(content['body'])
       @references = references([title, text], number, repository)
-      @body = [wrap(text), trailers(commit_messages)].reject(&:empty?).join("\n\n")
+      prose, credits = split_credits(text)
+      @body = [wrap(prose), trailers([*commit_messages, credits])].reject(&:empty?).join("\n\n")
     end
 
     # Ruby cannot tell whether the sentence around a number closes it or says what that PR
@@ -65,6 +66,17 @@ module Shaka
       return text if MARKDOWN.none? { |pattern| text.match?(pattern) }
 
       raise Error, 'Squash body is plain text for git log: no code fences, tables, or details blocks.'
+    end
+
+    # Git reads trailers only from the last paragraph, so co-authors in the body's own last paragraph join the
+    # carried ones. Beside other text they could be credit or an example, so that is refused, not guessed.
+    def split_credits(text)
+      *prose, last = text.gsub("\r\n", "\n").strip.split(/\n(?:[ \t]*\n)+/)
+      credits, other = last.lines.partition { |line| line.match?(TRAILER) }
+      return [text, nil] if credits.empty?
+      return [prose.join("\n\n"), last] if other.empty?
+
+      raise Error, 'Put Co-authored-by lines in their own last paragraph of the squash body, or reword an example.'
     end
 
     # Paragraphs are separated by blank lines. A line that opens with `- ` or `* ` starts a

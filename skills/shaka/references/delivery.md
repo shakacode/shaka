@@ -204,12 +204,15 @@ See [configuration](https://github.com/shakacode/shaka/blob/main/docs/settings.m
 **Resume as the original owner:** read the live note before writing. If it names
 another owner or tag, preserve local work without pushing, report the transfer,
 and stop. Otherwise run `handoff OWNER/REPO NUMBER --root DIR --ref SHA` to read
-the live head, label, checks, and walkthrough and WIP heads, then continue. A missing
+the live head, label, checks, and walkthrough and WIP heads, then continue. When State
+starts with “Takeover”, or the PR has a takeover reply from this account, the
+[takeover rules](takeover.md) still apply, without a new ownership transfer. A missing
 or outdated note after a crash is a reason to inspect live state, not to abandon recovery.
 
-**Take over in a new task:** require maintainer confirmation that the previous
+**Take over in a new task:** apply the [takeover additions](takeover.md) for
+push access, forks and credit. Require maintainer confirmation that the previous
 owner stopped or is handing over. An idle task, old timestamp, or missing note
-is insufficient. Then, in a checkout whose `origin` holds the PR head, check it out under its
+is insufficient. Then, in a checkout whose `origin` pushes to the PR's branch, check it out under its
 own branch name, run `branch check`, bring the local branch up to the live head, and accept it
 with `branch accept --head SHA`. Then publish a complete note with a new owner tag before other
 work. Immediately after it, post a takeover comment with
