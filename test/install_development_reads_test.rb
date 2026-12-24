@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
 require_relative 'install_scenario_support'
+require_relative 'support/in_process_installer'
 
 # A failed Git read in the development cleanup proves nothing, so status and both installer refusals report
 # what Shaka could not verify and never offer the forced discard that held work gets.
 class InstallDevelopmentReadsTest < Minitest::Test
   include InstallScenarioSupport
   include InstallRefusalSteps
+  include InProcessInstaller
 
   # Git cannot read a worktree whose index is damaged. Before, a failed status read counted as uncommitted
   # files and the step offered to discard them with --force --force.

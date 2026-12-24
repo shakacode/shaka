@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
 require_relative 'install_repair_support'
+require_relative 'support/in_process_installer'
 
 # install --update checks a new revision in a temporary worktree. When the update is killed, that worktree
 # stays registered; status reports it as an interrupted update, and the next update or repair removes it.
 class InstallUpdateStagingTest < Minitest::Test
   include InstallScenarioSupport
   include InstallRepairSupport
+  include InProcessInstaller
 
   def test_status_names_the_update_and_the_update_clears_the_staging_worktree
     root = local_install
