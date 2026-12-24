@@ -21,13 +21,13 @@ class InProcessInstallerTest < Minitest::Test
   end
 
   def test_the_process_state_is_restored
-    before = [ENV.to_h, $stdout, $stderr]
+    before = process_state
     bin_install(@root, '--status', env: { 'SHAKA_TEST_ONLY' => 'set' })
-    assert_equal before, [ENV.to_h, $stdout, $stderr]
+    assert_equal before, process_state
     Tempfile.create do |output|
       assert_raises(RuntimeError) { with_process_state({ 'HOME' => @home }, output) { raise 'stop' } }
     end
-    assert_equal before, [ENV.to_h, $stdout, $stderr]
+    assert_equal before, process_state
   end
 
   # Tests that refuse a word, such as a token, would pass wrongly if a child printed it past the capture.
@@ -43,6 +43,9 @@ class InProcessInstallerTest < Minitest::Test
   end
 
   private
+
+  # Reopening a stream keeps the same object, so its file shows whether the stream was put back.
+  def process_state = [ENV.to_h, $stdout, $stderr, $stdout.stat.ino, $stderr.stat.ino]
 
   # A refusal may name a file beside the running library, which is the fixture's copy only in the real process.
   def assert_same_run(exitstatus, root, *)
