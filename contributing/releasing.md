@@ -1,7 +1,7 @@
 # Releasing the Gem
 
 Shaka uses an explicit RubyGems release flow adapted from
-`shakacode/control-plane-flow`. The source prepares `1.0.0`.
+`shakacode/control-plane-flow`. The source prepares `1.1.0`.
 Gem versions before `1.0.0` lack the current workflow.
 A release starts from an approved version on `main`, tests a candidate tag of that commit
 against the previous release, validates the packaged artifact, tags the tested commit,
@@ -12,8 +12,10 @@ cannot be replaced. A version change does not close pilot acceptance or qualify 
 
 ## Release process
 
-1. Change `Shaka::VERSION` in `skills/shaka/lib/shaka/version.rb` through a reviewed pull
-   request and merge it. The gemspec reads that constant, and `shaka seam init` stamps it
+1. For a stable release, set `Shaka::VERSION` in `skills/shaka/lib/shaka/version.rb`
+   and the Antigravity version in `plugin.json` to the same `X.Y.Z` in a reviewed pull
+   request. Put the `.rc.N` suffix only on the candidate tag.
+   The gemspec reads the constant, and `shaka seam init` stamps it
    into the `.agents/shaka.md` it generates. In the same PR, write the version's
    `CHANGELOG.md` entry. Feature PRs leave that file alone and put their note in the
    description's Changelog section. List the PRs merged since the previous tag:
