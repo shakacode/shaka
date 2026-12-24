@@ -512,8 +512,7 @@ PR, including PRs written with other coding agents, add the
 [evidence workflow](https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml)
 and require the `shaka/evidence` status it sets on each PR's newest commit.
 
-The status passes when one of these holds, and otherwise fails with what is
-missing:
+Any one of these conditions can make the status pass.
 
 - The newest counted checkpoint covers the commit and is `ready` or `opted_out`,
   and the PR body holds Shaka's description with no merge-warning banner or open
@@ -523,6 +522,11 @@ missing:
 - The PR's author can write to this repository, the branch is in it, and the body
   has a visible line `Shaka: skip — REASON`. The status repeats the reason.
 - The author is exempt. The template exempts `dependabot[bot]`.
+
+If `shaka/evidence` reports **Merge warning** but you see no banner, check
+the raw PR description. Even a code block can contain Shaka’s hidden warning
+markers. Quote only the visible text in examples. Keep any real warning
+until you resolve it.
 
 Checkpoints count from users listed under `trusted_users` in
 `.agents/shaka/trusted-github-actors.yml` on the default branch, and from the PR's
@@ -549,7 +553,9 @@ Shaka. The job runs that copy of Shaka and never runs the PR's code. Then:
    GitHub blocks every run until you do.
 2. Merge the workflow into the default branch. GitHub runs it only from there,
    whatever branch a PR targets.
-3. Recheck each open PR by editing its body, so every head has a status.
+3. Edit each open PR’s description to recheck its latest commit. Repeat this
+   after updating `SHAKA_REVISION`. Changing the pin leaves existing statuses
+   in place until the workflow runs again.
 4. In the default branch's ruleset, require `shaka/evidence` with
    **GitHub Actions** as its source. Skip this on a branch with a merge queue,
    because the workflow does not report on queued commits.
@@ -583,10 +589,15 @@ that the checkpoint was careful. The author or a listed user could post a
 checkpoint by hand, and a writer's own PR can carry the skip line, whose reason
 stays visible. It also has these limits:
 
-- GitHub keeps one status per commit, so open PRs that share their newest commit
-  share it.
-- An earlier result stays until a recheck succeeds: after a run that fails or
-  never starts, or after you remove someone's write access or delist a user.
+- Shaka looks for a hidden marker to identify open decisions. Read handwritten
+  questions yourself. A heading alone can pass. In examples, quote only the
+  visible text. A marker inside a list’s code block can still block the PR.
+- If two PRs have the same latest commit, the last result applies to both. Give each PR a
+  distinct commit before relying on the status.
+- After a description edit, the previous result stays visible until a new run
+  posts a result. Before merging, check that the run covers your latest edit.
+  If a run fails to start or publish, or you change whose checkpoints count,
+  edit the description to trigger a fresh check.
 - A PR's own workflow job named `shaka/evidence` passes the rule until Shaka
   writes its status. Require approval before workflows from outside contributors
   run, and review changes under `.github/workflows`.

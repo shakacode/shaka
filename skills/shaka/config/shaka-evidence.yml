@@ -1,9 +1,8 @@
 name: Shaka evidence
 
-# Sets the shaka/evidence commit status on each PR head. Require that status in a branch ruleset to keep a
-# PR from merging, by any route, until Shaka has finished it. What counts as finished, a skip, or an exempt
-# author is in the guide.
-# Guide: https://github.com/shakacode/shaka/blob/main/docs/settings.md#require-a-shaka-finish-before-merge
+# Require shaka/evidence in a branch ruleset to check each PR's current head before merge.
+# For checkpoint requirements, skips and exempt authors, see
+# https://github.com/shakacode/shaka/blob/main/docs/settings.md#require-a-shaka-checkpoint-before-merge
 #
 # pull_request_target and issue_comment both run this file from the default branch, with a token that can
 # write statuses, also for fork and Dependabot PRs. Never check out or run the PR's code in this workflow.
@@ -71,7 +70,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SHAKA_NOTICES: 'off'
           SHAKA_CALL_LOG: 'off'
-        # Repeat --exempt for every author that never needs a finish.
+        # Repeat --exempt for every author that is exempt from the checkpoint requirement.
         run: |
           set -euo pipefail
           shaka/skills/shaka/scripts/shaka finish-check "$GITHUB_REPOSITORY" "$PR_NUMBER" ${EVENT_HEAD:+--head "$EVENT_HEAD"} \
