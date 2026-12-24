@@ -7,5 +7,7 @@ export BUNDLE_GEMFILE="$root/Gemfile"
 cd "$root"
 # One process would take far longer than the parallel runner for the whole suite, but starts
 # sooner for a few files.
-[ "$#" -gt 0 ] || exec bundle exec ruby bin/run-tests
-exec bundle exec ruby -Itest -e 'ARGV.each { |path| require File.expand_path(path) }' "$@"
+exec bundle exec ruby -Itest -e '
+  load "bin/run-tests" if ARGV.empty?
+  ARGV.each { |path| require File.expand_path(path) }
+' "$@"

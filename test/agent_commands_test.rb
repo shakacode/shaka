@@ -28,11 +28,14 @@ class AgentCommandsTest < Minitest::Test
     end
   end
 
-  def test_no_arguments_run_the_whole_suite_through_the_parallel_runner
-    output, status = run_in_stub_checkout
+  # A lone -- also names no test, and running none would report a pass.
+  def test_no_test_paths_run_the_whole_suite_through_the_parallel_runner
+    [[], ['--']].each do |arguments|
+      output, status = run_in_stub_checkout(*arguments)
 
-    assert_predicate status, :success?, output
-    assert_equal "parallel runner []\n", output
+      assert_predicate status, :success?, output
+      assert_equal "parallel runner []\n", output
+    end
   end
 
   def test_the_parallel_runner_decides_the_exit_status
@@ -42,10 +45,12 @@ class AgentCommandsTest < Minitest::Test
   end
 
   def test_focused_tests_run_directly
-    output, status = run_in_stub_checkout('test/one_test.rb')
+    [%w[test/one_test.rb], %w[-- test/one_test.rb]].each do |arguments|
+      output, status = run_in_stub_checkout(*arguments)
 
-    assert_predicate status, :success?, output
-    assert_equal "one_test\n", output
+      assert_predicate status, :success?, output
+      assert_equal "one_test\n", output
+    end
   end
 
   private
