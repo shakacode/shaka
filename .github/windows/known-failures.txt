@@ -1,5 +1,5 @@
-# Test files that failed or timed out in at least two of seven full Windows runs, 2026-12-20 to 2026-12-24.
-# Failures caused by Ruby itself crashing are not counted. Issue 799 tracks fixing these files.
+# Test files that failed or timed out in both full Windows runs of 2026-12-24 made after the workflow
+# began deleting the folder that crashes Ruby. Issue 799 tracks fixing them.
 # Remove a file once it passes reliably on Windows, or when it is deleted or renamed.
 test/agent_time_test.rb
 test/antigravity_plugin_test.rb
@@ -7,8 +7,6 @@ test/antigravity_retired_checkout_test.rb
 test/antigravity_towers_test.rb
 test/antigravity_usage_test.rb
 test/antigravity_work_test.rb
-test/branch_head_destination_test.rb
-test/branch_head_push_guard_test.rb
 test/branch_head_settings_test.rb
 test/call_log_tags_test.rb
 test/call_log_test.rb
@@ -59,7 +57,6 @@ test/cursor_usage_estimate_refresh_test.rb
 test/cursor_usage_refresh_test.rb
 test/dependency_delivery_fixture_test.rb
 test/docs_inventory_test.rb
-test/docs_navigation_test.rb
 test/doctor_probe_test.rb
 test/doctor_reviewers_test.rb
 test/evaluation_budget_process_test.rb
@@ -93,7 +90,6 @@ test/evaluation_runner_failure_test.rb
 test/evaluation_runner_test.rb
 test/evaluation_skill_snapshot_test.rb
 test/evidence_base_freshness_test.rb
-test/evidence_base_unknown_count_test.rb
 test/evidence_binding_test.rb
 test/evidence_cli_test.rb
 test/evidence_mapping_selector_test.rb
@@ -201,7 +197,6 @@ test/opening_terms_test.rb
 test/opening_usage_test.rb
 test/openrouter_request_test.rb
 test/openrouter_review_test.rb
-test/openrouter_runner_test.rb
 test/openrouter_safety_test.rb
 test/package_release_install_test.rb
 test/personal_privacy_test.rb
