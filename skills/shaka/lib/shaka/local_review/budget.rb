@@ -36,15 +36,12 @@ module Shaka
     end
 
     def initialize(stored, completed:, limit: nil, reason: nil)
-      raise Error, 'Task review budget cannot be lower than its consumed starts.' if
-        stored.nil? && limit.is_a?(Integer) && limit < completed
-
+      check_total!(limit, completed) if limit && stored.nil?
       @record = stored || { 'limit' => limit, 'used' => completed, 'reason' => reason }
       validate!(completed)
       return unless limit
 
-      raise Error, 'Task review budget cannot be lower than its consumed starts.' if limit < @record['used']
-
+      check_total!(limit, @record['used'])
       @record = @record.merge('limit' => limit, 'reason' => reason)
     end
 
@@ -57,8 +54,10 @@ module Shaka
     def check_available!
       return unless exhausted?
 
-      raise LocalReviewLedger::RoundCap,
-            "Task review execution budget (#{limit}) reached; reassess before reviewing."
+      raise LocalReviewLedger::RoundCap.new(
+        "Task review execution budget (#{limit}) reached; reassess before reviewing.",
+        starts: record.fetch('used'), limit:
+      )
     end
 
     def consume!
@@ -67,6 +66,10 @@ module Shaka
     end
 
     private
+
+    def check_total!(limit, used)
+      raise Error, "Task review budget cannot be lower than its #{used} consumed starts." if limit < used
+    end
 
     def validate!(completed)
       return if valid_shape? && valid_counts?(completed) && self.class.valid_reason?(record['reason'])
@@ -93,7 +96,16 @@ module Shaka
       default == :recorded ? RepositoryConfig::ReviewLimit.from(data) : default
     end
 
+    # Completed rounds and launched failures, or the larger count its limit reserved.
+    def recorded_starts
+      check_nothing_running!
+      own = LocalReviewBudget.record_from(data, completed: rounds.size)
+      [own.to_h.fetch('used', 0), observed_starts].max
+    end
+
     private
+
+    def observed_starts = rounds.size + observed_failed_starts(data)
 
     def with_round_limit(limit)
       limit ? data.merge('local_max_rounds' => limit) : data.except('local_max_rounds')
@@ -114,29 +126,45 @@ module Shaka
       return if rounds.map { |round| round['head'] }.uniq.size < max_rounds
 
       write(data.merge('local_max_rounds' => max_rounds))
-      raise LocalReviewLedger::RoundCap,
-            "Local review round cap (#{max_rounds}) reached; reassess the task before pushing."
+      raise LocalReviewLedger::RoundCap.new(
+        "Local review round cap (#{max_rounds}) reached; reassess the task before pushing.", starts: observed_starts
+      )
     end
 
+    # The first selection starts the shared limit from every earlier start in the directory. Without one, a
+    # ledger that carries its own limit from an earlier Shaka version keeps it.
     def task_budget(base, selection)
-      stored = LocalReviewBudget.record_from(data, completed: rounds.size)
+      own = LocalReviewBudget.record_from(data, completed: rounds.size)
+      check_budget_base!(base, own)
+      shared = budget_file.read
+      stored = shared || (own unless selection)
       return unless stored || selection
 
-      check_budget_adoption!(base, stored, selection)
-      budget = LocalReviewBudget.new(stored, completed: rounds.size, **(selection || {}))
+      @shares_budget = shared || selection
+      budget = LocalReviewBudget.new(stored, completed: counted_starts(stored, own), **selection.to_h)
       budget.check_available! if budget.record == stored
       budget
     end
 
-    def check_budget_adoption!(base, stored, selection)
-      raise Error, 'Task review budget belongs to another base; preserve this ledger.' if
-        stored && data['base'] != base
+    def counted_starts(stored, own)
+      return budget_file.earlier_starts unless stored
 
-      check_nothing_running! if selection && !stored
+      own ? own.fetch('used') : rounds.size
     end
 
+    def check_budget_base!(base, own)
+      raise Error, 'This ledger reviewed another base; start a new ledger beside it, which keeps the task budget.' if
+        own && data['base'] != base
+    end
+
+    # The shared count is written first: an interrupted start can lose a slot but never reuse one.
     def save_task_budget(base, budget)
-      write(data.merge('base' => base, 'task_budget' => budget.record, 'local_max_rounds' => budget.limit)) if budget
+      return unless budget
+
+      budget_file.write(budget.record) if @shares_budget
+      write(data.merge('base' => base, 'task_budget' => budget.record, 'local_max_rounds' => budget.limit))
     end
+
+    def budget_file = @budget_file ||= LocalReviewBudgetFile.new(path)
   end
 end

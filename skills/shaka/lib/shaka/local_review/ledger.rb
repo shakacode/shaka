@@ -8,6 +8,7 @@ require_relative 'finding'
 require_relative 'ledger_batch'
 require_relative 'ledger_running'
 require_relative 'budget'
+require_relative 'budget_file'
 require_relative 'timing'
 require_relative 'triage_history'
 require_relative '../repository_config/review_schema'
@@ -83,7 +84,16 @@ module Shaka
     include LocalReviewTriageHistory
     include LocalReviewAttemptHistory
 
-    class RoundCap < Error; end
+    # A refused start: how many the task used and, for a task budget, how many it may use.
+    class RoundCap < Error
+      attr_reader :starts, :limit
+
+      def initialize(message, starts:, limit: nil)
+        super(message)
+        @starts = starts
+        @limit = limit
+      end
+    end
 
     attr_reader :path
 

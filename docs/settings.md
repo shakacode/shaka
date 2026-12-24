@@ -629,6 +629,11 @@ If your settings already say `local_max_rounds: 8`, that limit still applies. Re
 key to let the agent decide when to continue without a round cap. Shaka sets no default
 spending limit. Your instructions and provider limits still apply.
 
+To limit one task instead, give your agent a total, such as "at most 16 reviewer starts for this
+task". Each reviewer launch counts, including a failed one. The count carries over when a rebase
+or a new base needs a new ledger. At the limit, the agent tells you the starts used and which
+commit GitHub still shows.
+
 Older examples marked eight as the default. An existing review ledger can also
 record eight without showing whether you chose it. Shaka keeps that limit until
 it validates updated settings. If you have no settings yet, ask your agent to

@@ -432,7 +432,8 @@ different problem can hide an unfixed defect. `model`, `tokens`, `cost`, and
 and none of them is still `open` or a `documented` defect.
 Another reviewer may join the last reviewed head. It refuses any other head the ledger already
 reviewed, a head that lacks the last reviewed head or any recorded fix commit, a fix recorded as the
-head it was found in, and a different `--base`; after a rebase, start a new ledger. Publishing
+head it was found in, and a different `--base`; after a rebase or base change, start a new ledger file in the same
+`$LEDGER_DIR`, such as `ledger-2.json`, so the task's review budget still applies. Publishing
 refuses a fix recorded by any round on the last head, because no later round has reviewed it.
 
 When `evidence verify` reports review evidence superseded because settings components differ,
@@ -505,14 +506,16 @@ Omitting the key with `--criteria-ref` alone retains the cap.
 
 For an explicit maintainer extension, pass `--max-review-executions TOTAL --budget-reason TEXT`
 to `review run --ledger PATH`. Record a public-safe reason describing that authorization.
-TOTAL is an absolute task limit, including all existing ledger reviews; overlapping prompts
-do not add budgets. The selected limit replaces the repository round cap for this ledger.
-Each permitted review start consumes a slot even if its launch or report fails. The ledger
-retains the limit, consumed starts, reason and prior reviews; subsequent runs reuse it without
-flags. Several reviewers of one commit each consume a slot. Verify human authorization
+TOTAL is an absolute task limit, including the reviews in every ledger in `$LEDGER_DIR`; overlapping prompts
+do not add budgets. `task-budget.json` there holds the limit, consumed starts and reason. Every
+ledger in the directory uses it without flags, in place of the repository round cap. Keep all of
+a task's ledgers there, including those of its split PRs: a ledger elsewhere starts uncounted.
+Each permitted review start consumes a slot even if its launch or report fails.
+Several reviewers of one commit each consume a slot. Verify human authorization
 before selecting the total.
 
-At either limit, `review run` refuses the excess start with `failure_stage: round_cap`.
+At either limit, `review run` refuses the excess start with `failure_stage: round_cap`. Relay its
+`local_revision`, `published_revision`, `starts_used`, `starts_limit` and `next_blocker` to the user.
 An authorized push with unresolved defects shows **Loop bound reached** and a
 reassessment prompt. Publication still refuses an unreviewed fix.
 

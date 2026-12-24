@@ -308,7 +308,7 @@ class LocalReviewBudgetGuardTest < Minitest::Test
     in_loop do |head|
       head = advance(head, 5)
       result = budget_attempt(head)
-      assert_includes result.fetch('reason'), 'cannot be lower than its consumed starts'
+      assert_includes result.fetch('reason'), 'cannot be lower than its 5 consumed starts'
     end
   end
 

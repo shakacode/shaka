@@ -14,20 +14,22 @@ module Shaka
     # Checks a round may start and marks its reviewer running. Another commit waits until every
     # review of the current one has finished.
     def start!(base:, head:, reviewer:, max_rounds: nil, budget: nil, &)
-      locked do
-        budget = task_budget(base, budget)
-        check_not_running!(head, reviewer)
-        check_next!(base:, head:, reviewer:, max_rounds:, budget:, &)
-        budget&.consume!
-        save_task_budget(base, budget)
-        write_running(running + [hold(head, reviewer)])
-      end
+      budget_file.locked { locked { reserve(base, head, reviewer, max_rounds, budget, &) } }
     end
 
     # Clears this ledger's marks after a run that ended without a round, such as a failed reviewer.
     def finish! = locked { clear_running }
 
     private
+
+    def reserve(base, head, reviewer, max_rounds, selection, &)
+      budget = task_budget(base, selection)
+      check_not_running!(head, reviewer)
+      check_next!(base:, head:, reviewer:, max_rounds:, budget:, &)
+      budget&.consume!
+      save_task_budget(base, budget)
+      write_running(running + [hold(head, reviewer)])
+    end
 
     def running = data.fetch('running', [])
 
