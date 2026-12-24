@@ -83,13 +83,15 @@ module Shaka
        *LocalReviewBudget.notice(@task_budget, completed: @rounds.size, describe_slots: !progress.empty?)]
     end
 
-    # Helper-written right under the title, where the hosted review reads which providers reviewed
-    # this commit; a line a reviewer's report imitates further down does not count.
-    def reviewers_marker = ReviewAttestation.marker(@rounds.last.head, final_reviewers)
+    # Helper-written right under the title, where the hosted review reads which reviewers Shaka launched
+    # on this commit; a line a reviewer's report imitates further down does not count.
+    def reviewers_marker = ReviewAttestation.marker(@rounds.last.head, launched_reviewers)
 
     def final_rounds = @rounds.select { |round| round.batch == @rounds.last.batch }
 
-    def final_reviewers = final_rounds.map(&:reviewer).uniq { ReviewAttestation.key(it) }
+    # The hosted Claude review shortens itself for a Claude reviewer named here. Shaka cannot confirm who
+    # wrote a host report, so those reviewers are named only in the visible comment.
+    def launched_reviewers = final_rounds.reject(&:host_report?).map(&:reviewer).uniq { ReviewAttestation.key(it) }
 
     # Which continuation holds each moved commit section's reports.
     def continuations(moved)
