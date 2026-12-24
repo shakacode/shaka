@@ -25,23 +25,24 @@ continue with the configured reviewers. Mixing the two histories can hide an ope
 
 ## Review a head
 
-Before each council, check the user's and provider limits and `review.local_max_rounds`, counting each
-reviewed commit as one round across every rounds file of this task. No command enforces them here. At a
-limit, start no delegate and tell the user. Otherwise
-[decide whether to continue](local-review.md#decide-whether-to-continue).
+Before each council, check the user's and provider limits and `review.local_max_rounds`. Count each
+reviewed commit as one round across every rounds file of this task, and count failed delegates toward a
+limit on review starts. No command enforces these here. When the whole council does not fit, start no
+delegate and tell the user. Otherwise [decide whether to continue](local-review.md#decide-whether-to-continue).
 
 1. Commit, and confirm `git status --porcelain` is empty. Create a task directory as the
    [ledger section](local-review.md#run-the-review-loop-with-a-ledger) describes, holding the
    goal file, prompts, reports, check results, and one `rounds.json`, whose absolute path is
    `$ROUNDS` below. Start that file with `id` (from `openssl rand -hex 6`), `base` (the full base
-   SHA), and an empty `rounds` list. The `id` keeps a retried publication in one comment.
+   SHA), an empty `rounds` list, and `local_max_rounds` when trusted settings set it. The `id` keeps a
+   retried publication in one comment, and the limit lets the comment report it.
 2. Write each delegate's prompt there. `ID` is the reviewer as `CLI/MODEL`: `codex/...`,
    `claude/...`, `grok/...`, or `agy/...` for Gemini. When `$ROUNDS` has rounds, add
    `--ledger "$ROUNDS"`. Never pass `--allow-excluded-paths` on this route.
 
    ```bash
    shaka prompt show review --filled --root . --ref "$TRUSTED" --head "$HEAD" --base "$BASE" \
-     --reviewer ID --effort EFFORT --description-file "$GOAL" > "$DIR/NAME-prompt.md"
+     --reviewer ID --effort EFFORT --description-file "$GOAL" > "$LEDGER_DIR/NAME-prompt.md"
    ```
 
    Run it once more with `--format json` for `prompt_source` and `criteria_ref`.
@@ -85,6 +86,9 @@ limit, start no delegate and tell the user. Otherwise
    validate, then repeat this section for the new head in the same `$ROUNDS`.
 10. After the push, run `review publish OWNER/REPO NUMBER --content-file "$ROUNDS"`. If it refuses
     the reports' size or markup, leave them unchanged, stop, and tell the user.
+
+When a rebase or update changes trusted settings, keep this route: choose providers again and resolve
+consent for any new one before the next council.
 
 `--ledger` refuses the old file after a rebase or base change, and when changed settings supersede the
 evidence of a head already triaged. Settle its open findings, then start a fresh `rounds.json`, list
