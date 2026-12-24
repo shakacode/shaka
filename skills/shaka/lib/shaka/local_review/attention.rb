@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../review_attestation'
+require_relative 'tally'
 
 module Shaka
   # A presentation of retained findings, not a new decision or a recommendation-quality judgment.
@@ -13,6 +14,7 @@ module Shaka
       @findings = rounds.chunk(&:batch).flat_map { |_, batch| batch.flat_map(&:findings).uniq(&:id) }.group_by(&:id)
     end
 
+    # The tally goes directly after the Outcome line, before the table that quotes reviewers' findings.
     def visible
       pending, = partition
       outcome = if pending.empty?
@@ -20,7 +22,7 @@ module Shaka
                 else
                   "#{pending.size} #{pending.size == 1 ? 'finding needs' : 'findings need'} attention."
                 end
-      ["**Outcome:** #{outcome}", *finding_table(pending)]
+      ["**Outcome:** #{outcome}", LocalReviewTally.marker(@rounds), *finding_table(pending)]
     end
 
     def details

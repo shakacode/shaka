@@ -64,6 +64,8 @@ the rating and the information specific to this PR:
 - **Flagged by the implementer**: code needing particular attention, each with its reason.
 - The checkpoint reviewer's reasons, quoted. When a rule determines the rating,
   the first matching rule and file appear beside it. Low-risk reasons are folded.
+- **Code review**: a link to the review comment with its totals, such as
+  `3 rounds by 2 reviewers · 7 findings (5 fixed, 2 documented) · $1.24 estimated`.
 - Your repository's own risk record, folded, when your
   [PR evidence guide](../settings.md#project_guidance) asks for one.
 
@@ -71,6 +73,18 @@ The checkpoint shows the matching rule and the reviewer's reasons. Open
 **Risk definition** in the checkpoint for general review guidance. If the checkpoint lists
 **What automatic merging would do**, expand it to see additional reasons the PR
 would be held, such as a hold label or a size limit.
+
+In the **Code review** line, a round is one commit, however many reviewers read it, and
+a reviewer is one tool and model. Each finding counts once, by its latest outcome:
+
+- **Fixed** means your agent recorded a fix and a later round reviewed the new commit.
+- **Documented** means the finding was recorded but not fixed.
+- **Needs attention** counts findings that still need a fix or a decision.
+
+The cost covers only the reviews in the linked comment, and is left out when a
+reviewer reported no usage. After a rebase, your agent may start a new review
+comment. The line then links the earlier reviews that its totals leave out. A review
+published before Shaka recorded totals shows only its link.
 
 Until the checkpoint rates the current commit, the level reads **not rated yet**.
 When Shaka reads no repository settings, because the repository has none or the agent

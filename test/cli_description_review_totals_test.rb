@@ -1,0 +1,38 @@
+# frozen_string_literal: true
+
+require_relative 'cli_description_risk_test'
+
+# Proves the real description command reads the linked review's totals from its published comment.
+class CliDescriptionReviewTotalsTest < Minitest::Test
+  include CliOpeningCheckFakes
+
+  ROOT = CliDescriptionRiskTest::ROOT
+  SUMMARY = CliDescriptionRiskTest::SUMMARY
+  HEAD = CliDescriptionRiskTest::HEAD
+  URL = 'https://github.com/owner/repo/pull/1#issuecomment-8'
+  BODY = [
+    "<!-- shaka:reply:local-review-loop-cccccccccccc-abcdef123456 -->\n# Local Adversarial Review",
+    '<!-- shaka:local-reviewers {} -->', '**Reviewed revision:** `ccccccc`', '**Outcome:** No open findings.',
+    '<!-- shaka:review-tally {"rounds":3,"reviewers":2,"findings":{"fixed":4}} -->',
+    "REVIEWED #{HEAD} BY codex PROVIDER openai EFFORT low FINDINGS 0"
+  ].join("\n\n").freeze
+
+  def description_content = super.merge('checkpoint' => { 'head' => HEAD }, 'review' => URL)
+
+  def fake_gh
+    risk = CliDescriptionRiskTest.new(name)
+    review = risk.comments.first.merge('id' => 8, 'html_url' => URL, 'body' => BODY)
+    risk.instance_variable_set(:@comments, [*risk.comments, review])
+    risk.fake_gh
+  end
+
+  def test_the_section_links_the_review_with_its_totals
+    Dir.mktmpdir do |dir|
+      _output, error, status = run_description(dir, ref: true)
+
+      assert_predicate status, :success?, error
+      assert_includes File.read(File.join(dir, 'published.md')),
+                      "**Code review:** [3 rounds by 2 reviewers](#{URL}) · 4 findings (4 fixed)"
+    end
+  end
+end
