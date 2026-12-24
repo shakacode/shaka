@@ -16,7 +16,7 @@ class SkillRevisionsTest < Minitest::Test
   def test_a_supplied_revision_with_other_files_or_no_commit_is_a_problem
     write_and_commit('council/SKILL.md', 'two')
 
-    [@first, 'f' * 40, 'main', 'HEAD', '1.3.1', '--all'].each do |revision|
+    [@first, git('rev-parse', 'HEAD^{tree}'), 'f' * 40, 'main', 'HEAD', '1.3.1', '--all'].each do |revision|
       assert_problem 'missing or differs', record('revision' => revision)
     end
   end

@@ -14,6 +14,15 @@ class InstalledSkillGitTest < Minitest::Test
     assert_problem 'missing or differs', record('revision' => @first)
   end
 
+  def test_a_committed_name_that_is_not_valid_text_matches_no_file_here
+    write("council/bad\uFFFD", 'one')
+    blob = git('hash-object', '-w', 'council/SKILL.md')
+    git('update-index', '--add', '--cacheinfo', "100644,#{blob},council/bad\xFF")
+    git('-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-qm', 'Bad name')
+
+    assert_problem 'missing or differs', record('revision' => git('rev-parse', 'HEAD'))
+  end
+
   # Git LFS works through such a filter, which can write to the checkout's object store.
   def test_the_checkout_s_own_filters_do_not_run
     ran = File.join(@home, 'filter-ran')

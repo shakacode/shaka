@@ -19,7 +19,8 @@ module Shaka
     # The origin, and any setting that marks a partial clone, where reading history can download objects.
     CONFIG = '^(remote\.origin\.url|remote\..*\.(promisor|partialclonefilter)|extensions\.partialclone)$'
     NOT_SKILL_FILES = %r{\A\.git(/|\z)|(\A|/)\.DS_Store\z}
-    BLOB = /\A(\d{6}) blob (\h{40})\t(.+)\z/m
+    # A replacement character stands for a file name Git could not give as text, so it names no file here.
+    BLOB = /\A(\d{6}) blob (\h{40})\t([^\uFFFD]+)\z/
     LINK = '120000'
     # A local replacement would show another commit's files under a commit's name.
     AS_COMMITTED = { 'GIT_NO_REPLACE_OBJECTS' => '1' }.freeze
@@ -77,7 +78,7 @@ module Shaka
 
     private
 
-    def tree(revision) = answer('rev-parse', '--verify', '--quiet', "#{revision}:./")
+    def tree(revision) = answer('rev-parse', '--verify', '--quiet', "#{revision}^{commit}:./")
 
     # { path => [mode, blob ID] } for every file under a tree, or nothing when any row is unexpected.
     def blobs(tree)

@@ -144,8 +144,8 @@ Shaka checks the shape of these entries, not that record or whether the agent
 followed the skill, and the list may be incomplete. Shaka itself is not listed;
 **Execution details** names the Shaka version that ran.
 
-If a skill is installed from a GitHub checkout, Shaka compares its files with the
-revision the agent reported. A line under the table names the revisions that matched.
+If a skill in your personal skills folder comes from a full GitHub clone, Shaka
+compares its files with the revision the agent reported. A line under the table names the revisions that matched.
 Any other revision is the agent's account. Shaka reads the skill when it publishes the
 description, so a match doesn't prove which version the agent loaded earlier.
 
