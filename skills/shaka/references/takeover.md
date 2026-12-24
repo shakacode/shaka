@@ -68,7 +68,8 @@ git remote set-url --push origin "https://github.com/$HEAD_REPOSITORY.git" &&
 Treat a name the fetch refuses the same way.
 
 Run every `claim` with `--root` at a checkout of the trusted default-branch commit, since it
-can read the checkout's own settings. Pass `origin/BASE` to `evidence guard --base`.
+can read the checkout's own settings. Pass `refs/remotes/origin/BASE` to `evidence guard
+--base`; a tag or branch can shadow the short name.
 
 `gh pr checkout` sends pushes to the fork by its own setting, which `branch check` refuses.
 
