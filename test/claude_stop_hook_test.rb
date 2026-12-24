@@ -46,7 +46,8 @@ module ClaudeStopHookFixtures
   def runner(owed: ['Publish the description for the current head.'], local: PUSHED, marker: PUSHED, pull: self.pull)
     default = { 'data' => { 'repository' => { 'defaultBranchRef' => { 'name' => 'main',
                                                                       'target' => { 'oid' => BASE } } } } }
-    FakeRunner.new('git show-ref refs/heads/task' => local, "git verify #{local}^{commit}" => local,
+    FakeRunner.new('git remote' => PUSH_URL.call, 'git show-ref refs/heads/task' => local,
+                   "git verify #{local}^{commit}" => local,
                    'git symbolic-ref' => "refs/heads/task\n", 'git config' => marker,
                    "git verify #{BASE}^{commit}" => BASE, 'gh pr list' => pull,
                    'gh api graphql' => JSON.generate(default),
@@ -176,6 +177,23 @@ class ClaudeStopHookLookupTest < Minitest::Test
     assert_equal Shaka::ClaudeStopHook::BLOCK, stop(runner(pull: JSON.generate(both))).first
   end
 
+  # Break: a fork takeover fetches from the base and pushes to the contributor's fork, so a lookup there reads the
+  # contributor's policy and can remind the agent about an unrelated PR.
+  def test_a_checkout_that_fetches_elsewhere_than_it_pushes_makes_no_github_call
+    ['https://github.com/upstream/widgets.git', 'ssh://git@ssh.github.com:443/upstream/widgets.git', nil].each do |url|
+      fake = runner
+      fake.answers['git remote'] = url
+      assert_equal [0, nil], stop(fake), url.inspect
+      assert(fake.calls.none? { |command, _| command.first == 'gh' })
+    end
+  end
+
+  def test_fetch_and_push_urls_may_spell_one_repository_differently
+    fake = runner
+    fake.answers['git remote'] = 'https://github.com/Acme/widgets'
+    assert_equal Shaka::ClaudeStopHook::BLOCK, stop(fake).first
+  end
+
   # Break: a push URL the branch-head guard refuses, such as one a rewrite redirects, must not be looked up.
   def test_a_refused_push_url_lets_the_turn_end
     fake = runner
@@ -256,7 +274,7 @@ module ClaudeStopHookRealGitFixtures
 
   def with_two_branch_repo
     Dir.mktmpdir do |dir|
-      fixture_git(dir, 'init', '-q', '--initial-branch=main', '--object-format=sha1', '--template=')
+      init_repo(dir)
       base_sha = empty_commit(dir, 'base')
       fixture_git(dir, 'checkout', '-q', '-b', 'other')
       empty_commit(dir, 'other branch work')
@@ -265,6 +283,11 @@ module ClaudeStopHookRealGitFixtures
       fixture_git(dir, 'config', '--local', 'branch.task.shakaAcceptedHead', task_sha)
       yield dir, base_sha
     end
+  end
+
+  def init_repo(dir)
+    fixture_git(dir, 'init', '-q', '--initial-branch=main', '--object-format=sha1', '--template=')
+    fixture_git(dir, 'remote', 'add', 'origin', ClaudeStopHookFixtures::PUSH_URL.call)
   end
 
   def fixture_git(dir, *arguments)

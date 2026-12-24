@@ -91,7 +91,7 @@ resumed task relies on it.
   until they cover the current head.
 - Add fixes as separate commits after the author's. Wherever the workflow would rebase onto
   the base, including after an Ask approval, merge the base in instead, so the author's
-  commits stay as they pushed them. Ask for approval of the merged head.
+  commits stay as they pushed them. Under Ask, the merged head needs a new approval.
 - Repeat the state check, and the branch names above, before each push and before a ready
   checkpoint or handoff.
 

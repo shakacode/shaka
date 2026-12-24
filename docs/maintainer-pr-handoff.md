@@ -38,8 +38,9 @@ running code locally, [inspect the PR’s check scripts](workflow.md#trust-model
 including changes to `.agents/shaka/bin/` and the code they call. If you
 don’t trust the branch, stick to review only.
 
-For a fork, check that the author allows maintainer edits and that you can
-push to their branch. Otherwise, ask them to apply the fixes or grant access.
+For a fork, check that you can push to the contributor’s branch. GitHub allows it
+when they turn on **Allow edits by maintainers**. Otherwise, ask them to apply
+the fixes or grant access.
 
 ```text
 /shaka takeover https://github.com/OWNER/REPO/pull/N

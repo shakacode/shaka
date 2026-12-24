@@ -212,8 +212,8 @@ keeping your existing hooks:
 Start a new chat afterward. When a turn ends, the hook acts only if the chat's
 checkout is on a branch whose head Shaka recorded there, by pushing it or by
 accepting a teammate's push, and that branch has an open PR in the GitHub
-repository it is pushed to. A PR from a fork into another repository is not
-checked. The hook runs `handoff` for that PR. When work is owed, such as a stale
+repository it is pushed to. The checkout must fetch from that repository too, so
+a PR from a fork into another repository is not checked. The hook runs `handoff` for that PR. When work is owed, such as a stale
 description or unpushed commits, Claude Code sends the list back to the agent
 instead of ending the turn.
 

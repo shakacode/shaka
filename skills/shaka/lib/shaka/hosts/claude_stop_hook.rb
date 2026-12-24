@@ -81,12 +81,15 @@ module Shaka
     end
 
     # The repository `branch push` sends the branch to, resolved and checked as it does, so a GH_REPO, gh default,
-    # or URL rewrite never points the lookup or the fetch elsewhere.
+    # or URL rewrite never points the lookup or the fetch elsewhere. nil unless origin also fetches from it: a fork
+    # takeover pushes to the contributor's fork, whose policy and pull requests are not this task's.
     def origin_repository
       @push_url = @resolve_push_url.call(@root, @branch, @env, @git)
-      match = @push_url&.match(GITHUB)
-      "#{match[1]}/#{match[2]}" if match
+      pushed = name(@push_url)
+      pushed if pushed && name(git('remote', 'get-url', 'origin'))&.casecmp?(pushed)
     end
+
+    def name(url) = url&.match(GITHUB)&.then { "#{it[1]}/#{it[2]}" }
 
     def open_pull(repository)
       # By head branch, since gh pr view reads a numeric branch name as a PR number. The list holds forks'
