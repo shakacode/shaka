@@ -23,6 +23,7 @@ For changes to Shaka itself, use the
 | Select reviewers and handle findings | [Review](review.md) |
 | Reconsider the finished result before merge | [Checkpoint](post-implementation-validation.md) |
 | Polish a PR written without Shaka | [Polish a PR](finish-pr.md) |
+| Take over an open PR and keep its author's credit | [Take over a PR](takeover.md) |
 | Launch a reviewer CLI | [Local review](local-review.md) |
 | Resolve PR comments, including late reports | [Comment settlement](comment-settlement.md) |
 | Write clear, plain prose | [Writing rules](writing.md) |
