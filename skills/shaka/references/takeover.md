@@ -6,7 +6,8 @@ confirm that the previous owner stopped, and it changes no merge permission.
 
 ## Check before writing
 
-Settle these before any push, comment, or description. Ask what is missing in one
+Settle these, then [push access](#check-out-the-branch), before any push, comment, or
+description. Ask what is missing in one
 question, with the evidence you found. `HEAD_REPOSITORY` and `HEAD_BRANCH` are the
 PR's `headRepository` and `headRefName` from `pr`.
 
@@ -20,13 +21,7 @@ PR's `headRepository` and `headRefName` from `pr`.
    owner stopped. Ask whether the owner has unpushed work.
 3. **Head.** Compare the live head with any commit a handoff or earlier review names. If
    it moved, inspect the difference and resolve conflicts with the handoff first.
-4. **Push access.** After the checkout below and before publishing the new owner, run
-   `git push --dry-run origin HEAD:refs/heads/HEAD_BRANCH`, which writes nothing. If
-   `gh api repos/HEAD_REPOSITORY/branches/HEAD_BRANCH` reports `protected`, also confirm
-   that the branch's rules let this account push. If the dry run fails or access stays
-   uncertain, pause and ask the maintainer to have the author allow maintainer edits or
-   apply the changes.
-5. **Merge choice.** Resolve it as Intake does. When WIP Details records
+4. **Merge choice.** Resolve it as Intake does. When WIP Details records
    `ask` or `UNKNOWN` merge authority, or says the user will merge, keep Ask until the
    user changes that.
 
@@ -50,6 +45,7 @@ the fork; `branch check` and `branch push` follow the push URL:
 ```bash
 git remote set-url --push origin https://github.com/HEAD_REPOSITORY.git
 git switch --detach
+git branch -D "$(git rev-parse --abbrev-ref origin/HEAD | cut -d/ -f2-)"
 git fetch origin +pull/N/head:refs/heads/HEAD_BRANCH
 git switch HEAD_BRANCH
 ```
@@ -59,9 +55,19 @@ may shadow a shorter one, and the guard would then compare the PR with itself.
 
 `gh pr checkout` sends pushes to the fork by its own setting, which `branch check` refuses.
 
-Before running the PR's code, read what it changes in the repository's check commands
-and the scripts they call. Then check push access, accept the head, and publish the
-new owner as [recovery](delivery.md#recover-an-unfinished-pr) describes.
+Before accepting the head, prove push access. This writes nothing:
+
+```bash
+git push --dry-run origin HEAD:refs/heads/HEAD_BRANCH
+```
+
+Pause when it fails, or when `gh api repos/HEAD_REPOSITORY/branches/HEAD_BRANCH` does not
+report `protected: false` and the maintainer has not confirmed that this account can push.
+Ask the maintainer to have the author allow maintainer edits or apply the changes.
+
+Then accept the head and publish the new owner as
+[recovery](delivery.md#recover-an-unfinished-pr) describes. Before running the PR's code,
+read what it changes in the repository's check commands and the scripts they call.
 
 ## Verify and fix
 
@@ -81,7 +87,7 @@ For a squash, Shaka carries trailers from commit messages, not commit authors. U
 identities verified for publication by the contributor or already public
 in their commits. Add missing `Co-authored-by` trailers to an already
 needed follow-up commit before validation. With no edits due, leave the
-branch intact and close the proposed squash body with the missing trailers.
+branch intact and put the missing trailers in the proposed squash body's own last paragraph.
 
 Before a ready checkpoint or handoff, verify every contributor’s credit
 against what will survive the merge.

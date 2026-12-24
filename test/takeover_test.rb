@@ -10,13 +10,32 @@ require 'shaka/help'
 class TakeoverForkCheckoutTest < Minitest::Test
   include BranchHeadFixture
 
+  CHECKOUT = File.read(File.expand_path('../skills/shaka/references/takeover.md', __dir__), encoding: 'UTF-8')
+                 .match(/^```bash\n(git remote set-url.*?)^```/m)[1]
+  # Names a clone of a repository with a main branch can collide with.
+  HEADS = %w[main main/fix origin/main refs/remotes/origin/main].freeze
+
   def setup
     super
     commit(@task, 'contribution')
+    @contribution = git(@task, 'rev-parse', 'HEAD').strip
+    git(@task, 'push', '--quiet', 'origin', "#{BRANCH}:refs/pull/42/head")
     @fork = bare_copy('fork.git')
     git(@task, 'push', '--quiet', @fork, BRANCH)
     advance_base
-    git(@task, 'remote', 'set-url', '--push', 'origin', @fork)
+    check_out(BRANCH)
+  end
+
+  def test_the_documented_checkout_holds_the_pr_head_whatever_the_fork_calls_its_branch
+    base = git(@origin, 'rev-parse', 'main').strip
+    HEADS.each do |head|
+      check_out(head)
+
+      assert_equal "refs/heads/#{head}", git(@task, 'symbolic-ref', 'HEAD').strip
+      assert_equal @contribution, git(@task, 'rev-parse', 'HEAD').strip, head
+      # The last line, since Git first warns that a branch named like the base's ref is ambiguous.
+      assert_equal base, git(@task, 'rev-parse', 'refs/remotes/origin/main').lines.last.strip, head
+    end
   end
 
   def test_the_base_comparison_reads_the_base_repository
@@ -42,11 +61,20 @@ class TakeoverForkCheckoutTest < Minitest::Test
 
   private
 
+  # Runs the commands from references/takeover.md in a new clone of the base repository.
+  def check_out(head)
+    @task = File.join(@dir, "takeover-#{head.tr('/', '-')}")
+    git(@dir, 'clone', '--quiet', @origin, @task)
+    script = CHECKOUT.gsub('https://github.com/HEAD_REPOSITORY.git', @fork).gsub('HEAD_BRANCH', head)
+                     .gsub('pull/N/', 'pull/42/')
+    output, status = Open3.capture2e('sh', '-e', '-c', script, chdir: @task)
+    assert_predicate status, :success?, output
+  end
+
   def advance_base
     git(@task, 'switch', '--quiet', 'main')
     commit(@task, 'newer base')
     git(@task, 'push', '--quiet', 'origin', 'main')
-    git(@task, 'switch', '--quiet', BRANCH)
   end
 
   def contributor_push

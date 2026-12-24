@@ -59,24 +59,18 @@ class SquashMessageTest < Minitest::Test
                  squash(body:).body
   end
 
-  def test_a_co_author_beside_another_closing_line_keeps_credit
-    body = "Why.\n\nFixes #42\nCo-authored-by: Sam <sam@example.com>"
-
-    assert_equal "Why.\n\nFixes #42\n\nCo-authored-by: Lee <lee@example.com>\nCo-authored-by: Sam <sam@example.com>",
-                 squash(body:, messages: ["Fix\n\nCo-authored-by: Lee <lee@example.com>"]).body
-  end
-
   def test_a_trailer_example_inside_the_body_is_not_a_co_author
     messages = ["Document attribution\n\nCo-authored-by: Example <example@example.test>\n\nThis is sample syntax."]
 
     assert_equal 'Summary.', squash(messages:).body
   end
 
-  def test_a_co_author_line_followed_by_text_in_the_body_stays_prose
-    body = "Why.\n\nWrite credit as\nCo-authored-by: Example <example@example.test>\non its own line."
-
-    assert_equal "Why.\n\nWrite credit as Co-authored-by: Example <example@example.test> on its\nown line.",
-                 squash(body:).body
+  def test_a_co_author_line_sharing_the_last_paragraph_is_refused_as_ambiguous
+    ["Why.\n\nFixes #42\nCo-authored-by: Sam <sam@example.com>",
+     "Why.\n\nWrite credit as\nCo-authored-by: Example <example@example.test>\non its own line."].each do |body|
+      error = assert_raises(Shaka::Error) { squash(body:) }
+      assert_match(/own last paragraph/, error.message)
+    end
   end
 
   def test_markdown_meant_for_a_pr_description_is_refused
