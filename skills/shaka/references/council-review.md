@@ -25,14 +25,19 @@ continue with the configured reviewers. Mixing the two histories can hide an ope
 
 ## Review a head
 
+Before each council, check the user's and provider limits and `review.local_max_rounds`, counting each
+reviewed commit as one round across every rounds file of this task. No command enforces them here. At a
+limit, start no delegate and tell the user. Otherwise
+[decide whether to continue](local-review.md#decide-whether-to-continue).
+
 1. Commit, and confirm `git status --porcelain` is empty. Create a task directory as the
    [ledger section](local-review.md#run-the-review-loop-with-a-ledger) describes, holding the
-   goal file, prompts, reports, check results, and one `rounds.json`. Start that file with `id` (from
-   `openssl rand -hex 6`), `base` (the full base SHA), and an empty `rounds` list. The `id` keeps a
-   retried publication in one comment.
+   goal file, prompts, reports, check results, and one `rounds.json`, whose absolute path is
+   `$ROUNDS` below. Start that file with `id` (from `openssl rand -hex 6`), `base` (the full base
+   SHA), and an empty `rounds` list. The `id` keeps a retried publication in one comment.
 2. Write each delegate's prompt there. `ID` is the reviewer as `CLI/MODEL`: `codex/...`,
-   `claude/...`, `grok/...`, or `agy/...` for Gemini. When `rounds.json` has rounds, add
-   `--ledger rounds.json`. Never pass `--allow-excluded-paths` on this route.
+   `claude/...`, `grok/...`, or `agy/...` for Gemini. When `$ROUNDS` has rounds, add
+   `--ledger "$ROUNDS"`. Never pass `--allow-excluded-paths` on this route.
 
    ```bash
    shaka prompt show review --filled --root . --ref "$TRUSTED" --head "$HEAD" --base "$BASE" \
@@ -75,17 +80,11 @@ continue with the configured reviewers. Mixing the two histories can hide an ope
    `review_policy` from the check, and `prompt_source` and `criteria_ref` from step 2. Set `coverage`
    to `T3 council delegate`, plus `, relayed by SERVICE` when one was. `evidence` labels the round as
    not launched by Shaka and keeps the hosted Claude review full.
-9. Triage every report together with `review record --ledger rounds.json`, as for
+9. Triage every report together with `review record --ledger "$ROUNDS" --content-file TRIAGE`, as for
    [several reviewers](local-review.md#run-the-review-loop-with-a-ledger). Commit fixes,
-   validate, then repeat this section for the new head in the same `rounds.json`.
-10. After the push, run `review publish OWNER/REPO NUMBER --content-file rounds.json`. If it refuses
-    a report's size or markup, ask that delegate once, with `t3_thread_send`, for the same findings in
-    a shorter report or with its markup closed. Check the new report. When its findings are
-    unchanged, replace that round's `report` and publish again; triage any that differ. After a second
-    refusal, stop and tell the user.
-
-No command caps or budgets these rounds, so apply
-[decide whether to continue](local-review.md#decide-whether-to-continue) yourself.
+   validate, then repeat this section for the new head in the same `$ROUNDS`.
+10. After the push, run `review publish OWNER/REPO NUMBER --content-file "$ROUNDS"`. If it refuses
+    the reports' size or markup, leave them unchanged, stop, and tell the user.
 
 `--ledger` refuses the old file after a rebase or base change, and when changed settings supersede the
 evidence of a head already triaged. Settle its open findings, then start a fresh `rounds.json`, list
@@ -94,7 +93,7 @@ the old comment as [publishing](local-review.md#publish-content) describes. On t
 visible, because `review collapse` refuses it, and say on the PR which comment is current.
 
 Name each failed or missing provider on the PR. When no delegate returns a valid report, stop and tell
-the user. Offer the configured reviewers only while `rounds.json` is still empty.
+the user. Offer the configured reviewers only if this task has recorded no council report.
 
 ## Report usage
 

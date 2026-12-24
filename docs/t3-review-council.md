@@ -54,7 +54,8 @@ launches itself:
 - Shaka can't confirm which model wrote a report. The PR comment says Shaka didn't launch the reviewer.
 - Delegates are told not to edit, commit, or push, but nothing stops them. T3 Code has no
   read-only mode, so a delegate can also read other files on your machine.
-- Shaka doesn't cap council rounds or their cost. Token use may show as `UNKNOWN`.
+- No Shaka command caps council rounds or their cost. Your agent is told to follow your limits and
+  [`review.local_max_rounds`](settings.md#reviewlocal_max_rounds). Token use may show as `UNKNOWN`.
 
 Because Shaka can't confirm a council's Claude review, the
 [hosted Claude review](settings.md#hosted-claude-review) still runs in full.
