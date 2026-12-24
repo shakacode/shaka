@@ -23,6 +23,16 @@ class LocalReviewUsageEdgesTest < Minitest::Test
     end
   end
 
+  def test_the_published_totals_keep_a_partial_cost_marked_as_a_minimum
+    with_captured_review do |ledger, result|
+      content = triage_and_remove_source(ledger, result)
+      unpriced = { 'head' => 'b' * 40, 'reviewer' => 'openai/codex', 'report' => report('b' * 40, findings: 0),
+                   'findings' => [] }
+      body = Shaka::LocalReviewLoopComment.new(content.merge('rounds' => [unpriced, *content['rounds']])).render
+      assert_equal '$0.42+ estimated', Shaka::LocalReviewTally.read(body)['cost']
+    end
+  end
+
   def test_malformed_native_files_produce_unknown_metadata_instead_of_capture_errors
     Dir.mktmpdir do |directory|
       file = File.join(directory, 'native.json')

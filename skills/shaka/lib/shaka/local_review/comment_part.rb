@@ -2,6 +2,7 @@
 
 require 'cgi'
 require_relative '../error'
+require_relative 'tally'
 
 module Shaka
   # One review comment to publish. `summaries` lists every disclosure summary in the order GitHub must show them;
@@ -16,8 +17,12 @@ module Shaka
 
     def size = marked_body.length
 
+    # The description can do without the totals, so they give way before a review goes unpublished.
     def check_size!(limit)
       return self if size <= limit
+
+      lean = dup.tap { it.body = LocalReviewTally.without(body) }
+      return lean if lean.size <= limit
 
       raise Error, "Review comment #{key} exceeds GitHub’s 65536-character limit even with one commit's " \
                    'reports; shorten its reports.'

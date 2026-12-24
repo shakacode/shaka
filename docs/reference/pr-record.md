@@ -81,10 +81,12 @@ a reviewer is one tool and model. Each finding counts once, by its latest outcom
 - **Documented** means the finding was recorded but not fixed.
 - **Needs attention** counts findings that still need a fix or a decision.
 
-The cost covers only the reviews in the linked comment, and is left out when a
-reviewer reported no usage. After a rebase, your agent may start a new review
+The cost covers only the reviews in the linked comment. A `+` after the amount means
+some usage went unreported, so the real cost is higher. With no usage to price, the
+line leaves the cost out. After a rebase, your agent may start a new review
 comment. The line then links the earlier reviews that its totals leave out. A review
-published before Shaka recorded totals shows only its link.
+published before Shaka recorded totals, or one too large to hold them, shows only
+its link.
 
 Until the checkpoint rates the current commit, the level reads **not rated yet**.
 When Shaka reads no repository settings, because the repository has none or the agent

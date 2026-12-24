@@ -31,6 +31,9 @@ module Shaka
 
     def outcomes(findings) = findings.to_h { |finding| [finding.id, finding.disposition] }.values.tally
 
+    # A main review comment's body with the totals line left out.
+    def without(body) = body.sub(COMMENT) { |header| header.rpartition("\n\n").first }
+
     # The totals in a main review comment, or nil for a comment published without them.
     def read(body)
       text = body.to_s.gsub("\r\n", "\n")

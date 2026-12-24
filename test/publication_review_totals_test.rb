@@ -97,6 +97,13 @@ class PublicationReviewTotalsTest < Minitest::Test
     assert_equal "**Code review:** [review comment](#{URL})", line(nil)
   end
 
+  def test_a_partly_reported_cost_keeps_its_minimum_mark
+    totals = read(comment(loop_rounds)).merge('cost' => '$0.42+ estimated')
+
+    assert_includes line(totals), '· $0.42+ estimated'
+    assert_match Shaka::LocalReviewTally::COST, totals['cost']
+  end
+
   def test_malformed_totals_are_ignored
     body = comment(loop_rounds)['body']
     ['"rounds":"2"', '"rounds":-2', '"rounds":2,"findings":{"<b>":1}', '"rounds":'].each do |change|
@@ -118,5 +125,41 @@ class PublicationReviewTotalsTest < Minitest::Test
   def test_no_linked_review_adds_nothing
     assert_empty Shaka::RiskReview.render({}, nil)
     assert_nil line(nil, 'review' => 'https://example.com/x')
+  end
+end
+
+# The totals are optional, so they never stop a review that otherwise just fits from publishing.
+class PublicationReviewTotalsSizeTest < Minitest::Test
+  include LocalReviewCommentFixture
+
+  LIMIT = Shaka::LocalReviewLoopComment::LIMIT
+  NEAR = 62_000
+
+  def published(padding)
+    entry = round(report: report(body: 'x' * padding))
+    Shaka::LocalReviewLoopComment.new({ 'id' => 'a' * 12, 'rounds' => [entry] }).parts.first.marked_body
+  end
+
+  # Report padding that fills the comment to its limit with the totals in it.
+  def full = NEAR + LIMIT - published(NEAR).length
+
+  def test_a_comment_at_the_limit_keeps_its_totals
+    body = published(full)
+
+    assert_equal LIMIT, body.length
+    refute_nil Shaka::LocalReviewTally.read(body)
+  end
+
+  def test_a_comment_over_the_limit_drops_only_its_totals
+    body = published(full + 1)
+
+    refute_includes body, 'shaka:review-tally'
+    assert_includes body, 'x' * (full + 1)
+    assert_equal 0, Shaka::LocalReviewEvidence.pending_count(body)
+    assert_equal HEAD, Shaka::ReviewAttestation.read(body).head
+  end
+
+  def test_a_comment_too_large_without_its_totals_is_still_refused
+    assert_raises(Shaka::Error) { published(full + 200) }
   end
 end
