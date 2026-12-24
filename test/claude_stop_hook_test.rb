@@ -32,6 +32,7 @@ module ClaudeStopHookFixtures
       return 'handoff' if command.include?(Shaka::ClaudeStopHook::HELPER)
       return command.take(3).join(' ') if command.first == 'gh'
       return "git show-ref #{command[6]}" if command[3] == 'show-ref'
+      return 'git takeover' if command.last == 'shaka.forkTakeover'
       return "git #{command[3]}" unless command[3] == 'rev-parse'
 
       command[4] == '--verify' ? "git verify #{command[6]}" : 'git HEAD'
@@ -46,8 +47,7 @@ module ClaudeStopHookFixtures
   def runner(owed: ['Publish the description for the current head.'], local: PUSHED, marker: PUSHED, pull: self.pull)
     default = { 'data' => { 'repository' => { 'defaultBranchRef' => { 'name' => 'main',
                                                                       'target' => { 'oid' => BASE } } } } }
-    FakeRunner.new('git remote' => PUSH_URL.call, 'git show-ref refs/heads/task' => local,
-                   "git verify #{local}^{commit}" => local,
+    FakeRunner.new('git show-ref refs/heads/task' => local, "git verify #{local}^{commit}" => local,
                    'git symbolic-ref' => "refs/heads/task\n", 'git config' => marker,
                    "git verify #{BASE}^{commit}" => BASE, 'gh pr list' => pull,
                    'gh api graphql' => JSON.generate(default),
@@ -177,21 +177,12 @@ class ClaudeStopHookLookupTest < Minitest::Test
     assert_equal Shaka::ClaudeStopHook::BLOCK, stop(runner(pull: JSON.generate(both))).first
   end
 
-  # Break: a fork takeover fetches from the base and pushes to the contributor's fork, so a lookup there reads the
-  # contributor's policy and can remind the agent about an unrelated PR.
-  def test_a_checkout_that_fetches_elsewhere_than_it_pushes_makes_no_github_call
-    ['https://github.com/upstream/widgets.git', 'ssh://git@ssh.github.com:443/upstream/widgets.git', nil].each do |url|
-      fake = runner
-      fake.answers['git remote'] = url
-      assert_equal [0, nil], stop(fake), url.inspect
-      assert(fake.calls.none? { |command, _| command.first == 'gh' })
-    end
-  end
-
-  def test_fetch_and_push_urls_may_spell_one_repository_differently
+  # Break: a fork takeover pushes to the contributor's fork, so a lookup there reads the contributor's policy.
+  def test_a_fork_takeover_clone_makes_no_github_call
     fake = runner
-    fake.answers['git remote'] = 'https://github.com/Acme/widgets'
-    assert_equal Shaka::ClaudeStopHook::BLOCK, stop(fake).first
+    fake.answers['git takeover'] = 'true'
+    assert_equal [0, nil], stop(fake)
+    assert(fake.calls.none? { |command, _| command.first == 'gh' })
   end
 
   # Break: a push URL the branch-head guard refuses, such as one a rewrite redirects, must not be looked up.
@@ -274,7 +265,7 @@ module ClaudeStopHookRealGitFixtures
 
   def with_two_branch_repo
     Dir.mktmpdir do |dir|
-      init_repo(dir)
+      fixture_git(dir, 'init', '-q', '--initial-branch=main', '--object-format=sha1', '--template=')
       base_sha = empty_commit(dir, 'base')
       fixture_git(dir, 'checkout', '-q', '-b', 'other')
       empty_commit(dir, 'other branch work')
@@ -283,11 +274,6 @@ module ClaudeStopHookRealGitFixtures
       fixture_git(dir, 'config', '--local', 'branch.task.shakaAcceptedHead', task_sha)
       yield dir, base_sha
     end
-  end
-
-  def init_repo(dir)
-    fixture_git(dir, 'init', '-q', '--initial-branch=main', '--object-format=sha1', '--template=')
-    fixture_git(dir, 'remote', 'add', 'origin', ClaudeStopHookFixtures::PUSH_URL.call)
   end
 
   def fixture_git(dir, *arguments)

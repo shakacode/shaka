@@ -45,6 +45,10 @@ class TakeoverForkCheckoutTest < Minitest::Test
     end
   end
 
+  def test_the_documented_checkout_marks_itself_for_the_stop_hook
+    assert_equal 'true', git(@task, 'config', '--local', '--get', 'shaka.forkTakeover').strip
+  end
+
   def test_the_base_comparison_reads_the_base_repository
     assert_equal 1, Shaka::Evidence::BaseFreshness.check(root: @task, base: 'main').fetch('behind')
   end

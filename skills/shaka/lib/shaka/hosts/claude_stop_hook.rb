@@ -60,11 +60,12 @@ module Shaka
       owed.nil? || owed.empty? ? [ALLOW, nil] : [BLOCK, message(owed)]
     end
 
-    # The head `branch push` records marks a Shaka task branch; without it no network call runs.
+    # The head `branch push` records marks a Shaka task branch; without it no network call runs. A fork takeover's
+    # clone, marked in references/takeover.md, pushes to the contributor's fork, whose policy and PRs are not its own.
     def marker
       @branch = current_branch
       pushed = @branch && git('config', '--local', '--get', "branch.#{@branch}.shakaAcceptedHead")
-      pushed if pushed&.match?(SHA)
+      pushed if pushed&.match?(SHA) && !git('config', '--local', '--get', 'shaka.forkTakeover')
     end
 
     # The full ref, since --short spells a branch shadowed by a same-named tag as heads/NAME.
@@ -81,15 +82,12 @@ module Shaka
     end
 
     # The repository `branch push` sends the branch to, resolved and checked as it does, so a GH_REPO, gh default,
-    # or URL rewrite never points the lookup or the fetch elsewhere. nil unless origin also fetches from it: a fork
-    # takeover pushes to the contributor's fork, whose policy and pull requests are not this task's.
+    # or URL rewrite never points the lookup or the fetch elsewhere.
     def origin_repository
       @push_url = @resolve_push_url.call(@root, @branch, @env, @git)
-      pushed = name(@push_url)
-      pushed if pushed && name(git('remote', 'get-url', 'origin'))&.casecmp?(pushed)
+      match = @push_url&.match(GITHUB)
+      "#{match[1]}/#{match[2]}" if match
     end
-
-    def name(url) = url&.match(GITHUB)&.then { "#{it[1]}/#{it[2]}" }
 
     def open_pull(repository)
       # By head branch, since gh pr view reads a numeric branch name as a PR number. The list holds forks'

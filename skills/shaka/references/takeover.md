@@ -50,10 +50,12 @@ For a branch in the base repository, use the normal checkout.
 For a fork, make a separate clone of the base repository, because worktrees share
 remote settings. Fetching from the base keeps trusted settings and base comparisons off
 the fork; `branch check` and `branch push` follow the push URL. `gh pr checkout` sets a
-different push destination, which `branch check` refuses.
+different push destination, which `branch check` refuses. The `shaka.forkTakeover` mark
+keeps the Claude Code Stop hook from reading the fork's settings.
 
 ```bash
 git remote set-url --push origin "https://github.com/$HEAD_REPOSITORY.git" &&
+  git config --local shaka.forkTakeover true &&
   git -c core.hooksPath=/dev/null fetch origin "pull/N/head:refs/heads/$HEAD_BRANCH" &&
   git -c core.hooksPath=/dev/null switch "$HEAD_BRANCH"
 ```
