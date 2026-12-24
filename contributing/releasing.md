@@ -12,8 +12,9 @@ cannot be replaced. A version change does not close pilot acceptance or qualify 
 
 ## Release process
 
-1. Set `Shaka::VERSION` in `skills/shaka/lib/shaka/version.rb` and the Antigravity
-   version in `plugin.json` to the same release number in a reviewed pull request.
+1. For a stable release, set `Shaka::VERSION` in `skills/shaka/lib/shaka/version.rb`
+   and the Antigravity version in `plugin.json` to the same `X.Y.Z` in a reviewed pull
+   request. Put the `.rc.N` suffix only on the candidate tag.
    The gemspec reads the constant, and `shaka seam init` stamps it
    into the `.agents/shaka.md` it generates. In the same PR, write the version's
    `CHANGELOG.md` entry. Feature PRs leave that file alone and put their note in the
