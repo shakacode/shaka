@@ -11,7 +11,6 @@ class CliOpeningPathTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Pull requests explain the outcome first.'
 

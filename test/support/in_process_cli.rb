@@ -85,6 +85,7 @@ module InProcessCli
 
     def evaluate(source, path)
       mod = Module.new
+      mod.extend(mod) # A method the script defines at its top level is callable there, as in its own process.
       mod.const_set(:STDIN, $stdin)
       mod.module_eval(source, path, 1)
       0

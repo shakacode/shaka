@@ -137,7 +137,6 @@ class CliUiCheckLinkTest < Minitest::Test
   include CliOpeningCheckFakes
   include UiCheckLinkFixture
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Adds a button.'
 

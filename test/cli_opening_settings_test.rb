@@ -9,7 +9,6 @@ class CliOpeningSettingsTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Maintainers can choose how their PR opening is checked.'
 

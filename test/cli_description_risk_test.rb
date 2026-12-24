@@ -12,7 +12,6 @@ require 'shaka/publication/risk_review'
 class CliDescriptionRiskTest < Minitest::Test
   include CliOpeningCheckFakes
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Adds an index.'
   HEAD = 'c' * 40

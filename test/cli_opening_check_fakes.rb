@@ -2,6 +2,7 @@
 
 require_relative 'support/fake_command'
 require_relative 'support/git_template_fixture'
+require_relative 'support/in_process_cli'
 
 # Fake model and GitHub commands for the command-level opening check tests.
 module CliOpeningCheckFakes
@@ -24,8 +25,8 @@ module CliOpeningCheckFakes
     options.concat(ref_option(root, ref, reviewer))
     options.push('--opening-reviewer', reviewer) if reviewer
     options.push('--opening-model', model) if model
-    Open3.capture3({ 'PATH' => FakeCommand.path(dir), 'HOME' => dir },
-                   *self.class::COMMAND, 'description', 'owner/repo', '1', *options)
+    InProcessCli.run('description', 'owner/repo', '1', *options,
+                     env: { 'PATH' => FakeCommand.path(dir), 'HOME' => dir })
   end
 
   def write_fake_commands(dir)
