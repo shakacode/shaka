@@ -108,14 +108,15 @@ turn, so include:
 Sending the request ends standalone status. Until a matching acknowledgment
 arrives, report registration as pending and start no tower work.
 
-Wait once with the host's bounded native task wait, then read the MCT's latest
-turn. Do not poll repeatedly or create a monitor. Report registration as complete
+Wait once with the host's bounded native task wait, then read the MCT turn that
+handled this request; a later turn may belong to another repository. Do not poll
+repeatedly or create a monitor. Report registration as complete
 only when the MCT acknowledges the same repository and RCT task. Delivery or a
 receipt is not acknowledgment.
 
-- If the MCT is still working, report `registration pending` with its task ID and
+- If that turn is queued or still running, report `registration pending` with its task ID and
   end the turn. Its reply resumes this task; check the reply before tower work.
-- If its turn ended with an absent, incorrect, or refusing reply, report `RCT setup
+- If that turn ended with an absent, incorrect, or refusing reply, report `RCT setup
   error: MCT registration was not acknowledged` with the observed state and one
   concrete recovery action. Stop until resolved.
 
