@@ -80,10 +80,13 @@ branch API does not report `protected: false` for the branch, pause until the ma
 confirms that this Git account can push to it.
 
 Fetch the base and read the PR once more. Repeat any check whose facts changed, such as the
-head, base, base tip, merge state or WIP owner. Then follow recovery, and accept only the
-head you checked. In its first note and every later one, including the ready handoff, start
-`wip.state` with “Takeover”, or “Takeover, user will merge” when the merge is reserved. A
-resumed task relies on it.
+head, base, base tip, merge state or WIP owner. Accept only the head you checked. Then,
+before any edit or push, publish the WIP note with your new owner tag and post recovery's
+takeover reply.
+
+In that note and every later one, including the ready handoff, start `wip.state` with
+“Takeover”, or “Takeover, user will merge” when the merge is reserved. A resumed task relies
+on it.
 
 ## Add to Implement through Finish
 
