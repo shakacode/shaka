@@ -23,8 +23,8 @@ If they want help preparing a PR they opened without Shaka, ask for a
 /shaka polish https://github.com/OWNER/REPO/pull/N with review
 ```
 
-Shaka checks hosted results, reviews the change and posts a recommendation.
-Omit “with review” to skip the independent review. Shaka can commit fixes on
+Shaka reads the hosted checks and posts a recommendation. The words
+“with review” request an independent review. Shaka can commit fixes on
 a writable branch in your repository. On a fork, it describes the fixes for
 the author. A polish always leaves merging to a person.
 
@@ -57,16 +57,22 @@ To let Shaka merge, replace the last sentence with “Merge when ready”.
 still apply. If GitHub auto-merge is already on or the PR is queued,
 [check whether it could merge without you](working-with-shaka.md#keep-the-merge-for-yourself-in-t3-code).
 
-## Before you squash and merge
+## Check the fix and the author’s credit
 
-1. Check the evidence for the reported bug. If a CSV export lost dates, for
-   example, compare the same export before and after the fix.
-2. Match the commit in Shaka’s checkpoint to GitHub’s latest commit. If they
-   differ, ask Shaka to recheck the PR. Read the remaining questions, review
-   threads and [required checks](settings.md#require-a-shaka-checkpoint-before-merge).
-3. Copy the checkpoint’s squash title and body into GitHub. Check the author
-   and the `Co-authored-by` lines at the end of the message. If a merge queue
-   writes the message, verify whose credit it keeps before you enqueue the PR.
+Read what Shaka verified. If a CSV export lost dates, for example, compare
+the same export before and after the fix. Check the remaining questions,
+review threads and [required checks](settings.md#require-a-shaka-checkpoint-before-merge).
+
+Match the commit in Shaka’s handoff to GitHub’s latest commit. If they
+differ, ask Shaka to recheck the PR before merging.
+
+- **Manual squash.** Copy the title and body from the squash message Shaka
+  links in the handoff. Look in the ready checkpoint or, if you opted out,
+  a separate comment. Check the author and the `Co-authored-by` lines before
+  confirming the merge.
+- **Merge queue.** The queue writes its own message. Check what it will
+  include before adding the PR. If it would drop someone’s credit, ask
+  Shaka to help preserve it first.
 
 In [Shaka PR #1653](https://github.com/shakacode/shaka/pull/1653), Mark Thompson
 renamed the prompt to `/shaka polish`. A maintainer restored two broken links
