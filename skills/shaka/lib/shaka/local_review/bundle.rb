@@ -14,6 +14,8 @@ module Shaka
   # hash predates this and still names the reviewer's own file.
   module LocalReviewBundle
     VERSION = 3
+    # A ledger of host reports. An older Shaka would publish them as reviews it launched, so it must refuse the file.
+    HOST_VERSION = 4
     DIRECTORY = 'reports'
 
     module_function
@@ -68,7 +70,7 @@ module Shaka
         raise Error,
               'Review format version must be a positive integer.'
       end
-      raise Error, 'Review content was written by a newer Shaka; update Shaka to use it.' if version > VERSION
+      raise Error, 'Review content was written by a newer Shaka; update Shaka to use it.' if version > HOST_VERSION
     end
 
     def kept_path(directory, digest) = File.join(directory, DIRECTORY, "#{digest}.md")
