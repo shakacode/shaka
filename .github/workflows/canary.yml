@@ -1,5 +1,5 @@
 # Opens a sandbox pull request from the merged commit. Skips when the canary
-# repository, model key, or token is unset, so merging this file is safe first.
+# repository, Claude token, or sandbox token is unset, so merging this file is safe first.
 name: Canary
 
 on:
@@ -32,7 +32,7 @@ jobs:
       - id: preflight
         env:
           SHAKA_CANARY_REPO: ${{ vars.SHAKA_CANARY_REPO }}
-          SHAKA_CANARY_MODEL_KEY: ${{ secrets.SHAKA_CANARY_MODEL_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           SHAKA_CANARY_TOKEN: ${{ secrets.SHAKA_CANARY_TOKEN }}
           SHAKA_CANARY_KEEP: ${{ vars.SHAKA_CANARY_KEEP }}
         run: ruby bin/canary preflight
@@ -61,9 +61,7 @@ jobs:
           git clone --quiet --branch main https://github.com/shakacode/shaka.git "$dest"
           git -C "$dest" fetch --quiet origin "$GITHUB_SHA"
           git -C "$dest" checkout -B main "$GITHUB_SHA"
-          "$dest/bin/install" --agent cursor --directory "$dest"
-          # Records the token counts Cursor reports, so the pull request can show spend.
-          echo '{"version":1,"hooks":{"stop":[{"command":"skills/shaka/scripts/cursor-usage-hook"}]}}' > "$HOME/.cursor/hooks.json"
+          "$dest/bin/install" --agent claude --directory "$dest"
           echo "SHAKA_HELPER=$dest/skills/shaka/scripts/shaka" >> "$GITHUB_ENV"
 
       - name: Clone the canary repository
@@ -85,21 +83,23 @@ jobs:
           echo "CANARY_BRANCH=$branch" >> "$GITHUB_ENV"
           date -u +%Y-%m-%dT%H:%M:%SZ > "$RUNNER_TEMP/canary-started-at"
 
-      - name: Install Cursor CLI
+      - name: Install Claude Code
         if: steps.preflight.outputs.action == 'run'
-        run: curl https://cursor.com/install -fsS | bash
+        run: curl -fsSL https://claude.ai/install.sh | bash
 
       - name: Run the fixed task headless
         if: steps.preflight.outputs.action == 'run'
         env:
-          CURSOR_API_KEY: ${{ secrets.SHAKA_CANARY_MODEL_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           GH_TOKEN: ${{ secrets.SHAKA_CANARY_TOKEN }}
           SHAKA_CANARY_REPO: ${{ steps.preflight.outputs.repo }}
         run: |
           set -euo pipefail
           export PATH="$HOME/.local/bin:$PATH"
           ruby bin/canary prompt --sha "$GITHUB_SHA" --repo "$SHAKA_CANARY_REPO" --branch "$CANARY_BRANCH" > "$RUNNER_TEMP/canary-prompt.txt"
-          agent -p --force --trust --model grok-4.7-medium --workspace "$CANARY_DIR" --output-format text "$(cat "$RUNNER_TEMP/canary-prompt.txt")"
+          cd "$CANARY_DIR"
+          claude -p --dangerously-skip-permissions --model claude-sonnet-5-6 --effort medium --max-budget-usd 5 \
+            "$(cat "$RUNNER_TEMP/canary-prompt.txt")"
 
       - name: Check the canary pull request and write the summary
         if: ${{ !cancelled() && steps.preflight.outputs.action == 'run' }}

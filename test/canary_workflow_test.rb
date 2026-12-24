@@ -5,7 +5,6 @@ require 'json'
 require 'yaml'
 require 'fileutils'
 require 'shaka/canary/run'
-require 'shaka/doctor/cursor_stop_hook'
 require 'shaka/usage/rate_card'
 require_relative 'official_install_support'
 
@@ -31,7 +30,7 @@ class CanaryWorkflowTest < Minitest::Test
     assert_equal 'read', permissions['actions']
     refute_includes permissions.values, 'write'
     assert_includes @text, 'vars.SHAKA_CANARY_REPO'
-    assert_includes @text, 'secrets.SHAKA_CANARY_MODEL_KEY'
+    assert_includes @text, 'secrets.CLAUDE_CODE_OAUTH_TOKEN'
     assert_includes @text, 'secrets.SHAKA_CANARY_TOKEN'
     assert_includes @text, 'ruby bin/canary preflight'
     assert_includes @text, "steps.preflight.outputs.action == 'skip'"
@@ -42,17 +41,17 @@ class CanaryWorkflowTest < Minitest::Test
     step = @workflow.dig('jobs', 'canary', 'steps').find { |item| item['name'] == 'Run the fixed task headless' }
     preflight = @workflow.dig('jobs', 'canary', 'steps').find { |item| item['id'] == 'preflight' }
 
-    assert_equal '${{ secrets.SHAKA_CANARY_MODEL_KEY }}', preflight.dig('env', 'SHAKA_CANARY_MODEL_KEY')
-    assert_equal '${{ secrets.SHAKA_CANARY_MODEL_KEY }}', step.dig('env', 'CURSOR_API_KEY')
-    assert_includes step['run'], 'agent -p --force --trust'
+    assert_equal '${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}', preflight.dig('env', 'CLAUDE_CODE_OAUTH_TOKEN')
+    assert_equal '${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}', step.dig('env', 'CLAUDE_CODE_OAUTH_TOKEN')
+    assert_includes step['run'], 'claude -p --dangerously-skip-permissions'
     assert_includes @text, 'bin/install'
     assert_includes @text, 'checkout -B main "$GITHUB_SHA"'
   end
 
   def test_the_remote_installer_has_no_step_credentials
-    installer = @workflow.dig('jobs', 'canary', 'steps').find { |item| item['name'] == 'Install Cursor CLI' }
+    installer = @workflow.dig('jobs', 'canary', 'steps').find { |item| item['name'] == 'Install Claude Code' }
     assert_nil installer['env']
-    assert_includes installer['run'], 'https://cursor.com/install'
+    assert_includes installer['run'], 'https://claude.ai/install.sh'
   end
 
   def test_clone_and_prompt_use_the_repository_normalized_by_preflight
@@ -111,18 +110,10 @@ class CanaryRunnerSetupTest < Minitest::Test
                     'gh auth git-credential'
   end
 
-  def test_the_usage_hook_is_installed_where_shaka_doctor_looks_for_it
-    line = step('Install the selected Shaka commit')['run'].lines.find { |item| item.include?('hooks.json') }
-    FileUtils.mkdir_p(File.join(@home, '.cursor'))
-    shell(line)
-
-    assert Shaka::Doctor::CursorStopHook.installed?(File.join(@home, '.cursor/hooks.json'))
-  end
-
   def test_the_pinned_model_has_a_price_so_spend_can_be_compared
-    model = step('Run the fixed task headless')['run'][/--model (\S+)-medium/, 1]
+    model = step('Run the fixed task headless')['run'][/--model (\S+)/, 1]
 
-    assert Shaka::RateCard.installed.cursor_rate(model, 'standard')
+    assert Shaka::RateCard.installed.anthropic_prices(model)
   end
 
   private

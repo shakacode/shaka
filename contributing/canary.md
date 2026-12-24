@@ -49,13 +49,12 @@ Use GitHub to create the sandbox and set the Actions variable and secrets.
    and merge `ask`. Validation runs one Ruby file, with no gems.
 3. In `shakacode/shaka`, set the Actions variable `SHAKA_CANARY_REPO` to
    `owner/name`.
-4. Set the secret `SHAKA_CANARY_MODEL_KEY` to a Cursor API key from the
-   Cursor dashboard. Preflight receives `SHAKA_CANARY_MODEL_KEY` to check
-   that it is set. The agent step receives it as `CURSOR_API_KEY`.
-   The separate Cursor installer step receives neither the model key nor
-   the sandbox write token. The workflow pins `--model grok-4.7-medium`, so
-   runs stay comparable and Shaka has a price for the model. Spend stays
-   `UNKNOWN` when Cursor reports no token counts for a headless run.
+4. Make sure `shakacode/shaka` can read the `CLAUDE_CODE_OAUTH_TOKEN` secret that
+   its Claude review workflow uses. `claude setup-token` creates one. Canary
+   runs draw on that Claude account's usage limits. The separate Claude Code
+   installer step receives neither this token nor the sandbox write token.
+   The workflow pins the model so runs stay comparable, and
+   `--max-budget-usd` stops a run near that estimated cost at list prices.
 5. Set the secret `SHAKA_CANARY_TOKEN` to a user-owned personal access token that can clone the
    sandbox, push branches, and open and close pull requests.
    `gh repo view OWNER/REPO --json viewerPermission` must report `WRITE`,
