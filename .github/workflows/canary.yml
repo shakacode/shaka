@@ -85,12 +85,23 @@ jobs:
 
       - name: Install Claude Code
         if: steps.preflight.outputs.action == 'run'
-        run: curl -fsSL https://claude.ai/install.sh | bash
+        # A fixed release and hash, because this program later receives the Claude and sandbox tokens.
+        # To update, copy linux-x64's checksum from the new version's manifest.json at the same address.
+        env:
+          VERSION: 2.1.358
+          SHA256: b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$RUNNER_TEMP/claude" "https://downloads.claude.ai/claude-code-releases/$VERSION/linux-x64/claude"
+          echo "$SHA256  $RUNNER_TEMP/claude" | shasum -a 256 -c -
+          install -m 755 "$RUNNER_TEMP/claude" "$HOME/.local/bin/claude"
 
       - name: Run the fixed task headless
         if: steps.preflight.outputs.action == 'run'
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          DISABLE_AUTOUPDATER: '1'
           GH_TOKEN: ${{ secrets.SHAKA_CANARY_TOKEN }}
           SHAKA_CANARY_REPO: ${{ steps.preflight.outputs.repo }}
         run: |

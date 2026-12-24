@@ -53,7 +53,8 @@ Use GitHub to create the sandbox and set the Actions variable and secrets.
    its Claude review workflow uses. `claude setup-token` creates one. Canary
    runs draw on that Claude account's usage limits. The separate Claude Code
    installer step receives neither this token nor the sandbox write token.
-   The workflow pins the model so runs stay comparable, and
+   The workflow pins the model and the Claude Code release so runs stay
+   comparable. Update the version and hash in its install step together.
    `--max-budget-usd` stops a run near that estimated cost at list prices.
 5. Set the secret `SHAKA_CANARY_TOKEN` to a user-owned personal access token that can clone the
    sandbox, push branches, and open and close pull requests.

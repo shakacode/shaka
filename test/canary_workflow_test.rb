@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require 'digest'
 require 'json'
 require 'yaml'
 require 'fileutils'
@@ -50,8 +51,8 @@ class CanaryWorkflowTest < Minitest::Test
 
   def test_the_remote_installer_has_no_step_credentials
     installer = @workflow.dig('jobs', 'canary', 'steps').find { |item| item['name'] == 'Install Claude Code' }
-    assert_nil installer['env']
-    assert_includes installer['run'], 'https://claude.ai/install.sh'
+    assert_equal %w[SHA256 VERSION], installer['env'].keys.sort
+    refute_includes installer.to_s, 'secrets.'
   end
 
   def test_clone_and_prompt_use_the_repository_normalized_by_preflight
@@ -88,26 +89,37 @@ class CanaryRunnerSetupTest < Minitest::Test
       'auth setup-git') git config --global credential.https://github.com.helper '!gh auth git-credential' ;;
     esac
   SH
+  CURL = "#!/bin/sh\nprintf payload > \"$3\"\n"
   HELPER = "#!/bin/sh\necho '{\"branch_name\":\"shaka-canary/ad-hoc-run-1-1\"}'\n"
 
   def setup
     @home = Dir.mktmpdir
-    { 'bin/gh' => GH, 'bin/helper' => HELPER }.each do |name, text|
-      path = File.join(@home, name)
-      FileUtils.mkdir_p(File.dirname(path))
-      File.write(path, text)
-      File.chmod(0o755, path)
+    FileUtils.mkdir_p(File.join(@home, 'bin'))
+    { 'gh' => GH, 'helper' => HELPER, 'curl' => CURL }.each do |name, text|
+      File.write(File.join(@home, 'bin', name), text, perm: 0o755)
     end
   end
 
   def teardown = FileUtils.remove_entry(@home)
 
-  def test_the_sandbox_clone_can_commit_and_authenticate_a_push
+  def test_the_sandbox_clone_has_a_commit_identity_and_a_push_credential_helper
     shell(step('Clone the canary repository')['run'])
     shell('git config --global user.useConfigOnly true; git -C "$RUNNER_TEMP/canary" commit -q --allow-empty -m probe')
 
     assert_includes shell('git -C "$RUNNER_TEMP/canary" config --get-urlmatch credential.helper https://github.com'),
                     'gh auth git-credential'
+  end
+
+  def test_only_a_claude_download_with_the_pinned_hash_is_installed
+    installer = step('Install Claude Code')
+    installed = File.join(@home, '.local/bin/claude')
+
+    _out, status = run_shell(installer['run'], installer['env'])
+    refute_predicate status, :success?
+    refute_path_exists installed
+
+    shell(installer['run'], installer['env'].merge('SHA256' => Digest::SHA256.hexdigest('payload')))
+    assert File.executable?(installed)
   end
 
   def test_the_pinned_model_has_a_price_so_spend_can_be_compared
@@ -123,14 +135,18 @@ class CanaryRunnerSetupTest < Minitest::Test
         .dig('jobs', 'canary', 'steps').find { |item| item['name'] == name }
   end
 
-  def shell(script)
+  def shell(script, extra = {})
+    out, status = run_shell(script, extra)
+    assert_predicate status, :success?, out
+    out
+  end
+
+  def run_shell(script, extra = {})
     env = { 'HOME' => @home, 'XDG_CONFIG_HOME' => @home, 'GIT_CONFIG_NOSYSTEM' => '1', 'GIT_CONFIG_GLOBAL' => nil,
             'BASH_ENV' => nil, 'PATH' => "#{@home}/bin:#{ENV.fetch('PATH')}", 'RUNNER_TEMP' => @home,
             'SHAKA_HELPER' => "#{@home}/bin/helper", 'GITHUB_ENV' => "#{@home}/env",
             'GITHUB_RUN_ID' => '1', 'GITHUB_RUN_ATTEMPT' => '1', 'SHAKA_CANARY_REPO' => 'owner/sandbox' }
-    out, status = Open3.capture2e(env, 'bash', '-c', script)
-    assert_predicate status, :success?, out
-    out
+    Open3.capture2e(env.merge(extra), 'bash', '-c', script)
   end
 end
 
