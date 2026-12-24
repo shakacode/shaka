@@ -43,6 +43,15 @@ class SquashMessageTest < Minitest::Test
                  'Co-authored-by: Ana <ana@example.test>', squash(messages:).body
   end
 
+  def test_co_authors_closing_the_body_join_the_carried_trailers_in_one_block
+    commits = ["Fix\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nCo-authored-by: Lee <lee@example.com>"]
+    body = "Why.\n\nCo-authored-by: Lee <lee@example.com>\nCo-authored-by: Sam <sam@example.com>"
+
+    assert_equal "Why.\n\nCo-authored-by: Claude <noreply@anthropic.com>\nCo-authored-by: Lee <lee@example.com>\n" \
+                 'Co-authored-by: Sam <sam@example.com>',
+                 Shaka::SquashMessage.new({ 'title' => 'T', 'body' => body }, number: 1, commit_messages: commits).body
+  end
+
   def test_a_trailer_example_inside_the_body_is_not_a_co_author
     messages = ["Document attribution\n\nCo-authored-by: Example <example@example.test>\n\nThis is sample syntax."]
 

@@ -72,7 +72,7 @@ For a squash, Shaka carries trailers from commit messages, not commit authors. U
 identities verified for publication by the contributor or already public
 in their commits. Add missing `Co-authored-by` trailers to an already
 needed follow-up commit before validation. With no edits due, leave the
-branch intact and include missing trailers in the proposed squash body.
+branch intact and close the proposed squash body with the missing trailers.
 
 Before a ready checkpoint or handoff, verify every contributor’s credit
 against what will survive the merge.
