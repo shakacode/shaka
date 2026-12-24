@@ -52,6 +52,14 @@ class PublicationReviewTotalsTest < Minitest::Test
                  line(read(comment(loop_rounds)))
   end
 
+  def test_open_and_fixed_findings_lead_whatever_order_they_were_recorded_in
+    findings = [NIT, DEFECT.merge('disposition' => 'open'), FIXED.merge('id' => 'D2', 'commit' => HEAD)]
+    rounds = [round(EARLIER, findings:, report: report(EARLIER, findings: 3)),
+              round(findings: [], report: report(findings: 0))]
+
+    assert_includes line(read(comment(rounds))), '3 findings (1 open, 1 fixed, 1 documented)'
+  end
+
   def test_an_open_finding_stands_out
     rounds = [round(findings: [DEFECT.merge('disposition' => 'open')])]
 

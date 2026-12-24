@@ -32,7 +32,11 @@ module Shaka
         'cost' => LocalReviewSummary.new(rounds).cost[COST] }.compact
     end
 
-    def outcomes(findings) = findings.to_h { |finding| [finding.id, finding.disposition] }.values.tally
+    # Open findings lead, then fixed ones, whatever order the ledger recorded them in.
+    def outcomes(findings)
+      counts = findings.to_h { |finding| [finding.id, finding.disposition] }.values.tally
+      counts.slice(*LocalReviewFinding::DISPOSITIONS)
+    end
 
     # The totals in a main review comment, or nil for a comment published without them.
     def read(body)
