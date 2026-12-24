@@ -10,7 +10,6 @@ class WindowsSuitePool
     @workers = workers
     @seconds = seconds
     @failed = []
-    @stop = false
     @queue = []
     @active = []
   end
@@ -33,7 +32,7 @@ class WindowsSuitePool
     sleep 0.2 if @active.any?
   end
 
-  def room? = !@stop && @active.size < @workers && @queue.any?
+  def room? = @active.size < @workers && @queue.any?
 
   def start_next
     item = @queue.shift
@@ -88,16 +87,8 @@ class WindowsSuitePool
   def classify(run, output)
     return gap(run[:file], "still running after #{@seconds}s", output) if run[:expired]
     return puts("PASS #{run[:file]}") if run[:status]&.success?
-    return stop_for_git(output) if output.include?('git executable not found')
 
     gap_failure(run[:file], output)
-  end
-
-  def stop_for_git(output)
-    puts output
-    @stop = true
-    @queue.clear
-    gap('test/test_helper.rb', 'git executable not found; pull request 748 looks up git.exe', nil)
   end
 
   def gap_failure(file, output)

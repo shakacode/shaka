@@ -17,7 +17,7 @@ class WindowsSuiteTest < Minitest::Test
 
     assert_predicate suite, :ok?, output
     assert_includes output, 'suite failed files=1 known=1 new=0'
-    refute_includes output, 'NO LONGER FAILING'
+    refute_includes output, 'LISTED FILE PASSED'
   end
 
   def test_a_new_failure_fails_the_suite_and_is_named
@@ -28,11 +28,20 @@ class WindowsSuiteTest < Minitest::Test
     refute_includes output, 'NEW WINDOWS FAILURE test/old_test.rb'
   end
 
-  def test_a_listed_file_that_passes_is_named_for_removal
+  def test_a_listed_file_that_passes_is_named
     output, suite = run_suite({ 'old' => 'exit 0' }, known: ['old'])
 
     assert_predicate suite, :ok?, output
-    assert_includes output, 'NO LONGER FAILING test/old_test.rb: remove it from .github/windows/known-failures.txt'
+    assert_includes output, 'LISTED FILE PASSED test/old_test.rb'
+  end
+
+  # Some files fail on Windows only now and then, so one failure is not evidence of a break.
+  def test_an_unlisted_file_that_passes_on_its_second_run_does_not_fail_the_suite
+    flaky = "ran = File.exist?('ran')\nFile.write('ran', '')\nexit ran"
+    output, suite = run_suite({ 'flaky' => flaky }, known: [])
+
+    assert_predicate suite, :ok?, output
+    assert_includes output, 'suite failed files=1 known=0 new=0'
   end
 
   def test_a_file_that_never_exits_counts_as_a_failure

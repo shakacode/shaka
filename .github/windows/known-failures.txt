@@ -1,12 +1,17 @@
-# Placeholder until the Ruby comparison finishes.
+# Test files that failed or timed out in at least two of seven full Windows runs, 2026-12-17 to 2026-12-24.
+# Issue 799 tracks fixing them. Remove a file once it passes reliably on Windows.
 test/agent_time_test.rb
 test/antigravity_plugin_test.rb
+test/antigravity_publisher_attribution_test.rb
 test/antigravity_retired_checkout_test.rb
 test/antigravity_towers_test.rb
 test/antigravity_usage_test.rb
 test/antigravity_work_test.rb
+test/branch_head_destination_test.rb
 test/branch_head_push_guard_test.rb
+test/branch_head_push_test.rb
 test/branch_head_settings_test.rb
+test/branch_head_test.rb
 test/call_log_tags_test.rb
 test/call_log_test.rb
 test/canary_workflow_test.rb
@@ -20,6 +25,7 @@ test/cli_check_lookup_status_test.rb
 test/cli_description_decisions_test.rb
 test/cli_description_elapsed_test.rb
 test/cli_description_guidance_test.rb
+test/cli_description_human_comments_test.rb
 test/cli_description_kept_results_test.rb
 test/cli_description_opening_test.rb
 test/cli_description_prose_limits_test.rb
@@ -37,6 +43,7 @@ test/cli_merge_required_labels_test.rb
 test/cli_merge_risk_test.rb
 test/cli_merge_walkthrough_test.rb
 test/cli_opening_check_test.rb
+test/cli_opening_path_test.rb
 test/cli_opening_settings_test.rb
 test/cli_opening_terms_test.rb
 test/cli_opening_unsupported_test.rb
@@ -58,6 +65,7 @@ test/cursor_usage_estimate_refresh_test.rb
 test/cursor_usage_refresh_test.rb
 test/dependency_delivery_fixture_test.rb
 test/docs_inventory_test.rb
+test/docs_navigation_test.rb
 test/doctor_probe_test.rb
 test/doctor_reviewers_test.rb
 test/evaluation_budget_process_test.rb
@@ -91,6 +99,7 @@ test/evaluation_runner_failure_test.rb
 test/evaluation_runner_test.rb
 test/evaluation_skill_snapshot_test.rb
 test/evidence_base_freshness_test.rb
+test/evidence_base_unknown_count_test.rb
 test/evidence_binding_test.rb
 test/evidence_cli_test.rb
 test/evidence_mapping_selector_test.rb
@@ -109,7 +118,6 @@ test/finish_evidence_job_test.rb
 test/finish_push_test.rb
 test/finish_reads_test.rb
 test/finish_reread_test.rb
-test/in_process_cli_test.rb
 test/install_bad_metadata_test.rb
 test/install_checkout_reference_test.rb
 test/install_companion_towers_test.rb
@@ -199,6 +207,7 @@ test/opening_terms_test.rb
 test/opening_usage_test.rb
 test/openrouter_request_test.rb
 test/openrouter_review_test.rb
+test/openrouter_runner_test.rb
 test/openrouter_safety_test.rb
 test/package_release_install_test.rb
 test/personal_privacy_test.rb
