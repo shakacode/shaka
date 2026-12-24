@@ -132,6 +132,15 @@ rules:
       `review run --ledger` refuses starts beyond a configured round cap or authorized task
       budget with failure_stage round_cap. The agent checks external limits, judges progress
       and stops before push. Ruby neither intercepts Git push nor verifies the user's choice.
+  - id: conflict-fix-draft-push
+    phase: verify
+    quote: while its reviews are pending, even at a review limit with no known defect
+    rule: Push a validated conflict fix to its existing draft before review finishes
+    enforced_by: agent
+    note: >-
+      The agent confirms the draft, its conflict, the validated head and the absence of a known defect.
+      `branch push` checks only the remote branch. `merge` still refuses a draft, a missing review of
+      the current head, and a pending or failing required check.
   - id: post-implementation-conclusion
     phase: finish
     quote: >-

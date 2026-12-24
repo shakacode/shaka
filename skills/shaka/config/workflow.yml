@@ -402,6 +402,9 @@ phases:
         or no-op work may omit review with a recorded reason, unless the trusted seam sets
         `review.required: always`. Fixing a finding changes the head, so
         apply this phase’s validation and review steps to the new one.
+        When the task's PR is an open draft that conflicts with its base and the validated head fixes
+        that conflict, [publish a conflict fix](<{{package_root}}/skills/shaka/references/conflict-fix-draft.md>)
+        while its reviews are pending, even at a review limit with no known defect.
       - Run the loop locally and keep it in one ledger: pass `review run --ledger PATH` with a
         path outside the checkout. Pass every round the task's goal file as `--description-file
         PATH` and keep each fix inside its scope, as the

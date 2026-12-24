@@ -309,5 +309,10 @@ show the failure without the change and name what happens next. It is not ready
 to merge; accepting a known failure does not waive required checks, security,
 trust, or repository protection.
 
+When an existing draft conflicts with its base, your agent can push a fix that passed local
+validation before the reviews finish. GitHub then shows the fix and starts the checks that run on
+drafts. The PR stays a draft, and its description names the reviews and checks still pending.
+Merging still requires them.
+
 For unfinished work and attention labels, use [the task guide](../working-with-shaka.md#find-prs-waiting-on-you).
 For measurements, use [usage and cost](usage-and-cost.md) and [timings](timings.md).
