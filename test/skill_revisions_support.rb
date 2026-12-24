@@ -39,7 +39,7 @@ module SkillRevisionsSupport
   end
 
   def assert_matches(revision)
-    assert_equal [[['council', revision]], []], resolve(record('revision' => revision)), revision
+    assert_equal [[['council', 'example/skills', revision]], []], resolve(record('revision' => revision)), revision
   end
 
   def assert_problem(text, record, **)

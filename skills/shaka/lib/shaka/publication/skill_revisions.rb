@@ -8,7 +8,7 @@ module Shaka
   # record of which version ran. Advisory: it never changes a record or stops publication. It tells only the
   # agent about a commit it found, because UNKNOWN may be keeping a private one off the pull request.
   class SkillRevisions
-    # The content key listing the [name, revision] pairs that matched. Only this class sets it.
+    # The content key listing the [name, source, revision] rows that matched. Only this class sets it.
     MATCHED = 'skill_revisions_matched'
     UNKNOWN = 'UNKNOWN'
     SOURCE = 'the installed skill comes from a different repository than source names'
@@ -41,7 +41,7 @@ module Shaka
                     .map { |record| record.slice('name', 'source', 'revision') }.uniq
     end
 
-    # A [name, revision] match, a note for the agent, or nil when no installed copy can be read.
+    # A [name, source, revision] match, a note for the agent, or nil when no installed copy can be read.
     def check(record)
       copies = InstalledSkill.find(record['name'], git: @git, home: @home)
       return if copies.empty?
@@ -49,7 +49,7 @@ module Shaka
       copies.select! { |copy| copy.from?(record['source']) }
       return note(record, SOURCE) if copies.empty?
       return found(record, copies) if record['revision'] == UNKNOWN
-      return record.values_at('name', 'revision') if copies.any? { |copy| copy.same_at?(record['revision']) }
+      return record.values if copies.any? { |copy| copy.same_at?(record['revision']) }
 
       note(record, DIFFERS)
     end
@@ -61,6 +61,6 @@ module Shaka
       note(record, FOUND).merge('installed_revision' => commits.first)
     end
 
-    def note(record, problem) = { 'skill' => record['name'], 'revision' => record['revision'], 'problem' => problem }
+    def note(record, problem) = record.merge('problem' => problem)
   end
 end

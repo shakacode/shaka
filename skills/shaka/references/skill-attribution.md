@@ -25,10 +25,11 @@ other skills. Use the resolved name, public source and available revision
 ```
 
 Write `source` as the `OWNER/REPO` your copy was installed from, so `description` can
-compare the skill's files with its GitHub checkout. When `skill_revisions` in the
-result gives an `installed_revision`, or shows that your `source` or `revision` is
-wrong, correct the record and publish again. Keep a revision you did load, even if the
-skill was updated since. The check skips a skill it finds no GitHub checkout for.
+compare the skill's files with its GitHub checkout. Publish again only when
+`skill_revisions` in the result shows that your `source` or `revision` was wrong, or
+gives an `installed_revision` for the copy you loaded and that commit is public.
+Otherwise keep the record as it is, including `UNKNOWN` or a revision the skill has
+since moved past. The check skips a skill it finds no GitHub checkout for.
 
 When the skill came from a pack, a set of skills published together, add `pack`: the
 repository and folder where the original pack is published, such as

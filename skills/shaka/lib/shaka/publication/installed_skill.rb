@@ -67,7 +67,7 @@ module Shaka
 
       held = blobs(tree(revision))
       held.any? && held.keys.sort == paths && held.all? { |path, (mode, id)| blob?(full(path), mode, id) }
-    rescue SystemCallError
+    rescue SystemCallError, ArgumentError, EncodingError # The last two come from a file name that is not valid text.
       false
     end
 
@@ -88,14 +88,15 @@ module Shaka
       found.select { |path| File.symlink?(full(path)) || !File.directory?(full(path)) }.sort
     end
 
-    # Git stores a link as its target, and Git for Windows checks text out with CRLF line endings. Anything but a
-    # link or a regular file, such as a pipe that would never finish reading, matches nothing.
+    # Git stores a link as its target. Git for Windows checks text out with CRLF line endings; like Git, a NUL marks
+    # a file as binary, where a changed line ending is an edit. Anything but a link or a regular file, such as a
+    # pipe that would never finish reading, matches nothing.
     def blob?(file, mode, id)
       return File.symlink?(file) && hash?(File.readlink(file).b, id) if mode == LINK
       return false if File.symlink?(file) || !File.file?(file)
 
       content = File.binread(file)
-      hash?(content, id) || hash?(content.gsub("\r\n", "\n"), id)
+      hash?(content, id) || (!content.include?("\0") && hash?(content.gsub("\r\n", "\n"), id))
     end
 
     def hash?(content, id) = Digest::SHA1.hexdigest("blob #{content.bytesize}\0#{content}") == id

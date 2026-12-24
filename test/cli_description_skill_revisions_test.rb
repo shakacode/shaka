@@ -18,8 +18,15 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
   def test_a_matching_revision_is_named_under_the_table
     published, result = describe(record('revision' => @first))
 
-    assert_includes published, "installed where this was published: council (`#{@first[0, 12]}`)."
+    assert_includes published, "installed where this was published: council from example/skills (`#{@first[0, 12]}`)."
     refute result.key?('skill_revisions')
+  end
+
+  def test_a_match_names_its_source_when_two_rows_share_a_revision
+    published, result = describe(record('revision' => @first), record('revision' => @first, 'source' => 'other/skills'))
+
+    assert_equal 1, published.scan(/council from \S+ \(/).size
+    assert_equal(['other/skills'], result['skill_revisions'].map { |note| note['source'] })
   end
 
   # UNKNOWN may be keeping a private commit off the pull request.
@@ -42,10 +49,10 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
 
   private
 
-  def describe(record)
+  def describe(*records)
     write_fake_commands(@home)
     path = File.join(@home, 'content.json')
-    File.write(path, JSON.generate(description_content.merge('skills_used' => [record])))
+    File.write(path, JSON.generate(description_content.merge('skills_used' => records)))
     output, error, status = InProcessCli.run('description', 'owner/repo', '1', '--root', ROOT, '--content-file', path,
                                              env: { 'PATH' => FakeCommand.path(@home), 'HOME' => @home })
     assert_predicate status, :success?, error

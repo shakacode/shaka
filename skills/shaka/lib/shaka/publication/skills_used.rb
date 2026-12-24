@@ -27,7 +27,7 @@ module Shaka
       record['name'].casecmp?('shaka') && record['source'].casecmp?('ShakaCode/shaka')
     end
 
-    # `matched` lists the [name, revision] pairs SkillRevisions found in the skills installed here.
+    # `matched` lists the [name, source, revision] rows SkillRevisions found in the skills installed here.
     def initialize(records, matched: nil)
       @records = PublicationText.list(records, 'skills_used')
       @matched = matched || []
@@ -45,7 +45,9 @@ module Shaka
     def matches
       return if @matched.empty?
 
-      named = @matched.map { |name, revision| "#{cell(name, 'name')} (`#{revision[0, 12]}`)" }
+      named = @matched.map do |name, source, revision|
+        "#{cell(name, 'name')} from #{cell(source, 'source')} (`#{revision[0, 12]}`)"
+      end
       "Shaka matched these revisions to the skill files installed where this was published: #{named.join(', ')}."
     end
 

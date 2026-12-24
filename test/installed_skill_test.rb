@@ -63,6 +63,21 @@ class InstalledSkillTest < Minitest::Test
     assert_matches both
   end
 
+  def test_a_changed_line_ending_in_a_binary_file_is_an_edit
+    both = write_and_commit('council/icon.bin', "\0a\n")
+    write('council/icon.bin', "\0a\r\n")
+
+    assert_edited both
+  end
+
+  def test_a_file_name_that_is_not_valid_text_matches_nothing
+    File.write(installed("bad\xFF"), 'extra')
+
+    assert_edited
+  rescue Errno::EILSEQ, Errno::EINVAL
+    skip 'This file system refuses such a name'
+  end
+
   # Git LFS works through such a filter, which can write to the checkout's object store.
   def test_the_checkout_s_own_filters_do_not_run
     ran = File.join(@home, 'filter-ran')
