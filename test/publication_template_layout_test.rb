@@ -74,7 +74,6 @@ class PublicationTemplateLayoutCommandTest < Minitest::Test
   include CliOpeningCheckFakes
   include ProjectGuidanceHelper
 
-  COMMAND = SHAKA_COMMAND
   SUMMARY = PublicationTemplateLayoutTest::SUMMARY
   TEMPLATE = "## Deployment\n\n<!-- How to deploy. -->\n\n<!-- shaka -->\n"
 

@@ -15,7 +15,6 @@ module CliDescriptionTimingsRun
   include CliDescriptionDecisionsRun
   include AntigravityAgentTimeFixture
 
-  COMMAND = CliDescriptionDecisionsTest::COMMAND
   ROOT = CliDescriptionDecisionsTest::ROOT
   SUMMARY = 'Timings sit beside usage.'
   HEAD = 'a' * 40

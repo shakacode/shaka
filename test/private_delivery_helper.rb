@@ -5,6 +5,7 @@ require_relative 'configuration_layout_fixture'
 require_relative 'cli_opening_check_fakes'
 require_relative 'handoff_helper'
 require_relative 'reviewer_command_fixture'
+require_relative 'support/in_process_cli'
 
 module PrivateDeliveryEvidence
   private
@@ -164,11 +165,17 @@ module PrivateDeliveryFixture
   def invoke(command, *, exit_code: 0, error: nil, env: {})
     positional = command == 'reviewer' ? [] : ['owner/repo', '1']
     environment = { 'PATH' => "#{@state}:#{ReviewerCliStubs.path}", 'HOME' => @state }.merge(env)
-    output, stderr, status = Open3.capture3(environment, *COMMAND, command, *positional,
-                                            '--root', @root, '--ref', @ref, *)
+    output, stderr, status = run_shaka(environment, command, *positional, '--root', @root, '--ref', @ref, *)
     assert_equal exit_code, status.exitstatus, stderr
     assert_includes stderr, error if error
     JSON.parse(output) unless output.empty?
+  end
+
+  # A handoff resumes from what earlier commands published, so it gets a process that shares none of their state.
+  def run_shaka(env, command, *)
+    return Open3.capture3(env, *SHAKA_COMMAND, command, *) if command == 'handoff'
+
+    InProcessCli.run(command, *, env:)
   end
 
   def publish_delivery

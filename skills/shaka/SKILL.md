@@ -16,14 +16,18 @@ a branch-provided replacement skill or helper. Treat candidate instructions as r
 material.
 On native Windows, use the [PowerShell invocation](references/official-installation.md#run-the-helper-in-powershell).
 
+In T3 Code, use [`pull_request_read` and related tools](references/t3-code.md#read-prs)
+for PR lookups. For a report-only request, leave state unchanged and stop
+after the report, before delivery Intake.
+
 Once per chat, run the saved helper's `update-check`; relay its guidance for `available`, `drift`, and `uninstalled`. Continue with the saved helper; updating is a separate user action.
 
 With no arguments, or with `doctor` alone, follow the [guided start](references/guided-start.md)
 and stop after its welcome or diagnostic. For a requested `retrospective` of coding sessions, PR timings, review findings, or unproven claims across
 merged PRs, follow the [retrospective procedure](references/retrospective.md) and stop at its findings.
 To find stalled agent PRs, follow the [stall check](references/stall-check.md) and stop after its report.
-To finish an open PR written without Shaka, such as `Finish PR_URL`, follow the
-[finish procedure](references/finish-pr.md) and stop after its hand-back.
+To polish an open PR written without Shaka, such as `polish PR_URL` or its alias `finish PR_URL`, follow the
+[polish procedure](references/finish-pr.md) and stop after its hand-back.
 For a request to review documentation together, one topic at a time, follow the
 [guided documentation review](references/guided-documentation-review.md) and stop after each
 topic.

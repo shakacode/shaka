@@ -2,11 +2,32 @@
 
 When a tool below is deferred, use the host's tool discovery (`tool_search` and `tool_call` where available).
 
+## Read PRs
+
+For PR status, use `pull_request_read` with `repository`, `number` and
+`include: ["checks"]` first. Use `pull_request_list` for discovery and
+`ci_logs` for check logs. Skip direct `gh` calls for these reads when
+the corresponding tool is available. Keep required Shaka commands.
+
+Read discussion only through [Shaka’s trusted reader](public-comments-safety.md).
+When asked to read a merged PR’s discussion, use
+`shaka comments OWNER/REPO NUMBER --head HEAD_SHA --merged` with the final
+PR `headSha`. Verify the squash commit separately in Git when needed.
+Report any facts you cannot verify.
+
+## Apply Tstack handoffs
+
 When Shaka receives a “full send” request, make routine decisions within
 the authorized scope. Keep Shaka as the sole delivery owner. Skip Tstack’s
 `full-send` commands and permissions. The phrase leaves Intake’s merge
 preference and Finish’s gates unchanged. If another owner is active,
 [verify the handoff](t3-takeover.md) before writing.
+
+On resume or takeover, check the task record and WIP Details before
+defaults or GitHub writes. [Follow the manual merge procedure](t3-manual-merge.md)
+for “full stop” or when chat, the task record or WIP says the user will
+merge. Also use it on takeover if the record is unavailable and the
+user hasn’t settled merge intent.
 
 For Tstack `modernize`, [apply the read-only rules](t3-modernize.md) before
 any Intake question or PR write. Skip direct invocation.

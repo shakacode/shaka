@@ -2,16 +2,15 @@
 
 require_relative 'evidence_fixture'
 require_relative 'cli_opening_check_fakes'
+require_relative 'support/in_process_cli'
 
 module FeaturePublicationFixture
-  COMMAND = SHAKA_COMMAND
-
   def publish(dir, root, *flags, content: description_content)
     write_fake_commands(dir)
     path = File.join(dir, 'content.json')
     File.write(path, JSON.generate(content))
-    Open3.capture3({ 'PATH' => FakeCommand.path(dir), 'HOME' => dir }, *COMMAND,
-                   'description', 'shakacode/shaka', '1', '--root', root, '--content-file', path, *flags)
+    InProcessCli.run('description', 'shakacode/shaka', '1', '--root', root, '--content-file', path, *flags,
+                     env: { 'PATH' => FakeCommand.path(dir), 'HOME' => dir })
   end
 
   def fake_gh
@@ -27,7 +26,6 @@ class CliFeaturePublicationTest < Minitest::Test
   include EvidenceFixture
   include FeaturePublicationFixture
 
-  COMMAND = SHAKA_COMMAND
   SUMMARY = 'Feature descriptions report the settings used.'
 
   def test_description_without_settings_flags_still_blocks_live_configuration_diff

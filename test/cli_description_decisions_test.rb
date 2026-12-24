@@ -38,7 +38,6 @@ class CliDescriptionDecisionsTest < Minitest::Test
   include CliOpeningCheckFakes
   include CliDescriptionDecisionsRun
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Decisions stay with the label.'
 
@@ -145,7 +144,6 @@ class CliDescriptionQaDecisionsTest < Minitest::Test
   include CliOpeningCheckFakes
   include CliDescriptionDecisionsRun
 
-  COMMAND = SHAKA_COMMAND
   SUMMARY = 'Published decisions retain the QA hold when policy is unavailable.'
 
   def test_description_keeps_qa_status_when_git_is_unavailable_to_publication
@@ -192,7 +190,6 @@ class CliDescriptionDecisionsUnderMergeTest < Minitest::Test
   include CliOpeningCheckFakes
   include CliDescriptionDecisionsRun
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Decisions stay with the label.'
 
@@ -228,7 +225,6 @@ class CliDescriptionMergedDecisionsTest < Minitest::Test
   include CliOpeningCheckFakes
   include CliDescriptionDecisionsRun
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Decisions stay with the label.'
 
@@ -372,7 +368,6 @@ class CliDescriptionDecisionsCloudTest < Minitest::Test
   include CliOpeningCheckFakes
   include CliDescriptionDecisionsRun
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Decisions stay with the label.'
   CLOUD = { 'CLOUD' => '1' }.freeze

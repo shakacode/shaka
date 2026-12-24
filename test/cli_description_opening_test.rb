@@ -9,7 +9,6 @@ class CliDescriptionOpeningTest < Minitest::Test
   include ConfigurationLayoutFixture
   include CliOpeningCheckFakes
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Maintainers can choose how their PR opening is checked.'
   OPENING = { 'reviewer' => 'anthropic/claude', 'model' => 'chosen-model',

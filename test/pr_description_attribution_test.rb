@@ -10,7 +10,6 @@ class PrDescriptionAttributionTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
 
-  COMMAND = SHAKA_COMMAND
   SUMMARY = 'Reviewers can see the changed behavior.'
   CREDIT = '_PR prepared with [Shaka](https://shaka.shakacode.com/)._'
 
@@ -102,7 +101,6 @@ class PrDescriptionCheckpointCommandTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
 
-  COMMAND = PrDescriptionAttributionTest::COMMAND
   SUMMARY = PrDescriptionAttributionTest::SUMMARY
 
   def test_description_command_uses_the_live_rest_pull_head

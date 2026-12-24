@@ -5,13 +5,13 @@
 
 require_relative 'test_helper'
 require_relative 'cli_opening_check_fakes'
+require_relative 'support/in_process_cli'
 require 'shaka/publication/agent_post'
 require 'json'
 
 class CliDescriptionIdentityArchiveTest < Minitest::Test
   include CliOpeningCheckFakes
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Archive comments keep the writer.'
   RESPONSES = Array.new(6000) { |index| "response-#{index}" }.freeze
@@ -52,8 +52,8 @@ class CliDescriptionIdentityArchiveTest < Minitest::Test
     write_fake_commands(dir)
     content = File.join(dir, 'content.json')
     File.write(content, JSON.generate(description_content))
-    environment = SESSION_ENV_CLEARED.merge('PATH' => FakeCommand.path(dir), 'HOME' => dir)
-    Open3.capture3(environment, *COMMAND, 'description', 'owner/repo', '1', '--root', ROOT, '--content-file', content)
+    env = SESSION_ENV_CLEARED.merge('PATH' => FakeCommand.path(dir), 'HOME' => dir)
+    InProcessCli.run('description', 'owner/repo', '1', '--root', ROOT, '--content-file', content, env:)
   end
 
   def description_content

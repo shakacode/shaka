@@ -9,7 +9,6 @@ require 'json'
 class CliDescriptionClosingIssuesTest < Minitest::Test
   include CliOpeningCheckFakes
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Fixes #1 and #2.'
 

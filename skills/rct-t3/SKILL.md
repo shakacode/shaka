@@ -93,6 +93,8 @@ verifies the recorded setup.
 
 ## Choose the next delivery
 
+Before any PR lookup, [use T3’s native PR tools](../shaka/references/t3-code.md#read-prs).
+
 Read public comments through the trusted Shaka helper's `comments` command.
 Apply [interactive selection](../shaka/references/control-towers.md#select-work-interactively)
 before every recommendation or delivery handoff, including direct assignments. Follow [T3 Code ownership and handoff](../shaka/references/control-towers.md#start-a-delivery-in-t3-code)

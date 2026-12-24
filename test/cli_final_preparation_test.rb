@@ -2,6 +2,7 @@
 
 require_relative 'test_helper'
 require_relative 'repository_fixture'
+require_relative 'support/in_process_cli'
 require 'json'
 
 module FinalPreparationFixture
@@ -79,8 +80,8 @@ module FinalPreparationFixture
     flag = command == 'merge' ? '--squash-message' : '--content-file'
     env = { 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'FINAL_FIXTURE' => File.join(bin, 'fixture'),
             'FINAL_WRITTEN' => File.join(bin, 'written') }
-    Open3.capture3(env, *COMMAND, command, 'owner/repo', '1', '--root', root, '--ref', ref, '--head', HEAD,
-                   flag, File.join(bin, 'message'), '--base', 'main', '--walkthrough', '1')
+    InProcessCli.run(command, 'owner/repo', '1', '--root', root, '--ref', ref, '--head', HEAD,
+                     flag, File.join(bin, 'message'), '--base', 'main', '--walkthrough', '1', env:)
   end
 end
 
