@@ -12,7 +12,8 @@ module Shaka
     MATCHED = 'skill_revisions_matched'
     UNKNOWN = 'UNKNOWN'
     SOURCE = 'the installed skill comes from a different repository than source names'
-    DIFFERS = 'the installed files do not match that revision, or Shaka could not read it'
+    DIFFERS = 'the installed files do not match that revision, for example because line endings were ' \
+              'converted, or Shaka could not read it'
     UNCONFIRMED = 'Shaka could not confirm one commit for the files installed here'
     FOUND = 'the installed skill is at the commit in installed_revision; supply it if you loaded that copy and the ' \
             'commit is public'

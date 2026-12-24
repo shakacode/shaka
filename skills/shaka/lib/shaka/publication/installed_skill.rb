@@ -99,20 +99,13 @@ module Shaka
       found.select { |path| File.symlink?(full(path)) || !File.directory?(full(path)) }.sort
     end
 
-    # Git stores a link as its target. Git for Windows checks text out with CRLF line endings; like Git, a NUL marks
-    # a file as binary, where a changed line ending is an edit. Anything but a link or a regular file, such as a
-    # pipe that would never finish reading, matches nothing.
+    # Git stores a link as its target. Anything but a link or a regular file, such as a pipe that would never
+    # finish reading, matches nothing.
     def blob?(file, mode, id)
       return File.symlink?(file) && hash?(File.readlink(file).b, id) if mode == LINK
       return false if File.symlink?(file) || !File.file?(file) || File.size(file) > LARGEST
 
-      content = File.binread(file)
-      hash?(content, id) || hash?(unix_text(content), id)
-    end
-
-    # A checkout converts every line ending, so a mix of both kinds is an edit.
-    def unix_text(content)
-      content.include?("\0") || content.match?(/(?<!\r)\n/n) ? content : content.gsub("\r\n", "\n")
+      hash?(File.binread(file), id)
     end
 
     def hash?(content, id) = Digest::SHA1.hexdigest("blob #{content.bytesize}\0#{content}") == id

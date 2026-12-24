@@ -55,24 +55,15 @@ class InstalledSkillTest < Minitest::Test
     Timeout.timeout(20) { assert_edited both }
   end
 
-  def test_finder_files_and_windows_line_endings_are_not_edits
-    both = write_and_commit('council/notes.md', "a\nb\n")
-    write('council/notes.md', "a\r\nb\r\n")
+  def test_a_finder_file_is_not_an_edit
     write('council/.DS_Store', 'finder')
 
-    assert_matches both
+    assert_matches @first
   end
 
-  def test_one_changed_line_ending_is_an_edit
-    both = write_and_commit('council/run.sh', "#!/bin/sh\nexit 0\n")
-    write('council/run.sh', "#!/bin/sh\r\nexit 0\n")
-
-    assert_edited both
-  end
-
-  def test_a_changed_line_ending_in_a_binary_file_is_an_edit
-    both = write_and_commit('council/icon.bin', "\0a\n")
-    write('council/icon.bin', "\0a\r\n")
+  def test_a_changed_line_ending_is_an_edit
+    both = write_and_commit('council/run.sh', "#!/bin/sh\n")
+    write('council/run.sh', "#!/bin/sh\r\n")
 
     assert_edited both
   end
