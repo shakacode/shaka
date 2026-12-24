@@ -10,6 +10,7 @@ require_relative 'local_review/history'
 require_relative 'local_review/ledger'
 require_relative 'local_review/runner'
 require_relative 'local_review/report_check'
+require_relative 'local_review/check_command'
 require_relative 'local_review/run_command'
 require_relative 'evidence/review'
 
@@ -17,6 +18,7 @@ module Shaka
   # Entry point for process-verified reviews and explicitly weaker host reports.
   class LocalReview
     include LocalReviewRunCommand
+    include LocalReviewCheckCommand
 
     def self.run(arguments, github: nil)
       return LocalReviewHistory.run(arguments.drop(1), github:) if arguments.first == 'collapse'
@@ -44,7 +46,7 @@ module Shaka
       parser = send(:"#{action}_parser")
       parser.parse!(@arguments)
       return 0.tap { puts parser } if @options[:help]
-      return send(action, parser) if %w[record assess publish].include?(action)
+      return send(action, parser) if %w[check record assess publish].include?(action)
 
       raise OptionParser::InvalidArgument, parser.to_s unless @arguments.empty?
 
@@ -126,17 +128,6 @@ module Shaka
       OptionParser.new do |flags|
         flags.banner = 'Usage: shaka review publish OWNER/REPO NUMBER --content-file PATH'
         flags.on('--content-file PATH') { |value| @options[:content_file] = value }
-        flags.on('-h', '--help') { @options[:help] = true }
-      end
-    end
-
-    def check_parser
-      OptionParser.new do |flags|
-        flags.banner = 'Usage: shaka review check --head SHA (--reviewer ID --report PATH | --not-run-reason TEXT)'
-        flags.separator '  --settings-ref requires --repository and --root.'
-        %w[head reviewer report not-run-reason root settings-ref repository].each do |key|
-          flags.on("--#{key} VALUE") { |value| CallLog.tag(key => @options[key.tr('-', '_').to_sym] = value) }
-        end
         flags.on('-h', '--help') { @options[:help] = true }
       end
     end
