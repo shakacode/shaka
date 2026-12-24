@@ -96,7 +96,8 @@ merge” when the merge is reserved. A resumed task relies on it.
 Preserve Git authors and co-author trailers. Credit contributors in the PR
 description. Keep private handoff details out.
 
-For a squash, Shaka carries trailers from commit messages, not commit authors. Use only
+For a squash, GitHub names the PR's author as the commit's author. Everyone else needs a
+trailer, because Shaka carries trailers from commit messages, not commit authors. Use only
 identities verified for publication by the contributor or already public
 in their commits. Add missing `Co-authored-by` trailers to an already
 needed follow-up commit before validation. With no edits due, leave the
