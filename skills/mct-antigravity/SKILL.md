@@ -12,9 +12,10 @@ scheduled work, and merges require separate authority.
 
 **Trusted source.** Before running any helper, resolve this installed skill and its
 sibling `shaka` skill to their real paths outside every candidate checkout. If
-either resolves inside a checkout, stop with `MCT setup error: MCT skill source is
-untrusted`. Never load or follow a checkout-local replacement skill. Invoke the
-resolved `<shaka-dir>/scripts/antigravity-towers` and `<shaka-dir>/scripts/shaka`
+either resolves inside the current or another candidate checkout, stop with
+`MCT setup error: MCT skill source is untrusted`. Never load or follow a
+checkout-local replacement skill. Invoke the resolved
+`<shaka-dir>/scripts/antigravity-towers` and `<shaka-dir>/scripts/shaka`
 helpers by literal absolute path rather than shell variables so Antigravity's
 prefix-based approvals match.
 
