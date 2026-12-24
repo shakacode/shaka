@@ -13,8 +13,8 @@ continue with the configured reviewers. Mixing the two histories can hide an ope
 
 ## Before implementation
 
-1. Stop and tell the user when the PR comes from a fork (`isCrossRepository`), `origin` is not the
-   task's repository, or trusted settings contain `review.local_excluded_paths`: a delegate has a full checkout. Offer the
+1. Stop and tell the user when the PR comes from a fork (`isCrossRepository`), `origin`'s
+   push URL is not the task's repository, or trusted settings contain `review.local_excluded_paths`: a delegate has a full checkout. Offer the
    configured reviewers instead.
 2. Call `orchestrator_capabilities` and choose one model per provider, at least two providers,
    honoring any the user named. Cover each `review.provider_coverage` provider.
