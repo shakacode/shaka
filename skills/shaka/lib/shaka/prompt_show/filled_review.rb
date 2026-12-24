@@ -115,7 +115,7 @@ module Shaka
       # Refuses now what `review check --ledger` would refuse after the delegates ran.
       def check_council!
         limit = RepositoryConfig::ReviewLimit.from(effective_review || {})
-        @ledger.check_host_start!(base: @options[:base], head:, max_rounds: limit)
+        @ledger.check_host_start!(base: @options[:base], head:, reviewer: reviewer_identity.to_h, max_rounds: limit)
       end
 
       # `review run` checks each round as it is added; a rounds file may never have been checked. So every commit

@@ -63,10 +63,6 @@ module Shaka
 
     def append(round)
       ledger.settings = @options[:ledger_settings]
-      ledger.host_round_number(round, base: @options[:base]) || append_new(round)
-    end
-
-    def append_new(round)
       ledger.append_host!(base: @options[:base], round:, max_rounds: review_round_limit) do
         check_history! if ledger.last_head
       end

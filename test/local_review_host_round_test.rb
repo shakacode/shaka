@@ -162,14 +162,11 @@ class LocalReviewHostRoundTest < Minitest::Test
     end
   end
 
-  def test_a_repeated_check_returns_its_round_and_a_late_report_is_refused
+  def test_a_report_cannot_join_after_triage
     with_change do |head|
-      first = recorded(head, 'claude', findings: 1)
+      recorded(head, 'claude', findings: 1)
       triage(finding('dismissed', note: 'Text is right'))
-      before = saved
 
-      assert_equal first, recorded(head, 'claude', findings: 1)
-      assert_equal before, saved
       assert_includes refused(head, 'codex'), 'already recorded'
     end
   end
@@ -310,16 +307,16 @@ class LocalReviewHostRoundMismatchTest < Minitest::Test
     end
   end
 
-  # Break caught: the old round was returned as if it had been checked under the new settings or base.
-  def test_a_repeat_under_another_base_or_settings_is_not_the_same_check
+  # Break caught: a reviewer was started again although its report was already in.
+  def test_a_reviewer_that_already_reported_is_refused_before_it_starts_again
     with_change do |head|
+      recorded(head, 'codex')
+      assert_nil prompt_refusal(head)
       recorded(head, 'claude')
-      assert_includes refused(head, 'claude', base: head), 'This ledger uses base'
 
-      content = JSON.parse(saved)
-      content['rounds'].first['settings'] = 'f' * 64
-      File.write(@ledger, JSON.generate(content))
-      assert_equal 2, recorded(head, 'claude').fetch('round')
+      assert_includes prompt_refusal(head), 'Round 2 already reviewed'
+      assert_includes refused(head, 'claude'), 'Round 2 already reviewed'
+      assert_equal 0, review(*check_arguments(head, 'claude').take(13)).first, 'plain check recovers a lost result'
     end
   end
 end
@@ -348,9 +345,21 @@ class LocalReviewHostRoundMixingTest < Minitest::Test
 
       launched.append!(base: @base, round: { 'head' => head, 'reviewer' => 'openai/codex',
                                              'report' => written_report(head, 'codex', 0) })
-      assert_includes refused(head, 'claude'), 'reviews Shaka launched'
-      assert_includes prompt_refusal(change('second')), 'reviews Shaka launched'
+      assert_includes refused(head, 'claude'), 'started this ledger'
+      assert_includes prompt_refusal(change('second')), 'started this ledger'
       assert_equal 3, JSON.parse(saved).fetch('version')
+    end
+  end
+
+  # Break caught: the spent budget of a failed launch made two recorded reports unpublishable.
+  def test_a_council_cannot_use_a_ledger_whose_only_launch_failed
+    with_change do |head|
+      launched = Shaka::LocalReviewLedger.new(@ledger)
+      launched.start!(base: @base, head:, reviewer: 'openai/codex', budget: { limit: 1, reason: 'One start' })
+      launched.finish!
+
+      assert_includes prompt_refusal(head), 'started this ledger'
+      assert_includes refused(head, 'claude'), 'started this ledger'
     end
   end
 
