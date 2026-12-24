@@ -51,7 +51,7 @@ You can open each delegate's thread in T3 Code to watch it or ask it questions.
 The council replaces your configured reviewers for that commit. Compared with reviews Shaka
 launches itself:
 
-- Shaka can't confirm which model wrote a report. The PR comment says so.
+- Shaka can't confirm which model wrote a report. The PR comment says Shaka didn't launch the reviewer.
 - Delegates are told not to edit, commit, or push, but nothing stops them. T3 Code has no
   read-only mode, so a delegate can also read other files on your machine.
 - Shaka doesn't cap council rounds or their cost. Token use may show as `UNKNOWN`.
@@ -150,7 +150,7 @@ get a third provider's perspective without changing repository settings:
   [review settings](settings.md#reviewrequired) for exceptions). A polish instead pushes
   any fix first, then starts again on the new head, reviewing it only if you asked.
 - **Skip either council on small, low-risk changes.** Shaka's configured local reviewers
-  and post-implementation checkpoint already cover routine fixes. Save three flagship
-  delegates for architectural changes, tricky refactors, or high-risk code.
+  and post-implementation checkpoint already cover routine fixes. Save a council of
+  flagship models for architectural changes, tricky refactors, or high-risk code.
 - **Hold the scope line.** Treat council scores as a signal for real bugs and design
   flaws, not a target to chase with speculative abstractions or redundant tests.
