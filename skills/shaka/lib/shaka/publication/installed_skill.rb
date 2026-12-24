@@ -70,7 +70,7 @@ module Shaka
     def same_at?(revision)
       return false unless COMMIT.match?(revision)
 
-      held = blobs(tree(revision))
+      held = blobs(tree(commit_id(revision)))
       held.any? && held.keys.sort == paths && held.all? { |path, (mode, id)| blob?(full(path), mode, id) }
     rescue SystemCallError, ArgumentError, EncodingError # The last two come from a file name that is not valid text.
       false
@@ -78,7 +78,13 @@ module Shaka
 
     private
 
-    def tree(revision) = answer('rev-parse', '--verify', '--quiet', "#{revision}^{commit}:./")
+    # The full ID of the commit a revision abbreviates, or nil when Git read it as something else, such as a branch.
+    def commit_id(revision)
+      commit = answer('rev-parse', '--verify', '--quiet', "#{revision}^{commit}")
+      commit if commit.start_with?(revision.downcase)
+    end
+
+    def tree(commit) = commit ? answer('rev-parse', '--verify', '--quiet', "#{commit}:./") : ''
 
     # { path => [mode, blob ID] } for every file under a tree, or nothing when any row is unexpected.
     def blobs(tree)

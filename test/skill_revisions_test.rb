@@ -21,6 +21,14 @@ class SkillRevisionsTest < Minitest::Test
     end
   end
 
+  def test_a_branch_named_like_a_commit_is_not_one
+    name = @first.start_with?('abcdef0') ? 'abcdef1' : 'abcdef0'
+    git('branch', name)
+
+    assert_problem 'missing or differs', record('revision' => name)
+    assert_matches @first[0, 7].upcase
+  end
+
   def test_an_unknown_revision_suggests_the_commit_that_last_changed_the_skill
     write_and_commit('other/SKILL.md', 'unrelated')
 
