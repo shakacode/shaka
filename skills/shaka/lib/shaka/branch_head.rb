@@ -19,7 +19,7 @@ module Shaka
 
     GUIDANCE = {
       'unchanged' => 'The remote branch is where this task left it. Continue.',
-      'not_pushed' => 'The branch is not on the remote and this task never pushed it. Continue.',
+      'not_pushed' => 'Not on origin. Continue if the branch is new. If an existing PR uses it, as from a fork, pause.',
       'moved' => 'Someone else changed the remote branch. Pause, preserve local work, fetch and inspect the ' \
                  'new commits, and report them. Accept the head once reconciled.',
       'unrecorded' => 'The branch is on the remote but this checkout never accepted a head. Pause, inspect ' \
