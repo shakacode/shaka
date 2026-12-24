@@ -10,8 +10,8 @@ module Shaka
     NAME = 'task-budget.json'
 
     def initialize(ledger_path)
-      raise Error, "--ledger #{NAME} is reserved for the task's review budget; name another file." if
-        File.basename(ledger_path).casecmp?(NAME)
+      raise Error, "A --ledger name starting with #{NAME} is reserved for the task's review budget; choose another." if
+        File.basename(ledger_path).downcase.start_with?(NAME)
 
       @ledger_path = ledger_path
       @directory = File.dirname(ledger_path)

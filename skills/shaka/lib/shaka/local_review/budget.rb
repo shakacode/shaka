@@ -101,11 +101,11 @@ module Shaka
 
     private
 
-    # Completed rounds and launched failures, or the larger count its limit reserved.
+    # Completed rounds, launched failures, and marks a killed review left, or the larger count its limit reserved.
     def recorded_starts
       check_nothing_running!
       own = LocalReviewBudget.record_from(data, completed: rounds.size)
-      [own.to_h.fetch('used', 0), observed_starts].max
+      [own.to_h.fetch('used', 0), observed_starts + running.size].max
     end
 
     def observed_starts = rounds.size + observed_failed_starts(data)

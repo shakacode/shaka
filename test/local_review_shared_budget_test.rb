@@ -147,6 +147,17 @@ class LocalReviewSharedBudgetGuardTest < Minitest::Test
     end
   end
 
+  def test_a_first_limit_counts_a_review_killed_before_it_was_recorded
+    in_loop do |head|
+      killed = Shaka::LocalReviewLedger.new(@ledger)
+      killed.start!(base: @base, head:, reviewer: 'openai/codex')
+      killed.instance_variable_get(:@held).each_value(&:close)
+      other_ledger
+      assert_refused(head, 'Task review execution budget (1) reached', max_review_executions: 1, budget_reason: 'One')
+      refute_path_exists @trace
+    end
+  end
+
   def test_a_damaged_or_rolled_back_limit_stops_the_next_start
     in_loop do |head|
       loop_round(head, findings: 0, **LIMIT)
@@ -168,8 +179,10 @@ class LocalReviewSharedBudgetGuardTest < Minitest::Test
 
   def test_a_ledger_cannot_take_the_budget_files_name
     in_loop do |head|
-      @ledger = beside('Task-Budget.json')
-      assert_refused(head, 'is reserved')
+      %w[Task-Budget.json task-budget.json.lock].each do |name|
+        @ledger = beside(name)
+        assert_refused(head, 'is reserved')
+      end
     end
   end
 end
