@@ -14,7 +14,7 @@ module Shaka
       source: 'the installed skill comes from a different repository than source names',
       copies: 'the checkouts installed here that match source hold different versions',
       revision: 'the skill at that revision is missing or differs from the one installed here',
-      edited: 'the installed skill has changes that no commit holds, or Git could not read it'
+      unpublished: 'no commit on an origin branch holds the installed files, or Git could not read them'
     }.freeze
 
     # Returns the content with the matches recorded, then the notes for the agent.
@@ -30,8 +30,9 @@ module Shaka
 
     def resolve(content)
       records = @git ? Array(content['skills_used']).reject { |record| SkillsUsed.shaka?(record) } : []
-      matched = records.to_h { |record| [record.slice(*SkillsUsed::IDENTITY), commit(record)] }.compact
-      [content.merge(SkillsUsed::MATCHED => matched), @problems.empty? ? {} : { 'skill_revisions' => @problems.uniq }]
+      matched = records.map { |record| record.slice(*SkillsUsed::IDENTITY) }.uniq
+                       .to_h { |record| [record, commit(record)] }.compact
+      [content.merge(SkillsUsed::MATCHED => matched), @problems.empty? ? {} : { 'skill_revisions' => @problems }]
     end
 
     private
@@ -43,18 +44,18 @@ module Shaka
       copies.select! { |copy| copy.from?(record['source']) }
       return problem(record, :source) if copies.empty?
 
-      copies.select!(&:committed?)
-      return problem(record, :edited) if copies.empty?
-
-      agreed(record, copies)
+      record['revision'] == UNKNOWN ? filled(record, copies) : confirmed(record, copies)
     end
 
-    def agreed(record, copies)
-      revision = record['revision']
-      return (revision if copies.any? { it.same_at?(revision) }) || problem(record, :revision) if revision != UNKNOWN
+    def confirmed(record, copies)
+      copies.any? { |copy| copy.same_at?(record['revision']) } ? record['revision'] : problem(record, :revision)
+    end
 
+    def filled(record, copies)
       commits = copies.map(&:last_change).uniq
-      commits.one? ? commits.first : problem(record, :copies)
+      return problem(record, commits.first ? :copies : :unpublished) unless commits.one? && commits.first
+
+      commits.first
     end
 
     def problem(record, kind)

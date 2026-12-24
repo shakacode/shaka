@@ -1,13 +1,11 @@
 # frozen_string_literal: true
 
 require_relative 'skill_revisions_support'
-require 'shaka/publication/publication'
 
-# Covers the lookup against real Git checkouts; cli_description_skill_revisions_test.rb covers publication.
+# Covers which revision is matched; installed_skill_test.rb covers reading the files, and
+# cli_description_skill_revisions_test.rb covers publication.
 class SkillRevisionsTest < Minitest::Test
   include SkillRevisionsSupport
-
-  MATCHED = Shaka::SkillsUsed::MATCHED
 
   def test_an_unknown_revision_is_the_commit_that_last_changed_the_skill
     write_and_commit('other/SKILL.md', 'unrelated')
@@ -43,35 +41,6 @@ class SkillRevisionsTest < Minitest::Test
     ['https://github.com/example/skills', 'example/skills/council', 'Example/Skills'].each do |source|
       assert_equal @first, revision(record('source' => source)), source
     end
-  end
-
-  def test_an_edited_skill_matches_no_commit_even_when_status_hides_the_edit
-    write('other/notes.md', 'elsewhere')
-    assert_equal @first, revision(record)
-
-    write('council/SKILL.md', 'edited')
-    ['--no-assume-unchanged', '--assume-unchanged', '--skip-worktree'].each do |flag|
-      git('update-index', flag, 'council/SKILL.md')
-      assert_problem 'changes that no commit holds', record
-    end
-  end
-
-  def test_an_extra_file_in_the_skill_is_an_edit
-    git('config', 'status.showUntrackedFiles', 'no')
-    write('council/extra.md', 'extra')
-
-    assert_problem 'changes that no commit holds', record
-  end
-
-  # Git LFS works through such a filter, which can write to the checkout's object store.
-  def test_the_checkout_s_own_filters_do_not_run
-    ran = File.join(@home, 'filter-ran')
-    write_and_commit('.gitattributes', '*.md filter=probe')
-    git('config', 'filter.probe.clean', "touch '#{ran}'; cat")
-    File.utime(Time.now + 5, Time.now + 5, File.join(@checkout, 'council/SKILL.md'))
-
-    assert_equal @first, revision(record)
-    refute_path_exists ran
   end
 
   def test_a_skill_without_a_github_checkout_stays_as_the_agent_reported_it
@@ -111,23 +80,5 @@ class SkillRevisionsTest < Minitest::Test
   def test_nothing_is_checked_without_a_safe_git
     content, notes = Shaka::SkillRevisions.resolve({ 'skills_used' => [record] }, git: nil, home: @home)
     assert_equal [{ 'skills_used' => [record], MATCHED => {} }, {}], [content, notes]
-  end
-
-  private
-
-  def resolve(record) = Shaka::SkillRevisions.resolve({ 'skills_used' => [record] }, git: 'git', home: @home)
-
-  def revision(record) = resolve(record).first[MATCHED].values.first
-
-  def assert_problem(text, record)
-    content, notes = resolve(record)
-    assert_equal [[record], {}], content.values_at('skills_used', MATCHED)
-    note = notes.fetch('skill_revisions').first.fetch('problem')
-    assert_includes note, text
-    note
-  end
-
-  def assert_unchecked(record)
-    assert_equal [{ 'skills_used' => [record], MATCHED => {} }, {}], resolve(record), record['name']
   end
 end

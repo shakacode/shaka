@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'digest'
 require_relative '../doctor/bounded_command'
 require_relative '../error'
 require_relative '../git_origin'
@@ -7,17 +8,17 @@ require_relative '../install/checkout_git'
 require_relative '../install/locations'
 
 module Shaka
-  # One skill folder installed from a GitHub checkout, read without changing that checkout.
+  # One skill folder installed from a GitHub checkout. It hashes the files on disk itself instead of asking Git
+  # whether they changed: Git can hide edits, and answering can run the checkout's own filters.
   class InstalledSkill
     FOLDERS = [*Install::Locations::HOSTS.values, '.gemini/config/skills'].uniq.freeze
     NAME = /\A(?!\.)[\w.-]+\z/
     COMMIT = /\A\h{7,40}\z/
     SOURCE = %r{\A(?:https://github\.com/)?([\w.-]+/[\w.-]+?)(?:\.git)?(?:/.*)?\z}
     GITHUB = %r{\A(?:https?|ssh)://github\.com/(.+)\z}
-    # Reading must not write or fetch: no index refresh, no download for a partial clone, and attributes from
-    # Git's empty tree, so the checkout's own filters such as Git LFS never run.
-    READ_ONLY = { 'GIT_OPTIONAL_LOCKS' => '0', 'GIT_NO_LAZY_FETCH' => '1', 'GIT_TERMINAL_PROMPT' => '0',
-                  'GIT_ATTR_SOURCE' => '4b825dc642cb6eb9a060e54bf8d69288fbee4904' }.freeze
+    # The origin, and any setting that marks a partial clone, where reading history can download objects.
+    CONFIG = '^(remote\.origin\.url|remote\..*\.(promisor|partialclonefilter)|extensions\.partialclone)$'
+    NOT_SKILL_FILES = %r{\A\.git(/|\z)|(\A|/)\.DS_Store\z}
     TIMEOUT = 5
 
     # Each distinct Git-backed copy the coding agents' personal skill folders hold under this name.
@@ -40,43 +41,72 @@ module Shaka
       @git = git
     end
 
-    # OWNER/REPO on GitHub, or nil for a folder Git does not track or that has another origin.
+    # OWNER/REPO on GitHub, or nil for a folder Git does not track, a partial clone, or another origin.
     def repository
       return @repository if defined?(@repository)
 
-      origin = read('config', '--get', 'remote.origin.url') if tree('HEAD')
-      @repository = origin && GitOrigin.canonical_url(origin)[GITHUB, 1]
+      url = read('config', '--get-regexp', CONFIG)[/\Aremote\.origin\.url (\S+)\z/, 1]
+      @repository = (GitOrigin.canonical_url(url)[GITHUB, 1] if url && !tree('HEAD').empty?)
     rescue Error
       @repository = nil
     end
 
     def from?(source) = source[SOURCE, 1]&.casecmp?(repository) || false
 
-    # Whether HEAD holds the installed files. Status hides edits to assume-unchanged and skip-worktree files, so
-    # any index tag but a plain `H` counts as an edit.
-    def committed?
-      return false unless read('status', '--porcelain', '--untracked-files=all', '--', '.') == ''
+    # The commit that last changed this skill, which stays the same while other skills in its checkout move on.
+    # An origin branch must hold it, so a commit that exists only on this machine is never published.
+    def last_change
+      commit = read('log', '-1', '--no-show-signature', '--format=%H', '--', '.')
+      return unless COMMIT.match?(commit) && same_at?(commit)
 
-      read('ls-files', '-v', '--', '.').to_s.lines.then { |tags| tags.any? && tags.all?(/\AH /) }
+      commit unless read('for-each-ref', '--count=1', '--contains', commit, 'refs/remotes/origin').empty?
     end
 
-    # The commit that last changed this skill, which stays the same while other skills in its checkout move on.
-    def last_change = read('log', '-1', '--format=%H', '--', '.')
+    # Whether the commit holds exactly the files installed here.
+    def same_at?(revision)
+      return false unless COMMIT.match?(revision)
 
-    # Whether the skill's files at a commit are the installed ones, however the checkout has moved since.
-    def same_at?(revision) = COMMIT.match?(revision) && tree(revision) == tree('HEAD')
+      held = blobs(tree(revision))
+      held.any? && held.keys.sort == paths && held.all? { |path, id| blob?(path, id) }
+    rescue SystemCallError
+      false
+    end
 
     private
 
     def tree(revision) = read('rev-parse', '--verify', '--quiet', "#{revision}:./")
 
+    # { path => blob ID } for every file under a tree.
+    def blobs(tree)
+      return {} if tree.empty?
+
+      read('ls-tree', '-r', '-z', '--full-tree', tree).split("\0").to_h do |row|
+        details, path = row.split("\t", 2)
+        [path, details.split.last]
+      end
+    end
+
+    def paths
+      found = Dir.glob('**/*', File::FNM_DOTMATCH, base: @path).grep_v(NOT_SKILL_FILES)
+      found.select { |path| File.symlink?(full(path)) || !File.directory?(full(path)) }.sort
+    end
+
+    # Git stores a link as its target, and Git for Windows checks text out with CRLF line endings.
+    def blob?(path, id)
+      content = File.symlink?(full(path)) ? File.readlink(full(path)).b : File.binread(full(path))
+      [content, content.gsub("\r\n", "\n")].any? { Digest::SHA1.hexdigest("blob #{it.bytesize}\0#{it}") == id }
+    end
+
+    def full(path) = File.join(@path, path)
+
+    # Git's answer, or an empty string when it fails or takes too long.
     def read(*)
       output, _error, success = Doctor::BoundedCommand.new(timeout: TIMEOUT).call(
-        [Install::CheckoutGit.environment.merge(READ_ONLY), @git, '-c', 'core.fsmonitor=false', '-C', @path, *]
+        [Install::CheckoutGit.environment, @git, '-C', @path, *]
       )
-      output.strip if success
+      success ? output.strip : ''
     rescue SystemCallError
-      nil
+      ''
     end
   end
 end
