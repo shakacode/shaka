@@ -12,14 +12,14 @@ module Shaka
     def metrics
       usage_detail = UsageDetails.new(@content['usage']).detail
       ['## Shaka metrics', "#{UsageEstimate.markdown(usage_detail)}#{ThroughputStats.took(throughput)}",
-       *time_split,
+       *time_split, *skills_used.visible_line,
        details_block('summary' => DETAILS, 'body' => records(usage_detail).join("\n\n"))]
     end
 
     # The chat link (or chat name without an OS link) leads because returning maintainers reach for it first.
     def records(usage_detail)
       blocks = [*missing_values, details_block(usage_detail), *timings,
-                provenance, details_block(@settings.detail), *skills_used, *task_history, *wip]
+                provenance, details_block(@settings.detail), details_block(skills_used.detail), *task_history, *wip]
       [*chat_locator, *blocks]
     end
 
@@ -94,7 +94,7 @@ module Shaka
       details_block(detail.merge('body' => body.join("\n\n")))
     end
 
-    def skills_used = [details_block(SkillsUsed.new(@content['skills_used']).detail)]
+    def skills_used = @skills_used ||= SkillsUsed.new(@content['skills_used'])
 
     def task_history
       body = @content['task_history']

@@ -26,20 +26,25 @@ module Shaka
       @records = PublicationText.list(records, 'skills_used')
     end
 
-    def detail
-      rows = @records.map { |record| row(record) }
-      # Every managed PR uses Shaka, and provenance already names the workflow version that ran.
-      listed = rows.zip(@records).reject { |_, record| shaka?(record) }.map(&:first).uniq
-      { 'summary' => SUMMARY, 'body' => "#{body(rows, listed)}\n\n#{NOTE}" }
+    def detail = { 'summary' => SUMMARY, 'body' => "#{body}\n\n#{NOTE}" }
+
+    # Names only, for readers who leave the fold closed. The table repeats a skill for each phase; this does not.
+    def visible_line
+      "**#{SUMMARY}:** #{listed.map(&:first).uniq.join(', ')}" if listed.any?
     end
 
     private
+
+    def rows = @rows ||= @records.map { |record| row(record) }
+
+    # Every managed PR uses Shaka, and provenance already names the workflow version that ran.
+    def listed = rows.zip(@records).reject { |_, record| shaka?(record) }.map(&:first).uniq
 
     def shaka?(record)
       record['name'].casecmp?('shaka') && record['source'].casecmp?('ShakaCode/shaka')
     end
 
-    def body(rows, listed)
+    def body
       return table(listed) if listed.any?
       return 'No skills besides Shaka were reported.' if rows.any?
 
