@@ -300,8 +300,8 @@ accepted changes; describe its uncertainty before making savings claims.
 
 Public source publication and reviewed, verified implementation PR merges are
 authorized. Runtime prerequisites are Ruby 3.4, Git, authenticated GitHub CLI,
-and GitHub PRs. The source prepares `1.0.0`; gem versions
-before `1.0.0` predate the current workflow. Registry publication and broader
+and GitHub PRs. Gem versions before `1.0.0` predate the current workflow.
+See the [release guide](../contributing/releasing.md) for the prepared version. Registry publication and broader
 adoption require separate evidence and explicit decisions. Preparing a version
 does not establish the real-use acceptance criteria above.
 [Packaging](../contributing/packaging.md) describes the tested gem.
