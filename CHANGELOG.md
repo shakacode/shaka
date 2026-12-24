@@ -23,8 +23,9 @@ from working is a major version.
 - Give Shaka council or sol-loop findings to check against the current commit.
   Shaka reports unresolved disagreements even if a later review omits them.
 - The new `--filled` option for `shaka prompt show review` includes the diff.
-  Supply `--ref`, `--base`, `--head` and `--reviewer`. Add `--ledger` to include
-  earlier findings for a reviewer you launch yourself.
+  Use the trusted default branch’s full commit SHA for `--ref`. Supply the
+  full base and PR head SHAs with `--base` and `--head`, and name the reviewer
+  with `--reviewer`. Add `--ledger` to include earlier findings.
 - Usage reports include prices for Claude Opus 5.6, including fast mode,
   and Claude Sonnet 5.6.
 
