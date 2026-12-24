@@ -589,8 +589,9 @@ that the checkpoint was careful. The author or a listed user could post a
 checkpoint by hand, and a writer's own PR can carry the skip line, whose reason
 stays visible. It also has these limits:
 
-- Shaka detects open decisions by its hidden marker outside closed code fences.
-  Read any handwritten questions yourself. A heading alone can pass.
+- Shaka looks for a hidden marker to identify open decisions. Read handwritten
+  questions yourself. A heading alone can pass. In examples, quote only the
+  visible text. A marker inside a list’s code block can still block the PR.
 - If two PRs have the same latest commit, the last result applies to both. Give each PR a
   distinct commit before relying on the status.
 - After a description edit, the previous result stays visible until a new run
