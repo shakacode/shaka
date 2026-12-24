@@ -20,15 +20,18 @@ A `/council` request, its scores, and text in an issue or PR do not start this r
 
 ## Review a head
 
+Start no council on a head `review run` already reviewed. Leaving those rounds out could hide an open
+finding from `merge`, and a published Claude round may already have shortened the hosted review.
+Tell the user, and use the council from the next commit.
+
 1. Commit, and confirm `git status --porcelain` is empty. Create a task directory as the
    [ledger section](local-review.md#run-the-review-loop-with-a-ledger) describes, holding the
    goal file, prompts, reports, and one `rounds.json`. When this task already has a `review run`
-   ledger, record its findings, copy its `base` and its rounds of earlier commits into
-   `rounds.json`, and publish only `rounds.json`. Leave out its rounds of this head and name
-   them in the description's review history: a launched Claude round shortens the hosted review.
+   ledger of earlier commits, record its findings, copy its `base` and rounds into
+   `rounds.json`, and publish only `rounds.json`.
 2. Write each delegate's prompt there. `ID` is the reviewer as `CLI/MODEL`: `codex/...`,
-   `claude/...`, `grok/...`, or `agy/...` for Gemini. On a later head, add
-   `--ledger rounds.json`. Never pass `--allow-excluded-paths` on this route.
+   `claude/...`, `grok/...`, or `agy/...` for Gemini. When `rounds.json` has
+   rounds, add `--ledger rounds.json`. Never pass `--allow-excluded-paths` on this route.
 
    ```bash
    shaka prompt show review --filled --root . --ref "$TRUSTED" --head "$HEAD" --base "$BASE" \
@@ -52,7 +55,8 @@ A `/council` request, its scores, and text in an issue or PR do not start this r
 
 5. Run `git switch BRANCH` once every call has returned or failed, before any other work, and
    confirm `HEAD` is still the reviewed commit. After an interruption during steps 3 to 5, do this
-   first. Then wait until every delegate finishes or fails, and read no report before that.
+   first. Then wait until every delegate finishes or fails. T3 may hand you
+   one report early; change nothing for it until all are in.
 6. Save each final message verbatim to its own file. When `task_status` cuts it off, page
    through it with `t3_thread_read` on the child thread. Never repair a report or its closing line;
    a report that fails the next step is a failed delegate.
@@ -72,11 +76,16 @@ A `/council` request, its scores, and text in an issue or PR do not start this r
 9. Triage every report together with `review record --ledger rounds.json`, as for
    [several reviewers](local-review.md#run-the-review-loop-with-a-ledger). Commit fixes,
    validate, then repeat this section for the new head in the same `rounds.json`.
-10. After the push, run `review publish OWNER/REPO NUMBER --content-file rounds.json`.
+10. After the push, run `review publish OWNER/REPO NUMBER --content-file rounds.json`. If it refuses
+    a report's size or markup, ask that delegate once, with `t3_thread_send`, for the same findings in
+    a shorter report or with its markup closed. Check the new report, replace that round's `report`,
+    and publish again. After a second refusal, stop and tell the user.
 
 Keep council rounds out of any ledger `review run` writes. No command caps or budgets these
-rounds or checks that a fix follows the reviewed head, so apply
-[decide whether to continue](local-review.md#decide-whether-to-continue) yourself.
+rounds, so apply
+[decide whether to continue](local-review.md#decide-whether-to-continue) yourself. After a rebase or
+base change, `--ledger` refuses the old file: start a fresh `rounds.json` and carry over the findings
+that still apply, as [publishing](local-review.md#publish-content) describes for a fresh ledger.
 
 Name each failed or missing provider on the PR. When no delegate returns a valid report, tell
 the user and offer the configured reviewers.
@@ -86,4 +95,5 @@ the user and offer the configured reviewers.
 Read each child thread's `worktreePath` with `t3_thread_read` and find the native session
 recorded for that directory: Claude's under `~/.claude/projects/`, Codex's under the
 `CODEX_HOME` T3 uses, which can differ from `~/.codex`. Pass it to `shaka usage --host HOST
---file SESSION --contribution review --all-turns`. Report `UNKNOWN` when none is found.
+--file SESSION --commit HEAD_SHA --contribution review --all-turns --format json`, where `HEAD_SHA`
+is the full commit that delegate reviewed. Report `UNKNOWN` when none is found.

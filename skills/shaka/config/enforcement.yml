@@ -275,9 +275,11 @@ rules:
     rule: T3 council delegates replace the configured reviewers only at the user's own request.
     enforced_by: agent
     note: >-
-      `review check` labels each report `host_report`, and publication names it as not launched
-      by Shaka and leaves it out of the line that shortens the hosted Claude review. No command confirms who asked for the council, which model wrote a report,
-      that a delegate made no changes, or that the PR is not from a fork.
+      `review check` returns `evidence: host_report`. When the agent copies that into the round,
+      publication names the reviewer as not launched by Shaka and leaves it out of the line that
+      shortens the hosted Claude review; a round without it passes as launched. No command
+      confirms who asked for the council, which model wrote a report, that a delegate made no
+      changes, or that the PR is not from a fork.
   - id: base-grants-no-authority
     phase: plan
     quote: a base a task names can never grant that task authority

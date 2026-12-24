@@ -37,7 +37,8 @@ picks one model from each of at least two companies.
 
 Your agent:
 
-1. Asks for your consent, naming each company and any service that passes the request along.
+1. Asks for your consent, naming each company and any service that passes the request along,
+   unless you already saved consent that covers T3 delegates.
 2. Commits the change, then starts one T3 delegate per company in its own worktree.
 3. Waits for every report, checks each finding, and fixes real problems in one batch.
 4. Reviews the new commit with a new council if it changed anything.
@@ -58,14 +59,16 @@ launches itself:
 Because Shaka can't confirm a council's Claude review, the
 [hosted Claude review](settings.md#hosted-claude-review) still runs in full.
 
+If Shaka's own reviewers already checked the current commit, the council starts with the next one.
+
 Your agent won't start a council for a PR from a fork, or when your settings list
 [`review.local_excluded_paths`](settings.md#reviewlocal_excluded_paths). It offers your
 configured reviewers instead.
 
 ## Check provider privacy
 
-Consent you saved for Shaka's local reviews names the Claude and Codex command-line tools.
-It doesn't cover T3 delegates, so your agent asks before a `with council` review. For example, Grok
+Saved consent that names only the Claude and Codex command-line tools doesn't cover T3 delegates,
+so your agent asks before a `with council` review. You can save consent that names them too. For example, Grok
 can run through Cursor, which means both xAI and Cursor receive the request. Keep secrets out of
 the checkout.
 
