@@ -13,6 +13,7 @@ module Shaka
       raise Error, "--ledger #{NAME} is reserved for the task's review budget; name another file." if
         File.basename(ledger_path).casecmp?(NAME)
 
+      @ledger_path = ledger_path
       @directory = File.dirname(ledger_path)
       @path = File.join(@directory, NAME)
     end
@@ -37,16 +38,13 @@ module Shaka
       File.rename(temporary, @path)
     end
 
-    # Starts made before the task had a shared limit, across every ledger in the directory.
-    def earlier_starts = ledgers.sum(&:recorded_starts)
-
-    private
-
-    # A ledger's lock file sits beside it; copies and other JSON files have none.
-    def ledgers
+    # The task's ledgers besides this one, whose lock the caller holds. A ledger's lock file sits
+    # beside it; copies and other JSON files have none.
+    def other_ledgers
       names = Dir.children(@directory).filter_map { |name| name.delete_suffix('.lock') if name.end_with?('.lock') }
       paths = (names - [NAME]).map { |name| File.join(@directory, name) }
-      paths.select { |path| File.file?(path) }.map { |path| LocalReviewLedger.new(path) }
+      others = paths.reject { |path| File.identical?("#{path}.lock", "#{@ledger_path}.lock") }
+      others.select { |path| File.file?(path) }.map { |path| LocalReviewLedger.new(path) }
     end
   end
 end

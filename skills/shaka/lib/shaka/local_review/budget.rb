@@ -96,14 +96,17 @@ module Shaka
       default == :recorded ? RepositoryConfig::ReviewLimit.from(data) : default
     end
 
+    # Read under this ledger's lock, so a round that lands meanwhile is counted or still marked running.
+    def locked_starts = locked { recorded_starts }
+
+    private
+
     # Completed rounds and launched failures, or the larger count its limit reserved.
     def recorded_starts
       check_nothing_running!
       own = LocalReviewBudget.record_from(data, completed: rounds.size)
       [own.to_h.fetch('used', 0), observed_starts].max
     end
-
-    private
 
     def observed_starts = rounds.size + observed_failed_starts(data)
 
@@ -147,7 +150,7 @@ module Shaka
     end
 
     def counted_starts(stored, own)
-      return budget_file.earlier_starts unless stored
+      return recorded_starts + budget_file.other_ledgers.sum(&:locked_starts) unless stored
 
       own ? own.fetch('used') : rounds.size
     end

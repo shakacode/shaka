@@ -14,6 +14,20 @@ module LocalReviewSharedBudgetSteps
   def other_ledger = @ledger = beside('after-rebase.json')
 
   def shared = JSON.parse(File.read(beside('task-budget.json')))
+
+  def count_while_landing(finishing, other, head)
+    concurrent_start(other, head, 1).tap do |thread|
+      refute thread.join(0.5), 'the count must wait for the ledger being written'
+      land_round(finishing, head)
+    end
+  end
+
+  def land_round(ledger, head)
+    report = beside('report.md')
+    File.write(report, "x\nREVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS 0\n")
+    round = { 'head' => head, 'reviewer' => 'openai/codex', 'report' => report }
+    ledger.send(:append_current_round!, base: @base, round:, snapshot: nil, max_rounds: nil)
+  end
 end
 
 # Break caught: a rebase or base change needs a new ledger, which used to start the task's limit again at zero.
@@ -121,6 +135,18 @@ class LocalReviewSharedBudgetGuardTest < Minitest::Test
     end
   end
 
+  # The other review finishes while the first limit is being counted.
+  def test_a_first_limit_counts_a_round_that_lands_during_the_count
+    in_loop do |head|
+      finishing = Shaka::LocalReviewLedger.new(@ledger)
+      finishing.start!(base: @base, head:, reviewer: 'openai/codex')
+      other = Shaka::LocalReviewLedger.new(other_ledger)
+      counting = finishing.send(:locked) { count_while_landing(finishing, other, head) }
+      assert_equal :blocked, counting.value
+      assert_equal 1, shared.fetch('used')
+    end
+  end
+
   def test_a_damaged_or_rolled_back_limit_stops_the_next_start
     in_loop do |head|
       loop_round(head, findings: 0, **LIMIT)
@@ -129,6 +155,14 @@ class LocalReviewSharedBudgetGuardTest < Minitest::Test
         File.write(beside('task-budget.json'), JSON.generate(record))
         assert_refused(head, 'Invalid task review budget')
       end
+    end
+  end
+
+  def test_an_unreadable_limit_refuses_the_start
+    in_loop do |head|
+      File.write(beside('task-budget.json'), '{')
+      result = JSON.parse(run_review(@root, @base, head, @bin, ledger: @ledger).first)
+      assert_equal ['setup_failure', false], result.values_at('failure_stage', 'attempted')
     end
   end
 

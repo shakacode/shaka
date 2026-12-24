@@ -515,7 +515,8 @@ Several reviewers of one commit each consume a slot. Verify human authorization
 before selecting the total.
 
 At either limit, `review run` refuses the excess start with `failure_stage: round_cap`. Relay its
-`local_revision`, `published_revision`, `starts_used`, `starts_limit` and `next_blocker` to the user.
+`local_revision`, `published_revision`, `starts_used`, `next_blocker` and, for a task total,
+`starts_limit` to the user.
 An authorized push with unresolved defects shows **Loop bound reached** and a
 reassessment prompt. Publication still refuses an unreviewed fix.
 
