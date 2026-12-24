@@ -25,8 +25,7 @@ chat until you own the PR; the workflow's `decisions` and labels would change it
 4. **Merge choice.** Resolve it as Intake does. When WIP Details records `ask` or
    `UNKNOWN` merge authority, keep Ask until the user changes that. When the user or WIP
    Details reserves the merge for the user, the task is PR-only with explicit Ask: neither
-   `merge-approved` nor a reviewer's approval changes that. Put “user will merge” in
-   `wip.state` so a resumed task keeps it.
+   `merge-approved` nor a reviewer's approval changes that.
 
 A request to replace or close the contributor's PR needs its own maintainer decision.
 Until then, offer to continue in place.
@@ -87,8 +86,12 @@ confirms that this Git account can push to it.
 
 Run Intake's `claim` and settle any other hit. Then read the PR again, repeating the
 checks above if its head or merge state changed. Only then accept the head and publish the
-new owner as [recovery](delivery.md#recover-an-unfinished-pr) describes. Before running the
-PR's code, read what it changes in the repository's check commands and the scripts they call.
+new owner as [recovery](delivery.md#recover-an-unfinished-pr) describes. In that first note
+and every later one, including the ready handoff, start `wip.state` with “Takeover”, or
+“Takeover, user will merge” when the merge is reserved. A resumed task relies on it.
+
+Before running the PR's code, read what it changes in the repository's check commands and
+the scripts they call.
 
 ## Verify and fix
 
