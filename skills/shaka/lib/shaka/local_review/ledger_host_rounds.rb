@@ -11,19 +11,30 @@ module Shaka
     # What `append!` would refuse only after the reviewers ran, checked while their prompts are built.
     # A reached limit is saved, as `review run` saves it, so the comment reports the limit that applied.
     def check_host_start!(base:, head:, max_rounds:)
-      return if !host_rounds? || head == last_head
-
       locked do
+        check_route!(LocalReviewEvidence::HOST_REPORT)
+        next if head == last_head
+
         check_limits!(base, head, max_rounds, nil)
         check_round_settled!
       end
     end
 
-    # The number of the round that already holds this exact report, so an interrupted check can be repeated.
-    def host_round_number(round)
-      digest = Digest::SHA256.file(round.fetch('report')).hexdigest
+    # Appends a checked host report. A refused one leaves the file as it was, even at a lowered limit.
+    def append_host!(**, &)
+      @keep_limit = true
+      append!(**, &)
+    ensure
+      @keep_limit = false
+    end
+
+    # The number of the round this exact check already recorded, so an interrupted one can be repeated.
+    def host_round_number(round, base:)
+      return unless data['base'] == base
+
+      check = [round['head'], @settings, Digest::SHA256.file(round.fetch('report')).hexdigest]
       index = rounds.index do |kept|
-        host_report?(kept) && kept['head'] == round['head'] && kept['report_sha256'] == digest &&
+        host_report?(kept) && kept.values_at('head', 'settings', 'report_sha256') == check &&
           same_reviewer?(kept, round['reviewer'])
       end
       index && (index + 1)

@@ -113,7 +113,7 @@ module Shaka
       return unless max_rounds
       return if rounds.map { |round| round['head'] }.uniq.size < max_rounds
 
-      write(data.merge('local_max_rounds' => max_rounds))
+      write(data.merge('local_max_rounds' => max_rounds)) unless @keep_limit
       raise LocalReviewLedger::RoundCap,
             "Local review round cap (#{max_rounds}) reached; reassess the task before pushing."
     end

@@ -10,11 +10,15 @@ module Shaka
     class FilledReview < LocalReviewRunner
       ONLY = { description_file: '--description-file', ledger: '--ledger', effort: '--effort' }.freeze
       OVERRIDE = '--allow-excluded-paths'
+      COUNCIL = '--council'
       REQUIRED = { criteria_ref: '--ref', head: '--head', base: '--base', reviewer: '--reviewer' }.freeze
 
       def self.add_flags(flags, options)
         flags.on('--filled', 'Print the whole prompt for a reviewer Shaka will not launch') { options[:filled] = true }
         ONLY.each { |key, flag| flags.on("#{flag} VALUE", 'Only with --filled') { |value| options[key] = value } }
+        flags.on(COUNCIL, 'Only with --ledger: refuse a commit whose reports it could not record') do
+          options[:council] = true
+        end
         flags.on(OVERRIDE, 'Only with --filled, once the user accepts that the reviewer can read them') do
           options[:allow_excluded_paths] = true
         end
@@ -26,10 +30,11 @@ module Shaka
 
         missing = REQUIRED.find { |key, _flag| options[key].to_s.strip.empty? }
         raise OptionParser::MissingArgument, "#{missing.last} is required with --filled" if missing
+        raise OptionParser::InvalidArgument, "#{COUNCIL} requires --ledger" if options[:council] && !options[:ledger]
       end
 
       def self.refuse_filled_only!(options)
-        extra = ONLY.merge(allow_excluded_paths: OVERRIDE).find { |key, _flag| options.key?(key) }
+        extra = ONLY.merge(allow_excluded_paths: OVERRIDE, council: COUNCIL).find { |key, _flag| options.key?(key) }
         raise OptionParser::InvalidArgument, "#{extra.last} requires --filled" if extra
       end
       private_class_method :refuse_filled_only!
@@ -94,7 +99,7 @@ module Shaka
                      'accepts that.'
       end
 
-      # Reads earlier findings without starting a round, so the ledger's budget and rounds stay untouched.
+      # Reads earlier findings without starting a round, so the ledger's lock, budget, and rounds stay untouched.
       def read_ledger
         path = @options[:ledger]
         return unless path
@@ -102,10 +107,15 @@ module Shaka
 
         @ledger = LocalReviewLedger.new(path, root:)
         check_earlier_rounds!
-        limit = RepositoryConfig::ReviewLimit.from(effective_review || {})
-        @ledger.check_host_start!(base: @options[:base], head:, max_rounds: limit)
+        check_council! if @options[:council]
       rescue JSON::ParserError
         raise Error, "--ledger #{path} is not valid JSON"
+      end
+
+      # Refuses now what `review check --ledger` would refuse after the delegates ran.
+      def check_council!
+        limit = RepositoryConfig::ReviewLimit.from(effective_review || {})
+        @ledger.check_host_start!(base: @options[:base], head:, max_rounds: limit)
       end
 
       # `review run` checks each round as it is added; a rounds file may never have been checked. So every commit

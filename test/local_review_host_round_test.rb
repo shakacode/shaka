@@ -87,7 +87,8 @@ module HostRoundFixture
     status = nil
     _output, error = capture_io do
       status = Shaka::PromptShow.run(['show', 'review', '--filled', '--root', @root, '--ref', @base, '--head', head,
-                                      '--base', base, '--reviewer', 'claude', '--ledger', @ledger, '--format', 'json'])
+                                      '--base', base, '--reviewer', 'claude', '--ledger', @ledger, '--council',
+                                      '--format', 'json'])
     end
     error unless status.zero?
   end
@@ -147,17 +148,6 @@ class LocalReviewHostRoundTest < Minitest::Test
       assert_equal 1, status
       assert_nil saved
       assert_includes result.fetch('reason'), 'no matching current-head review attestation'
-    end
-  end
-
-  def test_a_provisional_report_is_not_recorded
-    with_change do |head|
-      File.write(File.join(@root, 'lib.rb'), "puts 'uncommitted'\n")
-      assert_includes refused(head, 'claude'), 'clean checkout'
-
-      git(@root, 'checkout', '--', 'lib.rb')
-      git(@root, 'switch', '--quiet', '--detach', @base)
-      assert_includes refused(head, 'claude'), 'clean checkout'
     end
   end
 
@@ -270,6 +260,22 @@ class LocalReviewHostRoundNextCommitTest < Minitest::Test
     end
   end
 
+  # Break caught: the refused check saved the lowered limit, although nothing was recorded.
+  def test_a_report_past_a_lowered_limit_leaves_the_file_unchanged
+    with_lowered_limit { |later| assert_includes refused(later, 'claude'), 'round cap (1) reached' }
+  end
+
+  def test_a_limit_removed_from_settings_stops_neither_step
+    with_change do |head|
+      recorded(head, 'claude')
+      File.write(@ledger, JSON.generate(JSON.parse(saved).merge('local_max_rounds' => 1)))
+      later = change('second')
+
+      assert_nil prompt_refusal(later)
+      assert_equal 2, recorded(later, 'claude').fetch('round')
+    end
+  end
+
   private
 
   # One commit reviewed under a limit of 5, with the settings now allowing 1.
@@ -286,6 +292,35 @@ class LocalReviewHostRoundNextCommitTest < Minitest::Test
   def assert_refused_twice(head, reason)
     assert_includes prompt_refusal(head).to_s, reason
     assert_includes refused(head, 'claude'), reason
+  end
+end
+
+# Checks that do not match the commit or settings the round would claim.
+class LocalReviewHostRoundMismatchTest < Minitest::Test
+  include HostRoundFixture
+
+  def test_a_provisional_report_is_not_recorded
+    with_change do |head|
+      File.write(File.join(@root, 'lib.rb'), "puts 'uncommitted'\n")
+      assert_includes refused(head, 'claude'), 'clean checkout'
+
+      git(@root, 'checkout', '--', 'lib.rb')
+      git(@root, 'switch', '--quiet', '--detach', @base)
+      assert_includes refused(head, 'claude'), 'clean checkout'
+    end
+  end
+
+  # Break caught: the old round was returned as if it had been checked under the new settings or base.
+  def test_a_repeat_under_another_base_or_settings_is_not_the_same_check
+    with_change do |head|
+      recorded(head, 'claude')
+      assert_includes refused(head, 'claude', base: head), 'This ledger uses base'
+
+      content = JSON.parse(saved)
+      content['rounds'].first['settings'] = 'f' * 64
+      File.write(@ledger, JSON.generate(content))
+      assert_equal 2, recorded(head, 'claude').fetch('round')
+    end
   end
 end
 
@@ -314,6 +349,7 @@ class LocalReviewHostRoundMixingTest < Minitest::Test
       launched.append!(base: @base, round: { 'head' => head, 'reviewer' => 'openai/codex',
                                              'report' => written_report(head, 'codex', 0) })
       assert_includes refused(head, 'claude'), 'reviews Shaka launched'
+      assert_includes prompt_refusal(change('second')), 'reviews Shaka launched'
       assert_equal 3, JSON.parse(saved).fetch('version')
     end
   end

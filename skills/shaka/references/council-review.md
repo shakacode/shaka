@@ -37,7 +37,7 @@ and tell the user. Otherwise [decide whether to continue](local-review.md#decide
    creates it.
 2. Write each delegate's prompt there. `ID` is the reviewer as `CLI/MODEL`: `codex/...`,
    `claude/...`, `grok/...`, or `agy/...` for Gemini. Once `$ROUNDS` exists, add
-   `--ledger "$ROUNDS"`: it refuses a commit whose council could not be recorded. When it refuses,
+   `--ledger "$ROUNDS" --council`: it refuses a commit whose council could not be recorded. When it refuses,
    start no delegate. Never pass `--allow-excluded-paths` on this route.
 
    ```bash
@@ -75,9 +75,9 @@ and tell the user. Otherwise [decide whether to continue](local-review.md#decide
      --ledger "$ROUNDS" --coverage 'T3 council delegate'
    ```
 
-   A nonzero exit recorded nothing; its `reason` says why. Save each result. Give `evidence verify`
-   every one as `--review` and `description` every one as `--review-result`, or the PR can report a
-   provider as missing.
+   A nonzero exit recorded nothing; its `reason` says why. Save each recorded result. Give
+   `evidence verify` every one as `--review` and `description` every one as `--review-result`, or the
+   PR can report a provider as missing. Leave out a failed delegate's result, which blocks both.
 8. Confirm that every delegate's report is recorded or its failure noted: no command knows how many
    you started, and a report cannot join after triage. Then triage them together with
    `review record --ledger "$ROUNDS" --content-file TRIAGE`, as for
