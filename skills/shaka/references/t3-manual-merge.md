@@ -16,7 +16,7 @@ Only when merge intent is unresolved, including when just the WIP reminder
 survives, keep Ask provisionally. Confirm with the user before using
 Auto or acting on any merge approval. WIP grants no authority. If missing
 history alone brought you here, keep this restriction and return to
-[takeover checks](t3-takeover.md#identify-the-work).
+[takeover checks](takeover.md#check-before-writing).
 
 For an existing PR, inspect `autoMergeRequest` and `isInMergeQueue` in
 the normal `shaka pr` refresh, including on resume and CI wakes. Refresh

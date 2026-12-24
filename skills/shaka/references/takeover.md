@@ -12,6 +12,7 @@ question, with the evidence you found.
 1. **State.** Read the live PR with `pr`. Confirm it is open, outside the merge queue
    and free of pending auto-merge. If a merge is pending or its state is unknown, warn
    that it could still land and pause for the maintainer. Leave merge settings unchanged.
+   Repeat this check before each push and before a ready checkpoint or handoff.
 2. **Owner.** Require the confirmation that
    [recovery](delivery.md#recover-an-unfinished-pr) describes. Report signs of current
    work, such as recent commits or a `running` WIP note, even when the user says the
@@ -22,8 +23,9 @@ question, with the evidence you found.
    `gh api repos/OWNER/REPO/pulls/N`. For a fork, continue only when
    `maintainer_can_modify` is true or `permissions.push` is true in
    `gh api repos/HEAD_REPOSITORY`. If `gh api repos/HEAD_REPOSITORY/branches/HEAD_BRANCH`
-   reports `protected`, confirm its rules let this account push. Otherwise pause: ask the
-   maintainer to have the author allow maintainer edits or apply the changes.
+   reports `protected`, confirm its rules let this account push. Otherwise, or when an
+   answer is unreadable, pause: ask the maintainer to have the author allow maintainer
+   edits or apply the changes.
 5. **Merge choice.** Resolve it as Intake does. When WIP Details records
    `ask` or `UNKNOWN` merge authority, or says the user will merge, keep Ask until the
    user changes that.
@@ -52,8 +54,8 @@ git fetch origin +pull/N/head:HEAD_BRANCH
 git switch HEAD_BRANCH
 ```
 
-Pass `origin/BASE` to `evidence guard --base`. The contributor's branch may share the
-base branch's name, and the guard would then compare the PR with itself.
+Pass `refs/remotes/origin/BASE` to `evidence guard --base`. The contributor's branch name
+may shadow a shorter one, and the guard would then compare the PR with itself.
 
 `gh pr checkout` sends pushes to the fork by its own setting, which `branch check` refuses.
 
