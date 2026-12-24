@@ -1,51 +1,89 @@
-# Use T3 Code's review council with Shaka
+# Review with a council in T3 Code
 
-If you use the separate `council` skill (`/council`) in T3 Code alongside Shaka, the
-two reviews play different roles. `/council` gives you fast, parallel feedback from
-three flagship providers on design, scope, and code quality. Shaka runs your
-repository's configured local adversarial reviewers on a clean committed head and
-publishes the commit-bound review record and checkpoint that Shaka's merge checks use.
+A council asks reviewers from several AI companies to check the same change. In T3 Code
+you can use one in two ways:
 
-`/council` is a separate companion skill you install in your agent environment, not a
-built-in Shaka feature. Its parallel delegates, scoring, and `## Council review` table
-come from that skill and T3 Code.
+- **`/shaka TASK with council`** makes the council Shaka's own review. The reports count
+  toward merge, so you don't pay for a council and a separate Shaka review.
+- **`/council`** gives you quick advice on a plan or an unfinished diff. It is a separate skill
+  you install, and Shaka never counts its scores as review evidence.
 
-## How the two reviews complement each other
+## Compare the two
 
-| | T3 Code review council (`/council`) | Shaka local adversarial review |
+| | `with council` in a Shaka task | The separate `/council` skill |
 | --- | --- | --- |
-| **How it runs** | Starts parallel delegates in T3 Code across three providers (for example, Claude, Codex, and Gemini) | Runs the repository's configured CLI reviewers against a clean committed head |
-| **What it gives you** | Broad design, scope, and code critique across three providers, with round-by-round scores out of 10 | Commit-bound defect, risk, and nit findings recorded in a ledger and `# Local Adversarial Review` comment |
-| **When it helps most** | Stress-testing a plan or tricky diff early, catching blind spots, or breaking a tie across providers | Checking the committed head for regressions, edge cases, contract mismatches, and merge readiness |
-| **What Shaka's gates check** | Advisory input only; Shaka does not count council output as review evidence | Checked by Shaka's merge helper according to [review settings](settings.md#reviewrequired) |
-| **Where results appear on the PR** | `## Council review` section outside Shaka's managed markers | `# Local Adversarial Review` comment and Shaka's managed PR description |
+| **Use it when** | You want several companies to review the finished commit | You want early feedback on a plan or tricky diff, or a tie-breaker |
+| **What reviewers get** | Shaka's review prompt, your trusted `AGENTS.md` criteria, the PR description, earlier findings, and the diff | Whatever the council skill sends |
+| **What you get** | Defects, risks, and nits that your agent checks and resolves | Feedback and a score out of 10 |
+| **Counts toward merge** | Yes, for the reviewed commit | No |
+| **Where results appear** | The `# Local Adversarial Review` comment, labeled as reviews Shaka did not launch | A `## Council review` section outside Shaka's part of the description |
 
-For exact gate conditions — including clicking **Merge** on GitHub vs agent merges,
-`review.required`, and `shaka/evidence` exceptions — see
-[review settings](settings.md#reviewrequired) and
-[requiring a Shaka checkpoint before merge](settings.md#require-a-shaka-checkpoint-before-merge).
+For what an agent merge checks, see [review settings](settings.md#reviewrequired). A person who
+clicks **Merge** on GitHub skips those checks unless you
+[require a Shaka checkpoint](settings.md#require-a-shaka-checkpoint-before-merge).
 
-When Shaka updates a PR description, it writes only its managed description region
-(`<!-- shaka:begin -->` to `<!-- shaka:end -->`, inserted at the top when a PR does
-not have one yet) and, if a checkpoint blocks, a separately marked merge warning above
-it. Sections outside Shaka's markers, such as `## Council review`, stay intact.
+## Make the council Shaka's review
 
-## Check provider privacy before running `/council`
+Add `with council` to your task:
 
-Shaka's [saved review consent](coding-agents.md#give-consent-once) applies only to
-Shaka's own local reviewers and covers only the providers you listed there (often
-Anthropic and OpenAI). It does **not** govern `/council`, and Shaka does not check
-consent before T3 Code sends content to council delegates (which may include additional
-providers such as Google). Before running `/council`, verify which providers T3
-Code will call and what checkout files, write access, uncommitted edits, or thread context
-those delegates have, and use `/council` only on material you are authorized to share
-with every delegate. Keep secrets out of the checkout.
+```text
+/shaka https://github.com/OWNER/REPO/issues/N with council
+```
 
-## Choose a workflow
+In Codex, use `$shaka` instead of `/shaka` in the prompts on this page.
+
+You can name the models, such as `with council of Claude Opus and GPT Sol`. Otherwise your agent
+picks one model from each of at least two companies.
+
+Your agent:
+
+1. Asks for your consent, naming each company and any service that passes the request along,
+   unless you already saved consent that covers T3 delegates.
+2. Commits the change, then starts one T3 delegate per company in its own worktree.
+3. Waits for every report, checks each finding, and fixes real problems in one batch.
+4. Reviews the new commit with a new council if it changed anything.
+5. Publishes the reports on the PR and names any reviewer that failed.
+
+You can open each delegate's thread in T3 Code to watch it or ask it questions.
+
+### What you give up
+
+The council replaces your configured reviewers for that commit. Compared with reviews Shaka
+launches itself:
+
+- Shaka can't confirm which model wrote a report. The PR comment says Shaka didn't launch the reviewer.
+- Delegates are told not to edit, commit, or push, but nothing stops them. T3 Code has no
+  read-only mode, so a delegate can also read other files on your machine.
+- No Shaka command caps council rounds or their cost. Your agent is told to follow your limits and
+  [`review.local_max_rounds`](settings.md#reviewlocal_max_rounds). Token use may show as `UNKNOWN`.
+
+Because Shaka can't confirm a council's Claude review, the
+[hosted Claude review](settings.md#hosted-claude-review) still runs in full.
+
+Ask for the council when you start the task. If Shaka's own reviewers already checked the work, your
+agent keeps using them, because switching could hide a finding that is still open.
+
+Your agent won't start a council for a PR from a fork, or when your settings list
+[`review.local_excluded_paths`](settings.md#reviewlocal_excluded_paths). It offers your
+configured reviewers instead.
+
+## Check provider privacy
+
+Saved consent that names only the Claude and Codex command-line tools doesn't cover T3 delegates,
+so your agent asks before a `with council` review. To be asked only once, add T3 delegates and their
+companies to your [saved consent](reference/reviewer-setup.md#give-consent-once). Name any service
+that passes the request along: Grok can run through Cursor, so both xAI and Cursor receive it. Keep
+secrets out of the checkout.
+
+For the separate `/council` skill, Shaka doesn't check consent. Before you run it, find out which
+providers T3 Code will call, whether they can write files, and what files, uncommitted edits, and
+thread context they can see. Use it only on material you may share with every one of them.
+
+## Use `/council` for advice
 
 <a id="1-build-and-review-with-council-then-hand-off-to-shaka-finish"></a>
 
-### 1. Build and review with `/council`, then ask for a Shaka polish
+### Build and review with `/council`, then ask for a Shaka polish
 
 Use this when you iterate in T3 Code outside Shaka, run `/council` until real bugs are
 fixed, and open a PR with your `## Council review` table labeled with the reviewed commit
@@ -55,8 +93,6 @@ rewriting your commits or merging:
 ```text
 /shaka polish https://github.com/OWNER/REPO/pull/N with review
 ```
-
-In Codex, use `$shaka` instead of `/shaka` in the prompts on this page.
 
 Optional changes:
 
@@ -87,7 +123,7 @@ Check both on the current commit
 Shaka summarizes the evidence and any open questions in the PR description.
 You can use the feedback without running another council round.
 
-### 2. Use `/council` on a plan or as a tie-breaker
+### Use `/council` on a plan or as a tie-breaker
 
 To stress-test a risky design before writing code, start with Shaka's planning-only
 mode and run `/council` on the resulting plan before approving implementation:
@@ -114,8 +150,8 @@ get a third provider's perspective without changing repository settings:
   triggers fresh validation and pre-push local review on the new head (see
   [review settings](settings.md#reviewrequired) for exceptions). A polish instead pushes
   any fix first, then starts again on the new head, reviewing it only if you asked.
-- **Skip `/council` on small, low-risk changes.** Shaka's configured local reviewers
-  and post-implementation checkpoint already cover routine fixes. Save three flagship
-  delegates for architectural changes, tricky refactors, or high-risk code.
+- **Skip either council on small, low-risk changes.** Shaka's configured local reviewers
+  and post-implementation checkpoint already cover routine fixes. Save a council of
+  flagship models for architectural changes, tricky refactors, or high-risk code.
 - **Hold the scope line.** Treat council scores as a signal for real bugs and design
   flaws, not a target to chase with speculative abstractions or redundant tests.

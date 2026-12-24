@@ -36,7 +36,7 @@ module Shaka
 
     def coverage_reports
       lines = @rounds.map do |round|
-        value = round.value('coverage') || 'UNKNOWN; inspect the original report for limitations.'
+        value = LocalReviewEvidence.coverage(round, missing: 'UNKNOWN; inspect the original report for limitations.')
         "- #{round.reviewer}: #{value}"
       end
       "**Review coverage:**\n\n#{lines.join("\n")}"
