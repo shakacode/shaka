@@ -35,7 +35,6 @@ class WindowsWorkflowTest < Minitest::Test
     assert on.key?('workflow_dispatch')
     nightly = "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
     assert_equal "${{ #{AFTER_RUBY} && (#{nightly}) }}", suite['if']
-    assert suite['continue-on-error']
   end
 
   def test_gives_only_full_suite_runs_a_longer_job_timeout
@@ -65,10 +64,8 @@ class WindowsWorkflowTest < Minitest::Test
     assert_includes runs, 'ruby bin/windows-exercise suite'
   end
 
-  def test_a_failing_quick_step_fails_the_check
-    quick = @steps.reject { |step| step['run'] == 'ruby bin/windows-exercise suite' }
-
-    assert_empty(quick.select { |step| step.key?('continue-on-error') })
+  def test_a_failing_step_fails_the_check
+    assert_empty(@steps.select { |step| step.key?('continue-on-error') })
   end
 
   def test_later_steps_still_run_after_an_earlier_failure_once_ruby_is_set_up

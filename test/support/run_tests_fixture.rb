@@ -6,6 +6,9 @@ require 'rbconfig'
 # Test files and a launcher for RunTestsTest, which starts bin/run-tests in a temporary directory.
 module RunTestsFixture
   RUNNER = File.expand_path('../../bin/run-tests', __dir__)
+  # Appends "PID class#test" to the marker file, so a test can see which worker ran it. Workers append at
+  # the same time, and without the lock one can overwrite another's line on Windows.
+  RECORD = %q[File.open(ENV.fetch('MARKER'), 'a') { it.flock(File::LOCK_EX); it.write("#{Process.pid} %s\n") }]
   NESTED_FIXTURE = <<~RUBY
     require 'minitest/autorun'
     require 'open3'
@@ -16,12 +19,12 @@ module RunTestsFixture
       end
     end
   RUBY
-  CUSTOM_RUNNABLE_FIXTURE = <<~RUBY
+  CUSTOM_RUNNABLE_FIXTURE = <<~RUBY.freeze
     require 'minitest/autorun'
     class CustomRunnableFixtureTest < Minitest::Test
       def self.runnable_methods = Minitest.seed == 1 ? ['custom_check'] : []
       def custom_check
-        File.write(ENV.fetch('MARKER'), "\#{Process.pid} custom#check\\n", mode: 'a')
+        #{format(RECORD, 'custom#check')}
         flunk 'custom check failed' if %<failing>s
       end
     end
@@ -59,7 +62,6 @@ module RunTestsFixture
     end
   end
 
-  # Each test appends "PID class#test" to the marker file, so a test can see which worker ran it.
   def fixture(name, tests, failing: false)
     File.join(@directory, 'test', "#{name}_test.rb").tap do |path|
       File.write(path, "require 'minitest/autorun'\n\nclass #{name.capitalize}FixtureTest < Minitest::Test\n" \
@@ -70,8 +72,7 @@ module RunTestsFixture
   def anonymous_fixture(label = 'anon')
     path = File.join(@directory, 'test', "#{label}_test.rb")
     body = "require 'minitest/autorun'\nClass.new(Minitest::Test) do\n" \
-           "def test_anonymous = (File.write(ENV.fetch('MARKER'), \"\#{Process.pid} #{label}#anonymous\\n\", " \
-           "mode: 'a'); assert true)\nend\n"
+           "def test_anonymous = (#{format(RECORD, "#{label}#anonymous")}; assert true)\nend\n"
     File.write(path, body)
     path
   end
@@ -102,7 +103,7 @@ module RunTestsFixture
   def fixture_method(name, test, failing)
     <<~RUBY
       def test_#{test}
-        File.write(ENV.fetch('MARKER'), "\#{Process.pid} #{name}##{test}\\n", mode: 'a')
+        #{format(RECORD, "#{name}##{test}")}
         flunk '#{name} #{test} failed' if #{failing}
       end
     RUBY
