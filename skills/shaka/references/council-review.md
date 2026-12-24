@@ -25,10 +25,10 @@ continue with the configured reviewers. Mixing the two histories can hide an ope
 
 ## Review a head
 
-Before each council, check the user's and provider limits and `review.local_max_rounds`. Count each
-reviewed commit as one round across every rounds file of this task, and count failed delegates toward a
-limit on review starts. No command enforces these here. When the whole council does not fit, start no
-delegate and tell the user. Otherwise [decide whether to continue](local-review.md#decide-whether-to-continue).
+Before each council, check the user's and provider limits and `review.local_max_rounds`, which counts
+the commits reviewed in one rounds file. Count failed delegates toward a limit on review starts. No
+command enforces these here. When the whole council does not fit, start no delegate and tell the user.
+Otherwise [decide whether to continue](local-review.md#decide-whether-to-continue).
 
 1. Commit, and confirm `git status --porcelain` is empty. Create a task directory as the
    [ledger section](local-review.md#run-the-review-loop-with-a-ledger) describes, holding the
@@ -91,10 +91,11 @@ When a rebase or update changes trusted settings, keep this route: choose provid
 consent for any new one before the next council.
 
 `--ledger` refuses the old file after a rebase or base change, and when changed settings supersede the
-evidence of a head already triaged. Settle its open findings, then start a fresh `rounds.json`, list
-the earlier findings and what became of them in the goal file, and publish. When the head changed, fold
-the old comment as [publishing](local-review.md#publish-content) describes. On the same head, leave it
-visible, because `review collapse` refuses it, and say on the PR which comment is current.
+evidence of a head already triaged. Settle every finding its comment would list as needing
+attention, including one a later assessment reopened. Then start a fresh `rounds.json`, list the earlier
+findings and what became of them in the goal file, and publish. When the head changed, fold the old
+comment as [publishing](local-review.md#publish-content) describes. On the same head, leave it visible,
+because `review collapse` refuses it, and say on the PR which comment is current.
 
 Name each failed or missing provider on the PR. When no delegate returns a valid report, stop and tell
 the user. Offer the configured reviewers only if this task has recorded no council report.
