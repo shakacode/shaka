@@ -40,7 +40,7 @@ module Shaka
 
     # Helper-escaped, structured, or locator-only keys that are not rendered as raw Markdown prose.
     SKIP_TOP = %w[
-      human_comments human_comment_summaries companion_results skills_used usage
+      human_comments human_comment_summaries companion_results skills_used skill_revisions_matched usage
       code_links checkpoint publisher_note wip_disclosure
     ].freeze
     SKIP_NESTED = {

@@ -98,7 +98,7 @@ class InstalledSkillTest < Minitest::Test
   private
 
   def assert_edited(commit = @first)
-    assert_problem 'no single commit', record
+    assert_problem 'could not confirm one commit', record
     assert_problem 'missing or differs', record('revision' => commit)
   end
 end

@@ -46,7 +46,7 @@ class InstalledSkillGitTest < Minitest::Test
     ['exit 1', %q(git "$@"; printf 'warning\0')].each do |answer|
       assert_problem 'missing or differs', record('revision' => @first), git: stand_in('ls-tree', answer)
     end
-    assert_problem 'no single commit', record, git: stand_in('log', 'echo "Good signature"; git "$@"')
+    assert_problem 'could not confirm one commit', record, git: stand_in('log', 'echo "Good signature"; git "$@"')
   end
 
   private

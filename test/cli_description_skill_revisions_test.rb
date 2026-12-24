@@ -29,6 +29,12 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
     assert_equal(['other/skills'], result['skill_revisions'].map { |note| note['source'] })
   end
 
+  def test_a_source_the_table_escapes_publishes_with_a_match_too
+    published, = describe(record('revision' => @first, 'source' => 'example/skills/<folder>'))
+
+    assert_includes published, "council from example/skills/&lt;folder&gt; (`#{@first}`)."
+  end
+
   # UNKNOWN may be keeping a private commit off the pull request.
   def test_a_commit_the_agent_did_not_supply_goes_only_to_the_agent
     published, result = describe(record)

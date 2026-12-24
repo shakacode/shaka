@@ -68,7 +68,7 @@ class SkillRevisionsTest < Minitest::Test
     link('.claude/skills', File.join(@home, 'tools/second'))
     second = write_and_commit('council/SKILL.md', 'two')
 
-    assert_problem 'no single commit', record
+    assert_problem 'could not confirm one commit', record
     [@first, second].each { |revision| assert_matches revision }
   end
 
@@ -80,7 +80,7 @@ class SkillRevisionsTest < Minitest::Test
 
     [@checkout, second].each do |edited|
       File.write(File.join(edited, 'council/SKILL.md'), 'edited')
-      assert_problem 'no single commit', record
+      assert_problem 'could not confirm one commit', record
       File.write(File.join(edited, 'council/SKILL.md'), 'one')
     end
   end

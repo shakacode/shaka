@@ -13,7 +13,7 @@ module Shaka
     UNKNOWN = 'UNKNOWN'
     SOURCE = 'the installed skill comes from a different repository than source names'
     DIFFERS = 'the skill at that revision is missing or differs from the one installed here'
-    EDITED = 'no single commit holds the files installed here'
+    UNCONFIRMED = 'Shaka could not confirm one commit for the files installed here'
     FOUND = 'the installed skill is at the commit in installed_revision; supply it if you loaded that copy and the ' \
             'commit is public'
 
@@ -56,7 +56,7 @@ module Shaka
 
     def found(record, copies)
       commits = copies.map(&:last_change).uniq
-      return note(record, EDITED) unless commits.size == 1 && commits.first
+      return note(record, UNCONFIRMED) unless commits.size == 1 && commits.first
 
       note(record, FOUND).merge('installed_revision' => commits.first)
     end
