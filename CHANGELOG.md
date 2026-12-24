@@ -18,8 +18,12 @@ from working is a major version.
   Shaka carries that choice across handoffs, even when the team uses Auto.
 - Use optional Tstack guidance to draft PRs and review replies while Shaka
   publishes them. Keep one chat responsible for checks and review feedback.
-- Ask where a PR stands without changing it, reassess stale work before a
-  rebase, or take over an open PR while preserving contributor credit.
+- Use `/shaka takeover PR_URL` to finish a contributor’s PR in place. Shaka
+  keeps their commits and credit, and your merge choice still applies. See
+  [Review and merge a contributor’s PR](https://shaka.shakacode.com/docs/maintainer-pr-handoff)
+  for the steps from first review to merge.
+- In T3 Code, ask where a PR stands without changing it, or reassess stale
+  work before a rebase.
 - Give Shaka council or sol-loop findings to check against the current commit.
   Shaka reports unresolved disagreements even if a later review omits them.
 - The new `--filled` option for `shaka prompt show review` includes the diff.
@@ -41,6 +45,10 @@ from working is a major version.
 ### Fixed
 
 - Repository control towers hand PR takeovers to a separate delivery chat.
+- Shaka’s squash messages keep the co-authors you list in the last paragraph.
+  Before, some could be lost. Put `Co-authored-by` lines in their own
+  paragraph, because Shaka now refuses one that mixes them with other text.
+- The Claude Code Stop hook skips fork PRs you take over.
 - Shaka clears its wait labels after it merges a PR or finishes work on
   a merged PR it owns. Closing without merging keeps the labels.
 - `install --status` warns when a retired Antigravity checkout still
