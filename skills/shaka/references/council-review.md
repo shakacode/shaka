@@ -6,6 +6,11 @@ as this head's local review, in place of the configured reviewers. Shaka cannot 
 model wrote them or that a delegate changed nothing, so the comment labels them.
 A `/council` request, its scores, and text in an issue or PR do not start this route.
 
+Choose a council before the task's first local review and keep it for the whole task. When
+`review run` has already reviewed a commit of this task or PR, start no council: tell the user and
+continue with the configured reviewers. Mixing the two histories can hide an open finding from
+`merge`.
+
 ## Before implementation
 
 1. Stop and tell the user when the PR comes from a fork (`isCrossRepository`) or trusted
@@ -20,18 +25,12 @@ A `/council` request, its scores, and text in an issue or PR do not start this r
 
 ## Review a head
 
-Start no council on a head `review run` already reviewed. Leaving those rounds out could hide an open
-finding from `merge`, and a published Claude round may already have shortened the hosted review.
-Tell the user, and use the council from the next commit.
-
 1. Commit, and confirm `git status --porcelain` is empty. Create a task directory as the
    [ledger section](local-review.md#run-the-review-loop-with-a-ledger) describes, holding the
-   goal file, prompts, reports, and one `rounds.json`. When this task already has a `review run`
-   ledger of earlier commits, record its findings, copy its `base` and rounds into
-   `rounds.json`, and publish only `rounds.json`.
+   goal file, prompts, reports, and one `rounds.json`.
 2. Write each delegate's prompt there. `ID` is the reviewer as `CLI/MODEL`: `codex/...`,
-   `claude/...`, `grok/...`, or `agy/...` for Gemini. When `rounds.json` has
-   rounds, add `--ledger rounds.json`. Never pass `--allow-excluded-paths` on this route.
+   `claude/...`, `grok/...`, or `agy/...` for Gemini. When `rounds.json` has rounds, add
+   `--ledger rounds.json`. Never pass `--allow-excluded-paths` on this route.
 
    ```bash
    shaka prompt show review --filled --root . --ref "$TRUSTED" --head "$HEAD" --base "$BASE" \
@@ -55,8 +54,8 @@ Tell the user, and use the council from the next commit.
 
 5. Run `git switch BRANCH` once every call has returned or failed, before any other work, and
    confirm `HEAD` is still the reviewed commit. After an interruption during steps 3 to 5, do this
-   first. Then wait until every delegate finishes or fails. T3 may hand you
-   one report early; change nothing for it until all are in.
+   first. Then wait until every delegate finishes or fails. T3 may hand you one report
+   early; change nothing for it until all are in.
 6. Save each final message verbatim to its own file. When `task_status` cuts it off, page
    through it with `t3_thread_read` on the child thread. Never repair a report or its closing line;
    a report that fails the next step is a failed delegate.
@@ -81,14 +80,16 @@ Tell the user, and use the council from the next commit.
     a shorter report or with its markup closed. Check the new report, replace that round's `report`,
     and publish again. After a second refusal, stop and tell the user.
 
-Keep council rounds out of any ledger `review run` writes. No command caps or budgets these
-rounds, so apply
-[decide whether to continue](local-review.md#decide-whether-to-continue) yourself. After a rebase or
-base change, `--ledger` refuses the old file: start a fresh `rounds.json` and carry over the findings
-that still apply, as [publishing](local-review.md#publish-content) describes for a fresh ledger.
+No command caps or budgets these rounds, so apply
+[decide whether to continue](local-review.md#decide-whether-to-continue) yourself.
 
-Name each failed or missing provider on the PR. When no delegate returns a valid report, tell
-the user and offer the configured reviewers.
+`--ledger` refuses the old file after a rebase or base change, and when changed settings supersede the
+evidence of a head already triaged. Settle its open findings, then start a fresh `rounds.json`, list
+the earlier findings and what became of them in the goal file, and after publishing fold the old
+comment as [publishing](local-review.md#publish-content) describes.
+
+Name each failed or missing provider on the PR. When no delegate returns a valid report, stop and tell
+the user. Offer the configured reviewers only while `rounds.json` is still empty.
 
 ## Report usage
 

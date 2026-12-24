@@ -59,7 +59,8 @@ launches itself:
 Because Shaka can't confirm a council's Claude review, the
 [hosted Claude review](settings.md#hosted-claude-review) still runs in full.
 
-If Shaka's own reviewers already checked the current commit, the council starts with the next one.
+Ask for the council when you start the task. If Shaka's own reviewers already checked the work, your
+agent keeps using them, because switching could hide a finding that is still open.
 
 Your agent won't start a council for a PR from a fork, or when your settings list
 [`review.local_excluded_paths`](settings.md#reviewlocal_excluded_paths). It offers your
@@ -68,9 +69,10 @@ configured reviewers instead.
 ## Check provider privacy
 
 Saved consent that names only the Claude and Codex command-line tools doesn't cover T3 delegates,
-so your agent asks before a `with council` review. You can save consent that names them too. For example, Grok
-can run through Cursor, which means both xAI and Cursor receive the request. Keep secrets out of
-the checkout.
+so your agent asks before a `with council` review. To be asked only once, add T3 delegates and their
+companies to your [saved consent](reference/reviewer-setup.md#give-consent-once). Name any service
+that passes the request along: Grok can run through Cursor, so both xAI and Cursor receive it. Keep
+secrets out of the checkout.
 
 For the separate `/council` skill, Shaka doesn't check consent. Before you run it, find out which
 providers T3 Code will call, whether they can write files, and what files, uncommitted edits, and
