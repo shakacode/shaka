@@ -234,6 +234,7 @@ test/public_settings_test.rb
 test/publication_kept_results_test.rb
 test/publication_reviewer_shortfall_test.rb
 test/publication_settings_test.rb
+test/publication_template_layout_test.rb
 test/release_install_lifecycle_test.rb
 test/release_preflight_integrity_test.rb
 test/release_preflight_native_test.rb
