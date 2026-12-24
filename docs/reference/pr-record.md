@@ -65,7 +65,7 @@ the rating and the information specific to this PR:
 - The checkpoint reviewer's reasons, quoted. When a rule determines the rating,
   the first matching rule and file appear beside it. Low-risk reasons are folded.
 - **Linked code review**: a link to the review comment with its totals, such as
-  `3 rounds by 2 reviewers · 7 findings (5 fixed, 2 documented) · $1.24 estimated`.
+  `3 rounds by 2 reviewers. 7 findings: 5 fixed, 2 documented. $1.24 estimated.`
 - Your repository's own risk record, folded, when your
   [PR evidence guide](../settings.md#project_guidance) asks for one.
 

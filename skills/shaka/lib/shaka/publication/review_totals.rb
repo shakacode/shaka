@@ -18,7 +18,8 @@ module Shaka
       totals = pull&.dig('shaka_review')
       return ["#{LABEL} [review comment](#{url})"] unless totals
 
-      ["#{LABEL} #{parts(totals, url, pull.dig('head', 'sha')).join(' · ')}"]
+      # Short sentences, because the prose limits read this line too.
+      ["#{LABEL} #{parts(totals, url, pull.dig('head', 'sha')).join('. ')}."]
     end
 
     def parts(totals, url, head)
@@ -28,10 +29,10 @@ module Shaka
     end
 
     def findings(counts)
-      return 'no findings' if counts.empty?
+      return 'No findings' if counts.empty?
 
       outcomes = counts.map { |disposition, number| "#{number} #{disposition.tr('_', ' ')}" }
-      "#{count(counts.values.sum, 'finding')} (#{outcomes.join(', ')})"
+      "#{count(counts.values.sum, 'finding')}: #{outcomes.join(', ')}"
     end
 
     def pending(number)
@@ -39,7 +40,7 @@ module Shaka
     end
 
     def older_commit(reviewed, head)
-      "last reviewed commit `#{reviewed[0, 7]}`" if reviewed && head && reviewed != head
+      "Last reviewed commit `#{reviewed[0, 7]}`" if reviewed && head && reviewed != head
     end
 
     def count(number, noun) = "#{number} #{noun}#{'s' unless number == 1}"

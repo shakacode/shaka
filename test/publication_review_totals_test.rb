@@ -62,8 +62,8 @@ class PublicationReviewTotalsTest < Minitest::Test
   end
 
   def test_the_section_shows_what_the_published_review_did_and_links_it
-    assert_equal "**Linked code review:** [2 rounds by 2 reviewers](#{URL}) · " \
-                 '2 findings (1 fixed, 1 documented) · $0.85 cost',
+    assert_equal "**Linked code review:** [2 rounds by 2 reviewers](#{URL}). " \
+                 '2 findings: 1 fixed, 1 documented. $0.85 cost.',
                  line(read(comment(loop_rounds)))
   end
 
@@ -72,20 +72,30 @@ class PublicationReviewTotalsTest < Minitest::Test
     rounds = [round(EARLIER, findings:, report: report(EARLIER, findings: 3)),
               round(findings: [], report: report(findings: 0))]
 
-    assert_includes line(read(comment(rounds))), '3 findings (1 open, 1 fixed, 1 documented)'
+    assert_includes line(read(comment(rounds))), '3 findings: 1 open, 1 fixed, 1 documented.'
   end
 
   def test_an_open_finding_stands_out
     rounds = [round(findings: [DEFECT.merge('disposition' => 'open')])]
 
-    assert_equal "**Linked code review:** [1 round by 1 reviewer](#{URL}) · 1 finding (1 open) · **1 needs attention**",
+    assert_equal "**Linked code review:** [1 round by 1 reviewer](#{URL}). 1 finding: 1 open. **1 needs attention**.",
                  line(read(comment(rounds)))
+  end
+
+  # A repository can lower max_sentence_words, and the author cannot shorten this line.
+  def test_every_outcome_together_still_reads_as_short_sentences
+    counts = Shaka::LocalReviewFinding::DISPOSITIONS.to_h { [it, 2] }
+    totals = { 'rounds' => 3, 'reviewers' => 2, 'findings' => counts, 'pending' => 2, 'head' => HEAD,
+               'cost' => '$0.42 API-equivalent estimate (partial)' }
+    html = "<p>#{line(totals, head: 'd' * 40).gsub(/\*\*|\[|\]\([^)]*\)/, '')}</p>"
+
+    assert_operator Shaka::VisibleProse.new(html).paragraphs.flatten.map { Shaka::VisibleProse.words(it) }.max, :<=, 15
   end
 
   def test_a_clean_review_says_so
     rounds = [round(findings: [], report: report(findings: 0))]
 
-    assert_equal "**Linked code review:** [1 round by 1 reviewer](#{URL}) · no findings", line(read(comment(rounds)))
+    assert_equal "**Linked code review:** [1 round by 1 reviewer](#{URL}). No findings.", line(read(comment(rounds)))
   end
 
   def test_an_attention_table_after_the_outcome_keeps_the_totals_readable
@@ -97,13 +107,13 @@ class PublicationReviewTotalsTest < Minitest::Test
   end
 
   def test_a_review_of_an_earlier_commit_names_it
-    assert line(read(comment(loop_rounds)), head: 'd' * 40).end_with?('· last reviewed commit `aaaaaaa`')
+    assert line(read(comment(loop_rounds)), head: 'd' * 40).end_with?(' Last reviewed commit `aaaaaaa`.')
   end
 
   def test_a_small_estimate_is_not_read_as_a_tag
     totals = read(comment(loop_rounds)).merge('cost' => '<$0.01 estimated')
 
-    assert_includes line(totals), '· &lt;$0.01 estimated'
+    assert_includes line(totals), ' &lt;$0.01 estimated.'
   end
 
   def test_only_this_accounts_comment_supplies_totals
@@ -126,7 +136,7 @@ class PublicationReviewTotalsTest < Minitest::Test
   def test_a_partly_reported_cost_keeps_its_minimum_mark
     totals = read(comment(loop_rounds)).merge('cost' => '$0.42+ estimated')
 
-    assert_includes line(totals), '· $0.42+ estimated'
+    assert_includes line(totals), ' $0.42+ estimated.'
     assert_match Shaka::LocalReviewTally::COST, totals['cost']
   end
 
