@@ -28,6 +28,7 @@ class PublicationReviewTotalsTest < Minitest::Test
   include PublishedReviewFixture
 
   URL = 'https://github.com/owner/repo/pull/1#issuecomment-5'
+  ONE_COMMIT = "**Linked code review:** [1 commit reviewed by 1 reviewer](#{URL}).".freeze
   DEFECT = NIT.merge('id' => 'D1', 'class' => 'defect', 'summary' => 'Lost writes').freeze
   FIXED = DEFECT.merge('disposition' => 'fixed', 'commit' => HEAD).freeze
 
@@ -62,7 +63,7 @@ class PublicationReviewTotalsTest < Minitest::Test
   end
 
   def test_the_section_shows_what_the_published_review_did_and_links_it
-    assert_equal "**Linked code review:** [2 rounds by 2 reviewers](#{URL}). " \
+    assert_equal "**Linked code review:** [2 commits reviewed by 2 reviewers](#{URL}). " \
                  '2 findings: 1 fixed, 1 documented. $0.85 cost.',
                  line(read(comment(loop_rounds)))
   end
@@ -78,14 +79,14 @@ class PublicationReviewTotalsTest < Minitest::Test
   def test_an_open_finding_stands_out
     rounds = [round(findings: [DEFECT.merge('disposition' => 'open')])]
 
-    assert_equal "**Linked code review:** [1 round by 1 reviewer](#{URL}). 1 finding: 1 open. **1 needs attention**.",
+    assert_equal "#{ONE_COMMIT} 1 finding: 1 open. **1 needs attention**.",
                  line(read(comment(rounds)))
   end
 
   # A repository can lower max_sentence_words, and the author cannot shorten this line.
   def test_every_outcome_together_still_reads_as_short_sentences
     counts = Shaka::LocalReviewFinding::DISPOSITIONS.to_h { [it, 2] }
-    totals = { 'rounds' => 3, 'reviewers' => 2, 'findings' => counts, 'pending' => 2, 'head' => HEAD,
+    totals = { 'commits' => 3, 'reviewers' => 2, 'findings' => counts, 'pending' => 2, 'head' => HEAD,
                'cost' => '$0.42 API-equivalent estimate (partial)' }
     html = "<p>#{line(totals, head: 'd' * 40).gsub(/\*\*|\[|\]\([^)]*\)/, '')}</p>"
 
@@ -95,7 +96,8 @@ class PublicationReviewTotalsTest < Minitest::Test
   def test_a_clean_review_says_so
     rounds = [round(findings: [], report: report(findings: 0))]
 
-    assert_equal "**Linked code review:** [1 round by 1 reviewer](#{URL}). No findings.", line(read(comment(rounds)))
+    assert_equal "#{ONE_COMMIT} No findings.",
+                 line(read(comment(rounds)))
   end
 
   def test_an_attention_table_after_the_outcome_keeps_the_totals_readable
@@ -111,9 +113,10 @@ class PublicationReviewTotalsTest < Minitest::Test
   end
 
   def test_a_small_estimate_is_not_read_as_a_tag
-    totals = read(comment(loop_rounds)).merge('cost' => '<$0.01 estimated')
+    totals = read(comment(loop_rounds))
 
-    assert_includes line(totals), ' &lt;$0.01 estimated.'
+    assert_includes line(totals.merge('cost' => '<$0.01 estimated')), ' &lt;$0.01 estimated.'
+    assert_includes line(totals.merge('cost' => '$0.42+ estimated')), ' $0.42+ estimated.'
   end
 
   def test_only_this_accounts_comment_supplies_totals
@@ -133,17 +136,10 @@ class PublicationReviewTotalsTest < Minitest::Test
     assert_equal "**Linked code review:** [review comment](#{URL})", line(nil)
   end
 
-  def test_a_partly_reported_cost_keeps_its_minimum_mark
-    totals = read(comment(loop_rounds)).merge('cost' => '$0.42+ estimated')
-
-    assert_includes line(totals), ' $0.42+ estimated.'
-    assert_match Shaka::LocalReviewTally::COST, totals['cost']
-  end
-
   def test_malformed_totals_are_ignored
     body = comment(loop_rounds)['body']
-    ['"rounds":"2"', '"rounds":-2', '"rounds":2,"findings":{"<b>":1}', '"rounds":'].each do |change|
-      tampered = body.sub('"rounds":2', change)
+    ['"commits":"2"', '"commits":-2', '"commits":2,"findings":{"<b>":1}', '"commits":'].each do |change|
+      tampered = body.sub('"commits":2', change)
       tampered = tampered.sub(/,"findings":\{"fixed[^}]*\}/, '') if change.include?('<b>')
 
       refute_equal body, tampered

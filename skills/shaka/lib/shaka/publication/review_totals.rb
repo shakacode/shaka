@@ -23,7 +23,7 @@ module Shaka
     end
 
     def parts(totals, url, head)
-      work = "#{count(totals['rounds'], 'round')} by #{count(totals['reviewers'], 'reviewer')}"
+      work = "#{count(totals['commits'], 'commit')} reviewed by #{count(totals['reviewers'], 'reviewer')}"
       ["[#{work}](#{url})", findings(totals['findings']), pending(totals['pending']),
        totals['cost']&.gsub('<', '&lt;'), older_commit(totals['head'], head)].compact
     end

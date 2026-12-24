@@ -13,7 +13,7 @@ class CliDescriptionReviewTotalsTest < Minitest::Test
   BODY = [
     "<!-- shaka:reply:local-review-loop-cccccccccccc-abcdef123456 -->\n# Local Adversarial Review",
     '<!-- shaka:local-reviewers {} -->', '**Reviewed revision:** `ccccccc`', '**Outcome:** No open findings.',
-    '<!-- shaka:review-tally {"rounds":3,"reviewers":2,"findings":{"fixed":4}} -->',
+    '<!-- shaka:review-tally {"commits":3,"reviewers":2,"findings":{"fixed":4}} -->',
     "REVIEWED #{HEAD} BY codex PROVIDER openai EFFORT low FINDINGS 0"
   ].join("\n\n").freeze
 
@@ -32,7 +32,7 @@ class CliDescriptionReviewTotalsTest < Minitest::Test
 
       assert_predicate status, :success?, error
       assert_includes File.read(File.join(dir, 'published.md')),
-                      "**Linked code review:** [3 rounds by 2 reviewers](#{URL}). 4 findings: 4 fixed."
+                      "**Linked code review:** [3 commits reviewed by 2 reviewers](#{URL}). 4 findings: 4 fixed."
     end
   end
 end

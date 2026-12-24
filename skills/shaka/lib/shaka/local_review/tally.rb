@@ -23,10 +23,10 @@ module Shaka
 
     def marker(rounds) = "<!-- shaka:review-tally #{JSON.generate(totals(rounds))} -->"
 
-    # A round is one commit, however many reviewers read it, as review.local_max_rounds counts them. A finding
-    # counts once however many reviewers or rounds reported it, under its latest disposition.
+    # Commits, as the comment's own Commits reviewed line counts them; its rounds count each reviewer apart. A
+    # finding counts once however many reviewers or commits it came from, under its latest disposition.
     def totals(rounds)
-      { 'rounds' => rounds.map(&:head).uniq.size,
+      { 'commits' => rounds.map(&:head).uniq.size,
         'reviewers' => rounds.map { ReviewAttestation.key(it.reviewer) }.uniq.size,
         'findings' => outcomes(rounds.flat_map(&:findings)),
         'cost' => LocalReviewSummary.new(rounds).cost[COST] }.compact
@@ -44,7 +44,7 @@ module Shaka
       tally = JSON.parse(text[COMMENT, 2] || 'null')
       return unless valid?(tally)
 
-      tally.slice('rounds', 'reviewers', 'findings', 'cost')
+      tally.slice('commits', 'reviewers', 'findings', 'cost')
            .merge('pending' => LocalReviewEvidence.pending_count(text), 'head' => ReviewAttestation.read(text)&.head)
     rescue JSON::ParserError
       nil
@@ -54,7 +54,7 @@ module Shaka
       return false unless tally.is_a?(Hash) && tally['findings'].is_a?(Hash)
 
       findings = tally['findings']
-      counts = [tally['rounds'], tally['reviewers'], *findings.values]
+      counts = [tally['commits'], tally['reviewers'], *findings.values]
       counts.all? { it.is_a?(Integer) && it.positive? } && known?(findings.keys) && cost?(tally['cost'])
     end
 

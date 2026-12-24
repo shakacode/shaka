@@ -65,7 +65,7 @@ the rating and the information specific to this PR:
 - The checkpoint reviewer's reasons, quoted. When a rule determines the rating,
   the first matching rule and file appear beside it. Low-risk reasons are folded.
 - **Linked code review**: a link to the review comment with its totals, such as
-  `3 rounds by 2 reviewers. 7 findings: 5 fixed, 2 documented. $1.24 estimated.`
+  `3 commits reviewed by 2 reviewers. 7 findings: 5 fixed, 2 documented. $1.24 estimated.`
 - Your repository's own risk record, folded, when your
   [PR evidence guide](../settings.md#project_guidance) asks for one.
 
@@ -74,8 +74,9 @@ The checkpoint shows the matching rule and the reviewer's reasons. Open
 **What automatic merging would do**, expand it to see additional reasons the PR
 would be held, such as a hold label or a size limit.
 
-In the **Linked code review** line, a round is one commit, however many reviewers read it, and
-a reviewer is one tool and model. Each finding counts once, by its latest outcome:
+In the **Linked code review** line, each commit is one round of review: your agent fixes
+what the reviewers found, then they read the new commit. A reviewer is one tool and
+model. Each finding counts once, by its latest outcome:
 
 - **Fixed** means your agent recorded the commit that fixes it.
 - **Documented** means the finding was recorded but not fixed.
