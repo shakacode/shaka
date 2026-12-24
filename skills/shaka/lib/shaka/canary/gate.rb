@@ -62,12 +62,12 @@ module Shaka
       end
     end
 
-    # Decides whether a canary run has the repository, model key, and token it needs.
+    # Decides whether a canary run has the repository, Claude token, and sandbox token it needs.
     # The result names missing settings. It never copies secret values.
     module Preflight
       NAMES = {
         'SHAKA_CANARY_REPO' => 'vars.SHAKA_CANARY_REPO',
-        'SHAKA_CANARY_MODEL_KEY' => 'secrets.SHAKA_CANARY_MODEL_KEY',
+        'CLAUDE_CODE_OAUTH_TOKEN' => 'secrets.CLAUDE_CODE_OAUTH_TOKEN',
         'SHAKA_CANARY_TOKEN' => 'secrets.SHAKA_CANARY_TOKEN'
       }.freeze
       REPO = %r{\A[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\z}
