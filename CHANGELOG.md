@@ -30,6 +30,8 @@ from working is a major version.
 
 ### Changed
 
+- In T3 Code, Shaka and both control towers use T3’s native tools first for
+  PR status and checks. Shaka’s trusted reader still filters the discussion.
 - Use `/shaka polish PR_URL` to prepare an open PR without merging it.
   Existing `finish` prompts still work.
 - In T3 Code, Shaka tells you when a thread is ready to settle and leaves it active.
