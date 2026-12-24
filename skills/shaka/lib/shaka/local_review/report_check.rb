@@ -49,7 +49,7 @@ module Shaka
       end
 
       { 'status' => 'reported', 'head' => head, 'reviewer' => reviewer.to_h,
-        'evidence' => 'host_report', 'cli_invocation_verified' => false, 'report' => path }
+        'evidence' => LocalReviewEvidence::HOST_REPORT, 'cli_invocation_verified' => false, 'report' => path }
     end
 
     def missing_reviewer(head)

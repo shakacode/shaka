@@ -71,12 +71,17 @@ class ReviewDepthWorkflowTest < Minitest::Test
 
   # A comment Shaka renders today names its reviewers in the JSON marker; the fixture table covers the labeled line.
   def test_a_published_two_reviewer_comment_selects_the_shaka_pass
-    assert_equal SHAKA, depth([published(round(HEAD), round(HEAD, reviewer: 'anthropic/claude',
-                                                                  report: report(HEAD, reviewer: 'anthropic/claude')))])
+    assert_equal SHAKA, depth([published(round(HEAD), claude_round)])
   end
 
   def test_a_published_comment_without_claude_runs_the_full_review
     assert_equal FULL, depth([published(round(HEAD))])
+  end
+
+  # Shaka cannot confirm who wrote a report it did not launch, so that Claude review never shortens the hosted one.
+  def test_a_host_reported_claude_review_selects_the_full_review
+    assert_equal FULL, depth([published(host_reported(round(HEAD)), host_reported(claude_round))])
+    assert_equal SHAKA, depth([published(host_reported(round(HEAD)), claude_round)])
   end
 
   def test_unreadable_comments_select_the_full_review
@@ -88,6 +93,10 @@ class ReviewDepthWorkflowTest < Minitest::Test
   end
 
   private
+
+  def claude_round = round(HEAD, reviewer: 'anthropic/claude', report: report(HEAD, reviewer: 'anthropic/claude'))
+
+  def host_reported(round) = round.merge('evidence' => 'host_report')
 
   def published(*rounds)
     part = Shaka::LocalReviewLoopComment.new({ 'rounds' => rounds }, subject: ->(_) { 'S' }).parts.first
