@@ -78,7 +78,7 @@ class TakeoverForkCheckoutTest < Minitest::Test
     @task = File.join(@dir, "takeover-#{head.hash}")
     git(@dir, 'clone', '--quiet', @origin, @task)
     script = CHECKOUT.sub('https://github.com/$HEAD_REPOSITORY.git', @fork).sub('pull/N/', 'pull/42/')
-    Open3.capture2e({ 'HEAD_BRANCH' => head }, 'sh', '-e', '-c', script, chdir: @task)
+    Open3.capture2e({ 'HEAD_BRANCH' => head }, 'sh', '-c', script, chdir: @task)
   end
 
   def advance_base

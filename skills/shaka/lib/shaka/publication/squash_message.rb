@@ -71,7 +71,7 @@ module Shaka
     # Git reads trailers only from the last paragraph, so co-authors in the body's own last paragraph join the
     # carried ones. Beside other text they could be credit or an example, so that is refused, not guessed.
     def split_credits(text)
-      *prose, last = text.gsub("\r\n", "\n").strip.split(/\n[ \t]*\n/)
+      *prose, last = text.gsub("\r\n", "\n").strip.split(/\n(?:[ \t]*\n)+/)
       credits, other = last.lines.partition { |line| line.match?(TRAILER) }
       return [text, nil] if credits.empty?
       return [prose.join("\n\n"), last] if other.empty?

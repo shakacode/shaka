@@ -52,8 +52,8 @@ class SquashMessageTest < Minitest::Test
                  Shaka::SquashMessage.new({ 'title' => 'T', 'body' => body }, number: 1, commit_messages: commits).body
   end
 
-  def test_co_authors_closing_a_body_with_mixed_line_endings_all_survive
-    body = "Why.\n\nCo-authored-by: Lee <lee@example.com>\r\nCo-authored-by: Sam <sam@example.com>"
+  def test_co_authors_closing_a_body_with_uneven_line_breaks_all_survive
+    body = "Why.\n\n\nCo-authored-by: Lee <lee@example.com>\r\nCo-authored-by: Sam <sam@example.com>"
 
     assert_equal "Why.\n\nCo-authored-by: Lee <lee@example.com>\nCo-authored-by: Sam <sam@example.com>",
                  squash(body:).body

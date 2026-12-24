@@ -49,9 +49,9 @@ remote settings. Fetching from the base keeps trusted settings and base comparis
 the fork; `branch check` and `branch push` follow the push URL:
 
 ```bash
-git remote set-url --push origin "https://github.com/$HEAD_REPOSITORY.git"
-git fetch origin "pull/N/head:refs/heads/$HEAD_BRANCH"
-git switch "$HEAD_BRANCH"
+git remote set-url --push origin "https://github.com/$HEAD_REPOSITORY.git" &&
+  git fetch origin "pull/N/head:refs/heads/$HEAD_BRANCH" &&
+  git -c core.hooksPath=/dev/null switch "$HEAD_BRANCH"
 ```
 
 The fetch refuses a name that collides with the base branch, such as `main`. Stop there, and
@@ -67,15 +67,15 @@ can read the checkout's own settings. Pass `origin/BASE` to `evidence guard --ba
 Before accepting the head, prove push access. This writes nothing:
 
 ```bash
-git push --dry-run origin "HEAD:refs/heads/$HEAD_BRANCH"
+git push --dry-run --no-verify origin "HEAD:refs/heads/$HEAD_BRANCH"
 ```
 
 Pause when it fails; ask the maintainer to have the author allow maintainer edits or apply
 the changes. When the GitHub branch API does not report `protected: false` for the branch,
 pause until the maintainer confirms that this Git account can push to it.
 
-Read the PR again. If its head differs from the one you checked, repeat the checks above.
-Then accept the head and publish the new owner as
+Run Intake's `claim` and settle any other hit. Then read the PR again, repeating the
+checks above if its head or merge state changed. Only then accept the head and publish the new owner as
 [recovery](delivery.md#recover-an-unfinished-pr) describes. Before running the PR's code,
 read what it changes in the repository's check commands and the scripts they call.
 
