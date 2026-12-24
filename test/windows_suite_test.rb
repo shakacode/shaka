@@ -28,15 +28,6 @@ class WindowsSuiteTest < Minitest::Test
     refute_includes output, 'NEW WINDOWS FAILURE test/old_test.rb'
   end
 
-  # A run that hits the time limit during the second pass must still say what broke.
-  def test_new_failures_are_named_before_they_run_again
-    output, = run_suite({ 'fresh' => 'exit 1', 'other' => 'exit 1' }, known: [])
-    before, after = output.split("RUNNING AGAIN test/fresh_test.rb test/other_test.rb\n")
-
-    assert_includes before, 'FAIL test/other_test.rb'
-    assert_includes after, 'FAIL test/fresh_test.rb'
-  end
-
   def test_a_listed_file_that_passes_is_named
     output, suite = run_suite({ 'old' => 'exit 0' }, known: ['old'])
 
@@ -44,13 +35,13 @@ class WindowsSuiteTest < Minitest::Test
     assert_includes output, 'LISTED FILE PASSED test/old_test.rb'
   end
 
-  # Some files fail on Windows only now and then, so one failure is not evidence of a break.
-  def test_an_unlisted_file_that_passes_on_its_second_run_does_not_fail_the_suite
-    flaky = "ran = File.exist?('ran')\nFile.write('ran', '')\nexit ran"
-    output, suite = run_suite({ 'flaky' => flaky }, known: [])
+  # Without Git nothing is tested, so a listed file must not excuse it.
+  def test_a_missing_git_fails_the_suite_even_from_a_listed_file
+    output, suite = run_suite({ 'old' => "abort 'git executable not found'" }, known: ['old'])
 
-    assert_predicate suite, :ok?, output
-    assert_includes output, 'suite failed files=1 known=0 new=0'
+    refute_predicate suite, :ok?
+    assert_includes output, 'git executable not found; pull request 748'
+    refute_includes output, 'LISTED FILE PASSED'
   end
 
   def test_a_file_that_never_exits_counts_as_a_failure

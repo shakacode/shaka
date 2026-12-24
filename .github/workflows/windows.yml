@@ -103,7 +103,7 @@ jobs:
 
       # Each test file runs on its own, and one still running after 90s is stopped and counts as failed.
       # Files that often fail on Windows are in .github/windows/known-failures.txt (issue 799), so this step
-      # fails only when another file fails twice. One file Windows Ruby cannot load is
+      # fails only when another file fails. One file Windows Ruby cannot load is
       # test/local_evaluation_probe_container_test.rb, which needs pty.
       - name: Test suite
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
