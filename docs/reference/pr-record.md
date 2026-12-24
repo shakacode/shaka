@@ -77,7 +77,7 @@ would be held, such as a hold label or a size limit.
 In the **Linked code review** line, a round is one commit, however many reviewers read it, and
 a reviewer is one tool and model. Each finding counts once, by its latest outcome:
 
-- **Fixed** means your agent recorded a fix and a later round reviewed the new commit.
+- **Fixed** means your agent recorded the commit that fixes it.
 - **Documented** means the finding was recorded but not fixed.
 - **Needs attention** counts findings that still need a fix or a decision.
 
