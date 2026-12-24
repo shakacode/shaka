@@ -2,6 +2,7 @@
 
 require 'pathname'
 require_relative 'install_scenario_support'
+require_relative 'support/in_process_installer'
 
 # Builds a default install with a linked worktree and checks that every surface names the links.
 module DevelopmentLinkSteps
@@ -53,6 +54,7 @@ class InstallDevelopmentLinksTest < Minitest::Test
   include InstallScenarioSupport
   include InstallRefusalSteps
   include DevelopmentLinkSteps
+  include InProcessInstaller
 
   def test_a_host_link_into_a_worktree_skill_goes_to_a_person
     root, feature = default_with_worktree

@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
 require_relative 'install_scenario_support'
+require_relative 'support/in_process_installer'
 
 # Skill files installation would refuse, including changes Git does not show: each gets a step that fixes it.
 class InstallStatusFilesTest < Minitest::Test
   include InstallScenarioSupport
+  include InProcessInstaller
 
   def test_a_writable_skill_file_is_unsafe
     root = default_install

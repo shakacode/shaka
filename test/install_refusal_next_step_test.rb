@@ -2,11 +2,13 @@
 
 require_relative 'install_scenario_support'
 require_relative '../skills/shaka/lib/shaka/install/directory_safety'
+require_relative 'support/in_process_installer'
 
 # Each installer refusal ends with a next command that clears it, or says a person must decide.
 class InstallRefusalNextStepTest < Minitest::Test
   include InstallScenarioSupport
   include InstallRefusalSteps
+  include InProcessInstaller
 
   def test_a_writable_checkout_names_the_chmod_that_clears_it
     root = default_install
