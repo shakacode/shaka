@@ -3,8 +3,8 @@ name: Windows
 # Free windows-latest runner. Pull requests and pushes run the quick steps, and a
 # failing quick step fails this check. Once Ruby is set up, each later step runs even
 # when an earlier one failed, so one Windows bug does not hide the others. The full test
-# suite takes over an hour and does not pass on Windows yet. It runs nightly only in
-# upstream Shaka, or when someone starts this workflow by hand. Its failure does not fail the check.
+# suite takes over an hour. It runs nightly only in upstream Shaka, or when someone starts
+# this workflow by hand, and fails when a file that is not a known Windows failure breaks.
 # Every pull request reports this check, so main can require it. A change the shared
 # classifier admits as documentation only skips every step after detection.
 on:
@@ -97,20 +97,12 @@ jobs:
           $ruby = (Get-Command ruby.exe -CommandType Application).Source
           & $ruby --disable-gems --disable-rubyopt "$PWD\skills\shaka\scripts\shaka.rb" workflow > $null
 
-      # Each test file runs on its own. A file still running after 90s is
-      # killed and printed as a WINDOWS suite gap. On current main, test_helper
-      # raises "git executable not found" until pull request 748 looks up
-      # git.exe, and the suite stops after the first file that hits that.
-      # A windows-latest run that includes that lookup (actions run 39495412891)
-      # then finished 172 files and failed 205. The repeated causes were
-      # Errno::ENOEXEC spawning an extensionless shebang, ArgumentError from
-      # pgroup, harbor paths rejected unless they start with "/", File.open
-      # on a directory in the budget ledger, ENAMETOOLONG under the install
-      # home, and require pty in test/local_evaluation_probe_container_test.rb.
-      # Five private trial files were still running at 90s.
+      # Each test file runs on its own, and one still running after 90s is stopped and counts as failed.
+      # Files that already fail on Windows are in .github/windows/known-failures.txt (issue 799), so this
+      # step fails only when another file does. One Windows Ruby cannot load is
+      # test/local_evaluation_probe_container_test.rb, which needs pty.
       - name: Test suite
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
-        continue-on-error: true
         env:
           SHAKA_TEST_WORKERS: "2"
         run: ruby bin/windows-exercise suite

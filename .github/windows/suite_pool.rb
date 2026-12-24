@@ -3,22 +3,24 @@
 require 'tempfile'
 
 # Runs each suite file in its own process. One file that cannot load, or that
-# does not exit, is recorded and the rest still run.
+# does not exit, is recorded in failed and the rest still run.
 class WindowsSuitePool
   def initialize(session, workers:, seconds:)
     @session = session
     @workers = workers
     @seconds = seconds
-    @ok = true
+    @failed = []
     @stop = false
     @queue = []
     @active = []
   end
 
+  attr_reader :failed
+
   def run(files)
     @queue = files.map.with_index(1) { |file, index| { file:, index:, total: files.size } }
     pump until @queue.empty? && @active.empty?
-    @ok
+    failed
   end
 
   private
@@ -35,13 +37,14 @@ class WindowsSuitePool
 
   def start_next
     item = @queue.shift
-    puts "suite #{item[:index]}/#{item[:total]} #{item[:file]}"
+    file = item[:file]
+    puts "suite #{item[:index]}/#{item[:total]} #{file}"
     log = Tempfile.new('shaka-suite')
-    pid = spawn_file(item[:file], log)
-    @active << { file: item[:file], pid:, log:, deadline: clock + @seconds }
+    pid = spawn_file(file, log)
+    @active << { file:, pid:, log:, deadline: clock + @seconds }
   rescue SystemCallError => e
-    @ok = false
-    puts "FAIL #{item[:file]}: #{e.class}: #{e.message}"
+    @failed << file
+    puts "FAIL #{file}: #{e.class}: #{e.message}"
   end
 
   def spawn_file(file, log)
@@ -99,13 +102,13 @@ class WindowsSuitePool
 
   def gap_failure(file, output)
     puts output
-    @ok = false
+    @failed << file
     puts "FAIL #{file}"
   end
 
   def gap(file, reason, output)
     puts output if output
-    @ok = false
+    @failed << file
     puts "WINDOWS suite gap: #{file} - #{reason}"
   end
 
