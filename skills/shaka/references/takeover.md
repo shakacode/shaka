@@ -1,0 +1,100 @@
+# Take over an open PR
+
+Use this for `takeover PR_URL` or another request to take over an open PR. You become
+its owner and run the full workflow on the original PR. The request alone does not
+confirm that the previous owner stopped, and it changes no merge permission.
+
+## Check before writing
+
+Settle these before any push, comment, or description. Ask what is missing in one
+question, with the evidence you found.
+
+1. **State.** Read the live PR with `pr`. Confirm it is open, outside the merge queue
+   and free of pending auto-merge. If a merge is pending or its state is unknown, warn
+   that it could still land and pause for the maintainer. Leave merge settings unchanged.
+2. **Owner.** Require the confirmation that
+   [recovery](delivery.md#recover-an-unfinished-pr) describes. Report signs of current
+   work, such as recent commits or a `running` WIP note, even when the user says the
+   owner stopped. Ask whether the owner has unpushed work.
+3. **Head.** Compare the live head with any commit a handoff or earlier review names. If
+   it moved, inspect the difference and resolve conflicts with the handoff first.
+4. **Push access.** Read `head.repo.full_name` and `maintainer_can_modify` from
+   `gh api repos/OWNER/REPO/pulls/N`. For a fork, continue only when
+   `maintainer_can_modify` is true or `permissions.push` is true in
+   `gh api repos/HEAD_REPOSITORY`. Otherwise pause: ask the maintainer to have the
+   author allow maintainer edits or apply the changes.
+5. **Merge choice.** Resolve it as Intake does. When WIP Details says the user will
+   merge, keep Ask until the user changes that.
+
+A request to replace or close the contributor's PR needs its own maintainer decision.
+Until then, offer to continue in place.
+
+## Recover the goal and review history
+
+Read the description, commits and linked issues, and read discussion only with
+`comments`. Separate the goal from the author's implementation, which you may change.
+List each review finding still open, and check it against the current head.
+
+## Check out the branch
+
+For a branch in the base repository, use the normal checkout.
+
+For a fork, make a separate clone of the base repository, because worktrees share
+remote settings. Fetching from the base keeps trusted settings and base comparisons off
+the fork; `branch check` and `branch push` follow the push URL:
+
+```bash
+git remote set-url --push origin https://github.com/HEAD_REPOSITORY.git
+git fetch origin pull/N/head:HEAD_BRANCH
+git switch HEAD_BRANCH
+```
+
+`gh pr checkout` sends pushes to the fork by its own setting, which `branch check` refuses.
+
+Before running the PR's code, read what it changes in the repository's check commands
+and the scripts they call. Then accept the head and publish the new owner as
+[recovery](delivery.md#recover-an-unfinished-pr) describes.
+
+## Verify and fix
+
+Reproduce the reported problem on the current base, then check it on the PR head. If
+the base already solves it, report that and stop. Add fixes as separate commits after
+the author's. When the branch needs the base, merge it in instead of rebasing, so the
+author's commits stay as they pushed them. Continue with Verify, treating earlier
+results and reviews as history until they cover the current head.
+
+## Preserve credit
+
+Preserve Git authors and co-author trailers. Credit contributors in the PR
+description. Keep private handoff details out.
+
+For a squash, Shaka carries trailers from commit messages, not commit authors. Use only
+identities verified for publication by the contributor or already public
+in their commits. Add missing `Co-authored-by` trailers to an already
+needed follow-up commit before validation. With no edits due, leave the
+branch intact and include missing trailers in the proposed squash body.
+
+Before a ready checkpoint or handoff, verify every contributor’s credit
+against what will survive the merge.
+
+- For rebase and merge-commit queues, check the authors and trailers of
+  the surviving branch commits.
+- For a squash queue, check what its defaults include. An empty body drops
+  trailers and branch messages omit credits added only to the proposed body.
+- For a squash outside a queue, preview the checkpoint body read-only.
+  From the trusted installation’s `lib`, require `shaka/post_implementation`
+  and use `Shaka::SquashMessage.for(Shaka::GitHub.new(repo, number), content).body`
+  with the verified PR and parsed squash JSON. Check each expected trailer
+  appears once with `git interpret-trailers --parse`. The standalone
+  `squash-message` command publishes.
+
+If credit is missing or uncertain, stop before readiness, enqueueing or
+merging, even under Auto. Ask the maintainer how to resolve it. For a manual
+squash outside a queue, prepare one corrected title and body with all verified
+contributors in a single final trailer block. Parse it again and give the
+verified text in the decision request. Keep the hold while the checkpoint
+would offer a conflicting message. Recheck the resolution before continuing.
+Recheck the effective message source and credit immediately before submitting
+a merge or enqueue request, even at the same head.
+At a ready manual squash outside a queue, tell the maintainer to use the verified message
+and check the trailers before confirming on GitHub.

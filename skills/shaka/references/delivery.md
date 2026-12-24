@@ -207,9 +207,10 @@ and stop. Otherwise run `handoff OWNER/REPO NUMBER --root DIR --ref SHA` to read
 the live head, label, checks, and walkthrough and WIP heads, then continue. A missing
 or outdated note after a crash is a reason to inspect live state, not to abandon recovery.
 
-**Take over in a new task:** require maintainer confirmation that the previous
+**Take over in a new task:** start with the [takeover checks](takeover.md), which
+cover push access, forks and credit. Require maintainer confirmation that the previous
 owner stopped or is handing over. An idle task, old timestamp, or missing note
-is insufficient. Then, in a checkout whose `origin` holds the PR head, check it out under its
+is insufficient. Then, in a checkout whose `origin` pushes to the PR's branch, check it out under its
 own branch name, run `branch check`, bring the local branch up to the live head, and accept it
 with `branch accept --head SHA`. Then publish a complete note with a new owner tag before other
 work. Immediately after it, post a takeover comment with

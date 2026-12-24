@@ -28,7 +28,7 @@ merge. Leave merge settings alone. Defer pushes and anything that could
 advance the merge or present the PR as ready. Report outstanding `handoff`
 items and their owners in chat. The confirmed owner still records progress
 and decisions and [withdraws stale readiness](continued-feedback.md#4-answer-each-new-request-once).
-Keep the [takeover pause](t3-takeover.md#identify-the-work) before accepting
+Keep the [takeover pause](takeover.md#check-before-writing) before accepting
 another owner’s PR.
 
 Ask the maintainer to check GitHub and restore access to any unreadable

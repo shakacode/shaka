@@ -57,13 +57,14 @@ topics:
     prompts:
       - "/shaka take over https://github.com/OWNER/REPO/pull/123"
     url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md#resume-unfinished-work
-    aliases: [resume, recover, takeover, wip]
+    aliases: [resume, recover, wip]
 
   - id: reviews
     group: review
-    title: Evaluate PRs and take walkthroughs
-    summary: Check what needs your attention on a PR or walk through it one concept at a time.
+    title: Review only, or take a walkthrough
+    summary: Get findings without changing the PR, or walk through it one concept at a time.
     prompts:
+      - "/shaka Review only: https://github.com/OWNER/REPO/pull/123"
       - "/shaka tour https://github.com/OWNER/REPO/pull/123"
       - "/shaka Walk me through https://github.com/OWNER/REPO/pull/123 one concept at a time"
     url: https://github.com/shakacode/shaka/blob/main/docs/pr-verification.md
@@ -79,6 +80,16 @@ topics:
       - "/shaka polish https://github.com/OWNER/REPO/pull/123 with screenshots"
     url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md#polish-a-teammates-pr
     aliases: [finish]
+
+  - id: takeover
+    group: review
+    title: Take over a contributor's PR
+    summary: Finish the remaining fixes, verification, and review on the original PR and keep the author's credit. Your merge choice still applies.
+    prompts:
+      - "/shaka takeover https://github.com/OWNER/REPO/pull/123"
+      - "/shaka takeover https://github.com/OWNER/REPO/pull/123 The author has handed off. Leave the ready PR for me to merge"
+    url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md#take-over-a-contributors-pr
+    aliases: [take-over, contributor]
 
   - id: docs-review
     group: review

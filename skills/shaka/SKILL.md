@@ -28,6 +28,8 @@ merged PRs, follow the [retrospective procedure](references/retrospective.md) an
 To find stalled agent PRs, follow the [stall check](references/stall-check.md) and stop after its report.
 To polish an open PR written without Shaka, such as `polish PR_URL` or its alias `finish PR_URL`, follow the
 [polish procedure](references/finish-pr.md) and stop after its hand-back.
+To take over an open PR, such as `takeover PR_URL`, read the [takeover procedure](references/takeover.md),
+then continue below as for a task.
 For a request to review documentation together, one topic at a time, follow the
 [guided documentation review](references/guided-documentation-review.md) and stop after each
 topic.
