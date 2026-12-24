@@ -7,7 +7,6 @@ Try [a few Shaka tasks](getting-started.md) first.
 
 A **Repository Control Tower (RCT)** gives you one chat for choosing work and
 following PRs in a repository. **You can set up an RCT without a master.**
-The four setup skills describe this path. Live trials across all hosts are pending.
 An optional **Master Control Tower (MCT)** coordinates work across RCTs. It also tracks
 dependencies, such as a library fix an application upgrade needs.
 
@@ -57,8 +56,8 @@ Install Shaka's T3 Code control towers with --with-t3-towers in each provider's 
 Each T3 repository needs [team settings](settings-guide.md#use-individual-or-team-settings)
 committed on its default branch. One master can coordinate threads across providers
 in the same T3 Code environment that expose `T3CODE_THREAD_ID` and T3's native thread
-tools (live end-to-end T3 tower runs have not yet been exercised across providers,
-and Cursor's top-level `T3CODE_THREAD_ID` behavior is unverified).
+tools. Live T3 tower runs have covered Codex threads only, and Cursor's top-level
+`T3CODE_THREAD_ID` behavior is unverified.
 
 ## Add a master when repositories depend on each other
 
