@@ -85,11 +85,13 @@ maintainer to have the author allow maintainer edits or apply the changes. When 
 branch API does not report `protected: false` for the branch, pause until the maintainer
 confirms that this Git account can push to it.
 
-Resolve the base as Plan does, including its confirmation of an unfamiliar one. Reproduce
-the reported problem there; if the base already solves it, report that and stop. Run
-Intake's `claim` and settle any other hit. Then fetch the base and read the PR again,
-repeating these checks if the head, the base or its tip, or the merge state changed. Only
-then accept the head and publish the new owner as [recovery](delivery.md#recover-an-unfinished-pr) describes. In that first note
+Resolve the base as Plan does, including its confirmation of an unfamiliar one, and fetch
+it. Reproduce the reported problem there; if the base already solves it, report that and
+stop. Run Intake's `claim` and settle any other hit.
+
+Then fetch and read the PR once more. If anything these checks relied on changed, such as
+the head, base, merge state or WIP owner, repeat them. Only then accept the head and
+publish the new owner as [recovery](delivery.md#recover-an-unfinished-pr) describes. In that first note
 and every later one, including the ready handoff, start `wip.state` with “Takeover”, or
 “Takeover, user will merge” when the merge is reserved. A resumed task relies on it.
 
