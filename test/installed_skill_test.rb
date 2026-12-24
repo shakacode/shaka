@@ -27,6 +27,14 @@ class InstalledSkillTest < Minitest::Test
     assert_edited both
   end
 
+  def test_a_link_out_of_the_skill_folder_matches_nothing
+    write('shared/instructions.md', 'shared')
+    FileUtils.rm(installed('SKILL.md'))
+    symlink('../shared/instructions.md', installed('SKILL.md'))
+
+    assert_edited commit_all
+  end
+
   def test_a_file_in_place_of_a_link_is_an_edit
     symlink('SKILL.md', installed('link.md'))
     linked = commit_all

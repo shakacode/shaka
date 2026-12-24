@@ -99,14 +99,16 @@ module Shaka
       found.select { |path| File.symlink?(full(path)) || !File.directory?(full(path)) }.sort
     end
 
-    # Git stores a link as its target. Anything but a link or a regular file, such as a pipe that would never
-    # finish reading, matches nothing.
+    # Git stores a link as its target, so a link out of the folder could show a file this check never compares.
+    # Anything but a link or a regular file, such as a pipe that would never finish reading, matches nothing.
     def blob?(file, mode, id)
-      return File.symlink?(file) && hash?(File.readlink(file).b, id) if mode == LINK
+      return inside?(file) && hash?(File.readlink(file).b, id) if mode == LINK
       return false if File.symlink?(file) || !File.file?(file) || File.size(file) > LARGEST
 
       hash?(File.binread(file), id)
     end
+
+    def inside?(link) = File.symlink?(link) && File.realpath(link).start_with?("#{@path}/")
 
     def hash?(content, id) = Digest::SHA1.hexdigest("blob #{content.bytesize}\0#{content}") == id
 
