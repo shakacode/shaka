@@ -30,22 +30,27 @@ module Shaka
 
     # Names only, for readers who leave the fold closed. The table repeats a skill for each phase; this does not.
     def visible_line
-      "**#{SUMMARY}:** #{listed.map(&:first).uniq.join(', ')}" if listed.any?
+      names = listed.map { |record, _| record['name'] }.uniq
+      "**#{SUMMARY}:** #{names.map { |name| literal(name) }.join(', ')}" if names.any?
     end
 
     private
 
-    def rows = @rows ||= @records.map { |record| row(record) }
+    # Rendering a row validates its record, so every reader of a record goes through here.
+    def rows = @rows ||= @records.map { |record| [record, row(record)] }
 
     # Every managed PR uses Shaka, and provenance already names the workflow version that ran.
-    def listed = rows.zip(@records).reject { |_, record| shaka?(record) }.map(&:first).uniq
+    def listed = rows.reject { |record, _| shaka?(record) }
+
+    # Encoding punctuation keeps Markdown and HTML out; hyphens stay so names can be searched for.
+    def literal(name) = "<code>#{name.gsub(/[^\p{Alnum} -]/) { |character| "&##{character.ord};" }}</code>"
 
     def shaka?(record)
       record['name'].casecmp?('shaka') && record['source'].casecmp?('ShakaCode/shaka')
     end
 
     def body
-      return table(listed) if listed.any?
+      return table(listed.map(&:last).uniq) if listed.any?
       return 'No skills besides Shaka were reported.' if rows.any?
 
       'No skill use recorded; coverage is UNKNOWN.'

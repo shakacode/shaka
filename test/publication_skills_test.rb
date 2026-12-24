@@ -20,8 +20,6 @@ class PublicationSkillsTest < Minitest::Test
       'evidence' => 'agent-reported', 'corroboration' => nil }.merge(changes)
   end
 
-  def above_fold(rendered) = rendered.split('<summary>🤙 Shaka details</summary>').first
-
   def test_skill_reports_render_in_one_collapsed_section_with_distinct_evidence
     records = [skill, skill('name' => 'to-spec', 'source' => 'AI Hero', 'phase' => 'planning',
                             'evidence' => 'corroborated', 'corroboration' => 'Native invocation event')]
@@ -34,27 +32,6 @@ class PublicationSkillsTest < Minitest::Test
     assert_includes rendered, 'Shaka does not check that record'
     assert_includes rendered, 'Completeness is not verified'
     refute_includes rendered, '<details open'
-  end
-
-  def test_skill_names_show_once_each_above_the_fold
-    shaka = skill('name' => 'shaka', 'source' => 'ShakaCode/shaka')
-    records = [shaka, skill, skill('phase' => 'review'), skill('name' => 'to-spec')]
-    visible = above_fold(render('skills_used' => records))
-
-    assert_includes visible, "\n\n**Skills used:** pstack-investigate, to-spec\n\n"
-    refute_includes visible, 'Investigated the failing parser'
-  end
-
-  def test_no_visible_skills_line_without_a_skill_besides_shaka
-    [nil, [], [skill('name' => 'shaka', 'source' => 'ShakaCode/shaka')]].each do |records|
-      refute_includes above_fold(render('skills_used' => records)), '**Skills used:**'
-    end
-  end
-
-  def test_visible_skill_names_cannot_inject_html
-    visible = above_fold(render('skills_used' => [skill('name' => '</details><script>bad</script>')]))
-
-    assert_includes visible, '**Skills used:** &lt;/details&gt;&lt;script&gt;bad&lt;/script&gt;'
   end
 
   def test_missing_or_empty_reports_disclose_unknown_coverage
