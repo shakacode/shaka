@@ -44,6 +44,11 @@ HEAD_REPOSITORY="$(gh api repos/OWNER/REPO/pulls/N --jq .head.repo.full_name)"
 HEAD_BRANCH="$(gh api repos/OWNER/REPO/pulls/N --jq .head.ref)"
 ```
 
+Stop before the checkout when either variable is empty, or when the branch is the head
+repository's default branch, has the base branch's name, or starts with `origin/`, which
+would shadow the base in later checks. Leave the pushes on such a branch to the author;
+offer review findings or a polish.
+
 For a branch in the base repository, use the normal checkout.
 
 For a fork, make a separate clone of the base repository, because worktrees share
@@ -56,23 +61,21 @@ git remote set-url --push origin "https://github.com/$HEAD_REPOSITORY.git" &&
   git -c core.hooksPath=/dev/null switch "$HEAD_BRANCH"
 ```
 
-Before the fetch, stop when either variable is empty, or when the branch has the base
-branch's name or starts with `origin/`, which would shadow the base in later checks. Stop
-too when the fetch refuses the name. Leave the pushes on such a branch to the author; offer review findings or a
-polish.
+Treat a name the fetch refuses the same way.
 
 Run every `claim` with `--root` at a checkout of the trusted default-branch commit, since it
 can read the checkout's own settings. Pass `origin/BASE` to `evidence guard --base`.
 
 `gh pr checkout` sends pushes to the fork by its own setting, which `branch check` refuses.
 
-Before accepting the head, prove push access. This writes nothing:
+Bring the checkout to the live head, then prove push access before accepting it. This
+writes nothing:
 
 ```bash
 git push --dry-run --no-verify origin "HEAD:refs/heads/$HEAD_BRANCH"
 ```
 
-Pause when it fails; ask the maintainer to have the author allow maintainer edits or apply
+Refresh the head when the push is not a fast-forward. Pause on any other failure; ask the maintainer to have the author allow maintainer edits or apply
 the changes. When the GitHub branch API does not report `protected: false` for the branch,
 pause until the maintainer confirms that this Git account can push to it.
 

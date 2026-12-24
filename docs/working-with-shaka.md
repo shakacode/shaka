@@ -354,8 +354,8 @@ If you already know, add who stopped working and who merges, such as "The author
 off. Leave the ready PR for me to merge". Otherwise the agent asks you to confirm that the
 author stopped, even when the PR looks idle, so two people don't push to one branch. It also
 pauses when GitHub might already merge the PR, or when it can't push to the branch. For a
-fork, the author can turn on **Allow edits by maintainers**. If the fork's branch is
-named like your base branch, such as `main`, the author applies the fixes.
+fork, the author can turn on **Allow edits by maintainers**. If the PR comes
+from a default branch, such as the fork's `main`, the author applies the fixes.
 
 The agent keeps the original PR and the author's commits. It checks that the problem still
 happens without the PR, tests the fix, and adds its own fixes as separate commits. Taking over
