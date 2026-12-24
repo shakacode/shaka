@@ -510,6 +510,8 @@ TOTAL is an absolute task limit, including the reviews in every ledger in `$LEDG
 do not add budgets. `task-budget.json` there counts every start, with or without a limit. A limit
 set from one ledger applies to all of them without flags, in place of the repository round cap. Keep all of
 a task's ledgers there, including those of its split PRs: a ledger elsewhere starts uncounted.
+A total set before `task-budget.json` existed binds only its own ledger; after a rebase or base change, pass
+the maintainer's total again, less any starts that file does not count.
 Each permitted review start consumes a slot even if its launch or report fails.
 Several reviewers of one commit each consume a slot. Verify human authorization
 before selecting the total.

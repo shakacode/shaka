@@ -137,30 +137,6 @@ class LocalReviewSharedBudgetGuardTest < Minitest::Test
     end
   end
 
-  def test_a_ledger_from_before_the_task_count_joins_it_once
-    in_loop do |head|
-      loop_round(head, findings: 0)
-      File.write(@ledger, JSON.generate(stored.except('task_counted')))
-      FileUtils.rm(beside('task-budget.json'))
-      loop_round(next_head(1), findings: 0)
-      loop_round(next_head(2), findings: 0)
-      assert_equal({ 'used' => 3 }, shared)
-    end
-  end
-
-  def test_a_spent_limit_from_before_the_task_count_reaches_a_new_ledger
-    in_loop do |head|
-      loop_round(head, findings: 0, max_review_executions: 1, budget_reason: 'One start')
-      File.write(@ledger, JSON.generate(stored.except('task_counted')))
-      FileUtils.rm([beside('task-budget.json'), @trace])
-      2.times do
-        assert_refused(head, 'Task review execution budget (1) reached')
-        other_ledger
-      end
-      refute_path_exists @trace
-    end
-  end
-
   def test_a_task_without_a_limit_is_never_refused_over_a_lost_count
     in_loop do |head|
       loop_round(head, findings: 0)
@@ -196,6 +172,71 @@ class LocalReviewSharedBudgetGuardTest < Minitest::Test
         assert_refused(head, 'is reserved')
       end
     end
+  end
+end
+
+# A ledger an earlier Shaka version wrote, or one left behind by a base change, may still start a review.
+class LocalReviewEarlierLedgerTest < Minitest::Test
+  include LocalReviewSharedBudgetSteps
+
+  def test_a_refused_start_on_another_base_keeps_the_base_a_ledger_reviewed
+    in_loop do |head|
+      loop_round(head, findings: 0)
+      first = @ledger
+      other_ledger
+      loop_round(head, findings: 0, max_review_executions: 2, budget_reason: 'Two')
+      assert_refused_from(first, head, 'Task review execution budget (2) reached')
+      assert_equal git!(@root, 'rev-parse', "#{head}^").strip, stored.fetch('base')
+    end
+  end
+
+  def test_an_earlier_limit_binds_only_its_own_ledger
+    in_loop do |head|
+      earlier_ledger(head, max_review_executions: 2, budget_reason: 'Two starts')
+      loop_round(next_head(1), findings: 0)
+      assert_refused(next_head(2), 'Task review execution budget (2) reached')
+      assert_equal({ 'used' => 2 }, shared)
+      other_ledger
+      loop_round(next_head(3), findings: 0)
+      assert_equal({ 'used' => 3 }, shared)
+    end
+  end
+
+  def test_an_earlier_ledger_on_a_new_base_asks_for_the_total_until_the_task_has_one
+    in_loop do |head|
+      first = earlier_ledger(head, **LIMIT)
+      assert_refused_from(first, head, 'set the task total there again')
+      other_ledger
+      loop_round(next_head(2), findings: 0, **LIMIT)
+      assert_refused_from(first, head, 'which keeps the task budget')
+    end
+  end
+
+  def test_a_new_total_covers_the_starts_an_earlier_ledger_recorded
+    in_loop do |head|
+      earlier_ledger(head, max_review_executions: 1, budget_reason: 'One start')
+      loop_round(next_head(1), findings: 0, **LIMIT)
+      other_ledger
+      loop_round(next_head(2), findings: 0)
+      assert_equal 3, shared.fetch('used')
+      assert_refused(next_head(3), 'Task review execution budget (3) reached')
+    end
+  end
+
+  private
+
+  # The state an earlier Shaka version leaves behind.
+  def earlier_ledger(head, **)
+    loop_round(head, findings: 0, **)
+    File.write(@ledger, JSON.generate(stored.except('task_counted')))
+    FileUtils.rm(beside('task-budget.json'))
+    @ledger
+  end
+
+  def assert_refused_from(ledger, base, reason)
+    @ledger = ledger
+    @base = base
+    assert_refused(next_head('after the base moved'), reason)
   end
 end
 
