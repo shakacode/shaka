@@ -554,7 +554,9 @@ Shaka. The job runs that copy of Shaka and never runs the PR's code. Then:
    GitHub blocks every run until you do.
 2. Merge the workflow into the default branch. GitHub runs it only from there,
    whatever branch a PR targets.
-3. Recheck each open PR by editing its body, so every head has a status.
+3. Edit each open PR’s description to recheck its latest commit. Repeat this
+   after updating `SHAKA_REVISION`. Changing the pin leaves existing statuses
+   in place until the workflow runs again.
 4. In the default branch's ruleset, require `shaka/evidence` with
    **GitHub Actions** as its source. Skip this on a branch with a merge queue,
    because the workflow does not report on queued commits.

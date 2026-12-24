@@ -70,9 +70,10 @@ differ, ask Shaka to recheck the PR before merging.
   links in the handoff. Look in the ready checkpoint or, if you opted out,
   a separate comment. Check the author and the `Co-authored-by` lines before
   confirming the merge.
-- **Merge queue.** The queue writes its own message. Check what it will
-  include before adding the PR. If it would drop someone’s credit, ask
-  Shaka to help preserve it first.
+- **Merge queue.** Before you enqueue, check [which messages GitHub keeps](reference/pr-record.md#merge-messages).
+  For a squash, check the message GitHub will generate. For a rebase or
+  merge commit, check the authors and trailers on the branch commits.
+  If anyone would lose credit, fix it before you enqueue.
 
 In [Shaka PR #1653](https://github.com/shakacode/shaka/pull/1653), Mark Thompson
 renamed the prompt to `/shaka polish`. A maintainer restored two broken links
