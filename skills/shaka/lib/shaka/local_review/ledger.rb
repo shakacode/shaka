@@ -101,6 +101,7 @@ module Shaka
     # The path resolves its directory's links, so every spelling of one ledger, such as `/tmp` and
     # `/private/tmp` on macOS, names the same running marks.
     def initialize(path, root: nil, directory: nil)
+      LocalReviewBudgetFile.check_ledger_name!(path)
       directory = File.realpath(directory || File.dirname(File.expand_path(path)))
       @path = File.join(directory, File.basename(path))
       raise Error, '--ledger must be outside the candidate checkout' if

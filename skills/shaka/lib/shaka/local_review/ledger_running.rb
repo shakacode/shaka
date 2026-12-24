@@ -26,8 +26,7 @@ module Shaka
       budget = task_budget(base, selection)
       check_not_running!(head, reviewer)
       check_next!(base:, head:, reviewer:, max_rounds:, budget:, &)
-      budget&.consume!
-      save_task_budget(base, budget)
+      spend_start(base, budget)
       write_running(running + [hold(head, reviewer)])
     end
 

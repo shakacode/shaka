@@ -291,16 +291,14 @@ class LocalReviewBudgetGuardTest < Minitest::Test
     end
   end
 
-  def test_initial_selection_waits_for_legacy_reviews_already_running
+  def test_initial_selection_counts_reviews_already_running
     in_loop do |head|
-      legacy = Shaka::LocalReviewLedger.new(@ledger)
-      legacy.start!(base: @base, head:, reviewer: 'legacy')
-      original = File.read(@ledger)
-      error = refused_adoption(head)
-      assert_includes error.message, 'Wait for legacy'
-      assert_equal original, File.read(@ledger)
+      ledgers = Array.new(2) { Shaka::LocalReviewLedger.new(@ledger) }
+      ledgers.first.start!(base: @base, head:, reviewer: 'earlier')
+      ledgers.last.start!(base: @base, head:, reviewer: 'new', budget: { limit: 2, reason: 'Two starts' })
+      assert_budget(2, 2)
     ensure
-      legacy&.finish!
+      ledgers&.each(&:finish!)
     end
   end
 
@@ -317,13 +315,6 @@ class LocalReviewBudgetGuardTest < Minitest::Test
   def budget_attempt(head)
     options = { ledger: @ledger, max_review_executions: 3, budget_reason: 'Three total' }
     JSON.parse(run_review(@root, @base, head, @bin, options).first)
-  end
-
-  def refused_adoption(head)
-    assert_raises(Shaka::Error) do
-      Shaka::LocalReviewLedger.new(@ledger).start!(base: @base, head:, reviewer: 'new',
-                                                   budget: { limit: 2, reason: 'Two starts' })
-    end
   end
 end
 

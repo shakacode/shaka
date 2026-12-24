@@ -4,18 +4,18 @@ require 'json'
 require_relative '../error'
 
 module Shaka
-  # A task's reviewer-start limit, kept in the directory its ledgers share. A rebase or base change
-  # needs a new ledger there, so earlier starts still count. Every start takes this file's lock first.
+  # A task's count of reviewer starts and any limit on it, kept in the directory its ledgers share. A rebase
+  # or base change needs a new ledger there, so earlier starts still count. Every start takes this file's lock first.
   class LocalReviewBudgetFile
     NAME = 'task-budget.json'
 
-    def initialize(ledger_path)
+    def self.check_ledger_name!(ledger_path)
       raise Error, "A --ledger name starting with #{NAME} is reserved for the task's review budget; choose another." if
         File.basename(ledger_path).downcase.start_with?(NAME)
+    end
 
-      @ledger_path = ledger_path
-      @directory = File.dirname(ledger_path)
-      @path = File.join(@directory, NAME)
+    def initialize(ledger_path)
+      @path = File.join(File.dirname(ledger_path), NAME)
     end
 
     def locked
@@ -25,26 +25,20 @@ module Shaka
       end
     end
 
-    # The caller validates the record, so a present but empty one is refused instead of read as no limit.
+    # Without a limit the record holds only the count; LocalReviewBudget checks one that has a limit.
     def read
-      return unless File.exist?(@path)
+      return { 'used' => 0 } unless File.exist?(@path)
 
-      JSON.parse(File.read(@path, encoding: 'UTF-8')) || {}
+      record = JSON.parse(File.read(@path, encoding: 'UTF-8'))
+      raise Error, LocalReviewBudget::INVALID unless record.is_a?(Hash) && record['used'].is_a?(Integer)
+
+      record
     end
 
     def write(record)
       temporary = "#{@path}.#{Process.pid}.tmp"
       File.write(temporary, "#{JSON.pretty_generate(record)}\n", perm: 0o600)
       File.rename(temporary, @path)
-    end
-
-    # The task's ledgers besides this one, whose lock the caller holds. A ledger's lock file sits
-    # beside it; copies and other JSON files have none.
-    def other_ledgers
-      names = Dir.children(@directory).filter_map { |name| name.delete_suffix('.lock') if name.end_with?('.lock') }
-      paths = (names - [NAME]).map { |name| File.join(@directory, name) }
-      others = paths.reject { |path| File.identical?("#{path}.lock", "#{@ledger_path}.lock") }
-      others.select { |path| File.file?(path) }.map { |path| LocalReviewLedger.new(path) }
     end
   end
 end
