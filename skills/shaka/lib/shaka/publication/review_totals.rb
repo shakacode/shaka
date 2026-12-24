@@ -23,7 +23,8 @@ module Shaka
     def parts(totals, url, head)
       work = "#{count(totals['rounds'], 'round')} by #{count(totals['reviewers'], 'reviewer')}"
       ["[#{work}](#{url})", findings(totals['findings']), pending(totals['pending']),
-       totals['cost']&.gsub('<', '&lt;'), older_commit(totals['head'], head), earlier(totals['earlier'])].compact
+       totals['cost']&.gsub('<', '&lt;'), older_commit(totals['head'], head),
+       ('earlier reviews not counted' if totals['earlier'])].compact
     end
 
     def findings(counts)
@@ -41,15 +42,8 @@ module Shaka
       "last reviewed commit `#{reviewed[0, 7]}`" if reviewed && head && reviewed != head
     end
 
-    def earlier(urls)
-      return if urls.empty?
-      return "not counting [an earlier review](#{urls.first})" if urls.one?
-
-      "not counting earlier reviews #{urls.map.with_index(1) { |url, index| "[#{index}](#{url})" }.join(', ')}"
-    end
-
     def count(number, noun) = "#{number} #{noun}#{'s' unless number == 1}"
 
-    private_class_method :parts, :findings, :pending, :older_commit, :earlier, :count
+    private_class_method :parts, :findings, :pending, :older_commit, :count
   end
 end

@@ -13,11 +13,11 @@ module Shaka
       projected <= limit
     end
 
-    # Adds the totals a description reads back only where the finished comment has room, so they never displace
-    # anything in it, stop it from publishing, or make it too large to archive.
-    def with_tally(tally, limit, **)
+    # Adds the totals a description reads back only where the block finds room in the finished comment, so they
+    # never displace anything in it, stop it from publishing, or make it too large to archive.
+    def with_tally(tally)
       full = dup.tap { it.body = LocalReviewTally.insert(body, tally) }
-      full.fits_archive?(limit, **) ? full : self
+      yield(full.marked_body) ? full : self
     end
 
     def marked_body = "<!-- shaka:reply:#{key} -->\n#{body}"

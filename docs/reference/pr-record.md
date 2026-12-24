@@ -83,10 +83,12 @@ a reviewer is one tool and model. Each finding counts once, by its latest outcom
 
 The cost covers only the reviews in the linked comment. A `+` after the amount means
 some usage went unreported, so the real cost is higher. With no usage to price, the
-line leaves the cost out. After a rebase, your agent may start a new review
-comment. The line then links the earlier reviews that its totals leave out. A review
-published before Shaka recorded totals, or one too large to hold them, shows only
-its link.
+line leaves the cost out.
+
+After a rebase, your agent may start a new review comment. The line then says that
+earlier reviews are not counted, and the review comment links the previous one when it
+has room. A review published before Shaka recorded totals, or one too large to hold
+them, shows only its link.
 
 Until the checkpoint rates the current commit, the level reads **not rated yet**.
 When Shaka reads no repository settings, because the repository has none or the agent

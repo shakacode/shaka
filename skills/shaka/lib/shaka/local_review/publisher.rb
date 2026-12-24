@@ -35,9 +35,9 @@ module Shaka
 
     # The totals are added last, so a comment without room for them is exactly what it would otherwise be.
     def comment_parts
-      main, *earlier = loop_comment.parts(prior_ledger: prior_ledger, archive: method(:archive_size))
-      [main.with_tally(loop_comment.tally, LocalReviewLoopComment::LIMIT,
-                       reserve: LocalReviewLoopComment::ARCHIVE_ROOM, measure: method(:archive_size)), *earlier]
+      prior = prior_ledger
+      main, *rest = loop_comment.parts(prior_ledger: prior, archive: method(:archive_size))
+      [main.with_tally(loop_comment.tally(earlier: prior)) { archive_size(it) <= LocalReviewLoopComment::LIMIT }, *rest]
     end
 
     def archive_size(body) = LocalReviewHistory.new(@github).archive_size(body)

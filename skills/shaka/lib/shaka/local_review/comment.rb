@@ -48,7 +48,7 @@ module Shaka
       @assessment_view = LocalReviewAssessmentView.new(content, links: @links)
     end
 
-    def tally = LocalReviewTally.marker(@rounds)
+    def tally(**) = LocalReviewTally.marker(@rounds, **)
 
     def loop_summary = @assessment_view.summary(@rounds, @links, LocalReviewSummary.new(@rounds).lines.first)
 

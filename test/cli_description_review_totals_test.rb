@@ -22,8 +22,8 @@ class CliDescriptionReviewTotalsTest < Minitest::Test
   def fake_gh
     risk = CliDescriptionRiskTest.new(name)
     review = risk.comments.first.merge('id' => 8, 'html_url' => URL, 'body' => BODY)
-    risk.instance_variable_set(:@comments, [*risk.comments, review])
-    risk.fake_gh
+    lookup = "when 'repos/owner/repo/issues/comments/8' then puts #{JSON.generate(review).inspect}\n"
+    risk.fake_gh.sub("when 'markdown'") { |markdown| "#{lookup}#{markdown}" }
   end
 
   def test_the_section_links_the_review_with_its_totals

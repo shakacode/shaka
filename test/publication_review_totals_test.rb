@@ -14,6 +14,12 @@ module PublishedReviewFixture
     Shaka::LocalReviewPublisher.new({ 'id' => 'a' * 12, 'rounds' => rounds }, github, 'o/r').publish
     github.replies.map { |key, body| "<!-- shaka:reply:#{key} -->\n#{body}" }
   end
+
+  # An earlier ledger's comment, which the new one links.
+  def prior
+    { 'id' => 3, 'created_at' => '2026-12-01T00:00:00Z', 'user' => { 'login' => 'agent' },
+      'body' => "<!-- shaka:reply:local-review-loop-#{'b' * 12}-#{'c' * 12} -->\n#{File.read(report(EARLIER))}" }
+  end
 end
 
 # A reader deciding how carefully to review could not see how much review a PR had already had, or what became of
@@ -22,11 +28,19 @@ class PublicationReviewTotalsTest < Minitest::Test
   include PublishedReviewFixture
 
   URL = 'https://github.com/owner/repo/pull/1#issuecomment-5'
-  EARLIER_URL = 'https://github.com/owner/repo/pull/1#issuecomment-4'
   DEFECT = NIT.merge('id' => 'D1', 'class' => 'defect', 'summary' => 'Lost writes').freeze
   FIXED = DEFECT.merge('disposition' => 'fixed', 'commit' => HEAD).freeze
 
-  FakeGitHub = Struct.new(:issue_comments) { def viewer_login = 'agent' }
+  FakeGitHub = Struct.new(:comment) do
+    def viewer_login = 'agent'
+    def repository = 'owner/repo'
+
+    def api(path)
+      raise Shaka::Error, 'Not Found' unless comment && path == "repos/owner/repo/issues/comments/#{comment['id']}"
+
+      comment
+    end
+  end
 
   # Two reviewers report one defect, which is fixed; the fix commit gets a nit.
   def loop_rounds
@@ -36,11 +50,11 @@ class PublicationReviewTotalsTest < Minitest::Test
      round(cost: '$0.10')]
   end
 
-  def comment(rounds, url: URL, login: 'agent')
-    { 'id' => url[/\d+\z/].to_i, 'html_url' => url, 'user' => { 'login' => login }, 'body' => publish(rounds).first }
+  def comment(rounds, login: 'agent', **)
+    { 'id' => 5, 'html_url' => URL, 'user' => { 'login' => login }, 'body' => publish(rounds, **).first }
   end
 
-  def read(*comments, url: URL) = Shaka::PublishedReview.read(url, FakeGitHub.new(comments))
+  def read(comment, url: URL) = Shaka::PublishedReview.read(url, FakeGitHub.new(comment))
 
   def line(totals, head: HEAD, **changes)
     pull = { 'head' => { 'sha' => head }, 'shaka_review' => totals }
@@ -82,11 +96,9 @@ class PublicationReviewTotalsTest < Minitest::Test
   end
 
   # A rebase starts a new ledger, so its totals alone would hide the reviews before it.
-  def test_earlier_reviews_are_linked_as_not_counted
-    earlier = comment([round(EARLIER)], url: EARLIER_URL)
-
-    assert line(read(earlier, comment(loop_rounds))).end_with?("· not counting [an earlier review](#{EARLIER_URL})")
-    assert_empty read(comment(loop_rounds), comment([round(EARLIER)], url: EARLIER_URL, login: 'other'))['earlier']
+  def test_the_line_says_when_earlier_reviews_are_not_counted
+    assert line(read(comment(loop_rounds, earlier: [prior]))).end_with?('· earlier reviews not counted')
+    refute_includes line(read(comment(loop_rounds))), 'earlier reviews'
   end
 
   def test_a_review_of_an_earlier_commit_names_it
@@ -102,6 +114,7 @@ class PublicationReviewTotalsTest < Minitest::Test
   def test_only_this_accounts_comment_supplies_totals
     assert_nil read(comment(loop_rounds, login: 'other'))
     assert_nil read(comment(loop_rounds), url: nil)
+    assert_nil read(comment(loop_rounds), url: URL.sub('pull/1', 'pull/2'))
   end
 
   # Reviews published before this line existed carry no totals, and a report could quote the marker.
@@ -134,10 +147,7 @@ class PublicationReviewTotalsTest < Minitest::Test
   end
 
   def test_a_failed_lookup_leaves_the_link
-    github = FakeGitHub.new
-    def github.issue_comments = raise(Shaka::Error, 'GitHub is unavailable.')
-
-    assert_nil Shaka::PublishedReview.read(URL, github)
+    assert_nil read(nil)
   end
 
   def test_no_linked_review_adds_nothing
@@ -157,12 +167,6 @@ class PublicationReviewTotalsSizeTest < Minitest::Test
 
   # The size GitHub's limit applies to once a later review replaces this comment.
   def archived(body) = Shaka::LocalReviewHistory.new(GITHUB).archive_size(body)
-
-  # An earlier ledger's comment, which the new one links.
-  def prior
-    { 'id' => 3, 'created_at' => '2026-12-01T00:00:00Z', 'user' => { 'login' => 'agent' },
-      'body' => "<!-- shaka:reply:local-review-loop-#{'b' * 12}-#{'c' * 12} -->\n#{File.read(report(EARLIER))}" }
-  end
 
   def published(padding, before: [])
     publish([*before, round(report: report(body: 'x' * padding))], earlier: [prior])
