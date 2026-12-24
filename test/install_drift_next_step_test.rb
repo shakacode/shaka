@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 require_relative 'install_scenario_support'
+require_relative 'support/in_process_installer'
 
 # A checkout that moved off its recorded revision gets the step install --status gives, or a person's decision.
 class InstallDriftNextStepTest < Minitest::Test
   include InstallScenarioSupport
   include InstallRefusalSteps
+  include InProcessInstaller
 
   def test_local_commits_get_the_step_that_keeps_them_on_a_branch
     root = default_install

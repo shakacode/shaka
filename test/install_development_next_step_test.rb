@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
 require_relative 'install_scenario_support'
+require_relative 'support/in_process_installer'
 
 # A checkout at the default location that hosts development cannot hand its hosts to a fresh checkout
 # there, so it gets the commands that clear the development, or a decision naming work found nowhere else.
 class InstallDevelopmentNextStepTest < Minitest::Test
   include InstallScenarioSupport
   include InstallRefusalSteps
+  include InProcessInstaller
 
   def test_a_default_checkout_with_a_merged_worktree_clears_it_with_printed_commands
     root = default_install
@@ -97,8 +99,7 @@ class InstallDevelopmentNextStepTest < Minitest::Test
     commit(root, 'local change')
     run_next(status(root), 'B2')
     report = status(root)
-    assert_equal 'C3', report['state']
-    assert_nil report['next_command']
+    assert_equal ['C3', nil], report.values_at('state', 'next_command')
     assert_match(/a person must decide .*kept-/, report['decision'])
   end
 

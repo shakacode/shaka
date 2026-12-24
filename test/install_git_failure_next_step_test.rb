@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 require_relative 'install_scenario_support'
+require_relative 'support/in_process_installer'
 
 # A clone or fetch that fails ends with a person's decision and the command that informs it, never Git's wording.
 class InstallGitFailureNextStepTest < Minitest::Test
   include InstallScenarioSupport
   include InstallRefusalSteps
+  include InProcessInstaller
 
   DECISION = 'Next: a person must decide which branch to use or how to restore access; ' \
              'to list its branches or see why it cannot be reached, run git -C '

@@ -2,10 +2,12 @@
 
 require_relative 'install_scenario_support'
 require_relative '../skills/shaka/lib/shaka/install/status_checkout'
+require_relative 'support/in_process_installer'
 
 # What install status and update-check name: changed files, PR trials, and the registered installation.
 class InstallStatusNamesTest < Minitest::Test
   include InstallScenarioSupport
+  include InProcessInstaller
 
   PACKAGE = "0.1.0-#{'a' * 64}-#{'b' * 64}".freeze
 

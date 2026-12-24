@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
 require_relative 'install_scenario_support'
+require_relative 'support/in_process_installer'
 
 # A source checkout that also hosts development gets the step that moves the hosts to a fresh checkout.
 class InstallStatusDevelopmentTest < Minitest::Test
   include InstallScenarioSupport
+  include InProcessInstaller
 
   # Outside the default location, the installer's --take-over moves the hosts to a fresh checkout there.
   def test_development_elsewhere_names_the_take_over

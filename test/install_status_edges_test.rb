@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 require_relative 'install_scenario_support'
+require_relative 'support/in_process_installer'
 
 # States that sit next to each other in the install matrix, where status once named the wrong one
 # or a next step that could not run.
 class InstallStatusEdgesTest < Minitest::Test
   include InstallScenarioSupport
+  include InProcessInstaller
 
   # A record that still reaches one host keeps working there, so it must not be called an orphan.
 

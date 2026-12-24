@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 require_relative 'install_repair_support'
+require_relative 'support/in_process_installer'
 
 # Repair at the edges of what it may change: a link the user chose, and a step that must run again.
 class InstallRepairEdgesTest < Minitest::Test
   include InstallScenarioSupport
   include InstallRepairSupport
+  include InProcessInstaller
 
   def setup
     super

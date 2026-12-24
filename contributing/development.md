@@ -15,7 +15,8 @@ bundle exec lefthook install
 ```
 
 `setup` installs dependencies for working on Shaka. `bin/install` instead links
-Shaka skills into a coding agent's skills directory. `test` accepts test paths;
+Shaka skills into a coding agent's skills directory. `test` runs the test
+paths you give it, or the whole suite in parallel when you give none.
 `validate` chooses appropriate checks. `bin/validate` runs all tests and lint.
 
 `lefthook install` adds Git hooks, once per clone, that check only the files you
