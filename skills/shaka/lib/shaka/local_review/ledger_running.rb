@@ -15,6 +15,7 @@ module Shaka
     # review of the current one has finished.
     def start!(base:, head:, reviewer:, max_rounds: nil, budget: nil, &)
       locked do
+        check_route!(nil)
         budget = task_budget(base, budget)
         check_not_running!(head, reviewer)
         check_next!(base:, head:, reviewer:, max_rounds:, budget:, &)

@@ -625,7 +625,7 @@ checks (`UNSTABLE`) for `none` and `one`; `all` requires `CLEAN`.
 **Optional. No default limit.** Set a positive integer to limit the number of distinct
 commits reviewed in one local review ledger. For example, `3` allows the initial commit
 and two revisions. All reviewers of a commit count together. For a
-[T3 Code council](t3-review-council.md), your agent applies the limit itself; no command enforces it.
+[T3 Code council](t3-review-council.md), Shaka refuses to prepare the next commit's review once the limit is reached.
 
 If your settings already say `local_max_rounds: 8`, that limit still applies. Remove the
 key to let the agent decide when to continue without a round cap. Shaka sets no default

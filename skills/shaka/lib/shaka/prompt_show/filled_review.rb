@@ -70,7 +70,9 @@ module Shaka
       def validate_commits!
         { head: '--head', base: '--base', criteria_ref: '--ref' }.each do |key, flag|
           value = @options[key]
-          raise Error, "#{flag} must be a full commit SHA with --filled" unless value.match?(SHA) && commit?(value)
+          next if value.match?(LocalReviewEvidence::SHA) && commit?(value)
+
+          raise Error, "#{flag} must be a full commit SHA with --filled"
         end
       end
 
@@ -92,7 +94,7 @@ module Shaka
                      'accepts that.'
       end
 
-      # Reads earlier findings without starting a round, so the ledger's lock, budget, and rounds stay untouched.
+      # Reads earlier findings without starting a round, so the ledger's budget and rounds stay untouched.
       def read_ledger
         path = @options[:ledger]
         return unless path
@@ -100,6 +102,8 @@ module Shaka
 
         @ledger = LocalReviewLedger.new(path, root:)
         check_earlier_rounds!
+        limit = RepositoryConfig::ReviewLimit.from(effective_review || {})
+        @ledger.check_host_start!(base: @options[:base], head:, max_rounds: limit)
       rescue JSON::ParserError
         raise Error, "--ledger #{path} is not valid JSON"
       end
