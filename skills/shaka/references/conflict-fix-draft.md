@@ -8,12 +8,14 @@ Use this path when all of these hold. Otherwise keep the normal order: review, t
 - Required reviews of that head are pending, and no recorded finding is an unresolved defect. A review that a
   round cap or task budget stopped still counts as pending; the push neither spends nor adds a reviewer start.
 
-1. Read the diff for credentials and run `evidence guard`, as Verify describes for a push.
+1. Read the diff for credentials and run `evidence guard`. Skip Verify's `evidence verify` step before this push:
+   it needs the finished review.
 2. Push with `branch push --root DIR`, adding `--rewrite` after a rebase. Leave the PR a draft.
 3. Publish `description` without `--validation-result` or `--review-result`, which need a finished review.
    Lead `summary` with the conflict fixed and the reviews still pending. In `verification.summary`, name the
    published commit and its validation result. In `verification.merge_limitations`, list each pending review
-   and required check.
+   and required check. Keep WIP Details current. If intake decided this task requires QA, run
+   `record-qa OWNER/REPO NUMBER --head SHA` before the description.
 4. Run `pr` again. Confirm that the draft is at the pushed head and is no longer `DIRTY`. Read the hosted checks
    the push started as usual.
 5. Continue the review loop. Push later repairs in the normal order, unless a new base conflict meets every

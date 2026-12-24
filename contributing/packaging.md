@@ -4,8 +4,8 @@ The gem packages the same skills, workflow configuration, installer, and Ruby he
 as the source checkout. The `shaka` skill is a small trust bootstrap: `shaka workflow`
 strictly validates and renders its packaged `skills/shaka/config/workflow.yml` before
 an agent follows the procedure.
-It adds no runtime gems and does not install a global agent profile. The source
-prepares `1.0.0`; publication requires the checks and explicit approval in the
+It adds no runtime gems and does not install a global agent profile.
+Publishing requires the checks and explicit approval in the
 [release process](releasing.md). Gem versions before `1.0.0` lack the current
 workflow. Registry publication alone establishes neither
 real-use acceptance nor broader host compatibility.
@@ -15,7 +15,8 @@ to the working directory. With the source installation from the first-use guide:
 
 ```bash
 cd "$HOME/agent-tools/shaka"
-gem build shaka.gemspec
+shaka_gem_home=$(mktemp -d)
+gem build shaka.gemspec --output "$shaka_gem_home/shaka.gem"
 ```
 
 To try the built package without changing your application bundle or normal gem
@@ -23,8 +24,7 @@ installation, use a separate gem home. These environment values apply only to th
 individual commands:
 
 ```bash
-shaka_gem_home=$(mktemp -d)
-GEM_HOME="$shaka_gem_home" GEM_PATH="$shaka_gem_home" gem install --local --no-document ./shaka-1.0.0.gem
+GEM_HOME="$shaka_gem_home" GEM_PATH="$shaka_gem_home" gem install --local --no-document "$shaka_gem_home/shaka.gem"
 GEM_HOME="$shaka_gem_home" GEM_PATH="$shaka_gem_home" "$shaka_gem_home/bin/shaka" --help
 GEM_HOME="$shaka_gem_home" GEM_PATH="$shaka_gem_home" "$shaka_gem_home/bin/shaka" workflow
 ```

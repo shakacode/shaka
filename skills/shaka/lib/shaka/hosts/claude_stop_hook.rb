@@ -60,11 +60,12 @@ module Shaka
       owed.nil? || owed.empty? ? [ALLOW, nil] : [BLOCK, message(owed)]
     end
 
-    # The head `branch push` records marks a Shaka task branch; without it no network call runs.
+    # The head `branch push` records marks a Shaka task branch; without it no network call runs. A fork takeover's
+    # clone, marked in references/takeover.md, pushes to the contributor's fork, whose policy and PRs are not its own.
     def marker
       @branch = current_branch
       pushed = @branch && git('config', '--local', '--get', "branch.#{@branch}.shakaAcceptedHead")
-      pushed if pushed&.match?(SHA)
+      pushed if pushed&.match?(SHA) && !git('config', '--local', '--get', 'shaka.forkTakeover')
     end
 
     # The full ref, since --short spells a branch shadowed by a same-named tag as heads/NAME.
