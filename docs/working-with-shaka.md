@@ -608,13 +608,11 @@ the PR with verification results and preserves notes outside its section.
 
 ### Pair T3 Code's review council with Shaka
 
-In T3 Code, the separate `/council` companion skill runs parallel delegates across
-three providers for early design and diff feedback, while Shaka runs commit-bound
-local adversarial reviews and the post-implementation checkpoint. Run `/council`
-before Shaka's adversarial review (except when breaking a tie between Shaka reviewers)
-so you do not invalidate a reviewed commit, or polish a council-reviewed PR with
-`/shaka polish`. See [Use T3 Code's review council with Shaka](t3-review-council.md)
-for prompts, privacy boundaries, and tradeoffs.
+In T3 Code, add `with council` to a Shaka task to have reviewers from several AI companies
+check the finished commit. Their reports count as Shaka's local review. Use the separate
+`/council` skill for early advice on a plan or diff, and run it before Shaka's review so its
+fixes don't outdate a reviewed commit. See
+[Review with a council in T3 Code](t3-review-council.md) for prompts, privacy, and tradeoffs.
 
 ### Follow up on Tstack sol-loop findings in T3 Code
 

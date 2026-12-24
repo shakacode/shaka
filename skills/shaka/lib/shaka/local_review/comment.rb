@@ -162,6 +162,9 @@ module Shaka
 
       def usage_record = @spec['usage_record']
 
+      # Whether `review check` accepted this report, rather than `review run` launching its reviewer.
+      def host_report? = LocalReviewEvidence.host_report?(@spec['evidence'], @number)
+
       def commands = @spec['commands']
 
       def review_policy = @spec['review_policy']

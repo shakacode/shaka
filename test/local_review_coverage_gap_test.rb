@@ -68,6 +68,25 @@ class LocalReviewCoverageGapTest < Minitest::Test
     assert body.start_with?("# Local Adversarial Review\n\n#{marker}\n\n"), body
   end
 
+  # A council's reports count as local reviews: only the line the hosted review reads leaves them out.
+  def test_host_reports_leave_the_marker_but_keep_their_names_coverage_and_merge_evidence
+    council = [round, round(reviewer: 'anthropic/claude', report: report(reviewer: 'anthropic/claude'))]
+              .map { it.merge('evidence' => 'host_report', 'coverage' => 'T3 council delegate') }
+    body = loop_body('rounds' => council, 'provider_coverage' => coverage([]))
+
+    assert_includes body, %(<!-- shaka:local-reviewers {"head":"#{HEAD}","reviewers":[]} -->)
+    assert_includes body, '**Coverage:** codex, claude: reported to Shaka, which did not launch this ' \
+                          'reviewer; T3 council delegate'
+    refute_includes body, 'coverage gap'
+    assert_equal 'current_head', merge_basis(body)
+  end
+
+  def test_refuses_an_unknown_evidence_value
+    error = assert_raises(Shaka::Error) { loop_body('rounds' => [round(evidence: 'host-report')]) }
+
+    assert_match(/Round 1 evidence must be host_report/, error.message)
+  end
+
   def test_current_batch_reports_count_shortfall_and_sandbox_gap
     earlier = round(EARLIER, reviewer: 'anthropic/claude', report: report(EARLIER, reviewer: 'anthropic/claude'))
     current = round(HEAD, findings: []).merge(
@@ -89,6 +108,12 @@ class LocalReviewCoverageGapTest < Minitest::Test
   end
 
   private
+
+  def merge_basis(body)
+    github = Struct.new(:issue_comments) { def viewer_login = 'agent' }
+    comment = { 'user' => { 'login' => 'agent' }, 'body' => "<!-- shaka:reply:local-review-loop -->\n#{body}" }
+    Shaka::MergeReviewEvidence.new(github.new([comment]), required: 'meaningful_changes').call(HEAD)['basis']
+  end
 
   def coverage(gaps) = { 'providers' => BOTH, 'gaps' => gaps }
 
