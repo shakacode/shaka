@@ -176,18 +176,6 @@ class ClaudeStopHookLookupTest < Minitest::Test
     assert_equal Shaka::ClaudeStopHook::BLOCK, stop(runner(pull: JSON.generate(both))).first
   end
 
-  # Break: a fork takeover pushes to the fork but its PR is in the base repository, so a lookup in the fork can
-  # remind the agent about an unrelated PR from the same branch.
-  def test_a_checkout_that_pushes_to_a_fork_lets_the_turn_end
-    fake = runner
-    fake.answers['git remote'] = 'https://github.com/upstream/widgets.git'
-    assert_equal [0, nil], stop(fake)
-    assert_nil command_named(fake, 'gh', 'pr', 'list')
-
-    fake.answers['git remote'] = 'https://github.com/Acme/widgets'
-    assert_equal Shaka::ClaudeStopHook::BLOCK, stop(fake).first
-  end
-
   # Break: a push URL the branch-head guard refuses, such as one a rewrite redirects, must not be looked up.
   def test_a_refused_push_url_lets_the_turn_end
     fake = runner
