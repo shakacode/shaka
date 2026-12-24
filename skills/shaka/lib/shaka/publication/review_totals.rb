@@ -4,8 +4,8 @@ module Shaka
   # Says how much review the change got and what became of the findings, linked to the review comment. The pull's
   # shaka_review holds the totals the description command read from that comment; without them only the link shows.
   module ReviewTotals
-    # "Latest", because a rebase starts a new review comment whose totals leave earlier ones out.
-    LABEL = '**Latest code review:**'
+    # The totals cover only the linked comment: a rebase starts a new one, and nothing here checks which is newest.
+    LABEL = '**Linked code review:**'
     COMMENT_URL = %r{\Ahttps://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/\d+#issuecomment-\d+\z}
 
     module_function
