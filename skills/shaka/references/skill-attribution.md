@@ -15,7 +15,7 @@ other skills. Use the resolved name, public source and available revision
 ```json
 {
   "name": "to-spec",
-  "source": "AI Hero",
+  "source": "mattpocock/skills",
   "revision": "UNKNOWN",
   "phase": "planning",
   "contribution": "Prepared acceptance criteria",
@@ -23,6 +23,11 @@ other skills. Use the resolved name, public source and available revision
   "corroboration": null
 }
 ```
+
+Write `source` as the `OWNER/REPO` your copy was installed from. When that matches the
+installed skill's GitHub checkout, `description` fills in an `UNKNOWN` revision and
+compares a supplied commit with the installed files. If its result lists
+`skill_revisions`, act on each `problem` and publish again.
 
 When the skill came from a pack, a set of skills published together, add `pack`: the
 repository and folder where the original pack is published, such as

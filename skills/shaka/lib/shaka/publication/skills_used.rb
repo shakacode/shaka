@@ -22,21 +22,31 @@ module Shaka
       raise Error, 'Publication Skills used must be supplied as skills_used, not a details item.'
     end
 
-    def initialize(records)
+    # Shaka's own rows stay out of the table, because provenance already names the workflow version that ran.
+    def self.shaka?(record)
+      record['name'].casecmp?('shaka') && record['source'].casecmp?('ShakaCode/shaka')
+    end
+
+    # `matched` lists [name, revision] pairs SkillRevisions compared with the skills installed here.
+    def initialize(records, matched: nil)
       @records = PublicationText.list(records, 'skills_used')
+      @matched = matched || []
     end
 
     def detail
       rows = @records.map { |record| row(record) }
-      # Every managed PR uses Shaka, and provenance already names the workflow version that ran.
-      listed = rows.zip(@records).reject { |_, record| shaka?(record) }.map(&:first).uniq
-      { 'summary' => SUMMARY, 'body' => "#{body(rows, listed)}\n\n#{NOTE}" }
+      listed = rows.zip(@records).reject { |_, record| self.class.shaka?(record) }.map(&:first).uniq
+      { 'summary' => SUMMARY, 'body' => [body(rows, listed), *matches, NOTE].join("\n\n") }
     end
 
     private
 
-    def shaka?(record)
-      record['name'].casecmp?('shaka') && record['source'].casecmp?('ShakaCode/shaka')
+    # Shaka sees the skill as it is at publication, not what the agent loaded.
+    def matches
+      return if @matched.empty?
+
+      named = @matched.map { |name, revision| "#{cell(name, 'name')} (`#{revision[0, 12]}`)" }
+      "Shaka matched these revisions to the skill files installed where this was published: #{named.join(', ')}."
     end
 
     def body(rows, listed)

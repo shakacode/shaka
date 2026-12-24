@@ -229,6 +229,12 @@ rescue Shaka::Error, SystemCallError
   nil
 end
 
+# Shaka's own version, and the skills' as Git records them here rather than as the agent reported them.
+def installed_versions(content, notes, git:)
+  content, revision_notes = Shaka::SkillRevisions.resolve(content, git:)
+  [Shaka::WorkflowVersion.current(git:), content, notes.merge(revision_notes)]
+end
+
 def publication_github(repository, number, github_cli, neutral)
   Shaka::GitHub.new(repository, number, runner: lambda do |argv, stdin_data:|
     Open3.capture3(github_cli, *argv.drop(1), stdin_data:, chdir: neutral)
@@ -652,7 +658,7 @@ begin
                raise Shaka::Error, 'GitHub CLI is unavailable; install gh and authenticate.' unless gh
 
                git = vetted_git(candidate_root)
-               workflow_version = Shaka::WorkflowVersion.current(git:)
+               workflow_version, description_content, notes = installed_versions(description_content, notes, git:)
 
                github = publication_github(repository, number, gh, neutral)
                manage_qa = description_qa_attention(github, candidate_root, options[:ref], git:)

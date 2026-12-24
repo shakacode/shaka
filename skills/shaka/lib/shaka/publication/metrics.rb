@@ -94,7 +94,9 @@ module Shaka
       details_block(detail.merge('body' => body.join("\n\n")))
     end
 
-    def skills_used = [details_block(SkillsUsed.new(@content['skills_used']).detail)]
+    def skills_used
+      [details_block(SkillsUsed.new(@content['skills_used'], matched: @content[SkillRevisions::MATCHED]).detail)]
+    end
 
     def task_history
       body = @content['task_history']
