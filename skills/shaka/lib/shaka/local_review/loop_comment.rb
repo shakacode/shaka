@@ -143,7 +143,7 @@ module Shaka
     end
 
     def coverage
-      groups = final_rounds.group_by { |round| round.value('coverage') || 'UNKNOWN; see evidence.' }
+      groups = final_rounds.group_by { |round| LocalReviewEvidence.coverage(round) }
       "**Coverage:** #{groups.map { |text, grouped| "#{grouped.map(&:reviewer).join(', ')}: #{text}" }.join(' · ')}"
     end
 

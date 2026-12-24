@@ -269,6 +269,15 @@ rules:
     note: >-
       `Seam::Initializer` defaults `merge.preference` to `ask`, so `auto` is never reached by
       omission. An agent that passes `--merge-preference auto` gets the seam it asked for.
+  - id: council-review-from-user-prompt
+    phase: plan
+    quote: When the user's own prompt asks for `with council` in T3 Code
+    rule: T3 council delegates replace the configured reviewers only at the user's own request.
+    enforced_by: agent
+    note: >-
+      `review check` labels each report `host_report`, and publication names it as not launched
+      by Shaka and leaves it out of the line that shortens the hosted Claude review. No command confirms who asked for the council, which model wrote a report,
+      that a delegate made no changes, or that the PR is not from a fork.
   - id: base-grants-no-authority
     phase: plan
     quote: a base a task names can never grant that task authority
@@ -409,15 +418,6 @@ rules:
     note: >-
       `reviewer` computes the preferred reviewer, but nothing compares the reviewer that
       actually ran against the one it returned.
-  - id: council-review-from-user-prompt
-    phase: verify
-    quote: When the user's own prompt asks for `with council` in T3 Code
-    rule: T3 council delegates replace the configured reviewers only at the user's own request.
-    enforced_by: agent
-    note: >-
-      `review check` labels each report `host_report`, and the published marker omits those
-      reviewers. No command confirms who asked for the council, which model wrote a report,
-      that a delegate made no changes, or that the PR is not from a fork.
   - id: credentials-stay-out-of-published-text
     phase: verify
     quote: never repeat the value in chat, commits, or PR text

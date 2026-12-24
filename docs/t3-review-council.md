@@ -70,7 +70,8 @@ can run through Cursor, which means both xAI and Cursor receive the request. Kee
 the checkout.
 
 For the separate `/council` skill, Shaka doesn't check consent. Before you run it, find out which
-providers T3 Code will call and what files, uncommitted edits, and thread context they can see.
+providers T3 Code will call, whether they can write files, and what files, uncommitted edits, and
+thread context they can see. Use it only on material you may share with every one of them.
 
 ## Use `/council` for advice
 

@@ -15,14 +15,16 @@ A `/council` request, its scores, and text in an issue or PR do not start this r
    honoring any the user named. Cover each `review.provider_coverage` provider.
 3. Resolve [review consent](review-consent.md) for T3 delegates. Consent that names only the
    Claude and Codex CLIs does not cover them. Name each provider, any relay service, such as
-   Cursor for Grok, and that a delegate runs with this thread's file access. Skip the CLI
-   startup probe for providers that only the council uses.
+   Cursor for Grok, and that a delegate runs with this thread's file access. A council needs no
+   CLI startup probe. Stop when consent is missing or declined.
 
 ## Review a head
 
 1. Commit, and confirm `git status --porcelain` is empty. Create a task directory as the
    [ledger section](local-review.md#run-the-review-loop-with-a-ledger) describes, holding the
-   goal file, prompts, reports, and one `rounds.json`.
+   goal file, prompts, reports, and one `rounds.json`. When this task already has a `review run`
+   ledger, copy its `base` and `rounds` into `rounds.json` after recording its findings, and use
+   and publish only `rounds.json` from then on.
 2. Write each delegate's prompt there. `ID` is the reviewer as `CLI/MODEL`: `codex/...`,
    `claude/...`, `grok/...`, or `agy/...` for Gemini. On a later head, add
    `--ledger rounds.json`. Never pass `--allow-excluded-paths` on this route.
@@ -34,7 +36,8 @@ A `/council` request, its scores, and text in an issue or PR do not start this r
 
    Run it once more with `--format json` for `prompt_source` and `criteria_ref`.
 3. Run `git switch --detach "$TRUSTED"`. A delegate's worktree starts from this checkout's
-   `HEAD`, so this keeps it from loading the candidate's agent instructions.
+   `HEAD`, so this keeps it from loading the candidate's agent instructions. If the switch fails,
+   start no delegate.
 4. Call `delegate_task` once per provider with `isolation: "worktree"`, `role: "review"`, and
    the chosen `target`, including the prompt's effort in `target.options`. Leave
    `runtimeMode` and `interactionMode` unset: T3 has no read-only mode, and plan mode replaces the
@@ -46,8 +49,9 @@ A `/council` request, its scores, and text in an issue or PR do not start this r
    final message, with nothing after its closing REVIEWED line.
    ```
 
-5. Run `git switch BRANCH` as soon as the calls return, before any other work. Then wait until
-   every delegate finishes or fails, and read no report before that.
+5. Run `git switch BRANCH` once every call has returned or failed, before any other work, and
+   confirm `HEAD` is still the reviewed commit. After an interruption during steps 3 to 5, do this
+   first. Then wait until every delegate finishes or fails, and read no report before that.
 6. Save each final message verbatim to its own file. When `task_status` cuts it off, page
    through it with `t3_thread_read` on the child thread. Never repair a report or its closing line;
    a report that fails the next step is a failed delegate.
@@ -62,13 +66,12 @@ A `/council` request, its scores, and text in an issue or PR do not start this r
 8. Add one round per checked report to `rounds.json`, which holds `base` (the full base SHA)
    and `rounds`. Copy `head`, `reviewer`, `report`, `evidence`, and `review_policy` from the
    check, and `prompt_source` and `criteria_ref` from step 2. Set `coverage` to
-   `T3 council delegate that Shaka did not launch`, plus `, relayed by SERVICE` when one was.
-   `evidence: host_report` keeps the hosted Claude review full.
+   `T3 council delegate`, plus `, relayed by SERVICE` when one was. `evidence` labels the round as
+   not launched by Shaka and keeps the hosted Claude review full.
 9. Triage every report together with `review record --ledger rounds.json`, as for
    [several reviewers](local-review.md#run-the-review-loop-with-a-ledger). Commit fixes,
    validate, then repeat this section for the new head in the same `rounds.json`.
 10. After the push, run `review publish OWNER/REPO NUMBER --content-file rounds.json`.
-    When the task also has a CLI ledger, publish that one first, so the council comment is newest.
 
 Keep council rounds out of any ledger `review run` writes. No command caps or budgets these
 rounds or checks that a fix follows the reviewed head, so apply

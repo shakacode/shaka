@@ -71,11 +71,12 @@ class LocalReviewCoverageGapTest < Minitest::Test
   # A council's reports count as local reviews: only the line the hosted review reads leaves them out.
   def test_host_reports_leave_the_marker_but_keep_their_names_coverage_and_merge_evidence
     council = [round, round(reviewer: 'anthropic/claude', report: report(reviewer: 'anthropic/claude'))]
-              .map { it.merge('evidence' => 'host_report', 'coverage' => 'T3 council delegate Shaka did not launch') }
+              .map { it.merge('evidence' => 'host_report', 'coverage' => 'T3 council delegate') }
     body = loop_body('rounds' => council, 'provider_coverage' => coverage([]))
 
     assert_includes body, %(<!-- shaka:local-reviewers {"head":"#{HEAD}","reviewers":[]} -->)
-    assert_includes body, '**Coverage:** codex, claude: T3 council delegate Shaka did not launch'
+    assert_includes body, '**Coverage:** codex, claude: reported to Shaka, which did not launch this ' \
+                          'reviewer; T3 council delegate'
     refute_includes body, 'coverage gap'
     assert_equal 'current_head', merge_basis(body)
   end

@@ -330,3 +330,22 @@ class LocalReviewOpenFindingTest < Minitest::Test
 
   def claude_finding(fields) = NIT.merge('id' => 'F2', 'reviewers' => { 'anthropic/claude' => '1' }, **fields)
 end
+
+# A council's rounds are written by hand from `review check` results, then triaged like a ledger.
+class LocalReviewHostRoundsTest < Minitest::Test
+  include LocalReviewLedgerSteps
+
+  # Break caught: triage dropping `evidence` would name a council's Claude as launched and shorten the hosted review.
+  def test_triage_keeps_host_reports_out_of_the_hosted_review_marker
+    rounds = { 'codex' => 'openai/codex', 'claude' => 'anthropic/claude' }.map do |reviewer, attested|
+      check = Shaka::LocalReviewReportCheck.new(head: HEAD, reviewer:, report: report(reviewer: attested)).run
+      check.slice('head', 'reviewer', 'report', 'evidence')
+    end
+    File.write(@path, JSON.generate('base' => BASE, 'rounds' => rounds))
+    record([NIT.merge('reviewers' => { 'codex' => '1', 'claude' => '1' })])
+    body = Shaka::LocalReviewLoopComment.new(JSON.parse(File.read(@path)), subject: ->(_) { 'S' }).render
+
+    assert_includes body, '"reviewers":[]} -->'
+    assert_includes body, "codex, claude: #{Shaka::LocalReviewEvidence::HOST_LABEL}UNKNOWN"
+  end
+end
