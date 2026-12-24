@@ -11,7 +11,7 @@ class InstalledSkillGitTest < Minitest::Test
     git('replace', @first, second)
 
     assert_matches second
-    assert_problem 'missing or differs', record('revision' => @first)
+    assert_problem 'do not match that revision', record('revision' => @first)
   end
 
   def test_a_committed_name_that_is_not_valid_text_matches_no_file_here
@@ -20,7 +20,7 @@ class InstalledSkillGitTest < Minitest::Test
     git('update-index', '--add', '--cacheinfo', "100644,#{blob},council/bad\xFF")
     git('-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-qm', 'Bad name')
 
-    assert_problem 'missing or differs', record('revision' => git('rev-parse', 'HEAD'))
+    assert_problem 'do not match that revision', record('revision' => git('rev-parse', 'HEAD'))
   end
 
   # Git LFS works through such a filter, which can write to the checkout's object store.
@@ -44,7 +44,7 @@ class InstalledSkillGitTest < Minitest::Test
     skip 'The stand-in for Git is a shell script' if Gem.win_platform?
 
     ['exit 1', %q(git "$@"; printf 'warning\0')].each do |answer|
-      assert_problem 'missing or differs', record('revision' => @first), git: stand_in('ls-tree', answer)
+      assert_problem 'do not match that revision', record('revision' => @first), git: stand_in('ls-tree', answer)
     end
     assert_problem 'could not confirm one commit', record, git: stand_in('log', 'echo "Good signature"; git "$@"')
   end

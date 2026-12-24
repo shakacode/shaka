@@ -17,7 +17,7 @@ class SkillRevisionsTest < Minitest::Test
     write_and_commit('council/SKILL.md', 'two')
 
     [@first, git('rev-parse', 'HEAD^{tree}'), 'f' * 40, 'main', 'HEAD', '1.3.1', '--all'].each do |revision|
-      assert_problem 'missing or differs', record('revision' => revision)
+      assert_problem 'do not match that revision', record('revision' => revision)
     end
   end
 
@@ -25,7 +25,7 @@ class SkillRevisionsTest < Minitest::Test
     name = @first.start_with?('abcdef0') ? 'abcdef1' : 'abcdef0'
     git('branch', name)
 
-    assert_problem 'missing or differs', record('revision' => name)
+    assert_problem 'do not match that revision', record('revision' => name)
     assert_matches @first[0, 7].upcase
   end
 

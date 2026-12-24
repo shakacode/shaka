@@ -110,7 +110,10 @@ module Shaka
       hash?(content, id) || hash?(unix_text(content), id)
     end
 
-    def unix_text(content) = content.include?("\0") ? content : content.gsub("\r\n", "\n")
+    # A checkout converts every line ending, so a mix of both kinds is an edit.
+    def unix_text(content)
+      content.include?("\0") || content.match?(/(?<!\r)\n/n) ? content : content.gsub("\r\n", "\n")
+    end
 
     def hash?(content, id) = Digest::SHA1.hexdigest("blob #{content.bytesize}\0#{content}") == id
 

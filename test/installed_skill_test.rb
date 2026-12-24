@@ -63,6 +63,13 @@ class InstalledSkillTest < Minitest::Test
     assert_matches both
   end
 
+  def test_one_changed_line_ending_is_an_edit
+    both = write_and_commit('council/run.sh', "#!/bin/sh\nexit 0\n")
+    write('council/run.sh', "#!/bin/sh\r\nexit 0\n")
+
+    assert_edited both
+  end
+
   def test_a_changed_line_ending_in_a_binary_file_is_an_edit
     both = write_and_commit('council/icon.bin', "\0a\n")
     write('council/icon.bin', "\0a\r\n")
@@ -99,6 +106,6 @@ class InstalledSkillTest < Minitest::Test
 
   def assert_edited(commit = @first)
     assert_problem 'could not confirm one commit', record
-    assert_problem 'missing or differs', record('revision' => commit)
+    assert_problem 'do not match that revision', record('revision' => commit)
   end
 end
