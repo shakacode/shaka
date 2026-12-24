@@ -12,10 +12,9 @@ scheduled work, and merges require separate authority.
 
 **T3 Code.** Before any other step, check the shell environment. If `T3CODE_THREAD_ID`,
 `T3CODE_DESKTOP_HOST_SCOPE`, `T3CODE_CLI_PATH`, or `T3_ACP_MCP_ENDPOINT` is
-nonempty, change nothing and stop with
+nonempty, change nothing and stop with both sentences:
 `MCT setup error: this is T3 Code. Run /mct-t3 here ($mct-t3 in Codex).`
-If the skills directory the host loaded this skill from has no `mct-t3`, also say to
-install it with `--with-t3-towers`.
+`If that command is missing, install it with --with-t3-towers.`
 
 **Trusted source.** Before running any helper, resolve this installed skill and its
 sibling `shaka` skill to their real paths outside every candidate checkout. If

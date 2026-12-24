@@ -15,7 +15,7 @@ class TowerT3CheckTest < Minitest::Test
 
       assert_includes first_stop,
                       "`#{role.upcase} setup error: this is T3 Code. Run /#{role}-t3 here ($#{role}-t3 in Codex).`"
-      assert_includes first_stop, '--with-t3-towers'
+      assert_includes first_stop, '`If that command is missing, install it with --with-t3-towers.`'
       Shaka::T3Code::MARKERS.each { |marker| assert_includes first_stop, "`#{marker}`" }
     end
   end
