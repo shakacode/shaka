@@ -11,15 +11,15 @@ class BranchHeadTest < Minitest::Test
     assert_equal 'not_pushed', check['state']
   end
 
-  # Origin alone cannot tell a new branch from a fork PR's branch, so the guidance must name the second case (#1689).
-  def test_branch_that_exists_only_on_a_fork_is_told_to_pause_for_its_pr
+  # Origin alone cannot tell a new branch from a fork PR's branch, so the guidance must pause for the second (#1689).
+  def test_guidance_pauses_for_a_branch_that_exists_only_on_a_fork
     fork = bare_copy('fork.git')
     commit(@task, 'contributor fix')
     git(@task, 'push', '--quiet', fork, "HEAD:refs/heads/#{BRANCH}")
     result = check
 
     assert_equal 'not_pushed', result['state']
-    assert_includes result['guidance'], 'existing PR'
+    assert_match(/fork.*pause/, result['guidance'])
   end
 
   def test_own_push_then_accept_keeps_the_head_unchanged

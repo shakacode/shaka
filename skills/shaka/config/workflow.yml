@@ -1148,7 +1148,7 @@ always: |-
   run the saved helper's `branch check --root DIR` from the worktree with the task branch checked
   out, before fetching, pulling, or editing, and again before each PR write. Stop running it once
   the task's PR merges or closes. Continue on
-  `unchanged`, or on `not_pushed` for a new task branch. Any other state, or a check that fails
+  `unchanged`, or on `not_pushed` as its guidance says. Any other state, or a check that fails
   to run, pauses edits and publication, including PR writes this workflow otherwise requires:
   preserve local work and report in the conversation what changed or what could not be read. Reconcile a `moved` or
   `unrecorded` head with local work, record it with `branch accept --root DIR --head SHA`, and
