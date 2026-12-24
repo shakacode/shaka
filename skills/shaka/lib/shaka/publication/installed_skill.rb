@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'open3'
+require_relative '../doctor/bounded_command'
 require_relative '../error'
 require_relative '../git_origin'
 require_relative '../install/checkout_git'
@@ -14,6 +14,11 @@ module Shaka
     COMMIT = /\A\h{7,40}\z/
     SOURCE = %r{\A(?:https://github\.com/)?([\w.-]+/[\w.-]+?)(?:\.git)?(?:/.*)?\z}
     GITHUB = %r{\A(?:https?|ssh)://github\.com/(.+)\z}
+    # Reading must not write or fetch: no index refresh, no download for a partial clone, and attributes from
+    # Git's empty tree, so the checkout's own filters such as Git LFS never run.
+    READ_ONLY = { 'GIT_OPTIONAL_LOCKS' => '0', 'GIT_NO_LAZY_FETCH' => '1', 'GIT_TERMINAL_PROMPT' => '0',
+                  'GIT_ATTR_SOURCE' => '4b825dc642cb6eb9a060e54bf8d69288fbee4904' }.freeze
+    TIMEOUT = 5
 
     # Each distinct Git-backed copy the coding agents' personal skill folders hold under this name.
     def self.find(name, git:, home:)
@@ -47,8 +52,13 @@ module Shaka
 
     def from?(source) = source[SOURCE, 1]&.casecmp?(repository) || false
 
-    # A failed read counts as edited, so a checkout Git cannot describe is never reported as matching.
-    def edited? = read('status', '--porcelain', '--', '.') != ''
+    # Whether HEAD holds the installed files. Status hides edits to assume-unchanged and skip-worktree files, so
+    # any index tag but a plain `H` counts as an edit.
+    def committed?
+      return false unless read('status', '--porcelain', '--untracked-files=all', '--', '.') == ''
+
+      read('ls-files', '-v', '--', '.').to_s.lines.then { |tags| tags.any? && tags.all?(/\AH /) }
+    end
 
     # The commit that last changed this skill, which stays the same while other skills in its checkout move on.
     def last_change = read('log', '-1', '--format=%H', '--', '.')
@@ -61,9 +71,10 @@ module Shaka
     def tree(revision) = read('rev-parse', '--verify', '--quiet', "#{revision}:./")
 
     def read(*)
-      output, _error, status = Open3.capture3(Install::CheckoutGit.environment, @git, '--no-optional-locks',
-                                              '-c', 'core.fsmonitor=false', '-C', @path, *)
-      output.strip if status.success?
+      output, _error, success = Doctor::BoundedCommand.new(timeout: TIMEOUT).call(
+        [Install::CheckoutGit.environment.merge(READ_ONLY), @git, '-c', 'core.fsmonitor=false', '-C', @path, *]
+      )
+      output.strip if success
     rescue SystemCallError
       nil
     end

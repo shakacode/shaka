@@ -26,8 +26,9 @@ other skills. Use the resolved name, public source and available revision
 
 Write `source` as the `OWNER/REPO` your copy was installed from. When that matches the
 installed skill's GitHub checkout, `description` fills in an `UNKNOWN` revision and
-compares a supplied commit with the installed files. If its result lists
-`skill_revisions`, act on each `problem` and publish again.
+compares a supplied commit with the installed files. A `skill_revisions` list in its
+result names each skill it could not match. Publish again only to correct a wrong
+`source` or `revision`. Keep a revision you did load, even if the skill was updated since.
 
 When the skill came from a pack, a set of skills published together, add `pack`: the
 repository and folder where the original pack is published, such as

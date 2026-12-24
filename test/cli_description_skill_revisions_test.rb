@@ -31,15 +31,45 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
     assert_equal %w[council UNKNOWN], result['skill_revisions'].first.values_at('skill', 'revision')
   end
 
+  # The row named UNKNOWN keeps that identity, even when its commit is also another row's revision.
+  def test_a_companion_result_still_finds_its_row_by_what_the_agent_supplied
+    rows = [record, record('source' => 'other/skills', 'revision' => @first)]
+    published, = describe(*rows, 'companion_results' => [companion('revision' => 'UNKNOWN')])
+
+    assert_includes published, "- **Source:** example/skills\n- **Revision:** #{@first}\n"
+  end
+
+  def test_a_revision_filled_in_does_not_settle_an_ambiguous_companion_result
+    write_content([record, record('source' => 'other/skills')],
+                  'companion_results' => [companion('revision' => 'UNKNOWN')])
+    _output, error, status = publish
+
+    refute_predicate status, :success?
+    assert_includes error, 'skill is ambiguous'
+  end
+
   private
 
-  def describe(record)
-    write_fake_commands(@home)
-    path = File.join(@home, 'content.json')
-    File.write(path, JSON.generate(description_content.merge('skills_used' => [record])))
-    output, error, status = InProcessCli.run('description', 'owner/repo', '1', '--root', ROOT, '--content-file', path,
-                                             env: { 'PATH' => FakeCommand.path(@home), 'HOME' => @home })
+  def companion(changes)
+    { 'skill' => 'council', 'command' => 'council 9', 'checked' => 'The plan', 'result' => 'Passed',
+      'not_covered' => 'Nothing', 'commit' => 'c' * 40, 'artifacts' => [] }.merge(changes)
+  end
+
+  def describe(*records, **changes)
+    write_content(records, changes)
+    output, error, status = publish
     assert_predicate status, :success?, error
     [File.read(File.join(@home, 'published.md')), JSON.parse(output)]
+  end
+
+  def write_content(records, changes = {})
+    content = description_content.merge('skills_used' => records, **changes)
+    File.write(File.join(@home, 'content.json'), JSON.generate(content))
+  end
+
+  def publish
+    write_fake_commands(@home)
+    InProcessCli.run('description', 'owner/repo', '1', '--root', ROOT, '--content-file',
+                     File.join(@home, 'content.json'), env: { 'PATH' => FakeCommand.path(@home), 'HOME' => @home })
   end
 end

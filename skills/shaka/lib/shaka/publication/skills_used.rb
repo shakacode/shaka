@@ -7,6 +7,9 @@ module Shaka
   class SkillsUsed
     SUMMARY = 'Skills used'
     FIELDS = %w[name source revision phase contribution evidence corroboration].freeze
+    # What names one row, and the content key where SkillRevisions records { those fields => matching commit }.
+    IDENTITY = %w[name source revision].freeze
+    MATCHED = 'skill_revisions_matched'
     # An upstream repository and optional path, such as cursor/plugins/pstack, so renamed ports count together.
     # A segment may start with a dot, as a hidden directory does, but may not be . or ..
     PACK_SEGMENT = %r{(?!\.\.?(?:/|\z))[\w.-]+}
@@ -27,10 +30,13 @@ module Shaka
       record['name'].casecmp?('shaka') && record['source'].casecmp?('ShakaCode/shaka')
     end
 
-    # `matched` lists [name, revision] pairs SkillRevisions compared with the skills installed here.
+    # The commit SkillRevisions matched to this row, or the revision the agent supplied.
+    def self.shown_revision(record, matched) = matched.fetch(record.slice(*IDENTITY), record['revision'])
+
+    # `matched` holds the commits SkillRevisions found for these records in the skills installed here.
     def initialize(records, matched: nil)
       @records = PublicationText.list(records, 'skills_used')
-      @matched = matched || []
+      @matched = matched || {}
     end
 
     def detail
@@ -45,7 +51,7 @@ module Shaka
     def matches
       return if @matched.empty?
 
-      named = @matched.map { |name, revision| "#{cell(name, 'name')} (`#{revision[0, 12]}`)" }
+      named = @matched.map { |record, commit| "#{cell(record['name'], 'name')} (`#{commit[0, 12]}`)" }.uniq
       "Shaka matched these revisions to the skill files installed where this was published: #{named.join(', ')}."
     end
 
@@ -67,7 +73,8 @@ module Shaka
     def row(record)
       check_fields!(record)
       evidence = LABELS.fetch(record['evidence']) { raise Error, 'Publication skills_used evidence is invalid.' }
-      name, *cells = %w[name source revision phase contribution].map { |field| cell(record[field], field) }
+      shown = record.merge('revision' => self.class.shown_revision(record, @matched))
+      name, *cells = %w[name source revision phase contribution].map { |field| cell(shown[field], field) }
       [name, pack(record), *cells, evidence, corroboration(record)]
     end
 
