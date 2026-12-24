@@ -128,38 +128,48 @@ class PublicationReviewTotalsTest < Minitest::Test
   end
 end
 
-# The totals are optional, so they never stop a review that otherwise just fits from publishing.
+# The totals are optional, so they never stop a review that otherwise fits from publishing, or from being archived
+# once a later review replaces it.
 class PublicationReviewTotalsSizeTest < Minitest::Test
   include LocalReviewCommentFixture
 
   LIMIT = Shaka::LocalReviewLoopComment::LIMIT
-  NEAR = 62_000
+  PROGRESS = /^\*\*Commits reviewed:.*\n\n\*\*Cap outcome:.*\n\n/
+
+  # The archive size GitHub's limit applies to once a later review replaces this one.
+  def archived(body) = Shaka::LocalReviewHistory.new(GITHUB.new).archive_size(body)
+  GITHUB = Struct.new(:repository, :number) { def initialize = super('o/r', 7) }
 
   def published(padding)
     entry = round(report: report(body: 'x' * padding))
-    Shaka::LocalReviewLoopComment.new({ 'id' => 'a' * 12, 'rounds' => [entry] }).parts.first.marked_body
+    review = Shaka::LocalReviewLoopComment.new({ 'id' => 'a' * 12, 'rounds' => [entry] })
+    review.parts(archive: method(:archived)).first.marked_body
   end
 
-  # Report padding that fills the comment to its limit with the totals in it.
-  def full = NEAR + LIMIT - published(NEAR).length
+  # Report padding that fills the archived comment to the limit with the totals in it.
+  def full = 1 + LIMIT - archived(published(1).sub(PROGRESS, ''))
 
-  def test_a_comment_at_the_limit_keeps_its_totals
+  def test_a_comment_that_still_fits_archived_keeps_its_totals
     body = published(full)
 
-    assert_equal LIMIT, body.length
+    assert_equal LIMIT, archived(body)
     refute_nil Shaka::LocalReviewTally.read(body)
   end
 
-  def test_a_comment_over_the_limit_drops_only_its_totals
+  def test_a_comment_past_that_drops_only_its_totals
     body = published(full + 1)
 
     refute_includes body, 'shaka:review-tally'
+    assert_operator archived(body), :<=, LIMIT
     assert_includes body, 'x' * (full + 1)
     assert_equal 0, Shaka::LocalReviewEvidence.pending_count(body)
     assert_equal HEAD, Shaka::ReviewAttestation.read(body).head
   end
 
-  def test_a_comment_too_large_without_its_totals_is_still_refused
-    assert_raises(Shaka::Error) { published(full + 200) }
+  def test_a_comment_that_fits_only_without_its_totals_still_publishes
+    fits = full + LIMIT - published(full + 1).length + 1
+
+    assert_equal LIMIT, published(fits).length
+    assert_raises(Shaka::Error) { published(fits + 1) }
   end
 end

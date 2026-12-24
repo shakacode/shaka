@@ -13,16 +13,17 @@ module Shaka
       projected <= limit
     end
 
+    # A description can do without the totals, so they give way before the review is refused or cannot be archived.
+    def foldable(limit, **) = fits_archive?(limit, **) ? self : without_totals
+
+    def without_totals = dup.tap { it.body = LocalReviewTally.without(body) }
+
     def marked_body = "<!-- shaka:reply:#{key} -->\n#{body}"
 
     def size = marked_body.length
 
-    # The description can do without the totals, so they give way before a review goes unpublished.
     def check_size!(limit)
       return self if size <= limit
-
-      lean = dup.tap { it.body = LocalReviewTally.without(body) }
-      return lean if lean.size <= limit
 
       raise Error, "Review comment #{key} exceeds GitHub’s 65536-character limit even with one commit's " \
                    'reports; shorten its reports.'
