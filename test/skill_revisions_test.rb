@@ -64,6 +64,19 @@ class SkillRevisionsTest < Minitest::Test
     [@first, second].each { |revision| assert_matches revision }
   end
 
+  def test_an_edited_copy_beside_a_clean_one_suggests_nothing_in_either_order
+    second = File.join(@home, 'tools/second')
+    FileUtils.cp_r(@checkout, second)
+    link('.claude/skills', second)
+    assert_equal @first, suggested
+
+    [@checkout, second].each do |edited|
+      File.write(File.join(edited, 'council/SKILL.md'), 'edited')
+      assert_problem 'no single commit', record
+      File.write(File.join(edited, 'council/SKILL.md'), 'one')
+    end
+  end
+
   def test_nothing_is_checked_for_shaka_or_without_a_safe_git
     assert_unchecked record('name' => 'shaka', 'source' => 'ShakaCode/shaka')
     assert_unchecked record, git: nil

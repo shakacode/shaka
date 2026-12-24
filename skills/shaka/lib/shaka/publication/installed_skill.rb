@@ -22,6 +22,8 @@ module Shaka
     BLOB = /\A(\d{6}) blob (\h{40})\t(.+)\z/m
     LINK = '120000'
     TIMEOUT = 5
+    # A larger file is not read into memory, so its skill matches nothing.
+    LARGEST = 10 * 1024 * 1024
 
     # Each distinct Git-backed copy the coding agents' personal skill folders hold under this name.
     def self.find(name, git:, home:)
@@ -47,7 +49,7 @@ module Shaka
     def repository
       return @repository if defined?(@repository)
 
-      url = read('config', '--get-regexp', CONFIG)[/\Aremote\.origin\.url (\S+)\z/, 1]
+      url = answer('config', '--get-regexp', CONFIG)[/\Aremote\.origin\.url (\S+)\z/, 1]
       @repository = (GitOrigin.canonical_url(url)[GITHUB, 1] if url && !tree('HEAD').empty?)
     rescue Error
       @repository = nil
@@ -57,7 +59,7 @@ module Shaka
 
     # The commit that last changed this skill, which stays the same while other skills in its checkout move on.
     def last_change
-      commit = read('log', '-1', '--no-show-signature', '--format=%H', '--', '.')
+      commit = answer('log', '-1', '--no-show-signature', '--format=%H', '--', '.')
       commit if same_at?(commit)
     end
 
@@ -73,7 +75,7 @@ module Shaka
 
     private
 
-    def tree(revision) = read('rev-parse', '--verify', '--quiet', "#{revision}:./")
+    def tree(revision) = answer('rev-parse', '--verify', '--quiet', "#{revision}:./")
 
     # { path => [mode, blob ID] } for every file under a tree, or nothing when any row is unexpected.
     def blobs(tree)
@@ -93,22 +95,26 @@ module Shaka
     # pipe that would never finish reading, matches nothing.
     def blob?(file, mode, id)
       return File.symlink?(file) && hash?(File.readlink(file).b, id) if mode == LINK
-      return false if File.symlink?(file) || !File.file?(file)
+      return false if File.symlink?(file) || !File.file?(file) || File.size(file) > LARGEST
 
       content = File.binread(file)
-      hash?(content, id) || (!content.include?("\0") && hash?(content.gsub("\r\n", "\n"), id))
+      hash?(content, id) || hash?(unix_text(content), id)
     end
+
+    def unix_text(content) = content.include?("\0") ? content : content.gsub("\r\n", "\n")
 
     def hash?(content, id) = Digest::SHA1.hexdigest("blob #{content.bytesize}\0#{content}") == id
 
     def full(path) = File.join(@path, path)
 
-    # Git's answer, or an empty string when it fails or takes too long.
+    def answer(*) = read(*).strip
+
+    # Git's output, or an empty string when it fails or takes too long.
     def read(*)
       output, _error, success = Doctor::BoundedCommand.new(timeout: TIMEOUT).call(
         [Install::CheckoutGit.environment, @git, '-C', @path, *]
       )
-      success ? output.strip : ''
+      success ? output : ''
     rescue SystemCallError
       ''
     end

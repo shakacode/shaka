@@ -70,6 +70,23 @@ class InstalledSkillTest < Minitest::Test
     assert_edited both
   end
 
+  def test_a_space_dropped_from_the_end_of_a_file_name_is_an_edit
+    skip 'Windows drops the space itself' if Gem.win_platform?
+
+    spaced = write_and_commit('council/notes ', 'notes')
+    assert_matches spaced
+
+    FileUtils.mv(installed('notes '), installed('notes'))
+    assert_edited spaced
+  end
+
+  def test_a_very_large_file_is_not_read
+    large = Shaka::InstalledSkill::LARGEST + 1
+    both = write_and_commit('council/large.md', 'a' * large)
+
+    assert_edited both
+  end
+
   def test_a_file_name_that_is_not_valid_text_matches_nothing
     File.write(installed("bad\xFF"), 'extra')
 

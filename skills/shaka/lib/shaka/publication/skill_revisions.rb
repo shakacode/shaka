@@ -56,7 +56,7 @@ module Shaka
 
     def found(record, copies)
       commits = copies.map(&:last_change).uniq
-      return note(record, EDITED) unless commits.one? && commits.first
+      return note(record, EDITED) unless commits.size == 1 && commits.first
 
       note(record, FOUND).merge('installed_revision' => commits.first)
     end
