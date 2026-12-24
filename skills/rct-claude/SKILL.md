@@ -73,6 +73,8 @@ Ownership is a tower setup recorded in a session's own transcript. That is a
 `tower setup recorded` statement, or an earlier version's plain-text statement, in
 any wording, that setup completed for the repository, session, default branch, and
 scope, even beside a registration error. A title or a matching `cwd` is not.
+Count another session only while its title carries the `RCT — Shaka` suffix: removing
+it retires that tower, and its old record blocks no one.
 
 The listing leaves this session out, and no tool reads its transcript: `get_session`
 returns metadata only, and `list_events` refuses the current session. This session's own
