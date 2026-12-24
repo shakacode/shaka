@@ -7,12 +7,14 @@ confirm that the previous owner stopped, and it changes no merge permission.
 ## Check before writing
 
 Settle these, then [push access](#check-out-the-branch), before any push, comment, or
-description. Ask what is missing in one question, with the evidence you found.
+description. Ask what is missing in one question, with the evidence you found. Ask only in
+chat until you own the PR; the workflow's `decisions` and labels would change it.
 
 1. **State.** Read the live PR with `pr`. Confirm it is open, outside the merge queue
    and free of pending auto-merge. If a merge is pending or its state is unknown, warn
    that it could still land and pause for the maintainer. Leave merge settings unchanged.
-   Repeat this check before each push and before a ready checkpoint or handoff.
+   Repeat this check, and the branch-name stops below, before each push and before a ready
+   checkpoint or handoff.
 2. **Owner.** Require the confirmation that
    [recovery](delivery.md#recover-an-unfinished-pr) describes. Report signs of current
    work, such as recent commits or a `running` WIP note, even when the user says the
@@ -21,9 +23,10 @@ description. Ask what is missing in one question, with the evidence you found.
 3. **Head.** Compare the live head with any commit a handoff or earlier review names. If
    it moved, inspect the difference and resolve conflicts with the handoff first.
 4. **Merge choice.** Resolve it as Intake does. When WIP Details records `ask` or
-   `UNKNOWN` merge authority, keep Ask until the user changes that. When it says the user
-   will merge, the task is PR-only with explicit Ask: neither `merge-approved` nor a
-   reviewer's approval changes that.
+   `UNKNOWN` merge authority, keep Ask until the user changes that. When the user or WIP
+   Details reserves the merge for the user, the task is PR-only with explicit Ask: neither
+   `merge-approved` nor a reviewer's approval changes that. Put “user will merge” in
+   `wip.state` so a resumed task keeps it.
 
 A request to replace or close the contributor's PR needs its own maintainer decision.
 Until then, offer to continue in place.
@@ -42,11 +45,12 @@ Never paste it into a command:
 ```bash
 HEAD_REPOSITORY="$(gh api repos/OWNER/REPO/pulls/N --jq .head.repo.full_name)"
 HEAD_BRANCH="$(gh api repos/OWNER/REPO/pulls/N --jq .head.ref)"
+DEFAULT_BRANCH="$(gh api repos/OWNER/REPO/pulls/N --jq .head.repo.default_branch)"
 ```
 
-Stop before the checkout when either variable is empty, or when the branch is the head
-repository's default branch, has the base branch's name, or starts with `origin/`, which
-would shadow the base in later checks. Leave the pushes on such a branch to the author;
+Stop before the checkout when any of them is empty, or when `$HEAD_BRANCH` equals
+`$DEFAULT_BRANCH` or the base branch's name, or starts with `origin/`, which would shadow
+the base in later checks. Leave the pushes on such a branch to the author;
 offer review findings or a polish.
 
 For a branch in the base repository, use the normal checkout.
@@ -75,9 +79,10 @@ writes nothing:
 git push --dry-run --no-verify origin "HEAD:refs/heads/$HEAD_BRANCH"
 ```
 
-Refresh the head when the push is not a fast-forward. Pause on any other failure; ask the maintainer to have the author allow maintainer edits or apply
-the changes. When the GitHub branch API does not report `protected: false` for the branch,
-pause until the maintainer confirms that this Git account can push to it.
+Refresh the head when the push is not a fast-forward. Pause on any other failure; ask the
+maintainer to have the author allow maintainer edits or apply the changes. When the GitHub
+branch API does not report `protected: false` for the branch, pause until the maintainer
+confirms that this Git account can push to it.
 
 Run Intake's `claim` and settle any other hit. Then read the PR again, repeating the
 checks above if its head or merge state changed. Only then accept the head and publish the
