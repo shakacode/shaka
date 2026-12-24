@@ -205,8 +205,8 @@ See [configuration](https://github.com/shakacode/shaka/blob/main/docs/settings.m
 another owner or tag, preserve local work without pushing, report the transfer,
 and stop. Otherwise run `handoff OWNER/REPO NUMBER --root DIR --ref SHA` to read
 the live head, label, checks, and walkthrough and WIP heads, then continue. When State
-says “Takeover” or that the user will merge, the [takeover rules](takeover.md) still
-apply, without a new ownership transfer. A missing or outdated note after a crash is a
+starts with “Takeover”, or the PR has a takeover reply for this owner tag, the
+[takeover rules](takeover.md) still apply, without a new ownership transfer. A missing or outdated note after a crash is a
 reason to inspect live state, not to abandon recovery.
 
 **Take over in a new task:** start with the [takeover checks](takeover.md), which
