@@ -204,8 +204,9 @@ See [configuration](https://github.com/shakacode/shaka/blob/main/docs/settings.m
 **Resume as the original owner:** read the live note before writing. If it names
 another owner or tag, preserve local work without pushing, report the transfer,
 and stop. Otherwise run `handoff OWNER/REPO NUMBER --root DIR --ref SHA` to read
-the live head, label, checks, and walkthrough and WIP heads, then continue. When State
-says the user will merge, keep the [takeover's merge choice](takeover.md#check-before-writing). A missing
+the live head, label, checks, and walkthrough and WIP heads, then continue. When the
+PR has this account's takeover reply, or State says the user will merge, the
+[takeover rules](takeover.md) for merging, updating the branch and credit still apply. A missing
 or outdated note after a crash is a reason to inspect live state, not to abandon recovery.
 
 **Take over in a new task:** start with the [takeover checks](takeover.md), which

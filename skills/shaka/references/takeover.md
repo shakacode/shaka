@@ -48,7 +48,7 @@ HEAD_BRANCH="$(gh api repos/OWNER/REPO/pulls/N --jq .head.ref)"
 DEFAULT_BRANCH="$(gh api repos/OWNER/REPO/pulls/N --jq .head.repo.default_branch)"
 ```
 
-Stop before the checkout when any of them is empty, or when `$HEAD_BRANCH` equals
+Stop before the checkout when any of them is empty, or when `$HEAD_BRANCH` is `main`,
 `$DEFAULT_BRANCH` or the base branch's name, or starts with `origin/`, which would shadow
 the base in later checks. Leave the pushes on such a branch to the author;
 offer review findings or a polish.
