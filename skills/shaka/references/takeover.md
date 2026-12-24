@@ -16,12 +16,14 @@ description. Ask what is missing in one question, with the evidence you found.
 2. **Owner.** Require the confirmation that
    [recovery](delivery.md#recover-an-unfinished-pr) describes. Report signs of current
    work, such as recent commits or a `running` WIP note, even when the user says the
-   owner stopped. Ask whether the owner has unpushed work.
+   owner stopped. Ask whether the owner has unpushed work, and settle
+   with the maintainer how to recover or leave it before you publish the new owner.
 3. **Head.** Compare the live head with any commit a handoff or earlier review names. If
    it moved, inspect the difference and resolve conflicts with the handoff first.
 4. **Merge choice.** Resolve it as Intake does. When WIP Details records `ask` or
    `UNKNOWN` merge authority, keep Ask until the user changes that. When it says the user
-   will merge, treat that as this task's explicit Ask, which `merge-approved` leaves unchanged.
+   will merge, the task is PR-only with explicit Ask: neither `merge-approved` nor a
+   reviewer's approval changes that.
 
 A request to replace or close the contributor's PR needs its own maintainer decision.
 Until then, offer to continue in place.
@@ -50,13 +52,13 @@ the fork; `branch check` and `branch push` follow the push URL:
 
 ```bash
 git remote set-url --push origin "https://github.com/$HEAD_REPOSITORY.git" &&
-  git fetch origin "pull/N/head:refs/heads/$HEAD_BRANCH" &&
+  git -c core.hooksPath=/dev/null fetch origin "pull/N/head:refs/heads/$HEAD_BRANCH" &&
   git -c core.hooksPath=/dev/null switch "$HEAD_BRANCH"
 ```
 
-The fetch refuses a name that collides with the base branch, such as `main`. Stop there, and
-also before the fetch when the name starts with `origin/`, which would shadow the base in
-later checks. Leave the pushes on such a branch to the author; offer review findings or a
+Before the fetch, stop when either variable is empty, or when the branch has the base
+branch's name or starts with `origin/`, which would shadow the base in later checks. Stop
+too when the fetch refuses the name. Leave the pushes on such a branch to the author; offer review findings or a
 polish.
 
 Run every `claim` with `--root` at a checkout of the trusted default-branch commit, since it
@@ -75,9 +77,9 @@ the changes. When the GitHub branch API does not report `protected: false` for t
 pause until the maintainer confirms that this Git account can push to it.
 
 Run Intake's `claim` and settle any other hit. Then read the PR again, repeating the
-checks above if its head or merge state changed. Only then accept the head and publish the new owner as
-[recovery](delivery.md#recover-an-unfinished-pr) describes. Before running the PR's code,
-read what it changes in the repository's check commands and the scripts they call.
+checks above if its head or merge state changed. Only then accept the head and publish the
+new owner as [recovery](delivery.md#recover-an-unfinished-pr) describes. Before running the
+PR's code, read what it changes in the repository's check commands and the scripts they call.
 
 ## Verify and fix
 
