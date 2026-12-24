@@ -23,6 +23,7 @@ module Shaka
     private
 
     def reserve(base, head, reviewer, max_rounds, selection, &)
+      check_route!(nil)
       budget = task_budget(base, selection)
       check_not_running!(head, reviewer)
       check_next!(base:, head:, reviewer:, max_rounds:, budget:, &)
@@ -86,7 +87,9 @@ module Shaka
       write_running(live)
     end
 
+    # With no marks to drop it writes nothing, so a round already saved cannot be reported as failed.
     def write_running(entries)
+      return unless entries.any? || data.key?('running')
       return write(data.except('running')) if entries.empty?
 
       updated = data.merge('running' => entries)

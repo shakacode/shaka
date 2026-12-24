@@ -6,6 +6,7 @@ require_relative 'bundle'
 require_relative 'evidence'
 require_relative 'finding'
 require_relative 'ledger_batch'
+require_relative 'ledger_host_rounds'
 require_relative 'ledger_running'
 require_relative 'budget'
 require_relative 'budget_file'
@@ -80,20 +81,10 @@ module Shaka
   class LocalReviewLedger
     include LocalReviewLedgerBatch
     include LocalReviewLedgerRunning
+    include LocalReviewLedgerHostRounds
     include LocalReviewLedgerBudget
     include LocalReviewTriageHistory
     include LocalReviewAttemptHistory
-
-    # A refused start: how many the task used and, for a task budget, how many it may use.
-    class RoundCap < Error
-      attr_reader :starts, :limit
-
-      def initialize(message, starts:, limit: nil)
-        super(message)
-        @starts = starts
-        @limit = limit
-      end
-    end
 
     attr_reader :path
 
@@ -152,8 +143,10 @@ module Shaka
     # Reviewers of one commit run at once, so each append rereads the ledger under a lock. Only
     # other reviewers of the same commit may have landed since `snapshot`; any other change means
     # the start checks read a ledger that no longer exists.
-    def append!(base:, round:, snapshot: nil, max_rounds: nil)
+    def append!(base:, round:, snapshot: nil, max_rounds: nil, &)
       locked do
+        check_route!(round['evidence'])
+        check_next!(base:, head: round['head'], reviewer: round['reviewer'], max_rounds:, &)
         append_current_round!(base:, round: with_settings(round), snapshot:, max_rounds: self.max_rounds(max_rounds))
       end
     end
@@ -180,7 +173,6 @@ module Shaka
     private
 
     def append_current_round!(base:, round:, snapshot:, max_rounds:)
-      check_next!(base:, head: round['head'], reviewer: round['reviewer'], max_rounds:)
       raise Error, 'The ledger changed while this round ran; run the review again.' if
         snapshot && snapshot(round['head']) != snapshot
 
@@ -229,6 +221,7 @@ module Shaka
     end
 
     def write(content)
+      content = content.merge('version' => LocalReviewBundle::HOST_VERSION) if host_rounds?(content['rounds'])
       temporary = "#{@path}.#{Process.pid}.tmp"
       File.write(temporary, "#{JSON.pretty_generate(content)}\n", perm: 0o600)
       File.rename(temporary, @path)

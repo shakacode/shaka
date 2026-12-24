@@ -535,8 +535,9 @@ shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
 
 The ledger is the content file. Without one, the content JSON lists `rounds`.
 Copy each round's `head`, `reviewer`, and `report` from its `review run` or
-`review check` result and add its `findings`. Copy `selection_hint`, `prompt_source`,
-`criteria_ref` and `coverage` when supplied. Include
+`review check` result and add its `findings`. Copy `evidence`, `selection_hint`, `prompt_source`,
+`criteria_ref` and `coverage` when supplied. A `host_report` round stays out of the reviewer names
+that shorten the hosted Claude review. Include
 `review_policy` and `commands` when the result supplies them so the comment
 can report configured shortfalls and sandbox failures. Publishing checks that
 the findings match the report's `FINDINGS n`.
@@ -714,7 +715,8 @@ defects, and recheck fixes before merge.
 
 The packaged [Claude review workflow](../config/claude-code-review.yml) is an example:
 it inspects Claude's execution result, because an unsuccessful review can otherwise report a
-successful action, and runs a short pass when the PR author published a local review of the head.
+successful action, and runs a short pass when the PR author published a local review of the head
+in which Shaka launched Claude.
 
 When later evidence challenges a recommendation, including after merge, follow
 [record later review evidence](review-assessments.md). Assessments preserve the

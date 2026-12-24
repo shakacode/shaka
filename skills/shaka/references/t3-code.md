@@ -32,6 +32,10 @@ user hasn’t settled merge intent.
 For Tstack `modernize`, [apply the read-only rules](t3-modernize.md) before
 any Intake question or PR write. Skip direct invocation.
 
+When the user's own prompt asks for `with council`, follow [council review](council-review.md)
+from its start during Plan. It is Shaka's own review route, separate from Tstack's
+`council`.
+
 For Tstack `council` feedback on a diff or a `sol-loop` request or result,
 apply the [handoff limits](t3-review-findings.md) now. Once Intake verifies
 the target checkout, return there to check the findings before deciding

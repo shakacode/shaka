@@ -4,6 +4,17 @@ require_relative '../error'
 require 'cgi'
 
 module Shaka
+  # A refused start: how many the task used and, for a task budget, how many it may use.
+  class LocalReviewRoundCap < Error
+    attr_reader :starts, :limit
+
+    def initialize(message, starts:, limit: nil)
+      super(message)
+      @starts = starts
+      @limit = limit
+    end
+  end
+
   # A maintainer's absolute task limit survives retries and overlapping continuation prompts.
   class LocalReviewBudget
     INVALID = 'Invalid task review budget; preserve the ledger and recover its recorded authorization.'
@@ -91,6 +102,8 @@ module Shaka
 
   # Applies the recorded task limit without changing repository policy or losing spent slots.
   module LocalReviewLedgerBudget
+    RoundCap = LocalReviewRoundCap
+
     def max_rounds(default)
       stored = LocalReviewBudget.record_from(data, completed: rounds.size)
       return stored.fetch('limit') if stored
@@ -123,7 +136,7 @@ module Shaka
       return unless max_rounds
       return if rounds.map { |round| round['head'] }.uniq.size < max_rounds
 
-      write(data.merge('local_max_rounds' => max_rounds))
+      write(data.merge('local_max_rounds' => max_rounds)) unless @keep_limit
       raise LocalReviewLedger::RoundCap.new(
         "Local review round cap (#{max_rounds}) reached; reassess the task before pushing.", starts: starts_used
       )
