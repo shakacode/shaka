@@ -5,8 +5,7 @@ root=$(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_PREFIX -u GIT_CE
 unset RUBYOPT RUBYLIB
 export BUNDLE_GEMFILE="$root/Gemfile"
 cd "$root"
-exec bundle exec ruby -Itest -e '
-  tests = ARGV.empty? ? Dir.glob("test/**/*_test.rb") : ARGV
-  abort "Provide one or more test files." if tests.empty?
-  tests.each { |path| require File.expand_path(path) }
-' "$@"
+# One process would take far longer than the parallel runner for the whole suite, but starts
+# sooner for a few files.
+[ "$#" -gt 0 ] || exec bundle exec ruby bin/run-tests
+exec bundle exec ruby -Itest -e 'ARGV.each { |path| require File.expand_path(path) }' "$@"

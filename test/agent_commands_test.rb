@@ -27,4 +27,44 @@ class AgentCommandsTest < Minitest::Test
       assert_predicate status, :success?, output
     end
   end
+
+  def test_no_arguments_run_the_whole_suite_through_the_parallel_runner
+    output, status = run_in_stub_checkout
+
+    assert_predicate status, :success?, output
+    assert_equal "parallel runner []\n", output
+  end
+
+  def test_the_parallel_runner_decides_the_exit_status
+    output, status = run_in_stub_checkout(runner: 'exit 3')
+
+    assert_equal 3, status.exitstatus, output
+  end
+
+  def test_focused_tests_run_directly
+    output, status = run_in_stub_checkout('test/one_test.rb')
+
+    assert_predicate status, :success?, output
+    assert_equal "one_test\n", output
+  end
+
+  private
+
+  # A checkout whose runner and test only say that they ran.
+  def run_in_stub_checkout(*, runner: 'puts "parallel runner " + ARGV.inspect')
+    Dir.mktmpdir('shaka-test-command') do |root|
+      files = { 'Gemfile' => '', 'bin/run-tests' => runner, 'test/one_test.rb' => 'puts "one_test"',
+                '.agents/shaka/bin/test' => File.read(TEST_COMMAND) }
+      files.each { |path, text| write(File.join(root, path), text) }
+      system('git', 'init', '-q', root, exception: true)
+      command = script_command(File.join(root, '.agents/shaka/bin/test'))
+      Bundler.with_unbundled_env { Open3.capture2e(*command, *) }
+    end
+  end
+
+  def write(path, text)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, text)
+    File.chmod(0o755, path)
+  end
 end
