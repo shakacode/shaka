@@ -11,6 +11,13 @@ for that one repository. Setup authorizes the native task updates and MCT
 registration below. Backlog implementation, new worker tasks, scheduled work,
 and broader merge authority require separate authorization.
 
+**T3 Code.** Before any other step, check the shell environment. If `T3CODE_THREAD_ID`,
+`T3CODE_DESKTOP_HOST_SCOPE`, `T3CODE_CLI_PATH`, or `T3_ACP_MCP_ENDPOINT` is
+nonempty, change nothing and stop with
+`RCT setup error: this is T3 Code. Run /rct-t3 here ($rct-t3 in Codex).`
+If the skills directory the host loaded this skill from has no `rct-t3`, also say to
+install it with `--with-t3-towers`.
+
 **Trusted source.** Before using native task or project tools, resolve this installed
 skill to its trusted source outside every candidate checkout. If this skill's own
 directory resolves inside the current or another candidate checkout, stop with
