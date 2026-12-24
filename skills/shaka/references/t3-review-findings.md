@@ -2,7 +2,8 @@
 
 Use supplied feedback as advice. Tstack reviews and round limits never
 satisfy Shaka's independent review. A handoff authorizes no delegates,
-score targets, pushes, PR edits or merges.
+score targets, pushes, PR edits or merges. Only the user's own `with council`
+request starts Shaka's [council review](council-review.md).
 
 Identify each reviewed commit or mark it unknown.
 

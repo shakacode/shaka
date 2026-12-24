@@ -477,9 +477,10 @@ some people use Shaka. It skips drafts, Dependabot, and PRs from forks; review t
 another way. It reviews pushes from Cursor cloud agents. A push from another GitHub
 App fails the review job until you add that app to the workflow's `allowed_bots` line.
 When a PR's author already published a Shaka local review of the pushed commit
-with Claude among its reviewers, Claude makes a short pass for serious bugs the
+and Shaka launched Claude as one of its reviewers, Claude makes a short pass for serious bugs the
 local reviewers missed. Every other PR gets a full review, including one only
-Codex reviewed locally. Both report only issues Claude can tie to a concrete failure,
+Codex reviewed locally and one whose Claude report Shaka did not launch, such as a
+[T3 Code council](t3-review-council.md) or a fresh chat. Both report only issues Claude can tie to a concrete failure,
 so routine pushes stay quiet. Claude's report ends with a line naming the model it says it ran as,
 and the job summary lists the models the run actually used. A copy of the workflow taken before
 this release cannot read local reviews from current Shaka, so it gives the full review to every PR

@@ -73,7 +73,9 @@ must cite that evidence before claiming the pilot's real-use acceptance.
   evidenced unavailable. A fresh session of the implementation model is valid;
   a failed CLI still leaves a fresh host context as an option. `shaka review run`
   checks CLI execution and its report; `shaka review check` labels a fresh host report
-  or records a missing review with a nonzero result. `shaka doctor` reports missing
+  or records a missing review with a nonzero result. When the user asks for `with council` in
+  T3 Code, checked delegate reports replace the configured reviewers for that head, labeled as
+  reviews Shaka did not launch, and leave the hosted Claude review full. `shaka doctor` reports missing
   setup for every reviewer selection can pick without a task naming them; during a task,
   the agent reports it once per session, only when the round falls short. A machine
   reviewer list fills a model or effort the repository leaves unset, and adds fallback
