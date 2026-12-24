@@ -87,6 +87,16 @@ class RunTestsTest < Minitest::Test
     assert_includes output.b, "caf\xE9".b
   end
 
+  # The runner's own arguments fit on a command line, but their full paths do not: Windows allows about
+  # 32,000 characters, one Linux argument 131,072 bytes, and macOS 1 MiB in all.
+  def test_workers_start_when_the_full_test_paths_outgrow_a_command_line
+    fixture('alpha', %w[one])
+    output, status = run_tests(['test/alpha_test.rb'] * (Gem.win_platform? ? 500 : 14_000), workers: 1)
+
+    assert_predicate status, :success?, output[0, 2000]
+    assert_equal %w[alpha#one], tests_ran
+  end
+
   def test_empty_durations_override_reads_and_updates_the_default_git_record
     runner, default_record = copied_git_runner
     %w[alpha beta gamma].each { |name| fixture(name, %w[one]) }

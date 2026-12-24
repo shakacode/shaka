@@ -118,11 +118,11 @@ plan = File.expand_path('../test/support/worker_plan.rb', __dir__)
 nested_without_record = ENV['SHAKA_TEST_IN_WORKER'] == '1' && ENV.fetch('SHAKA_TEST_DURATIONS', '').empty?
 record = nested_without_record ? nil : WorkerPlan.record_path(File.expand_path('..', __dir__))
 # Read once, so a record another run rewrites meanwhile cannot give workers different splits. Workers
-# read this private copy from a file, because the record outgrows a Windows command line.
-recorded = JSON.generate(WorkerPlan.read(record))
-snapshot = Tempfile.new('run-tests-record')
-snapshot.write(recorded)
-snapshot.flush
+# read the test paths and this private copy from a file, because either can outgrow a command line.
+recorded = WorkerPlan.read(record)
+inputs = Tempfile.new('run-tests-inputs')
+inputs.write(JSON.generate('files' => files, 'durations' => recorded))
+inputs.flush
 
 utf8_locale = RUBY_PLATFORM.include?('darwin') ? 'en_US.UTF-8' : 'C.UTF-8'
 locale = %w[LC_ALL LC_CTYPE LANG].any? { !ENV.fetch(it, '').empty? } ? {} : { 'LANG' => utf8_locale }
@@ -157,11 +157,11 @@ RUBY
 runs = Array.new(workers) do |index|
   times = Tempfile.new("run-tests-times-#{index}")
   code = <<~RUBY
-    #{files.inspect}.each { |path| require path }
+    files, durations = JSON.parse(File.read(#{inputs.path.inspect})).values_at('files', 'durations')
+    files.each { |path| require path }
     require #{plan.inspect}
     classes = Minitest::Runnable.runnables
     named, anonymous = classes.partition(&:name)
-    durations = JSON.parse(File.read(#{snapshot.path.inspect}))
     shard_names = WorkerPlan.shard(named.map(&:name), #{shard_index}, #{shard_total}, durations)
     share = WorkerPlan.assign(shard_names, #{workers}, durations)[#{index}]
     kept = named.select { share.include?(it.name) }
@@ -185,7 +185,7 @@ results = runs.map do |run|
   counts.each { |count, name| totals[name] += count.to_i } if counts.size == 5
   status.success? && counts.size == 5
 end
-snapshot.close!
+inputs.close!
 
 seconds = Hash.new(0.0)
 failed = []
@@ -216,7 +216,7 @@ puts "Failing test classes: #{failed.join(', ')}" if failed.any?
 append_phase_log(ENV.fetch('SHAKA_PHASE_LOG', ''), 'failed_tests' => failed) if failed.any?
 
 counted = %w[runs assertions failures errors skips].to_h { |name| [name.to_sym, totals[name]] }
-split = recorded == '{}' ? 'split by class name' : 'balanced by recorded class times'
+split = recorded.empty? ? 'split by class name' : 'balanced by recorded class times'
 shard_label = shard_total > 1 ? " (shard #{shard_index}/#{shard_total})" : ''
 puts format('Total: %<runs>d runs, %<assertions>d assertions, %<failures>d failures, %<errors>d errors, ' \
             '%<skips>d skips across %<workers>d workers%<shard_label>s, %<split>s',
