@@ -23,7 +23,8 @@ chat until you own the PR; the workflow's `decisions` and labels would change it
 3. **Head.** Compare the live head with any commit a handoff or earlier review names. If
    it moved, inspect the difference and resolve conflicts with the handoff first.
 4. **Merge choice.** Resolve it as Intake does. When WIP Details records `ask` or
-   `UNKNOWN` merge authority, keep Ask until the user changes that. When the user or WIP
+   `UNKNOWN` merge authority, or a resumed takeover's record is missing, keep Ask until
+   the user changes that. When the user or WIP
    Details reserves the merge for the user, the task is PR-only with explicit Ask: neither
    `merge-approved` nor a reviewer's approval changes that.
 
@@ -84,7 +85,8 @@ maintainer to have the author allow maintainer edits or apply the changes. When 
 branch API does not report `protected: false` for the branch, pause until the maintainer
 confirms that this Git account can push to it.
 
-Run Intake's `claim` and settle any other hit. Then read the PR again, repeating the
+Reproduce the reported problem on the current base; if the base already solves it, report
+that and stop. Run Intake's `claim` and settle any other hit. Then read the PR again, repeating the
 checks above if its head or merge state changed. Only then accept the head and publish the
 new owner as [recovery](delivery.md#recover-an-unfinished-pr) describes. In that first note
 and every later one, including the ready handoff, start `wip.state` with “Takeover”, or
@@ -95,8 +97,7 @@ the scripts they call.
 
 ## Verify and fix
 
-Reproduce the reported problem on the current base, then check it on the PR head. If
-the base already solves it, report that and stop. Add fixes as separate commits after
+Check the reproduced problem on the PR head. Add fixes as separate commits after
 the author's. When the branch needs the base, merge it in instead of rebasing, so the
 author's commits stay as they pushed them. This also replaces Finish's rebase after an
 Ask approval; ask for approval of the merged head. Continue with Verify, treating earlier
