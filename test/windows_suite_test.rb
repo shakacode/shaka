@@ -52,11 +52,14 @@ class WindowsSuiteTest < Minitest::Test
     end
   end
 
-  def test_the_repository_list_is_sorted_without_duplicates
-    listed = WindowsSuite.new(File.expand_path('..', __dir__)).send(:known_failures)
+  # A stale name would exempt a later file that reuses it.
+  def test_the_repository_list_is_sorted_and_names_files_that_exist
+    root = File.expand_path('..', __dir__)
+    listed = WindowsSuite.new(root).send(:known_failures)
 
     refute_empty listed
     assert_equal listed.uniq.sort, listed
+    assert_empty(listed.reject { |file| File.file?(File.join(root, file)) })
   end
 
   private

@@ -1,17 +1,15 @@
-# Test files that failed or timed out in at least two of seven full Windows runs, 2026-12-17 to 2026-12-24.
-# Issue 799 tracks fixing them. Remove a file once it passes reliably on Windows.
+# Test files that failed or timed out in at least two of seven full Windows runs, 2026-12-20 to 2026-12-24.
+# Failures caused by Ruby itself crashing are not counted. Issue 799 tracks fixing these files.
+# Remove a file once it passes reliably on Windows, or when it is deleted or renamed.
 test/agent_time_test.rb
 test/antigravity_plugin_test.rb
-test/antigravity_publisher_attribution_test.rb
 test/antigravity_retired_checkout_test.rb
 test/antigravity_towers_test.rb
 test/antigravity_usage_test.rb
 test/antigravity_work_test.rb
 test/branch_head_destination_test.rb
 test/branch_head_push_guard_test.rb
-test/branch_head_push_test.rb
 test/branch_head_settings_test.rb
-test/branch_head_test.rb
 test/call_log_tags_test.rb
 test/call_log_test.rb
 test/canary_workflow_test.rb
@@ -25,14 +23,11 @@ test/cli_check_lookup_status_test.rb
 test/cli_description_decisions_test.rb
 test/cli_description_elapsed_test.rb
 test/cli_description_guidance_test.rb
-test/cli_description_human_comments_test.rb
 test/cli_description_kept_results_test.rb
 test/cli_description_opening_test.rb
 test/cli_description_prose_limits_test.rb
-test/cli_description_risk_test.rb
 test/cli_description_time_zone_test.rb
 test/cli_description_timings_test.rb
-test/cli_description_workflow_version_test.rb
 test/cli_feature_publication_test.rb
 test/cli_final_preparation_test.rb
 test/cli_merge_admin_actor_test.rb
@@ -43,7 +38,6 @@ test/cli_merge_required_labels_test.rb
 test/cli_merge_risk_test.rb
 test/cli_merge_walkthrough_test.rb
 test/cli_opening_check_test.rb
-test/cli_opening_path_test.rb
 test/cli_opening_settings_test.rb
 test/cli_opening_terms_test.rb
 test/cli_opening_unsupported_test.rb
@@ -240,7 +234,6 @@ test/public_settings_test.rb
 test/publication_kept_results_test.rb
 test/publication_reviewer_shortfall_test.rb
 test/publication_settings_test.rb
-test/publication_template_layout_test.rb
 test/release_install_lifecycle_test.rb
 test/release_preflight_integrity_test.rb
 test/release_preflight_native_test.rb
