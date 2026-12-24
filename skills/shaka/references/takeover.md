@@ -19,9 +19,9 @@ description. Ask what is missing in one question, with the evidence you found.
    owner stopped. Ask whether the owner has unpushed work.
 3. **Head.** Compare the live head with any commit a handoff or earlier review names. If
    it moved, inspect the difference and resolve conflicts with the handoff first.
-4. **Merge choice.** Resolve it as Intake does. When WIP Details records
-   `ask` or `UNKNOWN` merge authority, or says the user will merge, keep Ask until the
-   user changes that.
+4. **Merge choice.** Resolve it as Intake does. When WIP Details records `ask` or
+   `UNKNOWN` merge authority, keep Ask until the user changes that. When it says the user
+   will merge, treat that as this task's explicit Ask, which `merge-approved` leaves unchanged.
 
 A request to replace or close the contributor's PR needs its own maintainer decision.
 Until then, offer to continue in place.
@@ -56,7 +56,8 @@ git fetch origin "+pull/N/head:refs/heads/$HEAD_BRANCH"
 git switch "$HEAD_BRANCH"
 ```
 
-Run `claim` from the checkout Intake used, not this one: it reads the checkout's settings.
+Run every `claim` with `--root` at a checkout of the trusted default-branch commit, since it
+can read the checkout's own settings.
 Pass `refs/remotes/origin/BASE` to `evidence guard --base`. The contributor's branch name
 may shadow a shorter one, and the guard would then compare the PR with itself.
 
@@ -69,9 +70,9 @@ git push --dry-run origin "HEAD:refs/heads/$HEAD_BRANCH"
 ```
 
 Pause when it fails; ask the maintainer to have the author allow maintainer edits or apply
-the changes. Also pause until the maintainer confirms the push when `$HEAD_BRANCH` is
-`main` or the fork's default branch, or when the GitHub branch API does not report
-`protected: false` for it.
+the changes. When the GitHub branch API does not report `protected: false` for the branch,
+pause until the maintainer confirms that this Git account can push to it. When the branch
+is a fork's `main`, leave the pushes to the author: offer review findings or a polish.
 
 Then accept the head and publish the new owner as
 [recovery](delivery.md#recover-an-unfinished-pr) describes. Before running the PR's code,

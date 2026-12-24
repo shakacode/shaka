@@ -352,20 +352,22 @@ remaining fixes, verification, and review while the contributor keeps the credit
 
 If you already know, add who stopped working and who merges, such as "The author has handed
 off. Leave the ready PR for me to merge". Otherwise the agent asks you to confirm that the
-author stopped. It asks even when the PR looks idle, so two people don't push to one branch.
-It also pauses when GitHub might already merge the PR, or when it can't push to the
-branch. For a fork, the author can turn on **Allow edits by maintainers**.
+author stopped, even when the PR looks idle, so two people don't push to one branch. It also
+pauses when GitHub might already merge the PR, or when it can't push to the branch. For a
+fork, the author can turn on **Allow edits by maintainers**. If the fork's branch is `main`,
+the author applies the fixes.
 
 The agent keeps the original PR and the author's commits. It checks that the problem still
-happens without the PR, tests the fix, and adds its own fixes as separate commits. Before you
-merge, it checks that every contributor is credited in the squash message. Taking over doesn't
-give the agent permission to merge: your [merge choice](#choose-a-merge-policy) still applies.
+happens without the PR, tests the fix, and adds its own fixes as separate commits. Taking over
+doesn't give it permission to merge: your [merge choice](#choose-a-merge-policy) still applies.
+Opening a replacement PR or closing the contributor's is a separate decision, and the agent
+asks you first.
 
-Taking over runs the PR's code on your machine, including its check scripts. If you don't trust
-that code yet, ask for [review only](#review-an-existing-pr) or a [polish](#polish-a-teammates-pr).
-Review only changes nothing on the PR. A polish never runs a fork's code and always leaves the
-merge to a person. Opening a replacement PR or closing the contributor's is a separate decision,
-and the agent asks you first.
+Taking over runs the PR's code on your machine. If you don't trust that code yet, ask for
+[review only](#review-an-existing-pr), which changes nothing on the PR, or a
+[polish](#polish-a-teammates-pr), which never runs a fork's code.
+[Review and merge a contributor's PR](maintainer-pr-handoff.md) covers checking the scripts
+first and confirming the author's credit when you merge.
 
 <a id="finish-your-own-pr-from-another-workflow"></a>
 

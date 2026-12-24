@@ -42,10 +42,8 @@ For a fork, check that the author allows maintainer edits and that you can
 push to their branch. Otherwise, ask them to apply the fixes or grant access.
 
 ```text
-/shaka The contributor has handed off. Take over this PR in place.
-Reproduce the bug and verify the fix. Preserve the contributor’s credit.
-Leave the ready PR for me to merge
-https://github.com/OWNER/REPO/pull/N
+/shaka takeover https://github.com/OWNER/REPO/pull/N
+The contributor has handed off. Leave the ready PR for me to merge
 ```
 
 Shaka checks the branch and latest commit against the handoff. It keeps the
