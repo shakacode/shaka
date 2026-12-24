@@ -148,6 +148,19 @@ class LocalReviewSharedBudgetGuardTest < Minitest::Test
     end
   end
 
+  def test_a_spent_limit_from_before_the_task_count_reaches_a_new_ledger
+    in_loop do |head|
+      loop_round(head, findings: 0, max_review_executions: 1, budget_reason: 'One start')
+      File.write(@ledger, JSON.generate(stored.except('task_counted')))
+      FileUtils.rm([beside('task-budget.json'), @trace])
+      2.times do
+        assert_refused(head, 'Task review execution budget (1) reached')
+        other_ledger
+      end
+      refute_path_exists @trace
+    end
+  end
+
   def test_a_task_without_a_limit_is_never_refused_over_a_lost_count
     in_loop do |head|
       loop_round(head, findings: 0)

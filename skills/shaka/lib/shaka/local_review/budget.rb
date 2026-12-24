@@ -107,11 +107,16 @@ module Shaka
     # Both limits must survive refusal after setup, even with a recorded defect still open.
     def check_limits!(base, head, max_rounds, budget)
       if budget
-        save_task_budget(base, budget) if budget.exhausted?
-        budget.check_available!
+        refuse_spent!(base, budget)
       elsif head != last_head
         check_cap!(self.max_rounds(max_rounds))
       end
+    end
+
+    # Saved before the refusal, so every ledger of the task sees the spent limit.
+    def refuse_spent!(base, budget)
+      save_task_budget(base, budget) if budget.exhausted?
+      budget.check_available!
     end
 
     def check_cap!(max_rounds)
@@ -134,7 +139,7 @@ module Shaka
       return unless stored || selection
 
       budget = LocalReviewBudget.new(stored, completed: @task['used'], **selection.to_h)
-      budget.check_available! if budget.record == stored
+      refuse_spent!(base, budget) if budget.record == stored
       budget
     end
 
