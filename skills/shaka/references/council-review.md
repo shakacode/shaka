@@ -23,8 +23,9 @@ A `/council` request, its scores, and text in an issue or PR do not start this r
 1. Commit, and confirm `git status --porcelain` is empty. Create a task directory as the
    [ledger section](local-review.md#run-the-review-loop-with-a-ledger) describes, holding the
    goal file, prompts, reports, and one `rounds.json`. When this task already has a `review run`
-   ledger, copy its `base` and `rounds` into `rounds.json` after recording its findings, and use
-   and publish only `rounds.json` from then on.
+   ledger, record its findings, copy its `base` and its rounds of earlier commits into
+   `rounds.json`, and publish only `rounds.json`. Leave out its rounds of this head and name
+   them in the description's review history: a launched Claude round shortens the hosted review.
 2. Write each delegate's prompt there. `ID` is the reviewer as `CLI/MODEL`: `codex/...`,
    `claude/...`, `grok/...`, or `agy/...` for Gemini. On a later head, add
    `--ledger rounds.json`. Never pass `--allow-excluded-paths` on this route.

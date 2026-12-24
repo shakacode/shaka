@@ -337,15 +337,20 @@ class LocalReviewHostRoundsTest < Minitest::Test
 
   # Break caught: triage dropping `evidence` would name a council's Claude as launched and shorten the hosted review.
   def test_triage_keeps_host_reports_out_of_the_hosted_review_marker
-    rounds = { 'codex' => 'openai/codex', 'claude' => 'anthropic/claude' }.map do |reviewer, attested|
-      check = Shaka::LocalReviewReportCheck.new(head: HEAD, reviewer:, report: report(reviewer: attested)).run
-      check.slice('head', 'reviewer', 'report', 'evidence')
-    end
+    rounds = [host_round('codex', 'openai/codex'), host_round('claude', 'anthropic/claude')]
     File.write(@path, JSON.generate('base' => BASE, 'rounds' => rounds))
     record([NIT.merge('reviewers' => { 'codex' => '1', 'claude' => '1' })])
     body = Shaka::LocalReviewLoopComment.new(JSON.parse(File.read(@path)), subject: ->(_) { 'S' }).render
 
     assert_includes body, '"reviewers":[]} -->'
-    assert_includes body, "codex, claude: #{Shaka::LocalReviewEvidence::HOST_LABEL}UNKNOWN"
+    # Once at the top and once under the commit, which is all a later round leaves of this one.
+    assert_equal 2, body.scan("claude: #{Shaka::LocalReviewEvidence::HOST_LABEL}UNKNOWN").size
+  end
+
+  private
+
+  def host_round(reviewer, attested)
+    Shaka::LocalReviewReportCheck.new(head: HEAD, reviewer:, report: report(reviewer: attested)).run
+                                 .slice('head', 'reviewer', 'report', 'evidence')
   end
 end
