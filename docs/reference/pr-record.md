@@ -64,7 +64,7 @@ the rating and the information specific to this PR:
 - **Flagged by the implementer**: code needing particular attention, each with its reason.
 - The checkpoint reviewer's reasons, quoted. When a rule determines the rating,
   the first matching rule and file appear beside it. Low-risk reasons are folded.
-- **Code review**: a link to the review comment with its totals, such as
+- **Latest code review**: a link to the review comment with its totals, such as
   `3 rounds by 2 reviewers · 7 findings (5 fixed, 2 documented) · $1.24 estimated`.
 - Your repository's own risk record, folded, when your
   [PR evidence guide](../settings.md#project_guidance) asks for one.
@@ -74,7 +74,7 @@ The checkpoint shows the matching rule and the reviewer's reasons. Open
 **What automatic merging would do**, expand it to see additional reasons the PR
 would be held, such as a hold label or a size limit.
 
-In the **Code review** line, a round is one commit, however many reviewers read it, and
+In the **Latest code review** line, a round is one commit, however many reviewers read it, and
 a reviewer is one tool and model. Each finding counts once, by its latest outcome:
 
 - **Fixed** means your agent recorded a fix and a later round reviewed the new commit.
@@ -85,9 +85,9 @@ The cost covers only the reviews in the linked comment. A `+` after the amount m
 some usage went unreported, so the real cost is higher. With no usage to price, the
 line leaves the cost out.
 
-After a rebase, your agent may start a new review comment. The line then says that
-earlier reviews are not counted, and the review comment links the previous one when it
-has room. A review published before Shaka recorded totals, or one too large to hold
+The line covers one review comment. After a rebase, your agent may start a new comment,
+and the totals then leave out the earlier reviews. The new comment links the previous
+one when it has room. A review published before Shaka recorded totals, or one too large to hold
 them, shows only its link.
 
 Until the checkpoint rates the current commit, the level reads **not rated yet**.

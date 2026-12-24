@@ -4,7 +4,8 @@ module Shaka
   # Says how much review the change got and what became of the findings, linked to the review comment. The pull's
   # shaka_review holds the totals the description command read from that comment; without them only the link shows.
   module ReviewTotals
-    LABEL = '**Code review:**'
+    # "Latest", because a rebase starts a new review comment whose totals leave earlier ones out.
+    LABEL = '**Latest code review:**'
     COMMENT_URL = %r{\Ahttps://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/\d+#issuecomment-\d+\z}
 
     module_function
@@ -23,8 +24,7 @@ module Shaka
     def parts(totals, url, head)
       work = "#{count(totals['rounds'], 'round')} by #{count(totals['reviewers'], 'reviewer')}"
       ["[#{work}](#{url})", findings(totals['findings']), pending(totals['pending']),
-       totals['cost']&.gsub('<', '&lt;'), older_commit(totals['head'], head),
-       ('earlier reviews not counted' if totals['earlier'])].compact
+       totals['cost']&.gsub('<', '&lt;'), older_commit(totals['head'], head)].compact
     end
 
     def findings(counts)

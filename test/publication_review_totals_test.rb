@@ -50,19 +50,20 @@ class PublicationReviewTotalsTest < Minitest::Test
      round(cost: '$0.10')]
   end
 
-  def comment(rounds, login: 'agent', **)
-    { 'id' => 5, 'html_url' => URL, 'user' => { 'login' => login }, 'body' => publish(rounds, **).first }
+  def comment(rounds, login: 'agent')
+    { 'id' => 5, 'html_url' => URL, 'user' => { 'login' => login }, 'body' => publish(rounds).first }
   end
 
   def read(comment, url: URL) = Shaka::PublishedReview.read(url, FakeGitHub.new(comment))
 
   def line(totals, head: HEAD, **changes)
     pull = { 'head' => { 'sha' => head }, 'shaka_review' => totals }
-    Shaka::RiskReview.render({ 'review' => URL }.merge(changes), pull).join[/^\*\*Code review:.*$/]
+    Shaka::RiskReview.render({ 'review' => URL }.merge(changes), pull).join[/^\*\*Latest code review:.*$/]
   end
 
   def test_the_section_shows_what_the_published_review_did_and_links_it
-    assert_equal "**Code review:** [2 rounds by 2 reviewers](#{URL}) · 2 findings (1 fixed, 1 documented) · $0.85 cost",
+    assert_equal "**Latest code review:** [2 rounds by 2 reviewers](#{URL}) · " \
+                 '2 findings (1 fixed, 1 documented) · $0.85 cost',
                  line(read(comment(loop_rounds)))
   end
 
@@ -77,14 +78,14 @@ class PublicationReviewTotalsTest < Minitest::Test
   def test_an_open_finding_stands_out
     rounds = [round(findings: [DEFECT.merge('disposition' => 'open')])]
 
-    assert_equal "**Code review:** [1 round by 1 reviewer](#{URL}) · 1 finding (1 open) · **1 needs attention**",
+    assert_equal "**Latest code review:** [1 round by 1 reviewer](#{URL}) · 1 finding (1 open) · **1 needs attention**",
                  line(read(comment(rounds)))
   end
 
   def test_a_clean_review_says_so
     rounds = [round(findings: [], report: report(findings: 0))]
 
-    assert_equal "**Code review:** [1 round by 1 reviewer](#{URL}) · no findings", line(read(comment(rounds)))
+    assert_equal "**Latest code review:** [1 round by 1 reviewer](#{URL}) · no findings", line(read(comment(rounds)))
   end
 
   def test_an_attention_table_after_the_outcome_keeps_the_totals_readable
@@ -93,12 +94,6 @@ class PublicationReviewTotalsTest < Minitest::Test
     assert_equal 1, Shaka::LocalReviewEvidence.pending_count(body)
     assert_equal 1, Shaka::LocalReviewTally.read(body.gsub("\n", "\r\n"))['pending']
     assert_includes body, " -->\n\n| Finding | Status | Reported by |"
-  end
-
-  # A rebase starts a new ledger, so its totals alone would hide the reviews before it.
-  def test_the_line_says_when_earlier_reviews_are_not_counted
-    assert line(read(comment(loop_rounds, earlier: [prior]))).end_with?('· earlier reviews not counted')
-    refute_includes line(read(comment(loop_rounds))), 'earlier reviews'
   end
 
   def test_a_review_of_an_earlier_commit_names_it
@@ -125,7 +120,7 @@ class PublicationReviewTotalsTest < Minitest::Test
 
     assert_includes quoted['body'], marker
     assert_nil read(quoted)
-    assert_equal "**Code review:** [review comment](#{URL})", line(nil)
+    assert_equal "**Latest code review:** [review comment](#{URL})", line(nil)
   end
 
   def test_a_partly_reported_cost_keeps_its_minimum_mark

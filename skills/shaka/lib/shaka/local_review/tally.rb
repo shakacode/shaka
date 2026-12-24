@@ -21,12 +21,7 @@ module Shaka
     # A main review comment's body with the totals line added after its Outcome line.
     def insert(body, tally) = body.sub(LocalReviewEvidence::OUTCOME) { |header| "#{header}\n\n#{tally}" }
 
-    # `earlier` records that an earlier ledger's review is on the PR: a rebase starts a new ledger, whose totals
-    # leave the earlier one out.
-    def marker(rounds, earlier: false)
-      totals = totals(rounds).merge(earlier ? { 'earlier' => true } : {})
-      "<!-- shaka:review-tally #{JSON.generate(totals)} -->"
-    end
+    def marker(rounds) = "<!-- shaka:review-tally #{JSON.generate(totals(rounds))} -->"
 
     # A round is one commit, however many reviewers read it, as review.local_max_rounds counts them. A finding
     # counts once however many reviewers or rounds reported it, under its latest disposition.
@@ -49,7 +44,7 @@ module Shaka
       tally = JSON.parse(text[COMMENT, 2] || 'null')
       return unless valid?(tally)
 
-      tally.slice('rounds', 'reviewers', 'findings', 'cost').merge('earlier' => tally['earlier'] == true)
+      tally.slice('rounds', 'reviewers', 'findings', 'cost')
            .merge('pending' => LocalReviewEvidence.pending_count(text), 'head' => ReviewAttestation.read(text)&.head)
     rescue JSON::ParserError
       nil

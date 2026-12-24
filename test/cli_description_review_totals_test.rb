@@ -32,7 +32,7 @@ class CliDescriptionReviewTotalsTest < Minitest::Test
 
       assert_predicate status, :success?, error
       assert_includes File.read(File.join(dir, 'published.md')),
-                      "**Code review:** [3 rounds by 2 reviewers](#{URL}) · 4 findings (4 fixed)"
+                      "**Latest code review:** [3 rounds by 2 reviewers](#{URL}) · 4 findings (4 fixed)"
     end
   end
 end
