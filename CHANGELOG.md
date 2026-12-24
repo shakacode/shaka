@@ -45,9 +45,9 @@ from working is a major version.
 ### Fixed
 
 - Repository control towers hand PR takeovers to a separate delivery chat.
-- Shaka’s squash messages keep the co-authors you list in the last paragraph.
-  Before, some could be lost. Put `Co-authored-by` lines in their own
-  paragraph, because Shaka now refuses one that mixes them with other text.
+- Shaka’s squash messages keep every co-author you list in the last paragraph.
+  Before, some could be lost. Put only `Co-authored-by` lines there. Shaka now
+  refuses a last paragraph that mixes them with other text.
 - The Claude Code Stop hook skips fork PRs you take over.
 - Shaka clears its wait labels after it merges a PR or finishes work on
   a merged PR it owns. Closing without merging keeps the labels.
