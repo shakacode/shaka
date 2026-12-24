@@ -7,7 +7,8 @@ confirm that the previous owner stopped, and it changes no merge permission.
 ## Check before writing
 
 Settle these before any push, comment, or description. Ask what is missing in one
-question, with the evidence you found.
+question, with the evidence you found. `HEAD_REPOSITORY` and `HEAD_BRANCH` are the
+PR's `headRepository` and `headRefName` from `pr`.
 
 1. **State.** Read the live PR with `pr`. Confirm it is open, outside the merge queue
    and free of pending auto-merge. If a merge is pending or its state is unknown, warn
@@ -19,13 +20,12 @@ question, with the evidence you found.
    owner stopped. Ask whether the owner has unpushed work.
 3. **Head.** Compare the live head with any commit a handoff or earlier review names. If
    it moved, inspect the difference and resolve conflicts with the handoff first.
-4. **Push access.** Read `head.repo.full_name` and `maintainer_can_modify` from
-   `gh api repos/OWNER/REPO/pulls/N`. For a fork, continue only when
-   `maintainer_can_modify` is true or `permissions.push` is true in
-   `gh api repos/HEAD_REPOSITORY`. If `gh api repos/HEAD_REPOSITORY/branches/HEAD_BRANCH`
-   reports `protected`, confirm its rules let this account push. Otherwise, or when an
-   answer is unreadable, pause: ask the maintainer to have the author allow maintainer
-   edits or apply the changes.
+4. **Push access.** After the checkout below and before publishing the new owner, run
+   `git push --dry-run origin HEAD:refs/heads/HEAD_BRANCH`, which writes nothing. If
+   `gh api repos/HEAD_REPOSITORY/branches/HEAD_BRANCH` reports `protected`, also confirm
+   that the branch's rules let this account push. If the dry run fails or access stays
+   uncertain, pause and ask the maintainer to have the author allow maintainer edits or
+   apply the changes.
 5. **Merge choice.** Resolve it as Intake does. When WIP Details records
    `ask` or `UNKNOWN` merge authority, or says the user will merge, keep Ask until the
    user changes that.
@@ -50,7 +50,7 @@ the fork; `branch check` and `branch push` follow the push URL:
 ```bash
 git remote set-url --push origin https://github.com/HEAD_REPOSITORY.git
 git switch --detach
-git fetch origin +pull/N/head:HEAD_BRANCH
+git fetch origin +pull/N/head:refs/heads/HEAD_BRANCH
 git switch HEAD_BRANCH
 ```
 
@@ -60,8 +60,8 @@ may shadow a shorter one, and the guard would then compare the PR with itself.
 `gh pr checkout` sends pushes to the fork by its own setting, which `branch check` refuses.
 
 Before running the PR's code, read what it changes in the repository's check commands
-and the scripts they call. Then accept the head and publish the new owner as
-[recovery](delivery.md#recover-an-unfinished-pr) describes.
+and the scripts they call. Then check push access, accept the head, and publish the
+new owner as [recovery](delivery.md#recover-an-unfinished-pr) describes.
 
 ## Verify and fix
 
@@ -93,9 +93,9 @@ against what will survive the merge.
 - For a squash outside a queue, preview the checkpoint body read-only.
   From the trusted installation’s `lib`, require `shaka/post_implementation`
   and use `Shaka::SquashMessage.for(Shaka::GitHub.new(repo, number), content).body`
-  with the verified PR and parsed squash JSON. Check each expected trailer
-  appears once with `git interpret-trailers --parse`. The standalone
-  `squash-message` command publishes.
+  with the verified PR and parsed squash JSON. Check with
+  `git interpret-trailers --parse` that each expected co-author appears once and no
+  other does. The standalone `squash-message` command publishes.
 
 If credit is missing or uncertain, stop before readiness, enqueueing or
 merging, even under Auto. Ask the maintainer how to resolve it. For a manual

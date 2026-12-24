@@ -68,11 +68,12 @@ module Shaka
       raise Error, 'Squash body is plain text for git log: no code fences, tables, or details blocks.'
     end
 
-    # Git reads trailers only from the last paragraph, so co-authors named in the body's join the carried ones.
+    # Git reads trailers only from the last paragraph, so co-authors that close the body join the carried ones.
+    # A co-author line followed by other text is prose, such as an example.
     def split_credits(text)
-      *prose, last = text.gsub("\r\n", "\n").strip.split(/\n[ \t]*\n/)
-      credits, rest = last.lines.partition { |line| line.match?(TRAILER) }
-      [[*prose, rest.join].join("\n\n"), credits.join]
+      lines = text.gsub("\r\n", "\n").strip.lines
+      credits = lines.reverse.take_while { |line| line.match?(TRAILER) }.reverse
+      [lines[0, lines.size - credits.size].join, credits.join]
     end
 
     # Paragraphs are separated by blank lines. A line that opens with `- ` or `* ` starts a

@@ -72,6 +72,13 @@ class SquashMessageTest < Minitest::Test
     assert_equal 'Summary.', squash(messages:).body
   end
 
+  def test_a_co_author_line_followed_by_text_in_the_body_stays_prose
+    body = "Why.\n\nWrite credit as\nCo-authored-by: Example <example@example.test>\non its own line."
+
+    assert_equal "Why.\n\nWrite credit as Co-authored-by: Example <example@example.test> on its\nown line.",
+                 squash(body:).body
+  end
+
   def test_markdown_meant_for_a_pr_description_is_refused
     ["```ruby\nx\n```", "<details>\n<summary>Usage</summary>", "| a | b |\n| --- | --- |"].each do |body|
       error = assert_raises(Shaka::Error) { squash(body:) }
