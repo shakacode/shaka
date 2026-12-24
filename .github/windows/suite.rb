@@ -14,7 +14,7 @@ class WindowsSuite < WindowsSession
   def call
     puts "suite workers=#{worker_count} file-timeout=#{FILE_SECONDS}s"
     failed = run_files(suite_files)
-    @ok = nothing_new_broke?(failed, run_files(failed - known_failures))
+    @ok = nothing_new_broke?(failed, run_again(failed - known_failures))
     self
   end
 
@@ -25,6 +25,12 @@ class WindowsSuite < WindowsSession
   private
 
   def run_files(files) = WindowsSuitePool.new(self, workers: worker_count, seconds: FILE_SECONDS).run(files)
+
+  # Names the files first, in case the job runs out of time.
+  def run_again(files)
+    puts "RUNNING AGAIN #{files.sort.join(' ')}" if files.any?
+    run_files(files)
+  end
 
   # Also names the files that broke and the listed ones that passed.
   def nothing_new_broke?(failed, failed_twice)

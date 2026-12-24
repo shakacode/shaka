@@ -28,6 +28,15 @@ class WindowsSuiteTest < Minitest::Test
     refute_includes output, 'NEW WINDOWS FAILURE test/old_test.rb'
   end
 
+  # A run that hits the time limit during the second pass must still say what broke.
+  def test_new_failures_are_named_before_they_run_again
+    output, = run_suite({ 'fresh' => 'exit 1', 'other' => 'exit 1' }, known: [])
+    before, after = output.split("RUNNING AGAIN test/fresh_test.rb test/other_test.rb\n")
+
+    assert_includes before, 'FAIL test/other_test.rb'
+    assert_includes after, 'FAIL test/fresh_test.rb'
+  end
+
   def test_a_listed_file_that_passes_is_named
     output, suite = run_suite({ 'old' => 'exit 0' }, known: ['old'])
 
