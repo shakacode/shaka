@@ -93,19 +93,31 @@ skip registration and [begin tower work](#begin-tower-work). On later runs,
 register this same task if a master now exists.
 
 Use the native follow-up operation that starts or resumes the unique MCT; passive
-message delivery is insufficient. Send a registration prompt containing the
-canonical repository, this RCT's task ID, its resolved project and resolution
-method (explicit association or exact path), the default branch,
-and the one-repository scope. Ask it to acknowledge those exact facts. The prompt
-must also say that registration does not release paused work, assign backlog
-items, create workers, or change merge authority.
+message delivery is insufficient. The request is the MCT's whole prompt for that
+turn, so include:
 
-Wait once with the host's bounded native task wait, then read the MCT's response.
-Do not poll repeatedly or create a monitor. Report registration as complete only
-when the MCT acknowledges the same repository and RCT task. A delivered or queued
-message is not acknowledgment. If the response is absent, incorrect, or rejects
-registration, report `RCT setup error: MCT registration was not acknowledged`
-with the observed state and one concrete recovery action. Stop until resolved.
+- the canonical repository, this RCT's task ID, its resolved project and resolution
+  method (explicit association or exact path), the default branch, and the
+  one-repository scope;
+- the action: verify these facts now with the registration steps of its `mct`
+  skill and, before ending the turn, send this RCT's task an acknowledgment of
+  those exact facts or a refusal with `send_message_to_thread`; and
+- the limits: registration does not release paused work, assign backlog items,
+  create workers, or change merge authority.
+
+Sending the request ends standalone status. Until a matching acknowledgment
+arrives, report registration as pending and start no tower work.
+
+Wait once with the host's bounded native task wait, then read the MCT's latest
+turn. Do not poll repeatedly or create a monitor. Report registration as complete
+only when the MCT acknowledges the same repository and RCT task. Delivery or a
+receipt is not acknowledgment.
+
+- If the MCT is still working, report `registration pending` with its task ID and
+  end the turn. Its reply resumes this task; check the reply before tower work.
+- If its turn ended with an absent, incorrect, or refusing reply, report `RCT setup
+  error: MCT registration was not acknowledged` with the observed state and one
+  concrete recovery action. Stop until resolved.
 
 ## Begin tower work
 

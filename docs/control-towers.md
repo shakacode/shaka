@@ -68,6 +68,7 @@ same app, or reuse your existing master.
 - **Codex desktop** — Ask your agent to add `--agent codex --with-mct` if needed
   (for a custom install, select its existing Codex `--skills-dir` instead of `--agent codex`). Run `$rct` again in each
   existing repository chat and wait for the master to acknowledge registration.
+  If the master replies without acknowledging it, run `$rct` there again.
   Until you start pairing, standalone chats can continue local work.
 - **Claude Code, Antigravity and T3 Code** — The master verifies existing
   towers from their setup records. For later additions, rerun the master
