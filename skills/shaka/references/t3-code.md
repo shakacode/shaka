@@ -21,7 +21,7 @@ When Shaka receives a “full send” request, make routine decisions within
 the authorized scope. Keep Shaka as the sole delivery owner. Skip Tstack’s
 `full-send` commands and permissions. The phrase leaves Intake’s merge
 preference and Finish’s gates unchanged. If another owner is active,
-[verify the handoff](t3-takeover.md) before writing.
+[verify the handoff](takeover.md#add-to-intake) before writing.
 
 On resume or takeover, check the task record and WIP Details before
 defaults or GitHub writes. [Follow the manual merge procedure](t3-manual-merge.md)
@@ -57,7 +57,8 @@ from `t3_thread_read` opens an in-app thread. A public OS locator has yet to be 
 
 ## Take over work
 
-For a thread, branch or PR takeover, [verify the handoff](t3-takeover.md)
+For a PR takeover, follow [the takeover procedure](takeover.md). For a thread or
+branch, or with a Tstack handoff, [find the work](t3-takeover.md) first. Do both
 before changing the checkout. Skip direct invocation of Tstack’s `takeover`.
 
 ## Worktrees
