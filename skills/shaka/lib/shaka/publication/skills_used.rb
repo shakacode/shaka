@@ -46,7 +46,7 @@ module Shaka
       return if @matched.empty?
 
       named = @matched.map do |name, source, revision|
-        "#{cell(name, 'name')} from #{cell(source, 'source')} (`#{revision[0, 12]}`)"
+        "#{cell(name, 'name')} from #{cell(source, 'source')} (`#{revision}`)"
       end
       "Shaka matched these revisions to the skill files installed where this was published: #{named.join(', ')}."
     end

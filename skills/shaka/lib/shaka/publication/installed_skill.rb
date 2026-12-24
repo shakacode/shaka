@@ -21,6 +21,8 @@ module Shaka
     NOT_SKILL_FILES = %r{\A\.git(/|\z)|(\A|/)\.DS_Store\z}
     BLOB = /\A(\d{6}) blob (\h{40})\t(.+)\z/m
     LINK = '120000'
+    # A local replacement would show another commit's files under a commit's name.
+    AS_COMMITTED = { 'GIT_NO_REPLACE_OBJECTS' => '1' }.freeze
     TIMEOUT = 5
     # A larger file is not read into memory, so its skill matches nothing.
     LARGEST = 10 * 1024 * 1024
@@ -112,7 +114,7 @@ module Shaka
     # Git's output, or an empty string when it fails or takes too long.
     def read(*)
       output, _error, success = Doctor::BoundedCommand.new(timeout: TIMEOUT).call(
-        [Install::CheckoutGit.environment, @git, '-C', @path, *]
+        [Install::CheckoutGit.environment.merge(AS_COMMITTED), @git, '-C', @path, *]
       )
       success ? output : ''
     rescue SystemCallError

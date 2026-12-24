@@ -18,7 +18,7 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
   def test_a_matching_revision_is_named_under_the_table
     published, result = describe(record('revision' => @first))
 
-    assert_includes published, "installed where this was published: council from example/skills (`#{@first[0, 12]}`)."
+    assert_includes published, "installed where this was published: council from example/skills (`#{@first}`)."
     refute result.key?('skill_revisions')
   end
 
