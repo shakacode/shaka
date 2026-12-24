@@ -137,7 +137,8 @@ Comments that only run a command, such as `+deploy`, can be
 
 Under **Shaka metrics**, the **Skills used** line names each skill the agent reported
 besides Shaka. When the line is missing, the full report says whether the agent reported
-no other skills or recorded nothing. PRs published before the line was added never show it.
+no other skills or recorded nothing. A description published before Shaka added the line
+lacks it until the agent publishes it again.
 
 For the full report, expand **🤙 Shaka details** (**Details** on older PRs), then **Skills used**, to see the
 skills the agent reported during planning,

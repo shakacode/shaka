@@ -3,7 +3,7 @@
 module Shaka
   # Groups workflow facts separately from a pull request's own evidence.
   module PublicationMetrics
-    # One fold holds everything Shaka records about the work, so the section stays one line until a reader digs.
+    # One fold holds Shaka's full records of the work, so a reader sees only the short lines above it until they dig.
     DETAILS = '🤙 Shaka details'
 
     private
