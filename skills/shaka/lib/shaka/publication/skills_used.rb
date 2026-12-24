@@ -11,6 +11,8 @@ module Shaka
     # A segment may start with a dot, as a hidden directory does, but may not be . or ..
     PACK_SEGMENT = %r{(?!\.\.?(?:/|\z))[\w.-]+}
     PACK = %r{\A#{PACK_SEGMENT}(?:/#{PACK_SEGMENT})+\z}
+    # The prose limit counts each name as a word of one sentence, so an uncapped line could block publication.
+    SHOWN = 8
     LABELS = { 'agent-reported' => 'Agent-reported', 'corroborated' => 'Corroborated' }.freeze
     NOTE = 'Agent-reported use is the agent’s account. The agent selects Corroborated when a record confirms ' \
            'invocation or loading. Shaka does not check that record or instruction compliance. ' \
@@ -31,7 +33,11 @@ module Shaka
     # Names only, for readers who leave the fold closed. The table repeats a skill for each phase; this does not.
     def visible_line
       names = listed.map { |record, _| record['name'] }.uniq
-      "**#{SUMMARY}:** #{names.map { |name| literal(name) }.join(', ')}" if names.any?
+      return if names.empty?
+
+      shown = names.first(SHOWN).map { |name| literal(name) }
+      shown << "and #{names.size - SHOWN} more" if names.size > SHOWN
+      "**#{SUMMARY}:** #{shown.join(', ')}"
     end
 
     private

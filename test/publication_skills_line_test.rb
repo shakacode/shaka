@@ -2,6 +2,7 @@
 
 require 'cgi'
 require_relative 'publication_test'
+require 'shaka/prose_limits'
 
 # The Skills used line shows skill names to a reader who opens nothing; the folded table keeps the rest.
 class PublicationSkillsLineTest < Minitest::Test
@@ -25,6 +26,16 @@ class PublicationSkillsLineTest < Minitest::Test
     shown = line.scan(%r{<code>([^<_`]*)</code>}).flatten
 
     assert_equal(names, shown.map { |name| CGI.unescapeHTML(name) })
+  end
+
+  # A long list would read as one sentence past the prose limit, and nothing the agent wrote could be shortened.
+  def test_a_long_list_ends_with_a_count
+    names = Array.new(40) { |index| "skill-#{index}" }
+    line = above_fold(names.map { |name| skill('name' => name) })[/^\*\*Skills used:\*\* .*$/]
+
+    assert line.end_with?('<code>skill-7</code>, and 32 more'), line
+    assert_nil Shaka::ProseLimits.new.verify!("<p>#{line}</p>", kind: :description, changed_lines: nil)
+    assert_includes above_fold(names.first(8).map { |name| skill('name' => name) }), "<code>skill-7</code>\n"
   end
 
   private
