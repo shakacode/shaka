@@ -111,13 +111,14 @@ a duplicate tower, or ambiguous master ownership.
 
 The skill resolves the display prefix with `shaka prefix`, renames the session to
 `<PREFIX> RCT — Shaka`, pins it, and then states the
-recorded setup in the session itself: the repository, session, default branch, and
+recorded setup in its final reply: the repository, session, default branch, and
 one-repository scope. That written record is the registration and
 makes the role durable: the master establishes ownership by reading the tower's
 session, and towers outlive the master that verified them.
 
-If a master exists, the tower sends it a notice and waits for no reply. When the notice is
-not delivered, the tower names one step: open the master and send `/mct-claude`.
+If a master exists, a new tower names one step: open the master and send `/mct-claude`.
+On a rerun it sends the master a notice, waits for no reply, and names that step only
+when the notice is not delivered.
 
 The two hosts cannot see each other's sessions, so a Claude master coordinates Claude
 repository towers and a Codex master coordinates Codex ones. Do not mix hosts within
