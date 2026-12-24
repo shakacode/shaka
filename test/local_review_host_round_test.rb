@@ -4,6 +4,7 @@ require_relative 'test_helper'
 require_relative 'evidence_fixture'
 require_relative 'local_review_comment_test'
 require_relative 'support/review_depth_fixture'
+require 'minitest/mock'
 require 'shaka/prompt_show'
 
 # Reports from reviewers Shaka did not launch, recorded through the real `review check --ledger`.
@@ -126,6 +127,18 @@ class LocalReviewHostRoundTest < Minitest::Test
       assert_equal expected, rounds.first.slice(*expected.keys)
       assert_match(/\A\h{64}\z/, rounds.first.fetch('settings'))
       assert_equal [@base, 4], JSON.parse(saved).values_at('base', 'local_max_rounds')
+    end
+  end
+
+  # Break caught: a second write after the round was saved could fail and report it as not recorded.
+  def test_recording_writes_the_ledger_once
+    with_change do |head|
+      renames = 0
+      rename = File.method(:rename)
+      File.stub(:rename, ->(from, to) { renames += 1 if to.end_with?('rounds.json'); rename.call(from, to) }) do # rubocop:disable Style/Semicolon
+        recorded(head, 'claude')
+      end
+      assert_equal 1, renames
     end
   end
 

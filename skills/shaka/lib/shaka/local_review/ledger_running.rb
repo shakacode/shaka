@@ -86,7 +86,9 @@ module Shaka
       write_running(live)
     end
 
+    # With no marks to drop it writes nothing, so a round already saved cannot be reported as failed.
     def write_running(entries)
+      return unless entries.any? || data.key?('running')
       return write(data.except('running')) if entries.empty?
 
       updated = data.merge('running' => entries)

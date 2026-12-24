@@ -64,8 +64,7 @@ the user. Otherwise [decide whether to continue](local-review.md#decide-whether-
    first. Then wait until every delegate finishes or fails. T3 may hand you one report
    early; change nothing for it until all are in.
 6. Save each final message verbatim to its own file. When `task_status` cuts it off, page
-   through it with `t3_thread_read` on the child thread. Never repair a report or its closing line;
-   a report that fails the next step is a failed delegate.
+   through it with `t3_thread_read` on the child thread. Never repair a report or its closing line.
 7. Record each report from the clean task branch, adding `, relayed by SERVICE` to `--coverage` when
    one was:
 
@@ -75,7 +74,8 @@ the user. Otherwise [decide whether to continue](local-review.md#decide-whether-
      --ledger "$ROUNDS" --coverage 'T3 council delegate'
    ```
 
-   A nonzero exit recorded nothing; `reason` says why. If a recorded report's result was lost, rerun
+   A nonzero exit recorded nothing. When `reason` rejects the attestation, the delegate failed. For any
+   other `reason`, resolve it and record the report before triage. If a recorded report's result was lost, rerun
    without `--base`, `--ledger`, and `--coverage`. Give every recorded report's result to
    `evidence verify` as `--review` and to `description` as `--review-result`, or the PR can report a
    provider as missing. A failed delegate's result would block both.
