@@ -18,6 +18,8 @@ question with the evidence you found.
   about unpushed work and settle with the maintainer how to recover or leave it.
 - **Head.** Compare the live head with any commit a handoff or earlier review names. If it
   moved, inspect the difference and resolve conflicts with the handoff.
+- **Base.** Before checking whether the problem still exists, resolve the PR's base as Plan
+  does, including its confirmation of an unfamiliar one. Fetch it and run that check there.
 - **Merge choice.** When WIP Details records `ask` or `UNKNOWN` merge authority, or a
   resumed takeover's record is missing, keep Ask until the user changes that. When the
   user or WIP Details reserves the merge for the user, the task is PR-only with explicit
@@ -56,14 +58,15 @@ git remote set-url --push origin "https://github.com/$HEAD_REPOSITORY.git" &&
   git -c core.hooksPath=/dev/null switch "$HEAD_BRANCH"
 ```
 
-In that clone, run `claim` with `--root` at a checkout of the trusted default-branch commit,
-and pass `refs/remotes/origin/BASE` to `evidence guard --base`.
+In that clone, run `claim` with `--root` at a checkout of the trusted default-branch commit.
+
+In either checkout, pass `refs/remotes/origin/BASE` to `evidence guard --base`; a tag or
+branch can shadow the short name.
 
 ## Add to recovery's takeover step
 
-Before you accept the head, finish Intake's fixed-or-superseded and `claim` checks and
-Plan's base confirmation, against a freshly fetched base. Then, from the live head, prove
-push access, which writes nothing:
+After Intake's checks, test push access from the live head. This writes nothing, and GitHub
+can still refuse a real push; if it does, stop and ask the maintainer who should finish:
 
 ```bash
 git push --dry-run --no-verify origin "HEAD:refs/heads/$HEAD_BRANCH"
@@ -74,10 +77,11 @@ maintainer to have the author allow maintainer edits or apply the changes. When 
 branch API does not report `protected: false` for the branch, pause until the maintainer
 confirms that this Git account can push to it.
 
-Read the PR once more, and repeat any check whose facts changed, such as the head, base,
-merge state or WIP owner. Then follow recovery. In its first note and every later one,
-including the ready handoff, start `wip.state` with “Takeover”, or “Takeover, user will
-merge” when the merge is reserved. A resumed task relies on it.
+Fetch the base and read the PR once more. Repeat any check whose facts changed, such as the
+head, base, base tip, merge state or WIP owner. Then follow recovery, and accept only the
+head you checked. In its first note and every later one, including the ready handoff, start
+`wip.state` with “Takeover”, or “Takeover, user will merge” when the merge is reserved. A
+resumed task relies on it.
 
 ## Add to Implement through Finish
 
@@ -112,8 +116,9 @@ against what will survive the merge.
   trailers and branch messages omit credits added only to the proposed body.
 - For a squash outside a queue, preview the checkpoint body read-only.
   From the trusted installation’s `lib`, require `shaka/post_implementation`
-  and use `Shaka::SquashMessage.for(Shaka::GitHub.new(repo, number), content).body`
-  with the verified PR and parsed squash JSON. Check with
+  and use `Shaka::SquashMessage.for(Shaka::GitHub.new(repo, number), content)`
+  with the verified PR and parsed squash JSON. Join its `headline`, a blank line and its
+  `body`, since Git finds no trailers in a body alone. Check with
   `git interpret-trailers --parse` that each expected co-author appears once and no
   other does. The standalone `squash-message` command publishes.
 

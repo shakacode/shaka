@@ -206,8 +206,8 @@ another owner or tag, preserve local work without pushing, report the transfer,
 and stop. Otherwise run `handoff OWNER/REPO NUMBER --root DIR --ref SHA` to read
 the live head, label, checks, and walkthrough and WIP heads, then continue. When State
 starts with “Takeover”, or the PR has a takeover reply for this owner tag, the
-[takeover rules](takeover.md) still apply, without a new ownership transfer. A missing or outdated note after a crash is a
-reason to inspect live state, not to abandon recovery.
+[takeover rules](takeover.md) still apply, without a new ownership transfer. A missing
+or outdated note after a crash is a reason to inspect live state, not to abandon recovery.
 
 **Take over in a new task:** apply the [takeover additions](takeover.md) for
 push access, forks and credit. Require maintainer confirmation that the previous
