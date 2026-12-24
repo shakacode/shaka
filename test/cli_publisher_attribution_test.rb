@@ -3,10 +3,10 @@
 require_relative 'publisher_attribution_test'
 require_relative 'claude_publisher_attribution_test'
 require_relative 'cli_opening_check_fakes'
+require_relative 'support/in_process_cli'
 
 # Runs `shaka description` or `shaka reply` against a fake GitHub and keeps what it would publish.
 module CliPublicationRun
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   REVIEW_URL = 'https://github.com/owner/repo/pull/1#issuecomment-9'
   REPLY_GH_CASES = <<~CODE.freeze
@@ -42,7 +42,7 @@ module CliPublicationRun
 
   def invoke(env, file, command)
     flags = command == 'reply' ? ['--key', 'native-attribution'] : ['--root', ROOT]
-    Open3.capture3(env, *COMMAND, command, 'owner/repo', '1', '--content-file', file, *flags)
+    InProcessCli.run(command, 'owner/repo', '1', '--content-file', file, *flags, env:)
   end
 
   def fake_gh

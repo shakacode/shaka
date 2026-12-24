@@ -2,6 +2,7 @@
 
 require_relative 'test_helper'
 require_relative 'cli_merge_fixture'
+require_relative 'cli_opening_check_fakes'
 require_relative 'support/in_process_cli'
 require 'fileutils'
 require 'json'
@@ -49,6 +50,17 @@ class InProcessCliTest < Minitest::Test
     end
     assert_equal 1, failed.exitstatus
     assert_includes err, "bad:#{Process.pid}:in"
+  end
+
+  def test_fake_gh_calls_methods_it_defines
+    skip 'POSIX fake gh interception only' if Gem.win_platform?
+
+    write_fake_gh("#!/usr/bin/env ruby\ndef refuse = abort('no')\nrefuse if ARGV.include?('--bad')\nputs 'ok'\n")
+    good, bad = InProcessCli::FakeGh.intercept do
+      [%w[gh], %w[gh --bad]].map { |command| Open3.capture3({ 'PATH' => @directory }, *command) }
+    end
+    assert_equal ["ok\n", '', 0], [*good.first(2), good.last.exitstatus]
+    assert_equal ['', "no\n", 1], [*bad.first(2), bad.last.exitstatus]
   end
 
   def test_shell_and_unsafe_ruby_gh_fall_through_to_subprocess
@@ -137,5 +149,39 @@ class InProcessCliMergeParityTest < Minitest::Test
       out, err, status = subprocess ? Open3.capture3(env, *COMMAND, *args) : InProcessCli.run(*args, env:)
       { exitstatus: status.exitstatus, out:, err:, mutated: File.exist?(mutation) }
     end
+  end
+end
+
+# Verifies that InProcessCli matches real subprocess execution for a published and a refused description.
+class InProcessCliDescriptionParityTest < Minitest::Test
+  include CliOpeningCheckFakes
+
+  SUMMARY = '`shaka merge` now checks the reviewed head.'
+
+  def test_published_and_refused_descriptions_match_real_subprocess_execution
+    Dir.mktmpdir do |dir|
+      write_fake_commands(dir)
+      assert_description_parity(dir, description_content, published: true)
+      assert_description_parity(dir, description_content.except('intent'), published: false)
+    end
+  end
+
+  private
+
+  def assert_description_parity(dir, content, published:)
+    File.write(path = File.join(dir, 'content.json'), JSON.generate(content))
+    real, fast = [true, false].map { |subprocess| describe(dir, path, subprocess:) }
+    assert_equal real, fast
+    assert_equal [published, published], [real.fetch(:exitstatus).zero?, !real.fetch(:body).nil?], real.fetch(:err)
+  end
+
+  def describe(dir, path, subprocess:)
+    body = File.join(dir, 'published.md')
+    args = ['description', 'owner/repo', '1', '--root', File.expand_path('..', __dir__), '--content-file', path]
+    env = SESSION_ENV_CLEARED.merge('PATH' => FakeCommand.path(dir), 'HOME' => dir)
+    out, err, status = subprocess ? Open3.capture3(env, *SHAKA_COMMAND, *args) : InProcessCli.run(*args, env:)
+    { exitstatus: status.exitstatus, out:, err:, body: (File.read(body) if File.exist?(body)) }
+  ensure
+    FileUtils.rm_f(body)
   end
 end

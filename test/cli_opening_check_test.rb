@@ -12,7 +12,6 @@ class CliOpeningCheckTest < Minitest::Test
   include CliOpeningCheckFakes
   include OpeningHostVerdictFixture
 
-  COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = '`shaka merge` now checks the reviewed head.'
   FALLBACK_ROUTES = [
