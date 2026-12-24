@@ -18,6 +18,9 @@ module Shaka
 
     module_function
 
+    # A main review comment's body with the totals line added after its Outcome line.
+    def insert(body, tally) = body.sub(LocalReviewEvidence::OUTCOME) { |header| "#{header}\n\n#{tally}" }
+
     def marker(rounds) = "<!-- shaka:review-tally #{JSON.generate(totals(rounds))} -->"
 
     # A round is one commit, however many reviewers read it, as review.local_max_rounds counts them. A finding
@@ -30,9 +33,6 @@ module Shaka
     end
 
     def outcomes(findings) = findings.to_h { |finding| [finding.id, finding.disposition] }.values.tally
-
-    # A main review comment's body with the totals line left out.
-    def without(body) = body.sub(COMMENT) { |header| header.rpartition("\n\n").first }
 
     # The totals in a main review comment, or nil for a comment published without them.
     def read(body)

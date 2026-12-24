@@ -4,10 +4,22 @@ require_relative 'local_review_commit_publish_test'
 require_relative 'publication_risk_review_test'
 require 'shaka/local_review/published_review'
 
+module PublishedReviewFixture
+  include LocalReviewCommentFixture
+
+  # The comments `review publish` posts for these rounds, as GitHub stores them, main comment first.
+  def publish(rounds, earlier: [])
+    github = LocalReviewCommitPublishTest::Timeline.new
+    github.define_singleton_method(:issue_comments) { earlier }
+    Shaka::LocalReviewPublisher.new({ 'id' => 'a' * 12, 'rounds' => rounds }, github, 'o/r').publish
+    github.replies.map { |key, body| "<!-- shaka:reply:#{key} -->\n#{body}" }
+  end
+end
+
 # A reader deciding how carefully to review could not see how much review a PR had already had, or what became of
 # the findings, without opening the review comment.
 class PublicationReviewTotalsTest < Minitest::Test
-  include LocalReviewCommentFixture
+  include PublishedReviewFixture
 
   URL = 'https://github.com/owner/repo/pull/1#issuecomment-5'
   EARLIER_URL = 'https://github.com/owner/repo/pull/1#issuecomment-4'
@@ -25,9 +37,7 @@ class PublicationReviewTotalsTest < Minitest::Test
   end
 
   def comment(rounds, url: URL, login: 'agent')
-    review = Shaka::LocalReviewLoopComment.new({ 'rounds' => rounds })
-    { 'id' => url[/\d+\z/].to_i, 'html_url' => url, 'user' => { 'login' => login },
-      'body' => "<!-- shaka:reply:#{review.key} -->\n#{review.render}" }
+    { 'id' => url[/\d+\z/].to_i, 'html_url' => url, 'user' => { 'login' => login }, 'body' => publish(rounds).first }
   end
 
   def read(*comments, url: URL) = Shaka::PublishedReview.read(url, FakeGitHub.new(comments))
@@ -128,48 +138,55 @@ class PublicationReviewTotalsTest < Minitest::Test
   end
 end
 
-# The totals are optional, so they never stop a review that otherwise fits from publishing, or from being archived
-# once a later review replaces it.
+# The totals are optional: a comment is built and fitted without them, and gains them only where it has room, so
+# they never displace review evidence or keep a review from publishing or from being archived.
 class PublicationReviewTotalsSizeTest < Minitest::Test
-  include LocalReviewCommentFixture
+  include PublishedReviewFixture
 
   LIMIT = Shaka::LocalReviewLoopComment::LIMIT
-  PROGRESS = /^\*\*Commits reviewed:.*\n\n\*\*Cap outcome:.*\n\n/
+  TALLY = /<!-- shaka:review-tally .*-->\n\n/
+  GITHUB = Struct.new(:repository, :number).new('o/r', 7)
 
-  # The archive size GitHub's limit applies to once a later review replaces this one.
-  def archived(body) = Shaka::LocalReviewHistory.new(GITHUB.new).archive_size(body)
-  GITHUB = Struct.new(:repository, :number) { def initialize = super('o/r', 7) }
+  # The size GitHub's limit applies to once a later review replaces this comment.
+  def archived(body) = Shaka::LocalReviewHistory.new(GITHUB).archive_size(body)
 
-  def published(padding)
-    entry = round(report: report(body: 'x' * padding))
-    review = Shaka::LocalReviewLoopComment.new({ 'id' => 'a' * 12, 'rounds' => [entry] })
-    review.parts(archive: method(:archived)).first.marked_body
+  # An earlier ledger's comment, which the new one links.
+  def prior
+    { 'id' => 3, 'created_at' => '2026-12-01T00:00:00Z', 'user' => { 'login' => 'agent' },
+      'body' => "<!-- shaka:reply:local-review-loop-#{'b' * 12}-#{'c' * 12} -->\n#{File.read(report(EARLIER))}" }
   end
 
-  # Report padding that fills the archived comment to the limit with the totals in it.
-  def full = 1 + LIMIT - archived(published(1).sub(PROGRESS, ''))
+  def published(padding, before: [])
+    publish([*before, round(report: report(body: 'x' * padding))], earlier: [prior])
+  end
 
-  def test_a_comment_that_still_fits_archived_keeps_its_totals
-    body = published(full)
+  # Report padding that fills the archived comment to the limit without its totals.
+  def full(**) = 1 + LIMIT - archived(published(1, **).first.sub(TALLY, ''))
+
+  def test_totals_join_a_comment_only_while_it_still_fits_archived
+    most = full - published(1).first[TALLY].length
+    (last_with, *), (first_without, *) = published(most), published(most + 1)
+
+    assert_equal LIMIT, archived(last_with)
+    assert_match TALLY, last_with
+    refute_match TALLY, first_without
+  end
+
+  def test_a_comment_without_room_keeps_everything_else
+    body, = published(full)
 
     assert_equal LIMIT, archived(body)
-    refute_nil Shaka::LocalReviewTally.read(body)
-  end
-
-  def test_a_comment_past_that_drops_only_its_totals
-    body = published(full + 1)
-
-    refute_includes body, 'shaka:review-tally'
-    assert_operator archived(body), :<=, LIMIT
-    assert_includes body, 'x' * (full + 1)
-    assert_equal 0, Shaka::LocalReviewEvidence.pending_count(body)
+    assert_nil Shaka::LocalReviewTally.read(body)
+    ['pull/7#issuecomment-3', '**Commits reviewed:**', '**Cap outcome:**', 'x' * full].each { assert_includes body, it }
     assert_equal HEAD, Shaka::ReviewAttestation.read(body).head
   end
 
-  def test_a_comment_that_fits_only_without_its_totals_still_publishes
-    fits = full + LIMIT - published(full + 1).length + 1
+  # Room for the totals never comes from moving an earlier commit's reports to another comment.
+  def test_reports_stay_in_place_when_there_is_no_room
+    before = [round(EARLIER)]
+    comments = published(full(before:), before:)
 
-    assert_equal LIMIT, published(fits).length
-    assert_raises(Shaka::Error) { published(fits + 1) }
+    assert_equal 1, comments.size
+    refute_match TALLY, comments.first
   end
 end

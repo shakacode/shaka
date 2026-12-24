@@ -13,10 +13,12 @@ module Shaka
       projected <= limit
     end
 
-    # A description can do without the totals, so they give way before the review is refused or cannot be archived.
-    def foldable(limit, **) = fits_archive?(limit, **) ? self : without_totals
-
-    def without_totals = dup.tap { it.body = LocalReviewTally.without(body) }
+    # Adds the totals a description reads back only where the finished comment has room, so they never displace
+    # anything in it, stop it from publishing, or make it too large to archive.
+    def with_tally(tally, limit, **)
+      full = dup.tap { it.body = LocalReviewTally.insert(body, tally) }
+      full.fits_archive?(limit, **) ? full : self
+    end
 
     def marked_body = "<!-- shaka:reply:#{key} -->\n#{body}"
 

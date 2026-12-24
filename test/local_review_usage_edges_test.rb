@@ -28,8 +28,8 @@ class LocalReviewUsageEdgesTest < Minitest::Test
       content = triage_and_remove_source(ledger, result)
       unpriced = { 'head' => 'b' * 40, 'reviewer' => 'openai/codex', 'report' => report('b' * 40, findings: 0),
                    'findings' => [] }
-      body = Shaka::LocalReviewLoopComment.new(content.merge('rounds' => [unpriced, *content['rounds']])).render
-      assert_equal '$0.42+ estimated', Shaka::LocalReviewTally.read(body)['cost']
+      review = Shaka::LocalReviewLoopComment.new(content.merge('rounds' => [unpriced, *content['rounds']]))
+      assert_includes review.tally, '"cost":"$0.42+ estimated"} -->'
     end
   end
 

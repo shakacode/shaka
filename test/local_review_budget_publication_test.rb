@@ -8,21 +8,21 @@ class LocalReviewReportFallbackTest < Minitest::Test
   PRIOR = '[Earlier attested review ledger](https://github.com/o/r/pull/7#issuecomment-1234567890)'
 
   def test_a_full_size_report_uses_the_existing_body_when_the_backlink_cannot_fit
-    original = existing(review(1))
+    original = review(1).send(:main_part, 0)
     full = review(65_537 - original.size)
     part, = full.parts(prior_ledger: PRIOR)
 
     assert_equal 65_536, part.size
-    assert_equal existing(full).body, part.body
+    assert_equal full.send(:main_part, 0).body, part.body
   end
 
   def test_a_report_near_the_archive_limit_keeps_the_existing_foldable_body
-    original = existing(review(1))
+    original = review(1).send(:main_part, 0)
     full = review(65_537 - archived_size(original))
     part, = full.parts(archive: history.method(:archive_size))
 
     assert_equal 65_536, archived_size(part)
-    assert_equal existing(full).body, part.body
+    assert_equal full.send(:main_part, 0).body, part.body
   end
 
   def test_reports_below_the_actual_archive_limit_keep_the_fields
@@ -36,9 +36,6 @@ class LocalReviewReportFallbackTest < Minitest::Test
   end
 
   private
-
-  # The body without its optional totals, which give way first.
-  def existing(review) = review.send(:main_part, 0).without_totals
 
   def review(length)
     evidence = report(body: "#{'x' * length}\n", reviewer: 'xai/grok', findings: 0)

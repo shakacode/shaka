@@ -64,7 +64,7 @@ module Shaka
       enriched = main_part(moved, levels, progress:)
       return enriched if enriched.fits_archive?(LIMIT, reserve: ARCHIVE_ROOM, measure:)
 
-      (levels.empty? ? main : main_part(moved, levels)).foldable(LIMIT, reserve: ARCHIVE_ROOM, measure:)
+      levels.empty? ? main : main_part(moved, levels)
     end
 
     def main_part(moved, levels = {}, progress: [])
