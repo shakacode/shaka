@@ -524,10 +524,9 @@ missing:
   has a visible line `Shaka: skip — REASON`. The status repeats the reason.
 - The author is exempt. The template exempts `dependabot[bot]`.
 
-When quoting a warning in a PR description, copy just the visible text. Shaka
-recognizes its hidden merge-warning markers even inside a code block. If the
-check reports a warning you can’t see, look for copied markers in the raw
-description. Remove them from the example and leave the real warning in place
+If `shaka/evidence` reports **Merge warning** but you see no banner, check
+the raw PR description. Even a code block can contain Shaka’s hidden warning
+markers. Quote only the visible text in examples. Keep any real warning
 until you resolve it.
 
 Checkpoints count from users listed under `trusted_users` in
