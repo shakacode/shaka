@@ -7,9 +7,7 @@ confirm that the previous owner stopped, and it changes no merge permission.
 ## Check before writing
 
 Settle these, then [push access](#check-out-the-branch), before any push, comment, or
-description. Ask what is missing in one
-question, with the evidence you found. `HEAD_REPOSITORY` and `HEAD_BRANCH` are the
-PR's `headRepository` and `headRefName` from `pr`.
+description. Ask what is missing in one question, with the evidence you found.
 
 1. **State.** Read the live PR with `pr`. Confirm it is open, outside the merge queue
    and free of pending auto-merge. If a merge is pending or its state is unknown, warn
@@ -36,6 +34,14 @@ List each review finding still open, and check it against the current head.
 
 ## Check out the branch
 
+The contributor chose the branch name, so read it into variables and keep them quoted.
+Never paste it into a command:
+
+```bash
+HEAD_REPOSITORY="$(gh api repos/OWNER/REPO/pulls/N --jq .head.repo.full_name)"
+HEAD_BRANCH="$(gh api repos/OWNER/REPO/pulls/N --jq .head.ref)"
+```
+
 For a branch in the base repository, use the normal checkout.
 
 For a fork, make a separate clone of the base repository, because worktrees share
@@ -43,13 +49,14 @@ remote settings. Fetching from the base keeps trusted settings and base comparis
 the fork; `branch check` and `branch push` follow the push URL:
 
 ```bash
-git remote set-url --push origin https://github.com/HEAD_REPOSITORY.git
+git remote set-url --push origin "https://github.com/$HEAD_REPOSITORY.git"
 git switch --detach
 git branch -D "$(git rev-parse --abbrev-ref origin/HEAD | cut -d/ -f2-)"
-git fetch origin +pull/N/head:refs/heads/HEAD_BRANCH
-git switch HEAD_BRANCH
+git fetch origin "+pull/N/head:refs/heads/$HEAD_BRANCH"
+git switch "$HEAD_BRANCH"
 ```
 
+Run `claim` from the checkout Intake used, not this one: it reads the checkout's settings.
 Pass `refs/remotes/origin/BASE` to `evidence guard --base`. The contributor's branch name
 may shadow a shorter one, and the guard would then compare the PR with itself.
 
@@ -58,12 +65,13 @@ may shadow a shorter one, and the guard would then compare the PR with itself.
 Before accepting the head, prove push access. This writes nothing:
 
 ```bash
-git push --dry-run origin HEAD:refs/heads/HEAD_BRANCH
+git push --dry-run origin "HEAD:refs/heads/$HEAD_BRANCH"
 ```
 
-Pause when it fails, or when `gh api repos/HEAD_REPOSITORY/branches/HEAD_BRANCH` does not
-report `protected: false` and the maintainer has not confirmed that this account can push.
-Ask the maintainer to have the author allow maintainer edits or apply the changes.
+Pause when it fails; ask the maintainer to have the author allow maintainer edits or apply
+the changes. Also pause until the maintainer confirms the push when `$HEAD_BRANCH` is
+`main` or the fork's default branch, or when the GitHub branch API does not report
+`protected: false` for it.
 
 Then accept the head and publish the new owner as
 [recovery](delivery.md#recover-an-unfinished-pr) describes. Before running the PR's code,

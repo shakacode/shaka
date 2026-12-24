@@ -12,8 +12,8 @@ class TakeoverForkCheckoutTest < Minitest::Test
 
   CHECKOUT = File.read(File.expand_path('../skills/shaka/references/takeover.md', __dir__), encoding: 'UTF-8')
                  .match(/^```bash\n(git remote set-url.*?)^```/m)[1]
-  # Names a clone of a repository with a main branch can collide with.
-  HEADS = %w[main main/fix origin/main refs/remotes/origin/main].freeze
+  # Names that collide with the clone's own refs, and names a shell would run if they were pasted in.
+  HEADS = %w[main main/fix origin/main refs/remotes/origin/main fix;touch${IFS}ran $(touch${IFS}ran)].freeze
 
   def setup
     super
@@ -63,12 +63,12 @@ class TakeoverForkCheckoutTest < Minitest::Test
 
   # Runs the commands from references/takeover.md in a new clone of the base repository.
   def check_out(head)
-    @task = File.join(@dir, "takeover-#{head.tr('/', '-')}")
+    @task = File.join(@dir, "takeover-#{head.hash}")
     git(@dir, 'clone', '--quiet', @origin, @task)
-    script = CHECKOUT.gsub('https://github.com/HEAD_REPOSITORY.git', @fork).gsub('HEAD_BRANCH', head)
-                     .gsub('pull/N/', 'pull/42/')
-    output, status = Open3.capture2e('sh', '-e', '-c', script, chdir: @task)
+    script = CHECKOUT.sub('https://github.com/$HEAD_REPOSITORY.git', @fork).sub('pull/N/', 'pull/42/')
+    output, status = Open3.capture2e({ 'HEAD_BRANCH' => head }, 'sh', '-e', '-c', script, chdir: @task)
     assert_predicate status, :success?, output
+    refute_path_exists File.join(@task, 'ran'), 'the shell ran part of the branch name'
   end
 
   def advance_base
