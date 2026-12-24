@@ -10,6 +10,12 @@ the Master Control Tower (MCT). Setup authorizes its title and pin operations.
 Backlog implementation, new worker sessions, scheduled work, and merges require
 separate authority.
 
+**T3 Code.** Before any other step, check the shell environment. If `T3CODE_THREAD_ID`,
+`T3CODE_DESKTOP_HOST_SCOPE`, `T3CODE_CLI_PATH`, or `T3_ACP_MCP_ENDPOINT` is
+nonempty, change nothing and stop with both sentences:
+`MCT setup error: this is T3 Code. Run /mct-t3 here ($mct-t3 in Codex).`
+`If that command is missing, install it with --with-t3-towers.`
+
 **Host.** This skill uses Claude Code's desktop session tools
 (`mcp__ccd_session_mgmt__*` and `mcp__ccd_sidebar__*`). If they are unavailable,
 stop with `MCT setup error: host session tools are unavailable` and name the
