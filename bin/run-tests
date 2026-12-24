@@ -119,9 +119,10 @@ nested_without_record = ENV['SHAKA_TEST_IN_WORKER'] == '1' && ENV.fetch('SHAKA_T
 record = nested_without_record ? nil : WorkerPlan.record_path(File.expand_path('..', __dir__))
 # Read once, so a record another run rewrites meanwhile cannot give workers different splits. Workers
 # read the test paths and this private copy from a file, because either can outgrow a command line.
+# Marshal keeps path bytes that are invalid in the runner's locale; JSON refuses them.
 recorded = WorkerPlan.read(record)
 inputs = Tempfile.new('run-tests-inputs')
-inputs.write(JSON.generate('files' => files, 'durations' => recorded))
+inputs.binmode.write(Marshal.dump([files, recorded]))
 inputs.flush
 
 utf8_locale = RUBY_PLATFORM.include?('darwin') ? 'en_US.UTF-8' : 'C.UTF-8'
@@ -157,7 +158,7 @@ RUBY
 runs = Array.new(workers) do |index|
   times = Tempfile.new("run-tests-times-#{index}")
   code = <<~RUBY
-    files, durations = JSON.parse(File.read(#{inputs.path.inspect})).values_at('files', 'durations')
+    files, durations = Marshal.load(File.binread(#{inputs.path.inspect}))
     files.each { |path| require path }
     require #{plan.inspect}
     classes = Minitest::Runnable.runnables
