@@ -7,13 +7,11 @@ module Shaka
   # Rounds from reviewers Shaka did not launch, such as a T3 council. They fill a ledger of their own:
   # `review run` and `review check --ledger` never share one, or either could hide the other's open finding.
   module LocalReviewLedgerHostRounds
-    # What `append!` would refuse only after the reviewer ran, checked while its prompt is built. The prompt
-    # knows no settings digest, so it takes the last round's. A reached limit is saved, as `review run` saves
-    # it, so the comment reports the limit that applied.
+    # Runs `append!`'s own checks while the reviewer's prompt is built, before it is paid for. A reached limit
+    # is saved, as `review run` saves it, so the comment reports the limit that applied.
     def check_host_start!(base:, head:, reviewer:, max_rounds:)
       locked do
         check_route!(LocalReviewEvidence::HOST_REPORT)
-        self.settings = rounds.last&.fetch('settings', nil)
         check_next!(base:, head:, reviewer:, max_rounds:)
       end
     end

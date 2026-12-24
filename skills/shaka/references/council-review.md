@@ -37,7 +37,8 @@ the user. Otherwise [decide whether to continue](local-review.md#decide-whether-
    creates it.
 2. Write each delegate's prompt there. `ID` is the reviewer as `CLI/MODEL`: `codex/...`,
    `claude/...`, `grok/...`, or `agy/...` for Gemini. Once `$ROUNDS` exists, add
-   `--ledger "$ROUNDS" --council`. If it refuses, start no delegate. Never pass `--allow-excluded-paths` on this route.
+   `--ledger "$ROUNDS" --council --repository OWNER/REPO`. If it refuses, start no delegate. Never pass
+   `--allow-excluded-paths` on this route.
 
    ```bash
    shaka prompt show review --filled --root . --ref "$TRUSTED" --head "$HEAD" --base "$BASE" \

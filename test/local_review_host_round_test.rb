@@ -88,7 +88,7 @@ module HostRoundFixture
     _output, error = capture_io do
       status = Shaka::PromptShow.run(['show', 'review', '--filled', '--root', @root, '--ref', @base, '--head', head,
                                       '--base', base, '--reviewer', 'claude', '--ledger', @ledger, '--council',
-                                      '--format', 'json'])
+                                      '--repository', REPOSITORY, '--format', 'json'])
     end
     error unless status.zero?
   end
@@ -318,6 +318,30 @@ class LocalReviewHostRoundMismatchTest < Minitest::Test
       assert_includes refused(head, 'claude'), 'Round 2 already reviewed'
       assert_equal 0, review(*check_arguments(head, 'claude').take(13)).first, 'plain check recovers a lost result'
     end
+  end
+end
+
+# Settings that change while a council is half recorded.
+class LocalReviewHostRoundSettingsTest < Minitest::Test
+  include HostRoundFixture
+
+  # Break caught: the prompt step assumed the earlier settings, so a report was refused after its reviewer ran.
+  def test_both_steps_refuse_a_second_reviewer_after_the_settings_change
+    with_change do |head|
+      recorded(head, 'codex', findings: 1)
+      earlier_settings
+
+      assert_includes prompt_refusal(head).to_s, "Record round 1's findings"
+      assert_includes refused(head, 'claude'), "Record round 1's findings"
+    end
+  end
+
+  private
+
+  def earlier_settings
+    content = JSON.parse(saved)
+    content['rounds'].each { |round| round['settings'] = 'f' * 64 }
+    File.write(@ledger, JSON.generate(content))
   end
 end
 
