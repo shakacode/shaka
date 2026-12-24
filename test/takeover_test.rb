@@ -12,8 +12,8 @@ class TakeoverForkCheckoutTest < Minitest::Test
 
   CHECKOUT = File.read(File.expand_path('../skills/shaka/references/takeover.md', __dir__), encoding: 'UTF-8')
                  .match(/^```bash\n(git remote set-url.*?)^```/m)[1]
-  # Names that collide with the clone's own refs, and names a shell would run if they were pasted in.
-  HEADS = %w[main main/fix origin/main refs/remotes/origin/main fix;touch${IFS}ran $(touch${IFS}ran)].freeze
+  # Valid branch names a shell would run if they were pasted into a command.
+  SHELL_NAMES = ['fix;touch${IFS}ran', '$(touch${IFS}ran)'].freeze
 
   def setup
     super
@@ -26,15 +26,22 @@ class TakeoverForkCheckoutTest < Minitest::Test
     check_out(BRANCH)
   end
 
-  def test_the_documented_checkout_holds_the_pr_head_whatever_the_fork_calls_its_branch
-    base = git(@origin, 'rev-parse', 'main').strip
-    HEADS.each do |head|
+  def test_the_documented_checkout_passes_the_contributors_branch_name_as_data
+    SHELL_NAMES.each do |head|
       check_out(head)
 
       assert_equal "refs/heads/#{head}", git(@task, 'symbolic-ref', 'HEAD').strip
-      assert_equal @contribution, git(@task, 'rev-parse', 'HEAD').strip, head
-      # The last line, since Git first warns that a branch named like the base's ref is ambiguous.
-      assert_equal base, git(@task, 'rev-parse', 'refs/remotes/origin/main').lines.last.strip, head
+      assert_equal @contribution, git(@task, 'rev-parse', 'HEAD').strip
+      refute_path_exists File.join(@task, 'ran')
+    end
+  end
+
+  def test_the_documented_checkout_stops_on_a_name_that_collides_with_the_base_branch
+    %w[main main/fix].each do |head|
+      _output, status = run_checkout(head)
+
+      refute_predicate status, :success?, head
+      assert_equal git(@origin, 'rev-parse', 'main'), git(@task, 'rev-parse', 'HEAD'), head
     end
   end
 
@@ -61,14 +68,17 @@ class TakeoverForkCheckoutTest < Minitest::Test
 
   private
 
-  # Runs the commands from references/takeover.md in a new clone of the base repository.
   def check_out(head)
+    output, status = run_checkout(head)
+    assert_predicate status, :success?, output
+  end
+
+  # Runs the commands from references/takeover.md in a new clone of the base repository.
+  def run_checkout(head)
     @task = File.join(@dir, "takeover-#{head.hash}")
     git(@dir, 'clone', '--quiet', @origin, @task)
     script = CHECKOUT.sub('https://github.com/$HEAD_REPOSITORY.git', @fork).sub('pull/N/', 'pull/42/')
-    output, status = Open3.capture2e({ 'HEAD_BRANCH' => head }, 'sh', '-e', '-c', script, chdir: @task)
-    assert_predicate status, :success?, output
-    refute_path_exists File.join(@task, 'ran'), 'the shell ran part of the branch name'
+    Open3.capture2e({ 'HEAD_BRANCH' => head }, 'sh', '-e', '-c', script, chdir: @task)
   end
 
   def advance_base

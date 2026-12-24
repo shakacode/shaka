@@ -50,16 +50,17 @@ the fork; `branch check` and `branch push` follow the push URL:
 
 ```bash
 git remote set-url --push origin "https://github.com/$HEAD_REPOSITORY.git"
-git switch --detach
-git branch -D "$(git rev-parse --abbrev-ref origin/HEAD | cut -d/ -f2-)"
-git fetch origin "+pull/N/head:refs/heads/$HEAD_BRANCH"
+git fetch origin "pull/N/head:refs/heads/$HEAD_BRANCH"
 git switch "$HEAD_BRANCH"
 ```
 
+The fetch refuses a name that collides with the base branch, such as `main`. Stop there, and
+also before the fetch when the name starts with `origin/`, which would shadow the base in
+later checks. Leave the pushes on such a branch to the author; offer review findings or a
+polish.
+
 Run every `claim` with `--root` at a checkout of the trusted default-branch commit, since it
-can read the checkout's own settings.
-Pass `refs/remotes/origin/BASE` to `evidence guard --base`. The contributor's branch name
-may shadow a shorter one, and the guard would then compare the PR with itself.
+can read the checkout's own settings. Pass `origin/BASE` to `evidence guard --base`.
 
 `gh pr checkout` sends pushes to the fork by its own setting, which `branch check` refuses.
 
@@ -71,9 +72,9 @@ git push --dry-run origin "HEAD:refs/heads/$HEAD_BRANCH"
 
 Pause when it fails; ask the maintainer to have the author allow maintainer edits or apply
 the changes. When the GitHub branch API does not report `protected: false` for the branch,
-pause until the maintainer confirms that this Git account can push to it. When the branch
-is a fork's `main`, leave the pushes to the author: offer review findings or a polish.
+pause until the maintainer confirms that this Git account can push to it.
 
+Read the PR again. If its head differs from the one you checked, repeat the checks above.
 Then accept the head and publish the new owner as
 [recovery](delivery.md#recover-an-unfinished-pr) describes. Before running the PR's code,
 read what it changes in the repository's check commands and the scripts they call.
