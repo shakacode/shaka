@@ -512,8 +512,7 @@ PR, including PRs written with other coding agents, add the
 [evidence workflow](https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml)
 and require the `shaka/evidence` status it sets on each PR's newest commit.
 
-The status passes when one of these holds, and otherwise fails with what is
-missing:
+Any one of these conditions can make the status pass.
 
 - The newest counted checkpoint covers the commit and is `ready` or `opted_out`,
   and the PR body holds Shaka's description with no merge-warning banner or open
@@ -590,10 +589,14 @@ that the checkpoint was careful. The author or a listed user could post a
 checkpoint by hand, and a writer's own PR can carry the skip line, whose reason
 stays visible. It also has these limits:
 
-- GitHub keeps one status per commit, so open PRs that share their newest commit
-  share it.
-- An earlier result stays until a recheck succeeds: after a run that fails or
-  never starts, or after you remove someone's write access or delist a user.
+- Shaka detects open decisions by its hidden marker outside closed code fences.
+  Read any handwritten questions yourself. A heading alone can pass.
+- If two PRs have the same latest commit, the last result applies to both. Give each PR a
+  distinct commit before relying on the status.
+- After a description edit, the previous result stays visible until a new run
+  posts a result. Before merging, check that the run covers your latest edit.
+  If a run fails to start or publish, or you change whose checkpoints count,
+  edit the description to trigger a fresh check.
 - A PR's own workflow job named `shaka/evidence` passes the rule until Shaka
   writes its status. Require approval before workflows from outside contributors
   run, and review changes under `.github/workflows`.

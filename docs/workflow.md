@@ -65,7 +65,7 @@ They do not restrict maintainers.
 | Reviewed commit and required GitHub merge conditions | Ruby merge helper and GitHub protection |
 | Posted review evidence covering the merged commit, or a stated waiver | Ruby merge helper, when the agent merges and review is required |
 | PR size within [`merge.limits`](settings.md#mergelimits), or a person's confirmation of that commit | Ruby merge helper, when the agent merges |
-| Current checkpoint and description without merge warnings or open decisions, unless a valid skip or exemption applies | The optional [`shaka/evidence` status](settings.md#require-a-shaka-checkpoint-before-merge), when your ruleset requires it |
+| At check time, a current checkpoint, a Shaka description and no merge warnings or open decisions marked by Shaka, unless skipped or exempt | The optional [`shaka/evidence` status](settings.md#require-a-shaka-checkpoint-before-merge), when your ruleset requires it |
 | Sentence, paragraph, and total length of PR descriptions and walkthroughs | Ruby publication helpers, using [`prose_limits`](settings.md#prose_limits) |
 | Adequate tests, useful screenshots, and how thorough the review was | Agent judgment and review |
 | Keeping private information out of publications | Agent inspection; no automated privacy scan |
@@ -77,6 +77,7 @@ or setting `review.required: none` skips that review check.
 
 If your ruleset requires [`shaka/evidence`](settings.md#require-a-shaka-checkpoint-before-merge),
 GitHub still requires a passing status for the current commit in either case.
+Before merging on GitHub, [check which PR and description the status covers](settings.md#what-the-check-does-not-prove).
 
 `shaka enforcement` lists rules enforced by code and those that rely on the agent.
 Its [source map](../skills/shaka/config/enforcement.yml) describes enforcement;
