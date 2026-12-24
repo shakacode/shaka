@@ -5,7 +5,7 @@ require 'shaka/publication/publication'
 
 # A home whose coding agents load the council skill through links into a Git checkout.
 module SkillRevisionsSupport
-  MATCHED = Shaka::SkillsUsed::MATCHED
+  MATCHED = Shaka::SkillRevisions::MATCHED
 
   def setup
     @home = File.realpath(Dir.mktmpdir)
@@ -25,45 +25,59 @@ module SkillRevisionsSupport
       'contribution' => 'Reviewed the plan', 'evidence' => 'agent-reported', 'corroboration' => nil }.merge(changes)
   end
 
-  def resolve(record) = Shaka::SkillRevisions.resolve({ 'skills_used' => [record] }, git: 'git', home: @home)
-
-  def revision(record) = resolve(record).first[MATCHED].values.first
-
-  def assert_problem(text, record)
-    content, notes = resolve(record)
-    assert_equal [[record], {}], content.values_at('skills_used', MATCHED)
-    note = notes.fetch('skill_revisions').first.fetch('problem')
-    assert_includes note, text
-    note
+  def resolve(record, git: 'git')
+    content, notes = Shaka::SkillRevisions.resolve({ 'skills_used' => [record] }, git:, home: @home)
+    assert_equal [record], content['skills_used'], 'the agent record changed'
+    [content[MATCHED], notes.fetch('skill_revisions', [])]
   end
 
-  def assert_unmatched
-    assert_problem 'no commit on an origin branch', record
-    assert_problem 'missing or differs', record('revision' => @first)
+  # The commit suggested to the agent for a record without a revision.
+  def suggested(record = self.record)
+    matched, notes = resolve(record)
+    assert_empty matched
+    notes.first&.fetch('installed_revision', nil)
   end
 
-  def assert_unchecked(record)
-    assert_equal [{ 'skills_used' => [record], MATCHED => {} }, {}], resolve(record), record['name']
+  def assert_matches(revision)
+    assert_equal [[['council', revision]], []], resolve(record('revision' => revision)), revision
   end
+
+  def assert_problem(text, record, **)
+    matched, notes = resolve(record, **)
+    assert_equal [[], 1, nil], [matched, notes.size, notes.first&.fetch('installed_revision', nil)]
+    assert_includes notes.first['problem'], text
+    notes.first
+  end
+
+  def assert_unchecked(record, **) = assert_equal([[], []], resolve(record, **), record['name'])
 
   def link(folder, checkout = @checkout)
     FileUtils.mkdir_p(File.join(@home, folder))
-    File.symlink(File.join(checkout, 'council'), File.join(@home, folder, 'council'))
+    symlink(File.join(checkout, 'council'), File.join(@home, folder, 'council'))
+  end
+
+  def symlink(target, path)
+    File.symlink(target, path)
   rescue NotImplementedError, Errno::EACCES, Errno::EPERM
     skip 'Real symlink creation is unavailable'
   end
 
+  def installed(path) = File.join(@checkout, 'council', path)
+
   def write(path, text)
     file = File.join(@checkout, path)
     FileUtils.mkdir_p(File.dirname(file))
-    File.write(file, text)
+    File.binwrite(file, text)
   end
 
-  def write_and_commit(path, text, pushed: true)
+  def write_and_commit(path, text)
     write(path, text)
+    commit_all
+  end
+
+  def commit_all
     git('add', '.')
-    git('-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-qm', text)
-    git('update-ref', 'refs/remotes/origin/main', 'HEAD') if pushed
+    git('-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-qm', 'Change')
     git('rev-parse', 'HEAD')
   end
 

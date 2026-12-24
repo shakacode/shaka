@@ -5,17 +5,17 @@ require_relative 'skills_used'
 
 module Shaka
   # Checks each skills_used revision against the skill installed here, so an agent's account is not the only
-  # record of which version ran. Advisory: a revision it cannot check publishes as the agent reported it.
-  # The records stay as supplied, because companion results find their row by its source and revision.
+  # record of which version ran. Advisory: it never changes a record or stops publication. It tells only the
+  # agent about a commit it found, because UNKNOWN may be keeping a private one off the pull request.
   class SkillRevisions
+    # The content key listing the [name, revision] pairs that matched. Only this class sets it.
+    MATCHED = 'skill_revisions_matched'
     UNKNOWN = 'UNKNOWN'
-    # A mismatch never names the installed repository, because it may be private.
-    PROBLEMS = {
-      source: 'the installed skill comes from a different repository than source names',
-      copies: 'the checkouts installed here that match source hold different versions',
-      revision: 'the skill at that revision is missing or differs from the one installed here',
-      unpublished: 'no commit on an origin branch holds the installed files, or Git could not read them'
-    }.freeze
+    SOURCE = 'the installed skill comes from a different repository than source names'
+    DIFFERS = 'the skill at that revision is missing or differs from the one installed here'
+    EDITED = 'no single commit holds the files installed here'
+    FOUND = 'the installed skill is at the commit in installed_revision; supply it if you loaded that copy and the ' \
+            'commit is public'
 
     # Returns the content with the matches recorded, then the notes for the agent.
     def self.resolve(content, git:, home: Dir.home)
@@ -25,42 +25,42 @@ module Shaka
     def initialize(git:, home:)
       @git = git
       @home = home
-      @problems = []
     end
 
     def resolve(content)
-      records = @git ? Array(content['skills_used']).reject { |record| SkillsUsed.shaka?(record) } : []
-      matched = records.map { |record| record.slice(*SkillsUsed::IDENTITY) }.uniq
-                       .to_h { |record| [record, commit(record)] }.compact
-      [content.merge(SkillsUsed::MATCHED => matched), @problems.empty? ? {} : { 'skill_revisions' => @problems }]
+      results = @git ? identities(content['skills_used']).filter_map { |record| check(record) } : []
+      matched, notes = results.partition { |result| result.is_a?(Array) }
+      [content.merge(MATCHED => matched.uniq), notes.empty? ? {} : { 'skill_revisions' => notes }]
     end
 
     private
 
-    def commit(record)
+    # One check covers a skill reported for several phases.
+    def identities(records)
+      Array(records).reject { |record| SkillsUsed.shaka?(record) }
+                    .map { |record| record.slice('name', 'source', 'revision') }.uniq
+    end
+
+    # A [name, revision] match, a note for the agent, or nil when no installed copy can be read.
+    def check(record)
       copies = InstalledSkill.find(record['name'], git: @git, home: @home)
       return if copies.empty?
 
       copies.select! { |copy| copy.from?(record['source']) }
-      return problem(record, :source) if copies.empty?
+      return note(record, SOURCE) if copies.empty?
+      return found(record, copies) if record['revision'] == UNKNOWN
+      return record.values_at('name', 'revision') if copies.any? { |copy| copy.same_at?(record['revision']) }
 
-      record['revision'] == UNKNOWN ? filled(record, copies) : confirmed(record, copies)
+      note(record, DIFFERS)
     end
 
-    def confirmed(record, copies)
-      copies.any? { |copy| copy.same_at?(record['revision']) } ? record['revision'] : problem(record, :revision)
-    end
-
-    def filled(record, copies)
+    def found(record, copies)
       commits = copies.map(&:last_change).uniq
-      return problem(record, commits.first ? :copies : :unpublished) unless commits.one? && commits.first
+      return note(record, EDITED) unless commits.one? && commits.first
 
-      commits.first
+      note(record, FOUND).merge('installed_revision' => commits.first)
     end
 
-    def problem(record, kind)
-      @problems << { 'skill' => record['name'], 'revision' => record['revision'], 'problem' => PROBLEMS.fetch(kind) }
-      nil
-    end
+    def note(record, problem) = { 'skill' => record['name'], 'revision' => record['revision'], 'problem' => problem }
   end
 end

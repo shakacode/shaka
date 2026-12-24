@@ -95,7 +95,7 @@ module Shaka
     end
 
     def skills_used
-      [details_block(SkillsUsed.new(@content['skills_used'], matched: @content[SkillsUsed::MATCHED]).detail)]
+      [details_block(SkillsUsed.new(@content['skills_used'], matched: @content[SkillRevisions::MATCHED]).detail)]
     end
 
     def task_history

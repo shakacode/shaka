@@ -19,6 +19,8 @@ module Shaka
     # The origin, and any setting that marks a partial clone, where reading history can download objects.
     CONFIG = '^(remote\.origin\.url|remote\..*\.(promisor|partialclonefilter)|extensions\.partialclone)$'
     NOT_SKILL_FILES = %r{\A\.git(/|\z)|(\A|/)\.DS_Store\z}
+    BLOB = /\A(\d{6}) blob (\h{40})\t(.+)\z/m
+    LINK = '120000'
     TIMEOUT = 5
 
     # Each distinct Git-backed copy the coding agents' personal skill folders hold under this name.
@@ -54,12 +56,9 @@ module Shaka
     def from?(source) = source[SOURCE, 1]&.casecmp?(repository) || false
 
     # The commit that last changed this skill, which stays the same while other skills in its checkout move on.
-    # An origin branch must hold it, so a commit that exists only on this machine is never published.
     def last_change
       commit = read('log', '-1', '--no-show-signature', '--format=%H', '--', '.')
-      return unless COMMIT.match?(commit) && same_at?(commit)
-
-      commit unless read('for-each-ref', '--count=1', '--contains', commit, 'refs/remotes/origin').empty?
+      commit if same_at?(commit)
     end
 
     # Whether the commit holds exactly the files installed here.
@@ -67,7 +66,7 @@ module Shaka
       return false unless COMMIT.match?(revision)
 
       held = blobs(tree(revision))
-      held.any? && held.keys.sort == paths && held.all? { |path, id| blob?(path, id) }
+      held.any? && held.keys.sort == paths && held.all? { |path, (mode, id)| blob?(full(path), mode, id) }
     rescue SystemCallError
       false
     end
@@ -76,14 +75,12 @@ module Shaka
 
     def tree(revision) = read('rev-parse', '--verify', '--quiet', "#{revision}:./")
 
-    # { path => blob ID } for every file under a tree.
+    # { path => [mode, blob ID] } for every file under a tree, or nothing when any row is unexpected.
     def blobs(tree)
       return {} if tree.empty?
 
-      read('ls-tree', '-r', '-z', '--full-tree', tree).split("\0").to_h do |row|
-        details, path = row.split("\t", 2)
-        [path, details.split.last]
-      end
+      rows = read('ls-tree', '-r', '-z', '--full-tree', tree).split("\0").map { |row| BLOB.match(row) }
+      rows.all? ? rows.to_h { |row| [row[3], [row[1], row[2]]] } : {}
     end
 
     def paths
@@ -91,11 +88,17 @@ module Shaka
       found.select { |path| File.symlink?(full(path)) || !File.directory?(full(path)) }.sort
     end
 
-    # Git stores a link as its target, and Git for Windows checks text out with CRLF line endings.
-    def blob?(path, id)
-      content = File.symlink?(full(path)) ? File.readlink(full(path)).b : File.binread(full(path))
-      [content, content.gsub("\r\n", "\n")].any? { Digest::SHA1.hexdigest("blob #{it.bytesize}\0#{it}") == id }
+    # Git stores a link as its target, and Git for Windows checks text out with CRLF line endings. Anything but a
+    # link or a regular file, such as a pipe that would never finish reading, matches nothing.
+    def blob?(file, mode, id)
+      return File.symlink?(file) && hash?(File.readlink(file).b, id) if mode == LINK
+      return false if File.symlink?(file) || !File.file?(file)
+
+      content = File.binread(file)
+      hash?(content, id) || hash?(content.gsub("\r\n", "\n"), id)
     end
+
+    def hash?(content, id) = Digest::SHA1.hexdigest("blob #{content.bytesize}\0#{content}") == id
 
     def full(path) = File.join(@path, path)
 

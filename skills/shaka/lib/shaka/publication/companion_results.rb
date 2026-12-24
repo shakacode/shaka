@@ -3,7 +3,6 @@
 require 'uri'
 require_relative 'text'
 require_relative 'companion_outcome'
-require_relative 'skills_used'
 
 module Shaka
   # A companion run joins the attributed skill across phases and compares its reported commit to the live head.
@@ -21,15 +20,14 @@ module Shaka
     }x
 
     def self.for(content, pull)
-      [new(*content.values_at('companion_results', 'skills_used', SkillsUsed::MATCHED),
-           head: pull&.dig('head', 'sha')).detail].compact
+      detail = new(content['companion_results'], content['skills_used'], head: pull&.dig('head', 'sha')).detail
+      detail ? [detail] : []
     end
 
-    def initialize(entries, skills, matched = nil, head:)
+    def initialize(entries, skills, head:)
       @entries = PublicationText.list(entries, 'companion_results')
       @skills = skills
       @head = head
-      @matched = matched || {}
     end
 
     def detail
@@ -63,17 +61,18 @@ module Shaka
     end
 
     def skill_identity(entry)
-      criteria = entry.slice(*DISCRIMINATORS).each_key { |field| line(entry, field) }
+      criteria = entry.slice(*DISCRIMINATORS)
+      criteria.each_key { |field| line(entry, field) }
       identities = matching_identities(entry['skill'], criteria)
       raise Error, 'Publication companion_results skill matches no skills_used record.' if identities.empty?
       raise Error, 'Publication companion_results skill is ambiguous; supply source or revision.' unless identities.one?
 
-      identities.first.merge('revision' => SkillsUsed.shown_revision(identities.first, @matched))
+      identities.first
     end
 
     def matching_identities(name, criteria)
       PublicationText.list(@skills, 'skills_used').grep(Hash).filter_map do |skill|
-        skill.slice(*SkillsUsed::IDENTITY) if skill['name'] == name && skill.slice(*criteria.keys) == criteria
+        skill.slice(*DISCRIMINATORS) if skill['name'] == name && skill.slice(*criteria.keys) == criteria
       end.uniq
     end
 
