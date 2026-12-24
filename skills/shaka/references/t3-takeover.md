@@ -30,4 +30,4 @@ conflicting results and ask for the PR link.
 Without an open PR, report what you found and return the maintainer to
 the original chat and checkout. Stop before branch acceptance or publication.
 
-Once you have the PR, follow [its checks](takeover.md#check-before-writing).
+Once you have the PR, follow [its checks](takeover.md#add-to-intake).

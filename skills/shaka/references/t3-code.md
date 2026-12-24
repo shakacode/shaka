@@ -21,7 +21,7 @@ When Shaka receives a “full send” request, make routine decisions within
 the authorized scope. Keep Shaka as the sole delivery owner. Skip Tstack’s
 `full-send` commands and permissions. The phrase leaves Intake’s merge
 preference and Finish’s gates unchanged. If another owner is active,
-[verify the handoff](takeover.md#check-before-writing) before writing.
+[verify the handoff](takeover.md#add-to-intake) before writing.
 
 On resume or takeover, check the task record and WIP Details before
 defaults or GitHub writes. [Follow the manual merge procedure](t3-manual-merge.md)

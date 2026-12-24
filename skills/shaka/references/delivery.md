@@ -209,8 +209,8 @@ starts with “Takeover”, or the PR has a takeover reply for this owner tag, t
 [takeover rules](takeover.md) still apply, without a new ownership transfer. A missing or outdated note after a crash is a
 reason to inspect live state, not to abandon recovery.
 
-**Take over in a new task:** start with the [takeover checks](takeover.md), which
-cover push access, forks and credit. Require maintainer confirmation that the previous
+**Take over in a new task:** apply the [takeover additions](takeover.md) for
+push access, forks and credit. Require maintainer confirmation that the previous
 owner stopped or is handing over. An idle task, old timestamp, or missing note
 is insufficient. Then, in a checkout whose `origin` pushes to the PR's branch, check it out under its
 own branch name, run `branch check`, bring the local branch up to the live head, and accept it

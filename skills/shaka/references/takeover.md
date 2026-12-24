@@ -1,41 +1,32 @@
 # Take over an open PR
 
-Use this for `takeover PR_URL` or another request to take over an open PR. You become
-its owner and run the full workflow on the original PR. The request alone does not
-confirm that the previous owner stopped, and it changes no merge permission.
+Use this for `takeover PR_URL` or another request to take over an open PR. Run the
+workflow in its usual order on the original PR; this page adds to its steps. The request
+alone does not confirm that the previous owner stopped, and it changes no merge permission.
 
-## Check before writing
+Write nothing to the PR until [recovery](delivery.md#recover-an-unfinished-pr) publishes you
+as its owner: no push, comment, description or label. Until then, ask in chat only, in one
+question with the evidence you found.
 
-Settle these, then [push access](#check-out-the-branch), before any push, comment, or
-description. Ask what is missing in one question, with the evidence you found. Ask only in
-chat until you own the PR; the workflow's `decisions` and labels would change it.
+## Add to Intake
 
-1. **State.** Read the live PR with `pr`. Confirm it is open, outside the merge queue
-   and free of pending auto-merge. If a merge is pending or its state is unknown, warn
-   that it could still land and pause for the maintainer. Leave merge settings unchanged.
-   Repeat this check, and the branch-name stops below, before each push and before a ready
-   checkpoint or handoff.
-2. **Owner.** Require the confirmation that
-   [recovery](delivery.md#recover-an-unfinished-pr) describes. Report signs of current
-   work, such as recent commits or a `running` WIP note, even when the user says the
-   owner stopped. Ask whether the owner has unpushed work, and settle with the maintainer
-   how to recover or leave it before you publish the new owner.
-3. **Head.** Compare the live head with any commit a handoff or earlier review names. If
-   it moved, inspect the difference and resolve conflicts with the handoff first.
-4. **Merge choice.** Resolve it as Intake does. When WIP Details records `ask` or
-   `UNKNOWN` merge authority, or a resumed takeover's record is missing, keep Ask until
-   the user changes that. When the user or WIP Details reserves the merge for the user, the
-   task is PR-only with explicit Ask: neither `merge-approved` nor a reviewer's approval
-   changes that.
+- **State.** Confirm with `pr` that the PR is open, outside the merge queue and free of
+  pending auto-merge. If a merge is pending or its state is unknown, warn that it could
+  still land and pause for the maintainer. Leave merge settings unchanged.
+- **Owner.** Get the confirmation recovery requires. Report signs of current work, such as
+  recent commits or a `running` WIP note, even when the user says the owner stopped. Ask
+  about unpushed work and settle with the maintainer how to recover or leave it.
+- **Head.** Compare the live head with any commit a handoff or earlier review names. If it
+  moved, inspect the difference and resolve conflicts with the handoff.
+- **Merge choice.** When WIP Details records `ask` or `UNKNOWN` merge authority, or a
+  resumed takeover's record is missing, keep Ask until the user changes that. When the
+  user or WIP Details reserves the merge for the user, the task is PR-only with explicit
+  Ask: neither `merge-approved` nor a reviewer's approval changes that.
+- **Goal.** Separate the goal from the author's implementation, which you may change. List
+  each review finding still open, and check it against the current head.
 
-A request to replace or close the contributor's PR needs its own maintainer decision.
-Until then, offer to continue in place.
-
-## Recover the goal and review history
-
-Read the description, commits and linked issues, and read discussion only with
-`comments`. Separate the goal from the author's implementation, which you may change.
-List each review finding still open, and check it against the current head.
+Replacing or closing the contributor's PR needs its own maintainer decision. Until then,
+offer to continue in place.
 
 ## Check out the branch
 
@@ -48,16 +39,16 @@ HEAD_BRANCH="$(gh api repos/OWNER/REPO/pulls/N --jq .head.ref)"
 DEFAULT_BRANCH="$(gh api repos/OWNER/REPO/pulls/N --jq .head.repo.default_branch)"
 ```
 
-Stop before the checkout when any of them is empty, or when `$HEAD_BRANCH` is `main`,
-`$DEFAULT_BRANCH` or the base branch's name, or starts with `origin/`, which would shadow
-the base in later checks. Leave the pushes on such a branch to the author
-and offer review findings.
+Leave the pushes to the author, and offer review findings, when any of them is empty, when
+`$HEAD_BRANCH` is `main`, `$DEFAULT_BRANCH` or the base branch's name, when it starts with
+`origin/`, which would shadow the base in later checks, or when the fetch below refuses it.
 
 For a branch in the base repository, use the normal checkout.
 
 For a fork, make a separate clone of the base repository, because worktrees share
 remote settings. Fetching from the base keeps trusted settings and base comparisons off
-the fork; `branch check` and `branch push` follow the push URL:
+the fork; `branch check` and `branch push` follow the push URL. `gh pr checkout` sets a
+different push destination, which `branch check` refuses.
 
 ```bash
 git remote set-url --push origin "https://github.com/$HEAD_REPOSITORY.git" &&
@@ -65,16 +56,14 @@ git remote set-url --push origin "https://github.com/$HEAD_REPOSITORY.git" &&
   git -c core.hooksPath=/dev/null switch "$HEAD_BRANCH"
 ```
 
-Treat a name the fetch refuses the same way.
+In that clone, run `claim` with `--root` at a checkout of the trusted default-branch commit,
+and pass `refs/remotes/origin/BASE` to `evidence guard --base`.
 
-Run every `claim` with `--root` at a checkout of the trusted default-branch commit, since it
-can read the checkout's own settings. Pass `refs/remotes/origin/BASE` to `evidence guard
---base`; a tag or branch can shadow the short name.
+## Add to recovery's takeover step
 
-`gh pr checkout` sends pushes to the fork by its own setting, which `branch check` refuses.
-
-Bring the checkout to the live head, then prove push access before accepting it. This
-writes nothing:
+Before you accept the head, finish Intake's fixed-or-superseded and `claim` checks and
+Plan's base confirmation, against a freshly fetched base. Then, from the live head, prove
+push access, which writes nothing:
 
 ```bash
 git push --dry-run --no-verify origin "HEAD:refs/heads/$HEAD_BRANCH"
@@ -85,27 +74,22 @@ maintainer to have the author allow maintainer edits or apply the changes. When 
 branch API does not report `protected: false` for the branch, pause until the maintainer
 confirms that this Git account can push to it.
 
-Resolve the base as Plan does, including its confirmation of an unfamiliar one, and fetch
-it. Reproduce the reported problem there; if the base already solves it, report that and
-stop. Run Intake's `claim` and settle any other hit.
+Read the PR once more, and repeat any check whose facts changed, such as the head, base,
+merge state or WIP owner. Then follow recovery. In its first note and every later one,
+including the ready handoff, start `wip.state` with “Takeover”, or “Takeover, user will
+merge” when the merge is reserved. A resumed task relies on it.
 
-Then fetch and read the PR once more. If anything these checks relied on changed, such as
-the head, base, merge state or WIP owner, repeat them. Only then accept the head and
-publish the new owner as [recovery](delivery.md#recover-an-unfinished-pr) describes. In
-that first note and every later one, including the ready handoff, start `wip.state` with
-“Takeover”, or “Takeover, user will merge” when the merge is reserved. A resumed task
-relies on it.
+## Add to Implement through Finish
 
-Before running the PR's code, read what it changes in the repository's check commands and
-the scripts they call.
-
-## Verify and fix
-
-Check the reproduced problem on the PR head. Add fixes as separate commits after
-the author's. When the branch needs the base, merge it in instead of rebasing, so the
-author's commits stay as they pushed them. This also replaces Finish's rebase after an
-Ask approval; ask for approval of the merged head. Continue with Verify, treating earlier
-results and reviews as history until they cover the current head.
+- Before running the PR's code, read what it changes in the repository's check commands
+  and the scripts they call.
+- Check the reported problem on the PR head. Treat earlier results and reviews as history
+  until they cover the current head.
+- Add fixes as separate commits after the author's. Wherever the workflow would rebase onto
+  the base, including after an Ask approval, merge the base in instead, so the author's
+  commits stay as they pushed them. Ask for approval of the merged head.
+- Repeat the state check, and the branch names above, before each push and before a ready
+  checkpoint or handoff.
 
 ## Preserve credit
 
