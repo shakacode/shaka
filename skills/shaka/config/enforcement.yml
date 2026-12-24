@@ -139,8 +139,8 @@ rules:
     enforced_by: agent
     note: >-
       The agent confirms the draft, its conflict, the validated head and the absence of a known defect.
-      `branch push` checks only the remote branch. `merge` still refuses a draft, a missing review of
-      the current head, and a pending or failing required check.
+      `branch push` checks only the remote branch. The push supplies no review attestation or waiver, so
+      `merge` still applies its draft, review policy and required-check gates.
   - id: post-implementation-conclusion
     phase: finish
     quote: >-

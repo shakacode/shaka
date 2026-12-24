@@ -1,6 +1,7 @@
 # Review and handle findings
 
-Review meaningful implementation in a fresh context before pushing. Fix demonstrated
+Review meaningful implementation in a fresh context before pushing, except for a
+[conflict fix to an existing draft](conflict-fix-draft.md). Fix demonstrated
 problems locally, then let the repository's GitHub reviewers examine the published
 branch. A fresh session of the implementation model is a valid reviewer; prefer
 another provider when available.

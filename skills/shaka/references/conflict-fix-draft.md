@@ -8,10 +8,12 @@ Use this path when all of these hold. Otherwise keep the normal order: review, t
 - Required reviews of that head are pending, and no recorded finding is an unresolved defect. A review that a
   round cap or task budget stopped still counts as pending; the push neither spends nor adds a reviewer start.
 
-1. Read the diff for credentials and run `evidence guard`. Skip Verify's `evidence verify` step before this push:
-   it needs the finished review.
+1. Read the diff for credentials and run `evidence guard`. Run Verify's `evidence verify` with `--validation` and
+   without `--review`. Continue only when its validation entry is `bound` and `missing` lists only `review`; it
+   still reports `not_ready`.
 2. Push with `branch push --root DIR`, adding `--rewrite` after a rebase. Leave the PR a draft.
-3. Publish `description` without `--validation-result` or `--review-result`, which need a finished review.
+3. Publish `description` without `--validation-result` or `--review-result`, which need a finished review. Its
+   own validation line then reports no result.
    Lead `summary` with the conflict fixed and the reviews still pending. In `verification.summary`, name the
    published commit and its validation result. In `verification.merge_limitations`, list each pending review
    and required check. Keep WIP Details current. If intake decided this task requires QA, run

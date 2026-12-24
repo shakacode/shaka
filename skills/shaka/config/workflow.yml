@@ -375,9 +375,9 @@ phases:
         That verified comparison permits committing and publishing a blocked draft while the
         separate repair proceeds; it does not turn failed validation into passing evidence.
       - Commit after validation, the documentation-only checks, or the verified base-failure comparison,
-        then review. The reviewer reads `git diff BASE...HEAD`; the push waits for Explain.
-        Pass `--settings-ref TRUSTED_SHA --repository OWNER/REPO` to `review run`, and also
-        `--root DIR` to `review check`. A `review check` from a dirty checkout stays provisional
+        then review. The reviewer reads `git diff BASE...HEAD`; the push waits for Explain,
+        except a draft's conflict fix below. Pass `--settings-ref TRUSTED_SHA --repository OWNER/REPO` to
+        `review run`, and also `--root DIR` to `review check`. A `review check` from a dirty checkout stays provisional
         because the reviewer did not see those edits.
       - Before each review, read that diff for real credentials: keys, tokens, passwords, and
         `.env` contents. Take any you find out of the tree and every unpushed commit. Tell the
@@ -422,7 +422,7 @@ phases:
         Wait for a needed decision before dependent work. A clean later review leaves earlier
         open findings visible.
       - At a limit, stop before pushing if any defect remains or required review cannot run,
-        except for that conflict fix. Name unresolved defects, unreviewed repairs and missing checks.
+        except for that conflict fix with no known defect. Name unresolved defects, unreviewed repairs and missing checks.
         Do not push unresolved defects at a limit unless the user chooses to.
         Push permission leaves review and merge requirements intact.
       - Choose the reviewer with the saved helper's `reviewer --root DIR --ref REF --implementer
