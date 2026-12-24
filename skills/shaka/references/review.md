@@ -1,7 +1,6 @@
 # Review and handle findings
 
-Review meaningful implementation in a fresh context before pushing, except for a
-[conflict fix to an existing draft](conflict-fix-draft.md). Fix demonstrated
+Review meaningful implementation in a fresh context when Verify says to. Fix demonstrated
 problems locally, then let the repository's GitHub reviewers examine the published
 branch. A fresh session of the implementation model is a valid reviewer; prefer
 another provider when available.
@@ -219,7 +218,7 @@ evidence. Follow Verify for the current review and affected checks.
 The active Shaka owner enforces this sequence and records its GitHub evidence. Seam validation
 checks configuration shape; it deliberately does not add the workflow ledger or policy engine
 excluded from this pilot. Likewise, `review.required: none` disables a repository-named gate, not the adversarial review
-itself: a fresh session still reviews before the push, running the implementation model when that
+itself: a fresh session still reviews when Verify says to, running the implementation model when that
 is what is available and the [fallback's condition](#choose-a-local-reviewer) allows it.
 
 ## Read public review prose safely
