@@ -5,6 +5,8 @@ require 'json'
 require 'yaml'
 require 'fileutils'
 require 'shaka/canary/run'
+require 'shaka/doctor/cursor_stop_hook'
+require 'shaka/usage/rate_card'
 require_relative 'official_install_support'
 
 class CanaryWorkflowTest < Minitest::Test
@@ -75,6 +77,69 @@ class CanaryWorkflowTest < Minitest::Test
 
     assert_includes step['run'], '"$SHAKA_HELPER" claim --description "$slug"'
     assert_includes step['run'], 'echo "CANARY_BRANCH=$branch"'
+  end
+end
+
+# Runs the workflow's own setup commands with an empty home, as on a new runner.
+class CanaryRunnerSetupTest < Minitest::Test
+  GH = <<~SH
+    #!/bin/sh
+    case "$1 $2" in
+      'repo clone') git init -q "$4" ;;
+      'auth setup-git') git config --global credential.https://github.com.helper '!gh auth git-credential' ;;
+    esac
+  SH
+  HELPER = "#!/bin/sh\necho '{\"branch_name\":\"shaka-canary/ad-hoc-run-1-1\"}'\n"
+
+  def setup
+    @home = Dir.mktmpdir
+    { 'bin/gh' => GH, 'bin/helper' => HELPER }.each do |name, text|
+      path = File.join(@home, name)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, text)
+      File.chmod(0o755, path)
+    end
+  end
+
+  def teardown = FileUtils.remove_entry(@home)
+
+  def test_the_sandbox_clone_can_commit_and_authenticate_a_push
+    shell(step('Clone the canary repository')['run'])
+    shell('git config --global user.useConfigOnly true; git -C "$RUNNER_TEMP/canary" commit -q --allow-empty -m probe')
+
+    assert_includes shell('git -C "$RUNNER_TEMP/canary" config --get-urlmatch credential.helper https://github.com'),
+                    'gh auth git-credential'
+  end
+
+  def test_the_usage_hook_is_installed_where_shaka_doctor_looks_for_it
+    line = step('Install the selected Shaka commit')['run'].lines.find { |item| item.include?('hooks.json') }
+    FileUtils.mkdir_p(File.join(@home, '.cursor'))
+    shell(line)
+
+    assert Shaka::Doctor::CursorStopHook.installed?(File.join(@home, '.cursor/hooks.json'))
+  end
+
+  def test_the_pinned_model_has_a_price_so_spend_can_be_compared
+    model = step('Run the fixed task headless')['run'][/--model (\S+)-medium/, 1]
+
+    assert Shaka::RateCard.installed.cursor_rate(model, 'standard')
+  end
+
+  private
+
+  def step(name)
+    YAML.load_file(File.expand_path('../.github/workflows/canary.yml', __dir__))
+        .dig('jobs', 'canary', 'steps').find { |item| item['name'] == name }
+  end
+
+  def shell(script)
+    env = { 'HOME' => @home, 'XDG_CONFIG_HOME' => @home, 'GIT_CONFIG_NOSYSTEM' => '1', 'GIT_CONFIG_GLOBAL' => nil,
+            'BASH_ENV' => nil, 'PATH' => "#{@home}/bin:#{ENV.fetch('PATH')}", 'RUNNER_TEMP' => @home,
+            'SHAKA_HELPER' => "#{@home}/bin/helper", 'GITHUB_ENV' => "#{@home}/env",
+            'GITHUB_RUN_ID' => '1', 'GITHUB_RUN_ATTEMPT' => '1', 'SHAKA_CANARY_REPO' => 'owner/sandbox' }
+    out, status = Open3.capture2e(env, 'bash', '-c', script)
+    assert_predicate status, :success?, out
+    out
   end
 end
 

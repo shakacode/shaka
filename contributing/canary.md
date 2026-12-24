@@ -30,6 +30,8 @@ The description check requires the AI spend on the model line and the
 current head's intervals in Timings, from
 [issue 899](https://github.com/shakacode/shaka/issues/899).
 
+To pause the canary, delete the `SHAKA_CANARY_REPO` variable. Later runs skip.
+
 A manual run starts immediately and tests the selected ref. Choose `main`
 to test merged code. A push waits until about an hour after the previous
 agent start, even if that attempt failed or was cancelled. A newer run
@@ -51,7 +53,9 @@ Use GitHub to create the sandbox and set the Actions variable and secrets.
    Cursor dashboard. Preflight receives `SHAKA_CANARY_MODEL_KEY` to check
    that it is set. The agent step receives it as `CURSOR_API_KEY`.
    The separate Cursor installer step receives neither the model key nor
-   the sandbox write token.
+   the sandbox write token. The workflow pins `--model grok-4.7-medium`, so
+   runs stay comparable and Shaka has a price for the model. Spend stays
+   `UNKNOWN` when Cursor reports no token counts for a headless run.
 5. Set the secret `SHAKA_CANARY_TOKEN` to a user-owned personal access token that can clone the
    sandbox, push branches, and open and close pull requests.
    `gh repo view OWNER/REPO --json viewerPermission` must report `WRITE`,

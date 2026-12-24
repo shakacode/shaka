@@ -62,6 +62,8 @@ jobs:
           git -C "$dest" fetch --quiet origin "$GITHUB_SHA"
           git -C "$dest" checkout -B main "$GITHUB_SHA"
           "$dest/bin/install" --agent cursor --directory "$dest"
+          # Records the token counts Cursor reports, so the pull request can show spend.
+          echo '{"version":1,"hooks":{"stop":[{"command":"skills/shaka/scripts/cursor-usage-hook"}]}}' > "$HOME/.cursor/hooks.json"
           echo "SHAKA_HELPER=$dest/skills/shaka/scripts/shaka" >> "$GITHUB_ENV"
 
       - name: Clone the canary repository
@@ -72,6 +74,10 @@ jobs:
         run: |
           set -euo pipefail
           gh repo clone "$SHAKA_CANARY_REPO" "$RUNNER_TEMP/canary"
+          # A runner has no commit identity, and plain git push does not read GH_TOKEN.
+          gh auth setup-git
+          git -C "$RUNNER_TEMP/canary" config user.name "Shaka canary"
+          git -C "$RUNNER_TEMP/canary" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           slug="run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           "$SHAKA_HELPER" claim --description "$slug" --root "$RUNNER_TEMP/canary" > "$RUNNER_TEMP/canary-claim.json"
           branch=$(ruby -rjson -e 'puts JSON.parse(File.read(ARGV.fetch(0))).fetch("branch_name")' "$RUNNER_TEMP/canary-claim.json")
@@ -91,9 +97,9 @@ jobs:
           SHAKA_CANARY_REPO: ${{ steps.preflight.outputs.repo }}
         run: |
           set -euo pipefail
-          export PATH="$HOME/.cursor/bin:$PATH"
+          export PATH="$HOME/.local/bin:$PATH"
           ruby bin/canary prompt --sha "$GITHUB_SHA" --repo "$SHAKA_CANARY_REPO" --branch "$CANARY_BRANCH" > "$RUNNER_TEMP/canary-prompt.txt"
-          agent -p --force --trust --workspace "$CANARY_DIR" --output-format text "$(cat "$RUNNER_TEMP/canary-prompt.txt")"
+          agent -p --force --trust --model grok-4.7-medium --workspace "$CANARY_DIR" --output-format text "$(cat "$RUNNER_TEMP/canary-prompt.txt")"
 
       - name: Check the canary pull request and write the summary
         if: ${{ !cancelled() && steps.preflight.outputs.action == 'run' }}
