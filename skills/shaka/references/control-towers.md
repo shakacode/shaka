@@ -90,8 +90,7 @@ operations. It assigns no backlog, creates no worker session, and grants no merg
 authority. A repository tower registers by recording its setup in its own session.
 On each `/mct-claude`, the master verifies every tower's repository, session, and
 default branch from its own reads, and reports a duplicate or mismatched tower to
-you. A notice may not start the master's turn, so send `/mct-claude` there again
-after setting up a tower.
+you. Send `/mct-claude` there again after setting up a tower.
 
 ## Establish a repository tower in Claude Code
 
@@ -116,9 +115,7 @@ one-repository scope. That written record is the registration and
 makes the role durable: the master establishes ownership by reading the tower's
 session, and towers outlive the master that verified them.
 
-If a master exists, a new tower names one step: open the master and send `/mct-claude`.
-On a rerun it sends the master a notice, waits for no reply, and names that step only
-when the notice is not delivered.
+If a master exists, the tower names one step: open the master and send `/mct-claude`.
 
 The two hosts cannot see each other's sessions, so a Claude master coordinates Claude
 repository towers and a Codex master coordinates Codex ones. Do not mix hosts within

@@ -72,8 +72,8 @@ same app, or reuse your existing master.
   Until you start pairing, standalone chats can continue local work.
 - **Claude Code, Antigravity and T3 Code** — The master verifies existing
   towers from their setup records. For later additions, rerun the master
-  command after the repository chat finishes setup if verification is pending.
-  Antigravity always needs this refresh because it cannot notify another chat.
+  command after the repository chat finishes setup. T3 Code needs this only if
+  verification is still pending.
 
 If you retire the master, the repository chats keep working. If setup reports
 conflicting towers or an unreadable record, resolve that before retrying.
