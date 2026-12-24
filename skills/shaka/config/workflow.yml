@@ -421,8 +421,8 @@ phases:
         of the round is `open` or a `documented` defect. Document optional nits.
         Wait for a needed decision before dependent work. A clean later review leaves earlier
         open findings visible.
-      - At a limit, stop before pushing if any defect remains or required review cannot run.
-        Name unresolved defects, unreviewed repairs and missing checks.
+      - At a limit, stop before pushing if any defect remains or required review cannot run,
+        except for that conflict fix. Name unresolved defects, unreviewed repairs and missing checks.
         Do not push unresolved defects at a limit unless the user chooses to.
         Push permission leaves review and merge requirements intact.
       - Choose the reviewer with the saved helper's `reviewer --root DIR --ref REF --implementer

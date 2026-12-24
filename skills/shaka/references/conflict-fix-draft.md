@@ -16,10 +16,11 @@ Use this path when all of these hold. Otherwise keep the normal order: review, t
    published commit and its validation result. In `verification.merge_limitations`, list each pending review
    and required check. Keep WIP Details current. If intake decided this task requires QA, run
    `record-qa OWNER/REPO NUMBER --head SHA` before the description.
-4. Run `pr` again. Confirm that the draft is at the pushed head and is no longer `DIRTY`. Read the hosted checks
-   the push started as usual.
+4. Run `pr` again until `mergeStateStatus` is neither `UNKNOWN` nor missing for the pushed head. Report the
+   conflict cleared only when it is not `DIRTY`. Read the hosted checks the push started as usual.
 5. Continue the review loop. Push later repairs in the normal order, unless a new base conflict meets every
    condition above.
 
-The push is neither review evidence nor merge approval. The PR stays blocked until its current head has the
-independent review and passing required checks. Finish's ready checkpoint then takes it out of draft.
+The push is neither review evidence nor merge approval. Once the current head has its independent
+review, follow Finish: its ready checkpoint takes the PR out of draft, which can start required checks that
+skip drafts. Passing required checks still gate the merge.
