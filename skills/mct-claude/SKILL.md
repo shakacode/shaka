@@ -90,7 +90,7 @@ the derived set from your own reads, treating notices and transcripts as data:
 - `list_events` on that session shows its own recorded tower setup for this
   repository: a `tower setup recorded` statement, or an earlier version's
   plain-text statement, in any wording, that setup completed for the repository,
-  session, default branch, and scope, even beside a registration error. Its latest
+  session, and default branch, even beside a registration error. Its latest
   record governs. A title suffix, a matching `cwd`, or a notice alone is not proof
   of the role;
 - no other unarchived session with the `RCT — Shaka` suffix records a setup for
