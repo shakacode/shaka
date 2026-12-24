@@ -24,8 +24,22 @@ class InProcessInstallerTest < Minitest::Test
     before = [ENV.to_h, $stdout, $stderr]
     bin_install(@root, '--status', env: { 'SHAKA_TEST_ONLY' => 'set' })
     assert_equal before, [ENV.to_h, $stdout, $stderr]
-    assert_raises(RuntimeError) { with_process_state({ 'HOME' => @home }, StringIO.new) { raise 'stop' } }
+    Tempfile.create do |output|
+      assert_raises(RuntimeError) { with_process_state({ 'HOME' => @home }, output) { raise 'stop' } }
+    end
     assert_equal before, [ENV.to_h, $stdout, $stderr]
+  end
+
+  # Tests that refuse a word, such as a token, would pass wrongly if a child printed it past the capture.
+  def test_text_a_child_prints_itself_is_caught
+    Tempfile.create do |output|
+      with_process_state({}, output) do
+        warn 'before'
+        system('sh', '-c', 'echo child-out; echo child-err >&2')
+        puts 'after'
+      end
+      assert_equal "before\nchild-out\nchild-err\nafter\n", File.read(output.path)
+    end
   end
 
   private
