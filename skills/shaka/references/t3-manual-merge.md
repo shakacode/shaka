@@ -16,7 +16,7 @@ Only when merge intent is unresolved, including when just the WIP reminder
 survives, keep Ask provisionally. Confirm with the user before using
 Auto or acting on any merge approval. WIP grants no authority. If missing
 history alone brought you here, keep this restriction and return to
-[takeover checks](t3-takeover.md#identify-the-work).
+[takeover checks](takeover.md#add-to-intake).
 
 For an existing PR, inspect `autoMergeRequest` and `isInMergeQueue` in
 the normal `shaka pr` refresh, including on resume and CI wakes. Refresh
@@ -28,7 +28,7 @@ merge. Leave merge settings alone. Defer pushes and anything that could
 advance the merge or present the PR as ready. Report outstanding `handoff`
 items and their owners in chat. The confirmed owner still records progress
 and decisions and [withdraws stale readiness](continued-feedback.md#4-answer-each-new-request-once).
-Keep the [takeover pause](t3-takeover.md#identify-the-work) before accepting
+Keep the [takeover pause](takeover.md#add-to-intake) before accepting
 another owner’s PR.
 
 Ask the maintainer to check GitHub and restore access to any unreadable

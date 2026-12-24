@@ -10,6 +10,42 @@ from working is a major version.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-28
+
+### Added
+
+- In T3 Code, ask Shaka to handle routine decisions and leave the merge to you.
+  Shaka carries that choice across handoffs, even when the team uses Auto.
+- Use optional Tstack guidance to draft PRs and review replies while Shaka
+  publishes them. Keep one chat responsible for checks and review feedback.
+- Ask where a PR stands without changing it, reassess stale work before a
+  rebase, or take over an open PR while preserving contributor credit.
+- Give Shaka council or sol-loop findings to check against the current commit.
+  Shaka reports unresolved disagreements even if a later review omits them.
+- The new `--filled` option for `shaka prompt show review` includes the diff.
+  Use the trusted default branch’s full commit SHA for `--ref`. Supply the
+  full base and PR head SHAs with `--base` and `--head`, and name the reviewer
+  with `--reviewer`. Add `--ledger` to include earlier findings.
+- Usage reports include prices for Claude Opus 5.6, including fast mode,
+  and Claude Sonnet 5.6.
+
+### Changed
+
+- In T3 Code, Shaka and both control towers use T3’s native tools first for
+  PR status and checks. Shaka’s trusted reader still filters the discussion.
+- Use `/shaka polish PR_URL` to prepare an open PR without merging it.
+  Existing `finish` prompts still work.
+- In T3 Code, Shaka tells you when a thread is ready to settle and leaves it active.
+- Shaka commands load network and parser libraries on demand for faster startup.
+
+### Fixed
+
+- Repository control towers hand PR takeovers to a separate delivery chat.
+- Shaka clears its wait labels after it merges a PR or finishes work on
+  a merged PR it owns. Closing without merging keeps the labels.
+- `install --status` warns when a retired Antigravity checkout still
+  contains a plugin manifest that can interfere with discovery.
+
 ## [1.0.0] - 2026-12-21
 
 Shaka 1.0 is the first stable release of the Shaka skill for AI coding agents.
@@ -260,6 +296,7 @@ Reserved the `shaka` name on RubyGems. This prerelease does not include the
 current workflow; install from source as described in
 [getting started](https://shaka.shakacode.com/docs/getting-started).
 
-[Unreleased]: https://github.com/shakacode/shaka/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/shakacode/shaka/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/shakacode/shaka/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/shakacode/shaka/compare/v0.1.0.pre.1...v1.0.0
 [0.1.0.pre.1]: https://github.com/shakacode/shaka/releases/tag/v0.1.0.pre.1

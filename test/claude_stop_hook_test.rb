@@ -32,6 +32,7 @@ module ClaudeStopHookFixtures
       return 'handoff' if command.include?(Shaka::ClaudeStopHook::HELPER)
       return command.take(3).join(' ') if command.first == 'gh'
       return "git show-ref #{command[6]}" if command[3] == 'show-ref'
+      return 'git takeover' if command.last == 'shaka.forkTakeover'
       return "git #{command[3]}" unless command[3] == 'rev-parse'
 
       command[4] == '--verify' ? "git verify #{command[6]}" : 'git HEAD'
@@ -174,6 +175,14 @@ class ClaudeStopHookLookupTest < Minitest::Test
   def test_this_branchs_pull_is_found_beside_a_fork_pull_of_the_same_name
     both = JSON.parse(pull(owner: 'someone-else')) + JSON.parse(pull)
     assert_equal Shaka::ClaudeStopHook::BLOCK, stop(runner(pull: JSON.generate(both))).first
+  end
+
+  # Break: a fork takeover pushes to the contributor's fork, so a lookup there reads the contributor's policy.
+  def test_a_fork_takeover_clone_makes_no_github_call
+    fake = runner
+    fake.answers['git takeover'] = 'true'
+    assert_equal [0, nil], stop(fake)
+    assert(fake.calls.none? { |command, _| command.first == 'gh' })
   end
 
   # Break: a push URL the branch-head guard refuses, such as one a rewrite redirects, must not be looked up.
