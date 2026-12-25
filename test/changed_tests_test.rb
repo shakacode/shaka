@@ -78,7 +78,7 @@ class ChangedTestsTest < Minitest::Test
   def test_changes_it_cannot_map_run_the_whole_suite
     [[%w[M test/test_helper.rb]], [%w[M Gemfile.lock]], [%w[M bin/run-tests]],
      [%w[M skills/shaka/lib/shaka/unused.rb]], [%w[D skills/shaka/lib/shaka/beta.rb]],
-     [%w[M test/alpha_test.rb], %w[M test/test_helper.rb]], [%w[T test/alpha_test.rb]], [%w[M eval/notes.md]],
+     [%w[M test/alpha_test.rb], %w[M test/test_helper.rb]], [%w[T test/alpha_test.rb]], [%w[M eval/bin/runner]],
      [%w[M skills/shaka/scripts/shaka]], []].each do |changes|
       assert_nil @selector.tests_for(changes), changes.inspect
     end
@@ -146,20 +146,31 @@ class ChangedTestsDataTest < Minitest::Test
     assert_empty @selector.tests_for(changes)
   end
 
-  # skill_test.rb is a listed reader: library code can read the pages for a test that never names them.
-  def test_an_edited_reference_page_selects_the_tests_that_read_those_pages
+  # help_test.rb is a listed reader: library code can read these files for a test that never names them.
+  def test_skill_text_selects_the_tests_that_read_it
     File.write(File.join(@root, 'test/links_test.rb'), "PAGES = File.join('skills/shaka', 'references')\n")
-    File.write(File.join(@root, 'test/skill_test.rb'), '')
+    File.write(File.join(@root, 'test/help_test.rb'), '')
     File.write(File.join(@root, 'test/prose_test.rb'), "# This test references nothing.\n")
 
-    assert_equal %w[test/links_test.rb test/skill_test.rb],
-                 @selector.tests_for([%w[M skills/shaka/references/guide.md]])
+    [%w[M skills/shaka/references/guide.md], %w[A skills/shaka/references/guide.md],
+     %w[D skills/shaka/references/guide.md], %w[M skills/shaka/SKILL.md],
+     %w[M skills/shaka/config/workflow.yml]].each do |change|
+      assert_equal %w[test/help_test.rb test/links_test.rb], @selector.tests_for([change]), change.inspect
+    end
+  end
+
+  def test_agents_files_select_the_listed_tests_and_evaluation_notes_select_none
+    File.write(File.join(@root, 'test/doctor_test.rb'), '')
+
+    assert_equal %w[test/cli_test.rb test/doctor_test.rb], @selector.tests_for([%w[M .agents/shaka/config.yml]])
+    assert_empty @selector.tests_for([%w[M eval/README.md], %w[A eval/reports/new.md]])
   end
 
   def test_skill_settings_instructions_and_unmapped_files_run_the_whole_suite
-    [%w[M skills/shaka/config/defaults.yml], %w[A skills/shaka/references/guide.md],
-     %w[D skills/shaka/references/guide.md], %w[M skills/shaka/SKILL.md], %w[M skills/shaka/config/prompt.md],
-     %w[M .agents/shaka/config.yml], %w[M internal/adr/diagram.svg]].each do |change|
+    [%w[M skills/shaka/config/defaults.yml], %w[M skills/shaka/config/prompt.md],
+     %w[M skills/shaka/references/template.html], %w[M eval/fixtures/seed/AGENTS.md],
+     %w[A .agents/shaka/loader.rb],
+     %w[M internal/adr/diagram.svg]].each do |change|
       assert_nil @selector.tests_for([change]), change.inspect
     end
   end
