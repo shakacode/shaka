@@ -69,7 +69,7 @@ class PublicationReviewTotalsTest < Minitest::Test
   include ReviewTotalsFixture
 
   def test_the_section_shows_what_the_published_review_did_and_links_it
-    assert_equal "#{LABEL} 1 defect or risk, resolved: 1 fixed. 1 optional nit. " \
+    assert_equal "#{LABEL} 1 defect or risk, resolved: 1 fixed. 1 nit. " \
                  "[2 commits reviewed by 2 reviewers](#{URL}). $0.85 cost.",
                  line(read(comment(loop_rounds)))
   end
@@ -80,7 +80,15 @@ class PublicationReviewTotalsTest < Minitest::Test
               round(findings: [], report: report(findings: 0))]
 
     assert line(read(comment(rounds))).start_with?(
-      "#{LABEL} **1 finding needs attention**. 2 defects and risks: 1 open, 1 fixed. 1 optional nit. ["
+      "#{LABEL} **1 finding needs attention**. 2 defects and risks: 1 open, 1 fixed. 1 nit. ["
+    )
+  end
+
+  def test_a_nit_waiting_for_a_decision_needs_attention
+    nit = NIT.merge('disposition' => 'decision_needed', 'note' => 'Rename it or keep it?')
+
+    assert line(read(comment([round(findings: [nit])]))).start_with?(
+      "#{LABEL} **1 finding needs attention**. No defects or risks found. 1 nit. ["
     )
   end
 

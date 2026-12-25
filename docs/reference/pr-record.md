@@ -76,7 +76,7 @@ would be held, such as a hold label or a size limit.
 
 Use the **Linked code review** line to decide whether to open the review:
 
-> 7 defects and risks, all resolved: 5 fixed, 2 dismissed. 4 optional nits.
+> 7 defects and risks, all resolved: 5 fixed, 2 dismissed. 4 nits.
 > 3 commits reviewed by 2 reviewers. $1.24 estimated.
 
 - **Needs attention**, in bold at the start, counts findings that still need a fix or a
@@ -85,7 +85,8 @@ Use the **Linked code review** line to decide whether to open the review:
 - **Dismissed** means your agent decided no change was needed. On a risky PR, open the
   review and check its reasons.
 - **Accepted** means a maintainer accepted the consequence.
-- **Optional nits** are suggestions your agent left alone.
+- **Nits** are small suggestions your agent recorded without fixing. **Needs attention**
+  includes one that is waiting for a decision.
 
 Each finding counts once, by its latest outcome. Each commit is one round of review: your
 agent fixes what the reviewers found, then they read the new commit. A reviewer is one

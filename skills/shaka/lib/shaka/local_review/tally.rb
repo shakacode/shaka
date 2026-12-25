@@ -32,7 +32,7 @@ module Shaka
     end
 
     # A finding counts once however many reviewers or commits it came from. One that was ever a defect or risk
-    # counts under its latest disposition, as the Outcome line treats it; the rest are nits, which need no action.
+    # counts under its latest disposition, as the Outcome line treats it; the rest are nits.
     # Open findings lead, then fixed ones, whatever order the ledger recorded them in.
     def outcomes(findings)
       nits, others = findings.partition { |copies| copies.all? { |finding| finding.kind == 'nit' } }

@@ -44,7 +44,7 @@ module Shaka
       "#{noun}#{resolved if pending.zero?}: #{outcomes.join(', ')}"
     end
 
-    def nits(number) = (count(number, 'optional nit') if number.positive?)
+    def nits(number) = (count(number, 'nit') if number.positive?)
 
     def older_commit(reviewed, head)
       "Last reviewed commit `#{reviewed[0, 7]}`" if reviewed && head && reviewed != head
