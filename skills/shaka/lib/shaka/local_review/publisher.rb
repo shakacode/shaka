@@ -21,7 +21,7 @@ module Shaka
 
     def publish
       summary = LocalReviewComment.new(@content).loop_summary
-      parts = loop_comment.parts(prior_ledger: prior_ledger, archive: method(:archive_size))
+      parts = comment_parts
       check = preflight(parts)
       results = parts.map do |part|
         @github.reply(body: part.body, key: part.key, verbatim: part.reports,
@@ -32,6 +32,12 @@ module Shaka
     end
 
     private
+
+    # The totals are added last, so a comment without room for them is exactly what it would otherwise be.
+    def comment_parts
+      main, *rest = loop_comment.parts(prior_ledger: prior_ledger, archive: method(:archive_size))
+      [main.with_tally(loop_comment.tally) { archive_size(it) <= LocalReviewLoopComment::LIMIT }, *rest]
+    end
 
     def archive_size(body) = LocalReviewHistory.new(@github).archive_size(body)
 

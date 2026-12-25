@@ -11,6 +11,7 @@ require_relative 'evidence'
 require_relative 'fallback'
 require_relative 'finding'
 require_relative 'summary'
+require_relative 'tally'
 require_relative 'bound'
 require_relative 'budget'
 require_relative 'triage'
@@ -46,6 +47,8 @@ module Shaka
       @bound = LocalReviewBound.for_report(@rounds, content, budget: @task_budget)
       @assessment_view = LocalReviewAssessmentView.new(content, links: @links)
     end
+
+    def tally = LocalReviewTally.marker(@rounds)
 
     def loop_summary = @assessment_view.summary(@rounds, @links, LocalReviewSummary.new(@rounds).lines.first)
 
