@@ -5,6 +5,9 @@ require 'yaml'
 
 # The nightly Windows suite runs in its own jobs, one per shard, beside the quick steps.
 class WindowsWorkflowSuiteTest < Minitest::Test
+  # The quick steps detect documentation changes and first try Ruby without compiler tools; the suite does neither.
+  QUICK_ONLY = %w[changes quick-ruby].freeze
+
   def setup
     @workflow = YAML.load_file(File.expand_path('../.github/workflows/windows.yml', __dir__))
     @steps = @workflow.dig('jobs', 'exercise', 'steps')
@@ -30,12 +33,12 @@ class WindowsWorkflowSuiteTest < Minitest::Test
   end
 
   def test_suite_prepares_the_runner_as_the_quick_steps_do
-    quick = @steps.reject { |step| step['id'] == 'changes' || step['id'] == 'quick-ruby' }.first(4)
+    quick = @steps.reject { |step| QUICK_ONLY.include?(step['id']) }
 
-    assert_equal quick.map { prepared(it) }, @suite.fetch('steps').first(4).map { prepared(it) }
+    assert_equal prepared(quick), prepared(@suite.fetch('steps'))
   end
 
   private
 
-  def prepared(step) = step.slice('run', 'uses', 'with')
+  def prepared(steps) = steps.first(4).map { |step| step.slice('run', 'uses', 'with') }
 end
