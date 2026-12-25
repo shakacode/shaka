@@ -69,12 +69,28 @@ jobs:
           fi
           echo "docs_only=false" >> "$GITHUB_OUTPUT"
 
-      - id: ruby
+      # The tests need Ruby and prebuilt gems, not the compiler tools setup-ruby unpacks by default. When
+      # the gem cache is empty, as after a Gemfile.lock change, some gems must compile and this step fails;
+      # the next step then sets up again with the tools and saves the cache.
+      - id: quick-ruby
         uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         if: steps.changes.outputs.docs_only != 'true'
+        continue-on-error: true
         with:
           ruby-version: .ruby-version
           bundler-cache: true
+          windows-toolchain: none
+
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        if: steps.quick-ruby.outcome == 'failure'
+        with:
+          ruby-version: .ruby-version
+          bundler-cache: true
+
+      - name: Check Ruby and its gems
+        id: ruby
+        if: steps.changes.outputs.docs_only != 'true'
+        run: bundle check
 
       - name: Documentation navigation
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'checkout' }}
