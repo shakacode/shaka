@@ -241,10 +241,11 @@ reviewer and cannot replace `claude -p`. It also is not evidence for `--unavaila
 Apply the same failure-cause check before marking `claude` unavailable.
 
 The helper runs `claude -p --permission-mode plan --permission-prompts none --restricted
---safe-mode --strict-mcp-config --effort EFFORT --output-format json -`. It rejects an error,
+--safe-mode --strict-mcp-config --no-session-persistence --effort EFFORT --output-format json -`. It rejects an error,
 empty result, or wrong-head attestation. `-p` prints and exits; JSON holds the review text and
 native token counters. Run `shaka usage --host claude-code --file PATH --commit "$(git rev-parse HEAD)"
---contribution review` on the corresponding Claude session. `--permission-mode plan` with
+--contribution review` on the usage JSON the run result names: `--no-session-persistence` keeps
+each review out of the user's Claude history, so no session transcript exists. `--permission-mode plan` with
 `--permission-prompts none` withholds edits
 and denies anything that would prompt. `--restricted` removes command-running tools.
 `--safe-mode` disables project CLAUDE.md, skills, plugins, hooks, and MCP while **keeping
