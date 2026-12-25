@@ -37,10 +37,11 @@ class WindowsWorkflowPartsTest < Minitest::Test
   end
 
   def test_the_required_check_passes_only_when_every_part_passed
-    script = @jobs.dig('windows', 'steps', 0, 'run')
+    step = @jobs.dig('windows', 'steps', 0)
 
+    assert_equal({ 'EXERCISE_RESULT' => '${{ needs.exercise.result }}' }, step['env'])
     RESULTS.each do |result, passes|
-      output, status = Open3.capture2e({ 'EXERCISE_RESULT' => result }, 'bash', '-c', script)
+      output, status = Open3.capture2e({ 'EXERCISE_RESULT' => result }, 'bash', '-c', step['run'])
       assert_equal passes, status.success?, "#{result.inspect}: #{output}"
     end
   end

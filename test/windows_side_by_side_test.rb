@@ -54,7 +54,8 @@ class WindowsSideBySideTest < Minitest::Test
       command = File.join(directory, 'exercise.rb').tap { File.write(it, script) }
       passed = nil
       output, = capture_io { passed = WindowsSideBySide.new(command, sections).call }
-      [output, passed]
+      # On Windows a section writes CRLF to its log.
+      [output.delete("\r"), passed]
     end
   end
 end
