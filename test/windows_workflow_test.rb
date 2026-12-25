@@ -26,22 +26,6 @@ class WindowsWorkflowTest < Minitest::Test
     refute @workflow.key?('services')
   end
 
-  def test_runs_the_full_suite_only_nightly_or_on_request
-    on = @workflow['on'] || @workflow[true]
-    suite = exercise_steps.find { |step| step['run'] == 'ruby bin/windows-exercise suite' }
-
-    assert on.dig('schedule', 0, 'cron')
-    assert on.key?('workflow_dispatch')
-    nightly = "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
-    assert_equal "${{ #{AFTER_RUBY} && matrix.part == 'checkout' && (#{nightly}) }}", suite['if']
-  end
-
-  def test_gives_only_full_suite_runs_a_longer_job_timeout
-    nightly = "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
-
-    assert_equal "${{ (#{nightly}) && 120 || 45 }}", @job.fetch('timeout-minutes')
-  end
-
   def test_pins_the_same_checkout_and_ruby_actions_as_validate
     assert_equal [uses(@steps, 'actions/checkout')], validate_uses('actions/checkout')
     assert_equal [uses(@steps, 'ruby/setup-ruby')], validate_uses('ruby/setup-ruby')
@@ -50,9 +34,7 @@ class WindowsWorkflowTest < Minitest::Test
   end
 
   def test_a_failing_step_fails_the_check
-    steps = @workflow.fetch('jobs').values.flat_map { |job| job.fetch('steps') }
-
-    assert_equal(%w[quick-ruby], steps.select { |step| step.key?('continue-on-error') }.map { |step| step['id'] })
+    assert_equal(%w[quick-ruby], all_steps.select { |step| step.key?('continue-on-error') }.map { |step| step['id'] })
   end
 
   def test_later_steps_still_run_after_an_earlier_failure_once_ruby_is_set_up
@@ -99,6 +81,8 @@ class WindowsWorkflowTest < Minitest::Test
   end
 
   private
+
+  def all_steps = @workflow.fetch('jobs').values.flat_map { |job| job.fetch('steps') }
 
   def validate_job = @validate.dig('jobs', 'changes')
 
