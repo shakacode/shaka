@@ -400,6 +400,23 @@ class LocalReviewHostRoundMixingTest < Minitest::Test
     end
   end
 
+  # Break caught: the refused start saved the task's higher total here, which replaced the council's own limit.
+  def test_a_refused_launch_leaves_a_new_file_to_the_council_and_its_limit
+    with_change('local_max_rounds' => 1) do |head|
+      launch(head, File.join(@outside, 'launched.json'), budget: { limit: 1, reason: 'One start' }).finish!
+      assert_raises(Shaka::LocalReviewRoundCap) { launch(head, @ledger) }
+      assert_nil saved
+
+      recorded(head, 'claude')
+      refute_includes comment, 'Task review budget'
+      assert_includes prompt_refusal(change('second')), 'round cap (1) reached'
+    end
+  end
+
+  def launch(head, path, **)
+    Shaka::LocalReviewLedger.new(path).tap { |ledger| ledger.start!(base: @base, head:, reviewer: 'openai/codex', **) }
+  end
+
   # Releases that read version 3 would publish these rounds as launched, so they must refuse the file.
   def test_an_older_shaka_cannot_read_a_council_file
     with_change do |head|

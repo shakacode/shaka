@@ -126,9 +126,12 @@ module Shaka
       end
     end
 
-    # Saved before the refusal, so every ledger of the task sees the spent limit.
+    # Saved before the refusal, so every ledger of the task sees the spent limit. A ledger that has started
+    # no reviewer stays empty: a council may still use it, under the repository's own limit.
     def refuse_spent!(base, budget)
-      save_task_budget(base, budget) if budget.exhausted?
+      return unless budget.exhausted?
+
+      launched? ? save_task_budget(base, budget) : budget_file.write(budget.record)
       budget.check_available!
     end
 

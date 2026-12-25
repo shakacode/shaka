@@ -25,12 +25,13 @@ module Shaka
       end
     end
 
-    # Without a limit the record holds only the count; LocalReviewBudget checks one that has a limit.
+    # Without a limit the record holds only the count, so any other field means a limit was lost.
+    # LocalReviewBudget checks a record that has a limit.
     def read
       return { 'used' => 0 } unless File.exist?(@path)
 
       record = JSON.parse(File.read(@path, encoding: 'UTF-8'))
-      raise Error, LocalReviewBudget::INVALID unless record.is_a?(Hash) && record['used'].is_a?(Integer)
+      raise Error, LocalReviewBudget::INVALID unless valid?(record)
 
       record
     end
@@ -39,6 +40,13 @@ module Shaka
       temporary = "#{@path}.#{Process.pid}.tmp"
       File.write(temporary, "#{JSON.pretty_generate(record)}\n", perm: 0o600)
       File.rename(temporary, @path)
+    end
+
+    private
+
+    def valid?(record)
+      record.is_a?(Hash) && record['used'].is_a?(Integer) && !record['used'].negative? &&
+        (record.key?('limit') || record.keys == ['used'])
     end
   end
 end

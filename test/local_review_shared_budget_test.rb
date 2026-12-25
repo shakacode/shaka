@@ -157,6 +157,26 @@ class LocalReviewSharedBudgetGuardTest < Minitest::Test
     end
   end
 
+  # Break caught: a record that lost only its limit read as a plain count, so a new ledger started freely.
+  def test_a_new_ledger_refuses_a_shared_limit_that_lost_a_field
+    in_loop do |head|
+      loop_round(head, findings: 0, max_review_executions: 1, budget_reason: 'One start')
+      whole = shared
+      other_ledger
+      [whole.except('limit'), whole.except('reason'), whole.except('used'), { 'used' => -1 }].each do |damaged|
+        assert_damage_refused(head, damaged)
+      end
+    end
+  end
+
+  def assert_damage_refused(head, damaged)
+    FileUtils.rm_f(@trace)
+    File.write(beside('task-budget.json'), JSON.generate(damaged))
+    assert_refused(head, 'Invalid task review budget')
+    assert_equal damaged, shared
+    refute_path_exists @trace
+  end
+
   def test_an_unreadable_limit_refuses_the_start
     in_loop do |head|
       File.write(beside('task-budget.json'), '{')
