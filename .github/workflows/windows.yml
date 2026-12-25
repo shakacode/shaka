@@ -3,8 +3,8 @@ name: Windows
 # Free windows-latest runners. Pull requests and pushes run the quick steps, split among the
 # jobs in `exercise`, and the `windows` job fails when any of them fails. Once Ruby is set up,
 # each later step runs even when an earlier one failed, so one Windows bug does not hide the
-# others. The full test suite takes over an hour. It runs nightly only in upstream Shaka, or when someone starts
-# this workflow by hand, and fails when a file that is not a known Windows failure breaks.
+# others. The full test suite runs in the `suite` job, nightly in upstream Shaka or when someone
+# starts this workflow by hand, and fails when a file that is not a known Windows failure breaks.
 # Every pull request reports the `windows` check, so main can require it. A change the shared
 # classifier admits as documentation only skips every step after detection.
 on:
@@ -31,8 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         part: [checkout, repair, install]
-    # Full-suite runs get 120 minutes: the 682-file suite outgrew 45 (issue 799).
-    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 120 || 45 }}
+    timeout-minutes: 45
     env:
       SHAKA_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before }}
     defaults:
@@ -119,14 +118,44 @@ jobs:
           $ruby = (Get-Command ruby.exe -CommandType Application).Source
           & $ruby --disable-gems --disable-rubyopt "$PWD\skills\shaka\scripts\shaka.rb" workflow > $null
 
+  suite:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.repository == 'shakacode/shaka')
+    runs-on: windows-latest
+    # A shard takes about 15 minutes.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    defaults:
+      run:
+        shell: bash --noprofile --norc -eo pipefail {0}
+    steps:
+      - name: Keep Git line endings as stored
+        run: git config --global core.autocrlf false
+
+      # Listing this folder from the runner's PATH corrupts Ruby's memory, which then crashes at random (issue 799).
+      - name: Remove the folder that crashes Ruby
+        run: rm -rf "/c/Program Files (x86)/pipx_bin"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        with:
+          ruby-version: .ruby-version
+          bundler-cache: true
+
       # Each test file runs on its own, and one still running after 90s is stopped and counts as failed.
       # Files that often fail on Windows are in .github/windows/known-failures.txt (issue 799), so this step
       # fails only when another file fails. One file Windows Ruby cannot load is
       # test/local_evaluation_probe_container_test.rb, which needs pty.
-      - name: Test suite
-        if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'checkout' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+      - name: Run suite shard ${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           SHAKA_TEST_WORKERS: "2"
+          SHAKA_SUITE_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: ruby bin/windows-exercise suite
 
   # The ruleset for main requires this job by its name. It fails when an `exercise` job fails, is

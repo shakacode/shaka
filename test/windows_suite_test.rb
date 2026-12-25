@@ -35,6 +35,22 @@ class WindowsSuiteTest < Minitest::Test
     assert_includes output, 'LISTED FILE PASSED test/old_test.rb'
   end
 
+  def test_shards_together_run_every_file_once
+    tests = %w[a b c d e].to_h { |name| [name, 'exit 0'] }
+    ran = (1..3).map { |index| run_shard("#{index}/3", tests).scan(/^PASS (\S+)$/).flatten }
+
+    assert_equal [2, 2, 1], ran.map(&:size)
+    assert_equal tests.keys.map { |name| "test/#{name}_test.rb" }, ran.flatten.sort
+  end
+
+  # Another shard runs the listed file, so this one cannot say whether it passed.
+  def test_a_shard_reports_only_its_own_listed_files
+    output = run_shard('1/2', { 'a' => 'exit 0', 'b' => 'exit 1' }, known: %w[a b])
+
+    assert_includes output, 'LISTED FILE PASSED test/a_test.rb'
+    refute_includes output, 'test/b_test.rb'
+  end
+
   # Without Git nothing is tested, so a listed file must not excuse it.
   def test_a_missing_git_fails_the_suite_even_from_a_listed_file
     output, suite = run_suite({ 'old' => "abort 'git executable not found'" }, known: ['old'])
@@ -63,6 +79,16 @@ class WindowsSuiteTest < Minitest::Test
   end
 
   private
+
+  def run_shard(shard, tests, known: [])
+    previous = ENV.fetch('SHAKA_SUITE_SHARD', nil)
+    ENV['SHAKA_SUITE_SHARD'] = shard
+    output, suite = run_suite(tests, known:)
+    assert_predicate suite, :ok?, output
+    output
+  ensure
+    ENV['SHAKA_SUITE_SHARD'] = previous
+  end
 
   def run_suite(tests, known:)
     with_suite(tests, known:) do |suite|
