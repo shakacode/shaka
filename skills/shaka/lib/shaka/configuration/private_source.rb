@@ -86,17 +86,12 @@ module Shaka
       end
 
       def verify_worktree!
-        toplevel = GitMemo.fetch([:private_toplevel, @root]) do
-          File.realpath(git('rev-parse', '--show-toplevel').strip)
-        end
-        raise Error, "#{@root} is not the Git worktree root" unless toplevel == @root
+        return if PrivateGitPaths.toplevel(root: @root, git: method(:git)) == @root
+
+        raise Error, "#{@root} is not the Git worktree root"
       end
 
-      def common_git_dir
-        GitMemo.fetch([:private_common_git_dir, @root]) do
-          File.realpath(File.expand_path(git('rev-parse', '--git-common-dir').strip, @root))
-        end
-      end
+      def common_git_dir = PrivateGitPaths.common_git_dir(root: @root, git: method(:git))
 
       def git(*args)
         output, error, status = PrivateGitPaths.capture(@root, *args)

@@ -28,7 +28,25 @@ module Shaka
         end
       end
 
+      # The worktree root and the directory its worktrees share stay the same while one command runs.
+      def toplevel(root:, git:)
+        GitMemo.fetch([:private_toplevel, root]) { File.realpath(git.call('rev-parse', '--show-toplevel').strip) }
+      end
+
+      def common_git_dir(root:, git:)
+        GitMemo.fetch([:private_common_git_dir, root]) do
+          File.realpath(File.expand_path(git.call('rev-parse', '--git-common-dir').strip, root))
+        end
+      end
+
+      # HEAD nearly always has a commit, so only a failed listing asks Git why.
       def committed(root:, git:)
+        listed, _, status = capture(root, 'ls-tree', '-r', '-z', '--name-only', 'HEAD')
+        status.success? ? parse(listed).to_set : committed_without_listing(root:, git:)
+      end
+
+      # An unborn branch has no committed paths; anything else that cannot be listed is an error.
+      def committed_without_listing(root:, git:)
         _, _, status = capture(root, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}')
         return parse(git.call('ls-tree', '-r', '-z', '--name-only', 'HEAD')).to_set if status.success?
 

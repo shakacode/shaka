@@ -21,11 +21,13 @@ module Shaka
 
       def initialize(root:, assign_identity: true)
         @root = File.realpath(root)
-        top = git('rev-parse', '--show-toplevel').strip
-        raise Error, "#{root} is not a Git worktree root" unless File.realpath(top) == @root
+        top = Configuration::PrivateGitPaths.toplevel(root: @root, git: method(:git))
+        raise Error, "#{root} is not a Git worktree root" unless top == @root
 
-        @common_git_dir = File.realpath(File.expand_path(git('rev-parse', '--git-common-dir').strip, @root))
-        git_dir = File.realpath(File.expand_path(git('rev-parse', '--git-dir').strip, @root))
+        @common_git_dir = Configuration::PrivateGitPaths.common_git_dir(root: @root, git: method(:git))
+        git_dir = Configuration::GitMemo.fetch([:private_git_dir, @root]) do
+          File.realpath(File.expand_path(git('rev-parse', '--git-dir').strip, @root))
+        end
         @storage = storage_for(git_dir, assign_identity)
       end
 
