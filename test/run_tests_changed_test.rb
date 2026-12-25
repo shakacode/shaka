@@ -5,6 +5,8 @@ require 'json'
 require 'open3'
 
 class RunTestsChangedTest < Minitest::Test
+  include WithRubyGems
+
   def setup
     @root = Dir.mktmpdir('run-tests-changed')
     @scratch = Dir.mktmpdir('selection-log')
@@ -14,9 +16,7 @@ class RunTestsChangedTest < Minitest::Test
     commit_base(@root)
   end
 
-  def teardown
-    FileUtils.rm_rf([@root, @scratch])
-  end
+  def teardown = FileUtils.rm_rf([@root, @scratch])
 
   def test_the_runner_runs_nothing_when_no_test_reads_the_change
     write_unreferenced_page
