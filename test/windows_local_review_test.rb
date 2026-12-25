@@ -540,7 +540,6 @@ class WindowsLocalReviewTest < Minitest::Test
 
   # The sleep lets the job hold the leader before it starts a descendant.
   LEAVE_DESCENDANT = <<~RUBY
-    require 'rbconfig'
     sleep 1
     pid = spawn(RbConfig.ruby, '-e', 'sleep 120')
     File.write(ARGV.fetch(0), pid.to_s)

@@ -17,9 +17,10 @@ if defined?(Bundler)
   ENV.delete('BUNDLER_SETUP')
 end
 # Loading RubyGems takes most of a small script's startup, and the suite starts thousands of them. The
-# installed helper runs without gems too. Tests whose commands need gems include WithRubyGems.
+# installed helper runs without gems too. Tests whose commands need gems include WithRubyGems. RubyGems
+# also loads rbconfig, which scripts the tests start use without requiring it.
 RUBYOPT_WITH_GEMS = ENV.fetch('RUBYOPT', nil)
-ENV['RUBYOPT'] = [RUBYOPT_WITH_GEMS, '--disable=gems'].compact.join(' ')
+ENV['RUBYOPT'] = [RUBYOPT_WITH_GEMS, '--disable=gems', '-rrbconfig'].compact.join(' ')
 
 module WithRubyGems
   def before_setup

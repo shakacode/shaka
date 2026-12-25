@@ -30,6 +30,11 @@ class TestRubyChildrenTest < Minitest::Test
   def test_a_spawned_ruby_does_not_load_rubygems
     refute spawned_ruby_defines?('Gem')
   end
+
+  # Windows-only tests start scripts that use it, so a run elsewhere would not notice it missing.
+  def test_a_spawned_ruby_still_has_rbconfig
+    assert spawned_ruby_defines?('RbConfig')
+  end
 end
 
 class TestRubyChildrenWithGemsTest < Minitest::Test
