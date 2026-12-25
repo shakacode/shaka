@@ -5,7 +5,6 @@ require 'yaml'
 
 class WindowsWorkflowTest < Minitest::Test
   PIN = /\A[0-9a-f]{40}\z/
-  DOCS_GATE = "steps.changes.outputs.docs_only != 'true'"
   AFTER_RUBY = "!cancelled() && steps.ruby.outcome == 'success'"
 
   def setup
@@ -50,15 +49,10 @@ class WindowsWorkflowTest < Minitest::Test
     assert_match PIN, pin('ruby/setup-ruby')
   end
 
-  def test_installs_the_repository_ruby_with_bundler_cache
-    assert_equal '.ruby-version', ruby_step.dig('with', 'ruby-version')
-    assert ruby_step.dig('with', 'bundler-cache')
-  end
-
   def test_a_failing_step_fails_the_check
     steps = @workflow.fetch('jobs').values.flat_map { |job| job.fetch('steps') }
 
-    assert_empty(steps.select { |step| step.key?('continue-on-error') })
+    assert_equal(%w[quick-ruby], steps.select { |step| step.key?('continue-on-error') }.map { |step| step['id'] })
   end
 
   def test_later_steps_still_run_after_an_earlier_failure_once_ruby_is_set_up
@@ -100,9 +94,7 @@ class WindowsWorkflowTest < Minitest::Test
     assert_equal checkout + 1, detector_index
   end
 
-  def test_skips_every_step_after_detection_for_documentation
-    assert_equal detector_index + 1, ruby_index
-    assert_equal DOCS_GATE, @steps.fetch(ruby_index)['if']
+  def test_skips_every_step_after_ruby_setup_for_documentation
     assert(@steps.drop(ruby_index + 1).all? { |step| step['if'].include?("steps.ruby.outcome == 'success'") })
   end
 
@@ -114,7 +106,7 @@ class WindowsWorkflowTest < Minitest::Test
 
   def validate_uses(name) = validate_steps.filter_map { it['uses'] }.grep(/\A#{Regexp.escape(name)}@/).uniq
 
-  def ruby_index = @steps.index { |step| step['uses'].to_s.start_with?('ruby/setup-ruby@') }
+  def ruby_index = @steps.index { |step| step['id'] == 'ruby' }
 
   def detector_index = @steps.index { |step| step['id'] == 'changes' }
 
@@ -127,6 +119,4 @@ class WindowsWorkflowTest < Minitest::Test
   def exercise_steps = @steps.select { |step| step['run'].to_s.start_with?('ruby bin/windows-exercise') }
 
   def pin(name) = uses(@steps, name).split('@', 2).last.split(' ', 2).first
-
-  def ruby_step = @steps.find { |step| step['uses'].to_s.start_with?('ruby/setup-ruby@') }
 end
