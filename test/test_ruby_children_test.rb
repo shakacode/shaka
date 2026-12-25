@@ -3,10 +3,6 @@
 require_relative 'test_helper'
 require 'rbconfig'
 
-# bin/validate runs the tests under bundle exec, and every helper, fake gh, and reviewer
-# stub a test starts is a Ruby process. Each one reloaded Bundler, which took most of its
-# startup time and made local validation several times slower than the tests themselves.
-# RubyGems came next: without it, a stub starts in about a quarter of the time.
 module SpawnedRuby
   private
 
@@ -18,6 +14,10 @@ module SpawnedRuby
   end
 end
 
+# bin/validate runs the tests under bundle exec, and every helper, fake gh, and reviewer
+# stub a test starts is a Ruby process. Each one reloaded Bundler, which took most of its
+# startup time and made local validation several times slower than the tests themselves.
+# RubyGems came next: without it, a stub starts in about a quarter of the time.
 class TestRubyChildrenTest < Minitest::Test
   include SpawnedRuby
 
