@@ -43,12 +43,14 @@ class ChangedTestsRepositoryTest < Minitest::Test
   end
 
   # A listed reader that was renamed would otherwise drop out of the selection unnoticed.
-  def test_this_repository_selects_every_listed_reader_for_a_reference_page
-    selected = ChangedTests.new(ROOT).tests_for([%w[M skills/shaka/references/review.md]])
+  def test_this_repository_selects_every_listed_reader
+    selector = ChangedTests.new(ROOT)
+    skill = selector.tests_for([%w[M skills/shaka/SKILL.md]])
 
-    assert_empty ChangedTests::ReferencePages::READERS - selected
-    assert_includes selected, 'test/takeover_test.rb'
-    assert_operator selected.size, :<, Dir.glob('test/**/*_test.rb', base: ROOT).size / 4
+    assert_empty ChangedTests::TextReaders::SKILL_READERS - skill
+    assert_includes skill, 'test/takeover_test.rb'
+    assert_operator skill.size, :<, Dir.glob('test/**/*_test.rb', base: ROOT).size / 4
+    assert_equal ChangedTests::TextReaders::AGENTS_READERS.sort, selector.tests_for([%w[M .agents/shaka/config.yml]])
   end
 
   def test_this_repository_traces_the_docs_checker_but_not_the_installer
