@@ -71,6 +71,7 @@ require_relative '../lib/shaka/hosts/codex_wake'
 require_relative '../lib/shaka/hosts/codex_task_start'
 require_relative '../lib/shaka/public_comments'
 require_relative '../lib/shaka/closing_issues'
+require_relative '../lib/shaka/local_review/published_review'
 require_relative '../lib/shaka/decision_labels'
 require_relative '../lib/shaka/publication/deployment_link'
 require_relative '../lib/shaka/publication/checkpoint_recommendation'
@@ -313,7 +314,7 @@ end
 def render_description(carried, version, pull, settings, timeline, options, github) # rubocop:disable Metrics/ParameterLists
   pull = pull.merge('shaka_changed_files' => Shaka::FeaturePublication.files(github, pull))
   pull = pull.merge('shaka_review_focus' => Shaka::ReviewFocus.resolve(carried, github, pull))
-  pull = pull.merge('shaka_risk' => described_risk(carried, github, pull, settings))
+  pull = pull.merge(described_review(carried, github, pull, settings))
   # Inside the block, so a preview decides on the timings comment with the renderer that writes the body. The
   # description renders once before the comment is edited, so content the renderer refuses leaves the comment alone.
   Shaka::RenderingPreview.publish(options, pull, github) do
@@ -322,6 +323,12 @@ def render_description(carried, version, pull, settings, timeline, options, gith
     linked = options[:timings]&.prepare(github, carried, timeline, pull, settings.time_zone)
     linked ? render.call(linked) : unlinked
   end
+end
+
+# What this account's published comments say for the Risk and review section.
+def described_review(carried, github, pull, settings)
+  { 'shaka_risk' => described_risk(carried, github, pull, settings),
+    'shaka_review' => Shaka::PublishedReview.read(carried['review'], github) }
 end
 
 # The risk level comes from this head's checkpoint and the trusted areas, as merge reads them. A description

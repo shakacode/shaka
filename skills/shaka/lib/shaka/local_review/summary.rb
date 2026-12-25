@@ -73,6 +73,16 @@ module Shaka
       ids.map { |id| latest.fetch(id) }.reject(&:closed?)
     end
 
+    # A subscription session has no per-token bill, so its dollar figure is an API-equivalent estimate.
+    def cost
+      return captured_cost if @rounds.any?(&:usage_record)
+
+      prices = @rounds.map { |round| price(round).match(MONEY) }
+      return 'cost UNKNOWN' if prices.any?(&:nil?)
+
+      format('$%<sum>.2f %<label>s', sum: prices.sum { |match| match[1].to_f }, label: cost_label(prices))
+    end
+
     private
 
     def total
@@ -86,16 +96,6 @@ module Shaka
       return 'tokens UNKNOWN' unless counts.all? { |count| count.match?(NUMBER) }
 
       "#{group(counts.sum { |count| count.delete(',').to_i })} tokens"
-    end
-
-    # A subscription session has no per-token bill, so its dollar figure is an API-equivalent estimate.
-    def cost
-      return captured_cost if @rounds.any?(&:usage_record)
-
-      prices = @rounds.map { |round| price(round).match(MONEY) }
-      return 'cost UNKNOWN' if prices.any?(&:nil?)
-
-      format('$%<sum>.2f %<label>s', sum: prices.sum { |match| match[1].to_f }, label: cost_label(prices))
     end
 
     def captured_cost

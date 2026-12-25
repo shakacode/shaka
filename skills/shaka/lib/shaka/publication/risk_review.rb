@@ -4,16 +4,17 @@ require_relative '../error'
 require_relative '../post_implementation/published_risk'
 require_relative 'text'
 require_relative 'review_focus_list'
+require_relative 'review_totals'
 
 module Shaka
   # Renders how carefully to review a PR and where to start: the checkpoint's risk level and what it asks of the
-  # reader, the code the implementer flagged, the reviewer's reasons, and a repository's own risk record. The
-  # pull's shaka_risk is the assessment the description command read from this head's checkpoint, as merge
-  # reads it; only a description is rendered with a pull.
+  # reader, the code the implementer flagged, the reviewer's reasons, the code review's totals, and a repository's
+  # own risk record. The pull's shaka_risk is the assessment the description command read from this head's
+  # checkpoint, as merge reads it; only a description is rendered with a pull.
   module RiskReview
     HEADING = '## Risk and review'
     GUIDANCE_OPEN = "<details>\n<summary>Risk definition</summary>"
-    CHECKPOINT_URL = %r{\Ahttps://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/\d+#issuecomment-\d+\z}
+    CHECKPOINT_URL = ReviewTotals::COMMENT_URL
     # A record body folds inside details, so it must not open or close one.
     FOLD_TAG = %r{</?(?:details|summary)\b}i
     # A colored mark beside each level lets a reader see it at a glance; the word stays beside it for anyone who
@@ -40,12 +41,13 @@ module Shaka
     def render(content, pull)
       intent = content['intent']
       focus = ReviewFocusList.render(intent.is_a?(Hash) ? intent : {}, pull)
+      review = ReviewTotals.render(content, pull)
       record = record(content['risk_record'])
       rated = assessment(pull)
-      return [] unless rated || focus.any? || record.any?
+      return [] unless rated || [focus, review, record].any?(&:any?)
 
       opening = rated ? level_lines(rated) : ["#{UNRATED} #{unrated(content)}"]
-      ["#{HEADING}\n\n#{[*opening, *focus, *(rated ? notes(rated) : []), *record].join("\n\n")}"]
+      ["#{HEADING}\n\n#{[*opening, *focus, *(rated ? notes(rated) : []), *review, *record].join("\n\n")}"]
     end
 
     def checkpoint_rating(rated, reasons)
