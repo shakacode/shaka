@@ -49,8 +49,6 @@ class WindowsSuite < WindowsSession
 
   def shard = WorkerPlan.parse_shard(ENV.fetch('SHAKA_SUITE_SHARD', ''))
 
-  def suite_files
-    index, total = shard
-    Dir.glob('test/**/*_test.rb', base: root).sort.select.with_index(1) { |_, number| ((number - index) % total).zero? }
-  end
+  # Without class times, WorkerPlan gives each shard every TOTALth name.
+  def suite_files = WorkerPlan.shard(Dir.glob('test/**/*_test.rb', base: root), *shard, {})
 end
