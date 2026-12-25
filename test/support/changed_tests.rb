@@ -8,8 +8,9 @@ require 'stringio'
 # test that starts the helper or a bin script also reaches every file that entry point loads.
 # A deleted Ruby file maps to the tests that reached it at the base. A Markdown, YAML, or JSON
 # file in a place DATA_PLACES lists, or a figure under docs/img/, maps to the tests whose own
-# test files name it; when none does, the change runs no tests. Any other change it cannot map
-# returns nil, which means the whole suite.
+# test files name it; when none does, the change runs no tests. An edited skill reference page maps
+# to the tests ReferencePages describes. Any other change it cannot map returns nil, which means the
+# whole suite.
 class ChangedTests
   LIBRARY = 'skills/shaka/lib/'
   # Changes here can affect every test, so they always run the whole suite.
@@ -32,8 +33,8 @@ class ChangedTests
   }.freeze
   DATA = /\.(?:md|ya?ml|json)\z/
   # Places whose Markdown, YAML, and JSON files tests read only by naming them. A key ending in /
-  # covers a directory. Skill and settings files stay out: tests reach them through the helper,
-  # installs, and globs, so nearly every test reads them anyway.
+  # covers a directory. Settings and skill files stay out: the helper loads many of them, so a test can
+  # depend on one without naming it. ReferencePages covers the skill's reference pages.
   DATA_PLACES = %w[AGENTS.md docs/ internal/ contributing/ README.md CHANGELOG.md CONTRIBUTING.md].freeze
   # Tests read figures only by naming them; bin/check-docs-navigation, which every validation runs, parses them all.
   FIGURES = 'docs/img/'
@@ -56,7 +57,7 @@ class ChangedTests
       return full_suite('foundation', path, &on_fallback) if FOUNDATIONS.include?(path)
       return full_suite('unsupported', path, &on_fallback) unless %w[M A D].include?(status)
 
-      found = tests_for_path(status, path, base)
+      found = ReferencePages.edit?(status, path) ? reference_readers : tests_for_path(status, path, base)
       return full_suite('unmapped', path, &on_fallback) unless found
 
       selected.concat(found)
@@ -92,13 +93,17 @@ class ChangedTests
     found && (found & map.keys)
   end
 
+  def reference_readers = namers(ReferencePages::FOLDER) | (ReferencePages::READERS & map.keys)
+
   # A file names a data file by its last two path segments, such as docs/settings.md. Only files
   # under test/ count: library and bin files name these pages in links and comments, and the
   # packaged skill cannot read them, so counting those files would select most of the suite.
   def data_readers(path)
-    return nil unless page?(path)
+    namers(Regexp.union(path.split('/').last(2).join('/'))) if page?(path)
+  end
 
-    name = path.split('/').last(2).join('/')
+  # Tests whose own file, or a test file they load, matches NAME.
+  def namers(name)
     reads = Hash.new { |known, file| known[file] = file.start_with?('test/') && names?(file, name) }
     map.select { |_, files| files.any? { reads[it] } }.keys
   end
@@ -108,7 +113,7 @@ class ChangedTests
       DATA_PLACES.any? { it.end_with?('/') ? path.start_with?(it) : path == it }
   end
 
-  def names?(file, name) = @files.file?(file) && @files.read(file).include?(name)
+  def names?(file, name) = @files.file?(file) && @files.read(file).match?(name)
 
   def map
     @map ||= @files.tests.to_h { |test| [test, reach(test)] }
@@ -157,6 +162,22 @@ class ChangedTests
 end
 
 class ChangedTests
+  # The skill's reference pages, skills/shaka/references/*.md. Installs copy or hash them without using
+  # their text, so an edit reaches only the tests whose own files name the folder, and READERS, which read
+  # pages through a glob or library code. Adding or deleting a page still runs the whole suite. READERS
+  # comes from logging each read of a page during a full run; hosted validate catches a reader it lacks.
+  module ReferencePages
+    PAGE = %r{\Askills/shaka/references/[^/]+\.md\z}
+    FOLDER = %r{references['"/]}
+    READERS = %w[test/checkpoint_conventions_test.rb test/companions_command_test.rb
+                 test/companions_front_matter_test.rb test/companions_points_test.rb
+                 test/companions_project_skills_test.rb test/install_reference_links_test.rb
+                 test/local_review_exclusions_test.rb test/post_implementation_test.rb
+                 test/private_checkpoint_settings_test.rb test/skill_test.rb test/workflow_test.rb].freeze
+
+    def self.edit?(status, path) = status == 'M' && path.match?(PAGE)
+  end
+
   # Lists and reads the files of the working tree, or of one commit when REVISION is given.
   class Files
     def initialize(root, revision, entry_points)

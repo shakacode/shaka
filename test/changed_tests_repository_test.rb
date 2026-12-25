@@ -42,6 +42,15 @@ class ChangedTestsRepositoryTest < Minitest::Test
     assert_operator selected.size, :<, Dir.glob('test/**/*_test.rb', base: ROOT).size / 4
   end
 
+  # A listed reader that was renamed would otherwise drop out of the selection unnoticed.
+  def test_this_repository_selects_every_listed_reader_for_a_reference_page
+    selected = ChangedTests.new(ROOT).tests_for([%w[M skills/shaka/references/review.md]])
+
+    assert_empty ChangedTests::ReferencePages::READERS - selected
+    assert_includes selected, 'test/takeover_test.rb'
+    assert_operator selected.size, :<, Dir.glob('test/**/*_test.rb', base: ROOT).size / 4
+  end
+
   def test_this_repository_traces_the_docs_checker_but_not_the_installer
     selector = ChangedTests.new(ROOT)
     selected = selector.tests_for([%w[M bin/check-docs-navigation]])
