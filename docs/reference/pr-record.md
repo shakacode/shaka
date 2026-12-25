@@ -64,8 +64,8 @@ the rating and the information specific to this PR:
 - **Flagged by the implementer**: code needing particular attention, each with its reason.
 - The checkpoint reviewer's reasons, quoted. When a rule determines the rating,
   the first matching rule and file appear beside it. Low-risk reasons are folded.
-- **Linked code review**: a link to the review comment with its totals, such as
-  `3 commits reviewed by 2 reviewers. 7 findings: 5 fixed, 2 documented. $1.24 estimated.`
+- **Linked code review**: whether the review left anything for you to act on, with a link to
+  the review comment.
 - Your repository's own risk record, folded, when your
   [PR evidence guide](../settings.md#project_guidance) asks for one.
 
@@ -74,16 +74,25 @@ The checkpoint shows the matching rule and the reviewer's reasons. Open
 **What automatic merging would do**, expand it to see additional reasons the PR
 would be held, such as a hold label or a size limit.
 
-In the **Linked code review** line, each commit is one round of review: your agent fixes
-what the reviewers found, then they read the new commit. A reviewer is one tool and
-model. Each finding counts once, by its latest outcome:
+Use the **Linked code review** line to decide whether to open the review:
 
+> 7 defects and risks, all resolved: 5 fixed, 2 dismissed. 4 optional nits.
+> 3 commits reviewed by 2 reviewers. $1.24 estimated.
+
+- **Needs attention**, in bold at the start, counts findings that still need a fix or a
+  decision. Open the review.
 - **Fixed** means your agent recorded the commit that fixes it.
-- **Documented** means the finding was recorded but not fixed.
-- **Needs attention** counts findings that still need a fix or a decision.
+- **Dismissed** means your agent decided no change was needed. On a risky PR, open the
+  review and check its reasons.
+- **Accepted** means a maintainer accepted the consequence.
+- **Optional nits** are suggestions your agent left alone.
+
+Each finding counts once, by its latest outcome. Each commit is one round of review: your
+agent fixes what the reviewers found, then they read the new commit. A reviewer is one
+tool and model.
 
 The cost covers only the reviews in the linked comment. A `+` after the amount means
-some usage went unreported, so the real cost is higher. With no usage to price, the
+some usage went unreported, so the amount is a minimum. With no usage to price, the
 line leaves the cost out.
 
 The line covers one review comment. After a rebase, your agent may start a new comment,

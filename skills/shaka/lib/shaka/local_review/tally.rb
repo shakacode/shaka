@@ -23,19 +23,21 @@ module Shaka
 
     def marker(rounds) = "<!-- shaka:review-tally #{JSON.generate(totals(rounds))} -->"
 
-    # Commits, as the comment's own Commits reviewed line counts them; its rounds count each reviewer apart. A
-    # finding counts once however many reviewers or commits it came from, under its latest disposition.
+    # Commits, as the comment's own Commits reviewed line counts them; its rounds count each reviewer apart.
     def totals(rounds)
       { 'commits' => rounds.map(&:head).uniq.size,
         'reviewers' => rounds.map { ReviewAttestation.key(it.reviewer) }.uniq.size,
-        'findings' => outcomes(rounds.flat_map(&:findings)),
+        **outcomes(rounds.flat_map(&:findings).group_by(&:id).values),
         'cost' => LocalReviewSummary.new(rounds).cost[COST] }.compact
     end
 
+    # A finding counts once however many reviewers or commits it came from. One that was ever a defect or risk
+    # counts under its latest disposition, as the Outcome line treats it; the rest are nits, which need no action.
     # Open findings lead, then fixed ones, whatever order the ledger recorded them in.
     def outcomes(findings)
-      counts = findings.to_h { |finding| [finding.id, finding.disposition] }.values.tally
-      counts.slice(*LocalReviewFinding::DISPOSITIONS)
+      nits, others = findings.partition { |copies| copies.all? { |finding| finding.kind == 'nit' } }
+      counts = others.map { |copies| copies.last.disposition }.tally
+      { 'findings' => counts.slice(*LocalReviewFinding::DISPOSITIONS), 'nits' => nits.size }
     end
 
     # The totals in a main review comment, or nil for a comment published without them.
@@ -44,7 +46,7 @@ module Shaka
       tally = JSON.parse(text[COMMENT, 2] || 'null')
       return unless valid?(tally)
 
-      tally.slice('commits', 'reviewers', 'findings', 'cost')
+      tally.slice('commits', 'reviewers', 'findings', 'nits', 'cost')
            .merge('pending' => LocalReviewEvidence.pending_count(text), 'head' => ReviewAttestation.read(text)&.head)
     rescue JSON::ParserError
       nil
@@ -53,14 +55,15 @@ module Shaka
     def valid?(tally)
       return false unless tally.is_a?(Hash) && tally['findings'].is_a?(Hash)
 
-      findings = tally['findings']
-      counts = [tally['commits'], tally['reviewers'], *findings.values]
-      counts.all? { it.is_a?(Integer) && it.positive? } && known?(findings.keys) && cost?(tally['cost'])
+      commits, reviewers, findings, nits, cost = tally.values_at('commits', 'reviewers', 'findings', 'nits', 'cost')
+      [commits, reviewers, *findings.values].all? { count?(it, 1) } && count?(nits, 0) &&
+        known?(findings.keys) && cost?(cost)
     end
 
+    def count?(number, least) = number.is_a?(Integer) && number >= least
     def known?(dispositions) = (dispositions - LocalReviewFinding::DISPOSITIONS).empty?
     def cost?(text) = text.nil? || (text.is_a?(String) && text.match?(COST))
 
-    private_class_method :totals, :outcomes, :valid?, :known?, :cost?
+    private_class_method :totals, :outcomes, :valid?, :count?, :known?, :cost?
   end
 end

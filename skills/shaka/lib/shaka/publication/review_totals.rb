@@ -22,22 +22,29 @@ module Shaka
       ["#{LABEL} #{parts(totals, url, pull.dig('head', 'sha')).join('. ')}."]
     end
 
+    # What a reader needs to decide whether to open the review comes first.
     def parts(totals, url, head)
       work = "#{count(totals['commits'], 'commit')} reviewed by #{count(totals['reviewers'], 'reviewer')}"
-      ["[#{work}](#{url})", findings(totals['findings']), pending(totals['pending']),
-       totals['cost']&.gsub('<', '&lt;'), older_commit(totals['head'], head)].compact
-    end
-
-    def findings(counts)
-      return 'No findings' if counts.empty?
-
-      outcomes = counts.map { |disposition, number| "#{number} #{disposition.tr('_', ' ')}" }
-      "#{count(counts.values.sum, 'finding')}: #{outcomes.join(', ')}"
+      [pending(totals['pending']), findings(totals['findings'], totals['pending']), nits(totals['nits']),
+       "[#{work}](#{url})", totals['cost']&.gsub('<', '&lt;'), older_commit(totals['head'], head)].compact
     end
 
     def pending(number)
-      "**#{number} #{number == 1 ? 'needs' : 'need'} attention**" if number&.positive?
+      "**#{count(number, 'finding')} #{number == 1 ? 'needs' : 'need'} attention**" if number.positive?
     end
+
+    # The review comment calls an unsettled documented defect or risk unassessed.
+    def findings(counts, pending)
+      return 'No defects or risks found' if counts.empty?
+
+      total = counts.values.sum
+      outcomes = counts.map { |status, number| "#{number} #{status.sub('documented', 'unassessed').tr('_', ' ')}" }
+      noun = total == 1 ? '1 defect or risk' : "#{total} defects and risks"
+      resolved = total == 1 ? ', resolved' : ', all resolved'
+      "#{noun}#{resolved if pending.zero?}: #{outcomes.join(', ')}"
+    end
+
+    def nits(number) = (count(number, 'optional nit') if number.positive?)
 
     def older_commit(reviewed, head)
       "Last reviewed commit `#{reviewed[0, 7]}`" if reviewed && head && reviewed != head
@@ -45,6 +52,6 @@ module Shaka
 
     def count(number, noun) = "#{number} #{noun}#{'s' unless number == 1}"
 
-    private_class_method :parts, :findings, :pending, :older_commit, :count
+    private_class_method :parts, :pending, :findings, :nits, :older_commit, :count
   end
 end
