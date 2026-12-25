@@ -314,6 +314,8 @@ class CanaryCollectTest < Minitest::Test
 
       assert_false result['ok']
       Shaka::Canary::Report::COMMANDS.each { |name| assert_includes result['summary'], "missing command check #{name}" }
+      assert_includes result['summary'], 'checkout failed: permission denied'
+      assert_includes runner.commands.find { |argv| argv[2] == 'checkout' }, '--detach'
       assert_no_repository_checks(runner)
     end
   end

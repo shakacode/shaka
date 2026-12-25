@@ -215,7 +215,8 @@ module Shaka
 
     def claude_process(executable, prompt)
       args = [executable, '-p', '--permission-mode', 'plan', '--permission-prompts', 'none', '--restricted',
-              '--safe-mode', '--strict-mcp-config']
+              '--safe-mode', '--strict-mcp-config', '--no-session-persistence']
+      # A saved session would list every review as a chat in the user's Claude history and desktop sidebar.
       # --safe-mode keeps CLAUDE.md, skills, commands, settings, hooks, and MCP files in the export from loading.
       args.push('--add-dir', @options[:commit_export], *@options[:claude_tools]) if @options[:commit_export]
       args.push('--model', @options[:model]) if @options[:model]
