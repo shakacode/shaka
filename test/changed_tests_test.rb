@@ -169,6 +169,7 @@ class ChangedTestsDataTest < Minitest::Test
   def test_skill_settings_instructions_and_unmapped_files_run_the_whole_suite
     [%w[M skills/shaka/config/defaults.yml], %w[M skills/shaka/config/prompt.md],
      %w[M skills/shaka/references/template.html], %w[M eval/fixtures/seed/AGENTS.md],
+     %w[A .agents/shaka/loader.rb],
      %w[M internal/adr/diagram.svg]].each do |change|
       assert_nil @selector.tests_for([change]), change.inspect
     end

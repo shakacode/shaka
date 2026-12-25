@@ -53,6 +53,11 @@ class ChangedTestsRepositoryTest < Minitest::Test
     assert_equal ChangedTests::TextReaders::AGENTS_READERS.sort, selector.tests_for([%w[M .agents/shaka/config.yml]])
   end
 
+  # SkillTest refuses this folder by its existence, so recording file reads could not find it.
+  def test_this_repository_checks_a_new_candidate_skill
+    assert_includes ChangedTests.new(ROOT).tests_for([%w[A .agents/skills/example/SKILL.md]]), 'test/skill_test.rb'
+  end
+
   def test_this_repository_traces_the_docs_checker_but_not_the_installer
     selector = ChangedTests.new(ROOT)
     selected = selector.tests_for([%w[M bin/check-docs-navigation]])
