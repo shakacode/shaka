@@ -43,6 +43,11 @@ class WindowsSuiteTest < Minitest::Test
     assert_equal tests.keys.map { |name| "test/#{name}_test.rb" }, ran.flatten.sort
   end
 
+  # This file runs in one of the nightly shards and starts suites of its own.
+  def test_test_files_do_not_inherit_the_shard
+    run_shard('1/1', { 'a' => "exit(ENV.key?('SHAKA_SUITE_SHARD') ? 1 : 0)" })
+  end
+
   # Another shard runs the listed file, so this one cannot say whether it passed.
   def test_a_shard_reports_only_its_own_listed_files
     output = run_shard('1/2', { 'a' => 'exit 0', 'b' => 'exit 1' }, known: %w[a b])
