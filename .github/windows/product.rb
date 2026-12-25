@@ -10,6 +10,7 @@ require_relative 'session'
 # `evidence_run` and `review_run` scope PATH further to avoid Ruby 3.4.6's Windows crash.
 class WindowsProduct < WindowsSession
   include WindowsProductInstall
+  include WindowsProductTests
 
   EVIDENCE_RUN = %w[evidence run --repository shakacode/shaka --command test].freeze
   TEST = %w[-- test/executable_file_test.rb].freeze
@@ -18,8 +19,6 @@ class WindowsProduct < WindowsSession
   UNIX_TOOLS = %r{msys64|[\\/]Git[\\/](?:usr[\\/]bin|bin|mingw64[\\/]bin)[\\/]?\z}i
 
   def call
-    # One record per file, so a failing file does not hide the others' counts.
-    WindowsProductTests::ALL.each { |file| record("start test #{File.basename(file)}") { start_test(file) } }
     record('evidence run starts a repository command') { evidence_run }
     record('review run reads the change and looks for the reviewer') { review_run }
     INSTALLS.each { |name, scenario| record(name) { install { |home, branch| send(scenario, home, branch) } } }
@@ -27,13 +26,6 @@ class WindowsProduct < WindowsSession
   end
 
   private
-
-  # A missing file fails its record instead of passing with fewer tests.
-  def start_test(file)
-    raise "missing test file: #{file}" unless File.file?(File.join(root, file))
-
-    ruby_tests(file)
-  end
 
   def evidence_run
     head = git_output('rev-parse', 'HEAD')
