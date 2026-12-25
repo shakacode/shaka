@@ -7,8 +7,6 @@ require 'shellwords'
 # SHAKA_RUBY, which only the helper's launcher reads, would not.
 class InstallerOldRubyTest < Minitest::Test
   include InstallTestSupport
-  # The old Ruby is an ordinary one, whose RubyGems loads rbconfig before the shim changes the version.
-  include WithRubyGems
 
   PLACEHOLDER = %r{\A/path/to/ruby-3\.4/bin/ruby }
   ADD_ARGUMENTS = ' and adding your original arguments'

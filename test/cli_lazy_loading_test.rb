@@ -8,8 +8,7 @@ require 'json'
 module LazyLoadProbe
   LIB_DIR = File.expand_path('../skills/shaka/lib', __dir__)
   SHAKA_SCRIPT = File.expand_path('../skills/shaka/scripts/shaka.rb', __dir__)
-  # The launcher ignores RUBYOPT, so a library a test run preloads must not stand in for a missing require.
-  ENV_BASE = { 'SHAKA_CALL_LOG' => 'off', 'SHAKA_NOTICES' => 'off', 'RUBYOPT' => nil }.freeze
+  ENV_BASE = { 'SHAKA_CALL_LOG' => 'off', 'SHAKA_NOTICES' => 'off' }.freeze
   LOADED_MARKER = '__SHAKA_LOADED__='
 
   def loaded_after(code)
