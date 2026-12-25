@@ -1,11 +1,11 @@
 name: Windows
 
-# Free windows-latest runner. Pull requests and pushes run the quick steps, and a
-# failing quick step fails this check. Once Ruby is set up, each later step runs even
-# when an earlier one failed, so one Windows bug does not hide the others. The full test
-# suite takes over an hour. It runs nightly only in upstream Shaka, or when someone starts
+# Free windows-latest runners. Pull requests and pushes run the quick steps, split among the
+# jobs in `exercise`, and the `windows` job fails when any of them fails. Once Ruby is set up,
+# each later step runs even when an earlier one failed, so one Windows bug does not hide the
+# others. The full test suite takes over an hour. It runs nightly only in upstream Shaka, or when someone starts
 # this workflow by hand, and fails when a file that is not a known Windows failure breaks.
-# Every pull request reports this check, so main can require it. A change the shared
+# Every pull request reports the `windows` check, so main can require it. A change the shared
 # classifier admits as documentation only skips every step after detection.
 on:
   pull_request:
@@ -24,9 +24,13 @@ permissions:
   contents: read
 
 jobs:
-  windows:
+  exercise:
     if: github.event_name != 'schedule' || github.repository == 'shakacode/shaka'
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [checkout, repair, install]
     # Full-suite runs get 120 minutes: the 682-file suite outgrew 45 (issue 799).
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 120 || 45 }}
     env:
@@ -73,29 +77,27 @@ jobs:
           bundler-cache: true
 
       - name: Documentation navigation
-        if: ${{ !cancelled() && steps.ruby.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'checkout' }}
         run: ruby bin/check-docs-navigation
 
-      - name: shaka doctor
-        if: ${{ !cancelled() && steps.ruby.outcome == 'success' }}
-        run: ruby bin/windows-exercise doctor
-
-      - name: Repository commands
-        if: ${{ !cancelled() && steps.ruby.outcome == 'success' }}
-        run: ruby bin/windows-exercise commands
-
-      - name: Cursor usage hook
-        if: ${{ !cancelled() && steps.ruby.outcome == 'success' }}
-        run: ruby bin/windows-exercise cursor
+      # Sections named together run side by side, each in its own process.
+      - name: Repository commands, shaka doctor, and Cursor usage hook
+        if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'checkout' }}
+        run: ruby bin/windows-exercise commands doctor cursor
 
       # PowerShell, as a native Windows user starts Shaka; the exercise also drops Git's Unix tools from PATH.
-      - name: Product command starts
-        if: ${{ !cancelled() && steps.ruby.outcome == 'success' }}
+      - name: Product command starts and install repair
+        if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'repair' }}
         shell: pwsh
-        run: ruby bin/windows-exercise product
+        run: ruby bin/windows-exercise start-tests repair-tests
+
+      - name: Product installs
+        if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'install' }}
+        shell: pwsh
+        run: ruby bin/windows-exercise product install-tests
 
       - name: Shaka helper starts from PowerShell
-        if: ${{ !cancelled() && steps.ruby.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'install' }}
         shell: pwsh
         run: |
           $ruby = (Get-Command ruby.exe -CommandType Application).Source
@@ -106,7 +108,22 @@ jobs:
       # fails only when another file fails. One file Windows Ruby cannot load is
       # test/local_evaluation_probe_container_test.rb, which needs pty.
       - name: Test suite
-        if: ${{ !cancelled() && steps.ruby.outcome == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'checkout' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         env:
           SHAKA_TEST_WORKERS: "2"
         run: ruby bin/windows-exercise suite
+
+  # The ruleset for main requires this job by its name. It fails when an `exercise` job fails, is
+  # cancelled, or is skipped; `always()` because GitHub counts a skipped required job as passing.
+  windows:
+    needs: exercise
+    if: always() && (github.event_name != 'schedule' || github.repository == 'shakacode/shaka')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify every exercise job passed
+        env:
+          EXERCISE_RESULT: ${{ needs.exercise.result }}
+        run: |
+          set -euo pipefail
+          echo "exercise: $EXERCISE_RESULT"
+          [ "$EXERCISE_RESULT" = "success" ]
