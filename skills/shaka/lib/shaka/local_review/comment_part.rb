@@ -2,6 +2,7 @@
 
 require 'cgi'
 require_relative '../error'
+require_relative 'tally'
 
 module Shaka
   # One review comment to publish. `summaries` lists every disclosure summary in the order GitHub must show them;
@@ -10,6 +11,13 @@ module Shaka
     def fits_archive?(limit, reserve:, measure:)
       projected = measure ? measure.call(marked_body) : size + attestation.size + reserve
       projected <= limit
+    end
+
+    # Adds the totals a description reads back only where the block finds room in the finished comment, so they
+    # never displace anything in it, stop it from publishing, or make it too large to archive.
+    def with_tally(tally)
+      full = dup.tap { it.body = LocalReviewTally.insert(body, tally) }
+      yield(full.marked_body) ? full : self
     end
 
     def marked_body = "<!-- shaka:reply:#{key} -->\n#{body}"
