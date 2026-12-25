@@ -41,7 +41,7 @@ module Shaka
 
       # HEAD nearly always has a commit, so only a failed listing asks Git why.
       def committed(root:, git:)
-        listed, _, status = capture(root, 'ls-tree', '-r', '-z', '--name-only', 'HEAD')
+        listed, _, status = capture(root, 'ls-tree', '-r', '-z', '--name-only', 'HEAD^{commit}')
         status.success? ? parse(listed).to_set : committed_without_listing(root:, git:)
       end
 

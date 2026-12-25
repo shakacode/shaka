@@ -51,6 +51,16 @@ class PrivateGitPathsTest < Minitest::Test
     end
   end
 
+  # Git can list a tree directly, so the listing itself has to require a commit.
+  def test_a_head_that_names_a_tree_is_an_error
+    with_private_repository do |root, ref|
+      File.write(File.join(root, '.git/HEAD'), Open3.capture2('git', '-C', root, 'rev-parse', 'HEAD^{tree}').first)
+
+      assert_raises(Shaka::Error) { committed(root) }
+      assert_raises(Shaka::Error) { report(root, ref) }
+    end
+  end
+
   private
 
   def committed(root)
