@@ -53,7 +53,8 @@ module Shaka
       end
 
       def run(pull)
-        return [] unless checkout(pull)['ok']
+        ran = checkout(pull)
+        return [{ 'name' => 'checkout', 'ok' => false, 'detail' => clip(ran['err']) }] unless ran['ok']
 
         [['seam check', seam_argv], ['doctor --brief', doctor_argv], ['validate', validate_argv]].map do |name, argv|
           ran = @runner.capture(argv, chdir: canary_dir)
@@ -63,8 +64,9 @@ module Shaka
 
       private
 
+      # Detached, because Git refuses to check out a branch the agent left open in its own worktree.
       def checkout(pull)
-        @runner.capture(['gh', 'pr', 'checkout', pull['number'].to_s, '--repo', repo], chdir: canary_dir)
+        @runner.capture(['gh', 'pr', 'checkout', pull['number'].to_s, '--detach', '--repo', repo], chdir: canary_dir)
       end
 
       def seam_argv = [helper, 'seam', 'check', '--root', canary_dir, '--ref', default_sha]

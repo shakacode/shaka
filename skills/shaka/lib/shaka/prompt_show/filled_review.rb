@@ -2,19 +2,26 @@
 
 require 'securerandom'
 require_relative '../local_review/runner'
+require_relative 'council_ledger'
 
 module Shaka
   module PromptShow
     # The complete code review prompt for a reviewer Shaka will not launch, such as a fresh host chat.
     # Everything but the source paragraph is what `review run` sends. Nothing is launched and no ledger changes.
     class FilledReview < LocalReviewRunner
-      ONLY = { description_file: '--description-file', ledger: '--ledger', effort: '--effort' }.freeze
+      include CouncilLedger
+
+      ONLY = { description_file: '--description-file', ledger: '--ledger', effort: '--effort',
+               repository: '--repository' }.freeze
       OVERRIDE = '--allow-excluded-paths'
       REQUIRED = { criteria_ref: '--ref', head: '--head', base: '--base', reviewer: '--reviewer' }.freeze
 
       def self.add_flags(flags, options)
         flags.on('--filled', 'Print the whole prompt for a reviewer Shaka will not launch') { options[:filled] = true }
         ONLY.each { |key, flag| flags.on("#{flag} VALUE", 'Only with --filled') { |value| options[key] = value } }
+        flags.on(CouncilLedger::FLAG, 'Only with --ledger: refuse a commit whose reports it could not record') do
+          options[:council] = true
+        end
         flags.on(OVERRIDE, 'Only with --filled, once the user accepts that the reviewer can read them') do
           options[:allow_excluded_paths] = true
         end
@@ -24,12 +31,13 @@ module Shaka
         return refuse_filled_only!(options) unless options[:filled]
         raise OptionParser::InvalidArgument, '--filled works only with prompt show review' unless name == 'review'
 
+        CouncilLedger.validate!(options) if options[:council]
         missing = REQUIRED.find { |key, _flag| options[key].to_s.strip.empty? }
         raise OptionParser::MissingArgument, "#{missing.last} is required with --filled" if missing
       end
 
       def self.refuse_filled_only!(options)
-        extra = ONLY.merge(allow_excluded_paths: OVERRIDE).find { |key, _flag| options.key?(key) }
+        extra = ONLY.merge(allow_excluded_paths: OVERRIDE, council: CouncilLedger::FLAG).find { |key, _flag| options.key?(key) }
         raise OptionParser::InvalidArgument, "#{extra.last} requires --filled" if extra
       end
       private_class_method :refuse_filled_only!
@@ -70,7 +78,9 @@ module Shaka
       def validate_commits!
         { head: '--head', base: '--base', criteria_ref: '--ref' }.each do |key, flag|
           value = @options[key]
-          raise Error, "#{flag} must be a full commit SHA with --filled" unless value.match?(SHA) && commit?(value)
+          next if value.match?(LocalReviewEvidence::SHA) && commit?(value)
+
+          raise Error, "#{flag} must be a full commit SHA with --filled"
         end
       end
 
@@ -100,6 +110,7 @@ module Shaka
 
         @ledger = LocalReviewLedger.new(path, root:)
         check_earlier_rounds!
+        check_council! if @options[:council]
       rescue JSON::ParserError
         raise Error, "--ledger #{path} is not valid JSON"
       end

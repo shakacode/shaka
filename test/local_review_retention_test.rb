@@ -148,7 +148,7 @@ class LocalReviewUnavailableReportTest < Minitest::Test
   end
 
   def test_a_ledger_from_a_newer_shaka_is_refused
-    File.write(@path, JSON.generate('version' => Shaka::LocalReviewBundle::VERSION + 1, 'rounds' => []))
+    File.write(@path, JSON.generate('version' => Shaka::LocalReviewBundle::HOST_VERSION + 1, 'rounds' => []))
 
     error = assert_raises(Shaka::Error) { ledger.rounds }
     assert_includes error.message, 'newer Shaka'

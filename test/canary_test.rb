@@ -174,7 +174,7 @@ class CanaryPreflightTest < Minitest::Test
   SECRET = 'sentinel-model-key-do-not-print'
 
   def test_missing_settings_skip_without_copying_the_secret
-    result = Shaka::Canary::Preflight.decide({ 'SHAKA_CANARY_MODEL_KEY' => SECRET })
+    result = Shaka::Canary::Preflight.decide({ 'CLAUDE_CODE_OAUTH_TOKEN' => SECRET })
     encoded = JSON.generate(result)
 
     assert_equal 'skip', result['action']
@@ -184,7 +184,7 @@ class CanaryPreflightTest < Minitest::Test
   end
 
   def test_a_complete_configuration_runs_and_an_invalid_one_does_not
-    env = { 'SHAKA_CANARY_REPO' => 'shakacode/shaka-canary', 'SHAKA_CANARY_MODEL_KEY' => SECRET,
+    env = { 'SHAKA_CANARY_REPO' => 'shakacode/shaka-canary', 'CLAUDE_CODE_OAUTH_TOKEN' => SECRET,
             'SHAKA_CANARY_TOKEN' => 'token' }
 
     assert_equal 'run', Shaka::Canary::Preflight.decide(env)['action']
@@ -196,7 +196,7 @@ class CanaryPreflightTest < Minitest::Test
   def test_preflight_output_names_the_action_and_not_the_secret
     Dir.mktmpdir do |dir|
       path = File.join(dir, 'output')
-      env = ENV.to_h.merge('GITHUB_OUTPUT' => path, 'SHAKA_CANARY_REPO' => '', 'SHAKA_CANARY_MODEL_KEY' => SECRET,
+      env = ENV.to_h.merge('GITHUB_OUTPUT' => path, 'SHAKA_CANARY_REPO' => '', 'CLAUDE_CODE_OAUTH_TOKEN' => SECRET,
                            'SHAKA_CANARY_TOKEN' => '')
       _out, status = Open3.capture2(env, RbConfig.ruby, File.expand_path('../bin/canary', __dir__), 'preflight')
       written = File.read(path)

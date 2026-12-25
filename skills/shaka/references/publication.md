@@ -54,8 +54,6 @@
   Count each current filename once: Tests, then Docs/instructions, Code, or Other.
   Inspect the expandable paths for ambiguous classifications; buckets describe paths, not effort.
   Supply `leaves_out` only for a deliberately deferred part readers would reasonably expect.
-- Shaka metrics keeps estimated token costs visible and folds everything else, WIP Details
-  included, under 🤙 Shaka details.
 
 - Put the current-head recommendation, main reason, and next action before analysis.
 - Name model settings with their provenance; a configured model is not proof of a served model.

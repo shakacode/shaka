@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require 'digest'
 require 'json'
 require 'yaml'
 require 'fileutils'
 require 'shaka/canary/run'
+require 'shaka/usage/rate_card'
 require_relative 'official_install_support'
 
 class CanaryWorkflowTest < Minitest::Test
@@ -29,7 +31,7 @@ class CanaryWorkflowTest < Minitest::Test
     assert_equal 'read', permissions['actions']
     refute_includes permissions.values, 'write'
     assert_includes @text, 'vars.SHAKA_CANARY_REPO'
-    assert_includes @text, 'secrets.SHAKA_CANARY_MODEL_KEY'
+    assert_includes @text, 'secrets.CLAUDE_CODE_OAUTH_TOKEN'
     assert_includes @text, 'secrets.SHAKA_CANARY_TOKEN'
     assert_includes @text, 'ruby bin/canary preflight'
     assert_includes @text, "steps.preflight.outputs.action == 'skip'"
@@ -40,17 +42,17 @@ class CanaryWorkflowTest < Minitest::Test
     step = @workflow.dig('jobs', 'canary', 'steps').find { |item| item['name'] == 'Run the fixed task headless' }
     preflight = @workflow.dig('jobs', 'canary', 'steps').find { |item| item['id'] == 'preflight' }
 
-    assert_equal '${{ secrets.SHAKA_CANARY_MODEL_KEY }}', preflight.dig('env', 'SHAKA_CANARY_MODEL_KEY')
-    assert_equal '${{ secrets.SHAKA_CANARY_MODEL_KEY }}', step.dig('env', 'CURSOR_API_KEY')
-    assert_includes step['run'], 'agent -p --force --trust'
+    assert_equal '${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}', preflight.dig('env', 'CLAUDE_CODE_OAUTH_TOKEN')
+    assert_equal '${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}', step.dig('env', 'CLAUDE_CODE_OAUTH_TOKEN')
+    assert_includes step['run'], 'claude -p --dangerously-skip-permissions'
     assert_includes @text, 'bin/install'
     assert_includes @text, 'checkout -B main "$GITHUB_SHA"'
   end
 
   def test_the_remote_installer_has_no_step_credentials
-    installer = @workflow.dig('jobs', 'canary', 'steps').find { |item| item['name'] == 'Install Cursor CLI' }
-    assert_nil installer['env']
-    assert_includes installer['run'], 'https://cursor.com/install'
+    installer = @workflow.dig('jobs', 'canary', 'steps').find { |item| item['name'] == 'Install Claude Code' }
+    assert_equal %w[SHA256 VERSION], installer['env'].keys.sort
+    refute_includes installer.to_s, 'secrets.'
   end
 
   def test_clone_and_prompt_use_the_repository_normalized_by_preflight
@@ -75,6 +77,76 @@ class CanaryWorkflowTest < Minitest::Test
 
     assert_includes step['run'], '"$SHAKA_HELPER" claim --description "$slug"'
     assert_includes step['run'], 'echo "CANARY_BRANCH=$branch"'
+  end
+end
+
+# Runs the workflow's own setup commands with an empty home, as on a new runner.
+class CanaryRunnerSetupTest < Minitest::Test
+  GH = <<~SH
+    #!/bin/sh
+    case "$1 $2" in
+      'repo clone') git init -q "$4" ;;
+      'auth setup-git') git config --global credential.https://github.com.helper '!gh auth git-credential' ;;
+    esac
+  SH
+  CURL = "#!/bin/sh\nprintf payload > \"$3\"\n"
+  HELPER = "#!/bin/sh\necho '{\"branch_name\":\"shaka-canary/ad-hoc-run-1-1\"}'\n"
+
+  def setup
+    @home = Dir.mktmpdir
+    FileUtils.mkdir_p(File.join(@home, 'bin'))
+    { 'gh' => GH, 'helper' => HELPER, 'curl' => CURL }.each do |name, text|
+      File.write(File.join(@home, 'bin', name), text, perm: 0o755)
+    end
+  end
+
+  def teardown = FileUtils.remove_entry(@home)
+
+  def test_the_sandbox_clone_has_a_commit_identity_and_a_push_credential_helper
+    shell(step('Clone the canary repository')['run'])
+    shell('git config --global user.useConfigOnly true; git -C "$RUNNER_TEMP/canary" commit -q --allow-empty -m probe')
+
+    assert_includes shell('git -C "$RUNNER_TEMP/canary" config --get-urlmatch credential.helper https://github.com'),
+                    'gh auth git-credential'
+  end
+
+  def test_only_a_claude_download_with_the_pinned_hash_is_installed
+    installer = step('Install Claude Code')
+    installed = File.join(@home, '.local/bin/claude')
+
+    _out, status = run_shell(installer['run'], installer['env'])
+    refute_predicate status, :success?
+    refute_path_exists installed
+
+    shell(installer['run'], installer['env'].merge('SHA256' => Digest::SHA256.hexdigest('payload')))
+    assert File.executable?(installed)
+  end
+
+  def test_the_pinned_model_has_a_price_so_spend_can_be_compared
+    model = step('Run the fixed task headless')['run'][/--model (\S+)/, 1]
+
+    assert Shaka::RateCard.installed.anthropic_prices(model)
+  end
+
+  private
+
+  def step(name)
+    YAML.load_file(File.expand_path('../.github/workflows/canary.yml', __dir__))
+        .dig('jobs', 'canary', 'steps').find { |item| item['name'] == name }
+  end
+
+  def shell(script, extra = {})
+    out, status = run_shell(script, extra)
+    assert_predicate status, :success?, out
+    out
+  end
+
+  def run_shell(script, extra = {})
+    env = { 'HOME' => @home, 'XDG_CONFIG_HOME' => @home, 'GIT_CONFIG_NOSYSTEM' => '1', 'GIT_CONFIG_GLOBAL' => nil,
+            'BASH_ENV' => nil, 'PATH' => "#{@home}/bin:#{ENV.fetch('PATH')}", 'RUNNER_TEMP' => @home,
+            'SHAKA_HELPER' => "#{@home}/bin/helper", 'GITHUB_ENV' => "#{@home}/env",
+            'GITHUB_RUN_ID' => '1', 'GITHUB_RUN_ATTEMPT' => '1', 'SHAKA_CANARY_REPO' => 'owner/sandbox' }
+    Open3.capture2e(env.merge(extra), 'bash', '-c', script)
   end
 end
 
@@ -242,6 +314,8 @@ class CanaryCollectTest < Minitest::Test
 
       assert_false result['ok']
       Shaka::Canary::Report::COMMANDS.each { |name| assert_includes result['summary'], "missing command check #{name}" }
+      assert_includes result['summary'], 'checkout failed: permission denied'
+      assert_includes runner.commands.find { |argv| argv[2] == 'checkout' }, '--detach'
       assert_no_repository_checks(runner)
     end
   end

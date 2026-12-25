@@ -33,6 +33,7 @@ module Shaka
         lib/shaka/configuration/fingerprint/*.rb
         lib/shaka/{call_log,defaults,error,executable_file,pr_template,prompt_section,repository_identity,stopwatch}.rb
         lib/shaka/packaged_text.rb
+        lib/shaka/prompt_show/{council_ledger,filled_review}.rb
         lib/shaka/review_attestation.rb
         lib/shaka/review_attestation/reviewer_names.rb
         lib/shaka/publication/phases.rb

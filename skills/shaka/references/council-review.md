@@ -13,8 +13,8 @@ continue with the configured reviewers. Mixing the two histories can hide an ope
 
 ## Before implementation
 
-1. Stop and tell the user when the PR comes from a fork (`isCrossRepository`) or trusted
-   settings contain `review.local_excluded_paths`: a delegate has a full checkout. Offer the
+1. Stop and tell the user when the PR comes from a fork (`isCrossRepository`), `origin`'s
+   push URL is not the task's repository, or trusted settings contain `review.local_excluded_paths`: a delegate has a full checkout. Offer the
    configured reviewers instead.
 2. Call `orchestrator_capabilities` and choose one model per provider, at least two providers,
    honoring any the user named. Cover each `review.provider_coverage` provider.
@@ -22,30 +22,29 @@ continue with the configured reviewers. Mixing the two histories can hide an ope
    Claude and Codex CLIs does not cover them. Name each provider, any relay service, such as
    Cursor for Grok, and that a delegate runs with this thread's file access. A council needs no
    CLI startup probe. Stop when consent is missing or declined.
+4. In every WIP Details note, end the `Next action` resume prompt with `with council`, and name the
+   task directory from step 1 below in `State`. On resume, continue with that directory's rounds file.
 
 ## Review a head
 
-Before each council, check the user's and provider limits and `review.local_max_rounds`, which counts
-the commits reviewed in one rounds file. Count failed delegates toward a limit on review starts. No
-command enforces these here. When the whole council does not fit, start no delegate and tell the user.
-Otherwise [decide whether to continue](local-review.md#decide-whether-to-continue).
+Before each council, check the user's and provider limits, which no command enforces here; a failed
+delegate counts as a review start. When the whole council does not fit, start no delegate and tell
+the user. Otherwise [decide whether to continue](local-review.md#decide-whether-to-continue).
 
 1. Commit, and confirm `git status --porcelain` is empty. Create a task directory as the
    [ledger section](local-review.md#run-the-review-loop-with-a-ledger) describes, holding the
-   goal file, prompts, reports, check results, and one `rounds.json`, whose absolute path is
-   `$ROUNDS` below. Start that file with `id` (from `openssl rand -hex 6`), `base` (the full base
-   SHA), an empty `rounds` list, and `local_max_rounds` when trusted settings set it. The `id` keeps a
-   retried publication in one comment, and the limit lets the comment report it.
+   goal file, prompts, reports, and check results. `$ROUNDS` below is `rounds.json` there; step 7
+   creates it.
 2. Write each delegate's prompt there. `ID` is the reviewer as `CLI/MODEL`: `codex/...`,
-   `claude/...`, `grok/...`, or `agy/...` for Gemini. When `$ROUNDS` has rounds, add
-   `--ledger "$ROUNDS"`. Never pass `--allow-excluded-paths` on this route.
+   `claude/...`, `grok/...`, or `agy/...` for Gemini. Once `$ROUNDS` exists, add
+   `--ledger "$ROUNDS" --council --repository OWNER/REPO`. If it refuses, start no delegate. Never pass
+   `--allow-excluded-paths` on this route.
 
    ```bash
    shaka prompt show review --filled --root . --ref "$TRUSTED" --head "$HEAD" --base "$BASE" \
      --reviewer ID --effort EFFORT --description-file "$GOAL" > "$LEDGER_DIR/NAME-prompt.md"
    ```
 
-   Run it once more with `--format json` for `prompt_source` and `criteria_ref`.
 3. Run `git switch --detach "$TRUSTED"`. A delegate's worktree starts from this checkout's
    `HEAD`, so this keeps it from loading the candidate's agent instructions. If the switch fails,
    start no delegate.
@@ -65,27 +64,28 @@ Otherwise [decide whether to continue](local-review.md#decide-whether-to-continu
    first. Then wait until every delegate finishes or fails. T3 may hand you one report
    early; change nothing for it until all are in.
 6. Save each final message verbatim to its own file. When `task_status` cuts it off, page
-   through it with `t3_thread_read` on the child thread. Never repair a report or its closing line;
-   a report that fails the next step is a failed delegate.
-7. Check each report from the clean task branch, and continue only when `status` is `reported`
-   and `review_provisional` is false:
+   through it with `t3_thread_read` on the child thread. Never repair a report or its closing line.
+7. Record each report from the clean task branch, adding `, relayed by SERVICE` to `--coverage` when
+   one was:
 
    ```bash
-   shaka review check --root . --head "$HEAD" --reviewer ID --report REPORT \
-     --settings-ref "$TRUSTED" --repository OWNER/REPO
+   shaka review check --root . --head "$HEAD" --base "$BASE" --reviewer ID --report REPORT \
+     --settings-ref "$TRUSTED" --repository OWNER/REPO \
+     --ledger "$ROUNDS" --coverage 'T3 council delegate'
    ```
 
-   Save each result. Give `evidence verify` every one as `--review` and `description` every one as
-   `--review-result`, or the PR can report a provider as missing.
-8. Add one round per checked report to `rounds`. Copy `head`, `reviewer`, `report`, `evidence`, and
-   `review_policy` from the check, and `prompt_source` and `criteria_ref` from step 2. Set `coverage`
-   to `T3 council delegate`, plus `, relayed by SERVICE` when one was. `evidence` labels the round as
-   not launched by Shaka and keeps the hosted Claude review full.
-9. Triage every report together with `review record --ledger "$ROUNDS" --content-file TRIAGE`, as for
-   [several reviewers](local-review.md#run-the-review-loop-with-a-ledger). Commit fixes,
-   validate, then repeat this section for the new head in the same `$ROUNDS`.
-10. After the push, run `review publish OWNER/REPO NUMBER --content-file "$ROUNDS"`. If it refuses
-    the reports' size or markup, leave them unchanged, stop, and tell the user.
+   A nonzero exit recorded nothing. When `reason` rejects the attestation, the delegate failed. For any
+   other `reason`, resolve it and record the report before triage. If a recorded report's result was lost, rerun
+   without `--base`, `--ledger`, and `--coverage`. Give every recorded report's result to
+   `evidence verify` as `--review` and to `description` as `--review-result`, or the PR can report a
+   provider as missing. A failed delegate's result would block both.
+8. Confirm that every delegate's report is recorded or its failure noted; no command checks this, and
+   a report cannot join after triage. Then triage them together with
+   `review record --ledger "$ROUNDS" --content-file TRIAGE`, as for
+   [several reviewers](local-review.md#run-the-review-loop-with-a-ledger). Commit fixes, validate, then
+   repeat this section for the new head in the same `$ROUNDS`.
+9. After the push, run `review publish OWNER/REPO NUMBER --content-file "$ROUNDS"`. If it refuses
+   the reports' size or markup, leave them unchanged, stop, and tell the user.
 
 When a rebase or update changes trusted settings, keep this route: choose providers again and resolve
 consent for any new one before the next council.

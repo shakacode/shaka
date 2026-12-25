@@ -386,7 +386,7 @@ class LocalReviewAssessmentFormatTest < Minitest::Test
 
   def test_newer_or_malformed_versions_cannot_lose_judgments_at_publication
     reviewed_finding
-    [4, '3', -1, 2.5].each do |version|
+    [Shaka::LocalReviewBundle::HOST_VERSION + 1, '3', -1, 2.5].each do |version|
       content = saved.merge('version' => version)
       assert_raises(Shaka::Error) { Shaka::LocalReviewBundle.resolve(content, @directory) }
       assert_raises(Shaka::Error) { Shaka::LocalReviewComment.new(content) }

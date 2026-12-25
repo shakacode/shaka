@@ -1,5 +1,5 @@
 # Opens a sandbox pull request from the merged commit. Skips when the canary
-# repository, model key, or token is unset, so merging this file is safe first.
+# repository, Claude token, or sandbox token is unset, so merging this file is safe first.
 name: Canary
 
 on:
@@ -32,7 +32,7 @@ jobs:
       - id: preflight
         env:
           SHAKA_CANARY_REPO: ${{ vars.SHAKA_CANARY_REPO }}
-          SHAKA_CANARY_MODEL_KEY: ${{ secrets.SHAKA_CANARY_MODEL_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           SHAKA_CANARY_TOKEN: ${{ secrets.SHAKA_CANARY_TOKEN }}
           SHAKA_CANARY_KEEP: ${{ vars.SHAKA_CANARY_KEEP }}
         run: ruby bin/canary preflight
@@ -61,7 +61,7 @@ jobs:
           git clone --quiet --branch main https://github.com/shakacode/shaka.git "$dest"
           git -C "$dest" fetch --quiet origin "$GITHUB_SHA"
           git -C "$dest" checkout -B main "$GITHUB_SHA"
-          "$dest/bin/install" --agent cursor --directory "$dest"
+          "$dest/bin/install" --agent claude --directory "$dest"
           echo "SHAKA_HELPER=$dest/skills/shaka/scripts/shaka" >> "$GITHUB_ENV"
 
       - name: Clone the canary repository
@@ -72,6 +72,10 @@ jobs:
         run: |
           set -euo pipefail
           gh repo clone "$SHAKA_CANARY_REPO" "$RUNNER_TEMP/canary"
+          # A runner has no commit identity, and plain git push does not read GH_TOKEN.
+          gh auth setup-git
+          git -C "$RUNNER_TEMP/canary" config user.name "Shaka canary"
+          git -C "$RUNNER_TEMP/canary" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           slug="run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           "$SHAKA_HELPER" claim --description "$slug" --root "$RUNNER_TEMP/canary" > "$RUNNER_TEMP/canary-claim.json"
           branch=$(ruby -rjson -e 'puts JSON.parse(File.read(ARGV.fetch(0))).fetch("branch_name")' "$RUNNER_TEMP/canary-claim.json")
@@ -79,21 +83,34 @@ jobs:
           echo "CANARY_BRANCH=$branch" >> "$GITHUB_ENV"
           date -u +%Y-%m-%dT%H:%M:%SZ > "$RUNNER_TEMP/canary-started-at"
 
-      - name: Install Cursor CLI
+      - name: Install Claude Code
         if: steps.preflight.outputs.action == 'run'
-        run: curl https://cursor.com/install -fsS | bash
+        # A fixed release and hash, because this program later receives the Claude and sandbox tokens.
+        # To update, copy linux-x64's checksum from the new version's manifest.json at the same address.
+        env:
+          VERSION: 2.1.358
+          SHA256: b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$RUNNER_TEMP/claude" "https://downloads.claude.ai/claude-code-releases/$VERSION/linux-x64/claude"
+          echo "$SHA256  $RUNNER_TEMP/claude" | shasum -a 256 -c -
+          install -m 755 "$RUNNER_TEMP/claude" "$HOME/.local/bin/claude"
 
       - name: Run the fixed task headless
         if: steps.preflight.outputs.action == 'run'
         env:
-          CURSOR_API_KEY: ${{ secrets.SHAKA_CANARY_MODEL_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          DISABLE_AUTOUPDATER: '1'
           GH_TOKEN: ${{ secrets.SHAKA_CANARY_TOKEN }}
           SHAKA_CANARY_REPO: ${{ steps.preflight.outputs.repo }}
         run: |
           set -euo pipefail
-          export PATH="$HOME/.cursor/bin:$PATH"
+          export PATH="$HOME/.local/bin:$PATH"
           ruby bin/canary prompt --sha "$GITHUB_SHA" --repo "$SHAKA_CANARY_REPO" --branch "$CANARY_BRANCH" > "$RUNNER_TEMP/canary-prompt.txt"
-          agent -p --force --trust --workspace "$CANARY_DIR" --output-format text "$(cat "$RUNNER_TEMP/canary-prompt.txt")"
+          cd "$CANARY_DIR"
+          claude -p --dangerously-skip-permissions --model claude-sonnet-5-6 --effort medium --max-budget-usd 5 \
+            "$(cat "$RUNNER_TEMP/canary-prompt.txt")"
 
       - name: Check the canary pull request and write the summary
         if: ${{ !cancelled() && steps.preflight.outputs.action == 'run' }}

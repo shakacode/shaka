@@ -11,6 +11,8 @@ module Shaka
     # A segment may start with a dot, as a hidden directory does, but may not be . or ..
     PACK_SEGMENT = %r{(?!\.\.?(?:/|\z))[\w.-]+}
     PACK = %r{\A#{PACK_SEGMENT}(?:/#{PACK_SEGMENT})+\z}
+    # The prose limit counts each name as a word of one sentence, so an uncapped line could block publication.
+    SHOWN = 8
     LABELS = { 'agent-reported' => 'Agent-reported', 'corroborated' => 'Corroborated' }.freeze
     NOTE = 'Agent-reported use is the agent’s account. The agent selects Corroborated when a record confirms ' \
            'invocation or loading. Shaka does not check that record or instruction compliance. ' \
@@ -26,21 +28,35 @@ module Shaka
       @records = PublicationText.list(records, 'skills_used')
     end
 
-    def detail
-      rows = @records.map { |record| row(record) }
-      # Every managed PR uses Shaka, and provenance already names the workflow version that ran.
-      listed = rows.zip(@records).reject { |_, record| shaka?(record) }.map(&:first).uniq
-      { 'summary' => SUMMARY, 'body' => "#{body(rows, listed)}\n\n#{NOTE}" }
+    def detail = { 'summary' => SUMMARY, 'body' => "#{body}\n\n#{NOTE}" }
+
+    # Names only, for readers who leave the fold closed. The table repeats a skill for each phase; this does not.
+    def visible_line
+      names = listed.map { |record, _| record['name'] }.uniq
+      return if names.empty?
+
+      shown = names.first(SHOWN).map { |name| literal(name) }
+      shown << "and #{names.size - SHOWN} more" if names.size > SHOWN
+      "**#{SUMMARY}:** #{shown.join(', ')}"
     end
 
     private
+
+    # Rendering a row validates its record, so every reader of a record goes through here.
+    def rows = @rows ||= @records.map { |record| [record, row(record)] }
+
+    # Every managed PR uses Shaka, and provenance already names the workflow version that ran.
+    def listed = rows.reject { |record, _| shaka?(record) }
+
+    # Encoding punctuation keeps Markdown and HTML out; hyphens stay so names can be searched for.
+    def literal(name) = "<code>#{name.gsub(/[^\p{Alnum} -]/) { |character| "&##{character.ord};" }}</code>"
 
     def shaka?(record)
       record['name'].casecmp?('shaka') && record['source'].casecmp?('ShakaCode/shaka')
     end
 
-    def body(rows, listed)
-      return table(listed) if listed.any?
+    def body
+      return table(listed.map(&:last).uniq) if listed.any?
       return 'No skills besides Shaka were reported.' if rows.any?
 
       'No skill use recorded; coverage is UNKNOWN.'
