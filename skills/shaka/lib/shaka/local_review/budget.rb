@@ -180,12 +180,19 @@ module Shaka
     def starts_used = [budget_file.read['used'], observed_starts].max
 
     def check_budget_base!(base, own)
+      shared = budget_file.read.key?('limit')
+      if shared && uncounted_starts?(own)
+        raise Error, 'The task budget does not count the earlier starts of this ledger; start a new ledger ' \
+                     'beside it, which keeps the task budget.'
+      end
       return if own.nil? || data['base'] == base
 
-      shared = budget_file.read.key?('limit')
       raise Error, 'This ledger reviewed another base; start a new ledger beside it' \
                    "#{shared ? ', which keeps the task budget.' : ' and set the task total there again.'}"
     end
+
+    # A total set in another ledger already leaves out what an earlier Shaka version started here.
+    def uncounted_starts?(own) = !data['task_counted'] && (own || observed_starts.positive?)
 
     # The task's count is written first: an interrupted start can lose a slot but never reuse one.
     # A refused start can name another base, which must not replace the one the ledger's rounds reviewed.

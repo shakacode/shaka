@@ -232,6 +232,15 @@ class LocalReviewEarlierLedgerTest < Minitest::Test
     end
   end
 
+  # Break caught: the new total already left out the earlier starts, so returning here charged them to it again.
+  def test_an_earlier_ledger_cannot_charge_its_starts_to_a_total_set_after_it
+    assert_not_charged_again(**LIMIT)
+  end
+
+  def test_an_earlier_ledger_without_a_limit_cannot_charge_its_starts_either
+    assert_not_charged_again
+  end
+
   def test_a_new_total_covers_the_starts_an_earlier_ledger_recorded
     in_loop do |head|
       earlier_ledger(head, max_review_executions: 1, budget_reason: 'One start')
@@ -244,6 +253,19 @@ class LocalReviewEarlierLedgerTest < Minitest::Test
   end
 
   private
+
+  def assert_not_charged_again(**)
+    in_loop do |head|
+      first = earlier_ledger(head, **)
+      other_ledger
+      loop_round(head, findings: 0, max_review_executions: 2, budget_reason: 'Two of three left')
+      assert_refused_from(first, @base, 'which keeps the task budget')
+      assert_equal 1, shared.fetch('used')
+      other_ledger
+      loop_round(git!(@root, 'rev-parse', 'HEAD').strip, findings: 0)
+      assert_equal 2, shared.fetch('used')
+    end
+  end
 
   # The state an earlier Shaka version leaves behind.
   def earlier_ledger(head, **)
