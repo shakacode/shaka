@@ -11,7 +11,8 @@ Verify says when this applies. `pr OWNER/REPO NUMBER --root DIR --ref SHA` shows
 3. Publish `description` without the two result flags, so its own validation line reads `UNKNOWN`. Give the pushed
    commit and its validation result in `verification.summary`, and each pending review and required check in
    `verification.merge_limitations`.
-4. Continue the review loop, then Finish. Its ready checkpoint takes the PR out of draft, which can start required
-   checks that skip drafts.
+4. Continue the review loop, then Finish. Its ready checkpoint takes the PR out of draft. If the checkpoint is
+   opted out, run `gh pr ready` once review is settled and no merge warning remains. Leaving draft can start
+   required checks that skip drafts.
 
 The push is neither review evidence nor merge approval.
