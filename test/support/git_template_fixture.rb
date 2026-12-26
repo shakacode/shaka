@@ -91,7 +91,14 @@ module GitTemplateFixture
     FileUtils.cp_r(root, repo)
     run_git(repo, 'init', '-q')
     run_git(repo, 'add', '-A')
+    stage_commands_as_executable(repo) if Gem.win_platform?
     run_git(repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', message)
+  end
+
+  # Git on Windows stages every new file as not executable, and Shaka refuses committed commands without the bit.
+  def stage_commands_as_executable(repo)
+    commands = Dir.glob('.agents/shaka/bin/*', base: repo)
+    run_git(repo, 'add', '--chmod=+x', '--', *commands) if commands.any?
   end
 
   # Uses APFS clonefile on macOS or GNU cp reflinks on Linux; falls back to FileUtils.cp_r elsewhere.
@@ -116,7 +123,8 @@ module GitTemplateFixture
     nil
   end
 
-  private_class_method :reset_for_fork, :build, :build_initial_commit, :fast_copy_dir, :native_copy_command
+  private_class_method :reset_for_fork, :build, :build_initial_commit, :stage_commands_as_executable,
+                       :fast_copy_dir, :native_copy_command
 
   # Rewrites literal path variants inside a copied repository's .git/config file.
   module ConfigPaths
