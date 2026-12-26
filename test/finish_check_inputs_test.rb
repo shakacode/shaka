@@ -17,9 +17,7 @@ class FinishCheckInputsTest < Minitest::Test
   end
 
   def test_a_body_saved_with_windows_line_endings_still_counts
-    # A description that archived its usage carries a second opening marker behind the guard.
-    archived = Shaka::Publishing.with_archive_guard(REGION)
-    region, = check(comments: [checkpoint], body: archived.gsub("\n", "\r\n"))
+    region, = check(comments: [checkpoint], body: REGION.gsub("\n", "\r\n"))
     skip, = check(comments: [], body: "Text\r\nShaka: skip — outage\r\nMore")
 
     assert_equal 'success', region['state']

@@ -30,6 +30,7 @@ class DoctorEvidenceCoverageTest < Minitest::Test
     result = coverage
     assert_includes result[:summary], 'active, shaka/evidence optional'
     assert_includes result[:guidance], 'opt in'
+    assert_includes result[:guidance], 'optional on merge queues'
     assert_includes @calls[1], 'ref=refs/heads/release/v1'
     assert_includes @calls[2].last, 'release%2Fv1'
   end

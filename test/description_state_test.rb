@@ -14,6 +14,7 @@ class DescriptionStateTest < Minitest::Test
          "**Validation and review:** `validate` passed; local review by codex at `aaaaaaa`.\n</details>"
   LEGACY = "🤖 Codex\n\n## Verification\n\nValidation passed; local review completed at aaaaaaa.\n\n" \
            "#{FOLD}\n\n## Shaka metrics\n\nUsage".freeze
+  COMMENT = "<!-- Example\n~~~\n-->\n"
   WRAPPED = "<!-- shaka:begin -->\nAuthor text\n<!-- shaka:end -->"
 
   def publish(github, &)
@@ -23,8 +24,7 @@ class DescriptionStateTest < Minitest::Test
   def polish(body) = Shaka::Finish.new(FinishTest::PULL.merge('body' => body)).plan
 
   def test_current_legacy_and_archived_descriptions
-    [REGION, REGION.sub(VERIFICATION, LEGACY),
-     Shaka::Publishing.with_archive_guard(REGION).gsub("\n", "\r\n")].each do |body|
+    [REGION, REGION.sub(VERIFICATION, LEGACY), COMMENT + REGION].each do |body|
       assert_accepted(body)
     end
   end
@@ -48,8 +48,21 @@ class DescriptionStateTest < Minitest::Test
     assert_includes body, Shaka::UsageArchiveReferences::INVENTORY_PREFIX
     assert_accepted(body)
     publish(github) { |pull| refresh(pull) }
-    assert_includes github.stored['body'], 'Author text'
-    assert_includes Shaka::UsageArchive.new(github).expand(github.stored['body']), usage
+    updated = github.stored['body']
+    assert_accepted(updated)
+    assert_includes updated, 'Author text'
+    assert_includes Shaka::UsageArchive.new(github).expand(updated), usage
+  end
+
+  def test_restore_the_archive_inventory_before_polish
+    github, = archived_legacy
+    original = github.stored['body']
+    damaged = original.gsub("\r\n", "\n").sub(Shaka::UsageArchiveReferences::INVENTORY, '')
+    github.stored['body'] = damaged
+    assert_recovery(damaged, [])
+    assert_raises(Shaka::Error) { polish(damaged) }
+    assert_raises(Shaka::Error) { publish(github) { flunk } }
+    assert_equal damaged, github.stored['body']
   end
 
   def refresh(pull)
@@ -66,7 +79,8 @@ class DescriptionStateTest < Minitest::Test
     assert_includes assert_raises(Shaka::Error) { polish(body) }.message, 'resume'
   end
 
-  MALFORMED = [WRAPPED, REGION * 2, REGION.sub(VERIFICATION, Shaka::VerificationLine::MARKER),
+  MALFORMED = [COMMENT + "~~~\n#{REGION}~~~", "~~~\n#{REGION}", WRAPPED, REGION * 2,
+               REGION.sub(VERIFICATION, Shaka::VerificationLine::MARKER),
                REGION.sub(VERIFICATION, "~~~\n#{VERIFICATION}\n~~~"), "~~~\n#{REGION}~~~",
                REGION.sub(VERIFICATION, "Excerpt\n#{LEGACY}"), REGION.sub(VERIFICATION, FOLD),
                REGION.sub(VERIFICATION, "🤖 Author\n\n~~~\n#{LEGACY}\n~~~\nMore prose"),

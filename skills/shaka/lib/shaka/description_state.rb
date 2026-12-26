@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'published_results'
-require_relative 'github/usage_archive_references'
+require_relative 'github/usage_archive'
 require_relative 'publication/comment_code_lines'
 require_relative 'usage/usage_records'
 require_relative 'handoff/wip_note'
@@ -10,7 +10,8 @@ module Shaka
   # Recognizes a description's shape. This says nothing about authorship or whether the checks passed.
   module DescriptionState
     RECOVERY = 'For intact WIP predating Verification, resume the owning task to refresh the description. ' \
-               'Save the original body. For hand-added delimiters, remove them first, keeping all author text. ' \
+               'Save the original body. Close open code fences and comments before the region. ' \
+               'For hand-added delimiters, remove them first, keeping all author text. ' \
                'For damaged Shaka output, restore the last intact region with its usage records and archive ' \
                'references from edit history. Preserve later edits outside it. If unsure, stop and ask the owner.'
     CURRENT = /^#{Regexp.escape(VerificationLine::MARKER)}\n#{Regexp.escape(VerificationLine::LABEL)} \S/
@@ -27,11 +28,24 @@ module Shaka
     end
 
     def visible_region(text)
-      return unless Publishing.managed_region(text)
+      return unless UsageArchive.new(nil).checked_region(text)
 
+      Publishing.managed_region(visible_text(text))&.sub(/\A#{UsageArchiveReferences::INVENTORY}/o, '')
+    rescue Error, JSON::ParserError
+      nil
+    end
+
+    # Fences in a multiline HTML comment are inert, as are comment openers in code.
+    def visible_text(text)
       code = CommentExcerpt::CodeLines.new
-      visible = text.lines.map { code.code?(it) ? "    [code]\n" : it }.join
-      Publishing.managed_region(visible)&.sub(/\A#{UsageArchiveReferences::INVENTORY}/o, '')
+      comment = false
+      text.lines.map do |line|
+        next "    [code]\n" if !comment && code.code?(line)
+        next line unless comment || (line.match?(/\A {0,3}<!--/) && !line.include?('-->'))
+
+        comment = !line.include?('-->')
+        "\n"
+      end.join
     end
 
     def verification(region)

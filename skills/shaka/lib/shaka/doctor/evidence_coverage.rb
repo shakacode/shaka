@@ -37,7 +37,7 @@ module Shaka
         return ['healthy', nil] if workflow == 'active' && status == 'required'
 
         severity = workflow == 'absent' && status == 'optional' ? 'healthy' : 'degraded'
-        [severity, "To opt in, install the workflow and require #{CONTEXT}. #{GUIDE}"]
+        [severity, "To opt in, follow the setup guide. Keep #{CONTEXT} optional on merge queues. #{GUIDE}"]
       end
 
       private
