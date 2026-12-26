@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require_relative 'support/git_template_fixture'
 require 'fileutils'
 require 'json'
 require 'rbconfig'
@@ -42,10 +43,18 @@ module PackageTestHelpers
 
   private
 
+  # Build once per worker. Each test gets its own archive, gem home and installation.
+  def gem_archive = @gem_archive ||= copy_gem_archive
+
+  def copy_gem_archive
+    template = GitTemplateFixture.fetch(:shaka_gem) do |dir|
+      run_gem('build', 'shaka.gemspec', '--output', File.join(dir, 'shaka.gem'), chdir: ROOT)
+    end
+    GitTemplateFixture.copy(File.join(template, 'shaka.gem'), File.join(@directory, 'consumer.gem'))
+  end
+
   def install_gem
-    archive = File.join(@directory, 'consumer.gem')
-    run_gem('build', 'shaka.gemspec', '--output', archive, chdir: ROOT)
-    run_gem('install', '--local', '--no-document', archive)
+    run_gem('install', '--local', '--no-document', gem_archive)
   end
 
   def with_consumer_seam
