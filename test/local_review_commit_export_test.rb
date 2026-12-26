@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-require_relative 'local_review_test'
+require_relative 'local_review_fixture'
 require_relative '../skills/shaka/lib/shaka/local_review/commit_export'
 require_relative '../skills/shaka/lib/shaka/post_implementation_runner'
 
 class LocalReviewCommitExportTest < Minitest::Test
   include LocalReviewFixture
 
-  COMMAND = LocalReviewCodexTest::COMMAND
+  COMMAND = SHAKA_COMMAND
 
   # Break caught: Claude is left with only the diff, or reads untracked files and links out of the export.
   def test_claude_reads_only_the_reviewed_commit_files
@@ -135,7 +135,7 @@ end
 class LocalReviewCodexCommitExportTest < Minitest::Test
   include LocalReviewFixture
 
-  COMMAND = LocalReviewCodexTest::COMMAND
+  COMMAND = SHAKA_COMMAND
 
   def test_codex_launcher_receives_only_the_pinned_source_export
     with_repository do |root, base, head, bin|
