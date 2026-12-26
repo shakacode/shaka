@@ -413,6 +413,21 @@ class LocalReviewHostRoundMixingTest < Minitest::Test
     end
   end
 
+  def test_a_malformed_task_budget_cannot_hide_the_council_cap
+    with_change('local_max_rounds' => 1) do |head|
+      recorded(head, 'claude')
+      File.write(council_budget_path, 'broken')
+      later = change('second')
+      assert_includes prompt_refusal(later), 'round cap (1) reached'
+      before = saved
+      assert_includes refused(later, 'claude'), 'round cap (1) reached'
+      assert_equal before, saved
+      assert_equal 'broken', File.read(council_budget_path)
+    end
+  end
+
+  def council_budget_path = File.join(File.dirname(@ledger), 'task-budget.json')
+
   def launch(head, path, **)
     Shaka::LocalReviewLedger.new(path).tap { |ledger| ledger.start!(base: @base, head:, reviewer: 'openai/codex', **) }
   end

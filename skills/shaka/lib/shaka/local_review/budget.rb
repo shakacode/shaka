@@ -131,6 +131,8 @@ module Shaka
     def refuse_spent!(base, budget)
       return unless budget.exhausted?
 
+      return budget.check_available! if @own_limit
+
       launched? ? save_task_budget(base, budget) : budget_file.write(budget.record)
       budget.check_available!
     end
@@ -148,22 +150,23 @@ module Shaka
     # Every start counts in the task's file, so a total chosen later already covers the earlier ones.
     # A limit an earlier Shaka version kept in this ledger binds only this ledger, until a task total replaces it.
     def task_budget(base, selection)
+      check_nothing_running! unless data['task_counted']
       own = LocalReviewBudget.record_from(data, completed: rounds.size)
       check_budget_base!(base, own)
       @task = task_count(own)
-      stored = stored_limit(own, selection)
+      @own_limit = own && !selection && !@task.key?('limit')
+      return LocalReviewBudget.new(own, completed: rounds.size) if @own_limit
+
+      shared_budget(base, selection)
+    end
+
+    def shared_budget(base, selection)
+      stored = @task if @task.key?('limit')
       return unless stored || selection
 
       budget = LocalReviewBudget.new(stored, completed: @task['used'], **selection.to_h)
       refuse_spent!(base, budget) if budget.record == stored
       budget
-    end
-
-    def stored_limit(own, selection)
-      @own_limit = own && !selection && !@task.key?('limit')
-      return own.merge(@task) if @own_limit
-
-      @task if @task.key?('limit')
     end
 
     # Starts from before the task count are known only for this ledger, so they raise the count, never add to it.
@@ -177,7 +180,11 @@ module Shaka
 
     def observed_starts = rounds.size + observed_failed_starts(data)
 
-    def starts_used = [budget_file.read['used'], observed_starts].max
+    def starts_used
+      return 0 if host_rounds?
+
+      [budget_file.read['used'], observed_starts].max
+    end
 
     def check_budget_base!(base, own)
       shared = budget_file.read.key?('limit')
@@ -197,7 +204,7 @@ module Shaka
     # The task's count is written first: an interrupted start can lose a slot but never reuse one.
     # A refused start can name another base, which must not replace the one the ledger's rounds reviewed.
     def save_task_budget(base, budget)
-      budget_file.write(@own_limit ? budget.record.slice('used') : budget.record)
+      budget_file.write(@own_limit ? next_count : budget.record)
       counted = @own_limit ? data : data.merge('task_counted' => true)
       write(counted.merge('base' => rounds.empty? ? base : data['base'], 'task_budget' => budget.record,
                           'local_max_rounds' => budget.limit))
@@ -206,9 +213,11 @@ module Shaka
     def spend_start(base, budget)
       return save_task_budget(base, budget.tap(&:consume!)) if budget
 
-      budget_file.write(@task.merge('used' => @task['used'] + 1))
+      budget_file.write(next_count)
       write(data.merge('task_counted' => true))
     end
+
+    def next_count = @task.merge('used' => @task['used'] + 1)
 
     def budget_file = @budget_file ||= LocalReviewBudgetFile.new(path)
   end

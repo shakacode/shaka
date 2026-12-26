@@ -210,6 +210,32 @@ class LocalReviewEarlierLedgerTest < Minitest::Test
     end
   end
 
+  def test_sibling_starts_do_not_spend_an_earlier_private_limit
+    in_loop do |head|
+      first = earlier_ledger(head, max_review_executions: 2, budget_reason: 'Two starts')
+      other_ledger
+      head = advance(head, 2)
+      @ledger = first
+      loop_round(head, findings: 0)
+      assert_budget(2, 2)
+      assert_refused(next_head(3), 'Task review execution budget (2) reached')
+      assert_equal({ 'used' => 3 }, shared)
+    end
+  end
+
+  def test_an_older_live_review_blocks_the_first_total
+    in_loop do |head|
+      earlier = Shaka::LocalReviewLedger.new(@ledger)
+      earlier.start!(base: @base, head:, reviewer: 'claude')
+      remove_task_count
+      write_executable(@bin, 'codex', "#!/bin/sh\nexit 42\n")
+      assert_refused(head, 'Wait for', max_review_executions: 1, budget_reason: 'One start')
+      refute_path_exists beside('task-budget.json')
+    ensure
+      earlier&.finish!
+    end
+  end
+
   def test_an_earlier_limit_binds_only_its_own_ledger
     in_loop do |head|
       earlier_ledger(head, max_review_executions: 2, budget_reason: 'Two starts')
@@ -270,9 +296,13 @@ class LocalReviewEarlierLedgerTest < Minitest::Test
   # The state an earlier Shaka version leaves behind.
   def earlier_ledger(head, **)
     loop_round(head, findings: 0, **)
+    remove_task_count
+    @ledger
+  end
+
+  def remove_task_count
     File.write(@ledger, JSON.generate(stored.except('task_counted')))
     FileUtils.rm(beside('task-budget.json'))
-    @ledger
   end
 
   def assert_refused_from(ledger, base, reason)
