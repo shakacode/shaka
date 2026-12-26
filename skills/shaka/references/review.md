@@ -69,6 +69,10 @@ under [reviews after merge](#reviews-after-merge).
 
 ### Review limits and failure states
 
+- If the reviewer allowance blocks publication, stop before another paid start.
+  List the missing review, description or checkpoint steps. Keep manual updates
+  outside the managed region and preserve its usage records.
+
 - Two repair rounds end the nit cycle. Demonstrated correctness, security,
   contract, and data-loss defects still need a fix, an evidence-backed decline,
   or a maintainer decision.

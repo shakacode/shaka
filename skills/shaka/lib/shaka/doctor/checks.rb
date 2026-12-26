@@ -6,6 +6,7 @@ require_relative '../error'
 require_relative '../ruby_requirement'
 require_relative '../configuration'
 require_relative 'check'
+require_relative 'evidence_coverage'
 require_relative 'companion_skills'
 require_relative 'configured_reviewers'
 require_relative 'git_runtime'
@@ -25,17 +26,19 @@ module Shaka
 
       RUBY = RubyRequirement::MINIMUM
 
-      def initialize(root:, host:, environment:, system:, probe_reviewers: false)
+      def initialize(root:, host:, environment:, system:, **options)
+        @base = options[:base]
         @root = root
         @host = host
         @environment = environment
         @system = system
-        @reviewer_clis = ReviewerClis.new(root:, host:, environment:, system:, probe_reviewers:)
+        @reviewer_clis = ReviewerClis.new(root:, host:, environment:, system:,
+                                          probe_reviewers: options.fetch(:probe_reviewers, false))
       end
 
       def call
         seam, *basics = brief
-        [*basics, seam, reviewer_settings(seam), @reviewer_clis.call(seam),
+        [*basics, evidence_coverage, seam, reviewer_settings(seam), @reviewer_clis.call(seam),
          MachineAlias.new(@environment, host_name: @system.host_name).call,
          UsageSourceCheck.new(host: @host, system: @system).call, InstallationState.new(system: @system).call,
          CompanionSkills.new(home: @system.home).call]
@@ -50,6 +53,8 @@ module Shaka
       end
 
       private
+
+      def evidence_coverage = EvidenceCoverage.new(->(argv) { run(argv, chdir: @root) }, base: @base).call
 
       # An older Ruby runs this command and then fails somewhere less obvious, so the declared
       # prerequisite is checked rather than merely printed.

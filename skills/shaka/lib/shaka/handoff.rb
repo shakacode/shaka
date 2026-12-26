@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'description_state'
+
 require_relative 'attention'
 require_relative 'closing_issues'
 require_relative 'error'
@@ -132,6 +134,7 @@ module Shaka
 
     def wip_fact(live)
       recheck_head(pull.dig('head', 'sha'), live)
+      check_description
       revision = WipNote.revision(pull['body'])
       return owe('no WIP', 'WIP Details is missing; publish it before stopping.') unless revision
 
@@ -140,6 +143,13 @@ module Shaka
       return "WIP #{live[0, SHORT]}" if WipNote.head(revision) == live
 
       owe('WIP stale', "WIP Details names #{revision}, not #{live}; refresh it.")
+    end
+
+    def check_description
+      state = DescriptionState.read(pull['body'])
+
+      guidance = state == :malformed ? DescriptionState::RECOVERY : 'Publish the description before handoff.'
+      owe("#{state} description", guidance) unless state == :recognized
     end
 
     def list = @labels.join(', ')

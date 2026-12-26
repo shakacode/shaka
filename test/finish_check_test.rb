@@ -122,7 +122,7 @@ class FinishCheckDescriptionBlockersTest < Minitest::Test
 
   WARNING = "#{Shaka::MergeWarningRegion::OPEN}\n> **Not ready to merge**\n" \
             "#{Shaka::MergeWarningRegion::CLOSE}\n\n".freeze
-  DECISIONS_REGION = "#{Shaka::Publishing::OPEN_MARK}\n#{Shaka::PublicationSections::MARKER}\n" \
+  DECISIONS_REGION = "#{Shaka::Publishing::OPEN_MARK}\n#{VERIFICATION}\n#{Shaka::PublicationSections::MARKER}\n" \
                      "## Decisions to make\n- Ship?\n#{Shaka::Publishing::CLOSE_MARK}".freeze
 
   MARKER = Shaka::PublicationSections::MARKER

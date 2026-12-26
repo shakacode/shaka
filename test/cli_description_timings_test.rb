@@ -127,7 +127,7 @@ class CliDescriptionTimingsTest < Minitest::Test
   def carried_body
     step = { 'id' => 'c' * 16, 'command' => 'evidence run', 'check' => 'validate', 'at' => '2026-10-18T08:05:00Z',
              'duration_ms' => 805_000, 'exit' => 0, 'machine' => 'm1' }
-    "<!-- shaka:begin -->\n#{Shaka::TimelineSteps.hidden([step])}\n<!-- shaka:end -->\n"
+    prior_description(Shaka::TimelineSteps.hidden([step]))
   end
 end
 
@@ -209,7 +209,7 @@ class CliDescriptionTimingsCarryTest < Minitest::Test
   # The update carries the steps of the comment it edits, and any a description left inline kept from a failed edit.
   def test_a_later_update_carries_the_steps_its_comment_holds
     comment = own(40).merge('body' => "#{MARK}\n🤖 earlier\n\n#{Shaka::TimelineSteps.hidden([carried_step('d')])}")
-    [["<!-- shaka:begin -->\n<!-- shaka:end -->\n", ['d' * 16]],
+    [['', ['d' * 16]],
      [described(carried_step('c')), ['c' * 16, 'd' * 16]]].each do |body, ids|
       published, files, = publish_with_comment('PR_COMMENTS' => JSON.generate([comment]), 'EXISTING_BODY' => body)
 
@@ -241,7 +241,7 @@ class CliDescriptionTimingsCarryTest < Minitest::Test
       'duration_ms' => 60_000, 'exit' => 0 }
   end
 
-  def described(step) = "<!-- shaka:begin -->\n#{Shaka::TimelineSteps.hidden([step])}\n<!-- shaka:end -->\n"
+  def described(step) = prior_description(Shaka::TimelineSteps.hidden([step]))
 
   def carried_ids(text) = Shaka::TimelineSteps.from_text(text).first.map { it['id'] }
 end

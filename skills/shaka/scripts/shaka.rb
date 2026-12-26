@@ -666,6 +666,7 @@ begin
              description_content = Shaka::DescriptionPreflight.new(supplied).call
              prose, prose_note = description_prose_limits(root, options[:ref])
              notes = prose_note.merge(description_pr_evidence(root, options[:ref]))
+             require_relative '../lib/shaka/description_state'
              timings = Shaka::TimingsComment::Run.new(preview: !options[:rendering_preview_root].nil?)
              described = nil
              writer = -> { described && Shaka::PublicationText.identity(described['identity']) }
@@ -678,8 +679,8 @@ begin
                github = publication_github(repository, number, gh, neutral)
                manage_qa = description_qa_attention(github, candidate_root, options[:ref], git:)
                described = lookup_note = usage_records = carried = kept = timeline = head = recommendation = nil
-               published = timings.publish(github, prose:, deferred: true, writer:,
-                                                   supplied: -> { described }) do |pull|
+               published = Shaka::DescriptionState.publish(timings, github, prose:, deferred: true, writer:,
+                                                                            supplied: -> { described }) do |pull|
                  described, lookup_note, timeline = description_input(description_content, github, pull, options)
                  rendered, carried, usage_records, kept, timeline = rendered_description(
                    described, github, pull, workflow_version, options.merge(root:, timeline:, timings:)

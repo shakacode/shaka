@@ -2,7 +2,7 @@
 
 require_relative '../merge_description_gate'
 require_relative '../post_implementation/evidence'
-require_relative '../publication/managed_region'
+require_relative '../description_state'
 require_relative '../handoff/wip_note'
 
 module Shaka
@@ -85,7 +85,10 @@ module Shaka
 
       def missing(pull, attested)
         items = [checkpoint_missing(attested, pull.head)].compact
-        unless Publishing.managed_region(pull.body)
+        case DescriptionState.read(pull.body)
+        when :malformed
+          append_missing(items, 'Malformed description', 'malformed description')
+        when :absent
           append_missing(items, 'No Shaka description', 'no Shaka description')
         end
         append_missing(items, 'Merge warning', 'merge warning') if MergeDescriptionGate.warning_blocker(pull.body)
@@ -112,6 +115,12 @@ module Shaka
       # Keeps every missing item and a prompt in the status, shortening the note first and falling back to a
       # prompt without the URL when the items need the room; `detail` keeps the whole text for the run summary.
       def failure(items, note, pull)
+        return recovery(items, note, pull) if DescriptionState.read(pull.body) == :malformed
+
+        prompt_failure(items, note, pull)
+      end
+
+      def prompt_failure(items, note, pull)
         full = " Run #{finish_prompt(pull.url, pull.body)}"
         short = Handoff::WipNote.extract(pull.body) ? ' Resume its Shaka task.' : ' Run /shaka polish on this PR.'
         prompt = items.length + full.length <= DESCRIPTION_LIMIT ? full : short
@@ -119,6 +128,14 @@ module Shaka
         room = DESCRIPTION_LIMIT - prompt.length
         reason = message.length > room ? "#{message[0, room - 1]}…" : message
         status('failure', "#{reason}#{prompt}", 'missing').merge('detail' => "#{message}#{full}")
+      end
+
+      def recovery(items, note, pull)
+        resume = Handoff::WipNote.extract(pull.body)
+        action = resume ? " Run /shaka #{pull.url}" : ' See recovery in the job summary.'
+        retry_prompt = resume ? action : " Then run /shaka polish #{pull.url}"
+        status('failure', "#{items}#{action}", 'missing')
+          .merge('detail' => "#{items}#{note} #{DescriptionState::RECOVERY}#{retry_prompt}")
       end
 
       def status(state, description, basis)

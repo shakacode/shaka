@@ -16,6 +16,11 @@ module CliOpeningCheckFakes
 
   private
 
+  def prior_description(text = '')
+    "<!-- shaka:begin -->\n<!-- shaka:verification-line -->\n**Validation and review:** UNKNOWN\n#{text}\n" \
+      "<!-- shaka:end -->\n"
+  end
+
   def run_description(dir, root: self.class::ROOT, reviewer: nil, model: nil, ref: nil)
     write_fake_commands(dir)
     yield(dir) if block_given?

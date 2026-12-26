@@ -200,7 +200,9 @@ already require.
 
 ## Offer local reviewers
 
-Run `shaka doctor --host HOST` and read its Reviewer CLIs check. Offer each
+Run `shaka doctor --host HOST` (add `--base BRANCH` for another target).
+Report Evidence coverage, including unknown permissions. Offer the linked
+opt-in steps for gaps. Read the Reviewer CLIs check. Offer each
 reviewer CLI it reports on PATH except OpenCode, putting one from a provider other than the
 current host first. Pass each reviewer the user accepts,
 in that order, as `--local-review-agent PROVIDER/FAMILY`. Omit the flag when none

@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+require_relative 'doctor_helper'
+
+class DoctorEvidenceCoverageTest < Minitest::Test
+  ACTIVE = [{ path: '.github/workflows/shaka-evidence.yml', state: 'active' }].freeze
+  RULE = { type: 'required_status_checks',
+           parameters: { required_status_checks: [{ context: 'shaka/evidence' }] } }.freeze
+
+  def coverage(workflows: ACTIVE, classic: nil, rules: [])
+    target = { name: 'release/v1', refUpdateRule: classic }
+    list = { workflows:, total_count: workflows.size } if workflows
+    responses = [list, { data: { repository: { target: } } }, rules]
+    run = lambda do |argv|
+      @calls << argv
+      value = responses.shift
+      value ? [JSON.generate(value), '', true] : ['', 'HTTP 403', false]
+    end
+    @calls = []
+    Shaka::Doctor::EvidenceCoverage.new(run, base: 'release/v1').call
+  end
+
+  def test_workflow_alone_does_not_require_the_status
+    result = coverage
+    assert_includes result[:summary], 'active, shaka/evidence optional'
+    assert_includes result[:guidance], 'opt in'
+    assert_includes @calls[1], 'ref=refs/heads/release/v1'
+    assert_includes @calls[2].last, 'release%2Fv1'
+  end
+
+  def test_classic_or_ruleset_protection_can_require_the_status
+    assert_includes coverage(rules: [RULE])[:summary], 'shaka/evidence required'
+    assert_includes coverage(classic: { requiredStatusCheckContexts: ['shaka/evidence'] })[:summary], 'required'
+  end
+
+  def test_unavailable_reads_do_not_establish_absence
+    assert_includes coverage(workflows: [], rules: nil)[:summary], 'absent, shaka/evidence unknown'
+    assert_includes coverage(workflows: nil)[:summary], 'unknown, shaka/evidence optional'
+  end
+end

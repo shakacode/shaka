@@ -42,10 +42,22 @@ module DoctorHelper
 
   def check_names(report) = report.scan(/^\[\w+\] ([^\n]+?) —/).flatten.sort
 
+  def evidence_response(argv)
+    if argv.last.include?('target: defaultBranchRef')
+      return [JSON.generate(data: { repository: { target: { name: 'main', refUpdateRule: nil } } }), '', true]
+    end
+    return ['{"workflows":[],"total_count":0}', '', true] if argv.last.include?('actions/workflows?')
+
+    ['[]', '', true] if argv.last.include?('rules/branches/')
+  end
+
   def stub_gh(responses)
     lambda do |argv, _chdir = nil|
       next responses.fetch(:git, [GIT, '', true]) if argv == %w[git version]
       next responses.fetch(:git_config, ['', '', true]) if argv == %w[git config --get user.name]
+
+      evidence = evidence_response(argv)
+      next evidence if evidence
       next responses.fetch(:queue, [NO_QUEUE, '', true]) if argv.take(3) == %w[gh api graphql]
 
       key = argv.include?('--version') ? :version : :view

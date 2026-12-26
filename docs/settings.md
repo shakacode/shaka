@@ -513,6 +513,20 @@ PR, including PRs written with other coding agents, add the
 [evidence workflow](https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml)
 and require the `shaka/evidence` status it sets on each PR's newest commit.
 
+Run `shaka doctor` to check the default branch or `shaka doctor --base release`
+to check `release`. **Evidence coverage** reports the registered workflow and
+the branch rule separately. An active workflow with an optional status lets
+people merge without waiting. If either read is unknown, check access before
+changing settings. Registration alone cannot confirm a run or its pinned version.
+
+If the status reports **Malformed description**, save the original body first.
+Remove only delimiters you added by hand, keeping the author’s text. For a
+damaged Shaka description, restore the last intact region from edit history,
+including usage records and archive references. Keep later edits outside it.
+Resume the owning task for WIP Details or retry polish for an unowned PR.
+Shaka recognizes the verification line in current and older descriptions.
+Formatting cannot prove authorship.
+
 Any one of these conditions can make the status pass.
 
 - The newest counted checkpoint covers the commit and is `ready` or `opted_out`,

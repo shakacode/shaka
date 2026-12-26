@@ -1,0 +1,71 @@
+# frozen_string_literal: true
+
+require_relative 'finish_check_fixture'
+require_relative 'finish_test'
+require_relative 'github_publication_test'
+
+class DescriptionStateTest < Minitest::Test
+  include FinishCheckFixture
+  include PublicationFixtures
+
+  LEGACY = "<details>\n<summary>Evidence and limitations</summary>\n\n" \
+           "**Validation and review:** `validate` passed; local review by codex at `aaaaaaa`.\n</details>"
+  WRAPPED = "<!-- shaka:begin -->\nAuthor text\n<!-- shaka:end -->"
+
+  def publish(github, &)
+    Shaka::DescriptionState.publish(Shaka::TimingsComment::Run.new, github, &)
+  end
+
+  def polish(body) = Shaka::Finish.new(FinishTest::PULL.merge('body' => body)).plan
+
+  def test_current_legacy_and_archived_descriptions
+    [REGION, REGION.sub(VERIFICATION, LEGACY),
+     Shaka::Publishing.with_archive_guard(REGION).gsub("\n", "\r\n")].each do |body|
+      assert_equal 'success', check(body:, comments: [checkpoint]).first['state']
+      assert_includes polish(body)['steps'], 'description'
+    end
+  end
+
+  def test_an_owned_description_with_a_stale_checkpoint_needs_its_owner
+    wip = "<details>\n<summary>WIP Details</summary>\n\n| Field | Value |\n\n</details>"
+    body = REGION.sub('Shaka description', wip)
+    result, = check(body:, comments: [checkpoint(head: BASE)])
+    assert_includes result['description'], 'Stale checkpoint'
+    assert_includes result['description'], "/shaka #{URL}"
+    assert_includes assert_raises(Shaka::Error) { polish(body) }.message, 'resume'
+  end
+
+  MALFORMED = [WRAPPED, REGION * 2, REGION.sub(VERIFICATION, Shaka::VerificationLine::MARKER)].freeze
+
+  def test_malformed_descriptions_block_polish_and_publication_even_with_a_current_checkpoint
+    MALFORMED.each do |body|
+      github = client(pull_response(body))
+      assert_raises(Shaka::Error) { publish(github) { flunk } }
+      assert_includes assert_raises(Shaka::Error) { polish(body) }.message, 'usage records'
+      [[], [checkpoint], [checkpoint(head: BASE)]].each { |comments| assert_recovery(body, comments) }
+    end
+  end
+
+  def assert_recovery(body, comments)
+    result, = check(body:, comments:)
+    assert_equal 'failure', result['state']
+    assert_includes result['description'].downcase, 'malformed description'
+    assert_includes result['detail'], 'archive references'
+    assert_equal 2, result['missing'].size unless comments.first == checkpoint
+  end
+
+  def test_removing_only_manual_delimiters_allows_polish_and_keeps_author_text
+    body = WRAPPED.lines[1].strip
+    assert_includes check(body:, comments: [checkpoint]).first['description'], '/shaka polish'
+    assert_includes polish(body)['steps'], 'description'
+    assert_published(body)
+  end
+
+  def assert_published(body)
+    updated = "#{REGION.delete_prefix("Author text\n").strip}\n\n#{body}"
+    github = client(pull_response(body), RENDERED, html_response('<p>ok</p>'), pull_response(body),
+                    pull_response(updated))
+    publish(github) { "#{VERIFICATION}\nShaka description\n" }
+    assert_equal updated, sent_body
+  end
+end

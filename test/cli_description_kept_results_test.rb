@@ -18,8 +18,7 @@ class CliDescriptionKeptResultsTest < Minitest::Test
   KEPT = 'not rechecked under the current Shaka or settings'
 
   def test_rewording_keeps_the_verified_line_and_reports_that_it_was_not_rechecked
-    fold = "<details>\n<summary>Evidence and limitations</summary>\n\n#{LINE}\n\n</details>"
-    published, result = republish("<!-- shaka:begin -->\n## Verification\n\n#{LINE}\n\n#{fold}\n<!-- shaka:end -->")
+    published, result = republish("<!-- shaka:begin -->\n## Verification\n\n#{LINE}\n\n#{FOLD}\n<!-- shaka:end -->")
 
     assert_includes published, "#{SHOWN} Kept from this commit’s earlier description"
     refute_includes published, '(exit 0)'
@@ -39,15 +38,21 @@ class CliDescriptionKeptResultsTest < Minitest::Test
 
   # https://github.com/shakacode/shaka/issues/1320: a summary worded like the line was kept as verified.
   def test_a_summary_worded_like_the_line_is_not_kept
-    unknown = '**Validation and review:** UNKNOWN: no validation or review results were supplied for this revision.'
-    published, result = republish("<!-- shaka:begin -->\n## Verification\n\n#{unknown}\n\n#{SHOWN}\n<!-- shaka:end -->")
+    published, result = republish(prior_description(SHOWN))
 
-    assert_includes published, unknown
+    assert_includes published, Shaka::VerificationLine::UNKNOWN
     assert_nil result['evidence_kept']
   end
 
+  def test_manual_delimiters_do_not_authorize_replacing_the_text
+    published, error = attempt('<!-- shaka:begin -->nothing verified<!-- shaka:end -->')
+
+    refute published
+    assert_includes error, 'keeping all author text'
+  end
+
   def test_a_description_without_a_verified_line_still_shows_unknown
-    published, result = republish('<!-- shaka:begin -->nothing verified<!-- shaka:end -->')
+    published, result = republish('nothing verified')
 
     assert_includes published, 'UNKNOWN: no validation or review results'
     refute_includes published, KEPT
@@ -56,9 +61,8 @@ class CliDescriptionKeptResultsTest < Minitest::Test
 
   # Issue #1344: a copied Verification section and fold ahead of the marked line stays UNKNOWN on republish.
   def test_a_copied_section_and_fold_republished_without_results_stays_unknown
-    unknown = '**Validation and review:** UNKNOWN: no validation or review results were supplied for this revision.'
     existing = "<!-- shaka:begin -->\n## Summary\n\nContext first.\n\n## Verification\n\n#{LINE}\n\n#{FOLD}\n\n" \
-               "## Verification\n\n#{Shaka::VerificationLine::MARKER}\n#{unknown}\n<!-- shaka:end -->"
+               "#{Shaka::VerificationLine::MARKER}\n#{Shaka::VerificationLine::UNKNOWN}\n<!-- shaka:end -->"
     second, result = republish(existing)
 
     assert_includes second, 'UNKNOWN: no validation or review results'
@@ -94,7 +98,7 @@ class CliDescriptionKeptResultsTest < Minitest::Test
     entry = { 'head' => 'b' * 40, 'workflow' => '`1.0.0` (commit unknown)', 'requested' => 'Not specified',
               'recommended' => 'claude-opus-5-5 / high', 'active' => 'gpt-5.6-terra / medium' }
     marker = "<!-- shaka:provenance #{JSON.generate('entries' => [entry], 'omitted' => 0)} -->"
-    published, result = republish("<!-- shaka:begin -->\n#{marker}\n<!-- shaka:end -->")
+    published, result = republish(prior_description(marker))
 
     assert_includes published, '| Recommended model / effort | claude-opus-5-5 / high |'
     assert_includes result.fetch('recommendation_kept'), 'claude-opus-5-5 / high'
