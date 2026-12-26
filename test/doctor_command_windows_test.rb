@@ -86,12 +86,12 @@ class DoctorCommandWindowsTest < Minitest::Test
   def leader_script(path) = "File.write(#{path.dump}, Process.pid.to_s); sleep 30"
 
   def descendant_script(path, follow)
-    'child = Process.spawn(RbConfig.ruby, "-e", "sleep 30"); ' \
+    'require "rbconfig"; child = Process.spawn(RbConfig.ruby, "-e", "sleep 30"); ' \
       "File.write(#{path.dump}, child.to_s); Process.detach(child); #{follow}"
   end
 
   def orphan_script(path)
-    'child = Process.spawn(RbConfig.ruby, "-e", "sleep 30", out: :out, err: :err); ' \
+    'require "rbconfig"; child = Process.spawn(RbConfig.ruby, "-e", "sleep 30", out: :out, err: :err); ' \
       "File.write(#{path.dump}, child.to_s); Process.detach(child); exit 0"
   end
 end

@@ -5,6 +5,8 @@ require 'rbconfig'
 
 # Test files and a launcher for RunTestsTest, which starts bin/run-tests in a temporary directory.
 module RunTestsFixture
+  include WithRubyGems
+
   RUNNER = File.expand_path('../../bin/run-tests', __dir__)
   # Appends "PID class#test" to the marker file, so a test can see which worker ran it. Workers append at
   # the same time, and without the lock one can overwrite another's line on Windows.

@@ -94,7 +94,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,11 +114,11 @@ jobs:
           set -euo pipefail
           printf '%s' "$DURATIONS_GZ" | base64 --decode | gzip -dc > "$RUNNER_TEMP/shaka-test-durations.json"
 
-      - name: Run test shard ${{ matrix.shard }}/4
+      - name: Run test shard ${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           SHAKA_TEST_DURATIONS: ${{ runner.temp }}/shaka-test-durations.json
           SHAKA_TEST_DURATIONS_OUT: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('{0}/shard-{1}-durations.json', runner.temp, matrix.shard) || '' }}
-        run: bundle exec ruby bin/run-tests --shard "${{ matrix.shard }}/4"
+        run: bundle exec ruby bin/run-tests --shard "${{ matrix.shard }}/${{ strategy.job-total }}"
 
       - name: Upload shard durations
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -198,7 +198,7 @@ jobs:
       - name: Merge shard durations
         run: >-
           ruby -r./test/support/worker_plan
-          -e 'WorkerPlan.merge(Dir.glob(File.join(ARGV.fetch(0), "shard-*-durations.json")).sort, ARGV.fetch(1), expected: 4)'
+          -e 'WorkerPlan.merge(Dir.glob(File.join(ARGV.fetch(0), "shard-*-durations.json")).sort, ARGV.fetch(1), expected: 8)'
           "$RUNNER_TEMP/shard-durations" "$RUNNER_TEMP/shaka-test-durations.json"
 
       - name: Save merged test durations
