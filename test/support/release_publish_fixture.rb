@@ -45,6 +45,8 @@ end
 # A release checkout with a local bare remote, and stand-in `gh`, `gem`, and RubyGems that
 # record what publication did in a state directory.
 module ReleasePublishFixture
+  include WithRubyGems
+
   SKIPPED = { 'status' => 'skipped' }.freeze
   # Reads what the stand-in `gem push` recorded, as the RubyGems API would.
   class FakeRegistry
