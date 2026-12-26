@@ -1,8 +1,10 @@
 # Push a conflict fix before its review
 
 Verify says when this applies. `pr OWNER/REPO NUMBER --root DIR --ref SHA` shows the conflict as
-`mergeStateStatus: DIRTY`. The fix is validated when `evidence verify`, given `--validation` without
-`--review`, reports validation `bound` and nothing missing except a review.
+`mergeStateStatus: DIRTY`. Run `evidence verify` with `--validation` and without `--review`.
+Proceed only if `checks.validation` contains a `bound` result with `original.exit_code` equal to zero
+and nothing is missing except possibly review. Binding confirms which tree ran, not whether it passed.
+For failed validation, return to Verify.
 
 1. Compare the validated head with the published draft and base, accounting for any rebase. If you cannot
    confirm that only the conflict resolution changed, wait for normal review.
