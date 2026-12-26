@@ -14,6 +14,12 @@ module LocalReviewSharedBudgetSteps
   def other_ledger = @ledger = beside('after-rebase.json')
 
   def shared = JSON.parse(File.read(beside('task-budget.json')))
+
+  def assert_refused_from(ledger, base, reason)
+    @ledger = ledger
+    @base = base
+    assert_refused(next_head('after the base moved'), reason)
+  end
 end
 
 # Break caught: a rebase or base change needs a new ledger, which used to start the task's limit again at zero.
@@ -195,8 +201,7 @@ class LocalReviewSharedBudgetGuardTest < Minitest::Test
   end
 end
 
-# A ledger an earlier Shaka version wrote, or one left behind by a base change, may still start a review.
-class LocalReviewEarlierLedgerTest < Minitest::Test
+class LocalReviewRefusalSnapshotTest < Minitest::Test
   include LocalReviewSharedBudgetSteps
 
   def test_a_refused_start_on_another_base_keeps_the_base_a_ledger_reviewed
@@ -206,9 +211,27 @@ class LocalReviewEarlierLedgerTest < Minitest::Test
       other_ledger
       loop_round(head, findings: 0, max_review_executions: 2, budget_reason: 'Two')
       assert_refused_from(first, head, 'Task review execution budget (2) reached')
+      refute stored.key?('task_budget')
       assert_equal git!(@root, 'rev-parse', "#{head}^").strip, stored.fetch('base')
     end
   end
+
+  def test_a_refused_retry_preserves_the_last_start_snapshot
+    in_loop do |head|
+      loop_round(head, findings: 0, max_review_executions: 2, budget_reason: 'Two')
+      first = @ledger
+      other_ledger
+      loop_round(head, findings: 0)
+      assert_refused_from(first, @base, 'Task review execution budget (2) reached')
+      assert_budget(1, 2)
+      assert_equal 2, shared.fetch('used')
+    end
+  end
+end
+
+# A ledger an earlier Shaka version wrote, or one left behind by a base change, may still start a review.
+class LocalReviewEarlierLedgerTest < Minitest::Test
+  include LocalReviewSharedBudgetSteps
 
   def test_sibling_starts_do_not_spend_an_earlier_private_limit
     in_loop do |head|
@@ -303,12 +326,6 @@ class LocalReviewEarlierLedgerTest < Minitest::Test
   def remove_task_count
     File.write(@ledger, JSON.generate(stored.except('task_counted')))
     FileUtils.rm(beside('task-budget.json'))
-  end
-
-  def assert_refused_from(ledger, base, reason)
-    @ledger = ledger
-    @base = base
-    assert_refused(next_head('after the base moved'), reason)
   end
 end
 

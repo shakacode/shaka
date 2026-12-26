@@ -507,12 +507,16 @@ Omitting the key with `--criteria-ref` alone retains the cap.
 
 For an explicit maintainer extension, pass `--max-review-executions TOTAL --budget-reason TEXT`
 to `review run --ledger PATH`. Record a public-safe reason describing that authorization.
-TOTAL is an absolute task limit, including the reviews in every ledger in `$LEDGER_DIR`; overlapping prompts
-do not add budgets. `task-budget.json` there counts every start, with or without a limit. A limit
-set from one ledger applies to all of them without flags, in place of the repository round cap. Keep all of
-a task's ledgers there, including those of its split PRs: a ledger elsewhere starts uncounted.
-A total set before `task-budget.json` existed binds only its own ledger; after a rebase or base change, pass
-the maintainer's total again, less any starts that file does not count.
+Keep every ledger for this task, including split PRs, in `$LEDGER_DIR`. With `--ledger`, Shaka records
+starts in that directory’s `task-budget.json` even before a limit is set. TOTAL replaces the repository
+round cap for all those ledgers. It is absolute, so overlapping prompts do not add budgets.
+
+Before setting TOTAL, reconcile the maintainer’s allowance with starts missing from the shared count.
+Check earlier ledgers even if they had no limit, launches without `--ledger`, and other directories.
+Shaka does not scan sibling histories. It uses the current ledger’s earlier count as a minimum.
+For an upgrade, wait for older reviews to finish and use a fresh sibling ledger. Subtract only missing
+starts from the authorized total. If the count is uncertain or nothing remains, stop and ask.
+A pre-upgrade limit applies only to its own ledger until a shared total is set.
 Each permitted review start consumes a slot even if its launch or report fails.
 Several reviewers of one commit each consume a slot. Verify human authorization
 before selecting the total.

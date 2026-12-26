@@ -157,15 +157,16 @@ module Shaka
       @own_limit = own && !selection && !@task.key?('limit')
       return LocalReviewBudget.new(own, completed: rounds.size) if @own_limit
 
-      shared_budget(base, selection)
+      shared_budget(selection)
     end
 
-    def shared_budget(base, selection)
+    def shared_budget(selection)
       stored = @task if @task.key?('limit')
       return unless stored || selection
 
       budget = LocalReviewBudget.new(stored, completed: @task['used'], **selection.to_h)
-      refuse_spent!(base, budget) if budget.record == stored
+      # An unchanged limit is already durable. A refusal must preserve this ledger's last start.
+      budget.check_available! if budget.record == stored
       budget
     end
 
