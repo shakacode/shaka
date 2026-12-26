@@ -88,6 +88,8 @@ class ReleasePreflightTemplate
 end
 
 module ReleasePreflightHelpers
+  include WithRubyGems
+
   ROOT = ReleasePreflightTemplate::ROOT
   COMMAND = File.join(ROOT, 'bin/release-preflight')
 

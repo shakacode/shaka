@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# The test files the product exercise runs, each as its own record.
+# The test files the product exercise runs, each as its own record, in groups that can run side by side.
 module WindowsProductTests
   START = %w[test/windows_helper_start_test.rb test/windows_command_start_test.rb
              test/evidence_windows_check_test.rb test/update_check_path_test.rb].freeze
@@ -15,5 +15,21 @@ module WindowsProductTests
   # there the installer it starts fails on --update and on --take-over (actions run 50526417400).
   REPAIR = %w[test/install_repair_without_shell_test.rb test/install_repair_step_test.rb
               test/antigravity_install_test.rb].freeze
-  ALL = (START + REVIEW + SESSION_HOOK + UPDATE + REPAIR).freeze
+  GROUPS = { 'start-tests' => (START + REVIEW).freeze, 'install-tests' => (SESSION_HOOK + UPDATE).freeze,
+             'repair-tests' => REPAIR }.freeze
+
+  # One record per file, so a failing file does not hide the others' counts.
+  def start_tests(group)
+    GROUPS.fetch(group).each { |file| record("start test #{File.basename(file)}") { start_test(file) } }
+    self
+  end
+
+  private
+
+  # A missing file fails its record instead of passing with fewer tests.
+  def start_test(file)
+    raise "missing test file: #{file}" unless File.file?(File.join(root, file))
+
+    ruby_tests(file)
+  end
 end

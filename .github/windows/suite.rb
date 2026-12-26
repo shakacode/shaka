@@ -2,15 +2,18 @@
 
 require_relative 'session'
 require_relative 'suite_pool'
+require_relative '../../test/support/worker_plan'
 
 # The regular Minitest suite, one file at a time, so a file that cannot load
 # or does not exit is listed and the others still run. Files in known-failures.txt often fail on Windows,
 # so only another file's failure fails the suite. A new failure inside a listed file is not noticed.
+# SHAKA_SUITE_SHARD=INDEX/TOTAL runs every TOTALth file from the INDEXth, so TOTAL runners share the suite.
 class WindowsSuite < WindowsSession
   KNOWN_FAILURES = '.github/windows/known-failures.txt'
   FILE_SECONDS = 90
 
   def call
+    puts "suite shard=#{shard.join('/')} files=#{suite_files.size}"
     puts "suite workers=#{worker_count} file-timeout=#{FILE_SECONDS}s"
     @ok = nothing_new_broke?(WindowsSuitePool.new(self, workers: worker_count, seconds: FILE_SECONDS).run(suite_files))
     self
@@ -24,12 +27,13 @@ class WindowsSuite < WindowsSession
 
   # Names the files that broke or, when none did, the listed ones that passed.
   def nothing_new_broke?(failed)
-    broke = failed - known_failures
-    puts "suite failed files=#{failed.size} known=#{(failed & known_failures).size} new=#{broke.size}"
+    listed = known_failures & suite_files
+    broke = failed - listed
+    puts "suite failed files=#{failed.size} known=#{(failed & listed).size} new=#{broke.size}"
     broke.each { |file| puts "NEW WINDOWS FAILURE #{file}" }
     return false if broke.any?
 
-    (known_failures - failed).each { |file| puts "LISTED FILE PASSED #{file}: if it keeps passing, unlist it" }
+    (listed - failed).each { |file| puts "LISTED FILE PASSED #{file}: if it keeps passing, unlist it" }
     true
   end
 
@@ -43,5 +47,8 @@ class WindowsSuite < WindowsSession
     [count, 1].max
   end
 
-  def suite_files = Dir.glob('test/**/*_test.rb', base: root).sort
+  def shard = WorkerPlan.parse_shard(ENV.fetch('SHAKA_SUITE_SHARD', ''))
+
+  # Without class times, WorkerPlan gives each shard every TOTALth name.
+  def suite_files = WorkerPlan.shard(Dir.glob('test/**/*_test.rb', base: root), *shard, {})
 end

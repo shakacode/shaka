@@ -1,16 +1,21 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# Runs one section of the Windows exercise, or several sections side by side, each in its own process.
 require_relative '../.github/windows/doctor'
 require_relative '../.github/windows/product'
 require_relative '../.github/windows/commands'
 require_relative '../.github/windows/cursor'
+require_relative '../.github/windows/side_by_side'
 require_relative '../.github/windows/suite'
 
 $stdout.sync = true
 $stderr.sync = true
 
-root = File.expand_path(ARGV[1] || File.join(__dir__, '..'))
+root = File.expand_path('..', __dir__)
+abort 'Usage: bin/windows-exercise SECTION...' if ARGV.empty?
+exit(WindowsSideBySide.new(__FILE__, ARGV).call ? 0 : 1) if ARGV.size > 1
+
 section = ARGV.fetch(0)
 puts "ruby #{RUBY_DESCRIPTION}"
 puts "platform #{RUBY_PLATFORM}"
@@ -21,6 +26,7 @@ runner = case section
          when 'commands' then WindowsCommands.new(root).call
          when 'cursor' then WindowsCursor.new(root).call
          when 'product' then WindowsProduct.new(root).call
+         when *WindowsProductTests::GROUPS.keys then WindowsProduct.new(root).start_tests(section)
          when 'suite' then WindowsSuite.new(root).call
          else
            warn "unknown section: #{section}"

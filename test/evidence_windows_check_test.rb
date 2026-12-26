@@ -12,6 +12,7 @@ module WindowsCheckFixture
   # the descendant holding the output, as a test runner's worker can. The descendant exits on its own:
   # killing it by a saved ID could reach another process once Windows reuses that ID.
   LEADER_EXITS = <<~RUBY
+    require 'rbconfig'
     sleep 1
     pid = spawn(RbConfig.ruby, '-e', 'sleep 30')
     File.write(ARGV.fetch(0), pid.to_s)

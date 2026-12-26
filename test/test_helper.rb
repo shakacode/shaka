@@ -16,6 +16,25 @@ if defined?(Bundler)
   %w[RUBYOPT RUBYLIB].each { |key| ENV[key] = Bundler.original_env[key] }
   ENV.delete('BUNDLER_SETUP')
 end
+# Loading RubyGems takes most of a small script's startup, and the suite starts thousands of them. The
+# installed helper runs without gems too. Tests whose commands need gems include WithRubyGems.
+# A started script that uses RbConfig must require it, because RubyGems no longer loads it.
+RUBYOPT_WITH_GEMS = ENV.fetch('RUBYOPT', nil)
+ENV['RUBYOPT'] = [RUBYOPT_WITH_GEMS, '--disable=gems'].compact.join(' ')
+
+module WithRubyGems
+  def before_setup
+    @rubyopt_without_gems = ENV.fetch('RUBYOPT', nil)
+    ENV['RUBYOPT'] = RUBYOPT_WITH_GEMS
+    super
+  end
+
+  def after_teardown
+    super
+  ensure
+    ENV['RUBYOPT'] = @rubyopt_without_gems
+  end
+end
 # Helper calls the tests spawn stay out of the developer's own call log.
 ENV['SHAKA_CALL_LOG'] = 'off'
 # A runner a test spawns must not report its fixtures' failures into the validation run's own phase log.

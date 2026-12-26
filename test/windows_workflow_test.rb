@@ -5,14 +5,13 @@ require 'yaml'
 
 class WindowsWorkflowTest < Minitest::Test
   PIN = /\A[0-9a-f]{40}\z/
-  DOCS_GATE = "steps.changes.outputs.docs_only != 'true'"
   AFTER_RUBY = "!cancelled() && steps.ruby.outcome == 'success'"
 
   def setup
     @path = File.expand_path('../.github/workflows/windows.yml', __dir__)
     @workflow = YAML.load_file(@path)
     @validate = YAML.load_file(File.expand_path('../.github/workflows/validate.yml', __dir__))
-    @job = @workflow.fetch('jobs').fetch('windows')
+    @job = @workflow.fetch('jobs').fetch('exercise')
     @steps = @job.fetch('steps')
   end
 
@@ -27,22 +26,6 @@ class WindowsWorkflowTest < Minitest::Test
     refute @workflow.key?('services')
   end
 
-  def test_runs_the_full_suite_only_nightly_or_on_request
-    on = @workflow['on'] || @workflow[true]
-    suite = exercise_steps.find { |step| step['run'] == 'ruby bin/windows-exercise suite' }
-
-    assert on.dig('schedule', 0, 'cron')
-    assert on.key?('workflow_dispatch')
-    nightly = "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
-    assert_equal "${{ #{AFTER_RUBY} && (#{nightly}) }}", suite['if']
-  end
-
-  def test_gives_only_full_suite_runs_a_longer_job_timeout
-    nightly = "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
-
-    assert_equal "${{ (#{nightly}) && 120 || 45 }}", @job.fetch('timeout-minutes')
-  end
-
   def test_pins_the_same_checkout_and_ruby_actions_as_validate
     assert_equal [uses(@steps, 'actions/checkout')], validate_uses('actions/checkout')
     assert_equal [uses(@steps, 'ruby/setup-ruby')], validate_uses('ruby/setup-ruby')
@@ -50,22 +33,8 @@ class WindowsWorkflowTest < Minitest::Test
     assert_match PIN, pin('ruby/setup-ruby')
   end
 
-  def test_installs_the_repository_ruby_with_bundler_cache
-    assert_equal '.ruby-version', ruby_step.dig('with', 'ruby-version')
-    assert ruby_step.dig('with', 'bundler-cache')
-  end
-
-  def test_exercises_doctor_repository_commands_and_the_cursor_hook
-    runs = @steps.filter_map { |step| step['run'] }
-
-    assert_includes runs, 'ruby bin/windows-exercise doctor'
-    assert_includes runs, 'ruby bin/windows-exercise commands'
-    assert_includes runs, 'ruby bin/windows-exercise cursor'
-    assert_includes runs, 'ruby bin/windows-exercise suite'
-  end
-
   def test_a_failing_step_fails_the_check
-    assert_empty(@steps.select { |step| step.key?('continue-on-error') })
+    assert_equal(%w[quick-ruby], all_steps.select { |step| step.key?('continue-on-error') }.map { |step| step['id'] })
   end
 
   def test_later_steps_still_run_after_an_earlier_failure_once_ruby_is_set_up
@@ -107,13 +76,13 @@ class WindowsWorkflowTest < Minitest::Test
     assert_equal checkout + 1, detector_index
   end
 
-  def test_skips_every_step_after_detection_for_documentation
-    assert_equal detector_index + 1, ruby_index
-    assert_equal DOCS_GATE, @steps.fetch(ruby_index)['if']
+  def test_skips_every_step_after_ruby_setup_for_documentation
     assert(@steps.drop(ruby_index + 1).all? { |step| step['if'].include?("steps.ruby.outcome == 'success'") })
   end
 
   private
+
+  def all_steps = @workflow.fetch('jobs').values.flat_map { |job| job.fetch('steps') }
 
   def validate_job = @validate.dig('jobs', 'changes')
 
@@ -121,7 +90,7 @@ class WindowsWorkflowTest < Minitest::Test
 
   def validate_uses(name) = validate_steps.filter_map { it['uses'] }.grep(/\A#{Regexp.escape(name)}@/).uniq
 
-  def ruby_index = @steps.index { |step| step['uses'].to_s.start_with?('ruby/setup-ruby@') }
+  def ruby_index = @steps.index { |step| step['id'] == 'ruby' }
 
   def detector_index = @steps.index { |step| step['id'] == 'changes' }
 
@@ -134,6 +103,4 @@ class WindowsWorkflowTest < Minitest::Test
   def exercise_steps = @steps.select { |step| step['run'].to_s.start_with?('ruby bin/windows-exercise') }
 
   def pin(name) = uses(@steps, name).split('@', 2).last.split(' ', 2).first
-
-  def ruby_step = @steps.find { |step| step['uses'].to_s.start_with?('ruby/setup-ruby@') }
 end

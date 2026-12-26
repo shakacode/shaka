@@ -47,8 +47,9 @@ class WindowsSuitePool
     puts "FAIL #{file}: #{e.class}: #{e.message}"
   end
 
+  # The shard setting is for this runner. A test file that runs its own fixture suite must not inherit it.
   def spawn_file(file, log)
-    Process.spawn(@session.suite_child_env, *@session.suite_file_command(file),
+    Process.spawn({ 'SHAKA_SUITE_SHARD' => nil }.merge(@session.suite_child_env), *@session.suite_file_command(file),
                   chdir: @session.root, out: log.path, err: %i[child out])
   end
 
