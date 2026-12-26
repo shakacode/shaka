@@ -85,7 +85,8 @@ class StartupNoticeTest < Minitest::Test
   def test_cached_notice_and_session_start_run_no_command
     remember('available', at: Time.now)
     script = 'warn "shaka: " + Shaka::StartupNotice.new(home: Dir.home, root: ARGV[0]).line; ' \
-             'Shaka::StartupNotice.session_start(root: ARGV[0])'
+             'Shaka::StartupNotice.session_start(root: ARGV[0]); ' \
+             'abort "loaded installer checkout" if defined?(Shaka::Install::Checkout)'
     output, error, status = Open3.capture3({ 'HOME' => @home, 'PATH' => fake_commands }, RbConfig.ruby, '-I',
                                            LIBRARY, '-rshaka/startup_notice', '-e', script, @root)
     assert_predicate status, :success?, error

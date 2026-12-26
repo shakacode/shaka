@@ -2,7 +2,6 @@
 
 require 'json'
 require_relative 'antigravity_plugin_discovery'
-require_relative 'checkout'
 require_relative 'locations'
 require_relative 'settings_location'
 
@@ -162,6 +161,8 @@ module Shaka
       def checkout_record_for?(record_path, real_target, allow_relocated: false)
         return false unless File.file?(record_path) && !File.symlink?(record_path)
 
+        # Ordinary startup notices need no installer code until a legacy record needs validation.
+        require_relative 'checkout'
         record = JSON.parse(File.read(record_path, encoding: 'UTF-8'))
         expected = allow_relocated ? relocated_directory(record) : real_target
         !expected.nil? && Checkout.new(expected).valid_record?(record)
