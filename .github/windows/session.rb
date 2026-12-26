@@ -31,12 +31,6 @@ class WindowsSession
     files.each { |file| run_one_test(file) }
   end
 
-  def bundle_command
-    bindir = RbConfig::CONFIG.fetch('bindir')
-    names = windows? ? %w[bundle.bat bundle.cmd bundle.exe] : %w[bundle]
-    names.map { |name| File.join(bindir, name) }.find { |path| File.file?(path) } || 'bundle'
-  end
-
   def git_bash
     found = git_bash_candidates.find { |path| File.file?(path) }
     return found if found
@@ -114,7 +108,7 @@ class WindowsSession
     raise "tests failed: #{file}" unless success
   end
 
-  def test_command(file) = [bundle_command, 'exec', RbConfig.ruby, '-Itest', file]
+  def test_command(file) = [RbConfig.ruby, '-rbundler/setup', '-Itest', file]
 
   def test_env = { 'BUNDLE_GEMFILE' => File.join(root, 'Gemfile') }
 

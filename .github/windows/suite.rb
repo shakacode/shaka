@@ -19,9 +19,9 @@ class WindowsSuite < WindowsSession
     self
   end
 
-  def suite_child_env = { 'BUNDLE_GEMFILE' => File.join(root, 'Gemfile') }
+  def suite_child_env = test_env
 
-  def suite_file_command(file) = [bundle_command, 'exec', RbConfig.ruby, '-Itest', file]
+  def suite_file_command(file) = test_command(file)
 
   private
 
