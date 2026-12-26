@@ -524,10 +524,17 @@ Any one of these conditions can make the status pass.
   has a visible line `Shaka: skip — REASON`. The status repeats the reason.
 - The author is exempt. The template exempts `dependabot[bot]`.
 
+If you see **Open decisions**, check the raw PR description for a
+`shaka:decisions` comment on its own line. To show one as an example, use a
+closed code fence at the top level. In a numbered list, start the item
+with `1. Example` at the left margin. Leave a blank line after the title.
+Indent the opening fence, the single comment line and the closing fence
+by four spaces. An unclosed fence still leaves decisions open.
+
 If `shaka/evidence` reports **Merge warning** but you see no banner, check
-the raw PR description. Even a code block can contain Shaka’s hidden warning
-markers. Quote only the visible text in examples. Keep any real warning
-until you resolve it.
+the raw PR description. Even a code block can contain reserved `shaka:merge-warning`
+comments. Shaka uses them to replace the banner. Quote only the visible text in examples.
+Keep any real warning until you resolve it.
 
 Checkpoints count from users listed under `trusted_users` in
 `.agents/shaka/trusted-github-actors.yml` on the default branch, and from the PR's
@@ -591,8 +598,12 @@ checkpoint by hand, and a writer's own PR can carry the skip line, whose reason
 stays visible. It also has these limits:
 
 - Shaka looks for a hidden marker to identify open decisions. Read handwritten
-  questions yourself. A heading alone can pass. In examples, quote only the
-  visible text. A marker inside a list’s code block can still block the PR.
+  questions yourself. A heading alone can pass. Other list layouts can still block
+  the PR. Use a top-level fence or quote only the visible text if the
+  description contains an unfinished fence, a top-level fence that follows
+  other text without a blank line, a multiline HTML comment,
+  a declaration, a processing instruction or a raw block such as `<pre>`,
+  `<script>`, `<style>` or `<textarea>`.
 - If two PRs have the same latest commit, the last result applies to both. Give each PR a
   distinct commit before relying on the status.
 - After a description edit, the previous result stays visible until a new run

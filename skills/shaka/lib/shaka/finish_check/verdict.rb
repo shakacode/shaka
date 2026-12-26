@@ -77,6 +77,7 @@ module Shaka
         # What is missing comes first, so shortening for the status cuts the note, never the items.
         items = "#{join_missing(missing)} for #{pull.head[0, 7]}."
         note = skip_reason(pull.body) ? ' Skip line ignored for this PR.' : ''
+        note += " #{MergeDescriptionGate::WARNING_EXAMPLE}" if missing.any? { |item| item.casecmp?('Merge warning') }
         failure(items, note, pull).merge('missing' => missing)
       end
 

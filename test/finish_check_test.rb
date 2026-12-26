@@ -125,6 +125,78 @@ class FinishCheckDescriptionBlockersTest < Minitest::Test
   DECISIONS_REGION = "#{Shaka::Publishing::OPEN_MARK}\n#{Shaka::PublicationSections::MARKER}\n" \
                      "## Decisions to make\n- Ship?\n#{Shaka::Publishing::CLOSE_MARK}".freeze
 
+  MARKER = Shaka::PublicationSections::MARKER
+  LIST_EXAMPLE = "1. Example\n\n    ```\n    #{MARKER}\n    ```".freeze
+  LIST_EXAMPLE_CRLF = LIST_EXAMPLE.gsub("\n", "\r\n").freeze
+
+  def closed_examples
+    ["<pre>\n~~~\n</pre>\n\n```\n#{MARKER}\n```", " \t\n```text\nChat name\n```\n\n#{LIST_EXAMPLE}",
+     "Paragraph\n2. Example\n   ```\n#{MARKER}\n```",
+     "```\n#{MARKER}\n```", LIST_EXAMPLE, LIST_EXAMPLE_CRLF, "1. Example\n \t\n    ~~~md\n    #{MARKER}\n    ~~~~",
+     "<details>\n\n#{LIST_EXAMPLE}\n</details>", "- - -\n  ```\n#{MARKER}\n  ```"]
+  end
+
+  def test_closed_decision_examples_pass_all_description_checks
+    closed_examples.each do |example|
+      body = "#{REGION}#{example}"
+      assert_nil Shaka::DecisionLabels.guard(nil, {}, body)
+      assert_nil Shaka::MergeDescriptionGate.verify!(body)
+      result, github = check(comments: [checkpoint], body:)
+      assert_equal 'success', result['state'], example
+      assert_equal result['state'], github.statuses.fetch(0).last[:state]
+    end
+  end
+
+  def broken_examples
+    ["<div>\n~~~\n</div>\n\n~~~\n#{LIST_EXAMPLE}", "Prose\n```\ntext\n```\n#{LIST_EXAMPLE}",
+     LIST_EXAMPLE.sub("\n\n", "\n"),
+     "<details>\n#{LIST_EXAMPLE.sub("\n\n", "\n")}\n</details>", "<pre>\n\n#{LIST_EXAMPLE}\n</pre>",
+     "~~~~\n#{LIST_EXAMPLE}", "````\n#{LIST_EXAMPLE}\n```",
+     "- - -\n\n    ```\n  #{MARKER}\n    ```",
+     "- Parent\n  - Child\n\n    ```\n  #{MARKER}\n  ```",
+     "#{LIST_EXAMPLE}\n#{MARKER}", "#{MARKER}\n#{LIST_EXAMPLE}", LIST_EXAMPLE.delete_suffix('    ```'),
+     LIST_EXAMPLE.sub("    #{MARKER}", MARKER), LIST_EXAMPLE.sub('    ```', '    ````'),
+     LIST_EXAMPLE.sub('    ```', '    ```js```'), LIST_EXAMPLE.sub('1. Example', 'Example')]
+  end
+
+  def test_a_real_decision_survives_a_closed_or_broken_list_example
+    broken_examples.each do |example|
+      body = "#{REGION}\n#{example}"
+      assert_raises(Shaka::Error) { Shaka::DecisionLabels.guard(nil, {}, body) }
+      assert_raises(Shaka::Error) { Shaka::MergeDescriptionGate.verify!(body) }
+      result, github = check(comments: [checkpoint], body:)
+      assert_equal ['Open decisions'], result['missing'], example
+      assert_equal result['state'], github.statuses.fetch(0).last[:state]
+    end
+  end
+
+  def test_raw_blocks_that_span_blank_lines_keep_numbered_markers_blocking
+    ['<![CDATA[', '<?xml', '<!DOCTYPE', '<!--', '<script>', '<style>', '<textarea>'].each do |opening|
+      body = "#{REGION}#{opening}\n#{LIST_EXAMPLE}"
+      assert_raises(Shaka::Error) { Shaka::DecisionLabels.guard(nil, {}, body) }
+      assert_raises(Shaka::Error) { Shaka::MergeDescriptionGate.verify!(body) }
+      assert_equal ['Open decisions'], check(comments: [checkpoint], body:).first['missing'], opening
+    end
+  end
+
+  def test_a_managed_region_end_does_not_end_raw_html
+    body = "#{REGION.sub('Shaka description', '<details>')}#{LIST_EXAMPLE.sub("\n\n", "\n")}\n</details>"
+    assert_raises(Shaka::Error) { Shaka::DecisionLabels.guard(nil, {}, body) }
+    assert_raises(Shaka::Error) { Shaka::MergeDescriptionGate.verify!(body) }
+    assert_equal ['Open decisions'], check(comments: [checkpoint], body:).first['missing']
+  end
+
+  def test_warning_delimiters_remain_reserved_even_inside_examples
+    ["```\n#{WARNING}\n```", "#{WARNING}\n#{LIST_EXAMPLE}"].each do |example|
+      body = "#{REGION}\n#{example}"
+      error = assert_raises(Shaka::Error) { Shaka::MergeDescriptionGate.verify!(body) }
+      assert_includes error.message, 'merge-warning'
+      result, = check(comments: [checkpoint], body:)
+      assert_equal ['Merge warning'], result['missing']
+      assert_includes result['detail'], 'merge-warning'
+    end
+  end
+
   def test_a_merge_warning_banner_fails_even_with_a_passing_or_opted_out_checkpoint
     %w[ready opted_out].each do |state|
       result, = check(comments: [checkpoint(state)], body: "#{WARNING}#{REGION}")
@@ -163,5 +235,30 @@ class FinishCheckDescriptionBlockersTest < Minitest::Test
     result, = check(comments: [], body: "#{WARNING}#{REGION}\nShaka: skip — hotfix")
 
     assert_equal %w[success override], result.values_at('state', 'basis')
+  end
+end
+
+class ManagedDecisionExamplesTest < Minitest::Test
+  include FinishCheckFixture
+
+  def test_the_surrounding_description_controls_whether_a_managed_marker_is_an_example
+    example = FinishCheckDescriptionBlockersTest::LIST_EXAMPLE
+    body = REGION.sub('Shaka description', example)
+    wrapped = "<pre>\n#{body}</pre>"
+    marker = Shaka::PublicationSections::MARKER
+
+    refute Shaka::DecisionLabels.asks_for_decisions?(body, managed_only: true)
+    assert Shaka::DecisionLabels.asks_for_decisions?(wrapped, managed_only: true)
+    assert Shaka::DecisionLabels.asks_for_decisions?(wrapped)
+    refute Shaka::DecisionLabels.asks_for_decisions?("#{body}\n#{marker}", managed_only: true)
+    assert Shaka::DecisionLabels.asks_for_decisions?("#{body}\n#{marker}")
+  end
+
+  def test_a_region_boundary_cannot_complete_a_broken_fence
+    example = FinishCheckDescriptionBlockersTest::LIST_EXAMPLE
+    broken = REGION.sub("Shaka description\n", example)
+
+    assert Shaka::DecisionLabels.asks_for_decisions?(broken, managed_only: true)
+    assert Shaka::DecisionLabels.asks_for_decisions?(broken)
   end
 end
