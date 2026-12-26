@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'published_results'
+require_relative 'github/usage_archive_references'
 require_relative 'publication/comment_code_lines'
 require_relative 'usage/usage_records'
 require_relative 'handoff/wip_note'
@@ -21,10 +22,16 @@ module Shaka
       text = body.to_s.gsub("\r\n", "\n")
       return :absent unless text.include?(Publishing::OPEN_MARK) || text.include?(Publishing::CLOSE_MARK)
 
-      region = Publishing.managed_region(text)
-      return :malformed unless region
+      region = visible_region(text)
+      region ? verification(region) : :malformed
+    end
 
-      verification(region)
+    def visible_region(text)
+      return unless Publishing.managed_region(text)
+
+      code = CommentExcerpt::CodeLines.new
+      visible = text.lines.map { code.code?(it) ? "    [code]\n" : it }.join
+      Publishing.managed_region(visible)&.sub(/\A#{UsageArchiveReferences::INVENTORY}/o, '')
     end
 
     def verification(region)
@@ -40,11 +47,9 @@ module Shaka
     def legacy?(region)
       return false unless region.start_with?("\n🤖 ")
 
-      code = CommentExcerpt::CodeLines.new
-      visible = region.lines.reject { code.code?(it) }.join
-      fold = visible.match(PublishedResults::FOLD)
-      fold && visible.include?("\n## Verification\n\n") && LEGACY_LINE.match?(fold.post_match) &&
-        fold.post_match.include?("\n</details>") && visible.include?("\n## Shaka metrics\n")
+      fold = region.match(PublishedResults::FOLD)
+      fold && region.include?("\n## Verification\n\n") && LEGACY_LINE.match?(fold.post_match) &&
+        fold.post_match.include?("\n</details>") && region.include?("\n## Shaka metrics\n")
     end
 
     # A task predating Verification can resume via description. It cannot pass evidence or enter polish.
@@ -53,7 +58,7 @@ module Shaka
       return false unless repo && repo == pull.dig('base', 'repo', 'full_name')
 
       body = pull['body'].to_s.gsub("\r\n", "\n")
-      region = Publishing.managed_region(body)
+      region = visible_region(body)
       return false if region.to_s.include?(VerificationLine::MARKER)
 
       region.to_s.start_with?("\n🤖 ") && region.include?("\n## Evidence and cost\n") &&

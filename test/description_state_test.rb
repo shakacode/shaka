@@ -3,10 +3,12 @@
 require_relative 'finish_check_fixture'
 require_relative 'finish_test'
 require_relative 'github_publication_test'
+require_relative 'description_usage_archive_test'
 
 class DescriptionStateTest < Minitest::Test
   include FinishCheckFixture
   include PublicationFixtures
+  include UsageRecordsFixture
 
   FOLD = "<details>\n<summary>Evidence and limitations</summary>\n\n" \
          "**Validation and review:** `validate` passed; local review by codex at `aaaaaaa`.\n</details>"
@@ -23,9 +25,36 @@ class DescriptionStateTest < Minitest::Test
   def test_current_legacy_and_archived_descriptions
     [REGION, REGION.sub(VERIFICATION, LEGACY),
      Shaka::Publishing.with_archive_guard(REGION).gsub("\n", "\r\n")].each do |body|
-      assert_equal 'success', check(body:, comments: [checkpoint]).first['state']
-      assert_includes polish(body)['steps'], 'description'
+      assert_accepted(body)
     end
+  end
+
+  def assert_accepted(body)
+    assert_equal 'success', check(body:, comments: [checkpoint]).first['state']
+    assert_includes polish(body)['steps'], 'description'
+  end
+
+  def archived_legacy
+    github = DescriptionUsageArchiveTest::MemoryGitHub.new
+    usage = record('codex', 'Old work', responses: Array.new(6000) { |i| "response-#{i}" })
+    github.description(body: "#{LEGACY}\n\n#{usage}\n")
+    github.stored['body'] = "Author text\n#{github.stored['body']}".gsub("\n", "\r\n")
+    [github, usage]
+  end
+
+  def test_an_archived_legacy_description_can_be_refreshed
+    github, usage = archived_legacy
+    body = github.stored['body']
+    assert_includes body, Shaka::UsageArchiveReferences::INVENTORY_PREFIX
+    assert_accepted(body)
+    publish(github) { |pull| refresh(pull) }
+    assert_includes github.stored['body'], 'Author text'
+    assert_includes Shaka::UsageArchive.new(github).expand(github.stored['body']), usage
+  end
+
+  def refresh(pull)
+    carried, = Shaka::DescriptionState.carry({ 'usage' => { 'records' => [] } }, pull)
+    "#{VERIFICATION}\n#{carried.dig('usage', 'carried')}\n"
   end
 
   def test_an_owned_description_with_a_stale_checkpoint_needs_its_owner
@@ -38,6 +67,7 @@ class DescriptionStateTest < Minitest::Test
   end
 
   MALFORMED = [WRAPPED, REGION * 2, REGION.sub(VERIFICATION, Shaka::VerificationLine::MARKER),
+               REGION.sub(VERIFICATION, "~~~\n#{VERIFICATION}\n~~~"), "~~~\n#{REGION}~~~",
                REGION.sub(VERIFICATION, "Excerpt\n#{LEGACY}"), REGION.sub(VERIFICATION, FOLD),
                REGION.sub(VERIFICATION, "🤖 Author\n\n~~~\n#{LEGACY}\n~~~\nMore prose"),
                REGION.sub(VERIFICATION, LEGACY.sub('</details>', ''))].freeze
