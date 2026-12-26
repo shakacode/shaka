@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative 'published_results'
+require_relative 'usage/usage_records'
+require_relative 'handoff/wip_note'
 
 module Shaka
   # Recognizes a description's shape. This says nothing about authorship or whether the checks passed.
@@ -31,20 +33,47 @@ module Shaka
       :malformed
     end
 
-    # Older writers repeated the result under Verification and at the top of a closed evidence fold.
-    # A quoted fold alone cannot authorize replacement of the surrounding text.
+    # Before the marker, successful runs could summarize the full result under Verification.
+    # Require the writer opening and both sections so a quoted excerpt cannot claim adjacent prose.
     def legacy?(region)
-      fold = region.match(PublishedResults::FOLD)
-      return false unless fold && LEGACY_LINE.match?(fold.post_match) && fold.post_match.include?('</details>')
+      return false unless region.start_with?("\n🤖 ")
 
-      line = fold.post_match.lines.first.chomp
-      fold.pre_match.include?("\n## Verification\n\n#{line}\n")
+      fold = region.match(PublishedResults::FOLD)
+      fold && region.include?("\n## Verification\n\n") && LEGACY_LINE.match?(fold.post_match) &&
+        fold.post_match.include?("\n</details>")
+    end
+
+    # A task predating Verification can resume via description. It cannot pass evidence or enter polish.
+    def early_wip?(pull)
+      repo = pull.dig('head', 'repo', 'full_name')
+      return false unless repo && repo == pull.dig('base', 'repo', 'full_name')
+
+      body = pull['body'].to_s.gsub("\r\n", "\n")
+      region = Publishing.managed_region(body)
+      return false if region.to_s.include?(VerificationLine::MARKER)
+
+      region.to_s.start_with?("\n🤖 ") && region.include?("\n## Evidence and cost\n") &&
+        region.include?(UsageRecords::BEGIN_PREFIX) && Handoff::WipNote.extract(body)
+    end
+
+    def carry(content, pull)
+      carried, stats = UsageRecords.carry_from(content, pull)
+      if early_wip?(pull) && (stats['dropped'].positive? || (stats['retained'] + stats['replaced']).zero?)
+        raise Error, 'Restore incomplete usage records before refreshing this older WIP.'
+      end
+
+      [carried, stats]
+    end
+
+    def checked_render(text)
+      verify!("#{Publishing::OPEN_MARK}\n#{text}#{Publishing::CLOSE_MARK}")
+      text
     end
 
     # Guard the full description command, leaving archive maintenance free to rewrite usage records alone.
     def publish(timings, github, **)
       result = timings.publish(github, **) do |pull|
-        verify!(pull['body'], existing: true)
+        verify!(pull['body'], existing: true) unless early_wip?(pull)
         yield pull
       end
       verify!(result['body'])

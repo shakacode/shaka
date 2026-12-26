@@ -261,7 +261,7 @@ end
 def rendered_description(described, github, pull, workflow_version, options)
   root = options.fetch(:root)
   pull = with_timings_comment(pull, options[:timings], github)
-  carried, usage_records = Shaka::UsageRecords.carry_from(described, pull)
+  carried, usage_records = Shaka::DescriptionState.carry(described, pull)
   settings = publication_settings(root, pull, options, github)
   warned(settings.privacy)
   guard_description(github, carried, pull)
@@ -319,7 +319,8 @@ end
 def description_renderer(carried, version, pull, settings, github)
   lambda do |line|
     Shaka::SkillRevisions.within_limit(carried, github, pull) do |content|
-      Shaka::Publication.description(content, version, pull, settings, line, environment: ENV)
+      text = Shaka::Publication.description(content, version, pull, settings, line, environment: ENV)
+      Shaka::DescriptionState.checked_render(text)
     end
   end
 end

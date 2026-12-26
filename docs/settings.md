@@ -525,7 +525,8 @@ damaged Shaka description, restore the last intact region from edit history,
 including usage records and archive references. Keep later edits outside it.
 Resume the owning task for WIP Details or retry polish for an unowned PR.
 Shaka recognizes the verification line in current and older descriptions.
-Formatting cannot prove authorship.
+For a WIP from before verification lines, ask the owning task to refresh the
+description with its usage records. Formatting cannot prove authorship.
 
 Any one of these conditions can make the status pass.
 

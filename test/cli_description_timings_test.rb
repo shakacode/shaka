@@ -3,6 +3,7 @@
 require_relative 'cli_description_decisions_run'
 require_relative 'agent_time_fixture'
 require 'shaka/publication/task_timing'
+require 'shaka/publication/publication'
 require 'shaka/publication/timeline_steps'
 require 'shaka/publication/throughput_stats'
 require 'shaka/github/timings_comment'
@@ -350,6 +351,17 @@ end
 # A description the write will refuse leaves the timings comment alone.
 class CliDescriptionTimingsRefusalTest < Minitest::Test
   include CliTimingsCommentRun
+
+  def test_a_renderer_missing_verification_cannot_write
+    original = Shaka::Publication.method(:description)
+    Shaka::Publication.define_singleton_method(:description) { |*, **| "Missing verification.\n" }
+    status, files = attempt_with_comment({ 'PR_COMMENTS' => JSON.generate([own(40)]) })
+
+    refute_predicate status, :success?
+    refute_match(%r{repos/.*"(PATCH|POST|DELETE)"}, files['gh-log'])
+  ensure
+    Shaka::Publication.define_singleton_method(:description, original)
+  end
 
   def test_a_malformed_managed_region_leaves_the_comment_alone
     body = "<!-- shaka:begin -->\nold\n<!-- shaka:begin -->\nmore\n<!-- shaka:end -->"
