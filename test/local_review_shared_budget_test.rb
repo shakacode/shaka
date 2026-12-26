@@ -395,9 +395,22 @@ class LocalReviewRestartTest < Minitest::Test
       loop_round(head, findings: 0, **RESTART)
       head = next_head(1)
       assert_refused(head, 'Lifetime starts changed', **RESTART)
-      loop_round(head, findings: 0, **LIMIT)
+      loop_round(head, findings: 0, **LIMIT, since_restart: 12)
       assert_equal [14, 12, RESTART[:budget_reason], LIMIT[:budget_reason]],
                    shared.values_at('used', 'restart_after', 'restart_reason', 'reason')
+    end
+  end
+
+  def test_restart_refuses_a_queued_limit_from_the_prior_direction
+    in_loop do |head|
+      old_budget
+      loop_round(head, findings: 0, **RESTART, max_review_executions: 1)
+      spent = shared
+      other_ledger
+      assert_refused(head, '--since-restart', max_review_executions: 12, budget_reason: 'Original plan')
+      assert_refused(head, '--since-restart', **LIMIT, since_restart: 5)
+      assert_equal spent, shared
+      loop_round(head, findings: 0, **LIMIT, since_restart: 12)
     end
   end
 

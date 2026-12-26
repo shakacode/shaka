@@ -519,6 +519,11 @@ Only when the maintainer explicitly changes direction and authorizes a fresh all
 decided. If N changed, check what started before acting again. Never restart for a rebase,
 base change, new ledger or your own strategy change.
 
+For later launches omit the budget flags. To change TOTAL after a restart, confirm the
+authorization applies to that direction and pass `--since-restart N` with the limit and reason.
+Use the recorded `restart_after` for N. This prevents a queued limit from an earlier direction
+from replacing the current one.
+
 Before setting TOTAL, reconcile the maintainer’s allowance with starts missing from the shared count.
 Check earlier ledgers even if they had no limit, launches without `--ledger`, and other directories.
 Shaka does not scan sibling histories. It uses the current ledger’s earlier count as a minimum.

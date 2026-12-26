@@ -22,25 +22,31 @@ module Shaka
     INVALID = 'Invalid task review budget; preserve the ledger and recover its recorded authorization.'
 
     def self.validate_options!(options)
-      selected = options.values_at(:max_review_executions, :budget_reason, :restart_after)
+      selected = options.values_at(:max_review_executions, :budget_reason, :restart_after, :since_restart)
       return if selected.all?(&:nil?)
 
       raise Error, '--max-review-executions and --budget-reason require --ledger' unless options[:ledger]
 
-      limit, reason, restart = selected
+      limit, reason, restart, since = selected
       raise Error, '--max-review-executions must be a positive integer' unless limit.to_s.match?(/\A[1-9]\d*\z/)
       raise Error, '--budget-reason must explain the maintainer authorization' unless
         valid_reason?(reason)
-      raise Error, '--restart-after requires the lifetime start count' unless valid_restart?(restart)
+
+      validate_restart!(restart, since)
     end
 
-    def self.valid_restart?(value) = value.nil? || value.match?(/\A\d+\z/)
+    def self.validate_restart!(restart, since)
+      raise Error, 'Choose either --restart-after or --since-restart.' if restart && since
+      return if [restart, since].compact.all? { |value| value.match?(/\A\d+\z/) }
+
+      raise Error, '--restart-after and --since-restart require a nonnegative start count'
+    end
 
     def self.selection(options)
       return unless options[:max_review_executions]
 
       { limit: options[:max_review_executions].to_i, reason: options[:budget_reason],
-        restart_after: options[:restart_after]&.to_i }
+        restart_after: options[:restart_after]&.to_i, since_restart: options[:since_restart]&.to_i }
     end
 
     def self.valid_reason?(reason)
@@ -51,13 +57,13 @@ module Shaka
       new(content['task_budget'], completed:).record if content.key?('task_budget')
     end
 
-    def self.notice(stored, completed:, describe_slots: false)
+    def self.notice(stored, completed:, style: :standard)
       return [] if stored.nil?
 
       budget = new(stored, completed:)
-      unit = describe_slots ? 'execution slots used.' : 'review starts, including failed launches.'
+      unit = style == :progress ? 'execution slots used.' : 'review starts, including failed launches.'
       ["**Task review budget:** #{budget.starts} of #{budget.limit} #{unit} #{CGI.escapeHTML(stored['reason'])}",
-       *budget.restart_notice]
+       *(budget.restart_notice unless style == :compact)]
     end
 
     def restart_notice
@@ -68,12 +74,12 @@ module Shaka
        "#{CGI.escapeHTML(reason.to_s)}"]
     end
 
-    def initialize(stored, completed:, limit: nil, reason: nil, restart_after: nil)
+    def initialize(stored, completed:, limit: nil, reason: nil, **direction)
       @record = stored || { 'limit' => limit, 'used' => completed, 'reason' => reason }
       validate!(completed)
-      restart!(restart_after, reason) if restart_after
       return unless limit
 
+      authorize!(reason, **direction)
       check_total!(limit, starts)
       @record = record.merge('limit' => limit, 'reason' => reason)
     end
@@ -102,10 +108,15 @@ module Shaka
 
     private
 
-    def restart!(expected, reason)
-      raise Error, 'Lifetime starts changed; reassess with the maintainer.' unless expected == record['used']
+    def authorize!(reason, restart_after: nil, since_restart: nil)
+      unless restart_after
+        return if since_restart == record['restart_after']
 
-      @record = record.merge('restart_after' => expected, 'restart_reason' => reason)
+        raise Error, 'Limit change needs --since-restart matching the current restart.'
+      end
+      raise Error, 'Lifetime starts changed; reassess with the maintainer.' unless restart_after == record['used']
+
+      @record = record.merge('restart_after' => restart_after, 'restart_reason' => reason)
     end
 
     def check_total!(limit, used)
