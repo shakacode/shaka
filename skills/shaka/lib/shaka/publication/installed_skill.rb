@@ -20,8 +20,7 @@ module Shaka
     CONFIG = '^(remote\.origin\.url|remote\..*\.(promisor|partialclonefilter)|extensions\.partialclone)$'
     NOT_SKILL_FILES = %r{\A\.git(/|\z)|(\A|/)\.DS_Store\z}
     # A replacement character stands for a file name Git could not give as text, so it names no file here.
-    BLOB = /\A(\d{6}) blob (\h{40})\t([^\uFFFD]+)\z/
-    LINK = '120000'
+    BLOB = /\A(100644|100755) blob (\h{40})\t([^\uFFFD]+)\z/
     # A local replacement would show another commit's files under a commit's name.
     AS_COMMITTED = { 'GIT_NO_REPLACE_OBJECTS' => '1' }.freeze
     TIMEOUT = 5
@@ -99,10 +98,8 @@ module Shaka
       found.select { |path| File.symlink?(full(path)) || !File.directory?(full(path)) }.sort
     end
 
-    # Git stores a link as its target, so a link out of the folder could show a file this check never compares.
     # Anything but a link or a regular file, such as a pipe that would never finish reading, matches nothing.
     def blob?(file, mode, id)
-      return inside?(file) && hash?(File.readlink(file).b, id) if mode == LINK
       return false if File.symlink?(file) || !File.file?(file) || File.size(file) > LARGEST
 
       executable_mode?(file, mode) && hash?(File.binread(file), id)
@@ -111,8 +108,6 @@ module Shaka
     def executable_mode?(file, mode)
       File::ALT_SEPARATOR || File.stat(file).mode.anybits?(0o100) == (mode == '100755')
     end
-
-    def inside?(link) = File.symlink?(link) && File.realpath(link).start_with?("#{@path}/")
 
     def hash?(content, id) = Digest::SHA1.hexdigest("blob #{content.bytesize}\0#{content}") == id
 

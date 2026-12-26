@@ -36,7 +36,8 @@ module Shaka
     end
 
     # Optional detail should not force a usage archive or crowd out text outside the managed region.
-    def description_fits?(pull, body) = merge(pull['body'].to_s, body).length <= UsageArchive::LIMIT
+    # Leave room for the rendering preview marker appended after rendering (less than 100 characters).
+    def description_fits?(pull, body) = merge(pull['body'].to_s, body).length <= UsageArchive::LIMIT - 100
 
     private
 

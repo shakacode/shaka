@@ -48,10 +48,10 @@ class InstalledSkillTest < Minitest::Test
     assert_edited commit_all
   end
 
-  def test_a_file_in_place_of_a_link_is_an_edit
+  def test_a_committed_link_never_matches_even_when_replaced_by_a_file
     symlink('SKILL.md', installed('link.md'))
     linked = commit_all
-    assert_matches linked
+    assert_edited linked
 
     FileUtils.rm(installed('link.md'))
     write('council/link.md', 'SKILL.md')

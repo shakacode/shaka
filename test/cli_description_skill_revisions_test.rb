@@ -25,9 +25,11 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
   def test_a_match_that_would_overflow_the_description_leaves_the_table_and_existing_text
     row = record('revision' => @first)
     initial, = describe(row)
-    @existing = 'x' * (65_536 - initial.length + 10)
+    @existing = 'x' * (65_536 - initial.length - 10)
     published, = describe(row)
 
+    marker = "\n<!-- shaka:rendering-preview #{'c' * 40} -->\n"
+    assert_operator (published + marker).length, :<=, 65_536
     assert_includes published, @existing
     assert_includes published, "| council | example/skills | #{@first} |"
     refute_includes published, 'Shaka matched'
