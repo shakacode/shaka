@@ -98,7 +98,7 @@ jobs:
       # Sections named together run side by side, each in its own process.
       - name: Repository commands, shaka doctor, and Cursor usage hook
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'checkout' }}
-        run: ruby bin/windows-exercise commands doctor cursor
+        run: ruby bin/windows-exercise commands setup-tests doctor cursor
 
       # PowerShell, as a native Windows user starts Shaka; the exercise also drops Git's Unix tools from PATH.
       - name: Product command starts and install repair
@@ -109,7 +109,7 @@ jobs:
       - name: Product installs
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'install' }}
         shell: pwsh
-        run: ruby bin/windows-exercise product install-tests
+        run: ruby bin/windows-exercise product installs install-tests update-tests
 
       - name: Shaka helper starts from PowerShell
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'install' }}

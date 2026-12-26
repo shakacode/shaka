@@ -21,6 +21,10 @@ class WindowsProduct < WindowsSession
   def call
     record('evidence run starts a repository command') { evidence_run }
     record('review run reads the change and looks for the reviewer') { review_run }
+    self
+  end
+
+  def installs
     INSTALLS.each { |name, scenario| record(name) { install { |home, branch| send(scenario, home, branch) } } }
     self
   end
