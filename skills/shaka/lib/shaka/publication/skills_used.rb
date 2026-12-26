@@ -24,11 +24,18 @@ module Shaka
       raise Error, 'Publication Skills used must be supplied as skills_used, not a details item.'
     end
 
-    def initialize(records)
-      @records = PublicationText.list(records, 'skills_used')
+    # Shaka's own rows stay out of the table, because provenance already names the workflow version that ran.
+    def self.shaka?(record)
+      record['name'].casecmp?('shaka') && record['source'].casecmp?('ShakaCode/shaka')
     end
 
-    def detail = { 'summary' => SUMMARY, 'body' => "#{body}\n\n#{NOTE}" }
+    # `matched` lists the [name, source, revision] rows SkillRevisions found in the skills installed here.
+    def initialize(records, matched: nil)
+      @records = PublicationText.list(records, 'skills_used')
+      @matched = matched || []
+    end
+
+    def detail = { 'summary' => SUMMARY, 'body' => [body, *matches, NOTE].join("\n\n") }
 
     # Names only, for readers who leave the fold closed. The table repeats a skill for each phase; this does not.
     def visible_line
@@ -42,18 +49,25 @@ module Shaka
 
     private
 
+    # Shaka sees the skill as it is at publication, not what the agent loaded.
+    def matches
+      return if @matched.empty?
+
+      named = @matched.map do |name, source, revision|
+        "#{literal(name)} from #{literal(source)} (#{literal(revision)})"
+      end
+      'Shaka matched each local revision to at least one installed copy at publication. ' \
+        "Configured origins: #{named.join(', ')}."
+    end
+
     # Rendering a row validates its record, so every reader of a record goes through here.
     def rows = @rows ||= @records.map { |record| [record, row(record)] }
 
     # Every managed PR uses Shaka, and provenance already names the workflow version that ran.
-    def listed = rows.reject { |record, _| shaka?(record) }
+    def listed = rows.reject { |record, _| self.class.shaka?(record) }
 
     # Encoding punctuation keeps Markdown and HTML out; hyphens stay so names can be searched for.
     def literal(name) = "<code>#{name.gsub(/[^\p{Alnum} -]/) { |character| "&##{character.ord};" }}</code>"
-
-    def shaka?(record)
-      record['name'].casecmp?('shaka') && record['source'].casecmp?('ShakaCode/shaka')
-    end
 
     def body
       return table(listed.map(&:last).uniq) if listed.any?

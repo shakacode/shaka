@@ -230,6 +230,12 @@ rescue Shaka::Error, SystemCallError
   nil
 end
 
+# Shaka's own version, and the skills' as Git records them here rather than as the agent reported them.
+def installed_versions(content, notes, git:)
+  content, revision_notes = Shaka::SkillRevisions.resolve(content, git:)
+  [Shaka::WorkflowVersion.current(git:), content, notes.merge(revision_notes)]
+end
+
 def publication_github(repository, number, github_cli, neutral)
   Shaka::GitHub.new(repository, number, runner: lambda do |argv, stdin_data:|
     Open3.capture3(github_cli, *argv.drop(1), stdin_data:, chdir: neutral)
@@ -310,6 +316,14 @@ def description_timeline(options, carried, github, pull, settings)
   Shaka::ReadyTime.attach(timeline, github, settings.ready_gate)
 end
 
+def description_renderer(carried, version, pull, settings, github)
+  lambda do |line|
+    Shaka::SkillRevisions.within_limit(carried, github, pull) do |content|
+      Shaka::Publication.description(content, version, pull, settings, line, environment: ENV)
+    end
+  end
+end
+
 # Evidence is prepared first; a preview can only replace the rendering that follows it.
 def render_description(carried, version, pull, settings, timeline, options, github) # rubocop:disable Metrics/ParameterLists
   pull = pull.merge('shaka_changed_files' => Shaka::FeaturePublication.files(github, pull))
@@ -318,7 +332,7 @@ def render_description(carried, version, pull, settings, timeline, options, gith
   # Inside the block, so a preview decides on the timings comment with the renderer that writes the body. The
   # description renders once before the comment is edited, so content the renderer refuses leaves the comment alone.
   Shaka::RenderingPreview.publish(options, pull, github) do
-    render = ->(line) { Shaka::Publication.description(carried, version, pull, settings, line, environment: ENV) }
+    render = description_renderer(carried, version, pull, settings, github)
     unlinked = render.call(timeline)
     linked = options[:timings]&.prepare(github, carried, timeline, pull, settings.time_zone)
     linked ? render.call(linked) : unlinked
@@ -659,7 +673,7 @@ begin
                raise Shaka::Error, 'GitHub CLI is unavailable; install gh and authenticate.' unless gh
 
                git = vetted_git(candidate_root)
-               workflow_version = Shaka::WorkflowVersion.current(git:)
+               workflow_version, description_content, notes = installed_versions(description_content, notes, git:)
 
                github = publication_github(repository, number, gh, neutral)
                manage_qa = description_qa_attention(github, candidate_root, options[:ref], git:)
