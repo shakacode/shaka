@@ -24,6 +24,8 @@ puts "root #{root}"
 runner = case section
          when 'doctor' then WindowsDoctor.new(root).call
          when 'commands' then WindowsCommands.new(root).call
+         when 'setup-tests' then WindowsCommands.new(root).setup_tests
+         when 'installs' then WindowsProduct.new(root).installs
          when 'cursor' then WindowsCursor.new(root).call
          when 'product' then WindowsProduct.new(root).call
          when *WindowsProductTests::GROUPS.keys then WindowsProduct.new(root).start_tests(section)

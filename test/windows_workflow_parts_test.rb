@@ -7,7 +7,7 @@ require_relative '../.github/windows/product_tests'
 
 # The Windows exercise is split among matrix parts, and the required `windows` check joins their results.
 class WindowsWorkflowPartsTest < Minitest::Test
-  SECTIONS = (%w[commands cursor doctor product] + WindowsProductTests::GROUPS.keys).freeze
+  SECTIONS = (%w[commands cursor doctor product setup-tests installs] + WindowsProductTests::GROUPS.keys).freeze
   UPSTREAM = "(github.event_name != 'schedule' || github.repository == 'shakacode/shaka')"
   RESULTS = { 'success' => true, 'failure' => false, 'cancelled' => false, 'skipped' => false, '' => false }.freeze
 
