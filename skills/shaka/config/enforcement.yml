@@ -134,7 +134,7 @@ rules:
       and stops before push. Ruby neither intercepts Git push nor verifies the user's choice.
   - id: conflict-fix-draft-push
     phase: verify
-    quote: One push comes before review, whatever another step or limit says
+    quote: Outside interactive mode, when an open draft conflicts with its base
     rule: Push a validated conflict fix to its existing draft before review finishes
     enforced_by: agent
     note: >-
