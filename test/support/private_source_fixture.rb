@@ -9,11 +9,15 @@ module PrivateSourceFixture
 
   def with_git_repository
     Dir.mktmpdir('shaka-private') do |root|
-      git(root, 'init', '--quiet')
-      git(root, 'config', 'user.name', 'Test')
-      git(root, 'config', 'user.email', 'test@example.com')
+      initialize_private_repository(root)
       yield root
     end
+  end
+
+  def initialize_private_repository(root)
+    git(root, 'init', '--quiet')
+    git(root, 'config', 'user.name', 'Test')
+    git(root, 'config', 'user.email', 'test@example.com')
   end
 
   def git(root, *)

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
-require_relative 'review_prompt_file_test'
+require_relative 'support/review_prompt_file_fixture'
 
 # A cloud machine without reviewer CLIs or keys must learn from one run that no reviewer can start.
 class ReviewLaunchBlockTest < Minitest::Test
