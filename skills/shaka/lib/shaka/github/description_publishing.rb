@@ -35,6 +35,9 @@ module Shaka
       checked_description(current, merged, prose)
     end
 
+    # Optional detail should not force a usage archive or crowd out text outside the managed region.
+    def description_fits?(pull, body) = merge(pull['body'].to_s, body).length <= UsageArchive::LIMIT
+
     private
 
     def measured(prose, supplied)

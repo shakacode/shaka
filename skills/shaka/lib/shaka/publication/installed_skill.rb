@@ -105,7 +105,11 @@ module Shaka
       return inside?(file) && hash?(File.readlink(file).b, id) if mode == LINK
       return false if File.symlink?(file) || !File.file?(file) || File.size(file) > LARGEST
 
-      hash?(File.binread(file), id)
+      executable_mode?(file, mode) && hash?(File.binread(file), id)
+    end
+
+    def executable_mode?(file, mode)
+      File::ALT_SEPARATOR || File.stat(file).mode.anybits?(0o100) == (mode == '100755')
     end
 
     def inside?(link) = File.symlink?(link) && File.realpath(link).start_with?("#{@path}/")

@@ -316,6 +316,14 @@ def description_timeline(options, carried, github, pull, settings)
   Shaka::ReadyTime.attach(timeline, github, settings.ready_gate)
 end
 
+def description_renderer(carried, version, pull, settings, github)
+  lambda do |line|
+    Shaka::SkillRevisions.within_limit(carried, github, pull) do |content|
+      Shaka::Publication.description(content, version, pull, settings, line, environment: ENV)
+    end
+  end
+end
+
 # Evidence is prepared first; a preview can only replace the rendering that follows it.
 def render_description(carried, version, pull, settings, timeline, options, github) # rubocop:disable Metrics/ParameterLists
   pull = pull.merge('shaka_changed_files' => Shaka::FeaturePublication.files(github, pull))
@@ -324,7 +332,7 @@ def render_description(carried, version, pull, settings, timeline, options, gith
   # Inside the block, so a preview decides on the timings comment with the renderer that writes the body. The
   # description renders once before the comment is edited, so content the renderer refuses leaves the comment alone.
   Shaka::RenderingPreview.publish(options, pull, github) do
-    render = ->(line) { Shaka::Publication.description(carried, version, pull, settings, line, environment: ENV) }
+    render = description_renderer(carried, version, pull, settings, github)
     unlinked = render.call(timeline)
     linked = options[:timings]&.prepare(github, carried, timeline, pull, settings.time_zone)
     linked ? render.call(linked) : unlinked

@@ -23,6 +23,13 @@ module Shaka
       new(git:, home:).resolve(content)
     end
 
+    def self.within_limit(content, github, pull)
+      rendered = yield content
+      return rendered if Array(content[MATCHED]).empty? || github.description_fits?(pull, rendered)
+
+      yield content.except(MATCHED)
+    end
+
     def initialize(git:, home:)
       @git = git
       @home = home

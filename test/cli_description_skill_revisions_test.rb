@@ -22,6 +22,17 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
     refute result.key?('skill_revisions')
   end
 
+  def test_a_match_that_would_overflow_the_description_leaves_the_table_and_existing_text
+    row = record('revision' => @first)
+    initial, = describe(row)
+    @existing = 'x' * (65_536 - initial.length + 10)
+    published, = describe(row)
+
+    assert_includes published, @existing
+    assert_includes published, "| council | example/skills | #{@first} |"
+    refute_includes published, 'Shaka matched'
+  end
+
   def test_a_match_names_its_source_when_two_rows_share_a_revision
     published, result = describe(record('revision' => @first), record('revision' => @first, 'source' => 'other/skills'))
 
@@ -54,6 +65,10 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
   end
 
   private
+
+  def fake_gh
+    super.sub("'body' => ''", "'body' => 'x' * #{@existing.to_s.size}")
+  end
 
   def describe(*records)
     write_fake_commands(@home)

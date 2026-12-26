@@ -19,6 +19,19 @@ class InstalledSkillTest < Minitest::Test
     assert_edited
   end
 
+  def test_losing_the_executable_bit_is_an_edit
+    skip 'POSIX file modes are unavailable' if Gem.win_platform?
+
+    write('council/run', 'run')
+    File.chmod(0o755, installed('run'))
+    git('config', 'core.filemode', 'true')
+    both = commit_all
+    assert_matches both
+
+    File.chmod(0o644, installed('run'))
+    assert_edited both
+  end
+
   def test_a_deleted_file_is_an_edit
     both = write_and_commit('council/notes.md', 'notes')
     assert_matches both
