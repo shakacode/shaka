@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require_relative 'support/git_template_fixture'
 require 'fileutils'
 require 'json'
 require 'tempfile'
@@ -1887,27 +1888,29 @@ module LocalReviewFixture
   def run_review(root, base, head, bin, options = {})
     reviewer = options.fetch(:reviewer, 'codex')
     arguments = review_arguments(root, base, head, reviewer, options)
-    # A home without a reviewer list, so the developer's own list cannot change the run.
-    env = { 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'HOME' => bin }.merge(options.fetch(:env, {}))
+    # Keep the developer’s reviewer list and Codex home out of the fixture unless the test supplies its own.
+    env = { 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'HOME' => bin, 'CODEX_HOME' => nil }.merge(options.fetch(:env, {}))
     Open3.capture3(env, *arguments, chdir: options.fetch(:cwd, Dir.pwd))
   end
 
   def with_repository
-    Dir.mktmpdir('shaka-local-review') do |root|
-      Dir.mktmpdir('shaka-review-cli') do |bin|
-        init_candidate!(root)
-        commit!(root, 'before', 'base')
-        base = git!(root, 'rev-parse', 'HEAD').strip
-        commit!(root, 'after', 'change')
-        yield root, base, git!(root, 'rev-parse', 'HEAD').strip, bin
-      end
+    template = GitTemplateFixture.fetch(:local_review) { |dir| build_review_template(dir) }
+    base, head = File.readlines(File.join(template, 'revisions'), chomp: true)
+    Dir.mktmpdir('shaka-local-review') do |dir|
+      root = GitTemplateFixture.copy(File.join(template, 'repo'), File.join(dir, 'repo'))
+      Dir.mktmpdir('shaka-review-cli') { |bin| yield root, base, head, bin }
     end
   end
 
-  def init_candidate!(root)
+  def build_review_template(dir)
+    root = File.join(dir, 'repo')
+    Dir.mkdir(root)
     git!(root, 'init')
     File.write(File.join(root, '.git', 'info', 'exclude'), CANDIDATE_FIXTURES.join("\n"))
     File.write(File.join(root, 'AGENTS.md'), "Trusted test criteria\n")
+    commit!(root, 'before', 'base')
+    commit!(root, 'after', 'change')
+    File.write(File.join(dir, 'revisions'), git!(root, 'rev-parse', 'HEAD^', 'HEAD'))
   end
 
   def commit!(root, contents, message)
