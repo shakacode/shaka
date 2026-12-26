@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'claude_usage_test'
+require_relative 'claude_usage_fixture'
 require 'open3'
 require 'shaka/usage/journal'
 require 'tmpdir'

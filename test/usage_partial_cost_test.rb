@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'usage_cost_test'
+require_relative 'anthropic_cost_fixture'
 
 # A few unpriceable responses must not hide the price of every other response in the column.
 class UsagePartialCostTest < Minitest::Test

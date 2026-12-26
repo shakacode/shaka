@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require_relative 'claude_usage_test'
-require_relative 'pi_usage_test'
+require_relative 'claude_usage_fixture'
+require_relative 'pi_usage_fixture'
 require 'shaka/usage/usage'
 require 'shaka/usage/journal_records'
 
