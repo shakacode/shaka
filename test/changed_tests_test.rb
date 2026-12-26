@@ -59,6 +59,15 @@ class ChangedTestsTest < Minitest::Test
                  @selector.tests_for([%w[M skills/shaka/lib/shaka/beta.rb]])
   end
 
+  def test_a_shared_helper_cycle_reaches_each_test_once
+    File.write(File.join(@root, 'test/first.rb'), "require_relative 'second'\n")
+    File.write(File.join(@root, 'test/second.rb'), "require_relative 'first'\n")
+    File.write(File.join(@root, 'test/one_test.rb'), "require_relative 'first'\nrequire_relative 'second'\n")
+    File.write(File.join(@root, 'test/two_test.rb'), "require_relative 'second'\n")
+
+    assert_equal %w[test/one_test.rb test/two_test.rb], @selector.tests_for([%w[M test/first.rb]])
+  end
+
   def test_a_file_the_helper_loads_selects_tests_that_start_the_helper
     assert_equal %w[test/cli_test.rb test/configuration_boundary_test.rb],
                  @selector.tests_for([%w[M skills/shaka/lib/shaka/gamma.rb]])
