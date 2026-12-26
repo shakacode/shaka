@@ -43,7 +43,9 @@ module Shaka
       private
 
       def read(*args)
-        out, _, ok = @run.call(['gh', 'api', *args])
+        out, error, ok = @run.call(['gh', 'api', *args])
+        return [] if !ok && args.first.include?('/rules/branches/') && "#{out}#{error}".match?(PLAN_WITHOUT_RULESETS)
+
         JSON.parse(out) if ok
       rescue JSON::ParserError
         nil

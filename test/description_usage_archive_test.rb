@@ -45,6 +45,13 @@ class DescriptionUsageArchiveTest < Minitest::Test
     assert_carry_recovery(github)
   end
 
+  def test_archived_accounting_survives_an_edit_with_windows_line_endings
+    github = MemoryGitHub.new
+    github.description(body: "#{large_record}\n")
+    github.stored['body'] = github.stored['body'].gsub("\n", "\r\n")
+    assert_carry_recovery(github)
+  end
+
   def assert_carry_recovery(github)
     fresh = record('claude-code', 'Independent review', responses: ['review-response'], contribution: 'review')
     github.description do |pull|

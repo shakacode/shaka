@@ -12,13 +12,18 @@ class DoctorEvidenceCoverageTest < Minitest::Test
     target = { name: 'release/v1', refUpdateRule: classic }
     list = { workflows:, total_count: workflows.size } if workflows
     responses = [list, { data: { repository: { target: } } }, rules]
-    run = lambda do |argv|
+    @calls = []
+    Shaka::Doctor::EvidenceCoverage.new(runner(responses), base: 'release/v1').call
+  end
+
+  def runner(responses)
+    lambda do |argv|
       @calls << argv
       value = responses.shift
+      next ['', 'HTTP 403: Upgrade to GitHub Pro or make this repository public', false] if value == :plan
+
       value ? [JSON.generate(value), '', true] : ['', 'HTTP 403', false]
     end
-    @calls = []
-    Shaka::Doctor::EvidenceCoverage.new(run, base: 'release/v1').call
   end
 
   def test_workflow_alone_does_not_require_the_status
@@ -32,6 +37,10 @@ class DoctorEvidenceCoverageTest < Minitest::Test
   def test_classic_or_ruleset_protection_can_require_the_status
     assert_includes coverage(rules: [RULE])[:summary], 'shaka/evidence required'
     assert_includes coverage(classic: { requiredStatusCheckContexts: ['shaka/evidence'] })[:summary], 'required'
+  end
+
+  def test_a_plan_without_rulesets_leaves_only_classic_protection
+    assert_includes coverage(rules: :plan)[:summary], 'shaka/evidence optional'
   end
 
   def test_unavailable_reads_do_not_establish_absence

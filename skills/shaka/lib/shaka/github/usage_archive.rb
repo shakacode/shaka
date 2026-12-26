@@ -54,6 +54,7 @@ module Shaka
     # never accounting evidence. Reading is restricted to this PR's API comments.
     def expand(body)
       @read = {}
+      body = body.gsub("\r\n", "\n") if Publishing::GUARD_PATTERN.match?(body)
       region = archive_region(body)
       return body unless region&.include?(PREFIX)
 

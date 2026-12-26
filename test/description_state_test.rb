@@ -8,8 +8,9 @@ class DescriptionStateTest < Minitest::Test
   include FinishCheckFixture
   include PublicationFixtures
 
-  LEGACY = "<details>\n<summary>Evidence and limitations</summary>\n\n" \
-           "**Validation and review:** `validate` passed; local review by codex at `aaaaaaa`.\n</details>"
+  FOLD = "<details>\n<summary>Evidence and limitations</summary>\n\n" \
+         "**Validation and review:** `validate` passed; local review by codex at `aaaaaaa`.\n</details>"
+  LEGACY = "## Verification\n\n#{FOLD.lines[3]}\n#{FOLD}".freeze
   WRAPPED = "<!-- shaka:begin -->\nAuthor text\n<!-- shaka:end -->"
 
   def publish(github, &)
@@ -35,7 +36,8 @@ class DescriptionStateTest < Minitest::Test
     assert_includes assert_raises(Shaka::Error) { polish(body) }.message, 'resume'
   end
 
-  MALFORMED = [WRAPPED, REGION * 2, REGION.sub(VERIFICATION, Shaka::VerificationLine::MARKER)].freeze
+  MALFORMED = [WRAPPED, REGION * 2, REGION.sub(VERIFICATION, Shaka::VerificationLine::MARKER),
+               REGION.sub(VERIFICATION, FOLD), REGION.sub(VERIFICATION, LEGACY.delete_suffix('</details>'))].freeze
 
   def test_malformed_descriptions_block_polish_and_publication_even_with_a_current_checkpoint
     MALFORMED.each do |body|

@@ -9,7 +9,7 @@ module Shaka
                'For damaged Shaka output, restore the last intact region with its usage records and archive ' \
                'references from edit history. Preserve later edits outside it. If unsure, stop and ask the owner.'
     CURRENT = /^#{Regexp.escape(VerificationLine::MARKER)}\n#{Regexp.escape(VerificationLine::LABEL)} \S/
-    LEGACY = /#{PublishedResults::FOLD.source}#{Regexp.escape(VerificationLine::LABEL)} \S/
+    LEGACY_LINE = /\A#{Regexp.escape(VerificationLine::LABEL)} \S/
 
     module_function
 
@@ -25,10 +25,20 @@ module Shaka
 
     def verification(region)
       case region.scan(VerificationLine::MARKER).size
-      when 0 then return :recognized if LEGACY.match?(region)
+      when 0 then return :recognized if legacy?(region)
       when 1 then return :recognized if CURRENT.match?(region)
       end
       :malformed
+    end
+
+    # Older writers repeated the result under Verification and at the top of a closed evidence fold.
+    # A quoted fold alone cannot authorize replacement of the surrounding text.
+    def legacy?(region)
+      fold = region.match(PublishedResults::FOLD)
+      return false unless fold && LEGACY_LINE.match?(fold.post_match) && fold.post_match.include?('</details>')
+
+      line = fold.post_match.lines.first.chomp
+      fold.pre_match.include?("\n## Verification\n\n#{line}\n")
     end
 
     # Guard the full description command, leaving archive maintenance free to rewrite usage records alone.

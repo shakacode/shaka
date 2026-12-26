@@ -101,6 +101,18 @@ class FinishCheckInputsTest < Minitest::Test
     assert result['description'].end_with?(" Run /shaka #{URL}"), result['description']
   end
 
+  def test_a_damaged_owned_body_with_many_blockers_keeps_a_complete_next_action
+    note = "<details>\n<summary>WIP Details</summary>\n\nOwned\n\n</details>"
+    body = REGION.sub(VERIFICATION, note)
+    warning = "#{Shaka::MergeWarningRegion::OPEN}\nWarning\n#{Shaka::MergeWarningRegion::CLOSE}\n"
+    blocked = "#{warning}#{body}\n#{Shaka::PublicationSections::MARKER}\n- Ship?"
+    [blocked, blocked + Shaka::Publishing::OPEN_MARK].each do |text|
+      result, = check(body: text, comments: [checkpoint(head: BASE)])
+      assert result['description'].end_with?('job summary.'), result['description']
+      assert_includes result['detail'], 'if WIP Details are present'
+    end
+  end
+
   def test_a_skip_line_in_a_comment_or_code_fence_does_not_skip
     ["<!--\nShaka: skip — template example\n-->", "```text\nShaka: skip — documented example\n```",
      "````\n```\nShaka: skip — nested fence\n````",

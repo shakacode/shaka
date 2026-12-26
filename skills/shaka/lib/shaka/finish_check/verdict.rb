@@ -131,11 +131,11 @@ module Shaka
       end
 
       def recovery(items, note, pull)
-        resume = Handoff::WipNote.extract(pull.body)
-        action = resume ? " Run /shaka #{pull.url}" : ' See recovery in the job summary.'
-        retry_prompt = resume ? action : " Then run /shaka polish #{pull.url}"
-        status('failure', "#{items}#{action}", 'missing')
-          .merge('detail' => "#{items}#{note} #{DescriptionState::RECOVERY}#{retry_prompt}")
+        action = " Run /shaka #{pull.url}" if Handoff::WipNote.extract(pull.body)
+        action = ' See recovery in the job summary.' unless action && items.length + action.length <= DESCRIPTION_LIMIT
+        detail = "#{items}#{note} #{DescriptionState::RECOVERY} After recovery, resume the owner with /shaka " \
+                 "#{pull.url} if WIP Details are present. Otherwise run /shaka polish #{pull.url}"
+        status('failure', "#{items}#{action}", 'missing').merge('detail' => detail)
       end
 
       def status(state, description, basis)
