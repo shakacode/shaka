@@ -213,6 +213,8 @@ test/private_trial_publication_test.rb
 test/project_guidance_test.rb
 test/prompt_show_test.rb
 test/prose_limits_config_test.rb
+test/publication_reviewer_shortfall_test.rb
+test/publication_settings_test.rb
 test/publication_template_layout_test.rb
 test/release_install_lifecycle_test.rb
 test/release_preflight_integrity_test.rb
