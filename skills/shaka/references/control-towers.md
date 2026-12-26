@@ -4,6 +4,9 @@ This reference is part of the installed tower skills. Read it for setup,
 registration, triage, assignments, handoffs, and adoption trials. Control towers
 are advanced pilot features; establish basic Shaka delivery first.
 
+An RCT works independently on every host.
+Never infer absence from failed discovery or create a master during RCT setup.
+
 ## Establish a master tower in Codex
 
 Use [official installation](official-installation.md#install) to obtain the Codex
@@ -33,35 +36,38 @@ Cursor, OpenCode, and terminal-only installs use the Shaka skill and the
 
 The installed RCT skill verifies the task's project, current Git root, remotes,
 and live GitHub identity. It makes the current task the one RCT for that repository,
-pins it, and registers it with the existing MCT. Setup is incomplete until the MCT
-acknowledges the same repository and task. Missing or ambiguous repository identity,
-an existing different RCT, and missing or ambiguous MCT ownership are errors rather
-than guesses.
+pins it, and records setup. Stop on ambiguous identity or ownership or a
+different RCT for this repository. If a master exists, require its acknowledgment
+for registration. To connect a standalone tower later, rerun `$rct` in it.
 
 One RCT owns one repository. Closely related repositories still use separate RCTs;
-the MCT coordinates their ordering and dependencies. If a saved project contains
+an optional MCT coordinates their ordering and dependencies. If a saved project contains
 several repositories, start the task with its current checkout rooted in the one
 repository the tower will own. `$rct` takes no path or repository argument.
 
 The setup request authorizes its native title, pin, and registration operations.
-It does not assign backlog work or create delivery tasks. After registration, the
+It does not assign backlog work or create delivery tasks. After setup, the
 RCT follows [interactive selection](#select-work-interactively) to give a read-only
 recommendation from live state before starting a selected delivery through `$shaka`.
 
+## Check Claude tower titles
+
+Discover active Claude towers by suffix. Removing it retires the session
+from discovery. Check known session IDs for renamed towers and report
+missing suffixes so the user can restore any still in use. Always check
+the caller's own available history for conflicting roles.
+
 ## Establish a master tower in Claude Code
 
-Install the tower skills with `--with-claude-towers`, open the Claude Code desktop
+Use `--agent claude --with-claude-towers` for the standard checkout install.
+Open the Claude Code desktop
 session you want to hold the master role, and send:
 
 ```text
 /mct-claude
 ```
 
-The skill searches your active sessions for one already holding the role and stops
-with `MCT setup error: master control tower already exists` when it finds one, or
-`master control tower is ambiguous` when several carry the title. Otherwise it
-renames the session to end in `MCT — Shaka`, pins it, reads both changes back, and
-reports the result.
+Follow the installed `/mct-claude` skill for ownership checks and setup.
 
 Check for an existing master before creating one. The session API does not enforce
 a unique master per installation.
@@ -71,7 +77,7 @@ and asks you to resolve it; it never picks a winner, and it never renames, unpin
 or ends another session. A title left behind by an abandoned setup is a stale hint
 you can clear, not a corrupt registry.
 
-Repository towers find the master by that suffix, so keep it while the session holds
+Repository towers find the master by its `MCT — Shaka` suffix, so keep it while the session holds
 the role. Each registration lives in its own tower's transcript, and the master
 derives the current tower set by reading live sessions, so the role adds no file,
 database, or scheduler, and towers survive replacing the master itself. This skill
@@ -84,12 +90,11 @@ operations. It assigns no backlog, creates no worker session, and grants no merg
 authority. A repository tower registers by recording its setup in its own session.
 On each `/mct-claude`, the master verifies every tower's repository, session, and
 default branch from its own reads, and reports a duplicate or mismatched tower to
-you. A notice may not start the master's turn, so send `/mct-claude` there again
-after setting up a tower.
+you. Send `/mct-claude` there again after setting up a tower.
 
 ## Establish a repository tower in Claude Code
 
-With a master established, open a Claude Code desktop session in the repository you
+Open a Claude Code desktop session in the repository you
 want the tower to own, and send:
 
 ```text
@@ -100,19 +105,17 @@ It takes no arguments: the session's own checkout selects the repository. The sk
 confirms the Git root containing the session's working directory, the remotes, and live
 GitHub identity. That working directory alone selects the repository, and a linked
 worktree is valid wherever it lives. A session opened somewhere Git knows nothing about
-is refused rather than guessed at. Missing or ambiguous repository identity, an
-existing tower for the same repository, and a missing or ambiguous master are errors
-rather than guesses.
+is refused rather than guessed at. Stop on missing or ambiguous repository identity,
+a duplicate tower, or ambiguous master ownership.
 
 The skill resolves the display prefix with `shaka prefix`, renames the session to
 `<PREFIX> RCT — Shaka`, pins it, and then states the
-recorded setup in the session itself: the repository, session, default branch, and
+recorded setup in its final reply: the repository, session, default branch, and
 one-repository scope. That written record is the registration and
 makes the role durable: the master establishes ownership by reading the tower's
 session, and towers outlive the master that verified them.
 
-The tower also sends the master a notice and waits for no reply. When the notice is
-not delivered, the tower names one step: open the master and send `/mct-claude`.
+If a master exists, the tower names one step: open the master and send `/mct-claude`.
 
 The two hosts cannot see each other's sessions, so a Claude master coordinates Claude
 repository towers and a Codex master coordinates Codex ones. Do not mix hosts within
@@ -120,7 +123,8 @@ one tower set.
 
 ## Establish a master tower in Antigravity
 
-Install the tower skills with `--agent antigravity --with-antigravity-towers`, open
+The native plugin already bundles both skills. For checkout installs only,
+use `--agent antigravity --with-antigravity-towers`. Open
 the Antigravity 2.0 conversation you want to hold the master role, and send:
 
 ```text
@@ -133,7 +137,7 @@ transcript verification, conflict refusal, and self-only stamping. `agy` CLI lac
 
 ## Establish a repository tower in Antigravity
 
-With an Antigravity master established, open a conversation in the repository checkout
+Open a conversation in the repository checkout
 you want the tower to own, and send:
 
 ```text
@@ -148,8 +152,8 @@ Code tower sets.
 
 ## Establish T3 Code towers
 
-Install with `--with-t3-towers` into a skills directory the provider reads. Run the
-`mct-t3` skill to register the master and `rct-t3` in each repository thread, using
+Install with `--with-t3-towers` into a skills directory the provider reads. Run
+`rct-t3` in each repository thread and optionally `mct-t3` in a separate thread, using
 the provider's invocation (`$mct-t3`/`$rct-t3` in Codex; `/mct-t3`/`/rct-t3` in
 Claude Code and Antigravity). Setup requires committed team settings on the default
 branch, a nonempty `$T3CODE_THREAD_ID`, and native T3 thread tools.
@@ -165,9 +169,11 @@ if it has no role suffix. List across projects with
 `t3_thread_read` and exclude threads whose readback says `archived`.
 Use their returned `link` values verbatim.
 
-Search each candidate's transcript for its latest setup statement.
-Read older pages with `beforePosition: earlierPosition` and read truncated text
-with `itemId` and `textOffset: nextTextOffset`. Accept only a completed local
+Search each candidate and the caller for the latest setup record.
+Read older pages with `beforePosition: earlierPosition` until you find it
+or exhaust the history. For truncated items, use `itemId` and advance
+`textOffset: nextTextOffset` until the text is complete. Stop if a
+required read cannot be completed. Accept only a completed local
 `assistant_message` whose `sourceThreadId` matches that thread and that states
 its own setup as an outcome. Require `master setup recorded` with its own link,
 or `tower setup recorded` with its own link, canonical `OWNER/REPOSITORY`,
@@ -222,8 +228,13 @@ proof of ownership, authorization, or completion.
 
 ## Select work interactively
 
-After `$rct` registration completes, or `/rct-claude`, `/rct-antigravity`, or `/rct-t3` records
-its setup, give a read-only
+Local work in a standalone RCT needs no new master search. Before recommending
+or starting work that depends on another repository (including direct assignments),
+refresh master discovery. Stop on unresolved ownership. On Codex desktop, if
+the discovered master has not acknowledged this RCT, stop and ask the user
+to run `$rct` here. Bring ordering and dependency decisions to the verified
+master or, without one, to the user. Keep each delivery with its repository owner.
+After successful setup give a read-only
 recommendation from a fresh read of live issues, PRs, tracker relationships, and
 any native task ownership the host exposes, not from the setup-time inventory.
 Reread this section
@@ -438,8 +449,8 @@ On Linear, use native blocked/blocking issue relations
 cannot represent, and keep it human-readable. GitHub PRs hold implementation,
 validation, review, walkthrough, usage, and final-state evidence. Link them to
 their source issue when sharing is authorized. RCT and delivery transcripts are
-working views, not canonical portfolio state. Cross-repository priority belongs
-to the MCT; each repository's issue and PR facts remain in that repository or its
+working views, not canonical portfolio state. When present, the MCT coordinates
+cross-repository priorities. Each repository's issue and PR facts remain in that repository or its
 selected project tracker.
 
 ## Choose models for tower work
@@ -542,11 +553,13 @@ assigns work there. Their PRs and checks are not adoption dependencies.
 3. Apply the role to one existing RCT and complete one real Shaka task. Require
    the correct repository, no duplicate owner, actual checks, current review when
    required, a commit-bound walkthrough when one is due, and the authorized merge or PR handoff.
-4. Read back GitHub's final state and have the master consume the result. Record
+4. Read back GitHub's final state and report it to the user. In a paired trial,
+   verify that the master consumed the result. Record
    the tested source revision and outcome once in the existing rollout record.
    Delivery, acknowledgment, and verified completion are different facts.
-5. Expand to the remaining repositories only after that pilot succeeds and their
-   adoption is authorized. Reuse their commands, owners, and approval requirements.
+5. A standalone trial proves only standalone use. Before expanding paired use,
+   verify master consumption in a paired trial. Expand only to authorized repositories
+   after the pilot succeeds. Reuse their commands, owners, and approval requirements.
 
 Check negative cases too: an owned target must reuse or wait for its owner;
 an Ask-ready task hands merge to GitHub rather than another agent turn; a changed head needs fresh evidence;

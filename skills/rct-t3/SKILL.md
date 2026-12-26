@@ -15,7 +15,7 @@ every candidate checkout. If either resolves inside one, stop with
 `scripts/shaka` path for the Shaka commands below.
 
 Load `t3_thread_list`, `t3_thread_read`, `t3_thread_update`,
-`t3_thread_organize`, `t3_thread_send`, and `t3_project_read` through
+`t3_thread_organize`, and `t3_project_read` through
 `tool_search` and `tool_call` if deferred. If the required setup tools are unavailable, stop with
 `RCT setup error: host session tools are unavailable` and point to the
 [repository role prompt](../shaka/references/control-towers.md#role-prompts).
@@ -45,12 +45,13 @@ Then resolve the title prefix with `shaka prefix --root ROOT --ref SHA` and use
 its JSON `prefix` field. If policy or prefix cannot be verified, stop before
 mutating the thread.
 
-## Register with the master
+## Verify ownership and record setup
 
 Use [T3 Code discovery](../shaka/references/control-towers.md#discover-t3-code-towers)
 to classify `$T3CODE_THREAD_ID` and every active MCT and RCT candidate against
 this repository. Stop with `RCT setup error: tower ownership is unverified` if
-`$T3CODE_THREAD_ID` is unavailable, the listing fails, or any other RCT
+`$T3CODE_THREAD_ID` is unavailable, the listing or any required transcript read (including older
+pages of this thread) fails or remains incomplete, or any other RCT
 candidate is an **unresolved claim**; list every blocking thread's verbatim
 `link` and why its check failed so the user knows which thread to archive or
 repair. Ignore **verified elsewhere** siblings
@@ -68,10 +69,10 @@ repository without blocking this one).
   `RCT setup error: repository already has an RCT` and link it. Proceed only
   when no other thread is a verified owner (this thread may be new, already the
   sole verified owner, or repairing its own partial RCT suffix).
-- Require one active thread with the master suffix and its own master record.
+- With no active master suffix, proceed standalone. For a single match,
+  require its own master record or stop and report the unverified thread.
   If more than one thread carries that suffix, stop with
   `RCT setup error: Master Control Tower is ambiguous` and list their links.
-  If none qualifies, stop with `RCT setup error: Master Control Tower not found`.
 
 Rename this thread to `<PREFIX> RCT — Shaka` via
 `t3_thread_update({ action: "rename", title })` and pin it via
@@ -80,10 +81,13 @@ in the thread. Read back with `t3_thread_read` and stop on failure or mismatch.
 
 State `tower setup recorded` in plain text with the verified `OWNER/REPOSITORY`,
 this thread's link, Git root, default branch, and one-repository scope.
+Without a master, report standalone status and [continue](#choose-the-next-delivery).
+
+With a master, load `t3_thread_send` if deferred.
 If `t3_thread_read` already exposes that completed assistant record, send the
 master a brief verification notice with `t3_thread_send` in `queue` mode,
 naming the repository and thread link, and continue without waiting for a reply.
-When the provider writes the completed item only at turn end (or the notice
+When the provider writes the completed item only at turn end (or sending is unavailable or
 fails), tell the user to run `/mct-t3` (or `$mct-t3` in Codex) in the master after this turn so it
 verifies the recorded setup.
 
@@ -93,7 +97,7 @@ Before any PR lookup, [use T3’s native PR tools](../shaka/references/t3-code.m
 
 Read public comments through the trusted Shaka helper's `comments` command.
 Apply [interactive selection](../shaka/references/control-towers.md#select-work-interactively)
-before every recommendation, including the first. Follow [T3 Code ownership and handoff](../shaka/references/control-towers.md#start-a-delivery-in-t3-code)
+before every recommendation or delivery handoff, including direct assignments. Follow [T3 Code ownership and handoff](../shaka/references/control-towers.md#start-a-delivery-in-t3-code)
 for live ownership reconciliation and prepared Shaka prompts (using the destination
 provider's invocation: `$shaka` in Codex, `/shaka` in Claude Code and Antigravity).
 Do not start a delivery until the user in this task assigns or requests it, and

@@ -6,58 +6,78 @@ Use control-tower chats to choose work and follow progress across your coding ta
 Try [a few Shaka tasks](getting-started.md) first.
 
 A **Repository Control Tower (RCT)** gives you one chat for choosing work and
-following PRs in a repository.
-A **Master Control Tower (MCT)** coordinates work across RCTs. It also tracks
+following PRs in a repository. **You can set up an RCT without a master.**
+An optional **Master Control Tower (MCT)** coordinates work across RCTs. It also tracks
 dependencies, such as a library fix an application upgrade needs.
 
 ![A Master Control Tower coordinates Repository Control Towers. Each repository tower follows its delivery tasks, and each task has one owner.](img/control-towers.svg)
 
 ## Set up your towers
 
-For Codex, ask your agent:
+If you use the [native Antigravity plugin](coding-agents.md#antigravity), you
+already have the tower skills. Skip installation and use the commands below.
+For checkout installs, ask your agent to add the skills for your app. For example:
 
 ```text
-Install Shaka's control towers for Codex
+Install Shaka with --agent codex --with-rct
 ```
 
-1. If you already have a master chat, continue there. Otherwise, choose one
-   chat to coordinate your projects and run `$mct` there.
-2. In each repository's checkout or worktree, run `$rct` to connect its chat
-   to the master.
+In Claude Code desktop, keep the `MCT — Shaka` and `RCT — Shaka` title suffixes
+while towers are active. Restore them on older renamed towers before setup.
+Removing a suffix takes that chat out of discovery.
 
-You can keep your current chat if the repository is saved as a Codex project on
-that computer. Setup needs exactly one matching project.
+Open a chat in the repository checkout or worktree and run the repository
+command. After setup, ask the RCT to recommend work. On Codex desktop with
+an existing master, wait for its acknowledgment first. Installing a pair of
+skills doesn't create a master chat.
 
-In Claude Code, use `/mct-claude` and `/rct-claude` instead. In Antigravity, ask
-your agent to install Shaka's control towers for Antigravity, then use
-`/mct-antigravity` in your master chat and `/rct-antigravity` in each repository
-chat. Use the desktop apps for tower setup; see [coding agents](coding-agents.md)
-for other environments.
+| App | Repository chat | Optional separate master chat |
+| --- | --- | --- |
+| Codex desktop | `$rct` | `$mct` |
+| Claude Code desktop | `/rct-claude` | `/mct-claude` |
+| Antigravity desktop | `/rct-antigravity` | `/mct-antigravity` |
+| T3 Code with Codex | `$rct-t3` | `$mct-t3` |
+| T3 Code with Claude Code or Antigravity | `/rct-t3` | `/mct-t3` |
 
-In Claude Code, a message from a new tower may not start the master's chat; in
-Antigravity, towers record their setup locally without posting into sibling chats.
-In either app, send `/mct-claude` or `/mct-antigravity` in the master again after
-setting up a repository tower so the master verifies it. The repository tower is
-usable before that.
+Codex desktop needs exactly one matching saved project on this computer.
+For Claude Code desktop, ask for `--agent claude --with-claude-towers`.
+For Antigravity checkout installs, ask for `--agent antigravity --with-antigravity-towers`.
+For a custom install, use the existing `--skills-dir` instead of `--agent`.
+See [coding agents](coding-agents.md) for other environments.
 
 In T3 Code, ask your agent to install the tower skills into the skills directory
 for each provider you use (see [T3 Code setup](coding-agents.md#t3-code) for
 provider directories such as `$HOME/.gemini/config/skills` for T3 Antigravity).
 
 ```text
-Install Shaka's T3 Code control towers with --with-t3-towers
+Install Shaka's T3 Code control towers with --with-t3-towers in each provider's skills directory
 ```
 
-Run `/mct-t3` (or `$mct-t3` in Codex) in your master thread and `/rct-t3` (or
-`$rct-t3` in Codex) in a thread opened in each repository that has
-[team settings](settings-guide.md#use-individual-or-team-settings)
+Each T3 repository needs [team settings](settings-guide.md#use-individual-or-team-settings)
 committed on its default branch. One master can coordinate threads across providers
 in the same T3 Code environment that expose `T3CODE_THREAD_ID` and T3's native thread
-tools (live end-to-end T3 tower runs have not yet been exercised across providers,
-and Cursor's top-level `T3CODE_THREAD_ID` behavior is unverified). Each repository
-tower records its setup and sends the master a notice when the record is immediately
-readable. If the notice is deferred until after the turn or fails, run `/mct-t3`
-(or `$mct-t3` in Codex) again in the master to verify the registration.
+tools. Live T3 tower runs have covered Codex threads only, and Cursor's top-level
+`T3CODE_THREAD_ID` behavior is unverified.
+
+## Add a master when repositories depend on each other
+
+Keep your repository chats. Run the master command in a separate chat in the
+same app, or reuse your existing master.
+
+- **Codex desktop** — Ask your agent to add `--agent codex --with-mct` if needed
+  (for a custom install, select its existing Codex `--skills-dir` instead of `--agent codex`). Run `$rct` again in each
+  existing repository chat and wait for the master to acknowledge registration.
+  If the master replies without acknowledging it, run `$rct` again in the same
+  repository chat.
+  Until you start pairing, standalone chats can continue local work.
+- **Claude Code, Antigravity and T3 Code** — The master verifies existing
+  towers from their setup records. For later additions, rerun the master
+  command after the repository chat finishes setup. T3 Code needs this only if
+  verification is still pending.
+
+If you retire the master, the repository chats keep working. In Codex, run `$rct`
+again in any chat still waiting for its acknowledgment. If setup reports
+conflicting towers or an unreadable record, resolve that before retrying.
 
 In any environment, once setup is complete, ask your repository tower what needs
 attention. You choose which task starts. Setup starts no backlog work or
