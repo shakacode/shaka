@@ -104,7 +104,7 @@ jobs:
       - name: Product command starts and install repair
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'repair' }}
         shell: pwsh
-        run: ruby bin/windows-exercise start-tests repair-tests
+        run: ruby bin/windows-exercise start-tests review-tests repair-tests antigravity-tests
 
       - name: Product installs
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'install' }}
@@ -121,12 +121,11 @@ jobs:
   suite:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.repository == 'shakacode/shaka')
     runs-on: windows-latest
-    # A shard takes about 15 minutes.
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     defaults:
       run:
         shell: bash --noprofile --norc -eo pipefail {0}

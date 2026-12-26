@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'private_setup_test'
+require_relative 'support/private_setup_fixture'
 require_relative 'cli_merge_risk_test'
 
 # Individual settings grant merge no policy, but their merge.hold_labels still stop a merge: local settings may

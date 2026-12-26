@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'local_review_test'
+require_relative 'local_review_fixture'
 require_relative 'local_review_commit_publish_test'
 
 module LocalReviewUsageBridgeFixture

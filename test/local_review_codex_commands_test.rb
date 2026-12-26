@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'review_prompt_file_test'
+require_relative 'support/review_prompt_file_fixture'
 require 'shaka/local_review/codex_commands'
 
 # https://github.com/shakacode/shaka/issues/887: in a container without unprivileged user

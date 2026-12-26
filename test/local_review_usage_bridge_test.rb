@@ -5,7 +5,7 @@ require_relative 'local_review_usage_bridge_fixture'
 class LocalReviewUsageBridgeTest < Minitest::Test
   include LocalReviewUsageBridgeFixture
 
-  COMMAND = LocalReviewCodexTest::COMMAND
+  COMMAND = SHAKA_COMMAND
 
   def test_native_counters_survive_runner_triage_cleanup_and_publication
     with_captured_review do |ledger, result|

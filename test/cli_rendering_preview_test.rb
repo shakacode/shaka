@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'cli_description_decisions_test'
+require_relative 'cli_description_decisions_run'
 require 'shaka/publication/rendering_preview'
 
 # Exercises the documented CLI option through publication, rather than yielding literal renderer text.

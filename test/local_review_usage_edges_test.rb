@@ -6,7 +6,7 @@ class LocalReviewUsageEdgesTest < Minitest::Test
   include LocalReviewUsageBridgeFixture
   include LocalReviewCommentFixture
 
-  COMMAND = LocalReviewCodexTest::COMMAND
+  COMMAND = SHAKA_COMMAND
   REVIEWERS = %w[anthropic/claude openai/codex].freeze
   MALFORMED = ['{"type":"result",', '{"type":"result","session_id":"review","usage":[]}',
                '{"type":"turn_context","payload":[]}', "not json\n"].freeze
@@ -106,7 +106,7 @@ end
 class LocalReviewUsageOverlapTest < Minitest::Test
   include LocalReviewUsageBridgeFixture
 
-  COMMAND = LocalReviewCodexTest::COMMAND
+  COMMAND = SHAKA_COMMAND
 
   def test_a_copied_source_does_not_count_the_same_responses_twice
     with_captured_review do |ledger, result|
@@ -163,7 +163,7 @@ end
 class LocalReviewUnknownUsageCopiesTest < Minitest::Test
   include LocalReviewUsageBridgeFixture
 
-  COMMAND = LocalReviewCodexTest::COMMAND
+  COMMAND = SHAKA_COMMAND
 
   def test_unknown_incomplete_round_is_attached_once
     with_captured_review(reviewer: 'codex') do |ledger, result|
@@ -187,7 +187,7 @@ end
 class LocalReviewPartialUsageCopiesTest < Minitest::Test
   include LocalReviewUsageBridgeFixture
 
-  COMMAND = LocalReviewCodexTest::COMMAND
+  COMMAND = SHAKA_COMMAND
 
   def test_incomplete_copied_snapshot_is_attached_once_but_distinct_coverage_survives
     with_captured_review(reviewer: 'codex') do |ledger, result|

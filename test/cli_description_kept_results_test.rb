@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'cli_description_decisions_test'
+require_relative 'cli_description_decisions_run'
 require 'shaka/publication/verification_line'
 
 # PR #998: a wording-only rewrite after an install update had nowhere to go but UNKNOWN.
