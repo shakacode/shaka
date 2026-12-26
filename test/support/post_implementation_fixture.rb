@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../review_prompt_file_test'
+require_relative 'review_prompt_file_fixture'
 
 module PostImplementationFixture
   include ReviewPromptFileFixture
