@@ -35,7 +35,7 @@ module Shaka
 
     def check_joins!(base, head, reviewer)
       return if rounds.empty?
-      raise Error, "This ledger uses base #{data['base']}; use a new ledger." unless data['base'] == base
+      raise Error, "This ledger uses base #{data['base']}; use a new ledger beside it." unless data['base'] == base
 
       check_new_head!(head, reviewer) unless new_settings_batch?(head)
     end

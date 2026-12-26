@@ -10,11 +10,12 @@ module EvidenceRequireGraph
   ENTRY_POINTS = %w[evidence/command.rb evidence/review.rb evidence/result.rb evidence/verification.rb
                     local_review.rb local_review/runner.rb local_review/report_check.rb review_prompt.rb].freeze
   # Rendering and GitHub calls show results without changing them, and settings code reaches
-  # evidence only through its output, which the fingerprint already covers.
+  # evidence only through its output, which the fingerprint already covers. branch_head only names the
+  # published commit when a review start is refused.
   OUTSIDE = %r{\A(?:publication|github|public_comments|walkthrough|post_implementation|handoff|opening_|hosts/|merge|
                  attention|ready_time|review_thread|pending_review|published_results|
                  usage(?!/(?:rate_card|google_rates))|gitlab|install/|repository_config|
-                 configuration(?!/fingerprint)|trusted_|doctor/)}x
+                 configuration(?!/fingerprint)|trusted_|doctor/|branch_head)}x
 
   # Read directly by listed code, yet they cannot change a check's result or how it is checked:
   # each feeds a digest already compared, picks a settings source, rejects bad YAML, guards a push,

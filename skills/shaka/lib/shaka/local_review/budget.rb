@@ -4,8 +4,21 @@ require_relative '../error'
 require 'cgi'
 
 module Shaka
+  # A refused start: how many the task used and, for a task budget, how many it may use.
+  class LocalReviewRoundCap < Error
+    attr_reader :starts, :limit
+
+    def initialize(message, starts:, limit: nil)
+      super(message)
+      @starts = starts
+      @limit = limit
+    end
+  end
+
   # A maintainer's absolute task limit survives retries and overlapping continuation prompts.
   class LocalReviewBudget
+    INVALID = 'Invalid task review budget; preserve the ledger and recover its recorded authorization.'
+
     def self.validate_options!(options)
       selected = options.values_at(:max_review_executions, :budget_reason)
       return if selected.all?(&:nil?)
@@ -36,15 +49,12 @@ module Shaka
     end
 
     def initialize(stored, completed:, limit: nil, reason: nil)
-      raise Error, 'Task review budget cannot be lower than its consumed starts.' if
-        stored.nil? && limit.is_a?(Integer) && limit < completed
-
+      check_total!(limit, completed) if limit && stored.nil?
       @record = stored || { 'limit' => limit, 'used' => completed, 'reason' => reason }
       validate!(completed)
       return unless limit
 
-      raise Error, 'Task review budget cannot be lower than its consumed starts.' if limit < @record['used']
-
+      check_total!(limit, @record['used'])
       @record = @record.merge('limit' => limit, 'reason' => reason)
     end
 
@@ -57,8 +67,10 @@ module Shaka
     def check_available!
       return unless exhausted?
 
-      raise LocalReviewLedger::RoundCap,
-            "Task review execution budget (#{limit}) reached; reassess before reviewing."
+      raise LocalReviewLedger::RoundCap.new(
+        "Task review execution budget (#{limit}) reached; reassess before reviewing.",
+        starts: record.fetch('used'), limit:
+      )
     end
 
     def consume!
@@ -68,10 +80,14 @@ module Shaka
 
     private
 
+    def check_total!(limit, used)
+      raise Error, "Task review budget cannot be lower than its #{used} consumed starts." if limit < used
+    end
+
     def validate!(completed)
       return if valid_shape? && valid_counts?(completed) && self.class.valid_reason?(record['reason'])
 
-      raise Error, 'Invalid task review budget; preserve the ledger and recover its recorded authorization.'
+      raise Error, INVALID
     end
 
     def valid_shape?
@@ -80,12 +96,14 @@ module Shaka
     end
 
     def valid_counts?(completed)
-      record['used'].is_a?(Integer) && record['used'] >= completed && record['used'] <= record['limit']
+      record['used'].is_a?(Integer) && record['used'] >= completed
     end
   end
 
   # Applies the recorded task limit without changing repository policy or losing spent slots.
   module LocalReviewLedgerBudget
+    RoundCap = LocalReviewRoundCap
+
     def max_rounds(default)
       stored = LocalReviewBudget.record_from(data, completed: rounds.size)
       return stored.fetch('limit') if stored
@@ -102,11 +120,21 @@ module Shaka
     # Both limits must survive refusal after setup, even with a recorded defect still open.
     def check_limits!(base, head, max_rounds, budget)
       if budget
-        save_task_budget(base, budget) if budget.exhausted?
-        budget.check_available!
+        refuse_spent!(base, budget)
       elsif head != last_head
         check_cap!(self.max_rounds(max_rounds))
       end
+    end
+
+    # Saved before the refusal, so every ledger of the task sees the spent limit. A ledger that has started
+    # no reviewer stays empty: a council may still use it, under the repository's own limit.
+    def refuse_spent!(base, budget)
+      return unless budget.exhausted?
+
+      return budget.check_available! if @own_limit
+
+      launched? ? save_task_budget(base, budget) : budget_file.write(budget.record)
+      budget.check_available!
     end
 
     def check_cap!(max_rounds)
@@ -114,29 +142,84 @@ module Shaka
       return if rounds.map { |round| round['head'] }.uniq.size < max_rounds
 
       write(data.merge('local_max_rounds' => max_rounds)) unless @keep_limit
-      raise LocalReviewLedger::RoundCap,
-            "Local review round cap (#{max_rounds}) reached; reassess the task before pushing."
+      raise LocalReviewLedger::RoundCap.new(
+        "Local review round cap (#{max_rounds}) reached; reassess the task before pushing.", starts: starts_used
+      )
     end
 
+    # Every start counts in the task's file, so a total chosen later already covers the earlier ones.
+    # A limit an earlier Shaka version kept in this ledger binds only this ledger, until a task total replaces it.
     def task_budget(base, selection)
-      stored = LocalReviewBudget.record_from(data, completed: rounds.size)
+      check_nothing_running! unless data['task_counted']
+      own = LocalReviewBudget.record_from(data, completed: rounds.size)
+      check_budget_base!(base, own)
+      @task = task_count(own)
+      @own_limit = own && !selection && !@task.key?('limit')
+      return LocalReviewBudget.new(own, completed: rounds.size) if @own_limit
+
+      shared_budget(selection)
+    end
+
+    def shared_budget(selection)
+      stored = @task if @task.key?('limit')
       return unless stored || selection
 
-      check_budget_adoption!(base, stored, selection)
-      budget = LocalReviewBudget.new(stored, completed: rounds.size, **(selection || {}))
+      budget = LocalReviewBudget.new(stored, completed: @task['used'], **selection.to_h)
+      # An unchanged limit is already durable. A refusal must preserve this ledger's last start.
       budget.check_available! if budget.record == stored
       budget
     end
 
-    def check_budget_adoption!(base, stored, selection)
-      raise Error, 'Task review budget belongs to another base; preserve this ledger.' if
-        stored && data['base'] != base
+    # Starts from before the task count are known only for this ledger, so they raise the count, never add to it.
+    # Once a task limit is set, a count below what this ledger spent of it was lost or rolled back, so it is refused.
+    def task_count(own)
+      task = budget_file.read
+      raise Error, LocalReviewBudget::INVALID if own && data['task_counted'] && task['used'] < own['used']
 
-      check_nothing_running! if selection && !stored
+      task.merge('used' => [task['used'], own ? own['used'] : observed_starts].max)
     end
 
+    def observed_starts = rounds.size + observed_failed_starts(data)
+
+    def starts_used
+      return 0 if host_rounds?
+
+      [budget_file.read['used'], observed_starts].max
+    end
+
+    def check_budget_base!(base, own)
+      shared = budget_file.read.key?('limit')
+      if shared && uncounted_starts?(own)
+        raise Error, 'The task budget does not count the earlier starts of this ledger; start a new ledger ' \
+                     'beside it, which keeps the task budget.'
+      end
+      return if own.nil? || data['base'] == base
+
+      raise Error, 'This ledger reviewed another base; start a new ledger beside it' \
+                   "#{shared ? ', which keeps the task budget.' : ' and set the task total there again.'}"
+    end
+
+    # A total set in another ledger already leaves out what an earlier Shaka version started here.
+    def uncounted_starts?(own) = !data['task_counted'] && (own || observed_starts.positive?)
+
+    # The task's count is written first: an interrupted start can lose a slot but never reuse one.
+    # A refused start can name another base, which must not replace the one the ledger's rounds reviewed.
     def save_task_budget(base, budget)
-      write(data.merge('base' => base, 'task_budget' => budget.record, 'local_max_rounds' => budget.limit)) if budget
+      budget_file.write(@own_limit ? next_count : budget.record)
+      counted = @own_limit ? data : data.merge('task_counted' => true)
+      write(counted.merge('base' => rounds.empty? ? base : data['base'], 'task_budget' => budget.record,
+                          'local_max_rounds' => budget.limit))
     end
+
+    def spend_start(base, budget)
+      return save_task_budget(base, budget.tap(&:consume!)) if budget
+
+      budget_file.write(next_count)
+      write(data.merge('task_counted' => true))
+    end
+
+    def next_count = @task.merge('used' => @task['used'] + 1)
+
+    def budget_file = @budget_file ||= LocalReviewBudgetFile.new(path)
   end
 end

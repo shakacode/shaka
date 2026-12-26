@@ -433,7 +433,8 @@ different problem can hide an unfixed defect. `model`, `tokens`, `cost`, and
 and none of them is still `open` or a `documented` defect.
 Another reviewer may join the last reviewed head. It refuses any other head the ledger already
 reviewed, a head that lacks the last reviewed head or any recorded fix commit, a fix recorded as the
-head it was found in, and a different `--base`; after a rebase, start a new ledger. Publishing
+head it was found in, and a different `--base`; after a rebase or base change, start a new ledger file in the same
+`$LEDGER_DIR`, such as `ledger-2.json`, so the task's review budget still applies. Publishing
 refuses a fix recorded by any round on the last head, because no later round has reviewed it.
 
 When `evidence verify` reports review evidence superseded because settings components differ,
@@ -506,14 +507,23 @@ Omitting the key with `--criteria-ref` alone retains the cap.
 
 For an explicit maintainer extension, pass `--max-review-executions TOTAL --budget-reason TEXT`
 to `review run --ledger PATH`. Record a public-safe reason describing that authorization.
-TOTAL is an absolute task limit, including all existing ledger reviews; overlapping prompts
-do not add budgets. The selected limit replaces the repository round cap for this ledger.
-Each permitted review start consumes a slot even if its launch or report fails. The ledger
-retains the limit, consumed starts, reason and prior reviews; subsequent runs reuse it without
-flags. Several reviewers of one commit each consume a slot. Verify human authorization
+Keep every ledger for this task, including split PRs, in `$LEDGER_DIR`. With `--ledger`, Shaka records
+starts in that directory’s `task-budget.json` even before a limit is set. TOTAL replaces the repository
+round cap for all those ledgers. It is absolute, so overlapping prompts do not add budgets.
+
+Before setting TOTAL, reconcile the maintainer’s allowance with starts missing from the shared count.
+Check earlier ledgers even if they had no limit, launches without `--ledger`, and other directories.
+Shaka does not scan sibling histories. It uses the current ledger’s earlier count as a minimum.
+For an upgrade, wait for older reviews to finish and use a fresh sibling ledger. Subtract only missing
+starts from the authorized total. If the count is uncertain or nothing remains, stop and ask.
+A pre-upgrade limit applies only to its own ledger until a shared total is set.
+Each permitted review start consumes a slot even if its launch or report fails.
+Several reviewers of one commit each consume a slot. Verify human authorization
 before selecting the total.
 
-At either limit, `review run` refuses the excess start with `failure_stage: round_cap`.
+At either limit, `review run` refuses the excess start with `failure_stage: round_cap`. Relay its
+`local_revision`, `published_revision`, `starts_used`, `next_blocker` and, for a task total,
+`starts_limit` to the user.
 An authorized push with unresolved defects shows **Loop bound reached** and a
 reassessment prompt. Publication still refuses an unreviewed fix.
 
