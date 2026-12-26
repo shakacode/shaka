@@ -57,17 +57,6 @@ module Shaka
 
     attr_reader :repository
 
-    def read_repository
-      origins = answer('config', '--get-regexp', CONFIG).lines(chomp: true).map do |line|
-        url = line[/\Aremote\.origin\.url (\S+)\z/, 1]
-        GitOrigin.canonical_url(url)[GITHUB, 1] if url
-      end.uniq
-      origins.first if origins.size == 1 && origins.first && !tree('HEAD').empty?
-    rescue Error
-      nil
-    end
-    private :read_repository
-
     def from?(source) = source[SOURCE, 1]&.casecmp?(repository) || false
 
     # Whether the commit holds exactly the files installed here.
@@ -81,6 +70,19 @@ module Shaka
     end
 
     private
+
+    def read_repository
+      origins = answer('config', '--get-regexp', CONFIG).lines(chomp: true).map do |line|
+        url = line[/\Aremote\.origin\.url (\S+)\z/, 1]
+        GitOrigin.canonical_url(url)[GITHUB, 1] if url
+      end
+      return if origins.include?(nil)
+
+      origins.uniq!(&:downcase)
+      origins.first if origins.size == 1 && !tree('HEAD').empty?
+    rescue Error
+      nil
+    end
 
     # The full ID of the commit a revision abbreviates, or nil when Git read it as something else, such as a branch.
     def commit_id(revision)

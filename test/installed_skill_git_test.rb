@@ -7,7 +7,7 @@ class InstalledSkillGitTest < Minitest::Test
   include SkillRevisionsSupport
 
   def test_multiple_origins_must_agree
-    git('config', '--add', 'remote.origin.url', 'git@github.com:example/skills.git')
+    git('config', '--add', 'remote.origin.url', 'git@github.com:Example/Skills.git')
     assert_matches @first
 
     git('config', '--add', 'remote.origin.url', 'https://github.com/other/skills')
