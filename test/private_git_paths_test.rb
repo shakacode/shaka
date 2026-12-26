@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-require_relative 'private_source_test'
+require_relative 'test_helper'
+require_relative 'support/private_source_fixture'
 require 'shaka/seam/private_recovery'
 
 # How often private settings lookups start Git, and what they still notice between lookups.

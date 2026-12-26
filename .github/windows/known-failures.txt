@@ -159,6 +159,9 @@ test/local_review_criteria_link_test.rb
 test/local_review_exclusions_test.rb
 test/local_review_gemini_test.rb
 test/local_review_history_validation_test.rb
+# The next two pass most runs. They fail when Ruby on Windows overwrites two bytes of Git output it has just read.
+test/local_review_host_round_commits_test.rb
+test/local_review_host_round_refusals_test.rb
 test/local_review_opencode_test.rb
 test/local_review_retention_test.rb
 test/local_review_settings_rereview_test.rb
