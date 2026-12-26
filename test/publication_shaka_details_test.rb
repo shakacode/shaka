@@ -179,6 +179,17 @@ class ChatNameFallbackShakaDetailsTest < Minitest::Test
     refute_includes rendered, uuid
   end
 
+  def test_both_chat_name_fences_allow_a_numbered_decision_example
+    marker = Shaka::PublicationSections::MARKER
+    ['Chat name', 'Fix ```'].each do |name|
+      body = render(WIP.merge('task' => name, 'thread' => 'UNKNOWN'))
+      example = "#{body}\n\n1. Example\n\n    ```\n    #{marker}\n    ```"
+
+      refute Shaka::DecisionLabels.asks_for_decisions?(example), name
+      assert Shaka::DecisionLabels.asks_for_decisions?("#{example}\n#{marker}"), name
+    end
+  end
+
   def test_chat_name_copy_block_keeps_raw_pipes_and_uses_tilde_fence_for_backticks
     pipe_title = 'SHAKA #42 | Fix a | b'
     pipe_rendered = render(WIP.merge('task' => pipe_title, 'thread' => 'UNKNOWN'))

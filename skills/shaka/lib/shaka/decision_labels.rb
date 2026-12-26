@@ -30,7 +30,7 @@ module Shaka
     /x
     # Shaka publishes the chat name on one line. Do not infer whether
     # arbitrary surrounding fences belong to HTML, a list or the page.
-    CHAT_NAME = /(?:\A|^[ \t]*\n)```text\n(?![ \t]*```)[^\n]+\n```$/
+    CHAT_NAME = /(?:\A|^[ \t]*\n)(?<chat>```|~~~)text\n(?![ \t]*\k<chat>)[^\n]+\n\k<chat>$/
     TOP_LEVEL_OPENER = /^ {0,3}#{OPENER}$/
     RAW_HTML = /^ {0,3}<(?:[?]|!(?!--[^\n]*-->)|(?:pre|script|style|textarea)(?=[\s>]|$))/i
 
