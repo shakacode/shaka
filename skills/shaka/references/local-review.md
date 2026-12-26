@@ -505,17 +505,25 @@ question or request for more rounds.
 cap, use `--settings-ref` with the updated settings and `--repository OWNER/REPO`.
 Omitting the key with `--criteria-ref` alone retains the cap.
 
-For an explicit maintainer extension, pass `--max-review-executions TOTAL --budget-reason TEXT`
+For a maintainer-authorized limit or extension, pass `--max-review-executions TOTAL --budget-reason TEXT`
 to `review run --ledger PATH`. Record a public-safe reason describing that authorization.
 Keep every ledger for this task, including split PRs, in `$LEDGER_DIR`. With `--ledger`, Shaka records
 starts in that directory’s `task-budget.json` even before a limit is set. TOTAL replaces the repository
-round cap for all those ledgers. It is absolute, so overlapping prompts do not add budgets.
+round cap for all those ledgers. It counts starts since the last authorized restart, or
+since the task began. Repeating TOTAL never adds slots.
+
+Only when the maintainer explicitly changes direction and authorizes a fresh allowance, add
+`--restart-after N` to that command for the first launch. Use the lifetime `used` in
+`task-budget.json` for N, the new allowance for TOTAL and the public-safe decision for
+`--budget-reason`. Ruby checks N under the task lock and records the reason. You verify who
+decided. If N changed, check what started before acting again. Never restart for a rebase,
+base change, new ledger or your own strategy change.
 
 Before setting TOTAL, reconcile the maintainer’s allowance with starts missing from the shared count.
 Check earlier ledgers even if they had no limit, launches without `--ledger`, and other directories.
 Shaka does not scan sibling histories. It uses the current ledger’s earlier count as a minimum.
-For an upgrade, wait for older reviews to finish and use a fresh sibling ledger. Subtract only missing
-starts from the authorized total. If the count is uncertain or nothing remains, stop and ask.
+For an upgrade, wait for older reviews to finish and use a fresh sibling ledger. Subtract missing
+starts only if they fall within the current allowance. If the count is uncertain or nothing remains, stop and ask.
 A pre-upgrade limit applies only to its own ledger until a shared total is set.
 Each permitted review start consumes a slot even if its launch or report fails.
 Several reviewers of one commit each consume a slot. Verify human authorization
@@ -523,7 +531,7 @@ before selecting the total.
 
 At either limit, `review run` refuses the excess start with `failure_stage: round_cap`. Relay its
 `local_revision`, `published_revision`, `starts_used`, `next_blocker` and, for a task total,
-`starts_limit` to the user.
+`starts_limit`, `lifetime_starts` and any `restart_reason` to the user.
 An authorized push with unresolved defects shows **Loop bound reached** and a
 reassessment prompt. Publication still refuses an unreviewed fix.
 

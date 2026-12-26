@@ -273,8 +273,7 @@ module Shaka
     end
 
     def start_ledger
-      budget = { limit: @options[:max_review_executions].to_i, reason: @options[:budget_reason] } if
-        @options[:max_review_executions]
+      budget = LocalReviewBudget.selection(@options)
       prompt = nil
       @ledger.start!(base: @options[:base], head:, reviewer: reviewer_identity.to_h, max_rounds: @max_rounds,
                      budget:) do

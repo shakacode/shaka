@@ -15,6 +15,25 @@ module LocalReviewSharedBudgetSteps
 
   def shared = JSON.parse(File.read(beside('task-budget.json')))
 
+  # Main moved: the task branch is rebuilt on the new base and pushed work stays at the old head.
+  def change_base
+    git!(@root, 'checkout', '--quiet', '-B', 'moved-main', @base)
+    @base = next_head('main moved')
+    git!(@root, 'checkout', '--quiet', '-B', 'task')
+    other_ledger
+    next_head('rebased change')
+  end
+
+  def refused_claude(head)
+    trace = beside('refused-trace')
+    fake_claude(@bin, head)
+    output, _error, status = run_review(@root, @base, head, @bin, ledger: @ledger, reviewer: 'claude',
+                                                                  env: { 'REVIEW_TRACE' => trace })
+    refute_predicate status, :success?
+    refute_path_exists trace
+    JSON.parse(output)
+  end
+
   def assert_refused_from(ledger, base, reason)
     @ledger = ledger
     @base = base
@@ -83,25 +102,6 @@ class LocalReviewSharedBudgetTest < Minitest::Test
   end
 
   private
-
-  # Main moved: the task branch is rebuilt on the new base and pushed work stays at the old head.
-  def change_base
-    git!(@root, 'checkout', '--quiet', '-B', 'moved-main', @base)
-    @base = next_head('main moved')
-    git!(@root, 'checkout', '--quiet', '-B', 'task')
-    other_ledger
-    next_head('rebased change')
-  end
-
-  def refused_claude(head)
-    trace = beside('refused-trace')
-    fake_claude(@bin, head)
-    output, _error, status = run_review(@root, @base, head, @bin, ledger: @ledger, reviewer: 'claude',
-                                                                  env: { 'REVIEW_TRACE' => trace })
-    refute_predicate status, :success?
-    refute_path_exists trace
-    JSON.parse(output)
-  end
 
   def assert_cap(result, head)
     assert_equal 'round_cap', result.fetch('failure_stage')
@@ -368,5 +368,107 @@ class LocalReviewCapRevisionTest < Minitest::Test
     result = JSON.parse(run_review(@root, @base, head, @bin, ledger: @ledger, reviewer: 'claude').first)
     assert_equal 'round_cap', result.fetch('failure_stage'), result['reason']
     result
+  end
+end
+
+class LocalReviewRestartTest < Minitest::Test
+  include LocalReviewSharedBudgetSteps
+
+  RESTART = { restart_after: 12, max_review_executions: 2, budget_reason: 'Maintainer chose a smaller fix' }.freeze
+
+  def test_restart_of_old_budget_survives_rebase_and_reports_both_counts
+    in_loop do |head|
+      old_budget
+      loop_round(head, findings: 0, **RESTART)
+      assert_remaining
+      head = change_base
+      loop_round(head, findings: 0)
+      result = refused_claude(head)
+      assert_equal ['round_cap', 2, 2, 14, RESTART[:budget_reason]],
+                   result.values_at('failure_stage', 'starts_used', 'starts_limit', 'lifetime_starts', 'restart_reason')
+    end
+  end
+
+  def test_restart_preserves_reason_across_extensions_and_rejects_replay
+    in_loop do |head|
+      old_budget
+      loop_round(head, findings: 0, **RESTART)
+      head = next_head(1)
+      assert_refused(head, 'Lifetime starts changed', **RESTART)
+      loop_round(head, findings: 0, **LIMIT)
+      assert_equal [14, 12, RESTART[:budget_reason], LIMIT[:budget_reason]],
+                   shared.values_at('used', 'restart_after', 'restart_reason', 'reason')
+    end
+  end
+
+  def test_restart_requires_a_reason_and_valid_count
+    in_loop do |head|
+      old_budget
+      write_executable(@bin, 'codex', "#!/bin/sh\nexit 42\n")
+      assert_refused(head, '--budget-reason', **RESTART.except(:budget_reason))
+      assert_refused(head, '--budget-reason', **RESTART, budget_reason: ' ')
+      assert_refused(head, '--restart-after', **RESTART, restart_after: '-1')
+      assert_equal 12, shared.fetch('used')
+    end
+  end
+
+  def test_restart_can_set_a_first_limit_after_uncapped_starts
+    in_loop do |head|
+      loop_round(head, findings: 0)
+      loop_round(next_head(1), findings: 0)
+      loop_round(next_head(2), findings: 0, **RESTART, restart_after: 2, max_review_executions: 1)
+      assert_budget(3, 1)
+      assert_refused(next_head(3), 'execution budget (1) reached')
+    end
+  end
+
+  def test_restart_cannot_replace_a_damaged_record
+    in_loop do |head|
+      old_budget
+      write_executable(@bin, 'codex', "#!/bin/sh\nexit 42\n")
+      original = shared
+      [{ restart_after: 1 }, { restart_after: 13, restart_reason: 'Future' }, { restart_reason: 'No offset' },
+       { restart_after: 1, restart_reason: ' ' }].each do |fields|
+        File.write(beside('task-budget.json'), JSON.generate(original.merge(fields)))
+        assert_refused(head, 'Invalid task review budget', **RESTART)
+      end
+    end
+  end
+
+  def test_concurrent_restart_can_only_spend_one_authorization
+    in_loop do |head|
+      old_budget
+      ledgers = %w[a.json b.json].map { |name| Shaka::LocalReviewLedger.new(beside(name)) }
+      results = ledgers.map { |ledger| Thread.new { restart(ledger, head) } }.map(&:value)
+      assert_equal %i[stale started], results.sort
+      assert_equal 13, shared.fetch('used')
+    ensure
+      ledgers&.each(&:finish!)
+    end
+  end
+
+  private
+
+  def old_budget
+    File.write(beside('task-budget.json'), JSON.generate(used: 12, limit: 12, reason: 'Original plan'))
+  end
+
+  def assert_remaining
+    budget = stored.fetch('task_budget')
+    bound = Shaka::LocalReviewBound.new([], nil, budget:)
+    assert_includes bound.progress.last, 'slots remaining'
+    notice = Shaka::LocalReviewBudget.notice(budget, completed: 1).join
+    assert_includes notice, '1 of 2'
+    assert_includes notice, '13'
+  end
+
+  def restart(ledger, head)
+    budget = { limit: 1, reason: RESTART[:budget_reason], restart_after: 12 }
+    ledger.start!(base: @base, head:, reviewer: 'openai/codex', budget:)
+    :started
+  rescue Shaka::Error => e
+    raise unless e.message.include?('Lifetime starts changed')
+
+    :stale
   end
 end

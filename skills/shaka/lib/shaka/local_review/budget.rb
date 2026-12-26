@@ -6,29 +6,41 @@ require 'cgi'
 module Shaka
   # A refused start: how many the task used and, for a task budget, how many it may use.
   class LocalReviewRoundCap < Error
-    attr_reader :starts, :limit
+    attr_reader :starts, :limit, :lifetime, :restart_reason
 
-    def initialize(message, starts:, limit: nil)
+    def initialize(message, starts:, limit: nil, lifetime: nil, restart_reason: nil)
       super(message)
       @starts = starts
       @limit = limit
+      @lifetime = lifetime
+      @restart_reason = restart_reason
     end
   end
 
-  # A maintainer's absolute task limit survives retries and overlapping continuation prompts.
+  # A maintainer's limit for the current direction survives retries and overlapping continuation prompts.
   class LocalReviewBudget
     INVALID = 'Invalid task review budget; preserve the ledger and recover its recorded authorization.'
 
     def self.validate_options!(options)
-      selected = options.values_at(:max_review_executions, :budget_reason)
+      selected = options.values_at(:max_review_executions, :budget_reason, :restart_after)
       return if selected.all?(&:nil?)
 
       raise Error, '--max-review-executions and --budget-reason require --ledger' unless options[:ledger]
 
-      limit, reason = selected
+      limit, reason, restart = selected
       raise Error, '--max-review-executions must be a positive integer' unless limit.to_s.match?(/\A[1-9]\d*\z/)
       raise Error, '--budget-reason must explain the maintainer authorization' unless
         valid_reason?(reason)
+      raise Error, '--restart-after requires the lifetime start count' unless valid_restart?(restart)
+    end
+
+    def self.valid_restart?(value) = value.nil? || value.match?(/\A\d+\z/)
+
+    def self.selection(options)
+      return unless options[:max_review_executions]
+
+      { limit: options[:max_review_executions].to_i, reason: options[:budget_reason],
+        restart_after: options[:restart_after]&.to_i }
     end
 
     def self.valid_reason?(reason)
@@ -42,34 +54,44 @@ module Shaka
     def self.notice(stored, completed:, describe_slots: false)
       return [] if stored.nil?
 
-      record = new(stored, completed:).record
+      budget = new(stored, completed:)
       unit = describe_slots ? 'execution slots used.' : 'review starts, including failed launches.'
-      ["**Task review budget:** #{record['used']} of #{record['limit']} #{unit} " \
-       "#{CGI.escapeHTML(record['reason'])}"]
+      ["**Task review budget:** #{budget.starts} of #{budget.limit} #{unit} #{CGI.escapeHTML(stored['reason'])}",
+       *budget.restart_notice]
     end
 
-    def initialize(stored, completed:, limit: nil, reason: nil)
-      check_total!(limit, completed) if limit && stored.nil?
+    def restart_notice
+      return [] unless record.key?('restart_after')
+
+      reason = record['restart_reason'] unless record['restart_reason'] == record['reason']
+      ["**Lifetime starts:** #{record['used']}. Restarted after #{record['restart_after']} starts. " \
+       "#{CGI.escapeHTML(reason.to_s)}"]
+    end
+
+    def initialize(stored, completed:, limit: nil, reason: nil, restart_after: nil)
       @record = stored || { 'limit' => limit, 'used' => completed, 'reason' => reason }
       validate!(completed)
+      restart!(restart_after, reason) if restart_after
       return unless limit
 
-      check_total!(limit, @record['used'])
-      @record = @record.merge('limit' => limit, 'reason' => reason)
+      check_total!(limit, starts)
+      @record = record.merge('limit' => limit, 'reason' => reason)
     end
 
     attr_reader :record
 
+    def starts = record.fetch('used') - record.fetch('restart_after', 0)
+
     def limit = record.fetch('limit')
 
-    def exhausted? = record.fetch('used') >= limit
+    def exhausted? = starts >= limit
 
     def check_available!
       return unless exhausted?
 
       raise LocalReviewLedger::RoundCap.new(
         "Task review execution budget (#{limit}) reached; reassess before reviewing.",
-        starts: record.fetch('used'), limit:
+        starts:, limit:, lifetime: record.fetch('used'), restart_reason: record['restart_reason']
       )
     end
 
@@ -79,6 +101,12 @@ module Shaka
     end
 
     private
+
+    def restart!(expected, reason)
+      raise Error, 'Lifetime starts changed; reassess with the maintainer.' unless expected == record['used']
+
+      @record = record.merge('restart_after' => expected, 'restart_reason' => reason)
+    end
 
     def check_total!(limit, used)
       raise Error, "Task review budget cannot be lower than its #{used} consumed starts." if limit < used
@@ -91,12 +119,20 @@ module Shaka
     end
 
     def valid_shape?
-      record.is_a?(Hash) && record.keys.sort == %w[limit reason used] &&
+      record.is_a?(Hash) && valid_keys? &&
         record['limit'].is_a?(Integer) && record['limit'].positive?
     end
 
+    def valid_keys?
+      return true if record.keys.sort == %w[limit reason used]
+
+      record.keys.sort == %w[limit reason restart_after restart_reason used] &&
+        record['restart_after'].is_a?(Integer) && record['restart_after'] >= 0 &&
+        self.class.valid_reason?(record['restart_reason'])
+    end
+
     def valid_counts?(completed)
-      record['used'].is_a?(Integer) && record['used'] >= completed
+      record['used'].is_a?(Integer) && record['used'] >= completed && starts >= 0
     end
   end
 
@@ -121,10 +157,13 @@ module Shaka
     def check_limits!(base, head, max_rounds, budget)
       if budget
         refuse_spent!(base, budget)
-      elsif head != last_head
+      elsif head != last_head && !reserved_task_start?
         check_cap!(self.max_rounds(max_rounds))
       end
     end
+
+    # Appending a paid review must not compare pre-restart commits with the new start limit.
+    def reserved_task_start? = data.key?('task_budget') && @held&.any?
 
     # Saved before the refusal, so every ledger of the task sees the spent limit. A ledger that has started
     # no reviewer stays empty: a council may still use it, under the repository's own limit.

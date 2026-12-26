@@ -12,6 +12,7 @@ module Shaka
       return {} unless error.is_a?(LocalReviewLedger::RoundCap)
 
       { 'local_revision' => head, 'published_revision' => published_revision, 'starts_used' => error.starts,
+        'lifetime_starts' => error.lifetime, 'restart_reason' => error.restart_reason,
         'starts_limit' => error.limit, 'next_blocker' => next_blocker(error) }.compact
     end
 

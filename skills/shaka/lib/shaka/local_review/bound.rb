@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'summary'
+require_relative 'budget'
 require_relative '../packaged_text'
 require_relative '../repository_config/review_schema'
 
@@ -59,7 +60,7 @@ module Shaka
     end
 
     def exhausted?
-      return @budget.fetch('used') >= @budget.fetch('limit') if @budget
+      return LocalReviewBudget.new(@budget, completed: @rounds.size).exhausted? if @budget
 
       @max_rounds && reviewed_commits >= @max_rounds
     end

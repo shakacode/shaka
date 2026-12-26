@@ -650,6 +650,16 @@ started before an upgrade or without a ledger.
 when a rebase or a new base needs a new ledger, which your agent keeps in the same directory. At
 the limit, the agent tells you the starts used and which commit GitHub still shows.
 
+If you change direction, you can give the new approach a fresh allowance. For example, tell your agent
+
+> Drop the migration and keep the smaller fix. Restart the count with four reviewer starts
+
+Your agent records your reason and the lifetime count with `--restart-after`. The limit
+(`--max-review-executions`) now counts starts since that decision. After 12 earlier starts
+and four more, Shaka reports four of four, 16 lifetime starts and the reason. Only the four
+count toward this limit. Raising the limit alone keeps the count, as does a change of strategy
+the agent makes on its own.
+
 Older examples marked eight as the default. An existing review ledger can also
 record eight without showing whether you chose it. Shaka keeps that limit until
 it validates updated settings. If you have no settings yet, ask your agent to
