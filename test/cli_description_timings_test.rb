@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'cli_description_decisions_test'
+require_relative 'cli_description_decisions_run'
 require_relative 'agent_time_fixture'
 require 'shaka/publication/task_timing'
 require 'shaka/publication/timeline_steps'
@@ -15,7 +15,7 @@ module CliDescriptionTimingsRun
   include CliDescriptionDecisionsRun
   include AntigravityAgentTimeFixture
 
-  ROOT = CliDescriptionDecisionsTest::ROOT
+  ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Timings sit beside usage.'
   HEAD = 'a' * 40
   CLEAR_HOSTS = Shaka::PublisherAttribution::HOST_VARIABLES.to_h { |key| [key, nil] }.freeze

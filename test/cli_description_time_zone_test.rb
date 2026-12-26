@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'cli_description_decisions_test'
+require_relative 'cli_description_decisions_run'
 require 'shaka/publication/time_zone'
 
 # The published Timings section follows the repository's time zone, then the user's.
@@ -9,7 +9,7 @@ class CliDescriptionTimeZoneTest < Minitest::Test
   include CliOpeningCheckFakes
   include CliDescriptionDecisionsRun
 
-  ROOT = CliDescriptionDecisionsTest::ROOT
+  ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Timings read in the chosen zone.'
 
   def test_description_shows_the_users_time_zone_when_the_repository_sets_none

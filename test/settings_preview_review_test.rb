@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'review_prompt_file_test'
+require_relative 'support/review_prompt_file_fixture'
 require_relative 'support/post_implementation_fixture'
 require 'shaka/configuration/settings_preview'
 

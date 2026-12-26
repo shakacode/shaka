@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'private_setup_test'
+require_relative 'support/private_setup_fixture'
 require_relative 'evidence_fixture'
 require_relative 'cli_opening_check_fakes'
 require_relative 'handoff_helper'

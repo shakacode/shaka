@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
-require_relative 'local_review_test'
+require_relative 'local_review_fixture'
+require_relative 'support/local_review_loop_steps'
 require_relative 'local_review_commit_publish_test'
 require 'shaka/local_review'
 
 module LocalReviewBudgetSteps
-  COMMAND = LocalReviewCodexTest::COMMAND
+  COMMAND = SHAKA_COMMAND
 
   include LocalReviewLoopSteps
   include LocalReviewFixture
