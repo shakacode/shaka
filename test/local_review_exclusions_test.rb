@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'local_review_test'
+require_relative 'local_review_fixture'
 require_relative 'openrouter_fixture'
 require 'shaka/local_review'
 require 'shaka/configuration/settings_preview'
@@ -61,7 +61,7 @@ module LocalReviewExclusionAssertions
   def bind_result(checkout, ref, head, bin, result)
     file = File.join(bin, 'result.json')
     File.write(file, JSON.generate(result))
-    out, = Open3.capture3(*LocalReviewCodexTest::COMMAND, 'evidence', 'bind', '--root', checkout,
+    out, = Open3.capture3(*SHAKA_COMMAND, 'evidence', 'bind', '--root', checkout,
                           '--ref', ref, '--repository', 'shakacode/shaka', '--result', file, '--head', head)
     JSON.parse(out).fetch('status')
   end
@@ -72,7 +72,7 @@ module LocalReviewExclusionFixture
   include LocalReviewFixture
   include LocalReviewExclusionAssertions
 
-  COMMAND = LocalReviewCodexTest::COMMAND
+  COMMAND = SHAKA_COMMAND
   CHECKPOINT_CONTENT = {
     summary: 'Calls the new method.',
     intent: { why: 'The old call fails.', scope: 'One caller.', safe_because: 'A test covers it.',

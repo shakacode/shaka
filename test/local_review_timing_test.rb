@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'local_review_test'
+require_relative 'local_review_fixture'
 require_relative 'local_review_batch_test'
 require_relative 'openrouter_fixture'
 require 'time'
@@ -53,7 +53,7 @@ module ReviewTimingFixture
 end
 
 class LocalReviewTimingTest < Minitest::Test
-  COMMAND = LocalReviewCodexTest::COMMAND
+  COMMAND = SHAKA_COMMAND
   include ReviewTimingFixture
 
   def test_completed_review_retains_attributable_timing_in_round_and_attempt
@@ -212,7 +212,7 @@ class ReviewTimingLedgerConcurrencyTest < Minitest::Test
 end
 
 class LocalReviewTimingRecoveryTest < Minitest::Test
-  COMMAND = LocalReviewCodexTest::COMMAND
+  COMMAND = SHAKA_COMMAND
   include ReviewTimingFixture
 
   def test_refused_start_keeps_existing_history_and_retains_timing

@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-require_relative 'local_review_test'
+require_relative 'local_review_fixture'
 
 # Break caught: a reviewer launch the shell mangled printed only a stderr line, so a caller
 # waiting on the JSON result read an empty file and took the reviewer for still running.
 class LocalReviewArgumentErrorTest < Minitest::Test
-  COMMAND = LocalReviewCodexTest::COMMAND
+  COMMAND = SHAKA_COMMAND
   include LocalReviewFixture
 
   # zsh does not split an unquoted variable, so `e="--effort medium"; ... $e` passes one word.
