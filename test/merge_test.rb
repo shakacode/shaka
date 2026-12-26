@@ -779,3 +779,32 @@ class MergeLimitsGateTest < Minitest::Test
     assert_blocked(/files 30 > 29/)
   end
 end
+
+class ConflictFixDraftMergeTest < Minitest::Test
+  include MergeFixtures
+
+  def test_the_published_fix_merges_only_after_ready_review_and_checks
+    review = @client.comments
+    @client.snapshots = [snapshot.merge('isDraft' => true)]
+    assert_blocked(/draft/i)
+
+    @client.snapshots = [snapshot]
+    @client.comments = []
+    assert_blocked(/No local-review attestation/)
+
+    @client.comments = review
+    assert_required_checks_block
+    assert_equal 'MERGED', @merge.call(head: HEAD, base: BASE, walkthrough: 17).fetch('state')
+  end
+
+  private
+
+  def assert_required_checks_block
+    passing = @client.required_checks
+    %w[PENDING FAILURE].each do |state|
+      @client.checks = [{ 'name' => 'Validate', 'state' => state, 'bucket' => 'pass' }]
+      assert_blocked(/Required check/)
+    end
+    @client.checks = passing
+  end
+end

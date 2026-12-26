@@ -386,7 +386,7 @@ and no-op changes may skip the review, and not under `always`:
   [`review.local_review_count`](#reviewlocal_review_count), or name the providers with
   [`review.provider_coverage`](#reviewprovider_coverage).
 
-![A local review runs before push, configured CI review jobs report after push, and the merge check requires a posted review covering the merged commit before the agent merges.](img/review-layers.svg)
+![Local review usually runs before push, configured CI review jobs report after push, and the merge check requires a posted review covering the merged commit before the agent merges.](img/review-layers.svg)
 
 `shaka review run` verifies the reviewer process completed and returned a report
 for the expected commit. `shaka review check` validates a supplied report but does
