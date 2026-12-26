@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-require_relative 'local_review_test'
+require_relative 'local_review_fixture'
 require_relative '../skills/shaka/lib/shaka/local_review/criteria'
 
 # Reviews of a repository whose AGENTS.md is a Git symlink receive the linked file's rules.
 class LocalReviewCriteriaLinkTest < Minitest::Test
   include LocalReviewFixture
 
-  COMMAND = LocalReviewCodexTest::COMMAND
+  COMMAND = SHAKA_COMMAND
   RULE = 'REVIEW_RULE_SENTINEL: apply repository coding rules.'
 
   def test_root_link_supplies_target_rules
