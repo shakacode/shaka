@@ -29,7 +29,7 @@ class PackageReleaseInstallTest < Minitest::Test
 
   def prepare_release
     @source = File.join(@directory, 'source')
-    gem = Gem::Package.new(File.join(@directory, 'consumer.gem'))
+    gem = Gem::Package.new(gem_archive)
     gem.extract_files(@source)
     git('init', '-q', '-b', 'main', @source)
     commit

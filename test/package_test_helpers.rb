@@ -44,7 +44,9 @@ module PackageTestHelpers
   private
 
   # Build once per worker. Each test gets its own archive, gem home and installation.
-  def gem_archive
+  def gem_archive = @gem_archive ||= copy_gem_archive
+
+  def copy_gem_archive
     template = GitTemplateFixture.fetch(:shaka_gem) do |dir|
       run_gem('build', 'shaka.gemspec', '--output', File.join(dir, 'shaka.gem'), chdir: ROOT)
     end
