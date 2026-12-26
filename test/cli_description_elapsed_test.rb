@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'cli_description_decisions_test'
+require_relative 'cli_description_decisions_run'
 require_relative 'publication_test'
 require 'shaka/published_timing'
 
@@ -10,7 +10,7 @@ class CliDescriptionElapsedTest < Minitest::Test
   include CliOpeningCheckFakes
   include CliDescriptionDecisionsRun
 
-  ROOT = CliDescriptionDecisionsTest::ROOT
+  ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'The time to ready shows without a watch.'
   THREAD = '11111111-1111-4111-8111-111111111111'
   TURN = '22222222-2222-4222-8222-222222222222'
