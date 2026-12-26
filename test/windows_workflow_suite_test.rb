@@ -27,7 +27,7 @@ class WindowsWorkflowSuiteTest < Minitest::Test
   def test_suite_shards_are_numbered_and_one_failure_leaves_the_others_running
     step = @suite.fetch('steps').last
 
-    assert_equal [(1..6).to_a, false], [@suite.dig('strategy', 'matrix', 'shard'), @suite.dig('strategy', 'fail-fast')]
+    assert_equal [(1..8).to_a, false], [@suite.dig('strategy', 'matrix', 'shard'), @suite.dig('strategy', 'fail-fast')]
     assert_equal '${{ matrix.shard }}/${{ strategy.job-total }}', step.dig('env', 'SHAKA_SUITE_SHARD')
     assert_equal 'ruby bin/windows-exercise suite', step['run']
   end
