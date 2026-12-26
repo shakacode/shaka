@@ -65,7 +65,8 @@ module Shaka
     end
 
     def self.numbered_examples?(text)
-      !RAW_HTML.match?(text) && !TOP_LEVEL_OPENER.match?(text.gsub(CHAT_NAME, '[code]'))
+      context = text.gsub(CHAT_NAME, '[code]')
+      !RAW_HTML.match?(context) && !TOP_LEVEL_OPENER.match?(context)
     end
 
     def self.list(content)

@@ -181,7 +181,7 @@ class ChatNameFallbackShakaDetailsTest < Minitest::Test
 
   def test_both_chat_name_fences_allow_a_numbered_decision_example
     marker = Shaka::PublicationSections::MARKER
-    ['Chat name', 'Fix ```'].each do |name|
+    ['Chat name', 'Fix ```', '<pre> rendering'].each do |name|
       body = render(WIP.merge('task' => name, 'thread' => 'UNKNOWN'))
       example = "#{body}\n\n1. Example\n\n    ```\n    #{marker}\n    ```"
 
