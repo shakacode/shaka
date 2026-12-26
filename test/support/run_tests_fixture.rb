@@ -80,7 +80,7 @@ module RunTestsFixture
   end
 
   def nested_runner_fixture(inner_files, runner: RUNNER)
-    cmd = ['bundle', 'exec', RbConfig.ruby, runner, *inner_files].inspect
+    cmd = [RbConfig.ruby, '-rbundler/setup', runner, *inner_files].inspect
     File.join(@directory, 'nested_caller_test.rb').tap { |path| File.write(path, format(NESTED_FIXTURE, cmd:)) }
   end
 
@@ -111,12 +111,12 @@ module RunTestsFixture
     RUBY
   end
 
-  # bin/validate starts the runner under bundle exec, so its workers load the bundle's Minitest.
+  # Load the project bundle in Ruby so workers inherit its Minitest without a separate Bundler launch.
   # With no files, the runner takes the whole suite: every fixture under the temporary test directory.
   def run_tests(files, workers:, env: {}, runner: RUNNER)
     env = { 'MARKER' => @marker, 'SHAKA_TEST_WORKERS' => workers.to_s, 'SHAKA_TEST_DURATIONS' => @durations,
             'BUNDLE_GEMFILE' => File.expand_path('../../Gemfile', __dir__) }.merge(env)
-    Open3.capture2e(env, 'bundle', 'exec', RbConfig.ruby, runner, *files, chdir: @directory)
+    Open3.capture2e(env, RbConfig.ruby, '-rbundler/setup', runner, *files, chdir: @directory)
   end
 
   # Every fixture test that ran, as "class#test", sorted; a test that ran twice appears twice.
