@@ -208,13 +208,19 @@ class LocalReviewCommitSizeTest < Minitest::Test
   end
 
   def test_restart_metadata_yields_to_a_full_attested_report
+    reason = '&' * 2000
+    assert_full_report(reason, reason)
+    assert_full_report('Approved continuation', reason)
+  end
+
+  def assert_full_report(current, restart)
     github = LocalReviewCommitPublishTest::Timeline.new
     entry = round(report: report(body: 'x' * 62_591), findings: [NIT.merge('class' => 'defect')])
-    budget = { 'used' => 15, 'limit' => 3, 'reason' => 'Approved continuation',
-               'restart_after' => 12, 'restart_reason' => 'a' * 2000 }
+    budget = { 'used' => 15, 'limit' => 3, 'reason' => current,
+               'restart_after' => 12, 'restart_reason' => restart }
     Shaka::LocalReviewPublisher.new({ 'rounds' => [entry], 'task_budget' => budget }, github, 'o/r').publish
     body = github.replies.first.last
-    assert_includes body, '3 of 3'
+    assert_includes body, '3 of 3 starts, 15 lifetime'
     assert_includes body, 'x' * 62_591
     assert_closes(body, HEAD, without: EARLIER)
   end

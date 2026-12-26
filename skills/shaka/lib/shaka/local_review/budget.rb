@@ -61,9 +61,13 @@ module Shaka
       return [] if stored.nil?
 
       budget = new(stored, completed:)
+      if style == :compact && stored.key?('restart_after')
+        return ["**Task review budget:** #{budget.starts} of #{budget.limit} starts, #{stored['used']} lifetime."]
+      end
+
       unit = style == :progress ? 'execution slots used.' : 'review starts, including failed launches.'
       ["**Task review budget:** #{budget.starts} of #{budget.limit} #{unit} #{CGI.escapeHTML(stored['reason'])}",
-       *(budget.restart_notice unless style == :compact)]
+       *budget.restart_notice]
     end
 
     def restart_notice
