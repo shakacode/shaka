@@ -28,9 +28,9 @@ module Shaka
       [ ]{4}#{Regexp.escape(PublicationSections::MARKER)}[ \t]*\n
       [ ]{4}\k<fence>\k<mark>*[ \t]*$
     /x
-    # A literal delimiter in HTML can look like the close of a real fence.
-    # Use the original rule alone for mixed or ambiguous descriptions.
-    SEPARATED_FENCE = /(?:\A|^[ \t]*\n)#{FENCE}/
+    # Shaka publishes the chat name on one line. Do not infer whether
+    # arbitrary surrounding fences belong to HTML, a list or the page.
+    CHAT_NAME = /(?:\A|^[ \t]*\n)```text\n(?![ \t]*```)[^\n]+\n```$/
     TOP_LEVEL_OPENER = /^ {0,3}#{OPENER}$/
     RAW_HTML = /^ {0,3}<(?:[?]|!(?!--[^\n]*-->)|(?:pre|script|style|textarea)(?=[\s>]|$))/i
 
@@ -65,7 +65,7 @@ module Shaka
     end
 
     def self.numbered_examples?(text)
-      !RAW_HTML.match?(text) && !TOP_LEVEL_OPENER.match?(text.gsub(SEPARATED_FENCE, '[code]'))
+      !RAW_HTML.match?(text) && !TOP_LEVEL_OPENER.match?(text.gsub(CHAT_NAME, '[code]'))
     end
 
     def self.list(content)

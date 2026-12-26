@@ -148,7 +148,8 @@ class FinishCheckDescriptionBlockersTest < Minitest::Test
   end
 
   def broken_examples
-    ["<div>\n~~~\n</div>\n\n~~~\n#{LIST_EXAMPLE}", "Prose\n```\ntext\n```\n#{LIST_EXAMPLE}",
+    ["- Item\n\n  ~~~\n\n~~~\n#{LIST_EXAMPLE}", "\n```text\n```\n```\n#{LIST_EXAMPLE}",
+     "<div>\n~~~\n</div>\n\n~~~\n#{LIST_EXAMPLE}", "Prose\n```\ntext\n```\n#{LIST_EXAMPLE}",
      LIST_EXAMPLE.sub("\n\n", "\n"),
      "<details>\n#{LIST_EXAMPLE.sub("\n\n", "\n")}\n</details>", "<pre>\n\n#{LIST_EXAMPLE}\n</pre>",
      "~~~~\n#{LIST_EXAMPLE}", "````\n#{LIST_EXAMPLE}\n```",

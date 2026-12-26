@@ -598,12 +598,12 @@ checkpoint by hand, and a writer's own PR can carry the skip line, whose reason
 stays visible. It also has these limits:
 
 - Shaka looks for a hidden marker to identify open decisions. Read handwritten
-  questions yourself. A heading alone can pass. Other list layouts can still block
-  the PR. Use a top-level fence or quote only the visible text if the
-  description contains an unfinished fence, a top-level fence that follows
-  other text without a blank line, a multiline HTML comment,
-  a declaration, a processing instruction or a raw block such as `<pre>`,
-  `<script>`, `<style>` or `<textarea>`.
+  questions yourself. A heading alone can pass. The numbered example can
+  appear alongside Shaka’s one-line chat name in a separate `text` fence.
+  Other surrounding fences, multiline HTML comments, declarations, processing
+  instructions and raw blocks such as `<pre>` can disable the numbered
+  example. In those descriptions, put examples at the top level or quote
+  only the visible text.
 - If two PRs have the same latest commit, the last result applies to both. Give each PR a
   distinct commit before relying on the status.
 - After a description edit, the previous result stays visible until a new run
