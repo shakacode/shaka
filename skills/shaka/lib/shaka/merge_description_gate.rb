@@ -9,9 +9,9 @@ module Shaka
   # Refuses merge-readiness when the PR description still carries a merge warning banner,
   # an open Decisions to make section, or malformed Shaka region markers.
   module MergeDescriptionGate
-    WARNING_PRESENT = 'PR description still carries a merge warning banner; settle the checkpoint or remove the ' \
-                      'warning before merging.'
-    WARNING_MALFORMED = 'PR description has malformed merge warning markers; repair them before merging.'
+    WARNING_EXAMPLE = 'In examples, replace shaka:merge-warning comments with visible text.'
+    WARNING_PRESENT = "Resolve the merge warning banner before merging. #{WARNING_EXAMPLE}".freeze
+    WARNING_MALFORMED = "Repair malformed merge warning markers before merging. #{WARNING_EXAMPLE}".freeze
     OPEN_DECISIONS = 'PR description still lists open Decisions to make; publish `decisions: []` once answered, ' \
                      "or remove any leftover decisions marker outside Shaka's section."
     MALFORMED_REGION = 'PR description has malformed Shaka managed-region markers; repair them before merging.'
