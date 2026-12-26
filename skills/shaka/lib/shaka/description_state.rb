@@ -1,13 +1,15 @@
 # frozen_string_literal: true
 
 require_relative 'published_results'
+require_relative 'publication/comment_code_lines'
 require_relative 'usage/usage_records'
 require_relative 'handoff/wip_note'
 
 module Shaka
   # Recognizes a description's shape. This says nothing about authorship or whether the checks passed.
   module DescriptionState
-    RECOVERY = 'Save the original body. For hand-added delimiters, remove them first, keeping all author text. ' \
+    RECOVERY = 'For intact WIP predating Verification, resume the owning task to refresh the description. ' \
+               'Save the original body. For hand-added delimiters, remove them first, keeping all author text. ' \
                'For damaged Shaka output, restore the last intact region with its usage records and archive ' \
                'references from edit history. Preserve later edits outside it. If unsure, stop and ask the owner.'
     CURRENT = /^#{Regexp.escape(VerificationLine::MARKER)}\n#{Regexp.escape(VerificationLine::LABEL)} \S/
@@ -34,13 +36,15 @@ module Shaka
     end
 
     # Before the marker, successful runs could summarize the full result under Verification.
-    # Require the writer opening and both sections so a quoted excerpt cannot claim adjacent prose.
+    # Require the writer’s metrics outside code examples as well as the verification sections.
     def legacy?(region)
       return false unless region.start_with?("\n🤖 ")
 
-      fold = region.match(PublishedResults::FOLD)
-      fold && region.include?("\n## Verification\n\n") && LEGACY_LINE.match?(fold.post_match) &&
-        fold.post_match.include?("\n</details>")
+      code = CommentExcerpt::CodeLines.new
+      visible = region.lines.reject { code.code?(it) }.join
+      fold = visible.match(PublishedResults::FOLD)
+      fold && visible.include?("\n## Verification\n\n") && LEGACY_LINE.match?(fold.post_match) &&
+        fold.post_match.include?("\n</details>") && visible.include?("\n## Shaka metrics\n")
     end
 
     # A task predating Verification can resume via description. It cannot pass evidence or enter polish.

@@ -18,7 +18,8 @@ class CliDescriptionKeptResultsTest < Minitest::Test
   KEPT = 'not rechecked under the current Shaka or settings'
 
   def test_rewording_keeps_the_verified_line_and_reports_that_it_was_not_rechecked
-    old = "🤖 Codex\n\n## Verification\n\nValidation passed; local review completed at ccccccc.\n\n#{FOLD}"
+    old = "🤖 Codex\n\n## Verification\n\nValidation passed; local review completed at ccccccc.\n\n" \
+          "#{FOLD}\n\n## Shaka metrics\n\nUsage"
     published, result = republish("Author text\n<!-- shaka:begin -->\n#{old}\n<!-- shaka:end -->")
 
     assert_includes published, "#{SHOWN} Kept from this commit’s earlier description"
@@ -123,10 +124,9 @@ class CliDescriptionKeptResultsTest < Minitest::Test
     with_repository do |root|
       commit(root)
       Dir.mktmpdir do |dir|
-        env = { 'EXISTING_BODY' => existing }.merge(env)
-        output, error, status = run_description(dir, root:, env:, decisions: false)
+        out, error, status = run_description(dir, root:, env: env.merge('EXISTING_BODY' => existing), decisions: false)
         assert_predicate status, :success?, error
-        return [File.read(File.join(dir, 'published.md')), JSON.parse(output)]
+        return [File.read(File.join(dir, 'published.md')), JSON.parse(out)]
       end
     end
   end

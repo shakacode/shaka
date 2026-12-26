@@ -55,12 +55,24 @@ class DescriptionUsageArchiveTest < Minitest::Test
 
   def test_an_older_owned_description_can_refresh_with_its_accounting
     github = MemoryGitHub.new
+    [large_record, record('codex', 'Original accounting', responses: ['old'])].each do |original|
+      refresh_older(github, original)
+    end
+  end
+
+  def refresh_older(github, original)
     note = "<details>\n<summary>WIP Details</summary>\n\nOwned\n\n</details>"
-    github.description(body: "🤖 Codex\n\n## Evidence and cost\n\n#{large_record}\n#{note}\n")
+    github.description(body: "🤖 Codex\n\n## Evidence and cost\n\n#{original}\n#{note}\n")
+    github.stored['body'] = "Author text\n#{github.stored['body']}".gsub("\n", "\r\n")
     fresh = record('claude-code', 'Independent review', responses: ['new'], contribution: 'review')
     Shaka::DescriptionState.publish(Shaka::TimingsComment::Run.new, github) do |pull|
       "#{Shaka::VerificationLine::MARKER}\n#{Shaka::VerificationLine::UNKNOWN}\n#{refreshed_body(fresh, pull)}"
     end
+    assert_refreshed(github)
+  end
+
+  def assert_refreshed(github)
+    assert_includes github.stored['body'], 'Author text'
     restored = Shaka::UsageArchive.new(github).expand(github.stored['body'])
     assert_equal 2, Shaka::UsageRecords.parsed_blocks(restored).size
   end
