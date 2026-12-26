@@ -38,14 +38,24 @@ module Shaka
 
     private
 
+    def budget
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + TIMEOUT
+      lambda do
+        seconds = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        throw :skill_timeout unless seconds.positive?
+
+        seconds
+      end
+    end
+
     # A stalled checkout spends the remaining budget once. Keep only completed results.
     def checked(records)
-      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + TIMEOUT
+      remaining = budget
       results = []
       catch(:skill_timeout) do
         identities(records).each do |record|
-          result = check(record, deadline)
-          InstalledSkill.remaining(deadline)
+          result = check(record, remaining)
+          remaining.call
           results << result if result
         end
       end
@@ -59,8 +69,8 @@ module Shaka
     end
 
     # A [name, source, revision] match, a note for the agent, or nil when no installed copy can be read.
-    def check(record, deadline)
-      copies = InstalledSkill.find(record['name'], git: @git, home: @home, deadline:)
+    def check(record, remaining)
+      copies = InstalledSkill.find(record['name'], git: @git, home: @home, remaining:)
       return if copies.empty?
 
       copies.select! { |copy| copy.from?(record['source']) }

@@ -30,43 +30,43 @@ module Shaka
     READ_FLAGS = File::RDONLY | File::BINARY | (File::ALT_SEPARATOR ? 0 : File::NONBLOCK)
 
     # Each distinct Git-backed copy the coding agents' personal skill folders hold under this name.
-    def self.find(name, git:, home:, deadline:)
-      remaining(deadline)
+    def self.find(name, git:, home:, remaining:)
       return [] unless name.is_a?(String) && NAME.match?(name)
 
-      FOLDERS.filter_map { |folder| real_path(File.join(home, folder, name)) }.uniq
-             .map { |path| new(path, git:, deadline:) }.select(&:repository)
+      FOLDERS.filter_map { |folder| real_path(File.join(home, folder, name), remaining) }.uniq
+             .map { |path| new(path, git:, remaining:) }.select(&:repository)
     end
 
-    def self.real_path(path)
-      File.realpath(path) if File.file?(File.join(path, 'SKILL.md'))
+    def self.real_path(path, remaining)
+      remaining.call
+      return unless File.file?(File.join(path, 'SKILL.md'))
+
+      remaining.call
+      File.realpath(path)
     rescue SystemCallError
       nil
     end
     private_class_method :real_path
 
-    def self.remaining(deadline)
-      seconds = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      throw :skill_timeout unless seconds.positive?
-
-      seconds
-    end
-
-    def initialize(path, git:, deadline:)
-      @deadline = deadline
+    def initialize(path, git:, remaining:)
+      @remaining = remaining
       @path = path
       @git = git
+      @repository = read_repository
     end
 
-    # OWNER/REPO on GitHub, or nil for a folder Git does not track, a partial clone, or another origin.
-    def repository
-      return @repository if defined?(@repository)
+    attr_reader :repository
 
-      url = answer('config', '--get-regexp', CONFIG)[/\Aremote\.origin\.url (\S+)\z/, 1]
-      @repository = (GitOrigin.canonical_url(url)[GITHUB, 1] if url && !tree('HEAD').empty?)
+    def read_repository
+      origins = answer('config', '--get-regexp', CONFIG).lines(chomp: true).map do |line|
+        url = line[/\Aremote\.origin\.url (\S+)\z/, 1]
+        GitOrigin.canonical_url(url)[GITHUB, 1] if url
+      end.uniq
+      origins.first if origins.size == 1 && origins.first && !tree('HEAD').empty?
     rescue Error
-      @repository = nil
+      nil
     end
+    private :read_repository
 
     def from?(source) = source[SOURCE, 1]&.casecmp?(repository) || false
 
@@ -101,30 +101,33 @@ module Shaka
     def paths
       files = []
       Find.find(@path, ignore_error: false) do |file|
-        self.class.remaining(@deadline)
+        @remaining.call
         path = file.delete_prefix("#{@path}/")
         Find.prune if NOT_SKILL_FILES.match?(path)
         files << path unless File.lstat(file).directory?
+        @remaining.call
       end
       files.sort
     end
 
     # Anything but a link or a regular file, such as a pipe that would never finish reading, matches nothing.
     def blob?(file, mode, id)
-      self.class.remaining(@deadline)
+      @remaining.call
       return false if File.symlink?(file)
 
+      @remaining.call
       File.open(file, READ_FLAGS) do |io|
         stat = io.stat
-        next false unless stat.file? && stat.size <= LARGEST && executable_mode?(stat, mode)
+        next false unless comparable?(stat, mode)
 
+        @remaining.call
         content = io.read(stat.size + 1).to_s
         content.bytesize == stat.size && hash?(content, id)
       end
     end
 
-    def executable_mode?(stat, mode)
-      File::ALT_SEPARATOR || stat.mode.anybits?(0o100) == (mode == '100755')
+    def comparable?(stat, mode)
+      stat.file? && stat.size <= LARGEST && (File::ALT_SEPARATOR || stat.mode.anybits?(0o100) == (mode == '100755'))
     end
 
     def hash?(content, id) = Digest::SHA1.hexdigest("blob #{content.bytesize}\0#{content}") == id
@@ -135,10 +138,10 @@ module Shaka
 
     # Git's output, or an empty string when it fails or takes too long.
     def read(*)
-      output, _error, success = Doctor::BoundedCommand.new(timeout: self.class.remaining(@deadline)).call(
+      output, _error, success = Doctor::BoundedCommand.new(timeout: @remaining.call).call(
         [Install::CheckoutGit.environment.merge(AS_COMMITTED), @git, '-C', @path, *]
       )
-      self.class.remaining(@deadline)
+      @remaining.call
       success ? output : ''
     rescue SystemCallError
       ''

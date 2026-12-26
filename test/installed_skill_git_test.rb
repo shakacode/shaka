@@ -6,6 +6,25 @@ require_relative 'skill_revisions_support'
 class InstalledSkillGitTest < Minitest::Test
   include SkillRevisionsSupport
 
+  def test_multiple_origins_must_agree
+    git('config', '--add', 'remote.origin.url', 'git@github.com:example/skills.git')
+    assert_matches @first
+
+    git('config', '--add', 'remote.origin.url', 'https://github.com/other/skills')
+    assert_unchecked record
+  end
+
+  def test_discovery_stops_between_host_folders
+    calls = 0
+    remaining = lambda do
+      calls += 1
+      throw :skill_timeout, :expired if calls > 1
+    end
+
+    result = catch(:skill_timeout) { Shaka::InstalledSkill.find('absent', git: 'git', home: @home, remaining:) }
+    assert_equal :expired, result
+  end
+
   def test_an_empty_file_can_match
     assert_matches write_and_commit('council/empty', '')
   end
