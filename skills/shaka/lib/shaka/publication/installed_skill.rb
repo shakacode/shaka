@@ -70,12 +70,6 @@ module Shaka
 
     def from?(source) = source[SOURCE, 1]&.casecmp?(repository) || false
 
-    # The commit that last changed this skill, which stays the same while other skills in its checkout move on.
-    def last_change
-      commit = answer('log', '-1', '--no-show-signature', '--format=%H', '--', '.')
-      commit if same_at?(commit)
-    end
-
     # Whether the commit holds exactly the files installed here.
     def same_at?(revision)
       return false unless COMMIT.match?(revision)

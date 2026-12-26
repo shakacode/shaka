@@ -21,7 +21,7 @@ module SkillRevisionsSupport
   private
 
   def record(changes = {})
-    { 'name' => 'council', 'source' => 'example/skills', 'revision' => 'UNKNOWN', 'phase' => 'review',
+    { 'name' => 'council', 'source' => 'example/skills', 'revision' => @first, 'phase' => 'review',
       'contribution' => 'Reviewed the plan', 'evidence' => 'agent-reported', 'corroboration' => nil }.merge(changes)
   end
 
@@ -31,20 +31,13 @@ module SkillRevisionsSupport
     [content[MATCHED], notes.fetch('skill_revisions', [])]
   end
 
-  # The commit suggested to the agent for a record without a revision.
-  def suggested(record = self.record)
-    matched, notes = resolve(record)
-    assert_empty matched
-    notes.first&.fetch('installed_revision', nil)
-  end
-
   def assert_matches(revision)
     assert_equal [[['council', 'example/skills', revision]], []], resolve(record('revision' => revision)), revision
   end
 
   def assert_problem(text, record, **)
     matched, notes = resolve(record, **)
-    assert_equal [[], 1, nil], [matched, notes.size, notes.first&.fetch('installed_revision', nil)]
+    assert_equal [[], 1], [matched, notes.size]
     assert_includes notes.first['problem'], text
     notes.first
   end

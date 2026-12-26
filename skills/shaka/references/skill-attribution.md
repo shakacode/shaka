@@ -24,12 +24,10 @@ other skills. Use the resolved name, public source and available revision
 }
 ```
 
-Write `source` as the `OWNER/REPO` your copy was installed from, so `description` can
-compare the skill's files with its GitHub checkout. If `description` returns
-`skill_revisions`, check the advice against what you loaded. Republish for a skill
-correction only if the recorded source or revision was wrong, or you can replace
-`UNKNOWN` with a public `installed_revision` for that copy. Keep accurate records
-even if the installed copy has changed.
+For a GitHub checkout, use `OWNER/REPO` as `source`. If `description` returns
+`skill_revisions`, compare the advice with what you loaded. Republish for a skill
+correction only if the recorded source or revision was wrong. Keep accurate
+records even if the installed copy has changed. Shaka skips `UNKNOWN` revisions.
 
 When the skill came from a pack, a set of skills published together, add `pack`: the
 repository and folder where the original pack is published, such as

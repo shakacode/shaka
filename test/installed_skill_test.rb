@@ -135,7 +135,6 @@ class InstalledSkillTest < Minitest::Test
   end
 
   def assert_edited(commit = @first)
-    assert_problem 'could not confirm one commit', record
     assert_problem 'do not match that revision', record('revision' => commit)
   end
 end

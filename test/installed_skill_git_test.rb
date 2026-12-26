@@ -34,7 +34,7 @@ class InstalledSkillGitTest < Minitest::Test
     git('config', 'filter.probe.clean', "touch '#{ran}'; cat")
     File.utime(Time.now + 5, Time.now + 5, installed('SKILL.md'))
 
-    assert_equal @first, suggested
+    assert_matches @first
     refute_path_exists ran
   end
 
@@ -50,7 +50,6 @@ class InstalledSkillGitTest < Minitest::Test
     ['exit 1', %q(git "$@"; printf 'warning\0')].each do |answer|
       assert_problem 'do not match that revision', record('revision' => @first), git: stand_in('ls-tree', answer)
     end
-    assert_problem 'could not confirm one commit', record, git: stand_in('log', 'echo "Good signature"; git "$@"')
   end
 
   private

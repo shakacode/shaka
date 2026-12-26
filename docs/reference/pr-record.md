@@ -183,7 +183,8 @@ two-second budget. The line under the table lists locally resolved revisions who
 files matched at least one installed copy. It names the checkout’s configured
 origin. Shaka doesn’t check whether GitHub hosts the commit, verify a reported
 folder path, or establish which copy the agent loaded earlier.
-Unchecked rows stay in the table, including those skipped when time runs out.
+Shaka skips `UNKNOWN` revisions. All rows stay in the table, including those
+skipped when time runs out.
 
 Some skills come from a skill pack, a set of skills published together, such as
 [pstack](../pstack.md). When the agent knows a skill's pack, the table adds a **Pack**

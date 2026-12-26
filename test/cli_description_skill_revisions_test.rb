@@ -79,14 +79,22 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
     refute result.key?('skill_revisions')
   end
 
-  # UNKNOWN may be keeping a private commit off the pull request.
-  def test_a_commit_the_agent_did_not_supply_goes_only_to_the_agent
-    published, result = describe(record)
+  def test_unknown_does_not_start_git_or_disclose_a_local_commit
+    skip 'The Git stand-in uses a POSIX shell' if Gem.win_platform?
 
-    assert_includes published, '| council | example/skills | UNKNOWN |'
-    refute_includes published, @first[0, 7]
-    refute_includes published, 'Shaka matched'
-    assert_equal @first, result['skill_revisions'].first['installed_revision']
+    stall_git
+    published, = describe(record('revision' => 'UNKNOWN'))
+
+    refute_path_exists File.join(@home, 'stalls')
+    refute_includes published, @first
+  end
+
+  def test_unknown_does_not_hide_the_next_match
+    published, result = describe(record('revision' => 'UNKNOWN', 'source' => 'other/skills'), record)
+
+    assert_includes published, '| council | other/skills | UNKNOWN |'
+    assert_includes published, "<code>example&#47;skills</code> (<code>#{@first}</code>)."
+    refute result.key?('skill_revisions')
   end
 
   def test_a_problem_reaches_the_agent_and_still_publishes
