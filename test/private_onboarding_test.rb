@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'private_setup_test'
+require_relative 'support/private_setup_fixture'
 
 class PrivateOnboardingTest < Minitest::Test
   include PrivateSetupFixture

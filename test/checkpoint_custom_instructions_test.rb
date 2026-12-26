@@ -3,7 +3,7 @@
 require_relative 'seam_initializer_layout_test'
 require_relative 'repository_fixture'
 require_relative 'doctor_helper'
-require_relative 'review_prompt_file_test'
+require_relative 'support/review_prompt_file_fixture'
 require 'shaka/configuration/fingerprint'
 
 # seam init shows the checkpoint's default added file, and settings warn when it is ignored.
