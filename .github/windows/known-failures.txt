@@ -22,11 +22,8 @@ test/cli_description_decisions_test.rb
 test/cli_description_elapsed_test.rb
 test/cli_description_guidance_test.rb
 test/cli_description_kept_results_test.rb
-test/cli_description_opening_test.rb
-test/cli_description_prose_limits_test.rb
 test/cli_description_time_zone_test.rb
 test/cli_description_timings_test.rb
-test/cli_feature_publication_test.rb
 test/cli_final_preparation_test.rb
 test/cli_merge_admin_actor_test.rb
 test/cli_merge_hold_test.rb
@@ -37,8 +34,6 @@ test/cli_merge_risk_test.rb
 test/cli_merge_walkthrough_test.rb
 test/cli_opening_check_test.rb
 test/cli_opening_settings_test.rb
-test/cli_opening_terms_test.rb
-test/cli_opening_unsupported_test.rb
 test/cli_qa_handoff_test.rb
 test/cli_qa_submission_test.rb
 test/cli_record_qa_test.rb
@@ -89,19 +84,11 @@ test/evaluation_risk_replay_test.rb
 test/evaluation_runner_failure_test.rb
 test/evaluation_runner_test.rb
 test/evaluation_skill_snapshot_test.rb
-test/evidence_base_freshness_test.rb
-test/evidence_binding_test.rb
-test/evidence_cli_test.rb
-test/evidence_mapping_selector_test.rb
 test/evidence_mapping_validation_test.rb
 test/evidence_missing_optional_command_test.rb
-test/evidence_relevant_code_test.rb
-test/evidence_review_test.rb
 test/evidence_tree_watch_test.rb
 test/evidence_trusted_command_cleanup_test.rb
-test/evidence_trusted_command_test.rb
 test/evidence_validate_local_test.rb
-test/evidence_verification_test.rb
 test/fingerprint_test.rb
 test/finish_command_test.rb
 test/finish_evidence_job_test.rb
@@ -169,7 +156,6 @@ test/local_review_test.rb
 test/local_review_timing_test.rb
 test/local_review_usage_bridge_test.rb
 test/local_review_usage_edges_test.rb
-test/machine_facts_test.rb
 test/machine_reviewers_test.rb
 test/merge_limits_test.rb
 test/merge_risk_gate_test.rb
@@ -209,7 +195,6 @@ test/post_implementation_packet_skills_test.rb
 test/post_implementation_packet_test.rb
 test/post_implementation_stale_test.rb
 test/post_implementation_test.rb
-test/pr_description_attribution_test.rb
 test/pr_template_guidance_test.rb
 test/prefix_individual_settings_test.rb
 test/private_checkpoint_settings_test.rb
@@ -228,10 +213,6 @@ test/private_trial_publication_test.rb
 test/project_guidance_test.rb
 test/prompt_show_test.rb
 test/prose_limits_config_test.rb
-test/public_settings_test.rb
-test/publication_kept_results_test.rb
-test/publication_reviewer_shortfall_test.rb
-test/publication_settings_test.rb
 test/publication_template_layout_test.rb
 test/release_install_lifecycle_test.rb
 test/release_preflight_integrity_test.rb
@@ -249,7 +230,6 @@ test/review_agent_settings_test.rb
 test/review_depth_workflow_test.rb
 test/review_evidence_workflow_table_test.rb
 test/review_launch_block_test.rb
-test/review_not_required_evidence_test.rb
 test/review_prompt_file_test.rb
 test/review_provider_coverage_test.rb
 test/review_workflow_model_test.rb
