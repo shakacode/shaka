@@ -104,7 +104,7 @@ jobs:
       - name: Product command starts and install repair
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'repair' }}
         shell: pwsh
-        run: ruby bin/windows-exercise start-tests repair-tests
+        run: ruby bin/windows-exercise start-tests review-tests repair-tests antigravity-tests
 
       - name: Product installs
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'install' }}
