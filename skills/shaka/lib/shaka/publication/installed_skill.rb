@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'digest'
+require 'find'
 require_relative '../doctor/bounded_command'
 require_relative '../error'
 require_relative '../git_origin'
@@ -94,8 +95,13 @@ module Shaka
     end
 
     def paths
-      found = Dir.glob('**/*', File::FNM_DOTMATCH, base: @path).grep_v(NOT_SKILL_FILES)
-      found.select { |path| File.symlink?(full(path)) || !File.directory?(full(path)) }.sort
+      files = []
+      Find.find(@path, ignore_error: false) do |file|
+        path = file.delete_prefix("#{@path}/")
+        Find.prune if NOT_SKILL_FILES.match?(path)
+        files << path unless File.lstat(file).directory?
+      end
+      files.sort
     end
 
     # Anything but a link or a regular file, such as a pipe that would never finish reading, matches nothing.

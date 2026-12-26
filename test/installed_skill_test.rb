@@ -32,6 +32,17 @@ class InstalledSkillTest < Minitest::Test
     assert_edited both
   end
 
+  def test_an_incomplete_directory_scan_cannot_confirm_a_match
+    skip 'POSIX permissions required' if Gem.win_platform?
+
+    write('council/private/extra', 'extra')
+    without_access(installed('private')) do |dir|
+      skip 'This account can still read the directory' if File.readable?(dir)
+
+      assert_edited
+    end
+  end
+
   def test_a_deleted_file_is_an_edit
     both = write_and_commit('council/notes.md', 'notes')
     assert_matches both
@@ -115,6 +126,13 @@ class InstalledSkillTest < Minitest::Test
   end
 
   private
+
+  def without_access(dir)
+    File.chmod(0, dir)
+    yield dir
+  ensure
+    File.chmod(0o700, dir)
+  end
 
   def assert_edited(commit = @first)
     assert_problem 'could not confirm one commit', record
