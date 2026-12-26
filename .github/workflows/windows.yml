@@ -5,8 +5,8 @@ name: Windows
 # each later step runs even when an earlier one failed, so one Windows bug does not hide the
 # others. The full test suite runs in the `suite` job, nightly in upstream Shaka or when someone
 # starts this workflow by hand, and fails when a file that is not a known Windows failure breaks.
-# All repositories in the organization share 20 job slots, so a manual run takes at most four and
-# the nightly run starts when few pull requests are open.
+# All repositories in the organization share 20 job slots, so a manual run works on four suite
+# shards at a time, and the nightly run starts at a quiet hour.
 # Every pull request reports the `windows` check, so main can require it. A change the shared
 # classifier admits as documentation only skips every step after detection.
 on:

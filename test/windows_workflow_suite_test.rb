@@ -14,7 +14,7 @@ class WindowsWorkflowSuiteTest < Minitest::Test
   def test_runs_the_full_suite_only_nightly_or_on_request
     on = @workflow['on'] || @workflow[true]
 
-    assert on.dig('schedule', 0, 'cron')
+    assert_equal '17 14 * * *', on.dig('schedule', 0, 'cron')
     assert on.key?('workflow_dispatch')
     assert_equal "github.event_name == 'workflow_dispatch' || " \
                  "(github.event_name == 'schedule' && github.repository == 'shakacode/shaka')", @suite['if']
