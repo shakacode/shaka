@@ -13,13 +13,25 @@ from working is a major version.
 ## [1.1.0] - 2026-12-28
 
 ### Added
+- Use a repository control tower on any of the four supported hosts without
+  setting up a master tower. Add a master when you need to coordinate repositories.
 
 - In T3 Code, ask Shaka to handle routine decisions and leave the merge to you.
   Shaka carries that choice across handoffs, even when the team uses Auto.
 - Use optional Tstack guidance to draft PRs and review replies while Shaka
   publishes them. Keep one chat responsible for checks and review feedback.
-- Ask where a PR stands without changing it, reassess stale work before a
-  rebase, or take over an open PR while preserving contributor credit.
+- Use `/shaka takeover PR_URL` to finish a contributor’s PR in place. Shaka
+  keeps their commits and credit, and your merge choice still applies. See
+  [Review and merge a contributor’s PR](https://shaka.shakacode.com/docs/maintainer-pr-handoff)
+  for the steps from first review to merge.
+- In T3 Code, ask where a PR stands without changing it, or reassess stale
+  work before a rebase.
+- In T3 Code, use [`/shaka TASK with council`](https://shaka.shakacode.com/docs/t3-review-council)
+  to have reviewers from several AI companies perform Shaka’s local review.
+  Shaka checks and records each report against the reviewed commit.
+- PR descriptions list the skills used beside the estimated cost and link to
+  the review. See how many defects and risks were fixed or dismissed and
+  whether any findings still need attention.
 - Give Shaka council or sol-loop findings to check against the current commit.
   Shaka reports unresolved disagreements even if a later review omits them.
 - The new `--filled` option for `shaka prompt show review` includes the diff.
@@ -33,6 +45,7 @@ from working is a major version.
 
 - In T3 Code, Shaka and both control towers use T3’s native tools first for
   PR status and checks. Shaka’s trusted reader still filters the discussion.
+- Shaka runs local Claude reviews without saving them in your chat history.
 - Use `/shaka polish PR_URL` to prepare an open PR without merging it.
   Existing `finish` prompts still work.
 - In T3 Code, Shaka tells you when a thread is ready to settle and leaves it active.
@@ -40,7 +53,17 @@ from working is a major version.
 
 ### Fixed
 
+- If you use another host’s tower command in T3 Code, Shaka names the
+  matching T3 command and explains how to install it.
+- When a branch is missing from `origin` but a fork PR uses the same name,
+  `shaka branch check` tells your agent to pause.
+- A Claude review from a council or a separate chat no longer shortens
+  the hosted Claude review.
 - Repository control towers hand PR takeovers to a separate delivery chat.
+- Shaka’s squash messages keep every co-author you list in the last paragraph.
+  Before, some could be lost. Put only `Co-authored-by` lines there. Shaka now
+  refuses a last paragraph that mixes them with other text.
+- The Claude Code Stop hook skips fork PRs you take over.
 - Shaka clears its wait labels after it merges a PR or finishes work on
   a merged PR it owns. Closing without merging keeps the labels.
 - `install --status` warns when a retired Antigravity checkout still
